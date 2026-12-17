@@ -36,11 +36,20 @@ const ENDS_IN_TSU = /[くつちきふ]$/u;
 
 const BRACKET_PAIRS = {
   '（': '）', '(': ')', '【': '】', '〔': '〕', '［': '］', '[': ']',
+  '〖': '〗', '〘': '〙', '〚': '〛', '〝': '〟',
   '《': '》', '〈': '〉', '｛': '｝', '{': '}', '＜': '＞', '<': '>',
 };
 const BRACKET_CLOSERS = new Set(Object.values(BRACKET_PAIRS));
 const MIXED_ROUND = { '(': '）', '（': ')' };
-const SEPARATOR = /[、,，;；:：／/＝=。．.!?！？\n（）()【】〔〕［］《》〈〉「」『』｢｣｛｝{}＜＞<>＿\[\]]/u;
+const SEPARATOR = /[、,，;；:：／/＝=。．.!?！？\n（）()【】〔〕［］〖〗〘〙〚〛〝〟《》〈〉「」『』｢｣“”‘’｛｝{}＜＞<>＿\[\]]/u;
+const READING_MARKER = /(?:(?:音|訓|おん|くん|正しい|ただしい)?(?:読み方|よみかた)|(?:音|訓|おん|くん)(?:読み|よみ)|(?:ふり|振り|フリ)(?:がな|仮名|ガナ)|(?:ルビ|るび)|(?:発音|はつおん)|(?:カナ|かな|仮名)表記|reading|pronunciation|(?:読み|よみ)(?=[はがのを:=→⇒|・\s「『"“'‘(\[【〔〖《〈]))/giu;
+const TRAILING_READING = /([ぁ-ゖァ-ヶー・\s「『"“'‘]+?)(?:と読む|とよむ|という読み方?|というよみ(?:かた)?)/gu;
+const POST_BLANK_GLOSS = /_+\s*[:=→⇒]\s*([^。．.!?\n]+)/gu;
+const GLOSS_DELIM_LEAD = /^[:=→⇒|・\-\s「『"“'‘(\[]+/u;
+const GLOSS_PARTICLE_LEAD = /^[はがのを]/u;
+const GLOSS_TRAIL_COPULA = /(?:など)?(?:です|だ|である|と読む|とよむ|という読み方?|というよみ(?:かた)?|という|になります|となる)$/u;
+const GLOSS_TRAIL_PUNCT = /[」』"”'’)\]】〕〗〙〛》〉\s]+$/u;
+const GLOSS_SPLIT = /[、,;:\/=|・\-\s「」『』"“”'‘’()\[\]{}【】〔〕〖〗〘〙〚〛《》〈〉]+/u;
 
 function toHiragana(text) {
   return text
@@ -152,7 +161,7 @@ function noteStretches(text) {
     }
   }
   for (const o of stack) out.push([o, text.length, false]);
-  for (const m of text.matchAll(/「[^「」]{1,16}」|『[^『』]{1,16}』|｢[^｢｣]{1,16}｣/gu)) {
+  for (const m of text.matchAll(/「[^「」]{1,16}」|『[^『』]{1,16}』|｢[^｢｣]{1,16}｣|“[^“”]{1,16}”|‘[^‘’]{1,16}’/gu)) {
     out.push([m.index, m.index + m[0].length, false]);
   }
   out.push([0, text.length, true]);
@@ -183,19 +192,121 @@ function denseArray(value) {
 
 function expandPartCandidates(rawParts, whole) {
   const out = [];
+  const kanaRun = [];
+  const flushRun = () => {
+    if (kanaRun.length >= 2) out.push(kanaRun.join(''));
+    kanaRun.length = 0;
+  };
   for (const raw of rawParts) {
     const k = compareKana(raw);
-    const cleaned = whole ? k.replace(/[\p{Script=Latin}\p{N}\p{S}\p{P}]/gu, (ch) => (ch === 'ー' ? ch : '')) : k;
-    if (cleaned) out.push(cleaned);
+    const cleaned = k.replace(/[\p{Script=Latin}\p{N}\p{S}\p{P}]/gu, (ch) => (ch === 'ー' ? ch : ''));
+    const item = whole ? cleaned : k;
+    if (item) out.push(item);
+    if (!whole && cleaned && cleaned !== item) out.push(cleaned);
     if (!whole && /[｜|]/u.test(raw)) {
       const barStripped = compareKana(raw.replace(/[｜|]/gu, ''));
-      if (barStripped && barStripped !== cleaned) out.push(barStripped);
+      if (barStripped && barStripped !== item && barStripped !== cleaned) out.push(barStripped);
+    }
+    if (!whole) {
+      if (cleaned && KANA_ONLY.test(cleaned)) kanaRun.push(cleaned);
+      else if (item) flushRun();
     }
   }
-  if (!whole && out.length >= 2 && out.every((p) => KANA_ONLY.test(p))) {
-    out.push(out.join(''));
-  }
+  if (!whole) flushRun();
   return out;
+}
+
+function glossCandidates(rawClause) {
+  const variants = new Set();
+  const trimDecor = (s) => s.replace(GLOSS_DELIM_LEAD, '').replace(GLOSS_TRAIL_PUNCT, '');
+  const pushWithStrips = (s) => {
+    const base = trimDecor(s);
+    if (!base) return;
+    variants.add(base);
+    const noTrail = trimDecor(base.replace(GLOSS_TRAIL_COPULA, ''));
+    if (noTrail) variants.add(noTrail);
+    if (GLOSS_PARTICLE_LEAD.test(base)) {
+      const noLead = trimDecor(base.slice(1));
+      if (noLead) {
+        variants.add(noLead);
+        const noBoth = trimDecor(noLead.replace(GLOSS_TRAIL_COPULA, ''));
+        if (noBoth) variants.add(noBoth);
+      }
+    }
+  };
+  pushWithStrips(rawClause);
+  const out = new Set();
+  for (const variant of variants) {
+    const rawPieces = variant.split(GLOSS_SPLIT).filter(Boolean);
+    const expandedPieces = [];
+    for (const piece of rawPieces) {
+      expandedPieces.push(piece);
+      const stripped = piece.replace(GLOSS_TRAIL_COPULA, '');
+      if (stripped && stripped !== piece) expandedPieces.push(stripped);
+    }
+    for (const c of expandPartCandidates(expandedPieces, false)) out.add(c);
+    // Also join contiguous kana runs across stripped tail pieces (e.g. "しん、ぶんです" -> ["しん","ぶん"]).
+    const tailStrippedPieces = rawPieces.map((p) => p.replace(GLOSS_TRAIL_COPULA, '')).filter(Boolean);
+    for (const c of expandPartCandidates(tailStrippedPieces, false)) out.add(c);
+    // Catch quoted kana split by conjunction と/や inside an explicit reading gloss (e.g. "「しん」と「ぶん」").
+    const conj = [];
+    for (const p of tailStrippedPieces) {
+      const k = compareKana(p);
+      if (k === 'と' || k === 'や') continue;
+      if (KANA_ONLY.test(k)) conj.push(k);
+      else {
+        if (conj.length >= 2) out.add(conj.join(''));
+        conj.length = 0;
+      }
+    }
+    if (conj.length >= 2) out.add(conj.join(''));
+  }
+  return [...out];
+}
+
+function glossMatches(candidates, sounds, unread) {
+  if (unread && candidates.some((p) => KANA_ONLY.test(p))) return true;
+  return sounds.some((x) => candidates.some((p) =>
+    p === x || (x.length > 1 && readingStandsIn(x, p))));
+}
+
+function explicitReadingResiduals(seen, sounds, unread) {
+  const clean = seen.normalize('NFKC').replace(INVISIBLE_OR_COMBINING, '');
+  const hits = [];
+  const checkClause = (start, rawClause) => {
+    const cands = glossCandidates(rawClause);
+    if (glossMatches(cands, sounds, unread)) hits.push([start, start + rawClause.length]);
+  };
+  for (const m of clean.matchAll(READING_MARKER)) {
+    const tailStart = m.index + m[0].length;
+    const prefix = clean.slice(0, m.index);
+    const inCorner = prefix.lastIndexOf('「') > prefix.lastIndexOf('」');
+    const inDoubleCorner = prefix.lastIndexOf('『') > prefix.lastIndexOf('』');
+    const inCurly = prefix.lastIndexOf('“') > prefix.lastIndexOf('”');
+    const rest = clean.slice(tailStart, tailStart + 48);
+    let end = rest.search(/[。．.!?\n】〕〗〙〛》〉)\]}]/u);
+    if (end < 0) end = rest.length;
+    if (inCorner) {
+      const q = rest.indexOf('」');
+      if (q >= 0 && q < end && (rest.indexOf('「') < 0 || rest.indexOf('「') > q)) end = q;
+    }
+    if (inDoubleCorner) {
+      const q = rest.indexOf('』');
+      if (q >= 0 && q < end && (rest.indexOf('『') < 0 || rest.indexOf('『') > q)) end = q;
+    }
+    if (inCurly) {
+      const q = rest.indexOf('”');
+      if (q >= 0 && q < end && (rest.indexOf('“') < 0 || rest.indexOf('“') > q)) end = q;
+    }
+    checkClause(m.index, rest.slice(0, end));
+  }
+  for (const m of clean.matchAll(TRAILING_READING)) {
+    checkClause(m.index, m[1]);
+  }
+  for (const m of clean.matchAll(POST_BLANK_GLOSS)) {
+    checkClause(m.index, m[1]);
+  }
+  return hits;
 }
 
 /**
@@ -287,6 +398,9 @@ export function findNoteOwners(tokens, hidden = new Set(), answers = []) {
           (x.length > 1 && KANA_ONLY.test(p) && readingStandsIn(x, p))))
       ) {
         residual.push([from, to]);
+      }
+      if (whole) {
+        for (const hit of explicitReadingResiduals(seen, sounds, unread)) residual.push(hit);
       }
     }
   }

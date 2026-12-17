@@ -293,15 +293,47 @@ test('planSafeClozePrompt withholds all defensive leak patterns without mutating
     ['digit compound reading bracket', [{ s: '2026', r: '' }, { s: '年', r: 'ねん' }, { s: '大会', r: 'たいかい' }, { s: '（2026ねんたいかい）', r: '' }], ['ねん']],
     ['asymmetric long vowel ー leak', [{ s: '東京', r: 'とうきょう' }, { s: '【トーキョー】' }], ['とうきょう']],
     ['hidden unread kanji near kana note', [{ s: '難読', r: '' }, { s: '（なんどく）' }], []],
+    ['unbracketed equals reading marker (2-kana)', [{ s: '新聞', r: 'しんぶん' }, { s: '＝読みはしんぶんです。' }], ['しんぶん']],
+    ['unbracketed equals reading marker (1-kana)', [{ s: '木', r: 'き' }, { s: '＝読みはきです。' }], ['き']],
+    ['unbracketed colon reading marker (1-kana)', [{ s: '木', r: 'き' }, { s: '：読みはきです。' }], ['き']],
+    ['white lenticular bracket reading marker', [{ s: '木', r: 'き' }, { s: '〖読みはきです〗は太い。' }], ['き']],
+    ['curly quote reading marker', [{ s: '木', r: 'き' }, { s: '“読みはきです”は太い。' }], ['き']],
+    ['long quote (>16 chars) with explicit reading marker', [{ s: '木', r: 'き' }, { s: '「これは小学校で学ぶ漢字で読みはきです」だ。' }], ['き']],
+    ['contiguous kana segments after label with comma', [{ s: '新聞', r: 'しんぶん' }, { s: '（音読み：しん、ぶん）を読む。' }], ['しんぶん']],
+    ['contiguous kana segments after label with slash', [{ s: '新聞', r: 'しんぶん' }, { s: '【音読み：しん／ぶん】を読む。' }], ['しんぶん']],
+    ['unbracketed equals bare kana + copula', [{ s: '木', r: 'き' }, { s: '＝きです。' }], ['き']],
+    ['unbracketed equals reading marker + split kana', [{ s: '新聞', r: 'しんぶん' }, { s: '＝音読みはしん、ぶんです。' }], ['しんぶん']],
+    ['trailing reading verb と読む in long quote', [{ s: '新聞', r: 'しんぶん' }, { s: '「この漢字は昔からしんぶんと読むのだ」' }], ['しんぶん']],
+    ['word starting with は after 読みは (花/はな)', [{ s: '花', r: 'はな' }, { s: '：読みははなです。' }], ['はな']],
+    ['ZWSP inside reading marker word', [{ s: '木', r: 'き' }, { s: '：読\u200Bみはきです。' }], ['き']],
   ];
   for (const [label, tokens, answers] of mustWithhold) {
     const mask = tokens.map((_t, i) => (label.includes('digit') ? i === 1 : i === 0));
     const snapshot = tokens.map((t) => t.s);
     const plan = planSafeClozePrompt(tokens, mask, answers);
+    const probePlan = planSafeClozePrompt(tokens, mask, answers, { blankTarget: false });
     assert.equal(plan.withhold, true, `Expected WITHHOLD for ${label}, got ${renderCells(plan.cells)}`);
+    assert.equal(probePlan.withhold, true, `Expected reading-probe WITHHOLD for ${label}`);
     assert.equal(plan.cells, null);
     assert.deepEqual(tokens.map((t) => t.s), snapshot, `Original text must never mutate (${label})`);
     assert.equal(buildSafeLearnParts(tokens, mask, answers), null, `Learn must also withhold (${label})`);
+  }
+
+  // Ordinary prose controls: never blanket-match 1-kana readings inside unrelated prose or verb stems.
+  const mustAllow = [
+    ['ordinary verb stem 読み始めた', [{ s: '木', b: '木', r: 'き' }, { s: 'の下で本を読み始めた。' }], ['き'], '＿＿＿の下で本を読み始めた。'],
+    ['ordinary verb stem 読みきった', [{ s: '木', b: '木', r: 'き' }, { s: 'の下で手紙を読みきった。' }], ['き'], '＿＿＿の下で手紙を読みきった。'],
+    ['ordinary prose after colon', [{ s: '木', b: '木', r: 'き' }, { s: '：きれいな森だ。' }], ['き'], '＿＿＿：きれいな森だ。'],
+    ['ordinary parenthetical with kanji', [{ s: '木', b: '木', r: 'き' }, { s: 'に近づき（気がつけば）顔を上げた。' }], ['き'], '＿＿＿に近づき（気がつけば）顔を上げた。'],
+    ['long dialogue (>16 chars) without reading marker', [{ s: '木', b: '木', r: 'き' }, { s: '「きのう、森の奥で大きな声を聞いた。」と言った。' }], ['き'], '＿＿＿「きのう、森の奥で大きな声を聞いた。」と言った。'],
+    ['long quote (>16 chars) with 読み方 + きれい', [{ s: '木', b: '木', r: 'き' }, { s: 'の前で「あの人の読み方がとてもきれいだと思う」と言った。' }], ['き'], '＿＿＿の前で「あの人の読み方がとてもきれいだと思う」と言った。'],
+  ];
+  for (const [label, tokens, answers, expected] of mustAllow) {
+    const plan = planSafeClozePrompt(tokens, [true, false], answers);
+    const probePlan = planSafeClozePrompt(tokens, [true, false], answers, { blankTarget: false });
+    assert.equal(plan.withhold, false, `Unexpected WITHHOLD for ${label}`);
+    assert.equal(probePlan.withhold, false, `Unexpected reading-probe WITHHOLD for ${label}`);
+    assert.equal(renderCells(plan.cells), expected);
   }
 });
 
