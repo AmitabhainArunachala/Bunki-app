@@ -364,7 +364,13 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   border-color: var(--m-pigment);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--m-pigment) 65%, transparent);
 }
-.lw-fam-k { font: 600 20px/1 var(--lw-serif); color: var(--m-pigment); }
+.lw-fam-k { font: 600 28px/1.1 var(--lw-serif); color: currentColor; }
+.lw-fam-btn.is-active .lw-fam-k { color: color-mix(in srgb, currentColor 76%, var(--m-pigment)); }
+.lw-fam-btn > span { min-width: 0; overflow-wrap: anywhere; }
+.lw-fam-btn .lw-fam-k, .lw-fam-btn .lw-fam-rad { flex: none; }
+.lw-fam-label .lw-ja, .lw-parts .lw-pk, .lw-drawer .lw-ja { font-size: max(18px, 1em); }
+.lw-dialog:lang(ja) .lw-part { font-size: max(18px, 1em); }
+.lw-fam-btn > span:empty, .lw-drawer-grid:empty, .lw-uni-m:empty { display: none; }
 .lw-fam-rad { font: 600 18px/1 var(--lw-serif); }
 
 .lw-craft-grid {
@@ -462,7 +468,7 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 .lw-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 5px; }
 .lw-drawer-close { border: 0; background: transparent; color: inherit; font-size: 20px; min-width: 40px; min-height: 40px; cursor: pointer; }
 .lw-drawer-story { margin: 0 0 9px; font-size: 15px; line-height: 1.48; opacity: 0.88; }
-.lw-drawer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.lw-drawer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr)); gap: 7px; }
 .lw-uni-btn {
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   min-width: 0; max-width: 100%;
@@ -471,9 +477,10 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   color: inherit; cursor: pointer; text-align: center;
   transition: border-color 150ms ease, transform 140ms ease;
 }
+.lw-uni-btn .lw-uni-m { font-size: 15px; opacity: 1; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .lw-uni-btn:hover { border-color: var(--lw-pigment-soft); transform: translateY(-1px); }
 .lw-dialog[data-theme="day"] .lw-uni-btn { background: rgba(23, 39, 54, 0.05); }
-.lw-uni-k { font: 600 22px/1.1 var(--lw-serif); color: var(--lw-pigment-soft); }
+.lw-uni-k { font: 600 28px/1.1 var(--lw-serif); color: var(--lw-pigment-soft); }
 .lw-dialog[data-theme="day"] .lw-uni-k { color: var(--lw-pigment); }
 .lw-uni-m { font-size: 11px; opacity: 0.85; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

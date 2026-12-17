@@ -99,6 +99,41 @@ function renderIndexCheck(el, entry, exercise, tx, current) {
   }
 }
 
+function dictionaryPanel(entry, host, tx) {
+  const char = entry.primaryKanji;
+  const base = host.getKanji?.(char);
+  const indexed = Number.isInteger(base?.rad) && base.rad > 0 && base.radChar;
+  if (!indexed) return null;
+  const part = entry.kanjiSpec.radical;
+  const curated = entry.hasBlender3D;
+  const candidates = curated
+    ? (host.findRadicalSiblings?.(indexed, char, 4) || []).map(item => item.char)
+    : host.findIndexContrasts?.(char) || [];
+  const seen = new Set([char]);
+  const items = [];
+  for (const glyph of candidates) {
+    if (!glyph || seen.has(glyph)) continue;
+    const rec = host.getKanji?.(glyph);
+    if (!Number.isInteger(rec?.rad) || rec.rad < 1 || !rec.radChar) continue;
+    if (curated ? (rec.rad !== base.rad || rec.radChar !== indexed)
+      : (rec.rad === base.rad || rec.radChar === indexed)) continue;
+    seen.add(glyph);
+    const gloss = String((Array.isArray(rec.m) ? rec.m[0] : rec.m) || '').split(';')[0].trim();
+    items.push({ char: glyph, caption: curated ? tx('', gloss) : tx(`部首　${rec.radChar}`, `Under ${rec.radChar}`) });
+  }
+  const name = base.radBase ? `（${base.radBase}）` : '';
+  const title = tx(`部首　${indexed}${name}`, `Indexed under ${indexed}${name}`);
+  const story = curated && indexed !== part
+    ? tx(`「${char}」は「${indexed}」で引きます。形を分けると「${part}」も見えます。`,
+      `Find ${char} under ${indexed}. The carving shows the shape ${part}.`)
+    : !curated && items.length
+      ? tx('こちらは別の部首で引く字です。', 'These characters sit under other radicals.')
+      : items.length
+        ? tx(`「${char}」と同じ部首の字です。`, `These share the dictionary radical of ${char}.`)
+        : tx(`辞書で「${char}」を探すときの手がかりです。`, `Use this radical to find ${char} in a kanji dictionary.`);
+  return { title, story, items };
+}
+
 let activeModal = null;
 
 export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
@@ -228,7 +263,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
                 <button type="button" class="lw-pill" data-act="voice-kanji" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
               </div>
               <div class="lw-parts" data-el="parts-row">
-                <button type="button" class="lw-part is-rad" data-act="toggle-drawer">
+                <button type="button" class="lw-part is-rad" aria-expanded="false" data-act="toggle-drawer">
                   <span class="lw-pk" data-el="rad-k" lang="ja"></span>
                   <span data-el="rad-lbl"></span>
                 </button>
@@ -239,7 +274,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               <div class="lw-drawer lw-hidden" data-el="drawer">
                 <div class="lw-drawer-head">
                   <strong data-el="drawer-title"></strong>
-                  <button type="button" class="lw-drawer-close" data-act="close-drawer" aria-label="Close">×</button>
+                  <button type="button" class="lw-drawer-close" data-act="close-drawer" aria-label="${tx('閉じる', 'Close')}">×</button>
                 </div>
                 <p class="lw-drawer-story" data-el="drawer-story"></p>
                 <div class="lw-drawer-grid" data-el="drawer-grid"></div>
@@ -541,13 +576,17 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     $('.lw-body').scrollTop = 0;
   }
 
-  function switchEntry(newText, keepView = null, { pushHistory = true } = {}) {
+  function switchEntry(newText, keepView = null, { pushHistory = true, anchor = null } = {}) {
     clearVoiceStatus();
     audio.stopVoice();
     const next = resolveLivingEntry(newText, host);
     if (!next) return;
     if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
-      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step });
+      const place = anchor && view === 'craft' ? {
+        char: anchor.dataset.kin, grid: anchor.classList.contains('lw-uni-btn'),
+        open: !el('drawer').classList.contains('lw-hidden'), scroll: $('.lw-body').scrollTop,
+      } : null;
+      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place });
     }
     cur = next;
     s3Solved = false; // an answer belongs to the entry it was given for
@@ -557,6 +596,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     syncPigment();
     step = 1;
     setView(keepView || (cur.hasScene ? 'scene' : 'craft'));
+    if (anchor) el('back-btn').focus({ preventScroll: true });
   }
 
   function popHistory() {
@@ -572,6 +612,27 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     syncPigment();
     step = prev.step || 1;
     setView(prev.view || (cur.hasScene ? 'scene' : 'craft'));
+    if (view === 'craft' && prev.place) {
+      const { grid, char, open, scroll } = prev.place;
+      if (open) setDrawer(true, false);
+      const parent = el(grid ? 'drawer-grid' : 'fam-rail');
+      const target = [...parent.querySelectorAll('[data-kin]')].find(btn => btn.dataset.kin === char);
+      $('.lw-body').scrollTop = scroll;
+      (target || el('back-btn')).focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function setDrawer(open, reveal = true) {
+    const trigger = $('[data-act="toggle-drawer"]');
+    const show = !!open && !trigger.disabled;
+    el('drawer').classList.toggle('lw-hidden', !show);
+    trigger.setAttribute('aria-expanded', String(show));
+    if (!reveal) return;
+    if (show) {
+      el('drawer').scrollIntoView({ block: 'nearest' });
+      $('[data-act="close-drawer"]').focus({ preventScroll: true });
+    } else trigger.focus();
   }
 
   function renderScene() {
@@ -719,61 +780,79 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const r = cur.radical;
     craftSurface();
 
-    el('fam-label').innerHTML = cur.hasBlender3D
-      ? (cur.familyChars.length > 1 ? 'Same sound family:' : wrapJaHtml(`${k.familyLabel}:`))
-      : wrapJaHtml(`Also uses ${r.char} (${r.name}):`);
+    const panel = dictionaryPanel(cur, host, tx);
+    const carved = cur.hasBlender3D;
+    const label = carved
+      ? tx(`音を表す部分　${k.spine}`, `Sound family · ${k.spine}`)
+      : tx(`部首　${r.char}`, `Under ${r.char}`);
+    el('fam-label').innerHTML = wrapJaHtml(label);
     const rail = el('fam-rail');
-    rail.innerHTML = '';
+    rail.parentElement.classList.toggle('lw-hidden', !carved && cur.familyChars.length < 2);
+    rail.replaceChildren();
     for (const ch of cur.familyChars) {
-      const fMon = FLAGSHIP_KANJI[ch];
+      const fMon = carved && FLAGSHIP_KANJI[ch];
       const fRad = fMon ? radicalMeta(fMon.radical) : r;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `lw-fam-btn${ch === k.char ? ' is-active' : ''}`;
+      btn.dataset.kin = ch;
+      const selected = ch === k.char;
+      btn.className = `lw-fam-btn${selected ? ' is-active' : ''}`;
+      if (selected) btn.setAttribute('aria-current', 'true');
       btn.style.setProperty('--m-pigment', fRad.color);
+      const meaning = host.getKanji?.(ch)?.m;
+      const gloss = String((Array.isArray(meaning) ? meaning[0] : meaning) || '').split(/[;,]/)[0].trim();
       const subHtml = fMon
-        ? `<span class="lw-fam-rad" lang="ja">${fRad.char}</span><span>${fRad.name}</span>`
-        : `<span>${host.getKanji?.(ch)?.m?.split(/[;,]/)[0] || r.name}</span>`;
-      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${ch}</span>${subHtml}`;
+        ? `<span class="lw-fam-rad" lang="ja">${escapeHtml(fRad.char)}</span><span>${escapeHtml(tx('', fRad.name))}</span>`
+        : tx('', gloss ? `<span>${escapeHtml(gloss)}</span>` : '');
+      btn.innerHTML = `<span class="lw-fam-k" lang="ja">${escapeHtml(ch)}</span>${subHtml}`;
       btn.addEventListener('click', () => {
+        if (selected) {
+          el('vessel').scrollIntoView({ block: 'nearest' });
+          return;
+        }
         audio.playWoodblock(580, 0.06);
-        switchEntry(ch, 'craft', { pushHistory: true });
+        switchEntry(ch, 'craft', { anchor: btn });
       });
       rail.append(btn);
     }
 
     el('card-char').textContent = k.char;
-    el('card-mean').textContent = k.meaning;
+    el('card-mean').textContent = tx('', k.meaning);
     const partsRead = [];
-    if (k.onyomi && k.onyomi !== '—') partsRead.push(`Compound reading: <strong class="lw-ja" lang="ja">${escapeHtml(k.onyomi)}</strong>${k.romajiOn ? ` (${escapeHtml(k.romajiOn)})` : ''}`);
-    if (k.kunyomi && k.kunyomi !== '—') partsRead.push(`Native word: <strong class="lw-ja" lang="ja">${escapeHtml(k.kunyomi)}</strong>`);
-    el('card-reads').innerHTML = partsRead.join(' · ') || '—';
+    if (k.onyomi && k.onyomi !== '—') partsRead.push(`${tx('音読み', 'On')} <strong class="lw-ja" lang="ja">${escapeHtml(k.onyomi)}</strong>`);
+    if (k.kunyomi && k.kunyomi !== '—') partsRead.push(`${tx('訓読み', 'Kun')} <strong class="lw-ja" lang="ja">${escapeHtml(k.kunyomi)}</strong>`);
+    el('card-reads').innerHTML = partsRead.join(' · ');
 
+    const trigger = $('[data-act="toggle-drawer"]');
+    trigger.classList.toggle('lw-hidden', !panel && !carved);
+    trigger.disabled = !panel;
+    trigger.setAttribute('aria-expanded', String(!el('drawer').classList.contains('lw-hidden') && !!panel));
     el('rad-k').textContent = r.char;
-    el('rad-lbl').textContent = `${r.name} (meaning · tap for more)`;
-    const hasSpine = Boolean(k.spine);
+    el('rad-lbl').textContent = carved
+      ? tx(panel ? '形と部首' : '形', panel ? `${r.name} · Dictionary` : r.name)
+      : panel?.items.length ? tx('部首を比べる', 'Compare radicals') : tx('部首', 'Dictionary radical');
+    const hasSpine = carved && Boolean(k.spine);
     el('spine-plus').classList.toggle('lw-hidden', !hasSpine);
     el('spine-chip').classList.toggle('lw-hidden', !hasSpine);
     if (hasSpine) {
       el('spine-k').textContent = k.spine;
-      el('spine-lbl').textContent = k.spineHint || 'companion shape';
+      el('spine-lbl').textContent = tx('音を表す部分', k.spineHint || 'Sound component');
     }
-    el('card-story').innerHTML = wrapJaHtml(k.story);
-
-    // Beginner-sorted siblings sharing this radical across Bunki's 2,136 kanji!
-    el('drawer-title').innerHTML = wrapJaHtml(`Common kanji built with ${r.char} (${r.name})`);
-    el('drawer-story').textContent = r.story;
+    const story = carved ? tx(`「${k.char}」の音読みは「${k.onyomi}」。`, k.story) : k.story;
+    el('card-story').innerHTML = wrapJaHtml(story);
+    el('drawer-title').innerHTML = wrapJaHtml(panel?.title || '');
+    el('drawer-story').innerHTML = wrapJaHtml(panel?.story || '');
     const grid = el('drawer-grid');
-    grid.innerHTML = '';
-    const uniList = host.findRadicalSiblings?.(r.char, k.char, 4) || [];
-    for (const item of uniList) {
+    grid.replaceChildren();
+    for (const item of panel?.items || []) {
       const ub = document.createElement('button');
       ub.type = 'button';
       ub.className = 'lw-uni-btn';
-      ub.innerHTML = `<span class="lw-uni-k" lang="ja">${item.char}</span><span class="lw-uni-m">${item.meaning}</span>`;
+      ub.dataset.kin = item.char;
+      ub.innerHTML = `<span class="lw-uni-k" lang="ja">${escapeHtml(item.char)}</span><span class="lw-uni-m">${wrapJaHtml(item.caption)}</span>`;
       ub.addEventListener('click', () => {
         audio.playWoodblock(640, 0.06);
-        switchEntry(item.char, 'craft', { pushHistory: true });
+        switchEntry(item.char, 'craft', { anchor: ub });
       });
       grid.append(ub);
     }
@@ -1170,9 +1249,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('btn-hold').textContent = anim.pullLocked ? tx('戻す', 'Snap Together') : tx('分ける', 'Pull Apart');
       audio.playWoodblock(anim.pullLocked ? 620 : 440, 0.07);
     } else if (act === 'toggle-drawer') {
-      el('drawer').classList.toggle('lw-hidden');
+      setDrawer(el('drawer').classList.contains('lw-hidden'));
     } else if (act === 'close-drawer') {
-      el('drawer').classList.add('lw-hidden');
+      setDrawer(false);
     } else if (act === 's1-hint') {
       el('s1-fb').innerHTML = wrapJaHtml(cur.hasBlender3D
         ? tx(`「${cur.radical.char}」に注目しましょう。`, cur.radical.hint || `Look for ${cur.radical.char}.`)
