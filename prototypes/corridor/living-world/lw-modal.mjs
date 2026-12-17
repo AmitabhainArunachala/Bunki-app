@@ -227,6 +227,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       </nav>
 
       <div class="lw-tools">
+        ${host.openHome ? `<button type="button" class="lw-tool lw-home" data-act="home" aria-label="${tx('空へ戻る', 'Home · return to the sky')}">${tx('空へ', 'Home')}</button>` : ''}
         <button type="button" class="lw-tool" data-act="voice" aria-label="${tx('音声を聞く', 'Listen')}" title="${tx('音声を聞く', 'Listen')}">${SPK_SVG}<span class="lw-listen-lbl">${tx('聞く', 'Listen')}</span></button>
         <button type="button" class="lw-tool is-icon" data-act="close" aria-label="${tx('閉じて戻る', 'Close and return to Bunki')}">×</button>
       </div>
@@ -1384,7 +1385,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const act = actEl.dataset.act;
 
     if (act === 'close') close();
-    else if (act === 'back') popHistory();
+    else if (act === 'home') {
+      if (alive && dialog.open && dialog.isConnected && activeModal?.dialog === dialog)
+        host.openHome?.({ keyboard: e.detail === 0, dismiss: () => close(true, 'discard') });
+    } else if (act === 'back') popHistory();
     else if (act === 'voice' || act === 'voice-kanji') {
       shownCues.add(s3Key());
       if (view === 'master' && step === 3 && !s3Solved) noteReadingHelp('audio-reading');
@@ -1488,7 +1492,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     submitPlain(el('s3-input').value);
   });
 
-  function teardown() {
+  function teardown(disposition) {
     if (raf) cancelAnimationFrame(raf);
     window.removeEventListener('resize', resizeAll);
     bgGL.destroy(); craftGL.destroy();
@@ -1498,10 +1502,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (dialog.open && typeof dialog.close === 'function') dialog.close();
     dialog.remove();
     activeModal = null;
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    if (disposition !== 'discard' && opener?.isConnected) opener.focus({ preventScroll: true });
   }
 
-  function close(immediate = false) {
+  function close(immediate = false, disposition = 'return') {
     if (!alive) return;
     alive = false;
     clearVoiceStatus();
@@ -1509,9 +1513,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     stopVignette();
     if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
     if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);
-    if (immediate) { teardown(); return; }
+    if (immediate) { teardown(disposition); return; }
     dialog.classList.add('is-closing');
-    setTimeout(teardown, 180);
+    setTimeout(() => teardown(disposition), 180);
   }
 
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });

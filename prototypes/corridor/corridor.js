@@ -5221,6 +5221,53 @@ function focusScaleControl(selector, visit = S.scaleVisit) {
   };
   if (!focus()) requestAnimationFrame(focus);
 }
+// Home and Back are deliberately different. Back walks one scale. Home
+// exits a browsing visit in one action, without taking a learner out of
+// a sitting or claiming a grade. A detached, late event owns no route.
+export function skyHomeForVisit() {
+  const browsing = route => ['drift', 'shelf', 'archive', 'reader', 'search', 'kanjidex',
+    'grammar', 'yoji', 'thesaurus', 'browse', 'levels', 'lists', 'list',
+    'publisher', 'tray', 'dojo', 'me', 'saved'].includes(route);
+  const view = S.view, top = S.stack.at(-1), epoch = recordEpoch, departures = S.navigationDepartures;
+  const back = S.navigationReturns;
+  function origin() {
+    let route = view, n = back.length;
+    while (n > 0 && back[n - 1].destination === route) {
+      route = back[--n].view;
+      if (!browsing(route)) return -1;
+    }
+    return n;
+  }
+  if (!browsing(view) || origin() < 0 || learningSourceVisit || S.review || S.focus) return null;
+  return ({ keyboard = false, dismiss } = {}) => {
+    if (recordEpoch !== epoch || S.view !== view || top !== S.stack.at(-1) || S.navigationReturns !== back ||
+        departures !== S.navigationDepartures || learningSourceVisit || S.review || S.focus || !scaleNavigationAllowed()) return false;
+    const first = origin();
+    if (first < 0) return false;
+    if (view === 'reader') {
+      if (!top && (!scaleSource(S.scaleVisit) || S.scaleVisit.readOn)) refreshScaleOrigin();
+      clearTimeout(readerPosTimer);
+      void saveReaderPosition(S.passageId, Math.round(window.scrollY));
+    }
+    keepScroll();
+    readerTicketDeparture('drift');
+    retireScaleTransients();
+    dismiss?.();
+    back.splice(first);
+    S.navigationDepartures = (S.navigationDepartures || 0) + 1;
+    replaceScalePages([], { paint: false });
+    S.dialogInvoker = null;
+    S.tabRoot = null;
+    S.view = 'drift';
+    if (S.scaleVisit?.skyPlace) window.__DRIFT__?.restorePlace?.(S.scaleVisit.skyPlace);
+    else if (S.driftDepth > 0) window.bunkiDriftSurface?.();
+    withoutRoomTransition(render);
+    window.scrollTo(0, 0);
+    syncWalkSentinel();
+    if (keyboard) focusScaleControl('#ginga-symbol, #ginga-search, #home-review, #tab-today, #bunki-sky-switch button');
+    return true;
+  };
+}
 function scaleOut() {
   const target = scaleOutTarget();
   if (!target || !scaleNavigationAllowed()) return false;
@@ -36707,8 +36754,9 @@ function acceptsLivingReview(evidence, binding, latest) {
   return sameWordIdentity(identity, wordCardIdentity(latest, line.id));
 }
 
-function livingWorldHost() {
+function livingWorldHost(openHome = null) {
   return {
+    openHome,
     readingLines(entry) { return livingReadingLines(entry); },
     tx: (ja, en) => tx(ja, en),
     getKanji(ch) {
@@ -36914,7 +36962,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (!word || word.term !== door.dataset.livingWorld) return;
     void import('./living-world/lw-modal.mjs').then((lw) => {
       if (!door.isConnected || word.epoch !== recordEpoch || livingWordDoors.get(door) !== word) return;
-      return lw.openLivingWorld({ text: word.term, word: word.kind === 'kanji' ? null : word, opener: door, host: livingWorldHost() });
+      return lw.openLivingWorld({ text: word.term, word: word.kind === 'kanji' ? null : word, opener: door, host: livingWorldHost(skyHomeForVisit()) });
     }).catch((err) => console.warn('living-world unavailable', err));
   });
   // Allow pinch-through dive events from the Sky into the Living World
@@ -36927,7 +36975,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (!ch) return;
     void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
       text: ch,
-      host: livingWorldHost(),
+      host: livingWorldHost(skyHomeForVisit()),
     })).catch((err) => console.warn('living-world dive unavailable', err));
   });
 }
@@ -37016,7 +37064,7 @@ function posterHost() {
     },
     openLivingWorld(targetText, onClose) {
       void import('./living-world/lw-modal.mjs').then(async (lw) => {
-        await lw.openLivingWorld({ text: targetText, host: livingWorldHost() });
+        await lw.openLivingWorld({ text: targetText, host: livingWorldHost(skyHomeForVisit()) });
         if (typeof onClose === 'function') {
           const obs = new MutationObserver(() => {
             if (!document.documentElement.hasAttribute('data-lens-open')) {

@@ -1924,11 +1924,10 @@ body .sheet .entry-facts { display: flex; flex-wrap: wrap; align-items: center; 
 html[data-live-depth='1'] body #sheet.sheet .hero .entry-facts { row-gap: 12px; }
 /* a fact that goes somewhere reads as linked text (a dotted rule under it); its 32px line keeps a 44px target */
 body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact) {
-  position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; border-radius: 0;
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%; padding: 0; border: 0; border-radius: 0;
   background: none; box-shadow: none; color: var(--text); font: inherit; letter-spacing: 0; white-space: nowrap; cursor: pointer;
   text-decoration: underline dotted 1px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.32em;
 }
-body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact)::before { content: ''; position: absolute; inset: -6px -3px; }
 body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact):hover { background: none; color: var(--ai); text-decoration-color: currentColor; }
 /* with the radical row folded into the facts line, the readings' rule is the one rule above the next section */
 body .sheet .kv + .eyebrow { margin-top: 0; border-top: 0; }
@@ -5580,7 +5579,25 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
    (and the gap after it, set by corridor.js threadRest as --thread-reserve), and the rail rests only where a bead begins
    there, whether the app reveals the current bead or a finger moves it */
 .scale-thread { --thread-reserve: 46px; scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--thread-reserve); }
-.scale-thread > :not([data-scale-out]) { scroll-snap-align: start; }
+.scale-thread > :not([data-scale-out], [data-scale-home]) { scroll-snap-align: start; }
+/* 宙 is one scale out. The second control goes directly home. Sticky offsets
+   share the same scrollport origin including the strip's moving start gutter. */
+.scale-thread > [data-scale-home] {
+  position: sticky;
+  left: 46px;
+  z-index: 1;
+  width: 44px;
+  max-width: 44px;
+  padding-inline: 1px;
+  font: 600 13px/20px var(--font-ui);
+  letter-spacing: normal;
+  background: var(--color-bar, var(--ed-paper));
+  box-shadow: -2px 0 var(--color-bar, var(--ed-paper));
+}
+.scale-thread > [data-scale-home]:lang(ja) { font-size: 18px; }
+.scale-thread:has(> [data-scale-home]) > :is(.scale-current, .scale-bead, .scale-in) {
+  max-width: min(100px, calc(100% - 94px));
+}
 /* the page's rail: its own start padding, then 宙 and the gap after it; 宙's paper also covers that padding, so a bead
    resting under 宙 never shows a sliver to its left */
 #sheet > .scale-thread { --thread-reserve: calc(max(12px, calc(var(--page-gutter, 20px) - 8px)) + 46px); }

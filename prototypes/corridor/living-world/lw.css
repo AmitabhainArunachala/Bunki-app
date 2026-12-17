@@ -768,6 +768,24 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   .lw-dialog .lw-back { max-width: 62px; }
 }
 
+/* The lesson's steps stay together when its four independent exits and tools
+   can no longer share a line. The body is the only scrolling region. */
+.lw-dialog .lw-home { font-size: 14px; font-weight: 600; padding-inline: 9px; }
+.lw-dialog[lang="ja"] .lw-home { font-size: 18px; }
+@media (max-width: 476px), (max-width: 34em) {
+  .lw-dialog .lw-bar:has(.lw-home) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+  .lw-dialog .lw-bar:has(.lw-home) .lw-tabs {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: center;
+  }
+  .lw-dialog .lw-bar:has(.lw-home) .lw-tools { grid-area: 1 / 2; }
+  .lw-dialog .lw-bar:has(.lw-home) .lw-back { justify-self: start; max-width: 100%; }
+}
+
 /* A single lit impression. A rim of the relit relief remains visible around
    the high-contrast, selectable cores of its original pen paths. */
 .lw-print {

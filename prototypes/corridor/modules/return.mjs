@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx } from '../corridor.js';
+import { D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, skyHomeForVisit, stopSentenceListening, tx } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -236,6 +236,20 @@ function scaleThread() {
       });
     }
     thread.append(button);
+    if (bead.out && scale !== 'sky' && scale !== 'shelf') {
+      const home = skyHomeForVisit();
+      if (!home) continue;
+      const door = el('button', 'scale-home', tx('空へ', 'Home'));
+      door.dataset.scaleHome = '';
+      door.type = 'button';
+      door.lang = tx('ja', 'en');
+      door.setAttribute('aria-label', tx('空へ戻る', 'Home · return to the sky'));
+      door.addEventListener('click', event => {
+        event.stopPropagation();
+        if (door.isConnected && !door.closest('[inert], [hidden], [aria-hidden="true"]')) home({ keyboard: event.detail === 0 });
+      });
+      thread.append(door);
+    }
   }
   const inside = scaleInTarget();
   if (inside) {
@@ -258,14 +272,14 @@ function threadRest(thread, target = thread.scrollLeft) {
   if (!outside || !thread.isConnected) return target;
   const port = thread.getBoundingClientRect().left + thread.clientLeft;
   const gap = parseFloat(getComputedStyle(thread).columnGap) || 0;
-  // 宙 sticks at the scroller's start, so its right edge is the same at rest and while the rail is scrolled
-  const reserve = Math.round(outside.getBoundingClientRect().right - port + gap);
+  const home = thread.querySelector(':scope > [data-scale-home]');
+  const reserve = Math.round((home || outside).getBoundingClientRect().right - port + gap);
   if (thread.style.getPropertyValue('--thread-reserve') !== `${reserve}px`) thread.style.setProperty('--thread-reserve', `${reserve}px`);
   // the rail's own end padding, read once before any room is added to it
   thread.dataset.threadPad ??= String(parseFloat(getComputedStyle(thread).paddingInlineEnd) || 0);
   const pad = Number(thread.dataset.threadPad), added = Math.max(0, (parseFloat(getComputedStyle(thread).paddingInlineEnd) || 0) - pad);
   if (thread.scrollWidth <= thread.clientWidth + 1) return 0;
-  const beads = [...thread.children].filter((node) => node !== outside && node.getClientRects().length);
+  const beads = [...thread.children].filter((node) => node !== outside && node !== home && node.getClientRects().length);
   const rests = beads.map((node) => node.getBoundingClientRect().left - port + thread.scrollLeft - reserve).filter((x) => x >= -0.5);
   const end = thread.scrollWidth - thread.clientWidth - added;
   const furthest = rests.filter((x) => x >= end - 0.5).sort((a, b) => a - b)[0];
@@ -308,9 +322,13 @@ function revealMountedScaleCurrent(thread) {
     let right = Math.min(document.documentElement.clientWidth, rect.left + thread.clientLeft + thread.clientWidth);
     // Reserve the sticky control's actual occupied edge, without assuming a
     // positive scrollLeft or a particular inline direction.
-    const out = outside?.getBoundingClientRect();
+    const inner = thread.querySelector(':scope > [data-scale-home]') || outside;
+    const out = inner?.getBoundingClientRect();
     if (out?.width && out.right > left && out.left < right) {
-      if (out.left + out.width / 2 <= (left + right) / 2) left = Math.max(left, out.right);
+      // The centre of the second button can be beyond half of a 320px
+      // phone's available space. The first button tells us which side.
+      const first = outside?.getBoundingClientRect() || out;
+      if (first.left + first.width / 2 <= (left + right) / 2) left = Math.max(left, out.right);
       else right = Math.min(right, out.left);
     }
     if (bead.width > right - left) return;

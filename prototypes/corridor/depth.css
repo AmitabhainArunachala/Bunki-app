@@ -1874,6 +1874,19 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     border-radius: 50%;
     background: var(--red);
   }
+  /* Wide vertical bookmarks have no horizontal scroller. */
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > :is([data-scale-home], [data-scale-out]),
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > :is([data-scale-home], [data-scale-out]) {
+    position: relative;
+    left: auto;
+    background: transparent;
+    box-shadow: none;
+    min-height: 44px;
+    min-width: 44px;
+    margin-inline: 0;
+    margin-block: 0 0;
+    text-align: center;
+  }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > * {
     writing-mode: vertical-rl;
     text-orientation: mixed;
