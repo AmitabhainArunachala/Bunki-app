@@ -291,9 +291,12 @@ function driveWhy(mutate=()=>{},language='en') {
     }
   }
   const bindings={document,assessmentReadingContrast:contrast,lifecycle:3,alive:v=>v===3&&box.active,
-    selection:()=>box.selection||state.selected,host:{pending:()=>box.pending},whyOpenItemId:state.item.id,
+    selection:()=>box.selection||state.selected,host:{pending:()=>box.pending,
+      readingRelease:release=>!box.stale&&release.edition===engine.assessmentReadingEdition,
+      readingSource:(p,term,reading)=>!box.retired&&proof.witnesses.some(w=>p&&w.article===p[0]&&w.token===p[1]&&w.term===term&&w.reading===reading&&w.sentence===p[7])},whyOpenItemId:state.item.id,
     closeWhy:()=>{box.closed=true;},tx:(ja,en)=>language==='ja'?ja:en,appendText:(n,text)=>n.append(document.createTextNode(text))};
   const compiled = Function(...Object.keys(bindings),
+    block('// BEGIN reading-facts/view','// END reading-facts/view')+'\n'+
     block('const node = (tag,','const digest = async')+
     block('  function appendReadingContrast(', '  function renderWhy(main,')+'\n return renderWhySheet;')(...Object.values(bindings));
   const main=new Element('main');
@@ -337,6 +340,8 @@ test('A paused, superseded, interrupted or departed attempt cannot open or revea
     ({box})=>{box.active=false;},({box})=>{box.pending=true;},
     ({state,box})=>{box.selection=structuredClone(state.selected);box.selection.attempt.revisionId='other';},
     ({state,box})=>{box.selection=structuredClone(state.selected);box.selection.attempt.clock.interrupted=true;},
+    ({box})=>{box.stale=true;},
+    ({box})=>{box.retired=true;},
     ({state,box})=>{box.selection=structuredClone(state.selected);box.selection.attempt.cursor.itemId='elsewhere';}
   ]){
     for(const opened of [false,true]){

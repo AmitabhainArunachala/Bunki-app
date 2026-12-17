@@ -285,28 +285,34 @@ export function assessmentOutcomesV2(selected) {
       ...(assistance ? { assistance } : {}) };
   });
 }
-// Ambiguous distractors in the retained authored written set. Both readings
-// are unrestricted on the same spelling and sense in the bundled JMdict.
-// Fingerprint the form, item AND chosen option. Never expand grading, mutate
-// an attempt or draw a new conclusion from an unrelated/private revision.
-const listedReadings = [
-  // dict-v2/0e.json, 1524700
-  ['kairo-original-jlpt-n5-written-03', '84ddfc0a425245a42dc983f9268848efe3e6d8b818e8ea4055f7e2d9bce719b8',
-    'q03', '9b6da97a9d5ebaf31de6b21390baea09b1b0ea096d0d46d757cf31e446180536', 'choice-1', '毎朝', 'まいちょう', 'まいあさ'],
-  // dict-v2/04.json, 1580490
-  ['kairo-original-jlpt-n3-written-05', 'ae50bf3d41d790fdf738e93b5922e8726e08cc3a50331744ddcccf565dfdb517',
-    'q01', '41364e8fc7ceddc83993154228ff98a7405ae6558742cd6a2aed4df0970a289c', 'choice-1', '乗客', 'じょうかく', 'じょうきゃく'],
-];
-export function assessmentListedReading(form, item, response, witness) {
-  if (!form || !item || response?.kind !== 'selected') return false;
-  for (const [name, digest, no, id, option, term, reading, key] of listedReadings) {
-    if (form.id === name + ':written-review' && form.sha256 === digest && form.revisionId === 'assessment-form:' + digest &&
-        item.id === name + ':' + no && item.sha256 === id && item.revisionId === 'assessment-item:' + id &&
-        response.optionId === option) return witness === undefined ||
-          (witness?.term === term && witness.reading === reading && witness.key === key);
-  }
-  return false;
+// BEGIN reading-facts/controller
+// Generated reading facts. One catalogue, dictionary and article edition.
+export const assessmentReadingEdition = "805c2f59e12a6b95d6be40272e187c3f5c82c8a29e0d75cfef128dd19d29fb65";
+const bundledListedReadings = [["kairo-original-jlpt-n3-written-05:written-review","ae50bf3d41d790fdf738e93b5922e8726e08cc3a50331744ddcccf565dfdb517","kairo-original-jlpt-n3-written-05:q01","41364e8fc7ceddc83993154228ff98a7405ae6558742cd6a2aed4df0970a289c","choice-1","乗客"],["kairo-original-jlpt-n5-written-03:written-review","84ddfc0a425245a42dc983f9268848efe3e6d8b818e8ea4055f7e2d9bce719b8","kairo-original-jlpt-n5-written-03:q03","9b6da97a9d5ebaf31de6b21390baea09b1b0ea096d0d46d757cf31e446180536","choice-1","毎朝"]];
+
+export function assessmentListedReading(form,item,response,witness) {
+  if (!form || !item || form.privatePack !== undefined || response?.kind !== 'selected') return false;
+  const found = bundledListedReadings.find(([fid,fs,iid,is,option]) =>
+    form.id === fid && form.sha256 === fs && form.revisionId === 'assessment-form:' + fs &&
+    item.id === iid && item.sha256 === is && item.revisionId === 'assessment-item:' + is &&
+    response.optionId === option);
+  if (!found) return false;
+  // Terminal learning summaries have sealed references only. The caller
+  // can suppress a misleading weakness, never recover a key or change a grade.
+  if (witness === undefined && !form.items && !item.response)
+    return form.kind === 'form' && (!item.kind || item.kind === 'item');
+  const admitted = record => record?.provenance?.kind === 'original-ai' &&
+    record.rights?.display?.status === 'allowed' && record.rights?.adapt?.status === 'allowed';
+  if (!admitted(form) || !admitted(item) || !form.items?.includes(item) ||
+      item.task !== 'kanji-reading' || item.skill !== 'vocabulary' ||
+      item.response?.kind !== 'selected' || item.subjects?.length !== 1 ||
+      item.subjects[0] !== 'word:' + found[5] || !Array.isArray(item.response.options)) return false;
+  const chosen = item.response.options.find(o => o.id === response.optionId);
+  const key = item.response.options.find(o => o.id === item.response.answerOptionId);
+  return !!chosen && !!key && chosen !== key && (witness === undefined ||
+    (witness?.term === found[5] && witness.reading === chosen.text && witness.key === key.text));
 }
+// END reading-facts/controller
 
 /** The why-sheet for one item. Null until that item's assistance is durably
  * recorded (or the attempt is terminal), so no key is handed to the view first. */

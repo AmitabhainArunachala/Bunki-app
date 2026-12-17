@@ -21187,6 +21187,29 @@ function createAssessmentRoom() {
     // null until the item's assistance is durable; the view never reads a key before
     explanation: (attemptId, itemId) => assessmentV2Module.selectAssessmentExplanationV2(S.assessmentLibraryV2, attemptId, itemId),
     listedReading: (form, item, response, witness) => assessmentV2Module.assessmentListedReading(form, item, response, witness),
+// BEGIN reading-facts/host
+    // Host and both reading projections must agree on the same edition.
+    readingRelease: release => !!release && release.edition === "805c2f59e12a6b95d6be40272e187c3f5c82c8a29e0d75cfef128dd19d29fb65" && release.edition === assessmentV2Module.assessmentReadingEdition &&
+      (!assessmentCatalog || assessmentCatalog.revision === release.catalog) &&
+      release.dictionary.every(([k,sha]) => D.manifest?.poolFileDigests?.share_alike?.[k]?.sha256 === sha),
+    readingSource: (passage,term,reading) => {
+      if (!passage || !Array.isArray(D.passages)) return false;
+      const [id,token,start,end,from,to,title,sentence] = passage;
+      const rows = D.passages.filter(p => p.id === id);
+      if (rows.length !== 1) return false;
+      const p = rows[0];
+      if (p.file !== id + '.json' || p.title !== title || p.pool !== 'original' ||
+          p.licence !== 'Bunki original' || p.truncated !== false ||
+          p.libraryCandidate || p.private || p.imported || p.personal || p.personalHost ||
+          p.userGenerated || p.hidden || p.published === false ||
+          ![undefined,'approved'].includes(p.review) || D.libraryDiscoverable?.(p) !== true) return false;
+      if (typeof p.text === 'string' && p.text.slice(from,to) !== sentence) return false;
+      if (!p.tokens) return true; // self-contained, sealed excerpt from this release
+      const t = p.tokens[token];
+      return Array.isArray(p.tokens) && t?.s === term && t.b === term && t.r === reading && t.c === true &&
+        p.tokens.slice(start,end).map(v => v.s).join('') === sentence;
+    },
+// END reading-facts/host
     independence: selected => assessmentV2Module.assessmentIndependenceV2(selected),
     removableAdditions: followup => {
       const current = S.taken.filter(row => row.assessmentRef?.followupId === followup.id);
