@@ -62,6 +62,9 @@ const SHELL = [
   'rooms/motion.css',
   'rooms/me.css',
   'rooms/cards.css',
+  // the second encounter's paper and cross-text surfaces, linked by index.html
+  'rooms/paper-quest.css',
+  'rooms/page-light.css',
   'tighten.css',
   'depth.css',
   'print/ink-hoku-nami.png',
@@ -78,6 +81,16 @@ const SHELL = [
   'modules/learner.mjs',
   'modules/drift.mjs',
   'modules/library.mjs',
+  // the second encounter's leaves, index and evidence travel with the install
+  'modules/paper-quest.mjs',
+  'modules/page-light.mjs',
+  'modules/second-encounter.mjs',
+  'modules/reading-leaves.mjs',
+  'modules/reading-light.mjs',
+  'modules/encounter-library.mjs',
+  'modules/encounter-evidence.mjs',
+  'modules/encounter-pairs.mjs',
+  'data/encounter-index.json',
   'modules/teacher.mjs',
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
