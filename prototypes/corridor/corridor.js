@@ -40587,6 +40587,10 @@ function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
   if (S.stack.length) renderSheet(root, { prebuilt });
   if (prebuilt) prebuilt.refreshCaptureNote?.();
   for (const button of root.querySelectorAll('#sheet .save-one')) button.saveOnePaint?.();
+  // A ladder can fold before its old sheet stack is replaced. Reconcile
+  // the reader’s one Save with the mounted layer, including direct returns
+  // that deliberately retain the live page, scroll, word and focus.
+  if (S.view === 'reader') syncChromeKeep();
   adoptSaveMenuOwner();
   paintRoomScaleThread(root);
   applyLayerLaw(root);
