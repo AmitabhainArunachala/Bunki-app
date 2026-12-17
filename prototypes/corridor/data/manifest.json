@@ -178,8 +178,8 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 60,
-      "totalBytes": 46663627,
-      "poolSha256": "97b54f32be04d872cfc3debd0ce15fb266e88192b4e388f3d9c6869150354627"
+      "totalBytes": 46663639,
+      "poolSha256": "196c32936a8232bfe2186eb94157e42c71d9a9c753467799bab38177be7cfb3a"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
@@ -296,12 +296,12 @@
         "sha256": "fcc57d4b7483a86a357655734685c9e2a64fe7e4f0a7dcc1e8ea8b401781f0ed"
       },
       "examples/s-02.json": {
-        "bytes": 764302,
-        "sha256": "1713e060fe862d329488a3c8bc09d4bfab48f37c2f9489ef3f1067b4c759445f"
+        "bytes": 764306,
+        "sha256": "d142a0d85d23d0828e692e88b4e25565a18f460ebae78e61be8e9e9ee3a3a38a"
       },
       "examples/s-03.json": {
-        "bytes": 828004,
-        "sha256": "968ca6ce4428cbb9e28a8b9a98d539ad763a00106e6ec498dae60a75c102ad94"
+        "bytes": 828012,
+        "sha256": "0bff5bcbf796a6c03b977ce3760d3d7cb71022a22bebbf64921fe33db87ad10e"
       },
       "examples/s-04.json": {
         "bytes": 880153,
