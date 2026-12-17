@@ -195,7 +195,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "保険会社",
-    "reading": "ほけんがいしゃ"
+    "reading": "ほけんがいしゃ",
+    "segmentReadings": [
+      {
+        "surface": "保険",
+        "reading": "ほけん"
+      },
+      {
+        "surface": "会社",
+        "reading": "がいしゃ"
+      }
+    ]
   },
   {
     "id": "review-593f919799a752859e2b2909",
@@ -1339,7 +1349,21 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "二枚貝",
-    "reading": "にまいがい"
+    "reading": "にまいがい",
+    "segmentReadings": [
+      {
+        "surface": "二",
+        "reading": "に"
+      },
+      {
+        "surface": "枚",
+        "reading": "まい"
+      },
+      {
+        "surface": "貝",
+        "reading": "がい"
+      }
+    ]
   },
   {
     "id": "review-87695d1e6ee07f1d65c3ef22",
@@ -2691,7 +2715,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "弓道",
-    "reading": "きゅうどう"
+    "reading": "きゅうどう",
+    "segmentReadings": [
+      {
+        "surface": "弓",
+        "reading": "きゅう"
+      },
+      {
+        "surface": "道",
+        "reading": "どう"
+      }
+    ]
   },
   {
     "id": "review-76ad377013e37288ddb22b01",
@@ -2847,7 +2881,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "搭乗口",
-    "reading": "とうじょうぐち"
+    "reading": "とうじょうぐち",
+    "segmentReadings": [
+      {
+        "surface": "搭乗",
+        "reading": "とうじょう"
+      },
+      {
+        "surface": "口",
+        "reading": "ぐち"
+      }
+    ]
   },
   {
     "id": "review-4fd4db00e445ec22f057c61e",
@@ -2860,7 +2904,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "四十分",
-    "reading": "よんじゅっぷん"
+    "reading": "よんじゅっぷん",
+    "segmentReadings": [
+      {
+        "surface": "四十",
+        "reading": "よんじゅっ"
+      },
+      {
+        "surface": "分",
+        "reading": "ぷん"
+      }
+    ]
   },
   {
     "id": "review-783098a1d2af81817f38b6b4",
@@ -3588,7 +3642,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "配給会社",
-    "reading": "はいきゅうがいしゃ"
+    "reading": "はいきゅうがいしゃ",
+    "segmentReadings": [
+      {
+        "surface": "配給",
+        "reading": "はいきゅう"
+      },
+      {
+        "surface": "会社",
+        "reading": "がいしゃ"
+      }
+    ]
   },
   {
     "id": "review-87923d258e2d7023dcd65c6f",
@@ -3601,7 +3665,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "配給会社",
-    "reading": "はいきゅうがいしゃ"
+    "reading": "はいきゅうがいしゃ",
+    "segmentReadings": [
+      {
+        "surface": "配給",
+        "reading": "はいきゅう"
+      },
+      {
+        "surface": "会社",
+        "reading": "がいしゃ"
+      }
+    ]
   },
   {
     "id": "review-d2a60985337191c575a043dd",
@@ -4082,7 +4156,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "見世物小屋",
-    "reading": "みせものごや"
+    "reading": "みせものごや",
+    "segmentReadings": [
+      {
+        "surface": "見世物",
+        "reading": "みせもの"
+      },
+      {
+        "surface": "小屋",
+        "reading": "ごや"
+      }
+    ]
   },
   {
     "id": "review-456f1bacff1d66a68e4311d9",
@@ -4134,7 +4218,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "開票所",
-    "reading": "かいひょうじょ"
+    "reading": "かいひょうじょ",
+    "segmentReadings": [
+      {
+        "surface": "開票",
+        "reading": "かいひょう"
+      },
+      {
+        "surface": "所",
+        "reading": "じょ"
+      }
+    ]
   },
   {
     "id": "review-1d5d394a39e12b46dde7235c",
@@ -5577,7 +5671,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "大相撲",
-    "reading": "おおずもう"
+    "reading": "おおずもう",
+    "segmentReadings": [
+      {
+        "surface": "大",
+        "reading": "おお"
+      },
+      {
+        "surface": "相撲",
+        "reading": "ずもう"
+      }
+    ]
   },
   {
     "id": "review-619028ed3301fa289dcd3b03",
@@ -14352,7 +14456,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "陶器",
-    "reading": "とうき"
+    "reading": "とうき",
+    "segmentReadings": [
+      {
+        "surface": "陶",
+        "reading": "とう"
+      },
+      {
+        "surface": "器",
+        "reading": "き"
+      }
+    ]
   },
   {
     "id": "review-92336d4acaddddacd0f1d388",
@@ -15548,7 +15662,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "一拍",
-    "reading": "いっぱく"
+    "reading": "いっぱく",
+    "segmentReadings": [
+      {
+        "surface": "一",
+        "reading": "いっ"
+      },
+      {
+        "surface": "拍",
+        "reading": "ぱく"
+      }
+    ]
   },
   {
     "id": "review-ea55db06adadf40fde4a68e2",
@@ -16289,7 +16413,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "守衛所",
-    "reading": "しゅえいじょ"
+    "reading": "しゅえいじょ",
+    "segmentReadings": [
+      {
+        "surface": "守衛",
+        "reading": "しゅえい"
+      },
+      {
+        "surface": "所",
+        "reading": "じょ"
+      }
+    ]
   },
   {
     "id": "review-a7d7b60142576b7ee9fd2dfa",
@@ -17082,7 +17216,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "体内時計",
-    "reading": "たいないどけい"
+    "reading": "たいないどけい",
+    "segmentReadings": [
+      {
+        "surface": "体内",
+        "reading": "たいない"
+      },
+      {
+        "surface": "時計",
+        "reading": "どけい"
+      }
+    ]
   },
   {
     "id": "target-nsrs-v-bb14294d2f6a",
@@ -17537,7 +17681,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "果実酒",
-    "reading": "かじつしゅ"
+    "reading": "かじつしゅ",
+    "segmentReadings": [
+      {
+        "surface": "果実",
+        "reading": "かじつ"
+      },
+      {
+        "surface": "酒",
+        "reading": "しゅ"
+      }
+    ]
   },
   {
     "id": "review-13e7a9f4e5ce6f52f6235740",
@@ -17576,7 +17730,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "電力会社",
-    "reading": "でんりょくがいしゃ"
+    "reading": "でんりょくがいしゃ",
+    "segmentReadings": [
+      {
+        "surface": "電力",
+        "reading": "でんりょく"
+      },
+      {
+        "surface": "会社",
+        "reading": "がいしゃ"
+      }
+    ]
   },
   {
     "id": "review-670b9b36bd02ef5b67a8acb7",
@@ -18772,7 +18936,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "城下町",
-    "reading": "じょうかまち"
+    "reading": "じょうかまち",
+    "segmentReadings": [
+      {
+        "surface": "城下",
+        "reading": "じょうか"
+      },
+      {
+        "surface": "町",
+        "reading": "まち"
+      }
+    ]
   },
   {
     "id": "review-0c45b1fdd4998286ebaa93fb",
@@ -19461,7 +19635,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "植木鉢",
-    "reading": "うえきばち"
+    "reading": "うえきばち",
+    "segmentReadings": [
+      {
+        "surface": "植木",
+        "reading": "うえき"
+      },
+      {
+        "surface": "鉢",
+        "reading": "ばち"
+      }
+    ]
   },
   {
     "id": "review-95bcf17825651cc214a7bfb6",
@@ -21372,7 +21556,17 @@ export const passageReadingRules = Object.freeze([
       "unit": "codepoint"
     },
     "surface": "肉汁",
-    "reading": "にくじゅう"
+    "reading": "にくじゅう",
+    "segmentReadings": [
+      {
+        "surface": "肉",
+        "reading": "にく"
+      },
+      {
+        "surface": "汁",
+        "reading": "じゅう"
+      }
+    ]
   },
   {
     "id": "review-b4568144305db5058ade8181",
@@ -23103,4 +23297,4 @@ export const passageReadingRules = Object.freeze([
     "surface": "日本各地",
     "reading": "にほんかくち"
   }
-].map(rule => Object.freeze({...rule, span:Object.freeze(rule.span)})));
+].map(rule => Object.freeze({...rule, span:Object.freeze(rule.span), ...(rule.segmentReadings ? {segmentReadings:Object.freeze(rule.segmentReadings.map(Object.freeze))} : {})})));
