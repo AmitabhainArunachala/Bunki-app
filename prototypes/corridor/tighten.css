@@ -706,7 +706,7 @@ html body:not(#\#):not(#\#) #saved-today .saved-today-count {
   padding: 0 4px;
   border-radius: var(--radius-seal, 3px);
   background: var(--color-seal, #b5322a);
-  color: var(--color-paper, #f7f2e8);
+  color: var(--saved-today-count-ink, var(--color-paper, #f7f2e8));
   font: 700 12px / 1 var(--font-data, var(--font-ui));
   font-variant-numeric: tabular-nums;
 }

@@ -1,4 +1,4 @@
-/* global process, console, URL, document, window, navigator, getComputedStyle, localStorage, requestAnimationFrame, HTMLMediaElement, HTMLCanvasElement */
+/* global process, console, URL, document, window, navigator, getComputedStyle, localStorage, requestAnimationFrame, HTMLMediaElement, HTMLCanvasElement, innerWidth, innerHeight */
 /** The new first screen, 宙 (the sky), is part of the app (John, 2026-11-11 14:58: "lock it in, merge it if it is
  * ready").
  *
@@ -1107,8 +1107,8 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
       };
     };
 
-    // John, 17 Dec 2026: the Kyoto street is the first screen for a person; the star sky is one tap away and stands in
-    // for the street whenever the street cannot come up.
+    // Q03 decision (17 Dec 2026): the star sky ('star7') is the default first screen for a person; the Kyoto street is
+    // one tap away (#bunki-sky-switch) and falls back to the star sky whenever the street cannot come up.
     const first = () => ({
       state: window.__bunkiSkyApp.state,
       engine: window.__bunkiSkyApp.engine,
@@ -1120,12 +1120,40 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
     const standsAs = (engineName) =>
       `window.__bunkiSkyApp?.state === 'mounted' && window.__bunkiSkyApp.engine === '${engineName}'`;
     if (draws) {
-      test('a person gets the Kyoto street; a touched sign opens its page, Back gives the same view; the star sky is one tap away and back', async () => {
+      test('a person gets the star sky; the Kyoto street is one tap away, a touched sign opens its page, Back gives the same view, and the star sky is one tap back', async () => {
         const { context, page, errors } = await open({
           before: [[hideDriver]],
           until: ['mounted'],
         });
         try {
+          await waitDrawn(page);
+          const seen = await page.evaluate(() => ({
+            marked: document.documentElement.dataset.bunkiSky,
+            engine: window.__bunkiSkyApp.engine,
+            streets: document.querySelectorAll('#bunki-sky .bunki-kyoto-wrap').length,
+            lens: window.__SKY__.W.lens,
+            starOk: !!window.__SKY__.W.star?.ok,
+            labels: window.__SKY__.W.stats?.labels || 0,
+            way: (() => {
+              const host = document.getElementById('bunki-sky').getBoundingClientRect();
+              const q = document.getElementById('bunki-sky-switch').getBoundingClientRect();
+              return [q.left - host.left, q.top - host.top, q.width, q.height];
+            })(),
+            boxes: window.__SKY__.opt.clear(),
+          }));
+          expect(seen).toMatchObject({
+            marked: '1',
+            engine: 'star7',
+            streets: 0,
+            lens: 'star',
+            starOk: true,
+          });
+          expect(seen.way[2], 'the button “Kyoto street” is on the glass').toBeGreaterThan(0);
+          expect(seen.boxes, 'no word prints under “Kyoto street”').toContainEqual(seen.way);
+          expect(seen.labels).toBeGreaterThanOrEqual(100);
+          // (page.click waits for a button that is seen: a star sky's shadow root once hid this one)
+          await page.click('#bunki-sky-switch');
+          await page.waitForFunction(standsAs('kyoto'), null, { timeout: 30000 });
           expect(await page.evaluate(first)).toMatchObject({
             engine: 'kyoto',
             marked: '1',
@@ -1171,10 +1199,6 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
           await page.click('#bunki-sky-switch');
           await page.waitForFunction(standsAs('star7'), null, { timeout: 30000 });
           expect(await page.evaluate(first)).toMatchObject({ engine: 'star7', streets: 0 });
-          // (page.click waits for a button that is seen: a star sky's shadow root once hid this one, and there was no way back)
-          await page.click('#bunki-sky-switch');
-          await page.waitForFunction(standsAs('kyoto'), null, { timeout: 30000 });
-          expect(await page.evaluate(first)).toMatchObject({ engine: 'kyoto', streets: 1 });
           expect(errors).toEqual([]);
         } finally {
           await context.close();
@@ -1184,6 +1208,7 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
       for (const refuse of ['sky/kyoto/kyoto.mjs', 'sky/kyoto/kyoto.css'])
         test(`${refuse} refused: the star sky stands in, and the reason is kept`, async () => {
           const { context, page } = await open({
+            query: '?skydir=kyoto',
             before: [[hideDriver]],
             refuse,
             until: ['mounted'],
@@ -1199,7 +1224,11 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
         }, 90000);
 
       test('the street loses its graphics context: the star sky stands in', async () => {
-        const { context, page } = await open({ before: [[hideDriver]], until: ['mounted'] });
+        const { context, page } = await open({
+          query: '?skydir=kyoto',
+          before: [[hideDriver]],
+          until: ['mounted'],
+        });
         try {
           await page.evaluate(() =>
             document
@@ -1217,32 +1246,18 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
     }
 
     if (draws)
-      test('control: a browser that is not driven gets the star sky when it asks for it by name', async () => {
+      test('control: a browser that is not driven gets the Kyoto street when it asks for it by name', async () => {
         const { context, page, errors } = await open({
-          query: '?skydir=star7',
+          query: '?skydir=kyoto',
           before: [[hideDriver]],
           until: ['mounted'],
         });
         try {
-          await waitDrawn(page);
-          const seen = await page.evaluate(() => ({
-            marked: document.documentElement.dataset.bunkiSky,
-            engine: window.__bunkiSkyApp.engine,
-            lens: window.__SKY__.W.lens,
-            starOk: !!window.__SKY__.W.star?.ok,
-            labels: window.__SKY__.W.stats?.labels || 0,
-            // the way back to the street, as a box in the sky's own coordinates, and the boxes the sky keeps clear
-            way: (() => {
-              const host = document.getElementById('bunki-sky').getBoundingClientRect();
-              const q = document.getElementById('bunki-sky-switch').getBoundingClientRect();
-              return [q.left - host.left, q.top - host.top, q.width, q.height];
-            })(),
-            boxes: window.__SKY__.opt.clear(),
-          }));
-          expect(seen).toMatchObject({ marked: '1', engine: 'star7', lens: 'star', starOk: true });
-          expect(seen.way[2], 'the button “Kyoto street” is on the glass').toBeGreaterThan(0);
-          expect(seen.boxes, 'no word prints under “Kyoto street”').toContainEqual(seen.way);
-          expect(seen.labels).toBeGreaterThanOrEqual(100);
+          expect(await page.evaluate(first)).toMatchObject({
+            marked: '1',
+            engine: 'kyoto',
+            streets: 1,
+          });
           expect(errors).toEqual([]);
         } finally {
           await context.close();
