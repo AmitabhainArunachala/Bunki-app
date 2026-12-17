@@ -7656,26 +7656,15 @@ function renderPageLight(main, load = async () => Object.assign({},
   host.id = 'page-light-host'; host.dataset.japaneseLookup = 'off';
   main.append(host);
   let actionSerial = 0, ownsAudio = false;
+  // Base transport validity: this host is still the mounted, current top page-light frame.
   const current = () => host.isConnected && S.view === 'page-light' && !!visit && !personalHost &&
     visit === S.navigationReturns.at(-1)?.pageLight && recordReady(visit.epoch);
-  const captures = () => {
-    try {
-      if (typeof studySurfaceReady !== 'function' || !studySurfaceReady()) return [];
-      const bridge = getCorridorStudyBridge();
-      return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures() : [];
-    } catch { return []; }
-  };
-  const allowed = id => {
-    const row = current() && D.passages?.find(article => article.id === id);
-    return !!row && !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
-      !String(row.file || '').startsWith('archive/');
-  };
   // The fresh page is a quiet room's invitation: it leaves as soon as a test, quiz, pending
   // review or another return frame takes ownership. Its own frame is the one it stands in.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
-  const freshPermitted = () => {
-    if (!current() || S.aiQuiz || S.focus || S.review?.pending) return false;
+  const freshRoom = () => {
+    if (S.aiQuiz || S.focus || S.review?.pending) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
     return !frames.some((frame, index) => {
       if (!frame) return false;
@@ -7683,6 +7672,26 @@ function renderPageLight(main, load = async () => Object.assign({},
       return frame.pageLight || frame.kanjiCourseReturn || frame.learningSourceVisit ||
         frame.paperQuest || freshRoutes.includes(frame.view);
     });
+  };
+  // One live predicate for every read and deferred action. Base transport validity and the
+  // fresh-only restriction stay separate: a comparison page keeps its ordinary transport.
+  const live = () => current() && (visit?.intent !== 'fresh' || freshRoom());
+  const captures = () => {
+    try {
+      if (typeof studySurfaceReady !== 'function' || !studySurfaceReady()) return [];
+      const bridge = getCorridorStudyBridge();
+      return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures() : [];
+    } catch { return []; }
+  };
+  const readCaptures = () => (live() ? captures() : []);
+  const readTaken = () => (live() ? S.taken : []);
+  const savedAnswer = (...args) =>
+    (live() && typeof savedAnswerFor === 'function' ? savedAnswerFor(...args) : null);
+  const allowed = id => {
+    if (!live()) return false;
+    const row = D.passages?.find(article => article.id === id);
+    return !!row && !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
+      !String(row.file || '').startsWith('archive/');
   };
   const stop = () => {
     actionSerial += 1;
@@ -7703,51 +7712,64 @@ function renderPageLight(main, load = async () => Object.assign({},
   const leave = el('button', 'chip', tx('戻る', 'Back'));
   leave.type = 'button';
   leave.addEventListener('click', close); host.append(leave);
-  if (!current()) {
+  if (!live()) {
     host.prepend(el('p', '', tx('この読みを開けませんでした。', 'This reading couldn’t open.')));
     return;
   }
   host.addEventListener('focusin', event => {
-    if (!visit || event.target.id !== visit.focusId || visit.sourceY == null) return;
+    if (!live() || !visit || event.target.id !== visit.focusId || visit.sourceY == null) return;
     const y = visit.sourceY; delete visit.sourceY;
     requestAnimationFrame(() => {
-      if (current() && document.activeElement === event.target) window.scrollTo(0, y);
+      if (live() && document.activeElement === event.target) window.scrollTo(0, y);
     });
   });
   const start = async () => {
     host.replaceChildren(el('p', 'loading', tx('透かし読みをひらいています。', 'Opening the light.')), leave);
     try {
       const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation } = await load();
-      if (!current()) return;
-      const articleFor = entry => {
+      if (!live()) return;
+      const articleFor = async entry => {
+        if (!live()) return null;
         const id = typeof entry === 'string' ? entry : entry?.id;
-        return ensureArticle(D.passages.find(article => article.id === id));
+        const article = await ensureArticle(D.passages.find(row => row.id === id));
+        return live() ? article : null;
+      };
+      const loadIndex = async () => {
+        if (!live()) return null;
+        try {
+          const response = await fetch('data/encounter-index.json');
+          const index = response.ok ? await response.json() : null;
+          return live() ? index : null;
+        } catch { return null; }
+      };
+      const getEvidence = input => {
+        if (!live()) return [];
+        const events = projectEncounterEvidence({
+          ...input, personalHost: false, captures: readCaptures(), taken: readTaken(),
+          savedAnswerFor: savedAnswer,
+        });
+        return live() ? events : [];
       };
       const options = () => ({
         mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
         getArticle: articleFor,
-        allowed, current,
-        loadIndex: async () => {
-          try { const response = await fetch('data/encounter-index.json'); return response.ok ? await response.json() : null; }
-          catch { return null; }
-        },
-        getEvidence: input => projectEncounterEvidence({
-          ...input, personalHost: false, captures: captures(), taken: S.taken, savedAnswerFor,
-        }),
+        allowed, current: live,
+        loadIndex,
+        getEvidence,
       });
       let leaves;
       if (visit.intent === 'fresh') {
-        if (!freshPermitted()) return;
+        if (!live()) return;
         if (visit.source == null) {
           // Only a fresh visit, on its first opening, asks the reader's own record for a proven
           // source. That source stays on this ephemeral visit, so a detour that returns reopens
           // the same text instead of rolling another.
           const invited = typeof readingInvitation === 'function' ? await readingInvitation({
             mode: 'explore', personalHost: false, catalog: D.passages, getArticle: articleFor,
-            getTaken: () => S.taken, getCaptures: captures, savedAnswerFor, current, allowed,
-            loadIndex: options().loadIndex,
+            getTaken: readTaken, getCaptures: readCaptures, savedAnswerFor: savedAnswer, current: live, allowed,
+            loadIndex,
           }) : null;
-          if (!freshPermitted()) return;
+          if (!live()) return;
           if (invited && Array.isArray(invited.leaves) && invited.leaves.length) {
             visit.source = invited.source;
             leaves = invited.leaves;
@@ -7756,27 +7778,28 @@ function renderPageLight(main, load = async () => Object.assign({},
             // claiming the learner has met it before.
             const spare = { passage: 'bunki-graded-n5-station', index: 4, word: '駅', reading: 'えき' };
             leaves = await prepareReadingLight({ ...options(), source: spare });
-            if (!freshPermitted()) return;
+            if (!live()) return;
             if (Array.isArray(leaves) && leaves.length) visit.source = spare;
           }
         } else {
           leaves = await prepareReadingLight(options());
-          if (!freshPermitted()) return;
+          if (!live()) return;
         }
       } else {
         leaves = await prepareReadingLight(options());
       }
-      if (!current()) return;
+      if (!live()) return;
       leaves = Array.isArray(leaves) ? leaves : [];
       pageLightController = mountPageLight(host, {
         leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
         focusId: visit.focusId, stop, onClose: close,
-        onChange(state) { if (current()) visit.state = state; },
+        onChange(state) { if (live()) visit.state = state; },
         listen(anchor, button) {
           void (async () => {
             const serial = ++actionSerial;
+            if (!live()) return;
             const actual = await verifyLightAnchor(anchor, options());
-            if (serial !== actionSerial || !current() || actual === null || button?.isConnected === false) return;
+            if (serial !== actionSerial || !live() || actual === null || button?.isConnected === false) return;
             ownsAudio = true;
             playNarratedExcerpt(actual.quote, button, actual.passage);
           })();
@@ -7784,10 +7807,11 @@ function renderPageLight(main, load = async () => Object.assign({},
         openOccurrence(anchor, focusId) {
           void (async () => {
             const serial = ++actionSerial;
+            if (!live()) return;
             const actual = await verifyLightAnchor(anchor, options());
-            if (serial !== actionSerial || !current() || actual === null || !Number.isInteger(actual.index)) return;
+            if (serial !== actionSerial || !live() || actual === null || !Number.isInteger(actual.index)) return;
             roomTransition(() => {
-              if (serial !== actionSerial || !current()) return;
+              if (serial !== actionSerial || !live()) return;
               const caller = learningSourceCaller(focusId);
               visit.sourceY = caller.scroll; visit.focusId = focusId;
               openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false });
@@ -7796,7 +7820,7 @@ function renderPageLight(main, load = async () => Object.assign({},
         },
       });
     } catch {
-      if (!current()) return;
+      if (!live()) return;
       const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
       retry.type = 'button'; retry.addEventListener('click', start, { once: true });
       host.replaceChildren(el('p', '', tx('透かし読みを開けませんでした。', 'The light couldn’t open.')), retry, leave);

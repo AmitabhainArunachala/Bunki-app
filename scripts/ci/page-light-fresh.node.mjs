@@ -214,3 +214,47 @@ test('late activity is discarded if permission changes while a book loads',async
  ctx.ensureArticle=async d=>{loaded++;S.aiQuiz={};await turn();return stories.find(p=>p.id===d.id)};
  offer();await settle(10);assert.ok(loaded);assert.equal(options(),null);
 });
+test('a quiz arriving inside a fresh visit revokes all later history and material reads',async()=>{
+ for (const reason of ['quiz','focus','pending','otherFrame','course','owner']) {
+  const {S,ctx,offer,options}=fixture('shelf');
+  const loader=ctx.load, access=[];
+  Object.defineProperty(S,'taken',{get(){access.push('taken');return []}});
+  ctx.getCorridorStudyBridge=()=>({readCaptures(){access.push('capture');return [seen()]}});
+  ctx.ensureArticle=async row=>{access.push('article');return row};
+  ctx.fetch=async()=>{access.push('index');return {ok:false}};
+  const revoke=()=>{
+   if(reason==='quiz')S.aiQuiz={};
+   if(reason==='focus')S.focus={};
+   if(reason==='pending')S.review={pending:true};
+   if(reason==='otherFrame')S.navigationReturns.unshift({view:'tests'});
+   if(reason==='course')S.navigationReturns.unshift({kanjiCourseReturn:{}});
+   if(reason==='owner')ctx.recordEpoch++;
+  };
+  let probed=false;
+  ctx.load=async()=>({...await loader(),async readingInvitation(opts){
+    assert.equal(opts.current(),true);revoke();await turn();probed=true;
+    access.push(opts.current()?'still-open':'closed');
+    if(opts.allowed(stories[1].id))access.push('allowed');
+    opts.getCaptures();opts.getTaken();await opts.loadIndex();await opts.getArticle(stories[1].id);
+    return null;
+  }});
+  offer();await settle(9);
+  assert.ok(probed,reason);
+  assert.deepEqual(access,['closed'],reason);assert.equal(options(),null,reason);
+ }
+});
+test('after a handoff a delayed fresh reader cannot open a passage or play a late excerpt',async()=>{
+ for(const kind of ['audio','passage']){
+  const {ctx,S,offer,options,heard}=fixture('shelf');
+  ctx.getCorridorStudyBridge=()=>({readCaptures:()=>[seen()]});
+  const loader=ctx.load;
+  ctx.load=async()=>({...await loader(),async verifyLightAnchor(anchor){
+    await turn();S.review={pending:true};return anchor;
+  }});
+  offer();await settle(9);const visit=options();assert.ok(visit?.leaves.length);
+  const row=visit.leaves[0];
+  if(kind==='audio')visit.listen(row.target,{isConnected:true});
+  if(kind==='passage')visit.openOccurrence(row.origin,'page-light-read-origin');
+  await settle(6);assert.deepEqual(heard,[]);assert.notEqual(S.view,'reader');
+ }
+});
