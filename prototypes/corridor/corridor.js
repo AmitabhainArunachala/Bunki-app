@@ -19067,7 +19067,7 @@ function renderKanjiCourse(main) {
     // A skip advances without exposing the answer or creating a success.
     if (result.status !== 'skipped') {
       main.append(el('div', 'review-front', prompt.kind === 'meaning' ? prompt.kanji : prompt.wordKey));
-      main.append(el('p', 'review-sense', prompt.correctAnswer));
+      main.append(el('p', 'review-sense', result.correctAnswer ?? prompt.correctAnswer));
     }
     if (result.attemptId && ['correct', 'wrong'].includes(result.status)) {
       const outcome = visit.hookOutcomes?.[result.attemptId];
