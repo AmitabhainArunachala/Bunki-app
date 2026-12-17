@@ -8,6 +8,7 @@ import { doorRegistry } from '../contracts/return/door-registry.mjs';
 import { fileURLToPath } from 'node:url';
 import { createDeviceVoice } from '../device-voice.mjs';
 import { fixtureSource } from './corridor-fixture-source.mjs';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 import * as exitCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 import * as exitFsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {
@@ -55,7 +56,7 @@ function app() {
     document: { activeElement: null, getElementById: () => null },
     paperQuestController: null,
     pageLightController: null,
-    radicalVisits: {sync() {}},
+    radicalVisits: createRadicalVisits({}),
     referenceLibrary: null,
     learningSourceVisit: null,
     pendingReferenceCollection: null,
@@ -456,6 +457,7 @@ function readerBack({ joined = false } = {}) {
     },
   };
   c = vm.createContext({
+    radicalVisits: createRadicalVisits({}),
     S: {
       view: 'reader',
       passageId: p.id,
