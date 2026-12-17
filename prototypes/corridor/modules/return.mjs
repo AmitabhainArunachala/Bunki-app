@@ -368,13 +368,15 @@ function revealMountedScaleCurrent(thread) {
 
 function paintRoomScaleThread(root) {
   const old = root.querySelector(':scope > .scale-thread');
-  // at the sky itself there is no trail to show (John, 2026-11-10): the first screen goes without the row; the shelf is
-  // the Read tab's. Every other screen, a dive into the sky included, keeps it.
-  const atSky = S.view === 'drift' && !S.stack.length && !(S.driftDepth > 0);
-  const thread = atSky ? null : scaleThread();
-  // its first step alone ("宙 · shelf") says what Back and the Read tab say: the row shows once there is a second step
-  // (frame, 2026-11-10)
-  if (!thread || (thread.dataset.scale === 'shelf' && gateFrame() && !placesLayout())) { old?.remove(); return; }
+  // Only the uncovered room determines whether this row takes up space.
+  // A fixed sheet has its own path. Inserting a duplicate in a room without
+  // one displaces the opener, then scroll anchoring moves it again on Back.
+  // Where a room does have a path, keep repainting its inert counterpart.
+  const room = scaleName(null);
+  const bareSky = room === 'sky' && !(S.driftDepth > 0);
+  const bareShelf = room === 'shelf' && gateFrame() && !placesLayout();
+  const thread = room && !bareSky && !bareShelf ? scaleThread() : null;
+  if (!thread) { old?.remove(); return; }
   thread.dataset.scaleRoom = '';
   if (old) old.replaceWith(thread);
   else {
