@@ -1,0 +1,268 @@
+// A small screen has room for a few legible words, even in a family of hundreds.
+// Keep the engine's order (including the word we came through) and insist on the
+// same reciprocal evidence as the chart. Never invent a reading or a connection.
+export function wordsAround(index, lay) {
+  const star = index.character(lay.k);
+  if (!star) return [];
+  const seen = new Set(), rows = [];
+  for (const { wi } of lay.items) {
+    if (seen.has(wi) || !star.words.includes(wi)) continue;
+    const entry = index.word(wi);
+    if (!entry?.members.includes(lay.k) || !entry.text.includes(star.text) || !entry.reading) continue;
+    seen.add(wi);
+    rows.push(entry);
+  }
+  return rows;
+}
+
+export function wordSpace(width, height, foot, cy, radius) {
+  if (![width, height, foot, cy, radius].every(Number.isFinite) || width < 286 || width > 600) return null;
+  const x = 16, w = width - 74 - x, top = 130;
+  const limit = Math.min(cy - Math.max(62, radius + 15), height - foot - 142);
+  const n = Math.min(3, Math.floor((limit - top) / 53));
+  if (n < 1 || w < 192) return null;
+  const pitch = Math.min(78, Math.floor((limit - top) / n));
+  return { x, w, top, pitch, n, base: height - foot - 54 };
+}
+
+// Each row holds a pair except for a long form or reading, which takes a row alone.
+export function wordPages(words, space) {
+  const pages = [];
+  const wide = w => [...w.text].length > 3 || [...w.reading].length > 6;
+  let i = 0;
+  if (!space || !Number.isInteger(space.n) || space.n<1) return [];
+  while (i < words.length) {
+    const rows = [];
+    for (let n = 0; n < space.n && i < words.length; ++n) {
+      const row = [words[i++]];
+      if (i < words.length && !wide(row[0]) && !wide(words[i])) row.push(words[i++]);
+      rows.push(row);
+    }
+    pages.push(rows);
+  }
+  return pages;
+}
+
+export function makeStarWords({ S, W, ui, index, ja }) {
+  const doc = ui.ownerDocument, svgNS = 'http://www.w3.org/2000/svg';
+  const positions = new WeakMap();
+  let active = null, root, style, destroyed = false;
+  const node = (tag, cls, text) => {
+    const el = doc.createElement(tag);
+    el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  function hide() {
+    if (active) {
+      active = null;
+      root.hidden = true;
+      delete ui.dataset.starWords;
+    }
+    return null;
+  }
+  function build() {
+    root = node('section', 'nc-star-words');
+    root.hidden = true;
+    root.addEventListener('pointerdown', e => e.stopPropagation());
+    root.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    style = node('style', '', wordInk);
+    ui.append(style, root);
+  }
+  function place(model, book, force) {
+    const { star, family, space, k, lay, rows, pages, stamp } = model;
+    const page = Math.max(0, Math.min(book.page, pages.length - 1));
+    book.page = page;
+    const token = {};
+    const current = () => !destroyed && active?.token === token && W.star.lay === lay &&
+      W.star.sel === k && !W.star.wv && W.lens === 'star' && !W.web?.isOpen?.();
+    function button(cls, label, act) {
+      const btn = node('button', cls);
+      btn.type = 'button';
+      btn.setAttribute('aria-label', label);
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (current()) act();
+      });
+      return btn;
+    }
+    function move(delta) {
+      if (!current() || !pages[page + delta]) return false;
+      book.page += delta;
+      place(model, book, true);
+      return true;
+    }
+    const { x, w, top, pitch, base } = space;
+    const middle = x + w / 2;
+    const links = doc.createElementNS(svgNS, 'svg');
+    links.setAttribute('width', String(S.W));
+    links.setAttribute('height', String(S.H));
+    links.setAttribute('aria-hidden', 'true');
+    const branch = (cx, cy, dir) => {
+      const curve = doc.createElementNS(svgNS, 'path');
+      curve.setAttribute('d', 'M' + cx + ' ' + cy + ' C' + (cx - dir * 22) + ' ' + (cy + 2) +
+        ' ' + (middle + dir * 5) + ' ' + (model.heartY - 58) + ' ' + model.heartX + ' ' + model.heartY);
+      links.append(curve);
+      const spark = doc.createElementNS(svgNS, 'circle');
+      spark.setAttribute('cx', String(cx));
+      spark.setAttribute('cy', String(cy));
+      spark.setAttribute('r', '2');
+      links.append(spark);
+    };
+    const content = [links];
+    const frame = (el, left, y, width) => {
+      Object.assign(el.style, { left: left + 'px', top: y + 'px', width: width + 'px' });
+      content.push(el);
+    };
+    if (family) {
+      const n = family.members.length;
+      const subtitle = ja ? family.ja : family.en;
+      const label = ja ? family.sign + 'の仲間　' + n + '字' : family.sign + ' · ' + n + ' kanji';
+      const group = button('nc-star-family', label, () => {
+        if (W.web?.tap) W.web.tap({ t: 'sa', i: star.ci });
+        else W.starFrame(star.ci);
+      });
+      group.append(node('b', '', family.sign));
+      if (subtitle && [...subtitle].length <= 10) group.append(node('span','',subtitle));
+      group.append(node('span','', (ja ? n + '字' : n + ' kanji') + '  ›'));
+      frame(group, x, 82, w);
+    }
+    const shown = pages[page], previous = pages.slice(0,page).flat(2).length;
+    const count = shown.flat().length;
+    const entries = [];
+    const y0 = top + Math.round((space.n - shown.length) * pitch * .46);
+    shown.forEach((row, r) => row.forEach((entry, col) => {
+      const left = row.length === 1 ? x : col === 0 ? x : middle + 10;
+      const width = row.length === 1 ? w : w / 2 - 10;
+      const y = y0 + pitch * r + Math.floor((pitch - 48)/2) + (row.length > 1 && col ? 3 : 0);
+      const text = node('span', 'nc-star-label');
+      for (const ch of entry.text) text.append(node('span',ch === star.text ? 'nc-star-same' : '',ch));
+      const btn = button('nc-star-word',entry.text + '、' + entry.reading, () => {
+        book.word = entry.id;
+        const outer = ui.getBoundingClientRect(), glyph = text.getBoundingClientRect();
+        // Give the native word flight its actual origin, even after the phone rotates.
+        W.starWordOpen(entry.id, { from: { x: glyph.left + glyph.width / 2 - outer.left,
+          y: glyph.top + glyph.height / 2 - outer.top, size: parseFloat(doc.defaultView.getComputedStyle(text).fontSize) } });
+      });
+      btn.lang = 'ja';
+      btn.dataset.word = String(entry.id);
+      btn.append(node('span','nc-star-sound',entry.reading),text);
+      frame(btn,left,y,width);
+      entries.push(btn);
+      const tip = row.length === 1 ? middle : middle + (col ? 10 : -10);
+      branch(tip, y + (row.length === 1 ? 49 : 32), row.length === 1 ? 0 : col ? 1 : -1);
+    }));
+    const label = ja ? star.text + 'を含む言葉' : 'Words with ' + star.text;
+    const status = node('div', 'nc-star-count');
+    status.setAttribute('role','status');
+    status.append(node('span','',label), node('span','', (previous + 1) + '–' + (previous + count) + ' / ' + rows.length));
+    frame(status,x + 44,base,w - 88);
+    const nav = (delta, title) => {
+      const el = button('nc-star-turn', title, () => move(delta));
+      el.textContent = delta < 0 ? '‹' : '›';
+      el.disabled = !pages[page + delta];
+      frame(el,delta < 0 ? x : x + w - 44,base,44);
+    };
+    if (pages.length > 1) {
+      nav(-1,ja ? '前の言葉' : 'Previous words');
+      nav(1,ja ? '次の言葉' : 'Next words');
+    }
+    root.setAttribute('aria-label',label);
+    root.replaceChildren(...content);
+    root.hidden = false;
+    ui.dataset.starWords = 'on';
+    active = { token, k, lay, stamp, next: () => move(1), page, count, total: rows.length };
+    if (force) entries[0].focus({ preventScroll: true });
+  }
+  function sync(allowed) {
+    const st = W.star, k = st?.sel, lay = st?.lay;
+    if (!allowed || destroyed || W.lens !== 'star' || !(k >= 0) || !lay || lay.k !== k ||
+        st.wv || st.far || st.fzS > .24 || st.diveZ > 0 || !(st.selA > .54) ||
+        typeof W.starWordOpen !== 'function') return hide();
+    const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k], size = st.cs[k];
+    if (!Number.isFinite(x) || !(size > 0) || x < 24 || x > S.W - 40) return hide();
+    const space = wordSpace(S.W, S.H, S.foot, S.py, Math.max(lay.cs, size) * .56);
+    if (!space || y < space.top + space.n * space.pitch + size * .45 || y > space.base - 60) return hide();
+    const stamp = [S.W,S.H,S.foot,space.n,space.pitch,S.look].join('/');
+    if (active?.lay === lay && active.stamp === stamp) return active;
+    const star = index.character(k);
+    if (!star) return hide();
+    const rows = wordsAround(index,lay);
+    if (!rows.length) return hide();
+    const family = index.families.get(star.ci);
+    if (!family) return hide();
+    const pages = wordPages(rows,space);
+    const placeKey = st.places?.at(-1);
+    const key = placeKey?.k === k ? placeKey : lay;
+    const book = positions.get(key) ?? {page:0,word:null};
+    positions.set(key,book);
+    if (book.word != null) {
+      const page = pages.findIndex(p => p.some(row => row.some(w => w.id === book.word)));
+      if (page >= 0) book.page = page;
+      book.word = null;
+    }
+    if (!root) build();
+    root.dataset.ground = S.look === 'paper' ? 'paper' : 'night';
+    place({star,family,space,k,lay,rows,pages,stamp,heartX:Math.round(x),heartY:Math.round(y - size * .47)},book,false);
+    return active;
+  }
+  return {sync,contains(el){return !!active && !!el && root.contains(el)},destroy(){
+    if (destroyed) return;
+    hide(); destroyed = true;
+    style?.remove();root?.remove();
+  }};
+}
+
+const wordInk = `
+.ui[data-star-words] .skey.on, .ui[data-star-words] .hint.line.star {display:none}
+.nc-star-words {
+  --branch-ink:#fffae9; --branch-light:#ffda84; --branch-shadow:#071125;
+  --wire:#e2b65a;--radical:#ff8e7b;
+  position:absolute;inset:0;pointer-events:none;color:var(--branch-ink);
+  font-family:inherit;letter-spacing:.015em;
+}
+.nc-star-words[data-ground=paper] {
+  --branch-ink:#231919;--branch-light:#8a350e;--branch-shadow:#f3e9d5;
+  --wire:#875419;--radical:#ac2418;
+}
+.nc-star-words[hidden] {display:none}
+.nc-star-words svg {position:absolute;left:0;top:0;pointer-events:none;overflow:hidden}
+.nc-star-words path {fill:none;stroke:var(--wire);stroke-opacity:.69;stroke-width:1}
+.nc-star-words circle {fill:var(--branch-light)}
+.nc-star-words button, .nc-star-count {
+  box-sizing:border-box;position:absolute;margin:0;border:0;padding:0;background:transparent;
+  border-radius:0;min-width:0;line-height:1.1;text-align:center;
+  font:inherit;color:inherit;letter-spacing:inherit;display:flex;justify-content:center;
+  align-items:center;height:44px;flex-wrap:nowrap;
+  text-shadow:0 1px 4px var(--branch-shadow),0 0 9px var(--branch-shadow);
+  isolation:isolate;
+}
+.nc-star-words button::before,.nc-star-words .nc-star-count::before {
+  content:"";position:absolute;inset:-3px -6px;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse closest-side,var(--branch-shadow) 0%,color-mix(in srgb,var(--branch-shadow) 79%,transparent) 55%,transparent);
+}
+.nc-star-words button {
+  pointer-events:auto;touch-action:manipulation;cursor:pointer;appearance:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.nc-star-words button:disabled {opacity:.25;cursor:default}
+.nc-star-words button:focus-visible {outline:2px solid var(--branch-light);outline-offset:-2px}
+.nc-star-words button:not(:disabled):active {color:var(--branch-light)}
+.nc-star-words .nc-star-family {gap:8px;font-size:13px}
+.nc-star-family b {color:var(--radical);font-size:23px;font-weight:500}
+.nc-star-family span:last-child {border-bottom:1px solid var(--wire)}
+.nc-star-words .nc-star-word{height:48px;flex-direction:column;gap:2px}
+.nc-star-sound {font-size:13.5px;letter-spacing:.025em;line-height:1.14}
+.nc-star-label {font-size:23px;line-height:1.14;letter-spacing:.055em}
+.nc-star-same {color:var(--branch-light)}
+.nc-star-words .nc-star-count {font-size:13px;line-height:1.22;flex-direction:column;gap:2px}
+.nc-star-count span:last-child {color:var(--branch-light);font-variant-numeric:tabular-nums}
+.nc-star-words .nc-star-turn {font-size:31px;line-height:1;color:var(--branch-light)}
+@media(hover:hover){.nc-star-words button:enabled:hover .nc-star-label{text-decoration:underline;text-decoration-color:var(--wire);text-underline-offset:3px}}
+@media(prefers-reduced-motion:no-preference) {
+  .nc-star-words path {animation:nc-draw-in 320ms ease-out both}
+  .nc-star-words .nc-star-word {animation:nc-settle 230ms ease-out both}
+  @keyframes nc-draw-in {from{opacity:0}to{opacity:1}}
+  @keyframes nc-settle {from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+`;
