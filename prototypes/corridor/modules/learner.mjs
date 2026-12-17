@@ -1,5 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
-import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -301,10 +301,10 @@ function meDays(decks) {
   for (const row of S.obslog || []) {
     if (!Array.isArray(row)) continue;
     if (row[1] === 'tap') mark(row[0], 'read');
-    else if (['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) mark(row[0], 'cards');
+    else if (['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) mark(row[0], 'practice');
   }
   for (const t of Object.values(S.readDone || {})) mark(t, 'read');
-  for (const r of S.sentencePractice?.responses || []) mark(Date.parse(r.at), 'cards');
+  for (const r of S.sentencePractice?.responses || []) mark(Date.parse(r.at), r.mode === 'production' ? 'writing' : 'practice');
   for (const d of decks) for (const row of d.ledger?.log || []) if (Array.isArray(row)) mark(Date.parse(row[2]), 'cards');
   return { days, first: Number.isFinite(first) ? new Date(first) : null };
 }
@@ -470,9 +470,12 @@ function meCopiedLine() {
   const entries = new Map((sp.entries || []).map((e) => [e.plan?.id, e]));
   const wrote = (sp.responses || []).filter((r) => r.mode === 'production' && typeof r.text === 'string' && r.text.trim())
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  if (wrote) return { text: wrote.text.trim(), title: entries.get(wrote.entryId)?.context?.title || '', at: Date.parse(wrote.at), hand: true };
+  if (wrote) {
+    const context = entries.get(wrote.entryId)?.context;
+    return { text: wrote.text.trim(), title: context?.title || '', context, at: Date.parse(wrote.at), own: true };
+  }
   const kept = (sp.entries || []).at(-1);
-  if (kept?.context?.quote) return { text: kept.context.quote, title: kept.context.title || '', at: Date.parse(kept.plan?.capture?.occurredAt), hand: false };
+  if (kept?.context?.quote) return { text: kept.context.quote, title: kept.context.title || '', context: kept.context, at: Date.parse(kept.plan?.capture?.occurredAt), own: false };
   return null;
 }
 
@@ -729,7 +732,7 @@ function meCameHomePart(decks, active) {
 function meLinePart() {
   const line = meCopiedLine();
   if (!line) return null;
-  const sec = meSection('line', line.hand ? '書き写した一文' : '書き留めた一文', line.hand ? 'A line you wrote by hand' : 'A line you kept');
+  const sec = meSection('line', line.own ? '自分で書いた一文' : '書き留めた一文', line.own ? 'A sentence you wrote' : 'A line you kept');
   const text = el('p', 'me-hand', line.text);
   text.lang = 'ja';
   text.dataset.uiContent = 'learning';
@@ -738,10 +741,11 @@ function meLinePart() {
     const t = el('span', 'me-line-title', line.title);
     t.lang = 'ja';
     t.dataset.uiContent = 'learning';
-    src.append(el('span', '', tx('出典 ', 'from ')), t);
+    src.append(el('span', '', line.own ? tx('練習のもとになった文章　', 'Practised with ') : tx('出典 ', 'from ')), t);
   }
   if (Number.isFinite(line.at)) src.append(el('b', '', `${line.title ? ' · ' : ''}${meDate(line.at)}`));
   sec.append(text, src);
+  attachMeSource(sec, line.context);
   return sec;
 }
 

@@ -41418,6 +41418,34 @@ function fieldsDeckHome(ja = '専門デッキ', en = 'The fields deck is') {
   return tx(`まだ始めていない。${ja}は「${roomJa}」にある。`, `Not started yet. ${en} in ${roomEn}.`);
 }
 /** The lead horizon: N1 in July 2027, the days to the July sitting from today, then N1 vocabulary. */
+// Me and Progress share the same source validation and reversible reader visit.
+export function attachMeSource(section, context) {
+  if (!context || !['bundled-passage', 'personal-reading', 'publisher-reading'].includes(context.sourceKind)) return;
+  const source = el('button', 'grammar-link me-origin', tx('元の文を読む', 'Read the original sentence'));
+  source.type = 'button';
+  source.id = 'me-read-original';
+  const status = el('p', 'teacher-note me-source-note');
+  status.setAttribute('role', 'status');
+  source.addEventListener('click', async () => {
+    if (source.disabled || !source.isConnected) return;
+    const epoch = recordEpoch, page = S.view;
+    const current = () => recordReady(epoch) && S.view === page && source.isConnected;
+    status.textContent = '';
+    source.disabled = true;
+    try {
+      const resolved = await resolveTeacherSource(context);
+      if (!current() || S.stack.length || !preserveVisibleDrafts()) return;
+      const visit = learningSourceCaller(source.id);
+      if (resolved.capture) openSourceReading(resolved.capture.id, resolved.context, visit);
+      else if (resolved.publisher) openPublisherReading(resolved.publisher.receiptSha256, { context: resolved.context, visit });
+      else openPassage(resolved.p.id, { index: resolved.context.index, visit });
+    } catch (error) {
+      if (current()) status.textContent = teacherSourceError(error);
+    } finally { source.disabled = false; }
+  });
+  section.append(source, status);
+}
+
 function meSealsPart(days, first) {
   const now = new Date();
   const maxBack = first ? (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth() : 0;
@@ -41452,6 +41480,7 @@ function meSealsPart(days, first) {
   for (const d of (bi() ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] : ['日', '月', '火', '水', '木', '金', '土'])) dow.append(el('span', '', d));
   const grid = el('div', 'me-cal');
   let practised = 0;
+  const stamps = new Set();
   for (let i = 0; i < month.getDay(); i += 1) grid.append(el('i', 'me-day blank'));
   for (let d = 1; d <= length; d += 1) {
     const key = dayKey(new Date(y, m, d));
@@ -41460,9 +41489,11 @@ function meSealsPart(days, first) {
     cell.append(el('span', 'me-day-n', String(d)));
     if (day) {
       practised += 1;
-      cell.classList.add('seal', day.cards ? 'seal-cards' : 'seal-read');
+      const stamp = day.cards ? '習' : day.writing ? '書' : day.practice ? '練' : '読';
+      stamps.add(stamp);
+      cell.classList.add('seal', day.cards ? 'seal-cards' : day.writing ? 'seal-writing' : day.practice ? 'seal-practice' : 'seal-read');
       cell.style.setProperty('--i', String(practised));
-      cell.append(el('span', 'me-seal', day.cards ? '習' : '読'));
+      cell.append(el('span', 'me-seal', stamp));
     }
     if (key === dayKey(now)) cell.classList.add('is-today');
     grid.append(cell);
@@ -41478,6 +41509,8 @@ function meSealsPart(days, first) {
     return k;
   };
   foot.append(legend('習', '札', 'cards'), legend('読', '読むだけ', 'reading only'));
+  if (stamps.has('書')) foot.append(legend('書', '作文', 'writing'));
+  if (stamps.has('練')) foot.append(legend('練', '練習', 'practice'));
   // a count of zero is not printed (tighten pass)
   if (practised) foot.append(el('span', 'me-cal-count', tx(`この月 ${practised} 日`, `${practised} this month`)));
   sec.append(head, dow, grid, foot);
