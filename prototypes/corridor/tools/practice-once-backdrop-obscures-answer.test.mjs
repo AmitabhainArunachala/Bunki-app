@@ -1,11 +1,14 @@
 /* global document, getComputedStyle, window */
 // Practice once pre-reveal visual & accessibility occlusion proof across Chromium and WebKit:
-// Opening the short-cue 運営 Practice once dialog (fresh guest, unsaved, via 試 -> 1回だけ練習/Practice once Go)
-// must completely obscure the underlying word sheet's reading (うんえい) above and gloss
-// (management; administration; operation) below — both visually (100% opaque backdrop across all 11 looks,
-// verified on actual rendered PNG pixels) and accessibly (background siblings inert + aria-hidden="true") —
-// while restoring background accessibility, focus, scroll, return path, unsaved state, and zero-grade behavior
-// on every exit path.
+// 1. Short-cue 運営 word sheet (fresh guest, unsaved, via 試 -> 1回だけ練習/Practice once Go) at BOTH
+//    390x844 phone and 1728x1050 desktop in BOTH JA and EN: completely obscures the underlying word
+//    sheet's reading (うんえい) above and gloss (management; administration; operation) below —
+//    visually (100% opaque backdrop across all 11 looks, verified on actual decoded PNG pixels via
+//    scripts/taste-lint.mjs decodePng) and accessibly (background siblings inert + aria-hidden="true").
+// 2. Reader overlay (corridor.js:35881, articlePractice) & Words-list Reading Encounters card
+//    (corridor.js:41260, printing reading beside the tapped word) in Chromium and WebKit at both
+//    390x844 and 1728x1050: completely obscures underlying text and restores cleanly.
+// 3. Preserves return path, focus, scroll, unsaved state, language, and zero-grade behavior on every exit.
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { createServer } from 'node:http';
@@ -13,9 +16,9 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { createRequire } from 'node:module';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { inflateSync } from 'node:zlib';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { buildCorridorModules } from '../../../scripts/build-reading-module.mjs';
+import { decodePng } from '../../../scripts/taste-lint.mjs';
 
 const CORRIDOR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(CORRIDOR, '../..');
@@ -70,84 +73,26 @@ after(async () => {
   await new Promise((done) => server?.close(done) ?? done());
 });
 
-/** Minimal standard PNG (8-bit RGB/RGBA, non-interlaced) decoder for pixel-level opacity verification. */
-function decodePng(buf) {
-  assert.equal(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid PNG signature');
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let bitDepth = 0;
-  let colorType = 0;
-  const idatChunks = [];
-  while (offset < buf.length) {
-    const len = buf.readUInt32BE(offset);
-    const type = buf.subarray(offset + 4, offset + 8).toString('ascii');
-    const data = buf.subarray(offset + 8, offset + 8 + len);
-    offset += 12 + len;
-    if (type === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      bitDepth = data[8];
-      colorType = data[9];
-    } else if (type === 'IDAT') {
-      idatChunks.push(data);
-    } else if (type === 'IEND') {
-      break;
-    }
-  }
-  assert.equal(bitDepth, 8, `expected 8-bit PNG (got ${bitDepth})`);
-  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
-  assert(bpp === 3 || bpp === 4, `expected RGB/RGBA PNG (colorType=${colorType})`);
-  const raw = inflateSync(Buffer.concat(idatChunks));
-  const stride = width * bpp;
-  const pixels = new Uint8Array(height * stride);
-  const paeth = (a, b, c) => {
-    const p = a + b - c;
-    const pa = Math.abs(p - a);
-    const pb = Math.abs(p - b);
-    const pc = Math.abs(p - c);
-    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-  };
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[y * (stride + 1)];
-    const rowStart = y * (stride + 1) + 1;
-    const outStart = y * stride;
-    for (let x = 0; x < stride; x += 1) {
-      const xVal = raw[rowStart + x];
-      const a = x >= bpp ? pixels[outStart + x - bpp] : 0;
-      const b = y > 0 ? pixels[outStart - stride + x] : 0;
-      const c = y > 0 && x >= bpp ? pixels[outStart - stride + x - bpp] : 0;
-      let val = xVal;
-      if (filter === 1) val = (xVal + a) & 0xff;
-      else if (filter === 2) val = (xVal + b) & 0xff;
-      else if (filter === 3) val = (xVal + ((a + b) >> 1)) & 0xff;
-      else if (filter === 4) val = (xVal + paeth(a, b, c)) & 0xff;
-      pixels[outStart + x] = val;
-    }
-  }
-  return { width, height, bpp, pixels };
-}
-
 function parseCssColor(str) {
   const m = String(str || '').match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)$/i);
   assert(m, `unexpected computed CSS color: ${str}`);
   return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
 }
 
-function measureRectUniformity(png, rect, dpr) {
-  const x0 = Math.max(0, Math.floor(rect.x * dpr));
-  const y0 = Math.max(0, Math.floor(rect.y * dpr));
-  const x1 = Math.min(png.width - 1, Math.ceil((rect.x + rect.w) * dpr));
-  const y1 = Math.min(png.height - 1, Math.ceil((rect.y + rect.h) * dpr));
+function measureRectUniformity(png, rect) {
+  const x0 = Math.max(0, Math.floor(rect.x));
+  const y0 = Math.max(0, Math.floor(rect.y));
+  const x1 = Math.min(png.width - 1, Math.ceil(rect.x + rect.w));
+  const y1 = Math.min(png.height - 1, Math.ceil(rect.y + rect.h));
   assert(x1 > x0 && y1 > y0, `empty pixel region: ${JSON.stringify(rect)}`);
   let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
   let count = 0;
   for (let y = y0; y <= y1; y += 1) {
     for (let x = x0; x <= x1; x += 1) {
-      const idx = (y * png.width + x) * png.bpp;
-      const r = png.pixels[idx];
-      const g = png.pixels[idx + 1];
-      const b = png.pixels[idx + 2];
+      const idx = (y * png.width + x) * 4;
+      const r = png.rgba[idx];
+      const g = png.rgba[idx + 1];
+      const b = png.rgba[idx + 2];
       if (r < minR) minR = r;
       if (r > maxR) maxR = r;
       if (g < minG) minG = g;
@@ -159,9 +104,6 @@ function measureRectUniformity(png, rect, dpr) {
   }
   return {
     count,
-    deltaR: maxR - minR,
-    deltaG: maxG - minG,
-    deltaB: maxB - minB,
     maxDelta: Math.max(maxR - minR, maxG - minG, maxB - minB),
     sampleRgb: [minR, minG, minB],
   };
@@ -223,7 +165,7 @@ async function openShortCueUnneiUnsaved(engine, lang) {
 }
 
 for (const { engine, lang } of CASES) {
-  test(`${engine} (${lang}): short-cue Practice once completely hides underlying 運営 reading & gloss visually and accessibly`, async () => {
+  test(`${engine} (${lang}): short-cue Practice once completely hides underlying 運営 reading & gloss at 390 and 1728`, async () => {
     const { context, page, pageErrors, ariaWarnings } = await openShortCueUnneiUnsaved(engine, lang);
     try {
       // Confirm unsaved 運営 sheet shows reading うんえい and gloss management before Practice once
@@ -266,15 +208,13 @@ for (const { engine, lang } of CASES) {
       await page.locator('[data-practice-once-modal="true"]').waitFor();
       await page.waitForTimeout(200);
 
-      // 1. Verify short cue (NOT the long article index 245 cue) and modal opacity + accessibility hiding
+      // 1. Verify short cue, UI language, opaque backdrop, and accessibility hiding
       const preReveal = await page.evaluate(() => {
         const modal = document.querySelector('[data-practice-once-modal="true"]');
         const card = modal?.querySelector('.ws-practice-once-card');
         const sheet = document.getElementById('sheet');
         const cs = modal ? getComputedStyle(modal) : null;
         const cardRect = card?.getBoundingClientRect();
-        const modalRect = modal?.getBoundingClientRect();
-        // Collect accessible text from elements NOT inside any aria-hidden="true", inert, or [hidden] subtree
         const walker = document.createTreeWalker(document.body, window.NodeFilter.SHOW_TEXT);
         const exposedOutsideModal = [];
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -294,7 +234,6 @@ for (const { engine, lang } of CASES) {
           revealed: modal?.dataset.practiceOnceRevealed || null,
           bgColor: cs?.backgroundColor || '',
           opacity: cs?.opacity || '',
-          modalBox: modalRect ? { x: modalRect.x, y: modalRect.y, w: modalRect.width, h: modalRect.height } : null,
           cardBox: cardRect ? { x: cardRect.x, y: cardRect.y, w: cardRect.width, h: cardRect.height } : null,
           sheetAriaHidden: Boolean(sheet?.closest('[aria-hidden="true"]')),
           sheetInert: Boolean(sheet?.closest('[inert]')),
@@ -308,52 +247,62 @@ for (const { engine, lang } of CASES) {
       assert(preReveal.sentence.length > 0 && preReveal.sentence.length < 40, `${engine}/${lang}: expected short cue, got (${preReveal.sentence.length}): ${preReveal.sentence}`);
       assert.equal(preReveal.activeInsideModal, true, `${engine}/${lang}: focus must move into modal`);
 
-      // Backdrop MUST be 100% opaque (alpha === 1)
       const bg = parseCssColor(preReveal.bgColor);
       assert.equal(bg.a, 1, `${engine}/${lang}: .ws-practice-once-overlay backdrop must be 100% opaque, got ${preReveal.bgColor}`);
       assert.equal(Number(preReveal.opacity), 1);
-
-      // Underlying sheet MUST be both aria-hidden="true" and inert, with zero leaked accessible text outside modal
       assert.equal(preReveal.sheetAriaHidden, true, `${engine}/${lang}: #sheet must be aria-hidden="true" while Practice once is open`);
       assert.equal(preReveal.sheetInert, true, `${engine}/${lang}: #sheet must be inert while Practice once is open`);
       assert(!/うんえい|management|administration|operation/i.test(preReveal.exposedOutsideModal), `${engine}/${lang}: accessible answer leaked outside modal: ${preReveal.exposedOutsideModal}`);
 
-      // 2. Actual rendered PNG pixel verification above & below the dialog card (where うんえい & management sit!)
-      const pngBuf = await page.screenshot({ type: 'png' });
-      if (process.env.PRACTICE_OPAQUE_OUT) {
-        mkdirSync(process.env.PRACTICE_OPAQUE_OUT, { recursive: true });
-        writeFileSync(join(process.env.PRACTICE_OPAQUE_OUT, `${engine}-${lang}-front.png`), pngBuf);
+      // 2. Actual rendered PNG pixel proof at BOTH 390x844 phone and 1728x1050 desktop
+      for (const vp of [{ name: '390', width: 390, height: 844 }, { name: '1728', width: 1728, height: 1050 }]) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.waitForTimeout(180);
+        const vpBoxes = await page.evaluate(() => {
+          const modal = document.querySelector('[data-practice-once-modal="true"]');
+          const card = modal?.querySelector('.ws-practice-once-card');
+          const sheet = document.getElementById('sheet');
+          const boxOf = (el) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, w: r.width, h: r.height };
+          };
+          const readingEl = sheet?.querySelector('.reading, .word-reading, .hero-reading') ||
+            [...(sheet?.querySelectorAll('*') || [])].find((el) => el.childElementCount === 0 && /うんえい/.test(el.textContent || ''));
+          const glossEl = [...(sheet?.querySelectorAll('*') || [])].find((el) => el.childElementCount === 0 && /management/i.test(el.textContent || ''));
+          return { cardBox: boxOf(card), readingBox: boxOf(readingEl), glossBox: boxOf(glossEl) };
+        });
+        const pngBuf = await page.screenshot({ type: 'png' });
+        if (process.env.PRACTICE_OPAQUE_OUT) {
+          mkdirSync(process.env.PRACTICE_OPAQUE_OUT, { recursive: true });
+          writeFileSync(join(process.env.PRACTICE_OPAQUE_OUT, `${engine}-${lang}-${vp.name}-front.png`), pngBuf);
+        }
+        const png = decodePng(pngBuf);
+        const aboveH = Math.min(vpBoxes.readingBox.h, vpBoxes.cardBox.y - vpBoxes.readingBox.y - 32);
+        const aboveBand = {
+          x: Math.max(8, vpBoxes.readingBox.x),
+          y: Math.max(8, vpBoxes.readingBox.y),
+          w: Math.min(vp.width - 16, vpBoxes.readingBox.w),
+          h: Math.max(12, aboveH),
+        };
+        const belowY = Math.max(vpBoxes.glossBox.y, vpBoxes.cardBox.y + vpBoxes.cardBox.h + 72);
+        const belowBand = {
+          x: Math.max(8, vpBoxes.glossBox.x),
+          y: belowY,
+          w: Math.min(vp.width - 16, vpBoxes.glossBox.w),
+          h: Math.max(12, Math.min(vpBoxes.glossBox.y + vpBoxes.glossBox.h - belowY, vp.height - 8 - belowY)),
+        };
+        const aboveStats = measureRectUniformity(png, aboveBand);
+        const belowStats = measureRectUniformity(png, belowBand);
+        assert.equal(aboveStats.maxDelta, 0, `${engine}/${lang} ${vp.name}: reading region ABOVE card leaked (maxDelta=${aboveStats.maxDelta})`);
+        assert.equal(belowStats.maxDelta, 0, `${engine}/${lang} ${vp.name}: gloss region BELOW card leaked (maxDelta=${belowStats.maxDelta})`);
+        assert.deepEqual(aboveStats.sampleRgb, [bg.r, bg.g, bg.b], `${engine}/${lang} ${vp.name}: above pixels match opaque backdrop`);
+        assert.deepEqual(belowStats.sampleRgb, [bg.r, bg.g, bg.b], `${engine}/${lang} ${vp.name}: below pixels match opaque backdrop`);
       }
-      const png = decodePng(pngBuf);
-      // Confirm readingBox lies above cardBox and glossBox lies below cardBox (the exact short-cue geometry!)
-      const aboveBand = {
-        x: Math.max(8, sheetBefore.readingBox.x),
-        y: Math.max(8, sheetBefore.readingBox.y),
-        w: Math.min(374, sheetBefore.readingBox.w),
-        h: Math.max(12, Math.min(sheetBefore.readingBox.h, preReveal.cardBox.y - sheetBefore.readingBox.y - 32)),
-      };
-      // Start past the card's downward drop-shadow tail (offsetY 18 + blur 44 = 62px) while staying inside the gloss area
-      const belowY = Math.max(sheetBefore.glossBox.y, preReveal.cardBox.y + preReveal.cardBox.h + 72);
-      const belowBand = {
-        x: Math.max(8, sheetBefore.glossBox.x),
-        y: belowY,
-        w: Math.min(374, sheetBefore.glossBox.w),
-        h: Math.max(12, Math.min(sheetBefore.glossBox.y + sheetBefore.glossBox.h - belowY, 836 - belowY)),
-      };
-      const aboveStats = measureRectUniformity(png, aboveBand, 1);
-      const belowStats = measureRectUniformity(png, belowBand, 1);
-      assert.equal(
-        aboveStats.maxDelta,
-        0,
-        `${engine}/${lang}: reading region ABOVE card leaked through backdrop (maxDelta=${aboveStats.maxDelta}, sample=${JSON.stringify(aboveStats.sampleRgb)})`,
-      );
-      assert.equal(
-        belowStats.maxDelta,
-        0,
-        `${engine}/${lang}: gloss region BELOW card leaked through backdrop (maxDelta=${belowStats.maxDelta}, sample=${JSON.stringify(belowStats.sampleRgb)})`,
-      );
-      assert.deepEqual(aboveStats.sampleRgb, [bg.r, bg.g, bg.b], `${engine}/${lang}: above backdrop pixels must equal opaque backdrop color`);
-      assert.deepEqual(belowStats.sampleRgb, [bg.r, bg.g, bg.b], `${engine}/${lang}: below backdrop pixels must equal opaque backdrop color`);
+
+      // Return to 390x844 for theme sweep + reveal + exit checks
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(120);
 
       // 3. Verify 100% opaque computed backdrop across ALL 11 looks
       const themeAlphas = await page.evaluate((themes) => {
@@ -375,7 +324,7 @@ for (const { engine, lang } of CASES) {
         assert.equal(c.a, 1, `${engine}/${lang} theme=${row.theme}: backdrop must be 100% opaque, got ${row.bg}`);
       }
 
-      // 4. Reveal works cleanly inside modal (still opaque, no background leak), then Done restores everything
+      // 4. Reveal works cleanly inside modal, then Done restores everything
       await page.locator('[data-practice-once-reveal="true"]').tap();
       await page.waitForFunction(() => document.querySelector('[data-practice-once-modal="true"]')?.dataset.practiceOnceRevealed === 'true');
       const revealedText = await page.locator('[data-practice-once-answer="true"]').innerText();
@@ -428,6 +377,156 @@ for (const { engine, lang } of CASES) {
       await page.waitForFunction(() => !document.getElementById('sheet'));
       assert.deepEqual(pageErrors, [], `${engine}/${lang} pageErrors: ${pageErrors.join('; ')}`);
       assert.deepEqual(ariaWarnings, [], `${engine}/${lang} ariaWarnings: ${ariaWarnings.join('; ')}`);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const engine of ['chromium', 'webkit']) {
+  test(`${engine} (ja): Reader (corridor.js:35881) & Words-list encounter card (corridor.js:41260) hide underlying reading at 390 and 1728`, async () => {
+    const { context, page, pageErrors, ariaWarnings } = await openShortCueUnneiUnsaved(engine, 'ja');
+    try {
+      // Return to the article reader and tap a real kanji word token until its slip (#mini) opens,
+      // which records a genuine Reading Encounter capture via noteEncounter -> bridge.addCapture.
+      await page.locator('#sheet-back').tap();
+      await page.waitForFunction(() => !document.getElementById('sheet'));
+      await page.locator('#reader .tok[data-index]').first().waitFor();
+
+      const tapped = await page.evaluate(() => {
+        const tok = [...document.querySelectorAll('#reader .tok[data-index]')].find(
+          (el) => /[\u4e00-\u9fff]/.test(el.textContent || '') && el.getBoundingClientRect().width > 0,
+        );
+        return tok ? { index: tok.dataset.index, text: (tok.textContent || '').trim() } : null;
+      });
+      assert(tapped, `${engine}: expected a visible kanji token in #reader`);
+      const tokLoc = page.locator(`#reader .tok[data-index="${tapped.index}"]`).first();
+      await tokLoc.scrollIntoViewIfNeeded();
+      for (let step = 0; step < 4; step += 1) {
+        if (await page.locator('#mini').count()) break;
+        await tokLoc.tap();
+        await page.waitForTimeout(220);
+      }
+      await page.locator('#mini').waitFor();
+      await page.waitForFunction(() => (window.__BUNKI_STUDY_BRIDGE__?.getBridge?.()?.readCaptures?.() || []).length > 0);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.getElementById('mini'));
+
+      // A. Reader overlay entry point (corridor.js:35881, articlePractice.launch -> launchUngradedPracticeOnce(document.body, ...))
+      await page.evaluate(() => {
+        window.__BUNKI_STUDY_BRIDGE__.launchUngradedPracticeOnce(document.body, {
+          surface: '運営',
+          lemma: '運営',
+          reading: 'うんえい',
+          contextSentence: '運営について話す。',
+        });
+      });
+      await page.locator('[data-practice-once-modal="true"]').waitFor();
+      await page.waitForTimeout(180);
+
+      for (const vp of [{ width: 390, height: 844 }, { width: 1728, height: 1050 }]) {
+        await page.setViewportSize(vp);
+        await page.waitForTimeout(160);
+        const state = await page.evaluate(() => {
+          const modal = document.querySelector('[data-practice-once-modal="true"]');
+          const card = modal?.querySelector('.ws-practice-once-card');
+          const app = document.getElementById('app');
+          const cr = card?.getBoundingClientRect();
+          return {
+            bgColor: modal ? getComputedStyle(modal).backgroundColor : '',
+            appInert: Boolean(app?.closest('[inert]')),
+            appAriaHidden: Boolean(app?.closest('[aria-hidden="true"]')),
+            cardBox: cr ? { x: cr.x, y: cr.y, w: cr.width, h: cr.height } : null,
+          };
+        });
+        const bg = parseCssColor(state.bgColor);
+        assert.equal(bg.a, 1, `${engine} reader ${vp.width}: backdrop must be opaque`);
+        assert.equal(state.appInert, true, `${engine} reader ${vp.width}: #app must be inert`);
+        assert.equal(state.appAriaHidden, true, `${engine} reader ${vp.width}: #app must be aria-hidden`);
+        const png = decodePng(await page.screenshot({ type: 'png' }));
+        const above = measureRectUniformity(png, { x: 8, y: 8, w: vp.width - 16, h: Math.max(20, state.cardBox.y - 40) });
+        const belowY = state.cardBox.y + state.cardBox.h + 72;
+        const below = measureRectUniformity(png, { x: 8, y: belowY, w: vp.width - 16, h: Math.max(20, vp.height - 8 - belowY) });
+        assert.equal(above.maxDelta, 0, `${engine} reader ${vp.width}: area ABOVE card leaked (maxDelta=${above.maxDelta})`);
+        assert.equal(below.maxDelta, 0, `${engine} reader ${vp.width}: area BELOW card leaked (maxDelta=${below.maxDelta})`);
+        assert.deepEqual(above.sampleRgb, [bg.r, bg.g, bg.b]);
+        assert.deepEqual(below.sampleRgb, [bg.r, bg.g, bg.b]);
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator('[data-practice-once-close="true"]').tap();
+      await page.waitForFunction(() => !document.querySelector('[data-practice-once-modal="true"]'));
+      const afterReaderClose = await page.evaluate(() => ({
+        appInert: Boolean(document.getElementById('app')?.closest('[inert]')),
+        appAriaHidden: Boolean(document.getElementById('app')?.closest('[aria-hidden="true"]')),
+      }));
+      assert.deepEqual(afterReaderClose, { appInert: false, appAriaHidden: false });
+
+      // B. Words-list Reading Encounters entry point (corridor.js:41260): open Words via real #tab-words
+      await page.locator('#tab-words').tap();
+      await page.locator('[data-words-inbox="true"]').waitFor();
+      const practiceBtn = page.locator('[data-encounter-row] [data-inbox-action="practice-once"]').first();
+      await practiceBtn.waitFor();
+
+      const beforeRow = await page.evaluate(() => {
+        const row = document.querySelector('[data-encounter-row]');
+        row?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        const wd = row?.querySelector('.ws-inbox-word');
+        const rd = row?.querySelector('.ws-inbox-reading');
+        const r = rd?.getBoundingClientRect();
+        return {
+          wordText: wd?.textContent?.trim() || '',
+          readingText: rd?.textContent?.trim() || '',
+          readingBox: r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null,
+        };
+      });
+      assert(beforeRow.wordText.length > 0, `${engine} Words encounter row renders tapped word`);
+      assert(beforeRow.readingText.length > 0, `${engine} Words encounter row prints reading beside word (${beforeRow.wordText})`);
+
+      await practiceBtn.tap();
+      await page.locator('[data-practice-once-modal="true"]').waitFor();
+      await page.waitForTimeout(180);
+
+      for (const vp of [{ width: 390, height: 844 }, { width: 1728, height: 1050 }]) {
+        await page.setViewportSize(vp);
+        await page.waitForTimeout(160);
+        const state = await page.evaluate(() => {
+          const modal = document.querySelector('[data-practice-once-modal="true"]');
+          const card = modal?.querySelector('.ws-practice-once-card');
+          const app = document.getElementById('app');
+          const cr = card?.getBoundingClientRect();
+          return {
+            bgColor: modal ? getComputedStyle(modal).backgroundColor : '',
+            appInert: Boolean(app?.closest('[inert]')),
+            appAriaHidden: Boolean(app?.closest('[aria-hidden="true"]')),
+            cardBox: cr ? { x: cr.x, y: cr.y, w: cr.width, h: cr.height } : null,
+          };
+        });
+        const bg = parseCssColor(state.bgColor);
+        assert.equal(bg.a, 1, `${engine} Words list ${vp.width}: backdrop must be opaque`);
+        assert.equal(state.appInert, true, `${engine} Words list ${vp.width}: #app must be inert`);
+        assert.equal(state.appAriaHidden, true, `${engine} Words list ${vp.width}: #app must be aria-hidden`);
+        const png = decodePng(await page.screenshot({ type: 'png' }));
+        const above = measureRectUniformity(png, { x: 8, y: 8, w: vp.width - 16, h: Math.max(20, state.cardBox.y - 40) });
+        const belowY = state.cardBox.y + state.cardBox.h + 72;
+        const below = measureRectUniformity(png, { x: 8, y: belowY, w: vp.width - 16, h: Math.max(20, vp.height - 8 - belowY) });
+        assert.equal(above.maxDelta, 0, `${engine} Words list ${vp.width}: area ABOVE card leaked (maxDelta=${above.maxDelta})`);
+        assert.equal(below.maxDelta, 0, `${engine} Words list ${vp.width}: area BELOW card leaked (maxDelta=${below.maxDelta})`);
+        assert.deepEqual(above.sampleRgb, [bg.r, bg.g, bg.b]);
+        assert.deepEqual(below.sampleRgb, [bg.r, bg.g, bg.b]);
+      }
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator('[data-practice-once-close="true"]').tap();
+      await page.waitForFunction(() => !document.querySelector('[data-practice-once-modal="true"]'));
+      const restored = await page.evaluate(() => ({
+        appInert: Boolean(document.getElementById('app')?.closest('[inert]')),
+        appAriaHidden: Boolean(document.getElementById('app')?.closest('[aria-hidden="true"]')),
+        activeAction: document.activeElement?.dataset?.inboxAction || null,
+      }));
+      assert.deepEqual(restored, { appInert: false, appAriaHidden: false, activeAction: 'practice-once' });
+      assert.deepEqual(pageErrors, [], `${engine} Words/Reader pageErrors: ${pageErrors.join('; ')}`);
+      assert.deepEqual(ariaWarnings, [], `${engine} Words/Reader ariaWarnings: ${ariaWarnings.join('; ')}`);
     } finally {
       await context.close();
     }
