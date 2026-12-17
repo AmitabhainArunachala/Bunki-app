@@ -19,7 +19,7 @@ import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animc
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { articleFingerprint, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 /**
@@ -4639,11 +4639,13 @@ async function boot() {
   // their own file, fetched on first open (and prefetched quietly after boot)
   // — dozens of articles cost nothing until read.
   installLibraryVisibility(articleIndex);
-  D.passages = articleIndex.articles;
-  for (const p of D.passages) {
+  D.passages = articleIndex.articles.map((row) => {
+    const p = catalogFilmDisplay(row);
     const film = jinguFilm(p.id);
-    if (film) p.titleEn = film.titleEn;
-  }
+    if (!film) return p;
+    const titleEn = film.titleEn;
+    return { ...p, titleEn };
+  });
   await installLibraryCandidates(); // PROTOTYPE library110-20261110
   D.passageSources = articleIndex.sources.proprietary_safe;
   D.articleSources = articleIndex.sources;
@@ -4808,7 +4810,8 @@ async function ensureArticle(p) {
   )
     .then((body) => {
       // the row knows the folder its file came from (library-candidates/, archive/); the body carries the bare name
-      Object.assign(p, body, { file: p.file });
+      const display = body.source === 'bunki-original-reading-catalog' ? catalogFilmDisplay(body) : body;
+      Object.assign(p, display, { file: p.file });
       delete p._loadFailed;
       // N2 · the text's te-form auxiliaries are marked as it arrives (markTeFormAuxiliaries); R3 · and every word's place
       markTeFormAuxiliaries(p.tokens);
@@ -14734,8 +14737,10 @@ function buildListenRow(p) {
   // through the voice server; when that cannot answer the bar makes no sound and its note says why in a few words
   // (the whole sentence is the note's title). Without the layer the bar is as it was.
   const live = voiceLayer ? voiceLayer.reader.state(p) : null;
+  if (live?.recordedPreview) listenRow.dataset.recordedPreview = 'true';
   // A private recorded-only preview with a gap in its inventory keeps its row as one quiet line: no false speaker.
   if (live?.previewMissing && !live.active) {
+    listenRow.className = 'listen-row preview-voice-caption';
     const note = el('span', 'preview-voice-note', tx('このプレビューには録音がありません。', 'No recording in this preview'));
     note.dataset.japaneseLookup = 'off';
     listenRow.append(note);
@@ -15034,6 +15039,14 @@ function paintReaderEnglish(p) {
   }
 }
 
+// The recorded preview can check sentence coverage only once the prose is mounted.
+function refreshRecordedReader(row, reader) {
+  if (row.dataset.recordedPreview !== 'true') return;
+  queueMicrotask(() => {
+    if (row.isConnected && reader.isConnected) refreshListenRow();
+  });
+}
+
 function renderReader(main) {
   readerTokenPainters.clear();
   const p = passage();
@@ -15277,6 +15290,7 @@ function renderReader(main) {
       prevToken = null;
       para += 1;
     }
+    if (!token.s) continue;
     if (crossRefs) {
       const refTarget = crossRefs.doors.get(index);
       if (refTarget) {
@@ -15406,6 +15420,7 @@ function renderReader(main) {
   // The same token elements and handlers are mounted; no layout or focus is needed here.
   installReaderRoving(reader);
   main.append(readerHelp(), reader);
+  refreshRecordedReader(listenRow, reader);
   paintReaderEnglish(p);
   demonstrateWordLadder(reader, head);
   main.append(renderReadingPlaces(p));

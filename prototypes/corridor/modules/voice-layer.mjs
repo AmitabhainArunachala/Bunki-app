@@ -1081,7 +1081,7 @@ export function installVoiceLayer(host) {
       const narrated = !!plan[0]?.recorded;
       // A private recorded-only preview says once when its inventory does not cover the whole plan, so the bar never
       // offers a read that would have to ask the broker for a sentence the preview does not carry.
-      const previewMissing = previewInventory && plan.length > 0 &&
+      const previewMissing = previewInventory &&
         !previewRecordingAvailable(manualPassage, inventory, voiceKeyOf('article', p.id), plan);
       // No voice for this article (a play that ended silent, or one that would): the bar says so in a few words, and
       // `line` is the whole sentence. An article with its own recording plays it, paired or not.
@@ -1103,6 +1103,7 @@ export function installVoiceLayer(host) {
         loading: active && state === 'loading', index: here ? reader.index : 0,
         total: plan.length,
         rate: reader.rate, failed: here && !!reader.failed, note, silent: silent || null, line: silent ? silenceLine(silent) : '',
+        ...(previewInventory ? { recordedPreview: true } : {}),
         ...(previewMissing ? { previewMissing: true } : {}),
       };
     },

@@ -804,6 +804,42 @@ function renderReaderChoiceNote(sheet, node) {
   sheet.append(note);
 }
 
+/** Keep the catalogue's film references readable without moving any saved token positions. */
+function catalogFilmDisplay(p) {
+  if (p?.source !== 'bunki-original-reading-catalog' || !/^bunki-essay-n[12]-/u.test(p.id)) return p;
+  const changes = {};
+  const embedded = (left = '', right = '') => /[\p{Script=Latin}\d_]$/u.test(left) || /^[\p{Script=Latin}\d_]/u.test(right);
+  for (const field of ['text', 'snippet']) {
+    if (typeof p[field] !== 'string') continue;
+    const line = p[field].replace(/(動画|映像)（V[1-5]）/gu, '$1').replace(/V[1-5]/gu, (code, i, text) => {
+      if (embedded(text[i - 1], text[i + 2])) return code;
+      if (text.slice(i - 2, i) === '動画') return '';
+      return text[i - 1] === 'の' ? '動画' : 'この映像';
+    });
+    if (line !== p[field]) changes[field] = line;
+  }
+
+  const empty = () => ({ s: '', b: '', f: [], p: '補助記号', r: '', c: false });
+  const noun = (s, r) => ({ s, b: s, f: [{ t: s, r }], p: '名詞', r, c: false });
+  const tokens = p.tokens || [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (tokens[i].s !== 'V' || !/^[1-5]$/u.test(tokens[i + 1]?.s)) continue;
+    const before = tokens[i - 1]?.s, after = tokens[i + 2]?.s;
+    if (embedded(before, after)) continue;
+    const next = changes.tokens ??= tokens.slice();
+    if (before === '（' && after === '）' && ['動画', '映像'].includes(tokens[i - 2]?.s)) {
+      for (let at = i - 1; at <= i + 2; at += 1) next[at] = empty();
+    } else if (before === '動画' || before === 'の') {
+      next[i] = before === 'の' ? noun('動画', 'どうが') : empty();
+      next[i + 1] = empty();
+    } else {
+      next[i] = { s: 'この', b: 'この', f: [{ t: 'この' }], p: '連体詞', r: 'この', c: false };
+      next[i + 1] = noun('映像', 'えいぞう');
+    }
+  }
+  return Object.keys(changes).length ? { ...p, ...changes } : p;
+}
+
 /* These six readings discuss the same short film. Keep the editorial source code off the page. */
 function jinguFilm(id) {
   const url = 'https://www.youtube.com/watch?v=IprA5aUY9oI';
@@ -811,41 +847,41 @@ function jinguFilm(id) {
     case 'bunki-graded-n3-feel-jingu-forest':
       return {
         url, titleEn: 'A Walk Through the Forest of Ise Jingu',
-        ja: '伊勢神宮の短編映像「産霊（むすひ）」に映る森を歩くつもりで、木々の間の光や水の音に注目してみよう。',
-        en: 'Follow the light between the trees and listen for water in “Musuhi,” a short film by Ise Jingu.',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に映る森を歩くつもりで、木々の間の光や水の音に注目してみよう。',
+        en: 'Follow the light between the trees and listen for water in Ise Jingu’s short film “Musuhi Digest”.',
       };
     case 'bunki-graded-n3-musubi-visual':
       return {
         url, titleEn: 'Sky, Earth and Prayer at Ise Jingu',
-        ja: '伊勢神宮の映像「産霊（むすひ）」では、木々の間の空、流れる水、祈る人の手がどうつながるだろう。',
-        en: 'What connects the sky between the trees, flowing water and hands at prayer in “Musuhi,” a short film by Ise Jingu?',
+        ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」では、木々の間の空、流れる水、祈る人の手がどうつながるだろう。',
+        en: 'What connects the sky between the trees, flowing water and hands at prayer in Ise Jingu’s short film “Musuhi Digest”?',
       };
     case 'bunki-essay-n2-feel-jingu-musubi':
       return {
         url, titleEn: 'Musuhi in Ise Jingu’s Film of Forest, Water and Prayer',
-        ja: '伊勢神宮の短編映像「産霊（むすひ）」は、水の流れや人の手の動きで、命が生まれる力をどう表すのだろう。',
-        en: 'How can flowing water and hands at work suggest the power to bring life into being? Look for both in “Musuhi,” a short film by Ise Jingu.',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」は、水の流れや人の手の動きで、命が生まれる力をどう表すのだろう。',
+        en: 'How can flowing water and hands at work suggest the power to bring life into being? Look for both in Ise Jingu’s short film “Musuhi Digest”.',
       };
     case 'bunki-essay-n2-prayer-on-screen':
       return {
         url, titleEn: 'How Ise Jingu Films a Prayer',
-        ja: '伊勢神宮の短編映像「産霊（むすひ）」で、人がお辞儀をする場面を見てみよう。そのしぐさから、祈る人の心はどこまで伝わるだろう。',
-        en: 'Watch the bows and pauses in “Musuhi,” a short film by Ise Jingu. How much can a camera tell us about a person at prayer?',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」で、人がお辞儀をする場面を見てみよう。そのしぐさから、祈る人の心はどこまで伝わるだろう。',
+        en: 'Watch the bows and pauses in Ise Jingu’s short film “Musuhi Digest”. How much can a camera tell us about a person at prayer?',
       };
     case 'bunki-essay-n1-sacred-media':
       return {
         url, titleEn: 'How Ise Jingu Makes a Place Feel Sacred on Film',
-        ja: '伊勢神宮の映像「産霊（むすひ）」で、水面の光や木の揺れをカメラが追う時間に注目したい。何がその場を神聖に感じさせるのか。',
-        en: 'How long does the camera linger on light reflected in water? This essay explores how Ise Jingu’s film “Musuhi” creates a sense of the sacred.',
+        ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」で、水面の光や木の揺れをカメラが追う時間に注目したい。何がその場を神聖に感じさせるのか。',
+        en: 'How long does the camera linger on light reflected in water? This essay explores how Ise Jingu’s film “Musuhi Digest” creates a sense of the sacred.',
       };
     case 'bunki-essay-n1-ise-time':
       return {
         url, titleEn: 'The Rhythm of Time at Ise Jingu',
-        ja: '伊勢神宮の短編映像「産霊（むすひ）」に何度も現れる水の流れや手の動きから、神宮に流れる時間を考える。',
-        en: 'Look for the recurring images of flowing water and hands at work in Ise Jingu’s film “Musuhi.” How do they change your sense of time?',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に何度も現れる水の流れや手の動きから、神宮に流れる時間を考える。',
+        en: 'Look for the recurring images of flowing water and hands at work in Ise Jingu’s film “Musuhi Digest”. How do they change your sense of time?',
       };
     default: return null;
   }
 }
 
-export { kanjiPartsDeep, radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, jinguFilm };
+export { kanjiPartsDeep, radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
