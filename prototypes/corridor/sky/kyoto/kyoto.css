@@ -596,6 +596,8 @@
 }
 #bunki-sky .bunki-kyoto-wrap #fractal-stage.is-tilting { cursor: grabbing; }
 @keyframes kyoto-fwStageIn { from { opacity: 0; } to { opacity: 1; } }
+#bunki-sky .bunki-kyoto-wrap #fractal-stage.is-ink-arrival,
+#bunki-sky .bunki-kyoto-wrap #fractal-stage.is-ink-arrival .fw-centre-kanji { animation: none; opacity: 1; }
 
 #bunki-sky .bunki-kyoto-wrap #fractal-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 #bunki-sky .bunki-kyoto-wrap #fractal-nodes { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
