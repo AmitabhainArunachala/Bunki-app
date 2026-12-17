@@ -610,13 +610,14 @@ function oldGiveBack() {
   if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) show.call(D);
 }
 
-/** His choice between the street and the star sky holds for this visit; a fresh opening begins in the street. */
+/** His choice between the star sky and the Kyoto street holds for this visit; a fresh opening begins in the star sky. */
 const VISIT_KEY = 'bunki-live:first-screen';
 const visitChoice = () => { try { return sessionStorage.getItem(VISIT_KEY); } catch { return null; } };
 const keepVisitChoice = (value) => { try { sessionStorage.setItem(VISIT_KEY, value); } catch { /* this page only */ } };
 
-/** Which first screen to load. A person's default is the Kyoto street ('kyoto', since 17 December 2026); the star sky is
- * one tap away and is what comes up when the street cannot.
+/** Which first screen to load. A person's default is the star sky ('star7', held over Kyoto by unanimous Q03 decision
+ * until Kyoto clears ordinary entry and motion); the Kyoto street is one tap away (#bunki-sky-switch) and falls back to
+ * the star sky whenever the street cannot come up.
  * The star sky is the seventh engine (since 27 November 2026): Star Sky 6's own
  * renderer and web (star6/sky.js, star6/sky-web.js) and its own stars and masks, with star7/sky-world.js in place
  * of Star Sky 6's world (the families stand at real depths, the hand carries the sky exactly, a kanji brought near
@@ -632,7 +633,7 @@ function engineChoice() {
   if (asked === 'sky-star6' || asked === 'star6') return 'star6';
   if (asked === 'one') return 'one';   /* (28 Nov: the bare core, sky/one, a body beside the others; only ever when asked for by name) */
   if (navigator.webdriver === true) return 'v3';
-  return visitChoice() === 'stars' ? 'star7' : 'kyoto';
+  return visitChoice() === 'kyoto' ? 'kyoto' : 'star7';
 }
 
 /** Renderers that draw in software: Chromium's SwiftShader, Mesa's llvmpipe, softpipe and lavapipe, Windows' basic

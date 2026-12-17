@@ -33,16 +33,8 @@ function createLearnerScopedStorageProxy(rawStorage, storageKey, learner) {
     if (status === 'corrupt') throw new Error('intent-journal-storage-corrupt');
   };
   const proxy = {
-    getItem(k) {
-      const raw = rawStorage.getItem(k);
-      if (k === storageKey && classifyStoredEnvelope(raw, learner) === 'foreign') throw new Error('intent-journal-learner-mismatch');
-      return raw;
-    },
-    setItem(k, val) {
-      assertWritable(k);
-      if (k === storageKey && !isStoredEnvelopeMatchingLearner(val, learner)) throw new Error('intent-journal-learner-mismatch');
-      return rawStorage.setItem(k, val);
-    },
+    getItem(k) { const raw = rawStorage.getItem(k); if (k === storageKey && classifyStoredEnvelope(raw, learner) === 'foreign') throw new Error('intent-journal-learner-mismatch'); return raw; },
+    setItem(k, val) { assertWritable(k); if (k === storageKey && !isStoredEnvelopeMatchingLearner(val, learner)) throw new Error('intent-journal-learner-mismatch'); return rawStorage.setItem(k, val); },
   };
   if (typeof rawStorage.removeItem === 'function') proxy.removeItem = k => { assertWritable(k); return rawStorage.removeItem(k); };
   if (typeof rawStorage.flush === 'function') proxy.flush = (...args) => rawStorage.flush(...args);
@@ -161,26 +153,19 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar'
     : entry.player?.deckId ? entry.player.deckId === deckId
     : Boolean(entry.manual && entry.module === 'kotoba' && deckId === 'kotoba-master');
-  function readRestorableRevealedPending(projection, at) {
+  function readRestorableRevealedPending(p, at) {
     if (!resolvedIntentStorage?.getItem || typeof backend.restoreAttempt !== 'function') return null;
     try {
-      const raw = resolvedIntentStorage.getItem(
-        `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`,
-      );
-      if (!raw) return null;
-      const saved = JSON.parse(raw), a = saved?.attempt, task = projection?.tasks?.[saved?.taskKey];
-      if (!saved || saved.v !== 1 || saved.revealed !== true || saved.practice !== false || saved.learnAhead !== false ||
-          (saved.thinkMs !== null && (!Number.isFinite(saved.thinkMs) || saved.thinkMs < 0)) ||
-          !Number.isSafeInteger(saved.savedAt) || saved.savedAt > at || !a || !task ||
-          typeof a !== 'object' || Array.isArray(a) || typeof a.id !== 'string' || !a.id.trim() ||
-          a.taskKey !== saved.taskKey || a.mode !== 'scored' || a.module !== task.module ||
-          a.contentRevision !== task.contentRevision || a.parent !== task.head ||
-          a.learnAhead !== false || a.session != null ||
-          !Number.isSafeInteger(a.base) || a.base < 0 || a.base > projection.appliedSeq ||
-          !a.hesitation || typeof a.hesitation !== 'object' || Array.isArray(a.hesitation)) return null;
-      if (!backend.queue().some((entry) => entry.taskKey === saved.taskKey)) return null;
-      const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: saved.taskKey, session: null });
-      return restored && restored.id === a.id && restored.base === a.base ? saved : null;
+      const raw = resolvedIntentStorage.getItem(`bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
+      const s = raw ? JSON.parse(raw) : null, a = s?.attempt, t = p?.tasks?.[s?.taskKey];
+      if (!s || s.v !== 1 || s.revealed !== true || s.practice !== false || s.learnAhead !== false ||
+          (s.thinkMs !== null && (!Number.isFinite(s.thinkMs) || s.thinkMs < 0)) || !Number.isSafeInteger(s.savedAt) || s.savedAt > at ||
+          !a || !t || typeof a !== 'object' || Array.isArray(a) || typeof a.id !== 'string' || !a.id.trim() || a.taskKey !== s.taskKey ||
+          a.mode !== 'scored' || a.module !== t.module || a.contentRevision !== t.contentRevision || a.parent !== t.head || a.learnAhead !== false ||
+          a.session != null || !Number.isSafeInteger(a.base) || a.base < 0 || a.base > p.appliedSeq || !a.hesitation || typeof a.hesitation !== 'object' ||
+          Array.isArray(a.hesitation) || !backend.queue().some(e => e.taskKey === s.taskKey)) return null;
+      const r = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: s.taskKey, session: null });
+      return r && r.id === a.id && r.base === a.base ? s : null;
     } catch { return null; }
   }
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
@@ -202,14 +187,10 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
       const spent=permits.filter(p=>p.usedBy&&p.startsAt<day.endsAt&&p.endsAt>day.startsAt).length;
       const fresh=Math.min(unseen,held,Math.max(0,day.limit-spent));
       let lastReviewedAt = 0;
-      for (const review of projection.reviews) {
-        const entry = liveEntry(review.taskKey);
-        if (entry && !review.undoneAt && inDeck(entry, deckId)) lastReviewedAt = Math.max(lastReviewedAt, review.at);
-      }
-      const everyDue=backend.queue().filter(e=>projection.introductions[e.taskKey]).length;
-      const pending=readRestorableRevealedPending(projection,at);
-      const pendingEntry=pending?liveEntry(pending.taskKey):null;
-      const pendingAttemptAt=pendingEntry&&inDeck(pendingEntry,deckId)?pending.savedAt:0;
+      for (const rv of projection.reviews) { const e = liveEntry(rv.taskKey); if (e && !rv.undoneAt && inDeck(e, deckId)) lastReviewedAt = Math.max(lastReviewedAt, rv.at); }
+      const everyDue = backend.queue().filter(e => projection.introductions[e.taskKey]).length;
+      const pending = readRestorableRevealedPending(projection, at), pe = pending ? liveEntry(pending.taskKey) : null;
+      const pendingAttemptAt = pe && inDeck(pe, deckId) ? pending.savedAt : 0;
       return {lastReviewedAt,pendingAttemptAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
         begun:new Set(all.filter(e=>projection.introductions[e.taskKey]).map(e=>e.noteGuid)).size,authority:'shared-v4'};
     },
@@ -235,11 +216,9 @@ export function createBunkiAttempt(adapter,taskKey,options) {
     grade(rating) {
       if (!preview || !preview.intents[rating]) return Promise.reject(Error('answer-not-revealed'));
       if (choice!==null && choice!==rating) return Promise.reject(Error('retry-original-rating'));
-      choice=rating;
-      if (pending) return pending;
-      const execute=submitted?adapter.resume:adapter.submit;submitted=true;
-      pending=Promise.resolve().then(()=>execute(preview.intents[rating])).finally(()=>{pending=null;});
-      return pending;
+      choice=rating; if (pending) return pending;
+      const execute=submitted?adapter.resume:adapter.submit; submitted=true;
+      pending=Promise.resolve().then(()=>execute(preview.intents[rating])).finally(()=>{pending=null;}); return pending;
     },
   });
 }

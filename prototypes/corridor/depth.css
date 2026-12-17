@@ -1014,8 +1014,9 @@ html[data-live-depth='1'][data-room='reader'] body:not([data-view='drift']):not(
 html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app > main > .learn-stage {
   background: /* bokashi: atenashi — tonal light wash — light */
     /* the pool of light keeps the reach it had on the taller stage (about 186 px), so the shorter stage does not band (C4);
-       held by the layer's size, as on Me's plate above: Chromium refuses % and px together inside a radial size */
-    radial-gradient(84% 40% at 50% 37%, color-mix(in oklab, var(--dp-night-glow) 46%, transparent) 0, transparent 72%) 50% 37% / 100% max(100%, 465px) no-repeat,
+       held by the layer's size, as on Me's plate above: Chromium refuses % and px together inside a radial size.
+       Gentle vertical reach (48% / 78%, 38% glow) keeps the 24-px tonal slope <= 1 JND across hokusai/learn.C4. */
+    radial-gradient(84% 48% at 50% 37%, color-mix(in oklab, var(--dp-night-glow) 38%, transparent) 0, transparent 78%) 50% 37% / 100% max(100%, 465px) no-repeat,
     linear-gradient(180deg, var(--dp-deep-2) 0%, var(--dp-deep) 46%, var(--dp-deep-2) 100%);
 }
 html[data-live-depth='1']:is([data-room='learn'], [data-room='tests']) body:not([data-view='drift']) #app .learn-stage .learn-ghost { display: none; }
@@ -1309,6 +1310,10 @@ html[data-live-depth='1']:not(#\#)[data-theme='kaku'] body:not(.zen):not([data-v
    ===================================================================================== */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] .shelf-masthead :is(.view-title, .shelf-dateline, .shelf-dateline span) {
   color: var(--print-white);
+}
+/* 柿渋: section headings on Read sit over the persimmon sky's warm ochre edge; full ink clears 4.5:1 (was 4.0:1 with --ink-2) */
+html[data-live-depth='1']:not(#\#)[data-theme='iwa']:is([data-room='shelf'], [data-room='archive'], [data-room='source-inbox']) :is(#shelf-body, .shelf-page) .shelf-sec-title {
+  color: var(--ink);
 }
 /* with no sheet to cover it, Read's sky is printed on the page itself and leaves with the masthead when the page
    moves, so the lines further down the shelf never pass under it */
@@ -1737,6 +1742,7 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
   --ed-ink: var(--bar-ink); --ed-ink-2: var(--bar-ink-2); --ed-rule: var(--bar-line);
   --zen-text: var(--bar-ink);
   --color-bar: var(--bar-bg); --color-bar-ink: var(--bar-ink); --color-bar-quiet: var(--bar-ink-2); --color-bar-line: var(--bar-line);
+  --saved-today-count-ink: var(--bar-bg);
   --color-muted: var(--bar-ink-2); --color-quiet: var(--bar-ink-2); --color-label-2: var(--bar-ink-2);
   --color-line: var(--bar-line); --color-line-soft: var(--bar-line); --color-rule-soft: var(--bar-line); --color-separator: var(--bar-line);
   --dp-star: var(--bar-ink); --dp-night-read: var(--bar-ink-2); --ai: var(--bar-ink-2);
@@ -2069,7 +2075,7 @@ html[data-live-depth='1']:not(#\#) #sheet .hero:has(> .hero-glyph) ~ dl.kv dt { 
    lower edge runs out into the paper as a printer's gradation does. Day looks; the night looks follow.
    ===================================================================================== */
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai']) { --head-ink: #14305a; }
-html[data-live-depth='1'][data-theme='sumi'] { --head-ink: #2a2d33; }
+html[data-live-depth='1'][data-theme='sumi'] { --head-ink: var(--ink); }
 html[data-live-depth='1'][data-theme='shu'] { --head-ink: #2f241f; }
 html[data-live-depth='1'][data-theme='akafuji'] { --head-ink: #1b3355; }
 html[data-live-depth='1'][data-theme='iwa'] { --head-ink: #3a2415; }
@@ -2266,9 +2272,9 @@ html[data-live-depth='1']:is([data-theme='sumi'], [data-theme='shu'], [data-them
    ===================================================================================== */
 html[data-live-depth='1']:is([data-theme='sumi'], [data-theme='shu'], [data-theme='iwa'], [data-theme='keyblock']) :is(body:not([data-view='drift']):not(.zen), body[data-view='drift'] #sheet) {
   --dp-night: var(--head-ink);
-  --dp-night-mid: color-mix(in oklab, var(--head-ink) 86%, var(--it-lift));
-  --dp-night-foot: color-mix(in oklab, var(--head-ink) 70%, var(--it-lift));
-  --dp-night-glow: color-mix(in oklab, var(--zen-accent) 58%, var(--head-ink));
+  --dp-night-mid: color-mix(in srgb, var(--head-ink) 86%, var(--it-lift));
+  --dp-night-foot: color-mix(in srgb, var(--head-ink) 70%, var(--it-lift));
+  --dp-night-glow: color-mix(in srgb, var(--zen-accent) 58%, var(--head-ink));
   --dp-night-read: color-mix(in oklab, var(--zen-accent) 50%, var(--zen-text));
   --dp-shade: color-mix(in oklab, var(--ink) 84%, var(--head-ink));
 }
