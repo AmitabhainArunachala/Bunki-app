@@ -1577,8 +1577,8 @@ function renderParticleNode(sheet, node) {
   sheet.append(head);
   if (pt.r !== pt.p) sheet.append(el('p', 'reading', pt.r));
   sheet.append(el('p', 'sense-pos', bi() ? pt.role : pt.roleJa));
-  const explanation = el('p', 'gloss', pt.exp);
-  explanation.dataset.uiContentValue = (pt.exp.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) || []).join('|');
+  const explanation = el('p', 'gloss', bi() ? pt.exp : pt.expJa || pt.exp);
+  explanation.dataset.uiContentValue = (explanation.textContent.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) || []).join('|');
   sheet.append(explanation);
   sheet.append(withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline'));
   for (const ex of pt.ex) {
@@ -1748,16 +1748,102 @@ function renderSentenceWords(sheet, node, focus = null) {
     return left?.p === '助詞' && left.s === 'で' && noun?.p === '名詞' && noun.s === 'いっぱい' &&
       noun.r === 'いっぱい' && right?.p === '助動詞' && (right.b === 'だ' || right.b === 'です');
   };
+  // After a predicate, と can introduce a finding or report someone's words.
+  // A following noun alone isn't proof: 明日は雨が降ると父は言った is reported speech.
+  const afterPredicate = (prev, at) => {
+    const rest = tokens.slice(at + 1);
+    if (rest[0]?.s === '、') rest.shift();
+    const quoted = (t) => t?.p === '動詞' && /^(言う|いう|話す|思う|考える|答える|述べる|伝える|聞く|書く|語る|信じる|発表する)$/u.test(t.b);
+    const linked = () => tx('文をつなぐ', 'links clauses');
+    if (quoted(rest[0]) && ['名詞', '接頭辞', '形容詞', '形状詞'].includes(rest[1]?.p)) return linked();
+    if (quoted(rest[0])) return tx('引用・考え', 'quotation or thought');
+    if (prev.b === prev.s && (prev.p === '動詞' || prev.p === '形容詞')) {
+      const prior = tokens.slice(Math.max(0, at - 5), at).map((t) => t.s).join('');
+      if (/(?:ひょっと|もしか)する$/u.test(prior)) return tx('推量', 'possibly');
+      if (/比べる$|比べてみる$|比較する$/u.test(prior)) return tx('比較', 'compared with');
+      if (/言う$|言いかえる$|からする$|察する$|から見る$|考える$/u.test(prior)) return linked();
+      // Only narrow the meaning with a new subject and a result, or a clear
+      // condition in the translation. Leave longer reports and asides open.
+      const topic = rest.findIndex((part) => part.p === '助詞' && (part.s === 'が' || part.s === 'は'));
+      const clause = rest.slice(topic + 1);
+      if (topic > 0 && topic <= 4 && rest.slice(0, topic).every((part) =>
+        ['名詞', '代名詞', '連体詞'].includes(part.p) || part.s === 'の')) {
+        if (quoted(clause[0])) return tx('引用・考え', 'quotation or thought');
+        const result = clause.some((part) => (part.p === '動詞' &&
+          /^(なる|変わる|開く|閉まる|出る|見える|始まる|上がる|下がる|伸びる|増える|減る|咲く|動く|引き締まる)$/u.test(part.b)) ||
+          part.p === '形容詞' || (part.p === '助動詞' && ['だ', 'です'].includes(part.b)));
+        if (!clause.some(quoted) && !clause.some((part) => /^[、。！？「」]$/u.test(part.s) && part !== rest.at(-1)) &&
+            (result || /\b(if|when|whenever|as soon as)\b/iu.test(node.en || ''))) {
+          return tx('条件・きっかけ', 'when / if');
+        }
+      }
+    }
+    return linked();
+  };
+  // A te-form takes its て or で with it. Never send the voiced ending of 読んで to
+  // the place/means particle. A marked word and its source always retain their own door.
+  const teLink = (at) => {
+    const t = tokens[at], stem = tokens[at - 1], next = tokens[at + 1];
+    if (t.p !== '助詞' || t.c || !['て', 'で'].includes(t.s) || !stem) return null;
+    if (stem.p === '助動詞' && stem.s === 'ない' && t.s === 'で') {
+      return { lead: tx('否定をつなぐ', 'links a negative verb') };
+    }
+    const verb = (stem.p === '動詞' && stem.s !== stem.b) ||
+      (stem.p === '助動詞' && ['れ', 'られ', 'せ', 'させ'].includes(stem.s));
+    const adjective = t.s === 'て' && ['形容詞', '助動詞'].includes(stem.p) && /く$/u.test(stem.s);
+    if ((!verb && !adjective) || (t.s === 'で' && !/[んい]$/u.test(stem.s))) return null;
+    const separate = { lead: tx('テ形・次につなぐ', 'te-form · links what follows') };
+    if (!verb || next?.p !== '動詞' || !free(t) || !free(next) || !next.r ||
+        (next.s !== '下さい' && next.r !== next.s) || (next.s === '下さい' && next.r !== 'ください')) return separate;
+    let id, lead;
+    if (next.b === 'いる' && /^(いる|い|いれ|いよう)$/u.test(next.s)) {
+      id = 'teiru';
+      lead = tx('進行・結果の状態', 'ongoing action or state');
+    } else if (/^(ください|下さい)$/u.test(next.s) && /^(くださる|下さる|ください|下さい)$/u.test(next.b)) {
+      // ください is also the stem in the honorific statement くださいました.
+      if (tokens[at + 2]?.p === '助動詞') return separate;
+      id = 'tekudasai';
+      lead = tx('丁寧なお願い', 'please do …');
+    }
+    if (!id) return separate;
+    const grammar = GRAMMARS().find((g) => g.id === id);
+    if (!grammar) return separate;
+    let end = at + 1;
+    // Leave a following copula intact (ている + であろう).
+    while (id === 'teiru' && tokens[end + 1]?.p === '助動詞' && !tokens[end + 1].c &&
+        ['ます', 'ぬ', 'ない', 'た', 'です'].includes(tokens[end + 1].b) && lexical(tokens[end + 1])) {
+      if (!free(tokens[++end])) return separate;
+    }
+    return { lead, grammar, end };
+  };
+  const endingLabel = (ending) => {
+    switch (ending) {
+      case 'た': case 'だ': return tx('過去形', 'past form');
+      case 'ない': return tx('否定形', 'negative');
+      case 'なかった': return tx('否定の過去形', 'negative past');
+      case 'ます': return tx('丁寧形', 'polite');
+      case 'ました': return tx('丁寧な過去形', 'polite past');
+      case 'ません': return tx('丁寧な否定形', 'polite negative');
+      case 'ませんでした': return tx('丁寧な否定の過去形', 'polite negative past');
+      case 'たい': return tx('希望', 'want to …');
+      default: return '';
+    }
+  };
   const role = (pt, at) => {
     const prev = tokens[at - 1], next = tokens[at + 1];
     if (pt.p === 'か' && (!next || /^[。？！?!]$/u.test(next.s))) return tx('疑問', 'question');
     if (pt.p === 'で' && filled(at + 1)) return tx('何で満ちているか', 'with');
+    if (pt.p === 'に' && ['ここ', 'そこ', 'あそこ'].includes(prev?.s)) return tx('場所・行き先', 'location or destination');
+    if (pt.p === 'と' && ['」', '』'].includes(prev?.s)) return tx('引用', 'quotation');
+    if (pt.p === 'と' && prev?.s === 'よる' && tokens[at - 2]?.s === 'に') return tx('情報の出どころ', 'according to');
     if (['動詞', '形容詞', '助動詞'].includes(prev?.p)) {
+      if (pt.p === 'と') return afterPredicate(prev, at);
       if (pt.p === 'が') return tx('文をつなぐ', 'links clauses');
       if (pt.p === 'の' && next?.p === '助詞' && /^(が|を|は)$/u.test(next.s)) {
         return tx('名詞にする', 'turns a phrase into a noun');
       }
     }
+    if (pt.p === 'と') return tx('共同・並列・引用', 'with · and · quotation');
     return tx(pt.roleJa, pt.role);
   };
   // Without an entry, show only grammar supported by the token and its neighbours.
@@ -1786,10 +1872,13 @@ function renderSentenceWords(sheet, node, focus = null) {
     const t = tokens[i];
     if (!lexical(t)) continue;
     const next = tokens[i + 1];
-    const particle = t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
+    const link = teLink(index);
+    const particle = !link && t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
     let identity = t;
     let polite = false;
-    if (t.p === '助動詞' && !t.c && (t.b === 'だ' || t.b === 'です') &&
+    if (link?.grammar) {
+      i = link.end;
+    } else if (t.p === '助動詞' && !t.c && (t.b === 'だ' || t.b === 'です') &&
         (t.s === 'だっ' || t.s === 'でし') && next?.p === '助動詞' && !next.c && next.s === 'た' && next.b === 'た') {
       i++;
     } else if (t.p === '動詞' || t.p === '形容詞') {
@@ -1831,6 +1920,9 @@ function renderSentenceWords(sheet, node, focus = null) {
     const group = tokens.slice(index, i + 1);
     const surface = group.map((part) => part.s).join('');
     const reading = particle ? particle.r : group.every((part) => part.r) ? group.map((part) => part.r).join('') : '';
+    const suffix = link?.grammar ? group.slice(2) : group.slice(1);
+    const inflection = (link?.grammar || t.p === '動詞' || t.p === '形容詞')
+      ? endingLabel(suffix.map((part) => part.s).join('')) || (polite ? tx('丁寧形', 'polite') : '') : '';
     const showFocus = (lead, lemma, open) => {
       const entry = el(open ? 'button' : 'span', 'sent-focus-entry');
       if ([...surface].length > 3) entry.dataset.wide = '';
@@ -1843,7 +1935,7 @@ function renderSentenceWords(sheet, node, focus = null) {
         notes.append(sound);
       }
       const meaning = el('span', 'sent-focus-meaning', lead);
-      meaning.lang = open && !particle ? 'en' : bi() ? 'en' : 'ja';
+      meaning.lang = open && !particle && !link ? 'en' : bi() ? 'en' : 'ja';
       notes.append(meaning);
       entry.append(word, notes);
       if (open) {
@@ -1852,7 +1944,7 @@ function renderSentenceWords(sheet, node, focus = null) {
         const arrow = el('span', 'sent-focus-go', '›');
         arrow.setAttribute('aria-hidden', 'true');
         entry.append(arrow);
-        if (!particle) {
+        if (!particle && !link) {
           const door = readingToken(identity);
           const showRegister = (records) => {
             const note = register(records, door);
@@ -1882,20 +1974,27 @@ function renderSentenceWords(sheet, node, focus = null) {
       const read = el('span', 'sent-word-read', reading && reading !== surface ? reading : '');
       word.lang = read.lang = 'ja';
       const gloss = el('span', 'sent-word-en', lead);
-      if (!open || particle) gloss.lang = bi() ? 'en' : 'ja';
+      if (!open || particle || link) gloss.lang = bi() ? 'en' : 'ja';
       if (open && lemma !== surface) {
-        const form = el('span', 'sent-word-lemma', lemma + (polite ? tx(' · 丁寧形', ' · polite') : ''));
+        const form = el('span', 'sent-word-lemma', lemma + (inflection ? ' · ' + inflection : ''));
         gloss.append(form);
       }
       row.append(word, read, gloss);
       if (open) {
         row.type = 'button';
-        row.dataset.word = lemma;
+        if (link?.grammar) row.dataset.grammar = link.grammar.id;
+        else row.dataset.word = lemma;
+        row.id = 'sent-part-' + index;
         row.append(el('span', 'row-go', '›'));
         row.addEventListener('click', () => open(row));
       }
       return row;
     };
+    if (link) {
+      const openPattern = link.grammar ? (invoker) => go({ t: 'grammar', id: link.grammar.id }, { invoker }) : null;
+      rows.append(makeRow(link.lead, link.grammar?.p, openPattern));
+      continue;
+    }
     if (particle) {
       rows.append(makeRow(role(particle, index), surface, (invoker) => go({ t: 'particle', id: particle.id }, { invoker })));
       continue;

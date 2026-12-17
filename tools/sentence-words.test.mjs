@@ -6,6 +6,7 @@ import { corridorDeclarations } from './corridor-declarations.mjs';
 import { sharedWordRegister } from '../prototypes/corridor/modules/word-guide.mjs';
 
 const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
+const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
 
 const parents = new WeakMap();
 function el(tag, className = '', text = '') {
@@ -104,7 +105,16 @@ function draw(
       from: { passage: p.id, index },
     }),
     D: { passages: [passage], dict: known, dictionaryByForm: new Map(entries) },
+    GRAMMARS: () => grammar,
     PARTICLES: [
+      { p: 'と', r: 'と', role: 'with · and · quotation', roleJa: '共同・並列・引用', id: 'to' },
+      {
+        p: 'に',
+        r: 'に',
+        role: 'target · time · location-of-being',
+        roleJa: '着点・時点・存在場所',
+        id: 'ni',
+      },
       { p: 'を', r: 'を', role: 'direct object', roleJa: '対格', id: 'wo' },
       { p: 'は', r: 'わ', role: 'topic', roleJa: '主題', id: 'wa' },
       {
@@ -587,4 +597,212 @@ test('a noun sharing a spelling or an unfinished adjective never takes over the 
     const { rows } = draw([word(first, lemma, dict[first].r, '形容詞'), after], { dict, en });
     assert.equal(rows[0].dataset.word, lemma, first + after.s);
   }
+});
+
+const verb = (s, b, r = s) => word(s, b, r, '動詞');
+const past = aux('た', 'た');
+
+test('the same で has two jobs in one sentence, with different destinations', () => {
+  const tokens = [
+    noun('大学', 'だいがく'),
+    particle('で'),
+    noun('病理', 'びょうり'),
+    particle('を'),
+    verb('学ん', '学ぶ', 'まなん'),
+    particle('で'),
+    verb('いる', 'いる'),
+    quote,
+  ];
+  const dict = { 学ぶ: { r: 'まなぶ', m: ['to study'] }, いる: { r: 'いる', m: ['to be'] } };
+  const before = JSON.stringify(tokens);
+  for (const ja of [false, true]) {
+    const { rows, clicked } = draw(tokens, { dict, ja });
+    assert.deepEqual(rows.map(surface), ['大学', 'で', '病理', 'を', '学ん', 'でいる']);
+    assert.match(rows[1].textContent, ja ? /場所/ : /place/);
+    assert.match(rows[5].textContent, ja ? /進行/ : /ongoing/);
+    assert.doesNotMatch(rows[5].textContent, /場所|means|place|to be needed/);
+    rows[1].click();
+    rows[4].click();
+    rows[5].click();
+    assert.deepEqual(
+      clicked.map((x) => x.n.t + '/' + x.n.id),
+      ['particle/de', 'word/学ぶ', 'grammar/teiru'],
+    );
+    assert.equal(clicked[2].opts.invoker, rows[5]);
+  }
+  assert.equal(JSON.stringify(tokens), before);
+});
+
+test('the grammar link follows the exact form, unless a separate word or source needs its own door', () => {
+  const target = verb('いる', 'いる');
+  const dict = { いる: { r: 'いる', m: ['to be'] }, 書く: { r: 'かく', m: ['to write'] } };
+  const base = [verb('書い', '書く', 'かい'), particle('て')];
+  for (const opts of [
+    { targetOffset: 2, target: 'いる' },
+    { article: true },
+    { tagged: { seq: '123' } },
+    { tagged: { sense: { seq: '123', k: 0 } } },
+  ]) {
+    const { rows, clicked } = draw([...base, { ...target, ...opts.tagged }, quote], {
+      dict,
+      ...opts,
+    });
+    assert.deepEqual(rows.map(surface), ['書い', 'て', 'いる']);
+    rows[2].click();
+    assert.equal(clicked[0].n.id, 'いる');
+    if (opts.article) assert.equal(clicked[0].n.from.index, 14);
+    if (opts.tagged?.seq) assert.equal(clicked[0].n.seq, '123');
+  }
+  const { rows, clicked } = draw([...base, verb('い', 'いる'), aux('まし', 'ます'), past, quote], {
+    dict,
+  });
+  assert.deepEqual(rows.map(surface), ['書い', 'ていました']);
+  assert.match(rows[1].textContent, /polite past/);
+  rows[1].click();
+  assert.equal(clicked[0].n.id, 'teiru');
+});
+
+test('requests, negatives, and other te endings keep distinct readings', () => {
+  const press = verb('押し', '押す', 'おし');
+  const request = verb('ください', 'くださる');
+  const dict = { 押す: { r: 'おす', m: ['to push'] } };
+  const { rows, clicked } = draw(
+    [noun('印鑑', 'いんかん'), particle('を'), press, particle('て'), request, quote],
+    { dict },
+  );
+  assert.equal(surface(rows[3]), 'てください');
+  assert.match(rows[3].textContent, /please/);
+  rows[3].click();
+  assert.equal(clicked[0].n.id, 'tekudasai');
+  const negative = draw(
+    [verb('押さ', '押す', 'おさ'), aux('ない', 'ない'), particle('で'), request, quote],
+    { dict },
+  );
+  assert.match(negative.rows[0].textContent, /negative/);
+  assert.doesNotMatch(negative.root.textContent, /place-of-action|means/);
+  assert(!negative.rows.some((row) => row.dataset.grammar === 'tekudasai'));
+  const other = draw([
+    verb('読ん', '読む', 'よん'),
+    particle('で'),
+    verb('帰る', '帰る', 'かえる'),
+  ]);
+  assert.doesNotMatch(other.rows[1].textContent, /means|place/);
+  assert.match(other.rows[1].textContent, /links|te-form/);
+  assert.equal(other.rows[1].click, undefined);
+  const independent = draw([noun('公園', 'こうえん'), particle('で'), verb('みる', 'みる')]);
+  assert.match(independent.rows[1].textContent, /place/);
+});
+
+test('after a verb と distinguishes when from quotes, attribution, and company', () => {
+  const a = verb('開ける', '開ける', 'あける');
+  const to = particle('と');
+  const result = [noun('中', 'なか'), particle('は'), noun('空', 'から'), ...datta, quote];
+  const { rows, clicked } = draw([a, to, ...result]);
+  assert.match(rows[1].textContent, /when/);
+  assert.doesNotMatch(rows[1].textContent, /quotation|with/);
+  rows[1].click();
+  assert.equal(clicked[0].n.id, 'to');
+  assert.match(draw([a, to, ...result], { ja: true }).rows[1].textContent, /条件|きっかけ/);
+  const believe = verb('思う', '思う', 'おもう');
+  assert.match(draw([a, to, believe, quote]).rows[1].textContent, /quotation|thought/);
+  assert.doesNotMatch(draw([a, to, believe, quote]).rows[1].textContent, /when/);
+  assert.match(
+    draw([noun('友達', 'ともだち'), to, verb('話す', '話す', 'はなす')]).rows[1].textContent,
+    /with/,
+  );
+  const report = draw([particle('に'), verb('よる', 'よる'), to, ...result]);
+  assert.match(report.rows[2].textContent, /according to/);
+  assert.match(
+    draw([a, to, noun('父', 'ちち'), particle('は'), verb('言っ', '言う', 'いっ'), past, quote])
+      .rows[1].textContent,
+    /quotation|speech/,
+  );
+});
+
+test('show only the forms the endings support without redirecting the original word', () => {
+  const negative = [aux('ませ', 'ます'), aux('ん', 'ぬ')];
+  for (const [base, tail, expected] of [
+    ['書い', [past], /past/],
+    ['書か', [aux('ない', 'ない')], /negative/],
+    ['書か', [aux('なかっ', 'ない'), past], /negative past/],
+    ['書き', [aux('まし', 'ます'), past], /polite past/],
+    ['書き', negative, /polite negative/],
+    ['書き', [...negative, ...deshita], /polite negative past/],
+    ['書き', [aux('たい', 'たい')], /want to/],
+  ]) {
+    const { rows, clicked } = draw([verb(base, '書く', 'か' + base[1]), ...tail, quote]);
+    assert.equal(rows.length, 1);
+    assert.match(rows[0].textContent, expected);
+    rows[0].click();
+    assert.equal(clicked[0].n.id, '書く');
+  }
+  const passive = draw([verb('書か', '書く', 'かか'), aux('れる', 'れる'), quote]);
+  assert.doesNotMatch(passive.root.textContent, /negative|past|can /);
+});
+
+test('conditions, comparisons and asides are different ways to link two clauses', () => {
+  const outcome = [
+    noun('地球', 'ちきゅう'),
+    particle('は'),
+    word('小さい', '小さい', 'ちいさい', '形容詞'),
+    quote,
+  ];
+  for (const [previous, meaning] of [
+    [[verb('比べる', '比べる', 'くらべる')], /compared with/],
+    [[verb('言う', '言う', 'いう')], /links clauses/],
+    [[word('ひょっと', 'ひょっと', 'ひょっと', '副詞'), verb('する', 'する')], /possibly/],
+  ]) {
+    const { rows } = draw([...previous, particle('と'), ...outcome]);
+    assert.match(rows[previous.length].textContent, meaning);
+    assert.doesNotMatch(rows[previous.length].textContent, /when/);
+  }
+  for (const bad of [verb('いる', 'いる', 'はいる'), verb('居る', '居る', 'いる')]) {
+    const { rows } = draw([verb('書い', '書く', 'かい'), particle('て'), bad]);
+    assert.equal(rows.length, 3);
+    assert.equal(rows[1].dataset.grammar, undefined);
+  }
+});
+
+test('honorific ください before ます is a verb, and であろう stays outside the ている form', () => {
+  const hand = verb('振っ', '振る', 'ふっ');
+  const dict = {
+    くださる: { r: 'くださる', m: ['to kindly do for one'] },
+    下さる: { r: 'くださる', m: ['to kindly do for one'] },
+  };
+  for (const [spelling, base, tail, ending] of [
+    ['ください', 'くださる', [aux('まし', 'ます'), past], 'ました'],
+    ['下さい', '下さる', [masu], 'ます'],
+    ['ください', 'くださる', [aux('ませ', 'ます'), aux('ん', 'ぬ')], 'ません'],
+  ]) {
+    const { rows, clicked } = draw(
+      [hand, particle('て'), verb(spelling, base, 'ください'), ...tail, quote],
+      { dict },
+    );
+    assert.deepEqual(rows.map(surface), ['振っ', 'て', spelling + ending]);
+    assert.equal(rows[1].dataset.grammar, undefined);
+    assert.doesNotMatch(rows[2].textContent, /please do/);
+    rows[2].click();
+    assert.equal(clicked[0].n.id, base);
+  }
+  const maybe = draw([
+    verb('行っ', '行う', 'おこなっ'),
+    particle('て'),
+    verb('いる', 'いる'),
+    aux('で', 'だ'),
+    verb('あろう', 'ある'),
+    quote,
+  ]);
+  assert.deepEqual(maybe.rows.map(surface), ['行っ', 'ている', 'で', 'あろう']);
+  assert.equal(maybe.rows[1].dataset.grammar, 'teiru');
+});
+
+test('という before a descriptive word is not automatically a quote', () => {
+  const { rows } = draw([
+    verb('する', 'する'),
+    particle('と'),
+    verb('いう', 'いう'),
+    word('良い', '良い', 'よい', '形容詞'),
+    noun('発想', 'はっそう'),
+  ]);
+  assert.doesNotMatch(rows[1].textContent, /quotation or thought/);
 });

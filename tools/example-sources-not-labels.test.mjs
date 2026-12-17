@@ -92,9 +92,11 @@ test('the word page puts no source label under its example sentences, and sends 
     word.indexOf('const exampleLine'),
     word.indexOf('return line;', word.indexOf('const exampleLine')),
   );
+  expect(line).toContain('const exampleLine');
   expect(line).not.toMatch(/example-src/u);
+  // The opt-in section has the same attribution duty as the two ordinary sections.
   expect(word).toMatch(
-    /creditSources\(sheet, \[\.\.\.leadExamples, \.\.\.moreExamples\]\.flatMap\(exampleCredits\)\)/u,
+    /creditSources\(sheet, \[\.\.\.leadExamples, \.\.\.moreExamples, \.\.\.sensitive\]\.flatMap\(exampleCredits\)\)/u,
   );
 });
 
