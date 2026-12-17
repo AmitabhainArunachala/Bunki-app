@@ -3,14 +3,15 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { corridorDeclarations } from '../../tools/corridor-declarations.mjs';
 import * as lw from '../../prototypes/corridor/living-world/lw-data.mjs';
+import { learnerGlosses } from '../../prototypes/corridor/modules/word-guide.mjs';
 import { bindTarget } from '../../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
-const extra = ['livingWordDoors','livingWordChoices','selectedLivingWord'];
+const extra = ['livingKanjiDoors','livingWordDoors','livingWordChoices','selectedLivingWord'];
 const hostSource = corridorDeclarations('corridor.js',[
   'srsKey','plainRecord','nonEmptyString','nonBlankMeanings','wordSelection','savedAnswerFor',
   'wordAnswerIdentity','sameWordIdentity','wordStudied','wordCardIdentity','wordNodeIdentity',
   'entryKanaIndex','KANA_VOWEL_ROWS','kanaReadingKey','READER_KANA','wordCapturePlan',
-  'hookCardFacts','FLAGSHIP_LIVING','livingWorldHost','lensDoor',...extra
+  'hookCardFacts','FLAGSHIP_LIVING','livingWorldHost','lensDoor','wordPracticeDoors',...extra
 ],extra);
 const cueSource = corridorDeclarations('modules/word-entry.mjs',['entryCueReading']);
 
@@ -27,7 +28,7 @@ function fixture(){
   const S = {deepWords:{},taken:[],srs:{}};
   const kept=[];
   const injected = {
-    D,S, kanjiReferenceRows:()=>null, radicalInKanji:()=>null,beginnerWords:()=>[],livingWordFor:new Map(), recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
+    D,S, learnerGlosses, kanjiReferenceRows:()=>null, radicalInKanji:()=>null,beginnerWords:()=>[],livingWordFor:new Map(), recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
     kataToHira:s=>String(s).replace(/[ァ-ヶ]/gu,c=>String.fromCharCode(c.charCodeAt(0)-96)),
     dictionaryRowBySeq:()=>null, lookup:id=>D.dict[id],
     el:(tag,cls,text)=>({
@@ -38,7 +39,7 @@ function fixture(){
     keepWord:async (node,label)=>{kept.push({node,label});return {status:'created'}}
   };
   const api=vm.runInNewContext([hostSource,cueSource,
-    '({ lensDoor, host:livingWorldHost(), choice:el=>typeof livingWordDoors !== "undefined" && livingWordDoors.get(el), hookCardFacts, wordCapturePlan })'
+    '({ lensDoor, wordPracticeDoors, host:livingWorldHost(), choice:el=>typeof livingWordDoors !== "undefined" && livingWordDoors.get(el), hookCardFacts, wordCapturePlan })'
   ].join('\n'),injected);
   function open(id,record,explicit={},label=id){
     const button=api.lensDoor(label,{t:'word',id,...explicit},record);
@@ -53,6 +54,57 @@ function record(id,seq,reading,meaning){
     deepWords:seq?{[id]:{seq,r:reading,m:[meaning]}}:{},srs:{}};
 }
 describe('Living World via a resolved native word',()=>{
+  it('opens each printed verb with its own accepted reading, target and enrolment',async()=>{
+    const f=fixture();
+    const id='回る、回す', group={r:'まわる、まわす',m:['to turn']};
+    Object.assign(f.D.dict,{[id]:group,回る:{r:'まわる',m:['turn']},回す:{r:'まわす',m:['turn something']}});
+    f.D.kanji.回={on:['カイ'],kun:['まわ.る'],rad:31,m:'turn'};
+    const node=Object.freeze({t:'word',id,from:{passage:'other',index:9}});
+    const caption={word:'回る・回す',reading:'まわる・まわす'};
+    const buttons=f.wordPracticeDoors(id,node,group,caption,['回']);
+    assert.equal(buttons.length,2);
+    for(const [i,term] of ['回る','回す'].entries()){
+      const button=buttons[i],word=f.choice(button),reading=f.D.dict[term].r;
+      assert.equal(word.term,term);assert.equal(word.id,term);assert.equal(word.reading,reading);
+      assert.equal(button.dataset.livingWorld,term);assert.equal(button.children[2].text,'Explore '+term);
+      const item=lw.resolveSheetWord(term,word,f.host);
+      assert.deepEqual(structuredClone(lw.acceptedReadings(item)),[reading]);
+      assert.deepEqual(structuredClone(lw.cardIdentity(item)),{kind:'word',id:term});
+      assert.equal(await f.host.enrollItem('word',id,term,reading,word),false);
+      assert.equal(await f.host.enrollItem('word',term,term,reading,word),true);
+      assert.equal(f.kept[i].node.id,term);assert.equal(f.kept[i].node.reading,reading);
+      assert.equal(f.kept[i].node.from,undefined);
+    }
+    f.D.dict.回る.r='めぐる';
+    const only=f.wordPracticeDoors(id,node,group,caption,['回']);
+    assert.equal(only.length,1);assert.equal(f.choice(only[0]).id,'回す');
+  });
+  it('keeps the same definition for both uncle spellings without rewriting a saved or numbered answer',()=>{
+    const f=fixture();
+    Object.assign(f.D.kanji,{伯:{on:['ハク'],kun:[],m:'uncle'},叔:{on:['シュク'],kun:[],m:'uncle'}});
+    for(const [id,order] of [['伯父さん','older'],['叔父さん','younger']]){
+      const core=f.D.dict[id]={r:'おじさん',m:['(hon.) middle-aged gentleman','uncle']};
+      const live=f.open(id,{head:id,...core});
+      assert.equal(live.word.meaning, "a parent's "+order+" brother (uncle)");
+      assert.equal(live.lesson.meaning,live.word.meaning);
+      assert.equal(f.open(id,{head:id,...core,m:[...core.m]}).word.meaning,core.m[0]);
+      assert.equal(f.open(id,{head:id,...core,seq:'77'},{seq:'77'}).word.meaning,core.m[0]);
+      assert.equal(f.open(id,core,{reading:'べつ'}).word.meaning,'');
+      assert.equal(core.m[0],'(hon.) middle-aged gentleman');
+    }
+  });
+  it('a bound suffix leads only to an explicitly named character and never a fabricated word',()=>{
+    const f=fixture();
+    const node={t:'word',id:'～空'};
+    const [door]=f.wordPracticeDoors(node.id,node,{r:'～くう'},null,['空']);
+    assert.equal(door.dataset.livingWorld,'空');
+    assert.equal(door.children[2].text,'Kanji 空');
+    assert.equal(f.choice(door),undefined);
+    assert.equal(f.wordPracticeDoors('～時間目',{t:'word',id:'～時間目'},{r:'～じかんめ'},null,['時','間','目']).length,0);
+    const raw={id:'空',t:'word',seq:'117',reading:'そら'};
+    const [ordinary]=f.wordPracticeDoors(raw.id,raw,{r:'そら',m:['sky'],seq:'117'},null,['空']);
+    assert.equal(f.choice(ordinary).seq,'117');
+  });
   it('distinguishes the word 空 from a character visit and preserves its chosen sense',()=>{
     const f=fixture();
     const {word,lesson,button}=f.open('空',{head:'空',r:'そら',m:['sky'],seq:117},{seq:'117',reading:'そら'});

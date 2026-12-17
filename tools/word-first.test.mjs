@@ -13,7 +13,7 @@ const load = (name) => JSON.parse(readFileSync(new URL(name + '.json', base), 'u
 const { kanji } = load('kanji');
 const { words: dict } = load('dict');
 const meanings = new Map(load('reference-extra').kanjiFacts);
-const render = corridorDeclarations('corridor.js', ['renderWordNode']);
+const render = corridorDeclarations('corridor.js', ['wordPracticeDoors', 'renderWordNode']);
 const read = corridorDeclarations('modules/dictionary.mjs', ['kanjiReadingsInWord']);
 const stop = new Error('stop after word header and kanji');
 function el(tag, className, value) {
@@ -210,6 +210,76 @@ test('only the reviewed keys change. Alternative spellings are never read as one
   ]);
   assert.deepEqual(readParts('〜(日本) 式').chars, ['式']);
   assert.deepEqual(readParts('～口'), { chars: ['口'], sounds: [''] });
+});
+
+test('a learner can type any full printed label or a single spelling without changing the graded key', () => {
+  const D = { dict, words: {}, kanji: {}, dictionarySearchCache: new Map() };
+  const functions = corridorDeclarations('corridor.js', [
+    'searchIndex',
+    'JLPT_RANK',
+    'jlptRank',
+    'GLOSS_MESSY',
+    'GLOSS_LEAD',
+    'KATA_TO_HIRA_OFFSET',
+    'kataToHira',
+    'buildSearchIndex',
+    'searchResults',
+  ]);
+  const search = vm.runInNewContext(functions + ';searchResults', {
+    D,
+    PARTICLES: [],
+    GRAMMARS: () => [],
+    wordCaption: quick.wordCaption,
+    normalizeGloss: (text) => text,
+    dictionarySearchContext: (q) => ({
+      q,
+      hasKana: /[ぁ-ゖァ-ヶ]/u.test(q),
+      hasKanji: /[一-鿌]/u.test(q),
+      qh: q.replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96)),
+    }),
+    requestDictionarySearch() {},
+    searchRowShownByCore: () => false,
+  });
+  let count = 0;
+  for (const [id, word] of Object.entries(dict)) {
+    const caption = quick.wordCaption(id, word, dict);
+    if (!caption) continue;
+    count++;
+    for (const query of new Set([
+      caption.word,
+      caption.reading,
+      ...caption.word.split('・'),
+      ...caption.reading.split('・'),
+    ])) {
+      const matching = search(query).filter((e) => e.id === id);
+      assert.equal(matching.length, 1, query + ' → ' + id);
+      const hit = matching[0];
+      assert.equal(hit.w, id);
+      assert.equal(hit.r, word.r);
+      assert.equal(hit.g, word.m[0]);
+      assert.equal(hit.core, true);
+      assert.equal(hit.seq, undefined);
+      assert.deepEqual(quick.resultCaption(hit, dict), caption);
+    }
+  }
+  assert.equal(count, 54);
+  const numbered = { id: '回す', w: '回す', r: 'まわす', seq: '1199350' };
+  D.dictionarySearchCache.set('回す', { scored: [{ e: numbered, score: 100, tie: 0 }] });
+  const hits = search('回す');
+  const other = hits.findIndex((e) => e.id === '回る、回す');
+  assert.ok(other >= 2);
+  assert.ok(hits.indexOf(numbered) >= 0 && hits.indexOf(numbered) < other);
+  assert.ok(hits.slice(0, other).some((e) => e.core && e.id === '回す'));
+  assert.ok(!search('キログラム').some((e) => e.id === 'キロ; キロメートル'));
+  const umbrella = search('傘をさす').find((e) => e.id === '(かさを～) さす');
+  assert.equal(umbrella.w, '(かさを～) さす');
+  assert.equal(umbrella.r, dict[umbrella.id].r);
+  assert.ok(!search('傘を開く').some((e) => e.id === umbrella.id));
+  assert.equal(
+    search('かさをさす').find((e) => e.id === umbrella.id),
+    umbrella,
+  );
+  assert.ok(search('ぞい').some((e) => e.id === '～沿い'));
 });
 
 test('English has its own line immediately under the word reading and above every secondary action', () => {

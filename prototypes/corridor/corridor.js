@@ -26651,8 +26651,14 @@ function buildSearchIndex() {
   }
   for (const [w, rec] of coreWords) {
     const glosses = rec.m || [];
+    const caption = wordCaption(w, rec, D.dict);
+    // An exact copy of a printed label or one of its spellings finds the original
+    // graded entry, even when the data only has a teaching cue such as (かさを～) さす.
+    const forms = caption && new Set([caption.word, caption.reading,
+      ...caption.word.split('・'), ...caption.reading.split('・')].map(kataToHira));
     searchIndex.push({
       t: 'word', id: w, w,
+      ...(forms ? { printedForms: [...forms] } : {}),
       core: true,
       r: rec.r || '',
       rh: kataToHira(rec.r || ''),
@@ -26901,6 +26907,7 @@ function searchResults(query) {
   const inflectionSet = new Set(context.inflections || []);
   const coreInflections = [];
   const inlineInflections = [];
+  const printed = (hasKana ? qh : hasKanji ? q : '').replace(/〜/gu, '～');
   for (const e of searchIndex) {
     let score = -1;
     // Only the English exact-gloss tiers set this; every other lane leaves it
@@ -26940,6 +26947,12 @@ function searchResults(query) {
         if (at === 0 || (at > 0 && ' ;('.includes(e.m[at - 1]))) score = Math.max(score, 70);
         else if (at > 0) score = Math.max(score, 40);
       }
+    }
+    // Rank after literal exact hits but ahead of longer prefix hits. A bare
+    // expression can find a marked ending without displacing standalone words.
+    if (printed && e.printedForms && score < 96) {
+      if (e.printedForms.includes(printed)) score = 96;
+      else if (e.printedForms.includes('～' + printed)) score = Math.max(score, 78);
     }
     if (score >= 0) scored.push({ e, score, tie });
     else if (
@@ -27297,7 +27310,7 @@ function renderGrammar(main) {
 function nodeTitle(node, display = '') {
   // Only presentation asks for the caption. Save and recall still take the literal key.
   if (node.t === 'word' && (display === 'caption' || display === 'reading')) {
-    const caption = wordCaption(node.id, D.dict[node.id], D.dict, node);
+    const caption = wordCaption(node.id, D.dict?.[node.id], D.dict, node);
     if (display === 'reading') return caption?.reading || node.reading;
     if (caption) return caption.word;
   }
@@ -36311,8 +36324,7 @@ function renderWordNode(sheet, node) {
   if (pos) facts.push(el('span', 'entry-fact', tx(...pos)));
   if (rowChars.length) facts.push(el('span', 'entry-fact', tx(`漢字 ${rowChars.length} 字`, `${rowChars.length} kanji`)));
   // a word that has a painted place carries one more door among its facts (lensDoor)
-  const inside = unresolved ? null : lensDoor(label, node, own);
-  if (inside) facts.push(inside);
+  if (!unresolved) facts.push(...wordPracticeDoors(label, node, own, caption, rowChars));
   if (facts.length) {
     const line = el('p', 'entry-facts');
     line.dataset.japaneseLookup = 'off';
@@ -38005,8 +38017,11 @@ function selectedLivingWord(node, record, term) {
   const matches = (!selected || !record?.seq || String(record.seq) === selected)
     && (!node.reading || kanaReadingKey(node.reading) === kanaReadingKey(raw));
   const reading = matches && READER_KANA.test(raw) ? raw : '';
-  const meaning = matches ? nonBlankMeanings(record?.m)[0] || '' : '';
   const core = D.dict?.[id];
+  // Carry the same short definition into the exercise. The card and every
+  // numbered or saved answer still use their own, unmodified record.
+  const meanings = !seq && core && id === term ? learnerGlosses(id, record, D.dict, node) : record?.m;
+  const meaning = matches ? nonBlankMeanings(meanings)[0] || '' : '';
   const identity = seq
     ? { kind: 'seq', seq, reading: entryCueReading({ id, seq, reading }) }
     : core ? { kind: 'core' } : { kind: 'text', reading, gloss: meaning || null };
@@ -38015,8 +38030,38 @@ function selectedLivingWord(node, record, term) {
   return choice;
 }
 
-/** The door into the Living World of `text`: shown on ANY kanji or kanji-bearing word in the served app. */
-function lensDoor(text, node, record) {
+// A teaching key such as 回る、回す is not itself a word that can be graded.
+// Offer only the individual entries the core can confirm, with the exact
+// reading printed on this sheet. An ending with a single kanji can lead to
+// that character, explicitly named. Never carry an example or card across.
+function wordPracticeDoors(label, node, record, caption, chars) {
+  if (!caption && !/[〜～;；、()（）\s]/u.test(label)) {
+    const door = lensDoor(label, node, record);
+    return door ? [door] : [];
+  }
+  const doors = [];
+  if (caption) {
+    const forms = caption.word.split('・');
+    const readings = caption.reading.split('・');
+    forms.forEach((form, i) => {
+      if (/[〜～]/u.test(form)) return;
+      const rec = D.dict?.[form];
+      const reading = readings.length === 1 ? readings[0] : readings.length === forms.length ? readings[i] : '';
+      if (!reading || reading !== rec?.r || !rec.m?.[0]) return;
+      const door = lensDoor(form, { t: 'word', id: form, reading }, rec, tx(`「${form}」を学ぶ`, `Explore ${form}`));
+      if (door) doors.push(door);
+    });
+  }
+  if (!doors.length && chars.length === 1) {
+    const c = chars[0];
+    const kanji = lensDoor(c, null, null, tx(`漢字「${c}」`, `Kanji ${c}`));
+    if (kanji) doors.push(kanji);
+  }
+  return doors;
+}
+
+/** A door to a specific kanji or a word that contains kanji. */
+function lensDoor(text, node, record, name = '') {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return null;
   const clean = String(text || '').trim();
   if (!clean) return null;
@@ -38025,7 +38070,7 @@ function lensDoor(text, node, record) {
   if (!hasKanji && !isFlagship) return null;
   // a word's page hands over the word it resolved; a kanji's own page has no word to hand over, only its kanji
   const ofKanji = !node && [...clean].length === 1;
-  const label = tx('部品と練習', 'Parts and practice');
+  const label = name || tx('部品と練習', 'Parts and practice');
   // the mark (›) is a span of its own so it stays out of the spoken label; the label keeps its size beside it
   // (DESIGN-LAW §4.5)
   const door = el('button', 'lens-door');

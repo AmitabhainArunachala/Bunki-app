@@ -1466,6 +1466,7 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door::after { border-color: #de5b43
 html:not(#\#):not(#\#):not(#\#) #sheet .lens-door:focus-visible { outline: var(--stroke-focus) solid var(--color-lacquer-ink); outline-offset: 2px; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts > :is(.lens-door, .preview-voice-note)::before { content: none; margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { min-height: 44px; flex-basis: auto; margin-left: auto; }
+html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door + .lens-door { margin-left: 0; }
 @media (max-width: 520px) {
   html:not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door { margin-left: 0; }
 }
