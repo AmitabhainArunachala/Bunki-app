@@ -381,7 +381,7 @@ test('H06 the actual reader token hook excludes demonstration, restoration, prog
     assert.equal(!!x.offer(), Object.keys(variant).length === 0, JSON.stringify(variant));
   }
 });
-function playback(x) {
+function playback(x, manualPassage) {
   const code = excerpt(
     voice,
     '  function startReader(p, from = 0, { press = false } = {}) {',
@@ -393,6 +393,7 @@ function playback(x) {
     {
       reader: { index: 0, rate: 1 },
       readSessions: 0,
+      manualPassage,
       host: { passage: () => x.article },
       articlePractice: x.api,
       doc: { documentElement: { dataset: {} }, hidden: false },
@@ -402,7 +403,7 @@ function playback(x) {
       clearSpeaking: none,
       barChanged: none,
       voiceKeyOf: () => '',
-      articleSentences: () => [{ text: 'one' }, { text: 'two' }],
+      articleSentences: () => [{ text: 'one', recorded: true }, { text: 'two', recorded: true }],
       seam: {
         read: (cfg) => {
           runs.push(cfg);
@@ -418,7 +419,7 @@ function playback(x) {
   };
 }
 test('H07 the actual reader owner callback gates completion before resetting the index', () => {
-  for (const run of [
+  for (const manual of [false, true]) for (const run of [
     'done',
     'stale',
     'changed',
@@ -430,7 +431,7 @@ test('H07 the actual reader owner callback gates completion before resetting the
   ]) {
     const x = fixture();
     x.observe();
-    const begin = playback(x),
+    const begin = playback(x, manual),
       owner = begin(run === 'resume' ? 1 : 0);
     if (run !== 'silent') owner.onSource('recorded');
     owner.onSentence(0);
@@ -446,7 +447,7 @@ test('H08 the real layer installs the reader host and uses the fixed article pol
   const install = excerpt(
     corridor,
     '    voiceLayer = layer.installVoiceLayer({',
-    '    // a reader or a Settings page drawn before',
+    '    // a reader, Settings, Page Light, or Living World drawn before',
   );
   for (const name of [
     'articlePractice',
@@ -465,5 +466,21 @@ test('H08 the real layer installs the reader host and uses the fixed article pol
     'skipArticleBreakOffer',
   ]) {
     assert.ok(voice.includes(name + '('), name);
+  }
+});
+
+test('Practice once accepts a normal bank recording and refuses a sensitive one even if directly requested', () => {
+  const method = excerpt(corridor, '      approvePracticeOnce({', '      refreshListenRow:');
+  const entries = [
+    { tokens: [{s:'山林'}] },
+    { tokens: [{s:'first held'}], grim:true },
+    { tokens: [{s:'second held'}], late:5 },
+  ];
+  const D = { exampleBank: new Map([['山林', entries]]) };
+  const accept = runInNewContext('({' + method + '}).approvePracticeOnce', { D });
+  const plan = {sourceKind:'bundled-example', word:'山林'};
+  assert.equal(accept({...plan, text:'山林'}).ok, true);
+  for (const text of ['first held', 'second held', 'other']) {
+    assert.equal(accept({...plan, text}).ok, false);
   }
 });

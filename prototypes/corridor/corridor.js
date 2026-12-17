@@ -36024,6 +36024,8 @@ function wordSectionLinks(sheet) {
   // Keep keyboard and screen-reader navigation ahead of the sections it leads to.
   sheet.insertBefore(nav, headings.values().next().value);
 }
+// A deliberate choice lasts only for this visit to this entry (including Back).
+const sensitiveExamplesOpen = new WeakSet();
 function renderWordNode(sheet, node) {
   if (node.keptAnswer) { renderKeptWordNode(sheet, node); return; }
   // D11: a reader token the core lacks is matched by reading before any entry opens
@@ -36257,12 +36259,13 @@ function renderWordNode(sheet, node) {
   // token carries the reader's ladder (ふりがな → gloss → full entry)
   const bankComing = !personalHost && !D.exampleBank?.has(node.id) && window.__CORRIDOR_STANDALONE__ !== true;
   if (bankComing) ensureBankExamples(node.id).then(() => refreshWordSheet(node));
-  const { first: leadExamples, more: moreExamples } = exampleOrder(node, wordExamples(node, { bankComing }));
+  const { first: leadExamples, more: moreExamples, sensitive } =
+    exampleOrder(node, wordExamples(node, { bankComing, includeSensitive: true }));
   // an article's sentence brings its English with it
   const untranslated = [...new Set([...leadExamples, ...moreExamples].filter((ex) => ex.passage && !ex.en).map((ex) => ex.passage))]
     .map((id) => D.passages.find((p) => p.id === id)).filter((p) => p && !p.english && (!p.englishMissed || p._english));
   if (untranslated.length) void Promise.all(untranslated.map(ensureArticleEnglish)).then(() => refreshWordSheet(node));
-  if (leadExamples.length || moreExamples.length) {
+  if (leadExamples.length || moreExamples.length || sensitive.length) {
     // The words teach the shared ladder themselves; this heading names the examples.
     const exampleLabel = withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline');
     exampleLabel.dataset.sec = 'examples';
@@ -36295,20 +36298,43 @@ function renderWordNode(sheet, node) {
       return line;
     };
     for (const ex of leadExamples) sheet.append(exampleLine(ex));
-    creditSources(sheet, [...leadExamples, ...moreExamples].flatMap(exampleCredits));
-    if (moreExamples.length) {
+    creditSources(sheet, [...leadExamples, ...moreExamples, ...sensitive].flatMap(exampleCredits));
+    // Mount sensitive text only on request. Practice once never draws from this group.
+    const appendFold = (rows, guarded) => {
+      if (!rows.length) return;
       const fold = el('details', 'more-examples');
+      if (guarded) fold.dataset.sensitiveExamples = '';
       const more = el('summary');
-      more.append(el('span', 'fold-name', tx(`ほかの用例（${moreExamples.length}）`, `More examples (${moreExamples.length})`)), el('i', 'today-detail-caret'));
+      const title = guarded
+        ? tx(`暴力・死・災害を扱う文（${rows.length}）`, `Violence, death or disaster (${rows.length})`)
+        : tx(`ほかの用例（${rows.length}）`, `More examples (${rows.length})`);
+      more.append(el('span', 'fold-name', title), el('i', 'today-detail-caret'));
       fold.append(more);
-      for (const ex of moreExamples) fold.append(exampleLine(ex));
-      fold.open = !!node.moreExamplesOpen;
-      // the fold's state is the page's, written as the summary is pressed: the toggle event comes a task later, and a
-      // page refreshed in between (its senses or the bank's examples arriving) folded the examples shut again
-      fold.firstElementChild.addEventListener('click', () => { node.moreExamplesOpen = !fold.open; });
-      fold.addEventListener('toggle', () => { if (fold.isConnected) node.moreExamplesOpen = fold.open; });
+      const remember = (open) => {
+        if (!guarded) node.moreExamplesOpen = open;
+        else if (open) sensitiveExamplesOpen.add(node);
+        else sensitiveExamplesOpen.delete(node);
+      };
+      const fill = () => {
+        if (guarded && !fold.open) {
+          if (fold.childElementCount > 1) fold.replaceChildren(more);
+        } else if (fold.childElementCount === 1) {
+          for (const ex of rows) fold.append(exampleLine(ex));
+        }
+      };
+      fold.open = guarded ? sensitiveExamplesOpen.has(node) : !!node.moreExamplesOpen;
+      fill();
+      // Remember a press even when a late lookup replaces this sheet before toggle.
+      more.addEventListener('click', () => remember(!fold.open));
+      fold.addEventListener('toggle', () => {
+        if (!fold.isConnected) return;
+        remember(fold.open);
+        fill();
+      });
       sheet.append(fold);
-    }
+    };
+    appendFold(moreExamples, false);
+    appendFold(sensitive, true);
   }
   if (!personalHost) renderAiExamples(sheet, node, own);
 
@@ -37243,7 +37269,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
           const banked = D.exampleBank?.get?.(word);
           if (Array.isArray(banked)) {
             const match = banked.some((ex) =>
-              Array.isArray(ex?.tokens) &&
+              Array.isArray(ex?.tokens) && !ex.grim && !(ex.late >= 4) &&
               ex.tokens.map((token) => (typeof token?.s === 'string' ? token.s : '')).join('') === text,
             );
             if (match) return { ok: true, kind: 'word', id: word };

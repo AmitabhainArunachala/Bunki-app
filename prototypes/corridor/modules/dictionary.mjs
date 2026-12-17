@@ -2345,11 +2345,14 @@ function exampleHoldsWord(tokens, identity) {
   return Array.isArray(tokens) && tokens.some((token) => exampleTokenIsWord(token, identity));
 }
 
-function bankExamplesFor(id, node = null) {
+function bankExamplesFor(id, node = null, { includeSensitive = false } = {}) {
   const banked = D.exampleBank?.get(id);
   if (!banked?.length) return [];
   const identity = exampleIdentity(id, node);
-  return banked.filter((ex) => exampleHoldsWord(ex.tokens, identity));
+  // The word page alone can request the separate, closed collection. A single
+  // flagged match is no more suitable as a default than one in a longer list.
+  return banked.filter((ex) => (includeSensitive || !(ex.grim || ex.late >= 4)) &&
+    exampleHoldsWord(ex.tokens, identity));
 }
 
 // A review asks for the reading the learner saved. The shelf and bank may file
@@ -2405,6 +2408,8 @@ function findExamples(id, cap = 4, node = null, matches = null) {
   if (banked.length) {
     const seen = new Set(out.map((ex) => ex.tokens.map((t) => t.s).join('')));
     for (const ex of banked) {
+      // Saved-reading matchers may bypass bankExamplesFor. Filter before the cap.
+      if (ex.grim || ex.late >= 4) continue;
       if (out.length >= cap) break;
       const text = ex.tokens.map((t) => t.s).join('');
       if (!seen.has(text)) {
@@ -2841,8 +2846,8 @@ function requestDictionaryDetails(node) {
 /** A word page's sentences (John, 2026-12-17: "our example sentence need not be connected to source articles in the first
  * place", "some have english under them others don't"): everyday sentences with their English first, the shelf's own
  * sentences after them. Nothing untranslated stands beside a translated one. */
-function wordExamples(node, { bankComing = false } = {}) {
-  const banked = bankExamplesFor(node.id, node).filter((ex) => ex.en);
+function wordExamples(node, { bankComing = false, includeSensitive = false } = {}) {
+  const banked = bankExamplesFor(node.id, node, { includeSensitive }).filter((ex) => ex.en);
   // the bank is a moment away: the shelf's sentences wait for it, so the page never swaps its first example
   if (bankComing) return [];
   const text = (ex) => ex.tokens.map((token) => token.s).join('');
@@ -2857,7 +2862,8 @@ function wordExamples(node, { bankComing = false } = {}) {
   const shelf = findExamples(node.id, 4, node).filter((ex) => ex.passage && !seen.has(text(ex)))
     .filter((ex) => ex.en || !D.passages.find((p) => p.id === ex.passage)?.english);
   const identity = exampleIdentity(node.id, node);
-  return [...full, ...brief].sort((a, b) => late(a) - late(b)).slice(0, 6).concat(shelf.slice(0, banked.length >= 3 ? 2 : 4))
+  const ordinaryCount = everyday.filter(ex => !ex.grim && late(ex) < 4).length;
+  return [...full, ...brief].sort((a, b) => late(a) - late(b)).slice(0, 6).concat(shelf.slice(0, ordinaryCount >= 3 ? 2 : 4))
     .map((ex) => {
       let targetOffset = -1, best = 0;
       ex.tokens.forEach((token, index) => {
@@ -2874,10 +2880,15 @@ function exampleOrder(node, examples) {
   const own = ownSentenceExample(node);
   // the shelf's copy of the same sentence (its bounds may differ by a bracket) is the word's own one, not another example
   const index = node.from?.index;
-  const rest = examples.filter((ex) => !own || !(ex.passage === own.passage && Number.isInteger(ex.start) &&
-    ex.start <= index && index < ex.start + ex.tokens.length));
+  const rest = [], sensitive = [];
+  for (const ex of examples) {
+    if (own && ex.passage === own.passage && Number.isInteger(ex.start) &&
+        ex.start <= index && index < ex.start + ex.tokens.length) continue;
+    if (ex.grim || ex.late >= 4) sensitive.push(ex);
+    else rest.push(ex);
+  }
   const first = own ? [own, ...rest.filter((ex) => ex.en).slice(0, 2)] : rest.slice(0, 3);
-  return { first, more: rest.filter((ex) => !first.includes(ex)) };
+  return { first, more: rest.filter((ex) => !first.includes(ex)), sensitive };
 }
 
 function partGloss(c, part) {

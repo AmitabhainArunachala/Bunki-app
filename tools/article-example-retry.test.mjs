@@ -8,7 +8,7 @@ const source = corridorDeclarations('corridor.js',
   ['ensureArticleEnglish', 'articleEnglish', 'completeExampleEnglish'], ['completeExampleEnglish']);
 const worlds = corridorDeclarations('modules/worlds.mjs', ['sentenceSource', 'renderSentenceNode', 'sentenceDoor']);
 const word = corridorDeclarations('corridor.js', ['renderWordNode']);
-const load = word.slice(word.indexOf('const untranslated ='), word.indexOf('if (leadExamples.length || moreExamples.length)'));
+const load = word.slice(word.indexOf('const untranslated ='), word.indexOf('if (leadExamples.length || moreExamples.length || sensitive.length)'));
 const line = word.slice(word.indexOf('const exampleLine ='), word.indexOf('for (const ex of leadExamples) sheet.append'));
 if (!load.includes('ensureArticleEnglish') || !line.includes('return line;')) throw new Error('Word examples missing');
 let host;
