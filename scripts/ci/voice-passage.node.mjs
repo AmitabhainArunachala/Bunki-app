@@ -142,10 +142,15 @@ test('only the primary Living World control reads each displayed passage, with r
     ['master',3,'s3-ear',cur.term,1],['master',3,'voice',cur.wordSpec.coldPassage,1]
   ]){
     const said=[],noted=[];let handler;
-    runInNewContext(listen,{view,step,cur,s3Solved:false,dialog:{addEventListener:(k,h)=>handler=h},
-      speakWithNotice:text=>said.push(text),noteReadingHelp:h=>noted.push(h)});
+    const shownCues=new Set(),requests=[];
+    runInNewContext(listen,{view,step,cur,s3Solved:false,shownCues,s3Key:()=>cur.term,
+      readingPrompt:{text:cur.wordSpec.coldPassage},voiceKey:()=>cur.term,dialog:{addEventListener:(k,h)=>handler=h},
+      speakWithNotice:(text,opts)=>{said.push(text);requests.push(opts);},noteReadingHelp:h=>noted.push(h)});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});
     assert.deepEqual(said,[expected],act);assert.deepEqual(noted,help?['audio-reading']:[]);
+    assert.equal(requests.length,1);assert.equal(requests[0].press,true);
+    assert.equal(requests[0].cardKey,cur.term);
+    if(act!=='s3-ear')assert.ok(shownCues.has(cur.term));
   }
 });
 

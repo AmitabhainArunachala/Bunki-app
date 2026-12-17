@@ -201,32 +201,61 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** A store's fault is never the read's: what it throws is swallowed. */
   const quietly = (work) => { try { const out = work(); if (out && typeof out.catch === 'function') out.catch(() => {}); } catch { /* the store's own */ } };
 
-  // a store that once did not answer in time is off for the rest of this page: no later sentence waits for it
-  let storeOff = false;
-  const storeOn = () => !!store && !storeOff;
-  /** The clip this device keeps for `key`, asked before the server, online or offline: this page's memory first, then
-   * the device store. A store that fails is a miss; one that does not answer within storeWaitMs is a miss, and is then
-   * switched off for the page. */
-  async function keptClip(key, signal) {
+  // Bypass slow storage only while its overdue reads are actually outstanding. Several
+  // prefetches can expire together. A late answer reopens storage but cannot restart sound.
+  const stalled = new Set();
+  const storeOn = () => !!store && !stalled.size;
+  async function keptClip(key, signal, article = false) {
     const near = cache.get(key);
     if (near) { remember(key, near); if (storeOn()) quietly(() => store.touch?.(key)); return near; }
-    if (!storeOn()) return null;
+    if (!store) return null;
     const peeked = typeof store.peek === 'function' ? store.peek(key) : null;
     if (peeked?.bytes instanceof Uint8Array && peeked.bytes.length) {
       const kept = { bytes: peeked.bytes, contentType: peeked.contentType || 'audio/mpeg', voiceId: peeked.voiceId ?? null, inputKey: null, source: 'server', kept: true, key };
       remember(key, kept);
       return kept;
     }
-    let cancel = null;
-    let clip = null;
-    try {
-      clip = await Promise.race([
-        Promise.resolve().then(() => store.get(key)),
-        new Promise((resolve) => { cancel = after(storeWaitMs, () => { storeOff = true; resolve(null); }); }),
-      ]);
-    } catch { clip = null; } finally { cancel?.(); }
+    // A pressed article may already be on device. Allow a cold index or an indexed clip
+    // time to load. A timeout is not permission to remake an existing recording.
+    let indexed = false, opening = false;
+    if (article) {
+      try { indexed = store.has?.(key) === true; opening = store.isReady?.() === false; } catch { /* optional hints */ }
+    }
+    if (!storeOn()) {
+      if (indexed || opening) throw silence('voice-timeout');
+      return null;
+    }
     aborted(signal);
-    if (!(clip?.bytes instanceof Uint8Array) || !clip.bytes.length) return null;
+    const timeout = {};
+    const read = Promise.resolve().then(() => { aborted(signal); return store.get(key); });
+    let cancel, leave, clip, failed = false;
+    try {
+      clip = await Promise.race([read, new Promise((resolve) => {
+        leave = () => resolve(null);
+        signal?.addEventListener('abort', leave, { once: true });
+        cancel = after(indexed || opening ? Math.max(1500, storeWaitMs) : storeWaitMs, () => resolve(timeout));
+      })]);
+    } catch { failed = true; } finally {
+      cancel?.();
+      signal?.removeEventListener('abort', leave);
+    }
+    aborted(signal);
+    if (clip === timeout) {
+      stalled.add(read);
+      const clear = () => stalled.delete(read);
+      read.then(clear, clear);
+      if (indexed || opening) throw silence('voice-timeout');
+      return null;
+    }
+    if (!(clip?.bytes instanceof Uint8Array) || !clip.bytes.length) {
+      // An opening index can now identify the row even when its byte read failed.
+      if (opening) {
+        try { indexed ||= store.has?.(key) === true; } catch { /* optional hint */ }
+        if (failed && !indexed) throw silence('voice-timeout');
+      }
+      if (indexed) throw silence('recording-missing');
+      return null;
+    }
     const kept = { bytes: clip.bytes, contentType: clip.contentType || 'audio/mpeg', voiceId: clip.voiceId ?? null, inputKey: null, source: 'server', kept: true, key };
     remember(key, kept);
     return kept;
@@ -353,7 +382,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     if (!text || !isJapaneseEnough(text)) return { skip: true, source: 'none', reason: 'not-japanese' };
     const key = `${voiceKey}|${text}`;
     // a clip this device has kept plays at once, with no request, online or offline (B3): this page's memory, then the store
-    const kept = await keptClip(key, signal);
+    const kept = await keptClip(key, signal, owner.press && !owner.manual && isVoiceKey(voiceKey) && voiceKey.startsWith('article:'));
     if (kept) return kept;
     // A read that no press authorized may only look; a pressed read uses the regular route it always had.
     const cacheOnly = owner.cacheOnly !== false;
@@ -448,14 +477,19 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     throw Object.assign(new Error('network-failed'), { code: error?.code || 'network-failed', interrupted: true });
   });
   async function playOne(clip, rate, owner) {
+    // A synchronous observer can retire the queue just before media dispatch. A split
+    // sentence can also finish a part in the same turn as Stop. Neither may own audio.
+    if (session !== owner || owner.ended || owner.over) { unheard(clip); return 'stopped'; }
     if (clip.skip) return 'ended';
     const turn = owner.turn = {};
     owner.held = false;
     owner.lost = null;
     playing = clip;
     said(clip);
+    if (owner.turn !== turn || session !== owner) { unheard(clip); return 'stopped'; }
     // the read learns where this sentence comes from as it starts (onSentence comes first and does not know yet)
     try { owner.onSource?.(clip.source || 'none', null); } catch { /* a listener's own fault */ }
+    if (owner.turn !== turn || session !== owner) { unheard(clip); return 'stopped'; }
     if (clip.recorded) {
       const stops = owner.recordedStops;
       const outcome = await recorded(clip.recorded.src, rate);
