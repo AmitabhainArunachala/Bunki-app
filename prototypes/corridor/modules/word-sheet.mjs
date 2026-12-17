@@ -803,6 +803,17 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
 
   let closed = false;
   let unmountObserver = null;
+  const inertedSiblings = [];
+  const restoreSiblings = () => {
+    for (const el of inertedSiblings) {
+      try {
+        el.inert = false;
+      } catch {
+        /* ignore */
+      }
+    }
+    inertedSiblings.length = 0;
+  };
   const restoreScrollExact = () => {
     if (scrollHost) scrollHost.scrollTop = savedScrollTop;
     if (typeof globalThis.scrollTo === 'function') {
@@ -827,6 +838,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     }
     doc.removeEventListener?.('keydown', onKey, true);
     overlay.remove();
+    restoreSiblings();
     if (invoker?.isConnected && typeof invoker.focus === 'function') {
       invoker.focus({ preventScroll: true });
     } else {
@@ -933,6 +945,17 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   card.append(noteEl);
   overlay.append(card);
   root.append(overlay);
+  for (const child of root.children || []) {
+    if (child === overlay) continue;
+    if (typeof child.inert === 'boolean' && !child.inert) {
+      try {
+        child.inert = true;
+        inertedSiblings.push(child);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
   if (typeof MutationObserver === 'function') {
     unmountObserver = new MutationObserver(() => {
       if (!overlay.isConnected) close();
