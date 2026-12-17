@@ -7964,7 +7964,8 @@ function paperQuestWord(label, reading) {
 function pageLightSource(node, shownReading) {
   if (!node || node.t !== 'word' || typeof node.id !== 'string' || !node.id ||
     !['search', 'shelf', 'reader'].includes(S.view) || personalHost || learningSourceVisit || S.focus ||
-    S.aiQuiz || S.review?.pending || node.by === 'sensei' || node.sourceContext || node.sourceContextRef) return null;
+    S.aiQuiz || S.review?.pending || node.by === 'sensei' || node.sourceContext || node.sourceContextRef ||
+    node.private || node.personal || node.imported || node.userGenerated || node.personalHost || node.libraryCandidate) return null;
   if (S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
     frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
       'sentence-practice', 'contextdeck', 'dojo'].includes(frame.view))) return null;
@@ -8007,6 +8008,94 @@ function paperQuestDoor(from) {
   return door;
 }
 
+// Availability belongs to the exact word visit. A dictionary refresh can
+// replace its sheet before the public index settles. Share the request, then
+// let only the mounted instance show it. Never consult or store history here.
+const comparisonOffers = new WeakMap();
+function bindComparisonDoor(sheet, door, node, source, reading,
+    load = () => import('./modules/reading-light.mjs')) {
+  const epoch = recordEpoch, view = S.view, catalog = D.passages;
+  const same = next => next?.word === source.word && next.reading === source.reading &&
+    next.index === source.index && next.passage === source.passage;
+  const owns = () => recordReady(epoch) && S.view === view && D.passages === catalog &&
+    S.stack.at(-1) === node && same(pageLightSource(node, reading));
+  const rowAt = id => catalog.find(row => row.id === id);
+  const allowed = id => {
+    if (!owns()) return false;
+    const row = rowAt(id);
+    return !!row && !row.private && !row.personal && !row.imported && !row.userGenerated && !row.personalHost &&
+      !row.libraryCandidate && !row.hidden && row.published !== false && row.by !== 'sensei' &&
+      !row.sourceContext && !row.sourceContextRef && !String(row.file || '').startsWith('archive/') &&
+      D.libraryDiscoverable?.(row) !== false;
+  };
+  const mounted = () => sheet.isConnected && door.isConnected && sheet.contains(door);
+  const show = ready => {
+    door.hidden = door.disabled = !ready;
+    if (ready) door.style.removeProperty('display');
+    else door.style.setProperty('display', 'none', 'important');
+  };
+  show(false);
+  const intact = proof => proof?.length === 2 && proof.every(({ row, tokens, index, token }) =>
+    allowed(row.id) && rowAt(row.id) === row && row.tokens === tokens && tokens[index] === token);
+  let confirmed;
+  // Recheck again on activation, including a delayed room transition.
+  door.available = () => {
+    const ready = mounted() && intact(confirmed);
+    if (!ready) show(false);
+    return ready;
+  };
+  async function verify() {
+    const { prepareReadingLight } = await load();
+    if (!owns()) return null;
+    const pairs = await prepareReadingLight({
+      mode: 'explore', intent: 'compare', source, catalog, current: owns, allowed,
+      async getArticle(entry) {
+        if (!allowed(entry.id)) return null;
+        const row = rowAt(entry.id);
+        const body = await ensureArticle(row);
+        return body === row && allowed(entry.id) && rowAt(entry.id) === row ? row : null;
+      },
+      async loadIndex() {
+        if (!owns()) return null;
+        const res = await fetch('data/encounter-index.json');
+        return res.ok && owns() ? res.json() : null;
+      },
+    });
+    if (!pairs?.length || !owns()) return null;
+    const { origin, target } = pairs[0];
+    return [origin, target].map(({passage, index}) => {
+      const row = rowAt(passage), tokens = row.tokens;
+      if (!tokens?.[index]) throw Error('missing comparison source');
+      return {row, tokens, index, token:tokens[index]};
+    });
+  }
+  sheet.offerComparison = () => {
+    if (!mounted() || !owns()) { show(false); return; }
+    let offer = comparisonOffers.get(node);
+    if (offer && (offer.catalog !== catalog || offer.epoch !== epoch || offer.view !== view || !same(offer.source))) offer = null;
+    if (offer?.proof && intact(offer.proof)) {
+      confirmed = offer.proof;
+      show(true);
+      return;
+    }
+    show(false);
+    if (!offer?.pending) {
+      offer = { source, catalog, epoch, view };
+      comparisonOffers.set(node, offer);
+      offer.pending = verify().catch(() => null).then(proof => {
+        offer.proof = proof;
+        offer.pending = null;
+        return proof;
+      });
+    }
+    return offer.pending.then(proof => {
+      if (comparisonOffers.get(node) !== offer || !mounted() || !intact(proof)) return;
+      confirmed = proof;
+      show(true);
+    });
+  };
+}
+
 function pageLightDoor(source, intent) {
   const fresh = intent === 'fresh';
   const door = el('button', fresh ? 'page-light-fresh' : 'grammar-link'), epoch = recordEpoch;
@@ -8025,7 +8114,8 @@ function pageLightDoor(source, intent) {
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
   const permitted = attached => {
-    if ((attached && !door.isConnected) || !recordReady(epoch) || personalHost || S.aiQuiz ||
+    if ((attached && (!door.isConnected || (door.available && !door.available()))) ||
+        !recordReady(epoch) || personalHost || S.aiQuiz ||
       learningSourceVisit || S.focus || S.review?.pending) return false;
     const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader'];
     if (!rooms.includes(S.view)) return false;
@@ -37143,7 +37233,11 @@ function renderWordNode(sheet, node) {
 
   // Hold to the light stands under the sentences, never over Keep or the answer.
   const lightSource = !unresolved && pageLightSource(node, shownReading);
-  if (lightSource) sheet.append(pageLightDoor(lightSource, 'compare'));
+  if (lightSource) {
+    const compare = pageLightDoor(lightSource, 'compare');
+    bindComparisonDoor(sheet, compare, node, lightSource, shownReading);
+    sheet.append(compare);
+  }
 
   // the semantic neighbourhood — the single most important surface here.
   // When nothing is written yet the section says NOTHING: the old empty
@@ -40746,6 +40840,7 @@ function mountPageEffects(sheet, node) {
   else oldThread?.remove();
   const bar = sheet.querySelector(':scope > .sheet-bar');
   const frame = bar && mountSheetFrame(sheet, node, bar, thread);
+  sheet.offerComparison?.();
   if (thread) revealMountedScaleCurrent(thread);
   activatePendingLookupReadings(sheet);
   activateKanjiStructure(sheet);
