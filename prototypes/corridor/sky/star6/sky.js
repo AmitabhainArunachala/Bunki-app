@@ -128,6 +128,35 @@
   const float LY[6] = float[6](-300., -400., -510., -640., -790., -960.);
   const float LA[6] = float[6](0.30, 0.40, 0.52, 0.66, 0.80, 0.90);
   vec3 ramp(float k){ return k < 0.5 ? mix(uMistA, uMistM, k*2.) : mix(uMistM, uMistB, k*2.-1.); }
+  // uBanks = hub height, inverse mean radius, lower and upper sine
+  // elevations. Project the eye ray into the sphere, in radius units.
+  uniform vec4 uBanks;
+  vec3 skyShell(vec3 eye, vec3 ray) {
+    float b = dot(eye,ray);
+    float t = sqrt(max(0.,1. - dot(eye,eye) + b*b)) - b;
+    return eye + ray*t;
+  }
+  float shellWeight(float camera2, float mapped, float stereo, float over) {
+    return step(.0000001,mapped)*(1.-smoothstep(.80,.98,camera2))*stereo*(1.-over);
+  }
+  // Both halves of the sea follow the same open rim, above the city cut.
+  float skyRim(vec3 ray, float lifted) {
+    float side = dot(ray.xz,vec2(.67,-.74));
+    float pools = smoothstep(.13,.9,abs(side+.15*ray.y));
+    return 1. - smoothstep(.60,.98,lifted)*(.92-.39*pools);
+  }
+  // The blurred directional distribution of families, anchored at their
+  // longitudes. The upper air turns with altitude. At the pole all moments
+  // vanish continuously. There is no longitude seam or privileged chapter.
+  uniform vec4 uMoments[2];
+  vec2 turnSum(vec2 a, vec2 b) {
+    return vec2(a.x*b.y + a.y*b.x, a.y*b.y - a.x*b.x);
+  }
+  float familyFlow(vec2 p) {
+    vec2 q = turnSum(p,p), r = turnSum(q,p), s = turnSum(q,q);
+    return 1. + 1.6*dot(p,uMoments[0].xy) + 1.2*dot(q,uMoments[0].zw)
+              + .8*dot(r,uMoments[1].xy) +  .4*dot(s,uMoments[1].zw);
+  }
   /* The old capital below the letters. Coordinates are on the same
    * Y-up camera as the stars. Each neighbourhood has its own radius.
    * Intersect the positive exit, never an image offset by the pointer. */
@@ -344,16 +373,17 @@
     if (uStereo > 0.) { vec2 q = vec2(px.x-uPP.x, uPP.y-px.y)/(2.*uFs); d = normalize(mix(d, normalize(uFwd*(1.-dot(q,q)) + (uRight*q.x + uUp*q.y)*2.), uStereo)); }   // the stars' eye: equal angles keep equal shapes out to the edge of a very wide view
     float e = d.y, near = (1. - smoothstep(0., 0.42, uOver))*(1. - 0.72*(1. - smoothstep(-0.55, -0.10, uFwd.y)));   // looking down, the haze thins and the sea shows its depth; rising, it is gone before the eye is high
     near *= 1. - 0.4*uZen;   // (the farthest view of the stars: the pale haze round the ring is thinner, so the rim of cloud reads as cloud and not as a lamp; 0 in every other order)
-    float hz = (1. - smoothstep(-0.369, -0.279, e))*near;
+    float rim = skyRim(d,uZen);
+    float hz = (1. - smoothstep(-0.369, -0.279, e))*near*rim;
     // Let the city die back into the clouds as the whole ring opens.
     float capital=(1.-smoothstep(.02,.60,max(uOver,uZen)))*(1.-.82*uDim)*
       (1.-smoothstep(-.13,.035,e))*smoothstep(-.68,-.43,e)*
       (1.-smoothstep(.05,.45,abs(uFwd.y)));
     vec3 hzc = ramp(pow(smoothstep(-0.279, -0.449, e), 0.85));
     if (uMode > 0.5) {
-      float fa = (1. - smoothstep(-0.385, -0.305, e))*near;
+      float fa = (1. - smoothstep(-0.385, -0.305, e))*near*rim;
       vec3 c = hzc*fa; float al = fa;
-      for (int i=3;i<6;i++){ vec4 m = layer(d, i); m.a *= 1.-smoothstep(0., 0.35, uOver); c = c*(1.-m.a) + m.rgb*m.a; al = al*(1.-m.a) + m.a; }
+      for (int i=3;i<6;i++){ vec4 m = layer(d, i); m.a *= rim*(1.-smoothstep(0., 0.35, uOver)); c = c*(1.-m.a) + m.rgb*m.a; al = al*(1.-m.a) + m.a; }
       o = vec4(c*(1. - 0.55*uDim), al)*(1.-.82*capital)*(1. - uZen*0.97*(1. - smoothstep(-0.38, -0.22, e))); return;   // (uZen: in the farthest view of the stars the near haze, too, is only a rim round the horizon)
     }
     float s = e + 0.020*(vn3(d*2.3 + 3.7) - .5);
@@ -361,24 +391,76 @@
     c = mix(uC2, c, smoothstep(-0.10, 0.12, s));
     c = mix(uC3, c, smoothstep(-0.32, -0.06, s));
     c = mix(c, uC0*0.72, smoothstep(0.50, 0.98, s));
-    vec3 q = vec3(d.x, d.y*1.5, d.z)*1.6 + vec3(uT*0.0011, 0., 0.);
+    float grain = vn3(d*170.);
+    vec3 eye = vec3(uEye.x,uEye.y-uBanks.x,uEye.z)*uBanks.y;
+    float openSky = shellWeight(dot(eye,eye),uBanks.y,uStereo,uOver);
+    vec3 front = skyShell(eye*openSky,d);
+    vec3 back = skyShell(eye*(.43*openSky),d);
+    // One canopy at 1x, a deeper wash at 2.33x and the fixed star field.
+    vec3 q = vec3(back.x,back.y*1.5,back.z)*1.6 + vec3(uT*0.0011, 0., 0.);
     float w = fbm3(q*1.1 + vec3(0., uT*0.003, 0.));
-    float cl = fbm3(q*1.75 + 1.7*vec3(w, -w, w*0.6));
+    vec3 paper = mix(q,vec3(front.x,front.y*1.5,front.z)*1.6,openSky);
+    float cl = fbm3(paper*1.75 + 1.7*vec3(w, -w, w*0.6));
     float rd = riverD(d), river = riverW(rd, 0.145, 0.105);
-    float up = 1. - 0.75*smoothstep(-0.185, -0.31, e);
-    c += uC3*(0.74*smoothstep(0.38, 0.86, cl)*river + 0.22*smoothstep(0.52, 0.92, cl))*up + uMistA*0.07*river*smoothstep(0.3, 0.8, w)*up;
-    c *= 1. - 0.34*smoothstep(0.56, 0.22, cl)*(1.-river)*smoothstep(-0.37, 0.13, e);
-    /* the river of heaven, swept by hand, at three scales: a wide wash of lapis and turquoise gas; in it two strands of the realm's pigment that cross, drawn in hairs, with a forked lane of dark dust;
-       and along the upper bank a narrow second edge of pearl, in grains. It sinks away above the clouds, and lies behind the moon's light and the mist */
-    float flow = smoothstep(-0.20, 0.06, e)*riverCalm(d), grain = vn3(d*170.);
-    float braid = 0.042*sin(dot(d, vec3(5.3,1.7,-4.1)) + 2.2*w), fork = 0.034*smoothstep(-0.3, 0.8, sin(dot(d, vec3(-3.1,2.2,4.7)) + 0.8));
-    float strand = 0.60*riverW(rd - braid, 0.050, 0.034) + 0.55*riverW(rd + 0.8*braid - 0.010, 0.030, 0.046);
-    float ln = rd + 0.10*(cl - 0.5) + 0.05*(w - 0.5), lane = max(riverW(ln - fork, 0.015, 0.015), 0.8*riverW(ln + 0.7*fork, 0.015, 0.012))*river;
-    float hair = 0.5 + 0.5*sin(rd*290. + 11.*cl)*sin(rd*177. - 8.*w + dot(d, vec3(9.,4.,-7.)));
-    vec3 gas = mix(mix(vec3(0.07,0.20,0.56), vec3(0.10,0.52,0.60), smoothstep(0.35, 0.65, w)), uC3, 0.35);
-    c += (gas*0.30*river*(0.35 + 0.90*smoothstep(0.30, 0.70, cl)) + mix(uRiver.rgb, uMistA, 0.30)*0.32*strand*(0.45 + 0.55*hair)*(0.60 + 0.60*grain))*flow;
-    c *= 1. - 0.60*lane*(0.70 + 0.30*hair)*flow;
-    c += mix(uGlow, vec3(0.88,0.92,1.), 0.5)*0.26*riverW(rd - 0.078 - 0.10*(w - 0.5), 0.011, 0.006)*smoothstep(0.25, 0.85, grain)*(0.75 + 0.50*uRiver.w)*flow;
+    float up = 1. - 0.75*(1.-smoothstep(-0.31,-0.185,e));
+    float flow = smoothstep(-0.20, 0.06, e)*riverCalm(d);
+    float behind = 1.-.68*openSky;
+    c += uC3*(.74*smoothstep(.38,.86,cl)*river*behind + .22*smoothstep(.52,.92,cl))*up
+       + uMistA*.07*river*smoothstep(.3,.8,w)*up*behind;
+    c *= 1. - .34*(1.-smoothstep(.22,.56,cl))*(1.-river)*smoothstep(-.37,.13,e);
+    // Preserve a deep unprinted centre for whichever character the learner
+    // follows. At the zenith keep the plane of actual figures clear instead.
+    float focus = length(d-uFwd)*mix(uF,uFs,uStereo)/uRes.y;
+    float writing = mix(.22+.78*smoothstep(.052,.30,focus),
+                        .19+.81*smoothstep(.035,.23,abs(e)),uZen);
+    float above = mix(smoothstep(-.16,.12,e),smoothstep(-.43,-.20,e),uZen);
+    float light = writing*above*(1.-.48*uDim);
+    float field = (1.-smoothstep(.005,.021,fwidth(front.y)));
+    float grainLife = mix(.52,grain,field);
+    vec3 vapour = mix(uC3,mix(uMistA,uRiver.rgb,.52),.56);
+    vec3 shell = mix(uGlow,uMistM,.58);
+    vec3 old = c;
+    if (openSky > 0.) {
+      // A tilted, broken sweep. The current turns into the distance, but
+      // its density at the equator follows the real family distribution.
+      float twist = -3.32*back.y;
+      vec2 plane = turnSum(back.xz,vec2(sin(twist),cos(twist)));
+      float rich = smoothstep(.69,1.29,familyFlow(plane));
+      float lean = dot(plane,vec2(-.81,.59));
+      float elbow = 2.*plane.x*plane.y;
+      float range = back.y-.175+.096*lean+.145*elbow+.092*(w-.5);
+      float shoulder = riverW(range,.098,.165);
+      float spine = riverW(range-.055-.078*(cl-.5),.046,.018);
+      float ridge = .6*rich+.4*smoothstep(.29,.72,cl);
+      float bow = front.y-mix(uBanks.z,uBanks.w,.48)+.124*(cl-.5);
+      float breach = riverW(bow,.017,.036);
+      float sail = riverW(bow-.044,.023,.018);
+      float pearl = (.42+.58*grainLife)*(.34+.66*field);
+      vec3 farGas = mix(vapour,uMistA,.51*w);
+      vec3 nearGas = mix(uC3,uRiver.rgb,.34+.32*uRiver.w);
+      c += (farGas*(.086+.34*ridge)*shoulder + shell*.20*spine*pearl)*light;
+      c *= 1.-(.32+.39*rich)*light*breach;
+      c += nearGas*(.12+.31*ridge)*sail*light*pearl;
+      // Beyond the figures the same shear reappears in the sea. The
+      // negative channel runs through it rather than becoming a full ring.
+      float outside = back.y+.265-.142*elbow+.09*lean+.12*(w-.5);
+      float lip = riverW(outside,.046,.102);
+      c += mix(shell,nearGas,.49)*lip*light*uZen*(.056+.31*ridge)*(.45+.55*pearl);
+    }
+    vec3 newSky = c;
+    if (openSky < 1.) {
+      c = old;
+      // Retain the printed river for the other orders and data without tagged banks.
+      float braid = 0.042*sin(dot(d, vec3(5.3,1.7,-4.1)) + 2.2*w), fork = 0.034*smoothstep(-0.3, 0.8, sin(dot(d, vec3(-3.1,2.2,4.7)) + 0.8));
+      float strand = 0.60*riverW(rd - braid, 0.050, 0.034) + 0.55*riverW(rd + 0.8*braid - 0.010, 0.030, 0.046);
+      float ln = rd + 0.10*(cl - 0.5) + 0.05*(w - 0.5), lane = max(riverW(ln - fork, 0.015, 0.015), 0.8*riverW(ln + 0.7*fork, 0.015, 0.012))*river;
+      float hair = 0.5 + 0.5*sin(rd*290. + 11.*cl)*sin(rd*177. - 8.*w + dot(d, vec3(9.,4.,-7.)));
+      vec3 gas = mix(mix(vec3(0.07,0.20,0.56), vec3(0.10,0.52,0.60), smoothstep(0.35, 0.65, w)), uC3, 0.35);
+      c += (gas*0.30*river*(0.35 + 0.90*smoothstep(0.30, 0.70, cl)) + mix(uRiver.rgb, uMistA, 0.30)*0.32*strand*(0.45 + 0.55*hair)*(0.60 + 0.60*grain))*flow;
+      c *= 1. - 0.60*lane*(0.70 + 0.30*hair)*flow;
+      c += mix(uGlow, vec3(0.88,0.92,1.), 0.5)*0.26*riverW(rd - 0.078 - 0.10*(w - 0.5), 0.011, 0.006)*smoothstep(0.25, 0.85, grain)*(0.75 + 0.50*uRiver.w)*flow;
+      c = mix(c,newSky,openSky);
+    }
     /* light and mist carry the families (the radical order only; all strengths are zero otherwise): each family's pool of light is the sky's own lighter blue,
        grained by the same cloud as the river of heaven, and the radical of the nearest families is written in it, soft-edged: cloud, never a sign */
     float fam = 0., gly = 0.;
@@ -395,9 +477,9 @@
     c += uGlow*0.10*smoothstep(-0.13, -0.30, e)*(1.-hz);
     float ovz = max(uOver, uZen);   // (uZen: the farthest view of the stars, straight up; there too the sea is only a rim round the horizon. 0 in every other order)
     c = mix(c, mix(uC1, uC0, 0.35 + 0.35*ovz), smoothstep(mix(-0.40, -0.16, ovz), mix(-0.92, -0.50, ovz), e)*mix(0.55, 0.97, ovz));   // under the ring the deep sky goes on
-    for (int i=0;i<3;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a*(1.-0.5*uDim)); }
+    for (int i=0;i<3;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a*rim*(1.-0.5*uDim)); }
     c = mix(c, hzc, hz);
-    for (int i=3;i<6;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a); }
+    for (int i=3;i<6;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a*rim); }
     c *= 1. - 0.55*uDim*smoothstep(-0.06, -0.26, e);   // while a word is open the sea steps back with the sky
     if (uZen > 0.) c = mix(c, mix(mix(uC2, uC1, 0.35), uC0, smoothstep(-0.24, -0.92, e))*(1. + 0.10*(cl - 0.5)), uZen*0.96*smoothstep(-0.22, -0.38, e));   // the farthest view of the stars: the sea of clouds is a narrow rim round the horizon; beyond it the sky's own indigo goes on, deepening outward
     vec3 quarter=townBelow(c,d,capital,grain);
@@ -655,9 +737,14 @@
 
     /* ---------------------------------------------------------------- frame */
     const IDENT = { eye: [0, 0, 0], fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], over: 0 };
+    const noBanks = new Float32Array(4), noMoments = new Float32Array(8);
     function drawSky(mode, target) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, fbo.w, fbo.h); gl.disable(gl.BLEND);
       const { p, u } = P.sky; gl.useProgram(p); const c = S.pal.c, v = S.view || IDENT;
+      if (!mode) {
+        gl.uniform4fv(u.uBanks, api.W?.river?.banks || noBanks);
+        gl.uniform4fv(u.uMoments, api.W?.star?.moments || noMoments);
+      }
       gl.uniform2f(u.uRes, fbo.w, fbo.h); gl.uniform2f(u.uPP, S.px, S.py); gl.uniform1f(u.uF, S.F); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uOver, v.over);
       gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up); gl.uniform3fv(u.uEye, v.eye);
       gl.uniform3fv(u.uC0, c[0]); gl.uniform3fv(u.uC1, c[1]); gl.uniform3fv(u.uC2, c[2]); gl.uniform3fv(u.uC3, c[3]); gl.uniform3fv(u.uMistA, S.pal.mistA); gl.uniform3fv(u.uMistM, S.pal.mistM); gl.uniform3fv(u.uMistB, S.pal.mistB); gl.uniform3fv(u.uGlow, S.pal.glow);

@@ -1285,6 +1285,28 @@ void main(){
       for (const ci of gone) { const c = st.cons[ci]; if (c) { c.m7 = 0; c.off7 = null; c.at7 = false; } }   // (those left behind: back to the wall's own measure, and one that had come over, back to its place)
       st.stood = now; const act = st.act7 || (st.act7 = []); for (const ci of now.concat(Array.from(gone))) if (act.indexOf(ci) < 0) act.push(ci); }
 
+    // Four angular moments of the actual family centres before the nearest
+    // bodies move forward. Every populated family contributes once, irrespective
+    // of study state, name, size or rank. Pair order is sin, cos.
+    function familyMoments(families) {
+      if (!Array.isArray(families)) return null;
+      const out = new Float32Array(8);
+      let count = 0;
+      for (const family of families) {
+        if (!family?.members?.length) continue;
+        const p = family.C;
+        if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[2]) || !(p[0] || p[2])) return null;
+        const az = Math.atan2(p[0], p[2]);
+        for (let j = 1; j <= 4; j++) {
+          out[2 * j - 2] += Math.sin(j * az);
+          out[2 * j - 1] += Math.cos(j * az);
+        }
+        count++;
+      }
+      if (!count) return null;
+      for (let i = 0; i < out.length; i++) out[i] /= count;
+      return out;
+    }
     function setStars(J) {
       respace(J);
       const nk = W.nk, U = TAU / J.unitsAround, u = STAR_R * U, ja = opt.lang === 'ja'; star.U = U; star.u = u;
@@ -1299,6 +1321,7 @@ void main(){
         return { i: c.i, key: c.key, ch: ft && ft.sign ? Array.from(ft.sign)[0] : c.fig || c.key, ft, sign: ft && ft.sign ? ft.sign : '', label: c.label || c.key, name: (ja ? c.nameJa : c.gloss) || '', nameJa: c.nameJa || '', gloss: c.gloss || '', cnt: c.n, realm: c.realm | 0, n: c.n, tier: c.tier || 4, r: c.r * u, C, N, N2, nUp: false, figR: 0, members: [], lit: { x: 0, v: 0 }, vis: false, na: 0, naAt: -9,
           fig: (c.figure || []).map((row) => { const pts = new Float32Array(row.length * 3); row.forEach((p, q) => put(p[0], p[1], 0.3, pts, q * 3)); return pts; }), figK: (c.figure || []).map((row) => Int32Array.from(row, (p) => (p[2] >= 0 && p[2] < nk ? p[2] : -1))) }; });
       for (let k = 0; k < nk; k += 1) { const c = star.cons[star.con[k]]; if (c) c.members.push(k); }
+      star.moments = familyMoments(star.cons);
       star.conOrder = star.cons.slice().sort((p, q) => p.tier - q.tier || q.n - p.n || p.i - q.i);
       for (const c of star.cons) { c.members.sort((p, q) => star.role[p] - star.role[q] || star.mag[q] - star.mag[p] || p - q); c.figN = c.members.filter((k) => star.role[k] === 0).length; for (const pts of c.fig) for (let q = 0; q < pts.length; q += 3) c.figR = Math.max(c.figR, Math.hypot(pts[q] - c.C[0], pts[q + 1] - c.C[1], pts[q + 2] - c.C[2]));
         const az = Math.atan2(c.C[0], c.C[2]); c.w1 = TAU / (25 + 35 * rj()); c.w2 = TAU / (25 + 35 * rj()); c.p1 = az * 5 + (rj() - 0.5) * 1.2; c.p2 = az * 5 + 1.3 + (rj() - 0.5) * 1.2; c.fx = 0; c.fy = 0; }   // (how the family floats: periods of 25 to 60 s; its phase follows its place round the ring, with a little of its own)   // (a family's stars in the order of rank; how many of them stand on its figure)
@@ -1357,6 +1380,24 @@ void main(){
      * written where the river passes the middle of the view or the eye has come near. Places are the file's; none is invented for a word. */
     const river = { ok: false, n: 0, P: null, S: null, w: [], br: null, kind: null, on: null, a: null, aAt: null, ph: null, hits: [], sel: -1, names: [], x: null, y: null, nm: { a: 0, at: -9, on: 0 } };
     W.river = river;
+    // Mean positions in the existing sky, in star.put's world units. Both banks
+    // need tagged words. No threshold on height can determine a word's script.
+    function kanaBanks(words, points, hub) {
+      if (!Array.isArray(words) || !points || points.length !== 3 * words.length ||
+          !Number.isFinite(hub)) return null;
+      let h = 0, k = 0, n = 0, m = 0, radius = 0;
+      for (let i = 0; i < words.length; i++) {
+        const p = 3 * i, tag = words[i]?.[2], y = points[p + 1] - hub;
+        const r = Math.hypot(points[p], y, points[p + 2]);
+        if (!Number.isFinite(r) || r <= 0) return null;
+        if (tag === 'h') { h += y / r; n++; }
+        else if (tag === 'k') { k += y / r; m++; }
+        else return null;
+        radius += r;
+      }
+      if (!n || !m || !(h / n < k / m)) return null;
+      return new Float32Array([hub, (n + m) / radius, h / n, k / m]);
+    }
     function setKana(K) {
       if (!K || !K.words || !star.ok) return; const n = K.words.length, rnd = T.mulberry(4177), lo = K.riverFrom || 24.2, hi = K.riverTo || 32; river.n = n; river.P = new Float32Array(n * 3); river.S = new Float32Array(n * 4 * 3); river.br = new Float32Array(n); river.kind = new Uint8Array(n); river.on = new Uint8Array(n); river.a = new Float32Array(n); river.aAt = new Int32Array(n).fill(-9); river.ph = new Float32Array(n * 2); river.x = new Float32Array(n); river.y = new Float32Array(n); river.sc = new Float32Array(n); river.len = new Uint8Array(n);
       river.w = K.words.map((w) => [w[0], w[1]]);
@@ -1364,6 +1405,7 @@ void main(){
         for (let q = 0; q < 4; q += 1) star.put(w[5] * SPREAD[0] + (rnd() - 0.5) * 3.4, clamp(w[6] + (rnd() - 0.5) * 2.6, lo - 0.5, hi + 0.5) + RIVER_UP, 0.5 + 0.9 * w[7] + 0.3 * rnd(), river.S, (i * 4 + q) * 3, RIVER_FAR); });
       /* where the river is named: eight places round the sky, on its lower bank; only the one nearest the middle of the view is written, quietly */
       const ua = (K.unitsAround || 431.363) * SPREAD[0]; for (let q = 0; q < 8; q += 1) { const M = [0, 0, 0]; star.put(1.5 + q * ua / 8, lo + 1.5 + RIVER_UP, 0.75, M, 0, RIVER_FAR); river.names.push(M); }
+      river.banks = kanaBanks(K.words, river.P, 12 * star.u);
       river.ok = true;
     }
     /* the sheet of every kanji in the print face, cut once (a few rows a frame): the stars are written from it */
@@ -2198,6 +2240,14 @@ void main(){
           px7 = xb; py7 = yb; z7 = z;
           wash.pt(xb, yb, w * U * 0.5, s, a0 * moonK(xb, yb, 0) * maskAt(xb, yb) * smooth(-10, 26, yb) * (1 - smooth(st.seaY - 26, st.seaY + 22, yb))); } }
       wash.end(L, 1 + ((c.i * 7 + fq * 3) % 89) + kind * 100, 1, 1.07); st.lines += n - 1; }
+    // Figures use their own measured paths. As the strokes recede allow a
+    // wider hairline, leaving the thinnest detail to the second tier. A lit
+    // near brush and any family without an actual figure retain their width.
+    function figureWeight(c, unit, fold, lit) {
+      const strength = c.figN >= 3 ? (c.tier === 1 ? .35 : c.tier === 2 ? .19 : 0) : 0;
+      const far = Math.max(fold, 1 - smooth(8, 22, unit));
+      return lerp(.36 + strength * far, 1, lit);
+    }
     function figStroke(c, fq, col, la, lit, lw, fnow, stepA, under, carried = 0) {   // under (2026-11-24): the stroke's own shade, laid before every stroke of the figure is written (see below)
       const st = star, pts = c.fig[fq], fk = c.figK[fq], n = Math.min(72, pts.length / 3), Wd = S.W, Hd = S.H; if (n < 2) return; let cov = 0, L = 0, vis = false;
       for (let q = 0; q < n; q += 1) { if (!sproj(pts, q * 3, sp4)) return; lpt(c, sp4, 1); const k1 = fk[q], rx = sp4[0], ry = sp4[1]; if (rx > -60 && rx < Wd + 60 && ry > -60 && ry < Hd + 60) vis = true;   // (whether it is drawn is decided where the stars rest, not where they have floated to)
@@ -2219,7 +2269,7 @@ void main(){
        * crossed its own star like a line struck through it */
       if (lit > 0.5 && st.fzS < 0.5 && n <= 4) { let one = -1, cnt = 0; for (let q = 0; q < n; q += 1) if (fk[q] >= 0) { cnt += 1; one = q; } if (cnt === 1 && one > 0 && one < n - 1 && st.on[fk[one]]) { c.sOn[fq] = 0; c.sA[fq] = 0; return; } }
       const clear = 1 - cov / L, on = st.fzS > 0.5 ? 1 : lit > 0.5 ? ((c.sOn[fq] ? clear > 0.3 : clear > 0.38) ? 1 : 0) : (c.sOn[fq] ? clear > 0.5 : clear > 0.62) ? 1 : 0;   /* (2026-11-24: also in the family that leads, a stroke that lies almost wholly behind its own star is carried by that character: the dot of 言 crossed its star like a line struck through it) */ c.sOn[fq] = on; const sa = c.sA[fq] = c.sAt === fnow - 1 ? fadeTo(c.sA[fq], on, stepA) : on; if (sa < 0.02) return;
-      const ddx = FX[n - 1] - FX[0], ddy = FY[n - 1] - FY[0], kind = Math.abs(ddx) > 2.2 * Math.abs(ddy) ? 0 : ddy < 0 ? 4 : ddx < -0.2 * ddy ? 1 : ddx > 0.2 * ddy ? 2 : 3, wS = lerp(0.36, 1, lit) * (S.small ? 0.85 : 1), a0 = la * sa;
+      const ddx = FX[n - 1] - FX[0], ddy = FY[n - 1] - FY[0], kind = Math.abs(ddx) > 2.2 * Math.abs(ddy) ? 0 : ddy < 0 ? 4 : ddx < -0.2 * ddy ? 1 : ddx > 0.2 * ddy ? 2 : 3, wS = figureWeight(c, st.unit, st.fzS, lit) * (S.small ? 0.85 : 1), a0 = la * sa;
       /* (2026-11-24) THE FULL BRUSH. The radical of the family that leads is written across the sky as a brush writes it: as heavy as a tenth of the way from one of its stars to the next
        * (bk; it was 2.4 px at its heaviest whatever the size of the figure, a hairline on a figure half the screen wide), in the figure's own pigment with a firm edge, the hairs of the
        * brush parting toward the end of each stroke (FS_LINE), over a shade of the sky's own ink a little wider than itself, so it stands off the sky. Every other family keeps its fine line. */
@@ -2405,7 +2455,7 @@ void main(){
         ? foldBearing(st, W.nightChart) : null;
       const distance = bearings ? smooth(0.20, 0.82, Math.max(st.fzS, far)) : 0;
       const chartNames = W.nightChart?.ready || (bearings && !bearings.overview);
-      if (st.fzS > 0.3 && W.fonts && !chartNames && !bearings) {
+      if (st.fzS > 0.3 && W.fonts && !W.nightChart?.ready && !bearings) {
         const alpha = A * dimA * smooth(0.3, 0.8, st.fzS);
         for (const rm of st.realms) {
           if (alpha < 0.55 || !sproj(rm.M, 0, sp3)) continue;
@@ -2560,7 +2610,11 @@ void main(){
         { const dk = Math.max(clamp((st.dep[k] - 0.3) / 0.7, 0, 1) * 0.8, c.cool * 0.85), gw = c.lead * (fig ? 0.52 : 0.22) * (1 - dk); starCol[0] = lerp(lerp(tc[0], tf[0], dk), wm[0], gw); starCol[1] = lerp(lerp(tc[1], tf[1], dk), wm[1], gw); starCol[2] = lerp(lerp(tc[2], tf[2], dk), wm[2], gw);
           const dkW = Math.min(dk, WR_DK), gwW = c.lead * (fig ? 0.52 : 0.22) * (1 - dkW); kanC[0] = lerp(lerp(tc[0], tf[0], dkW), wm[0], gwW); kanC[1] = lerp(lerp(tc[1], tf[1], dkW), wm[1], gwW); kanC[2] = lerp(lerp(tc[2], tf[2], dkW), wm[2], gwW); }   /* (round 2: starCol is the point's colour, as cool as it was; kanC is the ink the character is written in, never more than WR_DK of the way to the far ink) */   // (cooler the deeper it stands in its family, and the farther its family has fallen back; the family that leads is written in the old sky's warm cream-gold: its text colour carried about halfway to its gold, as that sky writes its nearest words)
         // A bearing is vermilion, a visited family is warm, a suggestion stays plain.
-        let pointSize = ps, pointAlpha = pa;
+        // A real figure keeps its brighter joints, with dimmer field stars behind it.
+        const wide = Math.max(st.fzS, far);
+        const outline = fig && c.figN >= 3 && c.tier <= 2;
+        let pointSize = ps * (1 + wide * (outline ? .09 : -.09));
+        let pointAlpha = pa * (1 - wide * (outline ? 0 : .27));
         if (distance && ca < 0.99) {
           const here = c.i === bearings.ci, visited = bearings.seen(c.i);
           const gain = here ? 1.75 : visited ? 1.32 : 0.86;
@@ -2606,7 +2660,7 @@ void main(){
       if (wvOn && LENS.mr > 0 && wordOnMoon(st.wv)) onMoon += 1;   // (star6: and when an open word's writing would stand before the moon)
       if (hullOn && !wvOn && LENS.mr > 0 && Math.pow((st.selX - LENS.mx) / (hullX + LENS.mr), 4) + Math.pow((st.selY - LENS.my) / (hullY + LENS.mr), 4) < 1) onMoon += 1;   // (and when the touched star's ring of words would stand before the moon)
       spring(st.moonS, onMoon ? 1 : 0, 3.2, dt); if (S.reduced) { st.moonS.x = onMoon ? 1 : 0; st.moonS.v = 0; } S.moonH = clamp(st.moonS.x, 0, 1) * st.kk;
-      drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit, 1 - 0.56 * distance, opening ? front : -1); drawRiver(A * dimA, unit, 1 - 0.78 * distance);
+      drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit, 1 - 0.72 * distance, opening ? front : -1); drawRiver(A * dimA, unit, 1 - 0.78 * distance);
       { let kIn = 0; for (let q = 0; q < st.nShown; q += 1) { const k = st.shown[q]; if (st.sx[k] > 0 && st.sx[k] < Wd && st.sy[k] > 0 && st.sy[k] < Hd - S.foot) kIn += 1; }   // what the frame holds, for whoever measures it: lights (points of words, of stars, of the river) and what can be read (characters, words, kana, names)
         W.starStats = { lights: st.nLight + nSP + river.nPt, wordLights: st.nLight, starLights: nSP, riverLights: river.nPt, kanji: kIn, words: st.nWrit, kana: river.nOn, names: st.nHits.length, readable: kIn + st.nWrit + river.nOn + st.nHits.length, points: nPts, lead: st.leadCi >= 0 ? st.cons[st.leadCi].key : '', mids: [st.midA, st.midB].map((q) => (q >= 0 ? st.cons[q].key : '')).join('') }; }
       // Distinct from countable text and selectable cells. A test can
@@ -2738,7 +2792,7 @@ void main(){
       { const Sp = rv.S, n4 = rv.n * 4, a0 = A * hush * (0.64 + 0.1 * far); rvC[0] = lerp(tc[0], tf[0], 0.6); rvC[1] = lerp(tc[1], tf[1], 0.6); rvC[2] = lerp(tc[2], tf[2], 0.6);
         for (let q = 0; q < n4; q += 1) { if (riverAt(Sp, q * 3) < 0) continue; let x = rv3[0], y = rv3[1]; if (x < -6 || x > Wd + 6 || y < -6 || y > Hd + 6) continue; const h = rv.ph[(q >> 2) * 2 + (q & 1)], h2 = (h * 7.31 + (q & 3) * 0.37) % 1;
           if (t) { x += 3.2 * Math.sin(t * 0.105 + h * 6.2832); y += 2.4 * Math.cos(t * 0.12 + h * 6.2832); } x += ox; y += oy;
-          pushPt(x, y, 0.85 + 0.75 * h2, rvC, dust * a0 * (0.45 + 0.75 * h2) * moonK(x, y, 0) * maskAt(x, y), 0); if (y > 0 && y < foot && x > 0 && x < Wd) rv.nPt += 1; } }
+          pushPt(x, y, 0.85 + 0.75 * h2, rvC, dust * a0 * (0.32 + 0.53 * h2) * moonK(x, y, 0) * maskAt(x, y), 0); if (y > 0 && y < foot && x > 0 && x < Wd) rv.nPt += 1; } }
       for (let i = 0; i < rv.n; i += 1) { const w2 = riverAt(rv.P, i * 3); if (w2 < 0) { rv.on[i] = 0; rv.y[i] = 1e9; continue; } let x = rv3[0], y = rv3[1]; const up = st.u * rv3[2]; rv.x[i] = x; rv.y[i] = y; rv.sc[i] = up; if (x < -60 || x > Wd + 60 || y < -30 || y > Hd + 30) { rv.on[i] = 0; continue; }
         const br = rv.br[i], isSel = i === rv.sel, mR = 1.5,   /* (star7: one size at every place: the river's words no longer swell as they pass the middle of the view; as large on arriving as Star Sky 6 wrote them) */ ws = (7 + 5 * br) * Math.pow(up / 34, 0.75) * mR * (isSel ? 1.25 : 1), hw = rv.len[i] * ws * 0.5 + 2, hh = ws * 0.58 + 1.5, mK = moonK(x, y, hw);
         const rLight = lerp(0.4, 0.86, smooth(6.5, 13, ws)) * (0.7 + 0.3 * br);   // (round 2) the light the old sky gave this kana word: see WR_ON
@@ -2758,7 +2812,11 @@ void main(){
           const sj = spriteFor('rvJ', tj, 'w', s1 * d, null, 460, true); if (sj) { pushKno(x0 + w1 / 2, by, s1, sj, null, al, 0, true); pushLabel(x0 + w1 / 2, by, s1, sj, 0, rvC, al, mk, 0, 0); }
           if (w2e) { const se = spriteFor('rvE', te, 'e', s2 * d, null, 455, true); if (se) pushLabel(x0 + w1 + 8 + w2e / 2, by + (s1 - s2) * 0.3, s2, se, 0, rvC, al, mk, 0, 0); } } }
       /* the river's milk: each word lays a wide faint glow, and together they are the band. These are queued last and drawn over the margins of sky under the type (see S.drawWorld), so a word that stands in the river has the river behind it too */
-      glowFrom = nPts; { const ga = 0.082 * dust * A * hush   /* (builder 4: the band of light a little stronger, so the river is seen and not only named) */ * (1 - 0.3 * dome); for (let i = 0; i < rv.n; i += 1) { const x = rv.x[i] + ox, y = rv.y[i] + oy; if (x < -90 || x > Wd + 90 || y < -90 || y > Hd + 90) continue; pushPt(x, y, (78 + 20 * rv.ph[i * 2 + 1]) * clamp(rv.sc[i] / 25, 0.25, 1.2), tf, ga * moonK(x, y, 40) * maskAt(x, y), -1); } }   // (each glow is wider than the distance to the next word: no single one can be made out)
+      // Let the two script banks keep the light of their own actual points.
+      // Leave a dark channel between them and avoid bleaching type at the fold.
+      glowFrom = nPts; { const ga = (rv.banks ? .038 : .082) * dust * A * hush * (1 - 0.3 * dome); for (let i = 0; i < rv.n; i += 1) { const x = rv.x[i] + ox, y = rv.y[i] + oy; if (x < -90 || x > Wd + 90 || y < -90 || y > Hd + 90) continue; const wash = rv.banks ? (rv.kind[i] ? pal.mistA : pal.glow) : tf;
+        pushPt(x, y, (58 + 15 * rv.ph[i * 2 + 1]) * clamp(rv.sc[i] / 25, 0.25, 1.2), wash, ga * moonK(x, y, 40) * maskAt(x, y), -1);
+      } }
     }
     /** The lines of the stars' order, and the words written on them. At rest no line is drawn at all: every word,
      * his own among them (in gold), is a light at its home star. A touched star lights its words as lines.
