@@ -6029,6 +6029,7 @@ function openPassage(id, anchor = null) {
     S.glossed = new Set();
   }
   readingVisits += 1;
+  targetedReadingVisit = sourceAnchor ? readingVisits : -1;
   S.passageId = id;
   S.view = 'reader';
   // the room a reading was opened from, when Back must return there rather than to the shelf (Today's reading)
@@ -8640,8 +8641,13 @@ function freshWordLadderRecord() {
 function demonstrateWordLadder(reader) {
   if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
   try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
+  const readingVisit = readingVisits;
+  const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit !== readingVisits &&
+    readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
+    !wordLadderDemoSeen && freshWordLadderRecord();
+  if (!mayDemonstrate()) return;
   setTimeout(() => {
-    if (!reader.isConnected || S.stack.length || ladderVisit || !freshWordLadderRecord()) return;
+    if (!mayDemonstrate()) return;
     const anchor = [...reader.querySelectorAll('.tok.content')].find(node => {
       const box = node.getBoundingClientRect();
       return box.top > 80 && box.bottom < innerHeight - 80;
@@ -13974,6 +13980,7 @@ const deviceVoice = createDeviceVoice();
 let voiceLayer = null;
 // a private, monotonic reading visit: every committed opening of a passage is its own visit, even the same passage
 let readingVisits = 0;
+let targetedReadingVisit = -1;
 let cardFaceKey = '', cardFaceReview = null, cardFaceItem = null;
 let reviewVoiceFace = null;
 function retireCardSpeech() {
