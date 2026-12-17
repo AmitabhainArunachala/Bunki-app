@@ -322,7 +322,9 @@ export function mountPageLight(host, options = {}) {
     if (open && (moved || (!state && !focusId))) section.setAttribute('data-light-entry', '');
     const pairTitle = open ? pickPair(leaf.title, english) : null;
     const relation = open && typeof text.relation[leaf.relation] === 'string' ? text.relation[leaf.relation] : null;
-    const title = leaf && !open ? text.first : pairTitle || relation || text.title;
+    const front = intent === 'fresh' && options.reread === true
+      ? (english ? 'Read this line again' : 'この一文をもう一度') : text.first;
+    const title = leaf && !open ? front : pairTitle || relation || text.title;
     const heading = make('h1', pairTitle ? 'pl-title pl-pair-title' : relation ? 'pl-title pl-relation' : 'pl-title', title);
     heading.setAttribute('id', 'page-light-title');
     heading.setAttribute('tabindex', '-1');

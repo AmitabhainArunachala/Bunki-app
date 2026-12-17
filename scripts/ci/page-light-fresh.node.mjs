@@ -287,3 +287,65 @@ test('A cold Study surface still reads the scoped journal on first entry, withou
   assert.equal(reads,original);
   assert.ok(!blocked.options());
 });
+
+const tell = (o,revealed,other={}) => {
+ const l=o.leaves[0];
+ o.onChange({index:0,revealed,align:50,identity:{...l,intent:o.intent,...other}});
+};
+const again = async (x) => { assert.ok(x.offer());await settle(10);return x.options() };
+test('only a current plain-to-disclosed pair spends a front, with no change to the record',async()=>{
+ for(const how of ['closed','ordinary','restored','stale','wrong-anchor','epoch','paired','quiz']){
+  const x=fixture('shelf');const rows=Object.freeze([Object.freeze(seen())]);
+  x.ctx.getCorridorStudyBridge=()=>({readCaptures:()=>rows});
+  const before=JSON.stringify([x.S.taken,x.S.readDone,x.S.readerPos,rows]);
+  const o=await again(x);assert.equal(o.leaves.length,1);
+  if(how!=='restored')tell(o,false);
+  if(how==='stale')o.onClose();
+  if(how==='quiz')x.S.review={pending:true};
+  if(how!=='closed')tell(o,true,how==='wrong-anchor'?{target:{...o.leaves[0].target,offset:97}}:{});
+  if(how==='quiz')delete x.S.review;
+  if(how!=='stale')o.onClose();
+  if(how==='epoch')x.ctx.recordEpoch++;
+  if(how==='paired')x.ctx.bunkiSharedStudyHost={};
+  const next=await again(x);assert.notEqual(next,o);
+  assert.equal(next.reread,how==='ordinary',how);assert.equal(next.leaves[0].target.index,691);
+  assert.equal(next.leaves[0].evidence.target,null);assert.ok(!next.state?.revealed);next.onClose();
+  assert.deepEqual(x.heard,[]);
+  assert.equal(JSON.stringify([x.S.taken,x.S.readDone,x.S.readerPos,rows]),before);
+ }
+});
+test('a general opening follows a real goal or a finished volume, never a made-up encounter',async()=>{
+ const station=JSON.parse(read('data/articles/bunki-graded-n5-station.json'));
+ const book=stories[0], river=stories[1], essay=stories.at(-1);
+ for(const how of ['new','N3','N4','finished','removed','denied']){
+  const x=fixture('shelf');
+  x.ctx.D.passages=[station,book,river,essay];
+  if(how==='N3'||how==='N4')x.ctx.meGoal=()=>({level:how});
+  if(how==='finished'||how==='removed')x.S.readDone={[river.id]:1200};
+  if(how==='removed')x.ctx.D.libraryDiscoverable=r=>r.id!==river.id;
+  if(how==='denied')x.ctx.D.passages=[station,{...book,private:true}];
+  const o=await again(x);
+  if(how==='denied'){assert.equal(o.leaves.length,0);o.onClose();continue}
+  assert.ok(o.leaves.length>0,how);assert.equal(o.personalized,false);
+  const expected=how==='N4'?book:how==='N3'||how==='finished'?river:station;
+  assert.equal(o.leaves[0].origin.passage,expected.id,how);
+  assert.equal(o.leaves[0].evidence.origin,null);
+  assert.equal(o.leaves[0].evidence.target,null);
+  assert.notEqual(o.leaves[0].target.passage,expected.id);
+  assert.equal(Object.hasOwn(x.S.readDone||{},o.leaves[0].target.passage),false);
+  assert.ok(!o.state?.revealed);assert.deepEqual(x.heard,[]);o.onClose();
+ }
+});
+test('same shared host across two rooms, replacement or retirement on a later click',async()=>{
+ const x=fixture('shelf'),host={closed:()=>false};
+ x.ctx.bunkiSharedStudyHost=host;
+ x.ctx.isSharedHostClosed=h=>h.closed();
+ x.ctx.getCorridorStudyBridge=()=>({readCaptures:()=>[seen()]});
+ const o=await again(x);tell(o,false);tell(o,true);o.onClose();
+ x.S.view='tray';const second=await again(x);assert.equal(second.reread,true);
+ tell(second,false);host.closed=()=>true;
+ let accepted=false;await second.confirmPage(0,()=>{accepted=true});
+ assert.equal(accepted,false);second.onClose();
+ x.ctx.bunkiSharedStudyHost={closed:()=>false};x.S.view='me';
+ const third=await again(x);assert.equal(third.reread,false);third.onClose();
+});

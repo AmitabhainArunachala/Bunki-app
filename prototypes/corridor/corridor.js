@@ -8258,8 +8258,25 @@ function pageLightDoor(source, intent) {
       keepNavigationReturn('page-light', door);
       if (fresh && S.view === 'tray' && door.getBoundingClientRect)
         S.navigationReturns.at(-1).todayPoint = todayPoint(door);
-      S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent,
+      const visit = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+      if (fresh) {
+        // A bounded slip of already disclosed public lines. Only this open app,
+        // this host and this record generation can use it to avoid repeats.
+        const owner = () => globalThis.__BUNKI_SHARED_INTENT_BRIDGE__ || globalThis.bunkiSharedStudyHost || S;
+        const slots = pageLightDoor.disclosures ||= new WeakMap();
+        const paired = globalThis.bunkiSharedStudyHost;
+        const scope = owner();
+        if (slots.get(scope)?.epoch !== epoch) slots.set(scope, { epoch, lines: [] });
+        const page = slots.get(scope);
+        visit.current = () => owner() === scope && slots.get(scope) === page &&
+          globalThis.bunkiSharedStudyHost === paired &&
+          (!paired || typeof isSharedHostClosed !== 'function' || !isSharedHostClosed(paired));
+        visit.lines = page.lines;
+        const goal = typeof meGoal === 'function' ? meGoal()?.level : null;
+        if (['N1','N2','N3','N4','N5'].includes(goal)) visit.level = goal;
+      }
+      S.navigationReturns.at(-1).pageLight = visit;
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
     });
   });
@@ -8352,7 +8369,8 @@ function renderPageLight(main, load = async () => Object.assign({},
   let actionSerial = 0, ownsAudio = false;
   // Base transport validity: this host is still the mounted, current top page-light frame.
   const current = () => host.isConnected && S.view === 'page-light' && !!visit && !personalHost &&
-    visit === S.navigationReturns.at(-1)?.pageLight && recordReady(visit.epoch);
+    visit === S.navigationReturns.at(-1)?.pageLight && recordReady(visit.epoch) &&
+    (!visit.current || visit.current());
   // Both rooms leave as soon as a test, quiz, pending
   // review or another return frame takes ownership. Its own frame is the one it stands in.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
@@ -8474,13 +8492,14 @@ function renderPageLight(main, load = async () => Object.assign({},
       const freshTarget = id => live() && D.passages === catalog && !Object.hasOwn(S.readDone || {}, id);
       const options = () => ({
         mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
-        getArticle: articleFor, freshTarget,
+        getArticle: articleFor, freshTarget, level: visit.level,
         allowed, current: () => D.passages === catalog && live(),
         loadIndex,
         getEvidence,
       });
       // Only public anchors and the relation travel with this navigation
       // frame. The selected identity is independent of its last ordinal.
+      const print = quote => quote.normalize('NFKC').replace(/\s/gu, '');
       const remember = l => Object.freeze({
         origin: Object.freeze({ ...l.origin }), target: Object.freeze({ ...l.target }),
         key: l.key, relation: l.relation,
@@ -8498,20 +8517,16 @@ function renderPageLight(main, load = async () => Object.assign({},
             mode: 'explore', personalHost: false, catalog: D.passages, getArticle: articleFor,
             getTaken: readTaken, getCaptures: readCaptures, savedAnswerFor: savedAnswer,
             current: () => D.passages === catalog && live(), allowed,
-            loadIndex, freshTarget,
+            loadIndex, freshTarget, level: visit.level, includeOpening: true,
+            disclosedAt: quote => visit.lines?.indexOf(print(quote)) ?? -1,
+            finishedAt: id => live() && Object.hasOwn(S.readDone || {}, id) ? S.readDone[id] : null,
           }) : null;
           if (!live()) return;
           if (invited && Array.isArray(invited.leaves) && invited.leaves.length) {
             visit.source = invited.source;
-            visit.personalized = true;
+            visit.personalized = ['confused','kept','seen'].includes(invited.kind);
+            visit.reread = invited.reread === true;
             leaves = invited.leaves;
-          } else {
-            // Nothing proven yet: one authored beginner reading, offered plainly and without
-            // claiming the learner has met it before.
-            const spare = { passage: 'bunki-graded-n5-station', index: 4, word: '駅', reading: 'えき' };
-            leaves = await prepareReadingLight({ ...options(), source: spare, unmarked: true });
-            if (!live()) return;
-            if (Array.isArray(leaves) && leaves.length) visit.source = spare;
           }
         } else {
           leaves = await prepareReadingLight({ ...options(), unmarked: true });
@@ -8534,11 +8549,26 @@ function renderPageLight(main, load = async () => Object.assign({},
       });
       pageLightController = mountPageLight(host, {
         leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
-        personalized: visit.personalized === true,
+        personalized: visit.personalized === true, reread: visit.reread === true,
         focusId: visit.focusId, stop, onClose: close,
         onChange(state) {
           if (!live() || !choices[state.index]) return;
-          visit.active = choices[state.index];
+          const choice = choices[state.index];
+          // Only a real plain → pair transition advances the slip. A front,
+          // restored pair, slider movement and closed or stale visit cannot.
+          if (visit.intent === 'fresh' && visit.lines && state.revealed === true &&
+              visit.state?.revealed === false && visit.state.index === state.index &&
+              visit.active === choice && state.identity?.intent === 'fresh' &&
+              ['origin', 'target'].every(side => ['passage', 'quote', 'offset', 'count', 'nth', 'word', 'reading', 'surface'].every(
+                key => state.identity[side]?.[key] === choice[side][key]))) {
+            for (const { quote } of [choice.origin, choice.target]) {
+              const key = print(quote), i = visit.lines.indexOf(key);
+              if (i >= 0) visit.lines.splice(i, 1);
+              visit.lines.push(key);
+              if (visit.lines.length > 12) visit.lines.shift();
+            }
+          }
+          visit.active = choice;
           visit.state = state;
         },
         async confirmPage(index, commit) {

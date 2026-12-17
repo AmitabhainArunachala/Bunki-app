@@ -538,3 +538,43 @@ test('no stale source event or callback may survive a view change during project
   });
   assert.equal(result, null);
 });
+
+test('a revealed front yields to another sentence about the same uncertainty, without new evidence',async()=>{
+  const rows=Object.freeze([paired(a,12),cap(d,60)].map(Object.freeze));
+  const prior=JSON.stringify(rows);
+  const {ask}=await setup([one,two,three,four,five],rows);
+  const first=await ask();
+  assert.deepEqual(first.source,source(a));assert.equal(first.kind,'confused');
+  assert.equal(first.leaves.length,2);
+  const [x,y]=first.leaves;
+  const next=await ask({disclosedAt:q=>q===x.target.quote?0:-1});
+  assert.deepEqual(next.source,first.source);
+  assert.deepEqual(next.leaves,[y]);assert.equal(next.reread,undefined);
+  const exhausted=await ask({disclosedAt:q=>[y.target.quote,x.target.quote].indexOf(q)});
+  assert.deepEqual(exhausted.leaves,[y]);assert.equal(exhausted.reread,true);
+  assert.equal(exhausted.kind,'confused');assert.equal(exhausted.at,12);
+  assert.equal(exhausted.leaves[0].evidence.target,null);
+  assert.equal(JSON.stringify(rows),prior);
+  assert.deepEqual((await ask()).leaves,first.leaves,'no module-global progression');
+});
+test('a disclosed line cannot survive withdrawal, Finish, a prior lookup or a lost owner on the next visit',async()=>{
+  const {ask,calls}=await setup([one,two]);
+  const expired={includeOpening:true,disclosedAt:()=>0};
+  assert.equal((await ask(expired)).reread,true);
+  assert.equal(await ask({...expired,allowed:id=>id!==two.id}),null);
+  assert.equal(await ask({...expired,freshTarget:id=>id!==two.id}),null);
+  assert.equal(await ask({...expired,getCaptures:()=>[cap(a,1),cap(b,2)]}),null);
+  let live=true;
+  assert.equal(await ask({current:()=>live,disclosedAt:()=>{live=false;return -1}}),null);
+  for(const overrides of [{mode:'attempt'},{personalHost:true},{current:()=>false}]){
+    const before=JSON.stringify(calls);
+    assert.equal(await ask({...expired,...overrides}),null);
+    assert.equal(JSON.stringify(calls),before);
+  }
+});
+test('a chosen level protects the front from a much harder destination',async()=>{
+  const hard=line('cloud','雪の',moon,'N2');
+  const {ask}=await setup([one,hard]);
+  assert.equal(await ask({level:'N5',disclosedAt:()=>-1}),null);
+  assert.equal((await ask({level:'N3',disclosedAt:()=>-1})).leaves[0].target.passage,hard.id);
+});

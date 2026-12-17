@@ -354,6 +354,13 @@ function bothEligible(eligible, source, target) {
   return sourceOkay && targetOkay;
 }
 
+/** Candidate origins for a general reading, never evidence. Each still
+ * needs the exact original and an independently admissible destination. */
+export function readingStarts() {
+  return NOTES.flatMap(({ left, right }) =>
+    left.passage === right.passage ? [] : [withIndex(left), withIndex(right)]);
+}
+
 /** Other witnesses of this exact occurrence, in authored order, without titles or notes. */
 export function partnerHints(origin, mode) {
   try {
