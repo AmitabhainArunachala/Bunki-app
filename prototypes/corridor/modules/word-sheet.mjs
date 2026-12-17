@@ -803,16 +803,20 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
 
   let closed = false;
   let unmountObserver = null;
-  const inertedSiblings = [];
+  const hiddenSiblings = [];
   const restoreSiblings = () => {
-    for (const el of inertedSiblings) {
+    for (const entry of hiddenSiblings) {
       try {
-        el.inert = false;
+        if (entry.setInert) entry.el.inert = false;
+        if (entry.setAriaHidden) {
+          if (entry.prevAriaHidden === null) entry.el.removeAttribute('aria-hidden');
+          else entry.el.setAttribute('aria-hidden', entry.prevAriaHidden);
+        }
       } catch {
         /* ignore */
       }
     }
-    inertedSiblings.length = 0;
+    hiddenSiblings.length = 0;
   };
   const restoreScrollExact = () => {
     if (scrollHost) scrollHost.scrollTop = savedScrollTop;
@@ -945,15 +949,20 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   card.append(noteEl);
   overlay.append(card);
   root.append(overlay);
+  // Move focus into the modal before hiding background siblings from the accessibility tree.
+  revealBtn.focus?.({ preventScroll: true });
   for (const child of root.children || []) {
     if (child === overlay) continue;
-    if (typeof child.inert === 'boolean' && !child.inert) {
-      try {
-        child.inert = true;
-        inertedSiblings.push(child);
-      } catch {
-        /* ignore */
-      }
+    const setInert = typeof child.inert === 'boolean' && !child.inert;
+    const prevAriaHidden = typeof child.getAttribute === 'function' ? child.getAttribute('aria-hidden') : null;
+    const setAriaHidden = typeof child.setAttribute === 'function' && prevAriaHidden !== 'true';
+    if (!setInert && !setAriaHidden) continue;
+    try {
+      if (setInert) child.inert = true;
+      if (setAriaHidden) child.setAttribute('aria-hidden', 'true');
+      hiddenSiblings.push({ el: child, setInert, setAriaHidden, prevAriaHidden });
+    } catch {
+      /* ignore */
     }
   }
   if (typeof MutationObserver === 'function') {
@@ -966,7 +975,6 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
       unmountObserver = null;
     }
   }
-  revealBtn.focus?.({ preventScroll: true });
 
   return {
     overlay,
