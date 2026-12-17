@@ -890,12 +890,13 @@ export function installVoiceLayer(host) {
   }
   /** The article's sentences as they stand on the page: the text from the article's own tokens, the place from the
    * page's words. A reading printed in brackets after a word is not said twice. */
-  function readerTokens(p, proseOnly) {
+  function readerTokens(p, proseOnly, withAnnotations = false) {
     const root = doc.getElementById('reader');
     if (!root || !p?.tokens) return [];
     const rows = [];
     for (const node of root.querySelectorAll('.tok[data-index]')) {
-      if (node.dataset.readerAnnotation === 'true') continue;
+      const annotation = node.dataset.readerAnnotation === 'true';
+      if (annotation && !withAnnotations) continue;
       const start = Number(node.dataset.index), end = node.dataset.indexEnd !== undefined ? Number(node.dataset.indexEnd) : start;
       const text = p.tokens.slice(start, end + 1).map((token) => String(token?.s || '')).join('');
       if (!text) continue;
@@ -910,20 +911,31 @@ export function installVoiceLayer(host) {
     const clips = host.narration?.(p);
     if (Array.isArray(clips) && clips.length) {
       // Recordings must cover the whole text in order. Match at the cursor so repeated words keep their places.
-      let joined = '';
-      const spans = tokens.map((row) => { const from = joined.length; joined += row.text.replace(QUOTES, ''); return { node: row.node, from, to: joined.length }; });
-      const recorded = [];
-      let cursor = 0;
-      for (const clip of clips) {
-        if (typeof clip?.src !== 'string' || !clip.src.trim() || typeof clip.text !== 'string') break;
-        const needle = clip.text.replace(QUOTES, '');
-        if (!needle || !joined.startsWith(needle, cursor)) break;
-        const from = cursor;
-        cursor += needle.length;
-        recorded.push({ text: clip.text, recorded: { src: clip.src },
-          els: spans.filter((span) => span.from < cursor && span.to > from).map((span) => span.node) });
+      const matchRecorded = (rows) => {
+        let joined = '';
+        const spans = rows.map((row) => { const from = joined.length; joined += row.text.replace(QUOTES, ''); return { node: row.node, from, to: joined.length }; });
+        const recorded = [];
+        let cursor = 0;
+        for (const clip of clips) {
+          if (typeof clip?.src !== 'string' || !clip.src.trim() || typeof clip.text !== 'string') break;
+          const needle = clip.text.replace(QUOTES, '');
+          if (!needle || !joined.startsWith(needle, cursor)) break;
+          const from = cursor;
+          cursor += needle.length;
+          recorded.push({ text: clip.text, recorded: { src: clip.src },
+            els: spans.filter((span) => span.from < cursor && span.to > from).map((span) => span.node) });
+        }
+        return recorded.length === clips.length && cursor === joined.length ? recorded : null;
+      };
+      const recorded = matchRecorded(tokens);
+      if (recorded) return recorded;
+      // A printed reading is dropped from generated speech, but an approved recording may say it: only after the text
+      // without notes has failed to match, try the page's note tokens too, all or nothing.
+      const noted = readerTokens(p, manual, true);
+      if (noted.length > tokens.length) {
+        const withNotes = matchRecorded(noted);
+        if (withNotes) return withNotes;
       }
-      if (recorded.length === clips.length && cursor === joined.length) return recorded;
     }
     const blocks = new Map();
     for (const row of tokens) { if (!blocks.has(row.block)) blocks.set(row.block, []); blocks.get(row.block).push(row); }
