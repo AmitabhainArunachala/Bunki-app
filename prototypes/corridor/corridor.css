@@ -7625,12 +7625,18 @@ body[data-view='drift'] .sky-edge { display: block; }
   --sky-foot: calc(var(--sky-edge) + env(safe-area-inset-bottom, 0px));
   -webkit-mask-image:
     linear-gradient(to right, transparent, #000 var(--sky-edge), #000 calc(100% - var(--sky-edge)), transparent),
-    linear-gradient(to bottom, transparent, #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
+    linear-gradient(to bottom, transparent var(--sky-header, 0px), #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
   -webkit-mask-composite: source-in;
   mask-image:
     linear-gradient(to right, transparent, #000 var(--sky-edge), #000 calc(100% - var(--sky-edge)), transparent),
-    linear-gradient(to bottom, transparent, #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
+    linear-gradient(to bottom, transparent var(--sky-header, 0px), #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
   mask-composite: intersect;
+}
+
+body.ginga[data-view='drift'] #drift-layer #sky {
+  --sky-header: calc(60px + env(safe-area-inset-top, 0px));
+  clip-path: inset(var(--sky-header) 0 0);
+  --sky-top: calc(var(--sky-header) + var(--sky-edge));
 }
 
 /* the writing room's one quiet tool row: the stroke-number toggle and the ink pace carry no box */
