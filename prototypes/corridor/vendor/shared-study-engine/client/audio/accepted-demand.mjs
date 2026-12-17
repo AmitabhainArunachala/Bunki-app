@@ -246,31 +246,54 @@ export function resolveAcceptedAudioDemand(demand, currentSnapshotInputs) {
 
 /** Independent, deferred observer. Fixed source arrays are caller-accepted
  * immutable values; revision changes replace their cached snapshot/index. */
-export function createAcceptedAudioObserver({store, catalog, sink, getOptions = () => ({}), retryMs = 1000, debounceMs = 25}) {
-  let disposed = false, timer = null, flight = null, dirty = false, unsubscribe, pendingYield;
+export function createAcceptedAudioObserver({store, catalog, sink, getOptions = () => ({}), retryMs = 1000, debounceMs = 25, yieldMs = 0}) {
+  let disposed = false, timer = null, flight = null, dirty = false, unsubscribe, pendingYield, wakeYieldTimer;
+  let yieldChannel = null, flushing = false;
   let status = {state: sink ? 'pending' : 'persistence-unavailable', error: null, coverage: null};
   let sources, sourceRevision, rules, correctionRevision, staticCache, manualCache, prepared, successfulFingerprint, successfulRevision;
   const waiters = new Set(), readStatus = () => copy(status);
   const settle = () => { for (const resolve of waiters) resolve(readStatus()); waiters.clear(); };
-  // Per-yield task channels avoid nested background timer throttling.
+  const closeYieldChannel = () => {
+    const channel = yieldChannel;
+    yieldChannel = null;
+    if (!channel) return {failed: false, error: undefined};
+    let failed = false, error;
+    try { channel.port1.onmessage = null; } catch (reason) { failed = true; error = reason; }
+    try { channel.port1.onmessageerror = null; } catch (reason) { failed = true; error = reason; }
+    for (const port of [channel.port1, channel.port2]) {
+      try { port.close(); } catch (reason) { failed = true; error = reason; }
+    }
+    return {failed, error};
+  };
+  // Reuse one lazily-created task channel per observe() pass to avoid
+  // WebKit MessagePortChannelRegistry exhaustion while avoiding nested timer throttling.
   const yieldTurn = () => new Promise((resolve, reject) => {
-    let channel, yieldTimer = null, settled = false;
+    let yieldTimer = null, settled = false;
     const finish = (failed = false, error) => {
       if (settled) return;
-      settled = true; pendingYield = null;
+      settled = true; pendingYield = null; wakeYieldTimer = null;
       if (yieldTimer !== null) clearTimeout(yieldTimer);
-      if (channel) for (const port of [channel.port1, channel.port2]) {
-        try { port.close(); } catch (reason) { failed = true; error = reason; }
+      if (yieldChannel) {
+        try { yieldChannel.port1.onmessage = null; } catch (reason) { failed = true; error = reason; }
+        try { yieldChannel.port1.onmessageerror = null; } catch (reason) { failed = true; error = reason; }
+      }
+      if (failed || disposed) {
+        const closed = closeYieldChannel();
+        if (closed.failed) { failed = true; error = closed.error; }
       }
       if (failed && !disposed) reject(error); else resolve();
     };
     pendingYield = () => finish();
     try {
-      if (typeof globalThis.MessageChannel === 'function') {
-        channel = new globalThis.MessageChannel();
-        channel.port1.onmessage = () => finish();
-        channel.port1.onmessageerror = () => finish(true, new Error('audio demand batch yield failed'));
-        channel.port2.postMessage(null);
+      const pauseMs = !flushing && Number.isFinite(yieldMs) && yieldMs > 0 ? yieldMs : 0;
+      if (pauseMs > 0) {
+        wakeYieldTimer = () => finish();
+        yieldTimer = setTimeout(() => finish(), pauseMs);
+      } else if (typeof globalThis.MessageChannel === 'function') {
+        if (!yieldChannel) yieldChannel = new globalThis.MessageChannel();
+        yieldChannel.port1.onmessage = () => finish();
+        yieldChannel.port1.onmessageerror = () => finish(true, new Error('audio demand batch yield failed'));
+        yieldChannel.port2.postMessage(null);
       } else yieldTimer = setTimeout(() => finish(), 0);
     } catch (error) { finish(true, error); }
   });
@@ -381,10 +404,14 @@ export function createAcceptedAudioObserver({store, catalog, sink, getOptions = 
       flight = observe().catch(() => {
         if (!disposed) status = {...status, state: 'error', error: 'accepted-audio-observation-failed'};
       }).finally(() => {
+        const closed = closeYieldChannel();
+        if (closed.failed && !disposed) {
+          status = {...status, state: 'error', error: 'accepted-audio-observation-failed'};
+        }
         flight = null;
-        if (disposed) return settle();
-        if (dirty) schedule();
-        else { settle(); if (status.state === 'error') schedule(retryMs); }
+        if (disposed) { flushing = false; return settle(); }
+        if (dirty) schedule(flushing ? 0 : debounceMs);
+        else { flushing = false; settle(); if (status.state === 'error') schedule(retryMs); }
       });
     }, Math.max(0, delay));
   }
@@ -392,11 +419,13 @@ export function createAcceptedAudioObserver({store, catalog, sink, getOptions = 
   return Object.freeze({status: readStatus,
     flush() {
       if (disposed || !sink) return Promise.resolve(readStatus());
+      flushing = true;
       const done = new Promise(resolve => waiters.add(resolve));
       if (timer !== null) { clearTimeout(timer); timer = null; }
+      wakeYieldTimer?.();
       schedule(0);
       return done;
     },
-    dispose() { if (disposed) return; disposed = true; clearTimeout(timer); pendingYield?.(); unsubscribe?.(); settle(); },
+    dispose() { if (disposed) return; disposed = true; flushing = false; clearTimeout(timer); pendingYield?.(); closeYieldChannel(); unsubscribe?.(); settle(); },
   });
 }

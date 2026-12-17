@@ -2,7 +2,7 @@ import {mountStudyApp} from '../../vendor/shared-study-engine/client/app/app.mjs
 import * as grammar from '../../vendor/shared-study-engine/client/grammar/renderer.mjs';
 import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
-import {bindStudyPresentation,bindSharedStudyViewport} from '../../shared-study-presentation.mjs';
+import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
 import {moduleForSharedDeck,sharedDictionaryBuild} from '../../shared-study-content.mjs';
 
 const root=document.querySelector('#app');
@@ -24,6 +24,14 @@ try {
   const port=window.frameElement?.bunkiStudyPort;
   const adapter=port?.adapter;
   if(!adapter)throw Error('shared-host-frame-binding-required');
+  const pinnedCurrent=()=>root.isConnected&&window.frameElement?.bunkiStudyPort===port&&port.adapter===adapter&&
+    port.pinnedStudy.deckId===params.get('deck')&&port.pinnedStudy.isCurrent()===true;
+  let startPinnedStudy;
+  if(port.pinnedStudy!==undefined){
+    if(!pinnedCurrent())throw Error('pinned-study-unavailable');
+    ({startPinnedStudy}=await import('../../modules/pinned-word-study.mjs'));
+    if(!pinnedCurrent())throw Error('pinned-study-unavailable');
+  }
   openingStatus('学習教材を開いています…','Opening study materials…');
   const binding=structuredClone(port.binding);
   if(!/^[a-f0-9]{64}$/.test(binding?.dictionary?.buildSha256??''))throw Error('shared-dictionary-binding-required');
@@ -35,10 +43,6 @@ try {
     json('../../data/shared-study/BUILD.json',binding.dictionary.buildSha256,true),
   ]);
   const prepared=await grammar.prepareGrammarModule(module,{identityRegistry:registry,reviewIndex:reviews,qaMode:false});
-  // Hand the authenticated BUILD and canonical grammar records to the parent
-  // observer without waiting for startup or a scan. Setup failure must leave
-  // mount and grades usable; this frame never owns another observer.
-  try { adapter.ensureAudioPreparation?.({build,grammarRecords:prepared.records})?.catch?.(()=>{}); } catch {}
   let packHost=null,audioDownloadFailure=false;
   const packsConfigured=typeof adapter.ensureAudioPacks==='function';
   if(packsConfigured) {
@@ -264,6 +268,10 @@ try {
   });
   openingStatus('例文と辞書の対応を確認しています…','Checking dictionary entries against the study passages…');
   const dictionary=await prepareOfflineDictionary(dictionaryInput,catalog);
+  if(port.pinnedStudy!==undefined&&!pinnedCurrent()){
+    disposeSwDict();
+    throw Error('pinned-study-unavailable');
+  }
   const prefix='bunki-shared-study:appearance:';
   const initialAppearance=typeof port.readAppearance==='function'?port.readAppearance():null;
   let sessionLanguage=initialAppearance?.language||params.get('ui')||null;
@@ -317,6 +325,8 @@ try {
     Object.defineProperty(window,'nihongoSpeak',{
       value:Object.freeze({
         web:true,
+        ...(Object.isFrozen(voicePort)&&Object.getOwnPropertyDescriptor(voicePort,'web')?.value===true&&
+          (port.pinnedStudy!==undefined||Object.getOwnPropertyDescriptor(voicePort,'manualPassage')?.value===true)?{manualPassage:true}:{}),
         speak:(target,speechInput)=>Promise.resolve(voicePort.speak(target,structuredClone(speechInput))).then(attachRaw),
         ...(typeof voicePort.local==='function'?{
           local:(target,speechInput)=>Promise.resolve(voicePort.local(target,structuredClone(speechInput))).then(attachRaw),
@@ -387,17 +397,79 @@ try {
     if (app.read().screen === 'study') port.onCardStart?.();
   };
   window.addEventListener('resize', onResize);
-  if(params.get('start')==='1')root.querySelector('[data-start]')?.click();
+  let disposeStart=()=>{};
+  if(port.pinnedStudy!==undefined){
+    let started=false;
+    try {
+      // Match the mounted player's synchronous pre-grade slot, including its web preference prefix.
+      const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
+      started=pinnedCurrent()&&startPinnedStudy({pinnedStudy:port.pinnedStudy,backend,catalog,
+        intent:adapter.intentJournal.readProjection(),initialModule,preferences:storage,app,now:adapter.now});
+    } catch { /* An unreadable record cannot be replaced. */ }
+    if(!started){
+      window.removeEventListener('resize',onResize);
+      disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
+      throw Error('pinned-study-unavailable');
+    }
+  } else if(['1','due'].includes(params.get('start')))disposeStart=startWhenReady({app,root,module:initialModule,
+    // A door that promised reviews never opens on a new card: unless one leads the queue the front page stays.
+    ready:()=>{
+      if(params.get('start')!=='due')return true;
+      const [first]=backend.queue({module:initialModule});
+      return Boolean(first&&backend.readProjection().introductions[first.taskKey]);
+    }});
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
+  // Hand the authenticated BUILD and canonical grammar records to the parent
+  // observer after a render opportunity so its ~4.8 MB structuredClone never
+  // blocks first paint or initial interaction.
+  let audioPrepDone = false;
+  let audioPrepRaf = null;
+  let audioPrepZeroTimer = null;
+  let audioPrepFallbackTimer = null;
+  const cancelAudioPrep = () => {
+    audioPrepDone = true;
+    if (audioPrepRaf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(audioPrepRaf);
+    if (audioPrepZeroTimer !== null && typeof clearTimeout === 'function') clearTimeout(audioPrepZeroTimer);
+    if (audioPrepFallbackTimer !== null && typeof clearTimeout === 'function') clearTimeout(audioPrepFallbackTimer);
+    audioPrepRaf = null;
+    audioPrepZeroTimer = null;
+    audioPrepFallbackTimer = null;
+  };
+  if (port.pinnedStudy===undefined && typeof adapter.ensureAudioPreparation === 'function') {
+    const runAudioPrep = () => {
+      if (audioPrepDone || root.isConnected === false || window.frameElement?.isConnected === false) {
+        cancelAudioPrep();
+        return;
+      }
+      cancelAudioPrep();
+      try { adapter.ensureAudioPreparation({build,grammarRecords:prepared.records})?.catch?.(()=>{}); } catch { /* audio observer is advisory */ }
+    };
+    const scheduleAfterPaint = () => {
+      audioPrepRaf = null;
+      if (audioPrepDone) return;
+      if (typeof setTimeout === 'function') audioPrepZeroTimer = setTimeout(runAudioPrep, 0);
+      else runAudioPrep();
+    };
+    if (typeof requestAnimationFrame === 'function' && typeof setTimeout === 'function') {
+      audioPrepRaf = requestAnimationFrame(scheduleAfterPaint);
+      audioPrepFallbackTimer = setTimeout(runAudioPrep, 150);
+    } else if (typeof setTimeout === 'function') {
+      audioPrepZeroTimer = setTimeout(runAudioPrep, 0);
+    } else {
+      runAudioPrep();
+    }
+  }
   function onPagehide(event) {
     if (event?.persisted === true) return;
     window.removeEventListener('pagehide', onPagehide);
+    cancelAudioPrep();
     disposeSwDict();
     disposeAppearance();
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);
     disposeViewport();
+    disposeStart();
     app.dispose();
   }
   window.addEventListener('pagehide', onPagehide);
@@ -405,17 +477,22 @@ try {
   root.replaceChildren();
   const message=document.createElement('p');
   message.setAttribute('role','alert');
-  message.textContent=english?'Study materials could not be opened.':'学習教材を開けませんでした。';
   root.append(message);
-  if(window.frameElement?.bunkiStudyPort?.adapter) {
-    const retry=document.createElement('button');
-    retry.type='button';
-    retry.textContent=english?'Try opening again':'もう一度開く';
-    retry.onclick=()=>location.reload();
-    root.append(retry);
+  if(window.frameElement?.bunkiStudyPort?.pinnedStudy!==undefined){
+    message.textContent=english?'This card is unavailable right now.':'今はこのカードを開けません。';
+    message.style.fontSize='max(18px,1em)';
+  } else {
+    message.textContent=english?'Study materials could not be opened.':'学習教材を開けませんでした。';
+    if(window.frameElement?.bunkiStudyPort?.adapter) {
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.textContent=english?'Try opening again':'もう一度開く';
+      retry.onclick=()=>location.reload();
+      root.append(retry);
+    }
+    const details=document.createElement('details'),label=document.createElement('summary'),reason=document.createElement('p');
+    label.textContent=english?'Technical details':'詳細';
+    reason.textContent=String(error?.message||error);
+    details.append(label,reason);root.append(details);
   }
-  const details=document.createElement('details'),label=document.createElement('summary'),reason=document.createElement('p');
-  label.textContent=english?'Technical details':'詳細';
-  reason.textContent=String(error?.message||error);
-  details.append(label,reason);root.append(details);
 }

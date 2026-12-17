@@ -53,3 +53,42 @@ export function bindSharedStudyViewport({app,root,onCardStart}) {
     disposed=true;observer.disconnect();cancel();
   };
 }
+
+/** Press the engine's own start once, as soon as the engine itself enables it.
+ * Its front page keeps that button shut until the first card's type has loaded, so a click at
+ * mount is lost. The wait belongs to one untouched front page: the learner's own touch or key,
+ * another module or screen, a card already standing, a hidden page or eight seconds end it for
+ * good. `ready` may refuse a press that would not open what the door promised. */
+export function startWhenReady({app,root,module,ready=()=>true,limit=8000}) {
+  const doc=root.ownerDocument,win=doc.defaultView,hands=['pointerdown','touchstart','keydown'];
+  let done=false,observer=null,timer=null;
+  const end=()=>{
+    if(done)return;
+    done=true;observer?.disconnect();win.clearTimeout(timer);
+    for(const type of hands)win.removeEventListener(type,hand,true);
+    win.removeEventListener('pagehide',end);doc.removeEventListener('visibilitychange',hidden);
+  };
+  const hand=event=>{if(event.isTrusted&&!event.repeat)end();};
+  const hidden=()=>{if(doc.visibilityState==='hidden')end();};
+  const untouched=()=>{
+    const state=app.read();
+    return root.isConnected&&doc.visibilityState!=='hidden'&&['today','home'].includes(state.screen)&&state.current===null&&
+      !state.pendingIntent&&!state.practiceOnceOpen&&state.module===module&&
+      !root.querySelector('dialog[open]');
+  };
+  const look=()=>{
+    if(done)return;
+    const button=root.querySelector('[data-start]');
+    if(!button||!untouched())return end();
+    if(button.disabled)return;
+    end();
+    if(ready())button.click();
+  };
+  for(const type of hands)win.addEventListener(type,hand,true);
+  win.addEventListener('pagehide',end);doc.addEventListener('visibilitychange',hidden);
+  observer=new win.MutationObserver(look);
+  observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','open']});
+  timer=win.setTimeout(end,limit);
+  look();
+  return end;
+}

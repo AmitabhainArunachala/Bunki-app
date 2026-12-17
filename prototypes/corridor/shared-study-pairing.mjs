@@ -287,9 +287,9 @@ const deviceOf = (row) => {
 
 /** The device store. read() answers { server, device, token }: `server` the address this store last paired with,
  * `device` { server, scope, generation, pairedAt, phase, ended, syncedAt } or null, `token` the credential or null
- * (none kept, or the pairing has ended). read() throws when the browser's storage fails: a failure is never read as
- * "not paired". Every change names the row it means (`ref`: installation and generation) and answers whether it
- * changed anything:
+ * (none kept, or the pairing has ended). readDevice() answers `device` alone without decrypting the sealed
+ * credential. Both throw when the browser's storage fails: a failure is never read as "not paired". Every change
+ * names the row it means (`ref`: installation and generation) and answers whether it changed anything:
  *   write(pairing)       keeps a new pairing, phase `allocated`; answers its ref
  *   synced(ref, { at })  a sync finished with the record up to date at `at`
  *   markReady(ref)       the paired copy of the record has been fetched once
@@ -342,6 +342,16 @@ export function createStudyCredentialStore(env = globalThis) {
         return { server, device, token };
       } finally { db.close(); }
     },
+    async readDevice() {
+      if (!available) return null;
+      const db = await openExisting(idb, DATABASE);
+      if (!db) return null;
+      try {
+        if (!db.objectStoreNames.contains(STORE)) return null;
+        const row = await transact(db, STORE, 'readonly', (store) => store.get(DEVICE));
+        return deviceOf(row);
+      } finally { db.close(); }
+    },
     async probe() {
       if (!available) return false;
       try { await using((db) => transact(db, STORE, 'readwrite', (store) => [store.put(1, PROBE), store.delete(PROBE)])); return true; } catch { return false; }
@@ -372,7 +382,7 @@ const REFUSALS = new Map([[400, 'pairing-refused'], [401, 'code-invalid-or-expir
 export const isLiveStudyDevice = (device, mark) => !!device && !device.ended && mark?.installation !== device.scope.installation;
 /** The same, read from the device now: for a tab that has not opened study and hears that the pairing changed. */
 export async function studyPairingLive(env = globalThis) {
-  return isLiveStudyDevice((await createStudyCredentialStore(env).read()).device, studyEndedMark(env).get());
+  return isLiveStudyDevice(await createStudyCredentialStore(env).readDevice(), studyEndedMark(env).get());
 }
 
 /** Pairing and unpairing. `voiceAddress` answers the address the voice client keeps (or null); `compatibility` the
@@ -550,6 +560,8 @@ const LINES = Object.freeze({
   unsentNone: ['未確認の回答はありません。', 'All saved answers were confirmed.'],
   failed: ['このブラウザーの保存領域を読めませんでした。ページを読み込み直してください。', 'This browser’s storage could not be read. Reload the page.'],
   notSynced: ['まだ同期していません。', 'Not synced yet.'],
+  syncNow: ['今すぐ同期', 'Sync now'],
+  syncingNow: ['同期中…', 'Syncing…'],
   retrySync: ['同期を再試行', 'Retry sync'],
   forget: ['接続を解除', 'Disconnect'],
   forgetSure: ['本当に解除する（同期が止まります）', 'Really disconnect (sync stops)'],
@@ -625,11 +637,12 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
   const state = el('p', 'teacher-note'); state.id = 'study-pair-status'; state.setAttribute('role', 'status');
   const sync = el('p', 'teacher-note'); sync.id = 'study-pair-sync';
   const note = el('p', 'teacher-note'); note.id = 'study-pair-note'; note.setAttribute('role', 'status');
+  const syncNow = el('button', 'chip', words(LINES.syncNow)); syncNow.type = 'button'; syncNow.id = 'study-pair-sync-now';
   const retry = el('button', 'chip', words(LINES.retrySync)); retry.type = 'button'; retry.id = 'study-pair-retry';
   const reopen = el('button', 'chip', words(LINES.reopenNow)); reopen.type = 'button'; reopen.id = 'study-pair-reopen';
   const forgetWhat = el('p', 'teacher-note', words(LINES.forgetWhat)); forgetWhat.id = 'study-unpair-what';
   const forget = el('button', 'btn-tertiary', words(LINES.forget)); forget.type = 'button'; forget.id = 'study-unpair';
-  let busy = false, leaving = false, sure = false, current = null, reading = false, retrying = false;
+  let busy = false, leaving = false, sure = false, current = null, reading = false, retrying = false, syncingNow = false;
   const paint = () => {
     if (!current) return;
     const { paired, failed } = current;
@@ -654,8 +667,12 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
     const shown = paired && !ended && !failed && !leaving;
     sync.textContent = shown ? [problem, at ? studySyncedLine(at, now(), !!problem) : problem ? null : LINES.notSynced].filter(Boolean).map(words).join(' ') : '';
     sync.hidden = !shown; block.dataset.sync = live?.started ? live.state : ''; block.dataset.synced = at && shown ? String(at) : '';
+    const syncing = syncingNow || live?.state === 'syncing';
+    syncNow.hidden = !(shown && bound && live?.started && live.state !== 'error' && typeof host.synchronize === 'function');
+    syncNow.disabled = syncing || retrying || busy;
+    syncNow.textContent = words(syncing ? LINES.syncingNow : LINES.syncNow);
     retry.hidden = !(shown && bound && live?.started && live.state === 'error' && typeof host.synchronize === 'function');
-    retry.disabled = retrying || busy;
+    retry.disabled = retrying || syncing || busy;
     reopen.hidden = !(paired && !ended && !bound) || leaving;
     forget.hidden = !paired || leaving;
     // what Disconnect does is said when it is asked for, beside the second press
@@ -673,8 +690,13 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
     leaving = true; note.textContent = words(line); block.append(note); paint();
     env.setTimeout(() => reload(), reloadDelayMs);
   };
+  syncNow.addEventListener('click', async () => {
+    if (syncNow.hidden || syncNow.disabled || syncingNow || retrying || busy || leaving) return;
+    syncingNow = true; paint();
+    try { await host.synchronize(); } finally { syncingNow = false; paint(); }
+  });
   retry.addEventListener('click', async () => {
-    if (retry.hidden || retrying || busy || leaving) return;
+    if (retry.hidden || retrying || syncingNow || busy || leaving) return;
     retrying = true; paint();
     try { await host.synchronize(); } finally { retrying = false; paint(); }
   });
@@ -692,7 +714,7 @@ export function fillStudyPairingBlock(block, { tx, el, env = globalThis, pairing
       leave(LINES.forgotten);
     } else { note.textContent = words(studyPairingLine(answer.code)); block.append(note); paint(); }
   });
-  block.replaceChildren(name, state, sync, retry, reopen, forgetWhat, forget);
+  block.replaceChildren(name, state, sync, syncNow, retry, reopen, forgetWhat, forget);
   block.dataset.state = 'loading';
   // this page's host changing, and the pairing changing in another tab, both redraw the block from the device's truth
   const stopHost = host?.subscribe?.(() => { if (!block.isConnected) { stopHost?.(); return; } paint(); if (host.status().closed) void refresh(); });

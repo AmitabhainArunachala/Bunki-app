@@ -256,6 +256,7 @@ export async function studyBlock(page, { timeout = 60000 } = {}) {
       refused: block.dataset.refused || '',
       status: text('study-pair-status'),
       syncLine: text('study-pair-sync'),
+      syncNowShown: shown('study-pair-sync-now'),
       note: text('study-pair-note'),
       fields: block.querySelectorAll('form, input, textarea').length,
       unpairShown: shown('study-unpair'),
@@ -347,20 +348,67 @@ export async function unpairInSettings(page, { timeout = 60000 } = {}) {
 
 /** The shared study screen inside the page, once the engine's own app is up in it. */
 export async function studyFrame(page, { timeout = 150000 } = {}) {
-  await page.locator('[data-shared-study-frame]').waitFor({ timeout });
-  const frame = await (
-    await page.locator('[data-shared-study-frame]').elementHandle()
-  ).contentFrame();
-  await frame.waitForFunction(
-    () => !!window.bunkiSharedStudy || !!document.querySelector('[role=alert]'),
-    null,
-    { timeout },
-  );
-  assert(
-    await frame.evaluate(() => !!window.bunkiSharedStudy),
-    `the study screen did not open: ${await frame.locator('body').innerText()}`,
-  );
-  return frame;
+  const deadline = Date.now() + timeout;
+  const remaining = () => Math.max(1, deadline - Date.now());
+  const isDetachError = (frame, error) =>
+    frame?.isDetached?.() ||
+    /detached|execution context was destroyed|frame.*removed|cannot find context/i.test(
+      String(error?.message ?? error),
+    );
+  for (;;) {
+    await page.locator('[data-shared-study-frame]').waitFor({ timeout: remaining() });
+    const handle = await page
+      .locator('[data-shared-study-frame]')
+      .elementHandle({ timeout: remaining() });
+    const frame = handle ? await handle.contentFrame() : null;
+    if (!frame || frame.isDetached()) {
+      if (Date.now() < deadline && !page.isClosed()) {
+        await page.waitForTimeout(Math.min(100, remaining()));
+        continue;
+      }
+      throw new Error('study frame detached before becoming ready');
+    }
+    let ready;
+    try {
+      await frame.waitForFunction(
+        () => !!window.bunkiSharedStudy || !!document.querySelector('[role=alert]'),
+        null,
+        { timeout: remaining(), polling: 100 },
+      );
+      ready = await frame.evaluate(() => !!window.bunkiSharedStudy);
+    } catch (error) {
+      if (isDetachError(frame, error) && Date.now() < deadline && !page.isClosed()) {
+        await page.waitForTimeout(Math.min(100, remaining()));
+        continue;
+      }
+      let url = '<unavailable>';
+      try {
+        url = frame.url();
+      } catch {
+        /* frame may be detached */
+      }
+      let body = '<unavailable>';
+      try {
+        body = (await frame.locator('body').innerText({ timeout: 2000 })).trim().slice(0, 600);
+      } catch {
+        /* frame may be detached or empty */
+      }
+      throw new Error(
+        `${String(error?.message ?? error)}\nstudy frame url: ${url}\nstudy frame body: ${body || '<empty>'}`,
+        { cause: error },
+      );
+    }
+    if (!ready) {
+      let body = '<unavailable>';
+      try {
+        body = (await frame.locator('body').innerText({ timeout: 2000 })).trim().slice(0, 600);
+      } catch {
+        /* frame may be detached or empty */
+      }
+      assert(ready, `the study screen did not open: ${body}`);
+    }
+    return frame;
+  }
 }
 
 export const frameState = (frame) =>
@@ -406,7 +454,9 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
       await grade.or(updated).first().waitFor({ state: 'visible', timeout });
     } catch (error) {
       const screen = (await frame.locator('body').innerText()).slice(0, 400);
-      throw new Error(`${error.message}\nthe study screen showed: ${screen}`, { cause: error });
+      throw new Error(`${String(error?.message ?? error)}\nthe study screen showed: ${screen}`, {
+        cause: error,
+      });
     }
     if (await grade.isVisible()) break;
     assert.match(await updated.innerText(), UPDATED_ELSEWHERE);
@@ -426,14 +476,18 @@ export async function gradeInFrame(frame, rating = 3, { timeout = 60000 } = {}) 
   return { ...review, passedOver };
 }
 
-/** What a page that comes back to the front does: the host's sync wakes on it. */
+/** What a page that comes back to the front does: dispatches focus. */
 export const wake = (page) => page.evaluate(() => void window.dispatchEvent(new Event('focus')));
 
-/** Wait until this device holds review `eventId`, waking its sync while waiting. */
+/** Trigger an explicit manual sync on the page's bound paired study host. */
+export const syncHost = (page) =>
+  page.evaluate(async () => globalThis.bunkiSharedStudyHost?.synchronize?.() ?? null);
+
+/** Wait until this device holds review `eventId`, triggering explicit host sync while waiting. */
 export async function waitForReview(page, frame, eventId, { timeout = 60000 } = {}) {
   const deadline = Date.now() + timeout;
   for (;;) {
-    await wake(page);
+    await syncHost(page);
     const held = await frame.evaluate(
       (id) => bunkiSharedStudy.backend.readProjection().reviews.some((review) => review.id === id),
       eventId,

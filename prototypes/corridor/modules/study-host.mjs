@@ -160,9 +160,13 @@ function lessonChoices(run) {
   const right = lessonGloss(run.kind, word);
   const pool = lessonLaneIds(run.kind, run.lvl).filter((w) => w !== word);
   const wrong = new Set();
-  while (wrong.size < 3 && wrong.size < pool.length) {
-    const cand = lessonGloss(run.kind, pool[Math.floor(Math.random() * pool.length)]);
-    if (cand && cand !== right) wrong.add(cand);
+  // Each draw shrinks the local pool, even for blank or duplicate meanings.
+  while (wrong.size < 3 && pool.length > 0) {
+    const i = Math.floor(Math.random() * pool.length);
+    const cand = lessonGloss(run.kind, pool[i]);
+    pool[i] = pool[pool.length - 1];
+    pool.pop();
+    if (typeof cand === 'string' && cand.trim() && cand !== right) wrong.add(cand);
   }
   const opts = [right, ...wrong];
   for (let i = opts.length - 1; i > 0; i--) {
@@ -723,13 +727,16 @@ function todayDeckDoor(loadPlayer, choose) {
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
   let sitting = null;
-  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: true }) : choose());
+  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: sitting[2].due > 0 ? 'due' : true }) : choose());
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
   let candidates = DOJO_DECKS;
   if (!sharedStudyActive()) {
     try { candidates = candidates.filter(({ id }) => Object.hasOwn(localStorage, `bunki-cloze:${id}`)); }
     catch { candidates = []; }
+  } else if (!candidates.some(({ id }) => id === 'shared-grammar')) {
+    // The deck list is built once, when the page starts. A host bound later still owns the grammar deck.
+    candidates = [...candidates, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }];
   }
   if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
     void loadPlayer().then(async player => {
@@ -745,7 +752,9 @@ function todayDeckDoor(loadPlayer, choose) {
       label.textContent = tx('デッキを続ける', 'Continue studying');
       const name = el('span', 'today-deck-title', title);
       button.insertBefore(name, button.lastChild);
-      if (sum.due) name.append(el('small', 'today-deck-due', tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+      // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
+      if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
+        ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
     }).catch(() => {});
   }
   return button;
@@ -904,7 +913,7 @@ function deckSittingButton([id, short, sum]) {
       ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
       : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`);
   go.append(el('span', 'learn-go-t', label));
-  go.addEventListener('click', () => openDeck(id, { autoStart: true }));
+  go.addEventListener('click', () => openDeck(id, { autoStart: sum.due > 0 ? 'due' : true }));
   return go;
 }
 

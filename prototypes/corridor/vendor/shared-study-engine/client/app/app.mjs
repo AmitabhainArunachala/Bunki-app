@@ -17,7 +17,7 @@ import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,rend
 import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
 import {joinSpeak,flightKey} from '../audio/speak-join.mjs';
-import {cardFrontRead,cardWordSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
+import {cardFrontRead,cardWordSpeech,patternSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
 import {nextStep} from '../vendor/engine.js';
 import {customSessionPanel} from './custom-session.mjs';
 import {studyDayView,studyNewCardAvailability,studyReviewSummary,studyNewCardCost} from './study-loop.mjs';
@@ -99,6 +99,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const canRequestGoBack=typeof nativeScreens?.requestGoBack==='function'&&typeof nativeScreens.previousVersion==='string'
     &&/^[a-f0-9]{40}$/.test(nativeScreens.previousVersion);
   let goBackState=nativeScreens?.pending===true?'requested':'idle';
+  const rawAppUpdate=platform.appUpdate??null;
+  const appUpdateInstalled=rawAppUpdate&&(typeof rawAppUpdate.shortVersion==='string'?rawAppUpdate:rawAppUpdate.installed);
+  const nativeAppUpdate=appUpdateInstalled&&typeof appUpdateInstalled.shortVersion==='string'&&appUpdateInstalled.shortVersion.trim()?Object.freeze({
+    shortVersion:appUpdateInstalled.shortVersion.trim(),
+    bundleVersion:typeof appUpdateInstalled.bundleVersion==='string'&&appUpdateInstalled.bundleVersion.trim()?appUpdateInstalled.bundleVersion.trim():'0',
+    canUpgrade:rawAppUpdate.canUpgrade===true||appUpdateInstalled.canUpgrade===true,
+    status:typeof rawAppUpdate.status==='function'?()=>rawAppUpdate.status():null,
+    check:typeof rawAppUpdate.check==='function'?()=>rawAppUpdate.check():null,
+    install:typeof rawAppUpdate.install==='function'?sha=>rawAppUpdate.install(sha):null,
+  }):null;
+  let appUpdateState='idle',appUpdateCandidate=null,appUpdateLastStatus=null,appUpdateBusy=false,appUpdateStatusLoaded=false;
   if(platform.presentation!==undefined&&!['phone','desktop'].includes(platform.presentation))throw Error('invalid-study-presentation');
   const phonePresentation=platform.presentation===undefined?pairedPhone:platform.presentation==='phone';
   const embedded=platform.embedded===true;
@@ -120,7 +131,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }).finally(()=>{audioPreloader?.endForeground();});
   });
   const cardSpeakBridge=!sharedAudioDeclared&&typeof win.nihongoSpeak?.speak==='function'?Object.freeze({web:win.nihongoSpeak.web===true,prefetch:typeof win.nihongoSpeak?.prefetch==='function',speak:speakJoined}):null;
-  const recordedOnly=!!cardSpeakBridge&&isRecordedOnly(win.nihongoSpeak);
+  // Manual passage playback takes precedence over an old recording plan on the same web bridge.
+  const manualPassage=cardSpeakBridge?.web===true&&win.nihongoSpeak.manualPassage===true;
+  const recordedOnly=!!cardSpeakBridge&&!manualPassage&&isRecordedOnly(win.nihongoSpeak);
+  const wholeCardSpeech=!!cardSpeakBridge&&!manualPassage&&!recordedOnly;
   let audioDownloadsSuspended=false,audioDownloadActionFailed=false,audioDownloadsSnapshot=null;
   const trialAudio=trialAudioFor({sharedAudio:sharedAudioDeclared,bridge:cardSpeakBridge,create:()=>createTrialAudio({origin:platform.audioOrigin??win.nihongoNativeSync?.origin??win.location?.origin})});
   let trialAudioPlaybackGeneration=0;
@@ -156,7 +170,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // question side (one text, one voice), asks for nothing again. A day's budget refusal of free text holds for that day.
   const cardClips=createClipMemo();let cardClipsVoice=null,freeTextRefusedDay=null;
   // Any other speaker clearing its light hands it back to the sentence a read is on.
-  function readHost(session,item){return !session||!item?null:item.part==='word'?session.term:session.passage;}
+  function readHost(session,item){
+    if(!session||!item)return null;
+    return item.part==='word'?session.term:session.passages[item.passageIndex??0];
+  }
   function showSpeaking(range,host){
     const reading=speakReader,lit=reading?.sentences[reading.lit],litHost=readHost(reading,lit);
     if(!range&&lit&&litHost?.isConnected){range=rangeFor(litHost,lit.start,lit.end);host=litHost;}
@@ -390,7 +407,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         paintAudioPreload();
       },{class:'text-link','data-audio-preload-action':''}));
   }
-  if(cardSpeakBridge?.prefetch){
+  if(!manualPassage&&cardSpeakBridge?.prefetch){
     audioPreloader=createSessionPreloader({
       prefetch:(target,input,opts)=>win.nihongoSpeak.prefetch(target,input,opts),
       has:(target,input)=>win.nihongoSpeak.has?.(target,input)===true,
@@ -1279,7 +1296,17 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const at=now();
     let today=null;
     try{today=backend.todayAllowance?.();if(!today||!Number.isFinite(today.startsAt)||!Number.isFinite(today.endsAt))today=dayBounds(at,backend.readProjection().settings.learnerTimezone);}catch{return null;}
-    if(!today||saved.savedAt<today.startsAt||saved.savedAt>=today.endsAt||saved.savedAt>at)return null;
+    if(!today||saved.savedAt>=today.endsAt||saved.savedAt>at)return null;
+    if(saved.savedAt>=today.startsAt)return saved;
+    // Only a revealed review already due at save can bridge a short interruption at learner midnight.
+    if(at-saved.savedAt>300000||!saved.revealed||saved.practice||saved.learnAhead||saved.session!=null||attempt.session!=null)return null;
+    const context=saved.reviewContext;
+    if(!context?.learner||context.learner!==backend.learner||!context.installation||context.installation!==backend.installation)return null;
+    if(!context.timezone||context.timezone!==today.timezone)return null;
+    const previous=dayBounds(saved.savedAt,today.timezone);
+    if(previous.endsAt!==today.startsAt||previous.day!==context.day)return null;
+    const projection=backend.readProjection(),card=projection.tasks[taskKey]?.card,due=Date.parse(card?.due);
+    if(!projection.introductions[taskKey]||!card||card.state===0||!Number.isFinite(due)||due>saved.savedAt)return null;
     return saved;
   }
   function readPendingAttempt(taskKey,{practice=false,learnAhead=false}={}){
@@ -1355,10 +1382,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     // The same-window slot belongs to the valid parked scored attempt; explicit practice must not replace it.
     if(c.attempt.mode==='practice'&&validParkedScoredAttempt())return;
     try{
+      const ordinary=c.revealed&&!customRun&&c.attempt.mode==='scored'&&!c.attempt.learnAhead&&c.attempt.session==null
+        &&backend.readProjection().introductions?.[c.entry.taskKey]&&boundaryQueue.includes(c.entry.taskKey);
       storage.setItem(pendingAttemptKey(),JSON.stringify({
         v:1,taskKey:c.entry.taskKey,attempt:c.attempt,revealed:Boolean(c.revealed),
         thinkMs:c.revealed&&Number.isFinite(c.thinkMs)&&c.thinkMs>=0?c.thinkMs:null,
         practice:c.attempt.mode==='practice',learnAhead:Boolean(c.attempt.learnAhead),savedAt:now(),
+        reviewContext:ordinary?{learner:backend.learner,installation:backend.installation,...c.studyDay}:undefined,
       }));
     }catch{}
   }
@@ -1528,7 +1558,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     win.setTimeout(()=>{
       if(disposed)return;
       stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();stopSpeakReader();
-      for(const node of root.querySelectorAll('[data-speak-block],[data-speak-word],[data-speak-selection],[data-card-audio="front"],[data-menu-speed-row]'))node.remove();
+      for(const node of root.querySelectorAll('[data-speak-block],[data-speak-word],[data-speak-selection],[data-menu-speed-row]'))node.remove();
+      if(!manualPassage)root.querySelector('[data-card-audio="front"]')?.remove();
       for(const host of root.querySelectorAll('[data-speak-host]'))delete host.dataset.speakHost;
       paintCardAudio();
       if(!auto||current===owner){const [ja,en]=voiceLine('not-in-release');speechLine(ja,en,auto);}
@@ -1603,7 +1634,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // plain line, as a press of P always did.
   function paintSpeakReader(session,state,code){
     if(!session)return;
-    if(state==='error'&&!session.recording&&recoverSavedRead(session,code))return;
+    if(state==='error'&&!manualPassage&&!session.recording&&recoverSavedRead(session,code))return;
     if(state==='error'&&speakReader===session&&!disposed&&screen==='study')cardSpeakFailure(typeof code==='string'?code:'speak-failed',false);
     // N7 fix 1 (F3): a read held where it is because the browser refused its start (on a resume or a clip's first play)
     // says so (C10) and shows paused; his next press takes it up again at the same place.
@@ -1923,7 +1954,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function readHosts(c=current){
     const back=main.querySelector('[data-vocabulary-back]'),grammarBack=main.querySelector('.grammar-back'),manual=main.querySelector('[data-manual-back]');
     if(back)return {term:back.querySelector('[data-vocabulary-entry] .term-block h1'),passage:back.querySelector(':scope > p.passage[data-passage="passage"]')};
-    if(grammarBack)return {term:grammarBack.querySelector('h2.grammar-pattern'),passage:grammarBack.querySelector('section.grammar-example > p.passage[lang="ja"]')};
+    if(grammarBack){
+      const term=grammarBack.querySelector('h2.grammar-pattern'),example='section.grammar-example > p.passage[lang="ja"]';
+      // The renderer puts the selected example first. Keep each paragraph's own text offsets.
+      if(manualPassage){
+        const passages=[...grammarBack.querySelectorAll(example)].filter(host=>!host.closest('[hidden]'));
+        return {term,passage:passages[0]??null,passages};
+      }
+      return {term,passage:grammarBack.querySelector(example)};
+    }
     if(manual)return {term:manual.querySelector(':scope > h2'),passage:manual.querySelectorAll(':scope > p')[2]??null};
     return {term:null,passage:null};
   }
@@ -1941,30 +1980,36 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function syncSpeakReader(c=current){
     if(disposed||!dynamicSpeechAvailable()||screen!=='study'||!c?.entry)return;
     const face=c.revealed?'back':'front';
-    const {term,passage}=face==='back'?readHosts(c):frontHosts(),profile=speakProfile(c),guid=sharedAudioGuid(c.entry);
-    const word=face==='back'?cardWordSpeech(c.entry):term?speakableText(term):null;
-    if(!profile||!guid||!term&&!passage)return;
-    const text=passage?speakableText(passage):'';
+    const {term,passage,passages=passage?[passage]:[]}=face==='back'?readHosts(c):frontHosts();
+    const profile=speakProfile(c),guid=sharedAudioGuid(c.entry);
+    if(!profile||!guid||!term&&!passages.length)return;
+    // Only a printed grammar pattern precedes a manual passage, on either face.
+    const pattern=term?.matches('h2.grammar-pattern')?speakableText(term):null;
+    const word=face==='front'?pattern:manualPassage?patternSpeech(pattern):cardWordSpeech(c.entry);
+    const texts=passages.map(speakableText),text=texts[0]??'';
     // N5: the same card drawn again (a word looked up, a panel or the menu opened) keeps its read where it is; the light
     // follows to the new text. Only another card, the other face or other text ends it here.
-    if(speakReader&&speakReader.cardKey===c.entry.taskKey&&speakReader.face===face&&speakReader.text===text&&speakReader.word===word){
-      if(speakReader.passage!==passage||speakReader.term!==term){speakReader.passage=passage;speakReader.term=term;showSpeaking(null);}
-      if(speakReader.lit!==null){
-        const item=speakReader.sentences[speakReader.lit],host=readHost(speakReader,item);
-        if(item&&host?.isConnected)showSpeaking(rangeFor(host,item.start,item.end),host);
-      }
+    if(cardReader(c)&&speakReader.word===word&&speakReader.texts.length===texts.length&&texts.every((value,i)=>value===speakReader.texts[i])){
+      speakReader.passages=passages;speakReader.passage=passage;speakReader.term=term;
+      if(speakReader.lit!==null)showSpeaking(null);
       return;
     }
     if(speakReader)stopSpeakReader();
     let items=[],kind=null;
-    if(face==='front'){const plan=cardFrontRead(c.entry,{pattern:word,passage:text});items=plan?.items??[];kind=plan?.kind??null;}
+    if(face==='front'){const plan=cardFrontRead(c.entry,{pattern,passage:text,manualPassage});items=plan?.items??[];kind=plan?.kind??null;}
     else{
-      let sentences=[];
-      try{sentences=text?splitSentences(text):[];}catch{sentences=[];}
-      items=[...(word&&term?[{text:word,start:0,end:speakableText(term).length,part:'word'}]:[]),...sentences.map(sentence=>({...sentence,part:'passage'}))];
+      if(word&&term)items.push({text:word,start:0,end:speakableText(term).length,part:'word'});
+      for(const [passageIndex,source] of texts.entries()){
+        const sentences=splitSentences(source);
+        for(const sentence of sentences)items.push({...sentence,part:'passage',passageIndex});
+      }
     }
     if(!items.length)return;
-    const session={id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,term,text,word,sentences:items,originalItems:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,turnState:null,kept:false,played:false,request:null,recovery:null};
+    const session={
+      id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,passages,term,text,texts,word,
+      sentences:items,originalItems:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,
+      turnState:null,kept:false,played:false,request:null,recovery:null,
+    };
     const queue=createSpeechQueue({
       // A rejected opening request must not launch two more requests.
       fetchClip:(sentence,index,signal)=>{
@@ -2102,10 +2147,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // the device's kept clips, and goes on to the card's whole clip if nothing of it is kept.
   function startCardRead(session,{kept=false}={}){
     oneVoice.claim('reading');stopSpeakSelection();stopSpeakBlocks();stopWordSpeech();
-    session.turn=null;session.kept=kept;session.played=false;session.recovery=null;
-    if(session.recording)session.sentences=session.recording.items;
+    session.turn=null;session.kept=kept&&!manualPassage;session.played=false;session.recovery=null;
+    if(manualPassage)session.sentences=session.originalItems;
+    else if(session.recording)session.sentences=session.recording.items;
     else prepareSavedRead(session);
-    session.request=openingSentence();
+    session.request=openingSentence({serial:manualPassage});
     session.queue.setRate(speakRate);primeSpeakPlayer();session.queue.start(session.sentences,0);
   }
   // C1 (lead, 2026-11-12, the owner: "the only thing that should stop that is hitting the pause button itself"): a tap
@@ -2204,7 +2250,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // answer side's. A matching saved vocabulary passage can stand in if the first sentence fails. Its
   // light is on the sentence being read. Nothing speaks there by itself; showing the answer ends it (reveal).
   function frontReadable(c=current){
-    return !!c?.entry&&!c.revealed&&(recordedOnly||dynamicSpeechAvailable()&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry));
+    return !!c?.entry&&!c.revealed&&(recordedOnly||(manualPassage||dynamicSpeechAvailable())&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry));
   }
   function pressFrontAudio(c=current){
     if(updateBoundary?.held||disposed||screen!=='study'||!c||c!==current||c.revealed)return;
@@ -2217,7 +2263,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function readerPress(session,press){
     if(press==='pause-read'){pauseCardRead(session);return true;}
     if(press==='resume-read'){resumeCardRead(session);return true;}
-    const recording=recordedRead(session,cardSpeakBridge&&win.nihongoSpeak);
+    const recording=recordedOnly?recordedRead(session,win.nihongoSpeak):null;
     if(recording){
       if(session)session.recording=recording;
       if(!recording.items.length){speechLine(...voiceLine('recording-missing'));paintCardAudio();return true;}
@@ -2569,7 +2615,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       .finally(()=>{if(generation===trialAudioPlaybackGeneration&&!disposed&&screen==='study'&&c===current&&c.revealed&&control?.isConnected&&control===main.querySelector('[data-trial-audio]'))control.setAttribute('aria-busy','false');});
   }
   function cardSpeakSpeakable(c){
-    return !!cardSpeakBridge&&!recordedOnly&&!!c?.entry&&!!cardSpeakTarget(c.entry)&&!!sharedAudioGuid(c.entry)&&(cardSpeakAllowlisted(c.entry)||dynamicSpeech!=='off');
+    return wholeCardSpeech&&!!c?.entry&&!!cardSpeakTarget(c.entry)&&!!sharedAudioGuid(c.entry)&&(cardSpeakAllowlisted(c.entry)||dynamicSpeech!=='off');
   }
   function cardSpeakReady(c=current){
     return screen==='study'&&!!c?.revealed&&cardSpeakSpeakable(c);
@@ -4038,6 +4084,116 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     catch{goBackState='failed';}
     finally{end();if(!disposed&&screen==='settings')render();}
   }
+  function applyAppUpdateReply(reply){
+    if(!reply||typeof reply!=='object'){appUpdateState='error';return;}
+    if(reply.lastUpgradeStatus&&typeof reply.lastUpgradeStatus==='object')appUpdateLastStatus=reply.lastUpgradeStatus;
+    const nextCandidate=reply.candidate&&typeof reply.candidate.candidateAppSha256==='string'&&/^[a-f0-9]{64}$/.test(reply.candidate.candidateAppSha256)&&typeof reply.candidate.shortVersion==='string'?reply.candidate:null;
+    if(reply.status==='update_available'&&nextCandidate){
+      appUpdateCandidate=nextCandidate;
+      appUpdateState='update_available';
+    }else if(reply.status==='up_to_date'){
+      appUpdateCandidate=null;
+      appUpdateState='up_to_date';
+    }else if(reply.status==='unchecked'){
+      appUpdateCandidate=null;
+      appUpdateState='idle';
+    }else if(reply.status==='installing'){
+      appUpdateState='installing';
+    }else if(reply.status==='blocked_mid_card'){
+      appUpdateState='blocked';
+    }else if(reply.status==='unavailable'){
+      appUpdateCandidate=null;
+      appUpdateState='unavailable';
+    }else if(reply.status==='error'||reply.status==='busy'){
+      appUpdateState='error';
+    }else{
+      appUpdateState='error';
+    }
+  }
+  async function refreshAppUpdateStatus(){
+    if(!nativeAppUpdate?.status||appUpdateStatusLoaded||appUpdateBusy||appUpdateState!=='idle'||disposed)return;
+    appUpdateStatusLoaded=true;
+    try{
+      const reply=await nativeAppUpdate.status();
+      if(disposed)return;
+      if(reply?.lastUpgradeStatus&&typeof reply.lastUpgradeStatus==='object')appUpdateLastStatus=reply.lastUpgradeStatus;
+      if(!appUpdateBusy&&appUpdateState==='idle'){
+        if((reply?.status==='update_available'&&reply.candidate)||reply?.status==='up_to_date'||reply?.status==='unavailable')applyAppUpdateReply(reply);
+      }
+      if(screen==='settings')render();
+    }catch{/* Non-fatal status read */}
+  }
+  // Never wrap check/install in beginFlight(...): NativeScreensPage.holdScript treats
+  // active flights as blockers and would self-block the in-app upgrade boundary.
+  async function checkAppUpdate(){
+    if(!nativeAppUpdate?.canUpgrade||appUpdateState==='unavailable'||!nativeAppUpdate.check||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
+    appUpdateBusy=true;
+    appUpdateState='checking';
+    if(screen==='settings')render();
+    try{
+      const reply=await nativeAppUpdate.check();
+      if(disposed)return;
+      applyAppUpdateReply(reply);
+    }catch{
+      if(!disposed)appUpdateState='error';
+    }finally{
+      appUpdateBusy=false;
+      if(!disposed&&screen==='settings')render();
+    }
+  }
+  async function installAppUpdate(){
+    if(!nativeAppUpdate?.canUpgrade||appUpdateState==='unavailable'||!nativeAppUpdate.install||!appUpdateCandidate?.candidateAppSha256||appUpdateBusy||appUpdateState==='installing'||updateBoundary?.held)return;
+    appUpdateBusy=true;
+    appUpdateState='installing';
+    if(screen==='settings')render();
+    try{
+      const reply=await nativeAppUpdate.install(appUpdateCandidate.candidateAppSha256);
+      if(disposed)return;
+      applyAppUpdateReply(reply);
+      if(reply?.status!=='installing')appUpdateBusy=false;
+    }catch{
+      if(!disposed){appUpdateState='error';appUpdateBusy=false;}
+    }
+    if(!disposed&&screen==='settings')render();
+  }
+  function appUpdateStatusPair(){
+    if(appUpdateState==='checking')return ['アップデートを確認しています…','Checking for updates…'];
+    if(appUpdateState==='up_to_date')return ['最新バージョンです。','You are on the latest version.'];
+    if(appUpdateState==='update_available'&&appUpdateCandidate){
+      const label=appUpdateCandidate.bundleVersion?`${appUpdateCandidate.shortVersion} (${appUpdateCandidate.bundleVersion})`:appUpdateCandidate.shortVersion;
+      return [`バージョン ${label} を利用できます。`,`Version ${label} is ready to install.`];
+    }
+    if(appUpdateState==='installing')return ['更新を準備して再起動しています…','Preparing update and relaunching…'];
+    if(appUpdateState==='blocked')return ['学習中のカードまたは保存を終えてから更新してください。','Finish your current card or pending save before upgrading.'];
+    if(appUpdateState==='error')return ['アップデートを確認または開始できませんでした。もう一度お試しください。','Could not verify or start the update. Try again.'];
+    if(appUpdateLastStatus?.status==='rolled_back')return ['前回の更新は起動を確認できなかったため、元のバージョンに戻しました。','The previous update did not finish starting, so your previous version was restored.'];
+    if(appUpdateLastStatus?.status==='rollback_refused'){
+      if(appUpdateLastStatus.reason==='journal-upgraded-v1-to-v2')return ['更新後に学習データが新しい形式へ移行されたため、記録を守るため自動ロールバックを見送りました。更新後のアプリをそのまま利用でき、更新前のバックアップも保持されています。','Automatic rollback was skipped because your study journal moved to the newer v2 format after updating. You can continue using the updated app; your study data and pre-upgrade backup remain preserved.'];
+      if(appUpdateLastStatus.reason==='journal-updated-after-upgrade')return ['更新後に新しい学習記録が保存されたため、記録を守るため自動ロールバックを見送りました。更新後のアプリをそのまま利用でき、更新前のバックアップも保持されています。','Automatic rollback was skipped because new study activity was saved after updating. You can continue using the updated app; your study data and pre-upgrade backup remain preserved.'];
+      return ['現在の学習記録を守るため、以前のバージョンへの自動ロールバックを見送りました。更新後のアプリをそのまま利用でき、更新前のバックアップも保持されています。','Automatic rollback to the previous version was skipped to protect your current study data. You can continue using the updated app; your pre-upgrade backup remains preserved.'];
+    }
+    if(appUpdateLastStatus?.status==='failed'&&appUpdateLastStatus?.reason==='rollback-failed')return ['前回の更新は起動を確認できず、自動ロールバックも完了しませんでした。現在の学習データと更新前のバックアップは保持されています。','The previous update did not confirm startup and automatic rollback could not complete. Your current study data and pre-upgrade backup remain preserved.'];
+    if(appUpdateLastStatus?.status==='failed'||appUpdateLastStatus?.status==='aborted')return ['前回の更新は完了しませんでした。現在のバージョンのままです。','The previous update did not finish. Your current version is unchanged.'];
+    return null;
+  }
+  function appVersionSettings(){
+    if(!nativeAppUpdate)return null;
+    if(!appUpdateStatusLoaded&&nativeAppUpdate.status)void refreshAppUpdateStatus();
+    const panel=h('section',{class:'sheet','data-settings-section':'app-version'},
+      copy('h2','アプリのバージョン','App version'),
+      copy('p',`バージョン ${nativeAppUpdate.shortVersion} (${nativeAppUpdate.bundleVersion})`,`Version ${nativeAppUpdate.shortVersion} (${nativeAppUpdate.bundleVersion})`,{'data-app-version':''}));
+    if(nativeAppUpdate.canUpgrade&&appUpdateState!=='unavailable'&&nativeAppUpdate.check){
+      const actions=h('div',{class:'sheet-actions'},
+        copyButton('アップデートを確認','Check for updates',checkAppUpdate,{class:'quiet','data-app-update-check':'',disabled:appUpdateBusy||appUpdateState==='installing'}));
+      if(appUpdateState==='update_available'&&appUpdateCandidate?.candidateAppSha256&&nativeAppUpdate.install){
+        actions.append(copyButton(`${appUpdateCandidate.shortVersion} に更新して再起動`,`Upgrade and relaunch (${appUpdateCandidate.shortVersion})`,installAppUpdate,{'data-app-update-install':'',disabled:appUpdateBusy||appUpdateState==='installing'}));
+      }
+      panel.append(actions);
+    }
+    const statusPair=appUpdateStatusPair();
+    if(statusPair)panel.append(copy('p',...statusPair,{class:'secondary',role:'status','data-app-update-status':''}));
+    return panel;
+  }
   function screensVersionSettings(){
     if(!screensVersion)return null;
     const panel=h('section',{class:'sheet','data-settings-section':'screens'},
@@ -4085,8 +4241,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const file=h('input',{type:'file',accept:'.json,application/json','aria-label':'バックアップを選ぶ',onchange:async e=>{if(updateBoundary?.held)return;const end=beginFlight('import');try{const backup=JSON.parse(await e.target.files[0].text());await backend.importBackup(backup);message('互換のある保存済み記録を追加しました。');render();}catch(error){message(error.message==='backup-has-pending-events-recovery-required'?'未送信の記録を含むため自動復元できません。元の端末とバックアップを保管してください。':'学習者・内容の整合性を確認できませんでした。記録は置き換えていません。');}finally{end();}}});
     const sheet=(id,kicker,title,description,...body)=>h('section',{class:'sheet','data-settings-section':id},h('div',{class:'sheet-head'},h('p',{class:'kicker'},kicker),h('h2',{},title),description?h('p',{class:'sheet-desc'},description):null),...body);
     return h('section',{class:'settings'},h('header',{class:'screen-head stacked'},h('h1',{},'設定'),h('p',{class:'secondary'},'この端末の表示と、すべてのデッキ共通の学習設定。')),...(platform.nativeSync?[nativeSyncSettings()]:[]),...(typeof platform.backupStatus==='function'?[backupDetail()]:[]),platform.onScreenChange?h('section',{class:'sheet host-settings','data-host-settings':''}):null,
-      ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),screensVersionSettings(),
-      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),!recordedOnly&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
+      ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),appVersionSettings(),screensVersionSettings(),
+      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),wholeCardSpeech&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
         readingLightKept()?readingLightPicker():null),
       ...(legacyHistory?[sheet('legacy-display','引き継ぎ','引き継いだ表示設定',null,...legacyHistory.decks.map(d=>h('p',{class:'secondary','data-legacy-settings':''},`${d.deckId} · 一日の新規 ${d.preferences.newPerDay} · 読み方 ${d.preferences.mode} · 全文英訳 ${d.preferences.gloss} · 文脈 ${d.preferences.zoom}`)),h('p',{class:'secondary'},themePreferenceSet?'色はこの端末の指定を使っています。':'以前の色指定は未設定です。自動表示のまま、設定値は書き込んでいません。'))]:[]),
       sheet('pace','学習','共通の学習ペース','1日の新規カード上限と学習日の区切りは、すべてのデッキ共通です。変更は翌日の学習日から有効です。',h('div',{class:'setting-row'},h('label',{},'1日の新規カード上限',newCount),button('翌日から変更',()=>{const value=newCount.valueAsNumber;if(!Number.isSafeInteger(value)||value<1||value>200)return message('1日の新規カード上限は1〜200の整数を入力してください。');savePace('newPerDayTotal',newCount,value);},{disabled:weekdayPolicy})),weekdayPolicy?h('p',{class:'secondary','data-weekday-policy-active':''},'曜日ごとの新規カード上限を使っています。今日のカスタム学習パネルで変更できます。'):null,
@@ -4239,8 +4395,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   loadTrialAudio();
   backupObserver.start();
   reconcileUnknownFactoryRows();
+  const appUpdateCheckEvent=()=>{if(disposed)return;if(screen!=='settings')navigate('settings');void checkAppUpdate();};
+  if(nativeAppUpdate){win.addEventListener('nihongo-app-update-check',appUpdateCheckEvent);void refreshAppUpdateStatus();}
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
   return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
+    if(nativeAppUpdate)win.removeEventListener('nihongo-app-update-check',appUpdateCheckEvent);
     savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',savePendingScroll);
     closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(outboxSyncTimer);win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }

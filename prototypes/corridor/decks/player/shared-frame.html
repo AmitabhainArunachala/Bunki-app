@@ -53,9 +53,9 @@
   }
   :root[data-embedded="1"] #app [data-focus] [data-passage="passage"] { line-height: 1.8; }
 }
-/* Keep the original reading and its reference entry together on the back.
-   The canonical card remains the scroll container and owns all interactions. */
-@media (min-width: 38em) and (orientation: landscape) {
+/* Split only in compact landscape. On desktop the passage gets the full
+   reading column with the explanation below it. */
+@media (min-width: 38em) and (max-width: 899px) and (orientation: landscape) {
   :root[data-embedded="1"] #app [data-vocabulary-back] {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -74,6 +74,17 @@
     overflow-wrap: anywhere;
   }
   :root[data-embedded="1"] #app [data-vocabulary-back] .term-block { margin-top: 0; }
+}
+/* The grade tray takes its own row, so the card needs only its usual padding. */
+:root[data-embedded="1"] #app [data-focus] .decision-panel {
+  position: static;
+  flex: none;
+  margin-inline: -12px;
+}
+:root[data-embedded="1"] #app [data-focus][data-study="back"] .study-card { padding-bottom: 24px; }
+@media (min-width: 900px) {
+  :root[data-embedded="1"] #app [data-focus] .decision-panel { margin-inline: 0; }
+  :root[data-embedded="1"] #app [data-focus][data-study="back"] .study-card { padding-bottom: 32px; }
 }
 </style>
 </head><body><main id="app"><p role="status">学習を開いています…</p></main><script type="module" src="./shared-frame.mjs"></script></body></html>
