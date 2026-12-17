@@ -173,7 +173,20 @@
 #bunki-sky .bunki-kyoto-wrap.is-lifting-ink #world-overlay { opacity: 0; pointer-events: none; }
 #bunki-sky .bunki-kyoto-wrap.is-lifting-ink #living-sentence-bar,
 #bunki-sky .bunki-kyoto-wrap.is-lifting-ink #prox-cta { opacity: 0; pointer-events: none; }
-#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #city-nav-dock { visibility: hidden; opacity: 0; pointer-events: none; }
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #city-nav-dock { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #alt-rail,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #hud-crumb,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink #hud-whisper,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .realm-arm-badge,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .const-badge,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .alt-kanji,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .realm-arm-ch,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .const-badge-ch,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .sound-cluster-badge,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .zone-tier-label,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .sat-word-chip,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .star-tip,
+#bunki-sky .bunki-kyoto-wrap.is-lifting-ink .street-reading-tag { visibility: hidden; opacity: 0; pointer-events: none; }
 
 /* V12 Living 3D Fractal Galaxy Related Word Satellites (orbiting kanji right in 3D space!) */
 #bunki-sky .bunki-kyoto-wrap .sat-word-chip {
