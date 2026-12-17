@@ -266,6 +266,14 @@ export function installNightChart(api) {
     ready: false,
     forked: null,
     fanned: null,
+    // The incoming phone page has no visible count until either its own
+    // words take the surface or the settled native ring remains in charge.
+    get enteringWords() {
+      const st = W.star;
+      return !!(companion && !gone && !chart.fanned && W.lens === 'star' &&
+        S.W >= 318 && S.W <= 600 && st?.sel >= 0 && st.lay?.k === st.sel &&
+        st.selA < 1 && !st.wv && !(st.why >= 0) && !st.far && st.fzS <= .24);
+    },
     sync() {
       if (gone) return;
       if (S.dead) {

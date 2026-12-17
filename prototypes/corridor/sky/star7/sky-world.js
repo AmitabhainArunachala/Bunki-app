@@ -1900,11 +1900,12 @@ void main(){
         }
       }
       const baselines = [y];
-      // When the framed title has been pushed into a figure's lower strokes
-      // or the lit roofs, try the clear sky above its real leading glyph first.
-      if (ink && S.W <= 600 && c.i === star.con1 && c.figN >= 3 && y >= bottom - 12) {
+      // A single-member family's name can be over a lit roof too. A few
+      // pixels of drift after returning can put the first row against the
+      // moon. Use the spare room above the real seal before changing sides.
+      if (ink && S.W <= 600 && c.i === star.con1 && y >= bottom - 12) {
         const above = ink.y - (ink.half + 22) * 1.05 - 12;
-        if (above >= 170 && above < y - 24) baselines.unshift(above);
+        if (above >= 170 && above + 8 < y - 24) baselines.unshift(above, above + 4, above + 8);
       }
       const tt = starTitle(c);
       const sign = cutPiece('rimS' + c.i, c.ch, 'k', 28, W.figRed ? pal.cord : tc, immediate);
@@ -2373,6 +2374,9 @@ void main(){
         }
         if (inHull(x, y)) continue;
         if (c.i === (selC >= 0 ? selC : st.leadCi) && zf < 0.5) {
+          // The incoming word page will place its own title. Do not flash
+          // a native caption over the roofs between these two owners.
+          if (W.nightChart?.enteringWords) continue;
           const immediate = opening && c.i === frontCi;
           const alpha = (immediate ? st.kk : A) * dimA * lit * (1 - smooth(0.08, 0.48, zf));
           if ((framed >= 0 && first === framed && c.i === st.con1) || (immediate && first >= 0))
