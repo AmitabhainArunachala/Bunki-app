@@ -129,6 +129,79 @@
     } : null;
   }
 
+  // All KANJIDIC2 literals, including those outside the lesson/Jōyō lists.
+  // The generator and package verify bytes. As with K02, check the shape and
+  // edition of an immutable payload once, lazily on a dictionary-only lookup.
+  const DICTIONARY_READING_PROJECTION = Object.freeze({
+    schemaVersion: 1,
+    rows: 3833,
+    sha256: 'cc60d27ad8600f4fd1bb4f1883f8210258867748d524795f2b823750bc07c90e',
+    completeRows: 10107,
+    completeSha256: '94562c8a3b973f5adeb56cd90fd424deee6c2a39c796accad87e50ebc2706313',
+  });
+  const dictionaryReadingCache = new WeakMap();
+  function indexDictionaryReadings(extra, facts) {
+    const proof = extra.dictionaryReadingProjection;
+    const source = extra.audit?.kanjiTrust?.readingSource;
+    if (!proof || !Object.entries(DICTIONARY_READING_PROJECTION).every(([key, value]) => proof[key] === value) ||
+        !Object.entries(KANJI_FACTS_SOURCE).every(([key, value]) => source?.[key] === value) ||
+        !Array.isArray(extra.kanjiReadings) || extra.kanjiReadings.length !== 2578 ||
+        !Array.isArray(extra.kanjiMetadata) || extra.kanjiMetadata.length !== 3759 ||
+        !Array.isArray(extra.dictionaryReadings) || extra.dictionaryReadings.length !== proof.rows) return null;
+    const pairs = new Map();
+    const same = (a, b) => a.length === b.length && a.every((value, i) => value === b[i]);
+    const readings = (list, pattern) => Array.isArray(list) && list.length <= 64 &&
+      list.every((s) => typeof s === 'string' && s.length <= 80 && pattern.test(s));
+    for (const rows of [extra.kanjiReadings, extra.kanjiMetadata, extra.dictionaryReadings]) {
+      const metadata = rows === extra.kanjiMetadata;
+      let previous = -1;
+      for (const row of rows) {
+        if (!Array.isArray(row) || (metadata ? row.length !== 6 && row.length !== 7 : row.length !== 3)) return null;
+        const [glyph, on, kun] = row;
+        if (!facts.byLiteral.has(glyph) || !readings(on, /^[ァ-ヺー-]+$/u) ||
+            !readings(kun, /^[ぁ-ゖァ-ヺー.-]+$/u)) return null;
+        if (!metadata && (glyph.codePointAt(0) <= previous || (!on.length && !kun.length))) return null;
+        previous = glyph.codePointAt(0);
+        const existing = pairs.get(glyph);
+        if (existing && (!metadata || !same(existing[1], on) || !same(existing[2], kun))) return null;
+        if (!existing && (on.length || kun.length)) pairs.set(glyph, row);
+      }
+    }
+    return pairs.size === proof.completeRows ? pairs : null;
+  }
+
+  function dictionaryKanjiRecord(extra, literal, indexes) {
+    const facts = kanjiFactsIndex(extra);
+    const fact = facts?.byLiteral.get(literal);
+    if (!fact) return null;
+    if (!dictionaryReadingCache.has(extra)) dictionaryReadingCache.set(extra, indexDictionaryReadings(extra, facts));
+    const pairs = dictionaryReadingCache.get(extra);
+    if (!pairs) return null;
+    const row = pairs.get(literal);
+    // An absent pair in the fully covered table means the source has no on/kun.
+    // Never classify a kun by its script, borrow a name or normalize a literal.
+    const on = [...(row?.[1] || [])];
+    const kun = [...(row?.[2] || [])];
+    const meanings = [...fact.meanings];
+    const indexed = indexes?.entries?.[literal];
+    const provenance = indexes?.provenance;
+    const matched = indexed?.character_form === literal && indexed.radicals?.classical === fact.classical &&
+      provenance?.release === KANJI_FACTS_SOURCE.release &&
+      provenance.dictionaryDate === KANJI_FACTS_SOURCE.dictionaryDate &&
+      provenance.databaseVersion === KANJI_FACTS_SOURCE.databaseVersion &&
+      Array.isArray(indexes.sources) && indexes.sources.some((s) =>
+        s?.release === provenance.release && s.sha256 === KANJI_FACTS_SOURCE.archiveSha256);
+    const strokes = matched ? indexed.strokeCounts?.[0] : null;
+    return {
+      c: literal, on, kun, completeOn: [...on], completeKun: [...kun],
+      meanings, m: meanings.join('; '), rad: fact.classical,
+      st: Number.isInteger(strokes) && strokes > 0 && strokes <= 64 ? strokes : null,
+      parts: [], officialReadings: [], readingsState: 'complete', dictionaryOnly: true,
+      skipFallback: true, wallUnlocked: matched,
+      sourceVersion: { schemaVersion: 1, ...KANJI_FACTS_SOURCE },
+    };
+  }
+
   function text(value) {
     return value == null ? '' : String(value);
   }
@@ -728,6 +801,7 @@
     createCatalog, search, searchEntries, sortEntries, paginateEntries,
     readingForms, readingKey, mergeReadings, JOYO_KUN_ORTHOGRAPHY, JOYO_KUN_TABLE_FORMS, joyoKunDisplay, joyoOnDisplay, normalizeReadingQuery, readingMatch, kanjiWordBuckets, kanjiAltWords,
     validateKanjiFacts, kanjiReferenceFacts, validateJoyoKun, validateJoyoOn,
+    DICTIONARY_READING_PROJECTION, dictionaryKanjiRecord,
     normalizeQuery, normalizeLevel, compareEntries, wordKey, JLPT_LEVELS, KANKEN_LEVELS,
   });
 });

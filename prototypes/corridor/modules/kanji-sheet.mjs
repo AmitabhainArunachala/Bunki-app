@@ -253,6 +253,8 @@ function buildWallKanjiRecord(
 ) {
   if (retained) return retained;
   if (coreKanji) return coreKanji;
+  // Keep the exact source, including intentional empty arrays, on the save path.
+  if (referenceRecord?.dictionaryOnly) return referenceRecord.c === id ? referenceRecord : null;
 
   const idxEntries = kanjiIndexes?.entries || null;
   const idxEntry = idxEntries && ksOwns(idxEntries, id) ? idxEntries[id] : null;
@@ -1209,7 +1211,13 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
 
   // Readings (on / kun) inside Hero
   const kv = ksEl(doc, 'dl', 'kv kj-readings');
-  const readingsState = display.readingsState || (retained ? 'saved' : 'complete');
+  const partial = !retained && !coreKanji && !referenceRecord && !skipRecord;
+  const waiting = partial && deps.kanjiReadingsState?.();
+  const readingsState = waiting === 'pending' || waiting === 'failed'
+    ? waiting
+    : partial && !display.on?.length && !display.kun?.length
+      ? 'unavailable'
+      : display.readingsState || (retained ? 'saved' : 'complete');
   kv.dataset.kanjiReadings = readingsState;
   if (retained && typeof deps.kanjiReadingsState === 'function') {
     kv.dataset.currentJoyoKunState = deps.kanjiReadingsState();
@@ -1243,18 +1251,28 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   const dtKun = typeof deps.withEn === 'function' ? deps.withEn(ksEl(doc, 'dt', '', '訓'), 'kun') : ksEl(doc, 'dt', '', ksTx(deps, '訓', 'kun'));
   const ddKun = ksEl(doc, 'dd');
   ddKun.append(buildReadingLine(display.kun));
-  kv.append(dtOn, ddOn, dtKun, ddKun);
+  if (!display.on?.length && !display.kun?.length && (display.dictionaryOnly || partial)) {
+    const label = ksEl(doc, 'dt', '', ksTx(deps, '読み', 'Readings'));
+    const message = display.dictionaryOnly
+      ? ksTx(deps, 'この版には音訓の記載がありません。', 'This edition lists no on or kun reading.')
+      : readingsState === 'pending'
+        ? ksTx(deps, '読み込み中…', 'Loading…')
+        : ksTx(deps, '今は読みを確認できません。', 'Readings are unavailable.');
+    kv.append(label, ksEl(doc, 'dd', 'fine', message));
+  } else kv.append(dtOn, ddOn, dtKun, ddKun);
   hero.append(kv, meta);
   book.append(hero);
 
-  if (readingsState === 'pending' || readingsState === 'failed') {
+  if ((!partial && readingsState === 'pending') || readingsState === 'failed') {
     const line = ksEl(
       doc,
       'p',
       'fine reading-source-note',
-      readingsState === 'failed'
-        ? ksTx(deps, 'すべての読みを読み込めなかった。いま見えているのはレッスン用に選んだ読みだけ。', 'Every reading could not be loaded — these are only the readings chosen for lessons.')
-        : ksTx(deps, 'いま見えているのはレッスン用に選んだ読み。すべての読みを読み込み中…', 'These are the readings chosen for lessons — loading every reading…'),
+      partial
+        ? ksTx(deps, '辞書を読み込めませんでした。', 'The dictionary could not load.')
+        : readingsState === 'failed'
+          ? ksTx(deps, 'すべての読みを読み込めなかった。いま見えているのはレッスン用に選んだ読みだけ。', 'Every reading could not be loaded — these are only the readings chosen for lessons.')
+          : ksTx(deps, 'いま見えているのはレッスン用に選んだ読み。すべての読みを読み込み中…', 'These are the readings chosen for lessons — loading every reading…'),
     );
     line.id = 'kanji-readings-status';
     line.setAttribute('role', 'status');
@@ -1889,6 +1907,10 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       ),
     );
     srcEl.dataset.kanjiMeaningsSource = referenceView.referenceSource.release || '';
+    if (display.dictionaryOnly) {
+      srcEl.append(doc.createTextNode(' · '), ksExternalLink(doc, 'https://www.edrdg.org/edrdg/licence.html', 'KANJIDIC2 © EDRDG'),
+        doc.createTextNode(' · scriptin/jmdict-simplified · '), ksExternalLink(doc, 'https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'));
+    }
     sourceNotes.push(srcEl);
   } else if (k.sourceVersion?.dictionaryDate) {
     sourceNotes.push(

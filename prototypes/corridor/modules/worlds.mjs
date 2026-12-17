@@ -699,6 +699,11 @@ function kanjiReference(id) {
   const added = rows?.official.get(id) || [];
   const helpers = window.BunkiReferenceCore;
   const core = D.kanji?.[id];
+  // Outside the lesson and Jōyō inventories take the exact dictionary pair.
+  // Names, unofficial readings and script heuristics must not fill gaps.
+  if (!core && !rows?.records.has(id)) {
+    return rows ? helpers?.dictionaryKanjiRecord?.(D.referenceExtra, id, D.kanjiIndexes) || null : null;
+  }
   if (!helpers?.mergeReadings || !helpers?.joyoKunDisplay || !helpers?.joyoOnDisplay) {
     return core ? { ...core, lessonOn: [...(core.on || [])], lessonKun: [...(core.kun || [])], officialReadings: [], readingsState: 'failed' } : null;
   }

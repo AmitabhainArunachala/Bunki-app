@@ -200,7 +200,7 @@ export function kanjiTrustProjection({
     });
   if (archiveCharacters) {
     const unique = (values) => [...new Set(values)];
-    for (const [glyph, on, kun] of kanjiReadings) {
+    for (const { literal: glyph, readings: { on, kun } } of skip.entries) {
       const groups = archiveCharacters.get(glyph)?.readingMeaning?.groups || [];
       const raw = groups.flatMap((group) => group.readings || []);
       assert.deepEqual(
@@ -300,6 +300,50 @@ export function kanjiTrustProjection({
     searchOnly,
     shardsUsed: [...shardsUsed].sort(),
   };
+}
+
+// Extend the exact reading inventory without widening the Jōyō or lesson lists.
+// Existing copies may be reused only where they agree with both source arrays.
+export function dictionaryReadingComplement({ skip, kanjiFacts, kanjiReadings, kanjiMetadata }) {
+  const source = skip.sources.find((row) => row.release);
+  assert.equal(source.release, FACTS_SOURCE.release);
+  assert.equal(source.sha256, ARCHIVE_SHA);
+  assert.equal(skip.provenance.dictionaryDate, FACTS_SOURCE.dictionaryDate);
+  assert.equal(skip.provenance.databaseVersion, FACTS_SOURCE.databaseVersion);
+  assert.equal(skip.entries.length, 10384);
+  assert.equal(skip.entries.length, kanjiFacts.length);
+  const reusable = new Set();
+  const byGlyph = new Map(skip.entries.map((row) => [row.literal, row]));
+  assert.equal(byGlyph.size, skip.entries.length);
+  for (const [glyph, on, kun] of [...kanjiReadings, ...kanjiMetadata]) {
+    const item = byGlyph.get(glyph);
+    assert(item, 'Expected exact KANJIDIC2 literal for reading row');
+    assert.deepEqual(on, item.readings.on, 'On readings must match the pinned source');
+    assert.deepEqual(kun, item.readings.kun, 'Kun readings must match the pinned source');
+    if (on.length || kun.length) reusable.add(glyph);
+  }
+  const all = [];
+  const complement = [];
+  for (const [i, item] of skip.entries.entries()) {
+    const [glyph, meanings, radical] = kanjiFacts[i];
+    assert.equal(item.literal, glyph, 'Exact ordered KANJIDIC2 literal');
+    assert.deepEqual(item.meanings, meanings);
+    assert.equal(item.radical, radical);
+    const { on, kun } = item.readings;
+    if (!on.length && !kun.length) continue;
+    const row = [glyph, [...on], [...kun]];
+    all.push(row);
+    if (!reusable.has(glyph)) complement.push(row);
+  }
+  const proof = {
+    schemaVersion: 1,
+    rows: complement.length,
+    sha256: hash(serialize(complement)),
+    completeRows: all.length,
+    completeSha256: hash(serialize(all)),
+  };
+  assert.deepEqual(proof, core.DICTIONARY_READING_PROJECTION);
+  return { dictionaryReadings: complement, dictionaryReadingProjection: proof };
 }
 
 export function buildReferenceData({ archive, prior } = {}) {
@@ -515,7 +559,13 @@ export function buildReferenceData({ archive, prior } = {}) {
     assert(entry, `JMdict detail for ${seq}`);
     return { shard, entry };
   };
-  const skip = json(sourcePaths.skip);
+  const skipText = read(sourcePaths.skip);
+  assert.equal(
+    hash(skipText),
+    '9605a24687dc8a24179089670e7ffa95cefa1a887b19ee7d951cb77dbc61aa74',
+    'Review the KANJIDIC2 source and projections before changing the edition',
+  );
+  const skip = JSON.parse(skipText);
   const joyo = json(sourcePaths.joyo);
   assert.equal(
     skip.sources.find((source) => source.release)?.sha256,
@@ -586,6 +636,7 @@ export function buildReferenceData({ archive, prior } = {}) {
       kanjiLevels: ['glyph', 'family', 'level', 'source', 'sourceId'],
       wordLinks: ['id', 'exactReading', 'candidateJmdictSequences'],
       kanjiReadings: ['glyph', 'kanjidic2On', 'kanjidic2Kun'],
+      dictionaryReadings: ['glyph', 'kanjidic2On', 'kanjidic2Kun'],
       joyoKun: ['glyph', 'officialKunWithoutOkuriganaMarks'],
       joyoOn: ['glyph', 'officialOn'],
       kanjiRecords: ['glyph', 'meanings', 'strokeCount', 'classicalRadical'],
@@ -610,6 +661,7 @@ export function buildReferenceData({ archive, prior } = {}) {
       .map((row) => [row.char, 'jlpt-kanji', row.jlpt, 'kotobako', row.id]),
     wordLinks,
     kanjiReadings: trust.kanjiReadings,
+    ...dictionaryReadingComplement({ skip, kanjiFacts, kanjiReadings: trust.kanjiReadings, kanjiMetadata }),
     joyoKun: trust.joyoKun,
     joyoOn: trust.joyoOn,
     kanjiRecords: trust.kanjiRecords,

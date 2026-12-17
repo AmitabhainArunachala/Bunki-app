@@ -22915,6 +22915,16 @@ function kanjiDisplayRecord(id, reference = null) {
   const canonical = D.kanji[id];
   if (!canonical) {
     const refRec = kanjiReference(id);
+    if (refRec?.dictionaryOnly) {
+      // Review and its speaker use the captured answer, including older editions.
+      // Only grant the full current reading state to an identical saved pair.
+      const saved = retainedKanjiRecord(id);
+      if (saved) {
+        const same = saved.sourceVersion.archiveSha256 === refRec.sourceVersion.archiveSha256 &&
+          JSON.stringify([saved.on, saved.kun]) === JSON.stringify([refRec.on, refRec.kun]);
+        return { ...saved, readingsState: same ? 'complete' : 'saved' };
+      }
+    }
     if (refRec) return refRec;
     return typeof buildWallKanjiRecord === 'function'
       ? buildWallKanjiRecord(id, {

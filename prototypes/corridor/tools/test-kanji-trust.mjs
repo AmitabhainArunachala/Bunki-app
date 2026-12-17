@@ -273,9 +273,9 @@ const checks = {
   },
 };
 
-/** Lift top-level definitions verbatim from the site's corridor.js (as verify-learning-record does). */
+/** Lift top-level definitions verbatim from the site's live modules (as verify-learning-record does). */
 function liftSource(names, patch = null) {
-  const text = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
+  const text = ['corridor.js', 'modules/worlds.mjs'].map(path => readFileSync(resolve(CORRIDOR, path), 'utf8')).join('\n');
   const ast = ts.createSourceFile('corridor.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const picked = ast.statements.filter((statement) => {
     const declared = ts.isFunctionDeclaration(statement) ? [statement.name?.text]
@@ -302,15 +302,15 @@ function lifted(data, failures) {
     return null;
   }
   const kanjiFreq = Object.fromEntries(data.skip.entries.filter((entry) => entry.frequency != null).map((entry) => [entry.literal, entry.frequency]));
-  const context = vm.createContext({ D: { kanji: data.kanji, kkld: data.kkld, kanjiFreq, referenceExtra: data.extra } });
+  const context = vm.createContext({ window: { BunkiReferenceCore: core }, D: { kanji: data.kanji, kkld: data.kkld, kanjiFreq, referenceExtra: data.extra } });
   return vm.runInContext(`${source}\n({ kkldNumberGlyphs, kdxFrequencyHits, kdxGridShown });`, context);
 }
 
-/** lessonPlan and its helpers, lifted verbatim from corridor.js and run over the shipped data. */
+/** lessonPlan and its helpers, lifted verbatim from the live modules and run over the shipped data. */
 let plannerSource = null;
 function lessonPlanner(data) {
   if (!plannerSource) {
-    const text = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
+    const text = ['corridor.js', 'modules/study-host.mjs'].map(path => readFileSync(resolve(CORRIDOR, path), 'utf8')).join('\n');
     const ast = ts.createSourceFile('corridor.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const names = new Set(['JLPT_LANES', 'KANKEN_LANES', 'LANE_CACHE', 'laneMembers', 'LESSON_SIZE', 'lessonLaneIds', 'lessonPlan']);
     const picked = ast.statements.filter((statement) => {
@@ -318,7 +318,7 @@ function lessonPlanner(data) {
         : ts.isVariableStatement(statement) ? statement.declarationList.declarations.map((node) => node.name.getText(ast)) : [];
       return declared.some((name) => names.has(name));
     });
-    assert.equal(picked.length, names.size, 'every planner definition comes from the current corridor.js');
+    assert.equal(picked.length, names.size, 'every planner definition comes from the current corridor and study host');
     plannerSource = `${picked.map((statement) => statement.getText(ast)).join('\n')}\n({ lessonPlan });`;
   }
   const context = vm.createContext({ D: { dict: data.dict, kanken: data.kanken } });
