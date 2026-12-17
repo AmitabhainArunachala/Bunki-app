@@ -286,7 +286,9 @@ function renderWordNearSection(doc, wordRel, deps = {}) {
 
   const sec = wsEl(doc, 'section', 'ws-sec ws-near');
   sec.dataset.wordNearSection = 'true';
-  sec.append(wsEl(doc, 'h2', 'eyebrow ws-label', wsTx(deps, '近い言葉', 'Near')));
+  // one group is its own heading: "Near" over "Similar sound" over two words was two labels for one thing
+  const alone = groups.length === 1;
+  sec.append(wsEl(doc, 'h2', 'eyebrow ws-label', alone ? groups[0].label : wsTx(deps, '近い言葉', 'Near')));
 
   for (const group of groups) {
     const block = wsEl(doc, 'div', 'ws-near-group');
@@ -294,7 +296,7 @@ function renderWordNearSection(doc, wordRel, deps = {}) {
     const subhead = wsEl(doc, 'h3', 'ws-near-subhead', group.label);
     // a label over its tiles (the tiles are the doors), outside the tap-to-look-up layer
     subhead.dataset.japaneseLookup = 'off';
-    block.append(subhead);
+    if (!alone) block.append(subhead);
     const grid = wsEl(doc, 'div', 'ws-near-grid');
     for (const item of group.items) {
       if (!item?.text) continue;

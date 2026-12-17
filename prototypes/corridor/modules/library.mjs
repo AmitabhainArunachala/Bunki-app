@@ -501,15 +501,29 @@ function radicalAt(c) {
   return radicalStandsLeft(D.radInfo?.[k?.rad], D.strokes?.[c], mainParts(c)[0] || '');
 }
 
+/** Every part a kanji is written with, and the parts of those parts. */
+function kanjiPartsDeep(c) {
+  const all = new Set();
+  const walk = (ch) => {
+    for (const part of [...(D.kanji?.[ch]?.parts || []), ...mainParts(ch)]) if (!all.has(part) && part !== c) { all.add(part); walk(part); }
+  };
+  walk(c);
+  return all;
+}
+
 /** How a kanji's radical is called where it stands in that kanji: { number, glyph, form, name, english, count }. */
 function radicalInKanji(c) {
   const row = D.radInfo?.[D.kanji?.[c]?.rad];
   const rad = describeRadical(row);
   if (!rad || rad.glyph === c) return null;
-  const written = new Set([...(D.kanji[c].parts || []), ...mainParts(c)]);
-  const form = rad.form && (written.has(rad.form) || radicalAt(c) === true) ? rad.form : rad.glyph;
+  const written = kanjiPartsDeep(c);
+  const left = radicalAt(c) === true;
+  const atFoot = !!rad.foot && !left && written.has(rad.foot.form);
+  const form = atFoot ? rad.foot.form : rad.form && (written.has(rad.form) || left) ? rad.form : rad.glyph;
   const plain = rad.form ? form === rad.glyph : radicalAt(c) === false;
-  return { ...rad, form, name: plain && rad.base ? rad.base : rad.name, left: radicalAt(c) === true,
+  // 争 is filed under 爪, which nobody can see in it: a question about a part is only asked of one that shows
+  const visible = left || written.has(form) || written.has(rad.glyph);
+  return { ...rad, form, name: atFoot ? rad.foot.name : plain && rad.base ? rad.base : rad.name, left, visible,
     count: classicalRadicalHits(rad.number).filter((x) => x !== rad.glyph).length };
 }
 
@@ -519,21 +533,26 @@ function renderRadicalPage(sheet, node) {
   if (!rad) { sheet.append(el('div', 'sem-empty', tx('この部首はこの層にない。', 'This radical is not in this layer.'))); return; }
   sheet.classList.add('radical-page');
   const hero = el('div', 'radical-hero');
-  const shown = node.form || rad.form || rad.glyph;
+  const atFoot = rad.foot && node.form === rad.foot.form;
+  const shown = atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
   const glyph = el('div', 'radical-glyph', shown);
   glyph.lang = 'ja';
   const names = el('div', 'radical-names');
-  const title = el('h1', 'view-title radical-name', rad.name);
+  const title = el('h1', 'view-title radical-name', atFoot ? rad.foot.name : rad.name);
   title.lang = 'ja';
   title.dataset.uiContent = 'learning';
   names.append(title);
-  if (rad.written) { const written = el('p', 'radical-written', rad.written); written.lang = 'ja'; written.dataset.uiContent = 'learning'; names.append(written); }
+  const writtenName = atFoot ? rad.foot.written : rad.written;
+  if (writtenName) { const written = el('p', 'radical-written', writtenName); written.lang = 'ja'; written.dataset.uiContent = 'learning'; names.append(written); }
   const english = rad.english ? `${rad.english[0].toUpperCase()}${rad.english.slice(1)}` : '';
   const place = rad.placeEn ? tx(`漢字の${rad.placeJa}部首。`, `The part that ${rad.placeEn} of a kanji.`) : '';
   names.append(el('p', 'radical-meaning', bi() ? `${english} radical` : tx(english, english)));
-  if (place) names.append(el('p', 'radical-place', place));
+  if (place && !atFoot) names.append(el('p', 'radical-place', place));
   if (rad.form && rad.form !== rad.glyph) {
     names.append(el('p', 'radical-place', tx(`もとの形は${rad.glyph}。部首では${rad.form}と書く。`, `A form of ${rad.glyph}, written ${rad.form} as a part.`)));
+  }
+  if (rad.foot) {
+    names.append(el('p', 'radical-place', tx(`字の下では${rad.foot.form}と書き、${rad.foot.name}という。`, `Along the bottom it is written ${rad.foot.form} and called ${rad.foot.name}.`)));
   }
   if (D.kanji[rad.glyph]) {
     const self = el('button', 'chip radical-self', tx(`「${rad.glyph}」の字を見る ›`, `${rad.glyph} as a kanji of its own ›`));
@@ -564,9 +583,11 @@ function renderRadicalPage(sheet, node) {
   const rest = chars.filter((c) => !everyday.includes(c));
   // へん is the name of a part standing on the left; the same part under 堂 or inside 圧 is called by its plain name
   const left = everyday.filter((c) => radicalAt(c) === true);
-  const elsewhere = everyday.filter((c) => !left.includes(c));
+  const foot = rad.foot ? everyday.filter((c) => radicalInKanji(c)?.form === rad.foot.form) : [];
+  const elsewhere = everyday.filter((c) => !left.includes(c) && !foot.includes(c));
   if (rad.base && left.length && elsewhere.length) {
     section(`${rad.name}（左がわ）— ${left.length}字`, `${rad.name} · on the left · ${left.length}`, left, 'radical-everyday');
+    if (foot.length) section(`${rad.foot.name}（下）— ${foot.length}字`, `${rad.foot.form} ${rad.foot.name} · along the bottom · ${foot.length}`, foot, 'radical-foot');
     section(`${rad.base}（ほかの場所）— ${elsewhere.length}字`, `${rad.base} · anywhere else · ${elsewhere.length}`, elsewhere, 'radical-elsewhere');
   } else section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
   section(`ほかの${rad.name}の漢字 — ${rest.length}字`, `Less common · ${rest.length}`, rest, 'radical-rest');
@@ -783,4 +804,4 @@ function renderReaderChoiceNote(sheet, node) {
   sheet.append(note);
 }
 
-export { radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };
+export { kanjiPartsDeep, radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };

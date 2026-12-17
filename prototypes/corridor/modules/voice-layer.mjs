@@ -1375,6 +1375,8 @@ export function installVoiceLayer(host) {
         voiceKey: sheetKey(node), single: false, gapMs: 320 }) },
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: sheetKey(node) }) },
+    { id: 'phrase', find: '#sheet .use-phrase > p.use-ja', at: 'before',
+      read: (node) => ({ sentences: japaneseSentences(node.dataset.kana || shownText(node)), voiceKey: sheetKey(node), single: true }) },
     { id: 'deck-passage', find: '.kp .kp-card .kp-eyebrow', at: 'append',
       read: (node) => ({ sentences: passageSentences(node.closest('.kp-card')?.querySelector('.kp-sentence')), voiceKey: cardVoiceKey(node) }) },
     { id: 'review-passage', find: '.review-face p.review-cloze, .review-face p.sentence-recall-cue', at: 'append',

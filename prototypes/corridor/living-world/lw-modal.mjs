@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { strokeReader, strokePaths } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { indexComparison, plainReadingPrompt, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { indexComparison, plainReadingPrompt, practisedInWord, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -59,9 +59,10 @@ function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
   hint.classList.toggle('lw-hidden', !exercise);
   line.textContent = '';
   if (!exercise) {
-    title.textContent = entry.radical.char
-      ? tx(`部首は「${entry.radical.char}」です。`, `Find it under ${entry.radical.char} in a kanji dictionary.`)
-      : tx('この字の形を見てみましょう。', 'Look closely at the shape.');
+    const filed = partOf?.(char);
+    title.textContent = filed
+      ? tx(`「${char}」の部首は「${filed.form}」（${filed.name}）です。`, `A kanji dictionary lists ${char} under ${filed.form} (${filed.name}).`)
+      : tx('この字の形を見てみましょう。', 'Look at its shape, then read it in a sentence.');
     return;
   }
 
@@ -174,7 +175,6 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   dialog.className = 'lw-dialog';
   dialog.lang = tx('ja', 'en');
   dialog.dataset.theme = entry.hasScene ? 'night' : (woodblock ? 'day' : 'night');
-  dialog.setAttribute('aria-label', tx(`${entry.term}の世界`, `${entry.term} · Living Kanji World`));
 
   dialog.innerHTML = `
     <canvas class="lw-bg-canvas" aria-hidden="true"></canvas>
@@ -470,6 +470,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   // back into the step, or over to another entry and back, does not unsay that the answer was shown.
   const s3Given = new Map();
   const s3Key = () => JSON.stringify([cur.term, cur.reading]);
+  // the entry the learner opened; the practice may be asking it as a word (practisedInWord)
+  const rootEntry = () => cur.fromKanji || cur;
   const s3ChoicesGiven = () => (s3Given.get(s3Key()) || []).some((row) => row.what === 'multiple-choice-chips');
   function noteReadingHelp(what) {
     const row = { what, reveals: ['reading'], at: Date.now() };
@@ -553,6 +555,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   const voiceKey = () => cur.sheetWord ? JSON.stringify([cur.term, cur.reading]) : cur.term;
   function setView(v) {
     lessonVisit += 1;
+    if (v !== 'master') cur = rootEntry();
     for (const action of ['voice', 'voice-kanji', 's3-ear']) {
       $('[data-act="' + action + '"]').disabled = !!cur.sheetWord && !cur.reading;
     }
@@ -589,6 +592,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (!inkOnly && cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
 
     if (view === 'scene' || (view === 'craft' && (cur.sheetWord || cur.kind === 'kanji'))) shownCues.add(s3Key());
+    // the room is named for what it shows now, not for what it was opened with
+    dialog.setAttribute('aria-label', tx(`「${cur.term}」を探る`, `${cur.term}, explored`));
     if (view === 'scene') renderScene();
     if (view === 'craft') renderCraft();
     if (view === 'master') enterStep(step >= 1 && step <= 3 ? step : 1);
@@ -603,6 +608,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   }
 
   function switchEntry(newText, keepView = null, { pushHistory = true, anchor = null } = {}) {
+    cur = rootEntry();
     clearVoiceStatus();
     audio.stopVoice();
     const next = entry.sheetWord && newText === entry.primaryKanji ? entry : resolveLivingEntry(newText, host);
@@ -800,10 +806,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     all.classList.toggle('lw-hidden', !listed);
     all.innerHTML = `<span>${wrapJaHtml(tx(`部首が「${own?.form || r.char}」の字 ${count}字をすべて見る ›`, `See all ${count} kanji under ${own?.form || r.char} ›`))}</span>`;
     const rail = el('fam-rail');
-    rail.parentElement.classList.toggle('lw-hidden', !carved && cur.familyChars.length < 2);
+    rail.parentElement.classList.toggle('lw-hidden', !cur.hasBlender3D && !listed && cur.familyChars.length < 2);
     rail.replaceChildren();
     for (const ch of cur.familyChars) {
-      const fMon = carved && FLAGSHIP_KANJI[ch];
+      const fMon = cur.hasBlender3D && FLAGSHIP_KANJI[ch];
       const fRad = fMon ? radicalMeta(fMon.radical) : r;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -865,11 +871,15 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function bringSentences() {
     const here = cur;
     const word = here.beginnerWord?.word || here.term;
-    void Promise.resolve(host.bringExamples?.(word)).then((came) => {
-      if (!came || !alive || cur !== here || (view === 'master' && step > 1)) return;
+    void Promise.resolve(host.bringExamples?.(word, here.beginnerWord ? here.primaryKanji : '')).then((came) => {
+      // step 2 opened before its sentence came shows the word alone: it takes the sentence when it arrives. A step the
+      // learner is answering is never changed under them.
+      const waiting = view === 'master' && step === 2 && [here.beginnerWord?.word, here.term].includes(here.wordSpec.warmPassage);
+      if (!came || !alive || rootEntry() !== here || (view === 'master' && step > 1 && !waiting)) return;
       const again = resolveLivingEntry(here.kind === 'kanji' ? here.primaryKanji : here.term, host);
       if (!again || again.term !== here.term) return;
       cur = again;
+      if (waiting) enterStep(2);
     }).catch(() => {});
   }
 
@@ -908,6 +918,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
+    cur = step === 1 ? rootEntry() : practisedInWord(cur, host);
     if (s1PreviewTimer) { clearTimeout(s1PreviewTimer); s1PreviewTimer = null; }
     if (s1AutoNextTimer) { clearTimeout(s1AutoNextTimer); s1AutoNextTimer = null; }
 
@@ -1038,8 +1049,12 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${traced}</span>`;
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(shown.word, w.warmRuby, w.warmPassage, targetHtml);
-      el('s2-ask').innerHTML = wrapJaHtml(shown.word !== cur.term
-        ? tx(`「${cur.term}」を「${shown.word}」の中で読みましょう。`, `Read ${cur.term} in the word ${shown.word}.`)
+      const alone = w.warmPassage === shown.word;
+      dialog.querySelector('.lw-sbtn[data-step="2"]').textContent = alone ? tx('2 · 語', '2 · In a word') : tx('2 · 文', '2 · In a sentence');
+      el('s2-ask').innerHTML = wrapJaHtml(alone && shown.word === cur.term
+        ? tx(`「${shown.word}」の読みと意味です。`, `${shown.word}, its reading and its meaning.`)
+        : cur.fromKanji
+        ? tx(`「${cur.primaryKanji}」を「${shown.word}」の中で読みましょう。`, `Read ${cur.primaryKanji} in the word ${shown.word}.`)
         : tx(`「${shown.word}」を文の中で読みましょう。`, `Read ${shown.word} in a sentence.`));
       pEl.classList.toggle('no-furi', !showFurigana);
       el('btn-furi').textContent = furiganaLabel();
@@ -1189,7 +1204,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   async function renderSettledAndSyncFsrs() {
     el('s4-word').textContent = cur.term;
     el('s4-reading').textContent = cur.reading === cur.term ? '' : cur.reading || '';
-    el('s4-meaning').textContent = tx('', cur.meaning || '');
+    const sound = cur.fromKanji ? host.soundInWord?.(cur.primaryKanji, cur.term, cur.reading) : '';
+    el('s4-meaning').innerHTML = wrapJaHtml([tx('', cur.meaning || ''),
+      sound ? tx(`ここでは「${cur.primaryKanji}」を「${sound}」と読みます。`, `Here ${cur.primaryKanji} is read ${sound}.`) : ''].filter(Boolean).join(' · '));
 
     const badge = el('s4-fsrs-badge');
     const line = el('s4-fsrs-line');
@@ -1503,7 +1520,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   // a page opened from here comes back to here: the same kanji, the same view, the same way back through the family
   function place() {
-    return { text, word, cur, view, step: Math.min(step, 3), history: historyStack.slice(), scroll: $('.lw-body').scrollTop };
+    return { text, word, cur: rootEntry(), view, step: Math.min(step, 3), history: historyStack.slice(), scroll: $('.lw-body').scrollTop };
   }
   if (resume?.cur) {
     cur = resume.cur;

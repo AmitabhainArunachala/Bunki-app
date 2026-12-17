@@ -195,16 +195,22 @@ const KP_RADICAL_PLACES = Object.freeze({
 
 /** One radical, named the same way wherever the app shows it: 土, つちへん, 土偏, "earth", "stands on the left".
  * `row` is its record in the radical table ({ n, c, var, name, posEn }). */
+// the classical table prints the old letter; a learner meets the one written today
+const KP_WRITTEN_TODAY = Object.freeze({ 63: '戸', 174: '青', 199: '麦', 201: '黄', 203: '黒', 210: '斉', 211: '歯', 213: '亀' });
+// 火 has two shapes with two names: ひへん on the left (灯), れっか along the bottom (点)
+const KP_FOOT_FORMS = Object.freeze({ 86: Object.freeze({ form: '灬', name: 'れっか', written: '烈火' }) });
+
 export function describeRadical(row) {
   if (!row || !Number.isInteger(row.n)) return null;
   const [placeJa, placeEn] = KP_RADICAL_PLACES[row.posEn] || ['', ''];
   return Object.freeze({
     number: row.n,
-    glyph: row.c,
-    form: row.var || '',
+    glyph: KP_WRITTEN_TODAY[row.n] || row.c,
+    form: KP_FOOT_FORMS[row.n] ? '' : row.var || '',
+    foot: KP_FOOT_FORMS[row.n] || null,
     name: row.name || '',
     base: row.base && row.base !== row.name ? row.base : '',
-    strokes: KP_LEFT_FORM_STROKES[row.var] || KP_KANGXI_STROKE_LIST[row.n] || 0,
+    strokes: KP_LEFT_FORM_STROKES[KP_FOOT_FORMS[row.n] ? '' : row.var] || KP_KANGXI_STROKE_LIST[row.n] || 0,
     written: KP_RADICAL_WRITTEN_NAMES[row.n] || '',
     english: KP_RADICAL_ENGLISH[row.n - 1] || '',
     placeJa,
