@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { chromium } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { resolveLivingEntry } from '../prototypes/corridor/living-world/lw-data.mjs';
+import { plainReadingPrompt, resolveLivingEntry } from '../prototypes/corridor/living-world/lw-data.mjs';
 import { normalizeReadingAnswer } from '../prototypes/corridor/modules/romaji-kana.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { dueDecision } from './support/living-world-due.mjs';
@@ -27,16 +27,20 @@ function answers(entry) {
 
 describe('Living World example sentences', () => {
   const dictionarySource = corridorDeclarations('modules/dictionary.mjs', ['findExamples']);
-  const hostSource = corridorDeclarations('corridor.js', ['livingWorldHost']);
+  const hostSource = corridorDeclarations('corridor.js', [
+    'inflateExampleToken', 'sentenceRuby', 'practiceExampleRows', 'livingWorldHost',
+  ]);
+  const target = { b: '学校', s: '学校', r: 'がっこう', c: true };
   const readerPassage = {
     id: 'fixture',
     tokens: [{ b: '学校', s: '学校', c: true }, { s: 'へ' }, { s: '行く' }, { s: '。' }],
   };
   const bankRow = {
     en: 'I played at school yesterday.',
+    late: 0, bank: true,
     tokens: [
       { s: 'きのう' },
-      { b: '学校', s: '学校', c: true },
+      target,
       { s: 'で' },
       { b: '遊ぶ', s: '遊んだ' },
       { s: '。' },
@@ -48,28 +52,41 @@ describe('Living World example sentences', () => {
     return vm.runInNewContext(`${dictionarySource}\n({ findExamples });`, {
       D,
       learnerSourceLabel: () => 'synthetic',
+      articleEnglish: () => '',
       bankExamplesFor: () => [bankRow],
     });
   }
 
-  function hostWith(findExamples) {
-    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, { D, findExamples, tx: (_ja, en) => en });
+  function hostWith(rows) {
+    return vm.runInNewContext(`${hostSource}\nlivingWorldHost();`, {
+      D: { ...D, exampleBank: new Map([['学校', rows]]) },
+      tx: (_ja, en) => en,
+    });
   }
 
   const dictionary = dictionaryWith();
+  const go = {
+    ...readerPassage, bank: true, late: 0, en: 'I go to school.',
+    tokens: [target, ...readerPassage.tokens.slice(1)],
+  };
 
-  it('preserves reader and bank sentences in warm and cold practice', () => {
-    const actualHost = hostWith(dictionary.findExamples);
-    expect(actualHost.findExamples('学校')).toEqual([
-      { ja: '学校へ行く。', en: '' },
-      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.' },
+  it('uses two exact translated sentences for warm and cold practice, ignoring an unverified reader hit', () => {
+    const first = hostWith([readerPassage, bankRow, go]);
+    expect(first.findExamples('学校')).toEqual([
+      // A complete 9–26 character sentence ranks ahead of a shorter one.
+      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.', ruby: 'きのう{TARGET}で遊んだ。' },
+      { ja: '学校へ行く。', en: 'I go to school.', ruby: '{TARGET}へ行く。' },
     ]);
-    const { wordSpec } = resolveLivingEntry('学校', actualHost);
+    const { wordSpec } = resolveLivingEntry('学校', first);
     expect(wordSpec).toMatchObject({
-      warmPassage: '学校へ行く。',
-      coldPassage: 'きのう学校で遊んだ。',
-      coldEnglish: 'I played at school yesterday.',
+      warmPassage: 'きのう学校で遊んだ。',
+      warmEnglish: 'I played at school yesterday.',
+      coldPassage: '学校へ行く。',
+      coldEnglish: 'I go to school.',
     });
+    expect(hostWith([readerPassage, bankRow]).findExamples('学校')).toEqual([
+      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.', ruby: 'きのう{TARGET}で遊んだ。' },
+    ]);
   });
 
   it('returns both tokenized rows from the dictionary', () => {
@@ -79,40 +96,57 @@ describe('Living World example sentences', () => {
       'きのう学校で遊んだ。',
     ]);
     expect(rows[0].passage).toBe('fixture');
+    expect(rows[0].en).toBe('');
+    expect(rows[1].en).toBe(bankRow.en);
   });
 
-  it('keeps legacy object and tuple examples', () => {
+  it('retains the sentences from object and tuple input with evidence, never treating raw text alone as proof', () => {
     const objectRow = { ja: '学校へ行く。', english: 'I go to school.' };
     const tupleRow = [
       [
-        ['学校', '学校'],
-        ['で', 'で'],
-        ['遊んだ', '遊ぶ'],
-        ['。', '。'],
+        ['学校', '学校', 'がっこう', 1, '名詞', [['学校', 'がっこう']]],
+        ['で', 'で', 'で', 0, '助詞', [['で']]],
+        ['遊んだ', '遊ぶ', 'あそんだ', 1, '動詞', [['遊', 'あそ'], ['んだ']]],
+        ['。', '。', '', 0, '補助記号', [['。']]],
       ],
       'I played at school.',
     ];
-    const legacyHost = hostWith(() => [objectRow, tupleRow]);
-    expect(legacyHost.findExamples('学校')).toEqual([
-      { ja: '学校へ行く。', en: 'I go to school.' },
-      { ja: '学校で遊んだ。', en: 'I played at school.' },
+    expect(hostWith([objectRow, tupleRow]).findExamples('学校')).toEqual([]);
+    const inflate = vm.runInNewContext(`${hostSource}\ninflateExampleToken`);
+    const attested = hostWith([
+      { ...objectRow, ...go, en: objectRow.english },
+      { bank: true, late: 0, tokens: tupleRow[0].map(inflate), en: tupleRow[1] },
+    ]);
+    expect(attested.findExamples('学校')).toEqual([
+      { ja: '学校へ行く。', en: 'I go to school.', ruby: '{TARGET}へ行く。' },
+      { ja: '学校で遊んだ。', en: 'I played at school.', ruby: '{TARGET}で<ruby>遊<rt>あそ</rt></ruby>んだ。' },
     ]);
   });
 
   it('filters overlong sentences before sorting and limiting', () => {
     const short = '学校へ行く。';
-    const ja46 = 'あ'.repeat(45) + '。';
-    const ja47 = 'い'.repeat(46) + '。';
-    const legacyHost = hostWith(() => [
-      { ja: ja46, en: 'forty-six' },
-      { ja: ja47, en: 'forty-seven' },
-      { ja: short, en: 'short' },
+    const ja46 = '学校' + 'あ'.repeat(43) + '。';
+    const ja47 = '学校' + 'い'.repeat(44) + '。';
+    const row = (ja, en) => ({ ...go, tokens: [target, { s: ja.slice(2) }], en });
+    const usable = hostWith([row(ja46, 'forty-six'), row(ja47, 'forty-seven'), row(short, 'short')]);
+    const first = { ja: short, en: 'short', ruby: '{TARGET}へ行く。' };
+    expect(usable.findExamples('学校', 3)).toEqual([
+      first, { ja: ja46, en: 'forty-six', ruby: '{TARGET}' + ja46.slice(2) },
     ]);
-    expect(legacyHost.findExamples('学校', 3)).toEqual([
-      { ja: short, en: 'short' },
-      { ja: ja46, en: 'forty-six' },
+    expect(usable.findExamples('学校', 1)).toEqual([first]);
+  });
+
+  it('refuses wrong words, wrong readings, missing translations, news and screened material before any cap', () => {
+    const rejected = [
+      { ...go, bank: false }, { ...go, en: '' }, { ...go, late: 1 }, { ...go, late: 2 },
+      { ...go, late: 4 }, { ...go, grim: true },
+      ...[{r: 'がくこう'}, {s: 'がっこう'}, {b: '学校外'}, {c: false}].map(change =>
+        ({...go, tokens: [{...target, ...change}, ...go.tokens.slice(1)]})),
+    ];
+    for (const row of rejected) expect(hostWith([row]).findExamples('学校')).toEqual([]);
+    expect(hostWith([...rejected, bankRow]).findExamples('学校', 1)).toEqual([
+      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.', ruby: 'きのう{TARGET}で遊んだ。' },
     ]);
-    expect(legacyHost.findExamples('学校', 1)).toEqual([{ ja: short, en: 'short' }]);
   });
 });
 
@@ -199,9 +233,11 @@ describe('Living World recall example guard', () => {
     expect(entry.wordSpec.coldEnglish).toBe(next.en);
   });
 
-  it('keeps the generic prompt without examples', () => {
+  it('keeps a bare word as the prompt without examples or sentence credit', () => {
     const entry = resolveLivingEntry('拙速', hostFor('拙速', 'せっそく', []));
-    expect(entry.wordSpec.coldPassage).toBe('「拙速」のよみかたをこたえてみよう。');
+    expect(entry.wordSpec.warmPassage).toBe('拙速');
+    expect(entry.wordSpec.coldPassage).toBe('拙速');
+    expect(plainReadingPrompt(entry, {})).toEqual({ text: '拙速', proof: null });
     expect(entry.wordSpec.coldEnglish).toBe('Read 拙速 directly from plain ink.');
   });
 });
