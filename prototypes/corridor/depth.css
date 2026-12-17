@@ -1348,6 +1348,16 @@ html[data-live-depth='1']:not(#\#):not(#\#):is(:not([data-theme]), [data-theme='
   box-shadow: var(--dp-shadow-slip);
   color: var(--ink);
 }
+/* so does the line from another story: the sky behind it runs from deep to pale, and no single ink reads on all of it */
+html[data-live-depth='1']:not(#\#):not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] .page-light-fresh {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--dp-sheet);
+  box-shadow: var(--dp-shadow-slip);
+  color: var(--ink);
+}
 /* Search results inside the shelf stand on a washi sheet so dark ink never sits directly over the sky bokashi */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] #shelf-content :is(#search-results, .search-syn) {
   background: var(--dp-sheet);
