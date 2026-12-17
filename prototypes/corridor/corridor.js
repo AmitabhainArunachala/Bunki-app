@@ -44030,7 +44030,15 @@ function render() {
   if (!roomTransitionUpdating) continueRoomArrival(main);
 
   if (!S.ready) {
-    main.append(el('div', 'loading', tx('回廊 をひらいています…', 'opening the corridor…')));
+    const loading = el('div', 'loading', tx('回廊 をひらいています…', 'opening the corridor…'));
+    if (S.view === 'drift' && !S.stack.length && document.documentElement.dataset.bunkiEntry === 'stars') {
+      loading.classList.add('entry-light');
+      loading.setAttribute('role', 'status');
+      const name = el('span', 'entry-name', '回廊');
+      name.lang = 'ja';
+      loading.replaceChildren(name, tx('ひらいています…', 'Opening…'));
+    }
+    main.append(loading);
     renderVariants(root);
     safelySyncStoreAlert();
     stampRegister();

@@ -275,6 +275,26 @@ body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #b
   max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px));
 }
 
+/* Wait for the home rail to have a corner. Its seal remains operable throughout. */
+html[data-bunki-entry='stars'] body[data-view='drift']:not([data-ready='1']) #bunki-prototype-root .pl-intro {
+  display: none;
+}
+html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-root .pl-rail[data-pl-at='sky'] .pl-intro {
+  top: calc(100% + 2px);
+  color: var(--pl-ink);
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline-start: 8px;
+  background: linear-gradient(to right, var(--pl-paper), color-mix(in srgb, var(--pl-paper) 88%, transparent));
+  border-inline-start: 2px solid color-mix(in srgb, var(--pl-ink) 56%, var(--pl-paper));
+}
+html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-root .pl-rail[data-pl-at='sky'] .pl-intro-ok {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  border: none;
+}
+
 /* ------------------------------------------------------------------------------- the sheet (the report sheet's rules) */
 #bunki-prototype-root .pl-sheet {
   width: min(600px, 100%);

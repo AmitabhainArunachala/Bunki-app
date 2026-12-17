@@ -138,7 +138,26 @@ function joinSkyContext(sky, files) {
 }
 
 const status = (window.__bunkiSkyApp = { state: 'waiting', reason: '' });
-const settle = (state, reason = '') => Object.assign(status, { state, reason });
+function markStarEntry() {
+  if (location.search || location.hash || engineChoice() !== 'star7') return;
+  const root = document.documentElement;
+  root.dataset.bunkiEntry = 'stars';
+  let timer;
+  function release() {
+    delete root.dataset.bunkiEntry;
+    clearTimeout(timer);
+    for (const kind of ['pointerdown', 'keydown', 'wheel']) window.removeEventListener(kind, release, true);
+    releaseEntry = null;
+  }
+  releaseEntry = release;
+  for (const kind of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(kind, release, { capture: true, passive: true });
+  timer = setTimeout(release, 1500);
+}
+let releaseEntry = null;
+const settle = (state, reason = '') => {
+  if (state !== 'loading') releaseEntry?.();
+  return Object.assign(status, { state, reason });
+};
 const here = (path) => new URL(path, import.meta.url).href;
 
 /** '' when the sky is wanted on this visit, else why not. */
@@ -781,7 +800,8 @@ function start() {
     ...(starsUrl ? { starsUrl } : {}),
     ...(kanaUrl ? { kanaUrl } : {}),
     ...(wallUrl ? { wallUrl } : {}),
-    contextUrl: contextUrl || undefined,
+    contextUrl: !joined?.context || standing !== 'star7' ? contextUrl || undefined : undefined,
+    ...(standing === 'star7' && joined?.context ? { contextReady: joined.context } : {}),
     front: ownWords(),
     paused: covered,
     onFail: street ? toStars : giveBack,
@@ -807,6 +827,15 @@ function start() {
         // (a wide box is an open search field, not a button; the way to the street is a button with words on it)
         if (q.width > 0 && q.width < (sel === '#bunki-sky-switch' ? 240 : 120) && q.bottom > box.top && q.top < box.bottom)
           out.push([q.left - box.left, q.top - box.top, q.width, q.height]);
+      }
+      if (standing === 'star7') {
+        const intro = document.querySelector('#bunki-prototype-root .pl-intro:not([hidden])');
+        if (intro?.getClientRects().length) {
+          const q = intro.getBoundingClientRect();
+          const left = Math.max(box.left, q.left), right = Math.min(box.right, q.right);
+          if (right > left && q.bottom > box.top && q.top < box.bottom)
+            out.push([left - box.left, q.top - box.top, right - left, q.height]);
+        }
       }
       return out;
     },
@@ -930,28 +959,33 @@ function inTime(work, what, ms = FILES_WAIT_MS) {
 
 /** The data both first screens read, fetched and joined once. */
 let joined = null;
-function joinedData() {
-  joined ||= (async () => {
+function joinedData(coreOnly = false) {
+  const run = joined ||= {};
+  run.core ||= (async () => {
     const skyFile = json('../data/share_alike/sky.json');
     const blob = (value) =>
       URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
-    const context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000).then(
-      ([sky, ...files]) => {
-        const url = blob(joinSkyContext(sky, files));
+    // Optional reading context may still arrive after the first real star.
+    // Kyoto and earlier engines retain their full initial join.
+    run.context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000)
+      .then(([sky, ...files]) => {
+        if (joined !== run || gaveBack) return null;
+        contextUrl = blob(joinSkyContext(sky, files));
         status.context = 'joined';
-        return url;
-      },
-      (err) => {
+        return contextUrl;
+      }).catch((err) => {
+        if (joined !== run || gaveBack) return null;
         status.context = `left out: ${(err && err.message) || err}`;
         console.warn('SKY stands without its context', err);
         return null;
-      },
-    );
-    const [sky, sem, ctx] = await Promise.all([skyFile, json('../data/proprietary_safe/sky-sem.json'), context]);
-    dataUrl = blob(joinSkyData(sky, sem));
-    contextUrl = ctx;
-  })().catch((err) => { joined = null; throw err; });
-  return joined;
+      });
+    const [sky, sem] = await Promise.all([skyFile, json('../data/proprietary_safe/sky-sem.json')]);
+    if (joined === run && !gaveBack) dataUrl = blob(joinSkyData(sky, sem));
+  })().catch((err) => {
+    if (joined === run) { joined = null; contextUrl = null; }
+    throw err;
+  });
+  return coreOnly ? run.core : run.core.then(() => run.context);
 }
 
 /** What the page under the first screen needs once, whichever of the two stands first. */
@@ -1056,7 +1090,7 @@ async function mountStreet() {
 function toStars(err) {
   if (standing !== 'kyoto' && standing !== '') return undefined;
   streetRun += 1;
-  if (!dataUrl) joined = null;   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
+  if (!dataUrl) { joined = null; contextUrl = null; }   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
   status.kyoto = String((err && err.message) || err);
   console.warn(`The Kyoto street stood down: ${status.kyoto}`);
   leaveStanding();
@@ -1126,7 +1160,7 @@ async function mountStars(engineKind) {
       : load(`${enginePrefix}sky.js`)
         .then(() => load(`${enginePrefix}sky-world.js`))
         .then(() => load(`${enginePrefix}sky-web.js`));
-    await inTime(Promise.all([joinedData(), engine]), 'the star sky’s files');
+    await inTime(Promise.all([joinedData(engineKind === 'star7'), engine]), 'the star sky’s files');
     starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
     kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
     wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
@@ -1142,6 +1176,7 @@ async function mountStars(engineKind) {
 const off = offReason();
 if (off) settle('off', off);
 else {
+  markStarEntry();
   let tries = 0;
   const wait = setInterval(() => {
     tries += 1;

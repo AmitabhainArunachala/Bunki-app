@@ -672,7 +672,7 @@
     }
     function step(now) {
       S.tick = (S.tick || 0) + 1; if (opt.paused && S.tick % 8 === 1) S.paused = !!opt.paused();
-      if (S.tick % 32 === 1) { const ft = opt.foot ? Math.max(0, Math.round(opt.foot() || 0)) : 0; if (ft !== S.foot) { S.foot = ft; wrap.style.setProperty('--sky-foot', ft + 'px'); }   // how much of the bottom the app's own bar covers
+      if (S.tick % 32 === 1 || S.maskDirty) { S.maskDirty = false; const ft = opt.foot ? Math.max(0, Math.round(opt.foot() || 0)) : 0; if (ft !== S.foot) { S.foot = ft; wrap.style.setProperty('--sky-foot', ft + 'px'); }   // how much of the bottom the app's own bar covers
         paperNow();
         S.clear = opt.clear ? opt.clear() || [] : [];   // the boxes of the app's own buttons that lie over the sky: writing fades out round them
         S.maskBoxes = S.clear.slice(0, 5).map((q) => [q[0] + q[2] / 2, q[1] + q[3] / 2, q[2] / 2, q[3] / 2, 30, 1]);

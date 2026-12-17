@@ -213,6 +213,7 @@
     background: var(--sky-deep); background: color-mix(in srgb, var(--sky-deep) 91%, transparent);
     box-shadow: 0 0 8px color-mix(in srgb, var(--sky-deep) 65%, transparent);
   }
+  .sky.hand-seals .hint.named:not(.top) { font-size: max(18px, 1rem); transition: none; }
   .sky.hand-seals .hint:not(.top) > span { display: block; padding: 4px 9px; }
   .sky.hand-seals .hint:not(.top).on { opacity: 1; }
   .sky.hand-seals .hint:not(.on) { visibility: hidden; }
@@ -409,7 +410,7 @@
       if (web.cur || page) text = '';
       else if (W.lens === 'star' && W.star && W.star.ok) { const st = W.star; if (st.kk > 0.9 && W.fonts && st.fzS < 0.25) {   // the stars: one short line that says what a touch does, until he has touched a star in this visit; with a star touched, what its lines are; with a line touched, what that word is made of
           if (st.wv) { text = wordFootOf(st.wv); cls = 'line'; }   /* (star6) a word is open: the word itself is told in the middle of the view; the foot says what a touch does from here (round 2: it names the kanji and says where their names stand, because the large word itself is no door) */
-          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = hand && W.hintStar ? W.hintStar(opt.lang, coarse) : coarse ? L.hintStarTouch : W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar; cls = 'line'; } } }
+          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = hand && W.hintStar ? W.hintStar(opt.lang, coarse) : coarse ? L.hintStarTouch : W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar; cls = hand && W.namedHint ? 'line star named' : 'line'; } } }
       else if (above) { if (over > 0.84) { text = (coarse || !wide ? L.hintOverTouch : L.hintOver) + (W.lens === 'mean' ? ' ' + L.overNames : '') + (wide ? ' ' + L.overLegend : ''); cls = 'top'; } }
       else if (over < 0.12 && W.fieldAlpha && W.fieldAlpha() > 0.9 && S.view.fwd[1] > -0.2 && S.view.fwd[1] < 0.05 && Math.abs(S.view.eye[1]) < 130) {   // only while the paper margin is what lies at the foot of the view
         /* from the first moment: what the order is and which words are his; until the first touch, also how to move */
