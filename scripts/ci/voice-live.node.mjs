@@ -44,7 +44,9 @@ function rig({ live = true } = {}) {
     __BUNKI_PASSAGE_QA__: Object.freeze({ client: Object.freeze(client), study: Object.freeze({ manualPassage: true, web: true }) }) };
   page.window = page.self = page.top = page.parent = page;
   globalThis.window = page;
-  const seam = createVoiceSeam({ client, player, store, sleep: async () => {}, gapSleep: async () => {}, online: () => true });
+  const seam = createVoiceSeam({ client, player, store, sleep: async () => {}, gapSleep: async () => {}, online: () => true,
+    // a spent day waits for midnight; that must not keep this file running
+    after: (ms, run) => { const timer = setTimeout(run, ms).unref(); return () => clearTimeout(timer); } });
   const manualReader = { current: () => true, watch: (index, admit) => { const w = { index, admit }; watchers.push(w); return () => { w.admit = () => {}; }; } };
   const read = (from = 0) => seam.read({ sentences: texts.map((text) => ({ text })), voiceKey: 'article:live', from, press: true, prefetch: 0, manualReader,
     onSentence: (i) => lit.push(i), onState: (state, code) => states.push(code ? `${state}:${code}` : state) });
@@ -166,6 +168,15 @@ test('going to another sentence while one waits to be said again drops the one t
   const f = await replay(); f.reading.jump(1); f.reading.resume({ press: true }); await flush();
   f.calls[1].start(); await flush(); f.calls[0].finish(); await flush();
   assert.deepEqual(f.plays.map((p) => p.clip.key.split('|')[1]), texts.slice(0, 2)); assert.equal(f.reading.index, 1);
+});
+for (const late of ['voice-timeout', 'network-failed']) test(`a sentence left behind that fails late (${late}) never names the next one's fault`, async () => {
+  const f = await replay(); f.reading.jump(1); f.reading.resume({ press: true }); await flush();
+  f.calls[0].fail(late); await flush(); f.calls[1].fail('day-budget'); await flush();
+  assert.equal(f.states.at(-1), 'error:day-budget');
+  const g = await replay(); g.reading.jump(1); g.reading.resume({ press: true }); await flush();
+  g.calls[1].start(); await flush(); g.calls[0].fail(late); await flush();
+  g.plays.at(-1).fail(new Error('audio-error')); await flush();
+  assert.equal(g.states.at(-1), 'error:decode');
 });
 test('a pause while a sentence waits to be said again holds it until he plays on', async () => {
   const f = await replay(); f.reading.pause(); f.calls[0].finish(); await flush();
