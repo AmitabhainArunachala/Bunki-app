@@ -174,8 +174,7 @@ export function createSpeechQueue({
       error => {
         if (activePlay !== token || owner !== session) return;
         activePlay = null;
-        // A recording whose connection broke while it played says so; any other failure to play is the clip's.
-        fail(error, error?.interrupted ? undefined : 'decode');
+        fail(error, 'decode');
       },
     );
   }

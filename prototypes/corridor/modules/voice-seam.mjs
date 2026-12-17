@@ -466,7 +466,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // queue's 'decode', whose line says the clip could not play (voice-layer.mjs), not that the server could not say it.
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
       // nobody waits for a live recording's request any more when it breaks off: the loss is told here, as the sound stops
-      if (error?.interrupted) { note('network-failed'); tell(); }
+      // (the queue names every failed play 'decode': `lost` keeps the true name for the read's end)
+      if (error?.interrupted) { owner.lost = true; note('network-failed'); tell(); }
       else if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
       throw error;
     } finally { unwatch?.(); }
@@ -602,7 +603,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
         if (owner.over) return;
         // come to a held sentence: the read ends there at once, as before
         if (state === 'loading' && due()) return;
-        told(state, code);
+        told(state, state === 'error' && owner.lost ? 'network-failed' : code);
       },
     });
     owner.queue = queue;

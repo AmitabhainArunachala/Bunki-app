@@ -22,7 +22,7 @@ import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaO
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
 import { createDeviceTokenStore, createVoiceClient, voicePairingInput } from './voice-client.mjs';
-import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
+import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_PAIRING, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voicePairingLine, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
 import { SPEEDS, createVoiceSeam, resolveManualPassage, sentencesOf, voiceKeyOf } from './voice-seam.mjs';
 
@@ -533,17 +533,23 @@ export function installVoiceLayer(host) {
   let heldSilence = null;
   // WebKit can refuse blob: media offline. Saved Speak lines use the same element and
   // cancellation path, with a data: URL only for clips already bound by the seam.
+  // A recording that is still arriving plays on the same element too, from a media source fed piece by piece.
   let finishSaved = null;
+  const LiveSource = liveSource(doc.defaultView);
   const playback = {
     ...speechPlayer,
+    live: LiveSource !== null,
     play(clip, rate) {
-      if (!clip.saved) return speechPlayer.play(clip, rate);
+      finishSaved?.('stopped');
+      if (!clip.saved && !clip.stream) return speechPlayer.play(clip, rate);
       return new Promise((resolve, reject) => {
+        let live = null;
         const finish = (outcome, error) => {
           if (finishSaved !== finish) return;
           finishSaved = null;
           audio.removeEventListener('ended', ended);
           audio.removeEventListener('error', failed);
+          if (live) { live.close(); try { doc.defaultView.URL.revokeObjectURL(live.url); } catch { /* already gone */ } }
           if (error) reject(error); else resolve(outcome);
         };
         const ended = () => finish('ended');
@@ -552,10 +558,18 @@ export function installVoiceLayer(host) {
         audio.addEventListener('ended', ended);
         audio.addEventListener('error', failed);
         try {
-          const { bytes, contentType } = clip;
-          let binary = '';
-          for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
-          audio.src = `data:${contentType.split(';')[0]};base64,${btoa(binary)}`;
+          if (clip.stream) {
+            live = openLive(doc.defaultView, LiveSource, clip.stream, (error) => finish('error', error));
+            // iPhone Safari opens its managed source only where the sound cannot move to another device
+            if (!doc.defaultView.MediaSource) audio.disableRemotePlayback = true;
+            audio.preservesPitch = true;
+            audio.src = live.url;
+          } else {
+            const { bytes, contentType } = clip;
+            let binary = '';
+            for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+            audio.src = `data:${contentType.split(';')[0]};base64,${btoa(binary)}`;
+          }
           audio.defaultPlaybackRate = audio.playbackRate = rate;
           audio.play()?.catch((error) => finish('error', error));
         } catch (error) { finish('error', error); }
