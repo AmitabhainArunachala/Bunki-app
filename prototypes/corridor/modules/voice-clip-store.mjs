@@ -240,10 +240,13 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       const row = rows.get(key);
       if (!row) return null;
       const bytes = await storage.readBytes(key);
+      // A newer write or verified restore can win while this ordinary read is outstanding.
+      const restored = memGet(key);
+      if (restored) { touch(key); return restored; }
       if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
       // A drop (or another write) may have happened while the bytes were being read: never revive those bytes.
       const latest = rows.get(key);
-      if (!latest || latest.size !== row.size || latest.contentType !== row.contentType) return null;
+      if (latest !== row || latest.size !== row.size || latest.contentType !== row.contentType) return null;
       touch(key);
       const clip = { bytes, contentType: row.contentType, voiceId: row.voice ?? null };
       memPut(key, clip);
@@ -275,12 +278,17 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
     // after our index opened. Stage its validated bytes in the existing bounded
     // playback cache. No new index row, durable write, touch or provider work.
     async verifyForPlayback(key, current) {
-      const probe = probes.get(key) || { readers: 0 };
+      const probe = probes.get(key) || { readers: 0, issued: 0, completed: 0 };
       probes.set(key, probe);
+      const ticket = ++probe.issued;
       probe.readers += 1;
       try {
         const clip = await this.readDurable(key);
-        if (!clip || probes.get(key) !== probe || !current()) return null;
+        if (probes.get(key) !== probe || !current() || ticket < probe.completed) return null;
+        // A later completed device check, even a miss, retires an older outstanding snapshot.
+        // An abandoned or timed-out check does not retire an independently live caller.
+        probe.completed = ticket;
+        if (!clip) return null;
         memPut(key, { bytes: clip.bytes.slice(), contentType: clip.contentType, voiceId: clip.voiceId });
         return clip;
       } finally {
