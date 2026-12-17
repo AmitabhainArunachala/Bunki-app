@@ -1457,15 +1457,28 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
 function renderCanonicalWordSheet(sheet, node, deps = {}) {
   const doc = wsDoc(sheet, deps);
   const surface = node?.id || '';
-  const rec = deps.lookup?.(surface, node?.seq, node?.reading) || node?.record || null;
-  const reading = node?.reading || rec?.r || '';
-  const meanings = Array.isArray(rec?.m) ? rec.m : rec?.m ? [rec.m] : [];
+  const retained = !!node && Object.hasOwn(node, 'keptAnswer');
+  const snapshot = node?.keptAnswer;
+  const historical = retained || !!node?.record?.saved;
+  // A retained answer belongs to its own edition. Neither a current lookup
+  // nor a same-spelling card can fill missing pieces of that answer.
+  const rec = retained
+    ? { head: snapshot?.head, r: snapshot?.reading, saved: true,
+        m: snapshot?.status === 'available' && Array.isArray(snapshot.meanings) &&
+          snapshot.meanings.every(line => typeof line === 'string' && line.trim()) ? snapshot.meanings : [] }
+    : historical ? node.record : deps.lookup?.(surface, node?.seq, node?.reading) || node?.record || null;
+  const printed = typeof rec?.head === 'string' && rec.head.trim() ? rec.head : surface;
+  const kept = historical || !!rec?.saved;
+  const reading = kept ? (typeof rec?.r === 'string' && rec.r.trim() ? rec.r : printed === surface ? node?.reading || '' : '')
+    : node?.reading || rec?.r || '';
+  const list = Array.isArray(rec?.m) ? rec.m : rec?.m ? [rec.m] : [];
+  const meanings = list.every(line => typeof line === 'string' && line.trim()) ? list : [];
 
   const wrap = wsEl(doc, 'div', 'ws-canonical-sheet');
   wrap.dataset.canonicalWordSheet = surface;
 
   // Layer 1: Headword, Reading, Meaning, Kanji breakdown (>= 18px)
-  const head = wsEl(doc, 'h2', 'headword', rec?.head || surface);
+  const head = wsEl(doc, 'h2', 'headword', printed);
   head.lang = 'ja';
   wrap.append(head);
   if (reading) {
@@ -1474,21 +1487,42 @@ function renderCanonicalWordSheet(sheet, node, deps = {}) {
     wrap.append(readEl);
   }
 
-  const kanjiChars = Array.from(rec?.head || surface).filter((c) => /\p{Script=Han}/u.test(c));
-  const uniqueKanji = [...new Set(kanjiChars)];
-  if (uniqueKanji.length) {
+  const live = !kept && !!rec?.r && !node?.sensePending && !node?.dictionaryError && !!meanings.length &&
+    !(node?.readerChoice && !node.seq) && (!node?.matchedHead || node.matchedHead === printed);
+  const context = live ? deps.wordKanjiContext?.(printed, reading, {
+    seq: node?.seq, sense: node?.sense, recordSeq: rec?.seq, requested: rec?.r, gloss: meanings[0],
+  }) : undefined;
+  // Only an actual isolated live glyph can retain the old isolated label.
+  const isolated = live && !!reading && !!rec?.r && (context === null ||
+    (typeof deps.wordKanjiContext !== 'function' && reading === rec.r &&
+      (node?.seq == null || String(node.seq) === String(rec.seq))));
+  const occurrences = context?.rows || (printed.match(/\p{Unified_Ideograph}\p{Variation_Selector}*/gu) || []).map(char => ({ char }));
+  if (occurrences.length) {
     const kRow = wsEl(doc, 'div', 'ws-kanji-breakdown');
     kRow.dataset.wordKanjiBreakdown = 'true';
-    for (const ch of uniqueKanji) {
-      const tile = wsEl(doc, 'button', 'ws-kanji-tile');
-      tile.type = 'button';
-      tile.dataset.kanjiTile = ch;
+    for (const { char: ch, sound, keyword } of occurrences) {
+      const active = typeof deps.go === 'function' && !/\p{Variation_Selector}/u.test(ch) &&
+        (typeof deps.canOpenKanji === 'function' ? deps.canOpenKanji(ch) === true
+          : !!(deps.D?.kanji?.[ch] || deps.D?.wallChars?.has?.(ch) || deps.D?.wall?.info?.[ch]));
+      const tile = wsEl(doc, active ? 'button' : 'span', 'ws-kanji-tile');
+      if (active) { tile.type = 'button'; tile.dataset.kanjiTile = ch; }
       const g = wsEl(doc, 'span', 'ws-tile-kanji', ch);
       g.lang = 'ja';
       tile.append(g);
-      const km = deps.D?.kanji?.[ch]?.m || deps.D?.wall?.info?.[ch]?.[2] || '';
-      if (km) tile.append(wsEl(doc, 'span', 'ws-tile-sub', km.split(/[;,]/u)[0].trim()));
-      tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: ch, from: node?.from || null }, { invoker: tile }));
+      if (sound) {
+        const yomi = wsEl(doc, 'span', 'ws-tile-sub word-kanji-sound', sound.label);
+        yomi.lang = 'ja'; tile.append(yomi);
+      }
+      if (keyword && wsTx(deps, '', 'en')) {
+        const key = wsEl(doc, 'span', 'ws-tile-sub word-kanji-key');
+        key.lang = 'en';
+        key.append(wsEl(doc, 'span', 'word-kanji-label', 'Dictionary keyword '), wsEl(doc, 'strong', '', keyword.text));
+        tile.append(key);
+      } else if (isolated && printed === ch && wsTx(deps, '', 'en')) {
+        const km = deps.D?.kanji?.[ch]?.m || deps.D?.wall?.info?.[ch]?.[2] || '';
+        if (km) tile.append(wsEl(doc, 'span', 'ws-tile-sub', km.split(/[;,]/u)[0].trim()));
+      }
+      if (active) tile.addEventListener('click', () => deps.go({ t: 'kanji', id: ch, from: node?.from || null }, { invoker: tile }));
       kRow.append(tile);
     }
     wrap.append(kRow);
@@ -1506,7 +1540,10 @@ function renderCanonicalWordSheet(sheet, node, deps = {}) {
     wrap.append(box);
   }
 
+  if (kept && !meanings.length) wrap.append(wsEl(doc, 'p', 'gloss absent',
+    wsTx(deps, '残した語釈を確認できません。言葉は残っています。', 'The saved answer is unavailable. Your word is still kept.')));
   sheet.append(wrap);
+  if (kept) return { wrap, nearSec: null, officialFold: null, encountersSec: null, stickyFooter: null };
 
   const layers = appendCanonicalWordSheetLayers(
     sheet,

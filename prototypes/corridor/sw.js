@@ -87,6 +87,8 @@ const SHELL = [
   'modules/further-english.mjs',
   'modules/kanji-context.mjs',
   'modules/example-library.mjs',
+  'modules/word-examples.mjs',
+  'modules/public-examples.mjs',
   'modules/shelf-evidence.mjs',
   'modules/example-evidence.mjs',
   'modules/voice.mjs',

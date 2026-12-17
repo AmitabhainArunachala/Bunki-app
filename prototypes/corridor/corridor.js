@@ -1,9 +1,11 @@
 import { calendarPlan, calendarExcerpt } from './modules/calendar-context.mjs';
 import { calendarSlots, calendarView, calendarPress } from './modules/calendar-display.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
+import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
+import { createPublicExamples } from './modules/public-examples.mjs';
 import { bindArticleBody } from './modules/article-source.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
@@ -13,7 +15,7 @@ import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, bui
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
-import { activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
+import { exampleIdentity, exampleTokenIsWord, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
@@ -3430,15 +3432,100 @@ function noteIgnoredSrsParams(reason) {
 // waits for the same async record transaction to confirm both roots before
 // publishing a judgment. Drift grades words, kanji glyphs, and
 // particle satellites; each keeps its own modality-true target type.
+// Cues belong to this visible spelling, reading and entry. The lookup
+// and the destination may veto a match. Neither selects a missing sense.
+export function wordKanjiContext(word, reading, {
+  seq, sense, kept, unresolved, visible, recordSeq, gloss, requested, destination,
+} = {}) {
+  const request = { word, reading, seq: seq === '' ? undefined : seq, sense, kept, unresolved };
+  const literal = () => resolveKanjiContext({ ...request, unresolved: true });
+  if (kept || unresolved || !word || typeof word !== 'string' || !reading || typeof reading !== 'string') return literal();
+  const matches = r => r == null || r === '' || (typeof r === 'string' && kataToHira(r) === kataToHira(reading));
+  if (!matches(requested) || !matches(destination?.reading)) return literal();
+  const ids = [request.seq, sense?.seq, recordSeq, destination?.seq, destination?.sense?.seq]
+    .filter(id => id != null && id !== '');
+  if (ids.some(id => !(typeof id === 'string' || Number.isSafeInteger(id)) ||
+      !/^[1-9][0-9]*$/u.test(String(id)) || String(id) !== String(ids[0]))) return literal();
+  if (destination && (destination.t !== 'word' || destination.id !== word ||
+      Object.hasOwn(destination, 'keptAnswer') || destination.sensePending || destination.dictionaryError ||
+      (destination.readerChoice && !destination.seq) ||
+      (destination.matchedHead && destination.matchedHead !== word))) return literal();
+  if (destination?.sense && (!sense || destination.sense.k !== sense.k ||
+      String(destination.sense.seq) !== String(sense.seq))) return literal();
+  if (/^\p{Unified_Ideograph}$/u.test(word)) return resolveKanjiContext(request);
+  if (word.length > 40 || !/\p{Unified_Ideograph}/u.test(word) || !D.dictionaryDetails?.size ||
+      (visible && !visible.length)) return literal();
+  const selected = request.seq ?? sense?.seq;
+  let details;
+  if (selected != null) {
+    details = [D.dictionaryDetails.get(String(selected))];
+  } else {
+    if (!D.dictionaryIndex || !D.dictionaryCompleteForms?.has(word)) return literal();
+    // Full detail rows perform their own written-form and reading checks.
+    // Even a missing homograph must not silently turn a choice into a fact.
+    const owners = D.dictionaryByForm?.get(word) || [];
+    if (!owners.length || owners.length > 64) return literal();
+    details = owners.map(row => Array.isArray(row) && D.dictionaryDetails.get(String(row[0])));
+    if (details.some((row, i) => !row || String(row[0]) !== String(owners[i][0]))) return literal();
+  }
+  const context = resolveKanjiContext(request, {
+    details, exhaustive: selected == null, kanji: D.kanji,
+    meanings: bi() ? ch => kanjiReferenceView(ch).completeMeanings : undefined,
+  });
+  if (!context?.selected) return context;
+  const { seq: id, k } = context.selected;
+  const row = details.find(d => String(d[0]) === id);
+  if ((visible && !visible.includes(row)) ||
+      (ids.length && String(ids[0]) !== id) ||
+      (gloss != null && !row[3][k][10].some(g => Array.isArray(g) && g[0] === gloss))) return literal();
+  return context;
+}
+
+function appendWordKanjiRows(sheet, node, rows, word, reading) {
+  const box = el('div', 'entry-rows');
+  for (const { char: ch, start, sound, keyword, isolated } of rows) {
+    const glyph = el('span', 'row-glyph', ch);
+    glyph.lang = 'ja'; glyph.dataset.uiContent = 'learning';
+    const main = el('span', 'row-main word-kanji-detail', isolated || '');
+    if (sound) {
+      const line = el('span', 'word-kanji-sound', sound.label);
+      line.lang = 'ja'; line.dataset.uiContent = 'learning';
+      main.append(line);
+    }
+    if (keyword && bi()) {
+      const key = el('span', 'word-kanji-key');
+      key.lang = 'en';
+      key.append(el('span', 'word-kanji-label', 'Dictionary keyword '), el('strong', '', keyword.text));
+      main.append(key);
+    }
+    if (D.kanji[ch] || D.wallChars?.has?.(ch)) {
+      const row = entryRow('entry-row', invoker => go({ t: 'kanji', id: ch, from: node.from }, { invoker, from: glyph }),
+        glyph, main);
+      row.dataset.kanjirow = ch;
+      row.dataset.wordGlyphAnchor = JSON.stringify([word, reading || '', start ?? 0, ch]);
+      box.append(row);
+    } else {
+      // Preserve this occurrence, including any variation selector. A
+      // different glyph's page is never a fallback for a missing door.
+      const row = el('div', 'entry-row word-kanji-literal');
+      row.append(glyph, main);
+      box.append(row);
+    }
+  }
+  if (box.childElementCount) sheet.append(box);
+}
+
 /** A kept star opens the saved answer it names. Broken snapshots stay visible
  * without silently borrowing today's dictionary answer for a different entry. */
 function renderKeptWordNode(sheet, node) {
   const answer = node.keptAnswer;
-  sheet.append(el('h2', 'headword', answer?.head || node.id));
-  const reading = node.reading || answer?.reading;
+  const printed = typeof answer?.head === 'string' && answer.head.trim() ? answer.head : node.id;
+  sheet.append(el('h2', 'headword', printed));
+  const reading = typeof answer?.reading === 'string' && answer.reading.trim() ? answer.reading : printed === node.id ? node.reading : '';
   if (reading) sheet.append(el('p', 'reading', reading));
   sheet.append(el('p', 'eyebrow', tx('残した言葉', 'Kept word')));
-  if (answer?.status === 'available') {
+  if (answer?.status === 'available' && Array.isArray(answer.meanings) && answer.meanings.length &&
+      answer.meanings.every(line => typeof line === 'string' && line.trim())) {
     const senses = el('ol', 'sense-list');
     for (const meaning of answer.meanings) senses.append(el('li', null, meaning));
     sheet.append(senses);
@@ -3447,15 +3534,8 @@ function renderKeptWordNode(sheet, node) {
     line.dataset.keptStatus = answer?.status || 'unavailable';
     sheet.append(line);
   }
-  const rows = el('div', 'entry-rows');
-  for (const ch of [...new Set([...node.id])].filter(ch => D.kanji[ch])) {
-    const row = el('button', 'entry-row');row.type = 'button';row.dataset.kanjirow = ch;
-    const glyph = el('span', 'row-glyph', ch);
-    row.append(glyph, el('span', 'row-main', D.kanji[ch].m), el('span', 'row-go', '›'));
-    row.addEventListener('click', () => go({ t: 'kanji', id: ch, from: node.from }, { invoker: row, from: glyph }));
-    rows.append(row);
-  }
-  if (rows.childElementCount) sheet.append(rows);
+  const context = wordKanjiContext(printed, reading, { kept: true });
+  appendWordKanjiRows(sheet, node, context.rows, printed, reading);
 }
 
 async function installDriftRecord() {
@@ -4589,6 +4669,21 @@ async function boot() {
   D.radicals = kanji.radicals;
   D.words = words.words;
   D.dict = dict.words;
+  if (window.__CORRIDOR_STANDALONE__ !== true) {
+    D.exampleDesk = createPublicExamples({
+      dictionary: lookup,
+      generation: () => [recordEpoch, !!personalHost, tx('ja','en')].join('/'),
+      permitted: () => !personalHost && !recordDeparted && !staleTab,
+      passage: id => D.passages?.find(p => p.id === id),
+      discoverable: p => D.libraryDiscoverable?.(p) !== false,
+      hydrate: ensureArticle, openArchive: ensureArchiveIndex, fetchFile: fetchData,
+      mark: (row, p) => row.tokens.forEach((token, i) =>
+        TOKEN_CONTEXT.set(token, {tokens:p.tokens,index:row.start+i,passage:p.id})),
+      label: p => learnerSourceLabel(p) || p.title,
+      creditLabel: src => tx(src.labelJa, src.labelEn),
+      inflate: inflateExampleToken,
+    });
+  }
   D.dictionaryState = 'core';
   D.dictionaryMode = 'core';
   D.dictionaryShards = new Map();
@@ -12084,7 +12179,21 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
     mini.append(actions);
   }
   // the word's kanji, their parts and its web follow the actions, so Save is always the first thing in reach
-  if (kanji) { const web = miniKanjiWeb(token.b, span, reading, from); if (web) mini.append(web); }
+  if (kanji) {
+    const context = wordKanjiContext(label, reading, {
+      seq: token.seq, sense: g?.sense ?? token.sense, recordSeq: g?.seq, gloss: g?.m?.[0],
+      requested: g?.r, destination: entryNode, kept: !!g?.saved,
+      unresolved: kind !== 'word' || label !== token.b || !!look?.gloss || !!look?.gloss2 ||
+        !g?.r || !g.m?.[0] || readsOtherwise ||
+        senseWaiting || !!g.senseName || !!token.te || !!token.noFit || !!token.readMiss ||
+        !!token.sensePending || !!token.several || SENSE_LATER.has(span) ||
+        (!D.dict?.[token.b] && !g.seq && !token.seq) ||
+        (g.head && g.head !== label) ||
+        (g.sense && token.sense && (String(g.sense.seq) !== String(token.sense.seq) || g.sense.k !== token.sense.k)),
+    });
+    const web = miniKanjiWeb(token.b, span, reading, from, context);
+    if (web) mini.append(web);
+  }
   if (sentence) mini.append(sentence);
   // (a slip drawn again in place has its Escape already: the same word's)
   if (!standing) mini.addEventListener('keydown', (event) => {
@@ -13671,6 +13780,9 @@ function sensePatch(slip, token, door, anchor = null) {
     if (!line.getAttribute('style')) line.removeAttribute('style');
     slip.removeAttribute('aria-busy');
   }
+  // The slip stays under the finger. Any old cue belongs to the previous
+  // sense. The next full draw can independently establish a new one.
+  for (const sound of slip.querySelectorAll('.mini-kanji-what .word-kanji-sound')) sound.remove();
   line.textContent = choice.glosses[0];
   const more = senseMoreLine(choice.glosses);
   let quiet = slip.querySelector('.mini-gloss-more');
@@ -14624,7 +14736,8 @@ function takenContextPending(item) {
 /** Whether the search for a word's example sentence (findExamples) has its answer: the bank has answered for the word (or
  * the build has none) and every shelf article the background queue fetches has arrived or failed to load. Until then a
  * later drawing of a second repetition's face may find a sentence and blank the word. */
-function exampleSearchSettled(id) {
+function exampleSearchSettled(id, matches = null) {
+  if (D.exampleDesk) return D.exampleDesk.ready(id, null, matches);
   if (window.__CORRIDOR_STANDALONE__ !== true && !D.exampleBank?.has(id)) return false;
   return !D.passages.some((p) => !p.tokens && !p._loadFailed && !p.libraryCandidate && !String(p.file || '').startsWith('archive/') && D.libraryDiscoverable?.(p) !== false);
 }
@@ -14641,7 +14754,7 @@ function mountSettledFrontVoice(item) {
   const saved = item.ctx ? D.passages.find((x) => x.id === item.ctx.p) : null;
   const matches = reviewTokenMatcher(item.id, savedAnswerFor(item));
   if (saved?.tokens && takenContext(item, matches)) return;
-  if ((S.srs[srsKey('word', item.id)]?.reps || 0) % 2 === 1 && (!exampleSearchSettled(item.id) || findExamples(item.id, 1, null, matches).length)) return;
+  if ((S.srs[srsKey('word', item.id)]?.reps || 0) % 2 === 1 && (!exampleSearchSettled(item.id, matches) || findExamples(item.id, 1, null, matches).length)) return;
   // settled printed: the control stands now, and with it the ear may read the printed word, saying what the control says
   appendReviewFrontVoice(face, item, { printed: true, blanked: false });
 }
@@ -25570,7 +25683,11 @@ function wwPlate(model, section) {
       box.append(st);
     }
     b.append(box);
-    if (cap) b.append(capLearn ? wwLearn('span', 'ww-cap', cap) : el('span', 'ww-cap', cap));
+    if (n.wordSound && cap) {
+      b.append(wwLearn('span', 'ww-cap word-kanji-sound', cap));
+      b.setAttribute('aria-label', tx(`漢字「${n.key}」をひらく。この語では「${cap}」`,
+        `Open the kanji ${n.key}. Read ${cap} in this word.`));
+    } else if (cap) b.append(capLearn ? wwLearn('span', 'ww-cap', cap) : el('span', 'ww-cap', cap));
     b.addEventListener('click', (event) => {
       if (event.detail !== 0 && Date.now() < swallowClickUntil) return; // the hold's own release
       if (n.type === 'passage') wwOpenPassage(n.ex, n.target, b);
@@ -25878,7 +25995,7 @@ function wireWordWebHold(button, nodeOf, activate = null) {
 function wwWatchPassages(section, tries) {
   const centre = wwTrail().at(-1);
   if (!centre || centre.type === 'part' || tries >= 5) return;
-  if (centre.type === 'word' && !D.exampleBank?.has(centre.key)) ensureBankExamples(centre.key).catch(() => {});
+  if (centre.type === 'word' && !(D.exampleDesk?.ready(centre.key) ?? D.exampleBank?.has(centre.key))) ensureBankExamples(centre.key).catch(() => {});
   setTimeout(() => {
     const now = wwTrail().at(-1);
     if (!section.isConnected || section.classList.contains('ww-leaving') || section.contains(document.activeElement)) return;
@@ -30847,6 +30964,19 @@ async function preparePendingReviewOnBoot() {
   const item = today ? [...today.order, ...today.ahead].find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
   if (!item || item.t !== 'word') return false;
   if (reviewSrsSignature(item) !== saved.srsSig) return false;
+  if (D.exampleDesk) {
+    const matches = reviewTokenMatcher(item.id, savedAnswerFor(item));
+    // A previously drawn cloze may have come from the shelf even if its
+    // article was not the original Keep. Warm that exact request before
+    // fingerprint comparison. A saved article remains separately eligible.
+    const loads = [ensureBankExamples(item.id, null, matches)];
+    if (saved.cloze.src === 'a') {
+      const source = D.passages?.find(row => pendingReviewArticleSig(row.id) === saved.cloze.article);
+      if (source && !source.tokens) loads.push(ensureArticle(source));
+    }
+    await pendingReviewWarm(Promise.allSettled(loads));
+    return true;
+  }
   if (saved.cloze.src === 'a') {
     const passage = Array.isArray(D.passages)
       ? D.passages.find((row) => row && pendingReviewArticleSig(row.id) === saved.cloze.article)
@@ -31369,16 +31499,16 @@ function renderReview(main) {
     const itemKey = srsKey(item.t, item.id);
     // warm the bank; if it lands while THIS answer face is up, repaint once
     // so the reveal never sits on an emptiness the corpus could fill
-    if (!D.exampleBank?.has(item.id)) {
-      ensureBankExamples(item.id).then((entries) => {
+    const resolvedAnswer = presented?.answer || savedAnswerFor(item);
+    matches = reviewTokenMatcher(item.id, resolvedAnswer);
+    if (!(D.exampleDesk?.ready(item.id, null, matches) ?? D.exampleBank?.has(item.id))) {
+      ensureBankExamples(item.id, null, matches).then((entries) => {
         if (entries.length && S.view === 'review' && S.review?.queue[S.review.ix] === item &&
             (S.review.revealed || (S.review.promptItemKey !== itemKey && (S.srs[itemKey]?.reps || 0) % 2 === 1))) {
           render();
         } else mountSettledFrontVoice(item);
       });
     }
-    const resolvedAnswer = presented?.answer || savedAnswerFor(item);
-    matches = reviewTokenMatcher(item.id, resolvedAnswer);
     const answerReadings = [...new Set([
       resolvedAnswer?.reading,
       item?.reading,
@@ -31408,7 +31538,7 @@ function renderReview(main) {
         cloze = findExamples(item.id, 4, null, matches).find(safeCloze) || null;
         if (cloze) clozeWithheld = false;
       }
-      faceSettled = !!cloze || (!takenContextPending(item) && (!inSentence || exampleSearchSettled(item.id)));
+      faceSettled = !!cloze || (!takenContextPending(item) && (!inSentence || exampleSearchSettled(item.id, matches)));
       if (faceSettled && !S.focus) {
         rv.promptItemKey = itemKey;
         rv.promptMode = cloze ? 'cloze' : 'word';
@@ -31563,7 +31693,7 @@ function renderReview(main) {
         for (const ex of exs) {
           const line = el('p', 'review-example');
           renderSentenceTokens(line, ex.tokens, { example: ex, targetId: item.id, matches, contextId: ex.passage || 'bank', start: ex.start });
-          line.append(sentenceDoor(ex, item.id, ex.tokens.findIndex(matches)));
+          line.append(sentenceDoor(ex, item.id, ex.targetOffset ?? ex.tokens.findIndex(matches)));
           more.append(line);
         }
         for (const s of senses.slice(3)) more.append(el('div', 'review-sense review-sense-late', s));
@@ -33664,6 +33794,7 @@ function renderProbe(main) {
   const probeAnswer = it.r ? { status: 'available', head: it.w, reading: it.r, source: 'core' } : null;
   const probeMatcher = probeAnswer ? reviewTokenMatcher(it.w, probeAnswer) : null;
   const probeMatches = (token) => Boolean(token && (probeMatcher?.(token) || token.b === it.w || token.s === it.w));
+  if (probeAnswer) D.exampleDesk?.forAnswer(probeMatches, probeAnswer);
   const probeAnswers = it.r ? [it.r] : [];
   const context = pr.revealed
     ? findExamples(it.w, 1, null, probeMatches)[0]
@@ -33684,8 +33815,8 @@ function renderProbe(main) {
       if (pr.revealed) line.append(sentenceDoor(context, it.w));
       face.append(line);
     }
-  } else if (!D.exampleBank?.has(it.w) && window.__CORRIDOR_STANDALONE__ !== true) {
-    ensureBankExamples(it.w).then((entries) => {
+  } else if (!(D.exampleDesk?.ready(it.w, null, probeMatches) ?? D.exampleBank?.has(it.w)) && window.__CORRIDOR_STANDALONE__ !== true) {
+    ensureBankExamples(it.w, null, probeMatches).then((entries) => {
       if (entries.length && S.view === 'probe' && S.probe?.queue[S.probe.ix] === it && !S.probe.revealed) render();
     });
   }
@@ -34065,7 +34196,8 @@ function inflateExampleToken(row) {
   const [s, b, r, c, p, f] = row;
   return { s, b, r, c: !!c, p, f: (f || []).map((pair) => (pair[1] ? { t: pair[0], r: pair[1] } : { t: pair[0] })) };
 }
-async function ensureBankExamples(word) {
+async function ensureBankExamples(word, node = null, matches = null) {
+  if (D.exampleDesk) return D.exampleDesk.ensure(word, node, matches);
   if (window.__CORRIDOR_STANDALONE__ === true) return [];
   D.exampleBank ||= new Map();
   if (D.exampleBank.has(word)) return D.exampleBank.get(word);
@@ -35438,6 +35570,7 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
             index: [...live.querySelectorAll('.example .sentence-tok')].indexOf(activeEl),
             label: activeEl.dataset.proseLabel,
           } : null,
+          wordGlyphAnchor: activeEl.dataset?.wordGlyphAnchor || null,
           wordAction: activeEl.dataset?.wordAction || null,
           practiceOnce: activeEl.dataset?.practiceOnce || null,
           familiarityTap: activeEl.dataset?.familiarityTap || null,
@@ -35586,15 +35719,29 @@ function ownSentenceExample(node) {
   const index = node.from?.index;
   const p = passageId ? D.passages.find((entry) => entry.id === passageId) : null;
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
+  if (D.exampleDesk) {
+    // A passage coordinate belongs to the word that was actually touched.
+    // A related spelling opened from the same sheet must not inherit it.
+    const identity = exampleIdentity(node.id, node);
+    let found = p.tokens[index];
+    if (!exampleTokenIsWord(found, identity) && found?.s !== node.id) {
+      found = readerRenderedTokens(p, glossaryCrossRefPlan(p)).find(row => row.index === index)?.token;
+      if (!exampleTokenIsWord(found, identity)) return null;
+    }
+    const seq = node.seq ?? node.sense?.seq, liveSeq = found.sense?.seq ?? found.seq;
+    if (seq && liveSeq && String(seq) !== String(liveSeq)) return null;
+    if (node.sense?.k != null && found.sense?.k != null && node.sense.k !== found.sense.k) return null;
+    if (node.reading && found.r && found.s === found.b && kataToHira(node.reading) !== kataToHira(found.r)) return null;
+  }
   const ends = (token) => '。！？'.includes(token.s);
   let start = index;
   while (start > 0 && !ends(p.tokens[start - 1])) start -= 1;
   let end = index;
   while (end < p.tokens.length - 1 && !ends(p.tokens[end])) end += 1;
-  return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true };
+  return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, targetOffset: index - start, own: true };
 }
 function renderWordNode(sheet, node) {
-  if (node.keptAnswer) { renderKeptWordNode(sheet, node); return; }
+  if (Object.hasOwn(node, 'keptAnswer')) { renderKeptWordNode(sheet, node); return; }
   // D11: a reader token the core lacks is matched by reading before any entry opens
   if (node.readerChoice && !node.seq) {
     renderReaderChoice(sheet, node);
@@ -35628,7 +35775,20 @@ function renderWordNode(sheet, node) {
   const shownReading = unresolved ? node.reading : rec?.r;
   // the reading has its own line on every word page, a kana-only word's too (verify-kanji-trust K07 reads it there)
   if (shownReading) sheet.append(el('p', 'reading', shownReading));
-  const rowChars = (rec?.k?.length ? rec.k : Array.from(node.id)).filter((c) => D.kanji[c] || D.wallChars?.has?.(c));
+  const anchored = SENSE_BY_ANCHOR.get(heroSource.get(node));
+  const context = wordKanjiContext(label, shownReading, {
+    seq: node.seq, sense: node.sense, requested: node.reading, visible: details, recordSeq: rec?.seq,
+    kept: !!rec?.saved, unresolved: unresolved || !rec || node.dictionaryError || node.sensePending ||
+      (!D.dict?.[node.id] && !rec.seq) ||
+      (node.matchedHead && node.matchedHead !== label) ||
+      (node.readerChoice && found?.r && kataToHira(String(found.r)) !== kataToHira(String(shownReading || ''))) ||
+      (anchored && (!node.sense || String(anchored.seq) !== String(node.sense.seq) || anchored.k !== node.sense.k)),
+  });
+  const wordRows = context ? context.rows : [{
+    char: label,
+    isolated: bi() ? D.kanji[label]?.m || kanjiDisplayRecord(label)?.m || ''
+      : kanjiReadingsInWord([label], shownReading, label)[0],
+  }];
   // owed-2 repair 4 · one quiet line of facts under the reading, as a kanji page has under its meaning (p.entry-facts):
   // the level (a door to its collection), the part of speech and the number of kanji (plain text: they go nowhere yet).
   // An unresolved page lends nothing of the entry (no level, no part of speech)
@@ -35640,7 +35800,7 @@ function renderWordNode(sheet, node) {
   }
   const pos = WORD_FACT_POS[String(own?.p || '').split(' · ')[0]];
   if (pos) facts.push(el('span', 'entry-fact', tx(...pos)));
-  if (rowChars.length) facts.push(el('span', 'entry-fact', tx(`漢字 ${rowChars.length} 字`, `${rowChars.length} kanji`)));
+  if (wordRows.length) facts.push(el('span', 'entry-fact', tx(`漢字 ${wordRows.length} 字`, `${wordRows.length} kanji`)));
   // a word that has a painted place carries one more door among its facts (lensDoor)
   const inside = unresolved ? null : lensDoor(label, node, own);
   if (inside) facts.push(inside);
@@ -35661,25 +35821,11 @@ function renderWordNode(sheet, node) {
 
   // KANJI IN THIS WORD — each row opens that kanji's full entry. G1: right under the word and its reading
   // (John, 09-29: "kanji in the word needs to be more at the top!"; MASTER_SPEC §7.22)
-  if (rowChars.length) {
+  if (wordRows.length) {
     const kanjiLabel = withEn(el('p', 'eyebrow', 'この語の漢字'), 'kanji in this word', 'en-inline');
     kanjiLabel.dataset.sec = 'kanji';
     sheet.append(kanjiLabel);
-    const rows = el('div', 'entry-rows');
-    // Hfix-2d r3 · in 日本語 a row names the kanji by the reading it has IN THIS WORD (on in katakana, kun in
-    // hiragana), matched left to right over the word's own reading — never an English keyword, never a reading
-    // the word doesn't use (本 ホン on the ほん page, 気 キ on 天気, 番 バン on 一番); empty when none matches
-    const wordReading = String(rec?.r || node.reading || '').trim();
-    const inWord = S.lang === 'ja' ? kanjiReadingsInWord(rowChars, wordReading, label) : null;
-    for (const [charIndex, c] of rowChars.entries()) {
-      const glyph = el('span', 'row-glyph', c);
-      const keyword = S.lang === 'ja' ? inWord[charIndex] : (D.kanji[c]?.m || kanjiDisplayRecord(c)?.m || '');
-      const row = entryRow('entry-row', (invoker) => go({ t: 'kanji', id: c, from: node.from }, { invoker, from: glyph }),
-        glyph, keyword && el('span', 'row-main', keyword));
-      row.dataset.kanjirow = c;
-      rows.append(row);
-    }
-    sheet.append(rows);
+    appendWordKanjiRows(sheet, node, wordRows, label, shownReading);
   }
 
   // an entry matched from a reader token offers no other rows of the form:
@@ -35763,14 +35909,15 @@ function renderWordNode(sheet, node) {
 
   // EXAMPLES — real sentences, shelf first, the bank behind them; every
   // token carries the reader's ladder (ふりがな → gloss → full entry)
-  if (!personalHost && !D.exampleBank?.has(node.id) && window.__CORRIDOR_STANDALONE__ !== true) {
-    ensureBankExamples(node.id).then((entries) => {
-      if (!entries.length) return;
+  if (!personalHost && !(D.exampleDesk?.ready(node.id, node) ?? D.exampleBank?.has(node.id)) && window.__CORRIDOR_STANDALONE__ !== true) {
+    ensureBankExamples(node.id, node).then((entries) => {
+      if (!entries.length && D.exampleDesk?.status(node.id, node) !== 'partial') return;
       refreshWordSheet(node);
     });
   }
-  const { first: leadExamples, more: moreExamples } = exampleOrder(node, findExamples(node.id, 6, node));
-  if (leadExamples.length || moreExamples.length) {
+  const { first: leadExamples, more: moreExamples } = exampleOrder(node, findExamples(node.id, D.exampleDesk ? 12 : 6, node));
+  const alternateExamples = D.exampleDesk?.alternate(node.id, node) || [];
+  if (leadExamples.length || moreExamples.length || alternateExamples.length) {
     // The words teach the shared ladder themselves; this heading names the examples.
     const exampleLabel = withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline');
     exampleLabel.dataset.sec = 'examples';
@@ -35783,6 +35930,7 @@ function renderWordNode(sheet, node) {
       const text = el('p', 'example-ja');
       renderSentenceTokens(text, ex.tokens, {
         example: ex,
+        ...(Number.isInteger(ex.targetOffset) ? { matches: token => token === ex.tokens[ex.targetOffset] } : {}),
         targetId: node.id,
         contextId: ex.passage || 'bank',
         start: ex.start,
@@ -35794,7 +35942,7 @@ function renderWordNode(sheet, node) {
       return line;
     };
     for (const ex of leadExamples) sheet.append(exampleLine(ex));
-    creditSources(sheet, [...leadExamples, ...moreExamples].flatMap(exampleCredits));
+    creditSources(sheet, [...leadExamples, ...moreExamples, ...alternateExamples].flatMap(exampleCredits));
     if (moreExamples.length) {
       const fold = el('details', 'more-examples');
       const more = el('summary');
@@ -35808,6 +35956,32 @@ function renderWordNode(sheet, node) {
       fold.addEventListener('toggle', () => { if (fold.isConnected) node.moreExamplesOpen = fold.open; });
       sheet.append(fold);
     }
+    if (alternateExamples.length) {
+      const fold = el('details', 'more-examples other-readings');
+      const label = tx('別の読み', 'Another reading');
+      const more = el('summary');
+      more.append(el('span', 'fold-name', label), el('i', 'today-detail-caret'));
+      fold.append(more);
+      for (const ex of alternateExamples) {
+        const row = exampleLine(ex);
+        row.prepend(el('p', 'example-reading', ex.reading));
+        fold.append(row);
+      }
+      fold.open = !!node.alternateExamplesOpen;
+      fold.addEventListener('toggle', () => { if (fold.isConnected) node.alternateExamplesOpen = fold.open; });
+      sheet.append(fold);
+    }
+  }
+  if (!personalHost && D.exampleDesk?.status(node.id, node) === 'partial') {
+    const again = el('button', 'chip example-retry', tx('用例をもう一度読み込む', 'Reload examples'));
+    again.type = 'button';
+    again.addEventListener('click', async () => {
+      again.disabled = true;
+      try { await D.exampleDesk.retry(node.id, node); }
+      finally { again.disabled = false; }
+      refreshWordSheet(node);
+    });
+    sheet.append(again);
   }
   if (!personalHost) renderAiExamples(sheet, node, own);
 
@@ -35905,7 +36079,13 @@ function renderWordNode(sheet, node) {
       : null;
     const altExample = [...(leadExamples || []), ...(moreExamples || [])].find((ex) => {
       const txt = exampleText(ex);
-      return txt && txt !== contextSentence;
+      if (!txt || txt === contextSentence) return false;
+      if (!D.exampleDesk) return true;
+      // A second encounter needs another source and the same proved
+      // reading. Parallel bank examples are useful study aids only.
+      const origin = contextExample?.passage || node.from?.passage;
+      return !!origin && !!ex.passage && ex.passage !== origin && ex.fit === 'exact' &&
+        !!shownReading && kataToHira(ex.reading) === kataToHira(shownReading);
     });
     const transferSentence =
       node.transferSentence ||
@@ -36735,6 +36915,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
           return { ok: false, reason: 'unsupported-source' };
         }
         if (sourceKind === 'bundled-example' && typeof word === 'string' && word) {
+          if (D.exampleDesk) return D.exampleDesk.hasBankLine(word, text)
+            ? { ok: true, kind: 'word', id: word } : { ok: false, reason: 'unsupported-source' };
           const banked = D.exampleBank?.get?.(word);
           if (Array.isArray(banked)) {
             const match = banked.some((ex) =>
@@ -39353,6 +39535,11 @@ function mountPageEffects(sheet, node) {
         if (hit) return hit;
       }
     }
+    if (actionFocus.wordGlyphAnchor) {
+      const matches = [...sheet.querySelectorAll('button[data-word-glyph-anchor]')]
+        .filter(row => row.dataset.wordGlyphAnchor === actionFocus.wordGlyphAnchor);
+      return matches.length === 1 ? matches[0] : null;
+    }
     if (actionFocus.wordAction) {
       const hit = [...sheet.querySelectorAll('[data-word-action]')].find(
         (el) => el.dataset?.wordAction === actionFocus.wordAction,
@@ -39744,7 +39931,8 @@ function prebuildPage(node, anchor) {
  * and for a word whether the study engine had answered (its bridge layers wait for it). */
 function builtWith(node) {
   return [node.dictionaryReady ? 1 : 0, node.dictionaryError ? 1 : 0, String(node.seq ?? ''), node.dictionaryResolvedSeq || '',
-    node.readerChoice?.state || '', D.exampleBank?.has(node.id) ? 1 : 0,
+    node.readerChoice?.state || '', node.t === 'word' && D.exampleDesk
+      ? D.exampleDesk.status(node.id, node) : D.exampleBank?.has(node.id) ? 1 : 0,
     node.t === 'word' ? (studyEngine ? 1 : studyEngineUnavailable ? 2 : 0) : ''].join('|');
 }
 /** Shown at last, a page built ahead takes what settled since it was built (painted once its cut ends), and a reader

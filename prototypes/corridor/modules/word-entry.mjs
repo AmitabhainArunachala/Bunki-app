@@ -306,8 +306,9 @@ function slipAllowed(anchor) {
   return !top || !!top.contains?.(anchor);
 }
 
-function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null) {
-  const chars = [...new Set([...String(word || '')].filter((c) => D.kanji?.[c]))].slice(0, 3);
+function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null, context = null) {
+  const letters = context ? context.rows.map(row => row.char) : [...String(word || '')];
+  const chars = [...new Set(letters.filter(c => D.kanji?.[c]))].slice(0, 3);
   if (!chars.length) return null;
   const box = el('div', 'mini-web');
   box.dataset.japaneseLookup = 'off';
@@ -332,17 +333,26 @@ function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null) {
     glyph.lang = 'ja'; glyph.dataset.uiContent = 'learning';
     row.append(glyph);
     const what = el('span', 'mini-kanji-what');
-    if (bi() && k.m) what.append(el('span', 'mini-kanji-meaning', k.m));
-    // Ladder · D7 · its readings (on, then kun), for the compact card's one line per kanji (glyph, keyword, readings); the
-    // full card shows its parts there instead. A kanji that is the whole word reads only as the word reads here: its card's
-    // answer is that reading, never another of the kanji's (年 read ねん shows ネン, never とし: record-depth R.reader)
-    const own = [...String(word || '')].length === 1 && String(wordReading || '').trim();
-    const readings = own ? [own]
-      : [...(k.on || []).slice(0, 2), ...(k.kun || []).slice(0, 1).map((kun) => String(kun).replace('.', ''))].filter(Boolean);
-    if (readings.length) {
-      const line = el('span', 'mini-kanji-readings', readings.join(' · '));
-      line.lang = 'ja'; line.dataset.uiContent = 'learning';
-      what.append(line);
+    if (context) {
+      // The card groups repeated glyphs. Never borrow one occurrence's
+      // sound for another. Keep structural parts and the original doors.
+      const matches = context.rows.filter(item => item.char === c);
+      const sound = matches[0]?.sound?.label;
+      if (sound && matches.every(item => item.sound?.label === sound)) {
+        const line = el('span', 'mini-kanji-readings word-kanji-sound', sound);
+        line.lang = 'ja'; line.dataset.uiContent = 'learning';
+        what.append(line);
+      }
+    } else if (word === c) {
+      if (bi() && k.m) what.append(el('span', 'mini-kanji-meaning', k.m));
+      const own = String(wordReading || '').trim();
+      const readings = own ? [own]
+        : [...(k.on || []).slice(0, 2), ...(k.kun || []).slice(0, 1).map(kun => String(kun).replace('.', ''))].filter(Boolean);
+      if (readings.length) {
+        const line = el('span', 'mini-kanji-readings', readings.join(' · '));
+        line.lang = 'ja'; line.dataset.uiContent = 'learning';
+        what.append(line);
+      }
     }
     const parts = mainParts(c).filter((part) => part !== c);
     if (parts.length) {

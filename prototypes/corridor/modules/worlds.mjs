@@ -1,3 +1,4 @@
+import { wordKanjiContext } from '../corridor.js';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
@@ -1129,7 +1130,9 @@ function wwWord(w) {
   try { rec = lookup(w); } catch { rec = null; }
   const graded = D.words[w];
   const senses = rec?.m?.length ? rec.m : graded?.g ? [graded.g] : [];
-  return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null };
+  return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null,
+    recordSeq: rec?.seq, unverified: !rec?.r || !rec?.m?.length || !!rec.saved ||
+      (!D.dict?.[w] && !rec?.seq) || !!(rec?.head && rec.head !== w) };
 }
 
 function wwMine() {
@@ -1214,6 +1217,7 @@ function wwSentences(p, test, cap, out) {
 }
 
 function wwPassages(w, cap = 2) {
+  if (D.exampleDesk) return D.exampleDesk.find(w, cap);
   const out = [];
   for (const p of D.passages || []) {
     if (D.libraryDiscoverable?.(p) === false || !p.tokens || !wwPassageIndex(p).bases.has(w)) continue;
@@ -1310,12 +1314,23 @@ function wwModel(centre, mine) {
   if (centre.type === 'word') {
     const w = centre.key;
     const info = wwWord(w);
-    const ks = wwKanjiOf(w).slice(0, 4);
+    const context = wordKanjiContext(w, info.reading, {
+      unresolved: !info.senses.length || info.unverified, gloss: info.senses[0], recordSeq: info.recordSeq,
+    });
+    const ks = context
+      ? [...new Set(context.rows.map(row => row.char).filter(ch => D.kanji[ch]))].slice(0, 4)
+      : wwKanjiOf(w).slice(0, 4);
     const angles = WW_KANJI_ANGLES[ks.length] || [];
     const kpos = ks.map((c, i) => wwP(angles[i], 102, 92));
     ks.forEach((c, i) => {
-      const cap = wwKanjiCap(c);
-      nodes.push({ type: 'kanji', key: c, x: kpos[i][0], y: kpos[i][1], from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, mine: mine.kanji.has(c) });
+      const matches = context?.rows.filter(row => row.char === c);
+      const label = matches?.[0]?.sound?.label;
+      // A ring node has one short caption. Use only a sound shared by
+      // every printed occurrence. A hold still opens the full kanji.
+      const sound = label && [...label].length <= 4 && matches.every(row => row.sound?.label === label) ? label : '';
+      const cap = context ? { en: sound, ja: sound } : wwKanjiCap(c);
+      nodes.push({ type: 'kanji', key: c, x: kpos[i][0], y: kpos[i][1], from: [[WW_CX, WW_CY]],
+        cap: cap.en, capJa: cap.ja, wordSound: !!sound, mine: mine.kanji.has(c) });
     });
     // parts: one or two per kanji, a part two kanji share hung between them
     const owners = new Map();
@@ -1655,6 +1670,7 @@ function renderSentenceNode(sheet, node) {
   // on its own page the sentence is ALL reader: the highlighted word keeps
   // its mark but joins the ladder like every neighbour
   renderSentenceTokens(line, node.tokens, {
+    example: node.bank || Number.isInteger(node.start) ? node : null,
     targetId: node.target || null,
     ...(Number.isInteger(node.targetOffset) ? { matches: token => token === node.tokens[node.targetOffset] } : {}),
     targetLive: true,
@@ -1698,7 +1714,7 @@ function renderSentenceNode(sheet, node) {
   sheet.append(el('p', 'sent-hint', tx('語をタップ：読み、意味、項目の順。長押しで保存。', 'Tap a word: reading, meaning, entry. Hold to save.')));
 }
 
-function sentenceDoor(ex, target, targetOffset = null) {
+function sentenceDoor(ex, target, targetOffset = ex?.targetOffset ?? null) {
   const door = el('button', 'sent-door', '▷');
   door.type = 'button';
   door.setAttribute('aria-label', tx('この文だけをひらく', 'open this sentence on its own page'));
@@ -1709,6 +1725,7 @@ function sentenceDoor(ex, target, targetOffset = null) {
       tokens: ex.tokens,
       en: ex.en || '',
       source: ex.source || '',
+      ...(ex.bank && Number.isSafeInteger(ex.sid) ? { bank: true, sid: ex.sid } : {}),
       ...(ex.credit ? { credit: ex.credit } : {}),
       passage: ex.passage || null,
       start: ex.start,

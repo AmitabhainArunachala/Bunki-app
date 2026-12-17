@@ -5676,3 +5676,44 @@ body.ginga #app > .scale-thread { position: fixed; left: 0; top: calc(56px + env
 /* The choices sit on the room's paper, without the generic note/chip tint. */
 body .ww .ww-reading-choices > :is(.note, .ww-reading-choice) { background: transparent; box-shadow: none; }
 body .ww .ww-reading-choices > .note { color: var(--color-ink); }
+
+/* Keep the word's exact reading above. A cool voice and a gold brush
+   distinguish the inferred sound and the optional dictionary keyword. */
+body .sheet .entry-row .word-kanji-detail {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .18em 1em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body .sheet .entry-row .word-kanji-sound,
+.ws-canonical-sheet .ws-kanji-tile .word-kanji-sound,
+#mini .mini-kanji-what .word-kanji-sound {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 600 max(18px, var(--type-body))/1.45 var(--font-reading, var(--serif));
+  color: var(--ai, currentColor);
+  color: color-mix(in oklab, var(--ai) 64%, currentColor);
+}
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-key { min-width: 0; }
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-label {
+  display: block;
+  font: 500 var(--type-label)/1.4 var(--font-ui);
+}
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-key strong {
+  color: inherit;
+  font-weight: 650;
+  background: linear-gradient(173deg, transparent 40%, color-mix(in oklab, var(--color-gold) 50%, transparent) 45% 70%, transparent 76%) 0 100% / 100% .36em no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+body .sheet .word-kanji-literal { cursor: default; }
+body .sheet .word-kanji-literal .row-glyph { background: none; border-color: transparent; box-shadow: none; }
+html body .ww .ww-node .ww-cap.word-kanji-sound {
+  color: var(--ai, currentColor);
+  color: color-mix(in oklab, var(--ai) 64%, var(--color-ink));
+  font-family: var(--font-reading, var(--serif));
+}
