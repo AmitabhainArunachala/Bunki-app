@@ -3166,7 +3166,25 @@ void main(){
     const fl2 = [0, 0], h7 = [0, 0];
     const visLim = () => Math.cos(Math.min(2.9, Math.atan(Math.hypot(S.W, S.H) / (4 * S.Fz * LENS.mF)) * 2 + 0.3));
     function visCos(c) { const E = view.eye, f = view.fwd, dx = c.C[0] - E[0], dy = c.C[1] - E[1], dz = c.C[2] - E[2]; return (dx * f[0] + dy * f[1] + dz * f[2]) / (Math.hypot(dx, dy, dz) || 1); }
-    function famFloat(c, tF, selC) { const st = star; if (!tF) { c.fx = 0; c.fy = 0; return; } const amp = Math.min(4.1 + 0.119 * c.ab, 16) * /* (star7: Star Sky 6's own drift, by how near the body stands. John, 27 Nov: the sky is to be deeply alive; a rule of mine had cut this to 1.7 px and he had never asked for that) */ (c.i === selC ? 1 - st.hold1 : st.ank && st.con[st.ank.k] === c.i ? 1 - st.hold0 : 1); c.fx = amp * Math.sin(tF * c.w1 + c.p1); c.fy = amp * 0.8 * Math.cos(tF * c.w2 + c.p2); }
+    const familyAmplitude7 = c => Math.min(4.1 + 0.119 * c.ab, 16);
+    function famFloat(c, tF, selC) {
+      const st = star;
+      if (!tF) { c.rest7 = null; c.fx = 0; c.fy = 0; return; }
+      /* (star7: Star Sky 6's own drift, by how near the body stands. John, 27 Nov: the sky is to be deeply alive; a rule of mine had cut this to 1.7 px and he had never asked for that) */
+      const amp = familyAmplitude7(c) * (c.i === selC ? 1 - st.hold1 : st.ank && st.con[st.ank.k] === c.i ? 1 - st.hold0 : 1);
+      c.fx = amp * Math.sin(tF * c.w1 + c.p1);
+      c.fy = amp * 0.8 * Math.cos(tF * c.w2 + c.p2);
+      // Ease just this family's common drift back to its original oscillators
+      // over half the shortest swell (25 s). Both the brush and the hand
+      // sample this function. No integration, camera correction or phase debt.
+      const r = c.rest7;
+      if (!r) return;
+      const u = (tF - r.at) / 12.5;
+      if (u >= 1 || u < 0) { c.rest7 = null; return; }
+      const mix = u * u * u * (10 + u * (6 * u - 15));
+      c.fx = lerp(r.x * amp, c.fx, mix);
+      c.fy = lerp(r.y * amp, c.fy, mix);
+    }
     function starFloat(k, c, fig, up, en, t, out) { if (!t) { out[0] = 0; out[1] = 0; return; } const st = star, amp = Math.min(0.03 * up, 1.6) * (1 - en), p2 = k * 2, fl = fig ? 1 : 0.62; out[0] = amp * Math.sin(t * (0.16 + 0.08 * st.ph[p2 + 1]) + st.ph[p2] * 6.2832) + c.fx * fl; out[1] = amp * Math.cos(t * (0.2 + 0.07 * st.ph[p2]) + st.ph[p2 + 1] * 6.2832) + c.fy * fl; }
     /** A family's float in the frame being made, as drawStars will set it: the hold asks before the brush has come to it. Gives the frame's float clock (0: nothing floats). */
     function famNow(c) { const st = star, t = S.reduced ? 0 : S.t; if (t && c.ok && visCos(c) > visLim()) famFloat(c, t, st.sel >= 0 ? st.con[st.sel] : st.con1); else { c.fx = 0; c.fy = 0; } return t; }
@@ -3302,7 +3320,19 @@ void main(){
     }
     /** The hold's own step, once a frame, after the eye's. */
     /** He has stopped coming or going: what the zoom held is set down as after a drag. If he came nearer by a fifth or more, the family he came to is to lead. */
-    function zoomDown(cancelled) {
+    function setDownZoom7() {
+      const k = hand.anc?.k, c = k != null ? handFam(hand.anc) : null;
+      if (c?.ok && c.vis && star.on[k] && hand.s0 > 0 && hand.zh?.some(step => step[1] !== 0) &&
+          !S.reduced && handOpen() && star.sel < 0 && !star.ank && !star.wv && star.word < 0) {
+        // Take the displacement already being drawn, including an earlier
+        // release. The amplitude is still free to follow depth and selection.
+        famFloat(c, S.t, star.con1);
+        const a = familyAmplitude7(c);
+        if (a > 0) c.rest7 = { at: S.t, x: c.fx / a, y: c.fy / a };
+      }
+      handDrop();
+    }
+    function zoomDown(cancelled, atRest = false) {
       if (!hand.anc) return;
       if (cancelled) { handDrop(); return; }
       if (hand.kind === 'zoom' && pinch.ids.size < 2) {
@@ -3310,12 +3340,13 @@ void main(){
         // between paints. Keep its measured remainder for one solve. A new
         // press still supersedes it immediately by taking what was drawn.
         if (hand.glass) {
-          if (!hand.zq || !hand.zq.length) { handDrop(); return; }
+          if (!hand.zq || !hand.zq.length) { setDownZoom7(); return; }
           hand.finishGlass = true;
           for (const step of hand.zq) step[1] = 0;
           return;
         }
         if (!hand.zcDone) { zoomCoast(0); if (hand.zc) return; }
+        if (atRest) { setDownZoom7(); return; }
       }
       handDrop();
     }
@@ -3369,7 +3400,7 @@ void main(){
          * 17 px to and fro, and slid 55 px away when the hold let go.) When the steps have rested for ZOOM_REST (two fingers on glass: when they lift, see onUp), the planes are
          * decided once and the hold stays until they and the eye have come to rest: the settle below. */
         if (pinch.ids.size < 2 && !(h.zq && h.zq.length)) zoomCoast(dt);   // (star7) let go at speed, the eye glides on: see zoomCoast
-        if (pinch.ids.size < 2 && S.t - h.t > ZOOM_REST && !h.finishGlass) { zoomDown(); return; }
+        if (pinch.ids.size < 2 && S.t - h.t > ZOOM_REST && !h.finishGlass) { zoomDown(false, true); return; }
         starUnit(); starLens(dt); star.lensAt = S.frame; handFeed(h.zq, dt, (a) => { h.zt += a; }); if (!zoomSolve()) { handDrop(); return; }
         if (h.byCoast) { h.byCoast = false; if (Math.abs(h.zt - h.zw) > 1e-9) h.zc = 0; }   // (the end of the way in or out: there the glide ends)
         { const st = star, a = h.anc; if (a.k != null && st.sel !== a.k && h.dir > 0 && (h.capped || starSize(a.k, handScale(a) * st.u, st.cons[st.con[a.k]].m) >= CLOSE_IN)) { if (starSelHere(a.k)) { st.selK7 = a.k; st.selCs7 = starSize(a.k, handScale(a) * st.u, st.cons[st.con[a.k]].m); } }   // (star7) the kanji the fingers have brought near is framed where it stands
@@ -3379,7 +3410,8 @@ void main(){
       else { if (h.kind === 'settle' && (S.t - h.t > 0.9 || (S.t - h.t > 0.12 && !(star.planeMove >= S.frame - 2) && eyeRests()))) { for (let c = 0; c < 3; c += 1) if (Math.abs(star.E[c].x - star.Eto[c]) < 0.4) { star.E[c].x = star.Eto[c]; star.E[c].v = 0; } star.planesAt = [cam.a, cam.pitch.x, star.E[0].x, star.E[1].x, star.E[2].x, star.lf.x]; handDrop(); return; }   // (the families have taken their planes: the hand lets go, and those planes stand for as long as the eye rests where it is, see starLens)
         starUnit(); starLens(dt); star.lensAt = S.frame; if (h.free > 0) h.free -= 1; }
       const a0 = cam.a, p0 = cam.pitch.x, ok = handSolve(); h.va = lerp(h.va, wrapA(cam.a - a0) / dt, 0.35); h.vp = lerp(h.vp, (cam.pitch.x - p0) / dt, 0.35);   // (how fast the sky is being carried: a drag let go glides on at this)
-      if (!ok || h.finishGlass) handDrop();
+      if (!ok) handDrop();
+      else if (h.finishGlass) setDownZoom7();
     }
     function pick(px, py, slop) {
       if (W.web) { const h = W.web.pick(px, py, slop); if (h) return h; if (W.web.isOpen()) return null; }

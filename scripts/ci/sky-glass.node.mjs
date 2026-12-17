@@ -48,7 +48,7 @@ test('Releasing a glass pinch between two paints consumes its exact residual onc
     let dropped=0, coast=0;
     const hand={anc:{},kind:'zoom',glass:true,zq:pending?[[.2,48,12],[-.07,32,5]]:[]};
     const env={hand,pinch:{ids:new Map()},zoomCoast:()=>{coast++;hand.zc=2},handDrop(){dropped++;hand.anc=null}};
-    const {zoomDown,handFeed}=runInNewContext(take('zoomDown')+'\n'+take('handFeed')+'\n({zoomDown,handFeed})',env);
+    const {zoomDown,handFeed}=runInNewContext(take('setDownZoom7')+'\n'+take('zoomDown')+'\n'+take('handFeed')+'\n({zoomDown,handFeed})',env);
     zoomDown(cancel);
     if(cancel || !pending){assert.equal(coast,0);assert.equal(dropped,1);assert.equal(hand.anc,null);continue}
     assert.equal(coast,0);assert.equal(dropped,0);
@@ -67,7 +67,7 @@ test('the final solve consumes only a normal lifted spread, including after a sl
     assert.ok(start>0&&end>start,a);return source.slice(start,end);
   };
   const body=[cut('function handDrop()', '\n    /**'),
-    cut('function zoomDown(', '/* (star7) THE PINCH KEEPS'),
+    cut('function setDownZoom7(', '/* (star7) THE PINCH KEEPS'),
     cut('function handFeed(', '\n    function '),
     cut('function handStep(', 'function pick(px, py, slop)')].join('\n');
   for(const mode of ['release','cancel','regrip','touching','pad','solver failed']) {
