@@ -5561,9 +5561,9 @@ function go(node, { invoker = null, from = null, instant = keyboardActivated(), 
   if (!S.stack.length && !S.dialogInvoker) {
     S.dialogInvoker = invokerKey(invoker || document.activeElement);
   }
-  // An opened word says itself once (John's "on reveal", 2026-11-10): a word's page opened by his own act says its
-  // word as it stands, unless its own box has just said it in this visit. A return (back) and a restored page never
-  // pass here. The voice layer says it, through the voice server or not at all.
+  // An opened word says itself once, when the setting is on (John's "on reveal", 2026-11-10): a word's page opened by
+  // his own act says its word as it stands, from a recording already available, unless its own box has just said it in
+  // this visit. A return (back) and a restored page never pass here. Automatic reveal makes no new synthesis.
   if (node.t === 'word' && wordVoice() === 'on' && !(invoker && ladderVisit?.anchor === invoker && ladderVisit.ink?.spoke))
     voiceLayer?.opened(node);
   enterWord(node, { from, invoker, instant, ticketCandidate });
@@ -14307,9 +14307,10 @@ function speakCardReading(text, btn, word = '', { automatic = false, withSentenc
   // the question side's control stands on a face-down card only, and never speaks by itself
   if (btn?.id === 'card-say-front' && (automatic || S.view !== 'review' || S.review?.revealed || S.review?.pending || S.review?.admitting || S.stack.length || S.strokes)) return;
   // Said by itself (a card's answer shown, a word opened: John's "on reveal", 2026-11-10) is not his tap. It happens
-  // unless he switched it off (WORD_VOICE), through the voice server only; and when no voice is to be had (no layer,
-  // unpaired, offline, the budget used) nothing happens at all: no other sound is stopped and no line is shown. A clip
-  // this device has kept for this word is a voice to be had, connection or not (B3).
+  // only with the setting on (WORD_VOICE, off on a fresh device), and only from a recording already available:
+  // automatic reveal never synthesizes. When no recording is to be had (no layer, nothing kept) nothing happens at
+  // all: no other sound is stopped and no line is shown. A clip this device has kept for this word is a voice to be
+  // had, connection or not (B3).
   // A tap on 音 always asks, and is told why when it finds no voice.
   if (automatic && (wordVoice() !== 'on' || !voiceLayer?.canSay(text, word))) return;
   // a second tap on a card's control that is speaking its own turn stops it (retireCardSpeech would otherwise end it and start
@@ -14474,7 +14475,8 @@ function autoSpeakReviewFace() {
   if (status) cardVoiceStatus(button, status.reason, status.flag);
   if (reviewVoiceFace.attempted) return;
   reviewVoiceFace.attempted = true;
-  // the answer shown says itself once, unless the learner switched that off (Settings, 筆と声); then 音 waits for his tap
+  // the answer shown says itself once when the setting is on (off on a fresh device) and a recording is available
+  // (Settings, 筆と声); otherwise 音 waits for his tap
   if (wordVoice() !== 'on') return;
   speakCardReading(button.dataset.voiceText, button, button.dataset.voiceWord,
     { automatic: true, entrySeq: button.dataset.voiceEntrySeq });
@@ -36245,7 +36247,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     voiceLayer = layer.installVoiceLayer({
       tx, el, uiIcon,
       view: () => S.view,
-      // on reveal: a card's answer and an opened word say themselves once, unless he switched that off
+      // on reveal: a card's answer and an opened word play themselves once from an available recording (off by default;
+      // automatic reveal never synthesizes)
       bySelf: () => wordVoice() === 'on',
       // the read-along light: off draws nothing over the text (Settings, 筆と声)
       highlight: () => wordHighlight() !== 'off',
@@ -37960,13 +37963,13 @@ function renderStrokePage(root) {
  * stroke data (kana, a rare glyph) stands written from the first frame. */
 const WORD_BRUSH_KEY = 'kairo-word-brush-v1';
 const WORD_BRUSH = Object.freeze(['first', 'always', 'never']);
-/* 声 — on reveal. A card's answer and an opened word say themselves once, through the voice server (which is paid by
- * the sentence, so this uses the learner's voice budget). ON is the default and this one switch turns it off: John's
- * own answer, 2026-11-10 ("On reveal, both apps"), which replaced the same evening's OFF by default. The key is the
- * one that evening's switch wrote, so an Off he chose then stays Off. The older 'kairo-word-voice-v1' (from when the
- * voice by itself was free device speech) is never read or written again. */
+/* 声 — on reveal. A card's answer and an opened word play themselves once, from a recording that is already available:
+ * automatic reveal never synthesizes a new one. OFF is the default for a fresh device and this one switch turns it on;
+ * John's own answer, 2026-11-10 ("On reveal, both apps"), is why a stored On stays On. The key is the one that evening's
+ * switch wrote, and both explicit stored values are kept as they are: no migration, and nothing is written by a read.
+ * The older 'kairo-word-voice-v1' (from when the voice by itself was free device speech) is never read or written again. */
 const WORD_VOICE_KEY = 'kairo-voice-by-itself-v1';
-const WORD_VOICE = Object.freeze(['on', 'off']);
+const WORD_VOICE = Object.freeze(['off', 'on']);
 /** A device choice (never the learner record), read once and kept for the session when storage cannot keep it — the
  * writing speed's own way. The first of `allowed` is the default. */
 function wordPref(key, field, allowed) {
@@ -37985,8 +37988,8 @@ function setWordPref(key, field, allowed, value) {
 }
 /** 筆 — when a word writes itself: 'first' (a first meeting: new or met), 'always', 'never'. */
 const wordBrush = () => wordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH);
-/** 声 — a card's answer and an opened word said once by themselves, through the voice server (it uses the voice
- * budget): 'on' unless he turned it 'off'. */
+/** 声 — a card's answer and an opened word play once by themselves from a recording already available (automatic
+ * reveal never synthesizes): 'off' unless he turned it 'on'. */
 const wordVoice = () => wordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE);
 /* 読んでいる文をハイライト — the read-along light on what is being read (John, 2026-11-11: "the option to have no highlighting
  * at all"). 'on' is the default and this one switch turns every band, tint and underline off, on this device only. The
@@ -38169,7 +38172,7 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => ret
  * stage. An unavailable voice marks the 音 quietly (its name says so); asked for with a tap, its note also says why. */
 function sayStageWord(button, { surface, reading }, { automatic = false } = {}) {
   if (!button?.isConnected || !nonEmptyString(reading)) return;
-  // the word said as its box opens is said by itself: not when the learner switched that off (speakCardReading)
+  // the word said as its box opens is said by itself only when the setting is on (off on a fresh device; speakCardReading)
   if (automatic && wordVoice() !== 'on') return;
   if (!button.parentElement.querySelector('.say-note')) {
     const note = el('span', 'say-note mini-say-note');
@@ -38217,8 +38220,9 @@ function dressStage(visit, stage, { word, label, token, kind, nodeFor, reading, 
     }
     return ink;
   };
-  // An opened word says itself once (John's "on reveal", 2026-11-10): once per visit, at his own arrival, whether or
-  // not the word writes itself. A redraw, a return from the page and a restored visit do not say it again.
+  // An opened word says itself once when the setting is on (John's "on reveal", 2026-11-10), from a recording already
+  // available: once per visit, at his own arrival, whether or not the word writes itself. A redraw, a return from the
+  // page and a restored visit do not say it again.
   const sayOpened = () => {
     if (!voice || !plan.opened || plan.spoke || wordVoice() !== 'on') return;
     plan.spoke = true;
@@ -41373,8 +41377,9 @@ function meSealsPart(days, first) {
 /** Settings → Layout: the current layout, or the one under test. Two visible states, the active one
  * lit, and one plain line of what changes and what does not. The choice re-renders where it stands. */
 /** Settings → 筆 and 声 (G4): when a word he brings closer writes itself (first meeting · always · never) and whether a
- * card's answer and an opened word say themselves once (on · off). Device choices, never the learner record. The writing's speed is not here: it
- * is his one 書く速さ slider, in one place: the writing room. */
+ * card's answer and an opened word play themselves once from an available recording (off by default; no new synthesis).
+ * Device choices, never the learner record. The writing's speed is not here: it is his one 書く速さ slider, in one place:
+ * the writing room. */
 function renderSettings(main) {
   const places = placesLayout();
   main.append(el('p', 'eyebrow me-kicker', places ? tx('記録', 'Progress') : tx('私', 'Me')));
