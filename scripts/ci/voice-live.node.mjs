@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';
+import { ReadableStream } from 'node:stream/web';
 import { createVoiceSeam } from '../../prototypes/corridor/modules/voice-seam.mjs';
 
 const texts = ['窓から青い空が見えます。', '今日は新しい本を読みます。', '夕方は公園を歩きます。'];
