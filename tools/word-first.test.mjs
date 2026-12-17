@@ -60,6 +60,8 @@ function show(
     sharedWordRegister,
     wordSenseLead,
     learnerGlosses: quick.learnerGlosses,
+    wordCaption: quick.wordCaption,
+    captionKanji: quick.captionKanji,
     tx: (ja, en) => (lang === 'ja' ? ja : en),
     withEn: (x) => x,
     renderDepthBasis: () => {},
@@ -96,6 +98,119 @@ function show(
         .map((x) => x.textContent),
   };
 }
+
+test('word pages, results and navigation show actual spellings while exact keys remain available', () => {
+  const title = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['nodeTitle']) + ';nodeTitle',
+    { D: { dict }, wordCaption: quick.wordCaption },
+  );
+  const voice = vm.runInNewContext(
+    corridorDeclarations('modules/voice-layer.mjs', ['entryVoiceText']) + ';entryVoiceText',
+    { shownText: (x) => x?.text || '' },
+  );
+  const examples = [
+    ['はい (かん)', 'はい', 'はい', 'はい'],
+    ['(かさを～) さす', '傘をさす', 'かさをさす', 'かさをさす'],
+    ['～(に) ついて', '～について', '～について', ''],
+    ['～沿い', '～沿い', '～ぞい', ''],
+    ['～ぽい', '～っぽい', '～っぽい', ''],
+    ['～口', '～口', '～くち・～ぐち', ''],
+    ['～切れ', '～切れ', '～きれ・～ぎれ', ''],
+    ['伯父; 叔父さん', '伯父さん・叔父さん', 'おじさん', 'おじさん'],
+    ['堅; 硬; 固い', '堅い・硬い・固い', 'かたい', 'かたい'],
+    ['回る、回す', '回る・回す', 'まわる・まわす', ''],
+    ['高校; 高等学校', '高校・高等学校', 'こうこう・こうとうがっこう', ''],
+    ['スーパー (マーケット)', 'スーパー・スーパーマーケット', 'スーパー・スーパーマーケット', ''],
+    ['キロ; キロメートル', 'キロメートル・キロ', 'キロメートル・キロ', ''],
+    ['キロ; キログラム', 'キログラム・キロ', 'キログラム・キロ', ''],
+  ];
+  const before = JSON.stringify(dict);
+  for (const [id, head, r, speech] of examples) {
+    const word = dict[id];
+    const node = Object.freeze({ t: 'word', id, reading: word.r });
+    const hit = Object.freeze({ t: 'word', core: true, w: id, id, r: word.r, g: word.m[0] });
+    assert.deepEqual(quick.resultCaption(hit, dict), { word: head, reading: r, speech }, id);
+    assert.equal(title(node), id);
+    assert.equal(title(node, 'caption'), head);
+    assert.equal(title(node, 'reading'), r);
+    for (const lang of ['ja', 'en']) {
+      const { top, find } = show(id, { lang, rec: { head: id, ...word } });
+      const heading = top[0];
+      assert.equal(
+        heading.children
+          .map((x) => x.textContent)
+          .join('')
+          .replaceAll('／', '・'),
+        head,
+      );
+      assert.deepEqual(find('reading'), [r]);
+      assert.equal(voice(heading, 'word'), speech, id);
+    }
+    for (const source of [
+      { seq: '123' },
+      { readerChoice: true },
+      { keptAnswer: true },
+      { sense: {} },
+      { id: 'other' },
+      { matchedGloss: 'a match' },
+      { reading: 'べつ' },
+    ]) {
+      assert.equal(quick.wordCaption(id, word, dict, source), null);
+    }
+    for (const variant of [
+      { seq: '99' },
+      { core: false },
+      { w: 'other' },
+      { g: 'changed' },
+      { r: 'べつ' },
+      { t: 'particle' },
+    ])
+      assert.equal(quick.resultCaption({ ...hit, ...variant }, dict), null);
+    assert.equal(quick.wordCaption(id, { head: id, ...word, m: [...word.m] }, dict), null);
+    const other = { ...word, r: 'ちがう' };
+    assert.equal(quick.wordCaption(id, other, { [id]: other }), null);
+  }
+  const plain = {
+    text: '拝見',
+    dataset: {},
+    parentElement: { querySelector: () => ({ text: 'はいけん' }) },
+  };
+  assert.equal(voice(plain, 'word'), 'はいけん');
+  assert.equal(voice({ ...plain, text: '～てください' }, 'grammar'), 'てください');
+  assert.equal(JSON.stringify(dict), before);
+});
+test('only the reviewed keys change. Alternative spellings are never read as one compound', () => {
+  const all = Object.entries(dict).filter(([id, word]) => quick.wordCaption(id, word, dict));
+  assert.equal(all.length, 54);
+  for (const [id, word] of all) {
+    const caption = quick.wordCaption(id, word, dict);
+    assert.doesNotMatch(caption.word + caption.reading, /[;；()（） 、]/u);
+    assert.match(caption.speech, /^[ぁ-ゖァ-ヶー]*$/u);
+    if (/[・～]/u.test(caption.reading)) assert.equal(caption.speech, '');
+  }
+  for (const id of ['～観', '～毎', '川', '代', 'もち', 'おじさん', '市場', '拝見', '試合'])
+    assert.equal(quick.wordCaption(id, dict[id], dict), null);
+  const calls = [];
+  const readParts = (id) =>
+    quick.captionKanji(
+      quick.wordCaption(id, dict[id], dict),
+      (c) => kanji[c],
+      (chars, r, w) => {
+        calls.push([w, r]);
+        return chars.map((c) => (c === '回' ? r : 'こ'));
+      },
+    );
+  assert.deepEqual(readParts('高校; 高等学校').chars, ['高', '校', '等', '学']);
+  assert.deepEqual(readParts('回る、回す'), { chars: ['回'], sounds: [''] });
+  assert.deepEqual(calls, [
+    ['高校', 'こうこう'],
+    ['高等学校', 'こうとうがっこう'],
+    ['回る', 'まわる'],
+    ['回す', 'まわす'],
+  ]);
+  assert.deepEqual(readParts('〜(日本) 式').chars, ['式']);
+  assert.deepEqual(readParts('～口'), { chars: ['口'], sounds: [''] });
+});
 
 test('English has its own line immediately under the word reading and above every secondary action', () => {
   for (const w of ['拝見', '参拝', '会場', '参加', '大人', '運営', '地図', '音楽', '辛い', '米']) {

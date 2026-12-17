@@ -279,7 +279,7 @@ const QUICK_ENGLISH = new Map([
   ["～科", ["～か", "family", ["family of plants or animals", "department or course of study"]]],
   ["～きる", ["～きる", "nevertheless", ["to do something completely"]]],
   ["～切れ", ["～きれ", "out of ~", ["out of stock, used up or expired"]]],
-  ["～口", ["～くち", "~ opening; ~ entrance", ["opening, entrance or exit"]]],
+  ["～口", ["～くち", "~ opening; ~ entrance", ["cut edge, opening, entrance or exit"]]],
   ["～女", ["～じょ", "count for sisters", ["order of birth among daughters"]]],
   ["～船", ["～せん", "counter for ships", ["a type of ship or boat"]]],
   ["～沿い", ["～そい", "along", ["along, beside"]]],
@@ -323,6 +323,106 @@ const QUICK_ENGLISH = new Map([
   ["そう; そうです", ["そう; そうです", "yes; appears", ["that's right", "it looks like", "I hear that"]]],
   ["そうして; そして", ["そうして; そして", "and", ["and then, in that way"]]],
 ]);
+
+// Some graded entries use a teaching cue or several abbreviated spellings as
+// their key. Only the paired form and reading below may be drawn differently.
+// The key still addresses the dictionary, word guide, history and saved card.
+const WORD_CAPTIONS = new Map([
+  ["〜 (まる) ごと", ["", "～ごと"]],
+  ["(かさを～) さす", ["", "傘をさす", "かさをさす"]],
+  ["〜(日本) 式", ["～(にほん) しき", "～式", "～しき"]],
+  ["～いち (にほんいち)", ["", "～いち"]],
+  ["～おしまい (おわり)", ["", "おしまい"]],
+  ["～ほう (ひかく)", ["", "～ほう"]],
+  ["アイデア; アイディア", ["", "アイデア・アイディア"]],
+  ["かび (～がはえる)", ["", "かび"]],
+  ["下品(な)", ["げひん(な)", "下品", "げひん"]],
+  ["こうよう もみじ", ["", "こうよう・もみじ"]],
+  ["しいんと (する)", ["", "しいんとする"]],
+  ["しかく しかくい", ["", "四角・四角い", "しかく・しかくい"]],
+  ["しつれいしました (かん)", ["", "しつれいしました"]],
+  ["しめた (かん)", ["", "しめた"]],
+  ["じゅうたん (カーペット)", ["", "じゅうたん"]],
+  ["しわ (かおの～)", ["", "しわ"]],
+  ["それはいけませんね (かん)", ["", "それはいけませんね"]],
+  ["だいいち (とりわけ)", ["", "第一", "だいいち"]],
+  ["どういたしまして (かん)", ["", "どういたしまして"]],
+  ["はい (かん)", ["", "はい"]],
+  ["朗らか(な)", ["ほがらか(な)", "朗らか", "ほがらか"]],
+  ["ミリ (メートル)", ["", "ミリ・ミリメートル"]],
+  ["しまった (かん)", ["", "しまった"]],
+  ["すみません (かん)", ["", "すみません"]],
+  ["在る; 有る", ["ある", "在る・有る", "ある"]],
+  ["よろしく (かん)", ["", "よろしく"]],
+  ["はあ (かん)", ["", "はあ"]],
+  ["やはり; やっぱり", ["", "やはり・やっぱり"]],
+  ["レポート; リポート", ["", "レポート・リポート"]],
+  ["パート (タイム)", ["", "パート・パートタイム"]],
+  ["～(て) しまう", ["", "～てしまう"]],
+  ["～(に) よると", ["", "～によると"]],
+  ["堅; 硬; 固い", ["かたい", "堅い・硬い・固い", "かたい"]],
+  ["高校; 高等学校", ["こうこう; こうとうがっこう", "高校・高等学校", "こうこう・こうとうがっこう"]],
+  ["回る、回す", ["まわる、まわす", "回る・回す", "まわる・まわす"]],
+  ["スーパー (マーケット)", ["", "スーパー・スーパーマーケット"]],
+  ["けれど; けれども", ["", "けれど・けれども"]],
+  ["～(に) ついて", ["", "～について"]],
+  ["コンピュータ; コンピューター", ["", "コンピュータ・コンピューター"]],
+  ["いい; よい", ["", "いい・よい"]],
+  ["伯父; 叔父さん", ["おじさん", "伯父さん・叔父さん", "おじさん"]],
+  ["伯母さん; 叔母さん", ["おばさん", "伯母さん・叔母さん", "おばさん"]],
+  ["川; 河", ["かわ", "川・河", "かわ"]],
+  ["キロ; キログラム", ["", "キログラム・キロ"]],
+  ["キロ; キロメートル", ["", "キロメートル・キロ"]],
+  ["～くらい; ぐらい", ["", "～くらい・～ぐらい"]],
+  ["～ころ; ～ごろ", ["", "～ころ・～ごろ"]],
+  ["じゃ; じゃあ", ["", "じゃ・じゃあ"]],
+  ["そう; そうです", ["", "そう・そうです"]],
+  ["そうして; そして", ["", "そうして・そして"]],
+  ["～口", ["～くち", "～口", "～くち・～ぐち"]],
+  ["～切れ", ["～きれ", "～切れ", "～きれ・～ぎれ"]],
+  ["～沿い", ["～そい", "～沿い", "～ぞい"]],
+  ["～ぽい", ["", "～っぽい"]],
+]);
+
+export function wordCaption(form, record, dict, source = null) {
+  const spec = WORD_CAPTIONS.get(form);
+  if (!spec || !record || record.seq || record.sense || record.senseGlosses || record.senseName ||
+      source?.seq || source?.sense || source?.senseName || source?.te || source?.readerChoice ||
+      source?.keptAnswer || source?.matchedGloss || (source?.id && source.id !== form) ||
+      (source?.reading && source.reading !== record.r)) return null;
+  const core = dict?.[form];
+  const [expected, word, reading = word] = spec;
+  if (!core || record.m !== core.m || (record !== core && record.head !== form) ||
+      core.r !== (expected || form) || record.r !== core.r) return null;
+  // A direction, two pronunciations or a suffix is never one spoken word.
+  const speech = /^[ぁ-ゖァ-ヶー]+$/u.test(reading) ? reading : '';
+  return { word, reading, speech };
+}
+
+export function resultCaption(hit, dict) {
+  if (!hit?.core || hit.t !== 'word' || hit.seq || hit.id !== hit.w) return null;
+  const core = dict?.[hit.id];
+  if (!core || core.r !== hit.r || hit.g !== core.m?.[0]) return null;
+  return wordCaption(hit.id, core, dict, hit);
+}
+
+// Work on each spelling independently. The second 校 in 高校・高等学校
+// has no extra row. Neither reading in 回る・回す can stand in for the other.
+export function captionKanji(caption, include, read) {
+  const spellings = caption.word.split('・');
+  const readings = caption.reading.split('・');
+  const byChar = new Map();
+  spellings.forEach((spelling, i) => {
+    const chars = Array.from(spelling).filter(include);
+    const reading = readings.length === 1 ? readings[0] : readings.length === spellings.length ? readings[i] : '';
+    const sounds = reading ? read(chars, reading.replace(/～/gu, ''), spelling) : [];
+    chars.forEach((c, j) => {
+      const value = sounds[j] || '';
+      byChar.set(c, byChar.has(c) && byChar.get(c) !== value ? '' : value);
+    });
+  });
+  return { chars: [...byChar.keys()], sounds: [...byChar.values()] };
+}
 
 // Short English for the built-in word only. A context sense, a numbered entry,
 // or the user's own answer always keeps its wording. The raw meaning array is
@@ -583,7 +683,7 @@ export function renderWordUse(sheet, guide) {
     // the reading is visible under the phrase when it says something the written
     // form does not; the line keeps data-kana so its sound still opens from the same place
     const spoken = String(kana || '').trim();
-    if (spoken && hira(spoken) !== hira(String(ja || '').trim())) {
+    if (spoken && hira(spoken).replace(/[、。？！]/gu, '') !== hira(ja).replace(/[、。？！]/gu, '')) {
       const reading = el('span', 'use-kana', spoken);
       reading.lang = 'ja';
       row.append(reading);

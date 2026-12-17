@@ -75,6 +75,15 @@ export function shownText(element, exclude = '') {
   if (element) visit(element);
   return out;
 }
+// A caption can give a single clean reading, or explicitly withhold one.
+// Only undecorated entries fall back to reading the visible line.
+function entryVoiceText(node, type) {
+  const single = type === 'word' ? node.dataset?.entryReading : undefined;
+  if (single !== undefined) return single;
+  const reading = type === 'grammar' ? '' : shownText(node.parentElement.querySelector(':scope > p.reading'));
+  return reading || shownText(node).replace(/[〜～…]+/gu, '');
+}
+
 const JAPANESE_RUN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々〆ヶ、。・「」『』（）！？〜～…0-9０-９]+/gu;
 const JAPANESE_LETTER = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu;
 /** Only the Japanese: text that is Japanese through and through is read as it stands; from a tutor's mixed reply
@@ -1420,8 +1429,8 @@ export function installVoiceLayer(host) {
       read: (node) => {
         const { type } = sheetNode(node);
         if (type !== 'word' && type !== 'grammar' && type !== 'idiom') return null;
-        const reading = type === 'grammar' ? '' : shownText(node.parentElement.querySelector(':scope > p.reading'));
-        const text = reading || shownText(node).replace(/[〜～…]+/gu, '');
+        const text = entryVoiceText(node, type);
+        if (!text) return null;
         return { sentences: japaneseSentences(text), voiceKey: sheetKey(node), single: true };
       } },
     { id: 'kanji-reading', find: '#sheet dl.kv[data-kanji-readings] > dd', at: 'append',

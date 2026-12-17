@@ -90,7 +90,7 @@ function defineRows() {
   const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const NAMES = ['personalHost', 'plainRecord', 'owns', 'nonEmptyString', 'safeJsonValue', 'finiteNumber', 'srsKey', 'NODE_KIND',
     'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD', 'dayKey',
-    'QUICK_ENGLISH', 'learnerGlosses', 'resultGloss', 'slipWordDisplay', 'wordSenseRef',
+    'WORD_CAPTIONS', 'wordCaption', 'resultCaption', 'QUICK_ENGLISH', 'learnerGlosses', 'resultGloss', 'slipWordDisplay', 'wordSenseRef',
     'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'searchSpellingHit', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
     'dictionarySummaryFor', 'validDictionaryRow', 'cacheDictionaryRow', 'cacheDictionaryFormRows', 'dictionaryRowBySeq',
     'dictionaryRowsForForm', 'readerReadingFits', 'readerSummaryFor', 'readerQuickRecord', 'readerGlossMissText', 'readerCaptureReasonText',
