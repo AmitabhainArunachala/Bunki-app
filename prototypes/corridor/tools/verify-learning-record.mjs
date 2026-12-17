@@ -235,7 +235,7 @@ const grade = (f, overrides = {}) => f.c.commitStandardGrade({ rv: f.S.review, i
 await check('saved-reading-selects-the-same-target-for-context-and-recall', async () => {
   const f = fixture();
   vm.runInContext(liftCorridor(source, [
-    'reviewTokenMatcher', 'takenContext', 'findExamples', 'exampleIdentity', 'exampleOwnRows', 'exampleKanji',
+    'reviewTokenMatcher', 'takenContext', 'findExamples', 'exampleIdentity', 'exampleOwnRows', 'exampleKanji', 'exampleReadingStem',
     'kataToHira', 'KATA_TO_HIRA_OFFSET', 'READER_KANA', 'tokenReading', 'lemmaReading', 'lemmaTakesForm',
     'GODAN_ROW', 'LEMMA_ONBIN', 'LEMMA_NIDAN', 'dictionaryReadingSupportsForm',
   ]), f.c);

@@ -2181,13 +2181,38 @@ function yomiReadingType(word, reading) {
 function exampleIdentity(id, node = null) {
   const key = String(id || '');
   const forms = new Set(key ? [key] : []);
-  const alt = D.dict?.[key]?.alt;
-  if (alt) forms.add(alt);
   const own = node && node.id === key ? node : { t: 'word', id: key };
-  const rows = key && D.dictionaryIndex ? dictionaryDetailRowsFor(own) : [];
+  const rows = key && D.dictionaryIndex ? dictionaryDetailRowsFor({ ...own }) : [];
+  const shown = kataToHira(String(own.reading || (own.seq && rows[0]?.[5]?.[0]) || D.dict?.[key]?.r || rows[0]?.[5]?.[0] || ''));
+  const selected = !!(own.reading || own.seq);
+  const core = D.dict?.[key];
+  // A shared kana spelling and sound do not transfer the core word's kanji
+  // to another dictionary entry (あい can mean 藍 or 愛).
+  if (core?.alt && (!selected || kataToHira(core.r || '') === shown) &&
+      (!own.seq || rows.some(row => String(row[0]) === String(own.seq) &&
+        dictionaryReadingSupportsForm(row, shown, core.alt)))) forms.add(core.alt);
+  const letters = exampleKanji(key);
+  // A dictionary entry groups spellings for several senses. Keep okurigana
+  // variants, but never let the alias 着く stand in for 履く or 空く for 開く.
+  // A partially kana spelling can be completed with its own kanji (引きかえす).
+  const sameSpelling = (form) => {
+    const chars = exampleKanji(form);
+    if (letters === chars) return true;
+    if (!letters || !chars) return false;
+    const [shorter, longer] = letters.length < chars.length ? [letters, chars] : [chars, letters];
+    const partial = letters.length < chars.length ? key : form;
+    if (shorter.length === longer.length || !/[ぁ-んァ-ン]/u.test(partial)) return false;
+    let at = 0;
+    for (const c of longer) if (c === shorter[at]) at += 1;
+    return at === shorter.length;
+  };
   for (const row of rows) {
     const written = Array.isArray(row?.[4]) ? row[4] : [];
-    for (const form of written.length ? written : Array.isArray(row?.[5]) ? row[5] : []) forms.add(form);
+    for (const form of written.length ? written : row[5] || []) {
+      if (!sameSpelling(form)) continue;
+      if (written.length && shown && !dictionaryReadingSupportsForm(row, shown, form)) continue;
+      forms.add(form);
+    }
   }
   // KT-6 (the lead's final ruling, 05:4x): the word's own entry is the one entry that writes its key with the word's own
   // reading and sense (exampleOwnRows; never a homograph: 首's こうべ entry is 頭's, 才's sense is not 歳's). Of its
@@ -2195,27 +2220,35 @@ function exampleIdentity(id, node = null) {
   // sentence written with other kanji does not hold this word's written form (依る is not 因る, 機械 is not 器械, 表す is
   // not 現す), whatever entry the dictionary files it under. Never another entry's spelling.
   for (const row of exampleOwnRows(key)) {
-    for (const form of row[4]) if (!forms.has(form) && exampleKanji(form) === exampleKanji(key)) forms.add(form);
+    if (own.seq && String(own.seq) !== String(row[0])) continue;
+    for (const form of row[4]) {
+      if (exampleKanji(form) === letters && dictionaryReadingSupportsForm(row, shown, form)) forms.add(form);
+    }
   }
-  let readings = null;
-  if (own === node && (node.seq || node.reading) && rows.length) {
-    readings = new Set(rows.flatMap((row) => (Array.isArray(row?.[5]) ? row[5] : []).map((kana) => kataToHira(String(kana)))));
-    if (node.reading) readings.add(kataToHira(String(node.reading)));
+  const readings = shown ? new Set([shown]) : null;
+  if (!selected && readings && !letters) {
+    for (const row of rows) {
+      if (!row[4]?.length) for (const yomi of row[5] || []) readings.add(kataToHira(yomi));
+    }
   }
-  // 市場 is いちば and しじょう, 開く is あく and ひらく: two words on one spelling. A sentence read the other word's way
-  // is never this word's example. An entry whose first meaning is the same is the same word said another way (私, 明日)
-  const shown = kataToHira(String(node?.reading || rows[0]?.[5]?.[0] && node?.seq && rows[0][5][0] || D.dict?.[key]?.r || rows[0]?.[5]?.[0] || ''));
+  // Default pages may also show another attested pronunciation of the same
+  // sense (私, 明日). A page opened on a particular reading keeps that reading.
   const others = [];
   if (shown && exampleKanji(key) && D.dictionaryIndex) {
     const entries = dictionaryRowsForForm(key).filter((row) => Array.isArray(row?.[4]) && row[4].includes(key));
     const read = (row) => (row[5] || []).map((yomi) => kataToHira(String(yomi)));
     // the whole first meaning, brackets and all: "(town) market" is not "market (financial, stock, …)"
     const first = (row) => String((row[6] || [])[0] || '').toLowerCase().replace(/\s+/gu, ' ').trim();
-    const mine = entries.filter((row) => read(row).includes(shown));
+    const mine = entries.filter((row) => read(row).includes(shown) && (!own.seq || String(own.seq) === String(row[0])));
     const said = new Set([shown, ...mine.flatMap(read)]);
     const means = new Set(mine.map(first));
     for (const row of entries) {
-      if (mine.includes(row) || means.has(first(row))) continue;
+      if (mine.includes(row) || (first(row) && means.has(first(row)))) {
+        if (!selected) for (const yomi of read(row)) {
+          if (dictionaryReadingSupportsForm(row, yomi, key)) readings.add(yomi);
+        }
+        continue;
+      }
       for (const yomi of read(row)) if (!said.has(yomi)) others.push(yomi);
     }
   }
@@ -2223,7 +2256,11 @@ function exampleIdentity(id, node = null) {
   const foreign = { whole: new Set(others), stems: new Set(others.map((yomi) => exampleReadingStem(key, yomi)).filter((yomi) => yomi && yomi !== stem)) };
   // a kana spelling is the same spelling in either kana: ドキドキ is どきどき, ガン is がん (癌)
   const kana = new Set([...forms].filter((form) => READER_KANA.test(form)).map((form) => kataToHira(form)));
-  return { forms, kana, readings, foreign };
+  // The bank may join the letters of an initialism (ＣＭ, ＢＧＭ) in its reading.
+  if (readings && /^[Ａ-ＺA-Z]{2,}$/u.test(key)) {
+    for (const yomi of readings) if (yomi.includes('・')) readings.add(yomi.replaceAll('・', ''));
+  }
+  return { forms, kana, readings, foreign, selected, seq: own.seq ? String(own.seq) : '' };
 }
 
 /** What the kanji of a word is read as, without the kana written after it: ひらく on 開く is ひら. */
@@ -2259,8 +2296,24 @@ function exampleTokenIsWord(token, identity) {
     const kanji = (token.f || []).filter((pair) => pair?.r);
     if (token.s !== token.b && kanji.length === 1 && identity.foreign.stems.has(kataToHira(String(kanji[0].r)))) return false;
   }
-  // an inflected token's reading is its ending's too: its dictionary spelling speaks for it
-  return !identity.readings || token.s !== token.b || !token.r || identity.readings.has(kataToHira(String(token.r)));
+  const tagged = token.sense?.seq || token.seq;
+  if (identity.seq && tagged && identity.seq !== String(tagged)) return false;
+  if (!identity.readings) return true;
+  const sound = kataToHira(String(token.r || (READER_KANA.test(token.s || '') ? token.s : '')));
+  if (!sound) return false;
+  if (identity.readings.has(sound)) return true;
+  if (!identity.selected && token.s === token.b && READER_KANA.test(token.s) &&
+      identity.kana.has(kataToHira(token.s))) return true;
+  // Require positive evidence for inflections too. A dictionary label on its
+  // own cannot decide whether 開い is あい or ひらい. 来る also admits き and こ.
+  if (token.s === token.b) return false;
+  for (const yomi of identity.readings) {
+    if (lemmaTakesForm(yomi, sound, token.p, token.b)) return true;
+    // The polite stem of the five honorific verbs ends in い (ください, なさい).
+    if (/^(?:いらっしゃ|おっしゃ|くださ|なさ|ござ)る$/u.test(yomi) && sound === yomi.slice(0, -1) + 'い') return true;
+    if (token.p === '形容詞' && yomi.endsWith('たい') && sound === yomi.slice(0, -2) + 'とう') return true;
+  }
+  return false;
 }
 
 function exampleHoldsWord(tokens, identity) {
@@ -2778,7 +2831,9 @@ function wordExamples(node, { bankComing = false } = {}) {
   const full = everyday.filter((ex) => length(ex) >= 9), brief = everyday.filter((ex) => length(ex) < 9);
   const shelf = findExamples(node.id, 4, node).filter((ex) => ex.passage && !seen.has(text(ex)))
     .filter((ex) => ex.en || !D.passages.find((p) => p.id === ex.passage)?.english);
-  return [...full, ...brief].sort((a, b) => late(a) - late(b)).slice(0, 6).concat(shelf.slice(0, banked.length >= 3 ? 2 : 4));
+  const identity = exampleIdentity(node.id, node);
+  return [...full, ...brief].sort((a, b) => late(a) - late(b)).slice(0, 6).concat(shelf.slice(0, banked.length >= 3 ? 2 : 4))
+    .map((ex) => ({ ...ex, targetOffset: ex.tokens.findIndex((token) => exampleTokenIsWord(token, identity)) }));
 }
 
 function exampleOrder(node, examples) {

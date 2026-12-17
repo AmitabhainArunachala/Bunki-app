@@ -9,7 +9,7 @@ import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji,
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
-import { partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
+import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { configureWordGuideHost, loadWordGuide, renderWordMixups, renderWordUse, renderWordsBuiltOn, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
@@ -35810,12 +35810,20 @@ function ownSentenceExample(node) {
   const index = node.from?.index;
   const p = passageId ? D.passages.find((entry) => entry.id === passageId) : null;
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
+  // Keep the navigation origin, but use its sentence only for the exact
+  // occurrence the learner opened. A different reading needs its own examples.
+  const raw = p.tokens[index];
+  if (!node.id || !raw) return null;
+  if (node.seq || node.reading || D.dict?.[node.id]?.r || raw.b !== node.id) {
+    const token = S.passageId === passageId ? readerTokenAt(passageId, index) : raw;
+    if (!exampleTokenIsWord(token, exampleIdentity(node.id, node))) return null;
+  }
   const ends = (token) => ['。', '！', '？'].includes(token.s);
   let start = index;
   while (start > 0 && !ends(p.tokens[start - 1])) start -= 1;
   let end = index;
   while (end < p.tokens.length - 1 && !ends(p.tokens[end])) end += 1;
-  return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true,
+  return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true, targetOffset: index - start,
     en: articleEnglish(p, start, end + 1 - start) };
 }
 /** One flat row of jumps to the sections a word page really has. It is a shortcut, never a
@@ -36088,6 +36096,7 @@ function renderWordNode(sheet, node) {
       const text = el('p', 'example-ja');
       renderSentenceTokens(text, ex.tokens, {
         targetId: node.id,
+        ...(Number.isInteger(ex.targetOffset) && ex.targetOffset >= 0 ? { matches: token => token === ex.tokens[ex.targetOffset] } : {}),
         contextId: ex.passage || 'bank',
         start: ex.start,
       });
@@ -36097,7 +36106,7 @@ function renderWordNode(sheet, node) {
       // the sentence's own page is a word-by-word action, not the sentence's sound:
       // the door sentenceDoor already made keeps its route, and the sentence it opens
       // is named on the button for a screen reader
-      const open = sentenceDoor(ex, node.id);
+      const open = sentenceDoor(ex, node.id, ex.targetOffset);
       open.classList.add('example-open');
       open.textContent = tx('語ごとに見る ›', 'Word by word ›');
       const sentence = (ex.tokens || []).map((token) => token.s || '').join('');
@@ -36211,7 +36220,7 @@ function renderWordNode(sheet, node) {
     const exampleText = (ex) => (ex?.tokens ? ex.tokens.map((t) => t.s || '').join('') : '');
     const contextExample = !node.contextSentence ? (ownEx || leadExamples?.[0] || null) : null;
     const contextSentence = node.contextSentence || exampleText(contextExample) || '';
-    const contextSentenceEn = node.contextSentenceEn || leadExamples?.[0]?.en || '';
+    const contextSentenceEn = node.contextSentence ? node.contextSentenceEn || '' : contextExample?.en || '';
     const contextVoiceSource = contextExample
       ? {
           sourceKind: contextExample.passage ? 'bundled-passage' : 'bundled-example',
