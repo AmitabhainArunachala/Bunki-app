@@ -9,6 +9,7 @@ const lib = source('library');
 const sheetSrc = source('kanji-sheet');
 const world = source('worlds');
 const table = JSON.parse(load('data/share_alike/radicals214.json'));
+const core = (await import('../../prototypes/corridor/reference-core.js')).default;
 for (const [number, base, name, written] of [
   [32, 'つち', 'つちへん', '土偏'],
   [78, 'がつ', 'がつへん', '歹偏'],
@@ -92,6 +93,7 @@ for (const [id, number, printed, name, form, where] of fixtures) {
       const deps = { D, mainParts, go, tx, bi: () => lang === 'en' };
       const api = runInNewContext(declarations, {
         doc, D, mainParts, tx, go, el: element, describeRadical, radicalStandsLeft,
+        kanjiReferenceRows: () => ({classical:new Map([[id, number]])}),
         kanjiFacts: (ch) => ch === id ? { radicalSchemes: { classical: number } } : null,
         classicalRadicalHits: () => [id],
         entryRow: (cls, open, ...items) => {
@@ -163,6 +165,8 @@ for (const lang of ['en','ja']) {
       '({render:renderRadicalPage, describe:radicalInKanji, parts:livingParts})'].join('\n');
     const {render,describe,parts} = runInNewContext(code, {
       D,tx,bi:()=>lang==='en',el:element,describeRadical,
+      // A classified shape with an unavailable family count must never claim zero.
+      kanjiReferenceRows:()=>({classical:new Map(chars.map(c => [c, 32]))}),
       mainParts:()=>['土'],kanjiPartsDeep:()=>new Set(['土']),
       withEn:(el,en)=>{if(lang==='en') el.textContent=en;return el;},
       kanjiFactsState:()=>complete?'complete':'loading',kanjiFactsStatus(){},
@@ -207,3 +211,79 @@ for (const lang of ['en','ja']) {
     checkDoors(0);
   });
 }
+
+test('The parts view, family and quiz use the Finder classification without rewriting lesson records', () => {
+  const kanji = JSON.parse(load('data/share_alike/kanji.json')).kanji;
+  const baseline = JSON.stringify(kanji);
+  const extra = JSON.parse(load('data/share_alike/reference-extra.json'));
+  const index = JSON.parse(load('data/share_alike/kanji-indexes.json')).entries;
+  const app = load('corridor.js');
+  const D = { kanji, radInfo: table };
+  const mainParts = (c) => kanji[c]?.parts || [];
+  const {api, wall, scale, reference} = runInNewContext([
+    'let kanjiReferenceIndexFor = null, kanjiReferenceIndex = null;',
+    fn(app, 'kanjiReferenceRows'),fn(source('return'), 'scaleKanjiParts'),
+    ...['radicalAt','kanjiPartsDeep','radicalInKanji'].map(name => fn(lib, name)),
+    fn(app,'livingParts'), fn(app,'livingWorldHost'),
+    fn(app,'posterHost'),
+    '({api: livingWorldHost(),wall: posterHost(),scale: scaleKanjiParts,reference: kanjiReferenceRows})',
+  ].join('\n'), {
+    D, window: {BunkiReferenceCore:core}, mainParts, describeRadical, radicalStandsLeft, partGloss: () => '',
+    tx: (_, en) => en, classicalRadicalHits: () => [],
+  });
+  assert.equal(api.describePart('酒'), null, 'no unverified classification while loading');
+  assert.equal(api.getKanji('酒').rad, null);
+  assert.deepEqual([...api.findRadicalSiblings('水','酒')], []);
+  assert.deepEqual([...api.findIndexContrasts('酒')], []);
+  assert(!wall.getAllKanji()['酒'].rad, 'a cold Wall cannot give a wrong hint');
+  D.referenceExtra = extra;
+  const groups = reference().classical;
+  assert.equal(groups.size, 10384);
+  const displayed = wall.getAllKanji();
+  const skip = JSON.parse(load('data/share_alike/skip.json')).entries;
+  assert.equal(skip.length, groups.size);
+  for (const row of skip) assert.equal(groups.get(row.literal), row.radical, row.literal);
+  D.radicals = Object.fromEntries(Object.values(table).map(row => [row.c,{}]));
+  const search = scale({t:'kanji',id:'亀'});
+  assert(search.includes('乙'), 'the path back to 亀 includes its classified radical');
+  assert(!search.includes('龜') || mainParts('亀').includes('龜'));
+  const different = [];
+  for (const [ch, rec] of Object.entries(kanji)) {
+    const n = index[ch]?.radicals.classical ?? null;
+    const k = api.getKanji(ch);
+    assert.equal(k.rad, n, ch);
+    assert.equal(displayed[ch].rad || null, n, ch);
+    assert.equal(k.radChar, table[n]?.c || '', ch);
+    assert.equal(k.parts, rec.parts);
+    const part = api.describePart(ch);
+    if (!n || describeRadical(table[n]).glyph === ch) {
+      assert.equal(part, null, ch);
+      continue;
+    }
+    assert.equal(part.number, n, ch);
+    if (n === rec.rad) continue;
+    different.push(ch);
+    const parts = api.findParts(ch).filter(p => p.radical);
+    assert.equal(parts.length, 1, ch);
+    assert.equal(parts[0].number, n, ch);
+    for (const item of api.findRadicalSiblings(k.radChar,ch)) {
+      assert.equal(index[item.char].radicals.classical, n, ch + item.char);
+    }
+    for (const choice of api.findIndexContrasts(ch)) {
+      assert.notEqual(index[choice].radicals.classical, n, ch + choice);
+    }
+  }
+  assert.equal(different.length, 57);
+  assert.equal(groups.get('酒'), 164);
+  D.referenceExtra = null;
+  assert.equal(api.describePart('酒'),null);
+  assert.equal(reference(),null);
+  D.referenceExtra = {...extra,kanjiFacts:extra.kanjiFacts.slice(1)};
+  assert.equal(api.getKanji('酒').rad,null,'no cached fallback for an invalid new source');
+  D.referenceExtra = {...extra};
+  assert.equal(api.getKanji('酒').rad,164);
+  assert.notEqual(reference().classical,groups);
+  assert.equal(kanji['酒'].rad, 85);
+  assert.equal(kanji['頼'].rad, 154);
+  assert.equal(JSON.stringify(kanji), baseline);
+});

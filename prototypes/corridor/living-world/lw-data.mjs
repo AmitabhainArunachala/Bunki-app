@@ -417,6 +417,14 @@ function printsRecallAnswer(example, answers) {
 
 // In ordinary Parts, practise sorting full, intact characters. A shared
 // written component is never promoted into a reading or a semantic claim.
+export function currentFamily(entry, host) {
+  // Refresh an unresolved family without rebuilding a selected word, its
+  // example or its pending reading attempt. Authored sound families stay put.
+  if (entry.tier !== 1 || entry.familyId !== null) return entry.familyChars;
+  const char = entry.primaryKanji;
+  return indexedFamily(host, char, host.getKanji?.(char));
+}
+
 export function indexComparison(entry, host) {
   if (entry?.tier !== 1) return null;
   const char = entry.primaryKanji;
@@ -435,7 +443,7 @@ export function indexComparison(entry, host) {
     const part = host.describePart(glyph);
     return Boolean(part?.visible && part.form === own.form);
   };
-  const peer = entry.familyChars.filter(shows).map(option).find(opt => opt?.number === base.rad && opt.radical === base.radChar);
+  const peer = currentFamily(entry, host).filter(shows).map(option).find(opt => opt?.number === base.rad && opt.radical === base.radChar);
   if (!peer) return null;
   const others = [];
   const used = new Set([base.rad]);

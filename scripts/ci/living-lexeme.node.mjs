@@ -27,7 +27,7 @@ function fixture(){
   const S = {deepWords:{},taken:[],srs:{}};
   const kept=[];
   const injected = {
-    D,S, radicalInKanji:()=>null,beginnerWords:()=>[],livingWordFor:new Map(), recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
+    D,S, kanjiReferenceRows:()=>null, radicalInKanji:()=>null,beginnerWords:()=>[],livingWordFor:new Map(), recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
     kataToHira:s=>String(s).replace(/[ァ-ヶ]/gu,c=>String.fromCharCode(c.charCodeAt(0)-96)),
     dictionaryRowBySeq:()=>null, lookup:id=>D.dict[id],
     el:(tag,cls,text)=>({

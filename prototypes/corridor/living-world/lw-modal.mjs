@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { strokeReader, strokePaths } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { indexComparison, plainReadingPrompt, practisedInWord, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { currentFamily, indexComparison, plainReadingPrompt, practisedInWord, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -46,6 +46,12 @@ function wrapJaHtml(s) {
 
 // An unsegmented glyph stays intact. The numbered dictionary index is
 // evidence for a comparison, never evidence for a split or an etymology.
+function indexShapeHint(entry, host, tx) {
+  const shape = host.describePart?.(entry.primaryKanji)?.form || host.getKanji?.(entry.primaryKanji)?.radChar || entry.radical.char;
+  return shape ? tx(`「${shape}」の形を、三つの字の中でさがしましょう。`,
+    `Look for the shape ${shape} inside the three kanji.`) : tx('同じ形を探しましょう。', 'Look for the same shape.');
+}
+
 function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
   const char = entry.primaryKanji;
   const choices = el('s1-choices');
@@ -865,10 +871,14 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (view === 'craft') craftSurface();
   });
 
-  function renderCraft() {
+  function renderCraft(refreshParts = false) {
     const k = cur.kanjiSpec;
     const r = cur.radical;
-    craftSurface();
+    const family = currentFamily(cur, host);
+    if (!refreshParts || (!inInk && !cur.hasBlender3D)) craftSurface();
+    const focused = refreshParts ? document.activeElement : null;
+    const kin = focused?.dataset?.kin;
+    const partGlyph = el('parts-row').contains(focused) ? focused.querySelector('.lw-row-k')?.textContent : '';
 
     const own = host.describePart?.(k.char) || null;
     const count = own?.count || 0;
@@ -876,7 +886,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     // one control, not a label beside a link that says the same
     el('fam-label').classList.toggle('lw-hidden', listed && !cur.hasBlender3D);
     el('fam-label').innerHTML = cur.hasBlender3D
-      ? (cur.familyChars.length > 1 ? wrapJaHtml(tx('同じ音の仲間', 'Kanji that share its sound')) : wrapJaHtml(`${k.familyLabel}:`))
+      ? (family.length > 1 ? wrapJaHtml(tx('同じ音の仲間', 'Kanji that share its sound')) : wrapJaHtml(`${k.familyLabel}:`))
       : wrapJaHtml(own?.name
         ? tx(`「${own.form}」の字`, `More kanji with ${own.form}`)
         : r.char ? tx(`「${r.char}」の字`, `More kanji with ${r.char}`) : '');
@@ -885,9 +895,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const familyGlyph = own?.glyph || own?.form || r.char;
     all.innerHTML = `<span>${wrapJaHtml(tx(`部首「${familyGlyph}」の全${count}字を見る ›`, `See all ${count} kanji under ${familyGlyph} ›`))}</span>`;
     const rail = el('fam-rail');
-    rail.parentElement.classList.toggle('lw-hidden', !cur.hasBlender3D && !listed && cur.familyChars.length < 2);
+    rail.parentElement.classList.toggle('lw-hidden', !cur.hasBlender3D && !listed && family.length < 2);
     rail.replaceChildren();
-    for (const ch of cur.familyChars) {
+    for (const ch of family) {
       const fMon = cur.hasBlender3D && FLAGSHIP_KANJI[ch];
       const fRad = fMon ? radicalMeta(fMon.radical) : r;
       const btn = document.createElement('button');
@@ -935,6 +945,13 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       : [[r.char, r.name, ''], [k.spine, k.spineHint || '', '']].filter(([glyph]) => glyph)
         .map(([glyph, title, sub], i) => row(glyph, title, sub, null, i === 0))));
     partsRow.parentElement.classList.toggle('lw-hidden', !partsRow.childElementCount);
+
+    if (refreshParts) {
+      const next = kin ? [...rail.children].find(b => b.dataset.kin === kin)
+        : partGlyph && [...partsRow.children].find(b => b.querySelector('.lw-row-k')?.textContent === partGlyph);
+      if (kin || partGlyph) (next || dialog.querySelector('.lw-tab.is-active'))?.focus({ preventScroll: true });
+      return;
+    }
 
     const words = host.findWords?.(k.char, 3) || [];
     el('words-head').innerHTML = wrapJaHtml(tx(`「${k.char}」のことば`, `Words with ${k.char}`));
@@ -1465,8 +1482,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     } else if (act === 's1-hint') {
       el('s1-fb').innerHTML = wrapJaHtml(cur.hasBlender3D
         ? tx(`「${cur.radical.char}」に注目しましょう。`, cur.radical.hint || `Look for ${cur.radical.char}.`)
-        : tx(`「${cur.radical.char}」の形を、三つの字の中でさがしましょう。`,
-          `Look for the shape ${host.describePart?.(cur.primaryKanji)?.form || cur.radical.char} inside the three kanji.`));
+        : indexShapeHint(cur, host, tx));
     } else if (act === 's1-next') {
       enterStep(2);
     } else if (act === 'toggle-furi') {
@@ -1676,6 +1692,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   syncPigment();
   setView(view);
+  // A slow dictionary must not hold up the sheet, or replace a question in flight.
+  void host.pendingParts?.()?.then(loaded => {
+    if (loaded && alive && view === 'craft') renderCraft(true);
+  });
   offVoiceReady = host.onVoiceReady?.(() => { if (alive) syncVoiceButtons(); }) || null;
   void audio.init().then(() => { if (alive) syncVoiceButtons(); });
   if (resume) $('.lw-body').scrollTop = resume.scroll || 0;

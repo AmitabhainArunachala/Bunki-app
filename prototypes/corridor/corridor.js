@@ -4786,7 +4786,7 @@ async function boot() {
   if (!retryRouteRendered && !readRendered && !pendingRestored) { if (S.view === 'deckplay' && sharedStudyActive() && sharedDeckSurfaceLive()) lastRenderedView = S.view; else render(); }
   const kanjiDoor = retryRouteRendered || readRendered ? null : params.get('kanji');
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
-  bootKanjiPoster();
+  if (!sharedBootDeferredRefs) bootKanjiPoster();
   if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
 }
 
@@ -23277,6 +23277,10 @@ function kanjiReferenceRows() {
       official.get(glyph).push(reading);
     }
     kanjiReferenceIndex = {
+      // A lesson or a saved answer can have another edition's radical (酒, 頼).
+      // Follow the validated Finder source by identity, without rewriting either record.
+      classical: window.BunkiReferenceCore.validateKanjiFacts?.(extra)
+        ? new Map(extra.kanjiFacts.map(([c, , number]) => [c, number])) : null,
       readings: new Map((extra.kanjiReadings || []).map((row) => [row[0], row])),
       joyoKun: new Map(extra.joyoKun || []),
       joyoOn: new Map(extra.joyoOn || []),
@@ -37481,6 +37485,7 @@ function livingWorldHost() {
       voiceLayerListeners.add(listener);
       return () => voiceLayerListeners.delete(listener);
     },
+    pendingParts: () => referenceExtraTask,
     describePart: (ch) => radicalInKanji(ch),
     findParts: (ch) => livingParts(ch),
     // the same pages the kanji's own page opens: the radical's full list, or the part's
@@ -37525,9 +37530,9 @@ function livingWorldHost() {
     getKanji(ch) {
       const rec = D.kanji?.[ch];
       if (!rec) return null;
-      const radChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
-      const index = Number.isInteger(rec.rad) ? D.radInfo?.[rec.rad] : null;
-      return { ...rec, radChar, radBase: index?.base || '', radVariant: index?.var || '' };
+      const rad = kanjiReferenceRows()?.classical?.get(ch) ?? null;
+      const index = D.radInfo?.[rad];
+      return { ...rec, rad, radChar: index?.c || '', radBase: index?.base || '', radVariant: index?.var || '' };
     },
     getStrokes(ch) { return D.strokes?.[ch] || []; },
     getWord(term) {
@@ -37540,13 +37545,14 @@ function livingWorldHost() {
     findRadicalSiblings(radChar, excludeChar, limit = 5) {
       // A visible shape can occur in several index groups, e.g. 阝.
       // The active glyph's numbered entry disambiguates variant forms.
-      const group = D.kanji?.[excludeChar]?.rad;
+      const classical = kanjiReferenceRows()?.classical;
+      const group = classical?.get(excludeChar);
       const record = Number.isInteger(group) && D.radInfo?.[group];
       if (!radChar || !record?.c) return [];
       const named = radicalInKanji(excludeChar)?.name || '';
       const scored = [];
       for (const [ch, rec] of Object.entries(D.kanji || {})) {
-        if (rec?.rad !== group || !rec.m || !rec.kk || ch === excludeChar || ch === record.c) continue;
+        if (classical.get(ch) !== group || !rec?.m || !rec.kk || ch === excludeChar || ch === record.c) continue;
         const kr = Number.isFinite(rec.kr) && rec.kr > 0 ? rec.kr : 99;
         const st = Number.isFinite(rec.st) && rec.st > 0 ? rec.st : 30;
         const meaning = String(Array.isArray(rec.m) ? rec.m[0] : rec.m).split(';')[0].trim();
@@ -37562,8 +37568,10 @@ function livingWorldHost() {
      * stand as a wrong answer to "which of these has 土 too". Of the rest, the ones that share its other part come first. */
     findIndexContrasts(ch) {
       const source = D.kanji?.[ch];
-      const index = Number.isInteger(source?.rad) && D.radInfo?.[source.rad];
-      if (!index?.c) return [];
+      const classical = kanjiReferenceRows()?.classical;
+      const number = classical?.get(ch);
+      const index = D.radInfo?.[number];
+      if (!source || !index?.c) return [];
       const own = radicalInKanji(ch);
       const alike = [['土', '士'], ['日', '曰'], ['己', '已', '巳'], ['夂', '夊', '攵'], ['月', '⺼'], ['木', '朩']];
       const marks = new Set([index.c, index.var, own?.form, own?.glyph, own?.foot?.form].filter(Boolean));
@@ -37573,14 +37581,15 @@ function livingWorldHost() {
       const shapes = new Set([...(source.parts || []), ...mainParts(ch)].filter((part) => part && !marks.has(part)));
       const best = new Map();
       for (const [key, rec] of Object.entries(D.kanji || {})) {
-        const group = Number.isInteger(rec?.rad) && D.radInfo[rec.rad];
-        if (!group?.c || rec.rad === source.rad || group.c === index.c || !rec.kk || !rec.m || marks.has(key)) continue;
+        const other = classical.get(key);
+        const group = D.radInfo[other];
+        if (!group?.c || other === number || group.c === index.c || !rec?.kk || !rec.m || marks.has(key)) continue;
         const parts = new Set([...(rec.parts || []), ...mainParts(key), key]);
         const overlap = [...parts].reduce((n, part) => n + Number(shapes.has(part)), 0);
         const distance = Math.abs((rec.st || 0) - (source.st || 0));
         const score = overlap * 6 - (rec.kr || 12) - Math.min(distance, 15) / 3;
-        const kept = best.get(rec.rad);
-        if ((!kept || score > kept.score) && !shows(key)) best.set(rec.rad, { char: key, score });
+        const kept = best.get(other);
+        if ((!kept || score > kept.score) && !shows(key)) best.set(other, { char: key, score });
       }
       return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 2).map((row) => row.char);
     },
@@ -37804,7 +37813,13 @@ function posterHost() {
   const lwHost = livingWorldHost();
   const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
   return {
-    getAllKanji() { return D.kanji || {}; },
+    getAllKanji() {
+      const index = kanjiReferenceRows()?.classical;
+      return Object.fromEntries(Object.entries(D.kanji || {}).map(([ch, rec]) => {
+        const rad = index?.get(ch) ?? 0;
+        return [ch, rad === rec.rad ? rec : { ...rec, rad }];
+      }));
+    },
     getRadInfo() { return D.radInfo || {}; },
     getAllWords() { return D.words || {}; },
     getWordCount(ch) { return (D.kanjiWords?.[ch] || []).length; },
@@ -37903,7 +37918,12 @@ let posterReady = null;
 function bootKanjiPoster() {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
   return posterReady ||= import('./poster/poster-app.mjs')
-    .then((mod) => mod.mountKanjiPoster(posterHost()))
+    .then(async (mod) => {
+      // The Wall snapshots the host for its filters and games. A failed reference
+      // load leaves radicals unclassified until its own SKIP index arrives.
+      if (referenceExtraTask) await referenceExtraTask;
+      return mod.mountKanjiPoster(posterHost());
+    })
     .catch((err) => { posterReady = null; console.warn('kanji poster unavailable', err); });
 }
 
@@ -43754,6 +43774,7 @@ function render() {
     if (sharedBootDeferredRefs) {
       sharedBootDeferredRefs = false;
       void loadReferenceExtra();
+      bootKanjiPoster();
       void ensureKkld();
     }
     if (sharedPrefetchSuspended) {

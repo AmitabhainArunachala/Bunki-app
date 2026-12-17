@@ -10,11 +10,13 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-const source = read('../corridor.js');
+const source = readAuthoredCorridor(fileURLToPath(new URL('..', import.meta.url))).source;
 const coreSource = read('../reference-core.js');
 const coreContext = { module: { exports: {} } };
 vm.runInNewContext(coreSource, coreContext, { filename: 'reference-core.js' });
@@ -24,11 +26,12 @@ assert.equal(ast.parseDiagnostics.length, 0, 'Actual corridor source must parse'
 const inputTexts = Object.fromEntries(['kanji', 'strokes', 'radicals214', 'reference-extra']
   .map(name => [name, read(`../data/share_alike/${name}.json`)]));
 const canonical = JSON.parse(inputTexts.kanji).kanji;
+const kanken = JSON.parse(read('../data/proprietary_safe/kanken.json')).levels;
 const strokeData = JSON.parse(inputTexts.strokes).strokes;
 const radicalInfo = JSON.parse(inputTexts.radicals214);
 const extra = JSON.parse(inputTexts['reference-extra']);
 console.log('source-only input SHA256', JSON.stringify(Object.fromEntries(
-  Object.entries({ 'corridor.js': source, 'reference-core.js': coreSource, ...inputTexts })
+  Object.entries({ 'authored-corridor': source, 'reference-core.js': coreSource, ...inputTexts })
     .map(([name, text]) => [name, createHash('sha256').update(text).digest('hex')]),
 )));
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -157,7 +160,7 @@ function app({ supplement = extra, pending = false, error = null, state = {}, co
     getElementById(id) { return this.root ? visit(this.root).find(node => node.id === id) || null : null; },
     querySelector(selector) { return this.root ? query(this.root, selector, true)[0] || null : null; },
   };
-  const D = { kanji: canonical, strokes: strokeData, radInfo: radicalInfo, referenceExtra: supplement };
+  const D = { kanken, kanji: canonical, strokes: strokeData, radInfo: radicalInfo, referenceExtra: supplement };
   const S = { lang: 'bi', kdx: {}, taken: [], stack: [], srs: {}, revlog: [], obslog: [], stats: {}, ...state };
   const timers = new Map();
   let nextTimer = 0;
@@ -529,8 +532,8 @@ test('negative controls kill legacy-radical, keyword-only search and saved-answe
     state: { taken: [{ t: 'kanji', id: '頼', kanjiRecord: snapshot }] },
     control: {
       function: 'kanjiEntryRecord',
-      from: 'retainedKanjiRecord(id) || kanjiDisplayRecord(id, reference)',
-      to: 'kanjiDisplayRecord(id, reference) || retainedKanjiRecord(id)',
+      from: 'retainedKanjiRecord(id) ||\n    kanjiDisplayRecord(id, reference)',
+      to: 'kanjiDisplayRecord(id, reference) ||\n    retainedKanjiRecord(id)',
     },
   });
   assert.throws(() => assertRetained(lost, snapshot), assert.AssertionError);

@@ -11,9 +11,10 @@ const kanji = {
   組: [120, '糸'], 織: [120, '糸', 'weave'], 職: [128, '耳'], 駅: [187, '馬'], 零: [0, '雨'],
 };
 const D = {kanji:{},radInfo:{}};
+const classical = new Map();
 for (const [ch,[rad,c,m]] of Object.entries(kanji)) {
   D.kanji[ch]={rad,m:[m || ch],kk:'8級'};
-  if (rad) D.radInfo[rad]={c,n:rad};
+  if (rad) { D.radInfo[rad]={c,n:rad}; classical.set(ch,rad); }
 }
 const source=corridorDeclarations('corridor.js',['livingWorldHost','livingParts']);
 const render=runInNewContext(corridorDeclarations('living-world/lw-modal.mjs',['renderIndexCheck'])+'\nrenderIndexCheck');
@@ -21,7 +22,7 @@ function fixture(ja=false) {
   const history=[];
   const tx=(j,e)=>ja?j:e;
   const host=runInNewContext(source+'\nlivingWorldHost()',{
-    D,tx,beginnerWords:()=>[],livingWordFor:new Map(),partGloss:()=>'',mainParts:c=>c==='静'?['青','争']:[],
+    D,tx,kanjiReferenceRows:()=>({classical}),beginnerWords:()=>[],livingWordFor:new Map(),partGloss:()=>'',mainParts:c=>c==='静'?['青','争']:[],
     radicalInKanji(c){
       const number=kanji[c]?.[0], glyph=D.radInfo[number]?.c;
       if(!glyph) return null;
@@ -97,4 +98,20 @@ test('no guesses for unknown indices', () => {
   }
   assert.equal(history.length,0);
   assert.equal(host.findRadicalSiblings('馬','駅').length,0);
+});
+
+test('a late index hint names the shape the learner sees, even when the entry opened before the facts', () => {
+  const hint = runInNewContext(corridorDeclarations('living-world/lw-modal.mjs',['indexShapeHint'])+'\nindexShapeHint');
+  for (const ja of [true,false]) {
+    const tx = (j,e) => ja ? j : e;
+    const empty = Object.freeze({primaryKanji:'海',radical:{char:''}});
+    const host = { describePart: () => ({form:'氵'}), getKanji:() => ({radChar:'水'}) };
+    for (const char of ['', '水']) {
+      const text = hint({...empty,radical:{char}}, host, tx);
+      assert(text.includes('氵'));
+      assert(!text.includes('水'));
+    }
+    assert(hint(empty,{getKanji:host.getKanji},tx).includes('水'));
+    assert(!hint(empty,{},tx).includes('「」'));
+  }
 });

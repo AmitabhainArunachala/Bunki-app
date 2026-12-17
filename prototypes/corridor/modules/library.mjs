@@ -1,5 +1,5 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
 import { dayAge, dayKey } from './drift.mjs';
@@ -505,8 +505,8 @@ function shortMeaning(c, record) {
  * means, where it stands; then every kanji filed under it, the everyday ones first, then the other kanji it is a part of. */
 /** Whether this kanji's own radical stands on its left; null when its strokes cannot say. */
 function radicalAt(c) {
-  const k = D.kanji?.[c];
-  return radicalStandsLeft(D.radInfo?.[k?.rad], D.strokes?.[c], mainParts(c)[0] || '');
+  const number = kanjiReferenceRows()?.classical?.get(c);
+  return radicalStandsLeft(D.radInfo?.[number], D.strokes?.[c], mainParts(c)[0] || '');
 }
 
 /** Every part a kanji is written with, and the parts of those parts. */
@@ -521,7 +521,7 @@ function kanjiPartsDeep(c) {
 
 /** How a kanji's radical is called where it stands in that kanji: { number, glyph, form, name, english, count }. */
 function radicalInKanji(c) {
-  const row = D.radInfo?.[D.kanji?.[c]?.rad];
+  const row = D.radInfo?.[kanjiReferenceRows()?.classical?.get(c)];
   const rad = describeRadical(row);
   if (!rad || rad.glyph === c) return null;
   const written = kanjiPartsDeep(c);
@@ -529,7 +529,7 @@ function radicalInKanji(c) {
   const atFoot = !!rad.foot && !left && written.has(rad.foot.form);
   const form = atFoot ? rad.foot.form : rad.form && (written.has(rad.form) || left) ? rad.form : rad.glyph;
   const plain = rad.form ? form === rad.glyph : radicalAt(c) === false;
-  // 争 is filed under 爪, which nobody can see in it: a question about a part is only asked of one that shows
+  // A dictionary classification need not be a separate visible shape. Ask only about a part that shows.
   const visible = left || written.has(form) || written.has(rad.glyph);
   return { ...rad, form, name: atFoot ? rad.foot.name : plain && rad.base ? rad.base : rad.name, left, visible,
     // Match Finder and the family page. The separate button for the radical is still one member.

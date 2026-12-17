@@ -47,8 +47,10 @@ const actualHost = [
 ].join('\n');
 function inventoryHost(D,ja=false){
   // These inventory fixtures carry a numbered index, not the position of a part in its stroke data.
+  const classical=new Map(Object.entries(D.kanji).map(([c,k]) => [c,k.rad]));
   const api=vm.runInNewContext(actualHost, {
-    D,tx:(jp,en)=>ja?jp:en,kanjiExampleWord,
+    D, kanjiReferenceRows:()=>({classical}),
+    tx:(jp,en)=>ja?jp:en,kanjiExampleWord,
     mainParts:c=>D.kanji[c]?.parts || [], radicalInKanji:()=>null,
   });
   // Keep all the index-only checks. No positional hints are supplied to the resolver.
@@ -217,4 +219,21 @@ it('the actual index gives exactly one defensible choice across distant families
   }
   assert.ok(count>=50);
   assert.equal(positions.size,3);
+});
+
+it('parts loaded after opening reconstruct the comparison without changing a pending answer', () => {
+  let ready = false;
+  const gradual = {
+    ...host, getKanji(ch) {
+      const rec = host.getKanji(ch);
+      return ready || !rec ? rec : { ...rec, rad: null, radChar: '' };
+    },
+  };
+  const entry = resolveLivingEntry('文', gradual);
+  assert.deepEqual(entry.familyChars, ['文']);
+  assert.equal(indexComparison(entry, gradual), null);
+  const before = JSON.stringify(entry);
+  ready = true;
+  assert.equal(indexComparison(entry, gradual)?.answer, '斑');
+  assert.equal(JSON.stringify(entry), before);
 });
