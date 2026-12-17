@@ -144,7 +144,7 @@ export function createExampleLibrary({
             // The host can compute a span plan once per article. Neither its
             // rows nor any mutable nested field points into the reader.
             page.planTokens ||= copy(page.article.tokens);
-            return allowToken(page.planTokens, hit.index) === true;
+            return allowToken(page.planTokens, hit.index, hit.passage) === true;
           },
           loadShard: file => pages.get(file), sha256: text => seals.get(text) || sha256(text),
           async loadArticle(id, options) {
