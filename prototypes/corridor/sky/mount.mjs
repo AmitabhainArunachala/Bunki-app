@@ -697,7 +697,10 @@ function makeHost(layer) {
     host = document.createElement('div');
     host.id = 'bunki-sky';
     host.earWordAt = (x, y, options) => wordAt(api, x, y, options && options.pointer);
-    layer.appendChild(host);
+    // the switch is kept between grounds, so a new ground goes in ahead of it: the foot rule's
+    // `#bunki-sky:has(...) ~ #bunki-sky-switch` counts on that order (a layer with no insertBefore still appends)
+    if (switchEl && switchEl.parentNode === layer && typeof layer.insertBefore === 'function') layer.insertBefore(host, switchEl);
+    else layer.appendChild(host);
     // the sky keeps its own touches: the old layer underneath never sees them
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'wheel', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'contextmenu'])
       host.addEventListener(type, (e) => e.stopPropagation());
