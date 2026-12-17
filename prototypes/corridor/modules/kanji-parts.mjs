@@ -204,6 +204,7 @@ export function describeRadical(row) {
     form: row.var || '',
     name: row.name || '',
     base: row.base && row.base !== row.name ? row.base : '',
+    strokes: KP_LEFT_FORM_STROKES[row.var] || KP_KANGXI_STROKE_LIST[row.n] || 0,
     written: KP_RADICAL_WRITTEN_NAMES[row.n] || '',
     english: KP_RADICAL_ENGLISH[row.n - 1] || '',
     placeJa,

@@ -4749,11 +4749,12 @@ async function ensureArticle(p) {
 async function ensureArticleEnglish(p) {
   if (!p || p.english) return p?.english || [];
   if (p._english) return p._english;
-  if (!p.file || window.__CORRIDOR_STANDALONE__ === true || p.libraryCandidate) { p.english = []; return p.english; }
+  if (!p.file || window.__CORRIDOR_STANDALONE__ === true) { p.english = []; return p.english; }
   p._english = fetch(`data/articles/en/${p.file}`)
     .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
-    .then((body) => { p.english = Array.isArray(body?.rows) ? body.rows : []; return p.english; })
-    .catch(() => { p.english = []; return p.english; })
+    .then((body) => { p.english = Array.isArray(body?.rows) ? body.rows : []; p.englishMissed = false; return p.english; })
+    // a line that dropped once is asked for again at the next press, never remembered as "this article has none"
+    .catch(() => { p.englishMissed = true; return []; })
     .finally(() => { delete p._english; });
   return p._english;
 }
@@ -14876,7 +14877,19 @@ function paintReaderEnglish(p) {
   for (const line of reader.querySelectorAll(':scope > .para-en')) line.remove();
   reader.classList.toggle('has-english', readerEnglishOn());
   if (!readerEnglishOn()) return;
-  if (!p.english) { void ensureArticleEnglish(p).then(() => paintReaderEnglish(p)); return; }
+  if (!p.english) {
+    void ensureArticleEnglish(p).then(() => {
+      if (p.english) { paintReaderEnglish(p); return; }
+      if (S.passageId !== p.id || !readerEnglishOn() || !reader.isConnected) return;
+      const missed = el('span', 'para-en para-en-missed', tx('英訳を読みこめませんでした。', 'The English did not load. '));
+      const again = el('button', 'text-btn', tx('もう一度', 'Try again'));
+      again.type = 'button';
+      again.addEventListener('click', () => { missed.remove(); paintReaderEnglish(p); });
+      missed.append(again);
+      reader.prepend(missed);
+    });
+    return;
+  }
   const starts = [0, ...(p.paras || []).filter((at) => at > 0), Infinity];
   const breaks = [...reader.querySelectorAll(':scope > .para-break')];
   for (let i = 0; i < starts.length - 1; i += 1) {
@@ -35628,7 +35641,7 @@ function renderWordNode(sheet, node) {
   const { first: leadExamples, more: moreExamples } = exampleOrder(node, wordExamples(node, { bankComing }));
   // an article's sentence brings its English with it
   const untranslated = [...new Set([...leadExamples, ...moreExamples].filter((ex) => ex.passage && !ex.en).map((ex) => ex.passage))]
-    .map((id) => D.passages.find((p) => p.id === id)).filter((p) => p && !p.english);
+    .map((id) => D.passages.find((p) => p.id === id)).filter((p) => p && !p.english && !p.englishMissed);
   if (untranslated.length) void Promise.all(untranslated.map(ensureArticleEnglish)).then(() => refreshWordSheet(node));
   if (leadExamples.length || moreExamples.length) {
     // The words teach the shared ladder themselves; this heading names the examples.
@@ -36663,7 +36676,7 @@ function livingParts(ch) {
     if (own && !named && (p === own.form || p === own.glyph)) {
       named = true;
       return { glyph: p, radical: true, number: own.number, title: own.name,
-        sub: tx(`部首 · ${own.english}`, `${own.english} · its radical · ${own.count} kanji`) };
+        sub: tx(`部首 · ${own.english}`, `${own.english[0].toUpperCase()}${own.english.slice(1)} · the radical · ${own.count} kanji`) };
     }
     const meaning = partGloss(null, p) || String(D.kanji?.[p]?.m || '').split(/[;,]/)[0].trim();
     const name = D.radicals?.[p]?.name || '';
@@ -36718,13 +36731,15 @@ function livingWorldHost() {
       const group = D.kanji?.[excludeChar]?.rad;
       const record = Number.isInteger(group) && D.radInfo?.[group];
       if (!radChar || !record?.c) return [];
+      const named = radicalInKanji(excludeChar)?.name || '';
       const scored = [];
       for (const [ch, rec] of Object.entries(D.kanji || {})) {
         if (rec?.rad !== group || !rec.m || !rec.kk || ch === excludeChar || ch === record.c) continue;
         const kr = Number.isFinite(rec.kr) && rec.kr > 0 ? rec.kr : 99;
         const st = Number.isFinite(rec.st) && rec.st > 0 ? rec.st : 30;
         const meaning = String(Array.isArray(rec.m) ? rec.m[0] : rec.m).split(';')[0].trim();
-        scored.push({ char: ch, meaning, score: kr * 40 + st });
+        // those that carry it under the same name come first: つちへん beside つちへん (堂's 土 is つち)
+        scored.push({ char: ch, meaning, score: kr * 40 + st + (named && radicalInKanji(ch)?.name !== named ? 100000 : 0) });
       }
       scored.sort((a, b) => a.score - b.score);
       return scored.slice(0, limit).map(({ char, meaning }) => ({ char, meaning }));

@@ -663,6 +663,7 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
   padding: 0.16em 0.38em;
 }
 .lw-cbtn.lw-index-option {
+  justify-content: center;
   --c-pigment: var(--lw-gold);
   font: 500 clamp(29px, 8vw, 40px)/1.15 var(--lw-serif);
   color: inherit;
@@ -693,4 +694,57 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
   .lw-home { padding: 0 11px; }
   .lw-card-char { font-size: 52px; }
   .lw-craft-canvas { width: min(300px, 74vw); height: min(300px, 74vw); }
+}
+
+/* ON THE PAGE'S OWN PAPER: paper, bar and inks are the ones of the page the room was opened from (wearThePage) */
+.lw-dialog[data-on-page] {
+  color: var(--lw-page-ink);
+  font-family: var(--lw-page-sans);
+  --lw-serif: var(--lw-page-serif);
+  --lw-ink: var(--lw-page-ink);
+  --lw-gold: var(--lw-page-key);
+  --lw-ai: var(--lw-page-key);
+}
+.lw-dialog[data-on-page] .lw-bg-canvas { display: none; }
+.lw-dialog[data-on-page] .lw-bar { padding-block: max(6px, env(safe-area-inset-top)) 6px; }
+.lw-dialog[data-on-page] :is(.lw-back, .lw-tool, .lw-tabs) { background: transparent; border-color: transparent; color: inherit; backdrop-filter: none; min-height: 44px; height: 44px; font: 600 16px/1 var(--lw-page-sans); border-radius: 6px; }
+.lw-dialog[data-on-page] .lw-tab { font: 500 16px/1 var(--lw-page-sans); opacity: 0.78; min-height: 44px; border-radius: 0; }
+.lw-dialog[data-on-page] .lw-tab.is-active { opacity: 1; font-weight: 700; }
+.lw-dialog[data-on-page] .lw-tab.is-active::before { background: none; inset: auto 12px 4px; height: 2px; border-radius: 0; background: currentColor; }
+.lw-dialog[data-on-page] :is(.lw-back, .lw-tool, .lw-tab):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.lw-dialog[data-on-page] :is(.lw-card, .lw-spanel) {
+  background: var(--lw-page-card); border: 1px solid var(--lw-page-rule); border-radius: 12px; color: var(--lw-page-ink);
+  box-shadow: none; backdrop-filter: none;
+}
+.lw-dialog[data-on-page] .lw-fam-btn, .lw-dialog[data-on-page] .lw-pill, .lw-dialog[data-on-page] .lw-cbtn, .lw-dialog[data-on-page] .lw-chip, .lw-dialog[data-on-page] .lw-input {
+  background: var(--lw-page-card); color: var(--lw-page-ink); border: 1px solid color-mix(in srgb, var(--lw-page-ink) 34%, transparent); border-radius: 8px; font-family: var(--lw-page-sans); backdrop-filter: none;
+}
+.lw-dialog[data-on-page] .lw-pill { font-size: 16px; min-height: 44px; }
+.lw-dialog[data-on-page] .lw-fam-btn.is-active { border-color: var(--lw-page-ink); box-shadow: inset 0 0 0 1px var(--lw-page-ink); }
+.lw-dialog[data-on-page] :is(.lw-cta, .lw-cta-ink) { background: var(--lw-page-key); border: 1px solid var(--lw-page-key); color: var(--lw-page-key-ink); border-radius: 8px; min-height: 48px; padding: 12px 22px; font: 600 16px/1.2 var(--lw-page-sans); }
+.lw-dialog[data-on-page] .lw-link-btn { color: var(--lw-page-ink); font: 500 16px/1.3 var(--lw-page-sans); }
+.lw-dialog[data-on-page] :is(.lw-row.is-rad .lw-row-k, .lw-card-reads strong, .lw-passage rt) { color: var(--lw-page-ink); }
+.lw-dialog[data-on-page] .lw-step-rail { background: transparent; border: 0; }
+.lw-dialog[data-on-page] .lw-sbtn { font: 500 16px/1 var(--lw-page-sans); opacity: 0.74; min-height: 44px; }
+.lw-dialog[data-on-page] .lw-sbtn.is-active { opacity: 1; font-weight: 700; }
+.lw-dialog[data-on-page] .lw-sbtn.is-active::before { inset: auto 10px 6px; height: 2px; border-radius: 0; background: currentColor; }
+.lw-dialog[data-on-page] .lw-trace { background: none; border-bottom: 2px solid currentColor; }
+.lw-dialog[data-on-page] .lw-cbtn.is-correct { background: var(--lw-page-key); color: var(--lw-page-key-ink); border-color: var(--lw-page-key); }
+.lw-dialog[data-on-page] .lw-fsrs-card { background: transparent; border: 0; border-top: 1px solid var(--lw-page-rule); border-radius: 0; }
+.lw-dialog[data-on-page] [data-act="toggle-wood"] { display: none; }
+.lw-dialog[data-on-page] .lw-bframe.lw-intact { border: 0; padding: 0; font-family: var(--lw-page-serif); }
+
+.lw-dialog[data-on-page] .lw-row { grid-template-columns: 84px minmax(0, 1fr) auto; }
+.lw-dialog[data-on-page] .lw-master { gap: 0; width: min(860px, 100%); background: var(--lw-page-card); border: 1px solid var(--lw-page-rule); border-radius: 12px; padding: 14px clamp(14px, 3vw, 40px) clamp(22px, 3vw, 40px); }
+.lw-dialog[data-on-page] .lw-step-rail { width: 100%; border-bottom: 1px solid var(--lw-page-rule); border-radius: 0; padding-bottom: 8px; gap: 6px 14px; }
+.lw-dialog[data-on-page] .lw-spanel { background: none; border: 0; padding: clamp(18px, 2.4vw, 30px) 0 0; gap: 16px; }
+.lw-dialog[data-on-page] .lw-ask.lw-bmean { font-size: clamp(20px, 2vw, 24px); opacity: 1; max-width: 30ch; line-height: 1.5; }
+.lw-dialog[data-on-page] .lw-bframe { color: inherit; }
+.lw-dialog[data-on-page] .lw-bframe.lw-intact { font-size: clamp(84px, 12vw, 132px); line-height: 1.1; }
+.lw-dialog[data-on-page] .lw-cbtn.lw-index-option { font-size: 44px; }
+@media (max-width: 520px) {
+  .lw-dialog[data-on-page] .lw-step-rail { justify-content: space-between; flex-wrap: nowrap; gap: 0; padding-inline: 0; }
+  .lw-dialog[data-on-page] .lw-step-rail > span { display: none; }
+  .lw-dialog[data-on-page] .lw-sbtn { font-size: 15px; padding: 0 6px; white-space: nowrap; }
+  .lw-dialog[data-on-page] .lw-sbtn.is-active::before { inset-inline: 6px; }
 }

@@ -69,7 +69,7 @@ function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
   const own = partOf?.(char);
   const called = (part) => `${part.form || part.glyph} ${part.name}`;
   title.textContent = own?.name
-    ? tx(`「${char}」の部首は「${called(own)}」。同じ部首の字はどれですか？`, `${char} has ${called(own)} in it. Which of these has it too?`)
+    ? tx(`「${char}」の部首は「${called(own)}」。同じ部首の字はどれですか？`, `${char} has ${called(own)} in it. Which of these has ${own.form} too?`)
     : tx('辞書で同じ部首を引くと、どの字が見つかりますか？', 'Which character is listed under the same radical?');
   let solved = false;
   const buttons = [];
@@ -88,8 +88,12 @@ function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
         hint.classList.add('lw-hidden');
         next.classList.remove('lw-hidden');
         line.textContent = own?.name
-          ? tx(`そうです。「${char}」も「${option.char}」も${own.name}（${exercise.radical}）の字です。`,
-            `Yes. ${char} and ${option.char} both have ${own.name} (${exercise.radical}, ${own.english.toLowerCase()}).`)
+          // 堂 has 土 as 場 does, but not つちへん: the name is shared only where the place is
+          ? partOf?.(option.char)?.name === own.name
+            ? tx(`そうです。「${char}」も「${option.char}」も${own.name}（${exercise.radical}）の字です。`,
+              `Yes. ${char} and ${option.char} both have ${own.name} (${exercise.radical}, ${own.english.toLowerCase()}).`)
+            : tx(`そうです。「${char}」も「${option.char}」も部首は「${exercise.radical}」です。`,
+              `Yes. ${char} and ${option.char} both have ${exercise.radical} (${own.english.toLowerCase()}).`)
           : tx(
             `「${char}」も「${option.char}」も、部首は「${exercise.radical}」です。`,
             `${char} and ${option.char} are both indexed under ${exercise.radical}.`,
@@ -112,6 +116,48 @@ function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
 }
 
 let activeModal = null;
+
+// One app, one set of materials: the room is made of the paper, the bar and the inks of the page it was opened from,
+// whichever of the looks that page wears. Read off the page itself, so there is no second table of colours to keep.
+function wearThePage(dialog) {
+  const sheet = document.querySelector('#sheet:not([hidden])');
+  const strip = sheet?.querySelector('.sheet-bar') || document.querySelector('.chrome');
+  if (!sheet || !strip) return false;
+  const paper = getComputedStyle(sheet), bar = getComputedStyle(strip);
+  const ink = paper.getPropertyValue('--ed-ink').trim(), ground = paper.getPropertyValue('--ed-paper').trim();
+  if (!ink || !ground || paper.backgroundImage === 'none') return false;
+  const material = ['backgroundImage', 'backgroundColor', 'backgroundSize', 'backgroundPosition', 'backgroundRepeat', 'backgroundBlendMode'];
+  for (const name of material) dialog.style[name] = paper[name];
+  if (/rgba?\(0, 0, 0, 0\)|transparent/.test(paper.backgroundColor)) dialog.style.backgroundColor = getComputedStyle(document.body).backgroundColor;
+  const own = dialog.querySelector('.lw-bar');
+  for (const name of [...material, 'borderBottom', 'boxShadow', 'color']) own.style[name] = bar[name];
+  const set = (name, value) => { if (value) dialog.style.setProperty(name, value); };
+  set('--lw-page-ink', ink);
+  set('--lw-page-card', ground);
+  set('--lw-page-rule', paper.getPropertyValue('--ed-rule-light').trim());
+  set('--lw-page-accent', paper.getPropertyValue('--accent').trim());
+  set('--lw-page-serif', paper.getPropertyValue('--serif').trim());
+  set('--lw-page-sans', getComputedStyle(document.body).fontFamily);
+  // the page's own main button, asked for its two colours and taken away again
+  const key = document.createElement('button');
+  key.className = 'ws-act-btn ws-act-primary';
+  key.hidden = true;
+  sheet.append(key);
+  const worn = getComputedStyle(key);
+  const keyColour = worn.backgroundColor;
+  set('--lw-page-key', keyColour);
+  set('--lw-page-key-ink', worn.color);
+  key.remove();
+  // the strokes of the large kanji are cut in the page's own metal, its radical in the page's seal
+  const mix = (value) => (value.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((x) => (/^color\(/.test(value) ? x : x / 255));
+  const probe = document.createElement('i');
+  sheet.append(probe);
+  const read = (value) => { probe.style.color = value; return mix(getComputedStyle(probe).color); };
+  const tone = read(ink);
+  const colours = { dark: tone[0] * 0.3 + tone[1] * 0.59 + tone[2] * 0.11 > 0.5, key: mix(keyColour), radical: read('var(--lw-hit, var(--accent))') };
+  probe.remove();
+  return colours;
+}
 
 export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   if (activeModal) activeModal.close(true);
@@ -241,7 +287,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               </section>
               <p class="lw-card-story" data-el="card-story"></p>
               <div class="lw-card-acts">
-                <button type="button" class="lw-cta" data-act="to-master"><span data-el="to-master-lbl">${tx('練習する →', 'Practise this kanji →')}</span></button>
+                <button type="button" class="lw-cta" data-act="to-master"><span data-el="to-master-lbl">${tx('練習する →', 'Practice this kanji →')}</span></button>
                 <span class="lw-cta-note">${tx('短い問題が三つ', 'Three short questions')}</span>
               </div>
             </aside>
@@ -341,6 +387,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     </div>
   `;
 
+  // the painted scenes have a world of their own; every other kanji stands on the page it came from
+  const onPage = entry.hasScene ? null : wearThePage(dialog);
+  if (onPage) woodblock = !onPage.dark;
   document.body.append(dialog);
   if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
   document.documentElement.setAttribute('data-lens-open', '');
@@ -505,6 +554,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (v === 'scene' && !cur.hasScene) v = 'craft';
     view = v;
     dialog.dataset.view = v;
+    dialog.toggleAttribute('data-on-page', Boolean(onPage) && !cur.hasScene);
     if (v === 'craft') bringSentences();
     if (view !== 'scene') stopVignette();
 
@@ -697,7 +747,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         : tx(`${r.char}を左に動かして分ける`, `Drag ${r.char} left to pull the parts apart · move pointer to relight`));
     } else {
       // An ordinary glyph has real strokes but no authored part mask.
-      craftGL.setDynamicKanji(k.char, paths, null, k.radPos || 'left');
+      // Where the kanji's own strokes say its radical is the part on the left, those strokes are lit as that part.
+      const lit = onPage && host.describePart?.(k.char);
+      craftGL.setDynamicKanji(k.char, paths, lit?.left ? lit.strokes : null, k.radPos || 'left');
       hint.textContent = tx('指で光を動かす', 'Move the light across the strokes');
     }
   }
@@ -721,12 +773,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     el('fam-label').innerHTML = cur.hasBlender3D
       ? (cur.familyChars.length > 1 ? wrapJaHtml(tx('同じ音の仲間', 'Kanji that share its sound')) : wrapJaHtml(`${k.familyLabel}:`))
       : wrapJaHtml(own?.name
-        ? tx(`${own.name}の字`, `More kanji with ${own.name}`)
+        ? tx(`「${own.form}」の字`, `More kanji with ${own.form}`)
         : r.char ? tx(`「${r.char}」の字`, `More kanji with ${r.char}`) : '');
     const all = el('fam-all');
     const count = own?.count || 0;
     all.classList.toggle('lw-hidden', !host.openPart || !count);
-    all.innerHTML = wrapJaHtml(tx(`${own?.name || r.char}の字を全部見る（${count}） ›`, `See all ${count} kanji with ${own?.name || r.char} ›`));
+    all.innerHTML = `<span>${wrapJaHtml(tx(`「${own?.form || r.char}」の字を全部見る（${count}） ›`, `See all ${count} kanji with ${own?.form || r.char} ›`))}</span>`;
     const rail = el('fam-rail');
     rail.innerHTML = '';
     for (const ch of cur.familyChars) {
@@ -777,7 +829,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     el('words-sec').classList.toggle('lw-hidden', !words.length);
     // the line about one word says again what the words above say
     el('card-story').innerHTML = words.length && cur.tier === 1 ? '' : wrapJaHtml(k.story);
-    el('to-master-lbl').innerHTML = wrapJaHtml(tx(`「${cur.term}」を練習する →`, `Practise ${cur.term} →`));
+    el('to-master-lbl').innerHTML = wrapJaHtml(tx(`「${cur.term}」を練習する →`, `Practice ${cur.term} →`));
   }
 
   // Where the app keeps its sentences in files, they are fetched for this entry and it is read again with them.
@@ -945,7 +997,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(shown.word, w.warmRuby, w.warmPassage, targetHtml);
       el('s2-ask').innerHTML = wrapJaHtml(shown.word !== cur.term
-        ? tx(`「${cur.term}」は「${shown.word}」の中でこう使われます。`, `Read ${cur.term} at work, in the word ${shown.word}.`)
+        ? tx(`「${cur.term}」を「${shown.word}」の中で読みましょう。`, `Read ${cur.term} in the word ${shown.word}.`)
         : tx(`「${shown.word}」を文の中で読みましょう。`, `Read ${shown.word} in a sentence.`));
       pEl.classList.toggle('no-furi', !showFurigana);
       el('btn-furi').textContent = furiganaLabel();
@@ -1117,7 +1169,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         enrollBtn.classList.remove('lw-hidden');
       }
     } else {
-      badge.textContent = tx('練習しました', 'Practised');
+      badge.textContent = tx('練習しました', 'Practice done');
       line.textContent = res?.line || tx('復習の予定は変わりません。', 'Your review dates stay as they were.');
     }
   }
@@ -1310,8 +1362,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         : 'Hold still to let the ripples settle into a mirror…';
     }
 
-    bgGL.resize();
-    bgGL.render({
+    if (!(onPage && !cur.hasScene)) bgGL.resize();
+    if (!(onPage && !cur.hasScene)) bgGL.render({
       time: t, pointerX: anim.spx, pointerY: anim.spy,
       night: anim.night, dioramaMix: anim.dioramaMix, woodblockDay: anim.woodblockDay,
       effectIdx: EFFECT_INDEX[cur.kanjiSpec.effect] ?? 4,
@@ -1330,7 +1382,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         radOffsetX: cur.hasBlender3D ? sideSign * anim.pull * 0.115 : 0,
         radOffsetY: 0, pull: cur.hasBlender3D ? anim.pull : 0,
         radPos, woodblock: anim.woodblockDay, probeEmpty: false,
-        wrongFlash: 0, sealed: 0.25, pigment: cur.radical.rgb,
+        wrongFlash: 0, sealed: 0.25, pigment: onPage && !cur.hasScene ? onPage.radical : cur.radical.rgb,
+        ink: onPage && !cur.hasScene ? onPage.key : null,
       });
     } else if (view === 'master' && step === 1 && cur.hasBlender3D && !inkOnly && buildGL) {
       buildGL.resize();
