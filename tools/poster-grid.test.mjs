@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+const { test } = await import(process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test');
+const source = readFileSync(new URL('../prototypes/corridor/poster/poster-canvas.mjs',import.meta.url),'utf8');
+function slice(from,to){
+  const a = source.indexOf(from), b = source.indexOf(to,a+1);
+  assert.ok(a >= 0 && b > a, from);
+  return source.slice(a,b);
+}
+
+// Exercise production input handlers and actual card geometry. No browser, timer or drawing loop.
+function grid(){
+  const events = {}, selected = [], environment = {
+    selectedChar: '文', relationLens: 'words', relationFocusChar:'文',
+    relationMap: new Map([...'化章作字学法句論'].map(ch => [ch,{label:'文'+ch}])),
+    dataRef:{ byChar: new Map([...'文化章作字学法句論'].map(char=>[char,{char}])) },
+    tileByChar: new Map(), elevCards: [], elevMaxScrollY:0, elevScrollY:0, elevatedMode:true, elevProg:1,
+    vw:320, vh:450, cam:{x:82,tx:82,y:100,ty:100,zoom:1.75,tZoom:1.75,minZoom:0.2,maxZoom:6}, sheet:{w:900,h:900},
+    ptrs:new Map(), drag:null, pinchDist:0, mouseSx:0,mouseSy:0,elevHoverChar:null,
+    canvas:{classList:{add(){},remove(){}},style:{}, addEventListener:(k,f)=>{events[k]=f},
+      getBoundingClientRect:()=>({left:0,top:0})},
+    clamp:(v,lo,hi)=>Math.min(hi,Math.max(lo,v)), callbacks:{onSelect:c=>selected.push(c)}, selected,
+    recomputeRelations(){},scheduleDraw(){},setElevated(v){environment.elevatedMode=v},
+  };
+  vm.runInNewContext([
+    slice('  function layoutElevatedCards()', '  function setElevated('),
+    slice('  function hitTestElevated(', '  function hitTest('),
+    slice("  canvas.addEventListener('pointerdown'", "  canvas.addEventListener('dblclick'"),
+    'this.camera = ({' + slice('    getCamera:', '    setLayout,') + '});layoutElevatedCards();'
+  ].join('\n'),environment);
+  function finger(type,x,y,id=1){events['pointer'+type]({type:'pointer'+type,clientX:x,clientY:y,pointerId:id,pointerType:'touch',button:0})}
+  return {env:environment,finger};
+}
+
+test('swipe reaches last row without panning the underlying wall or tapping the first card',()=>{
+  const {env, finger}=grid();
+  const first=env.elevCards[1], last=env.elevCards.at(-1);
+  assert.ok(env.elevMaxScrollY>220 && last.y>env.vh);
+  finger('down',first.x,first.y);finger('move',first.x,first.y-118);finger('up',first.x,first.y-118);
+  assert.equal(env.elevScrollY,118); assert.deepEqual(env.selected,[]);assert.ok(env.elevatedMode);
+  const snap=env.camera.getCamera();
+  assert.equal(snap.elevScrollY,118);
+  finger('down',first.x,first.y);finger('move',first.x,-1200);finger('up',first.x,-1200);
+  assert.equal(env.elevScrollY,env.elevMaxScrollY);assert.ok(last.y-env.elevScrollY<env.vh-10);
+  assert.equal(env.cam.tx,82);assert.equal(env.cam.ty,100);
+  env.camera.setCamera(snap);assert.equal(env.elevScrollY,118);
+  env.camera.setCamera({...snap,elevScrollY:1e7});assert.equal(env.elevScrollY,env.elevMaxScrollY);
+  env.camera.setCamera({...snap,elevScrollY:-10});assert.equal(env.elevScrollY,0);
+  assert.deepEqual(env.selected,[]);assert.equal(env.ptrs.size,0);
+});
+
+test('tap pivots, canceled drag does not, and the frontmost anchor owns its visible region',()=>{
+  const {env,finger}=grid();
+  const [anchor,first]=env.elevCards;
+  env.elevScrollY=first.y-anchor.y;
+  assert.equal(env.hitTestElevated(first.x,anchor.y)?.char,anchor.char);
+  finger('down',first.x,anchor.y);finger('up',first.x,anchor.y);assert.deepEqual(env.selected,[]);
+  env.elevScrollY=0;
+  finger('down',first.x,first.y);finger('cancel',first.x,first.y);assert.deepEqual(env.selected,[]);
+  finger('down',first.x,first.y);finger('up',first.x,first.y);assert.deepEqual(env.selected,[first.char]);
+});
+
+test('horizontal motion and multiple fingers cannot select or move the background wall',()=>{
+  const {env,finger}=grid(),first=env.elevCards[1];
+  finger('down',first.x,first.y);finger('move',first.x+40,first.y);finger('up',first.x+40,first.y);
+  assert.deepEqual(env.selected,[]);assert.equal(env.elevScrollY,0);
+  finger('down',first.x,first.y);finger('down',first.x+90,first.y,2);
+  finger('move',first.x,first.y-50);finger('up',first.x,first.y-50);finger('up',first.x+90,first.y,2);
+  assert.deepEqual(env.selected,[]);assert.equal(env.elevScrollY,0);assert.equal(env.cam.tZoom,1.75);
+  assert.equal(env.cam.ty,100);assert.equal(env.ptrs.size,0);
+});
