@@ -206,6 +206,51 @@ test('new entries have a real match, a reading, English, and the right source on
   assert(see('拝見').some((x) => x.en.trim()));
 });
 
+test('Words with only sensitive news now have ordinary bilingual first examples in practice', () => {
+  for (const [term, line, english] of [
+    ['山林', 'この町には広い山林がある。', 'This town has a vast stretch of mountain forest.'],
+    [
+      'スニーカー',
+      '旅行には白いスニーカーを履いていく。',
+      "I'll wear my white sneakers on the trip.",
+    ],
+    [
+      '田植え',
+      '今年も祖父の田植えを手伝った。',
+      'I helped my grandfather plant rice again this year.',
+    ],
+    [
+      '死ぬ',
+      'このゲームでは死ぬと最初に戻る。',
+      'In this game, you go back to the start when you die.',
+    ],
+  ]) {
+    const choices = see(term);
+    assert(
+      rows(term).some((entry) => entry.grim),
+      term + ' retains its source context',
+    );
+    assert(choices.length > 0, term);
+    assert.equal(choices[0].ja, line);
+    assert.equal(choices[0].en, english);
+    for (const choice of choices) {
+      assert(
+        rows(term).some(
+          (row) => !row.late && !row.grim && text(row) === choice.ja && row.en === choice.en,
+        ),
+      );
+    }
+  }
+  const cold = rows('併発').find((entry) => text(entry) === '風邪が悪化して肺炎を併発した。');
+  assert(cold);
+  assert(cold.tokens.some((token) => token.b === '悪化' && token.r === 'あっか'));
+  assert(!cold.tokens.some((token) => token.b === 'こじる'));
+  const box = rows('空').find((entry) => text(entry) === '箱を開けると中は空だった。');
+  assert(box);
+  assert.equal(box.tokens[0].r, 'はこ');
+  assert.equal(box.tokens.find((token) => token.s === '空')?.r, 'から');
+});
+
 test('new practice sentences retain verified split examples, their source, and a useful page offline', async () => {
   const manifest = json(dir + 'manifest');
   const code = corridorDeclarations('corridor.js', [
