@@ -3,9 +3,9 @@ import { D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder,
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
 import { dayAge, dayKey } from './drift.mjs';
-import { describeRadical } from './kanji-parts.mjs';
+import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
-import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, renderKanjiClassifications, storyLevel } from './worlds.mjs';
+import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
 function levelPhrase(grading) {
   const band = grading.signals.jreadability.band || '';
@@ -495,6 +495,24 @@ function shortMeaning(c, record) {
 
 /** The one page of a radical: every 土 in the app opens it. Its name as a learner says it (つちへん, 土偏), what it
  * means, where it stands; then every kanji filed under it, the everyday ones first, then the other kanji it is a part of. */
+/** Whether this kanji's own radical stands on its left; null when its strokes cannot say. */
+function radicalAt(c) {
+  const k = D.kanji?.[c];
+  return radicalStandsLeft(D.radInfo?.[k?.rad], D.strokes?.[c], mainParts(c)[0] || '');
+}
+
+/** How a kanji's radical is called where it stands in that kanji: { number, glyph, form, name, english, count }. */
+function radicalInKanji(c) {
+  const row = D.radInfo?.[D.kanji?.[c]?.rad];
+  const rad = describeRadical(row);
+  if (!rad || rad.glyph === c) return null;
+  const written = new Set([...(D.kanji[c].parts || []), ...mainParts(c)]);
+  const form = rad.form && (written.has(rad.form) || radicalAt(c) === true) ? rad.form : rad.glyph;
+  const plain = rad.form ? form === rad.glyph : radicalAt(c) === false;
+  return { ...rad, form, name: plain && rad.base ? rad.base : rad.name, left: radicalAt(c) === true,
+    count: classicalRadicalHits(rad.number).filter((x) => x !== rad.glyph && D.kanji[x] && D.kmeta?.[x]?.jlpt).length };
+}
+
 function renderRadicalPage(sheet, node) {
   const row = D.radInfo?.[node.value];
   const rad = describeRadical(row);
@@ -544,7 +562,13 @@ function renderRadicalPage(sheet, node) {
   };
   const everyday = chars.filter((c) => rank[level(c)] !== undefined && D.kanji[c]);
   const rest = chars.filter((c) => !everyday.includes(c));
-  section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
+  // へん is the name of a part standing on the left; the same part under 堂 or inside 圧 is called by its plain name
+  const left = everyday.filter((c) => radicalAt(c) === true);
+  const elsewhere = everyday.filter((c) => !left.includes(c));
+  if (rad.base && left.length && elsewhere.length) {
+    section(`${rad.name}（左がわ）— ${left.length}字`, `${rad.name} · on the left · ${left.length}`, left, 'radical-everyday');
+    section(`${rad.base}（ほかの場所）— ${elsewhere.length}字`, `${rad.base} · anywhere else · ${elsewhere.length}`, elsewhere, 'radical-elsewhere');
+  } else section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
   section(`ほかの${rad.name}の漢字 — ${rest.length}字`, `Less common · ${rest.length}`, rest, 'radical-rest');
   const filed = new Set([...chars, rad.glyph, rad.form]);
   const inside = [...new Set([rad.glyph, rad.form].flatMap((part) => D.radicals?.[part]?.kanji || []))]
@@ -759,4 +783,4 @@ function renderReaderChoiceNote(sheet, node) {
   sheet.append(note);
 }
 
-export { renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };
+export { radicalInKanji, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };

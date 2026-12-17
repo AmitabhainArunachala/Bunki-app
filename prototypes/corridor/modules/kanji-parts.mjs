@@ -203,11 +203,50 @@ export function describeRadical(row) {
     glyph: row.c,
     form: row.var || '',
     name: row.name || '',
+    base: row.base && row.base !== row.name ? row.base : '',
     written: KP_RADICAL_WRITTEN_NAMES[row.n] || '',
     english: KP_RADICAL_ENGLISH[row.n - 1] || '',
     placeJa,
     placeEn,
   });
+}
+
+// how many strokes a radical has in its left-hand form, where that is not the plain character's count
+const KP_LEFT_FORM_STROKES = Object.freeze({ 氵: 3, 扌: 3, 忄: 3, 犭: 3, 礻: 4, 衤: 5, 亻: 2, 飠: 8, '⻊': 7, '⺼': 4, 牜: 4, 阝: 3, 冫: 2 });
+
+function strokeBox(path) {
+  const marks = String(path || '').match(/[a-z]|-?\d*\.?\d+/gi) || [];
+  const takes = { m: 2, l: 2, t: 2, h: 1, v: 1, c: 6, s: 4, q: 4 };
+  let x = 0, y = 0, command = '', at = 0;
+  const xs = [], ys = [];
+  while (at < marks.length) {
+    if (/[a-z]/i.test(marks[at])) { command = marks[at]; at += 1; continue; }
+    const kind = command.toLowerCase(), count = takes[kind];
+    if (!count) return null;
+    const values = marks.slice(at, at + count).map(Number);
+    at += count;
+    const from = command === kind ? [x, y] : [0, 0];
+    if (kind === 'h') x = from[0] + values[0];
+    else if (kind === 'v') y = from[1] + values[0];
+    else { x = from[0] + values[count - 2]; y = from[1] + values[count - 1]; }
+    xs.push(x); ys.push(y);
+  }
+  return xs.length ? { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) } : null;
+}
+
+/** Whether a kanji's radical stands on its left: つちへん is 場's name for 土, and 堂's 土 is plain つち. Read from the
+ * kanji's own strokes (KanjiVG, 109 units wide, the left part written first) and the part it is written from first.
+ * null: the strokes are not here to say. */
+export function radicalStandsLeft(row, strokes, firstPart = '') {
+  if (row?.posEn !== 'left' || !Array.isArray(strokes) || !strokes.length) return null;
+  if (firstPart && firstPart !== row.c && firstPart !== row.var) return false;
+  const count = KP_LEFT_FORM_STROKES[row.var] || getKangxiRadicalStrokes(row.n);
+  if (!count || strokes.length <= count) return false;
+  const boxes = strokes.map((stroke) => strokeBox(typeof stroke === 'string' ? stroke : stroke?.d));
+  if (boxes.some((box) => !box)) return null;
+  const own = boxes.slice(0, count), rest = boxes.slice(count);
+  const middle = rest.reduce((sum, box) => sum + (box.left + box.right) / 2, 0) / rest.length;
+  return Math.max(...own.map((box) => box.right)) <= 58 && Math.max(...own.map((box) => box.bottom)) >= 64 && middle > 50;
 }
 
 export function getKangxiRadicalStrokes(radicalNumber) {

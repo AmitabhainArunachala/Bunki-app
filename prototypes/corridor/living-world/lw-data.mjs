@@ -555,7 +555,7 @@ export function resolveLivingEntry(text, host) {
     wordSpec: {
       word: clean, reading: wordReading, meaning: wordMeaning,
       primaryKanji: primaryChar, radical: rad.char, slotBefore, slotAfter,
-      warmPassage: warmJa, warmRuby: null, warmEnglish: warmEn,
+      warmPassage: warmJa, warmRuby: warmEx?.ruby || null, warmEnglish: warmEn,
       coldPassage: coldJa, coldRuby: null, coldEnglish: coldEn,
       distractors: distractorReadings,
     },

@@ -46,7 +46,7 @@ function wrapJaHtml(s) {
 
 // An unsegmented glyph stays intact. The numbered dictionary index is
 // evidence for a comparison, never evidence for a split or an etymology.
-function renderIndexCheck(el, entry, exercise, tx, current) {
+function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
   const char = entry.primaryKanji;
   const choices = el('s1-choices');
   const line = el('s1-fb');
@@ -65,7 +65,12 @@ function renderIndexCheck(el, entry, exercise, tx, current) {
     return;
   }
 
-  title.textContent = tx('辞書で同じ部首を引くと、どの字が見つかりますか？', 'Which character is listed under the same radical?');
+  // a part is asked for by the name a learner will meet (つちへん), with its shape beside it
+  const own = partOf?.(char);
+  const called = (part) => `${part.form || part.glyph} ${part.name}`;
+  title.textContent = own?.name
+    ? tx(`「${char}」の部首は「${called(own)}」。同じ部首の字はどれですか？`, `${char} has ${called(own)} in it. Which of these has it too?`)
+    : tx('辞書で同じ部首を引くと、どの字が見つかりますか？', 'Which character is listed under the same radical?');
   let solved = false;
   const buttons = [];
   for (const option of exercise.choices) {
@@ -82,16 +87,23 @@ function renderIndexCheck(el, entry, exercise, tx, current) {
         for (const item of buttons) item.setAttribute('aria-disabled', 'true');
         hint.classList.add('lw-hidden');
         next.classList.remove('lw-hidden');
-        line.textContent = tx(
-          `「${char}」も「${option.char}」も、部首は「${exercise.radical}」です。`,
-          `${char} and ${option.char} are both indexed under ${exercise.radical}.`,
-        );
+        line.textContent = own?.name
+          ? tx(`そうです。「${char}」も「${option.char}」も${own.name}（${exercise.radical}）の字です。`,
+            `Yes. ${char} and ${option.char} both have ${own.name} (${exercise.radical}, ${own.english.toLowerCase()}).`)
+          : tx(
+            `「${char}」も「${option.char}」も、部首は「${exercise.radical}」です。`,
+            `${char} and ${option.char} are both indexed under ${exercise.radical}.`,
+          );
       } else {
         button.classList.add('is-wrong');
-        line.textContent = tx(
-          `「${option.char}」の部首は「${option.radical}」。もう一度選んでみましょう。`,
-          `${option.char} is indexed under ${option.radical}. Try another character.`,
-        );
+        const other = partOf?.(option.char);
+        line.textContent = own?.name && other?.name
+          ? tx(`「${option.char}」の部首は${other.name}（${option.radical}）。もう一度選んでみましょう。`,
+            `${option.char} has ${other.name} (${option.radical}, ${other.english.toLowerCase()}) instead. Try another.`)
+          : tx(
+            `「${option.char}」の部首は「${option.radical}」。もう一度選んでみましょう。`,
+            `${option.char} is indexed under ${option.radical}. Try another character.`,
+          );
       }
     });
     buttons.push(button);
@@ -122,21 +134,21 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     <canvas class="lw-fx-canvas" aria-hidden="true"></canvas>
 
     <header class="lw-bar">
-      <button type="button" class="lw-back" data-act="back" data-el="back-btn">‹ Back<span class="lw-back-ext"> to page</span></button>
+      <div class="lw-way">
+        <button type="button" class="lw-back" data-act="back" data-el="back-btn">‹ Back<span class="lw-back-ext"> to page</span></button>
+        <button type="button" class="lw-back lw-home" data-act="home" aria-label="${tx('宙にもどる', 'Home, the universe')}"><span class="lw-home-mark" lang="ja">宙</span><span class="lw-back-ext">${tx('ホーム', 'Home')}</span></button>
+      </div>
 
       <nav class="lw-tabs" aria-label="${tx('学ぶ順序', 'Lesson steps')}">
         <button type="button" class="lw-tab" data-view="scene"><span class="lw-tab-num">1 · </span><span>${tx('物語', 'Story')}</span></button>
         <span class="lw-sep" data-scene-sep></span>
-        <button type="button" class="lw-tab" data-view="craft"><span class="lw-tab-num" data-el="tab-craft-num">2 · </span><span>${tx('形', 'Parts')}</span></button>
+        <button type="button" class="lw-tab" data-view="craft"><span class="lw-tab-num" data-el="tab-craft-num">2 · </span><span>${tx('しくみ', 'How it’s built')}</span></button>
         <span class="lw-sep"></span>
         <button type="button" class="lw-tab" data-view="master"><span class="lw-tab-num" data-el="tab-master-num">3 · </span><span>${tx('練習', 'Practice')}</span></button>
       </nav>
 
       <div class="lw-tools">
-        <button type="button" class="lw-tool" data-act="voice" title="Hear Japanese pronounced aloud">${SPK_SVG}<span class="lw-listen-lbl">Listen</span></button>
-        <button type="button" class="lw-tool lw-sfx-btn" data-act="sound" aria-pressed="false" title="Toggle quiet acoustic sound effects">
-          <span data-el="sound-lbl">SFX Off</span>
-        </button>
+        <button type="button" class="lw-tool lw-bar-voice" data-act="voice" title="Hear Japanese pronounced aloud">${SPK_SVG}<span class="lw-listen-lbl">Listen</span></button>
         <button type="button" class="lw-tool is-icon" data-act="close" aria-label="Close and return to Bunki" title="Close">×</button>
       </div>
     </header>
@@ -197,23 +209,15 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       <!-- VIEW 2: PARTS (3D WOODBLOCK / LACQUER CRAFT TABLE) -->
       <div class="lw-pane lw-hidden" data-pane="craft">
         <div class="lw-craft">
-          <div class="lw-craft-top">
-            <div class="lw-fam-wrap">
-              <span class="lw-fam-label" data-el="fam-label">Same family:</span>
-              <div class="lw-fam-rail" data-el="fam-rail"></div>
-            </div>
-            <button type="button" class="lw-pill" data-act="toggle-wood">
-              <span data-el="wood-lbl"></span>
-            </button>
-          </div>
           <div class="lw-craft-grid">
             <div class="lw-vessel" data-el="vessel">
               <canvas class="lw-craft-canvas" data-el="craft-canvas"></canvas>
               <div class="lw-ink-study lw-hidden" data-el="ink-study"></div>
               <div class="lw-vessel-bar">
-                <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
                 <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">${tx('分ける', 'Pull Apart')}</button>
                 <button type="button" class="lw-pill lw-hidden" data-el="ink-toggle">Stroke order</button>
+                <button type="button" class="lw-pill" data-act="toggle-wood"><span data-el="wood-lbl"></span></button>
+                <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
               </div>
             </div>
             <aside class="lw-card">
@@ -225,29 +229,27 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
                     <div class="lw-card-reads" data-el="card-reads"></div>
                   </div>
                 </div>
-                <button type="button" class="lw-pill" data-act="voice-kanji" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
+                <button type="button" class="lw-pill lw-say" data-act="voice-kanji" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
               </div>
-              <div class="lw-parts" data-el="parts-row">
-                <button type="button" class="lw-part is-rad" data-act="toggle-drawer">
-                  <span class="lw-pk" data-el="rad-k" lang="ja"></span>
-                  <span data-el="rad-lbl"></span>
-                </button>
-                <span data-el="spine-plus" style="opacity:.45">+</span>
-                <span class="lw-part" data-el="spine-chip"><span class="lw-pk" data-el="spine-k" lang="ja"></span><span data-el="spine-lbl"></span></span>
-              </div>
+              <section class="lw-sec">
+                <h2 class="lw-sec-head">${tx('部品', 'Its parts')}</h2>
+                <div class="lw-rows" data-el="parts-row"></div>
+              </section>
+              <section class="lw-sec" data-el="words-sec">
+                <h2 class="lw-sec-head" data-el="words-head"></h2>
+                <div class="lw-rows" data-el="words-row"></div>
+              </section>
               <p class="lw-card-story" data-el="card-story"></p>
-              <div class="lw-drawer lw-hidden" data-el="drawer">
-                <div class="lw-drawer-head">
-                  <strong data-el="drawer-title"></strong>
-                  <button type="button" class="lw-drawer-close" data-act="close-drawer" aria-label="Close">×</button>
-                </div>
-                <p class="lw-drawer-story" data-el="drawer-story"></p>
-                <div class="lw-drawer-grid" data-el="drawer-grid"></div>
-              </div>
               <div class="lw-card-acts">
-                <button type="button" class="lw-cta" data-act="to-master"><span>${tx('練習する →', 'Practice what you learned →')}</span></button>
+                <button type="button" class="lw-cta" data-act="to-master"><span data-el="to-master-lbl">${tx('練習する →', 'Practise this kanji →')}</span></button>
+                <span class="lw-cta-note">${tx('短い問題が三つ', 'Three short questions')}</span>
               </div>
             </aside>
+          </div>
+          <div class="lw-craft-top">
+            <span class="lw-fam-label" data-el="fam-label">Same family:</span>
+            <div class="lw-fam-rail" data-el="fam-rail"></div>
+            <button type="button" class="lw-link-btn lw-hidden" data-act="part-all" data-el="fam-all"></button>
           </div>
         </div>
       </div>
@@ -258,16 +260,15 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           <div class="lw-step-rail" data-el="step-rail" role="tablist">
             <button type="button" class="lw-sbtn is-active" data-step="1">${tx('1 · 組み立て', '1 · Build')}</button>
             <span style="opacity:.3">→</span>
-            <button type="button" class="lw-sbtn" data-step="2">${tx('2 · 文', '2 · Read')}</button>
+            <button type="button" class="lw-sbtn" data-step="2">${tx('2 · 文', '2 · In a sentence')}</button>
             <span style="opacity:.3">→</span>
             <button type="button" class="lw-sbtn" data-step="3">3 · Recall</button>
           </div>
 
           <!-- Step 1: Position-Aware Zero-Spoiler Build -->
           <div class="lw-spanel" data-spanel="1">
-            <div class="lw-skicker" data-el="s1-kicker"></div>
             <div class="lw-bframe" data-el="s1-frame" lang="ja"></div>
-            <div class="lw-bmean" data-el="s1-mean"></div>
+            <h2 class="lw-ask lw-bmean" data-el="s1-mean"></h2>
             <div class="lw-bbox" data-el="s1-box">
               <canvas class="lw-bcanvas" data-el="build-canvas"></canvas>
               <div class="lw-mq" data-el="mortise-q" aria-hidden="true">？</div>
@@ -282,11 +283,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
           <!-- Step 2: Beginner Sentence With Toggleable Furigana -->
           <div class="lw-spanel lw-hidden" data-spanel="2">
-            <div class="lw-skicker">${tx('文の中で読む', 'Step 2 of 3 · Read in a Sentence')}</div>
+            <h2 class="lw-ask" data-el="s2-ask"></h2>
             <p class="lw-passage" data-el="s2-pass" lang="ja"></p>
             <p class="lw-en" data-el="s2-en"></p>
             <div class="lw-s4-acts">
-              <button type="button" class="lw-pill" data-act="s2-hear">${SPK_SVG}<span>Hear sentence</span></button>
+              <button type="button" class="lw-pill" data-act="s2-hear">${SPK_SVG}<span>${tx('文を聞く', 'Hear the sentence')}</span></button>
               <button type="button" class="lw-pill" data-act="toggle-furi" data-el="btn-furi"><span>Furigana: On</span></button>
               <button type="button" class="lw-cta" data-act="s2-next"><span data-el="s2-next-lbl">Try plain recall →</span></button>
             </div>
@@ -294,7 +295,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
           <!-- Step 3: Uncued Plain Print Recall (Zero Spoilers, Pure Hiragana!) -->
           <div class="lw-spanel lw-hidden" data-spanel="3">
-            <div class="lw-skicker" data-el="s3-kicker">Step 3 of 3 · Recall From Plain Print</div>
+            <h2 class="lw-ask" data-el="s3-ask"></h2>
             <p class="lw-passage" data-el="s3-pass" lang="ja"></p>
             <p class="lw-en" data-el="s3-en"></p>
             <div class="lw-plain-row">
@@ -304,35 +305,35 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               <button type="button" class="lw-ear" data-act="s3-ear" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
             </div>
             <form class="lw-form" data-el="s3-form" autocomplete="off">
-              <input type="text" class="lw-input" data-el="s3-input" placeholder="Type in romaji or kana" autocapitalize="off" autocorrect="off" spellcheck="false">
-              <button type="submit" class="lw-cta-ink">Check</button>
+              <input type="text" class="lw-input" data-el="s3-input" placeholder="${tx('ひらがなかローマ字', 'hiragana or romaji')}" autocapitalize="off" autocorrect="off" spellcheck="false">
+              <button type="submit" class="lw-cta-ink">${tx('答える', 'Check')}</button>
             </form>
             <!-- The choices hold the answer: they stay out of the page until the learner asks, and asking is help -->
             <div class="lw-hint-row" data-el="s3-help-row">
-              <button type="button" class="lw-link-btn" data-act="s3-choices">Show choices (counts as help)</button>
+              <button type="button" class="lw-link-btn" data-act="s3-choices">${tx('選択肢を見る（ヒントあり）', 'Show me choices (counts as help)')}</button>
             </div>
             <div class="lw-chips lw-hidden" data-el="s3-chips"></div>
-            <p class="lw-fb" data-el="s3-fb">Read the underlined Japanese with no color hints — your answer updates Bunki’s real review schedule.</p>
+            <p class="lw-fb" data-el="s3-fb" role="status" aria-live="polite"></p>
             <!-- A term with no attested reading is only looked at: nothing to answer, nothing recorded -->
             <div class="lw-s4-acts lw-hidden" data-el="s3-look-acts">
-              <button type="button" class="lw-cta-ink" data-act="close"><span>Done — back to page</span></button>
-              <button type="button" class="lw-pill" data-act="to-craft"><span>Review parts again</span></button>
+              <button type="button" class="lw-cta-ink" data-act="close"><span>${tx('ページにもどる', 'Back to the page')}</span></button>
+              <button type="button" class="lw-pill" data-act="to-craft"><span>${tx('しくみを見直す', 'See how it’s built')}</span></button>
             </div>
           </div>
 
           <!-- Settled Result + Real Bunki FSRS-6 Sync (ONLY reachable after genuine Step 3 recall!) -->
           <div class="lw-spanel lw-hidden" data-spanel="4">
-            <div class="lw-skicker">Complete · Settled Into Plain Print</div>
+            <h2 class="lw-ask">${tx('できました', 'Done')}</h2>
             <div style="font:600 44px/1.1 var(--lw-serif);margin:6px 0" data-el="s4-word" lang="ja"></div>
             <p class="lw-fb" data-el="s4-summary"></p>
             <div class="lw-fsrs-card">
-              <span class="lw-fsrs-badge" data-el="s4-fsrs-badge">Bunki FSRS-6 Schedule</span>
+              <span class="lw-fsrs-badge" data-el="s4-fsrs-badge"></span>
               <p class="lw-fsrs-line" data-el="s4-fsrs-line"></p>
-              <button type="button" class="lw-cta-ink lw-hidden" data-act="enroll-srs" data-el="btn-enroll">Add to Bunki Review &amp; Record</button>
+              <button type="button" class="lw-cta-ink lw-hidden" data-act="enroll-srs" data-el="btn-enroll">${tx('復習に加える', 'Add to my reviews')}</button>
             </div>
             <div class="lw-s4-acts">
-              <button type="button" class="lw-cta-ink" data-act="close"><span>Done — back to page</span></button>
-              <button type="button" class="lw-pill" data-act="to-craft"><span>Review parts again</span></button>
+              <button type="button" class="lw-cta-ink" data-act="close"><span>${tx('ページにもどる', 'Back to the page')}</span></button>
+              <button type="button" class="lw-pill" data-act="to-craft"><span>${tx('しくみを見直す', 'See how it’s built')}</span></button>
             </div>
           </div>
         </div>
@@ -454,8 +455,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       : tx('‹ 戻る', '‹ Back<span class="lw-back-ext"> to page</span>');
   }
 
+  const furiganaLabel = () => (showFurigana ? tx('ふりがなを隠す', 'Hide readings') : tx('ふりがなを出す', 'Show readings'));
+
   function syncWoodLabel() {
-    el('wood-lbl').textContent = woodblock ? tx('夜の漆', '☾ Night Lacquer') : tx('木版', '☀ Carved Wood');
+    el('wood-lbl').textContent = woodblock ? tx('☾ 夜の漆', '☾ Night') : tx('☀ 昼の木', '☀ Day');
   }
 
   function resizeAll() {
@@ -480,16 +483,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       anim.targetWoodblockDay = woodblock ? 1 : 0;
       dialog.dataset.theme = woodblock ? 'day' : 'night';
     } else {
-      if (step === 1) {
-        anim.targetNight = 1; anim.targetDioramaMix = cur.hasScene ? 0.18 : 0; anim.targetWoodblockDay = 0;
-        dialog.dataset.theme = 'night';
-      } else if (step === 2) {
-        anim.targetNight = 0.58; anim.targetDioramaMix = cur.hasScene ? 0.12 : 0; anim.targetWoodblockDay = 0;
-        dialog.dataset.theme = 'night';
-      } else {
-        anim.targetNight = 0; anim.targetDioramaMix = 0; anim.targetWoodblockDay = 0;
-        dialog.dataset.theme = 'day';
-      }
+      // the questions keep the light the learner chose: the room used to go grey, then white, between them
+      anim.targetNight = woodblock ? 0 : 1;
+      anim.targetDioramaMix = cur.hasScene && step < 3 && !woodblock ? 0.15 : 0;
+      anim.targetWoodblockDay = woodblock ? 1 : 0;
+      dialog.dataset.theme = woodblock ? 'day' : 'night';
     }
   }
 
@@ -506,6 +504,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     audio.stopVoice();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
     view = v;
+    dialog.dataset.view = v;
+    if (v === 'craft') bringSentences();
     if (view !== 'scene') stopVignette();
 
     // Update plain-English step numbers cleanly based on whether Story exists!
@@ -553,7 +553,6 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     s3Solved = false; // an answer belongs to the entry it was given for
     anim.pullLocked = false; anim.pullTarget = 0;
     el('btn-hold').textContent = tx('分ける', 'Pull Apart');
-    el('drawer').classList.add('lw-hidden');
     syncPigment();
     step = 1;
     setView(keepView || (cur.hasScene ? 'scene' : 'craft'));
@@ -568,7 +567,6 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     s3Solved = false;
     anim.pullLocked = false; anim.pullTarget = 0;
     el('btn-hold').textContent = tx('分ける', 'Pull Apart');
-    el('drawer').classList.add('lw-hidden');
     syncPigment();
     step = prev.step || 1;
     setView(prev.view || (cur.hasScene ? 'scene' : 'craft'));
@@ -719,9 +717,16 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const r = cur.radical;
     craftSurface();
 
+    const own = host.describePart?.(k.char) || null;
     el('fam-label').innerHTML = cur.hasBlender3D
-      ? (cur.familyChars.length > 1 ? 'Same sound family:' : wrapJaHtml(`${k.familyLabel}:`))
-      : wrapJaHtml(`Also uses ${r.char} (${r.name}):`);
+      ? (cur.familyChars.length > 1 ? wrapJaHtml(tx('同じ音の仲間', 'Kanji that share its sound')) : wrapJaHtml(`${k.familyLabel}:`))
+      : wrapJaHtml(own?.name
+        ? tx(`${own.name}の字`, `More kanji with ${own.name}`)
+        : r.char ? tx(`「${r.char}」の字`, `More kanji with ${r.char}`) : '');
+    const all = el('fam-all');
+    const count = own?.count || 0;
+    all.classList.toggle('lw-hidden', !host.openPart || !count);
+    all.innerHTML = wrapJaHtml(tx(`${own?.name || r.char}の字を全部見る（${count}） ›`, `See all ${count} kanji with ${own?.name || r.char} ›`));
     const rail = el('fam-rail');
     rail.innerHTML = '';
     for (const ch of cur.familyChars) {
@@ -744,39 +749,55 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
     el('card-char').textContent = k.char;
     el('card-mean').textContent = k.meaning;
-    const partsRead = [];
-    if (k.onyomi && k.onyomi !== '—') partsRead.push(`Compound reading: <strong class="lw-ja" lang="ja">${escapeHtml(k.onyomi)}</strong>${k.romajiOn ? ` (${escapeHtml(k.romajiOn)})` : ''}`);
-    if (k.kunyomi && k.kunyomi !== '—') partsRead.push(`Native word: <strong class="lw-ja" lang="ja">${escapeHtml(k.kunyomi)}</strong>`);
-    el('card-reads').innerHTML = partsRead.join(' · ') || '—';
+    const reads = [];
+    if (k.onyomi && k.onyomi !== '—') reads.push(`<span class="lw-read-kind">${tx('音', 'On')}</span> <strong class="lw-ja" lang="ja">${escapeHtml(k.onyomi)}</strong>${k.romajiOn ? ` (${escapeHtml(k.romajiOn)})` : ''}`);
+    if (k.kunyomi && k.kunyomi !== '—') reads.push(`<span class="lw-read-kind">${tx('訓', 'Kun')}</span> <strong class="lw-ja" lang="ja">${escapeHtml(k.kunyomi)}</strong>`);
+    el('card-reads').innerHTML = reads.map((x) => `<span class="lw-read">${x}</span>`).join('') || '—';
 
-    el('rad-k').textContent = r.char;
-    el('rad-lbl').textContent = `${r.name} (meaning · tap for more)`;
-    const hasSpine = Boolean(k.spine);
-    el('spine-plus').classList.toggle('lw-hidden', !hasSpine);
-    el('spine-chip').classList.toggle('lw-hidden', !hasSpine);
-    if (hasSpine) {
-      el('spine-k').textContent = k.spine;
-      el('spine-lbl').textContent = k.spineHint || 'companion shape';
-    }
-    el('card-story').innerHTML = wrapJaHtml(k.story);
+    // Every part is named the way a learner will meet it, and opens the same page the kanji's own page opens.
+    const row = (glyph, title, sub, go, isRadical = false) => {
+      const b = document.createElement(go ? 'button' : 'div');
+      if (go) { b.type = 'button'; b.addEventListener('click', go); }
+      b.className = `lw-row${isRadical ? ' is-rad' : ''}`;
+      b.innerHTML = `<span class="lw-row-k" lang="ja">${escapeHtml(glyph)}</span><span class="lw-row-said"><span class="lw-row-t">${wrapJaHtml(title)}</span>${sub ? `<span class="lw-row-s">${wrapJaHtml(sub)}</span>` : ''}</span>${go ? '<span class="lw-row-go" aria-hidden="true">›</span>' : ''}`;
+      return b;
+    };
+    const parts = host.findParts?.(k.char) || [];
+    const partsRow = el('parts-row');
+    partsRow.replaceChildren(...(parts.length ? parts.map((part) => row(part.glyph, part.title, part.sub,
+      host.openPart ? () => { close(true); host.openPart(k.char, part); } : null, part.radical))
+      : [[r.char, r.name, ''], [k.spine, k.spineHint || '', '']].filter(([glyph]) => glyph)
+        .map(([glyph, title, sub], i) => row(glyph, title, sub, null, i === 0))));
+    partsRow.parentElement.classList.toggle('lw-hidden', !partsRow.childElementCount);
 
-    // Beginner-sorted siblings sharing this radical across Bunki's 2,136 kanji!
-    el('drawer-title').innerHTML = wrapJaHtml(`Common kanji built with ${r.char} (${r.name})`);
-    el('drawer-story').textContent = r.story;
-    const grid = el('drawer-grid');
-    grid.innerHTML = '';
-    const uniList = host.findRadicalSiblings?.(r.char, k.char, 4) || [];
-    for (const item of uniList) {
-      const ub = document.createElement('button');
-      ub.type = 'button';
-      ub.className = 'lw-uni-btn';
-      ub.innerHTML = `<span class="lw-uni-k" lang="ja">${item.char}</span><span class="lw-uni-m">${item.meaning}</span>`;
-      ub.addEventListener('click', () => {
-        audio.playWoodblock(640, 0.06);
-        switchEntry(item.char, 'craft', { pushHistory: true });
-      });
-      grid.append(ub);
-    }
+    const words = host.findWords?.(k.char, 3) || [];
+    el('words-head').innerHTML = wrapJaHtml(tx(`「${k.char}」のことば`, `Words with ${k.char}`));
+    el('words-row').replaceChildren(...words.map((w) => row(w.word, w.reading, w.meaning,
+      host.openWord ? () => { close(true); host.openWord(w.word); } : null)));
+    el('words-sec').classList.toggle('lw-hidden', !words.length);
+    // the line about one word says again what the words above say
+    el('card-story').innerHTML = words.length && cur.tier === 1 ? '' : wrapJaHtml(k.story);
+    el('to-master-lbl').innerHTML = wrapJaHtml(tx(`「${cur.term}」を練習する →`, `Practise ${cur.term} →`));
+  }
+
+  // Where the app keeps its sentences in files, they are fetched for this entry and it is read again with them.
+  function bringSentences() {
+    const here = cur;
+    const word = here.beginnerWord?.word || here.term;
+    void Promise.resolve(host.bringExamples?.(word)).then((came) => {
+      if (!came || !alive || cur !== here || (view === 'master' && step > 1)) return;
+      const again = resolveLivingEntry(here.kind === 'kanji' ? here.primaryKanji : here.term, host);
+      if (!again || again.term !== here.term) return;
+      cur = again;
+    }).catch(() => {});
+  }
+
+  // The word a passage shows: the entry itself, or, for a lone kanji, the everyday word it stands in. A kanji's own
+  // reading is never printed over it inside a word, where it is usually read another way (場 is じょう in 会場).
+  function shownWord(passage) {
+    const inside = cur.beginnerWord;
+    if (inside && String(passage || '').includes(inside.word)) return { word: inside.word, reading: inside.reading };
+    return { word: cur.term, reading: cur.reading };
   }
 
   function renderPassageHtml(targetTerm, rubyTpl, plainText, targetHtml) {
@@ -808,19 +829,17 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const radPos = k.radPos || 'left';
     const indexStep = !cur.hasBlender3D;
     dialog.querySelector('.lw-sbtn[data-step="1"]').textContent = indexStep
-      ? tx('1 · 部首', '1 · Compare') : tx('1 · 組み立て', '1 · Build');
-    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = isJudged() ? tx('3 · 読み', '3 · Recall') : tx('3 · 見る', '3 · Look');
+      ? tx('1 · 部首', '1 · Its part') : tx('1 · 組み立て', '1 · Build it');
+    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = isJudged() ? tx('3 · 読み', '3 · Your turn') : tx('3 · 見る', '3 · Look');
 
     if (step === 1) {
       s1Solved = false; s1PreviewSlug = null; s1WrongFlash = 0;
       el('s1-box').classList.toggle('lw-hidden', indexStep || inkOnly);
       el('s1-frame').classList.toggle('lw-intact', indexStep);
-      el('s1-kicker').textContent = indexStep
-        ? tx('辞書で引く', 'In the dictionary') : tx('漢字を組み立てる', 'Build the kanji');
       if (indexStep) {
         const here = cur;
         renderIndexCheck(el, here, indexComparison(here, host), tx,
-          () => alive && cur === here && view === 'master' && step === 1);
+          () => alive && cur === here && view === 'master' && step === 1, host.describePart);
         syncTargets(); resizeAll();
         return;
       }
@@ -920,14 +939,18 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       }
     } else if (step === 2) {
       // no attested reading: the term stands bare, with no reading borrowed for it
-      const traced = cur.reading ? `<ruby>${cur.term}<rt>${cur.reading}</rt></ruby>` : cur.term;
+      const shown = shownWord(w.warmPassage);
+      const traced = shown.reading ? `<ruby>${shown.word}<rt>${shown.reading}</rt></ruby>` : shown.word;
       const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${traced}</span>`;
       const pEl = el('s2-pass');
-      pEl.innerHTML = renderPassageHtml(cur.term, w.warmRuby, w.warmPassage, targetHtml);
+      pEl.innerHTML = renderPassageHtml(shown.word, w.warmRuby, w.warmPassage, targetHtml);
+      el('s2-ask').innerHTML = wrapJaHtml(shown.word !== cur.term
+        ? tx(`「${cur.term}」は「${shown.word}」の中でこう使われます。`, `Read ${cur.term} at work, in the word ${shown.word}.`)
+        : tx(`「${shown.word}」を文の中で読みましょう。`, `Read ${shown.word} in a sentence.`));
       pEl.classList.toggle('no-furi', !showFurigana);
-      el('btn-furi').textContent = showFurigana ? 'Furigana: On' : 'Furigana: Off';
+      el('btn-furi').textContent = furiganaLabel();
       el('s2-en').textContent = w.warmEnglish || '';
-      el('s2-next-lbl').textContent = isJudged() ? 'Try plain recall →' : 'See it in plain print →';
+      el('s2-next-lbl').textContent = isJudged() ? tx('読みを答える →', 'Now you try →') : tx('そのまま見る →', 'See it plain →');
       setTimeout(() => {
         const sp = dialog.querySelector('[data-live-trace]');
         if (sp) sp.style.setProperty('--trace-a', '0.18');
@@ -939,15 +962,19 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       s3Help = (s3Given.get(s3Key()) || []).map((row) => ({ ...row }));
       lastAnsweredAt = 0;
       const judged = isJudged();
-      const targetHtml = `<span class="lw-plain-target">${cur.term}</span>`;
+      const shown = shownWord(w.coldPassage);
+      const targetHtml = `<span class="lw-plain-target">${shown.word}</span>`;
       const pEl = el('s3-pass');
       // Surrounding hard kanji can keep gentle furigana while TARGET word stays 100% plain uncued ink!
-      pEl.innerHTML = renderPassageHtml(cur.term, w.coldRuby, w.coldPassage, targetHtml);
+      pEl.innerHTML = renderPassageHtml(shown.word, w.coldRuby, w.coldPassage, targetHtml);
       pEl.classList.toggle('no-furi', !showFurigana);
       el('s3-en').textContent = w.coldEnglish || '';
       el('s3-word').textContent = cur.term;
       el('s3-mean').textContent = cur.meaning;
-      el('s3-kicker').textContent = judged ? 'Step 3 of 3 · Recall From Plain Print' : 'Step 3 of 3 · Plain Print';
+      el('s3-ask').innerHTML = wrapJaHtml(!judged ? tx(`「${cur.term}」をそのまま見てみましょう。`, `Look at ${cur.term} in plain print.`)
+        : cur.term === cur.primaryKanji
+          ? tx(`「${cur.term}」の読みを一つ書いてください。`, `Type one way to read ${cur.term}.`)
+          : tx(`「${cur.term}」はどう読みますか？`, `How do you read ${cur.term}?`));
 
       // A term with no attested reading of its own is shown to be looked at: no field, no verdict, no schedule.
       const inp = el('s3-input');
@@ -956,8 +983,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s3-help-row').classList.toggle('lw-hidden', !judged);
       el('s3-look-acts').classList.toggle('lw-hidden', judged);
       el('s3-fb').innerHTML = judged
-        ? 'Read the underlined Japanese in plain ink — your answer updates Bunki’s real review schedule.'
-        : wrapJaHtml(`Bunki has no confirmed reading for ${cur.term}, so there is nothing to check here. Look at it in plain print; your review schedule is not changed.`);
+        ? (cur.term === cur.primaryKanji ? tx('音でも訓でも、どの読みでも正解です。', 'Any of its readings is right, on or kun.') : '')
+        : wrapJaHtml(tx(`「${cur.term}」の読みは確かめられていないので、問題はありません。`, `Bunki has no confirmed reading for ${cur.term}, so there is nothing to answer. Your reviews stay as they are.`));
 
       // The choices hold the answer, so uncued recall starts without them: they enter the page only when the
       // learner asks (showS3Choices), and asking is recorded as help. Once asked for, they stay for this entry.
@@ -1003,7 +1030,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     }
     chipsBox.classList.remove('lw-hidden');
     el('s3-help-row').classList.add('lw-hidden');
-    el('s3-fb').textContent = 'Choices shown. This now counts as an assisted answer: it is recorded as help, not as a recall.';
+    el('s3-fb').textContent = tx('選択肢を出しました。この答えは「ヒントあり」として記録されます。', 'With choices showing, this counts as an answer with help.');
   }
 
   function submitPlain(raw, clickedBtn = null) {
@@ -1021,12 +1048,16 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       lastRating = s3WrongCount > 0 ? 1 : (lastElapsed < 2200 ? 4 : lastElapsed < 4800 ? 3 : 2);
       audio.playKoto(5, 0.10);
       enterStep(4);
+    } else if (cur.beginnerWord && cur.term === cur.primaryKanji && cleaned === normalizeReadingAnswer(cur.beginnerWord.reading)) {
+      // the word it stands in, read whole: right about the word, not yet an answer about the kanji
+      el('s3-fb').innerHTML = wrapJaHtml(tx(`それは「${cur.beginnerWord.word}」の読みです。「${cur.term}」だけだと？`,
+        `That reads the whole word ${cur.beginnerWord.word}. And ${cur.term} on its own?`));
     } else {
       s3WrongCount += 1;
       s3Help.push({ what: 'wrong-attempt', reveals: [], at: Date.now() });
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
       audio.playWoodblock(280, 0.06);
-      el('s3-fb').innerHTML = wrapJaHtml(`Not quite — tap the speaker to hear ${cur.term}, or try another reading.`);
+      el('s3-fb').innerHTML = wrapJaHtml(tx('ちがいます。もう一度どうぞ。', `Not that one. Try again, or ask for choices.`));
     }
   }
 
@@ -1066,28 +1097,28 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
     const res = await reportToRealBunkiFsrs();
     const effectiveRating = res?.write ? res.rating : (s3Help.some((h) => h.reveals.includes('reading')) ? 1 : s3Help.length ? Math.min(lastRating, 2) : lastRating);
-    const band = effectiveRating === 4 ? 'Instant' : effectiveRating === 3 ? 'Steady' : effectiveRating === 2 ? 'Building' : 'Needs another pass';
-    const note = s3Help.length ? ' (assisted)' : '';
-    el('s4-summary').innerHTML = wrapJaHtml(`${band} plain-print recall${note} (${sec}s) — ${cur.term} (${cur.reading} · ${cur.meaning}).`);
+    const band = effectiveRating === 4 ? tx('すぐ読めました', 'You knew it at once')
+      : effectiveRating === 3 ? tx('読めました', 'You read it')
+        : effectiveRating === 2 ? tx('少し時間がかかりました', 'You got there, slowly') : tx('もう一度会いましょう', 'You will see it again soon');
+    const note = s3Help.length ? tx('（ヒントあり）', ', with help') : '';
+    el('s4-summary').innerHTML = wrapJaHtml(`${band}${note} (${sec}s). ${cur.term} · ${cur.reading} · ${cur.meaning}`);
     if (res?.write) {
       const card = cardIdentity(cur); // the card the report above named
       const info = host.getSrsSummary?.(card.kind, card.id);
-      badge.textContent = 'Recorded in Bunki FSRS-6';
-      line.textContent = info
-        ? `Saved to your real Bunki schedule (${info}).`
-        : `Saved directly to your Bunki FSRS-6 schedule (rating ${res.rating}/4${res.capped ? ', capped for help used' : ''}).`;
+      badge.textContent = tx('復習に記録しました', 'Saved to your reviews');
+      line.textContent = info ? `${info.charAt(0).toUpperCase()}${info.slice(1)}.` : tx('次の復習日を決めました。', 'Its next review is set.');
       host.onScheduleChanged?.();
     } else if (res?.reason === 'no-schedule') {
-      badge.textContent = 'Not on your review shelf yet';
-      line.textContent = res.line || 'Add this item to Bunki Review so plain-print recall updates your real FSRS schedule.';
+      badge.textContent = tx('まだ復習に入っていません', 'Not in your reviews yet');
+      line.textContent = tx('加えると、忘れるころにもう一度出ます。', 'Add it, and it comes back just before you would forget it.');
       if (host.enrollItem) {
-        enrollBtn.textContent = `Add "${cur.term}" to Bunki Review`;
+        enrollBtn.textContent = tx(`「${cur.term}」を復習に加える`, `Add ${cur.term} to my reviews`);
         enrollBtn.disabled = false;
         enrollBtn.classList.remove('lw-hidden');
       }
     } else {
-      badge.textContent = 'Practice Check Complete';
-      line.textContent = res?.line || 'Practice recorded locally — schedule unchanged.';
+      badge.textContent = tx('練習しました', 'Practised');
+      line.textContent = res?.line || tx('復習の予定は変わりません。', 'Your review dates stay as they were.');
     }
   }
 
@@ -1135,12 +1166,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
 
     if (act === 'close') close();
     else if (act === 'back') popHistory();
-    else if (act === 'sound') {
-      const on = audio.setEnabled(!audio.enabled);
-      actEl.setAttribute('aria-pressed', String(on));
-      el('sound-lbl').textContent = on ? 'SFX On' : 'SFX Off';
-      if (on) audio.playCue(cur.kanjiSpec.effect);
-    } else if (act === 'voice' || act === 'voice-kanji') {
+    else if (act === 'home') { close(true); host.goHome?.(); }
+    else if (act === 'part-all') { const at = cur.primaryKanji; close(true); host.openPart?.(at, null); }
+    else if (act === 'voice' || act === 'voice-kanji') {
       if (view === 'master' && step === 3 && !s3Solved) {
         noteReadingHelp('audio-reading');
       }
@@ -1169,20 +1197,16 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       anim.pullTarget = anim.pullLocked ? 0.94 : 0;
       el('btn-hold').textContent = anim.pullLocked ? tx('戻す', 'Snap Together') : tx('分ける', 'Pull Apart');
       audio.playWoodblock(anim.pullLocked ? 620 : 440, 0.07);
-    } else if (act === 'toggle-drawer') {
-      el('drawer').classList.toggle('lw-hidden');
-    } else if (act === 'close-drawer') {
-      el('drawer').classList.add('lw-hidden');
     } else if (act === 's1-hint') {
       el('s1-fb').innerHTML = wrapJaHtml(cur.hasBlender3D
         ? tx(`「${cur.radical.char}」に注目しましょう。`, cur.radical.hint || `Look for ${cur.radical.char}.`)
-        : tx(`「${cur.primaryKanji}」の部首は「${cur.radical.char}」です。`,
-          `Look up ${cur.primaryKanji} under ${cur.radical.char}.`));
+        : tx(`「${cur.radical.char}」の形を、三つの字の中でさがしましょう。`,
+          `Look for the shape ${host.describePart?.(cur.primaryKanji)?.form || cur.radical.char} inside the three kanji.`));
     } else if (act === 's1-next') {
       enterStep(2);
     } else if (act === 'toggle-furi') {
       showFurigana = !showFurigana;
-      el('btn-furi').textContent = showFurigana ? 'Furigana: On' : 'Furigana: Off';
+      el('btn-furi').textContent = furiganaLabel();
       el('s2-pass').classList.toggle('no-furi', !showFurigana);
       el('s3-pass').classList.toggle('no-furi', !showFurigana);
     } else if (act === 's2-hear') {
@@ -1198,25 +1222,25 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       speakWithNotice(cur.term, { press: true, cardKey: cur.term });
     } else if (act === 'enroll-srs') {
       actEl.disabled = true;
-      actEl.textContent = 'Adding to Bunki Review…';
+      actEl.textContent = tx('加えています…', 'Adding…');
       // one card for the enrollment, the report that follows it and the summary: the one the first report named
       const card = cardIdentity(cur);
       const ok = await host.enrollItem?.(card.kind, card.id, cur.term, cur.reading);
       if (ok) {
         const res2 = await reportToRealBunkiFsrs();
         const info = host.getSrsSummary?.(card.kind, card.id);
-        el('s4-fsrs-badge').textContent = res2?.write ? 'Enrolled & Graded in Bunki FSRS-6' : 'Added to Bunki Review';
+        el('s4-fsrs-badge').textContent = tx('復習に入りました', 'In your reviews now');
         const tx = host.tx || ((_ja, en) => en);
         el('s4-fsrs-line').textContent = info
-          ? `Added to your Bunki Review shelf (${info}).`
+          ? `${info.charAt(0).toUpperCase()}${info.slice(1)}.`
           : res2?.write
-            ? 'Added to your Bunki Review shelf, and this answer was recorded.'
+            ? tx('今の答えも記録しました。', 'This answer is recorded too.')
             : tx('このカードは復習リストに入っています。今回は復習として記録されませんでした。', 'This card is on your review shelf. No review was recorded.');
         actEl.classList.add('lw-hidden');
         host.onScheduleChanged?.();
       } else {
         actEl.disabled = false;
-        actEl.textContent = 'Could not enroll — try again';
+        actEl.textContent = tx('加えられませんでした。もう一度', 'That did not work. Try again');
       }
     }
   });
