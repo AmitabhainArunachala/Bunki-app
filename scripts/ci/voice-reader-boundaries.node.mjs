@@ -15,7 +15,7 @@ const hash=text=>createHash('sha256').update(text).digest('hex');
 const voice=read(prefix+'modules/voice-layer.mjs');
 const {isNormalSpeechText,isJapaneseEnough}=await load('modules/nihongo-speech/audio/speech-text.mjs');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture),'e20d6c1850b82221f6e6dda0f9607893278141af80924e4b5d11637655a4839a');
+assert.equal(hash(fixture),'a4eef451224094bed8a9a36798d09232fca8e7f24783018cff58429a00743c84');
 function part(s,start,end){
  const from=s.indexOf(start),to=s.indexOf(end,from+start.length);
  assert(from>=0&&to>from,start);return s.slice(from,to);
@@ -87,7 +87,7 @@ async function closed(p){
 }
 
 
-assert.equal(hash(read('scripts/ci/voice-reader-order.node.mjs')),'f3b423063125c9125bcfd0c48cfdec1df965f862b2a473d863b809ed23af31ae');
+assert.equal(hash(read('scripts/ci/voice-reader-order.node.mjs')),'2d7ffc0a67017cd3dda2e478a44463820033947681f9deca09ec18897477e6c8');
 test('ordinary Arabic-number headings beginning a Japanese section are not Internet domains',async()=>{
  const rows=['1.開催概要','２．募集の仕組みを紹介します。','3.開催場所と日程です。'];
  for(const source of ['env.go.jp','mhlw.go.jp','mext.go.jp','mext.go.jp/sports']){

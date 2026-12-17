@@ -66,7 +66,8 @@ export function mountPageLight(host, options = {}) {
   let align = restored ? clampAlign(state.align) : 50;
   let revealed = restored ? (intent === 'fresh' ? state.revealed === true : true) : intent !== 'fresh';
   let alive = true, generation = 0, unbinders = [], root = null, headingNode = null, range = null;
-  let notice = null, stations = [], focused = false, focusables = new Map(), listenEntries = [];
+  let notice = null, stations = [], focused = false, focusables = new Map();
+  let actionRow = null, nextButton = null, staticBefore = [], listenSlots = [];
   let pointerId = null, activeField = null;
   const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
   const emit = () => {
@@ -212,13 +213,21 @@ export function mountPageLight(host, options = {}) {
   };
   const actions = (leaf) => {
     const row = make('div', 'pl-actions');
+    actionRow = row;
+    staticBefore = [];
+    listenSlots = [];
+    nextButton = null;
     if (typeof openOccurrence === 'function') {
-      row.appendChild(button('page-light-read-origin', text.readOrigin, () => {
-        safe(stop); if (alive) safe(openOccurrence, leaf.origin, 'page-light-read-origin');
-      }));
-      row.appendChild(button('page-light-read-target', text.readTarget, () => {
-        safe(stop); if (alive) safe(openOccurrence, leaf.target, 'page-light-read-target');
-      }));
+      for (const [anchor, id, label] of [
+        [leaf.origin, 'page-light-read-origin', text.readOrigin],
+        [leaf.target, 'page-light-read-target', text.readTarget],
+      ]) {
+        const node = button(id, label, () => {
+          safe(stop); if (alive) safe(openOccurrence, anchor, id);
+        });
+        staticBefore.push(node);
+        row.appendChild(node);
+      }
     }
     if (typeof listen === 'function') {
       for (const [anchor, id, label] of [
@@ -226,31 +235,28 @@ export function mountPageLight(host, options = {}) {
         [leaf.target, 'page-light-listen-target', text.listenTarget],
       ]) {
         const playable = () => !options.canListen || options.canListen(anchor) === true;
-        if (!playable()) continue;
-        const node = button(id, label, () => {
-          if (playable()) safe(listen, anchor, node);
-          else syncListen();
-        });
-        listenEntries.push({ id, node, playable });
-        row.appendChild(node);
+        listenSlots.push({ anchor, id, label, playable, node: null, unbind: null });
       }
     }
     if (leaves.length > 1) {
-      row.appendChild(button('page-light-next', text.next, () => {
+      nextButton = button('page-light-next', text.next, () => {
         safe(stop); if (!alive) return;
         index = (index + 1) % leaves.length;
         align = 50;
         revealed = intent !== 'fresh';
         render(); emit();
-      }));
+      });
+      row.appendChild(nextButton);
     }
+    syncListen();
     return row;
   };
   function render() {
     generation += 1;
     endPointer();
     for (const unbind of unbinders) unbind();
-    unbinders = []; focusables = new Map(); listenEntries = []; headingNode = null; range = null; notice = null; stations = [];
+    for (const slot of listenSlots) slot.unbind?.();
+    unbinders = []; focusables = new Map(); actionRow = null; nextButton = null; staticBefore = []; listenSlots = []; headingNode = null; range = null; notice = null; stations = [];
     activeField = null;
     const section = make('section', 'page-light');
     root = section;
@@ -306,16 +312,56 @@ export function mountPageLight(host, options = {}) {
     }
   }
   function syncListen() {
-    if (!alive || !listenEntries.length) return;
+    if (!alive || !actionRow || !listenSlots.length) return;
     let lostFocus = false;
-    const kept = [];
-    for (const entry of listenEntries) {
-      if (entry.playable()) { kept.push(entry); continue; }
-      if (doc.activeElement === entry.node) lostFocus = true;
-      entry.node.remove();
-      focusables.delete(entry.id);
+    let revealedAny = false;
+    const mark = generation;
+    for (let i = 0; i < listenSlots.length; i += 1) {
+      const slot = listenSlots[i];
+      const ok = slot.playable();
+      if (ok && !slot.node) {
+        const node = make('button', 'pl-action', slot.label);
+        node.type = 'button';
+        node.setAttribute('type', 'button');
+        node.setAttribute('id', slot.id);
+        const handler = () => {
+          if (!alive || mark !== generation) return;
+          if (slot.playable()) safe(listen, slot.anchor, node);
+          else syncListen();
+        };
+        node.addEventListener('click', handler);
+        slot.unbind = () => node.removeEventListener('click', handler);
+        slot.node = node;
+        focusables.set(slot.id, node);
+        if (typeof actionRow.insertBefore === 'function') {
+          let before = nextButton;
+          for (let j = i + 1; j < listenSlots.length; j += 1) {
+            if (listenSlots[j].node) { before = listenSlots[j].node; break; }
+          }
+          if (before) actionRow.insertBefore(node, before);
+          else actionRow.appendChild(node);
+        } else {
+          revealedAny = true;
+        }
+      } else if (!ok && slot.node) {
+        if (doc.activeElement === slot.node) lostFocus = true;
+        slot.unbind?.();
+        slot.unbind = null;
+        slot.node.remove();
+        slot.node = null;
+        focusables.delete(slot.id);
+      }
     }
-    listenEntries = kept;
+    if (revealedAny) {
+      actionRow.replaceChildren();
+      for (const child of [
+        ...staticBefore,
+        ...listenSlots.map((slot) => slot.node).filter(Boolean),
+        ...(nextButton ? [nextButton] : []),
+      ]) {
+        actionRow.appendChild(child);
+      }
+    }
     if (lostFocus) {
       (focusables.get('page-light-listen-origin') ?? focusables.get('page-light-listen-target') ??
         focusables.get('page-light-read-origin') ?? focusables.get('page-light-back') ?? headingNode)?.focus?.();
@@ -329,7 +375,8 @@ export function mountPageLight(host, options = {}) {
       endPointer();
       alive = false; generation += 1; safe(stop);
       for (const unbind of unbinders) unbind();
-      unbinders = []; focusables.clear(); listenEntries = []; headingNode = null; host.replaceChildren();
+      for (const slot of listenSlots) slot.unbind?.();
+      unbinders = []; focusables.clear(); actionRow = null; nextButton = null; staticBefore = []; listenSlots = []; headingNode = null; host.replaceChildren();
     },
   };
 }

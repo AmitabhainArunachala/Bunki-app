@@ -100,3 +100,61 @@ test('late voiceLayer arrival retires unplayable Page Light listen buttons via s
  control.destroy();
  assert.doesNotThrow(()=>control.syncListen());
 });
+
+test('syncListen starts fail-closed, reveals verified originals with displayAnchor in button order, and retires cleanly',()=>{
+ const filmOrigin={...from,quote:'（V4）町から町へ。',offset:7};
+ const filmLeaf={...first,origin:filmOrigin};
+ const strip=a=>({...a,quote:a.quote.replace('（V4）',''),offset:a.quote.replace('（V4）','').indexOf(a.surface)});
+ let allowed=new Set();
+ const checked=[];
+ const {host,control,events}=start({
+  leaves:[filmLeaf,second],
+  displayAnchor:strip,
+  canListen:a=>{checked.push(a.quote);return allowed.has(a.passage)},
+ });
+ node(host,'show').click();
+ // Displayed prose hides （V4）, while canListen received the verified original anchor.
+ assert.ok(!host.textContent.includes('（V4）'));
+ assert.ok(checked.includes('（V4）町から町へ。'));
+ assert.equal(node(host,'listen-origin'),undefined);
+ assert.equal(node(host,'listen-target'),undefined);
+ // Layer loads with only origin recorded: syncListen reveals listen-origin in exact order (before next).
+ allowed=new Set([filmOrigin.passage]);
+ control.syncListen();
+ const row=walk(host).find(x=>x.attr.class==='pl-actions');
+ assert.deepEqual(row.children.map(x=>x.id),['page-light-read-origin','page-light-read-target','page-light-listen-origin','page-light-next']);
+ const revealedOrigin=node(host,'listen-origin');
+ // Idempotent syncListen keeps the exact DOM node without duplicating buttons.
+ control.syncListen();
+ assert.equal(node(host,'listen-origin'),revealedOrigin);
+ // Pressing the revealed button passes the verified original anchor (with （V4）) to listen.
+ revealedOrigin.click();
+ assert.equal(events.at(-1)[0],'hear');
+ assert.equal(events.at(-1)[1],filmOrigin);
+ assert.match(events.at(-1)[1].quote,/（V4）/u);
+ // When target also becomes playable, syncListen reveals listen-target between listen-origin and next.
+ allowed=new Set([filmOrigin.passage,to.passage]);
+ control.syncListen();
+ assert.deepEqual(row.children.map(x=>x.id),['page-light-read-origin','page-light-read-target','page-light-listen-origin','page-light-listen-target','page-light-next']);
+ // Retiring the focused origin button shifts focus cleanly to the remaining listen-target button.
+ revealedOrigin.focus();assert.equal(document.activeElement,revealedOrigin);
+ allowed=new Set([to.passage]);
+ control.syncListen();
+ assert.equal(node(host,'listen-origin'),undefined);
+ assert.equal(document.activeElement,node(host,'listen-target'));
+ // Also verify insertBefore zero-churn insertion path (real browser DOM).
+ row.insertBefore=(child,ref)=>{
+  const i=row.children.indexOf(ref);
+  if(i<0)return row.appendChild(child);
+  row.children.splice(i,0,child);child.parentNode=row;return child;
+ };
+ const readOriginBefore=node(host,'read-origin');
+ const nextBefore=node(host,'next');
+ allowed=new Set([filmOrigin.passage,to.passage]);
+ control.syncListen();
+ assert.deepEqual(row.children.map(x=>x.id),['page-light-read-origin','page-light-read-target','page-light-listen-origin','page-light-listen-target','page-light-next']);
+ assert.equal(node(host,'read-origin'),readOriginBefore);
+ assert.equal(node(host,'next'),nextBefore);
+ control.destroy();
+ assert.doesNotThrow(()=>control.syncListen());
+});

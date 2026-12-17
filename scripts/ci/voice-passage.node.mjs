@@ -531,3 +531,43 @@ test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and 
     assert.doesNotThrow(()=>offLate());
   }
 });
+
+test('Page Light canListen fails closed while voiceLayer is null or failed, keeps displayAnchor verification, and preserves non-preview',()=>{
+  const corridor=code('corridor.js');
+  const displayFn=area(corridor,'const displayAnchor = anchor =>','const loadIndex = async () =>');
+  const canListenExpr=area(corridor,'canListen:','listen(anchor, button)');
+  const script=displayFn+'\n({canListen: '+canListenExpr.replace(/^canListen:\s*/,'').replace(/,\s*$/,'')+'})';
+  const passage={id:'ise'};
+  const origin={passage:'ise',quote:'（V4）神宮の時間。',offset:4,surface:'神宮'};
+  const target={passage:'other',quote:'別の文です。',offset:0,surface:'別'};
+  const filmSources=new Map([[passage,{text:s=>s.replace('（V4）','')}]]);
+  // 1) While voiceLayer is null (loading or failed) in a non-bundle page, fail closed (no optimistic dead button).
+  const pendingEnv={
+    voiceLayer:null,articleNarration:null,window:{},
+    D:{passages:[passage],filmSources},
+  };
+  const pendingApi=runInNewContext(script,pendingEnv);
+  assert.equal(pendingApi.canListen(origin),false);
+  assert.equal(pendingApi.canListen(target),false);
+  // 2) Once stored-preview voiceLayer loads, canListen passes displayAnchor(anchor).quote (stripping （V4）) while keeping verified origin untouched.
+  const seen=[];
+  pendingEnv.voiceLayer={
+    canSayExcerpt({text,sourceId}){
+      seen.push([sourceId,text]);
+      return sourceId==='ise'&&text==='神宮の時間。';
+    },
+  };
+  assert.equal(pendingApi.canListen(origin),true);
+  assert.equal(pendingApi.canListen(target),false);
+  assert.deepEqual(seen,[['ise','神宮の時間。'],['other','別の文です。']]);
+  assert.equal(origin.quote,'（V4）神宮の時間。');
+  // 3) Ordinary non-preview / non-stored voiceLayer keeps both anchors playable.
+  pendingEnv.voiceLayer={canSayExcerpt:()=>true};
+  assert.equal(pendingApi.canListen(origin),true);
+  assert.equal(pendingApi.canListen(target),true);
+  // 4) Standalone single-file bundle (__CORRIDOR_BUNDLE__) never loads voiceLayer and preserves non-preview behavior.
+  pendingEnv.voiceLayer=null;
+  pendingEnv.window={__CORRIDOR_BUNDLE__:{}};
+  assert.equal(pendingApi.canListen(origin),true);
+  assert.equal(pendingApi.canListen(target),true);
+});

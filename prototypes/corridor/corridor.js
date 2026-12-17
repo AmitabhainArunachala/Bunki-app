@@ -8035,9 +8035,16 @@ function renderPageLight(main, load = async () => Object.assign({},
         leaves, displayAnchor, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
         focusId: visit.focusId, stop, onClose: close,
         onChange(state) { if (live()) visit.state = state; },
-        canListen: anchor => voiceLayer?.canSayExcerpt?.({
-          text: displayAnchor(anchor).quote, sourceId: anchor.passage, narration: articleNarration,
-        }) !== false,
+        canListen: anchor => {
+          if (typeof voiceLayer?.canSayExcerpt === 'function') {
+            return voiceLayer.canSayExcerpt({
+              text: displayAnchor(anchor).quote, sourceId: anchor.passage, narration: articleNarration,
+            }) === true;
+          }
+          // Standalone bundles never load voiceLayer; keep their ordinary behaviour.
+          // Otherwise fail closed while voiceLayer is loading or unavailable, and let syncListen reveal verified controls.
+          return Boolean(typeof window !== 'undefined' && window.__CORRIDOR_BUNDLE__);
+        },
         listen(anchor, button) {
           void (async () => {
             const serial = ++actionSerial;
