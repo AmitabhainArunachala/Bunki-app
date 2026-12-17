@@ -214,6 +214,34 @@
     box-shadow: 0 0 8px color-mix(in srgb, var(--sky-deep) 65%, transparent);
   }
   .sky.hand-seals .hint.named:not(.top) { font-size: max(18px, 1rem); transition: none; }
+  /* Give the instruction light behind the ink and no button outline.
+     At large text only the action stays. The gesture still reaches the canvas. */
+  .sky.hand-seals .hint.named:not(.top) {
+    font-size:max(18px,1.125rem); letter-spacing:0; line-height:1.2;
+    background:transparent; box-shadow:none; border-radius:0;
+  }
+  .sky.hand-seals .hint.named:not(.top) > span {
+    padding:2px 4px; white-space:nowrap;
+    text-shadow:0 1px 3px var(--sky-deep), 0 0 7px var(--sky-deep);
+    background:linear-gradient(90deg,transparent,
+      color-mix(in srgb,var(--sky-deep) 94%,transparent) 8% 92%,transparent);
+  }
+  .sky.hand-seals .hint.named:not(.top) > span:has(.action:lang(ja)) {
+    padding-block:4px;
+  }
+  .sky.hand-seals .hint.named .action:lang(en) {
+    font-family:Arial,'Shippori Mincho B1',serif; font-weight:500;
+  }
+  .sky.hand-seals .hint.named b {
+    font-family:'Shippori Mincho B1','Noto Serif JP',serif;
+    color:var(--sky-mark); font-weight:inherit;
+  }
+  @media (max-width:calc(145px + 10.5em)) {
+    .sky.hand-seals .hint.named .action:lang(en) .purpose { display:none; }
+  }
+  @media (max-width:calc(145px + 13.6em)) {
+    .sky.hand-seals .hint.named .action:lang(ja) .purpose { display:none; }
+  }
   .sky.hand-seals .hint:not(.top) > span { display: block; padding: 4px 9px; }
   .sky.hand-seals .hint:not(.top).on { opacity: 1; }
   .sky.hand-seals .hint:not(.on) { visibility: hidden; }
@@ -259,6 +287,30 @@
   }
   .sky.hand-seals .tools button { color: color-mix(in srgb, var(--sky-text) 85%, transparent); }
   .sky.hand-seals .trail button { font-size: 18px; line-height: 1; }
+  /* This report of the scroll position lives inside the measured rail.
+     A native scrollbar at 320px would take width away from the letters. */
+  .sky.hand-seals .tools[data-overflow] {
+    background:
+      linear-gradient(var(--sky-mark),var(--sky-mark)) 0 var(--rail-y, 0px) / 2px var(--rail-h, 0px) no-repeat,
+      linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 94%, transparent),
+        color-mix(in srgb, var(--sky-deep) 86%, transparent) 62%,
+        color-mix(in srgb, var(--sky-deep) 64%, transparent));
+  }
+  .sky.hand-seals .tools button { scroll-margin-block:2px; }
+  .sky.hand-seals .tools button:focus-visible, .sky.hand-seals .trail button:focus-visible {
+    outline:2px solid var(--sky-text); outline-offset:-2px;
+    box-shadow:inset 0 0 0 4px var(--sky-deep);
+  }
+  @media (forced-colors: active) {
+    .sky.hand-seals .tools button[aria-pressed=true] { text-decoration:underline; }
+    .sky.hand-seals .tools button:focus-visible, .sky.hand-seals .trail button:focus-visible { outline-color:Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky.hand-seals .ui :is(.trail,.tools,.tools button,.tools button .nm,.ring,.hint,.skey) {
+      transition:none; scroll-behavior:auto;
+    }
+    .sky.hand-seals .ui .nc-inlay button:active { transform:none; }
+  }
   @media (max-width: 600px) {
     .sky.hand-seals .tools {
       right: env(safe-area-inset-right, 0px); width: 50px;
@@ -276,6 +328,43 @@
   @media (orientation: landscape) and (max-height: 560px) {
     .sky.hand-seals .tools { max-height: var(--rail-free); }
   }
+  /* Leave all names and all direct taps at the edge. A fine line distinguishes
+     the Wall pair and the navigation controls from the five orders. */
+  .sky.hand-seals .tools {
+    --index-quiet:color-mix(in srgb,var(--sky-text) 78%,var(--sky-deep));
+    --index-line:color-mix(in srgb,var(--sky-text) 33%,transparent);
+  }
+  .sky.hand-seals[data-look=yoru] .tools {
+    --index-quiet:color-mix(in srgb,var(--sky-text) 81%,var(--sky-deep));
+    --index-line:color-mix(in srgb,var(--sky-mark) 39%,transparent);
+  }
+  .sky.hand-seals .tools button {
+    font-size:max(20px,1.125rem); color:var(--index-quiet);
+    text-shadow:0 1px 3px var(--sky-deep);
+  }
+  .sky.hand-seals .tools button .nm {
+    font-family:Arial,'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif;
+    font-size:max(11.5px,.71875rem); line-height:1.15; font-weight:500;
+    hyphens:auto;
+    color:var(--sky-text); letter-spacing:0; text-wrap:balance;
+    overflow-wrap:anywhere; text-shadow:0 1px 3px var(--sky-deep);
+  }
+  .sky.hand-seals .tools button[data-group-start] {
+    background-image:linear-gradient(90deg,transparent,var(--index-line) 22% 78%,transparent);
+    background-size:76% 1px; background-position:center top; background-repeat:no-repeat;
+  }
+  .sky.hand-seals .tools button:is(:active,:focus-visible,[aria-pressed=true]),
+  .sky.hand-seals .tools button[aria-pressed=true] .nm { color:var(--sky-mark); }
+  .sky.hand-seals .tools button[aria-pressed=true] { text-shadow:0 0 9px var(--sky-deep); }
+  .sky.hand-seals .tools button[aria-pressed=true]::before {
+    /* The older next7 rule sets left:-5px and a transform. Clear both. */
+    left:auto; right:2px; transform:none; top:calc(50% - 10px);
+    width:2px; height:20px; box-shadow:0 0 5px var(--sky-mark);
+  }
+  @media(hover:hover) {
+    .sky.hand-seals .tools button:hover { color:var(--sky-text); }
+    .sky.hand-seals .tools button:hover .nm { text-decoration:underline; text-underline-offset:2px; }
+  }
   /* Keep the first trail button out of the host's 44px prototype seat
      during a resize too. The mobile rule above used to start it at 52px. */
   .sky.hand-seals .trail { top: calc(58px + env(safe-area-inset-top, 0px)); }
@@ -284,6 +373,28 @@
      tall. Keep its bottom at 130, before the first word at y>=132. */
   .sky.hand-seals .ui[data-star-words] .trail button { line-height: 18px; }
   .sky.hand-seals .ui[data-star-words] .nc-star-family { margin-top: 4px; }
+  /* Leave the end of the route visible even after a long recursion.
+     A horizontal gesture on this strip stays on the route. */
+  .sky.hand-seals .trail {
+    max-width:calc(100% - 105px - env(safe-area-inset-right,0px));
+    overflow:auto hidden; overscroll-behavior:contain; touch-action:pan-x;
+    white-space:nowrap; gap:0; scrollbar-width:none;
+  }
+  .sky.hand-seals .trail::-webkit-scrollbar { display:none; }
+  .sky.hand-seals .trail :is(.knot,.sep,button) { flex:none; }
+  .sky.hand-seals .trail .knot { width:5px; height:5px; margin-right:1px; }
+  .sky.hand-seals .trail .sep { width:9px; }
+  .sky.hand-seals .trail button {
+    box-sizing:border-box; min-width:44px; min-height:26px;
+    opacity:.88; text-shadow:0 1px 4px var(--sky-deep);
+  }
+  .sky.hand-seals .trail button[aria-current] { opacity:1; }
+  .sky.hand-seals .ui[data-star-words]:has(.nc-star-words:not([hidden]) .nc-family-aside) .trail {
+    left:8px; max-width:106px;
+  }
+  .sky.hand-seals .ui[data-star-words]:has(.nc-star-words:not([hidden]) .nc-family-aside) .trail button {
+    min-height:44px;
+  }
   `);
 
   window.BunkiSkyWeb = function (api, opt) {
@@ -293,6 +404,14 @@
     const web = W.web = { taken: new Set(), items: new Map(), leaving: [], lines: [], linesOut: [], caps: [], cur: null, trail: [], page: 0, walk: [] };
     const tip = el('div', 'tip'); tip.append(el('div', 'rd'), el('div', 'gl')); ui.append(tip);
     const trailEl = el('nav', 'trail'); ui.append(trailEl);
+    if (wrap.classList.contains('hand-seals')) {
+      trailEl.setAttribute('aria-label', opt.lang === 'ja' ? 'たどった道' : 'Path through the sky');
+      trailEl.addEventListener('focusin', e => {
+        const a = e.target.getBoundingClientRect(), b = trailEl.getBoundingClientRect();
+        if (a.left < b.left) trailEl.scrollLeft -= b.left - a.left;
+        else if (a.right > b.right) trailEl.scrollLeft += a.right - b.right;
+      });
+    }
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; const HINT = coarse ? L.hintTouch : L.hint;
     const hint = el('div', 'hint', HINT); ui.append(hint);
     const hand = wrap.classList.contains('hand-seals');
@@ -434,7 +553,23 @@
           skeyT.map(node => node.nodeValue.replace(/　/g, ' ')).join('\n');
       }
       const key = cls + '|' + text; if (key === marginKey) return; marginKey = key;
-      if (text) { if (hand && hint.hasAttribute('tabindex')) hint.scrollTop = 0; copy.textContent = text; hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : ''); } else hint.classList.remove('on');
+      if (text) {
+        if (hand && hint.hasAttribute('tabindex')) hint.scrollTop = 0;
+        if (hand && cls === 'line star named' && W.namedBase) {
+          const action = el('span', 'action'), ch = W.D.kanji[W.star.guideK]?.[0];
+          action.lang = opt.lang === 'ja' ? 'ja' : 'en';
+          const stem = text.startsWith(W.namedBase) ? W.namedBase : text;
+          const at = ch ? stem.indexOf(ch) : -1;
+          if (at < 0) action.textContent = stem;
+          else {
+            const mark = el('b', '', ch); mark.lang = 'ja';
+            action.append(stem.slice(0, at), mark, stem.slice(at + ch.length));
+          }
+          action.append(el('span', 'purpose', text.slice(stem.length)));
+          copy.replaceChildren(action);
+        } else copy.textContent = text;
+        hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : '');
+      } else hint.classList.remove('on');
     }
     /* (builder 4) the key: while a kanji is touched, one small note at the foot says what the two kinds of line are. No other kind of line is drawn among the stars. */
     const skey = el('div', 'skey'), skeyT = L.starKey.map((t, q) => { const row = el('div', ''), tx = document.createTextNode(t); row.append(el('i', q ? 'g' : ''), tx); skey.append(row); return tx; }); ui.append(skey);
@@ -483,6 +618,23 @@
     const overBtn = W.setOver ? seal('俯', L.over, () => W.setOver(W.lens === 'star' && W.star && W.star.ok ? !W.star.far : !(W.tgt.ov > 0.5)), NM.over) : null;
     seal('表', opt.lang === 'ja' ? '漢字一覧表 — 学年・漢検・部首・SRS' : 'Kanji Poster — grades, Kanken, radicals & SRS', () => window.dispatchEvent(new CustomEvent('bunki:open-poster')), opt.lang === 'ja' ? 'いちらん' : 'poster');
     const frontBtn = W.resetView ? seal('正', L.front, () => W.resetView(), NM.front) : null; if (frontBtn) { frontBtn.classList.add('front'); frontBtn.hidden = true; }
+    if (hand) {
+      // These names describe the order of the words. 読 groups by text, 音 by reading.
+      const ja = opt.lang === 'ja';
+      sealName(lensBtn.read, ja ? 'よみもの' : 'texts');
+      if (!ja) sealName(lensBtn.mean, 'radical');
+      if (ja && frontBtn) {
+        sealName(frontBtn, 'まっすぐ');
+        frontBtn.setAttribute('aria-label', '正　まっすぐ。' + L.front);
+      }
+      // Add a newly available reset at the top of this bottom-aligned
+      // index. Existing entries do not move when there is room for all.
+      // DOM order stays identical to visual and keyboard order.
+      if (frontBtn) tools.insertBefore(frontBtn, tools.firstChild);
+      if (overBtn) overBtn.dataset.groupStart = 'navigation';
+      if (lensBtn.read) lensBtn.read.setAttribute('aria-label', ja
+        ? '読　よみもの。出会った文章ごと' : 'Texts · 読 · by source article');
+    }
     W.onOver = (on) => { if (overBtn) { const inStar = W.lens === 'star' && W.star && W.star.ok; overBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); overBtn.dataset.tip = inStar ? (on ? L.starNear : L.starFar) : on ? L.down : L.over; overBtn.setAttribute('aria-label', overBtn.dataset.tip); sealName(overBtn, inStar ? (on ? NM.near : NM.far) : on ? NM.down : NM.over); } };
     let gramBtn = null; W.onContext = () => { if (!gramBtn && W.gram && W.gram.length) { gramBtn = seal('文', L.gram, () => W.lookUp(), NM.gram); tools.insertBefore(gramBtn, overBtn); gramBtn.hidden = W.lens === 'star'; } };   // (the grammar stands in the sky of the other orders; among the stars its seal is put away)
     if (W.gram && W.gram.length) W.onContext();
@@ -490,6 +642,78 @@
     W.onStar = () => { if (!web.cur) drawTrail(); reachSig = ''; if (tip) { tip.style.opacity = '0'; tipOn = null; }   /* (builder 4: the note under the pointer leaves the moment a star is touched) */ if (W.star.sel >= 0) { starSeen = true; const k = W.D.kanji[W.star.sel]; say.textContent = L.sayStar(k[0], kGl(W.star.sel), (W.star.words[W.star.sel] || []).length); hinted = true; } };
     W.lensReady = (name) => { if (lensBtn[name]) lensBtn[name].hidden = false; nameRoom(); };
     nameShow(7000); nameRoom(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(nameRoom).catch(() => {});
+    if (hand) {
+      tools.setAttribute('role', 'group');
+      tools.setAttribute('aria-label', opt.lang === 'ja' ? '空の表示と移動' : 'Sky views and navigation');
+      const buttons = () => [...tools.querySelectorAll('button:not([hidden]):enabled')];
+      for (const [name,b] of Object.entries(lensBtn)) {
+        if (!b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(W.lens === name));
+      }
+      // Preserve native tab stops. The arrow keys stay within the visible set,
+      // including late arrivals such as the wall, colour and grammar controls.
+      const move = e => {
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229 ||
+            e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
+            !['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+        const list = buttons(), at = list.indexOf(e.target.closest('button'));
+        if (at < 0) return;
+        const last = list.length - 1;
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? last :
+          Math.min(last, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)));
+        e.preventDefault();
+        list[next].focus({ preventScroll:true });
+        reveal(list[next]);
+      };
+      function reveal(node) {
+        if (!node || node.hidden || !tools.contains(node)) return;
+        const box = node.getBoundingClientRect(), rail = tools.getBoundingClientRect();
+        const delta = box.top < rail.top || box.height > rail.height ? box.top - rail.top :
+          Math.max(0, box.bottom - rail.bottom);
+        if (Math.abs(delta) > .25) tools.scrollTop += delta;
+      }
+      const focus = e => { if (e.target.matches?.(':focus-visible')) reveal(e.target); };
+      let range = 0, travel = 0;
+      const scroll = () => {
+        if (!range) return;
+        const progress = Math.max(0, Math.min(1, tools.scrollTop / range));
+        tools.style.setProperty('--rail-y', Math.round(progress * travel) + 'px');
+      };
+      const fit = () => {
+        if (!tools.isConnected || S.dead) return;
+        const view = tools.clientHeight, all = tools.scrollHeight;
+        range = Math.max(0, all - view);
+        const length = Math.min(view, Math.max(12, Math.floor(view * view / Math.max(1, all))));
+        travel = view - length;
+        tools.toggleAttribute('data-overflow', range > 1);
+        tools.style.setProperty('--rail-h', length + 'px');
+        const current = tools.getRootNode().activeElement;
+        if (current?.matches?.(':focus-visible')) reveal(current);
+        scroll();
+        S.maskDirty = true;
+      };
+      const sizes = window.ResizeObserver ? new ResizeObserver(fit) : null;
+      const watch = () => {
+        if (sizes) {
+          sizes.observe(tools);
+          for (const b of buttons()) sizes.observe(b);
+        }
+        fit();
+      };
+      const changes = window.MutationObserver ? new MutationObserver(watch) : null;
+      changes?.observe(tools, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden'] });
+      tools.addEventListener('keydown', move);
+      tools.addEventListener('focusin', focus);
+      tools.addEventListener('scroll', scroll, { passive:true });
+      watch();
+      const before = S.unbind;
+      S.unbind = () => {
+        sizes?.disconnect(); changes?.disconnect();
+        tools.removeEventListener('keydown', move);
+        tools.removeEventListener('focusin', focus);
+        tools.removeEventListener('scroll', scroll);
+        before?.();
+      };
+    }
 
     /* ---------------------------------------------------------------- data helpers */
     let partKanji = null;
@@ -738,16 +962,23 @@
       if (opt.onState) opt.onState({ open: false });
     }
     function drawTrail() {
+      const hadFocus = hand && trailEl.contains(trailEl.getRootNode().activeElement);
+      const finish = () => {
+        trailEl.classList.add('on');
+        if (!hand) return;
+        trailEl.scrollLeft = trailEl.scrollWidth;
+        if (hadFocus) trailEl.querySelector('[aria-current]')?.focus({ preventScroll:true });
+      };
       trailEl.textContent = '';
       if (!web.trail.length && W.lens === 'star' && W.star && W.star.ok && (W.star.trail.length || W.star.con1 >= 0)) {   // among the stars: the stars he has touched, in order; each is one step back, the first knot lets the sky go
         const st = W.star, home = el('button', '', L.sky); home.type = 'button'; home.title = L.back; home.addEventListener('click', (e) => { e.stopPropagation(); W.starLetGo(); }); trailEl.append(el('span', 'knot'), home);
         if (st.con1 >= 0 && !st.trail.length) { trailEl.append(el('span', 'sep')); const b = el('button', '', st.cons[st.con1].sign || st.cons[st.con1].label); b.type = 'button'; b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); W.starFrame(st.con1); }); trailEl.append(b); }
         st.trail.forEach((k, n) => { trailEl.append(el('span', 'sep')); const isW = k != null && typeof k === 'object', b = el('button', '', isW ? String(W.D.words[k.w][0]).split(/[;；、(（]/)[0].trim() : W.D.kanji[k][0]); b.type = 'button'; if (n === st.trail.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); if (isW) W.starWordOpen(k.w, { back: n }); else W.starGo(k); }); trailEl.append(b); });   // (star6: the way he came holds the words he opened as well as the kanji he went to; each is one step back to that place)
-        trailEl.classList.add('on'); return; }
+        finish(); return; }
       if (!web.trail.length) { trailEl.classList.remove('on'); return; }
       const home = el('button', '', L.sky); home.type = 'button'; home.title = L.back; home.addEventListener('click', (e) => { e.stopPropagation(); close(); }); trailEl.append(el('span', 'knot'), home);
       web.trail.forEach((t, n) => { trailEl.append(el('span', 'sep')); const b = el('button', '', t.label); b.type = 'button'; if (n === web.trail.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); open(t.kind, t.id); }); trailEl.append(b); });
-      trailEl.classList.add('on');
+      finish();
     }
     const target = (kind, id) => (kind === 'g' ? { kind: 'grammar' } : kind === 'w' ? { kind: 'word', word: W.D.words[id][0], reading: W.D.words[id][1] } : { kind: 'kanji', char: W.D.kanji[id][0] });
     function canOpen(kind, id) { if (kind !== 'w' && kind !== 'k') return false; return opt.canOpen ? !!opt.canOpen(target(kind, id)) : !!opt.onOpen; }
@@ -846,7 +1077,12 @@
       if (web.cur) { const tO = S.t - web.cur.t0; for (const row of legendRows) { let a = 0; if (row.k === 'turn') a = tO > 1.5 ? 1 : 0; else for (const l of web.lines) if (l.kind === row.k && l.p.x > a) a = l.p.x; row.node.style.opacity = a.toFixed(2); } }
       if (!web.cur && S.frame % 45 === 3) refreshReach();
       if (focused) { const q = focused.pos(); if (q) { ring.style.opacity = '1'; ring.style.width = (q.w + 14).toFixed(1) + 'px'; ring.style.height = (q.h + 8).toFixed(1) + 'px'; ring.style.transform = 'translate(' + (q.x - q.w / 2 - 7).toFixed(1) + 'px,' + (q.y - q.h / 2 - 4).toFixed(1) + 'px)'; } else ring.style.opacity = '0'; }
-      if (frontBtn && W.tgt) { const g = W.tgt, away = W.lens === 'star' && W.star && W.star.ok ? !web.cur && W.starAway() : !web.cur && g.ov < 0.5 && (Math.abs(g.yaw) > 0.06 || Math.abs(g.pitch) > 0.06 || Math.abs(g.offY) > 25 || Math.abs(g.offZ) > 50); if (frontBtn.hidden === away) frontBtn.hidden = !away; }
+      if (frontBtn && W.tgt) { const g = W.tgt, away = W.lens === 'star' && W.star && W.star.ok ? !web.cur && W.starAway() : !web.cur && g.ov < 0.5 && (Math.abs(g.yaw) > 0.06 || Math.abs(g.pitch) > 0.06 || Math.abs(g.offY) > 25 || Math.abs(g.offZ) > 50); if (frontBtn.hidden === away) {
+          const held = hand && !away && tools.getRootNode().activeElement === frontBtn;
+          frontBtn.hidden = !away;
+          if (held) (lensBtn[W.lens] || overBtn)?.focus({ preventScroll:true });
+        }
+      }
       const tOpen = web.cur ? S.t - web.cur.t0 : 9;
       for (const cp of web.caps) { const it = cp.of, node = cp.node, a = it.born ? clamp((it.a.x - 0.35) / 0.65, 0, 1) * (cp.wait ? clamp((tOpen - cp.wait) / 0.24, 0, 1) : 1) : 0; node.style.opacity = a.toFixed(3); if (a <= 0) continue;
         const x = it.x.x + (cp.dx || 0) * u, y = it.y.x + cp.dy * (it.s.x / (it.size * u || 1)) * u; node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)' + (cp.left ? '' : ' translateX(-50%)') + (cp.up ? ' translateY(-100%)' : ''); }

@@ -140,7 +140,13 @@
 
     /* ------------------------------------------------------------ the two seals, in the sky's own column */
     const seal = (glyph, tip, name, fn) => { const b = el('button', '', glyph), n = el('span', 'nm', name); b.type = 'button'; b.dataset.tip = tip; b.setAttribute('aria-label', tip); b.setAttribute('aria-pressed', 'false'); n.setAttribute('aria-hidden', 'true'); b.append(n); b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); tools.insertBefore(b, tools.querySelector('.gap')); return b; };
-    const btn = { wall: seal('壁', L.wallTip, L.wall, () => show(mode === 'wall' ? '' : 'wall')), colour: seal('彩', L.colourTip, L.colour, () => show(mode === 'colour' ? '' : 'colour')) };
+    const handSeals = wrap.classList.contains('hand-seals'), kanaNames = handSeals && opt.lang === 'ja';
+    const btn = {
+      wall: seal('壁', L.wallTip, kanaNames ? 'すべて' : L.wall, () => show(mode === 'wall' ? '' : 'wall')),
+      colour: seal('彩', L.colourTip, kanaNames ? 'いろわけ' : L.colour, () => show(mode === 'colour' ? '' : 'colour')),
+    };
+    if (handSeals) btn.wall.dataset.groupStart = 'wall';
+    if (kanaNames) btn.colour.setAttribute('aria-label', '彩　いろわけ。習う級で色分けした漢字');
     /* any other seal of the column is a way back to the sky */
     tools.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b && b !== btn.wall && b !== btn.colour) show(''); }, true);
 

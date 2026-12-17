@@ -153,6 +153,10 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       Object.assign(el.style, { left: left + 'px', top: y + 'px', width: width + 'px' });
       content.push(el);
     };
+    // Only the two short, single-glyph stops can take the taller slot.
+    // Longer paths retain the full family width and horizontal scrolling.
+    const stops = ui.querySelectorAll?.('.trail.on button');
+    let side = null;
     if (family) {
       const n = family.members.length;
       const subtitle = ja ? family.ja : family.en;
@@ -164,7 +168,12 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       group.append(node('b', '', family.sign));
       if (subtitle && [...subtitle].length <= 10) group.append(node('span','',subtitle));
       group.append(node('span','', (ja ? n + '字' : n + ' kanji') + '  ›'));
-      frame(group, x, 82, w);
+      if (stops?.length === 2 && [...stops].every(stop => [...stop.textContent].length === 1) &&
+          typeof family.sign === 'string' && [...family.sign].length === 1 && doc.defaultView?.CSS?.supports?.('selector(:has(*))')) {
+        side = group;
+        group.classList.add('nc-family-aside');
+        frame(group, x + 64, 82, w - 64);
+      } else frame(group, x, 82, w);
     }
     const shown = pages[page], previous = pages.slice(0,page).flat(2).length;
     const count = shown.flat().length;
@@ -216,6 +225,22 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     root.replaceChildren(...content);
     root.hidden = false;
     ui.dataset.starWords = 'on';
+    // Check once while placing the page, never during the animated flight.
+    // Reject a cramped name, missing rail space or a clipped touch target.
+    if (side) {
+      const strip = stops[0].parentElement;
+      const room = side.getBoundingClientRect();
+      if (side.scrollWidth > side.clientWidth + 1 || side.scrollHeight > side.clientHeight + 1 ||
+          strip.scrollWidth > strip.clientWidth + 1 ||
+          [...side.children].some(el => {
+            const b = el.getBoundingClientRect();
+            return b.left < room.left || b.right > room.right || b.top < room.top || b.bottom > room.bottom;
+          })) {
+        side.classList.remove('nc-family-aside');
+        side.style.left = x + 'px';
+        side.style.width = w + 'px';
+      }
+    }
     // Batch horizontal reads on page placement. No reflow in the moving
     // anchor. Vertical positions follow the same 48px slots as the buttons.
     const bounds = root.getBoundingClientRect?.();
@@ -334,14 +359,29 @@ const wordInk = `
 .nc-star-words .nc-star-family {gap:8px;font-size:13px}
 .nc-star-family b {color:var(--radical);font-size:23px;font-weight:500}
 .nc-star-family span:last-child {border-bottom:1px solid var(--wire)}
+/* The family sign stays clear of its reading and member count.
+   Two short lines inside the same 44px control. */
+.nc-star-words .nc-star-family.nc-family-aside {
+  display:grid; align-content:center; justify-content:center;
+  grid-template-columns:max-content max-content; grid-template-rows:auto auto;
+  column-gap:7px; row-gap:1px; white-space:nowrap;
+}
+.nc-family-aside b {grid-row:1 / 3; grid-column:1}
+.nc-family-aside span {grid-column:2; font-size:max(13px,.8125rem); line-height:1.18}
+.nc-family-aside span:only-of-type {grid-row:1 / 3}
+.nc-family-aside span:last-child {justify-self:center}
+.nc-star-words button.nc-star-turn:disabled {opacity:.42}
+@media(prefers-reduced-motion: reduce) {
+  .nc-star-words button, .nc-star-words svg {animation:none; transition:none}
+}
 .nc-star-words .nc-star-word{height:48px;flex-direction:column;gap:2px}
 .nc-star-sound {font-size:13.5px;letter-spacing:.025em;line-height:1.14}
 .nc-star-label {font-size:23px;line-height:1.14;letter-spacing:.055em;padding-bottom:3px}
 .nc-star-same {color:var(--branch-light)}
 .nc-star-words .nc-star-count {font-size:13px;line-height:1.22;flex-direction:column;gap:2px}
 .nc-star-words .nc-star-count::before {
-  inset:-5px -14px;
-  background:radial-gradient(ellipse 68% 72%,var(--branch-shadow) 0%,
+  inset:0;
+  background:radial-gradient(ellipse 85% 88%,var(--branch-shadow) 0%,
     color-mix(in srgb,var(--branch-shadow) 88%,transparent) 51%,transparent 100%);
 }
 .nc-star-count span:last-child {color:var(--branch-light);font-variant-numeric:tabular-nums}

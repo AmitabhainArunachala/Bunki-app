@@ -245,6 +245,7 @@ const inlayInk = `
   justify-content:center;align-items:start;gap:10px 8px;
   overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;
   scrollbar-width:thin;scrollbar-color:var(--nc-line) transparent;
+  scroll-padding-block:9px 19px;
   color:var(--nc-ink);line-height:1.3;text-align:center;white-space:normal;overflow-wrap:anywhere;
   background:linear-gradient(rgba(8,12,28,.84),rgba(5,8,20,.94) 60%);
   --nc-x:linear-gradient(90deg,transparent,#000 8px,#000 calc(100% - 8px),transparent);
@@ -257,6 +258,19 @@ const inlayInk = `
   background:linear-gradient(rgba(248,241,226,.88),rgba(244,234,212,.96) 60%);
 }
 .nc-inlay[hidden]{display:none}
+/* The edge wash is a hint that more words follow. Do not wash out
+   the focused word or its keyboard outline, even at a scroll boundary. */
+.nc-inlay:has(button:focus-visible) {
+  --nc-y:linear-gradient(#000,#000);
+}
+.nc-inlay .nc-branch button:focus-visible {
+  outline:2px solid var(--nc-gold); outline-offset:-2px;
+  background:color-mix(in srgb,var(--nc-gold) 11%,transparent);
+}
+@media(prefers-reduced-motion:reduce) {
+  .nc-inlay {scroll-behavior:auto}
+  .nc-inlay .nc-branch button:active {transform:none}
+}
 .nc-inlay *{box-sizing:border-box}
 .nc-inlay .nc-branch{min-width:0;margin:0;padding:0 0 0 11px;container-type:inline-size}
 .nc-inlay button{
@@ -296,6 +310,7 @@ const inlayInk = `
 .nc-branch-word{font-size:${WORD_PX}px;text-wrap:balance}
 .nc-branch-shared{color:var(--nc-gold)}
 .nc-inlay .nc-branch-more{font-size:14px;color:var(--nc-pale)}
+.nc-inlay .nc-branch-more:lang(ja){font-size:max(18px,1.125rem)}
 @container (max-width:155px){
   .nc-inlay .nc-branch-head{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));

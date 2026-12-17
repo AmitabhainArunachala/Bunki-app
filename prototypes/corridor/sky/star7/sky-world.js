@@ -3668,7 +3668,15 @@ void main(){
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || api.wall?.mode()) return;
       if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
       if (W.nightChart?.key(e)) return;
-      if (e.key !== 'Escape' && e.composedPath?.()[0]?.matches?.('.hint[tabindex]')) return;
+      // document.activeElement names our shadow host even for a real button.
+      // Leave Enter to that button and keep a focused index out of the camera.
+      // The chart and Wall retain first refusal. Escape still takes the same step.
+      const control = e.composedPath?.()[0] || e.target;
+      if (e.key !== 'Escape' && (
+        control?.matches?.('.hint[tabindex]') ||
+        (control?.closest?.('.tools, .nc-inlay') && wrap.contains(control)) ||
+        (e.key === 'Enter' && control?.closest?.('.ui button') && wrap.contains(control))
+      )) return;
       if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { W.web.close(); e.stopPropagation(); } else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
@@ -3729,9 +3737,13 @@ void main(){
         if (h?.t === 's' && h.i === k && /^\p{Script=Han}$/u.test(ch) &&
             st.words[k]?.some(w => W.D.words[w]?.[4]?.includes(k))) {
           W.namedHint = true;
-          if (lang === 'ja') return ch + (S.W < 410 ? (touch ? 'をタップ' : 'を選ぶ')
-            : touch ? 'をタップして言葉を見る' : 'を選んで言葉を見る');
-          return (touch ? 'Tap ' : 'Click ') + ch + (S.W < 350 ? '' : ' for words');
+          // Same proved hit in both lengths. The margin can fold the
+          // purpose when enlarged text leaves room only for the action.
+          W.namedBase = lang === 'ja' ? ch + (touch ? 'をタップ' : 'を選ぶ')
+            : (touch ? 'Tap ' : 'Click ') + ch;
+          if (lang === 'ja') return S.W < 410 ? W.namedBase
+            : ch + (touch ? 'をタップして言葉を見る' : 'を選んで言葉を見る');
+          return W.namedBase + (S.W < 350 ? '' : ' for words');
         }
       }
       if (S.W < 510) return lang === 'ja' ? (touch ? '星をタップ' : '星を選ぶ') : touch ? 'Tap a star' : 'Pick a star';
