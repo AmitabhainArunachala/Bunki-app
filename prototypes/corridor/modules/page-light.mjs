@@ -268,7 +268,11 @@ export function mountPageLight(host, options = {}) {
     if (leaves.length === 0) {
       section.appendChild(make('p', 'pl-unavailable', text.unavailable));
     } else {
-      const leaf = leaves[index];
+      // Only the shown quote and highlight change. State and actions keep the verified anchors.
+      const original = leaves[index];
+      const leaf = typeof options.displayAnchor === 'function' ? {
+        ...original, origin: options.displayAnchor(original.origin), target: options.displayAnchor(original.target),
+      } : original;
       if (!revealed) {
         const first = make('p', 'pl-first');
         first.setAttribute('lang', 'ja');
@@ -289,7 +293,7 @@ export function mountPageLight(host, options = {}) {
         if (note) section.appendChild(make('p', 'pl-note', note));
         section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
         section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
-        section.appendChild(actions(leaf));
+        section.appendChild(actions(original));
         paint();
       }
     }

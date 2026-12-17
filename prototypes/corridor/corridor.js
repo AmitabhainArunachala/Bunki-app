@@ -4813,6 +4813,19 @@ async function ensureArticle(p) {
       // the row knows the folder its file came from (library-candidates/, archive/); the body carries the bare name
       const display = body.source === 'bunki-original-reading-catalog' ? catalogFilmDisplay(body) : body;
       Object.assign(p, display, { file: p.file });
+      // Bookmarks and comparisons need the exact file behind the reader captions.
+      // Bind it to this loaded row and refuse slots replaced for display.
+      if (display.tokens !== body.tokens) {
+        const signature = () => JSON.stringify([p.id, p.source, p.file, p.text, p.tokens]);
+        const shown = signature();
+        (D.filmSources ??= new WeakMap()).set(p, {
+          original(index) {
+            if (index != null && p.tokens?.[index] !== body.tokens[index]) return null;
+            return signature() === shown ? body : null;
+          },
+          text: text => catalogFilmDisplay({ id: body.id, source: body.source, text }).text,
+        });
+      }
       delete p._loadFailed;
       // N2 · the text's te-form auxiliaries are marked as it arrives (markTeFormAuxiliaries); R3 · and every word's place
       markTeFormAuxiliaries(p.tokens);
@@ -7953,7 +7966,14 @@ function renderPageLight(main, load = async () => Object.assign({},
         if (!live()) return null;
         const id = typeof entry === 'string' ? entry : entry?.id;
         const article = await ensureArticle(D.passages.find(row => row.id === id));
-        return live() ? article : null;
+        if (!live()) return null;
+        const film = D.filmSources?.get(article);
+        return film ? film.original() : article;
+      };
+      const displayAnchor = anchor => {
+        const film = D.filmSources?.get(D.passages.find(row => row.id === anchor.passage));
+        if (!film) return anchor;
+        return { ...anchor, quote: film.text(anchor.quote), offset: film.text(anchor.quote.slice(0, anchor.offset)).length };
       };
       const loadIndex = async () => {
         if (!live()) return null;
@@ -8012,11 +8032,11 @@ function renderPageLight(main, load = async () => Object.assign({},
       if (!live()) return;
       leaves = Array.isArray(leaves) ? leaves : [];
       pageLightController = mountPageLight(host, {
-        leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
+        leaves, displayAnchor, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
         focusId: visit.focusId, stop, onClose: close,
         onChange(state) { if (live()) visit.state = state; },
         canListen: anchor => voiceLayer?.canSayExcerpt?.({
-          text: anchor.quote, sourceId: anchor.passage, narration: articleNarration,
+          text: displayAnchor(anchor).quote, sourceId: anchor.passage, narration: articleNarration,
         }) !== false,
         listen(anchor, button) {
           void (async () => {
@@ -8025,7 +8045,7 @@ function renderPageLight(main, load = async () => Object.assign({},
             const actual = await verifyLightAnchor(anchor, options());
             if (serial !== actionSerial || !live() || actual === null || button?.isConnected === false) return;
             ownsAudio = true;
-            playNarratedExcerpt(actual.quote, button, actual.passage);
+            playNarratedExcerpt(displayAnchor(actual).quote, button, actual.passage);
           })();
         },
         openOccurrence(anchor, focusId) {
@@ -16621,7 +16641,8 @@ function renderReadingPlaces(p = null) {
       button.dataset.pending = '1'; button.disabled = true;
       try {
         const module = await ensureReadingPositionModule();
-        const anchor = await module.createBundledReadingAnchor(p, target.index);
+        const film = D.filmSources?.get(p);
+        const anchor = await module.createBundledReadingAnchor(film ? film.original(target.index) : p, target.index);
         if (!current()) return;
         const previous = view?.headResumes.length === 1 ? view.headResumes[0].payload : null;
         const result = await snapshot.app.saveReadingPosition({ anchor,

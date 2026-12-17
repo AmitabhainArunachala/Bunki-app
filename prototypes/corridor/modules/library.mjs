@@ -297,8 +297,16 @@ async function resolveReadingPlace(anchor) {
   if (!p) return null;
   if (!p.tokens) await ensureArticle(p);
   const module = await ensureReadingPositionModule();
-  const resolved = await module.resolveBundledReadingAnchor(p, anchor);
-  return resolved ? { p, ...resolved } : null;
+  const film = D.filmSources?.get(p);
+  const original = film ? film.original() : p;
+  const resolved = await module.resolveBundledReadingAnchor(original, anchor);
+  if (!resolved) return null;
+  if (!film) return { p, ...resolved };
+  if (film.original(resolved.index) !== original) return null;
+  const start = film.text(original.text.slice(0, resolved.start)).length;
+  const surface = original.tokens[resolved.index].s;
+  if (!p.text.startsWith(surface, start)) return null;
+  return { p, index: resolved.index, start, end: start + surface.length };
 }
 
 function refreshReadingPlacesSurface() {

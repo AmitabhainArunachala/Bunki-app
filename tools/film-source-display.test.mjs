@@ -4,6 +4,11 @@ import vm from 'node:vm';
 import { URL } from 'node:url';
 import { test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
+import * as positions from '../prototypes/corridor/reading-position.mjs';
+import {
+  prepareReadingLight,
+  verifyLightAnchor,
+} from '../prototypes/corridor/modules/reading-light.mjs';
 const read = (name) => JSON.parse(readFileSync(new URL('data/articles/' + name, CORRIDOR), 'utf8'));
 const source = () =>
   vm.runInNewContext(
@@ -138,4 +143,175 @@ test('A hidden film reference keeps both sides of the same sentence and their or
     assert.equal(example.en, english);
     assert.equal(saved.targetOffset, index - start);
   }
+});
+
+const filmReader = [
+  corridorDeclarations('corridor.js', ['ensureArticle', 'renderReadingPlaces', 'renderPageLight']),
+  corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'resolveReadingPlace']),
+  '({ ensureArticle, renderReadingPlaces, renderPageLight, resolveReadingPlace })',
+].join('\n');
+
+function readerFixture() {
+  const id = 'bunki-essay-n1-ise-time';
+  const D = { passages: read('index.json').articles, archive: true };
+  const row = D.passages.find((p) => p.id === id);
+  const noop = () => {};
+  const context = {
+    D,
+    bundledArticle: (p) => read(p.file),
+    markTeFormAuxiliaries: noop,
+    markSenseContext: noop,
+    ensureSenseSidecar: noop,
+    settleShownFrontVoice: noop,
+    ensureReadingPositionModule: async () => positions,
+    tx: (_ja, en) => en,
+  };
+  return {
+    id,
+    row,
+    original: read(row.file),
+    context,
+    api: vm.runInNewContext(filmReader, context),
+  };
+}
+
+test('An old bookmark locates its visible word on either side of a film label and on a later repeat', async () => {
+  const { row, api, original } = readerFixture();
+  for (const index of [31, 44, 897]) {
+    const anchor = await positions.createBundledReadingAnchor(original, index);
+    const resolved = await api.resolveReadingPlace(anchor);
+    assert.ok(resolved, 'old place must reopen on token ' + index);
+    assert.equal(resolved.p, row);
+    assert.equal(resolved.index, index);
+    const prefix = original.text
+      .slice(0, anchor.position.start)
+      .replace('（V4）', '')
+      .replace('V4', 'この映像');
+    assert.equal(resolved.start, prefix.length);
+    assert.equal(row.text.slice(resolved.start, resolved.end), original.tokens[index].s);
+    assert.doesNotMatch(row.text, /V[1-5]/u);
+  }
+  for (const [i, token] of original.tokens.entries()) {
+    if (token.s !== row.tokens[i].s)
+      assert.equal(
+        await api.resolveReadingPlace(await positions.createBundledReadingAnchor(original, i)),
+        null,
+      );
+  }
+  const old = await positions.createBundledReadingAnchor(original, 44);
+  assert.equal(
+    await api.resolveReadingPlace({ ...old, source: { ...old.source, sha256: '0'.repeat(64) } }),
+    null,
+  );
+  row.text += '。';
+  assert.equal(await api.resolveReadingPlace(old), null);
+});
+
+test('A new bookmark writes exactly the original source digest and span and refuses replaced slots', async () => {
+  const { id, row, original, api, context } = readerFixture();
+  await api.ensureArticle(row);
+  let index = 44,
+    click;
+  const saves = [],
+    failures = [];
+  const app = {
+    saveReadingPosition: async ({ anchor }) => {
+      saves.push(anchor);
+      return { status: 'active' };
+    },
+  };
+  const el = () => ({
+    dataset: {},
+    isConnected: true,
+    append() {},
+    setAttribute() {},
+    addEventListener(_, fn) {
+      click = fn;
+    },
+  });
+  Object.assign(context, {
+    S: { view: 'reader', passageId: id },
+    el,
+    biLabel: el,
+    recordWritable: () => true,
+    recordApp: app,
+    currentRecordNoteView: () => ({ app, epoch: 1, readingViews: [] }),
+    updateReadingPlaces() {},
+    readerTakeCurrent: () => ({ id: row.tokens[index].b, p: id, index }),
+    crypto: globalThis.crypto,
+    readingExpected: () => ({}),
+    readingPlaceFailure(_note, error) {
+      failures.push(error);
+    },
+    refreshCommittedRecordNotes() {},
+  });
+  api.renderReadingPlaces(row);
+  await click();
+  assert.deepEqual(failures, []);
+  assert.deepEqual(saves, [await positions.createBundledReadingAnchor(original, index)]);
+  index = original.tokens.findIndex((t, i) => t.s === 'V' && row.tokens[i].s === 'この');
+  assert.ok(index >= 0);
+  await click();
+  assert.equal(saves.length, 1);
+  assert.equal(failures[0]?.code, 'source-unavailable');
+});
+
+test('Passage comparison keeps the verified anchor while highlighting and checking audio on clean text', async () => {
+  const { id, api, context, row } = readerFixture();
+  const heard = [];
+  const source = { passage: id, index: 44, word: '時間', reading: 'じかん' };
+  const ready = Promise.withResolvers(),
+    played = Promise.withResolvers();
+  const el = () => ({
+    dataset: {},
+    isConnected: true,
+    append() {},
+    addEventListener() {},
+    replaceChildren() {},
+    focus() {
+      ready.reject(new Error('comparison could not mount'));
+    },
+  });
+  Object.assign(context, {
+    S: { view: 'page-light', navigationReturns: [{ pageLight: { intent: 'compare', source } }] },
+    personalHost: false,
+    recordReady: () => true,
+    bi: () => true,
+    el,
+    voiceLayer: {
+      canSayExcerpt({ text }) {
+        heard.push(text);
+        return false;
+      },
+    },
+    articleNarration: null,
+    playNarratedExcerpt: played.resolve,
+    fetch: async () => ({
+      ok: true,
+      json: () => JSON.parse(readFileSync(new URL('data/encounter-index.json', CORRIDOR), 'utf8')),
+    }),
+  });
+  api.renderPageLight(el(), async () => ({
+    prepareReadingLight,
+    verifyLightAnchor,
+    projectEncounterEvidence: () => [],
+    mountPageLight(_host, options) {
+      ready.resolve(options);
+    },
+  }));
+  const options = await ready.promise;
+  assert.ok(options.leaves.length > 0);
+  const { origin } = options.leaves[0];
+  assert.equal(origin.index, source.index);
+  assert.match(origin.quote, /V4/u);
+  const display = options.displayAnchor(origin);
+  assert.equal(display.quote, origin.quote.replace('（V4）', ''));
+  assert.equal(display.quote.slice(display.offset, display.offset + 2), '時間');
+  assert.equal(options.canListen(origin), false);
+  assert.deepEqual(heard, [display.quote]);
+  assert.match(origin.quote, /V4/u);
+  assert.doesNotMatch(row.text, /V4/u);
+  context.voiceLayer.canSayExcerpt = () => true;
+  options.listen(origin, { isConnected: true });
+  assert.equal(await played.promise, display.quote);
 });
