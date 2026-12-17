@@ -1,0 +1,83 @@
+/**
+ * Parallel text belongs to the printed article, never to the learner record.
+ * An equivalent spelling is not evidence that two occurrences are interchangeable.
+ */
+const catalog = new WeakSet();
+export function registerEnglishEditions(articles) {
+  for (const p of articles || []) if (p && typeof p === 'object') catalog.add(p);
+}
+export function hasEnglishEdition(p) {
+  return catalog.has(p) && !p.libraryCandidate && Array.isArray(p.tokens) && p.tokens.length > 0;
+}
+export function readingTitle(p, english = false) {
+  if (p?.id === 'bunki-essay-n2-feel-jingu-musubi' && p.title === '映像が伝える「むすひ」')
+    return english ? 'How Ise Shrine’s Film Evokes Musuhi' : '伊勢神宮の映像が描く「むすひ」';
+  if (p?.id === 'bunki-graded-n3-musubi-visual' && p.title === '天・地・祈りをつなぐ「むすひ」' && english)
+    return 'Musuhi and the Ties Between Sky, Earth and Prayer';
+  return english ? p?.titleEn : p?.title;
+}
+
+const encoder = new TextEncoder();
+const signature = (p) => JSON.stringify([p.id, p.title, p.text, p.tokens.map(t => [t.s, t.b || '']), p.paras || []]);
+async function sha256(bytes) {
+  const result = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(result), x => x.toString(16).padStart(2, '0')).join('');
+}
+export async function alignEnglish(p, book) {
+  if (!hasEnglishEdition(p) || !book || !Object.hasOwn(book, p.id)) return null;
+  const row = book[p.id], tokens = p.tokens;
+  if (!Array.isArray(row?.lines) || row.lines.length === 0) return null;
+  const snapshot = signature(p);
+  if (await sha256(encoder.encode(snapshot)) !== row.seal || tokens !== p.tokens || snapshot !== signature(p)) return null;
+  let start = 0;
+  const lines = [];
+  for (const [i, t] of tokens.entries()) {
+    if (!'。！？'.includes(t.s) && i + 1 < tokens.length) continue;
+    const pair = row.lines[lines.length];
+    if (!Array.isArray(pair) || pair.length !== 2 || pair[0] !== i + 1 || typeof pair[1] !== 'string' || !pair[1].trim()) return null;
+    lines.push({ start, end: i + 1, text: pair[1] });
+    start = i + 1;
+  }
+  return lines.length === row.lines.length ? lines : null;
+}
+
+let pending;
+async function readEnglish() {
+  if (!pending) pending = (async () => {
+    const response = await fetch('data/catalog-english.json', { credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!response.ok) throw new Error('Missing edition');
+    const bytes = await response.arrayBuffer();
+    if (await sha256(bytes) !== 'ddaaa62ab5be5118f10a54b965aa72a27b604686c4c50e937db633cbac9147f3') throw new Error('Edition changed');
+    return JSON.parse(new TextDecoder().decode(bytes));
+  })().catch(error => { pending = null; throw error; });
+  return pending;
+}
+export async function loadEnglish(p) {
+  if (!hasEnglishEdition(p)) return null;
+  const tokens = p.tokens, book = await readEnglish();
+  return p.tokens === tokens ? alignEnglish(p, book) : null;
+}
+
+export function lineEnglish(p, lines, { passage, start, tokens } = {}) {
+  if (!Array.isArray(lines) || !Array.isArray(tokens) || !tokens.length || !hasEnglishEdition(p) ||
+      passage !== p.id || !Number.isInteger(start) || start < 0 || start + tokens.length > p.tokens.length) return '';
+  if (!tokens.every((t, i) => t.s === p.tokens[start + i].s && t.b === p.tokens[start + i].b)) return '';
+  return lines.find(l => l.start === start && l.end === start + tokens.length)?.text || '';
+}
+
+/** A sentence may run past a paragraph break. Bind at its last printed token.
+ * Final quotation marks occasionally form their own short reader segment. */
+export function englishByParagraph(lines, paragraphEnds) {
+  if (!Array.isArray(lines) || !lines.length || !paragraphEnds.length ||
+      paragraphEnds.at(-1) !== lines.at(-1).end ||
+      paragraphEnds.some((end, i) => !Number.isInteger(end) || end <= (paragraphEnds[i - 1] ?? 0))) return null;
+  let cursor = 0;
+  return paragraphEnds.map(end => {
+    let value = '';
+    while (cursor < lines.length && lines[cursor].end <= end) {
+      const { text } = lines[cursor++];
+      value += value && !/^[)”’\]?!.,](?:[)”’\]?!.,]*$|\s)/u.test(text) ? ' ' + text : text;
+    }
+    return value;
+  });
+}
