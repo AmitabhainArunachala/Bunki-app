@@ -63,15 +63,32 @@ rt.hidden-rt { display: none; }
 @supports (font: -apple-system-body) {
   rt { margin-block-end: -0.54em; }
 }
-/* Keep the calendar's one native reading in the normal ruby line.
-   Long expressions can wrap within a phone width at the existing type size. */
-ruby.calendar-reading > rt { pointer-events: none; }
-.calendar-reading .calendar-kana,
-.calendar-reading > .calendar-base {
-  display: inline-block;
-  max-inline-size: max(6rem, calc(100vw - 7rem));
+/* Keep a native ruby and a single annotation for the complete expression.
+   WebKit seats a multi-line ruby on the last base line, overprinting the
+   first. Stack independent wrapping boxes and align the last word with
+   the surrounding prose, even when the annotation itself takes two lines. */
+ruby.calendar-reading {
+  display: inline-flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  vertical-align: text-bottom;
+  max-inline-size: min(100%, max(6rem, calc(100vw - 4rem)));
+}
+/* Preserve hidden-rt. Visible direct children of the flex container
+   already participate as independent boxes. */
+ruby.calendar-reading > rt {
+  margin: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  pointer-events: none;
+}
+.calendar-reading > .calendar-base,
+.calendar-reading .calendar-kana {
+  display: block;
+  max-inline-size: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   text-align: center;
 }
 .calendar-reading .calendar-kana { line-height: 1.1; }

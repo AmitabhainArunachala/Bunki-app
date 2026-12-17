@@ -10392,7 +10392,7 @@ function enhanceJapaneseProse(root) {
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(node.textContent || '')) continue;
-      if (node.parentElement?.closest('button,a,label,summary,rt,ruby,[data-japanese-lookup],.sentence-tok,.gs-reading,input,textarea,code,pre')) continue;
+      if (node.parentElement?.closest('button,a,label,summary,rt,ruby,[data-japanese-lookup],[data-sentence-tokens],.sentence-tok,.gs-reading,input,textarea,code,pre')) continue;
       textNodes.push(node);
     }
     for (const node of textNodes) { const fragment = document.createDocumentFragment(); appendJapaneseLookup(fragment, node.textContent, context); node.replaceWith(fragment); }
@@ -34126,6 +34126,10 @@ function calendarPlanForSentence(ex) {
   return calendarExcerpt(ex, article);
 }
 function renderSentenceTokens(container, tokens, opts = {}) {
+  // Sentence rendering owns every word here, including protected text,
+  // hidden answers and punctuation. A later prose pass must not add a
+  // second lookup route to a target without a door.
+  if (container?.dataset) container.dataset.sentenceTokens = '';
   // N2 · a sentence's te-form auxiliaries answer as they do in the reader (markTeFormAuxiliaries); R3 · its words' places
   markTeFormAuxiliaries(tokens);
   markSenseContext(tokens);

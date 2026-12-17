@@ -727,7 +727,13 @@ html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-r
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-star) 22%, transparent), var(--dp-shadow-sheet);
   pointer-events: none;
 }
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader::before { top: -4px; }
+/* Draw the paper inside its own border box. Its twelve-pixel overhang
+   otherwise inflates the measured text column on both mobile engines. */
+html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader {
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader::before { top: -4px; inset-inline: 0; }
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > div.sent-keep::before { bottom: -8px; border-radius: 0 0 12px 12px; }
 /* Save on a sheet: its fill, the catch and the small shadow */
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > div.sent-keep { --elevation-press: var(--dp-a-face), var(--dp-shadow-slip-down); }
