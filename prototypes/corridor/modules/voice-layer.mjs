@@ -24,7 +24,7 @@ import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.
 import { createDeviceTokenStore, createVoiceClient, voicePairingInput } from './voice-client.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_PAIRING, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voicePairingLine, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
-import { SPEEDS, createVoiceSeam, sentencesOf, voiceKeyOf } from './voice-seam.mjs';
+import { SPEEDS, createVoiceSeam, resolveManualPassage, sentencesOf, voiceKeyOf } from './voice-seam.mjs';
 
 export const READER_RATES = Object.freeze([1, 1.25, 0.75]);
 let activeRuntime = null;
@@ -926,6 +926,20 @@ export function installVoiceLayer(host) {
   const EAR_FIRST_CLIP_MS = 8000;
   const readerBusy = () => readerActive() || !!reader.yielding;
   let readSessions = 0;
+  /** The player has just assigned this occurrence's blob. Only its audible start can admit the next sentence. */
+  function watchReaderPlaying(index, admit) {
+    const src = audio?.src;
+    if (!src?.startsWith('blob:') || !audio.addEventListener || !audio.removeEventListener) return;
+    const playing = (event) => {
+      if (event.isTrusted !== true || event.target !== audio || event.currentTarget !== audio ||
+          audio.src !== src || audio.currentSrc !== src ||
+          audio.paused || audio.ended || audio.loop || audio.muted || !(audio.volume > 0) || audio.seeking ||
+          audio.error || !(audio.readyState >= 3) || reader.index !== index || reader.session !== seam.active()) return;
+      admit();
+    };
+    audio.addEventListener('playing', playing);
+    return () => audio.removeEventListener('playing', playing);
+  }
   /** `press`: his play (the bar, the lock screen, the earphones); a read taking itself up again after a word is not. */
   function startReader(p, from = 0, { press = false } = {}) {
     // his play on a read that ended on a sentence it could not get: should it fail again before it sounds (the server's
@@ -945,9 +959,15 @@ export function installVoiceLayer(host) {
       barChanged();
       return;
     }
-    if (manualPassage && !press && !reader.sentences[0].recorded) { barChanged(); return; }
-    prime();
     const mine = {};
+    if (manualPassage && !reader.sentences[0].recorded) {
+      if (!press || doc.hidden) { barChanged(); return; }
+      mine.current = () => reader.owner === mine && reader.pid === p.id && host.view?.() === 'reader' &&
+        host.passage?.() === p && !host.cardRevealed?.() && !doc.hidden && doc.visibilityState === 'visible' &&
+        resolveManualPassage()?.client === client;
+      mine.watch = watchReaderPlaying;
+    }
+    prime();
     const ticket = articlePractice?.begin(p);
     reader.owner = mine;
     reader.session = null;
@@ -957,6 +977,7 @@ export function installVoiceLayer(host) {
     const session = seam.read({
       sentences: reader.sentences, voiceKey: voiceKeyOf('article', p.id), from: Math.min(from, reader.sentences.length - 1), rate: reader.rate, press,
       prefetch: manualPassage ? 0 : undefined,
+      manualReader: mine.watch ? mine : null,
       stopRecorded: () => host.stopRecorded?.(), rateRecorded: (rate) => host.rateRecorded?.(rate),
       onSentence: (index) => {
         if (reader.owner !== mine) return;
@@ -1136,6 +1157,7 @@ export function installVoiceLayer(host) {
   });
   doc.addEventListener('visibilitychange', () => {
     if (!readerActive()) return;
+    if (reader.owner?.current && !reader.owner.current()) { readerApi.stop(); return; }
     const state = reader.session.state;
     if (doc.hidden) { if (state === 'loading') pocket.hold(); return; }
     if (state === 'loading') pocket.letGo();
@@ -1781,7 +1803,7 @@ export function installVoiceLayer(host) {
   }
 
   const stopLayer = ({ keepReader = false } = {}) => {
-    if (!keepReader) readerApi.stop();
+    if (!keepReader || (readerActive() && reader.owner?.current && !reader.owner.current())) readerApi.stop();
     if (spoken) { const was = spoken; spoken = null; if (was.session && !was.session.ended) was.session.stop(); }
     else if (!keepReader || !readerActive()) seam.stop();
   };
