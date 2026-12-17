@@ -24,7 +24,6 @@ test(
     const host = vm.runInNewContext(`${source}\nlivingWorldHost();`, {
       D,
       findExamples: () => [],
-      tx: (_ja, en) => en,
       S: { srs: {}, stack: [] },
       tx: (ja, en) => en,
     });

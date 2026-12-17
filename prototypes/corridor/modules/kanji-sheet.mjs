@@ -1405,8 +1405,8 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       return null;
     }
   })();
-  const radForm = radInfo?.radical_form_used || radInfo?.radical_glyph || '';
-  const radWhole = radInfo?.radical_glyph || radForm;
+  const radForm = radicalClass?.variant || radInfo?.radical_form_used || radInfo?.radical_glyph || radicalClass?.whole || '';
+  const radWhole = radInfo?.radical_glyph || radicalClass?.whole || radForm;
 
   // Directed variant badges (explicit edges only — zero silent folding!)
   const variants = inspection?.variant_relations || (() => {
@@ -1479,19 +1479,19 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
     const partsRow = ksEl(doc, 'div', 'kj-parts-row');
     const inEnglish = typeof deps.bi === 'function' && deps.bi();
     let radicalNamed = false;
-    // the radical is called here what the head calls it (にんべん), not by the plain character's name (ひと)
+    // The heading and the part share a contextual name, even when the same glyph has several names.
     const headRadical = deps.D?.radInfo?.[radicalClass?.door?.dataset.classicalRadical];
-    const headRadicalName = headRadical?.c === radWhole ? headRadical.name || '' : '';
+    const headRadicalName = radicalClass?.name || (headRadical?.c === radWhole ? headRadical.name || '' : '');
     for (const partGlyph of uniqueParts) {
       const radical = !radicalNamed && isRadical(partGlyph);
       radicalNamed ||= radical;
       const radEntry = deps.D?.radicals?.[partGlyph];
       const kanjiEntry = deps.D?.kanji?.[partGlyph];
       const name =
-        (radical && headRadicalName) || radEntry?.name || (radical ? radInfo.radical_name_ja || deps.D?.radicals?.[radWhole]?.name : '') || '';
+        (radical && headRadicalName) || radEntry?.name || (radical ? radInfo?.radical_name_ja || deps.D?.radicals?.[radWhole]?.name : '') || '';
       const gloss =
         deps.partGloss?.(null, partGlyph) ||
-        (radical ? radInfo.radical_meaning_en || deps.partGloss?.(null, radWhole) : '') ||
+        (radical ? radInfo?.radical_meaning_en || deps.partGloss?.(null, radWhole) : '') ||
         kanjiEntry?.m?.split(/[;,]/u)[0]?.trim() ||
         '';
       const title = (inEnglish ? gloss || name : name) || '';
@@ -1515,7 +1515,11 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       if (detail.length) said.append(ksTileSub(doc, detail.join(' · ')));
       if (said.childElementCount) tile.append(said);
       const targetType = radEntry || radical ? 'radical' : 'kanji';
-      tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
+      tile.addEventListener('click', () => {
+        // A bare part glyph can be ambiguous (阝). Keep the heading's numbered classification and form.
+        if (radical && radicalClass?.open) return radicalClass.open(tile);
+        deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile });
+      });
       partsRow.append(tile);
     }
     partsWrap.append(partsRow);

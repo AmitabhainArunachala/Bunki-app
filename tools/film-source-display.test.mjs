@@ -92,3 +92,50 @@ test('Keep genuine text and source IDs elsewhere. Wire the shelf and bodies to o
   );
   assert.match(film('bunki-essay-n2-feel-jingu-musubi').en, /Musuhi Digest/u);
 });
+
+test('A hidden film reference keeps both sides of the same sentence and their original positions', () => {
+  const file = 'bunki-essay-n1-ise-time.json';
+  const p = source()(read(file));
+  p.english = read('en/' + file).rows;
+  const api = vm.runInNewContext(
+    [
+      corridorDeclarations('corridor.js', ['articleEnglish', 'ownSentenceExample']),
+      corridorDeclarations('modules/dictionary.mjs', ['findExamples']),
+      corridorDeclarations('modules/word-entry.mjs', ['takenContext']),
+      corridorDeclarations('modules/worlds.mjs', ['wwSentences']),
+      '({ ownSentenceExample, findExamples, takenContext, wwSentences })',
+    ].join('\n'),
+    { D: { passages: [p] }, learnerSourceLabel: (article) => article.title },
+  );
+  const expected = '伊勢神宮の公式映像「産霊ダイジェスト」は、神宮の時間を年表として示さない。';
+  const [start, end, english] = p.english.find(([at]) => at === 27);
+  assert.equal(end, 53);
+  assert.equal(
+    p.tokens.slice(32, 36).every((token) => token.s === ''),
+    true,
+  );
+
+  for (const [index, word] of [
+    [31, '映像'],
+    [44, '時間'],
+  ]) {
+    const target = p.tokens[index];
+    assert.equal(target.s, word);
+    const matches = (token) => token === target;
+    const node = { t: 'word', id: word, from: { passage: p.id, index } };
+    const own = api.ownSentenceExample(node);
+    const [example] = api.findExamples(word, 1, null, matches);
+    const saved = api.takenContext({ ctx: { p: p.id, i: index, scope: 'sent' } }, matches);
+    const world = [];
+    api.wwSentences(p, matches, 1, world);
+    for (const row of [own, example, saved, world[0]]) {
+      assert.equal(row.start, start);
+      assert.equal(row.tokens.length, end - start);
+      assert.equal(row.tokens.map((token) => token.s).join(''), expected);
+      assert.equal(row.tokens[index - start], target);
+    }
+    assert.equal(own.en, english);
+    assert.equal(example.en, english);
+    assert.equal(saved.targetOffset, index - start);
+  }
+});

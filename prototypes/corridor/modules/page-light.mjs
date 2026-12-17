@@ -225,7 +225,12 @@ export function mountPageLight(host, options = {}) {
         [leaf.origin, 'page-light-listen-origin', text.listenOrigin],
         [leaf.target, 'page-light-listen-target', text.listenTarget],
       ]) {
-        const node = button(id, label, () => safe(listen, anchor, node));
+        const playable = () => !options.canListen || options.canListen(anchor) === true;
+        if (!playable()) continue;
+        const node = button(id, label, () => {
+          if (playable()) safe(listen, anchor, node);
+          else node.remove();
+        });
         row.appendChild(node);
       }
     }

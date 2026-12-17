@@ -14,7 +14,7 @@ const hash=text=>createHash('sha256').update(text).digest('hex');
 const voice=read(prefix+'modules/voice-layer.mjs');
 const {isNormalSpeechText,isJapaneseEnough}=await load('modules/nihongo-speech/audio/speech-text.mjs');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture),'dfca39a9c716e1247bdb215015c6b7501a26857ede6032026d54eb21e098bec8');
+assert.equal(hash(fixture),'1bee3fdb083ffa45dc26351f64453b63cd2ccf71612591803ab7e95f0470a992');
 function part(s,start,end){
  const from=s.indexOf(start),to=s.indexOf(end,from+start.length);
  assert(from>=0&&to>from,start);return s.slice(from,to);

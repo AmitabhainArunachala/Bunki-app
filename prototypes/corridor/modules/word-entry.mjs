@@ -912,13 +912,13 @@ function takenContext(item, matches = null) {
     }
   } else {
     for (let k = ctx.i - 1; k >= 0; k--) {
-      if ('。！？'.includes(p.tokens[k].s)) {
+      if (['。', '！', '？'].includes(p.tokens[k].s)) {
         start = k + 1;
         break;
       }
     }
     for (let k = ctx.i; k < p.tokens.length; k++) {
-      if ('。！？'.includes(p.tokens[k].s)) {
+      if (['。', '！', '？'].includes(p.tokens[k].s)) {
         end = k + 1;
         break;
       }

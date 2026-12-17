@@ -93,7 +93,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // Dictionary now imports the generated sense offsets. Retain each prior path, not only the count.
     // 30 since 2026-12-17: corridor.js reads modules/pinned-word-study.mjs (a pinned word's Study action)
     // 31 since 2026-12-17: corridor.js reads modules/cloze-annotation-guard.mjs (Q10 cloze annotation guard)
-    assert.equal(Object.keys(report.pins.before).length, 31);
+    // 34 since 2026-12-17: corridor.js reads modules/{kanji-example-words,kanji-in-word,word-guide}.mjs
+    assert.equal(Object.keys(report.pins.before).length, 34);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -104,6 +105,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/dictionary.mjs',
       'modules/drift.mjs',
       'modules/host.mjs',
+      'modules/kanji-example-words.mjs',
+      'modules/kanji-in-word.mjs',
       'modules/kanji-parts.mjs',
       'modules/kanji-sheet.mjs',
       'modules/learner.mjs',
@@ -120,6 +123,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/voice-lines.mjs',
       'modules/voice.mjs',
       'modules/word-entry.mjs',
+      'modules/word-guide.mjs',
       'modules/word-sheet.mjs',
       'modules/worlds.mjs',
       'test-word-saved-answer.mjs',

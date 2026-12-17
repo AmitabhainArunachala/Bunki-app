@@ -1,11 +1,11 @@
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
-import { articleEnglish, creditSources, readerTokenLead, ensureArticleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
+import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
-import { catalogChip, levelChip, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
+import { catalogChip, levelChip, radicalInKanji, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
 import { teacherSentence } from './teacher.mjs';
@@ -1180,7 +1180,7 @@ function wwSentences(p, test, cap, out) {
   for (const [index, t] of p.tokens.entries()) {
     sentence.push(t);
     if (hit < 0 && t.c && test(t)) hit = sentence.length - 1;
-    if ('。！？'.includes(t.s)) {
+    if (['。', '！', '？'].includes(t.s)) {
       if (hit >= 0 && sentence.length <= 80) {
         out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b });
         if (out.length >= cap) return;
@@ -1671,12 +1671,7 @@ function renderSentenceNode(sheet, node) {
   english.lang = 'en';
   english.hidden = !english.textContent;
   sheet.append(english);
-  if (!english.textContent && home0) {
-    void ensureArticleEnglish(home0).then(() => {
-      english.textContent = articleEnglish(home0, node.start, node.tokens.length);
-      english.hidden = !english.textContent;
-    });
-  }
+  if (!english.textContent && home0) completeExampleEnglish(english, node);
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted
@@ -2070,14 +2065,21 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   if (!facts) return null;
   const number = facts.radicalSchemes.classical;
   const rad = D.radInfo?.[number];
-  const glyph = rad?.c || String(number);
+  // Use the same written form and position as Living World. Without evidence of a left-hand
+  // placement or a visible variant, prefer the plain name (土 in 堂 is つち).
+  const own = radicalInKanji(id);
+  const here = own?.number === number && own.visible ? own : null;
+  const variant = here && here.form !== here.glyph ? here.form : '';
+  const glyph = variant || here?.glyph || rad?.c || String(number);
+  const name = (here && (variant || here.left || rad?.posEn !== 'left') ? here.name : rad?.base || rad?.name) || '';
   const open = (invoker) => go({
     t: 'catalog', id: `classical-radical:${number}`, by: 'classical-radical', value: number, from: node.from,
+    ...(here ? { form: here.form } : {}),
   }, { invoker });
   let door;
   if (fact) {
     // the radical's glyph is named only when it is not the page's own character (門 is its own radical)
-    const named = `${glyph !== id ? `${glyph} ` : ''}${rad?.name || number}`;
+    const named = `${glyph !== id ? `${glyph} ` : ''}${name || number}`;
     // the radical with its name (耳 みみへん): how it is called is part of what a learner comes here for
     door = el('button', 'kanji-fact', tx(`部首 ${named}`, `Radical ${named}`));
     door.type = 'button';
@@ -2086,12 +2088,12 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   } else {
     const text = el('span', 'rad-text');
     text.append(el('span', 'rad-name', tx('部首', 'Radical')));
-    if (rad?.name) text.append(el('span', 'rad-sub', rad.name));
+    if (name) text.append(el('span', 'rad-sub', name));
     door = entryRow('rad-door', open, el('span', glyph === id ? 'rad-glyph row-self' : 'rad-glyph', glyph), text);
   }
   door.dataset.classicalRadical = String(number);
-  const notes = [el('p', 'fine', tx(`伝統部首 ${number}・KANJIDIC2${rad?.name ? `・${rad.name}` : ''}`,
-    `Classical radical ${number} · KANJIDIC2${rad?.name ? ` · ${rad.name}` : ''}`))];
+  const notes = [el('p', 'fine', tx(`伝統部首 ${number}・KANJIDIC2${name ? `・${name}` : ''}`,
+    `Classical radical ${number} · KANJIDIC2${name ? ` · ${name}` : ''}`))];
   const nelson = facts.radicalSchemes.nelson;
   if (nelson != null) {
     const label = D.radInfo?.[nelson]?.c || '';
@@ -2099,7 +2101,7 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
     line.dataset.nelsonRadical = String(nelson);
     notes.push(line);
   }
-  if (fact) return { door, notes };
+  if (fact) return { door, notes, name, variant, whole: rad?.c, open };
   sheet.append(door);
   toSources(sheet, ...notes);
   return null;

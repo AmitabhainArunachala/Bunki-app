@@ -549,6 +549,8 @@ export function installVoiceLayer(host) {
     }
   } catch { /* no preview when the host or its location cannot be checked */ }
   const manualPassage = previewClient !== null;
+  const isStoredPreview = manualPassage && Array.isArray(host.previewRecordings);
+  const hasRecording = (key, sentences) => previewRecordingAvailable(manualPassage, host.previewRecordings, key, sentences);
   const client = previewClient ?? createVoiceClient({ store: createDeviceTokenStore(globalThis), after: clock });
   const tapListen = () => tx('音声を聞くには「聞く」をタップしてください。', 'Tap Listen to hear the audio.');
   let heldSilence = null;
@@ -1334,6 +1336,9 @@ export function installVoiceLayer(host) {
     if (!sentences.length) {
       return { ok: false, code: 'nothing-to-say', note: silenceLine('nothing-to-say') };
     }
+    if (isStoredPreview && !hasRecording(voiceKey, sentences)) {
+      return { ok: false, code: 'recording-missing', note: tx('このプレビューには録音がありません。', 'No recording in this preview') };
+    }
     return { ok: true, sentences, voiceKey, text };
   }
   function renderPracticeOnceUnavailable(audioRow, plan) {
@@ -1342,6 +1347,14 @@ export function installVoiceLayer(host) {
       const was = spoken;
       spoken = null;
       if (was.session && !was.session.ended) was.session.stop();
+    }
+    if (plan.code === 'recording-missing') {
+      if (audioRow.querySelector(':scope > .preview-voice-note')?.textContent === plan.note) return;
+      const note = el('span', 'preview-voice-note', plan.note);
+      note.dataset.japaneseLookup = 'off';
+      note.setAttribute('role', 'status');
+      audioRow.replaceChildren(note);
+      return;
     }
     const mark = el('button', 'play-mark voice-say');
     mark.type = 'button';
@@ -1471,7 +1484,11 @@ export function installVoiceLayer(host) {
     if (at === 'before' && near?.classList?.contains('voice-note')) near = near.previousElementSibling;
     return near?.classList?.contains('voice-say') ? near : null;
   };
-  const dropMark = (mark) => { if (mark.nextElementSibling?.classList?.contains('voice-note')) mark.nextElementSibling.remove(); mark.remove(); };
+  const dropMark = (mark) => {
+    if (isStoredPreview && spoken?.button === mark) seam.stop();
+    if (mark.nextElementSibling?.classList?.contains('voice-note')) mark.nextElementSibling.remove();
+    mark.remove();
+  };
   /** One quiet line on the sheet when the private preview's inventory has no recording for what was opened. It is a
    * note, not a control, and it never stands inside the Japanese it would have spoken. */
   function previewMissingNote(node, line) {
@@ -1492,6 +1509,10 @@ export function installVoiceLayer(host) {
     after.after(note);
   }
   function mountMarks(root = doc) {
+    // A quote can predate this async layer. Recheck its original playback path before adding any generic mark.
+    if (isStoredPreview) for (const chip of root.querySelectorAll('blockquote.sentence-original + .excerpt-listen')) {
+      if (chip.excerptAvailable?.() === false) dropMark(chip);
+    }
     // a line whose mark has gone (the app drew its text again) goes with it
     for (const note of root.querySelectorAll('.voice-note')) if (!note.previousElementSibling?.matches?.('.voice-say, .kp-word, .excerpt-listen, .card-voice')) note.remove();
     for (const rule of RULES) {
@@ -1499,17 +1520,16 @@ export function installVoiceLayer(host) {
       const passage = rule.id === 'deck-passage' || rule.id === 'review-passage' || rule.id === 'context-passage' || authoredQuote;
       const manualOnly = passage || rule.id === 'context-word';
       if (manualOnly && !manualPassage) continue;
+      const storedControl = isStoredPreview;
       for (const node of root.querySelectorAll(rule.find)) {
         const have = markOf(node, rule.at);
         if (authoredQuote && have && have.dataset.voiceSay !== rule.id) continue;
         if (rule.when && !rule.when(node)) { if (have) dropMark(have); continue; }
-        if (have && !manualOnly) continue;
+        if (have && !manualOnly && !storedControl) continue;
         let plan = null;
         try { plan = rule.read(node); } catch { /* a surface that changed shape gets no mark */ }
         if (!plan?.sentences?.length) { if (have) dropMark(have); continue; }
-        const previewTracked = rule.id === 'entry-headword' || rule.id === 'example' ||
-          rule.id === 'phrase' || rule.id === 'kanji-reading';
-        if (previewTracked && !previewRecordingAvailable(manualPassage, host.previewRecordings, plan.voiceKey, plan.sentences)) {
+        if (storedControl && !hasRecording(plan.voiceKey, plan.sentences)) {
           if (have) dropMark(have);
           // The word he opened, and the opened example line, say why they are quiet. Individual examples stay quiet.
           const line = tx('このプレビューには録音がありません。', 'No recording in this preview');
@@ -1524,10 +1544,14 @@ export function installVoiceLayer(host) {
         if (manualOnly || rule.id === 'card-example') onlyItsOwn(mark);
         mark.addEventListener('click', (event) => {
           event.stopPropagation();
-          if (authoredQuote && (!mark.isConnected || markOf(node, rule.at) !== mark)) return;
+          if ((authoredQuote || storedControl) && (!mark.isConnected || markOf(node, rule.at) !== mark)) return;
           let now = null;
           try { now = rule.read(node); } catch { /* the surface went */ }
           if (authoredQuote && now?.sentences[0].text !== quoteText) return;
+          if (storedControl && ((rule.when && !rule.when(node)) || !hasRecording(now?.voiceKey, now?.sentences))) {
+            dropMark(mark);
+            return;
+          }
           // a press that finds nothing to say now (its text changed under it) is told so, as any press is (rule 6)
           speakFrom(mark, { sentences: [], ...now, onNote: (line) => { mark.title = line || mark.getAttribute('aria-label'); noteBeside(mark, line); } });
         });
@@ -1610,6 +1634,8 @@ export function installVoiceLayer(host) {
   };
   /** What each deck card's question-side control says ({ text, voiceKey }): the ear says the same on the marked word. */
   const frontSays = new WeakMap();
+  const answerSays = new WeakMap();
+  const pendingFront = new WeakMap();
   /** Normally the answer control says the reading, passage, definition and note in one turn.
    * In the manual preview the word and the passage have separate controls. */
   let saidCard = null; // the card whose answer was last shown: said once, not at every redraw of that answer
@@ -1617,18 +1643,27 @@ export function installVoiceLayer(host) {
     for (const card of root.querySelectorAll('.kp .kp-card')) {
       const answer = card.querySelector('.kp-answer');
       if (!answer) { mountDeckFront(card); saidCard = null; continue; }
+      const stored = manualPassage && isStoredPreview;
+      if (stored) pendingFront.delete(card);
       // the answer is shown: the front's audio ends first, and its control goes
       const front = card.querySelector('#kp-listen-front');
       if (front) {
         if (spoken?.button === front) { const was = spoken; spoken = null; if (was.session && !was.session.ended) was.session.stop(); }
         for (const stale of card.querySelectorAll('#kp-listen-front, .voice-note')) stale.remove();
       }
-      if (card.querySelector('#kp-listen-word')) continue;
+      const prior = card.querySelector('#kp-listen-word');
+      if (prior && !stored) continue;
       const term = shownText(card.querySelector('.kp-term'));
       const reading = shownText(card.querySelector('.kp-reading')) || term;
       const key = manualPassage ? cardVoiceKey(card) : voiceKeyOf('word', term || card.dataset.card || 'card');
       const word = answer.querySelector('.kp-word');
-      if (!word || !reading) continue;
+      const recorded = () => hasRecording(key, answerReads(reading).filter(one => isJapaneseEnough(one.text)));
+      if (stored && prior) {
+        const was = answerSays.get(prior);
+        if (word && was?.word === word && was.key === key && was.reading === reading && recorded()) continue;
+        dropMark(prior);
+      }
+      if (!word || !reading || (stored && !recorded())) continue;
       // one plain line for the card's one control, on its own row under the word
       const note = (line) => {
         let at = word.nextElementSibling?.classList?.contains('voice-note') ? word.nextElementSibling : null;
@@ -1641,9 +1676,15 @@ export function installVoiceLayer(host) {
         if (at) at.textContent = line || '';
       };
       const say = cardMark('kp-listen-word');
+      if (stored) answerSays.set(say, { key, reading, word });
       say.setAttribute('aria-label', tx(...VOICE_WORDS.listen));
       say.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (stored && (!say.isConnected || !word.contains(say) || !card.contains(word) || cardVoiceKey(card) !== key ||
+            (shownText(card.querySelector('.kp-reading')) || shownText(card.querySelector('.kp-term'))) !== reading || !recorded())) {
+          dropMark(say);
+          return;
+        }
         const reads = manualPassage ? answerReads(reading) : answerReads(reading, passageSentences(card.querySelector('.kp-sentence')),
           japaneseSentences(shownText(answer.querySelector('.kp-def'))), japaneseSentences(shownText(answer.querySelector('.kp-note-passage'))));
         speakFrom(say, { sentences: reads.filter((one) => isJapaneseEnough(one.text)), voiceKey: key, single: manualPassage,
@@ -1655,7 +1696,7 @@ export function installVoiceLayer(host) {
       const shown = card.dataset.card || term;
       if (saidCard !== shown) {
         saidCard = shown;
-        if (host.bySelf?.() && isJapaneseEnough(reading)) speakFrom(say, { sentences: [{ text: reading }], voiceKey: key, single: true, automatic: true });
+        if (!stored && host.bySelf?.() && isJapaneseEnough(reading)) speakFrom(say, { sentences: [{ text: reading }], voiceKey: key, single: true, automatic: true });
       }
     }
   }
@@ -1663,18 +1704,31 @@ export function installVoiceLayer(host) {
    * with choices, not a character or a grammar card), saying that word by the deck's stored reading. Nothing speaks by
    * itself here, and where there is nothing to say there is no control and no line. */
   function mountDeckFront(card) {
-    for (const stale of card.querySelectorAll('#kp-listen-word')) stale.remove();
+    for (const stale of card.querySelectorAll('#kp-listen-word')) {
+      if (isStoredPreview) dropMark(stale); else stale.remove();
+    }
     const face = () => ({ kind: card.dataset.kind, printed: !!card.querySelector('.kp-sentence .kp-target'), blanked: !!card.querySelector('.kp-blank'),
       choices: !!card.querySelector('.kp-choices') });
     const have = card.querySelector('#kp-listen-front');
-    if (have) {
-      if (!deckFrontVoice({ ...face(), reading: 'x' })) { if (spoken?.button === have) seam.stop(); have.nextElementSibling?.classList?.contains('voice-note') && have.nextElementSibling.remove(); have.remove(); }
-      return;
-    }
     const id = card.dataset.card;
-    if (!id || !deckFrontVoice({ ...face(), reading: 'x' }) || card.dataset.voiceFront === id) return;
-    card.dataset.voiceFront = id;
+    const current = says => says && says.voiceKey === cardVoiceKey(card) &&
+      !!deckFrontVoice({ ...face(), reading: says.text }) && hasRecording(says.voiceKey, [{ text: says.text }]);
+    if (have) {
+      if (isStoredPreview) {
+        if (current(frontSays.get(have))) return;
+        dropMark(have);
+      } else {
+        if (!deckFrontVoice({ ...face(), reading: 'x' })) { if (spoken?.button === have) seam.stop(); dropMark(have); }
+        return;
+      }
+    }
+    if (!id || !deckFrontVoice({ ...face(), reading: 'x' })) return;
+    if ((isStoredPreview ? pendingFront.get(card)?.id : card.dataset.voiceFront) === id) return;
+    const ticket = { id };
+    if (isStoredPreview) pendingFront.set(card, ticket);
+    else card.dataset.voiceFront = id;
     Promise.all([host.deckWordReading?.(id), manualPassage ? null : host.deckWordTerm?.(id)]).then(([reading, term]) => {
+      if (isStoredPreview && pendingFront.get(card) !== ticket) return;
       const row = card.querySelector('.kp-eyebrow');
       if (!reading || !row || !card.isConnected || card.dataset.card !== id || card.querySelector('.kp-answer') || card.querySelector('#kp-listen-front')) return;
       const plan = deckFrontVoice({ ...face(), reading });
@@ -1682,6 +1736,7 @@ export function installVoiceLayer(host) {
       // Both faces use the same key, normally the dictionary form and in preview the card's opaque key.
       const key = manualPassage ? cardVoiceKey(card)
         : voiceKeyOf('word', (host.deckWordTerm ? term : shownText(card.querySelector('.kp-sentence .kp-target'))) || id);
+      if (isStoredPreview && !hasRecording(key, [{ text: plan.text }])) return;
       const control = cardMark('kp-listen-front');
       control.setAttribute('aria-label', tx(...VOICE_WORDS.listen));
       // what it says, the ear says on the marked word (one clip: the same text under the same voice key)
@@ -1689,11 +1744,18 @@ export function installVoiceLayer(host) {
       frontSays.set(control, says);
       control.addEventListener('click', (event) => {
         event.stopPropagation();
+        if (isStoredPreview && (!control.isConnected || card.querySelector('#kp-listen-front') !== control ||
+            card.querySelector('.kp-answer') || !current(says))) {
+          dropMark(control);
+          return;
+        }
         speakFrom(control, { sentences: [{ text: says.text }], voiceKey: says.voiceKey, single: true,
           onNote: (line) => { control.title = line || ''; noteBeside(control, line); } });
       });
       row.append(control);
-    }).catch(() => { /* no reading to be had: no control */ });
+    }).catch(() => { /* no reading to be had: no control */ }).finally(() => {
+      if (isStoredPreview && pendingFront.get(card) === ticket) pendingFront.delete(card);
+    });
   }
   /* ------------------------------------------------------------------ the ear (modules/ear.mjs, 2026-11-11) */
   // one gesture that speaks any Japanese on any screen, through this seam and nothing else; its mark stands beside every
@@ -1708,7 +1770,9 @@ export function installVoiceLayer(host) {
   // The whole Context question and unrevealed Practice-once prompt are closed to the ear (Q10: never leak hidden answers).
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
     ?.closest?.('.cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
-  const ear = installEar({
+  // A recorded-only guest has no arbitrary selection voice. The ear installs its own
+  // gesture listeners and 読む chip, so keep it out of that guest entirely.
+  const ear = isStoredPreview ? null : installEar({
     doc, tx,
     // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
     speak: (unit, done, press = false) => {
@@ -1797,7 +1861,7 @@ export function installVoiceLayer(host) {
       mountMarks(doc);
       // the page drawn again (a word looked up, a box opened, a dial moved): the bands follow the sentence's new words
       if (readBands.shown) readBands.refresh();
-      ear.refresh();
+      ear?.refresh();
       // A read belongs to its control. The control drawn again (the same one, of the same word) takes the read over;
       // when the control's screen has gone, the read ends.
       if (spoken?.button && !spoken.button.isConnected) {
@@ -1818,7 +1882,7 @@ export function installVoiceLayer(host) {
         } catch { /* its own ink stands */ }
       }
       // the ear's marks come last: a mark that cannot be placed throws here, with the rest of the look already done
-      ear.mount();
+      ear?.mount();
     }, 16);
   };
   // the ear's own writes (its marks, their struck line, its bands: [data-ear-own]) are no reason to look at the page
@@ -1835,9 +1899,9 @@ export function installVoiceLayer(host) {
     // missing from a bar between its drawing and the next look at the page (on a slow machine that was many frames,
     // and the line's check on GitHub read the Learn bar inside them). A mark that cannot be placed must not cost the
     // page its look at what changed: the look is asked for whatever the placement does, and the failure is still thrown
-    try { ear.place(); } finally { rescan(); }
+    try { ear?.place(); } finally { rescan(); }
   }).observe(doc.body, { childList: true, subtree: true });
-  ear.place();
+  ear?.place();
   rescan();
   /* One language of states for every voice control (ear.mjs toneFor): when a listen mark, a card's speaker, the word
    * box's 音 or the play bar starts to speak or to wait, it takes the seal and the dimmed ink of the ground it really
@@ -1920,6 +1984,7 @@ export function installVoiceLayer(host) {
     const block = el('div', 'settings-voice-server');
     block.id = 'settings-voice-server';
     if (manualPassage) {
+      block.dataset.voiceMode = 'manual';
       block.append(el('p', 'teacher-note', tapListen()));
       return block;
     }
@@ -2026,10 +2091,31 @@ export function installVoiceLayer(host) {
     },
   };
 
+  // Match playNarratedExcerpt's own-source rule first. Only the approved narration
+  // manifest is passed here; a nameless excerpt must identify a single recording.
+  function canSayExcerpt({ text, sourceId, narration }) {
+    if (!isStoredPreview) return true;
+    if (narration?.articles) {
+      const quote = String(text || '').replace(QUOTES, '');
+      const articles = sourceId ? [narration.articles[sourceId]] : Object.values(narration.articles);
+      const matches = quote && articles.filter(article => Array.isArray(article?.clips) &&
+        article.clips.every(clip => typeof clip?.src === 'string' && clip.src.trim()) &&
+        article.clips.map(clip => String(clip.text || '').replace(QUOTES, '')).join('').includes(quote));
+      if (matches.length) return matches.length === 1;
+    }
+    return hasRecording(sourceId ? voiceKeyOf('article', sourceId) : voiceKeyOf('word', 'sentence'), japaneseSentences(text));
+  }
+
   return {
     reader: readerApi,
     settingsBlock,
     status: () => seam.status(),
+    isStoredPreview,
+    canSayExcerpt,
+    canPlayLivingVoice(text, cardKey) {
+      if (!isStoredPreview) return true;
+      return !!text && !!cardKey && hasRecording('word:lw.' + sha256(cardKey), [{ text }]);
+    },
     onStatus: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     /** A single word or reading from one of the app's own 音 buttons. (A box drawn again while its word is being said,
      * as with no connection when its dictionary worker cannot load, hands the read to its new 音: anchorOf.) */
@@ -2050,13 +2136,14 @@ export function installVoiceLayer(host) {
     /** The switch "Highlight what is being read" was changed: a band that is drawn goes at once; with it on again the
      * sentence under way is lit again. */
     highlightChanged() {
-      ear.repaint();
+      ear?.repaint();
       if (!highlighting()) { readBands.hide(); return; }
       if (reader.lit >= 0 && readerActive()) paintLit();
     },
     /** The quote chip: the excerpt through the seam when the article has no recording of it. With no voice the reason
      * stands in one line beside the chip. */
     sayExcerpt({ text, sourceId, button, onNote = (line) => noteBeside(button, line) }) {
+      if (isStoredPreview && (!button?.isConnected || !canSayExcerpt({ text, sourceId }))) return null;
       return speakFrom(button, { sentences: japaneseSentences(text), voiceKey: sourceId ? voiceKeyOf('article', sourceId) : voiceKeyOf('word', 'sentence'), onNote });
     },
     /** A control of the app's own that found no voice by itself (the quote chip's recording would not play): the line for

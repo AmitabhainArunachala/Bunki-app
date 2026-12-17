@@ -8,7 +8,8 @@ const api = () => import('../../prototypes/corridor/living-world/lw-strokes.mjs'
 const paths=['M10,15 25,80','M18 9c4 6 7 8 9 0','M51 19L77 100'];
 test('The ordered strokes are a first-class local route when graphics are unavailable',()=>{
   assert.match(room,/inkOnly\s*=\s*!craftGL\.ok/u);
-  assert.match(room,/setDynamicKanji\(k\.char, paths, null,/u);
+  assert.match(room,/const lit = onPage && host\.describePart\?\.\(k\.char\);/u);
+  assert.match(room,/setDynamicKanji\(k\.char, paths, lit\?\.left \? lit\.strokes : null,/u);
   assert.match(engine,/radChar === null \? null/u);
   assert.match(engine,/radStrokeCount === null/u);
   assert.match(room,/webglcontextlost/u);

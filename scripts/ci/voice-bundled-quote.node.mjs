@@ -11,7 +11,7 @@ const read=p=>readFileSync(resolve(p),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const voice=read(base+'modules/voice-layer.mjs'),speak=read(base+'speak.js');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture),'dfca39a9c716e1247bdb215015c6b7501a26857ede6032026d54eb21e098bec8');
+assert.equal(hash(fixture),'1bee3fdb083ffa45dc26351f64453b63cd2ccf71612591803ab7e95f0470a992');
 function part(s,a,b){
  const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return s.slice(i,j);
 }

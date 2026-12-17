@@ -84,7 +84,7 @@ export class LwAudio {
     this.voice.stop();
   }
   async speak(text, options = {}) {
-    if (!text) return false;
+    if (!text || (!this.paired && !this.manual)) return false;
     try {
       return (await this.voice.speak(text, options.kind || 'word', options)) === true;
     } catch {

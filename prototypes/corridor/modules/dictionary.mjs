@@ -2310,7 +2310,7 @@ function findExamples(id, cap = 4, node = null, matches = null) {
     for (const [index, t] of p.tokens.entries()) {
       sentence.push(t);
       if (!hit && (matches ? matches(t) : t.c && t.b === id && (!identity || exampleTokenIsWord(t, identity)))) hit = true;
-      if ('。！？'.includes(t.s)) {
+      if (['。', '！', '？'].includes(t.s)) {
         if (hit) out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, en: articleEnglish(p, start, sentence.length) });
         sentence = [];
         start = index + 1;

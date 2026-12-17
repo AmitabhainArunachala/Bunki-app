@@ -213,12 +213,13 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
     ['master',2,'s2-hear',a+b],['master',3,'voice',z+b],['master',3,'s3-ear','森']]){
     let handler,seen=[];
     runInNewContext(clicks,{view,step,cur,s3Solved:false,noteReadingHelp:noop,dialog:{addEventListener:(_,f)=>handler=f},
-      speakWithNotice:(text,opt)=>seen.push({text,press:opt?.press})});
+      s3ChoicesGiven:()=>false,isJudged:()=>true,voiceKey:()=>cur.term,readingPrompt:{text:cur.wordSpec.coldPassage},
+      speakWithNotice:(text,opt)=>seen.push({text,press:opt?.press,key:opt?.cardKey})});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});
-    assert.deepEqual(seen,[{text:expected,press:true}],act)
+    assert.deepEqual(seen,[{text:expected,press:true,key:cur.term}],act)
   }
   const watch=segment('function startWatchItForm(', 'function renderCraft(');
-  assert.match(watch,/speakWithNotice\(\s*w\.word\s*,\s*\{[^}]*press:\s*false/u);
+  assert.doesNotMatch(watch,/\bspeakWithNotice\s*\(|\baudio\.speak\s*\(/u, 'Watch never initiates a voice request');
   for(const name of ['setView','switchEntry','enterStep','close']){
     const body=segment('function '+name+'(','\n  }');
     assert.match(body,/audio\.stopVoice\(\)/,name+' must retire playback at the transition');
@@ -262,3 +263,34 @@ test('tapNode prose remains audible with keyboard roles, while role buttons, hin
     assert.equal(passageSentences(passage).map(s=>s.text).join(''),'朝です。森へ行く。帰りました。');
   }
 });
+
+for(const stage of ['reply','resume','decode','rejected','dispose']) {
+  test('a stopped release request never starts sound or clears a later request during '+stage,async t=>{
+    const wait=late(), first=late(), second=late();
+    const f=install(t,{absent:true,decode:i=>i===1&&stage==='decode'?wait.next:{id:i}});
+    const bridge=new LiveVoiceBridge();
+    let n=0;
+    bridge.paired=true;
+    bridge._buildRequest=()=>({target:k,speechInput:{}});
+    bridge.voice={speak:()=>++n===1?first.next:second.next};
+    if(stage==='resume'){
+      bridge.audioCtx=new f.win.AudioContext();
+      bridge.audioCtx.state='suspended';
+      bridge.audioCtx.resume=()=>{bridge.audioCtx.state='running';return wait.next};
+    }
+    const one=bridge.speak(a,'word',press);
+    if(stage==='resume'||stage==='decode'){first.done({ok:true,rawBytes:bytes(1)});await turn()}
+    if(stage==='dispose')bridge.dispose();else bridge.stop();
+    const two=stage==='dispose'?null:bridge.speak(b,'word',press);
+    if(stage==='rejected')first.done(Promise.reject(Error('stale request')));
+    else first.done({ok:true,rawBytes:bytes(1)});
+    wait.done({id:1});
+    assert.equal(await one,false);assert.equal(f.starts.length,0);
+    if(two){
+      assert.equal(bridge.speaking,true);
+      second.done({ok:true,rawBytes:bytes(2)});
+      assert.equal(await two,true);assert.equal(f.starts.length,1);assert.equal(f.starts[0].buffer.id,2);
+      bridge.dispose();
+    }
+  });
+}

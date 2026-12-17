@@ -7,7 +7,8 @@ class N {
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.listeners={};this.attr={};this.dataset={};this.id='';this.value='';this.style={setProperty:(k,v)=>this.style[k]=v};this.ownerDocument=globalThis.document;this.isConnected=true;this._text=''}
  set textContent(v){this._text=String(v);this.children=[]} get textContent(){return this._text+this.children.map(n=>n.textContent).join('')}
  append(...nodes){this.children.push(...nodes.map(n=>typeof n==='string'?document.createTextNode(n):n))}
- appendChild(n){this.append(n);return n}replaceChildren(...nodes){this._text='';this.children=[];this.append(...nodes)}
+ appendChild(n){this.append(n);n.parentNode=this;return n}
+ remove(){if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(n=>n!==this);this.parentNode=null}replaceChildren(...nodes){this._text='';this.children=[];this.append(...nodes)}
  setAttribute(k,v){this.attr[k]=String(v);if(k==='id')this.id=v}
  getAttribute(k){return this.attr[k]??null}
  addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}
@@ -61,4 +62,15 @@ test('invalid offsets cannot turn into marks and all controls have static, scala
  const css=readFileSync(new URL('../../prototypes/corridor/rooms/page-light.css',import.meta.url),'utf8');
  assert.match(css,/var\(--ink/);assert.match(css,/var\(--ground/);assert.match(css,/--pl-light/);assert.match(css,/focus-visible/);assert.match(css,/28px/);assert.match(css,/18px/);
  const code=readFileSync(new URL('../../prototypes/corridor/modules/page-light.mjs',import.meta.url),'utf8');assert.doesNotMatch(code,/innerHTML|insertAdjacentHTML|localStorage|fetch\(|speechSynthesis/);
+});
+
+test('Page Light offers only playable excerpts and checks the exact anchor again on tap',()=>{
+ let available=from.passage;
+ const {host,events}=start({canListen:a=>a.passage===available});
+ node(host,'show').click();
+ const origin=node(host,'listen-origin');
+ assert.ok(origin);assert.equal(node(host,'listen-target'),undefined);
+ origin.click();assert.equal(events.at(-1)[1],from);
+ const seen=events.length;available=to.passage;
+ origin.click();assert.equal(events.length,seen);assert.equal(node(host,'listen-origin'),undefined);
 });

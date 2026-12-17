@@ -446,7 +446,6 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   }
 
   const audio = new LwAudio();
-  audio.init();
   const fx = new LwTensionOverlay();
 
   // One shared place for voice results: a failed recording gets a short plain-English notice, never a retry.
@@ -461,14 +460,41 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     voiceStatus.textContent = '';
   }
 
+  function canSpeak(text) {
+    if (!alive || !text || (cur.sheetWord && !cur.reading)) return false;
+    if (audio.manual) return host.canPlayLivingVoice?.(text, voiceKey()) === true;
+    return audio.paired === true;
+  }
+
+  function syncVoiceButtons() {
+    const word = cur.sheetWord ? cur.reading : cur.term;
+    const warm = cur.wordSpec?.warmPassage;
+    for (const [action, text] of [
+      ['voice', word], ['voice-kanji', cur.beginnerWord?.word || cur.reading || cur.primaryKanji],
+      ['s2-hear', warm === cur.term ? word : warm], ['s3-ear', word],
+    ]) {
+      const button = $('[data-act="' + action + '"]');
+      button.disabled = !canSpeak(text);
+      button.classList.toggle('lw-hidden', button.disabled);
+    }
+  }
+
   async function speakWithNotice(text, options = {}) {
+    if (!canSpeak(text)) return;
     clearVoiceStatus();
-    const req = voiceStatusReq;
+    const req = voiceStatusReq, visit = lessonVisit, here = cur, key = s3Key();
+    const recall = view === 'master' && step === 3;
     let ok = false;
     try { ok = await audio.speak(text, options); } catch { ok = false; }
-    if (req !== voiceStatusReq) return;
-    if (ok) { clearVoiceStatus(); return; }
-    voiceStatus.textContent = tx('今はこの音声を再生できません。', 'This recording isn’t available here.');
+    if (!alive || req !== voiceStatusReq || visit !== lessonVisit || cur !== here || key !== s3Key()) return;
+    if (recall && (view !== 'master' || step !== 3 || s3Solved)) return;
+    if (ok === true) {
+      shownCues.add(key);
+      if (recall && isJudged() && !s3Help.some(row => row.what === 'audio-reading')) noteReadingHelp('audio-reading');
+      clearVoiceStatus();
+      return;
+    }
+    voiceStatus.textContent = tx('今はこの音声を再生できません。', 'No recording available.');
     voiceStatusTimer = setTimeout(() => {
       voiceStatusTimer = 0;
       if (req === voiceStatusReq) clearVoiceStatus();
@@ -499,12 +525,12 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   let s3Help = [];
   let readingPrompt = null;
   let typedFirst = false;
-  const shownCues = new Set();
+  const shownCues = new Set(resume?.shownCues);
   // Only a term with an attested reading of its own is judged (lw-data acceptedReadings); any other is looked at.
   const isJudged = () => acceptedReadings(cur).length > 0;
   // Reading help the learner asked for on the recall step, kept by entry for as long as this room is open: stepping
   // back into the step, or over to another entry and back, does not unsay that the answer was shown.
-  const s3Given = new Map();
+  const s3Given = new Map(resume?.s3Given);
   const s3Key = () => JSON.stringify([cur.term, cur.reading]);
   // the entry the learner opened; the practice may be asking it as a word (practisedInWord)
   const rootEntry = () => cur.fromKanji || cur;
@@ -592,9 +618,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function setView(v) {
     lessonVisit += 1;
     if (v !== 'master') cur = rootEntry();
-    for (const action of ['voice', 'voice-kanji', 's3-ear']) {
-      $('[data-act="' + action + '"]').disabled = !!cur.sheetWord && !cur.reading;
-    }
+    syncVoiceButtons();
     clearVoiceStatus();
     audio.stopVoice();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
@@ -955,6 +979,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (s === 4 && !s3Solved) s = 3;
     step = Math.max(1, Math.min(4, s));
     cur = step === 1 ? rootEntry() : practisedInWord(cur, host);
+    syncVoiceButtons();
     if (step !== 4) {
       readingPrompt = null;
       el('s4-example').classList.add('lw-hidden');
@@ -1396,8 +1421,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     else if (act === 'home') { close(true); host.goHome?.(); }
     else if (act === 'part-all') { const char = cur.primaryKanji, at = place(); close(true); host.openPart?.(char, null, at); }
     else if (act === 'voice' || act === 'voice-kanji') {
-      shownCues.add(s3Key());
-      if (view === 'master' && step === 3 && !s3Solved) noteReadingHelp('audio-reading');
+      if (actEl.disabled) return;
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
         : (act === 'voice' && view === 'master' && step === 3) ? readingPrompt?.text
@@ -1435,7 +1459,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       enterStep(2);
       el('btn-furi').focus({ preventScroll: true });
     } else if (act === 's2-hear') {
-      shownCues.add(s3Key());
+      if (actEl.disabled || view !== 'master' || step !== 2) return;
       const sentence = cur.wordSpec.warmPassage;
       const spoken = cur.sheetWord && sentence === cur.term ? cur.reading : sentence;
       if (spoken) speakWithNotice(spoken, { press: true, cardKey: voiceKey() });
@@ -1444,9 +1468,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     } else if (act === 's3-choices') {
       showS3Choices();
     } else if (act === 's3-ear') {
-      if (view === 'master' && step === 3 && !s3Solved) {
-        noteReadingHelp('audio-reading');
-      }
+      if (actEl.disabled || view !== 'master' || step !== 3 || s3Solved || !isJudged() || s3ChoicesGiven()) return;
       if (!cur.sheetWord || cur.reading) speakWithNotice(cur.sheetWord ? cur.reading : cur.term, { press: true, cardKey: voiceKey() });
     } else if (act === 'enroll-srs') {
       const visit = lessonVisit;
@@ -1625,7 +1647,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   // a page opened from here comes back to here: the same kanji, the same view, the same way back through the family
   function place() {
-    return { text, word, cur: rootEntry(), view, step: Math.min(step, 3), history: historyStack.slice(), scroll: $('.lw-body').scrollTop };
+    return { text, word, cur: rootEntry(), view, step: Math.min(step, 3), shownCues: [...shownCues], s3Given: [...s3Given], history: historyStack.slice(), scroll: $('.lw-body').scrollTop };
   }
   if (resume?.cur) {
     cur = resume.cur;
@@ -1636,6 +1658,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   syncPigment();
   setView(view);
+  void audio.init().then(() => { if (alive) syncVoiceButtons(); });
   if (resume) $('.lw-body').scrollTop = resume.scroll || 0;
   raf = requestAnimationFrame(loop);
 

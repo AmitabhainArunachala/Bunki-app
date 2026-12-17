@@ -5,20 +5,20 @@ import { corridorDeclarations } from '../../tools/corridor-declarations.mjs';
 import { resolveLivingEntry, plainReadingPrompt } from '../../prototypes/corridor/living-world/lw-data.mjs';
 
 const source = corridorDeclarations('corridor.js', [
-  'livingWordChoices','livingPlainLines','livingSentenceProof','livingReadingLines','acceptsLivingReview',
+  'livingWordChoices','livingPlainLines','livingSentenceProof','practiceExampleRows','livingReadingLines','acceptsLivingReview',
   'FLAGSHIP_LIVING','sameWordIdentity','wordCardIdentity',
 ]);
 const matcher = corridorDeclarations('modules/dictionary.mjs',['reviewTokenMatcher']);
 const row = (text='学校で遊んだ。', r='がっこう', seq='') => {
   const [before,after] = text.split('学校');
-  return { tokens:[{s:before},{s:'学校',c:true,b:'学校',r,seq},{s:after}] };
+  return { bank:true,late:0,en:'I played at school.',tokens:[{s:before},{s:'学校',c:true,b:'学校',r,seq},{s:after}] };
 };
 function env(rows=[],seq='') {
-  const D = { dict:{ 学校:{ r:'がっこう' }, 清水:{ r:'しみず' } } };
+  const D = { exampleBank:new Map([['学校',rows]]),dict:{ 学校:{ r:'がっこう' }, 清水:{ r:'しみず' } } };
   const state = {
     D,recordEpoch:4,plainRecord:v=>v && typeof v==='object',owns:Object.hasOwn,nonEmptyString:v=>!!v,
     tokenReading:t=>t.r,kataToHira:s=>s,READER_KANA:/^[ぁ-ん]+$/u,exampleIdentity:()=>({forms:['学校']}),
-    dictionaryRowBySeq:()=>null,findExamples:()=>rows,
+    dictionaryRowBySeq:()=>null,
   };
   const f = vm.runInNewContext(source+'\n'+matcher+'\n({add:w=>livingWordChoices.add(w),readingLines:livingReadingLines,acceptsLivingReview})',state);
   const entry = {kind:'word',term:'学校',reading:'がっこう',wordSpec:{warmPassage:'学校に行った。'}};
@@ -38,6 +38,9 @@ function env(rows=[],seq='') {
 test('an unseen exact reading and a first unaided typed response bind to the same saved card',()=>{
   const {p,ok,state}=env([row('学校に行った。'),row()]);
   assert.equal(p.text,'学校で遊んだ。');
+  assert.equal(p.english,'I played at school.');
+  assert.deepEqual(Object.keys(p.proof),[]);
+  assert.ok(Object.isFrozen(p.proof));
   assert.equal(ok(),true);
   for (const what of ['wrong-attempt','multiple-choice-chips','audio-reading']) assert.equal(ok({help:[{what}]}),false);
   assert.equal(ok({help:null}),false);
@@ -50,9 +53,9 @@ test('an unseen exact reading and a first unaided typed response bind to the sam
   assert.equal(ok(),false);
 });
 test('no evidence, visible answers, repeated terms, ambiguous rows, warm reuse and fragments remain practice only',()=>{
-  for (const rows of [[],[row('学校に行った。')],[row('学校。')],[row('学校で遊んだ')],[row('学校（がっこう）で遊んだ。')],
+  for (const rows of [[],[row('学校に行った。')],[{...row(),en:''}],[{...row(),late:1}],[{...row(),grim:true}],[{...row(),bank:false}],[row('学校。')],[row('学校で遊んだ')],[row('学校（がっこう）で遊んだ。')],
     [row('学校Gakkouで遊んだ。')],[row('学校で遊んだ。','こう')],[row('学校で遊んだ。','')],[row('学校で遊んだ。','がっこう','88')],
-    [{tokens:[...row().tokens,{s:'学校。'}]}],[{ja:'学校で遊んだ。'}]]) {
+    [{...row(),tokens:[...row().tokens,{s:'学校。'}]}],[{ja:'学校で遊んだ。'}]]) {
     const {ok,p}=env(rows);
     assert.equal(p.proof,null,JSON.stringify(rows));
     assert.equal(p.text,'学校');

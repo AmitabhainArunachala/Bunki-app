@@ -142,8 +142,12 @@ test('only the primary Living World control reads each displayed passage, with r
     ['master',3,'s3-ear',cur.term,1],['master',3,'voice',cur.wordSpec.coldPassage,1]
   ]){
     const said=[],noted=[];let handler;
-    runInNewContext(listen,{view,step,cur,s3Solved:false,dialog:{addEventListener:(k,h)=>handler=h},
-      speakWithNotice:text=>said.push(text),noteReadingHelp:h=>noted.push(h)});
+    const notice=area(modal,'function clearVoiceStatus()', 'let cur = entry');
+    runInNewContext(notice+'\n'+listen,{view,step,cur,s3Solved:false,dialog:{addEventListener:(k,h)=>handler=h},
+      alive:true,lessonVisit:1,voiceStatusReq:0,voiceStatusTimer:0,voiceStatus:{},s3Help:[],shownCues:new Set(),
+      voiceKey:()=>cur.term,s3Key:()=>cur.term,isJudged:()=>true,s3ChoicesGiven:()=>false,
+      readingPrompt:{text:cur.wordSpec.coldPassage},audio:{paired:true,speak:text=>{said.push(text);return true}},
+      noteReadingHelp:h=>noted.push(h)});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});
     assert.deepEqual(said,[expected],act);assert.deepEqual(noted,help?['audio-reading']:[]);
   }
@@ -378,5 +382,35 @@ test('Speak explicit Listen and the tutor turn both retain all sentences',async(
     const buttons=marker(node,id);assert.equal(buttons.length,1);buttons[0].click();
     assert.equal(s.reads.length,1);assert.equal(joined(s.reads[0]),full);assert.equal(s.reads[0].press,true);
     assert.equal(s.reads[0].prefetch,0);
+  }
+});
+
+test('a reading counts as assistance only when its own audio starts on the active question',async()=>{
+  const notice=area(modal,'function clearVoiceStatus()', 'let cur = entry');
+  for(const mode of ['fail','reject','repeat','unpaired','stored','manual','late','solved','closed','different','cancel']){
+    const cur={term:'森',reading:'もり'}, shownCues=new Set(), s3Help=[], voiceStatus={textContent:''};
+    let release, called=0;
+    const pending=new Promise(resolve=>{release=resolve});
+    const world={view:'master',step:3,cur,alive:true,lessonVisit:1,voiceStatusReq:0,voiceStatusTimer:0,voiceStatus,
+      s3Solved:false,shownCues,s3Help,voiceKey:()=>cur.term,s3Key:()=>cur.term,isJudged:()=>true,
+      host:{canPlayLivingVoice:(text,key)=>mode==='manual'&&text==='もり'&&key==='森'},
+      noteReadingHelp:what=>s3Help.push({what}),tx:(ja,en)=>en,clearTimeout:()=>{},setTimeout:()=>1,
+      audio:{paired:!['manual','stored','unpaired'].includes(mode),manual:['manual','stored'].includes(mode),
+        speak:async()=>{called++;if(mode==='reject')throw Error('missing');return pending}}};
+    const say=runInNewContext(notice+'\nspeakWithNotice',world);
+    const first=say('もり',{press:true});
+    assert.equal(shownCues.size,0);assert.equal(s3Help.length,0);
+    if(mode==='late')world.lessonVisit++;
+    if(mode==='solved')world.s3Solved=true;
+    if(mode==='closed')world.alive=false;
+    if(mode==='different')world.cur={...cur};
+    if(mode==='cancel')world.voiceStatusReq++;
+    release(mode!=='fail');await first;
+    if(mode==='repeat')await say('もり',{press:true});
+    const heard=mode==='repeat'||mode==='manual';
+    assert.equal(called,mode==='repeat'?2:['stored','unpaired'].includes(mode)?0:1,mode);
+    assert.deepEqual([...shownCues],heard?['森']:[],mode);
+    assert.deepEqual(s3Help.map(h=>h.what),heard?['audio-reading']:[],mode);
+    assert.equal(voiceStatus.textContent,['fail','reject'].includes(mode)?'No recording available.':'',mode);
   }
 });

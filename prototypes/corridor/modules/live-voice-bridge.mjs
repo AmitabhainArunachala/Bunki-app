@@ -70,6 +70,7 @@ export class LiveVoiceBridge {
         import('./nihongo-speech/audio/speech-text.mjs')
       ]);
 
+      if (this.disposed) return false;
       this.createSpeechInput = inputMod.createSpeechInput;
       this.SPEAK_PROFILE = keysMod.SPEAK_PROFILE;
       this.voiceKeyFor = textMod.voiceKeyFor;
@@ -84,6 +85,7 @@ export class LiveVoiceBridge {
         this.manualStudy = manualStudyAdapter(manual.study, manual.client);
       } else if (typeof voiceMod.openBunkiStudyVoice === 'function') {
         const opened = await voiceMod.openBunkiStudyVoice();
+        if (this.disposed) return false;
         if (opened) {
           this.voice = opened;
           this.paired = true;
@@ -285,36 +287,37 @@ export class LiveVoiceBridge {
     if (!req) return false;
 
     this.stop();
+    const token = this.epoch;
     this.speaking = true;
     this._emit();
 
     try {
       const reply = await this.voice.speak(req.target, req.speechInput);
+      if (!this._current(token)) return false;
       if (!reply || reply.ok !== true) {
-        this.speaking = false;
-        this._emit();
+        this._settle(token);
         return false;
       }
 
       const bytes = this._replyBytes(reply);
 
       if (!bytes) {
-        this.speaking = false;
-        this._emit();
+        this._settle(token);
         return false;
       }
 
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) {
-        this.speaking = false;
-        this._emit();
+        this._settle(token);
         return false;
       }
       if (!this.audioCtx) this.audioCtx = new Ctx();
       if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
+      if (!this._current(token)) return false;
 
       const copyBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       const audioBuffer = await this.audioCtx.decodeAudioData(copyBuf);
+      if (!this._current(token)) return false;
       const source = this.audioCtx.createBufferSource();
       source.buffer = audioBuffer;
       source.connect(this.audioCtx.destination);
@@ -329,8 +332,7 @@ export class LiveVoiceBridge {
       source.start(0);
       return true;
     } catch {
-      this.speaking = false;
-      this._emit();
+      this._settle(token);
       return false;
     }
   }

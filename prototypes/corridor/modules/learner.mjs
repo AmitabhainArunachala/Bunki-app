@@ -948,6 +948,7 @@ function renderWritingChoice() {
     line.append(text, choices);
     return line;
   };
+  const voiceServer = voiceSettingsBlock();
   body.append(
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
@@ -955,16 +956,15 @@ function renderWritingChoice() {
     // off unless he turns it on (a fresh device is silent): an answer shown and an opened word play once by themselves
     // only from a recording already available, and automatic reveal makes no new synthesis (corridor.js, WORD_VOICE);
     // the row is named in the one vocabulary's words for Bunki, where it covers both
-    row('settings-voice', ...VOICE_WORDS.speakOnReveal, '録音があるときだけ、自動で読みます', 'Only when a recording is available',
+    ...(voiceServer?.dataset?.voiceMode === 'manual' ? [] : [row('settings-voice', ...VOICE_WORDS.speakOnReveal, '録音があるときだけ、自動で読みます', 'Only when a recording is available',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
-      wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value)),
+      wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value))]),
     // on unless he turns it off (John, 2026-11-11: "the option to have no highlighting at all"): nothing is drawn over a
     // sentence being read, anywhere; the reading goes on as it was and the page still follows it
     row('settings-highlight', '読んでいる文をハイライト', 'Highlight what is being read', '読み上げ中の文に印をつける', 'Mark the sentence as it is read aloud',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordHighlight(), (value) => setReadHighlight(value)));
   // Voice: one row, connected or not; the pairing form (Connect) or the status and budget (Details) stand behind it
-  const voiceServer = voiceSettingsBlock();
   if (voiceServer) body.append(voiceServer);
   return section;
 }

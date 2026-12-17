@@ -38,12 +38,25 @@ const dict={
   学校:{r:'がっこう',m:['school']},沸騰:{r:'ふっとう',m:['boiling']},
   開く:{r:'ひらく',m:['to open'],alt:'拓く'}
 };
-const source = readFileSync(new URL('../../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
-const actualHost = source.match(/^function livingWorldHost\(\) \{[^]*?^}/m)?.[0];
-assert.ok(actualHost);
+import { corridorDeclarations } from '../../tools/corridor-declarations.mjs';
+import { kanjiExampleWord } from '../../prototypes/corridor/modules/kanji-example-words.mjs';
+const actualHost = [
+  corridorDeclarations('corridor.js',['livingWorldHost','beginnerWords','livingWordFor','practiceExampleRows']),
+  corridorDeclarations('modules/library.mjs',['kanjiPartsDeep']),
+  'livingWorldHost()',
+].join('\n');
+function inventoryHost(D,ja=false){
+  // These inventory fixtures carry a numbered index, not the position of a part in its stroke data.
+  const api=vm.runInNewContext(actualHost, {
+    D,tx:(jp,en)=>ja?jp:en,kanjiExampleWord,
+    mainParts:c=>D.kanji[c]?.parts || [], radicalInKanji:()=>null,
+  });
+  // Keep all the index-only checks. No positional hints are supplied to the resolver.
+  delete api.describePart;
+  return api;
+}
 function make(ja=false){
-  const D={kanji,radInfo,dict,words:{},kanjiWords:{文:['作文']},strokes:{}};
-  return vm.runInNewContext(actualHost+'\n livingWorldHost()', {D,tx:(jp,en)=>ja?jp:en});
+  return inventoryHost({kanji,radInfo,dict,words:{},kanjiWords:{文:['作文']},strokes:{}},ja);
 }
 const host=make(),read=c=>resolveLivingEntry(c,host);
 const siblings=(c,form=radInfo[kanji[c].rad]?.c)=>Array.from(host.findRadicalSiblings(form,c,4),x=>x.char);
@@ -133,9 +146,7 @@ describe('Whole word and labels',()=>{
 it('checks the full installed ordinary inventory and rejects all cross-index neighbours', () => {
   const read = name => JSON.parse(readFileSync(new URL('../../prototypes/corridor/data/share_alike/' + name + '.json', import.meta.url)));
   const data = read('kanji').kanji, radicals = read('radicals214');
-  const h = vm.runInNewContext(actualHost + '\n livingWorldHost()', {
-    D: { kanji: data, radInfo: radicals }, tx: (_, en) => en,
-  });
+  const h = inventoryHost({kanji:data,radInfo:radicals});
   const checked = new Set();
   let edges = 0;
   for (const [ch, rec] of Object.entries(data)) {
@@ -158,7 +169,16 @@ it('checks the full installed ordinary inventory and rejects all cross-index nei
 });
 
 it('a similar written form becomes a counterexample only if its index differs', () => {
-  const exercise = indexComparison(read('文'),host);
+  // Compare these exact dictionary classifications without treating a visible 文
+  // in 対 or 済 as a wrong answer to the separate shape question.
+  const exercise = indexComparison(read('文'),{...host,findIndexContrasts:()=>['対','済']});
+  const filtered = indexComparison(read('文'),host);
+  assert.ok(filtered);
+  assert.equal(filtered.answer,'斑');
+  for(const option of filtered.choices) if (option.char!==filtered.answer) {
+    assert.ok(!kanji[option.char].parts.includes('文'));
+    assert.notEqual(option.number,kanji.文.rad);
+  }
   assert.equal(exercise.answer,'斑');
   assert.deepEqual(exercise.choices.map(x=>x.char).sort(), ['斑','対','済'].sort());
   assert.equal(exercise.choices.find(x=>x.char==='対').radical,'寸');
@@ -173,7 +193,7 @@ it('a similar written form becomes a counterexample only if its index differs', 
 it('the actual index gives exactly one defensible choice across distant families', () => {
   const read = name => JSON.parse(readFileSync(new URL('../../prototypes/corridor/data/share_alike/' + name + '.json', import.meta.url)));
   const kanji = read('kanji').kanji, radInfo = read('radicals214');
-  const live = vm.runInNewContext(actualHost + '\n livingWorldHost()', {D:{kanji,radInfo},tx:(_,en)=>en});
+  const live = inventoryHost({kanji,radInfo});
   const sample = [...new Set([...'文院部都服肝門問聞海雨村行橋語力風',...Object.keys(kanji).filter((k,i)=>i%41===3)])];
   const positions = new Set();
   let count=0;

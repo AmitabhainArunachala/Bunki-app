@@ -275,11 +275,21 @@ function threadRest(thread, target = thread.scrollLeft) {
   return Math.max(0, Math.ceil(rests.filter((x) => x >= target - 0.5).sort((a, b) => a - b)[0] ?? furthest ?? target));
 }
 
-function revealMountedScaleCurrent(thread) {
+// One window listener for all visits. It holds no references to replaced sheets.
+// Mobile address bars and keyboards change height without changing the available trail.
+function refitSheetThread() {
+  const thread = document.querySelector('#sheet > .scale-thread[data-thread-width]');
+  if (!thread?.clientWidth || thread.clientWidth === Number(thread.dataset.threadWidth) || thread.matches(':active')) return;
+  revealMountedScaleCurrent(thread, true);
+}
+
+function revealMountedScaleCurrent(thread, refit = false) {
   const parent = thread?.parentElement;
   const current = thread?.querySelector(':scope > [aria-current="step"]');
   const outside = thread?.querySelector(':scope > [data-scale-out]');
   if (!parent || !current || current === outside) return;
+  const track = parent.id === 'sheet' && ['kanji', 'part'].includes(thread.dataset.scale);
+  if (track && !refit) window.addEventListener('resize', refitSheetThread, { passive: true });
   const initialLeft = thread.scrollLeft;
   let cancelled = false;
   const events = ['pointerdown', 'wheel', 'keydown'];
@@ -293,12 +303,21 @@ function revealMountedScaleCurrent(thread) {
     // Hfix-1A · the rail's rests are set whoever moves it next (this reveal, or a finger); a finger's move is judged on
     // the offset before they are set (setting them may re-snap the rail)
     const left0 = thread.scrollLeft;
+    const untouched = !cancelled && thread.isConnected && thread.parentElement === parent &&
+      current.parentElement === thread && current.getAttribute('aria-current') === 'step' &&
+      left0 === initialLeft && !thread.closest('[inert], [hidden], [aria-hidden="true"]');
+    if (refit) {
+      if (!untouched || !thread.clientWidth || thread.matches(':active') || thread.clientWidth === Number(thread.dataset.threadWidth)) return;
+      // Discard the previous width's extra room. The sheet can also have a new CSS gutter.
+      thread.style.paddingInlineEnd = '';
+      delete thread.dataset.threadPad;
+    }
+    if (track) thread.dataset.threadWidth = String(thread.clientWidth);
     if (thread.isConnected) threadRest(thread, thread.scrollLeft);
-    if (cancelled || !thread.isConnected || thread.parentElement !== parent ||
-        current.parentElement !== thread || current.getAttribute('aria-current') !== 'step' ||
-        left0 !== initialLeft || thread.closest('[inert], [hidden], [aria-hidden="true"]') ||
-        (thread.contains(document.activeElement) && document.activeElement !== outside && document.activeElement !== current)) return;
-    const rect = thread.getBoundingClientRect(), bead = current.getBoundingClientRect();
+    const focus = document.activeElement;
+    const other = thread.contains(focus) && focus !== outside && focus !== current;
+    if (!untouched || (other && !refit)) return;
+    const rect = thread.getBoundingClientRect(), bead = (other ? focus : current).getBoundingClientRect();
     if (!rect.width || !rect.height || !bead.width || !bead.height || thread.scrollWidth <= thread.clientWidth) return;
     let left = Math.max(0, rect.left + thread.clientLeft);
     let right = Math.min(document.documentElement.clientWidth, rect.left + thread.clientLeft + thread.clientWidth);
@@ -310,6 +329,12 @@ function revealMountedScaleCurrent(thread) {
       else right = Math.min(right, out.left);
     }
     if (bead.width > right - left) return;
+    // Browsers clamp scrollLeft to the old end as a rail widens. Even a fully visible
+    // current bead can then leave the preceding label halfway under 宙.
+    if (refit) {
+      thread.scrollLeft = threadRest(thread, Math.max(0, thread.scrollLeft + bead.right - right));
+      return;
+    }
     const delta = bead.right > right ? Math.ceil(bead.right - right)
       : bead.left < left ? Math.floor(bead.left - left) : 0;
     // Hfix-1A · the least move that shows the current bead, carried on to the next rest: no bead left half under 宙

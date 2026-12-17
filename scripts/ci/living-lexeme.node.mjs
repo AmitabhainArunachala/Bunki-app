@@ -27,10 +27,14 @@ function fixture(){
   const S = {deepWords:{},taken:[],srs:{}};
   const kept=[];
   const injected = {
-    D,S, recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
+    D,S, radicalInKanji:()=>null,beginnerWords:()=>[],livingWordFor:new Map(), recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
     kataToHira:s=>String(s).replace(/[ァ-ヶ]/gu,c=>String.fromCharCode(c.charCodeAt(0)-96)),
     dictionaryRowBySeq:()=>null, lookup:id=>D.dict[id],
-    el:()=>({classList:{add(){}},dataset:{},append(){}}),
+    el:(tag,cls,text)=>({
+      tag,cls,text,children:[],attributes:{},classList:{add(){}},dataset:{},
+      setAttribute(name,value){this.attributes[name]=value;},
+      append(...children){this.children.push(...children);},
+    }),
     keepWord:async (node,label)=>{kept.push({node,label});return {status:'created'}}
   };
   const api=vm.runInNewContext([hostSource,cueSource,
@@ -57,6 +61,8 @@ describe('Living World via a resolved native word',()=>{
     assert.deepEqual(structuredClone(lw.cardIdentity(lesson)), {kind:'word',id:'空'});
     assert.deepEqual(structuredClone(lw.cardIdentity(lw.resolveLivingEntry('空',f.host))), {kind:'kanji',id:'空'});
     assert.equal(word.seq, '117');
+    assert.equal(button.children[0].attributes['aria-hidden'],'true');
+    assert.equal(button.children[2].text,'Parts and practice');
     assert.doesNotMatch(JSON.stringify(button.dataset), /そら|117|sky/);
     assert.equal(lw.resolveSheetWord('開く',word,f.host), null);
   });

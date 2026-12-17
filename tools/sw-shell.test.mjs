@@ -32,6 +32,7 @@ import {
   CORRIDOR_SOURCE_ONLY_ASSETS,
   corridorAssetFiles,
 } from '../scripts/corridor-assets.mjs';
+import { eagerBootClosure } from '../prototypes/corridor/tools/offline-boot-closure.mjs';
 
 const CORRIDOR = resolve(dirname(fileURLToPath(import.meta.url)), '../prototypes/corridor');
 const SW = readFileSync(resolve(CORRIDOR, 'sw.js'), 'utf8');
@@ -257,6 +258,17 @@ describe('sw.js shell', () => {
         !CORRIDOR_REQUIRED_ROOTS.some((root) => path === root || path.startsWith(`${root}/`)),
     );
     expect(outside).toEqual([]);
+  });
+
+  it('precaches the full static eager boot closure of index.html scripts (cold offline launch)', async () => {
+    const html = readFileSync(resolve(CORRIDOR, 'index.html'), 'utf8');
+    const scriptRoots = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gu)]
+      .map((match) => match[1].replace(/^\.\//u, ''));
+    expect(scriptRoots).toContain('corridor.js');
+    const closure = await eagerBootClosure(CORRIDOR, scriptRoots);
+    const precached = new Set([...shell, ...listPaths(SW, 'BOOT_DATA')]);
+    const missing = closure.filter((path) => !precached.has(path));
+    expect(missing).toEqual([]);
   });
 
   it('precaches the deck player’s host adapter but not the decks’ tokens files (A52)', () => {

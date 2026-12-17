@@ -1,4 +1,4 @@
-/* global console, setTimeout, clearTimeout, queueMicrotask */
+/* global setTimeout, clearTimeout, queueMicrotask */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { URL } from 'node:url';
