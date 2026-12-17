@@ -15,7 +15,13 @@
  *
  * The data is two files, one per licence pool, joined here in memory (joinSkyData); the context (sentences from the
  * app's own reading, articles, grammar) is three, one per pool, joined the same way (joinSkyContext). The sky stands
- * without its context if those files fail; the reason is left in __bunkiSkyApp.context. Reads nothing of the learner's
+ * without its context if those files fail; the reason is left in __bunkiSkyApp.context.
+ *
+ * THE KYOTO STREET (17 Dec 2026) is the first screen for a person: kyoto/kyoto.mjs, built from the Kyoto source by its
+ * build-app.mjs, with the same data files. The star sky is one tap away and back (the switch at the foot), and it comes
+ * up by itself, with nothing said to the learner, whenever the street cannot: no WebGL2, software drawing, a file that
+ * does not arrive, a failure while it starts, a lost context (toStars below; the reason is left in __bunkiSkyApp.kyoto).
+ * Reads nothing of the learner's
  * record and writes nothing; pages open through the app's own door (window.__BUNKI_OPEN_ENTRY). The decision is left
  * in window.__bunkiSkyApp = { state, reason, renderer } (waiting, off, stood-down, loading, mounted, gave-back). */
 
@@ -333,7 +339,7 @@ window.addEventListener('gesturechange', (e) => {
   dive.scale = sc;
 }, { passive: false, capture: true });
 /** the app's own buttons that can stand over the first screen */
-const OVER_SKY = ['#ginga-symbol', '#ginga-search', '#ginga-theme-seal', '#live-depth-switch', '#prototype-open'];
+const OVER_SKY = ['#ginga-symbol', '#ginga-search', '#ginga-theme-seal', '#live-depth-switch', '#prototype-open', '#bunki-sky-switch', '[data-ear-own]'];
 
 /* The ear (modules/ear.mjs, 2026-11-11; ported to the engine's version 3 on 2026-11-12): the sky draws its words on the
  * graphics card, so the ear finds a canvas there and no text. The sky says what stands under a point (host.earWordAt)
@@ -449,6 +455,10 @@ function sentenceAt(sky, x, y) {
 /** What the sky shows under a point of the page (CSS px), as the engine would pick it there: a finger is given the
  * engine's wider reach (14 px; a mouse or a pen 5). A sentence caption under an opened word is the ear's own. */
 function wordAt(sky, x, y, pointer) {
+  if (sky && typeof sky.textAt === 'function') {   // the Kyoto street: its engine says what stands under the point
+    const h = sky.S && sky.S.ready ? sky.textAt(x, y) : null;
+    return h ? { text: h.text, reading: sayable(h.reading), id: `y${h.kind}${h.text}` } : null;
+  }
   const W = sky && sky.W;
   if (!W || !W.ready || !sky.wrap || !sky.S || !sky.S.view) return null;
   const sentence = sentenceAt(sky, x, y);
@@ -502,6 +512,8 @@ let starsUrl = null;
 let kanaUrl = null;
 let wallUrl = null;
 let gaveBack = false;
+/** which first screen stands now: '' before the first, then 'kyoto' or one of the star skies */
+let standing = '';
 
 /* THE OLD SCREEN SLEEPS UNDER THE SKY (27 Nov 2026).
  * The old first screen stays in the page under the sky, and until now it also stayed RUNNING there, unseen: in every frame it wrote a
@@ -598,19 +610,29 @@ function oldGiveBack() {
   if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) show.call(D);
 }
 
-/** Which sky engine to load. The learner's default is the seventh engine (since 27 November 2026): Star Sky 6's own
+/** His choice between the street and the star sky holds for this visit; a fresh opening begins in the street. */
+const VISIT_KEY = 'bunki-live:first-screen';
+const visitChoice = () => { try { return sessionStorage.getItem(VISIT_KEY); } catch { return null; } };
+const keepVisitChoice = (value) => { try { sessionStorage.setItem(VISIT_KEY, value); } catch { /* this page only */ } };
+
+/** Which first screen to load. A person's default is the Kyoto street ('kyoto', since 17 December 2026); the star sky is
+ * one tap away and is what comes up when the street cannot.
+ * The star sky is the seventh engine (since 27 November 2026): Star Sky 6's own
  * renderer and web (star6/sky.js, star6/sky-web.js) and its own stars and masks, with star7/sky-world.js in place
  * of Star Sky 6's world (the families stand at real depths, the hand carries the sky exactly, a kanji brought near
  * is framed and can be entered) and star7/wall.js beside it (the wall of every kanji as a view of its own).
+ * ?skydir=kyoto and ?skydir=star7 ask for one of the two by name.
  * ?skydir=sky-star6|star6 is Star Sky 6 as it was, for comparing; ?skydir=sky|v3 is version 3. A driven browser
  * without ?skydir= keeps version 3, so existing checks meet the screen they were written for. */
 function engineChoice() {
   const asked = (new URLSearchParams(location.search).get('skydir') || '').trim();
+  if (asked === 'kyoto') return 'kyoto';
   if (asked === 'sky' || asked === 'v3') return 'v3';
   if (asked === 'sky-star7' || asked === 'star7') return 'star7';
   if (asked === 'sky-star6' || asked === 'star6') return 'star6';
   if (asked === 'one') return 'one';   /* (28 Nov: the bare core, sky/one, a body beside the others; only ever when asked for by name) */
-  return navigator.webdriver === true ? 'v3' : 'star7';
+  if (navigator.webdriver === true) return 'v3';
+  return visitChoice() === 'stars' ? 'star7' : 'kyoto';
 }
 
 /** Renderers that draw in software: Chromium's SwiftShader, Mesa's llvmpipe, softpipe and lavapipe, Windows' basic
@@ -655,9 +677,11 @@ function giveBack(err) {
   try {
     console.error('SKY gave the first screen back', err);
     document.documentElement.removeAttribute('data-bunki-sky');
+    document.documentElement.removeAttribute('data-bunki-street');
     oldGiveBack();
     if (api && api.destroy) api.destroy();
     if (host) host.remove();
+    if (switchEl) switchEl.remove();
   } catch {
     /* nothing more to undo */
   }
@@ -667,9 +691,7 @@ function giveBack(err) {
   settle('gave-back', reason);
 }
 
-function start() {
-  const layer = document.getElementById('drift-layer');
-  if (gaveBack || !layer || !window.BunkiSky) return;
+function makeHost(layer) {
   if (!host) {
     host = document.createElement('div');
     host.id = 'bunki-sky';
@@ -678,22 +700,53 @@ function start() {
     // the sky keeps its own touches: the old layer underneath never sees them
     for (const type of ['pointerdown', 'pointerup', 'pointermove', 'click', 'dblclick', 'wheel', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'contextmenu'])
       host.addEventListener(type, (e) => e.stopPropagation());
+  }
+  if (!document.getElementById('bunki-sky-style')) {
     const style = document.createElement('style');
+    style.id = 'bunki-sky-style';
     style.textContent =
-      'html[data-bunki-sky="1"] #drift-layer > :not(#bunki-sky):not(#lvl){visibility:hidden!important;pointer-events:none!important}#bunki-sky{position:absolute;inset:0;z-index:5}' +
+      'html[data-bunki-sky="1"] #drift-layer > :not(#bunki-sky):not(#lvl):not(#bunki-sky-switch){visibility:hidden!important;pointer-events:none!important}#bunki-sky{position:absolute;inset:0;z-index:5}' +
       /* The old screen's words stay in the page (they are read as text, see ownWords) but are taken out of layout: its own loop goes on under the sky, writes a style on every
        * word in every frame and, four times a second, measures every word and every one of the learner's own stars. Merely unseen, that made the browser lay the whole page out
        * twice in one frame every 250 ms: 22 ms and 21 ms, a freeze of 50 ms four times a second in a browser that holds a real study record (the browser's own account of its
        * long frames, from John's Chrome on 27 Nov, 18:07 JST: drift-layer.js frame, then sky.js frame or the tab bar's measuring). A test browser has no record and never showed it. */
       'html[data-bunki-sky="1"] #drift-layer > #sky{display:none!important}' +
       /* the learner's level control stays, on top of the new sky; it decides which words are his own */
-      'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}';
+      'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}' +
+      '#bunki-street-still{position:absolute;inset:0;z-index:2;background:#04070f center/auto 100% no-repeat;pointer-events:none;transition:opacity .4s}#bunki-street-still.gone{opacity:0}' +
+      /* the front door's little band of city roofs belongs to the old screen's plain sky; over a real street it is a second city */
+      'html[data-bunki-street="1"] #door-paper .door-city{display:none!important}' +
+      /* the way between the street and the star sky */
+      '#bunki-sky-switch{position:absolute;right:72px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
+      '#bunki-sky-switch b{font:500 20px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif;color:#f0d58d}' +
+      '#bunki-sky-switch:hover{border-color:#f0d58d}#bunki-sky-switch:focus-visible{outline:2px solid #f0d58d;outline-offset:2px}#bunki-sky-switch:disabled{opacity:.5}' +
+      /* on a phone the street's place bar takes the whole foot: the switch stands above it */
+      '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}' +
+      /* up in its sky, and inside a family or a kanji, that bar is gone and the switch stands at the foot */
+      '#bunki-sky:has(.bunki-kyoto-wrap:is([data-tier="sky"],[data-at="family"],[data-at="world"])) ~ #bunki-sky-switch{bottom:calc(var(--nav-clearance,64px) + 8px)}}';
     document.head.appendChild(style);
   }
-  if (api) api.destroy();
   document.documentElement.setAttribute('data-bunki-sky', '1');
+}
+/** Each first screen gets a ground of its own: a star sky draws in a shadow root, and an element that has one shows
+ * nothing else put into it, the street's picture and panels included. */
+function clearHost() {
+  if (host) host.remove();
+  host = null;
+}
+
+function start() {
+  const layer = document.getElementById('drift-layer');
+  const street = standing === 'kyoto';
+  const engine = street ? kyotoEngine : window.BunkiSky;
+  if (gaveBack || !layer || !engine) return;
+  makeHost(layer);
+  if (street) document.documentElement.setAttribute('data-bunki-street', '1');
+  else document.documentElement.removeAttribute('data-bunki-street');
+  if (api) api.destroy();
   lang = langOf();
-  api = window.BunkiSky.mount(host, {
+  api = engine.mount(host, {
+    ...(street ? kyotoOptions() : {}),
     look: lookOf(),
     lang,
     dataUrl,
@@ -703,7 +756,7 @@ function start() {
     contextUrl: contextUrl || undefined,
     front: ownWords(),
     paused: covered,
-    onFail: giveBack,
+    onFail: street ? toStars : giveBack,
     paper,
     /* how much of the bottom of the sky the app's tab bar covers, so nothing of the sky stands under it */
     foot: () => {
@@ -723,7 +776,8 @@ function start() {
         const e = document.querySelector(sel);
         if (!e || !e.getClientRects().length) continue;
         const q = e.getBoundingClientRect();
-        if (q.width > 0 && q.width < 120 && q.bottom > box.top && q.top < box.bottom)
+        // (a wide box is an open search field, not a button; the way to the street is a button with words on it)
+        if (q.width > 0 && q.width < (sel === '#bunki-sky-switch' ? 240 : 120) && q.bottom > box.top && q.top < box.bottom)
           out.push([q.left - box.left, q.top - box.top, q.width, q.height]);
       }
       return out;
@@ -753,7 +807,7 @@ function start() {
   window.__SKY__ = api;
   askEarFirst(api);
   sayGround();
-  if (api && api.ok) settle('mounted');
+  if (api && api.ok && !street) settle('mounted');   // (the street says so itself, once it is drawn: mountStreet)
 }
 
 function watch() {
@@ -781,7 +835,9 @@ function watch() {
     if (api && api.ok && typeof api.setPaused === 'function') api.setPaused(externalPaused);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-poster-open', 'data-lens-open'] });
   new MutationObserver(() => {
-    if (api && langOf() !== lang) start();
+    if (!api || langOf() === lang) return;
+    if (typeof api.setLang === 'function') { lang = langOf(); api.setLang(lang); } else start();
+    drawSwitch();
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
@@ -793,7 +849,13 @@ function sayGround() {
   if (deep) host.style.setProperty('--voice-ground', deep);
 }
 
+const loaded = new Map();
+/** A classic script of one of the skies, run once however often he goes between the street and the star sky. */
 function load(src) {
+  if (!loaded.has(src)) loaded.set(src, loadScript(src).catch((err) => { loaded.delete(src); throw err; }));
+  return loaded.get(src);
+}
+function loadScript(src) {
   return new Promise((done, fail) => {
     const s = document.createElement('script');
     s.src = here(src);
@@ -824,10 +886,197 @@ const CONTEXT = ['share_alike', 'proprietary_safe', 'original'].map(
 async function mountOnce() {
   if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]'))
     return settle('stood-down', 'another sky is mounting');
+  window.__bunkiSkyMount = 'app';
+  const kind = engineChoice();
+  return kind === 'kyoto' ? mountStreet() : mountStars(kind);
+}
+
+/** No wait for a file is without an end: a request that hangs is a failure like any other, and the next screen down comes up. */
+const FILES_WAIT_MS = 12000;
+function inTime(work, what, ms = FILES_WAIT_MS) {
+  let timer = 0;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} took longer than ${ms / 1000} seconds`)), ms); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/** The data both first screens read, fetched and joined once. */
+let joined = null;
+function joinedData() {
+  joined ||= (async () => {
+    const skyFile = json('../data/share_alike/sky.json');
+    const blob = (value) =>
+      URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
+    const context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000).then(
+      ([sky, ...files]) => {
+        const url = blob(joinSkyContext(sky, files));
+        status.context = 'joined';
+        return url;
+      },
+      (err) => {
+        status.context = `left out: ${(err && err.message) || err}`;
+        console.warn('SKY stands without its context', err);
+        return null;
+      },
+    );
+    const [sky, sem, ctx] = await Promise.all([skyFile, json('../data/proprietary_safe/sky-sem.json'), context]);
+    dataUrl = blob(joinSkyData(sky, sem));
+    contextUrl = ctx;
+  })().catch((err) => { joined = null; throw err; });
+  return joined;
+}
+
+/** What the page under the first screen needs once, whichever of the two stands first. */
+let settledIn = false;
+function settleIn() {
+  if (settledIn || gaveBack) return;
+  settledIn = true;
+  watch();
+  oldRest();
+}
+
+/* ---- the Kyoto street ---- */
+let kyotoEngine = null;
+let streetRun = 0;
+const STREET_WAIT_MS = 15000;   // from its files to its first drawn view
+const kyotoOptions = () => ({
+  assetsBaseUrl: here('kyoto/assets/'),
+  radmaskUrl: here('star6/sky-radmask.json'),
+  nearUrl: here('../data/share_alike/near.json'),
+  ijiDokunUrl: here('../data/gov_cc_by/iji-dokun/in-the-sky.json'),
+  strokesUrl: here('../data/share_alike/strokes.json'),
+});
+function styleSheet(path) {
+  const href = here(path);
+  const there = document.querySelector(`link[rel="stylesheet"][href="${href}"]`);
+  if (there) return there.sheet ? Promise.resolve() : new Promise((done) => there.addEventListener('load', done, { once: true }));
+  return new Promise((done, fail) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = done;
+    link.onerror = () => { link.remove(); fail(new Error(`kyoto: ${path} did not load`)); };
+    document.head.appendChild(link);
+  });
+}
+/** While the street's files arrive its own picture stands there (street-still.webp: the same eye, the same lens), so the
+ * first thing he sees is the street. Until that picture is here, and if it never is, the old first screen stays in sight. */
+let still = null;
+function showStill(run) {
+  const picture = new Image();
+  picture.onload = () => {
+    const layer = document.getElementById('drift-layer');
+    if (run !== streetRun || gaveBack || !layer || (api && api.S && api.S.ready)) return;
+    makeHost(layer);
+    dropStill();
+    still = document.createElement('div');
+    still.id = 'bunki-street-still';
+    still.setAttribute('aria-hidden', 'true');
+    still.style.backgroundImage = `url("${picture.src}")`;
+    host.appendChild(still);
+  };
+  picture.src = here('street-still.webp');
+}
+function dropStill(gently = false) {
+  const old = still;
+  still = null;
+  if (!old) return;
+  if (!gently) { old.remove(); return; }
+  old.classList.add('gone');
+  setTimeout(() => old.remove(), 420);
+}
+/** Between two first screens the ground is never left empty: if the next one is not up shortly, the old words show. */
+function neverEmpty() {
+  setTimeout(() => { if (!api && !still) document.documentElement.removeAttribute('data-bunki-sky'); }, 700);
+}
+
+async function mountStreet() {
+  const run = ++streetRun;
+  const refused = drawingRefused();
+  if (refused) return toStars(new Error(refused));
+  standing = 'kyoto';
+  status.engine = 'kyoto';
+  settle('loading');
+  try {
+    showStill(run);
+    const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]), 'the street’s files');
+    if (run !== streetRun || gaveBack) return undefined;
+    kyotoEngine = { mount: module.mountKyoto };
+    starsUrl = here('star6/sky-stars.json');
+    kanaUrl = here('star6/sky-kana.json');
+    wallUrl = null;
+    start();
+    const mine = api;
+    const up = await Promise.race([mine.ready, new Promise((done) => setTimeout(() => done('late'), STREET_WAIT_MS))]);
+    if (run !== streetRun || api !== mine) return undefined;   // (another first screen has taken its place meanwhile)
+    if (up !== true) throw new Error(up === 'late' ? 'the street took too long to come up' : 'the street did not come up');
+    settle('mounted');
+    requestAnimationFrame(() => requestAnimationFrame(() => dropStill(true)));
+    drawSwitch();
+    settleIn();
+  } catch (err) {
+    if (run === streetRun) return toStars(err);
+  }
+  return undefined;
+}
+/** The street cannot stand: the star sky comes up in its place. The learner is told nothing; the reason is kept. */
+function toStars(err) {
+  if (standing !== 'kyoto' && standing !== '') return undefined;
+  streetRun += 1;
+  if (!dataUrl) joined = null;   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
+  status.kyoto = String((err && err.message) || err);
+  console.warn(`The Kyoto street stood down: ${status.kyoto}`);
+  leaveStanding();
+  return mountStars('star7');
+}
+function leaveStanding() {
+  try { if (api && api.destroy) api.destroy(); } catch { /* it was already down */ }
+  api = null;
+  window.__SKY__ = null;
+  document.documentElement.removeAttribute('data-bunki-street');
+  dropStill();
+  clearHost();
+  neverEmpty();
+}
+
+/* ---- the way between the two: one small control, at the same place on both ---- */
+let switchEl = null;
+function drawSwitch() {
+  if (!host || gaveBack || (standing !== 'kyoto' && standing !== 'star7') || navigator.webdriver === true && engineChoice() === 'v3') return;
+  if (!switchEl) {
+    switchEl = document.createElement('button');
+    switchEl.type = 'button';
+    switchEl.id = 'bunki-sky-switch';
+    // (the old screen underneath hears the layer's touches: none of this button's reach it)
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) switchEl.addEventListener(type, (e) => e.stopPropagation());
+    switchEl.addEventListener('click', () => switchTo(standing === 'kyoto' ? 'star7' : 'kyoto'));
+  }
+  if (switchEl.parentNode !== host.parentNode) host.parentNode.appendChild(switchEl);   // (beside the ground, not in it: see clearHost)
+  const en = langOf() === 'en', street = standing === 'kyoto';
+  switchEl.innerHTML = street
+    ? `<b aria-hidden="true">星</b><span>${en ? 'Star sky' : '星の空へ'}</span>`
+    : `<b aria-hidden="true">京</b><span>${en ? 'Kyoto street' : '京都の通りへ'}</span>`;
+  switchEl.setAttribute('aria-label', street ? (en ? 'Go to the star sky' : '星の空へ') : (en ? 'Go to the Kyoto street' : '京都の通りへ'));
+}
+let switching = false;
+async function switchTo(kind) {
+  if (switching || gaveBack || kind === standing) return;
+  switching = true;
+  switchEl.disabled = true;
+  try {
+    keepVisitChoice(kind === 'kyoto' ? 'kyoto' : 'stars');
+    streetRun += 1;
+    leaveStanding();
+    if (kind === 'kyoto') await mountStreet(); else await mountStars('star7');
+  } finally {
+    switching = false;
+    switchEl.disabled = false;
+  }
+}
+
+async function mountStars(engineKind) {
   const refused = drawingRefused();
   if (refused) return giveBack(new Error(refused));
-  window.__bunkiSkyMount = 'app';
-  const engineKind = engineChoice();
+  standing = engineKind;
   const enginePrefix = engineKind === 'star6' ? 'star6/' : engineKind === 'star7' ? 'star7/' : '';
   status.engine = engineKind;
   settle('loading');
@@ -842,38 +1091,17 @@ async function mountOnce() {
       : load(`${enginePrefix}sky.js`)
         .then(() => load(`${enginePrefix}sky-world.js`))
         .then(() => load(`${enginePrefix}sky-web.js`));
-    const skyFile = json('../data/share_alike/sky.json');
-    const blob = (value) =>
-      URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
-    const context = Promise.all([skyFile, ...CONTEXT.map(json)]).then(
-      ([sky, ...files]) => {
-        const url = blob(joinSkyContext(sky, files));
-        status.context = 'joined';
-        return url;
-      },
-      (err) => {
-        status.context = `left out: ${(err && err.message) || err}`;
-        console.warn('SKY stands without its context', err);
-        return null;
-      },
-    );
-    const [sky, sem, , ctx] = await Promise.all([
-      skyFile,
-      json('../data/proprietary_safe/sky-sem.json'),
-      engine,
-      context,
-    ]);
-    dataUrl = blob(joinSkyData(sky, sem));
+    await inTime(Promise.all([joinedData(), engine]), 'the star sky’s files');
     starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
     kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
     wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
-    contextUrl = ctx;
     start();
-    if (!gaveBack) watch();
-    if (!gaveBack) oldRest();
+    drawSwitch();
+    settleIn();
   } catch (err) {
     giveBack(err);
   }
+  return undefined;
 }
 
 const off = offReason();
@@ -883,7 +1111,8 @@ else {
   const wait = setInterval(() => {
     tries += 1;
     const ready = document.body.dataset.ready === '1' && document.getElementById('drift-layer');
-    if (ready && (ownWords().length > 8 || tries > 24)) {
+    // (the street does not wait for the learner's own words: they are handed to it when they come, see watch)
+    if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto')) {
       clearInterval(wait);
       mountOnce();
     } else if (tries > 120) {
