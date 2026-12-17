@@ -14,21 +14,19 @@ const pickPair = (value, english) =>
   Array.isArray(value) && isText(value[0]) && isText(value[1]) ? value[english ? 1 : 0] : null;
 const COPY = {
   en: {
-    title: 'Hold to the light', back: '← Back', invite: 'Read it first. Then hold it to the light.',
-    show: 'Hold to the light', next: 'Next page', unavailable: 'This reading is not available just now.',
+    title: 'Page light', first: 'Read this line', back: 'Close',
+    show: 'Compare lines', next: 'Next page', unavailable: 'This reading is not available just now.',
     align: 'Context position: before, the word, after', group: 'Choose where to look',
-    stations: ['Before', 'The word', 'After'], zones: ['before the word', 'the word itself', 'after the word'],
-    readOrigin: 'Open the first passage', readTarget: 'Open the second passage',
-    listenOrigin: 'Hear the first passage', listenTarget: 'Hear the second passage',
-    relation: { contrast: 'contrast', repeat: 'same form', inflection: 'a different shape' },
+    stations: ['Before', 'Word', 'After'], zones: ['before the word', 'the word itself', 'after the word'],
+    open: 'Open passage', hear: 'Hear line', origin: 'First passage', target: 'Second passage',
+    relation: { contrast: 'Contrast', repeat: 'The same form', inflection: 'A different shape' },
   },
   ja: {
-    title: '透かし読み', back: '← 戻る', invite: 'まず読んで、それから光にかざしてみて。',
-    show: '透かしてみる', next: '次のページ', unavailable: 'いまは開けません。',
+    title: '透かし読み', first: 'まずは一文', back: '閉じる',
+    show: '読み比べる', next: '次のページ', unavailable: 'いまは開けません。',
     align: '文脈の位置：前・語・後ろ', group: '見る位置を選ぶ',
     stations: ['前', '語', '後ろ'], zones: ['前のことば', '語そのもの', '後のことば'],
-    readOrigin: '最初の本文を開く', readTarget: '次の本文を開く',
-    listenOrigin: '最初を聞く', listenTarget: '次を聞く',
+    open: '本文を開く', hear: '一文を聞く', origin: '最初の本文', target: '次の本文',
     relation: { contrast: '対比', repeat: '同じ形', inflection: '形が変わる' },
   },
 };
@@ -77,7 +75,7 @@ export function mountPageLight(host, options = {}) {
   let revealed = intent !== 'fresh' || !!restored?.revealed;
   let alive = true, generation = 0, unbinders = [], root = null, range = null;
   let notice = null, stations = [], focused = false, focusables = new Map();
-  let pointerId = null, activeField = null;
+  let pointerId = null, activeField = null, announced = null;
   const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
   const emit = () => {
     if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, identity: identityOf(intent, leaves[index]) });
@@ -105,11 +103,15 @@ export function mountPageLight(host, options = {}) {
     const zone = align < 34 ? 0 : align < 67 ? 1 : 2;
     if (root) {
       root.style.setProperty('--pl-light', `${align}%`);
+      root.style.setProperty('--pl-shift', String((50 - align) / 50));
       root.setAttribute('data-light-region', REGIONS[zone]);
     }
     if (range) {
-      range.value = String(align); range.setAttribute('value', String(align)); range.setAttribute('aria-valuetext', text.zones[zone]);
+      range.value = String(align); range.setAttribute('value', String(align));
     }
+    if (announced === zone) return;
+    announced = zone;
+    range?.setAttribute('aria-valuetext', text.zones[zone]);
     if (notice) notice.textContent = text.zones[zone];
     for (const station of stations) station.button.setAttribute('aria-pressed', String(station.zone === zone));
   };
@@ -122,18 +124,68 @@ export function mountPageLight(host, options = {}) {
     return node;
   };
   const sentence = (anchor) => {
-    const line = make('p', 'pl-sentence'); line.setAttribute('lang', 'ja');
-    line.append(doc.createTextNode(anchor.quote.slice(0, anchor.offset)), make('mark', 'pl-mark', anchor.surface), doc.createTextNode(anchor.quote.slice(anchor.offset + anchor.surface.length)));
+    const line = make('p', 'pl-sentence');
+    line.setAttribute('lang', 'ja');
+    line.append(
+      make('span', 'pl-before', anchor.quote.slice(0, anchor.offset)),
+      make('mark', 'pl-mark', anchor.surface),
+      make('span', 'pl-after', anchor.quote.slice(anchor.offset + anchor.surface.length)),
+    );
     return line;
   };
-  const leafBlock = (anchor, title) => {
+  const leafBlock = (anchor, title, side) => {
     const block = make('section', 'pl-leaf');
-    block.appendChild(make('p', 'pl-cite', title));
-    block.appendChild(sentence(anchor));
-    const gloss = make('p', 'pl-gloss'); gloss.setAttribute('lang', 'ja');
-    gloss.append(make('span', 'pl-word', anchor.surface), make('span', 'pl-reading', `（${anchor.reading}）`));
-    block.appendChild(gloss);
+    const cite = make('p', 'pl-cite', title);
+    cite.setAttribute('id', 'page-light-cite-' + side);
+    cite.setAttribute('lang', 'ja');
+    const order = make('span', 'pl-visually-hidden', text[side]);
+    order.setAttribute('id', 'page-light-order-' + side);
+    const description = 'page-light-order-' + side + ' page-light-cite-' + side;
+    block.setAttribute('aria-labelledby', description);
+    const gloss = make('p', 'pl-gloss');
+    gloss.setAttribute('lang', 'ja');
+    gloss.append(make('span', 'pl-word', anchor.surface), make('span', 'pl-reading', '（' + anchor.reading + '）'));
+    const source = make('div', 'pl-source');
+    source.append(order, cite, gloss);
+    block.append(source, sentence(anchor));
+    // Keep the live playback button itself. The host can change its label or add a message beside it.
+    const row = make('div', 'pl-actions');
+    const add = node => {
+      node.setAttribute('aria-describedby', description);
+      row.appendChild(node);
+    };
+    if (typeof openOccurrence === 'function') {
+      const id = 'page-light-read-' + side;
+      add(button(id, text.open, () => {
+        safe(stop); if (alive) safe(openOccurrence, anchor, id);
+      }));
+    }
+    if (typeof listen === 'function') {
+      const node = button('page-light-listen-' + side, text.hear, () => safe(listen, anchor, node));
+      add(node);
+    }
+    if (typeof openOccurrence === 'function' || typeof listen === 'function') block.appendChild(row);
     return block;
+  };
+  // Only the decorative extract is shortened. Grow a single flex line outwards from the
+  // verified offset. Each grapheme fits wholly or wraps onto the next, non-painted line.
+  const context = (value, before, segmenter) => {
+    const box = make('span', before ? 'pl-wing pl-left' : 'pl-wing pl-right');
+    const run = make('span', before ? 'pl-pre' : 'pl-post');
+    const plain = /^[\u3000-\u3098\u309b-\u30ff\u3400-\u9fff\u0020-\u007e]*$/u;
+    const pieces = segmenter
+      ? Array.from(segmenter.segment(value), part => part.segment)
+      : (plain.test(value) ? [...value] : []);
+    // Enough for the widest page. Never reverse the source text, even on the left.
+    const near = before ? pieces.slice(-32) : pieces.slice(0, 32);
+    near.forEach((piece, i) => {
+      const unit = make('span', 'pl-unit', piece);
+      if (before) unit.style.setProperty('--pl-order', String(-i));
+      run.appendChild(unit);
+    });
+    if (value === '') box.setAttribute('data-edge', '');
+    box.appendChild(run);
+    return box;
   };
   // Decorative only: the real sentences above stay whole and selectable.
   const alignAt = (event, field) => {
@@ -148,12 +200,16 @@ export function mountPageLight(host, options = {}) {
     wrap.setAttribute('aria-hidden', 'true');
     const field = make('div', 'pl-field');
     field.setAttribute('lang', 'ja');
+    let segmenter;
+    try { segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' }); }
+    catch { /* Older readers still get plain Japanese and both complete sentences. */ }
     for (const [anchor, side] of [[leaf.origin, 'origin'], [leaf.target, 'target']]) {
       const strip = make('div', `pl-strip pl-strip-${side}`);
       strip.append(
-        make('span', 'pl-pre', anchor.quote.slice(0, anchor.offset)),
+        context(anchor.quote.slice(0, anchor.offset), true, segmenter),
         make('span', 'pl-glyph', anchor.surface),
-        make('span', 'pl-post', anchor.quote.slice(anchor.offset + anchor.surface.length)),
+        context(anchor.quote.slice(anchor.offset + anchor.surface.length), false, segmenter),
+        make('span', 'pl-kana', anchor.reading),
       );
       field.appendChild(strip);
     }
@@ -220,30 +276,16 @@ export function mountPageLight(host, options = {}) {
     box.append(label, range, notice, group);
     return box;
   };
-  const actions = (leaf) => {
-    const row = make('div', 'pl-actions');
-    if (typeof openOccurrence === 'function') {
-      row.appendChild(button('page-light-read-origin', text.readOrigin, () => {
-        safe(stop); if (alive) safe(openOccurrence, leaf.origin, 'page-light-read-origin');
-      }));
-      row.appendChild(button('page-light-read-target', text.readTarget, () => {
-        safe(stop); if (alive) safe(openOccurrence, leaf.target, 'page-light-read-target');
-      }));
-    }
-    if (typeof listen === 'function') {
-      for (const [anchor, id, label] of [
-        [leaf.origin, 'page-light-listen-origin', text.listenOrigin],
-        [leaf.target, 'page-light-listen-target', text.listenTarget],
-      ]) {
-        const node = button(id, label, () => safe(listen, anchor, node));
-        row.appendChild(node);
-      }
-    }
-    if (intent === 'fresh' ? index + 1 < leaves.length : leaves.length > 1) {
+  const turn = (close, front) => {
+    const row = make('div', 'pl-turn');
+    row.appendChild(close);
+    if (front) {
+      row.appendChild(button('page-light-show', text.show, () => present(index, true, false), 'pl-show'));
+    } else if (intent === 'fresh' ? index + 1 < leaves.length : leaves.length > 1) {
       row.appendChild(button('page-light-next', text.next, () => {
         safe(stop); if (!alive) return;
         present((index + 1) % leaves.length, intent !== 'fresh', true);
-      }));
+      }, 'pl-show'));
     }
     return row;
   };
@@ -268,66 +310,68 @@ export function mountPageLight(host, options = {}) {
     endPointer();
     for (const unbind of unbinders) unbind();
     unbinders = []; focusables = new Map(); range = null; notice = null; stations = [];
-    activeField = null;
+    activeField = null; announced = null;
     const section = make('section', 'page-light');
     root = section;
     section.setAttribute('lang', english ? 'en' : 'ja');
     section.setAttribute('aria-labelledby', 'page-light-title');
     section.style.setProperty('--pl-light', `${align}%`);
-    const heading = make('h1', 'pl-title', text.title);
+    const leaf = leaves[index];
+    const open = !!leaf && revealed;
+    section.setAttribute('data-page', !leaf ? 'empty' : open ? 'pair' : 'plain');
+    if (open && (moved || (!state && !focusId))) section.setAttribute('data-light-entry', '');
+    const pairTitle = open ? pickPair(leaf.title, english) : null;
+    const relation = open && typeof text.relation[leaf.relation] === 'string' ? text.relation[leaf.relation] : null;
+    const title = leaf && !open ? text.first : pairTitle || relation || text.title;
+    const heading = make('h1', pairTitle ? 'pl-title pl-pair-title' : relation ? 'pl-title pl-relation' : 'pl-title', title);
     heading.setAttribute('id', 'page-light-title');
     heading.setAttribute('tabindex', '-1');
     const head = make('div', 'pl-head');
     head.appendChild(heading);
-    head.appendChild(button('page-light-back', text.back, () => {
+    if (pairTitle && relation) head.appendChild(make('p', 'pl-relation', relation));
+    const close = button('page-light-back', text.back, () => {
       safe(stop); if (alive) safe(onClose);
-    }, 'pl-back'));
+    }, 'pl-back');
     section.appendChild(head);
-    if (leaves.length === 0) {
-      section.appendChild(make('p', 'pl-unavailable', text.unavailable));
+    if (!leaf) {
+      section.append(make('p', 'pl-unavailable', text.unavailable), close);
+    } else if (!revealed) {
+      const first = make('p', 'pl-first');
+      first.setAttribute('lang', 'ja');
+      first.setAttribute('tabindex', '-1');
+      first.textContent = leaf.target.quote;
+      section.append(first, turn(close, true));
     } else {
-      const leaf = leaves[index];
-      if (!revealed) {
-        const first = make('p', 'pl-first');
-        first.setAttribute('lang', 'ja');
-        first.setAttribute('tabindex', '-1');
-        first.textContent = leaf.target.quote;
-        section.append(
-          first,
-          make('p', 'pl-invite', text.invite),
-          button('page-light-show', text.show, () => present(index, true, false), 'pl-show'),
-        );
-      } else {
-        const pairTitle = pickPair(leaf.title, english);
-        if (pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
-        const relation = text.relation[leaf.relation];
-        if (typeof relation === 'string') section.appendChild(make('p', 'pl-relation', relation));
-        section.appendChild(device(leaf));
-        section.appendChild(tools());
-        const note = pickPair(leaf.note, english);
-        if (note) section.appendChild(make('p', 'pl-note', note));
-        if (intent === 'fresh' && options.personalized === true) {
-          const origin = leaf.evidence?.origin;
-          const reason = origin === 'confused'
-            ? (english ? 'You marked this word as unfamiliar or uncertain in the first text.' : '最初の文で「知らない」か「あやふや」を選んだことばです。')
-            : origin === 'kept'
-              ? (english ? 'You kept this word from the first passage.' : '最初の文からこのことばを保存しました。')
-              : origin === 'seen'
-                ? (english ? 'The first sentence is in your reading record.' : '最初の文は読書の記録に残っています。')
-                : '';
-          if (reason) section.appendChild(make('p', 'pl-invite pl-reason', reason));
-        }
-        section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
-        section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
-        section.appendChild(actions(leaf));
-        paint();
+      section.append(device(leaf), tools());
+      const note = pickPair(leaf.note, english);
+      if (note) section.appendChild(make('p', 'pl-note', note));
+      if (intent === 'fresh' && options.personalized === true) {
+        const origin = leaf.evidence?.origin;
+        const reason = origin === 'confused'
+          ? (english ? 'You marked this word as unfamiliar or uncertain in the first text.' : '最初の文で「知らない」か「あやふや」を選んだことばです。')
+          : origin === 'kept'
+            ? (english ? 'You kept this word from the first passage.' : '最初の文からこのことばを保存しました。')
+            : origin === 'seen'
+              ? (english ? 'The first sentence is in your reading record.' : '最初の文は読書の記録に残っています。')
+              : '';
+        if (reason) section.appendChild(make('p', 'pl-invite pl-reason', reason));
       }
+      section.append(
+        leafBlock(leaf.origin, leaf.sourceTitle, 'origin'),
+        leafBlock(leaf.target, leaf.targetTitle, 'target'),
+        turn(close, false),
+      );
+      paint();
     }
     host.replaceChildren(section);
     if (moved) {
       const place = section.querySelector?.(revealed ? '.pl-sentence' : '.pl-first') ?? heading;
       place.setAttribute('tabindex', '-1');
-      place.focus();
+      // A touch reveal opens on the comparison. Keyboard focus also needs its own visible line.
+      // Restored source visits below retain the host's exact scroll and focus handshake.
+      place.focus({ preventScroll: true });
+      section.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+      if (place.matches?.(':focus-visible')) place.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
     } else if (focusId && !focused) {
       focused = true;
       (focusables.get(focusId) ?? heading).focus({ preventScroll: true });
