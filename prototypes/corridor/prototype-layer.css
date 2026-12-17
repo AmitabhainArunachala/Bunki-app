@@ -159,10 +159,10 @@ body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #b
   background: transparent;
   pointer-events: auto;
 }
-/* On the sky the line sits below the seal and below the star chart's own button, which stands 69 to 113 px down. */
+/* On the sky the line sits below the seal, out of the rail's width and inside the free corner. */
 #bunki-prototype-root .pl-rail[data-pl-at='sky'] .pl-intro {
   position: absolute;
-  top: calc(100% + 65px);
+  top: calc(100% + 8px);
   left: 0;
   width: max-content;
   max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px));
