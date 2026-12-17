@@ -85,7 +85,27 @@ export function englishByParagraph(lines, paragraphEnds) {
   });
 }
 
+// A disclosure belongs to one visit and one exact source range. Reader,
+// example lists and individual sentences do not cue one another or a test.
+// Keep nothing in the learner record. Leaving a visit makes its slots collectible.
 const expanded = new WeakMap();
+const ranges = new WeakMap();
+function sentenceSlot(owner, p, example) {
+  if (!owner || typeof owner !== 'object' || !hasEnglishEdition(p) ||
+      example.passage !== p.id || !Number.isInteger(example.start) || !example.tokens?.length) return null;
+  let slots = ranges.get(owner);
+  if (!slots) ranges.set(owner, slots = new Map());
+  const key = JSON.stringify([p.id, example.start, example.tokens.length]);
+  if (!slots.has(key)) slots.set(key, {});
+  return slots.get(key);
+}
+function rememberedEnglish(owner, p) {
+  const old = owner && expanded.get(owner);
+  if (!old) return null;
+  if (old.edition === p && old.tok === p.tokens && old.stamp === signature(p)) return old.data;
+  expanded.delete(owner);
+  return null;
+}
 function parallelText(el, text, extra = '') {
   const para = el('p', ('parallel-english ' + extra).trim(), text);
   para.lang = 'en';
@@ -130,7 +150,7 @@ function englishControl(holder, { p, el, tx, mount, after, reader, remembered, o
       active = mount(data);
       if (!active.length) throw new Error();
       button.setAttribute('aria-pressed', 'true');
-      if (owner) expanded.set(owner, { data, tok, stamp: signature(p) });
+      if (owner) expanded.set(owner, { data, tok, stamp: signature(p), edition: p });
     } catch {
       if (mine !== ticket || !button.isConnected) return;
       if (owner) expanded.delete(owner);
@@ -165,8 +185,7 @@ export function articleEnglish(head, reader, p, { el, tx }) {
   if (!hasEnglishEdition(p)) return;
   const paragraphs = Array.from(reader.querySelectorAll(':scope > [data-reader-prose]'));
   if (!paragraphs.length) return;
-  const old = expanded.get(p);
-  const remembered = old?.tok === p.tokens && old.stamp === signature(p) ? old.data : null;
+  const remembered = rememberedEnglish(p, p);
   const mount = lines => {
     const ends = paragraphs.slice(1).map(q => Number(q.querySelector('.tok[data-index]')?.dataset.index));
     ends.push(p.tokens.length);
@@ -184,7 +203,7 @@ export function articleEnglish(head, reader, p, { el, tx }) {
   return englishControl(head, { p, el, tx, mount, reader, remembered, owner: p });
 }
 
-export function sentenceEnglish(holder, p, example, { el, tx, after, extra = '' }) {
+export function sentenceEnglish(holder, p, example, { el, tx, after, extra = '', owner = null }) {
   const available = typeof example?.en === 'string' && example.en.trim() || '';
   if (!available && (!hasEnglishEdition(p) || example?.passage !== p.id ||
       !Number.isInteger(example.start) || !example.tokens?.length)) return;
@@ -197,5 +216,7 @@ export function sentenceEnglish(holder, p, example, { el, tx, after, extra = '' 
     wrap.append(node);
     return [node];
   };
-  return englishControl(wrap, { p, el, tx, after, mount: place, available });
+  const slot = available ? null : sentenceSlot(owner, p, example);
+  return englishControl(wrap, { p, el, tx, after, mount: place, available,
+    owner: slot, remembered: rememberedEnglish(slot, p) });
 }

@@ -12515,7 +12515,7 @@ function readerSentenceRow(node, index, sourceEnd = index) {
     });
     pane.append(full);
     sentenceEnglish(pane, sentence.p, { passage: sentence.p.id, start: sentence.start,
-      tokens: sentence.p.tokens.slice(sentence.start, sentence.end) }, { el, tx, after() {
+      tokens: sentence.p.tokens.slice(sentence.start, sentence.end) }, { el, tx, owner: node, after() {
         const card = wrap.closest('#mini');
         if (card && !pane.hidden && miniAnchor?.isConnected) placeFloating(card, anchorBox(miniAnchor));
       } });
@@ -25612,7 +25612,7 @@ function wwDetail(model, section) {
       row.append(el('span', 'ww-pass-go', home ? tx('記事のこの行へ戻る', 'Return to this line in the article') : tx('この文をひらく', 'Open this sentence')));
       row.addEventListener('click', () => wwOpenPassage(ex, target, row));
       box.append(row);
-      if (home || ex.en) sentenceEnglish(box, D.passages.find(p => p.id === ex.passage), ex, { el, tx });
+      if (home || ex.en) sentenceEnglish(box, D.passages.find(p => p.id === ex.passage), ex, { el, tx, owner: c });
     }
   }
   const act = el('div', 'ww-actions');
@@ -35650,7 +35650,7 @@ function renderWordNode(sheet, node) {
       text.append(sentenceDoor(ex, node.id));
       line.append(text);
       if (ex.en) line.append(el('p', 'example-en', ex.en));
-      else if (ex.passage) sentenceEnglish(line, D.passages.find(p => p.id === ex.passage), ex, { el, tx, extra: 'example-en' });
+      else if (ex.passage) sentenceEnglish(line, D.passages.find(p => p.id === ex.passage), ex, { el, tx, owner: node, extra: 'example-en' });
       return line;
     };
     for (const ex of leadExamples) sheet.append(exampleLine(ex));

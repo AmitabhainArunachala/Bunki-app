@@ -1666,7 +1666,7 @@ function renderSentenceNode(sheet, node) {
   else if (node.passage) {
     const from = sentenceSource(node.tokens, node.passage, node.start);
     if (from) sentenceEnglish(sheet, D.passages.find(p => p.id === from.passage),
-      { passage: from.passage, start: from.index, tokens: node.tokens }, { el, tx, extra: 'sent-reader-en' });
+      { passage: from.passage, start: from.index, tokens: node.tokens }, { el, tx, owner: node, extra: 'sent-reader-en' });
   }
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
