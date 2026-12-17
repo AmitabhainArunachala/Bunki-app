@@ -287,3 +287,33 @@ test('The parts view, family and quiz use the Finder classification without rewr
   assert.equal(kanji['頼'].rad, 154);
   assert.equal(JSON.stringify(kanji), baseline);
 });
+
+test('Today checks visible shapes against the current dictionary, including the 57 historical disagreements', () => {
+  const kanji = JSON.parse(load('data/share_alike/kanji.json')).kanji;
+  const rows = JSON.parse(load('data/share_alike/reference-extra.json')).kanjiFacts;
+  const index = JSON.parse(load('data/share_alike/kanji-indexes.json')).entries;
+  const radByGlyph = {};
+  for (const row of Object.values(table)) {
+    radByGlyph[row.c] = row;
+    if (row.var) radByGlyph[row.var] = row;
+  }
+  let available = null;
+  const identifies = runInNewContext(fn(source('drift'),'todayIsRadical')+'todayIsRadical', {
+    D:{kanji, radByGlyph, radInfo:table}, PART_WRITTEN:{}, kanjiReferenceRows:()=>available,
+  });
+  assert(!identifies('水','酒'));
+  assert(!identifies('土','地'));
+  available = {classical:new Map(rows.map(([ch,,n])=>[ch,n]))};
+  for (const [ch, rec] of Object.entries(kanji)) {
+    const n = index[ch]?.radicals.classical;
+    if (!n) continue;
+    assert(identifies(table[n].c, ch), ch+table[n].c);
+    if (table[n].var) assert(identifies(table[n].var, ch), ch+table[n].var);
+    if (n !== rec.rad) assert(!identifies(table[rec.rad].c,ch), ch);
+  }
+  assert(identifies('氵','海'));
+  assert(!identifies('氵','酒'));
+  assert(identifies('酉','酒'));
+  assert(identifies('阝','院'));
+  assert(identifies('阝','部'));
+});

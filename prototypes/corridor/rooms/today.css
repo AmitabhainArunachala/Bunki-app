@@ -206,19 +206,35 @@ html:is([data-room='tray'], [data-room='search']) .dw-k:nth-child(n + 4) { anima
 @keyframes today-ink { from { opacity: 0.01; transform: scale(1.04); } 60% { opacity: 0.9; } to { opacity: 1; transform: none; } }
 html:is([data-room='tray'], [data-room='search']) .dw-r {
   margin: 4px 0 0;
-  font: 500 var(--type-label)/1 var(--font-ui);
-  letter-spacing: 0.34em;
+  font: 500 max(18px, var(--type-label))/1.15 var(--font-ui);
+  letter-spacing: 0.18em;
   color: var(--color-muted);
 }
 html:is([data-room='tray'], [data-room='search']) .dw-hook {
   margin: 14px 0 0;
   max-width: 300px;
-  font: 400 var(--type-control)/1.5 var(--font-ui);
+  font: 400 max(16px, var(--type-control))/1.65 var(--font-ui);
   color: var(--color-ink-2);
   text-wrap: balance;
 }
+html:is([data-room='tray'], [data-room='search']) .dw-hook :is(.dw-kref, .dw-rn) { font-size: 18px; white-space: nowrap; }
 /* the words naming the radical and the radical stay on one line (owed repair 4) */
 html:is([data-room='tray'], [data-room='search']) .dw-keep { white-space: nowrap; }
+html:is([data-room='tray'], [data-room='search']) button.dw-keep {
+  vertical-align: baseline;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+html:is([data-room='tray'], [data-room='search']) button.dw-keep .dw-pk {
+  text-decoration: underline 2px var(--color-gold, currentColor);
+  text-underline-offset: .22em;
+}
 html:is([data-room='tray'], [data-room='search']) .dw-pk {
   padding: 0 2px;
   font: 800 var(--type-reading)/1 var(--font-headword);

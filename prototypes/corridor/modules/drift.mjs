@@ -1,13 +1,13 @@
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
-import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
+import { kanjiReferenceRows, loadReferenceExtra, declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
 import { meGoal, meLinePart, meReadUnaided, themeId } from './learner.mjs';
-import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
+import { articleReadChars, radicalInKanji, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
-import { GRAMMARS, storyLevel, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
+import { GRAMMARS, kanjiFactsState, storyLevel, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
 
 function dayKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -126,8 +126,9 @@ function todayPartStrokes(part) {
 }
 
 function todayIsRadical(part, c) {
-  const row = D.radByGlyph?.[part] || D.radByGlyph?.[(PART_WRITTEN[part] || [])[0]];
-  return !!row && row.n === D.kanji?.[c]?.rad;
+  // Start with the character: 阝 on the left and the right belongs to two different families.
+  const row = D.radInfo?.[kanjiReferenceRows()?.classical?.get(c)];
+  return !!row && (row.c === part || row.var === part || (!D.radByGlyph?.[part] && PART_WRITTEN[part]?.includes(row.c) === true));
 }
 
 /** A radical's Japanese name from the official table (radicals214 `name`), only for the written form that name belongs
@@ -140,6 +141,8 @@ function todayRadicalName(part) {
 
 function todaySharedPart(ks) {
   if (ks.length < 2) return null;
+  const index = D.radInfo && kanjiReferenceRows()?.classical;
+  if (!index || !ks.every(c => index.get(c) === index.get(ks[0]))) return null;
   const lists = ks.map((c) => D.kanji[c].parts || []);
   const shared = [...new Set(lists[0])]
     .filter((p) => !ks.includes(p) && D.radicals?.[p] && lists.slice(1).every((l) => l.includes(p)) && ks.every((c) => todayIsRadical(p, c)));
@@ -177,7 +180,8 @@ function todayHook(word) {
   const mine = cap.mine;
   // its plain meaning (the written form's own, else its standalone form's: 氵 is water), never the catalogue's words
   const meaning = partMeaning(D.kanji?.[part]?.m) || partMeaning(D.kanji?.[(PART_WRITTEN[part] || [])[0]]?.m);
-  return { part, shared, host: host?.[0] || null, kanji: ks, count: ks.length, family, mine, meaning };
+  const number = kanjiReferenceRows().classical.get(host?.[0] || ks[0]);
+  return { part, shared, number, host: host?.[0] || null, kanji: ks, count: ks.length, family, mine, meaning };
 }
 
 function todaySecondsPerCard() {
@@ -559,57 +563,80 @@ function renderTodayWord(pick) {
   block.append(word);
   block.dayPick = pick;
   const hook = todayHook(pick.word);
-  if (!hook) return block;
-  const pk = () => todayLearning('span', 'dw-pk', hook.part);
-  // John, 2026-11-10: "it doesn't HIDE? it is A RADICAL ... it should be INSTRUCTIVE but accurate". The part is the
-  // classical radical (部首) of every kanji named (todayIsRadical), so the line says that, with the radical's own name
-  //   談 and 話 share the radical 言 (ごんべん, “say”).   「談」と「話」の部首は、どちらも 言（ごんべん）。
-  //   The radical of 海 is 氵 (さんずい, “water”).        「海」の部首は 氵（さんずい）。
-  const names = hook.shared ? hook.kanji : [hook.host];
-  const ref = (c) => todayLearning('span', 'dw-kref', c);
-  const radicalName = todayRadicalName(hook.part);
-  const line = el('p', 'dw-hook');
-  // the words that name the radical and the radical itself are one unbroken run (dw-keep), so the larger glyph never
-  // opens a line alone ("…share the radical / 言 (ごんべん…" at 390 and 1440 px, owed repair 4); the line balances
-  const keep = (...parts) => {
-    const run = el('span', 'dw-keep');
-    run.append(...parts);
-    return run;
-  };
-  if (bi()) {
-    if (hook.shared) {
-      names.forEach((c, i) => line.append(i ? (i === names.length - 1 ? ' and ' : ', ') : '', ref(c)));
-      line.append(' share ', keep('the radical ', pk()));
-    } else line.append('The radical of ', ref(hook.host), ' ', keep('is ', pk()));
-    const gloss = [radicalName && todayLearning('span', 'dw-rn', radicalName), hook.meaning && `“${hook.meaning}”`].filter(Boolean);
-    if (gloss.length) line.append(' (', ...gloss.flatMap((g, i) => (i ? [', ', g] : [g])), ')');
-    line.append('.');
-  } else {
-    names.forEach((c, i) => line.append(i ? (i === names.length - 1 ? 'と' : '、') : '', '「', ref(c), '」'));
-    if (hook.shared) line.append('の部首は、', keep(names.length === 2 ? 'どちらも ' : 'どれも ', pk()));
-    else line.append('の', keep('部首は ', pk()));
-    if (radicalName) line.append('（', todayLearning('span', 'dw-rn', radicalName), '）');
-    line.append('。');
+  if (hook) addHook(hook);
+  else if (kanjiFactsState() === 'pending') {
+    // Keep the word, the sentence and keyboard focus in place when the dictionary arrives late.
+    void loadReferenceExtra().then(loaded => {
+      if (!loaded || !block.isConnected || block.dayPick !== pick) return;
+      const late = todayHook(pick.word);
+      if (late) addHook(late);
+    });
   }
-  block.append(line);
-  // the web's own count (kanji that carry this part), the same number the door below opens on
-  if (hook.family) {
-    block.append(el('p', 'dw-fam', hook.mine
-      ? tx(`この部首を含む漢字 ${hook.family} 字・うち ${hook.mine} 字はあなたの語に`, `${hook.family} kanji contain this radical · ${hook.mine} of them are in your words`)
-      : tx(`この部首を含む漢字 ${hook.family} 字`, `${hook.family} kanji contain this radical`)));
+  function addHook(hook) {
+    // John, 2026-11-10: "it doesn't HIDE? it is A RADICAL ... it should be INSTRUCTIVE but accurate". The part is the
+    // classical radical (部首) of every kanji named (todayIsRadical), so the line says that, with the radical's own name
+    //   談 and 話 share the radical 言 (ごんべん, “speech”).   「談」と「話」の部首は、どちらも 言（ごんべん）。
+    //   The radical of 海 is 氵 (さんずい, “water”).        「海」の部首は 氵（さんずい）。
+    const names = hook.shared ? hook.kanji : [hook.host];
+    const ref = (c) => todayLearning('span', 'dw-kref', c);
+    const roles = hook.number ? names.map(c => radicalInKanji(c)) : [];
+    const first = roles[0];
+    const same = first && roles.every(r => r?.number === hook.number && r.form === first.form && r.name === first.name);
+    const printed = first ? (same ? first.form : first.glyph) : hook.part;
+    const radicalName = first ? (same ? first.name : first.base || first.name) : todayRadicalName(hook.part);
+    const meaning = first?.english || hook.meaning;
+    const pk = () => todayLearning('span', 'dw-pk', printed);
+    const line = el('p', 'dw-hook');
+    // the words that name the radical and the radical itself are one unbroken run (dw-keep), so the larger glyph never
+    // opens a line alone ("…share the radical / 言 (ごんべん…" at 390 and 1440 px, owed repair 4); the line balances
+    const keep = (...parts) => {
+      const run = el(first ? 'button' : 'span', 'dw-keep');
+      if (first) {
+        run.type = 'button';
+        run.dataset.classicalRadical = String(first.number);
+        run.setAttribute('aria-label', tx(`部首「${printed}」${radicalName}の漢字を見る`, `See kanji filed under ${printed} (${radicalName})`));
+        run.addEventListener('click', () => go({
+          t: 'catalog', id: `classical-radical:${first.number}`, by: 'classical-radical', value: first.number, form: printed,
+        }, { invoker: run }));
+      }
+      run.append(...parts);
+      return run;
+    };
+    if (bi()) {
+      if (hook.shared) {
+        names.forEach((c, i) => line.append(i ? (i === names.length - 1 ? ' and ' : ', ') : '', ref(c)));
+        line.append(' share ', keep('the radical ', pk()));
+      } else line.append('The radical of ', ref(hook.host), ' ', keep('is ', pk()));
+      const gloss = [radicalName && todayLearning('span', 'dw-rn', radicalName), meaning && `“${meaning}”`].filter(Boolean);
+      if (gloss.length) line.append(' (', ...gloss.flatMap((g, i) => (i ? [', ', g] : [g])), ')');
+      line.append('.');
+    } else {
+      names.forEach((c, i) => line.append(i ? (i === names.length - 1 ? 'と' : '、') : '', '「', ref(c), '」'));
+      if (hook.shared) line.append('の部首は、', keep(names.length === 2 ? 'どちらも ' : 'どれも ', pk()));
+      else line.append('の', keep('部首は ', pk()));
+      if (radicalName) line.append('（', todayLearning('span', 'dw-rn', radicalName), '）');
+      line.append('。');
+    }
+    block.append(line);
+    // the web's own count (kanji that carry this part), the same number the door below opens on
+    if (hook.family && !block.querySelector('.dw-m, .dw-place')) {
+      block.append(el('p', 'dw-fam', hook.mine
+        ? tx(`この形を含む漢字 ${hook.family} 字・うち ${hook.mine} 字はあなたの語に`, `${hook.family} kanji contain this shape · ${hook.mine} of them are in your words`)
+        : tx(`この形を含む漢字 ${hook.family} 字`, `${hook.family} kanji contain this shape`)));
+    }
+    // The word web groups visible shapes, a different question from dictionary classification.
+    const follow = el('button', 'dw-go');
+    follow.type = 'button';
+    follow.dataset.uiContentValue = `部品|${hook.part}`;
+    follow.append(el('span', 'dw-go-l', tx('ことばのつながりを見る', 'Explore the word web')));
+    follow.append(el('i', 'today-arrow'));
+    follow.addEventListener('click', () => {
+      // the word web, centred on the shared part; the part's own sheet when the web isn't ready
+      if (typeof window.openWordWeb === 'function' && window.openWordWeb(hook.part, { type: 'part', invoker: follow }) !== false) return;
+      go(D.radicals?.[hook.part] ? { t: 'radical', id: hook.part } : { t: 'kanji', id: hook.part }, { invoker: follow });
+    });
+    block.append(follow);
   }
-  // plain words (LABELS.md, round 4): the door names where it goes, the kanji that hold this part
-  const follow = el('button', 'dw-go');
-  follow.type = 'button';
-  follow.dataset.uiContentValue = `部品|${hook.part}`;
-  follow.append(el('span', 'dw-go-l', tx('', 'Kanji with')), pk(), el('span', 'dw-go-l', tx('を含む漢字', '')));
-  follow.append(el('i', 'today-arrow'));
-  follow.addEventListener('click', () => {
-    // the word web, centred on the shared part; the part's own sheet when the web isn't ready
-    if (typeof window.openWordWeb === 'function' && window.openWordWeb(hook.part, { type: 'part', invoker: follow }) !== false) return;
-    go(D.radicals?.[hook.part] ? { t: 'radical', id: hook.part } : { t: 'kanji', id: hook.part }, { invoker: follow });
-  });
-  block.append(follow);
   return block;
 }
 
