@@ -283,6 +283,11 @@ export const nightInk = `
   pointer-events: none;
 }
 .nc-pin[aria-pressed="true"] { font-weight: 700; }
+.nc-pin[data-preview="1"] { font-weight: 700; }
+@media (forced-colors: none) {
+  .nc-pin[data-preview="1"] { color: var(--nc-pick); }
+}
+.sky.grabbing .nc-pin { cursor: grabbing; }
 .nc-pin[aria-pressed="true"]::after,
 .nc-pin[data-preview="1"]::after {
   content: "";

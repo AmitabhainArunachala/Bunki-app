@@ -2806,7 +2806,10 @@ void main(){
         if (la > 0.02) { const sp = spriteFor('kn' + i, rv.w[i][0], 'w', ws * d, null, 150 + ws); if (sp) { const al = (isSel ? 1 : Math.max(WR_AL, rLight)) * a0 * la * edgeK(x, y); if (ws >= 8.6) pushKno(x, y, ws, sp, null, al, 0, true); inkUnder(x, y, 2 * hw - 4, ws * 1.2, ws * 1.2, isSel ? tc : rvC, al);
             pushLabel(x, y, ws, sp, 0, isSel ? tc : rvC, al, mk, 0, isSel ? 0 : 0.3 * (1 - w2)); rv.hits.push({ i, x, y, w: 2 * hw, h: ws * 1.3 }); if (y > 0 && y < foot && x > 0 && x < Wd) rv.nOn += 1; } } }
       /* its name, once and quietly: at the one of its eight places that stands nearest the middle of the view */
-      if (W.fonts) { let bi = -1, bd = 1e9, bx = 0, by = 0; for (let q = 0; q < rv.names.length; q += 1) { if (riverAt(rv.names[q], 0) < 0) continue; const x = rv3[0], y = rv3[1]; if (y < 40 || y > foot - 30 || (dome > 0.3 && y > S.py)) continue; const dd = Math.abs(x - S.px); if (dd < bd) { bd = dd; bi = q; bx = x; by = y; } }
+      // The rose owns the type at this scale, just as it owns the eight
+      // region names. The actual river and every word keep their positions.
+      if (W.nightChart?.ready) { rv.nm.on = rv.nm.a = 0; rv.nm.at = fnow; }
+      else if (W.fonts) { let bi = -1, bd = 1e9, bx = 0, by = 0; for (let q = 0; q < rv.names.length; q += 1) { if (riverAt(rv.names[q], 0) < 0) continue; const x = rv3[0], y = rv3[1]; if (y < 40 || y > foot - 30 || (dome > 0.3 && y > S.py)) continue; const dd = Math.abs(x - S.px); if (dd < bd) { bd = dd; bi = q; bx = x; by = y; } }
         const nm = rv.nm, s1 = S.small ? 11 : 12.5, s2 = S.small ? 9.5 : 10.5, tj = '天の川 かな', te = 'the river of kana', w1 = wideOf(tj, s1, 0.5), w2e = ja ? 0 : wideOf(te, s2, 0.5), hw = (w1 + (w2e ? 8 + w2e : 0)) / 2 + 4, hh = s1 * 0.7 + 2;
         let on = false; if (bi >= 0 && bd < Wd * 0.46 && selK < 0.5 && !st.wv && clearAt(bx, by, hw)) { const room = ygFree(bx, by, hw, hh); on = nm.on && nm.q === bi ? room > 0.4 : room > 0.6; if (on) ygAdd(bx, by, hw, hh, 1); } nm.on = on ? 1 : 0; nm.q = bi; nm.a = nm.at === fnow - 1 ? fadeTo(nm.a, on ? 1 : 0, stepA) : on ? 1 : 0; nm.at = fnow; bx += ox; by += oy;
         if (nm.a > 0.02 && bi >= 0) { const al = A * hush * nm.a * WR_AL * moonK(bx, by, hw) * edgeK(bx, by), x0 = bx - hw + 4; rvC[0] = lerp(tc[0], tf[0], WR_DK); rvC[1] = lerp(tc[1], tf[1], WR_DK); rvC[2] = lerp(tc[2], tf[2], WR_DK); inkUnder(bx, by, 2 * hw - 8, s1 * 1.2, s1 * 1.2, rvC, al);   /* (round 2: the river's name was written at 60%; see WR_ON) */
@@ -3591,6 +3594,25 @@ void main(){
       if (wh.fresh || !wh.kind) wh.kind = notched(e.deltaY) ? 'mouse' : 'pad'; else if (wh.kind === 'mouse' && !notched(e.deltaY)) wh.kind = 'pad';
       return wh.kind;
     }
+    // A seated rose is another place to take hold of the same star lens.
+    // Turn the real eye before the next projection. There is no second
+    // animation, queued angle, or release glide for a finger on the chart.
+    let roseHold = null;
+    const pointerSlop = type => type === 'touch' ? 10 : type === 'pen' ? 6 : 4;
+    function turnRose(x, y) {
+      const delta = roseHold.move(x, y);
+      if (delta == null) return;
+      if (!grabbed) {
+        grabbed = true;
+        wrap.classList.add('grabbing');
+        star.fly = null;
+        star.panned7 = true;
+      }
+      if (delta) {
+        starOrbit(delta);
+        if (W.onTouch) W.onTouch('turn');
+      }
+    }
     const onMove = (e) => {
       const [x, y] = local(e); pt.x = x; pt.y = y; pt.inside = true;
       { const v = star.wv; if (v && v.tap && !v.tap.touch && Math.hypot(x - v.tap.x, y - v.tap.y) > 24) v.tap = null; }   // (round 2) the pointer has left the spot where the click that opened the word landed: that spot is live again (see wordHeld)
@@ -3607,7 +3629,8 @@ void main(){
           pinch.fresh = false; pinch.mx = mx; pinch.my = my;
           if (W.onTouch) W.onTouch('fly'); return; } }
       if (pt.down && e.pointerId === pt.id) {
-        const ddx = x - pt.lx, ddy = y - pt.ly, slop = e.pointerType === 'touch' ? 10 : e.pointerType === 'pen' ? 6 : 4; pt.moved = Math.max(pt.moved, Math.hypot(x - pt.sx, y - pt.sy));
+        const ddx = x - pt.lx, ddy = y - pt.ly, slop = pointerSlop(e.pointerType); pt.moved = Math.max(pt.moved, Math.hypot(x - pt.sx, y - pt.sy));
+        if (roseHold) { turnRose(x, y); pt.lx = x; pt.ly = y; return; }
         /* (2026-11-25) How far the hand has gone from where it came down, at its farthest: a finger that trembles on the spot has not moved, and its touch is a touch (before, the length of its
          * path was counted, and 6 px of trembling made a drag of it: a star touched with an unsteady finger was not chosen). Among the stars the sky is in the hand from the first px, so nothing
          * jumps when the touch becomes a drag; whether it WAS a drag is decided by that distance alone. */
@@ -3626,12 +3649,48 @@ void main(){
       if (star.hold && Math.hypot(x - star.hold.x, y - star.hold.y) > 3) star.hold = null;   // (the pointer has moved on: nothing is held any more)
       if (hand.anc && hand.kind === 'zoom' && pinch.ids.size < 2 && Math.hypot(x - hand.px, y - hand.py) > 3) zoomDown();   // (set down as after a drag: the planes are decided once and what was held stays while they are taken)
     };
-    const onDown = (e) => { if (e.button > 0 || e.target !== canvas) return; arriveEnd(); const [x, y] = local(e); pinch.ids.set(e.pointerId, [x, y]); if (pinch.ids.size === 2) { const [a, b] = [...pinch.ids.values()]; pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pinch.dl = pinch.d0; pinch.z0 = tgt.offZ; pinch.mx = (a[0] + b[0]) / 2; pinch.my = (a[1] + b[1]) / 2; pinch.fresh = true; star.glide = null; handDrop(); pt.down = false; grabbed = false; wrap.classList.remove('grabbing');
+    const onDown = (e) => {
+      if (e.button > 0 || (e.target !== canvas && !W.nightChart?.ready)) return;
+      const [x, y] = local(e);
+      const rose = W.nightChart?.takeRose?.(e.target, canvas, x, y, pointerSlop(e.pointerType));
+      if (e.target !== canvas && !rose) return;
+      arriveEnd();
+      if (pinch.ids.size && (roseHold || rose)) {
+        // Neither pin may turn into a click, whichever finger lifts first.
+        // Transfer capture before a pinch can hide the rose.
+        roseHold?.finish(false);
+        rose?.finish(false);
+        roseHold = null;
+        if (pinch.ids.size >= 2) return;
+        for (const id of [...pinch.ids.keys(), e.pointerId]) {
+          try { wrap.setPointerCapture(id); } catch { /* implicit touch capture */ }
+        }
+      } else if (!pinch.ids.size) {
+        roseHold = rose;
+        if (roseHold) {
+          star.orb = wh.po = wh.pp = 0;
+          setHover(null);
+        }
+      }
+      pinch.ids.set(e.pointerId, [x, y]); if (pinch.ids.size === 2) { const [a, b] = [...pinch.ids.values()]; pinch.d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pinch.dl = pinch.d0; pinch.z0 = tgt.offZ; pinch.mx = (a[0] + b[0]) / 2; pinch.my = (a[1] + b[1]) / 2; pinch.fresh = true; star.glide = null; handDrop(); pt.down = false; grabbed = false; wrap.classList.remove('grabbing');
         pinch.anc = W.lens === 'star' && star.ok && star.kk > 0.5 && star.fzTo <= 1e-3 && !(W.web && W.web.isOpen()) && handTake('zoom', handPick(pinch.mx, pinch.my), pinch.mx, pinch.my) ? hand.anc : null;   // (among the stars the two fingers take hold of what stands between them now, before either has moved: taken at their first movement, it was already a step behind them)
         return; }
       pt.multi = false; star.glide = null; star.hold = null; handDrop(); pt.hist = null; pt.grab = handPick(x, y); if (pt.grab && handTake('drag', pt.grab, x, y)) pt.grab = null;   /* (a press takes hold at once: what is pressed floats no farther under a pointer that rests, and nothing has to be caught up when the pointer first moves. A press that never moves is still a touch: onUp lets go and chooses) */
-      pt.anc = W.lens === 'star' && star.ok && star.kk > 0.5 ? starAnchor(x, y) : null; pt.down = true; pt.id = e.pointerId; pt.moved = 0; pt.sx = pt.lx = x; pt.sy = pt.ly = y; pt.lt = performance.now(); vel.a = vel.yaw = vel.pitch = 0; try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } };
-    const onUp = (e) => { const two = pinch.ids.size >= 2; pinch.ids.delete(e.pointerId); pinch.mx = null; if (two && hand.anc && hand.kind === 'zoom') zoomDown(e.type === 'pointercancel');   /* (two fingers on glass lift: what they held is set down as after a drag) */ if (!pt.down || e.pointerId !== pt.id) return; pt.down = false; wrap.classList.remove('grabbing'); const was = grabbed; grabbed = false; pt.grab = null;
+      pt.anc = W.lens === 'star' && star.ok && star.kk > 0.5 ? starAnchor(x, y) : null; pt.down = true; pt.id = e.pointerId; pt.moved = 0; pt.sx = pt.lx = x; pt.sy = pt.ly = y; pt.lt = performance.now(); vel.a = vel.yaw = vel.pitch = 0; try { (roseHold?.pin || wrap).setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } };
+    const onUp = (e) => { const two = pinch.ids.size >= 2; pinch.ids.delete(e.pointerId); pinch.mx = null; if (two && hand.anc && hand.kind === 'zoom') zoomDown(e.type === 'pointercancel');   /* (two fingers on glass lift: what they held is set down as after a drag) */ if (!pt.down || e.pointerId !== pt.id) return;
+      if (roseHold) {
+        const up = e.type === 'pointerup';
+        if (up) turnRose(...local(e)); // final coalesced sample, including a flick with no move
+        const taken = roseHold.finish(up);
+        roseHold = null;
+        if (taken) {
+          grabbed = pt.down = pt.inside = false;
+          pt.grab = pt.hist = pt.anc = null;
+          wrap.classList.remove('grabbing');
+          return;
+        }
+      }
+      pt.down = false; wrap.classList.remove('grabbing'); const was = grabbed; grabbed = false; pt.grab = null;
       if (hand.anc && hand.kind === 'drag') {   // (the hold lets go. Thrown, the sky glides on; set down, it stays where the hand left it while the families take their planes; a touch that did not travel is a touch, and what follows chooses what lies under it)
         if (was) { const v = S.reduced ? null : handVel(e.timeStamp > 0 ? e.timeStamp : performance.now()); if (v) handCoast(v[0], v[1]); else handSettle(); pt.hist = null; vel.a = vel.yaw = vel.pitch = 0; star.glide = null; return; }
         handDrop(); }
@@ -3697,6 +3756,11 @@ void main(){
       else if (e.key === 'PageUp' || (L && e.key === 'r')) tgt.offY += 90 * step; else if (e.key === 'PageDown' || (L && e.key === 'f')) tgt.offY -= 90 * step;
       else if (L && e.key === 'o') setOver(tgt.ov < 0.5); else if (e.key === 'Home' || (L && e.key === '0')) resetView(); else used = false;
       if (used) { e.preventDefault(); if (W.onTouch) W.onTouch('key'); } };
+    // A release auto-loses capture after onUp, as does a pinch transfer.
+    // Only premature loss of a single held bearing cancels its press here.
+    wrap.addEventListener('lostpointercapture', e => {
+      if (roseHold && pt.down && e.pointerId === pt.id && e.target === (roseHold.pin || wrap)) onUp(e);
+    });
     window.addEventListener('keydown', onKey, true);
     wrap.addEventListener('pointermove', onMove); wrap.addEventListener('pointerdown', onDown); wrap.addEventListener('mousedown', onMouseDown); wrap.addEventListener('pointerup', onUp); wrap.addEventListener('pointercancel', onUp); wrap.addEventListener('pointerleave', onLeave); wrap.addEventListener('wheel', onWheel, { passive: false }); for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, onGesture, { passive: false });
     S.unbind = () => { window.removeEventListener('keydown', onKey, true); W.nightChart?.destroy(); };

@@ -1,7 +1,7 @@
 // The night chart: the star lens's map button, its way back, and the rose of eight region seals.
 // The engine's own draw pass calls sync(); nothing here keeps time. The chart flies only through
 // W's calls, and records a visit only for a star really selected or a family chosen on the shelf.
-import { chartBearing } from './chart-bearing.mjs';
+import { chartBearing, roseMotion } from './chart-bearing.mjs';
 import { engrave } from './chart-engraving.mjs';
 import { nightInk } from './chart-ink.mjs';
 import { makeChartShelf } from './chart-shelf.mjs';
@@ -69,7 +69,12 @@ export function installNightChart(api) {
     if (index.visit(ci)) lastOpened = index.families.get(ci);
   };
   let drawnState = '', drawnSeat = '';
-  let hovered = null, focused = null;
+  let hovered = null, focused = null, turned = null;
+  let fitted = null, grip = null;
+  const muted = new WeakSet();
+  const releaseRose = () => {
+    fitted = grip = turned = hovered = focused = null;
+  };
   const examples = new Map();
   const exampleFor = family => {
     if (!family) return null;
@@ -130,7 +135,9 @@ export function installNightChart(api) {
   const button = (className, text, onClick) => {
     const el = node('button', className, text);
     el.setAttribute('type', 'button');
-    el.addEventListener('pointerdown', e => e.stopPropagation()); // not the start of a sky drag
+    // Only a bearing shares the sky's existing glass gesture. Other controls
+    // retain exclusive ownership, including the map button and Back.
+    if (className !== 'nc-pin') el.addEventListener('pointerdown', e => e.stopPropagation());
     el.addEventListener('click', onClick);
     return el;
   };
@@ -154,8 +161,11 @@ export function installNightChart(api) {
     canvas.setAttribute('aria-hidden', 'true');
     const regions = [...index.regions].sort((a, b) => a.i - b.i);
     const pins = regions.map(r => {
-      const pin = button('nc-pin', r.mark, () => {
-        hovered = focused = null;
+      const pin = button('nc-pin', r.mark, e => {
+        if (!chart.ready || !shown() || view.shelf.dialog.open) return;
+        // Native keyboard/assistive activation has no pointing device.
+        if ((e.detail > 0 || e.pointerType) && muted.has(pin)) return;
+        turned = hovered = focused = null;
         shelf.show(r.i, pin);
       });
       // A touch still goes straight to the shelf. Moving a pointer over the
@@ -190,7 +200,7 @@ export function installNightChart(api) {
     chart.heading = null;
     chart.bearing = null;
     chart.ready = false;
-    hovered = focused = null;
+    releaseRose();
     drawnState = '';
     if (!view) return;
     if (view.shelf.dialog.open) view.shelf.close();
@@ -275,7 +285,7 @@ export function installNightChart(api) {
     });
   };
 
-  const drawSeat = ({ region, light, seat }) => {
+  const drawSeat = ({ region, light, seat, destination }) => {
     view.at.style.transform = `translate3d(${quarter(seat.cx)}px,${quarter(seat.cy)}px,0) translate(-50%,-50%)`;
     seat.pins.forEach((p, n) => {
       view.pins[n].style.transform =
@@ -283,7 +293,7 @@ export function installNightChart(api) {
     });
     const seen = view.regions.map(r => index.count(r.i) > 0);
     engrave(view.canvas, seat, { w: S.W, h: S.H, dpr: S.dpr, seen, selected: region, light,
-      groups: view.groups });
+      groups: view.groups, preview: destination !== region ? destination : null });
   };
 
   const draw = () => {
@@ -316,8 +326,9 @@ export function installNightChart(api) {
     const wide = overview || st.fzS > 0.19 || (st.unit > 0 && st.unit < 11.5);
     const centre = !!current && !!seat && seat.radius >= 68;
     const region = current?.region ?? latest?.region ?? view.regions[0].i;
-    if (!seat || view.shelf.dialog.open) hovered = focused = null;
-    const destination = focused ?? hovered ?? region;
+    if (!seat || view.shelf.dialog.open) releaseRose();
+    else fitted = seat;
+    const destination = focused ?? hovered ?? turned ?? region;
     // The example fits between the rails with the trail raised and two lines
     // of guide. A short or high seat still has its ordinary concise guide.
     const room = centre && S.W >= 320 && S.H > 600 &&
@@ -348,6 +359,48 @@ export function installNightChart(api) {
     heading: null,
     bearing: null,
     ready: false,
+    // Called only by the sky's pointer owner. A plain tap is still a native
+    // button click. A drag, lost capture or second contact never opens it.
+    takeRose(target, canvas, x, y, slop) {
+      if (!chart.ready || !fitted || !shown() || view.shelf.dialog.open) return null;
+      const pin = target === canvas ? null : target;
+      const n = view.pins.indexOf(pin);
+      if (target !== canvas && n < 0) return null;
+      if (pin) muted.add(pin);
+      const region = pin ? view.regions[n].i : null;
+      const turn = roseMotion(fitted, S, x, y);
+      const { W: width, H: height, foot } = S;
+      const token = grip = {};
+      let moved = false, preview = false;
+      const valid = () => grip === token && chart.ready && fitted && !gone &&
+        S.W === width && S.H === height && S.foot === foot && W.star.far &&
+        W.star.fzS >= OVERVIEW && shown() && !view.shelf.dialog.open;
+      return {
+        pin,
+        move(u, v) {
+          if (!valid() || (!moved && Math.hypot(u - x, v - y) <= slop)) return null;
+          moved = true;
+          const delta = turn(u, v);
+          if (!preview && Math.abs(delta) > .001) {
+            preview = true;
+            // Stay on the last held family after lift. The next tap still
+            // enters its real shelf. No visit or change to the From bearing.
+            hovered = focused = null;
+            turned = region;
+          }
+          return delta;
+        },
+        finish(up) {
+          const tap = up && valid() && !moved;
+          if (tap && pin) muted.delete(pin);
+          if (grip === token) {
+            grip = null;
+            if (!up || (tap && !pin)) turned = null;
+          }
+          return !!pin || !tap; // only a real canvas tap may reach pick()
+        },
+      };
+    },
     forked: null,
     fanned: null,
     // The incoming phone page has no visible count until either its own
@@ -394,6 +447,7 @@ export function installNightChart(api) {
       chart.heading = null;
       chart.bearing = null;
       chart.ready = false;
+      releaseRose();
       chart.forked = null;
       chart.fanned = null;
       try { inlay?.destroy(); } catch { /* ignore */ }

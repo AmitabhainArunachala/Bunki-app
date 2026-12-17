@@ -104,14 +104,14 @@ export function familyPositions(seat, groups) {
 // A single pool of quiet ink across the busy star field. The feathered edge
 // clears the letters without drawing a button behind each one.
 function ground(ctx, cx, cy, radius, light) {
-  const edge = radius + 31;
+  const edge = radius + 35;
   const rgb = light ? '250,242,219' : '9,14,26';
   const shade = ctx.createRadialGradient?.(cx, cy, 0, cx, cy, edge);
   if (shade?.addColorStop) {
     shade.addColorStop(0, `rgba(${rgb},.99)`);
     shade.addColorStop(radius * .57 / edge, `rgba(${rgb},.97)`);
-    shade.addColorStop((radius - 21) / edge, `rgba(${rgb},.88)`);
-    shade.addColorStop((radius + 10) / edge, `rgba(${rgb},.81)`);
+    shade.addColorStop((radius - 21) / edge, `rgba(${rgb},.95)`);
+    shade.addColorStop((radius + 17) / edge, `rgba(${rgb},.94)`);
     shade.addColorStop(1, `rgba(${rgb},0)`);
   }
   ctx.fillStyle = shade || `rgba(${rgb},.88)`;
@@ -157,31 +157,46 @@ function familyInk(ctx, sectors, radius, light, palette) {
 }
 
 // A folded fan for each region. More real families open more rows.
-// Each plane takes a little more of the warm light than its neighbour.
-function fan(ctx, cx, cy, sector, palette, selected, light) {
+// One stationary light is above and to the left. A turning leaf moves
+// through it. Its shadow offset and bevel never rotate with the drawing.
+function fan(ctx, cx, cy, sector, palette, selected, light, preview) {
   const { i, angle, inner, outer } = sector;
   const left = angle - .347, right = angle + .347;
-  const fold = (a, b, alpha, colour) => {
+  const key = .5 - .3 * Math.cos(angle) - .4 * Math.sin(angle);
+  const lift = preview ? 2.8 : 1.6;
+  const fold = (a, b, alpha, colour, x = cx, y = cy) => {
     ctx.globalAlpha = alpha;
     ctx.fillStyle = colour;
     ctx.beginPath();
-    ctx.arc(cx, cy, outer, a, b);
-    ctx.arc(cx, cy, inner, b, a, true);
+    ctx.arc(x, y, outer, a, b);
+    ctx.arc(x, y, inner, b, a, true);
     ctx.closePath();
     ctx.fill();
   };
-  fold(left, right, light ? .13 : .24, palette.cues[i]);
-  fold(left, angle - .073, light ? .055 : .085, palette.glint);
-  fold(angle, right, light ? .046 : .07, palette.brass);
+  fold(left, right, light ? .14 : .67, light ? '#6b5236' : '#00030c',
+    cx + .6 * lift, cy + .8 * lift);
+  fold(left, right, 1, light ? '#f6ecd7' : '#101929');
+  fold(left, right, (light ? .10 : .19) + .15 * key, palette.cues[i]);
+  fold(left, angle - .073, .036 + .12 * key, light ? '#fffcf2' : palette.glint);
+  fold(angle, right, .025 + .09 * (1 - key), palette.brass);
+  // The same double line as the label is visible inside the thumb.
+  if (preview) {
+    ctx.strokeStyle = light ? '#175267' : '#a9e4f3';
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = .96;
+    ctx.beginPath();
+    ctx.arc(cx, cy, inner - 2.2, left + .07, right - .07);
+    ctx.stroke();
+  }
   // The cut edge is a warm thread. At the active chapter it turns red.
   ctx.strokeStyle = selected ? (light ? '#a53627' : '#ff886b') : palette.brass;
   ctx.lineWidth = selected ? 1.25 : .7;
-  ctx.globalAlpha = selected ? 1 : .78;
+  ctx.globalAlpha = selected ? 1 : .58 + .42 * key;
   ctx.beginPath();
   ctx.arc(cx, cy, outer, left, right);
   ctx.stroke();
-  ctx.strokeStyle = palette.cues[i];
-  ctx.lineWidth = .8;
+  ctx.strokeStyle = preview ? (light ? '#175267' : '#a9e4f3') : palette.cues[i];
+  ctx.lineWidth = preview ? 1.2 : .8;
   ctx.globalAlpha = .9;
   ctx.beginPath();
   ctx.arc(cx, cy, inner, left, right);
@@ -253,7 +268,8 @@ export function engrave(canvas, seat, options) {
   ground(ctx, cx, cy, radius, light);
   if (sectors) {
     for (const sector of sectors) {
-      if (sector.marks.length) fan(ctx, cx, cy, sector, palette, sector.i === opt.selected, light);
+      if (sector.marks.length) fan(ctx, cx, cy, sector, palette,
+        sector.i === opt.selected, light, sector.i === opt.preview);
     }
   } else {
     // Older callers or a larger future table get the chapter marks alone.

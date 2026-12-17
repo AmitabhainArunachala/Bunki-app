@@ -54,20 +54,6 @@ export function chartBearing(w, h, foot, x, y, points) {
   if (!(w > 0) || !(h > 0) || !(foot >= 0) || !(foot < h)) return null;
   if (!Array.isArray(points) || points.length !== 8) return null;
 
-  const left = SAFE_LEFT;
-  const right = w - SAFE_RIGHT_INSET;
-  const top = SAFE_TOP;
-  const bottom = h - foot - SAFE_BOTTOM_INSET;
-  const halfWidth = (right - left) / 2;
-  const halfHeight = (bottom - top) / 2;
-  const availableWidth = halfWidth - (TOUCH_HALF + EDGE_SLACK);
-  const availableHeight = halfHeight - (TOUCH_HALF + EDGE_SLACK);
-  const baselineRadius = Math.min(
-    availableWidth,
-    availableHeight,
-    0.37 * Math.min(w, h - foot),
-  );
-
   const ux = new Array(8);
   const uy = new Array(8);
   const originalX = new Array(8);
@@ -113,34 +99,9 @@ export function chartBearing(w, h, foot, x, y, points) {
   }
   if (!(best.magnitude > 0)) return null;
 
-  let extent = 0;
-  for (let i = 0; i < 8; i++) {
-    const theta = best.phase + best.sweep * i * OCTANT;
-    extent = Math.max(
-      extent,
-      Math.abs(Math.cos(theta)),
-      Math.abs(Math.sin(theta)),
-    );
-  }
-  const radius = Math.min(
-    Math.max(baselineRadius, FIT_RADIUS),
-    availableWidth / extent,
-    availableHeight / extent,
-  );
-  if (!(radius >= MIN_RADIUS)) return null;
-
-  const inset = TOUCH_HALF + EDGE_SLACK;
-  const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
-  const cx = clamp(
-    x,
-    left + radius * extent + inset,
-    right - radius * extent - inset,
-  );
-  const cy = clamp(
-    y,
-    top + radius * extent + inset,
-    bottom - radius * extent - inset,
-  );
+  const frame = roseFrame(w, h, foot, x, y, best.phase, best.sweep);
+  if (!frame) return null;
+  const { cx, cy, radius, left, right, top, bottom } = frame;
 
   const pins = new Array(8);
   for (let i = 0; i < 8; i++) {
@@ -183,4 +144,93 @@ export function chartBearing(w, h, foot, x, y, points) {
   }
 
   return { cx, cy, radius, pins };
+}
+
+// Use exactly the same fitted frame in both directions. At the zenith a
+// positive camera turn rotates all eight projected points clockwise. Their
+// fitted centre can still move as the nearest label approaches a rail.
+function roseFrame(w, h, foot, x, y, phase, sweep = 1) {
+  const left = SAFE_LEFT;
+  const right = w - SAFE_RIGHT_INSET;
+  const top = SAFE_TOP;
+  const bottom = h - foot - SAFE_BOTTOM_INSET;
+  const halfWidth = (right - left) / 2;
+  const halfHeight = (bottom - top) / 2;
+  const availableWidth = halfWidth - (TOUCH_HALF + EDGE_SLACK);
+  const availableHeight = halfHeight - (TOUCH_HALF + EDGE_SLACK);
+  const baselineRadius = Math.min(
+    availableWidth,
+    availableHeight,
+    0.37 * Math.min(w, h - foot),
+  );
+
+  // Retain the full projection and all eight existing target constraints.
+  let extent = 0;
+  for (let i = 0; i < 8; i++) {
+    const theta = phase + sweep * i * OCTANT;
+    extent = Math.max(
+      extent,
+      Math.abs(Math.cos(theta)),
+      Math.abs(Math.sin(theta)),
+    );
+  }
+  const radius = Math.min(
+    Math.max(baselineRadius, FIT_RADIUS),
+    availableWidth / extent,
+    availableHeight / extent,
+  );
+  if (!(radius >= MIN_RADIUS)) return null;
+
+  const inset = TOUCH_HALF + EDGE_SLACK;
+  const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+  const cx = clamp(
+    x,
+    left + radius * extent + inset,
+    right - radius * extent - inset,
+  );
+  const cy = clamp(
+    y,
+    top + radius * extent + inset,
+    bottom - radius * extent - inset,
+  );
+
+  return { cx, cy, radius, left, right, top, bottom };
+}
+
+// Take the tangential component only. Moving radially never zooms or flies.
+// The first call past slop starts at the press, not at the last tiny wobble.
+export function roseMotion(seat, { W, H, foot, px, py }, x, y) {
+  let phase = Math.atan2(seat.pins[0].y - seat.cy, seat.pins[0].x - seat.cx);
+  let frame = seat;
+  const guard = Math.min(40, seat.radius * .34);
+  return (u, v) => {
+    const ax = x - frame.cx, ay = y - frame.cy;
+    const dx = u - x, dy = v - y;
+    x = u;
+    y = v;
+    if (!dx && !dy) return 0;
+    // A chord through the origin has no well-defined sense of rotation.
+    // Ignore that chord, including a coalesced jump over the whole hub.
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(ax + t * dx, ay + t * dy) < guard) return 0;
+    const delta = ({ cx, cy }) => Math.atan2(
+      ax * (v - cy) - ay * (u - cx), ax * (u - cx) + ay * (v - cy));
+    let turn = delta(frame);
+    let next = roseFrame(W, H, foot, px, py, phase + turn);
+    // Refit the endpoint, without moving the eye or reprojecting any star.
+    // At the rim the centre moves much less than the finger. Near the hub
+    // avoid amplifying small movements by using the local angle on its own.
+    if (Math.hypot(u - frame.cx, v - frame.cy) > .7 * seat.radius) {
+      for (let n = 0; next && n < 12; n++) {
+        const corrected = delta(next);
+        if (Math.abs(corrected - turn) < 1e-7) break;
+        turn = corrected;
+        next = roseFrame(W, H, foot, px, py, phase + turn);
+      }
+    }
+    if (!next) return 0;
+    frame = next;
+    phase += turn;
+    return turn;
+  };
 }

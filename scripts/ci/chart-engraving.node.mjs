@@ -138,3 +138,66 @@ test('on both grounds the register keeps all true leader points and bounded path
   groups[6].items[0].seen = true;
   assert.notDeepEqual(initial, capture(false, 6));
 });
+
+import { runInNewContext } from 'node:vm';
+test('the fitted chart alone owns type above its sectors. The river gets its name back on fallback',()=>{
+  const sky=readFileSync(new URL('../../prototypes/corridor/sky/star7/sky-world.js',import.meta.url),'utf8');
+  const start=sky.indexOf('/* its name, once and quietly:');
+  const end=sky.indexOf("/* the river's milk:",start+1);
+  assert.ok(start>0 && end>start);
+  for (const ja of [true,false]) {
+    const labels=[], occupied=[];
+    const env={
+      W:{fonts:true,nightChart:{ready:true}}, S:{small:true,px:160,py:385},
+      rv:{names:[0],nm:{on:1,a:1,q:0,at:9}}, rv3:[160,222,1], rvC:[0,0,0],
+      st:{}, ja, fnow:10, dome:1, foot:628, Wd:320, selK:0, d:2, stepA:.1,
+      A:1,hush:1,WR_AL:1,WR_DK:1,ox:0,oy:0,mk:0,tc:[1,1,1],tf:[1,1,1],
+      riverAt:()=>1,wideOf:()=>70,clearAt:()=>true,ygFree:()=>1,
+      ygAdd:()=>occupied.push(true),fadeTo:(a,b)=>b,moonK:()=>1,edgeK:()=>1,lerp:()=>1,
+      inkUnder(){},spriteFor:id=>id,pushKno(){},pushLabel:(x,y,s,id)=>labels.push(id)
+    };
+    const draw=runInNewContext('()=>{'+sky.slice(start,end)+'}',env);
+    draw();
+    assert.deepEqual(labels,[]);
+    assert.deepEqual(occupied,[]);
+    assert.equal(env.rv.nm.on,0);
+    assert.equal(env.rv.nm.a,0);
+    env.fnow++;
+    env.W.nightChart.ready=false;
+    draw();
+    assert.deepEqual(labels,ja?['rvJ']:['rvJ','rvE']);
+    assert.equal(occupied.length,1);
+    env.fnow++;
+    env.W.nightChart.ready=true;
+    draw();
+    assert.equal(labels.length,ja?1:2,'no fading text behind the new rose');
+  }
+});
+
+test('under both papers, turning the register moves a leaf through a fixed light while retaining all marks',()=>{
+  const paint = (light, phase, preview) => {
+    const [seat,groups]=chartFixture(81,phase,1);
+    const arcs=[],fills=[];
+    const ctx=new Proxy({ arc(...p){arcs.push(p);},fill(){fills.push([this.fillStyle,this.globalAlpha]);} },{
+      get(o,k){ return k in o?o[k]:()=>{}; }
+    });
+    const copy=JSON.stringify(groups);
+    engrave({getContext:()=>ctx},seat,{w:650,h:706,dpr:2,groups,light,selected:6,preview});
+    assert.equal(JSON.stringify(groups),copy);
+    const expected=familyPositions(seat,groups);
+    assert.equal(expected.flatMap(s=>s.marks).length,194);
+    for (const leaf of expected) {
+      const lift=leaf.i===preview?2.8:1.6;
+      assert.ok(arcs.some(([x,y,r,a])=>Math.abs(x-(seat.cx+.6*lift))<1e-6 &&
+        Math.abs(y-(seat.cy+.8*lift))<1e-6 && Math.abs(r-leaf.outer)<1e-6 &&
+        Math.abs(a-(leaf.angle-.347))<1e-6), 'cast in screen coordinates');
+    }
+    const sheen=fills.find(([colour])=>colour===(light?'#45658e':'#7293cc'));
+    assert.ok(sheen);
+    return sheen[1];
+  };
+  for(const light of [true,false]){
+    assert.ok(paint(light,Math.PI,4)>paint(light,0,4)+.08);
+    assert.equal(paint(light,.3,null),paint(light,.3,0),'preview changes the lift alone');
+  }
+});
