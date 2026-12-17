@@ -50,7 +50,7 @@ function unqualified(text) {
 }
 
 /** Lowercase, accent-free words; punctuation and apostrophes never join tokens. */
-function words(text) {
+function kanjiGlossTokens(text) {
   const flat = withoutQualifications(text)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/gu, '')
@@ -129,7 +129,7 @@ function candidateTexts(char, data) {
 
 function senseFor(char, glosses, data) {
   const candidates = candidateTexts(char, data)
-    .map((text) => ({ text, tokens: words(text) }))
+    .map((text) => ({ text, tokens: kanjiGlossTokens(text) }))
     .filter(({ tokens }) => tokens.length && !(tokens.length === 1 &&
       (FUNCTION_WORDS.has(tokens[0]) || GENERIC_WORDS.has(tokens[0]))));
   for (const gloss of glosses) {
@@ -167,7 +167,7 @@ export function kanjiSensesInWord(request, data) {
     ? entry.glosses
     : typeof entry.glosses === 'string' ? [entry.glosses] : [])
     .filter((text) => typeof text === 'string' && text.trim())
-    .map(words)
+    .map(kanjiGlossTokens)
     .filter((tokens) => tokens.length)
     .slice(0, 2);
 
