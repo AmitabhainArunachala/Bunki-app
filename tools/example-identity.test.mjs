@@ -11,6 +11,8 @@ const index = data('share_alike/dict-v2/index');
 const dict = data('share_alike/dict').words;
 const terms = new Set([
   '履く',
+  '入る',
+  'ならう',
   '開く',
   '市場',
   '辛い',
@@ -239,6 +241,123 @@ test('a detour keeps the exact source location for Back without borrowing an exa
     } finally {
       D.dictionaryIndex = prior;
     }
+  } finally {
+    D.passages = [];
+  }
+});
+
+test('a shared gloss does not merge different readings, even while an entry loads', () => {
+  const core = entry('入る');
+  const getIn = entry('入る', 'はいる', '1465590');
+  const everyday = token('入っ', 'はいっ', '入る', '動詞');
+  assert(!matches(core, everyday));
+  assert(matches(getIn, everyday));
+  assert(!matches(getIn, token('入る', 'いる', '入る', '動詞')));
+  assert(!matches(entry('あい', 'あい'), token('藍', 'あい')));
+  assert(!matches(entry('こと', 'こと'), token('事', 'こと')));
+  assert(matches(entry('市場', 'しじょう'), token('市場', 'しじょう')));
+  assert(!matches(entry('市場', 'しじょう'), token('市場', 'いちば')));
+  const warm = D.dictionaryIndex;
+  try {
+    for (const cold of [null, { shardCount: 16 }]) {
+      D.dictionaryIndex = cold;
+      const prior = D.dictionaryBySeq;
+      try {
+        D.dictionaryBySeq = new Map();
+        assert(!matches(entry('市場', '', '1308305'), token('市場', 'いちば')));
+        assert(!matches(entry('市場', '', '1308305'), token('市場', 'しじょう')));
+        assert(matches(market, token('市場', 'しじょう')));
+        assert(!matches(entry('ならう', 'ならう', '1333070'), token('ならう', 'ならう')));
+      } finally {
+        D.dictionaryBySeq = prior;
+      }
+    }
+  } finally {
+    D.dictionaryIndex = warm;
+  }
+});
+
+test('a kana entry needs positive sense evidence on a shared reading, including in inflections and on return', () => {
+  const from = Object.freeze({ passage: 'kana', index: 0 });
+  const study = { ...entry('ならう', 'ならう', '1333070'), from };
+  const copy = { ...entry('ならう', 'ならう', '1599680'), from };
+  const plain = token('ならう', 'ならう', 'ならう', '動詞');
+  const past = token('ならっ', 'ならっ', 'ならう', '動詞');
+  for (const form of [plain, past]) {
+    assert(!matches(study, form));
+    assert(!matches(copy, form));
+    assert(matches(copy, { ...form, seq: copy.seq }));
+    assert(!matches(study, { ...form, seq: copy.seq }));
+  }
+  const lesson = token('習う', 'ならう', '習う', '動詞');
+  const imitate = token('倣う', 'ならう', '倣う', '動詞');
+  assert(matches(study, lesson));
+  assert(matches(copy, imitate));
+  assert(!matches(study, imitate));
+  assert(!matches(copy, lesson));
+  const stop = token('。', '');
+  D.passages = [
+    {
+      id: 'kana',
+      tokens: [{ ...plain, sense: { seq: study.seq } }, { ...plain, seq: copy.seq }, stop],
+    },
+    { id: 'spelled', tokens: [imitate, stop] },
+    { id: 'prefer', tokens: [lesson, { ...plain, seq: study.seq }, stop] },
+  ];
+  try {
+    assert.equal(api.ownSentenceExample(copy), null);
+    assert.equal(api.ownSentenceExample(study).targetOffset, 0);
+    const offered = api.wordExamples(copy);
+    assert.equal(offered.find((row) => row.passage === 'kana')?.targetOffset, 1);
+    assert.equal(offered.find((row) => row.passage === 'spelled')?.targetOffset, 0);
+    assert.equal(api.wordExamples(study).find((row) => row.passage === 'prefer')?.targetOffset, 1);
+    assert.equal(copy.from, from);
+  } finally {
+    D.passages = [];
+  }
+});
+
+test('a saved word and an encounter only carry the context of the occurrence actually tapped', async () => {
+  const from = Object.freeze({ passage: 'stocks', index: 0 });
+  const p = { id: 'stocks', tokens: [token('市場', 'しじょう'), token('。', '')] };
+  D.passages = [p];
+  const captures = [];
+  try {
+    const f = runInNewContext(
+      [
+        corridorDeclarations('corridor.js', ['captureStorePatch', 'noteEncounter']),
+        '({captureStorePatch,noteEncounter})',
+      ].join('\n'),
+      {
+        D,
+        S,
+        personalHost: false,
+        NODE_KIND: { word: ['語', 'Word'] },
+        recordWritable: () => true,
+        nonEmptyString: (s) => !!s,
+        window: {},
+        whenStudyEngineSettled: (fn) => fn(),
+        lookup: () => null,
+        getCorridorStudyBridge: () => ({ addCapture: (cap) => captures.push(cap) }),
+        ownSentenceExample: api.ownSentenceExample,
+        wordCapturePlan: () => ({}),
+        encounterIdentity: () => null,
+      },
+    );
+    for (const candidate of [town, market]) {
+      const node = { ...candidate, from };
+      const item = f.captureStorePatch({ taken: [] }, node, 'market', 10).taken[0];
+      assert.equal(item.ctx?.p, candidate === market ? 'stocks' : undefined);
+      assert.equal(item.from?.passage, candidate === market ? 'stocks' : undefined);
+      await f.noteEncounter(node, { article: 'stocks' });
+      assert.equal(captures.at(-1).contextTaskKey, candidate === market ? 'stocks' : null);
+      assert.equal(captures.at(-1).contextSentence, candidate === market ? '市場。' : '');
+      assert.equal(node.from, from);
+    }
+    p.tokens[0] = { ...token('語', 'ご'), c: false };
+    assert.equal(api.ownSentenceExample({ t: 'word', id: '語', from }), null);
+    p.tokens[0] = { ...token('同形語のテスト', 'てすと'), c: false };
+    assert.equal(api.ownSentenceExample({ t: 'word', id: '同形語のテスト', from }), null);
   } finally {
     D.passages = [];
   }

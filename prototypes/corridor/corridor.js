@@ -27466,7 +27466,10 @@ function captureStorePatch(latest, node, label, now = Date.now(), sourceContext 
   // take the word AS ENCOUNTERED. The scope stages (語だけ・この文・段落)
   // stay one tap away to widen or shed it — same ctx record, same validator.
   if (node.from?.passage && Number.isInteger(node.from.index) && node.from.index >= 0) {
-    item.ctx = { p: node.from.passage, i: node.from.index, scope: node.ctxScope || 'sent' };
+    // Back can keep its place when the learner changes dictionary entries.
+    // A new card may only keep the occurrence of the word actually saved.
+    if (node.t === 'word' && !ownSentenceExample(node)) item.from = null;
+    else item.ctx = { p: node.from.passage, i: node.from.index, scope: node.ctxScope || 'sent' };
   }
   // D23: a word capture takes one lexical identity, decided against the latest
   // record (wordCapturePlan). An explicit selection keeps its validated answer in
@@ -27712,7 +27715,7 @@ function noteEncounter(node, { article = null, from = null, now = Date.now() } =
           lemma: node.id,
           reading: shownReading,
           targetTaskKey,
-          contextTaskKey: article || lookupNode.from?.passage || null,
+          contextTaskKey: lookupNode.from?.passage ? ex?.passage || null : article || null,
           contextSentence,
           ts: now,
         });
@@ -35829,13 +35832,13 @@ function resolveReaderChoice(node) {
 function ownSentenceExample(node) {
   const passageId = node.from?.passage;
   const index = node.from?.index;
-  const p = passageId ? D.passages.find((entry) => entry.id === passageId) : null;
+  const p = passageId ? D.passages?.find((entry) => entry.id === passageId) : null;
   if (!p?.tokens || !Number.isInteger(index) || index < 0 || index >= p.tokens.length) return null;
   // Keep the navigation origin, but use its sentence only for the exact
   // occurrence the learner opened. A different reading needs its own examples.
   const raw = p.tokens[index];
-  if (!node.id || !raw) return null;
-  if (node.seq || node.reading || D.dict?.[node.id]?.r || raw.b !== node.id) {
+  if (!node.id || !raw?.c) return null;
+  if (node.seq || node.reading || D.dictionaryIndex || D.dict?.[node.id]?.r || raw.b !== node.id) {
     const token = S.passageId === passageId ? readerTokenAt(passageId, index) : raw;
     if (!exampleTokenIsWord(token, exampleIdentity(node.id, node))) return null;
   }

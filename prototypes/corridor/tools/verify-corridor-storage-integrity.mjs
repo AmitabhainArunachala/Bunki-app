@@ -1316,7 +1316,7 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     for (const key of ['taken', 'deepWords', 'readDone', 'obslog', 'srs', 'revlog', 'stats']) freezeJson(context.S[key]);
   };
   seal();
-  vm.runInContext(definitions('readDonePending', 'commitReadDone', 'captureStorePatch', 'commitCapture',
+  vm.runInContext(definitions('readDonePending', 'commitReadDone', 'captureStorePatch', 'commitCapture', 'ownSentenceExample', 'articleEnglish',
     'setOwnRecordValue', 'obsLog', 'srsParamNotePending', 'noteIgnoredSrsParams',
     // D23: the word capture plan and what it reads (the saved answer and the explicit-cue validation)
     'plainRecord', 'nonEmptyString', 'srsKey', 'nonBlankMeanings', 'wordSelection', 'savedAnswerFor', 'wordAnswerIdentity',
@@ -1353,6 +1353,8 @@ await verifiedAsync('reader-completion-is-acknowledged-double-input-safe-and-mer
 
 await verifiedAsync('deep-capture-context-and-promotion-cross-one-acknowledged-boundary', async () => {
   const { context: c, queued, acknowledge } = actionContext();
+  c.D.passages = [{ id: 'p', tokens: Array.from('窓の外に海が見える。', (s) => ({ s, b: s, c: s === '海', r: s === '海' ? 'うみ' : '' })) }];
+  c.learnerSourceLabel = p => p.id;
   const node = { t: 'word', id: '海', from: { passage: 'p', index: 4 }, ctxScope: 'sent' };
   let pending = c.commitCapture(node, '海', 111);
   assert.equal(queued.length, 1); assert.equal(c.S.taken.length, 0); assert.equal(Object.keys(c.S.deepWords).length, 0);
