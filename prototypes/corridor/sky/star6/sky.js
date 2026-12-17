@@ -128,6 +128,198 @@
   const float LY[6] = float[6](-300., -400., -510., -640., -790., -960.);
   const float LA[6] = float[6](0.30, 0.40, 0.52, 0.66, 0.80, 0.90);
   vec3 ramp(float k){ return k < 0.5 ? mix(uMistA, uMistM, k*2.) : mix(uMistM, uMistB, k*2.-1.); }
+  /* The old capital below the letters. Coordinates are on the same
+   * Y-up camera as the stars. Each neighbourhood has its own radius.
+   * Intersect the positive exit, never an image offset by the pointer. */
+  const float TAU_TOWN = 6.28318530718;
+  vec2 townArc(vec3 ray, float radius) {
+    float a = max(dot(ray.xz,ray.xz),0.00001);
+    float b = dot(uEye.xz, ray.xz);
+    float h = max(radius*radius - dot(uEye.xz,uEye.xz),0.);
+    float t = (sqrt(b*b+a*h)-b)/a;
+    vec2 point = uEye.xz + ray.xz*t;
+    return vec2(atan(point.x,point.y)/TAU_TOWN + 0.5, uEye.y + ray.y*t);
+  }
+  float band(float x,float w,float fringe) {
+    return 1.-smoothstep(w-fringe,w+fringe,abs(x));
+  }
+  // The narrow close-shuttered tower stands clear of the lower machiya.
+  // Its spire and bells are a continuous part of the same bearing.
+  vec3 tower(vec3 lit,vec3 d,vec3 ink,vec3 mist,vec3 fire) {
+    vec2 p=townArc(d,8790.);
+    float s=p.x*17.;
+    float district=h12(vec2(mod(floor(s+.45),17.),.37));
+    float x=(fract(s+.45)-.5)*(TAU_TOWN*8790./17.);
+    if (abs(x)>690. || p.y<-1720. || p.y>360.) return lit;
+    float y=p.y+1090.+district*280.;
+    // Gate the number of storeys on a single parcel, not the camera.
+    float summit=district>.57?3.:5.;
+    float rise=(5.-summit)*171.;
+    float a=clamp(6350./max(240.,uF),1.8,12.);
+    float ax=abs(x);
+    vec3 lacquer=ink*.84+vec3(.18,.042,.017);
+    vec3 bronze=mix(ink,mist,.31)+vec3(.013,.06,.033);
+    float n=smoothstep(0.,230.,y);
+    lit+=fire*.102*exp(-abs(y-410.)*.0028-ax*.005);
+    float h=step(0.,y)*(1.-smoothstep(964.-rise,964.-rise+a,y));
+    float body=band(x,105.-19.*n,a)*h;
+    lit=mix(lit,ink*.8+mist*.04,body);
+    for(int j=0;j<5;j++) {
+      float k=float(j);
+      if (k>=summit) break;
+      float span=323.-28.*k;
+      float u=ax/span;
+      float dy=y-(148.+k*171.);
+      float lift=38.*u*u*u*u;
+      float lip=lift-7.*u;
+      float head=110.*(1.-min(1.,u)) * (1.-.52*min(1.,u)) + lift;
+      float roof=band(x,span,a)*smoothstep(lip-a,lip+a,dy)*(1.-smoothstep(head-a,head+a,dy));
+      float rim=band(x,span,a)*band(dy-lip,8.,a);
+      float floor7=band(x,span*.53,a)*band(dy+76.,69.,a);
+      float paper=band(dy+84.,28.,a)*band(x,span*.37,a)*band(fract(x/41.)-.5,.335,a/42.);
+      float rail=band(dy+126.,6.,a)*band(x,span*.69,a);
+      float bell=band(ax-span*.98,9.,a)*band(dy-7.,18.,a);
+      float light=smoothstep(-.3,.64,x/span);
+      vec3 ledge=mix(lacquer,fire,.12)+fire*.18*light;
+      float strut=band(ax-span*.418,8.,a)*band(dy+76.,66.,a);
+      float rafters=band(dy-lip+21.,10.,a)*band(x,span*.94,a)*band(mod(ax,27.)-13.5,6.,a);
+      float joint=band(dy+62.+(ax-span*.46)*.61,7.,a)*band(ax-span*.585,55.,a);
+      lit=mix(lit,lacquer*.59+fire*(.12+.62*paper),floor7);
+      lit=mix(lit,ledge,max(rail,max(strut,max(rafters,joint))));
+      lit=mix(lit,mix(ink,bronze,.84-.57*light),roof);
+      lit=mix(lit,fire*.68+mist*.15,bell);
+      lit=mix(lit,mix(ledge,mist,.39)+fire*.17,rim);
+    }
+    y+=rise;
+    float finial=band(x,7.,a)*band(y-1080.,175.,a);
+    float discs=band(x,max(8.,40.-.069*(y-950.)),a)*band(y-1051.,99.,a)*band(mod(y,24.)-12.,6.,a);
+    return mix(lit,ink+fire*.36,max(finial,discs))+
+      fire*.57*exp(-length(vec2(x,y-1256.))*.045);
+  }
+  vec3 townBelow(vec3 color,vec3 d,float keep,float brush) {
+    if (keep < 0.001 || d.y > 0.07 || d.y < -0.74) return color;
+    float e = d.y;
+    float bearing = atan(d.x,d.z)/TAU_TOWN + 0.5;
+    float phase = dot(d.xz,uMoon.xz);
+    vec3 ember = mix(vec3(1.,.45,.14),uGlow,.34);
+    vec3 blue = mix(mix(uC3,uMistA,.33),vec3(.12,.42,.52),.3);
+    vec3 ink = uC0*.65+uC1*.15;
+    float cityLight = vnp(vec2(bearing*21.,13.1),21.);
+    float rim = exp(-abs(e+.18)*10.);
+    vec3 lit = color + (blue*.33+ember*.17*cityLight)*rim;
+    // Two broken mountain ridges behind the eastern roofs.
+    for (int i=0; i<2; ++i) {
+      float k=float(i);
+      vec2 p=townArc(d, 18400. - 4800.*k);
+      float b=p.x, h=0.62*vnp(vec2(b*24.,7.8+k),24.)+
+        0.27*vnp(vec2(b*61.,1.+k),61.)+0.11*vnp(vec2(b*172.,k),172.);
+      float ridge = mix(-2530.,-680.,h)-410.*k+35.*(brush-.5);
+      float rise=1.-smoothstep(-8.,12.,p.y-ridge);
+      vec3 rock = mix(uC2,blue,.35-.26*k)+ember*.09*cityLight+uC1*(.18*brush);
+      lit = mix(lit,rock,rise*(.47+.25*k));
+    }
+    // Looking down through the gaps in three streets. Curved tile lips,
+    // shutters and lit paper are deliberately a different value at each distance.
+    for (int j=0; j<3; ++j) {
+      float k=float(j);
+      float radius=j==0?10300.:(j==1?8120.:6240.);
+      vec2 p=townArc(d,radius);
+      // One distant street, a lower terrace, then timber riverside houses.
+      float count=j==0?433.:(j==1?237.:111.);
+      float cell=p.x*count+0.17*k;
+      vec2 seed=h22(vec2(mod(floor(cell),count),k*31.+2.));
+      float x=(fract(cell)-.5)*2.;
+      float ax=abs(x);
+      float size=radius*TAU_TOWN/count;
+      float water=j==0?-1770.:(j==1?-1230.:-917.);
+      float bottom=water+size*(.1+.3*seed.y);
+      float floors=j==0?floor(seed.y*4.)+3.:(j==1?floor(seed.x*2.)+2.:1.+floor(seed.x*2.));
+      float span=j==2?.360:.405;
+      float ledge=bottom+floors*span*size;
+      // Distant ribs form an unbroken inhabited slope.
+      float quarter=vnp(vec2(p.x*72.,k+2.),72.);
+      if(j==0) ledge=-1520.+(seed.y-.5)*(126.+220.*quarter)+670.*quarter;
+      if(j==1) ledge+=142.*(quarter-.4);
+      // Stepped roofline, open along the river and denser near the stations.
+      float cut=(p.y-ledge)/size;
+      float aa=clamp(abs(p.y-uEye.y)/max(.011,-d.y)/(size*max(uF,260.)),.006,.084);
+      float block=1.-smoothstep(.81,.92,seed.x);
+      if(j==2)block*=smoothstep(.25,.57,quarter);
+      if(j==1)block*=smoothstep(.15,.40,quarter);
+      float lip=-.10+.123*pow(ax,3.);
+      // Long gables alternate with recessed hips. A tile edge catches the moon.
+      float ridge=.212-.21*min(1.,ax*(.90+.79*seed.x))+.058*pow(ax,4.);
+      float roof = (1.-smoothstep(-aa,aa,cut-ridge))*smoothstep(-aa,aa,cut-lip);
+      float edge = band(cut-lip,.011,aa);
+      float halfWall=.84+.11*seed.y;
+      float body=band(x,halfWall,aa)*(1.-smoothstep(-aa,aa,cut));
+      float wall=body*(1.-roof);
+      float mask=max(roof,max(edge,body))*block;
+      float roofInk=.24+.12*seed.y+.24*phase+.26*ax;
+      float tile=band(fract((x+.56*cut*sign(x))*13.)-.5,.18,clamp(aa*8.,.15,.42));
+      vec3 face=mix(ink,blue,.14*(1.-k*.45));
+      face+=blue*(.069+.075*seed.x)*step(0.,x);
+      face=mix(face,blue*roofInk*(.64+.28*tile)+ink*.56,roof);
+      face+=mix(uMistB,uMoonCol,.41)*(.20+.17*seed.x)*edge;
+      // Each floor can be awake or asleep. The paper, lintel and fretwork
+      // use one footprint in world space and antialias separately.
+      float line=-cut/span;
+      float level=floor(line);
+      float bay=x*(j==2?4.:2.);
+      float winSeed=h12(vec2(floor(bay)+8.*seed.y,level+seed.x*17.));
+      float sash=band(fract(bay)-.5,.37,min(.42,aa*3.));
+      float wY=fract(line)-.58;
+      float paper=band(wY,.24,aa/span)*sash*wall;
+      float beam=step(1.5,k)*band(wY,.022,aa/span)*.57;
+      float post=step(1.5,k)*band(fract(bay)-.5,.036,aa*4.)*.78;
+      float room=smoothstep(.26,.84,h12(vec2(level*.28+seed.x*8.,seed.y*3.)));
+      float warm=smoothstep(.53-.12*cityLight,.88,winSeed)*(.16+.84*room);
+      warm*=.57+.19*k;
+      float quiet=.013+.046*cityLight;
+      vec3 lamp=mix(blue*1.45,ember,smoothstep(.15,.49,room+.16*seed.y));
+      face+=lamp*(paper*(quiet+warm*.98)*(1.-beam)*(1.-post)+(.22*warm+.04)*exp(-4.6*abs(wY))*wall);
+      face*=1.-.45*band(wY+.44,.07,aa/span)*wall;
+      vec3 tiles=face;
+      // Far houses dissolve into smoke-blue air. No layer is tied to the display.
+      face=mix(tiles,blue,.34-.149*k);
+      face*=.51+.20*k+.15*quarter;
+      // The riverbank catches individual beads from the windows above.
+      float nearSide=smoothstep(water-12.,water+13.,p.y);
+      float height=max(0.,water-p.y);
+      float ripple=vnp(vec2(84.*p.x, height*.091-uT*.61),84.);
+      float shimmer=exp(-height*.009)*(.19+.49*smoothstep(.36,.83,ripple));
+      float rib=band(mod(height+24.*ripple,34.)-17.,3.,4.);
+      float lightShaft=h12(vec2(floor(bay+ripple*.45),seed.y));
+      vec3 reflection=mix(ink,blue,.12+.08*ripple)
+        +shimmer*(face*.45+lamp*.87*lightShaft*(.08+rib)*room)
+        +blue*exp(-height*.021)*.31;
+      if(j==1) lit=tower(lit,d,ink,blue,ember);
+      lit=mix(lit,face,mask*.99*nearSide);
+      lit=mix(lit,reflection,(1.-nearSide)*(.88-.12*k));
+      if(j==1) {
+        // A track on a fourth, independent radius. The reflected light
+        // travels on the eaves below it, even between the cars.
+        vec2 way=townArc(d,7690.);
+        float along=way.x*TAU_TOWN*7690.;
+        float z=way.y+773.;
+        float trainX=mod(along-uT*165.+1510.,TAU_TOWN*7690./9.);
+        float car=mod(trainX,258.);
+        float pane=band(mod(car,29.)-14.5,10.,3.)*band(car-129.,112.,4.);
+        float train=step(trainX,1290.)*band(car-129.,125.,3.);
+        float deck=band(z+39.,13.,5.);
+        // Exactly 131 bays keep the viaduct continuous across the meridian.
+        float bayPitch=TAU_TOWN*7690./131.;
+        float post=band(mod(along,bayPitch)-.5*bayPitch,14.,4.)*step(z,-38.)*smoothstep(-480.,-386.,z);
+        float steel=band(z,30.,4.)*train;
+        lit=mix(lit,ink+blue*.23,max(max(post,deck),steel));
+        float headlight=exp(-length(vec2(trainX-1267.,z))*.026);
+        lit+=ember*(train*(.92*pane*band(z-5.,12.,3.)+.14*exp(-.026*abs(z)))+
+          .14*band(z+26.,4.,3.))+vec3(.9,1.,.9)*headlight;
+        lit+=ember*.16*train*exp(-.011*abs(z+92.));
+      }
+    }
+    return mix(color,lit,keep);
+  }
   /* one layer of the cloud sea: long islands that follow the ring, drifting */
   vec4 layer(vec3 d, int i){
     float fi = float(i); if (d.y > -0.015) return vec4(0.);
@@ -150,15 +342,19 @@
     vec2 px = vec2(vUv.x*uRes.x, (1.-vUv.y)*uRes.y);
     vec3 d = normalize(uFwd*uF + uRight*(px.x-uPP.x) + uUp*(uPP.y-px.y));
     if (uStereo > 0.) { vec2 q = vec2(px.x-uPP.x, uPP.y-px.y)/(2.*uFs); d = normalize(mix(d, normalize(uFwd*(1.-dot(q,q)) + (uRight*q.x + uUp*q.y)*2.), uStereo)); }   // the stars' eye: equal angles keep equal shapes out to the edge of a very wide view
-    float e = d.y, near = (1. - smoothstep(0., 0.42, uOver))*(1. - 0.72*smoothstep(-0.10, -0.55, uFwd.y));   // looking down, the haze thins and the sea shows its depth; rising, it is gone before the eye is high
+    float e = d.y, near = (1. - smoothstep(0., 0.42, uOver))*(1. - 0.72*(1. - smoothstep(-0.55, -0.10, uFwd.y)));   // looking down, the haze thins and the sea shows its depth; rising, it is gone before the eye is high
     near *= 1. - 0.4*uZen;   // (the farthest view of the stars: the pale haze round the ring is thinner, so the rim of cloud reads as cloud and not as a lamp; 0 in every other order)
-    float hz = smoothstep(-0.279, -0.369, e)*near;
+    float hz = (1. - smoothstep(-0.369, -0.279, e))*near;
+    // Let the city die back into the clouds as the whole ring opens.
+    float capital=(1.-smoothstep(.02,.60,max(uOver,uZen)))*(1.-.82*uDim)*
+      (1.-smoothstep(-.13,.035,e))*smoothstep(-.68,-.43,e)*
+      (1.-smoothstep(.05,.45,abs(uFwd.y)));
     vec3 hzc = ramp(pow(smoothstep(-0.279, -0.449, e), 0.85));
     if (uMode > 0.5) {
-      float fa = smoothstep(-0.305, -0.385, e)*near;
+      float fa = (1. - smoothstep(-0.385, -0.305, e))*near;
       vec3 c = hzc*fa; float al = fa;
       for (int i=3;i<6;i++){ vec4 m = layer(d, i); m.a *= 1.-smoothstep(0., 0.35, uOver); c = c*(1.-m.a) + m.rgb*m.a; al = al*(1.-m.a) + m.a; }
-      o = vec4(c*(1. - 0.55*uDim), al)*(1. - uZen*0.97*smoothstep(-0.22, -0.38, e)); return;   // (uZen: in the farthest view of the stars the near haze, too, is only a rim round the horizon)
+      o = vec4(c*(1. - 0.55*uDim), al)*(1.-.82*capital)*(1. - uZen*0.97*(1. - smoothstep(-0.38, -0.22, e))); return;   // (uZen: in the farthest view of the stars the near haze, too, is only a rim round the horizon)
     }
     float s = e + 0.020*(vn3(d*2.3 + 3.7) - .5);
     vec3 c = mix(uC1, uC0, smoothstep(0.10, 0.34, s));
@@ -204,6 +400,10 @@
     for (int i=3;i<6;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a); }
     c *= 1. - 0.55*uDim*smoothstep(-0.06, -0.26, e);   // while a word is open the sea steps back with the sky
     if (uZen > 0.) c = mix(c, mix(mix(uC2, uC1, 0.35), uC0, smoothstep(-0.24, -0.92, e))*(1. + 0.10*(cl - 0.5)), uZen*0.96*smoothstep(-0.22, -0.38, e));   // the farthest view of the stars: the sea of clouds is a narrow rim round the horizon; beyond it the sky's own indigo goes on, deepening outward
+    vec3 quarter=townBelow(c,d,capital,grain);
+    // Preserve the penumbra under the reading plane, even at the water line.
+    float page=mix(1.,.46,smoothstep(-.245,-.102,e));
+    c=mix(c,quarter,page);
     o = vec4(c, 1.);
   }`;
 
