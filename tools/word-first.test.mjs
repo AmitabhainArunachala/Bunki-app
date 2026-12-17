@@ -30,7 +30,10 @@ function el(tag, className, value) {
     },
   };
 }
-function show(word, { lang = 'en', unresolved = false, rec = dict[word], seq, details = [], index = details } = {}) {
+function show(
+  word,
+  { lang = 'en', unresolved = false, rec = dict[word], seq, details = [], index = details } = {},
+) {
   const node = { id: word, t: 'word', seq, reading: unresolved ? 'くう' : rec.r };
   const sheet = el('article');
   const fn = vm.runInNewContext(read + '\n' + render + ';renderWordNode', {
@@ -154,7 +157,11 @@ test('the lead names register only when the exact entry and all its senses agree
   ];
   const registers = (details, options = {}) =>
     show('拝見', { details, ...options }).find('word-register');
-  for (const [tag, label] of [['hum', 'humble'], ['pol', 'polite'], ['hon', 'honorific']]) {
+  for (const [tag, label] of [
+    ['hum', 'humble'],
+    ['pol', 'polite'],
+    ['hon', 'honorific'],
+  ]) {
     assert.deepEqual(registers([row([[tag], ['uk', tag]])]), [label]);
   }
   assert.deepEqual(registers([row([['hum', 'pol']])]), ['humble']);
@@ -170,7 +177,12 @@ test('the lead names register only when the exact entry and all its senses agree
   assert.deepEqual(registers([humble], { index }), []);
   assert.deepEqual(registers([humble], { index: [] }), []);
   assert.deepEqual(registers([humble], { index, seq: '123' }), ['humble']);
-  for (const gloss of ['honorific/polite/humble prefix', '(hon.) to be', '(polite)', '-- honorific expression for みる --']) {
+  for (const gloss of [
+    'honorific/polite/humble prefix',
+    '(hon.) to be',
+    '(polite)',
+    '-- honorific expression for みる --',
+  ]) {
     assert.deepEqual(registers([humble], { rec: { ...dict['拝見'], m: [gloss] } }), []);
   }
   for (const details of [
@@ -182,7 +194,8 @@ test('the lead names register only when the exact entry and all its senses agree
     [row([['hum']], '123', '別')],
     [row([['hum']], '123', '拝見', 'べつ')],
     [row([['hum']], '123', '拝見', 'はいけん', ['別'])],
-  ]) assert.deepEqual(registers(details), []);
+  ])
+    assert.deepEqual(registers(details), []);
   assert.deepEqual(registers([humble], { seq: '456' }), []);
   assert.deepEqual(registers([humble], { unresolved: true }), []);
   assert.deepEqual(registers([humble], { lang: 'ja' }), []);

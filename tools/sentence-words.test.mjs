@@ -551,7 +551,11 @@ test('a mixed-role adverb needs support from this sentence and a matching pronun
     { en: 'My sister can swim very fast.' },
     { en: 'Nearly everyone can swim fast.' },
   ]) {
-    const { rows } = draw([early, word('泳げる', '泳げる', 'およげる', '動詞')], { dict, en, ...options });
+    const { rows } = draw([early, word('泳げる', '泳げる', 'およげる', '動詞')], {
+      dict,
+      en,
+      ...options,
+    });
     assert.doesNotMatch(rows[0].textContent, /early/u);
     assert.equal(rows[0].dataset.word, '早い');
   }

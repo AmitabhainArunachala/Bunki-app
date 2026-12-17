@@ -50,8 +50,14 @@ test('missing recordings have no inert play icon or auto word request, and an ar
     layer.indexOf('function mountMarks('),
     layer.indexOf('function sayLine('),
   );
-  assert.match(layer, /const isStoredPreview = manualPassage && Array\.isArray\(host\.previewRecordings\)/u);
-  assert.match(layer, /const hasRecording = \(key, sentences\) => previewRecordingAvailable\(manualPassage, host\.previewRecordings, key, sentences\)/u);
+  assert.match(
+    layer,
+    /const isStoredPreview = manualPassage && Array\.isArray\(host\.previewRecordings\)/u,
+  );
+  assert.match(
+    layer,
+    /const hasRecording = \(key, sentences\) => previewRecordingAvailable\(manualPassage, host\.previewRecordings, key, sentences\)/u,
+  );
   assert.match(marks, /const storedControl = isStoredPreview;/u);
   const guard = marks.indexOf('if (storedControl && !hasRecording(plan.voiceKey, plan.sentences))');
   const mount = marks.indexOf('makeMark(');

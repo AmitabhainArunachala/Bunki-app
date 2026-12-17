@@ -188,7 +188,9 @@ test('the theme seal clears the Save button on the first frame after narrowing t
   });
   try {
     const { page } = host;
-    await page.evaluate(`Object.assign(document.body.dataset, { ready: '1', view: 'reader' }) && true`);
+    await page.evaluate(
+      `Object.assign(document.body.dataset, { ready: '1', view: 'reader' }) && true`,
+    );
     await page.addScriptTag({ url: '/look-seal.js' });
     await page.locator('#bunki-look-seal').waitFor({ state: 'visible' });
     // Let the initial app mount settle. Observe the first resized frame, before any polling fallback.
@@ -208,7 +210,10 @@ test('the theme seal clears the Save button on the first frame after narrowing t
       }))`);
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate('window.firstFrame')).toEqual({
-        width, target: 'reader-take', clear: true, below: width === 1024,
+        width,
+        target: 'reader-take',
+        clear: true,
+        below: width === 1024,
       });
     }
   } finally {
