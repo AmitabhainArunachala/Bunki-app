@@ -3539,6 +3539,9 @@ export async function mountKanjiPoster(host) {
         addFilter({ type: 'text', value: rawQ, label: `"${rawQ}"` });
       }
     } else if (e.key === 'Escape') {
+      // This Escape belongs to the search. Blurring before the window listener otherwise also closes the full screen.
+      e.preventDefault();
+      e.stopPropagation();
       acBox.classList.add('is-hidden');
       canvasEngine.setSearchPreview(null);
       searchInput.blur();
@@ -3743,7 +3746,7 @@ export async function mountKanjiPoster(host) {
     if (!state.open) return;
     if (e.isComposing || e.keyCode === 229) return;
     // Let Bunki's native Quiet Writing Room (#stroke-page) handle its own two-stage Escape cleanly!
-    if (document.getElementById('stroke-page')) return;
+    if (e.defaultPrevented || document.getElementById('stroke-page') || document.querySelector('dialog.lw-dialog[open]')) return;
     const inInput = document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
     if (e.key === 'Escape') {
       const openPop = root.querySelector('.kp-pop:not(.is-hidden)');

@@ -141,3 +141,9 @@ test('A word tying two high stars keeps a usable fork all the way down to one ro
   assert.equal(view.sync(true),null);
   assert.equal(ui.dataset.starWords,undefined);
 });
+
+test('An invalid projection cannot expose or crash a word fork',()=>{
+  const {view,st}=fixture();
+  st.sy[7]=Number.NaN;
+  assert.equal(view.sync(true),null);
+});

@@ -37,14 +37,33 @@
   .wall7-line { position: absolute; left: 50%; bottom: calc(var(--sky-foot, 0px) + 18px); transform: translateX(-50%); max-width: min(92%, 56rem); display: flex; gap: 14px; align-items: baseline; padding: 9px 14px; border-radius: 4px; z-index: 3; white-space: nowrap; pointer-events: auto;
     color: var(--sky-text); background: color-mix(in srgb, var(--sky-deep) 90%, transparent); border: 1px solid color-mix(in srgb, var(--sky-text) 24%, transparent); font: 500 15px/1.4 'Shippori Mincho B1', 'Noto Serif JP', serif; }
   .wall7-line[hidden] { display: none; }
-  .wall7-line b { font: 800 24px/1 'Shippori Mincho B1', 'Noto Serif JP', serif; }
+  .wall7-line b { font: 800 30px/1 'Shippori Mincho B1', 'Noto Serif JP', serif; }
   .wall7-line span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .wall7-line i { font-style: normal; font-size: 12px; letter-spacing: 0.06em; opacity: 0.74; }
-  .wall7-line button { min-height: 32px; padding: 4px 12px; border-radius: 3px; border: 1px solid currentColor; background: none; color: inherit; font: 600 13px/1.2 'Shippori Mincho B1', 'Noto Serif JP', serif; letter-spacing: 0.06em; cursor: pointer; }
+  .wall7-line button { min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 3px; border: 1px solid currentColor; background: none; color: inherit; font: 600 13px/1.2 'Shippori Mincho B1', 'Noto Serif JP', serif; letter-spacing: 0.06em; cursor: pointer; }
   .wall7-hint { position: absolute; left: 50%; bottom: calc(var(--sky-foot, 0px) + 18px); transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; z-index: 3; max-width: 92%; text-align: center; pointer-events: none; transition: opacity 600ms;
     color: var(--sky-text); background: color-mix(in srgb, var(--sky-deep) 82%, transparent); font: 500 13px/1.45 'Shippori Mincho B1', 'Noto Serif JP', serif; letter-spacing: 0.08em; }
   .wall7-hint[hidden] { display: none; }
   .wall7-hint.gone { opacity: 0; }
+  .wall7-line button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  /* Keep all captions clear of the controls. On a phone the left foot holds the street entrance. */
+  .wall7-line span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  @media (max-width: 820px) {
+    .wall7-line {
+      top: 56px; left: 10px; right: 70px; bottom: auto; max-width: none; transform: none;
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 2px 9px; padding: 8px 9px; align-items: center;
+      max-height: calc(100% - var(--sky-foot, 0px) - 198px); overflow-y: auto;
+    }
+    .wall7-line[hidden] { display: none; }
+    .wall7-line b { grid-column: 1; grid-row: 1 / 3; }
+    .wall7-line span { grid-column: 2; line-height: 1.32; }
+    .wall7-line span:first-of-type { grid-row: 1; font-size: 18px; }
+    .wall7-line span:last-of-type { grid-row: 2; font-size: 14px; }
+    .wall7-line i { grid-row: 3; grid-column: 1 / 4; text-align: center; white-space: normal; opacity: .92; }
+    .wall7-line button { grid-column: 3; grid-row: 1 / 3; padding: 4px 8px; font-size: 16px; }
+    .wall7-hint { left: 10px; right: 70px; bottom: calc(var(--sky-foot, 0px) + 8px); transform: none; padding: 6px; }
+  }
   `);
 
   window.BunkiSkyWall = function (api, opt) {
@@ -157,8 +176,16 @@
       line.textContent = ''; line.append(el('b', '', ch), el('span', '', [d[0], d[1]].filter(Boolean).join(' · ')), el('span', '', opt.lang === 'ja' ? '' : d[2] || ''), el('i', '', L.level(w.levels[w.tiers[i] - 1]) + (own.has(i) ? ' · ' + L.own : '')));
       if (can && opt.onOpen) { const b = el('button', '', L.open); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage(i); }); line.append(b); } line.hidden = false; hint.hidden = true; wake(); }
     function openPage(i) { const ch = U.wall.list[i], t = { kind: 'kanji', char: ch }; if (opt.onOpen && (!opt.canOpen || opt.canOpen(t))) opt.onOpen(t); }
-    const onKey = (e) => { if (!mode || S.paused || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host) && !line.contains(ae)) return;
-      if (e.key === 'Escape') { if (picked >= 0) pick(-1); else show(''); e.stopPropagation(); } else if (e.key === 'Enter' && picked >= 0) { openPage(picked); e.preventDefault(); } else if (e.key === '0') { v = fit(mode); touched(); } };
+    const onKey = (e) => { if (!mode || S.paused || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host) && !line.contains(ae)) return;
+      if (e.key === 'Escape') { if (picked >= 0) pick(-1); else show(''); }
+      else if (e.key === 'Enter' && picked >= 0) {
+        const target = e.composedPath?.()[0] || e.target;
+        if (target?.closest?.('button, a, input, textarea, select, [contenteditable]')) return;
+        openPage(picked);
+      } else if (e.key === '0') { v = fit(mode); touched(); }
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    };
     window.addEventListener('keydown', onKey, true);
 
     /* ------------------------------------------------------------ the switch */

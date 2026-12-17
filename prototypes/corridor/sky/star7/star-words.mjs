@@ -215,7 +215,7 @@ export function makeStarWords({ S, W, ui, index, ja }) {
         st.wv || st.far || st.fzS > .24 || st.diveZ > 0 || !(st.selA > .54) ||
         typeof W.starWordOpen !== 'function') return hide();
     const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k], size = st.cs[k];
-    if (!Number.isFinite(x) || !(size > 0) || x < 24 || x > S.W - 40) return hide();
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !(size > 0) || x < 24 || x > S.W - 40) return hide();
     const space = wordSpace(S.W, S.H, S.foot, S.py, Math.max(lay.cs, size) * .56);
     if (!space) return hide();
     // The star can ride above the S.py anchor. Keep the stable pitch, but give the
