@@ -5016,6 +5016,12 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
   font-size: var(--type-body);
   font-weight: 400;
 }
+/* Only personal prose and its editable copy follow the reading preference.
+   The surrounding controls and public articles retain their own sizing. */
+#source-reader-body { --type-reading: calc(var(--reading-step) * var(--text-unit)); }
+:is(.source-capture-form, .source-file-intake, .listening-form) textarea.chat-field {
+  font-size: max(16px, calc(16 * var(--text-unit)));
+}
 .source-capture-text {
   resize: vertical;
   line-height: 1.8;

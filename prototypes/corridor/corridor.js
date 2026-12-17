@@ -5678,6 +5678,7 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
   rememberSheet(invoker);
   S.navigationReturns.push({
     destination, view: S.view, stack: S.stack, dialogInvoker: S.dialogInvoker, scaleVisit: S.scaleVisit,
+    ...(S.view === 'source-reader' && !S.stack.length && !learningSourceVisit ? { sourceLine: sourceLineView?.frame() } : {}),
     focus: invokerKey(invoker), scroll: window.scrollY,
     passageId: S.passageId, readerScroll: S.readerScroll, readerTake: S.readerTake,
     // reveal/gloss marks are part of the place this detour leaves (see returnFromNavigation)
@@ -5812,7 +5813,8 @@ function returnFromNavigation() {
   render();
   window.scrollTo(0, home.scroll);
   if (!home.stack.length) {
-    if (home.scroll > window.scrollY + 1) finishClampedReturn(home.scroll);
+    const aligned = home.sourceLine && S.view === 'source-reader' && sourceLineView?.resume(home.scroll, home.sourceLine);
+    if (!aligned && home.scroll > window.scrollY + 1) finishClampedReturn(home.scroll);
     S.dialogInvoker = home.focus;
     restoreDialogInvoker();
   }
@@ -7308,6 +7310,143 @@ function renderShelfBody(search = null) {
 }
 
 
+// A replacement is elective. Keep the editor intact on quota, owner or revision
+// failure. Ordinary typing continues to keep an in-memory draft on those faults.
+function replaceSourceDraft(state, input) {
+  if (!state.recovery || state.error) return false;
+  try {
+    const next = state.recovery.edit(input, crypto.randomUUID(), new Date().toISOString(),
+      state.draft?.revision ?? null);
+    state.draft = { revision: next.revision, editedAt: next.editedAt, input: next.input };
+    return true;
+  } catch { return false; }
+}
+function protectSourcePaste(field, status, reserved = () => 0) {
+  field.addEventListener('paste', event => {
+    if (field.readOnly || !event.clipboardData) return;
+    const incoming = event.clipboardData.getData('text/plain');
+    if (sourceInboxModule.fitsSourcePaste(field, incoming, reserved())) return;
+    event.preventDefault();
+    status.textContent = tx('一度に入る長さを超えていたため、文章は変えていない。少しずつ分けて貼り付ける。',
+      'That passage is too long to paste in full. Your text is unchanged. Paste a shorter section.');
+  });
+}
+function protectSourceForm(form, status) {
+  for (const field of form.querySelectorAll('textarea[maxlength]')) protectSourcePaste(field, status);
+}
+
+// One private, revision-bound editor position. Never store text, links,
+// display names, file handles or an IME composition in this extra slot.
+// A single draft position survives closing the browser. It cannot change
+// the local draft, its provenance, or the contents of a saved source.
+function durableSourceEdit(owner, point = null, field = null) {
+  try {
+    if (!owner || !recordWritable() || recordInstallation !== owner || owner.assertCurrent() !== true) return null;
+    const key = 'kairo-source-edit-resume-v1:' + owner.databaseName;
+    const raw = localStorage.getItem(key);
+    if (raw && raw.length > 768) return null;
+    const prior = raw === null ? null : JSON.parse(raw);
+    const valid = p => p && Object.keys(p).sort().join() === 'end,field,revision,start,top' &&
+      typeof p.revision === 'string' && /^[0-9a-f-]{36}$/u.test(p.revision) &&
+      typeof p.field === 'string' && /^(source-capture-text|listening-excerpt-text|transcript-import-text|file-page-text-[1-9][0-9]{0,4})$/u.test(p.field) &&
+      Number.isSafeInteger(p.start) && p.start >= 0 && Number.isSafeInteger(p.end) &&
+      p.end >= p.start && p.end <= 240000 && Number.isFinite(p.top) && p.top >= 0;
+    if (raw !== null && (!prior || prior.scope !== owner.databaseName || !valid(prior.point) ||
+        Object.keys(prior).sort().join() !== 'layout,point,scope' || !Array.isArray(prior.layout) ||
+        prior.layout.length !== 3 || !prior.layout.every(n => Number.isFinite(n) && n > 0))) return null;
+    if (owner.assertCurrent() !== true) return null;
+    if (!point) return prior;
+    if (!valid(point) || !field?.clientWidth) return null;
+    const layout = [field.clientWidth, field.clientHeight, parseFloat(getComputedStyle(field).fontSize)];
+    if (!layout.every(n => Number.isFinite(n) && n > 0)) return null;
+    const next = JSON.stringify({ scope: owner.databaseName, point, layout });
+    if (next !== raw) localStorage.setItem(key, next);
+  } catch { /* Fall back to the existing same-tab point. */ }
+  return null;
+}
+function reflowSourceEditor(field, point, owner) {
+  field.scrollTop = point.top;
+  const saved = durableSourceEdit(owner);
+  if (!saved || saved.point.revision !== point.revision || saved.point.field !== point.field ||
+      saved.point.start !== point.start || saved.point.end !== point.end || !field.clientWidth) return;
+  const style = getComputedStyle(field);
+  if (saved.layout[0] === field.clientWidth && saved.layout[1] === field.clientHeight &&
+      saved.layout[2] === parseFloat(style.fontSize)) return;
+  if (point.start >= field.value.length - 1) { field.scrollTop = field.scrollHeight; return; }
+  const token = sourceInboxModule.sourceLineToken(field.value, point.start) ||
+    sourceInboxModule.sourceLineToken(field.value, point.start - 1);
+  if (!token) return;
+  // A textarea exposes only selection offsets. Measure one layout privately
+  // without moving focus, touching its value, or opening a software keyboard.
+  const host = document.createElement('div');
+  host.inert = true; host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;contain:layout paint;';
+  try {
+    const mirror = document.createElement('div');
+    mirror.lang = field.lang;
+    mirror.style.cssText = 'box-sizing:border-box;white-space:pre-wrap;overflow-wrap:break-word;';
+    mirror.style.width = field.clientWidth + 'px';
+    for (const prop of ['fontFamily','fontWeight','fontSize','fontStyle','lineHeight','letterSpacing',
+      'wordSpacing','padding','wordBreak','lineBreak','tabSize','direction','textIndent']) mirror.style[prop] = style[prop];
+    const through = field.value.indexOf('\n', token.index + token.length);
+    mirror.textContent = through < 0 ? field.value : field.value.slice(0, through);
+    host.attachShadow({ mode: 'closed' }).append(mirror); document.body.append(host);
+    const rect = sourceLetterRect(mirror, token);
+    if (rect) field.scrollTop = Math.max(0, (rect.top + rect.bottom) / 2 - mirror.getBoundingClientRect().top - field.clientHeight * .4);
+  } finally { host.remove(); }
+}
+let lastSourceEditPoint = null;
+function sourceEditPoint(draft) {
+  if (!draft || !recordInstallation || !recordWritable()) return null;
+  const key = 'kairo-source-edit-place-v1:' + recordInstallation.databaseName;
+  try {
+    const point = lastSourceEditPoint?.key === key ? lastSourceEditPoint.point
+      : JSON.parse(window.sessionStorage.getItem(key) || 'null');
+    if (recordInstallation.assertCurrent() === true && point?.revision === draft.revision) return point;
+  } catch { /* Session storage may be unavailable. */ }
+  const saved = durableSourceEdit(recordInstallation);
+  return saved?.point.revision === draft.revision ? saved.point : null;
+}
+function keepSourceEditPlace(field, current) {
+  const epoch = recordEpoch, owner = recordInstallation;
+  if (!owner) return;
+  const key = 'kairo-source-edit-place-v1:' + owner.databaseName;
+  const live = () => field.isConnected && recordInstallation === owner && recordWritable(epoch);
+  let moved = false;
+  const remember = () => {
+    if (!live() || document.activeElement !== field) return;
+    const draft = current();
+    if (!draft) return;
+    moved = true;
+    const point = { field: field.id, revision: draft.revision,
+      start: field.selectionStart, end: field.selectionEnd, top: Math.max(0, field.scrollTop) };
+    lastSourceEditPoint = { key, point };
+    durableSourceEdit(owner, point, field);
+    try { window.sessionStorage.setItem(key, JSON.stringify(point)); } catch { /* private memory only */ }
+  };
+  // Let the form finish the bubbling input event before reading its revision.
+  // A microtask can precede a native event's next listener.
+  field.addEventListener('input', event => { if (!event.isComposing) requestAnimationFrame(remember); });
+  field.addEventListener('compositionend', () => requestAnimationFrame(remember));
+  for (const type of ['select', 'keyup', 'pointerup', 'scrollend']) field.addEventListener(type, remember);
+  const point = sourceEditPoint(current());
+  if (point?.field !== field.id) return;
+  requestAnimationFrame(() => {
+    if (moved || !live() || document.activeElement === field || point.revision !== current()?.revision) return;
+    if (!Number.isSafeInteger(point.start) || !Number.isSafeInteger(point.end) || point.start < 0 ||
+        point.start > point.end || point.end > field.value.length || !Number.isFinite(point.top) || point.top < 0) return;
+    field.setSelectionRange(point.start, point.end);
+    try { reflowSourceEditor(field, point, owner); } catch { field.scrollTop = point.top; }
+  });
+}
+function openSubmittedReading(submitted, point, visit = null) {
+  const capture = sourceInboxModule.selectSourceCapture(S.sourceInbox, submitted.revision);
+  const file = point && submitted.input.reviewedPages
+    ? sourceInboxModule.selectFileCapture(S.sourceInbox, submitted.revision)?.document : null;
+  const context = sourceInboxModule.sourceDraftMark(submitted, point, capture, file);
+  return openSourceReading(submitted.revision, context, visit);
+}
+
 function captureDraftInput() {
   return Object.fromEntries(['title', 'url', 'text'].map((key) =>
     [key, document.getElementById(`source-capture-${key}`)?.value ?? sourceCaptureDraft?.input[key] ?? '']));
@@ -7315,9 +7454,12 @@ function captureDraftInput() {
 function rememberCaptureDraft() {
   const input = captureDraftInput();
   // Re-render and page departure preserve the identity of an unchanged edit.
-  if (sourceCaptureDraft && JSON.stringify(sourceCaptureDraft.input) === JSON.stringify(input))
-    return !sourceCaptureRecoveryFailed;
-  sourceCaptureDraft = { revision: crypto.randomUUID(), editedAt: new Date().toISOString(), input };
+  if (sourceCaptureDraft && JSON.stringify(sourceCaptureDraft.input) === JSON.stringify(input)) {
+    if (!sourceCaptureRecoveryFailed) return true;
+  } else {
+    if (!sourceCaptureDraft && !Object.values(input).some(Boolean)) return true;
+    sourceCaptureDraft = { revision: crypto.randomUUID(), editedAt: new Date().toISOString(), input };
+  }
   try {
     if (!sourceCaptureRecovery) throw new Error('capture-recovery-unavailable');
     sourceCaptureRecovery.edit(input, sourceCaptureDraft.revision, sourceCaptureDraft.editedAt);
@@ -7327,8 +7469,8 @@ function rememberCaptureDraft() {
 function sourceCaptureMessage() {
   return sourceCaptureRecoveryFailed ? tx('この下書きを端末に保存できない。閉じる前に文章をコピーする。',
     'This draft could not be saved on this device. Copy the text before closing.')
-    : tx('下書きはこの端末に残る。保存すると、出典と一緒に読み返せる。',
-      'Your draft stays on this device. Save it to keep the text with its source.');
+    : tx('下書きはこの端末に残る。短い言葉を選んで保存すると、そこから読み始められる。',
+      'Your draft stays on this device. Select a short phrase before saving to start reading there.');
 }
 const fileCaptureDrafts = new Map();
 let refreshSourceInboxSources = null;
@@ -7392,7 +7534,11 @@ function renderFileIntake(main, parent = null) {
         state.token = result.token;
         if (!previous) rememberFileDraft(state, { title: parent?.candidate.article.title || file.name, sourceId: parent?.id || null,
           file, observation: null, reviewedPages: [] });
-        state.message = tx('取り込むページを選ぶか、参照だけを保存する。', 'Choose pages to extract, or keep the file reference for later.');
+        state.message = previous?.observation
+          ? tx('同じファイルを確認した。修正した文章を残して、もう一度取り込める。', 'File matched. Extract again to refresh untouched pages.')
+          : parentFile || previous?.sourceId
+            ? tx('取り込むページを選ぶ。', 'Choose pages to extract.')
+            : tx('取り込むページを選ぶか、参照だけを保存する。', 'Choose pages to extract, or keep the file reference for later.');
         draw();
       } catch (error) { if (current()) state.message = fileIntakeFailure(error.message); }
       finally { state.pending = false; state.updateControls?.(); }
@@ -7420,6 +7566,12 @@ function renderFileIntake(main, parent = null) {
       if (!Number.isSafeInteger(firstPage) || !Number.isSafeInteger(lastPage) || firstPage < 1 || lastPage > input.file.pageCount || lastPage < firstPage || lastPage - firstPage >= 20) {
         state.message = tx('ファイル内の連続した1〜20ページを選ぶ。', 'Choose a range of 1–20 pages within this file.'); refresh(); return;
       }
+      const edits = module.correctedFilePages(state.draft.input);
+      if (edits.some(p => p.page < firstPage || p.page > lastPage)) {
+        state.message = tx('修正したページを含めて取り込むか、先に修正した文章を保存する。',
+          'Include the pages you edited, or save the corrected text before changing the range.');
+        refresh(); return;
+      }
       const submitted = state.draft, rangeSerial = state.rangeSerial; state.pending = true; state.message = tx('文章を取り込んでいる…', 'Extracting text…'); refresh();
       try {
         const result = await window.kairoIntake.extract({ token: state.token, firstPage, lastPage });
@@ -7432,8 +7584,15 @@ function renderFileIntake(main, parent = null) {
         const observation = module.parseFileTextObservation(result.document);
         if (!module.sameFileBytes(input.file, observation.file) || observation.pages[0].page !== firstPage ||
             observation.pages.at(-1).page !== lastPage || observation.pages.length !== lastPage - firstPage + 1) throw new Error('extraction-response');
-        rememberFileDraft(state, { ...submitted.input, file: observation.file, observation, reviewedPages: observation.pages.map(page => ({ page: page.page, text: page.text })) });
-        state.message = tx('原本と見比べ、必要なら文章を直してから保存する。', 'Compare with your original and correct the text before saving.');
+        const next = module.reextractFileDraft(submitted.input, observation);
+        if (!submitted.input.observation) rememberFileDraft(state, next);
+        else if (!replaceSourceDraft(state, next)) {
+          state.message = tx('新しい抽出結果を保存できなかった。前の下書きを残した。',
+            'The new extraction could not be saved. Your earlier draft is unchanged.');
+          return;
+        }
+        state.message = edits.length ? tx('修正したページの文章を残した。', 'Your page corrections are still here.')
+          : tx('原本と見比べ、必要なら文章を直してから保存する。', 'Compare with your original and correct the text before saving.');
         draw(); content.querySelector('[data-file-page-text]')?.focus();
       } catch (error) { if (current()) state.message = fileIntakeFailure(error.message); }
       finally { state.pending = false; state.updateControls?.(); }
@@ -7447,6 +7606,12 @@ function renderFileIntake(main, parent = null) {
         const label = el('label', '', tx(`${page.page} ページ`, `Page ${page.page}`)); label.htmlFor = `file-page-text-${page.page}`;
         const field = el('textarea', 'chat-field source-capture-text'); field.id = label.htmlFor; field.dataset.filePageText = String(page.page);
         field.rows = 5; field.lang = 'ja'; field.maxLength = module.FILE_SOURCE_LIMITS.body; field.value = page.text;
+        // The source body includes two newline characters between pages.
+        protectSourcePaste(field, status, () => {
+          const pages = state.draft.input.reviewedPages;
+          return pages.reduce((sum, p, i) => sum + (index === i ? 0 : p.text.length), 2 * (pages.length - 1));
+        });
+        keepSourceEditPlace(field, () => state.draft);
         field.addEventListener('input', () => { const pages = state.draft.input.reviewedPages.map((p, i) => i === index ? { page: p.page, text: field.value } : p);
           rememberFileDraft(state, { ...state.draft.input, reviewedPages: pages }); state.message = ''; refresh(); });
         const original = el('details', 'publisher-details'); original.append(el('summary', '', tx('修正前の抽出結果', 'Extraction before corrections')),
@@ -7456,12 +7621,14 @@ function renderFileIntake(main, parent = null) {
     }
     const actions = el('div', 'teacher-actions');
     for (const pointer of [true, false]) {
-      if (pointer ? input.sourceId !== null : !input.observation) continue;
+      // A file pointer cannot contain reviewed pages. Once extraction has
+      // succeeded, keep the text and its file reference together.
+      if (pointer ? input.sourceId !== null || !!input.observation : !input.observation) continue;
       const save = el('button', 'chip', pointer ? tx('参照だけを保存', 'Keep file reference') : tx('確認した文章を保存', 'Keep reviewed text'));
       save.type = 'button'; save.id = pointer ? 'file-keep-reference' : 'file-keep-text'; save.dataset.fileAction = 'save'; actions.append(save);
       save.addEventListener('click', async () => {
         if (!current() || state.pending) return;
-        const submitted = state.draft; state.pending = true; state.message = tx('保存している…', 'Saving…'); refresh();
+        const submitted = state.draft, place = sourceEditPoint(submitted); state.pending = true; state.message = tx('保存している…', 'Saving…'); refresh();
         try {
           const document = pointer ? null : module.reviewFileText(submitted.input.observation, submitted.input.reviewedPages);
           const kept = await commitStorePatch(latest => ({ sourceInbox: module.addFileCapture(latest.sourceInbox, {
@@ -7470,7 +7637,7 @@ function renderFileIntake(main, parent = null) {
           if (!kept || !recordWritable(epoch)) { state.message = tx('まだ保存できていない。下書きはここに残る。', 'The source has not been saved. Your draft stays here.'); return; }
           try { state.recovery.consume(submitted.revision); } catch { state.error = true; }
           if (state.draft?.revision === submitted.revision) { state.draft = null; state.token = null;
-            if (panel.isConnected) openSourceReading(submitted.revision); }
+            if (panel.isConnected) openSubmittedReading(submitted, place); }
           else {
             state.message = tx('送信した内容を保存した。新しい下書きはここに残る。', 'The submitted source is saved. Your newer draft stays here.');
             refreshSourceInboxSources?.();
@@ -7483,7 +7650,12 @@ function renderFileIntake(main, parent = null) {
     const clear = el('button', 'chip', tx('この下書きを消す', 'Clear this draft')); clear.type = 'button'; clear.id = 'file-clear-draft'; clear.dataset.fileAction = 'clear';
     clear.addEventListener('click', () => {
       if (!current() || state.pending) return;
-      try { if (state.recovery.read()) state.recovery.consume(state.draft.revision); }
+      if (module.correctedFilePages(state.draft.input).length &&
+          !window.confirm(tx('修正した文章も下書きから消しますか？', 'Discard your page corrections with this draft?'))) return;
+      try {
+        const stored = state.recovery.read();
+        if (stored && !state.recovery.consume(state.draft.revision)) throw new Error('draft-changed');
+      }
       catch { state.error = true; refresh(); return; }
       state.draft = null; state.token = null; state.message = ''; state.error = false; draw();
     });
@@ -7630,6 +7802,7 @@ function renderSourceInbox(outer) {
     rememberCaptureDraft();
     const submitted = sourceCaptureDraft;
     if (!submitted) return;
+    const place = sourceEditPoint(submitted);
     const epoch = recordEpoch; sourceCapturePending = true; refresh();
     try {
       const capture = sourceInboxModule.createSourceCapture({ id: submitted.revision, capturedAt: submitted.editedAt, ...submitted.input });
@@ -7652,7 +7825,7 @@ function renderSourceInbox(outer) {
       // A later input stays intact even when this save completes afterwards.
       try { sourceCaptureRecovery?.consume(submitted.revision); } catch { sourceCaptureRecoveryFailed = true; }
       if (sourceCaptureDraft?.revision === submitted.revision) sourceCaptureDraft = null;
-      if (form.isConnected && !sourceCaptureDraft) openSourceReading(capture.id);
+      if (form.isConnected && !sourceCaptureDraft) openSubmittedReading(submitted, place);
       else if (status.isConnected) {
         status.textContent = tx('前の文章を保存した。続けて書いた下書きはここに残る。', 'The submitted source is saved. Your newer draft stays here.');
         refreshSourceInboxSources?.();
@@ -7669,6 +7842,8 @@ function renderSourceInbox(outer) {
   });
   actions.append(save);
   form.append(el('h2', 'eyebrow shelf-sec-title', tx('文章を加える', 'Add a text')), fields, label, body, actions, status);
+  protectSourceForm(form, status);
+  keepSourceEditPlace(body, () => sourceCaptureDraft);
   const addSec = el('section', 'shelf-sec'); addSec.append(form); main.append(addSec);
   refresh();
   renderFileIntake(main);
@@ -8258,29 +8433,162 @@ async function leaveBundledSourceVisit() {
   if (resumeLearningSource()) return true;
   S.view = 'shelf'; render(); window.scrollTo(0, S.shelfScroll); return true;
 }
+// One live personal body. Its Range can cross the existing return mark.
+// Never wrap text, insert a bookmark element, or change the user's selection.
+let sourceLineView = null, sourcePositionTimer = null, sourcePositionSerial = 0, sourceLeaving = false;
+function sourceLetterRect(body, token) {
+  if (!token) return null;
+  const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT), r = document.createRange();
+  let n, at = 0, began = false;
+  while ((n = walk.nextNode())) {
+    const next = at + n.length;
+    if (!began && token.index < next) { r.setStart(n, token.index - at); began = true; }
+    if (began && token.index + token.length <= next) {
+      r.setEnd(n, token.index + token.length - at);
+      const box = r.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 ? box : null;
+    }
+    at = next;
+  }
+  return null;
+}
+function visibleSourceLine(body, text, explicit) {
+  const pointAt = (offset) => {
+    const token = sourceInboxModule.sourceLineToken(text, offset), box = sourceLetterRect(body, token);
+    if (!box) return null;
+    const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
+    const band = Math.round(1000 * y / innerHeight);
+    return band >= 100 && band <= 850 && body.contains(document.elementFromPoint(x, y)) ? { token, band } : null;
+  };
+  if (explicit != null) {
+    const anchored = pointAt(explicit);
+    if (anchored) return anchored;
+  }
+  const bounds = body.getBoundingClientRect();
+  for (const ratio of [0.38, 0.5, 0.26, 0.65]) {
+    const y = innerHeight * ratio;
+    if (y < bounds.top || y >= bounds.bottom) continue;
+    const x = bounds.left + Math.min(8, bounds.width / 2);
+    if (!body.contains(document.elementFromPoint(x, y))) continue;
+    const caret = document.caretPositionFromPoint?.(x, y) || document.caretRangeFromPoint?.(x, y);
+    const node = caret?.offsetNode ?? caret?.startContainer, offset = caret?.offset ?? caret?.startOffset;
+    if (node?.nodeType !== Node.TEXT_NODE || !body.contains(node)) continue;
+    const prefix = document.createRange(); prefix.selectNodeContents(body); prefix.setEnd(node, offset);
+    const index = prefix.toString().length;
+    const point = pointAt(index) || pointAt(index - 1);
+    if (point && Math.abs(point.band / 1000 * innerHeight - y) <= parseFloat(getComputedStyle(body).lineHeight)) return point;
+  }
+  return null;
+}
+function bindSourceLine(body, capture, explicit) {
+  sourceLineView?.close();
+  const owner = recordInstallation, app = recordApp, epoch = recordEpoch;
+  const { text, contentSha256 } = capture.candidate.article.body, id = capture.id;
+  const matches = root => sourceInboxModule.selectSourceCapture(root.sourceInbox, id)?.candidate.article.body?.contentSha256 === contentSha256;
+  let point = null, pinnedY = -1, observer, memo;
+  const live = () => {
+    try {
+      return sourceLineView === view && body.isConnected && S.view === 'source-reader' && !S.stack.length &&
+        S.sourceCaptureId === id && owner === recordInstallation && app === recordApp && recordWritable(epoch) &&
+        owner?.assertCurrent() === true && matches(S);
+    } catch { return false; }
+  };
+  const align = () => {
+    if (!body.isConnected) { view.close(); return; }
+    if (!point || !live() || pinnedY !== Math.round(window.scrollY) || body.textContent !== text) return;
+    const box = sourceLetterRect(body, point.token);
+    if (!box) return;
+    const delta = (box.top + box.bottom) / 2 - point.band * innerHeight / 1000;
+    if (Math.abs(delta) > 1) window.scrollBy({ top: delta, behavior: 'instant' });
+    pinnedY = Math.round(window.scrollY);
+    S.sourceScroll = window.scrollY;
+  };
+  const view = sourceLineView = {
+    id, live, matches,
+    close() {
+      observer?.disconnect();
+      window.removeEventListener('resize', align);
+      if (sourceLineView === view) { sourceLineView = null; clearTimeout(sourcePositionTimer); }
+    },
+    frame() {
+      if (!live()) return null;
+      try {
+        const next = view.sample(Math.round(window.scrollY));
+        return next && { epoch, id, contentSha256, point: next };
+      } catch { return null; }
+    },
+    restored: false,
+    resume(y, frame = null) {
+      if (!live() || !y || body.textContent !== text) return false;
+      if (frame && (frame.id !== id || frame.contentSha256 !== contentSha256 || frame.epoch !== epoch)) return false;
+      point = frame ? frame.point : memo?.read(y) ?? null;
+      if (!point || !sourceLetterRect(body, point.token)) return false;
+      view.restored = true;
+      pinnedY = Math.round(window.scrollY);
+      align();
+      document.fonts?.ready.then(align);
+      return true;
+    },
+    sample(y) {
+      if (!y || body.textContent !== text) return null;
+      if (point && pinnedY === y) return point;
+      return visibleSourceLine(body, text, explicit);
+    },
+    accepted(y, next) {
+      if (!live() || S.readerPos['capture:' + id] !== y) return;
+      point = next; pinnedY = y; memo?.save(y, next);
+    },
+  };
+  try {
+    memo = sourceInboxModule.sourceReadingPlace({ storage: localStorage, databaseName: owner.databaseName,
+      assertCurrent: live }, capture);
+  } catch { /* The ordinary numeric bookmark remains available. */ }
+  window.addEventListener('resize', align, { passive: true });
+  if (typeof ResizeObserver === 'function') { observer = new ResizeObserver(align); observer.observe(body); }
+}
+async function saveSourcePosition(id) {
+  const key = 'capture:' + id, y = Math.max(0, Math.round(window.scrollY)), view = sourceLineView;
+  if (!sourceInboxModule.selectSourceCapture(S.sourceInbox, id)?.candidate.article.body) return saveReaderPosition(key, y);
+  if (!view || view.id !== id || !view.live()) return false;
+  const request = ++sourcePositionSerial;
+  let next;
+  try { next = view.sample(y); } catch { next = null; }
+  const kept = await commitStorePatch(latest => {
+    if (sourcePositionSerial !== request || !view.live() || !view.matches(latest)) throw declineWrite('source-place-changed');
+    return { readerPos: { ...latest.readerPos, [key]: y } };
+  });
+  if (!kept || sourcePositionSerial !== request || !view.live()) return false;
+  view.accepted(y, next);
+  return true;
+}
+
 function openSourceReading(id, context = null, visit = null) {
   if (!availableSourceCapture(id)) return false;
   learningSourceVisit = visit;
   keepScroll(); S.sourceCaptureId = id; S.sourceContextReturn = context;
   S.sourceScroll = S.readerPos[`capture:${id}`] || 0; S.view = 'source-reader';
-  render(); window.scrollTo(0, S.sourceScroll); return true;
+  render(); window.scrollTo(0, S.sourceScroll);
+  if (!context && !visit && sourceLineView?.id === id) sourceLineView.resume(S.sourceScroll);
+  return true;
 }
 async function leaveSourceReading() {
+  if (sourceLeaving) return false;
+  sourceLeaving = true; clearTimeout(sourcePositionTimer);
   const epoch = recordEpoch, id = S.sourceCaptureId;
-  if (recordWritable() && sourceInboxModule.selectSourceCapture(S.sourceInbox, id) &&
-      !await saveReaderPosition(`capture:${id}`, Math.round(window.scrollY))) return false;
-  if (!recordReady(epoch) || S.view !== 'source-reader' || S.sourceCaptureId !== id) return false;
-  if (resumeLearningSource()) return true;
-  S.view = 'source-inbox'; render(); window.scrollTo(0, 0); return true;
+  try {
+    if (recordWritable() && sourceInboxModule.selectSourceCapture(S.sourceInbox, id) && !await saveSourcePosition(id)) return false;
+    if (!recordReady(epoch) || S.view !== 'source-reader' || S.sourceCaptureId !== id) return false;
+    if (resumeLearningSource()) return true;
+    S.view = 'source-inbox'; render(); window.scrollTo(0, 0); return true;
+  } finally { sourceLeaving = false; }
 }
-let sourcePositionTimer = null;
 addEventListener('scroll', () => {
-  if (S.view !== 'source-reader' || S.stack.length || !sourceInboxModule?.selectSourceCapture(S.sourceInbox, S.sourceCaptureId)) return;
+  if (sourceLeaving || S.view !== 'source-reader' || S.stack.length || !sourceInboxModule?.selectSourceCapture(S.sourceInbox, S.sourceCaptureId)) return;
   clearTimeout(sourcePositionTimer);
-  const id = S.sourceCaptureId, epoch = recordEpoch;
+  const id = S.sourceCaptureId, epoch = recordEpoch, view = sourceLineView;
   sourcePositionTimer = setTimeout(() => {
-    if (recordWritable(epoch) && S.view === 'source-reader' && S.sourceCaptureId === id && !S.stack.length)
-      void saveReaderPosition(`capture:${id}`, Math.round(window.scrollY));
+    if (!sourceLeaving && view === sourceLineView && recordWritable(epoch) && S.view === 'source-reader' && S.sourceCaptureId === id && !S.stack.length)
+      void saveSourcePosition(id);
   }, 900);
 }, { passive: true });
 
@@ -8405,7 +8713,10 @@ function renderListeningExcerptForm(section, saved, listening) {
   const end = listeningField(form, 'listening-excerpt-end', tx('終了時刻（省略可）', 'Ends at (optional)'), initial.end); end.maxLength = 20; end.placeholder = '1:40';
   const body = listeningField(form, 'listening-excerpt-text', tx('自分で用意した抜粋', 'Transcript excerpt supplied by you'), initial.text, true); body.maxLength = module.SOURCE_INBOX_LIMITS.text;
   const save = el('button', 'chip', tx('抜粋と時刻を保存', 'Save excerpt and time')); save.type = 'submit'; save.id = 'listening-excerpt-save';
+  // Treat excerpts like all other source text editors.
   const status = el('p', 'teacher-note'); status.id = 'listening-excerpt-status'; status.setAttribute('role', 'status');
+  protectSourcePaste(body, status);
+  keepSourceEditPlace(body, () => state.draft);
   const refresh = () => {
     save.disabled = state.pending || !recordWritable() || !body.value.trim() || !start.value.trim();
     status.textContent = state.error ? tx('下書きを端末に保存できない。閉じる前に文章と時刻をコピーする。',
@@ -8423,6 +8734,7 @@ function renderListeningExcerptForm(section, saved, listening) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); if (save.disabled || !recordWritable()) return;
     remember(); const submitted = state.draft, epoch = recordEpoch; state.pending = true; save.disabled = true;
+    const place = sourceEditPoint(submitted);
     try {
       const input = { id: submitted.revision, capturedAt: submitted.editedAt, text: submitted.input.text,
         startSeconds: module.parseMediaTime(submitted.input.start), endSeconds: submitted.input.end.trim() ? module.parseMediaTime(submitted.input.end) : null };
@@ -8432,7 +8744,7 @@ function renderListeningExcerptForm(section, saved, listening) {
       let cleared = false;
       try { cleared = state.recovery?.consume(submitted.revision) === true; } catch { state.error = true; }
       if (cleared && state.draft?.revision === submitted.revision) state.draft = null;
-      if (form.isConnected && !state.draft) openSourceReading(submitted.revision, null, learningSourceVisit);
+      if (form.isConnected && !state.draft) openSubmittedReading(submitted, place, learningSourceVisit);
       else if (status.isConnected) status.textContent = tx('抜粋を保存した。ここに残った下書きは、閉じる前に確認する。',
         'The excerpt is saved. Check the draft still here before closing.');
     } catch (error) {
@@ -8516,7 +8828,7 @@ function renderTranscriptImportForm(section, saved) {
   const form = el('form', 'listening-form'); form.id = 'transcript-import-form';
   const label = el('label', '', tx('字幕ファイルを選ぶ', 'Choose a subtitle file')); label.htmlFor = 'transcript-import-file';
   const file = el('input', 'chat-field'); file.type = 'file'; file.id = label.htmlFor; file.accept = '.vtt,.srt,text/vtt,application/x-subrip';
-  const paste = el('button', 'chip', tx('代わりに字幕を貼り付ける', 'Paste subtitles instead')); paste.type = 'button'; paste.id = 'transcript-use-paste';
+  const paste = el('button', 'chip', tx('字幕を編集・貼り付け', 'Edit or paste subtitles')); paste.type = 'button'; paste.id = 'transcript-use-paste';
   const formatLabel = el('label', '', tx('字幕の形式', 'Subtitle format')); formatLabel.htmlFor = 'transcript-import-format';
   const format = el('select', 'chat-field'); format.id = formatLabel.htmlFor;
   for (const [value, title] of [['webvtt', 'WebVTT (.vtt)'], ['srt', 'SubRip (.srt)']]) { const option = el('option', '', title); option.value = value; format.append(option); }
@@ -8528,6 +8840,8 @@ function renderTranscriptImportForm(section, saved) {
   const save = el('button', 'chip', tx('字幕と時刻を保存', 'Save transcript and times')); save.type = 'submit'; save.id = 'transcript-import-save';
   const summary = el('div', 'transcript-preview'); summary.id = 'transcript-preview-content';
   const status = el('p', 'teacher-note'); status.id = 'transcript-import-status'; status.setAttribute('role', 'status');
+  protectSourcePaste(body, status);
+  let editingCopy = false;
   const defaults = () => ({ origin: 'paste', format: 'webvtt', name: 'Pasted transcript', text: '' });
   state.updateControls = () => {
     if (!form.isConnected) return;
@@ -8537,7 +8851,7 @@ function renderTranscriptImportForm(section, saved) {
   const refresh = (replace = false) => {
     const input = state.draft?.input || defaults();
     if (replace) { body.value = input.text; format.value = input.format; }
-    body.readOnly = input.origin === 'file'; format.disabled = input.origin === 'file';
+    body.readOnly = input.origin === 'file' && !editingCopy; format.disabled = body.readOnly;
     name.textContent = input.origin === 'file' ? input.name : tx('貼り付けた字幕', 'Pasted subtitles');
     preview.disabled = state.loading || state.pending || !recordWritable(epoch) || !input.text.trim();
     save.disabled = preview.disabled || state.preview?.revision !== state.draft?.revision;
@@ -8553,7 +8867,12 @@ function renderTranscriptImportForm(section, saved) {
   };
   body.addEventListener('input', () => { remember({ ...defaults(), format: format.value, text: body.value }); refresh(); });
   format.addEventListener('change', () => { remember({ ...defaults(), format: format.value, text: body.value }); refresh(); });
-  paste.addEventListener('click', () => { state.fileRequest++; state.loading = false; remember(defaults()); refresh(true); body.focus(); });
+  paste.addEventListener('click', () => {
+    state.fileRequest++; state.loading = false;
+    // Changing the input mode alone is not an edit. Keep the original file,
+    // including byte-exact line endings, until the learner changes the text.
+    editingCopy = true; refresh(); body.focus();
+  });
   file.addEventListener('change', async () => {
     const selected = file.files?.[0]; file.value = ''; if (!selected || !recordWritable(epoch)) return;
     const request = ++state.fileRequest, revision = state.draft?.revision; state.loading = true; refresh(); let message = null;
@@ -8566,7 +8885,24 @@ function renderTranscriptImportForm(section, saved) {
         'Your draft changed while the file opened. Choose the file again to use it.'); return; }
       const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
       if (text.length > module.TRANSCRIPT_LIMITS.characters) throw new Error('file-capacity');
-      remember({ origin: 'file', format: extension === 'vtt' ? 'webvtt' : 'srt', name: selected.name, text }); refresh(true);
+      const next = { origin: 'file', format: extension === 'vtt' ? 'webvtt' : 'srt', name: selected.name, text };
+      if (module.previewListeningTranscript(next).status !== 'available') {
+        message = tx('字幕の形式か時刻を確認する。前の下書きは変えていない。',
+          'Check the subtitle format and times. Your draft is unchanged.'); return;
+      }
+      const previous = state.draft?.input;
+      if (previous?.text && previous.text !== next.text &&
+          !window.confirm(tx('今の字幕の下書きを選んだファイルで置き換えますか？',
+            'Replace your current subtitle draft with the selected file?'))) {
+        message = tx('今の下書きを残した。', 'Your draft is unchanged.'); return;
+      }
+      if (!form.isConnected || !recordWritable(epoch) || state.fileRequest !== request || state.draft?.revision !== revision) return;
+      if (!previous?.text) remember(next);
+      else if (!replaceSourceDraft(state, next)) {
+        message = tx('新しい字幕を端末に保存できなかった。今の下書きを残した。',
+          'The new subtitles could not be saved. Your draft is unchanged.'); return;
+      }
+      state.preview = null; summary.replaceChildren(); editingCopy = false; refresh(true);
     } catch { message = tx('このファイルは開けなかった。UTF-8 の .vtt / .srt（1 MB・24万文字以内）を選ぶ。前の下書きは残っている。',
       'This file could not open. Choose a UTF-8 .vtt or .srt file within 1 MB and 240,000 characters. Your previous draft is kept.'); }
     finally { if (request === state.fileRequest) { state.loading = false; if (form.isConnected) { refresh(); if (message) status.textContent = message; } } }
@@ -8600,6 +8936,7 @@ function renderTranscriptImportForm(section, saved) {
     finally { state.pending = false; state.updateControls?.(); }
   });
   form.append(name, preview, summary, save, status); panel.append(form); section.append(panel); refresh(true);
+  keepSourceEditPlace(body, () => state.draft);
 }
 function renderSourceReading(main) {
   const back = el('button', 'chip', learningSourceVisit ? learningSourceBackLabel() : tx(`← ${ROOM_NAMES.rooms['source-inbox'][0]}へ`, `← ${ROOM_NAMES.rooms['source-inbox'][1]}`)); back.type = 'button'; back.id = 'source-reader-back';
@@ -8642,8 +8979,9 @@ function renderSourceReading(main) {
     const mark = el('mark', 'publisher-context-return', context.quote); mark.id = 'source-context-return'; mark.tabIndex = -1;
     focusReturnMarkOnce(mark);
     body.replaceChildren(article.body.text.slice(0, context.start), mark, article.body.text.slice(context.end));
-    requestAnimationFrame(() => { if (mark.isConnected) { mark.scrollIntoView({ block: 'center' }); mark.focus({ preventScroll: true }); } });
+    requestAnimationFrame(() => { if (mark.isConnected && !sourceLineView?.restored) { mark.scrollIntoView({ block: 'center' }); mark.focus({ preventScroll: true }); } });
   }
+  bindSourceLine(body, saved, body.querySelector('#source-context-return') ? context.start : null);
   renderTextSourceContextSelection(main, saved, body, true);
   const finished = el('button', 'chip', owns(S.readDone, `capture:${saved.id}`)
     ? tx('読了済み · 取り消す', 'Finished reading · undo') : tx('読了にする', 'Mark finished'));
@@ -43302,6 +43640,7 @@ function render() {
   stopSentenceListening();
   stopAssessmentQuestionForRender();
   syncPracticeClock();
+  if (lastRenderedView === 'source-reader') sourceLineView?.close();
   if (lastRenderedView === 'feed' && S.view !== 'feed') publisherOpenRequest += 1;
   if (lastRenderedView === 'ai' && S.view !== 'ai') dismissTutorCardRequest();
   // leaving the JLPT room cancels any older-set start still downloading: returning later must
