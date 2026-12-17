@@ -5696,6 +5696,51 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
   S.scaleVisit = null;
   if (ticket && readerTicket === ticket) ticket.route = { ...readerTicketRoute(), view: destination };
 }
+// A shelf, illustration, or deck summary may still be shorter than it was
+// on departure. A browser silently clamps scrollTo to the current document.
+// Restore only the missing distance and yield immediately to the next action.
+function finishClampedReturn(goal) {
+  const root = document.querySelector('#app main');
+  if (!root || !root.isConnected || !Number.isFinite(goal) || goal <= window.scrollY + 1) return;
+  const view = S.view, visit = S.stack, passage = S.passageId;
+  const epoch = recordEpoch, departures = S.navigationDepartures;
+  const events = new AbortController();
+  let resize, frame, expiry, settle, prior = window.scrollY;
+  let extent = document.documentElement.scrollHeight;
+  const cancel = () => {
+    if (events.signal.aborted) return;
+    events.abort();
+    resize?.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(expiry);
+    clearTimeout(settle);
+  };
+  const place = () => {
+    if (events.signal.aborted) return;
+    const height = document.documentElement.scrollHeight;
+    // Native scroll anchoring may move the viewport as a row gains height.
+    // Outside a layout change, a different position belongs to the reader.
+    if (document.hidden || !root.isConnected || S.view !== view || S.stack !== visit || visit.length ||
+        S.passageId !== passage || epoch !== recordEpoch || S.navigationDepartures !== departures ||
+        S.navOpen || (height === extent && Math.abs(window.scrollY - prior) > 1)) return cancel();
+    extent = height;
+    if (Math.abs(goal - window.scrollY) > 1) window.scrollTo(0, goal);
+    prior = window.scrollY;
+    clearTimeout(settle);
+    if (Math.abs(goal - prior) <= 1) settle = setTimeout(cancel, 240);
+  };
+  for (const type of ['pointerdown','touchstart','wheel','keydown','pagehide','visibilitychange']) {
+    window.addEventListener(type, cancel, { capture: true, passive: true, signal: events.signal });
+  }
+  expiry = setTimeout(cancel, 3000);
+  frame = requestAnimationFrame(place);
+  if (typeof ResizeObserver === 'function') {
+    resize = new ResizeObserver(place);
+    resize.observe(root);
+    resize.observe(document.body);
+  }
+}
+
 function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
@@ -5767,6 +5812,7 @@ function returnFromNavigation() {
   render();
   window.scrollTo(0, home.scroll);
   if (!home.stack.length) {
+    if (home.scroll > window.scrollY + 1) finishClampedReturn(home.scroll);
     S.dialogInvoker = home.focus;
     restoreDialogInvoker();
   }
