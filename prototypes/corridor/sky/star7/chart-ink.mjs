@@ -105,6 +105,8 @@ export const nightInk = `
     linear-gradient(var(--nc-mark), var(--nc-mark)) center / 1px 6px no-repeat;
 }
 
+.nc-map[lang="ja"] .nc-map-title { font-size: max(18px, 1rem); }
+
 .nc-map-title {
   min-width: 0;
   overflow: hidden;
@@ -187,6 +189,12 @@ export const nightInk = `
   font: 600 30px/1.1 "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
 }
 
+.nc-origin-name {
+  font: 600 13px/1.15 system-ui, sans-serif;
+  letter-spacing: 0;
+  color: var(--nc-ink-strong);
+  background-color: var(--nc-surface);
+}
 .nc-chart .nc-caption {
   font-size: max(18px, .875rem);
   line-height: 1.34;

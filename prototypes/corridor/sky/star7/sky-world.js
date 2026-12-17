@@ -1055,9 +1055,43 @@ void main(){
         const k0 = 1 / Math.max(Math.abs(dx) / (vis[oa + 4] / 2 + 3), Math.abs(dy) / (vis[oa + 2] * 0.6 + 3), 1e-6), k1 = 1 / Math.max(Math.abs(dx) / (vis[ob + 4] / 2 + 3), Math.abs(dy) / (vis[ob + 2] * 0.6 + 3), 1e-6); if (k0 + k1 >= 0.92) continue;
         pushLine(ax + dx * k0, ay + dy * k0, bx - dx * k1, by - dy * k1, 0, 0.8, col, 0.22 * al * (1 - dim) * base.alpha.x, 1); n += 1; }
     }
+    // The chart is inside this shadow root, beyond the host's clear().
+    // Read its bar and caption on change or on the existing clearance pass.
+    const headingBounds = [];
+    let headingOwner, headingW, headingH, headingTrail, headingRaised, headingFont, headingPass;
+    function reserveHeading(list) {
+      const owner = W.lens === 'star' && W.nightChart?.heading;
+      if (!owner) {
+        headingOwner = null;
+        headingBounds.length = 0;
+        return;
+      }
+      if (!headingTrail?.isConnected) headingTrail = wrap.querySelector('.trail');
+      const raised = !!headingTrail?.classList.contains('on');
+      if (headingOwner !== owner || headingPass !== S.maskBoxes || raised !== headingRaised ||
+          headingW !== S.W || headingH !== S.H || headingFont !== W.fonts) {
+        const origin = wrap.getBoundingClientRect();
+        headingBounds.length = 0;
+        for (const part of [owner.bar, owner.caption]) {
+          if (!part || part.hidden || !part.isConnected) continue;
+          const box = part.getBoundingClientRect();
+          if (box.width > 0 && box.height > 0) headingBounds.push([
+            box.left - origin.left + box.width / 2, box.top - origin.top + box.height / 2,
+            box.width / 2, box.height / 2, 5, 1
+          ]);
+        }
+        headingOwner = owner;
+        headingPass = S.maskBoxes;
+        headingRaised = raised;
+        headingW = S.W;
+        headingH = S.H;
+        headingFont = W.fonts;
+      }
+      list.push(...headingBounds);
+    }
     // Typography arrives between animation frames. Publish it alongside the
     // projected ink and its touch map, never against the previous empty frame.
-    let typeArrived = false;
+    let typeArrived = false, edgeRail = null;
     S.drawWorld = (dt) => {
       if (!W.ready) return;
       if (typeArrived && !W.fonts) W.fonts = true;
@@ -1066,7 +1100,25 @@ void main(){
       spring(base.alpha, W.fonts ? 1 : 0, 1.6, dt);
       relief.reset(); nLab = 0; nLin = 0; nKno = 0; nPts = 0; glowFrom = -1; W.lineCut = 0; W.labCut = 0; if (wash) wash.reset();
       { const tb = S.toolsBox, away = !tb || !S.toolsEl || S.toolsEl.classList.contains('away'), k0 = W.toolsK == null ? (away ? 0 : 1) : W.toolsK; W.toolsK = k0 + ((away ? 0 : 1) - k0) * Math.min(1, dt * 7);   // the seals' room goes with the seals
-        const list = (S.maskBoxes || []).slice(); if (tb && W.toolsK > 0.01) list.push([tb[0], tb[1], tb[2], tb[3], tb[4], W.toolsK]); S.mask = list; }
+        const list = (S.maskBoxes || []).slice();
+        edgeRail = null;
+        if (tb && W.toolsK > 0.01) {
+          const compact = W.lens === 'star' && S.W <= 600 && tb[2] <= 25.5;
+          const rail = [tb[0], tb[1], tb[2], tb[3], compact ? 3 : tb[4], W.toolsK];
+          list.push(rail);
+          if (compact) edgeRail = rail;
+        }
+        // The shader has six slots. Keep their order. Other visible host controls
+        // still own their space for type placement and hit admission.
+        if (W.lens === 'star' && S.clear) {
+          for (let i = S.maskBoxes?.length ?? 0; i < S.clear.length; i++) {
+            const [x, y, w, h] = S.clear[i];
+            if (w > 0 && h > 0) list.push([x + w / 2, y + h / 2, w / 2, h / 2, 8, 1]);
+          }
+        }
+        reserveHeading(list);
+        S.mask = list;
+      }
       let fieldCount = 0; const sk = star.kk;
       if (sk < 0.995) { const keep = base.alpha.x; base.alpha.x = keep * (1 - sk); dtSign = dt; drawRings(); drawGrammar(); drawSigns(); drawField(dt); fieldCount = nLab; drawThreads(); base.alpha.x = keep; }
       else { hits.length = 0; W.gHits.length = 0; if (W.sHits) W.sHits.length = 0; if (W.hHits) W.hHits.length = 0; if (W.rimHits) W.rimHits.length = 0; S.poolK.fill(0); S.glyphs.fill(0); W.faceG = -1; }   // among the stars the other orders are not drawn at all
@@ -1847,8 +1899,13 @@ void main(){
           if (y < 108) return;
         }
       }
-      const span = nativeSpan(y, 22, S.W, S.small, S.mask), room = span[1] - span[0];
-      if (room < 88) return;
+      const baselines = [y];
+      // When the framed title has been pushed into a figure's lower strokes
+      // or the lit roofs, try the clear sky above its real leading glyph first.
+      if (ink && S.W <= 600 && c.i === star.con1 && c.figN >= 3 && y >= bottom - 12) {
+        const above = ink.y - (ink.half + 22) * 1.05 - 12;
+        if (above >= 170 && above < y - 24) baselines.unshift(above);
+      }
       const tt = starTitle(c);
       const sign = cutPiece('rimS' + c.i, c.ch, 'k', 28, W.figRed ? pal.cord : tc, immediate);
       const entry = cutPiece('rimA' + c.i, ja ? '一覧' : tt.all, ja ? 'w' : 'e', ja ? 18 : 15, tc, immediate);
@@ -1862,21 +1919,26 @@ void main(){
         [...head, gl, count, entry], [...head, count, entry], [sign, count, entry]
       ];
       const gap = 10;
-      for (const parts of rows) {
-        const w = wholeRow(parts, room, gap);
-        if (!w) continue;
-        const cx = inkCentre(span, x, w);
-        if (cx === null || ygFree(cx, y, w / 2 + 3, 22) < 0.99) continue;
-        ygAdd(cx, y, w / 2 + 3, 22, 1);
-        printPieces(parts, w, gap, cx, y, alpha);
-        const right = cx + w / 2, edge = right - entry.w;
-        pushLine(edge, y + 13, right, y + 13, 0, 1.2, tc, alpha * 0.78, 1);
-        if (alpha >= 0.60) {
-          const a = Math.max(44, entry.w + gap + count.w + 4);
-          star.aHits.push({ ci: c.i, x: right - a / 2, y, w: a, h: 44 });
-          star.nHits.push({ ci: c.i, x: cx, y, w, h: 44 });
+      for (const rowY of baselines) {
+        y = rowY;
+        const span = nativeSpan(y, 22, S.W, S.small, S.mask), room = span[1] - span[0];
+        if (room < 88) continue;
+        for (const parts of rows) {
+          const w = wholeRow(parts, room, gap);
+          if (!w) continue;
+          const cx = inkCentre(span, x, w);
+          if (cx === null || ygFree(cx, y, w / 2 + 3, 22) < 0.99) continue;
+          ygAdd(cx, y, w / 2 + 3, 22, 1);
+          printPieces(parts, w, gap, cx, y, alpha);
+          const right = cx + w / 2, edge = right - entry.w;
+          pushLine(edge, y + 13, right, y + 13, 0, 1.2, tc, alpha * 0.78, 1);
+          if (alpha >= 0.60) {
+            const a = Math.max(44, entry.w + gap + count.w + 4);
+            star.aHits.push({ ci: c.i, x: right - a / 2, y, w: a, h: 44 });
+            star.nHits.push({ ci: c.i, x: cx, y, w, h: 44 });
+          }
+          return;
         }
-        return;
       }
     }
     // The live group already names its family. The reading keeps the first
@@ -2219,7 +2281,17 @@ void main(){
       /* what is never written on: the moon (with a margin; unless it has stepped back for a touched family), every seal and button with the strip between the seals and the frame, and the frame's own edges.
        * They take their room before anything else, so a character or a word that would lie there stays a point of light: nothing is half-written under a control or against the disc */
       if (LENS.mr > 0 && LENS.mk > 0.02) ygAdd(LENS.mx, LENS.my, LENS.mr + 9, LENS.mr + 9, LENS.mk);
-      { const list = S.mask; if (list) for (const b of list) if (b[5] > 0.02) ygAdd(b[0], b[1], b[2] + 8, b[3] + 8, b[5]); const tb = S.toolsBox; if (tb && W.toolsK > 0.02) { const x0 = tb[0] - tb[2] - 12; ygAdd((x0 + Wd) / 2, tb[1], (Wd - x0) / 2, tb[3] + 22, W.toolsK); }
+      { const list = S.mask;
+        if (list) for (const b of list) if (b[5] > 0.02) {
+          // ygFree already adds 5% separation. Keep the three-pixel feather
+          // in maskAt and the same measured rectangle in the spatial grid.
+          ygAdd(b[0], b[1], b[2] + (b === edgeRail ? 0 : 8), b[3] + 8, b[5]);
+        }
+        const tb = S.toolsBox;
+        if (tb && !edgeRail && W.toolsK > 0.02) {
+          const x0 = tb[0] - tb[2] - 12;
+          ygAdd((x0 + Wd) / 2, tb[1], (Wd - x0) / 2, tb[3] + 22, W.toolsK);
+        }
         /* and the sea of clouds: from its top down nothing is written (type on white cloud is neither read nor gone); what stands there is a point of light until the eye lifts it clear */
         if (st.fzS < 0.3) { const a = cam.a + cam.yaw.x, E = view.eye, el = -0.225; stc[0] = E[0] + 20000 * Math.sin(a) * Math.cos(el); stc[1] = E[1] + 20000 * Math.sin(el); stc[2] = E[2] + 20000 * Math.cos(a) * Math.cos(el); st.seaY = sproj(stc, 0, sp4) ? sp4[1] : Hd; if (st.seaY < Hd) ygAdd(Wd / 2, (st.seaY + Hd) / 2 + 8, Wd / 2, (Hd - st.seaY) / 2, 1 - st.fzS / 0.3); } else st.seaY = Hd;   // (builder 4: also while a star is touched. Its ring of words keeps clear of the sea by its own layout, and no dimmed kanji is left standing on the cloud)
         const eg = sm ? 12 : 26; ygAdd(eg / 2, Hd / 2, eg / 2, Hd / 2, 1); ygAdd(Wd - eg / 2, Hd / 2, eg / 2, Hd / 2, 1); ygAdd(Wd / 2, (sm ? 40 : 30) / 2, Wd / 2, (sm ? 40 : 30) / 2, 1); }
@@ -2238,8 +2310,22 @@ void main(){
       const bearings = W.nightChart?.bearing;
       const distance = bearings ? smooth(0.20, 0.82, Math.max(st.fzS, far)) : 0;
       const chartNames = W.nightChart?.ready || (bearings && !bearings.overview);
-      if (st.fzS > 0.3 && W.fonts && !chartNames && !bearings) { const ra = A * (1 - 0.7 * S.dim.x) * smooth(0.3, 0.8, st.fzS), sz = sm ? 12 : 15.5, s2 = sm ? 9.5 : 10.5; for (const rm of st.realms) { if (!sproj(rm.M, 0, sp3)) continue; const sp = spriteFor('szJ' + rm.i, rm.ja, 'w', sz * d, null, 490, true); if (sp) { pushLabel(sp3[0], sp3[1], sz, sp, 0, tc, 0.86 * ra, mk, 0, 0); ygAdd(sp3[0], sp3[1], wideOf(rm.ja, sz, 1) / 2 + 4, sz * 0.7, 1); }
-          if (!ja && rm.en) { const se = spriteFor('szE' + rm.i, rm.en, 'e', s2 * d, null, 485, true); if (se) pushLabel(sp3[0], sp3[1] + sz * 0.62 + s2 * 0.7, s2, se, 0, tf, 0.62 * ra, mk, 0, 0); } } }   // there the eight realms of the language are named round the zenith, inside the ring: in Japanese first, the gloss small beneath
+      if (st.fzS > 0.3 && W.fonts && !chartNames && !bearings) {
+        const alpha = A * dimA * smooth(0.3, 0.8, st.fzS);
+        for (const rm of st.realms) {
+          if (alpha < 0.55 || !sproj(rm.M, 0, sp3)) continue;
+          const x = sp3[0], y = sp3[1];
+          if (y < 110 || y > Hd - S.foot - 122) continue;
+          const span = nativeSpan(y, 16, S.W, sm, S.mask);
+          const primary = ja ? rm.ja : rm.en;
+          const piece = primary && cutPiece('realm' + rm.i + (ja ? 'j' : 'e'), primary,
+            ja ? 'w' : 'e', ja ? 18 : 15, tc);
+          if (!piece || x - piece.w / 2 < span[0] || x + piece.w / 2 > span[1] ||
+              !clearAt(x, y, piece.w / 2) || ygFree(x, y, piece.w / 2 + 4, 16) < 0.99) continue;
+          ygAdd(x, y, piece.w / 2 + 4, 16, 1);
+          printPieces([piece], piece.w, 0, x, y, alpha);
+        }
+      }
       /* (builder 4) the touched star, and the one just let go: each outranks every other and takes its room first. hull: the sky the touched star's ring of words takes (its open steps): every other
        * kanji and every name inside it is a point of light, so the ring stands in open sky. It is the layout's own measure, decided at the touch; it changes only when he opens a further step. */
       const ankK = st.ank ? st.ank.k : -1, CS_T = st.lay ? st.lay.cs : sm ? 70 : 104; let hullOn = false, hullX = 1, hullY = 1;
@@ -2404,7 +2490,7 @@ void main(){
       if (wvOn && LENS.mr > 0 && wordOnMoon(st.wv)) onMoon += 1;   // (star6: and when an open word's writing would stand before the moon)
       if (hullOn && !wvOn && LENS.mr > 0 && Math.pow((st.selX - LENS.mx) / (hullX + LENS.mr), 4) + Math.pow((st.selY - LENS.my) / (hullY + LENS.mr), 4) < 1) onMoon += 1;   // (and when the touched star's ring of words would stand before the moon)
       spring(st.moonS, onMoon ? 1 : 0, 3.2, dt); if (S.reduced) { st.moonS.x = onMoon ? 1 : 0; st.moonS.v = 0; } S.moonH = clamp(st.moonS.x, 0, 1) * st.kk;
-      drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit, 1 - 0.56 * distance); drawRiver(A * dimA, unit, 1 - 0.78 * distance);
+      drawStarWords(A * dimA, unit, 1); drawStarField(A * dimA, unit, 1 - 0.56 * distance, opening ? front : -1); drawRiver(A * dimA, unit, 1 - 0.78 * distance);
       { let kIn = 0; for (let q = 0; q < st.nShown; q += 1) { const k = st.shown[q]; if (st.sx[k] > 0 && st.sx[k] < Wd && st.sy[k] > 0 && st.sy[k] < Hd - S.foot) kIn += 1; }   // what the frame holds, for whoever measures it: lights (points of words, of stars, of the river) and what can be read (characters, words, kana, names)
         W.starStats = { lights: st.nLight + nSP + river.nPt, wordLights: st.nLight, starLights: nSP, riverLights: river.nPt, kanji: kIn, words: st.nWrit, kana: river.nOn, names: st.nHits.length, readable: kIn + st.nWrit + river.nOn + st.nHits.length, points: nPts, lead: st.leadCi >= 0 ? st.cons[st.leadCi].key : '', mids: [st.midA, st.midB].map((q) => (q >= 0 ? st.cons[q].key : '')).join('') }; }
       if (NEXT) starHorizon(A);
@@ -2464,7 +2550,7 @@ void main(){
           capG[0] = lerp(sp4[0], capG[0], e); capG[1] = lerp(sp4[1], capG[1], e); capG[2] = lerp(sd, capG[2], e); capG[3] = st.wl[wi] * capG[2] * 0.52 + 3; capG[4] = capG[2] * 0.55 + 1; } }
       return capG;
     }
-    function drawStarField(A, unit, dust = 1) {
+    function drawStarField(A, unit, dust = 1, firstInk = -1) {
       const st = star, D = W.D, pal = S.pal, tc = pal.text, tf = pal.textFar, mk = pal.mark, wm = pal.warm || pal.mark, d = S.dpr, fnow = S.frame, Wd = S.W, Hd = S.H, t = S.reduced ? 0 : S.t, selK = st.selS.x, wP = st.wP, far = smooth(5, 9.5, unit), selC = st.sel >= 0 ? st.con[st.sel] : -1, dome = st.fzS, foot = Hd - S.foot;
       st.fHits.length = 0; let nLight = 0, nWrit = 0;
       for (const c of st.conOrder) { if (!c.vis) continue; const hushC = 1 - 0.62 * selK, small = 1;   // a star is touched: every other word steps back, dimmer and smaller than the touched star's own words
@@ -2475,7 +2561,12 @@ void main(){
           for (let j = cap ? pass : fig ? 2 : 0, je = cap ? Math.min(l.length, pass + 1) : l.length; j < je; j += 1) { const wi = l[j], cw = st.wC[wi], own = W.front[wi] === 1, fa = own || far >= 0.99 ? 1 : clamp((cw - 0.75 * (1 - far)) / 0.15 + 1, 0, 1); if (fa < 0.02) continue;
             let x, y, up, cws = 0, chw = 0, chh = 0; if (cap) { up = st.ss[k]; capGeom(k, j); x = capG[0]; y = capG[1]; cws = capG[2]; chw = capG[3]; chh = capG[4]; } else { if (!sproj(wP, wi * 3, sp3)) continue; lptD(c, sp3, 0.6, c.mD); x = sp3[0]; y = sp3[1]; up = st.u * sp3[2]; }   // (the dust of words stands deepest in its family: it shifts least under the pointer)
             if (x < -20 || x > Wd + 20 || y < -20 || y > Hd + 20) continue;
-            const mark = st.layMark[wi], gone = mark === 1 ? st.selA : mark === 2 && st.prev ? st.prev.a : 0, aB = A * hushC * fa * (1 - gone) * moonK(x, y, 5), a0 = aB * (cap || own ? c.fall : Math.sqrt(c.fall)); if (a0 < 0.02) continue;   // (a word of the touched star is written once, on its line. The dust loses less light than writing does as its family falls back: the far sky stays full of lights)
+            // The field can still be fading in behind an already readable
+            // first star. Its own admitted word belongs to the star's ink.
+            const firstWord = cap && j === 0 && k === firstInk && st.ca[k] > 0.95 &&
+              st.capAt[k] === fnow && st.capW[k] > 0.5;
+            const mark = st.layMark[wi], gone = mark === 1 ? st.selA : mark === 2 && st.prev ? st.prev.a : 0,
+              aB = (firstWord ? st.kk : A) * hushC * fa * (1 - gone) * moonK(x, y, 5), a0 = aB * (cap || own ? c.fall : Math.sqrt(c.fall)); if (a0 < 0.02) continue;   // (a word of the touched star is written once, on its line. The dust loses less light than writing does as its family falls back: the far sky stays full of lights)
             /* how large it would be written. A word beneath a figure star: by its star (capGeom). His own: a little larger than its neighbours. Every other word is the dust of its family: small, by how common it is,
              * how far forward its family stands and how near the eye is; a field star's words are smaller the farther that star stands from the figure's strokes, so the eye coming nearer finds the figure's own words first */
             const ur = up / c.m, ws = cap ? cws : (own ? 10.9 * Math.pow(up / 21, 0.6) : (10 - 0.42 * Math.min(j, 8) + 0.22 * W.lvl[wi]) * dustK(up) * gradeW) * small, hw = cap ? chw : st.wl[wi] * ws * 0.52 + 2, hh = cap ? chh : ws * 0.58 + 1.5; let la = 0;
@@ -2792,7 +2883,7 @@ void main(){
     /** Arrive at a star, by any route: it stands in the middle of the view, the largest thing there, its constellation
      * round it, and every word that holds it lit. */
     /* (builder 4) where the eye is going, or stands: what Escape and the trail restore */
-    function eyeGoal() { const fl = star.fly; return fl ? { E: fl.E1.slice(), a: fl.yaw0 + fl.dyaw, p: fl.p1, lf: fl.lf1, fz: fl.fz1 } : { E: star.Eto.slice(), a: cam.a + cam.yaw.x, p: tgt.pitch, lf: star.lfTo, fz: star.fzTo }; }
+    function eyeGoal() { const fl = star.fly, con1 = star.con1; return fl ? { con1, E: fl.E1.slice(), a: fl.yaw0 + fl.dyaw, p: fl.p1, lf: fl.lf1, fz: fl.fz1 } : { con1, E: star.Eto.slice(), a: cam.a + cam.yaw.x, p: tgt.pitch, lf: star.lfTo, fz: star.fzTo }; }
     /** (builder 4) Arrive at a star, by any route. One movement of the eye brings it to the middle of the view, never more than about 1.6 times nearer than he was; everything else changes once, in
      * step with that movement (see starStep). o.via: the word he is flying along (its thread stays lit under the eye, and at the star it is held); o.back: a step back to that place of the trail.
      * A star already in the trail is returned to as it was left: the eye's place and the steps that were open. */
@@ -2914,7 +3005,7 @@ void main(){
     W.starAway = () => star.sel >= 0 || !!star.wv || star.con1 >= 0 || star.far || Math.abs(tgt.pitch - 0.02) > 0.07 || Math.abs(Math.hypot(star.Eto[0], star.Eto[2]) - (STAR_R - star.u * S.F / HOME_U)) > 80 || Math.abs(star.Eto[1] - 12 * star.u) > 50;
     W.starKana = (i) => { if (!river.ok || i < 0 || i >= river.n) return null; river.sel = i; star.word = -1; if (W.onStar) W.onStar(); return river.w[i]; };   // a kana word of the river touched: it is lit and says what it means (the caller writes the line); it has no stars to fly to and nothing to open
     W.starWord = (wi) => { river.sel = -1; if (star.word === wi) return false; star.word = wi; star.wordS.x = 0; star.wordS.v = 0; if (W.onStar) W.onStar(); return true; };   // a first touch of a word where it floats: it shows its line and says what it is made of; false = it was already touched (the caller then opens it)
-    W.starLetGo = (stay) => { const st = star; if (st.sel < 0 && st.con1 < 0 && st.word < 0 && river.sel < 0 && !st.wv) return false; river.sel = -1; st.word = -1; const had = st.sel >= 0 || !!st.wv /* (star6: an open word is let go as a touched kanji is) */, rest = st.rest; starDrop(); st.con1 = -1; st.trail = []; st.places.length = 0; st.rest = null; st.thread = null;
+    W.starLetGo = (stay) => { const st = star; if (st.sel < 0 && st.con1 < 0 && st.word < 0 && river.sel < 0 && !st.wv) return false; river.sel = -1; st.word = -1; const had = st.sel >= 0 || !!st.wv /* (star6: an open word is let go as a touched kanji is) */, rest = st.rest; starDrop(); st.con1 = had && rest && !stay && Number.isInteger(rest.con1) && rest.con1 >= 0 && st.cons[rest.con1] ? rest.con1 : -1; st.trail = []; st.places.length = 0; st.rest = null; st.thread = null;
       if (had && rest && !stay) starFlyTo(rest.E, rest.a, rest.p, rest.lf, rest.fz || 0, { tr: true, touch: true, arc: true });   // (builder 4) letting go takes him back exactly where he stood before the first touch: the eye's place, its direction and its width of view
       if (W.onStar) W.onStar(); return true; };
 

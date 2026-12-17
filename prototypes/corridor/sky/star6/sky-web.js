@@ -250,6 +250,21 @@
   @media (prefers-reduced-motion: reduce) {
     .sky.hand-seals .hint, .sky.hand-seals .skey { transition: none; }
   }
+  /* Keep the letters readable over lit windows. The renderer measures this
+     real rail. Narrow phones reserve 50px for the buttons and their names. */
+  .sky.hand-seals .tools {
+    background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 94%, transparent),
+      color-mix(in srgb, var(--sky-deep) 86%, transparent) 62%, color-mix(in srgb, var(--sky-deep) 58%, transparent));
+  }
+  .sky.hand-seals .tools button { color: color-mix(in srgb, var(--sky-text) 85%, transparent); }
+  .sky.hand-seals .trail button { font-size: 18px; line-height: 1; }
+  @media (max-width: 600px) {
+    .sky.hand-seals .tools {
+      right: env(safe-area-inset-right, 0px); width: 50px;
+    }
+    .sky.hand-seals .tools button { width: 50px; padding-inline: 0; }
+    .sky.hand-seals .tools button .nm { letter-spacing: normal; text-wrap: balance; line-break: strict; }
+  }
   /* Both host seals occupy the first 56px plus the safe top. Subtract
      the measured foot as well as the 6px gap below this scrolling rail.
      The old 96px cap assumed a 30px header when the tabs took 60px. */
@@ -353,7 +368,17 @@
       setReach(list, L.reach);
     }
     let hinted = false, marginKey = '', starSeen = false;
-    W.onTouch = () => { hinted = true; };
+    W.onTouch = () => {
+      // The full web pass waits while a pointer is down. Retire only the
+      // invitation at the first real movement. A word's own line stays put.
+      const st = W.star;
+      if (!hinted && hand && !starSeen && W.lens === 'star' && !web.cur && st &&
+          st.sel < 0 && st.word < 0 && !st.wv && !(W.river?.sel >= 0)) {
+        hint.classList.remove('on');
+        marginKey = '';
+      }
+      hinted = true;
+    };
     /* the line on the paper margin: first how to move; after the first touch, what the present order is, that the
      * words in gold are his own, and what the red thread is. From above it stands at the top left with the red lines
      * explained. Each arrives only when the thing it speaks of is on the screen. */

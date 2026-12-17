@@ -107,26 +107,31 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       return true;
     }
     const { x, w, top, pitch, base } = space;
-    const middle = x + w / 2, spine = Math.round(middle);
+    const middle = x + w / 2;
     const links = doc.createElementNS(svgNS, 'svg');
     links.setAttribute('width', String(S.W));
     links.setAttribute('height', String(S.H));
     links.setAttribute('aria-hidden', 'true');
     const veins = [];
-    // Every word contributes one narrow vein and one tiny light. Upper rows meet at
-    // a junction between rows and follow the spine; the lowest row runs to the kanji.
-    const branch = (cx, cy, row, col, rowCount) => {
-      const joined = row < rowCount - 1;
-      const jx = spine + (col ? 2 : -2);
-      const jy = Math.round(cy - 47 + (48 + pitch) / 2);
+    const tips = [];
+    // In a pair there is a real gutter. Go round a centred reading on
+    // its outside, then return to that gutter only between rows.
+    const branch = ({ cx, cy, row }, bands) => {
+      const side = cx < middle ? -1 : 1;
+      let line = 'M' + cx + ' ' + cy, x = cx, tail = cy;
+      for (let i = row + 1; i < bands.length; i++) {
+        const band = bands[i];
+        const tx = side < 0 ? band.left : band.right;
+        const join = band.top - 1, bend = (tail + join) / 2;
+        line += ' C' + x + ' ' + bend + ' ' + tx + ' ' + bend + ' ' + tx + ' ' + join;
+        x = tx;
+        tail = band.end;
+        line += ' L' + x + ' ' + tail;
+      }
       const make = (hx, hy) => {
-        const start = 'M' + cx + ' ' + cy;
-        if (!joined) return start + ' C' + cx + ' ' + Math.round(cy + 12) + ' ' +
-          jx + ' ' + Math.round(hy - 26) + ' ' + hx + ' ' + hy;
-        const bend = Math.round(Math.min(hy - 16, Math.max(jy + 12, jy + pitch * .3)));
-        return start + ' C' + cx + ' ' + Math.round(cy + 10) + ' ' + jx + ' ' +
-          Math.round(jy - 12) + ' ' + jx + ' ' + jy + ' C' + jx + ' ' + bend + ' ' +
-          jx + ' ' + Math.round(hy - 14) + ' ' + hx + ' ' + hy;
+        const run = Math.max(0, hy - tail);
+        return line + ' C' + x + ' ' + (tail + run * .42) + ' ' +
+          (hx + (x - hx) * .16) + ' ' + (hy - run * .36) + ' ' + hx + ' ' + hy;
       };
       const path = doc.createElementNS(svgNS, 'path');
       let ink = '';
@@ -170,7 +175,13 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       const width = row.length === 1 ? w : w / 2 - 10;
       const y = y0 + pitch * r + Math.floor((pitch - 48)/2) + (row.length > 1 && col ? 3 : 0);
       const text = node('span', 'nc-star-label');
-      for (const ch of entry.text) text.append(node('span',ch === star.text ? 'nc-star-same' : '',ch));
+      let target;
+      for (const ch of entry.text) {
+        const same = ch === star.text;
+        const glyph = node('span', same ? 'nc-star-same' : '', ch);
+        text.append(glyph);
+        if (same && !target) target = glyph;
+      }
       const btn = button('nc-star-word',entry.text + '、' + entry.reading, () => {
         book.word = entry.id;
         const outer = ui.getBoundingClientRect(), glyph = text.getBoundingClientRect();
@@ -180,11 +191,11 @@ export function makeStarWords({ S, W, ui, index, ja }) {
       });
       btn.lang = 'ja';
       btn.dataset.word = String(entry.id);
-      btn.append(node('span','nc-star-sound',entry.reading),text);
-      frame(btn,left,y,width);
+      const sound = node('span', 'nc-star-sound', entry.reading);
+      btn.append(sound, text);
+      frame(btn, left, y, width);
       entries.push(btn);
-      const tip = row.length === 1 ? middle : middle + (col ? 8 : -8);
-      branch(tip, y + (row.length === 1 ? 49 : 47), r, col, shown.length);
+      tips.push({ target, sound, text, row: r, cx: left + width / 2, cy: y + 49 });
     }));
     const label = ja ? star.text + 'を含む言葉' : 'Words with ' + star.text;
     const status = node('div', 'nc-star-count');
@@ -205,6 +216,31 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     root.replaceChildren(...content);
     root.hidden = false;
     ui.dataset.starWords = 'on';
+    // Batch horizontal reads on page placement. No reflow in the moving
+    // anchor. Vertical positions follow the same 48px slots as the buttons.
+    const bounds = root.getBoundingClientRect?.();
+    const scale = bounds?.width > 0 ? S.W / bounds.width : 0;
+    const bands = shown.map((row, i) => {
+      const start = y0 + pitch * i + Math.floor((pitch - 48) / 2);
+      return { top: start, end: start + (row.length === 1 ? 49 : 52),
+        left: middle - 3, right: middle + 3 };
+    });
+    for (const tip of tips) {
+      const rect = tip.target?.getBoundingClientRect?.();
+      if (scale && rect?.width > 0) {
+        const match = (rect.left + rect.width / 2 - bounds.left) * scale;
+        if (match >= x && match <= x + w) tip.cx = match;
+      }
+      if (shown[tip.row].length === 1) {
+        const width = Math.max(tip.text.getBoundingClientRect?.().width || 0,
+          tip.sound.getBoundingClientRect?.().width || 0) * scale;
+        const offset = width / 2 + 8;
+        const band = bands[tip.row];
+        band.right = Math.min(middle + offset, x + w + 8);
+        band.left = middle - offset >= x ? middle - offset : band.right;
+      }
+    }
+    for (const tip of tips) branch(tip, bands);
     const anchor = (hx, hy) => { for (const paint of veins) paint(hx, hy); };
     active = { token, k, lay, stamp, next: () => move(1), page, count, total: rows.length, anchor };
     if (force) entries[0].focus({ preventScroll: true });
@@ -274,7 +310,7 @@ const wordInk = `
 }
 .nc-star-words[hidden] {display:none}
 .nc-star-words svg {position:absolute;left:0;top:0;pointer-events:none;overflow:hidden}
-.nc-star-words path {fill:none;stroke:var(--wire);stroke-opacity:.69;stroke-width:1}
+.nc-star-words path {fill:none;stroke:var(--wire);stroke-opacity:.82;stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
 .nc-star-words circle {fill:var(--branch-light)}
 .nc-star-words button, .nc-star-count {
   box-sizing:border-box;position:absolute;margin:0;border:0;padding:0;background:transparent;
@@ -303,13 +339,18 @@ const wordInk = `
 .nc-star-label {font-size:23px;line-height:1.14;letter-spacing:.055em;padding-bottom:3px}
 .nc-star-same {color:var(--branch-light)}
 .nc-star-words .nc-star-count {font-size:13px;line-height:1.22;flex-direction:column;gap:2px}
+.nc-star-words .nc-star-count::before {
+  inset:-5px -14px;
+  background:radial-gradient(ellipse 68% 72%,var(--branch-shadow) 0%,
+    color-mix(in srgb,var(--branch-shadow) 88%,transparent) 51%,transparent 100%);
+}
 .nc-star-count span:last-child {color:var(--branch-light);font-variant-numeric:tabular-nums}
 .nc-star-words .nc-star-turn {font-size:31px;line-height:1;color:var(--branch-light)}
 @media(hover:hover){.nc-star-words button:enabled:hover .nc-star-label{text-decoration:underline;text-decoration-color:var(--wire);text-underline-offset:3px}}
 @media(prefers-reduced-motion:no-preference) {
-  .nc-star-words path {animation:nc-draw-in 320ms ease-out both}
+  .nc-star-words svg {animation:nc-draw-in 320ms ease-out both}
   .nc-star-words .nc-star-word {animation:nc-settle 230ms ease-out both}
   @keyframes nc-draw-in {from{opacity:0}to{opacity:1}}
-  @keyframes nc-settle {from{opacity:.2;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes nc-settle {from{opacity:.2}to{opacity:1}}
 }
 `;

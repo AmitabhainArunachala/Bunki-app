@@ -108,6 +108,7 @@ export function installNightChart(api) {
     root.hidden = true;
     const map = button('nc-map', '', () => shelf.show(activeRegion(), map));
     const tally = node('span', 'nc-tally');
+    map.lang = ja ? 'ja' : 'en';
     map.append(node('span', 'nc-compass'), node('span', 'nc-map-title', words.title), tally);
     const prior = button('nc-prior', '↶', goBack);
     prior.setAttribute('aria-label', words.prior);
@@ -127,17 +128,19 @@ export function installNightChart(api) {
     const at = node('div', 'nc-origin');
     at.setAttribute('aria-hidden', 'true'); // also named on the existing map button
     const sign = node('strong', 'nc-origin-sign');
-    at.append(node('span', '', ja ? '出発点' : 'From'), sign);
+    const meaning = node('span', 'nc-origin-name');
+    at.append(node('span', '', ja ? '出発点' : 'From'), sign, meaning);
     rose.append(canvas, at, ...pins);
     root.append(bar, caption, rose);
     const shelf = makeChartShelf(root, { index, ja, choose });
 
     const style = node('style', '', nightInk);
     ui.append(style, root);
-    return { style, root, shelf, map, tally, prior, caption, rose, canvas, regions, pins, at, sign };
+    return { style, root, shelf, bar, map, tally, prior, caption, rose, canvas, regions, pins, at, sign, meaning };
   };
 
   const hide = () => {
+    chart.heading = null;
     chart.bearing = null;
     chart.ready = false;
     drawnState = '';
@@ -164,6 +167,10 @@ export function installNightChart(api) {
     const zone = regions.find(r => r.i === region);
     const next = index.families.get(index.next(region));
     const from = current && (ja ? `出発点 ${current.sign}` : `From ${current.sign}`);
+    // The chart owns its verified origin. A short complete name fits the
+    // 76px hub. For longer labels the map has the full accessible name.
+    const sense = (ja ? current?.ja : current?.en)?.trim() || '';
+    const short = (ja ? /^[ぁ-ゖー]{1,5}$/u : /^[a-z]{1,7}$/iu).test(sense) && sense !== current?.sign;
     const last = latest && (ja ? `最近 ${latest.sign}` : `Last ${latest.sign}`);
     // The shelf lists this exact family first. A completed region offers its
     // ordinary shelf. No view or suggestion is recorded by this code.
@@ -171,12 +178,17 @@ export function installNightChart(api) {
     const guide = next ? (ja ? `${door}で${next.sign}を探す` : `Open ${door} for ${next.sign}`)
       : seat ? words.seals : words.chart;
     map.setAttribute('aria-label', [words.title, words.find, words.visited(seen, total),
-      nameOf(zone), from, last, guide].filter(Boolean).join(' · '));
+      nameOf(zone), from, sense !== current?.sign && sense, last, guide].filter(Boolean).join(' · '));
     prior.hidden = !back;
     view.at.hidden = !centre;
     view.sign.textContent = current?.sign ?? '';
+    view.meaning.hidden = !(centre && short);
+    view.meaning.textContent = centre && short ? sense : '';
     caption.hidden = !wide;
     caption.textContent = [!centre && from, last, guide].filter(Boolean).join(' · ');
+    // Change the heading token only when its content can change.
+    // The renderer owns layout measurements and the hit map.
+    chart.heading = { bar: view.bar, caption: wide ? caption : null };
     chart.bearing = wide ? { ci: current?.ci, seen: index.seen, overview } : null;
     regions.forEach((r, n) => {
       const visits = index.count(r.i);
@@ -249,6 +261,7 @@ export function installNightChart(api) {
   };
 
   const chart = {
+    heading: null,
     bearing: null,
     ready: false,
     forked: null,
@@ -286,6 +299,7 @@ export function installNightChart(api) {
     destroy() {
       if (gone) return;
       gone = true;
+      chart.heading = null;
       chart.bearing = null;
       chart.ready = false;
       chart.forked = null;
