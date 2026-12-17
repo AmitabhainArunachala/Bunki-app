@@ -107,6 +107,14 @@
     // report entry inside the active host dialog, without taking over its UI.
     function keepEntryReachable() {
       if (disposed || dialog.open || railless) return;
+      if (document.querySelector('[data-practice-once-modal="true"]')) {
+        if (rail.hasAttribute('popover') && rail.matches(':popover-open')) {
+          try { rail.hidePopover(); } catch { /* already closed */ }
+        }
+        rail.hidden = true;
+        return;
+      }
+      rail.hidden = false;
       const hostDialogs = [...document.querySelectorAll('dialog[open]')].filter(item => item !== dialog && !root.contains(item));
       const focusedHost = document.activeElement?.closest('dialog[open]');
       const host = hostDialogs.includes(focusedHost) ? focusedHost : hostDialogs[hostDialogs.length - 1];

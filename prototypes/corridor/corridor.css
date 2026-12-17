@@ -8134,7 +8134,7 @@ body[data-view='drift'] .sky-edge { display: block; }
 .ws-practice-once-overlay {
   position: fixed;
   inset: 0;
-  z-index: 125;
+  z-index: 150;
   background: rgba(15, 20, 28, 0.62);
   display: flex;
   align-items: center;

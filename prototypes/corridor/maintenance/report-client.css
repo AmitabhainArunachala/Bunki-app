@@ -15,6 +15,8 @@
 #bunki-reports-root :focus-visible { outline: 2px solid var(--br-ink); outline-offset: 3px; }
 #bunki-reports-root .br-rail { position: fixed; z-index: 2147483000; inset: auto 14px calc(14px + env(safe-area-inset-bottom, 0px)) auto; margin: 0; padding: 0; display: flex; width: 44px; height: 44px; max-width: calc(100vw - 24px); overflow: visible; border: 0; background: transparent; color: var(--br-ink); }
 #bunki-reports-root .br-rail[popover]:not(:popover-open) { display: none; }
+#bunki-reports-root .br-rail[hidden],
+body:has([data-practice-once-modal='true']) #bunki-reports-root .br-rail { display: none; }
 #bunki-reports-root .br-rail::backdrop { background: transparent; pointer-events: none; }
 /* the bug (FEEL pass, 2026-10-02: "far more subtle"): a small plain glyph in soft grey inside its
    44px door — no disc, no outline — that gains contrast and a quiet 32px circle on hover or focus */

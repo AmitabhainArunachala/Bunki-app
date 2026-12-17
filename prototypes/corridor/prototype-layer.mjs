@@ -211,9 +211,19 @@ function elementAt(x, y) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ the rail
+const practiceOnceOpen = () => Boolean(document.querySelector('[data-practice-once-modal="true"]'));
 /** Native modals make everything outside them inert, so the button moves into the open one, as the report entry does. */
 function keepReachable() {
   if (!root || sheet.open || pointing) return;
+  if (placeTimer) { clearTimeout(placeTimer); placeTimer = null; }
+  if (practiceOnceOpen()) {
+    if (rail.hasAttribute('popover') && rail.matches(':popover-open')) {
+      try { rail.hidePopover(); } catch { /* already closed */ }
+    }
+    rail.hidden = true;
+    return;
+  }
+  rail.hidden = false;
   const dialogs = hostDialogs();
   const focused = document.activeElement?.closest?.('dialog[open]');
   const destination = (dialogs.includes(focused) ? focused : dialogs.at(-1)) || document.querySelector('#stroke-page:not([inert])') || document.body;
@@ -1163,7 +1173,8 @@ export function installPrototypeLayer(options) {
   let spoken = lang();
   new MutationObserver((records) => {
     if (lang() !== spoken) { spoken = lang(); paintWords(); if (sheet.open) render(); }
-    schedule();
+    if (practiceOnceOpen() || rail.hidden) keepReachable();
+    else schedule();
     syncIto(false, records);
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'inert', 'data-view', 'data-lang'] });
   window.addEventListener('resize', schedule);
