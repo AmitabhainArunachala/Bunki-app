@@ -307,24 +307,34 @@
     if (keep) { try { if (keep.sheet && keep.sheet.isConnected && keep.sheet.scrollTop !== keep.top) keep.sheet.scrollTop = keep.top; if (window.scrollX !== keep.x || window.scrollY !== keep.y) window.scrollTo(keep.x, keep.y); } catch (e) {} keep = null; }
   }
 
-  /* a page keeps Tab inside itself (corridor.js, the page's own ring). This seal is one more stop on that ring,
-     between its last control and its first. */
+  /* A page keeps Tab inside itself. Its three outside tools extend that same ring.
+     Native modal and overlay owners handle their own keys. */
   function ringOf(sheet) {
     var list = sheet.querySelectorAll('summary, button, a[href], input, select, textarea, [tabindex]');
     var out = [];
-    for (var i = 0; i < list.length; i += 1) { var it = list[i]; if (!it.disabled && it.tabIndex >= 0 && it.getClientRects().length > 0) out.push(it); }
+    for (var i = 0; i < list.length; i += 1) {
+      var it = list[i];
+      if (!it.disabled && it.tabIndex >= 0 && !it.closest('[inert], [hidden]') && it.getClientRects().length &&
+          getComputedStyle(it).visibility === 'visible') out.push(it);
+    }
     return out;
   }
   function onTab(e) {
-    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !seal || !seal.isConnected || board()) return;
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || board() ||
+        document.querySelector('dialog[open], #gate-menu, #stroke-page:not([inert]), [data-practice-once-modal="true"]')) return;
     var sheet = sheetOpen();
-    if (!sheet) return;
+    if (!sheet || sheet.closest('[inert], [hidden]')) return;
+    var tools = [one('body > #bunki-prototype-root #prototype-open'),
+      one('body > #bunki-reports-root #bunki-report-bug'), one('body > #bunki-look-seal')]
+      .filter(function (n) { return n && !n.disabled && n.tabIndex >= 0 && !n.closest('[inert], [hidden]'); });
+    if (!tools.length) return;
     var ring = ringOf(sheet);
     if (!ring.length) return;
     var here = document.activeElement, first = ring[0], last = ring[ring.length - 1], to = null;
-    if (here === seal) to = e.shiftKey ? last : first;
-    else if (!e.shiftKey && here === last) to = seal;
-    else if (e.shiftKey && here === first) to = seal;
+    var at = tools.indexOf(here);
+    if (at >= 0) to = e.shiftKey ? tools[at - 1] || last : tools[at + 1] || first;
+    else if (!e.shiftKey && here === last) to = tools[0];
+    else if (e.shiftKey && here === first) to = tools[tools.length - 1];
     if (!to) return;
     e.preventDefault();
     e.stopPropagation();

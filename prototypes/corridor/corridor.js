@@ -12451,7 +12451,10 @@ function revealFloatingFocus(card) {
   if (card.dataset.flow === 'document') {
     const chrome = document.querySelector('#app > .chrome')?.getBoundingClientRect();
     const tabs = document.querySelector('#primary-tabs')?.getBoundingClientRect();
-    const ceiling = Math.max(8, chrome?.bottom || 0) + 8;
+    const path = document.querySelector('#app > .scale-thread');
+    const row = path?.getBoundingClientRect();
+    const pathBottom = row?.width && row.width > row.height && getComputedStyle(path).position === 'sticky' ? row.bottom : 0;
+    const ceiling = Math.max(8, chrome?.bottom || 0, pathBottom) + 8;
     const floor = Math.min(window.innerHeight, tabs?.top || window.innerHeight) - 8;
     if (focus.bottom > floor) window.scrollBy({ top: focus.bottom - floor, behavior: 'instant' });
     else if (focus.top < ceiling) window.scrollBy({ top: focus.top - ceiling, behavior: 'instant' });
