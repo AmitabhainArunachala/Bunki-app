@@ -1,7 +1,6 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
-import { sharedStudyActive } from './study-host.mjs';
 import { isSharedDeck } from '../shared-study-content.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -192,32 +191,41 @@ function meDeckLedger(id) {
 
 /** Under shared study the decks' record is the one both apps keep; a deck with no shared contract keeps its own ledger.
  * `waiting`: the record is there and not read yet, so nothing is claimed about the deck until it is. */
-let meSharedUnreadAt = 0;
-function meDecks() {
-  const shared = sharedStudyActive();
+const ME_REREAD_MS = 10_000;
+let meUnreadAt = 0;
+let meReading = false;
+let meBook = null;
+const meUnread = () => Date.now() - meUnreadAt < ME_REREAD_MS;
+function meDecks(shared) {
   const adapter = shared ? window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.() ?? null : null;
   return ME_DECKS.map(({ id }) => {
     if (!shared || !isSharedDeck(id)) return { id, ledger: meDeckLedger(id), index: undefined };
-    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meSharedUnreadAt > 0, index: undefined };
+    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meUnread(), index: undefined };
   });
 }
 
-/** Opens the shared record for this page, or catches up one that is open; the page is drawn again when it has changed. */
-function meReadShared(book) {
-  if (!sharedStudyActive()) return;
+/** Opens the shared record for this page, or catches up one that is open; the page is drawn again when it has changed.
+ * One read at a time; one that would not open is asked for again on a later visit, not in a loop. */
+async function meReadShared(book, shared) {
+  meBook = book;
+  if (!shared || meReading) return;
   const bridge = window.__BUNKI_STUDY_BRIDGE__;
   const open = bridge?.getAdapter?.() ?? null;
+  if (!open && meUnread()) return;
   const before = open?.backend.readProjection().appliedSeq ?? null;
-  // a record that would not open is asked for again on a later visit, not in a loop
-  if (!open && Date.now() - meSharedUnreadAt < 10_000) return;
-  Promise.resolve(open ?? bridge?.loadAdapter?.())
-    .then(async (adapter) => {
-      if (!adapter) throw Error('shared-record-unread');
-      await adapter.backend.refresh();
-      return adapter.backend.readProjection().appliedSeq;
-    })
-    .then((now) => { meSharedUnreadAt = 0; return now !== before; }, () => { if (!open) meSharedUnreadAt = Date.now(); return !open; })
-    .then((changed) => { if (changed && book.isConnected) render(); });
+  let changed = !open;
+  meReading = true;
+  try {
+    const adapter = open ?? (await bridge.loadAdapter());
+    await adapter.backend.refresh();
+    changed = adapter.backend.readProjection().appliedSeq !== before;
+    meUnreadAt = 0;
+  } catch {
+    if (!open) meUnreadAt = Date.now();
+  } finally {
+    meReading = false;
+  }
+  if (changed && meBook?.isConnected) render();
 }
 
 function meDeckWords(id, onReady) {
@@ -722,8 +730,8 @@ function meLinePart() {
   return sec;
 }
 
-function renderMe(main) {
-  const decks = meDecks();
+function renderMe(main, shared) {
+  const decks = meDecks(shared);
   for (const d of decks) {
     const known = meDeckIndex.get(d.id);
     if (d.ledger && known && !(known instanceof Promise)) d.index = known;
@@ -796,7 +804,7 @@ function renderMe(main) {
   contents.append(doors);
   book.append(contents);
   main.append(book);
-  meReadShared(book);
+  void meReadShared(book, shared);
   // a deck the learner has opened brings its words: the horizon's whole, its kanji, its mended words
   for (const d of decks) {
     if (!d.ledger || d.index) continue;
