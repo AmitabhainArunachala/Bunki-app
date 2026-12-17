@@ -146,6 +146,11 @@ html[data-live-depth='1']:is([data-theme='rokusho'], [data-theme='yoru'], [data-
   /* fine tooth only here too */
   --dp-fibre: none;
 }
+/* kaku is nearly black already: its shade is mixed toward its own deep stage */
+html[data-live-depth='1'][data-theme='kaku'] :is(body:not([data-view='drift']), body[data-view='drift'] #sheet) {
+  --dp-ground: color-mix(in srgb, var(--ground) 78%, var(--zen-stage-deep));
+  --dp-ground-foot: color-mix(in srgb, var(--ground) 64%, var(--zen-stage-deep));
+}
 
 /* =====================================================================================
    2 · 地 the ground: deeper paper, fibre that travels with the page, light that stays
@@ -1091,6 +1096,11 @@ html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate {
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock']) body:not([data-view='drift']) #app .ww .ww-plate {
   --ww-lit: var(--ground-0);
 }
+/* the red mountain's night is mixed straight between its own ink and indigo */
+html[data-live-depth='1'][data-theme='akafuji'] body:not([data-view='drift']) #app .ww .ww-plate {
+  --dp-night: color-mix(in srgb, var(--ink) 82%, var(--ai));
+  --dp-night-mid: color-mix(in srgb, var(--ink) 62%, var(--ai));
+}
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-wire { stroke: color-mix(in srgb, var(--dp-star) 46%, transparent); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-ring { stroke: color-mix(in srgb, var(--dp-star) 34%, transparent); }
 html[data-live-depth='1'] body:not([data-view='drift']) #app .ww .ww-plate .ww-ticks { stroke: color-mix(in srgb, var(--dp-star) 40%, transparent); color: color-mix(in srgb, var(--dp-star) 40%, transparent); }
@@ -1256,6 +1266,8 @@ html[data-live-depth='1'] :is(body:not([data-view='drift']), body[data-view='dri
 /* bare stock under every print: paper is multiplied over it, so anything but white tints the page below the plate and
    draws a hard edge where the plate ends */
 html[data-live-depth='1'] { --print-bare: white; }
+/* the storm print's night: its own ground with a breath of its own red */
+html[data-live-depth='1'][data-theme='hakuu'] { --print-storm: color-mix(in srgb, var(--ground) 96%, var(--red)); }
 
 /* =====================================================================================
    1 · 藍 (the default look): a woodblock sky over aged paper
@@ -1562,7 +1574,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='hakuu'] body:not([data-view='drif
   background: /* bokashi: urushi — storm paper night ground — depth */
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 300'><path d='M168 0 L104 86 L140 96 L72 178 L112 190 L34 300' fill='none' stroke='%23d9a93f' stroke-width='2.4' stroke-linejoin='miter' stroke-linecap='square'/></svg>") right 4% bottom 84px / 150px auto no-repeat,
     linear-gradient(180deg, color-mix(in srgb, var(--zen-stage-deep) 60%, transparent) 0, transparent 40%, color-mix(in srgb, var(--zen-stage) 70%, transparent) 100%),
-    linear-gradient(color-mix(in srgb, var(--ground) 96%, var(--red)), color-mix(in srgb, var(--ground) 96%, var(--red))),
+    linear-gradient(var(--print-storm), var(--print-storm)),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, normal, color, normal;
@@ -1779,7 +1791,7 @@ html[data-live-depth='1']:not(#\#)[data-theme='nami'] #sheet:is(:has(> h2.headwo
 html[data-live-depth='1']:not(#\#)[data-theme='hakuu'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) {
   background: /* bokashi: urushi — storm sheet ground — depth */
     linear-gradient(180deg, color-mix(in srgb, var(--zen-stage-deep) 60%, transparent) 0, transparent 40%, color-mix(in srgb, var(--zen-stage) 70%, transparent) 100%),
-    linear-gradient(color-mix(in srgb, var(--ground) 96%, var(--red)), color-mix(in srgb, var(--ground) 96%, var(--red))),
+    linear-gradient(var(--print-storm), var(--print-storm)),
     url('print/konshi.webp') 50% 0 / cover no-repeat,
     var(--ground);
   background-blend-mode: normal, color, normal;
