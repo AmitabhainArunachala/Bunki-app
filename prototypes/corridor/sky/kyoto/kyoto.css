@@ -1574,3 +1574,11 @@
 #bunki-sky .bunki-kyoto-wrap .ink-relief__groove { stroke: #010207; stroke-width: 1.1px; }
 #bunki-sky .bunki-kyoto-wrap .ink-relief__lip { stroke: rgb(255 236 204 / .34); stroke-width: .7px; }
 #bunki-sky .bunki-kyoto-wrap .ink-relief__bead { fill: var(--ink-relief-accent); stroke: #05060d; stroke-width: .8px; }
+
+/* Only the painted thread takes a direct grip. The gaps and rail still scroll vertically. */
+#bunki-sky .bunki-kyoto-wrap .ink-relief__piece--cord .ink-relief__face > path {
+  pointer-events: visibleStroke;
+  touch-action: none;
+  cursor: grab;
+}
+#bunki-sky .bunki-kyoto-wrap .ink-relief[data-gripped] .ink-relief__art { clip-path: circle(50%); }
