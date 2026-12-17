@@ -9158,6 +9158,8 @@ const TOPIC_BLOCKS = {
 // This is a device demonstration, never a learner observation or review event.
 const WORD_LADDER_DEMO_KEY = 'kairo-word-ladder-demo-v1';
 let wordLadderDemoSeen = false;
+// Only the title layout survives a redraw. The guide still requires a fresh record.
+let readerGuideLine = null;
 function freshWordLadderRecord() {
   // Native notes and imported practice have history outside the portable roots.
   // Wait for the admitted snapshot rather than calling an unread record fresh.
@@ -9192,6 +9194,8 @@ function freshWordLadderRecord() {
       S[key] && Object.keys(S[key]).length);
 }
 function demonstrateWordLadder(reader, holder) {
+  if (readerGuideLine?.visit === readingVisits && readerGuideLine.passage === S.passageId &&
+      readerGuideLine.owner === recordEpoch) holder.dataset.guideLine = 'true';
   if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
   try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
   const readingVisit = readingVisits;
@@ -9203,6 +9207,8 @@ function demonstrateWordLadder(reader, holder) {
   guide.type = 'button';
   guide.id = 'reader-show-word';
   // A new reader owns the page. Demonstrate on one real word only on request.
+  readerGuideLine = { visit: readingVisit, passage: S.passageId, owner: recordEpoch };
+  holder.dataset.guideLine = 'true';
   holder.append(guide);
   guide.addEventListener('click', () => {
     if (!mayDemonstrate()) { guide.remove(); return; }
