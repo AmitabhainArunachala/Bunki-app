@@ -52,9 +52,34 @@ function button(cls, text, onClick) {
 }
 
 /** the new things, in a learner's words; `go` is an address of this same build, or a call. Empty: nothing is listed for this build. */
-/* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
- * line is something that can be opened and seen; "Go" opens it. */
+/* New in this build: first what changed by 2026-12-17, then the night of 2026-11-23, then the trials that were listed before
+ * it. Every line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
+  { id: 'voice-1217', ja: '記事を声で聞く', en: 'An article read aloud',
+    lineJa: '題の下の「聞く」を押し、次に再生を押します。声が一文ずつ続けて読み、読んでいる文に色がつきます。はじめてのときはことばのカードが開いています。紙を押すと閉じます。',
+    lineEn: 'Press Listen under the title, then Play. The voice reads on, sentence by sentence, and the one being read is lit. The first time, a word’s card is open; tap the paper to close it.',
+    go: './?read=bunki-read-n2-japan-us-chip-fab' },
+  { id: 'today-1217', ja: '今日', en: 'Today',
+    lineJa: '今日の記事とことばの下に、つぎに学ぶものが出ます。待っているカードがないときは、そう書いてあります。',
+    lineEn: 'Below today’s article and its word, Today says what to study next. When no card is due, it says so.',
+    go: './?room=tray' },
+  { id: 'practice-1217', ja: '1回だけ練習', en: 'Practice once',
+    lineJa: 'ことばのページで「1回だけ練習」を押します。予定は変わりません。答えを見たあと、文を声で聞けます。',
+    lineEn: 'On a word’s page, press Practice once. Your schedule does not change. After the answer you can hear the sentence.',
+    go: './?read=bunki-read-n2-japan-us-chip-fab&word=%E9%81%8B%E5%96%B6' },
+  { id: 'kyoto-1217', ja: '京都の通り', en: 'A street in Kyoto',
+    lineJa: '夜の通りです。看板を押すとことばが開きます。「星の空へ」でいつもの空に戻ります。',
+    lineEn: 'A street at night. Press a sign to open its word. Star sky brings back the sky you know.',
+    go: './?skydir=kyoto' },
+  { id: 'brush-1217', ja: '字を書く筆', en: 'The brush',
+    lineJa: '字のページで▶を押すと、筆が書き順どおりに書きます。',
+    lineEn: 'On a character’s page, press ▶ and the brush writes it in stroke order.',
+    go: './?room=search&kanji=%E5%82%BE' },
+  { id: 'me-1217', ja: '二つのアプリの記録', en: 'One record for both apps',
+    lineJa: 'Nihongo Study とつなぐと、そこで学んだカードも「私」に数えます。',
+    lineEn: 'Once Bunki is connected to Nihongo Study, the cards you study there count on Me too.',
+    go: './?room=me' },
+  { rule: ['11月23日の夜に変わったもの', 'Changed on the night of 23 November'] },
   { id: 'universe7', ja: '手で動かす宇宙', en: 'The sky under the hand',
     lineJa: '開くと、空のほうから近づいてきます。二本の指で空を運び、つまむと指を開いたぶんだけ近づきます。勢いよく離すと、そのまま少し滑って止まります。字に近づくと読みと意味とことばが並び、さらに開くとその字のページに入ります。Option と二本指で、つかんだ所を軸に空が回ります。空を運んで手を離すと、いま真ん中にある部首の家族が手前に出てきて、両わきの家族も並びます。部首の家族はそれぞれの奥行きにあり、ゆっくり漂います。右の印「壁」「彩」は 5,477 字の壁です。',
     lineEn: 'The sky comes to meet you when you open it. Two fingers carry it, and a pinch comes nearer by exactly what your fingers spread; let go at speed and it glides on a little and settles. Near a kanji its reading, meaning and words gather round it; spread on and you enter its page. Option and two fingers swing the sky about what you hold. Wherever you carry the sky and let go, the family now in the middle steps forward to meet you, with a family on either side. Each family of kanji stands at its own depth and drifts slowly. The seals 壁 and 彩 are the wall of 5,477 kanji, plain and in colour.',
@@ -136,7 +161,7 @@ const NOT_YET = [
   ['試験の目標：この端末にだけ保存され、まだバックアップには入りません。', 'Your test goal: kept on this device only, and not in the backup file yet.'],
   ['八つの契約モジュール：テストはありますが、アプリにつながっていません。', 'Eight contract modules: tested, and connected to nothing in the app.'],
   ['本棚を57に絞る案：あなたの決定の記録が必要です。', 'Showing 57 of the 156 shelf articles: it needs your recorded decision.'],
-  ['新しい学習画面のカード音声と二台の同期：この版には入っていません。', 'Card audio and two-device sync for the new study screen: not in this build.'],
+  ['Nihongo Study との同期：この版はまだつながっていません。つなぐまで、記録はここだけに残ります。', 'Sync with Nihongo Study: this build is not connected yet. Until it is, its record stays here only.'],
   ['聴解つきの N2 テスト：問題と録音がこの版にありません。', 'N2 tests with listening: the questions and recordings are not in this build.'],
 ];
 const STATUS = {

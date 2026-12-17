@@ -8135,11 +8135,17 @@ body[data-view='drift'] .sky-edge { display: block; }
   position: fixed;
   inset: 0;
   z-index: 150;
-  background: rgba(15, 20, 28, 0.62);
+  /* Fully opaque backdrop so the underlying word sheet's reading and gloss never bleed through before reveal. */
+  background: var(--color-zen-ground, var(--zen-stage, #111927));
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+}
+@media (forced-colors: active) {
+  .ws-practice-once-overlay {
+    background: Canvas;
+  }
 }
 .ws-practice-once-card {
   width: 100%;
