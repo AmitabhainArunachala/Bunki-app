@@ -2,9 +2,8 @@
 // Harmonizes Claude Fable 5.2's 15 canonical radical pigments with BOTH:
 //   - Tier 2 Flagship Families: 青 (清・晴・情・精・静 -> 清水・晴天・感情・精神・静か)
 //                               and 戠 (織・職・識) + 組 (且 -> 組織・職業・意識・知識)
-//   - Tier 1 Universal Engine: dynamically synthesizes position-aware (left/right/top/bottom)
-//     Woodblock/Lacquer 3D craft, beginner-sorted radical siblings, zero-spoiler build probes,
-//     and beginner-friendly sentences & pure-hiragana recall for ANY of Bunki's 2,136+ kanji!
+//   - Tier 1 uses the numbered dictionary radical and actual stroke data.
+//     Unsegmented characters never inherit a guessed split or sound family.
 
 import { normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
@@ -314,31 +313,21 @@ export const FLAGSHIP_WORDS = {
   },
 };
 
-const RAD_VARIANT_HINTS = { 水: '氵', 心: '忄', 手: '扌', 人: '亻', 艸: '艹', 辵: '辶' };
-const BOTTOM_RADICALS = new Set(['心', '灬', '皿', '貝', '水', '寸']);
-const TOP_RADICALS = new Set(['艹', '雨', '竹', '宀', '穴']);
-const RIGHT_RADICALS = new Set(['争', '刂', '力', '欠', '頁', '攵']);
-const DISTRACTOR_POOL = ['氵', '日', '忄', '木', '糸', '言', '耳', '火', '金', '手', '人', '口', '土', '米', '門', '心', '艹', '雨'];
+const DISTRACTOR_POOL = ['水', '日', '心', '木', '糸', '言', '耳', '火', '金', '手', '人', '口', '土', '米', '門', '雨'];
 
-function pickBestRadical(ch, kRec) {
-  const parts = Array.isArray(kRec?.parts) ? kRec.parts : [];
-  const rad = kRec?.radChar || (typeof kRec?.rad === 'string' ? kRec.rad : '');
-  if (rad) {
-    if (RAD_VARIANT_HINTS[rad] && parts.includes(RAD_VARIANT_HINTS[rad])) return RAD_VARIANT_HINTS[rad];
-    if (RADICAL_INFO[rad]) return rad;
-    if (RAD_VARIANT_HINTS[rad]) return RAD_VARIANT_HINTS[rad];
+// The same written shape can index two different families. Recheck a host
+// suggestion against its canonical number before lighting a connection.
+function indexedFamily(host, char, record) {
+  const indexed = Number.isInteger(record?.rad) && record.rad > 0 && record.radChar;
+  if (!indexed) return [char];
+  const family = new Set([char]);
+  for (const item of host.findRadicalSiblings?.(record.radChar, char, 5) || []) {
+    const other = item?.char && host.getKanji?.(item.char);
+    if (other?.rad !== record.rad || other.radChar !== record.radChar) continue;
+    family.add(item.char);
+    if (family.size === 5) break;
   }
-  for (const p of parts) {
-    if (RADICAL_INFO[p]) return p;
-  }
-  return rad || parts[0] || '日';
-}
-
-function inferRadPos(radChar) {
-  if (BOTTOM_RADICALS.has(radChar)) return 'bottom';
-  if (TOP_RADICALS.has(radChar)) return 'top';
-  if (RIGHT_RADICALS.has(radChar)) return 'right';
-  return 'left';
+  return [...family];
 }
 
 /**
@@ -448,21 +437,19 @@ export function resolveLivingEntry(text, host) {
   const primaryChar = kanjiChars[0] || chars[0];
   const kRec = host.getKanji?.(primaryChar) || null;
   const wRec = !isSingleKanji ? host.getWord?.(clean) : null;
-  const beginnerWord = isSingleKanji ? host.findBeginnerWord?.(primaryChar) : null;
-
-  const radChar = pickBestRadical(primaryChar, kRec);
-  const rad = radicalMeta(radChar);
-  const radPos = inferRadPos(radChar);
+  const candidate = isSingleKanji ? host.findBeginnerWord?.(primaryChar) : null;
+  const beginnerWord = candidate?.word?.includes(primaryChar) && candidate.reading && candidate.meaning ? candidate : null;
+  const tx = host.tx || ((ja, en) => en);
+  const radChar = Number.isInteger(kRec?.rad) && kRec.rad > 0 ? (kRec.radChar || '') : '';
+  const rad = { ...radicalMeta(radChar), char: radChar };
   const strokes = host.getStrokes?.(primaryChar) || [];
-
-  const siblings = host.findRadicalSiblings?.(radChar, primaryChar, 5) || [];
-  const familyChars = [primaryChar, ...siblings.map((s) => s.char)].slice(0, 5);
+  const familyChars = indexedFamily(host, primaryChar, kRec);
 
   const onArr = (Array.isArray(kRec?.on) ? kRec.on : (kRec?.on ? [kRec.on] : [])).map(kataToHira);
   const kunArr = (Array.isArray(kRec?.kun) ? kRec.kun : (kRec?.kun ? [kRec.kun] : [])).map((x) => String(x).replace(/\./g, ''));
   const onStr = onArr.slice(0, 2).join('・') || '—';
   const kunStr = kunArr.slice(0, 2).join('・') || '—';
-  const kMean = kRec?.m ? String(kRec.m).split(/[;,]/)[0].trim() : '';
+  const kMean = String((Array.isArray(kRec?.m) ? kRec.m[0] : kRec?.m) || '').split(';')[0].trim();
 
   // For single kanji, prefer pure hiragana reading!
   const rawKanjiRead = kataToHira(kRec?.kun?.[0] || kRec?.on?.[0] || '').replace(/\..*$/, '');
@@ -472,7 +459,7 @@ export function resolveLivingEntry(text, host) {
   const wordAltReadings = !isSingleKanji && wordReading && Array.isArray(wRec?.altReadings)
     ? wRec.altReadings.map((x) => kataToHira(x).trim())
     : [];
-  const wordMeaning = wRec?.meaning || kMean || clean;
+  const wordMeaning = (isSingleKanji ? kMean : wRec?.meaning) || '';
   // The first kanji's on and kun readings answer a single-kanji prompt only; a word takes the alternates its own
   // record lists and nothing else.
   const altReadings = isSingleKanji
@@ -490,10 +477,6 @@ export function resolveLivingEntry(text, host) {
     .filter(Boolean);
   const coldEx = [...examples.slice(1), examples[0]].find((ex) => ex && !printsRecallAnswer(ex, answers)) || null;
 
-  // Pick a genuine companion part if available (NEVER invent fake "形"!)
-  const partList = (kRec?.parts || []).filter((p) => p && p !== primaryChar && p !== rad.char);
-  const otherPart = partList[0] || '';
-
   const slotIdx = clean.indexOf(primaryChar);
   const slotBefore = slotIdx > 0 ? clean.slice(0, slotIdx) : '';
   const slotAfter = slotIdx >= 0 ? clean.slice(slotIdx + 1) : '';
@@ -503,15 +486,20 @@ export function resolveLivingEntry(text, host) {
     : [];
 
   // Clean beginner sentence fallback using a real everyday word when no short example exists!
-  const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : clean;
+  const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : '';
+  const story = beginnerWord
+    ? tx(`${exWord}の「${primaryChar}」。`, `${primaryChar} in ${exWord} · ${beginnerWord.meaning}`)
+    : radChar
+      ? tx(`辞書では「${primaryChar}」を部首「${radChar}」で引けます。`, `Look up ${primaryChar} under ${radChar} in a kanji dictionary.`)
+      : tx(`「${primaryChar}」の形を見てみましょう。`, `Trace the shape of ${primaryChar}.`);
   const warmJa = warmEx?.ja || (beginnerWord
     ? `「${beginnerWord.word}」のなかに ${primaryChar} が入っている。`
     : `きょうは「${clean}」をゆっくりおぼえよう。`);
   const warmEn = warmEx?.en || (beginnerWord
     ? `You see ${primaryChar} (${kMean || wordMeaning}) inside the everyday word ${beginnerWord.word} (${beginnerWord.reading} · ${beginnerWord.meaning}).`
-    : wordReading
+    : wordReading && wordMeaning
       ? `${clean} (${wordReading}) means "${wordMeaning}".`
-      : `Bunki has no confirmed reading for ${clean} yet.`);
+      : wordReading ? `${clean}（${wordReading}）` : `Look at ${clean} in plain ink.`);
   const coldJa = coldEx?.ja || (beginnerWord
     ? `「${beginnerWord.word}」は「${beginnerWord.meaning}」という意味です。`
     : wordReading
@@ -528,15 +516,11 @@ export function resolveLivingEntry(text, host) {
     reading: wordReading, altReadings,
     meaning: wordMeaning, beginnerWord,
     hasScene: false, hasBlender3D: false,
-    radical: rad, familyId: `rad:${rad.char}`, familyChars,
+    radical: rad, familyId: radChar ? `rad:${kRec.rad}` : null, familyChars,
     kanjiSpec: {
       char: primaryChar, slug: null, onyomi: onStr, kunyomi: kunStr,
-      meaning: kMean || wordMeaning, radical: rad.char, radPos,
-      spine: otherPart, spineHint: otherPart ? 'companion shape' : '',
-      effect: 'still',
-      story: beginnerWord
-        ? `${rad.name} (${rad.char}) gives ${primaryChar} its core meaning ("${kMean || wordMeaning}"). You’ll meet it right away in everyday words like ${exWord} — "${beginnerWord.meaning}".`
-        : `${rad.name} (${rad.char}) anchors the meaning inside ${primaryChar} (${kMean || wordMeaning}) and keeps this same color across Bunki.`,
+      meaning: kMean, radical: rad.char, radPos: null,
+      spine: '', spineHint: '', effect: 'still', story,
       strokes, distractorRads,
     },
     wordSpec: {

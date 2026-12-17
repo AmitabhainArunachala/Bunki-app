@@ -36527,7 +36527,8 @@ function livingWorldHost() {
       const rec = D.kanji?.[ch];
       if (!rec) return null;
       const radChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
-      return { ...rec, radChar };
+      const index = Number.isInteger(rec.rad) ? D.radInfo?.[rec.rad] : null;
+      return { ...rec, radChar, radBase: index?.base || '', radVariant: index?.var || '' };
     },
     getStrokes(ch) { return D.strokes?.[ch] || []; },
     getWord(term) {
@@ -36538,21 +36539,18 @@ function livingWorldHost() {
       return { word: rec.head || term, reading: rec.r || '', meaning };
     },
     findRadicalSiblings(radChar, excludeChar, limit = 5) {
-      const equivPairs = [['氵', '水'], ['忄', '心'], ['扌', '手'], ['亻', '人'], ['艹', '艸'], ['辶', '辵']];
-      const radSet = new Set([radChar]);
-      for (const [a, b] of equivPairs) if (radChar === a || radChar === b) { radSet.add(a); radSet.add(b); }
+      // A visible shape can occur in several index groups, e.g. 阝.
+      // The active glyph's numbered entry disambiguates variant forms.
+      const group = D.kanji?.[excludeChar]?.rad;
+      const record = Number.isInteger(group) && D.radInfo?.[group];
+      if (!radChar || !record?.c) return [];
       const scored = [];
       for (const [ch, rec] of Object.entries(D.kanji || {})) {
-        if (!rec?.m || !rec.kk || ch === excludeChar || radSet.has(ch)) continue;
-        const rChar = typeof rec.rad === 'number' ? (D.radInfo?.[rec.rad]?.c || '') : (rec.rad || '');
-        const official = radSet.has(rChar);
-        const inParts = !official && Array.isArray(rec.parts) && rec.parts.some((p) => radSet.has(p));
-        if (!official && !inParts) continue;
-        // Beginner-friendly ranking: official Kangxi radical first, lowest school grade kr (1..6), fewest strokes st
-        const kr = typeof rec.kr === 'number' ? rec.kr : 99;
-        const st = typeof rec.st === 'number' ? rec.st : 30;
-        const score = (official ? 0 : 1000) + kr * 40 + st;
-        scored.push({ char: ch, meaning: String(rec.m).split(/[;,]/)[0].trim(), score });
+        if (rec?.rad !== group || !rec.m || !rec.kk || ch === excludeChar || ch === record.c) continue;
+        const kr = Number.isFinite(rec.kr) && rec.kr > 0 ? rec.kr : 99;
+        const st = Number.isFinite(rec.st) && rec.st > 0 ? rec.st : 30;
+        const meaning = String(Array.isArray(rec.m) ? rec.m[0] : rec.m).split(';')[0].trim();
+        scored.push({ char: ch, meaning, score: kr * 40 + st });
       }
       scored.sort((a, b) => a.score - b.score);
       return scored.slice(0, limit).map(({ char, meaning }) => ({ char, meaning }));
@@ -36564,11 +36562,11 @@ function livingWorldHost() {
       for (const w of words) {
         const rec = D.dict?.[w];
         if (!rec?.r || !/^[\u3041-\u3096ー]+$/.test(rec.r)) continue;
-        if (w.length < 2 || w.length > 4) continue;
+        if (w.length < 2 || w.length > 4 || !w.includes(kanjiChar)) continue;
         const mean = Array.isArray(rec.m) ? rec.m[0] : (rec.m || '');
         if (!mean) continue;
         const rank = jlptRank[rec.jlpt] || 6;
-        cands.push({ word: w, reading: rec.r, meaning: String(mean).split(/[;,]/)[0].trim(), score: rank * 20 + w.length * 3 });
+        cands.push({ word: w, reading: rec.r, meaning: String(mean).split(';')[0].trim(), score: rank * 20 + w.length * 3 });
       }
       cands.sort((a, b) => a.score - b.score);
       return cands[0] || null;
