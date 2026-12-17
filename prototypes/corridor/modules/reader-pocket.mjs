@@ -85,6 +85,7 @@ export function createPocketPlayer({ player, audio, silence, refusalIsPause = ()
   const settled = (mine) => () => { if (serial === mine && intent === 'play') intent = 'still'; };
   return {
     player: {
+      live: player.live === true,
       play(clip, rate) {
         unkeep();
         intent = 'play';

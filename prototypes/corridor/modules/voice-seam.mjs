@@ -232,14 +232,14 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     return kept;
   }
 
-  async function fromServer(text, voiceKey, signal) {
+  async function fromServer(text, voiceKey, signal, onAudio = null) {
     const key = `${voiceKey}|${text}`;
     const kept = cache.get(key);
     if (kept) return kept;
     const manual = !!manualCapability();
     // Fail fast on 503 voice-unavailable: no 2 s blind sleep and no automatic regeneration.
     // The UI immediately offers a plain-language retry on tap (matching Nihongo Study).
-    const clip = await client.speak({ text, voiceKey, signal });
+    const clip = await client.speak({ text, voiceKey, signal, ...(onAudio ? { onAudio } : {}) });
     // Eligibility that changed while the request travelled is refused, never played.
     if (manual && !manualCapability()) throw silence('not-paired');
     const served = { ...clip, source: 'server', key };
@@ -256,9 +256,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     for (const piece of pieces) { aborted(signal); parts.push(await fromServer(piece.text, voiceKey, signal)); }
     return { parts, source: 'server' };
   }
-  async function serverClip(text, voiceKey, signal, manualOnly = false) {
+  async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null) {
     try {
-      return await fromServer(text, voiceKey, signal);
+      return await fromServer(text, voiceKey, signal, onAudio);
     } catch (error) {
       // manual QA is one request for this sentence: a typed refusal is final, never split or retried
       if (error?.code !== 'speech-input-too-large' || manualOnly || !!manualCapability()) throw error;
@@ -281,11 +281,21 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   function launch(key, text, voiceKey, manualOnly = false) {
     const flight = { key, askers: new Set(), sender: null, kept: false, stop: new AbortController() };
     flights.set(key, flight);
-    serverClip(text, voiceKey, flight.stop.signal, manualOnly).then(
+    const answer = serverClip(text, voiceKey, flight.stop.signal, manualOnly,
+      manualOnly && player.live === true ? (heard) => early(flight, heard, answer) : null);
+    answer.then(
       (clip) => land(flight, { clip }),
       (error) => land(flight, error?.name === 'AbortError' ? { aborted: true }
         : { code: typeof error?.code === 'string' ? error.code : 'speak-failed', figures: error?.figures }));
     return flight;
+  }
+  /** The recording has begun to arrive. Whoever asked for it may start it now; anyone who joined waits for the whole.
+   * From here on the request runs to its end whoever leaves: it is already being made, and only the whole is kept. */
+  function early(flight, { stream, contentType, voiceId }, whole) {
+    const first = flight.sender;
+    if (!flight.askers.delete(first)) { stream.cancel().catch(() => {}); return; }
+    flight.kept = true;
+    first.resolve({ clip: { stream, whole, contentType, voiceId, inputKey: null, source: 'server', key: flight.key } });
   }
   function join(flight, signal, owner) {
     return new Promise((resolve, reject) => {
@@ -434,6 +444,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     let unwatch;
     try {
       if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
+      // a live recording is heard once as it arrives; saying the sentence again uses the whole one
+      if (clip.stream?.locked) playing = clip = await clip.whole;
       // The shared queue has three reader speeds. Bridge's single slower repeat belongs only to Speak.
       const pending = player.play(clip, owner.bridgeRepeat ? 0.85 : rate);
       unwatch = owner.reader?.watch();
@@ -453,13 +465,13 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // allow yet (no tap: NotAllowedError) is not the clip's fault, and it stays. The read ends; its reason is the
       // queue's 'decode', whose line says the clip could not play (voice-layer.mjs), not that the server could not say it.
       // (During the article's read a NotAllowedError never comes here: the page's player makes it a pause, L1.)
-      if (error?.name !== 'NotAllowedError' && clip.key && !clip.saved) forget(clip);
+      if (error?.name !== 'NotAllowedError' && !error?.interrupted && clip.key && !clip.saved) forget(clip);
       throw error;
     } finally { unwatch?.(); }
   }
   /** A clip that would not play leaves this page's memory and the device's store. */
   function forget(clip) {
-    if (cache.get(clip.key) === clip) cache.delete(clip.key);
+    if (clip.whole || cache.get(clip.key) === clip) cache.delete(clip.key);
     if (store) quietly(() => store.drop?.(clip.key));
   }
   /** The player the queue drives: one clip may be a recorded file, a server clip, or the parts of a split sentence. */
