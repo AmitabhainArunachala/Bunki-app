@@ -1,3 +1,4 @@
+/* global process */
 // Exercise the mounted child with synthetic projections and the real callbacks.
 import assert from 'node:assert/strict';
 import { renderWordsInboxTabs } from '../prototypes/corridor/modules/word-sheet.mjs';

@@ -1,7 +1,7 @@
+/* global Response */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as turn} from 'node:timers/promises';
-import {readFileSync} from 'node:fs';
 import {createVoiceClient} from '../../prototypes/corridor/modules/voice-client.mjs';
 import {createVoiceSeam} from '../../prototypes/corridor/modules/voice-seam.mjs';
 
@@ -10,7 +10,6 @@ const req={text,voiceKey};
 const drain=async()=>{for(let i=0;i<14;i++)await turn()};
 const clip=()=>({bytes:new Uint8Array([9,2,3]),contentType:'audio/mpeg',voiceId:'fixture',inputKey:null});
 const ok=()=>new Response(clip().bytes,{status:200,headers:{'Content-Type':'audio/mpeg'}});
-const miss=()=>new Response(JSON.stringify({error:'audio-cache-miss'}),{status:404,headers:{'Content-Type':'application/json'}});
 function paired(fetch) {
  // In-process fake. No credential or socket.
  const store={read:async()=>({server:'http://127.0.0.1:13',scope:{installation:'bunki-'+'0'.repeat(32)},token:['nsrs','prod','unit'].join('_')+'.'+'0'.repeat(64)})};
@@ -39,7 +38,7 @@ test('a 413 can still recover the original spelling as read-only pieces, no char
 });
 test('an approved cache hit plays the same bytes locally, never upgrading the request mode',async()=>{
  const paths=[];
- const c=paired(async(url,init)=>{paths.push(new URL(url).search);return ok()});
+ const c=paired(async(url)=>{paths.push(new URL(url).search);return ok()});
  const a=await c.speak({...req,cacheOnly:true});
  assert.deepEqual([...a.bytes],[9,2,3]);
  assert.deepEqual(paths,['?cache=only']);

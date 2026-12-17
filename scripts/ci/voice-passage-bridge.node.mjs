@@ -1,3 +1,4 @@
+/* global AbortSignal, setImmediate */
 // Nonshared passage transport. Only synthetic text, inert audio markers, fake IO and controlled promises.
 // Run from an exact projection. No installed apps, database, credential, speech engine or network.
 import {test} from 'node:test';

@@ -38,7 +38,7 @@ test('unfolds the actual nonuniform bearings into eight reachable positions with
 });
 test('short, malformed or overlapping data keeps list navigation available instead',()=>{
  const pts=actual.map(t=>[180+80*Math.cos(t),325+80*Math.sin(t)]);
- for(const p of [null,[],pts.slice(0,7),Array(8).fill([112,67]),[...pts.slice(1),[NaN,127]],pts.map(x=>[180,325])]){
+ for(const p of [null,[],pts.slice(0,7),Array(8).fill([112,67]),[...pts.slice(1),[NaN,127]],pts.map(()=>[180,325])]){
   assert.equal(chartBearing(360,690,60,180,325,p),null);
  }
  assert.equal(chartBearing(360,370,80,180,325,pts),null);

@@ -1,3 +1,4 @@
+/* global AbortSignal, btoa */
 // Offline integration. Exercise the real Reader, queue, seam, pocket and audio player.
 // Browser media events, storage, network latency and the no-rebuy ledger are stand-ins.
 import { test } from 'node:test';

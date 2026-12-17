@@ -1,3 +1,4 @@
+/* global queueMicrotask, setImmediate */
 // The actual Reader installer, isolated DOM rows, public authored Q07, and invented refusal controls.
 // No profile, personal prose, transport, provider, IndexedDB or playback.
 import {test} from 'node:test';
@@ -14,7 +15,7 @@ const hash=text=>createHash('sha256').update(text).digest('hex');
 const voice=read(prefix+'modules/voice-layer.mjs');
 const {isNormalSpeechText,isJapaneseEnough}=await load('modules/nihongo-speech/audio/speech-text.mjs');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture),'1bee3fdb083ffa45dc26351f64453b63cd2ccf71612591803ab7e95f0470a992');
+assert.equal(hash(fixture),'273bc9959314160d19265ec050f552871139532907b6f3055c7701cbddf361ab');
 function part(s,start,end){
  const from=s.indexOf(start),to=s.indexOf(end,from+start.length);
  assert(from>=0&&to>from,start);return s.slice(from,to);
@@ -46,7 +47,7 @@ function article(rows,extra={}) {
 async function mount(p,{manualPassage=true,annotation=[]}={}){
  const session=rehearse({manualPassage});await session.flush();
  const blocks=[{}],breaks=new Set(p.paras),nodes=[];
- for(const [i,t]of p.tokens.entries()){
+ for(const [i]of p.tokens.entries()){
    if(breaks.has(i))blocks.push({});
    const block=blocks.at(-1);
    nodes.push({dataset:{index:String(i),...(annotation.includes(i)?{readerAnnotation:'true'}:{})},isConnected:true,
@@ -86,7 +87,7 @@ async function closed(p){
 }
 
 
-assert.equal(hash(read('scripts/ci/voice-reader-order.node.mjs')),'487196aa6f39bce53f42a6cb3982e27c06fcd57b8c7a593029e764d34d428f9f');
+assert.equal(hash(read('scripts/ci/voice-reader-order.node.mjs')),'8a278428cbd4e877538c75d87e81bf67eb621b3e6272ac316cfb90a50b61ee03');
 test('ordinary Arabic-number headings beginning a Japanese section are not Internet domains',async()=>{
  const rows=['1.開催概要','２．募集の仕組みを紹介します。','3.開催場所と日程です。'];
  for(const source of ['env.go.jp','mhlw.go.jp','mext.go.jp','mext.go.jp/sports']){

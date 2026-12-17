@@ -1,3 +1,4 @@
+/* global setImmediate */
 // Synthetic interruptions of the Reader's silent hold. No audio, storage or network.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

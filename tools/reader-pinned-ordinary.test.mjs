@@ -1,3 +1,4 @@
+/* global AbortController, URL, process, structuredClone */
 // Non-pinned routes must not load the paired-only module into an ordinary frame.
 // Exact activation, attempt, and source identity remain covered by reader-pinned-study.
 import assert from 'node:assert/strict';

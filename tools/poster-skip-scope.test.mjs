@@ -1,3 +1,4 @@
+/* global URL, process */
 // Real poster functions, bundled SKIP references, synthetic controls. No global store or fetch.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

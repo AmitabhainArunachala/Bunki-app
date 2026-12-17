@@ -1,8 +1,8 @@
+/* global document */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {mountPageLight} from '../../prototypes/corridor/modules/page-light.mjs';
-let active;
 class N {
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.listeners={};this.attr={};this.dataset={};this.id='';this.value='';this.style={setProperty:(k,v)=>this.style[k]=v};this.ownerDocument=globalThis.document;this.isConnected=true;this._text=''}
  set textContent(v){this._text=String(v);this.children=[]} get textContent(){return this._text+this.children.map(n=>n.textContent).join('')}
@@ -14,7 +14,7 @@ class N {
  addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}
  removeEventListener(k,fn){this.listeners[k]=this.listeners[k]?.filter(f=>f!==fn)??[]}
  fire(k,v={}){let e={target:this,currentTarget:this,preventDefault(){},...v};for(let fn of this.listeners[k]||[])fn(e);this['on'+k]?.(e)}
- click(){this.fire('click')}focus(){active=this}
+ click(){this.fire('click')}focus(){}
 }
 globalThis.document={createElement:t=>new N(t),createTextNode:s=>{let n=new N('#text');n.textContent=s;return n}};
 const walk=n=>[n,...n.children.flatMap(walk)];

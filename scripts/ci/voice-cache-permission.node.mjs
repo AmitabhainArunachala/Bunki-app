@@ -1,3 +1,4 @@
+/* global AbortController, Response */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as turn} from 'node:timers/promises';
@@ -50,7 +51,7 @@ test('warm is always cache-only, silent and cannot compromise a simultaneous exp
  await drain();assert.equal(r.calls.length,2);
 });
 test('a refusal never downgrades read-only to paid, even on a long split',async()=>{
- const r=rig(o=>{throw Object.assign(new Error(),{code:'speech-input-too-large'})});
+ const r=rig(()=>{throw Object.assign(new Error(),{code:'speech-input-too-large'})});
  r.run(false,'古い橋です。水を渡る。');await drain();
  assert.ok(r.calls.length>0&&r.calls.every(o=>o.cacheOnly===true));assert.equal(r.played.length,0);
  const src=readFileSync(new URL('../../prototypes/corridor/modules/voice-layer.mjs',import.meta.url),'utf8');

@@ -1,15 +1,15 @@
+/* global AbortSignal */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildEncounterIndex} from '../build-encounter-index.mjs';
 import {makeOccurrence} from '../../prototypes/corridor/modules/second-encounter.mjs';
-import {readingLeaves} from '../../prototypes/corridor/modules/reading-leaves.mjs';
 const ids=['bunki-graded-n5-station','bunki-graded-n4-bicycle','bunki-graded-n4-bookshop','bunki-graded-n5-kitchen','bunki-graded-n3-river','bunki-graded-n3-town','bunki-read-n2-kobe-jain','bunki-read-n2-japan-us-chip-fab','bunki-essay-n2-creator-god','bunki-graded-n3-nakaima-diary','bunki-graded-n3-kojiki-book'];
 function article(id){return JSON.parse(readFileSync(new URL('../../prototypes/corridor/data/articles/'+id+'.json',import.meta.url)));}
 const books=ids.map(article);
 const manifest=await buildEncounterIndex({articles:books},article);
 import {prepareReadingLight,verifyLightAnchor} from '../../prototypes/corridor/modules/reading-light.mjs';
-const env=()=>({catalog:books.map(({tokens,...rest})=>rest),allowed:id=>ids.includes(id),getArticle:p=>article(p.id),loadIndex:()=>manifest,mode:'explore',intent:'compare',current:()=>true});
+const env=()=>({catalog:books.map((book)=>{const rest={...book};delete rest.tokens;return rest;}),allowed:id=>ids.includes(id),getArticle:p=>article(p.id),loadIndex:()=>manifest,mode:'explore',intent:'compare',current:()=>true});
 const ref=(n,i)=>{const a=makeOccurrence(books[n],i);return {passage:a.passage,index:i,word:a.word,reading:a.reading}};
 test('a deliberate comparison opens the precise source, independent of an offline sidecar',async()=>{
  const source=ref(5,63);const rows=await prepareReadingLight({...env(),source,loadIndex(){throw Error('offline')}});

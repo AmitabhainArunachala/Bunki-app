@@ -1,3 +1,4 @@
+/* global process */
 // Re-selecting the current tab must not trigger the host's full inbox replacement.
 import assert from 'node:assert/strict';
 import { renderWordsInboxTabs } from '../prototypes/corridor/modules/word-sheet.mjs';

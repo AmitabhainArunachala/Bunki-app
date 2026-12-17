@@ -1,3 +1,4 @@
+/* global AbortController */
 // Exercise real doorway, navigation, reader and return functions with authored text and synthetic UI.
 import test from 'node:test';
 import assert from 'node:assert/strict';

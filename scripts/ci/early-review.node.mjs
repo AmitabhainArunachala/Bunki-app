@@ -1,3 +1,4 @@
+/* global TextEncoder, clearTimeout, setTimeout */
 // A synthetic, read-only host test. Use the actual queue, pending protocol and unchanged scheduler.
 import {readFileSync} from 'node:fs';
 import {Script} from 'node:vm';

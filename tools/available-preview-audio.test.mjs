@@ -1,5 +1,6 @@
 /* global document, window */
 import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import { expect, test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { openCorridorSourcePage } from './corridor-source-page.mjs';

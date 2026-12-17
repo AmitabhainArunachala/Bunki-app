@@ -1,3 +1,4 @@
+/* global process */
 import assert from 'node:assert/strict';
 import {renderWordsInboxTabs} from '../prototypes/corridor/modules/word-sheet.mjs';
 const {test}=await import(process.env.VITEST==='true'&&!process.env.NODE_TEST_CONTEXT?'vitest':'node:test');

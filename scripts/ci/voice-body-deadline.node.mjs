@@ -1,3 +1,4 @@
+/* global AbortController, Headers, ReadableStream, Response */
 /** Offline QA only. A controlled clock, synthetic memory store and deferred transport. */
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
