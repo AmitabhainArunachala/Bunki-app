@@ -2,7 +2,7 @@
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
-import { meGoal, themeId } from './learner.mjs';
+import { meGoal, meLinePart, meReadUnaided, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
@@ -819,16 +819,17 @@ function renderKagami(main) {
   const model = learnerModel();
   main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kagami)));
-  main.append(
-    el(
-      'p',
-      'gloss',
-      tx(
-        'ここに出るのは、これまでの記録そのもの。級を言い当てるのではなく、どの級の問題をどれだけ通したかを並べる — 合否は、ここでは分からない。',
-        'What follows is the record itself. It does not name your level; it lays out how much of each level’s material you have actually cleared — and whether you would pass is not knowable from here.',
-      ),
-    ),
-  );
+  const reading = meReadUnaided();
+  const line = meLinePart();
+  if (reading) {
+    const n = reading.articles;
+    const total = el('p', 'kagami-reading', tx(`読み終えた文章　${n} 本`, `You finished ${n} ${n === 1 ? 'article' : 'articles'}.`));
+    main.append(total);
+  }
+  if (line) main.append(line);
+  if (model.totals.rows) main.append(el('p', 'gloss', tx(
+    '級ごとに、解いた問題の記録を振り返る。', 'See how you answered questions at each level.',
+  )));
   const sheet = el('div', 'stats-sheet kagami-sheet');
   main.append(sheet);
   // Bands need judged answers; confusions, the frontier and the leeches do
@@ -838,7 +839,9 @@ function renderKagami(main) {
   const anything =
     model.totals.rows || model.unverifiedPractice.rows || model.edges.length || model.frontier.length || model.leeches.length;
   if (!anything) {
-    sheet.append(
+    if (reading || line) {
+      sheet.append(el('p', 'card-kind', tx('問題に答えると、ここに結果が残ります。', 'Your answers will appear here after you try a question.')));
+    } else sheet.append(
       el(
         'p',
         'card-kind stats-empty',

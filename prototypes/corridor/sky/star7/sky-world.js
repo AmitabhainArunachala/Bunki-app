@@ -763,7 +763,7 @@ void main(){
     function setLens(name) {
       if (!W.ready || !W.layout[name] || name === W.lens) return;
       if (name === 'star') { if (tgt.ov > 0.5) setOver(false); if (!star.home) starHome(); cam.aTo = null; }
-      else if (W.lens === 'star') { star.fly = null; cam.a += cam.yaw.x; tgt.yaw = 0; cam.yaw.x = 0; cam.yaw.v = 0; tgt.pitch = 0; vel.a = vel.yaw = vel.pitch = 0; if (star.far) { star.far = false; if (W.onOver) W.onOver(false); } }   // leaving the stars: the eye goes back to its circle, facing the way it faced
+      else if (W.lens === 'star') { nearby = null; star.fly = null; cam.a += cam.yaw.x; tgt.yaw = 0; cam.yaw.x = 0; cam.yaw.v = 0; tgt.pitch = 0; vel.a = vel.yaw = vel.pitch = 0; if (star.far) { star.far = false; if (W.onOver) W.onOver(false); } }   // leaving the stars: the eye goes back to its circle, facing the way it faced
       W.prevLens = W.lens; W.lens = name; W.secCache = null; W.Pa.set(W.P); W.layout[name](W.Pb); placeFront(W.Pb); W.morph = { x: S.reduced ? 1 : 0, v: 0 }; W.morphAt = S.reduced ? S.t - 9 : S.t; if (S.reduced) W.P.set(W.Pb);
       /* choosing the order of reading turns the eye to the nearest article, so what he sees first is a group with its title */
       if (name === 'read' && W.rOrder) { const a = ((cam.a % TAU) + TAU) % TAU, rs = W.rOrder.restStart; if (rs > 1 && (a > rs - 0.5 || a < 0.5)) cam.aTo = a - rs < TAU - a && a > rs - 0.5 ? rs - 0.6 : 0.6; }
@@ -1057,6 +1057,7 @@ void main(){
     }
     S.drawWorld = (dt) => {
       if (!W.ready) return;
+      W.nightChart?.sync();
       if (W.fonts) { if (!ghost.done) buildGhosts(); else buildBaseStep(); }
       spring(base.alpha, W.fonts ? 1 : 0, 1.6, dt);
       nLab = 0; nLin = 0; nKno = 0; nPts = 0; glowFrom = -1; W.lineCut = 0; W.labCut = 0; if (wash) wash.reset();
@@ -1572,6 +1573,8 @@ void main(){
               pushKno(x + s2.w1 / 2, y, 15, s2.sk, null, a, 0, true); pushLabel(x + s2.w1 / 2, y, 15, s2.sk, 0, red ? pal.cord : anD, a, mk, 0, 0); x += s2.w1;
               if (s2.sg) { x += 6; pushKno(x + s2.w2 / 2, y, 13.5, s2.sg, null, a, 0, true); pushLabel(x + s2.w2 / 2, y + 0.5, 13.5, s2.sg, 0, red ? pal.cord : anE, a * 0.94, mk, 0, 0); x += s2.w2; }
               x += 30; }); } } }
+      if (cur && W.nightChart?.fanned?.lay === lay) { lay.hadFan = true; return; }   // (star7: the live word group is this ring, so its native words and hit boxes stand down)
+      if (!cur && lay.hadFan) return;   // (a ring that had the live group gives way as it leaves, not drawn again behind it)
       for (let r = 0; r < lay.items.length; r += 1) { const it = lay.items[r]; if (!it.placed) continue; const wi = it.wi, away = !cur && !!st.wv && st.wv.wi === wi && !!st.wv.from;   // (star6: away: the word he has just opened from this ring is on its way to the middle; it is not written twice. Its reading, its line and its partner kanji fade with the ring)
         if (cur && !labels) it.la = fadeTo(it.la, it.step < lay.open ? 1 : 0, st.stepA);
         const al0 = gA * it.la; if (al0 < 0.012) continue; let al = al0; const held = cur && wi === st.why, own = W.front[wi] === 1, wt = anAt(AN.wt, it.step), rr7 = Math.hypot(it.ax, it.ay) || 1, dd = it.d, tb7 = S.toolsBox, row7 = dd ? (it.mates.length ? (it.rowW || it.ww) + 30 : it.ww) : it.ww / 2; let o7 = out7, ax = X0 + it.ax * (1 + o7 / rr7), ay = Y0 + it.ay * (1 + o7 / rr7);
@@ -1649,11 +1652,11 @@ void main(){
     }
     /** Where everything of an open word stands, in px of the view, decided once at the touch (and again if the window changes). */
     function wordLayout(wi) {
-      const st = star, D = W.D, ja = opt.lang === 'ja', nar = S.W < 900, w = D.words[wi], text = cutT(w[0]) || String(w[0]), chars = Array.from(text), n = chars.length, cx = S.px;
+      const st = star, D = W.D, ja = opt.lang === 'ja', nar = S.W < 900, w = D.words[wi], text = cutT(w[0]) || String(w[0]), chars = Array.from(text), n = chars.length, cx = nar ? (S.W - 24) / 2 : S.px;
       const u = nar ? clamp(S.W / 620, 0.58, 1) : clamp(Math.min(S.W / 1728, (S.H - S.foot) / 1024), 0.66, 1.08);
-      let G = WVG[Math.min(n, 6) - 1] * (n > 6 ? 6 / n : 1) * u; if (nar) G = Math.min(G, (S.W - 44) / (n * 1.03));
+      let G = WVG[Math.min(n, 6) - 1] * (n > 6 ? 6 / n : 1) * u; if (nar) G = Math.min(G, (S.W - 120) / (n * 1.03));
       const pitch = G * 1.03, ya = S.small ? 104 : 92, yb = Math.min(S.H - S.foot - (S.small ? 96 : 70), (st.seaY > 0 && st.seaY < S.H ? st.seaY : S.H) - 12), wy = nar ? ya + 30 * u + G * 0.62 : S.py - 58 * u;
-      const lay = { wi, text, n, G, pitch, cx, wy, u, nar, own: W.front[wi] === 1, W: S.W, H: S.H, glyphs: [], groups: [], rd: null, rs: 0, rdY: 0, capY: wy + G * 0.6 + 12 * u, capW: Math.min(500 * u, S.W - 28), capS: nar ? 1 : clamp(u, 0.78, 1) };   // (capS: in a smaller window the type under the word is set smaller by the same measure, down to 78%)
+      const lay = { wi, text, n, G, pitch, cx, wy, u, nar, own: W.front[wi] === 1, W: S.W, H: S.H, glyphs: [], groups: [], rd: null, rs: 0, rdY: 0, capY: wy + G * 0.6 + 12 * u, capW: Math.min(500 * u, nar ? S.W - 120 : S.W - 28), capS: nar ? 1 : clamp(u, 0.78, 1) };   // (capS: in a smaller window the type under the word is set smaller by the same measure, down to 78%)
       chars.forEach((ch, i) => { lay.glyphs.push({ ch, k: HANC.test(ch) && W.byKanji.has(ch) ? W.byKanji.get(ch) : -1, x: cx + (i - (n - 1) / 2) * pitch }); });
       /* its reading: over each kanji, as small as it must be for two neighbours not to touch; if that would be too small to read, one reading across the whole word */
       const rd = lay.rd = wordRead(wi), rs0 = clamp(G * 0.2, 13, 21); let rs = rs0;
@@ -1721,7 +1724,8 @@ void main(){
       /* the ground under the type that stands outside the canvas (its box is measured there: v.cap) */
       if (v.cap && pa > 0.02) inkUnder(lay.cx, lay.capY + v.cap.h / 2, v.cap.w, v.cap.h, 22 * u, tc, pa);
       /* its kanji, each with its name and the other words it makes */
-      for (const g of lay.groups) { const right = g.right, sgn = right ? 1 : -1, hy = g.hy + oy, hs = g.hs, hotK = hov === 'vk:' + g.k;
+      if (lay.nar && W.nightChart?.forked === v) v.hadInlay = true;
+      if (!(lay.nar && (W.nightChart?.forked === v || (!cur && v.hadInlay)))) for (const g of lay.groups) { const right = g.right, sgn = right ? 1 : -1, hy = g.hy + oy, hs = g.hs, hotK = hov === 'vk:' + g.k;
         const sh = spriteFor('wg' + g.ch, g.ch, 'w', Math.min(G * d, 226), null, 2500, 2), ht = lay.hts, sr = g.rdT ? spriteFor('wvh' + v.wi + '.' + g.k, g.rdT, 'w', ht * d, null, 690, true) : null, sg = g.glT ? spriteFor('anG' + g.k, g.glT, 'e', (ht + 0.5) * d, null, 689, true) : null;
         if (pa > 0.02) inkUnder(g.edge + sgn * g.wEst / 2, (hy - hs * 0.6 + g.y1 + oy) / 2, g.wEst, g.y1 + oy - hy + hs * 0.6, 20 * u, wvD, pa);
         if (sh && pa > 0.02) { wvC[0] = lerp(tc[0], mk[0], hotK ? 1 : 0.62); wvC[1] = lerp(tc[1], mk[1], hotK ? 1 : 0.62); wvC[2] = lerp(tc[2], mk[2], hotK ? 1 : 0.62); pushKno(g.hx, hy, hs, sh, null, pa); pushLabel(g.hx, hy + hs * 0.015, hs * 1.035, sh, 0, pal.c[0], 0.66 * pa, mk, 0, 3.0); pushLabel(g.hx, hy, hs, sh, 0, wvC, pa, mk, 0, 0); }
@@ -1929,7 +1933,7 @@ void main(){
       st.nHits.length = 0; st.aHits.length = 0; let face = -1, fb = -2; const lim = visLim();   // (the families at the edge are drawn in toward the middle: the eye takes in a wider ring than the frame alone would hold)
       for (const c of st.cons) { c.vis = c.ok && visCos(c) > lim; if (c.vis && c.n > fb) { fb = c.n; face = c.i; } }
       if (st.leadCi >= 0 && LK > 0.5) face = st.leadCi; if (st.fzS > 0.5) face = -1; st.face = face;   // (the family that leads is the one the eye faces; in the farthest view no family is faced: all stand alike round the zenith)
-      if (st.fzS > 0.3 && W.fonts) { const ra = A * (1 - 0.7 * S.dim.x) * smooth(0.3, 0.8, st.fzS), sz = sm ? 12 : 15.5, s2 = sm ? 9.5 : 10.5; for (const rm of st.realms) { if (!sproj(rm.M, 0, sp3)) continue; const sp = spriteFor('szJ' + rm.i, rm.ja, 'w', sz * d, null, 490, true); if (sp) { pushLabel(sp3[0], sp3[1], sz, sp, 0, tc, 0.86 * ra, mk, 0, 0); ygAdd(sp3[0], sp3[1], wideOf(rm.ja, sz, 1) / 2 + 4, sz * 0.7, 1); }
+      if (st.fzS > 0.3 && W.fonts && !W.nightChart?.ready) { const ra = A * (1 - 0.7 * S.dim.x) * smooth(0.3, 0.8, st.fzS), sz = sm ? 12 : 15.5, s2 = sm ? 9.5 : 10.5; for (const rm of st.realms) { if (!sproj(rm.M, 0, sp3)) continue; const sp = spriteFor('szJ' + rm.i, rm.ja, 'w', sz * d, null, 490, true); if (sp) { pushLabel(sp3[0], sp3[1], sz, sp, 0, tc, 0.86 * ra, mk, 0, 0); ygAdd(sp3[0], sp3[1], wideOf(rm.ja, sz, 1) / 2 + 4, sz * 0.7, 1); }
           if (!ja && rm.en) { const se = spriteFor('szE' + rm.i, rm.en, 'e', s2 * d, null, 485, true); if (se) pushLabel(sp3[0], sp3[1] + sz * 0.62 + s2 * 0.7, s2, se, 0, tf, 0.62 * ra, mk, 0, 0); } } }   // there the eight realms of the language are named round the zenith, inside the ring: in Japanese first, the gloss small beneath
       /* (builder 4) the touched star, and the one just let go: each outranks every other and takes its room first. hull: the sky the touched star's ring of words takes (its open steps): every other
        * kanji and every name inside it is a point of light, so the ring stands in open sky. It is the layout's own measure, decided at the touch; it changes only when he opens a further step. */
@@ -1951,6 +1955,7 @@ void main(){
         if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
         /* its name: the radical as a character, just under the figure, part of the family's body (it comes forward and floats with it). Every family in view carries the character; the words of the
          * name are written for the family that leads and, fainter, for those next to the middle, and they come and go by where the family stands, never at a stroke. In the farthest view: the character alone. */
+        if (W.nightChart?.fanned) continue;
         if (!W.fonts || !sproj(c.NF, 0, sp3)) continue; lpt(c, sp3, 1); let x = sp3[0], y = sp3[1] + 6;
         const zf = Math.max(st.fzS, far), s = lerp(lerp(12.5, 17.5, lit), [17, 15, 12.5, 11.5][c.tier - 1] || 11.5, zf) - (sm ? 1.5 : 0), sn = s * 0.8, tA = Math.max(lit, 0.85 * c.pl * LK) * (1 - smooth(0, 0.4, zf));   // (the words of a name: for the family that leads and, fainter, the two of the middle plane; a far family is its radical alone)
         /* (builder 4) the title: for the family that leads, and for the family of a touched kanji, the short name gives way to one quiet line: the radical, how it is read, what it means, a piece of the red
@@ -2204,6 +2209,7 @@ void main(){
       star.fly.lens = (star.stood || []).map((ci) => { const c = star.cons[ci], m1 = c.m7 || c.mm7 || planeM()[0], m0 = m1 / (c === lead ? 1.345 : 1.2); c.mm7 = m0; return { c, m0, m1 }; }); }
     function arriveEnd() { const fl = star.fly; if (!fl || !fl.arrive) return; star.fly = null; for (let q = 0; q < 3; q += 1) { star.Eto[q] = star.E[q].x; star.E[q].v = 0; } }   // (a touch: the eye stays where the arrival has brought it, and the hand takes the sky from there)
     function starHome() {
+      nearby = null;
       for (const c of star.cons) famPlace(c, ZERO3);   // (star7) every family back where the file puts it, before the resting place is worked out anew
       const bins = new Float32Array(40); for (const wi of W.frontList) for (const k of W.D.words[wi][4]) if (star.con[k] >= 0) bins[Math.floor((((Math.atan2(star.P[k * 3], star.P[k * 3 + 2]) % TAU) + TAU) % TAU) / TAU * 40) % 40] += 1;
       let best = 0, bv = -1; for (let q = 0; q < 40; q += 1) { const v = bins[q] + bins[(q + 1) % 40] + bins[(q + 39) % 40]; if (v > bv) { bv = v; best = q; } }
@@ -2330,8 +2336,34 @@ void main(){
     /** The farthest view of the stars (the whole ring of constellations round the zenith, as figures with names), and back from it. */
     function starFar(on) {
       const a = cam.a + cam.yaw.x, re = on ? -0.66 * STAR_R : STAR_R - star.u * S.F / HOME_U;
+      if (on) { if (!nearby) { const g = eyeGoal(); nearby = { E: g.E.slice(), a: g.a, p: g.p, lf: g.lf, fz: g.fz }; } }
+      else if (nearby) { const g = nearby; nearby = null; starFlyTo(g.E.slice(), g.a, g.p, g.lf, g.fz || 0); if (W.web && W.web.isOpen()) W.web.close(); return; }
       starFlyTo([re * Math.sin(a), 12 * star.u, re * Math.cos(a)], a, 0.02, Math.log(S.F), on ? 1 : 0); if (W.web && W.web.isOpen()) W.web.close();   // (from far off the eye looks a little up: the band of constellations under the dome, not the sea of clouds)
     }
+    var nearby = null;   // the eye's place before the farthest view: one copy, taken on the first starFar(true)
+    /* the map companion's hooks: a realm's place in the stars, and a one-use way back from a dive */
+    W.nightPoint = (regionIndex, out) => {
+      if (!star.ok || S.dead || W.lens !== 'star') return false;
+      if (!Number.isInteger(regionIndex) || regionIndex < 0 || !star.realms || regionIndex >= star.realms.length) return false;
+      if (!out || typeof out !== 'object' || out.length < 2 || typeof out[0] !== 'number' || typeof out[1] !== 'number') return false;
+      const rm = star.realms[regionIndex];
+      return !!rm && !!rm.M && sproj(rm.M, 0, out);
+    };
+    W.nightBookmark = () => {
+      if (S.dead || !star.ok || W.lens !== 'star' || star.word >= 0 || star.sel >= 0 || star.wv) return null;
+      const g = eyeGoal(), con1 = star.con1, back = { E: g.E.slice(), a: g.a, p: g.p, lf: g.lf, fz: g.fz };
+      let used = false;
+      return () => {
+        if (used) return false;
+        used = true;
+        if (S.dead || !star.ok || W.lens !== 'star') return false;
+        W.starLetGo(true);
+        star.con1 = con1;
+        starFlyTo(back.E.slice(), back.a, back.p, back.lf, back.fz || 0);
+        if (W.onStar) W.onStar();
+        return true;
+      };
+    };
     /** Back to the resting place, by travel. */
     function starHomeFly() {
       const E0 = [star.E[0].x, star.E[1].x, star.E[2].x], a0 = cam.a + cam.yaw.x, p0 = cam.pitch.x, l0 = star.lf.x; starHome(); const E1 = star.Eto.slice(), a1 = cam.a;
@@ -2451,7 +2483,7 @@ void main(){
     W.starGo = starGo; W.starFrame = starFrame; W.starBack = starBack; W.starCon = (ci) => { star.con1 = star.con1 === ci ? -1 : ci; starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; if (W.onStar) W.onStar(); };
     W.starAlong = (wi, k) => { if (k >= 0) return starGo(k, { via: wi }); return false; };   // a lit word touched: the eye travels along it to the partner star
     /* one more touch of the touched star: its next layer of words. A first touch of a lit word: the word says why it exists (see the margin line); the second flies along it. */
-    W.starMore = () => { const lay = star.lay; if (!lay) return false; while (lay.open < lay.steps) { lay.open += 1; if (lay.items.some((it) => it.placed && it.step === lay.open - 1)) { if (W.onStar) W.onStar(); return true; } } return false; };   // (a step that found no room, on a small screen, is passed over: a touch always brings words or says there are no more)
+    W.starMore = () => { const lay = star.lay; if (!lay) return false; if (W.nightChart?.fanned?.lay === lay) return W.nightChart.fanned.next(); while (lay.open < lay.steps) { lay.open += 1; if (lay.items.some((it) => it.placed && it.step === lay.open - 1)) { if (W.onStar) W.onStar(); return true; } } return false; };   // (a step that found no room, on a small screen, is passed over: a touch always brings words or says there are no more)
     W.starWhy = (wi) => { if (star.why === wi) return false; star.why = wi; if (W.onStar) W.onStar(); return true; };
     W.starCount = () => { const lay = star.lay; if (!lay) return [0, 0, false]; let n = 0; for (const it of lay.items) if (it.placed && it.step < lay.open) n += 1; return [n, lay.items.length, lay.items.some((it) => it.placed && it.step >= lay.open)]; };   // what is drawn, of how many (rows the file hides are in neither number), and whether a further step is left
     W.starAway = () => star.sel >= 0 || !!star.wv || star.con1 >= 0 || star.far || Math.abs(tgt.pitch - 0.02) > 0.07 || Math.abs(Math.hypot(star.Eto[0], star.Eto[2]) - (STAR_R - star.u * S.F / HOME_U)) > 80 || Math.abs(star.Eto[1] - 12 * star.u) > 50;
@@ -2860,7 +2892,10 @@ void main(){
       zIn.p = true; zIn.t = e.timeStamp || 0;
       handZoom(dz, has ? e.clientX - r.left : pt.x, has ? e.clientY - r.top : pt.y); if (W.onTouch) W.onTouch('fly'); };
     const onKey = (e) => {
+      // The Wall is installed after the sky. Leave this capture event for its own selection and keys.
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || api.wall?.mode()) return;
       if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
+      if (W.nightChart?.key(e)) return;
       if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { W.web.close(); e.stopPropagation(); } else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
@@ -2880,8 +2915,9 @@ void main(){
       else if (e.key === 'PageUp' || (L && e.key === 'r')) tgt.offY += 90 * step; else if (e.key === 'PageDown' || (L && e.key === 'f')) tgt.offY -= 90 * step;
       else if (L && e.key === 'o') setOver(tgt.ov < 0.5); else if (e.key === 'Home' || (L && e.key === '0')) resetView(); else used = false;
       if (used) { e.preventDefault(); if (W.onTouch) W.onTouch('key'); } };
-    wrap.addEventListener('pointermove', onMove); wrap.addEventListener('pointerdown', onDown); wrap.addEventListener('mousedown', onMouseDown); wrap.addEventListener('pointerup', onUp); wrap.addEventListener('pointercancel', onUp); wrap.addEventListener('pointerleave', onLeave); wrap.addEventListener('wheel', onWheel, { passive: false }); for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, onGesture, { passive: false }); window.addEventListener('keydown', onKey, true);
-    S.unbind = () => { window.removeEventListener('keydown', onKey, true); };
+    window.addEventListener('keydown', onKey, true);
+    wrap.addEventListener('pointermove', onMove); wrap.addEventListener('pointerdown', onDown); wrap.addEventListener('mousedown', onMouseDown); wrap.addEventListener('pointerup', onUp); wrap.addEventListener('pointercancel', onUp); wrap.addEventListener('pointerleave', onLeave); wrap.addEventListener('wheel', onWheel, { passive: false }); for (const t of ['gesturestart', 'gesturechange', 'gestureend']) wrap.addEventListener(t, onGesture, { passive: false });
+    S.unbind = () => { window.removeEventListener('keydown', onKey, true); W.nightChart?.destroy(); };
     S.afterFrame = () => { if (!W.ready || pt.down) return; if (pt.inside) setHover(pick(pt.x, pt.y, 4)); if (W.web && W.web.after) W.web.after(); };
 
     /* ------------------------------------------------------------ start */

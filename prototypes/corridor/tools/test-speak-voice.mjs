@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { createVoiceClient } from '../modules/voice-client.mjs';
 import { createVoiceSeam } from '../modules/voice-seam.mjs';
@@ -215,13 +216,30 @@ test('S4/S6/S12 the mounted layer owns saved playback, releases it and honors St
   assert.equal(network.mock.callCount(), 0);
 });
 
+// Exercise the same ring handler as the browser without adding an entry point to the app.
+async function isolatedRoom() {
+  const url = new URL('../speak.js', import.meta.url);
+  const script = (await readFile(url, 'utf8'))
+    .replace(/from '(\.\/[^']+)'/gu, (_, path) => "from '" + new URL(path, url).href + "'")
+    .replace('return Object.freeze({ render, enter, back, leave, snapshot,',
+      'return Object.freeze({ onRing, openLine, chooseScene, startTurn, st, render, enter, back, leave, snapshot,');
+  return import('data:text/javascript;base64,' + Buffer.from(script).toString('base64'));
+}
+class SilentAudio extends EventTarget {
+  paused = true;
+  play() { return Promise.resolve(); }
+  pause() { this.paused = true; }
+}
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
 test('S2/S17 opening commits text only and leaving during the write cannot start speech', async (t) => {
-  const { createSpeakRoom } = await import('../speak.js');
+  const { createSpeakRoom } = await isolatedRoom();
   const data = new Map();
   const origin = 'http://127.0.0.1:12345';
   data.set('kairo-speak-device-v1', JSON.stringify({ v: 1, credential: { origin, key: 'fixture' } }));
   data.set('kairo-speak-spend-v1', JSON.stringify({ cap: 1 }));
   const globals = {
+    Audio: SilentAudio, navigator: { onLine: true },
     document: new EventTarget(),
     window: Object.assign(new EventTarget(), { __KAIRO_SPEAK_ENDPOINT__: origin + '/v1beta' }),
     location: new URL('http://127.0.0.1:12344/'),
@@ -246,13 +264,52 @@ test('S2/S17 opening commits text only and leaving during the write cannot start
   const written = Promise.withResolvers(), release = Promise.withResolvers();
   const sayLine = t.mock.fn();
   const room = createSpeakRoom({
-    stopLine() {}, isCurrent: () => true, recordWritable: () => true, archive: async () => [],
+    ownAudio() {}, stopLine() {}, isCurrent: () => true, recordWritable: () => true, archive: async () => [],
     learning: () => ({ picks: [{ word: '内閣', reading: 'ないかく', kind: 'missed' }] }),
     lineSentences: japaneseSentences, sayLine,
     commitTurn: async (rows) => { written.resolve(rows); return release.promise; },
   });
   room.enter();
-  await new Promise((resolve) => setImmediate(resolve));
+  await settled();
+  const idle = () => {
+    assert.deepEqual(room.snapshot().session.lines, []);
+    assert.equal(room.snapshot().gum, 0);
+    assert.equal(fetch.mock.callCount(), 0);
+    assert.equal(sayLine.mock.callCount(), 0);
+    assert.equal(JSON.parse(data.get('kairo-speak-spend-v1')).usd, undefined);
+  };
+  idle();
+  window.dispatchEvent(new Event('online'));
+  await room.openLine();
+  await settled();
+  idle();
+  await room.chooseScene('free');
+  await settled();
+  idle();
+  navigator.onLine = false;
+  room.enter({ kind: 'inquiry', id: 'local', draft: '書きかけ' });
+  room.onRing();
+  await settled();
+  assert.equal(fetch.mock.callCount(), 0);
+  navigator.onLine = true;
+  window.dispatchEvent(new Event('online'));
+  await settled();
+  idle();
+  room.enter();
+  await settled();
+  idle();
+  data.delete('kairo-speak-device-v1');
+  room.onRing();
+  await settled();
+  idle();
+  assert.equal(room.st.phase, 'rest');
+  assert.equal(room.st.waitingForOpening, false);
+  assert.equal(room.st.session.firstTapDone, false);
+  data.set('kairo-speak-device-v1', JSON.stringify({ v: 1, credential: { origin, key: 'fixture' } }));
+  room.onRing();
+  room.onRing();
+  assert.equal(room.startTurn({ typed: '重ねない' }), false);
+  await settled();
   assert.equal(room.snapshot().session.lines[0].text, MOCK_LINES.OPENINGS.free.text);
   assert.deepEqual(room.snapshot().session.plants, ['内閣']);
   assert.equal(room.snapshot().gum, 0);

@@ -45,6 +45,9 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'rooms/motion.css',
   'rooms/me.css',
   'rooms/cards.css',
+  // the second encounter's paper and cross-text surfaces, linked by index.html
+  'rooms/paper-quest.css',
+  'rooms/page-light.css',
   'tighten.css',
   'depth.css',
   // the print look, folded from the design layer by scripts/fold-print-look.mjs: its plates and its page reader

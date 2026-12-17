@@ -7,9 +7,10 @@
 // - Pure-hiragana recall with ZERO spoilers, ZERO fake FSRS writes, wired to Bunki's ONE FSRS-6 engine!
 
 import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
+import { strokeReader, strokePaths } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { resolveLivingEntry, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { indexComparison, resolveLivingEntry, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -43,6 +44,61 @@ function wrapJaHtml(s) {
   return escapeHtml(s).replace(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]+/g, (m) => `<span class="lw-ja" lang="ja">${m}</span>`);
 }
 
+// An unsegmented glyph stays intact. The numbered dictionary index is
+// evidence for a comparison, never evidence for a split or an etymology.
+function renderIndexCheck(el, entry, exercise, tx, current) {
+  const char = entry.primaryKanji;
+  const choices = el('s1-choices');
+  const line = el('s1-fb');
+  const next = el('btn-s1-next');
+  const hint = el('btn-s1-hint');
+  const title = el('s1-mean');
+  el('s1-frame').textContent = char;
+  choices.replaceChildren();
+  next.classList.toggle('lw-hidden', !!exercise);
+  hint.classList.toggle('lw-hidden', !exercise);
+  line.textContent = '';
+  if (!exercise) {
+    title.textContent = entry.radical.char
+      ? tx(`部首は「${entry.radical.char}」です。`, `Find it under ${entry.radical.char} in a kanji dictionary.`)
+      : tx('この字の形を見てみましょう。', 'Look closely at the shape.');
+    return;
+  }
+
+  title.textContent = tx('辞書で同じ部首を引くと、どの字が見つかりますか？', 'Which character is listed under the same radical?');
+  let solved = false;
+  const buttons = [];
+  for (const option of exercise.choices) {
+    const button = choices.ownerDocument.createElement('button');
+    button.type = 'button';
+    button.lang = 'ja';
+    button.className = 'lw-cbtn lw-index-option';
+    button.textContent = option.char;
+    button.addEventListener('click', () => {
+      if (solved || !current() || button.parentNode !== choices) return;
+      if (option.char === exercise.answer) {
+        solved = true;
+        button.classList.add('is-correct');
+        for (const item of buttons) item.setAttribute('aria-disabled', 'true');
+        hint.classList.add('lw-hidden');
+        next.classList.remove('lw-hidden');
+        line.textContent = tx(
+          `「${char}」も「${option.char}」も、部首は「${exercise.radical}」です。`,
+          `${char} and ${option.char} are both indexed under ${exercise.radical}.`,
+        );
+      } else {
+        button.classList.add('is-wrong');
+        line.textContent = tx(
+          `「${option.char}」の部首は「${option.radical}」。もう一度選んでみましょう。`,
+          `${option.char} is indexed under ${option.radical}. Try another character.`,
+        );
+      }
+    });
+    buttons.push(button);
+    choices.append(button);
+  }
+}
+
 let activeModal = null;
 
 export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
@@ -55,10 +111,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   const outerTheme = document.documentElement.getAttribute('data-theme') || '';
   let woodblock = !NIGHT_THEMES.has(outerTheme);
 
+  const tx = host.tx || ((ja, en) => en);
   const dialog = document.createElement('dialog');
   dialog.className = 'lw-dialog';
   dialog.dataset.theme = entry.hasScene ? 'night' : (woodblock ? 'day' : 'night');
-  dialog.setAttribute('aria-label', `${entry.term} — Living Kanji World`);
+  dialog.setAttribute('aria-label', tx(`${entry.term}の世界`, `${entry.term} · Living Kanji World`));
 
   dialog.innerHTML = `
     <canvas class="lw-bg-canvas" aria-hidden="true"></canvas>
@@ -67,12 +124,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     <header class="lw-bar">
       <button type="button" class="lw-back" data-act="back" data-el="back-btn">‹ Back<span class="lw-back-ext"> to page</span></button>
 
-      <nav class="lw-tabs" aria-label="Lesson steps">
-        <button type="button" class="lw-tab" data-view="scene"><span class="lw-tab-num">1 · </span><span>Story</span></button>
+      <nav class="lw-tabs" aria-label="${tx('学ぶ順序', 'Lesson steps')}">
+        <button type="button" class="lw-tab" data-view="scene"><span class="lw-tab-num">1 · </span><span>${tx('物語', 'Story')}</span></button>
         <span class="lw-sep" data-scene-sep></span>
-        <button type="button" class="lw-tab" data-view="craft"><span class="lw-tab-num" data-el="tab-craft-num">2 · </span><span>Parts</span></button>
+        <button type="button" class="lw-tab" data-view="craft"><span class="lw-tab-num" data-el="tab-craft-num">2 · </span><span>${tx('形', 'Parts')}</span></button>
         <span class="lw-sep"></span>
-        <button type="button" class="lw-tab" data-view="master"><span class="lw-tab-num" data-el="tab-master-num">3 · </span><span>Practice</span></button>
+        <button type="button" class="lw-tab" data-view="master"><span class="lw-tab-num" data-el="tab-master-num">3 · </span><span>${tx('練習', 'Practice')}</span></button>
       </nav>
 
       <div class="lw-tools">
@@ -130,8 +187,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
               <p data-el="scene-copy"></p>
             </div>
             <div class="lw-scene-acts">
-              <button type="button" class="lw-cta" data-act="to-craft"><span>Explore the parts →</span></button>
-              <button type="button" class="lw-pill" data-act="to-master"><span>Skip to practice</span></button>
+              <button type="button" class="lw-cta" data-act="to-craft"><span>${tx('字の形を見る →', 'Explore the parts →')}</span></button>
+              <button type="button" class="lw-pill" data-act="to-master"><span>${tx('練習へ', 'Skip to practice')}</span></button>
             </div>
           </div>
         </div>
@@ -152,9 +209,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           <div class="lw-craft-grid">
             <div class="lw-vessel" data-el="vessel">
               <canvas class="lw-craft-canvas" data-el="craft-canvas"></canvas>
+              <div class="lw-ink-study lw-hidden" data-el="ink-study"></div>
               <div class="lw-vessel-bar">
                 <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
-                <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">Pull Apart</button>
+                <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">${tx('分ける', 'Pull Apart')}</button>
+                <button type="button" class="lw-pill lw-hidden" data-el="ink-toggle">Stroke order</button>
               </div>
             </div>
             <aside class="lw-card">
@@ -186,7 +245,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
                 <div class="lw-drawer-grid" data-el="drawer-grid"></div>
               </div>
               <div class="lw-card-acts">
-                <button type="button" class="lw-cta" data-act="to-master"><span>Practice what you learned →</span></button>
+                <button type="button" class="lw-cta" data-act="to-master"><span>${tx('練習する →', 'Practice what you learned →')}</span></button>
               </div>
             </aside>
           </div>
@@ -197,33 +256,33 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       <div class="lw-pane lw-hidden" data-pane="master">
         <div class="lw-master">
           <div class="lw-step-rail" data-el="step-rail" role="tablist">
-            <button type="button" class="lw-sbtn is-active" data-step="1">1 · Build</button>
+            <button type="button" class="lw-sbtn is-active" data-step="1">${tx('1 · 組み立て', '1 · Build')}</button>
             <span style="opacity:.3">→</span>
-            <button type="button" class="lw-sbtn" data-step="2">2 · Read</button>
+            <button type="button" class="lw-sbtn" data-step="2">${tx('2 · 文', '2 · Read')}</button>
             <span style="opacity:.3">→</span>
             <button type="button" class="lw-sbtn" data-step="3">3 · Recall</button>
           </div>
 
           <!-- Step 1: Position-Aware Zero-Spoiler Build -->
           <div class="lw-spanel" data-spanel="1">
-            <div class="lw-skicker">Step 1 of 3 · Build the Kanji</div>
+            <div class="lw-skicker" data-el="s1-kicker"></div>
             <div class="lw-bframe" data-el="s1-frame" lang="ja"></div>
             <div class="lw-bmean" data-el="s1-mean"></div>
-            <div class="lw-bbox">
+            <div class="lw-bbox" data-el="s1-box">
               <canvas class="lw-bcanvas" data-el="build-canvas"></canvas>
               <div class="lw-mq" data-el="mortise-q" aria-hidden="true">？</div>
             </div>
             <div class="lw-choices" data-el="s1-choices"></div>
-            <p class="lw-fb" data-el="s1-fb"></p>
+            <p class="lw-fb" data-el="s1-fb" role="status" aria-live="polite"></p>
             <div class="lw-hint-row">
-              <button type="button" class="lw-link-btn" data-act="s1-hint" data-el="btn-s1-hint">Need a hint?</button>
-              <button type="button" class="lw-cta lw-hidden" data-act="s1-next" data-el="btn-s1-next">Continue to sentence →</button>
+              <button type="button" class="lw-link-btn" data-act="s1-hint" data-el="btn-s1-hint">${tx('ヒント', 'Need a hint?')}</button>
+              <button type="button" class="lw-cta lw-hidden" data-act="s1-next" data-el="btn-s1-next">${tx('文を読む →', 'Continue to sentence →')}</button>
             </div>
           </div>
 
           <!-- Step 2: Beginner Sentence With Toggleable Furigana -->
           <div class="lw-spanel lw-hidden" data-spanel="2">
-            <div class="lw-skicker">Step 2 of 3 · Read in a Sentence</div>
+            <div class="lw-skicker">${tx('文の中で読む', 'Step 2 of 3 · Read in a Sentence')}</div>
             <p class="lw-passage" data-el="s2-pass" lang="ja"></p>
             <p class="lw-en" data-el="s2-en"></p>
             <div class="lw-s4-acts">
@@ -391,12 +450,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   function syncBackButton() {
     const top = historyStack[historyStack.length - 1];
     el('back-btn').innerHTML = top
-      ? `‹ <span class="lw-back-ext">Back to </span>${wrapJaHtml(top.term)}`
-      : `‹ Back<span class="lw-back-ext"> to page</span>`;
+      ? tx(`‹ ${wrapJaHtml(top.term)}<span class="lw-back-ext">へ</span>`, `‹ <span class="lw-back-ext">Back to </span>${wrapJaHtml(top.term)}`)
+      : tx('‹ 戻る', '‹ Back<span class="lw-back-ext"> to page</span>');
   }
 
   function syncWoodLabel() {
-    el('wood-lbl').textContent = woodblock ? '☾ Night Lacquer' : '☀ Carved Wood';
+    el('wood-lbl').textContent = woodblock ? tx('夜の漆', '☾ Night Lacquer') : tx('木版', '☀ Carved Wood');
   }
 
   function resizeAll() {
@@ -465,11 +524,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     dialog.querySelectorAll('.lw-tab').forEach((t) => {
       if (t.dataset.view === 'scene') t.classList.toggle('lw-hidden', !cur.hasScene);
       t.classList.toggle('is-active', t.dataset.view === view);
+      t.setAttribute('aria-pressed', String(t.dataset.view === view));
     });
     $('[data-scene-sep]').classList.toggle('lw-hidden', !cur.hasScene);
 
     // Preload Tier 2 3D pack while viewing Scene so Parts opens with ZERO blank canvas flash!
-    if (cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
+    if (!inkOnly && cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
 
     if (view === 'scene') renderScene();
     if (view === 'craft') renderCraft();
@@ -492,7 +552,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     cur = next;
     s3Solved = false; // an answer belongs to the entry it was given for
     anim.pullLocked = false; anim.pullTarget = 0;
-    el('btn-hold').textContent = 'Pull Apart';
+    el('btn-hold').textContent = tx('分ける', 'Pull Apart');
     el('drawer').classList.add('lw-hidden');
     syncPigment();
     step = 1;
@@ -507,7 +567,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     cur = restored;
     s3Solved = false;
     anim.pullLocked = false; anim.pullTarget = 0;
-    el('btn-hold').textContent = 'Pull Apart';
+    el('btn-hold').textContent = tx('分ける', 'Pull Apart');
     el('drawer').classList.add('lw-hidden');
     syncPigment();
     step = prev.step || 1;
@@ -602,20 +662,62 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     runBeat(0);
   }
 
+  // A private, per-visit mark. The stroke playhead never touches a review or the learner record.
+  const inkPositions = new Map();
+  const inkMount = el('ink-study');
+  const changeInk = el('ink-toggle');
+  let hands = null, shown = '', inkOnly = !craftGL.ok;
+  let inInk = inkOnly;
+  function craftSurface() {
+    if (hands && shown) inkPositions.set(shown, hands.value());
+    const k = cur.kanjiSpec;
+    const r = cur.radical;
+    shown = k.char;
+    const paths = strokePaths(k.strokes?.length ? k.strokes : host.getStrokes?.(k.char));
+    inInk = inkOnly || (inInk && !!paths.length);
+    changeInk.classList.toggle('lw-hidden', inkOnly || !paths.length);
+    changeInk.textContent = inInk ? tx('立体に戻す', 'Relief') : tx('書き順', 'Stroke order');
+    el('vessel').classList.toggle('is-paper', inInk);
+    craftCanvas.classList.toggle('lw-hidden', inInk);
+    inkMount.classList.toggle('lw-hidden', !inInk);
+    el('btn-hold').classList.toggle('lw-hidden', inInk || !cur.hasBlender3D || !k.slug);
+    const hint = el('vessel-hint');
+    if (inInk) {
+      anim.pullLocked = false;
+      anim.pull = anim.pullTarget = anim.pullVel = 0;
+      el('btn-hold').textContent = tx('分ける', 'Pull Apart');
+      hands = strokeReader(inkMount, shown, paths, tx, inkPositions.get(shown));
+      hint.textContent = hands.count ? tx('線を選ぶと、そこまでの書き順が見えます。', 'Touch a stroke to see what comes before it.') : '';
+      return;
+    }
+    hands = null;
+    inkMount.replaceChildren();
+    if (cur.hasBlender3D && k.slug) {
+      craftGL.setBlenderPair(k.slug, k.slug);
+      hint.innerHTML = wrapJaHtml(k.radPos === 'right'
+        ? tx(`${r.char}を右に動かして分ける`, `Drag ${r.char} right to pull the parts apart · move pointer to relight`)
+        : tx(`${r.char}を左に動かして分ける`, `Drag ${r.char} left to pull the parts apart · move pointer to relight`));
+    } else {
+      // An ordinary glyph has real strokes but no authored part mask.
+      craftGL.setDynamicKanji(k.char, paths, null, k.radPos || 'left');
+      hint.textContent = tx('指で光を動かす', 'Move the light across the strokes');
+    }
+  }
+  changeInk.addEventListener('click', () => {
+    if (inkOnly || view !== 'craft') return;
+    inInk = !inInk;
+    craftSurface();
+  });
+  craftCanvas.addEventListener('webglcontextlost', () => {
+    if (!alive) return;
+    inkOnly = inInk = true;
+    if (view === 'craft') craftSurface();
+  });
+
   function renderCraft() {
     const k = cur.kanjiSpec;
     const r = cur.radical;
-    if (cur.hasBlender3D && k.slug) {
-      craftGL.setBlenderPair(k.slug, k.slug);
-      el('btn-hold').classList.remove('lw-hidden');
-      el('vessel-hint').innerHTML = wrapJaHtml(k.radPos === 'right'
-        ? `Drag ${r.char} right to pull the parts apart · move pointer to relight`
-        : `Drag ${r.char} left to pull the parts apart · move pointer to relight`);
-    } else {
-      craftGL.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char, k.radPos || 'left');
-      el('btn-hold').classList.add('lw-hidden');
-      el('vessel-hint').textContent = `Carved live from stroke order · move pointer to relight`;
-    }
+    craftSurface();
 
     el('fam-label').innerHTML = cur.hasBlender3D
       ? (cur.familyChars.length > 1 ? 'Same sound family:' : wrapJaHtml(`${k.familyLabel}:`))
@@ -693,23 +795,37 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     if (s1AutoNextTimer) { clearTimeout(s1AutoNextTimer); s1AutoNextTimer = null; }
 
     el('step-rail').classList.toggle('lw-hidden', step === 4);
-    dialog.querySelectorAll('.lw-sbtn').forEach((b) => b.classList.toggle('is-active', Number(b.dataset.step) === step));
+    dialog.querySelectorAll('.lw-sbtn').forEach((b) => {
+      const selected = Number(b.dataset.step) === step;
+      b.classList.toggle('is-active', selected);
+      b.setAttribute('aria-pressed', String(selected));
+    });
     dialog.querySelectorAll('[data-spanel]').forEach((p) => p.classList.toggle('lw-hidden', Number(p.dataset.spanel) !== step));
 
     const k = cur.kanjiSpec;
     const w = cur.wordSpec;
     const r = cur.radical;
     const radPos = k.radPos || 'left';
-    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = isJudged() ? '3 · Recall' : '3 · Look';
+    const indexStep = !cur.hasBlender3D;
+    dialog.querySelector('.lw-sbtn[data-step="1"]').textContent = indexStep
+      ? tx('1 · 部首', '1 · Compare') : tx('1 · 組み立て', '1 · Build');
+    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = isJudged() ? tx('3 · 読み', '3 · Recall') : tx('3 · 見る', '3 · Look');
 
     if (step === 1) {
       s1Solved = false; s1PreviewSlug = null; s1WrongFlash = 0;
-      const bgl = ensureBuildGL();
-      if (cur.hasBlender3D && k.slug) {
-        bgl.setBlenderPair(k.slug, k.slug);
-      } else {
-        bgl.setDynamicKanji(k.char, k.strokes || host.getStrokes?.(k.char) || [], r.char, radPos);
+      el('s1-box').classList.toggle('lw-hidden', indexStep || inkOnly);
+      el('s1-frame').classList.toggle('lw-intact', indexStep);
+      el('s1-kicker').textContent = indexStep
+        ? tx('辞書で引く', 'In the dictionary') : tx('漢字を組み立てる', 'Build the kanji');
+      if (indexStep) {
+        const here = cur;
+        renderIndexCheck(el, here, indexComparison(here, host), tx,
+          () => alive && cur === here && view === 'master' && step === 1);
+        syncTargets(); resizeAll();
+        return;
       }
+      const bgl = inkOnly ? null : ensureBuildGL();
+      if (k.slug) bgl?.setBlenderPair(k.slug, k.slug);
 
       // Position-aware frame equation (left, right, top, bottom — NEVER fake "形"!)
       let slotHtml;
@@ -739,10 +855,10 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       else if (radPos === 'top') mq.classList.add('is-top');
       else if (radPos === 'bottom') mq.classList.add('is-bottom');
 
-      const posWord = radPos === 'bottom' ? 'below' : radPos === 'top' ? 'above' : 'beside';
-      el('s1-fb').innerHTML = wrapJaHtml(k.spine
-        ? `Pick the meaning part that fits ${posWord} ${k.spine} to build "${cur.meaning}".`
-        : `Pick the meaning part that carries "${cur.meaning}".`);
+      el('s1-fb').innerHTML = wrapJaHtml(tx(
+        `「${k.spine}」と合わせて「${cur.term}」を作る部分は？`,
+        `Which part joins ${k.spine} to form ${cur.term}?`,
+      ));
       el('btn-s1-hint').classList.remove('lw-hidden');
       el('btn-s1-next').classList.add('lw-hidden');
 
@@ -769,11 +885,11 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           if (opt.isRight) {
             if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
             s1Solved = true; s1PreviewSlug = null; s1WrongFlash = 0;
-            if (cur.hasBlender3D && k.slug) bgl.setBlenderPair(k.slug, k.slug);
+            if (cur.hasBlender3D && k.slug) bgl?.setBlenderPair(k.slug, k.slug);
             mq.classList.add('is-off');
             b.classList.add('is-correct');
             el('s1-frame').textContent = cur.term;
-            el('s1-fb').innerHTML = wrapJaHtml(`Nice! ${opt.rad.char} (${opt.rad.name}) completes ${k.char} (${cur.term}).`);
+            el('s1-fb').innerHTML = wrapJaHtml(tx(`「${opt.rad.char}」で「${k.char}」が完成。`, `${opt.rad.char} completes ${k.char}.`));
             el('btn-s1-hint').classList.add('lw-hidden');
             el('btn-s1-next').classList.remove('lw-hidden');
             audio.playWoodblock(660, 0.08);
@@ -784,18 +900,19 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
             audio.playWoodblock(320, 0.06);
             if (opt.sibling && cur.hasBlender3D) {
               s1PreviewSlug = opt.sibling.slug; s1WrongFlash = 1.0;
-              bgl.setBlenderPair(opt.sibling.slug, opt.sibling.slug);
+              bgl?.setBlenderPair(opt.sibling.slug, opt.sibling.slug);
               mq.classList.add('is-off');
-              el('s1-fb').innerHTML = wrapJaHtml(`That makes ${opt.sibling.char} (${opt.sibling.wrongVerb}). Try the part for "${cur.meaning}".`);
+              el('s1-fb').innerHTML = wrapJaHtml(tx(`それは「${opt.sibling.char}」。「${cur.term}」になる方を選んでください。`,
+                `That gives ${opt.sibling.char}. Which one makes ${cur.term}?`));
               if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
               s1PreviewTimer = setTimeout(() => {
                 if (s1Solved || !alive) return;
                 s1PreviewSlug = null; s1WrongFlash = 0;
-                bgl.setBlenderPair(k.slug, k.slug);
+                bgl?.setBlenderPair(k.slug, k.slug);
                 mq.classList.remove('is-off');
               }, 1700);
             } else {
-              el('s1-fb').innerHTML = wrapJaHtml(`${opt.rad.char} means "${opt.rad.name.toLowerCase()}" — try the part that fits "${cur.meaning}".`);
+              el('s1-fb').innerHTML = wrapJaHtml(tx('別の部分を合わせてみましょう。', 'Try another part.'));
             }
           }
         });
@@ -989,7 +1106,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let dragging = false; let dragX = 0; let dragPull = 0;
   const vessel = el('vessel');
   vessel.addEventListener('pointerdown', (e) => {
-    if (!cur.hasBlender3D || e.target.closest('button')) return;
+    if (inInk || !cur.hasBlender3D || e.target.closest('button')) return;
     dragging = true; dragX = e.clientX; dragPull = anim.pull;
     vessel.classList.add('is-dragging');
     vessel.setPointerCapture?.(e.pointerId);
@@ -1050,14 +1167,17 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     } else if (act === 'hold-open') {
       anim.pullLocked = !anim.pullLocked;
       anim.pullTarget = anim.pullLocked ? 0.94 : 0;
-      el('btn-hold').textContent = anim.pullLocked ? 'Snap Together' : 'Pull Apart';
+      el('btn-hold').textContent = anim.pullLocked ? tx('戻す', 'Snap Together') : tx('分ける', 'Pull Apart');
       audio.playWoodblock(anim.pullLocked ? 620 : 440, 0.07);
     } else if (act === 'toggle-drawer') {
       el('drawer').classList.toggle('lw-hidden');
     } else if (act === 'close-drawer') {
       el('drawer').classList.add('lw-hidden');
     } else if (act === 's1-hint') {
-      el('s1-fb').innerHTML = wrapJaHtml(`Hint: ${cur.radical.hint || `Look for ${cur.radical.name} (${cur.radical.char}).`}`);
+      el('s1-fb').innerHTML = wrapJaHtml(cur.hasBlender3D
+        ? tx(`「${cur.radical.char}」に注目しましょう。`, cur.radical.hint || `Look for ${cur.radical.char}.`)
+        : tx(`「${cur.primaryKanji}」の部首は「${cur.radical.char}」です。`,
+          `Look up ${cur.primaryKanji} under ${cur.radical.char}.`));
     } else if (act === 's1-next') {
       enterStep(2);
     } else if (act === 'toggle-furi') {
@@ -1174,7 +1294,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       motion: anim.motion, vignetteBeat: anim.vigBeat, pigment: cur.radical.rgb,
     });
 
-    if (view === 'craft') {
+    if (view === 'craft' && !inInk) {
       craftGL.resize();
       const r = craftCanvas.getBoundingClientRect();
       const lx = r.width > 0 ? Math.max(0, Math.min(1, (anim.spx * window.innerWidth - r.left) / r.width)) : 0.5;
@@ -1188,7 +1308,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         radPos, woodblock: anim.woodblockDay, probeEmpty: false,
         wrongFlash: 0, sealed: 0.25, pigment: cur.radical.rgb,
       });
-    } else if (view === 'master' && step === 1 && buildGL) {
+    } else if (view === 'master' && step === 1 && cur.hasBlender3D && !inkOnly && buildGL) {
       buildGL.resize();
       const prevMon = s1PreviewSlug
         ? Object.values(FLAGSHIP_KANJI).find((m) => m.slug === s1PreviewSlug) || cur.kanjiSpec
@@ -1217,7 +1337,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         })));
         alpha = 0.85;
       }
-    } else if (view === 'craft' && cur.hasBlender3D && anim.pull > 0.04) {
+    } else if (view === 'craft' && !inInk && cur.hasBlender3D && anim.pull > 0.04) {
       const r = craftCanvas.getBoundingClientRect();
       if (r.width > 0) {
         const isRight = cur.kanjiSpec.radPos === 'right';

@@ -1,0 +1,307 @@
+// Hold to the light: a quiet, private page between two chapters.
+// Caller supplies eligible readingLeaves results; nothing here loads, stores or grades.
+const INTENTS = new Set(['fresh', 'compare', 'trace']);
+const FIELDS = ['passage', 'quote', 'offset', 'surface', 'word', 'reading', 'nth', 'count'];
+const REGIONS = ['before', 'word', 'after'];
+const isObject = (value) => typeof value === 'object' && value !== null;
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+const clampAlign = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(100, Math.max(0, Math.round(number))) : 50;
+};
+const pickPair = (value, english) =>
+  Array.isArray(value) && isText(value[0]) && isText(value[1]) ? value[english ? 1 : 0] : null;
+const COPY = {
+  en: {
+    title: 'Hold to the light', back: '← Back', invite: 'Read it first. Then hold it to the light.',
+    show: 'Hold to the light', next: 'Next page', unavailable: 'This reading is not available just now.',
+    align: 'Context position: before, the word, after', group: 'Choose where to look',
+    stations: ['Before', 'The word', 'After'], zones: ['before the word', 'the word itself', 'after the word'],
+    readOrigin: 'Open the first passage', readTarget: 'Open the second passage',
+    listenOrigin: 'Hear the first passage', listenTarget: 'Hear the second passage',
+    relation: { contrast: 'contrast', repeat: 'same form', inflection: 'a different shape' },
+  },
+  ja: {
+    title: '透かし読み', back: '← 戻る', invite: 'まず読んで、それから光にかざしてみて。',
+    show: '透かしてみる', next: '次のページ', unavailable: 'いまは開けません。',
+    align: '文脈の位置：前・語・後ろ', group: '見る位置を選ぶ',
+    stations: ['前', '語', '後ろ'], zones: ['前のことば', '語そのもの', '後のことば'],
+    readOrigin: '最初の本文を開く', readTarget: '次の本文を開く',
+    listenOrigin: '最初を聞く', listenTarget: '次を聞く',
+    relation: { contrast: '対比', repeat: '同じ形', inflection: '形が変わる' },
+  },
+};
+function validAnchor(a) {
+  return isObject(a) && isText(a.passage) && isText(a.quote) && isCount(a.offset) &&
+    isText(a.surface) && a.offset + a.surface.length <= a.quote.length &&
+    a.quote.slice(a.offset, a.offset + a.surface.length) === a.surface &&
+    isCount(a.index) && isText(a.reading);
+}
+const validLeaf = (leaf) => isObject(leaf) && validAnchor(leaf.origin) &&
+  validAnchor(leaf.target) && isText(leaf.sourceTitle) && isText(leaf.targetTitle);
+const copyAnchor = (a) => Object.fromEntries(FIELDS.map((key) => [key, a[key] ?? null]));
+const sameAnchor = (a, b) => isObject(a) && isObject(b) &&
+  FIELDS.every((key) => (a[key] ?? null) === (b[key] ?? null));
+const identityOf = (intent, leaf) => ({ intent, origin: copyAnchor(leaf.origin), target: copyAnchor(leaf.target) });
+// A state is restored only when it names this very intent and both current anchors.
+function restoredState(state, intent, leaves) {
+  if (!isObject(state) || !isObject(state.identity) || (state.identity.intent ?? state.intent) !== intent ||
+    !Number.isSafeInteger(state.index) || state.index < 0 || state.index >= leaves.length) return null;
+  const expected = identityOf(intent, leaves[state.index]);
+  return sameAnchor(state.identity.origin, expected.origin) && sameAnchor(state.identity.target, expected.target) ? state : null;
+}
+/** Mount the private reading page. Every callback is optional. */
+export function mountPageLight(host, options = {}) {
+  const doc = host?.ownerDocument ?? globalThis.document;
+  if (!host || !doc || typeof doc.createElement !== 'function') return { destroy() {} };
+  const { language, leaves: rawLeaves, intent: rawIntent, state, focusId } = options ?? {};
+  const { onChange, listen, stop, openOccurrence, onClose } = options ?? {};
+  const english = language === 'en';
+  const text = COPY[english ? 'en' : 'ja'];
+  const intent = INTENTS.has(rawIntent) ? rawIntent : 'fresh';
+  const leaves = Array.isArray(rawLeaves) ? rawLeaves.filter(validLeaf) : [];
+  const restored = restoredState(state, intent, leaves);
+  let index = restored ? state.index : 0;
+  let align = restored ? clampAlign(state.align) : 50;
+  let revealed = restored ? (intent === 'fresh' ? state.revealed === true : true) : intent !== 'fresh';
+  let alive = true, generation = 0, unbinders = [], root = null, range = null;
+  let notice = null, stations = [], focused = false, focusables = new Map();
+  let pointerId = null, activeField = null;
+  const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
+  const emit = () => {
+    if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, identity: identityOf(intent, leaves[index]) });
+  };
+  const bind = (node, type, handler) => {
+    const mark = generation;
+    const wrapped = (event) => { if (alive && mark === generation) handler(event); };
+    node.addEventListener(type, wrapped);
+    unbinders.push(() => node.removeEventListener(type, wrapped));
+  };
+  const make = (tag, className, content) => {
+    const node = doc.createElement(tag);
+    if (className) node.setAttribute('class', className); if (content !== undefined) node.textContent = content;
+    return node;
+  };
+  // Release a captured pointer without ever applying a final coordinate.
+  const endPointer = (release = true) => {
+    if (pointerId === null) return;
+    const id = pointerId, field = activeField;
+    pointerId = null;
+    if (!release || !field) return;
+    try { field.releasePointerCapture(id); } catch { /* The capture may already be gone. */ }
+  };
+  const paint = () => {
+    const zone = align < 34 ? 0 : align < 67 ? 1 : 2;
+    if (root) {
+      root.style.setProperty('--pl-light', `${align}%`);
+      root.setAttribute('data-light-region', REGIONS[zone]);
+    }
+    if (range) {
+      range.value = String(align); range.setAttribute('value', String(align)); range.setAttribute('aria-valuetext', text.zones[zone]);
+    }
+    if (notice) notice.textContent = text.zones[zone];
+    for (const station of stations) station.button.setAttribute('aria-pressed', String(station.zone === zone));
+  };
+  const button = (id, label, handler, className = 'pl-action') => {
+    const node = make('button', className, label);
+    node.type = 'button';
+    node.setAttribute('type', 'button');
+    if (id) { node.setAttribute('id', id); focusables.set(id, node); }
+    bind(node, 'click', handler);
+    return node;
+  };
+  const sentence = (anchor) => {
+    const line = make('p', 'pl-sentence'); line.setAttribute('lang', 'ja');
+    line.append(doc.createTextNode(anchor.quote.slice(0, anchor.offset)), make('mark', 'pl-mark', anchor.surface), doc.createTextNode(anchor.quote.slice(anchor.offset + anchor.surface.length)));
+    return line;
+  };
+  const leafBlock = (anchor, title) => {
+    const block = make('section', 'pl-leaf');
+    block.appendChild(make('p', 'pl-cite', title));
+    block.appendChild(sentence(anchor));
+    const gloss = make('p', 'pl-gloss'); gloss.setAttribute('lang', 'ja');
+    gloss.append(make('span', 'pl-word', anchor.surface), make('span', 'pl-reading', `（${anchor.reading}）`));
+    block.appendChild(gloss);
+    return block;
+  };
+  // Decorative only: the real sentences above stay whole and selectable.
+  const alignAt = (event, field) => {
+    let rect;
+    try { rect = field.getBoundingClientRect(); } catch { return null; }
+    const width = Number(rect?.width), left = Number(rect?.left), x = Number(event?.clientX);
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(left) || !Number.isFinite(x)) return null;
+    return Math.min(100, Math.max(0, Math.round(((x - left) / width) * 100)));
+  };
+  const device = (leaf) => {
+    const wrap = make('div', 'pl-device');
+    wrap.setAttribute('aria-hidden', 'true');
+    const field = make('div', 'pl-field');
+    field.setAttribute('lang', 'ja');
+    for (const [anchor, side] of [[leaf.origin, 'origin'], [leaf.target, 'target']]) {
+      const strip = make('div', `pl-strip pl-strip-${side}`);
+      strip.append(
+        make('span', 'pl-pre', anchor.quote.slice(0, anchor.offset)),
+        make('span', 'pl-glyph', anchor.surface),
+        make('span', 'pl-post', anchor.quote.slice(anchor.offset + anchor.surface.length)),
+      );
+      field.appendChild(strip);
+    }
+    field.appendChild(make('span', 'pl-aperture'));
+    const at = (event) => alignAt(event, field);
+    bind(field, 'pointerdown', (event) => {
+      if (pointerId !== null || !event?.isPrimary || event.button !== 0) return;
+      const value = at(event);
+      if (value === null) return;
+      pointerId = event.pointerId; activeField = field;
+      try { field.setPointerCapture?.(pointerId); } catch { /* Capture is an enhancement. */ }
+      align = value; paint(); emit();
+    });
+    bind(field, 'pointermove', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      const value = at(event);
+      if (value === null) return;
+      align = value; paint(); emit();
+    });
+    bind(field, 'pointerup', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      const value = at(event);
+      if (value !== null) { align = value; paint(); emit(); }
+      endPointer();
+    });
+    bind(field, 'pointercancel', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      endPointer();
+    });
+    bind(field, 'lostpointercapture', (event) => {
+      if (pointerId === null || event?.pointerId !== pointerId) return;
+      endPointer(false);
+    });
+    wrap.appendChild(field);
+    return wrap;
+  };
+  const tools = () => {
+    const box = make('section', 'pl-tools');
+    const label = make('label', 'pl-label pl-visually-hidden', text.align);
+    label.setAttribute('for', 'page-light-align');
+    label.setAttribute('id', 'page-light-align-label');
+    range = make('input', 'pl-range');
+    range.type = 'range';
+    for (const [key, value] of [
+      ['type', 'range'], ['id', 'page-light-align'], ['min', '0'], ['max', '100'],
+      ['step', '1'], ['aria-label', text.align],
+    ]) range.setAttribute(key, value);
+    range.value = String(align);
+    range.setAttribute('value', String(align));
+    bind(range, 'input', () => { align = clampAlign(range.value); paint(); emit(); });
+    notice = make('p', 'pl-notice pl-visually-hidden');
+    notice.setAttribute('id', 'page-light-align-notice');
+    notice.setAttribute('role', 'status');
+    notice.setAttribute('aria-live', 'polite');
+    range.setAttribute('aria-describedby', 'page-light-align-notice');
+    const group = make('div', 'pl-stations');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', text.group);
+    stations = [15, 50, 85].map((value, zone) => {
+      const station = button(null, text.stations[zone], () => { align = value; paint(); emit(); }, 'pl-station');
+      group.appendChild(station);
+      return { button: station, zone };
+    });
+    box.append(label, range, notice, group);
+    return box;
+  };
+  const actions = (leaf) => {
+    const row = make('div', 'pl-actions');
+    if (typeof openOccurrence === 'function') {
+      row.appendChild(button('page-light-read-origin', text.readOrigin, () => {
+        safe(stop); if (alive) safe(openOccurrence, leaf.origin, 'page-light-read-origin');
+      }));
+      row.appendChild(button('page-light-read-target', text.readTarget, () => {
+        safe(stop); if (alive) safe(openOccurrence, leaf.target, 'page-light-read-target');
+      }));
+    }
+    if (typeof listen === 'function') {
+      for (const [anchor, id, label] of [
+        [leaf.origin, 'page-light-listen-origin', text.listenOrigin],
+        [leaf.target, 'page-light-listen-target', text.listenTarget],
+      ]) {
+        const node = button(id, label, () => safe(listen, anchor, node));
+        row.appendChild(node);
+      }
+    }
+    if (leaves.length > 1) {
+      row.appendChild(button('page-light-next', text.next, () => {
+        safe(stop); if (!alive) return;
+        index = (index + 1) % leaves.length;
+        align = 50;
+        revealed = intent !== 'fresh';
+        render(); emit();
+      }));
+    }
+    return row;
+  };
+  function render() {
+    generation += 1;
+    endPointer();
+    for (const unbind of unbinders) unbind();
+    unbinders = []; focusables = new Map(); range = null; notice = null; stations = [];
+    activeField = null;
+    const section = make('section', 'page-light');
+    root = section;
+    section.setAttribute('lang', english ? 'en' : 'ja');
+    section.setAttribute('aria-labelledby', 'page-light-title');
+    section.style.setProperty('--pl-light', `${align}%`);
+    const heading = make('h1', 'pl-title', text.title);
+    heading.setAttribute('id', 'page-light-title');
+    heading.setAttribute('tabindex', '-1');
+    const head = make('div', 'pl-head');
+    head.appendChild(heading);
+    head.appendChild(button('page-light-back', text.back, () => {
+      safe(stop); if (alive) safe(onClose);
+    }, 'pl-back'));
+    section.appendChild(head);
+    if (leaves.length === 0) {
+      section.appendChild(make('p', 'pl-unavailable', text.unavailable));
+    } else {
+      const leaf = leaves[index];
+      if (!revealed) {
+        const first = make('p', 'pl-first');
+        first.setAttribute('lang', 'ja');
+        first.textContent = leaf.target.quote;
+        section.append(
+          first,
+          make('p', 'pl-invite', text.invite),
+          button('page-light-show', text.show, () => { revealed = true; render(); emit(); }, 'pl-show'),
+        );
+      } else {
+        const pairTitle = pickPair(leaf.title, english);
+        if (pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
+        const relation = text.relation[leaf.relation];
+        if (typeof relation === 'string') section.appendChild(make('p', 'pl-relation', relation));
+        section.appendChild(device(leaf));
+        section.appendChild(tools());
+        const note = pickPair(leaf.note, english);
+        if (note) section.appendChild(make('p', 'pl-note', note));
+        section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
+        section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
+        section.appendChild(actions(leaf));
+        paint();
+      }
+    }
+    host.replaceChildren(section);
+    if (focusId && !focused) {
+      focused = true;
+      (focusables.get(focusId) ?? heading).focus();
+    }
+  }
+  render();
+  return {
+    destroy() {
+      if (!alive) return;
+      endPointer();
+      alive = false; generation += 1; safe(stop);
+      for (const unbind of unbinders) unbind();
+      unbinders = []; host.replaceChildren();
+    },
+  };
+}

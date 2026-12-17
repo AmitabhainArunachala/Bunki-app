@@ -62,6 +62,9 @@ const SHELL = [
   'rooms/motion.css',
   'rooms/me.css',
   'rooms/cards.css',
+  // the second encounter's paper and cross-text surfaces, linked by index.html
+  'rooms/paper-quest.css',
+  'rooms/page-light.css',
   'tighten.css',
   'depth.css',
   'print/ink-hoku-nami.png',
@@ -78,6 +81,17 @@ const SHELL = [
   'modules/learner.mjs',
   'modules/drift.mjs',
   'modules/library.mjs',
+  // the second encounter's leaves, index and evidence travel with the install
+  'modules/paper-quest.mjs',
+  'modules/page-light.mjs',
+  'modules/second-encounter.mjs',
+  'modules/reading-leaves.mjs',
+  'modules/reading-light.mjs',
+  'modules/reading-invitation.mjs',
+  'modules/encounter-library.mjs',
+  'modules/encounter-evidence.mjs',
+  'modules/encounter-pairs.mjs',
+  'data/encounter-index.json',
   'modules/teacher.mjs',
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
@@ -920,6 +934,25 @@ async function reusedFont(url, entry) {
     if (reused) return reused;
   }
   return undefined;
+}
+
+// Bunki and the embedded Study player can ship identical WOFF2 shards under
+// separate paths. Reuse only a manifest twin that verifies against Study's
+// requested bytes. A cache hit needs neither an extra fetch nor a second copy.
+async function hostFontForStudy(cache, release, entry) {
+  const prefix = 'vendor/shared-study-engine/client/app/';
+  const path = entry.path.slice(prefix.length);
+  if (!backgroundFontAsset(path)) return;
+  const url = assetUrl(path);
+  const host = release.entries.get(url);
+  if (!host || host.bytes !== entry.bytes || host.sha256 !== entry.sha256) return;
+  try {
+    const hit = await cache.match(url);
+    if (hit) return await verifiedResponse(hit, entry);
+  } catch {
+    // An evicted or damaged copy must not suppress an older verified one.
+  }
+  return reusedFont(url, entry);
 }
 
 async function fetchedFont(url, entry) {
@@ -2027,6 +2060,10 @@ self.addEventListener('fetch', (event) => {
           return {
             response: entryRange !== null ? await rangeResponse(hit, entryRange, entryIfRange) : hit,
           };
+        }
+        if (entry.path.startsWith('vendor/shared-study-engine/client/app/fonts/')) {
+          const hostFont = await hostFontForStudy(cache, release, entry);
+          if (hostFont) return { response: hostFont };
         }
         const reused = fontAsset(entry.path) ? await reusedFont(canonical, entry) : undefined;
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));

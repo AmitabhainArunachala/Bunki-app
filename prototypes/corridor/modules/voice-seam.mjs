@@ -232,14 +232,14 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     return kept;
   }
 
-  async function fromServer(text, voiceKey, signal, onAudio = null) {
+  async function fromServer(text, voiceKey, signal, onAudio = null, cacheOnly = false) {
     const key = `${voiceKey}|${text}`;
     const kept = cache.get(key);
     if (kept) return kept;
     const manual = !!manualCapability();
     // Fail fast on 503 voice-unavailable: no 2 s blind sleep and no automatic regeneration.
     // The UI immediately offers a plain-language retry on tap (matching Nihongo Study).
-    const clip = await client.speak({ text, voiceKey, signal, ...(onAudio ? { onAudio } : {}) });
+    const clip = await client.speak({ text, voiceKey, signal, ...(cacheOnly ? { cacheOnly: true } : {}), ...(onAudio ? { onAudio } : {}) });
     // Eligibility that changed while the request travelled is refused, never played.
     if (manual && !manualCapability()) throw silence('not-paired');
     const served = { ...clip, source: 'server', key };
@@ -248,21 +248,28 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     if (storeOn()) quietly(() => store.put(key, served));
     return served;
   }
-  async function splitFurther(text, voiceKey, signal) {
+  async function splitFurther(text, voiceKey, signal, cacheOnly = false) {
     const half = Math.max(1, Math.ceil([...text].length / 2));
     const pieces = splitSentences(text, { max: Math.min(200, half) });
     if (pieces.length < 2) throw silence('speech-input-too-large');
     const parts = [];
-    for (const piece of pieces) { aborted(signal); parts.push(await fromServer(piece.text, voiceKey, signal)); }
+    for (const [index, piece] of pieces.entries()) {
+      aborted(signal);
+      // a split may leave punctuation beyond its size cut: the piece before it keeps the source's exact spelling
+      const start = index === 0 ? 0 : piece.start;
+      const end = index + 1 < pieces.length ? pieces[index + 1].start : text.length;
+      parts.push(await fromServer(text.slice(start, end), voiceKey, signal, null, cacheOnly));
+    }
     return { parts, source: 'server' };
   }
-  async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null) {
+  async function serverClip(text, voiceKey, signal, manualOnly = false, onAudio = null, cacheOnly = false) {
     try {
-      return await fromServer(text, voiceKey, signal, onAudio);
+      return await fromServer(text, voiceKey, signal, onAudio, cacheOnly);
     } catch (error) {
-      // manual QA is one request for this sentence: a typed refusal is final, never split or retried
+      // manual QA is one request for this sentence: a typed refusal is final, never split or retried. An ordinary
+      // 413 splits again, each piece with the same permission: a read-only lookup never turns into a synthesis.
       if (error?.code !== 'speech-input-too-large' || manualOnly || !!manualCapability()) throw error;
-      return splitFurther(text, voiceKey, signal);
+      return splitFurther(text, voiceKey, signal, cacheOnly);
     }
   }
 
@@ -276,13 +283,17 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * connection it lost, was its sender's; when the sender no longer waits, whoever joined it asks once on its own, now
    * that the first is over, and that request's end is theirs (otherwise the ear's lost request ends the read that
    * reached its sentence: John, 2026-11-11, only pause stops a read). */
-  const flights = new Map();   // `${voiceKey}|${text}` → { key, askers, sender, kept, stop }
+  const flights = new Map();   // transport key → { key, transport, askers, sender, kept, stop }
   const ON_THE_WAY = new Set(['voice-timeout', 'network-failed']);
-  function launch(key, text, voiceKey, manualOnly = false) {
-    const flight = { key, askers: new Set(), sender: null, kept: false, stop: new AbortController() };
-    flights.set(key, flight);
+  // A cache-only lookup and a pressed request are different authorizations even for the same sentence: they travel
+  // separately. The stored clip keeps its stable key (`${voiceKey}|${text}`); only the in-flight map is split.
+  const transportOf = (key, cacheOnly) => `${cacheOnly ? 'cache' : 'regular'}|${key}`;
+  function launch(key, text, voiceKey, manualOnly = false, cacheOnly = false) {
+    const flight = { key, transport: transportOf(key, cacheOnly), cacheOnly, askers: new Set(), sender: null, kept: false,
+      stop: new AbortController() };
+    flights.set(flight.transport, flight);
     const answer = serverClip(text, voiceKey, flight.stop.signal, manualOnly,
-      manualOnly && player.live === true ? (heard) => early(flight, heard, answer) : null);
+      manualOnly && player.live === true ? (heard) => early(flight, heard, answer) : null, cacheOnly);
     answer.then(
       (clip) => land(flight, { clip }),
       (error) => land(flight, error?.name === 'AbortError' ? { aborted: true }
@@ -306,7 +317,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
         if (!flight.askers.delete(asker)) return;
         if (owner.keep) flight.kept = true;
         else if (!flight.askers.size && !flight.kept) {
-          if (flights.get(flight.key) === flight) flights.delete(flight.key);
+          if (flights.get(flight.transport) === flight) flights.delete(flight.transport);
           flight.stop.abort();
         }
         reject(abortError());
@@ -315,7 +326,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     });
   }
   function land(flight, outcome) {
-    if (flights.get(flight.key) === flight) flights.delete(flight.key);
+    if (flights.get(flight.transport) === flight) flights.delete(flight.transport);
     const waiting = [...flight.askers];
     flight.askers.clear();
     if (outcome.clip || !waiting.length) { for (const asker of waiting) asker.resolve(outcome); return; }
@@ -344,6 +355,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // a clip this device has kept plays at once, with no request, online or offline (B3): this page's memory, then the store
     const kept = await keptClip(key, signal);
     if (kept) return kept;
+    // A read that no press authorized may only look; a pressed read uses the regular route it always had.
+    const cacheOnly = owner.cacheOnly !== false;
     for (;;) {
       aborted(signal);
       // a read that has ended at a sentence it held (`due`, in read) asks nothing more: what its queue asked for in that
@@ -356,7 +369,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       if (near) return near;
       const why = serverSkips(voiceKey);
       if (why) throw silence(why);
-      const answer = await join(flights.get(key) || launch(key, text, voiceKey, owner.manual), signal, owner);
+      const transport = transportOf(key, cacheOnly);
+      const answer = await join(flights.get(transport) || launch(key, text, voiceKey, owner.manual, cacheOnly), signal, owner);
       if (owner.manual && !manualCapability()) throw silence('not-paired');
       if (answer.clip) return answer.clip;
       if (!answer.again) throw silence(answer.code);
@@ -526,7 +540,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
    * `onSentence(index)` says which sentence starts; `onSource(source)` then says where it comes from ('recorded' or
    * 'server'). A read that cannot be voiced ends with onState('error', reason). Returns the read's own controls.
    * `press`: the read is his press (a tap on a voice control, a tap the ear reads, play on the bar or the lock screen),
-   * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not. */
+   * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not.
+   * Without `press` the server is only asked for its read-only cache; such a read never synthesizes. */
   function read({ sentences, voiceKey, from = 0, rate = 1, prefetch = 2, gapMs = 260, onSentence = () => {}, onState = () => {},
     onSource = null, stopRecorded = null, rateRecorded = null, press = false, room = false, saved = undefined, manualReader = null } = {}) {
     const manual = !!manualCapability();
@@ -542,7 +557,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     stop();
     try { quiet(); } catch { /* another lane's fault */ }
     // the queue gives up a sentence still on its way when the read ends (`keep`: after cut(), see join above)
-    const owner = { queue: null, stopRecorded, rateRecorded, onSource, ended: false, over: false, recordedStops: 0, keep: false, manual };
+    const owner = { queue: null, stopRecorded, rateRecorded, onSource, ended: false, over: false, recordedStops: 0, keep: false,
+      manual, press: press === true, cacheOnly: press !== true };
     if (manualReader && manual && press === true && !localOnly && !room)
       owner.reader = readerContinuation(owner, manualReader, sentences, voiceKey);
     let restart = false;
@@ -697,9 +713,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     tell();
     return budget;
   }
-  /** Silently warm one sentence into memory and device storage ahead of reveal/press.
-   * Respects all server blocks/rate limits, joins any in-flight request, never stops playback,
-   * and never emits UI failure lines. Resolves true if cached/warmed, false otherwise. */
+  /** Silently look up one sentence in the server's read-only cache, ahead of a tap.
+   * Sends only a cache query, never a synthesis or a regular request; joins the same cache-only request if one is
+   * already travelling. Respects all server blocks/rate limits, never stops playback, and never emits UI failure
+   * lines. Resolves true if cached, false otherwise (a miss is quiet and blocks no later press). */
   async function warm({ text, voiceKey, signal = null } = {}) {
     // No warm, speculative fetch or background charge in manual QA.
     if (manualCapability()) return false;
@@ -709,10 +726,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     const key = `${voiceKey}|${normal}`;
     if (cache.has(key) || (storeOn() && store.has?.(key))) return true;
     if (serverSkips(voiceKey)) return false;
-    const existing = flights.get(key);
-    const flight = existing || launch(key, normal, voiceKey);
+    const transport = transportOf(key, true);
+    const existing = flights.get(transport);
+    // A lookup that was already given up is not worth sending.
+    if (!existing && signal?.aborted) return false;
+    const flight = existing || launch(key, normal, voiceKey, false, true);
     flight.kept = true;
-    if (signal?.aborted) return false;
     try {
       const answer = await join(flight, signal, { keep: true, over: false });
       return !!answer?.clip;

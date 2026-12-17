@@ -75,6 +75,18 @@
   }
   :root[data-embedded="1"] #app [data-vocabulary-back] .term-block { margin-top: 0; }
 }
+@media (max-width: 480px) {
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card {
+    padding-inline: 10px;
+    padding-top: 14px;
+  }
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] [data-passage="passage"] {
+    max-width: 18em;
+  }
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card:has(>.first-card-hint) > .first-card-hint {
+    padding-top: 0;
+  }
+}
 /* The grade tray takes its own row, so the card needs only its usual padding. */
 :root[data-embedded="1"] #app [data-focus] .decision-panel {
   position: static;

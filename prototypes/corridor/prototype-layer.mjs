@@ -270,18 +270,32 @@ function fixedChrome(node, frame) {
 function appUnder(box, controlSelector) {
   const right = box.left + box.width, bottom = box.top + box.height;
   const overlaps = (r) => r.width && r.height && r.right > box.left && r.left < right && r.bottom > box.top && r.top < bottom;
+  // The frontmost app node, looking through accessible shadow roots to the real control or text under the tap.
+  const probe = (x, y) => {
+    let node = (document.elementsFromPoint(x, y) || []).find((n) => n && !root.contains(n));
+    for (let depth = 0; node && depth < 8; depth += 1) {
+      const shadow = node.shadowRoot;
+      if (!shadow || typeof shadow.elementFromPoint !== 'function') break;
+      let inner = null;
+      try { inner = shadow.elementFromPoint(x, y); } catch { break; }
+      if (!inner || inner === node) break;
+      if (root.contains(inner)) return null; // the seal itself, not the page under it
+      node = inner;
+    }
+    return node;
+  };
   for (const y of [box.top, box.top + box.height / 2, bottom - 0.01]) {
     for (const x of [box.left, box.left + box.width / 2, right - 0.01]) {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-      const top = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
+      const top = probe(x, y);
       if (!top || top === document.body || top === document.documentElement) continue;
-      const control = top.closest(controlSelector);
+      const control = top.closest?.(controlSelector);
       if (control && control !== document.body) {
         const rect = control.getBoundingClientRect();
         if (overlaps(rect)) return rect;
         continue;
       }
-      for (const t of top.childNodes) {
+      for (const t of top.childNodes || []) {
         if (t.nodeType !== Node.TEXT_NODE || !t.data.trim()) continue;
         const range = document.createRange();
         range.selectNodeContents(t);
@@ -332,6 +346,23 @@ function place() {
   const controlSelector = 'button, a[href], [role="button"], [role="link"], input, select, textarea, summary';
   const size = Math.max(44, opener.getBoundingClientRect().width);
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
+  // On the drift sky, a free top-left corner keeps the seal off the tools and the captions. The native landing has
+  // no #bunki-sky; its visible #ginga-symbol marks it.
+  const driftSky = document.querySelector('#bunki-sky');
+  const skyOn = driftSky && !driftSky.hidden;
+  const nativeMark = skyOn ? null : document.querySelector('#ginga-symbol');
+  if (document.body?.dataset?.view === 'drift' && (skyOn || (nativeMark && !nativeMark.hidden)) &&
+      root.parentElement === document.body &&
+      !document.querySelector('dialog[open], #gate-menu, #sheet') &&
+      !(bug && bug.height && bug.top < innerHeight / 2)) {
+    const left = 8, top = 12;
+    if (!appUnder({ left, top, width: size, height: size }, controlSelector)) {
+      rail.dataset.plAt = 'sky';
+      rail.style.setProperty('--pl-top', `${top}px`);
+      rail.style.setProperty('--pl-right', `${innerWidth - left - size}px`);
+      return;
+    }
+  }
   // Step left past the study count. If the chooser still fills the row after three moves, use the foot.
   if (bug && bug.height && bug.top < innerHeight / 2) {
     const top = Math.max(0, Math.min(bug.top, innerHeight - size));
