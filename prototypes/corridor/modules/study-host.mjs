@@ -3,6 +3,7 @@ import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_M
 import { meGoal, meReviewPanel } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
+import { shapeLabelsFor } from './shape-labels.mjs';
 import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
@@ -483,7 +484,13 @@ function reviewBack(item) {
   }
   if (item.t === 'radical') {
     const r = D.radicals[item.id];
-    if (r) return { reading: '', senses: [r.name || tx('名称のない部品', 'an unnamed part')] };
+    if (r) {
+      const name = shapeLabelsFor(D).get(item.id)?.name;
+      const n = r.kanjiCount;
+      const family = Number.isSafeInteger(n) && n > 0
+        ? tx('この形を含む字は' + n + '字', 'Shape in ' + n + ' kanji') : tx('部品', 'Part');
+      return { reading: '', senses: [name || family] };
+    }
   }
   if (item.t === 'idiom') {
     const i = D.idioms[item.id];

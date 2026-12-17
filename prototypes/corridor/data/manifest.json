@@ -284,8 +284,8 @@
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
       "fileCount": 91,
-      "totalBytes": 70440440,
-      "poolSha256": "cbe8536d344327f2c1794cc6ce995543839cc2143b67f9e34d820f6fed6a9e92"
+      "totalBytes": 70441082,
+      "poolSha256": "20b473faf7e8eeb39377444c38327ff704e8e9ad999d70cd5cbac039a77ce9a2"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -836,8 +836,8 @@
         "sha256": "03d69e2444e8ba2e23cee9f270d736707c01a9d5bf229e9e7d3b6891c0cf7489"
       },
       "shape-tails.mjs": {
-        "bytes": 9759,
-        "sha256": "ca880b38934f02dcba50b640a963c38f6fd706f906f79f4046714ac22deecd9b"
+        "bytes": 10401,
+        "sha256": "18b2d03e5cd0389a4d2710d4a027373fc0d7f985616c654da3459bcbd73cb781"
       },
       "shelf-links/00.json": {
         "bytes": 562,

@@ -78,6 +78,7 @@ const SHELL = [
   'modules/return.mjs',
   'modules/worlds.mjs',
   'modules/shape-families.mjs',
+  'modules/shape-labels.mjs',
   'data/share_alike/shape-tails.mjs',
   'modules/radical-index.mjs',
   'modules/radical-room.mjs',

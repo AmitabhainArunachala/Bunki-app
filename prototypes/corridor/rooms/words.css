@@ -1918,6 +1918,40 @@ body :is(#kdx-shape-strokes, #kdx-shape-readings, #kdx-all-parts) {
   cursor: pointer;
 }
 body #kdx-shape-strokes { inline-size: 6.35em; }
+#kdx-partgrid .kdx-part-caption {
+  display: grid;
+  align-self: center;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: var(--space-2);
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  font: 500 max(18px, var(--type-lead))/1.4 var(--font-headword);
+}
+#kdx-partgrid .kdx-part-entry {
+  font: 500 max(14px, var(--type-label))/1.35 var(--font-ui);
+  color: var(--color-ink-2);
+}
+html:not(#\#):not(#\#):not(#\#) body #kdx-partgrid .kdx-sthead {
+  font-size: max(14px, var(--type-label));
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--color-ink-2);
+}
+#sheet .hero-meta .pool-tag.shape-count {
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.01em;
+  color: var(--color-ink-2);
+}
+html:is([data-room='search'], [data-room='word-web']) .ww-marks[data-ww-part] :is(dt,dd) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
 body :is(.kdx-chosen, #kdx-partfilter, #kdx-partgrid button, #kdx-shape-list button) {
   scroll-margin-block: calc(86px + env(safe-area-inset-top)) calc(72px + env(safe-area-inset-bottom));
 }

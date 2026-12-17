@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { createShapeIndex, shapeIndexFor } from '../modules/shape-families.mjs';
+import { shapeLabelsFor, shapeHeading, shapeSearch } from '../modules/shape-labels.mjs';
 import { shapeTails } from '../data/share_alike/shape-tails.mjs';
 import { radicalIndexFor, radicalDestination } from '../modules/radical-room.mjs';
 import { buildShapeTails, projectTails } from './build-shape-tails.mjs';
@@ -211,6 +212,7 @@ const ui = (kdx, { tails = shapeTails, table = rows, live = false, english = tru
   function render() { root.replaceChildren(); ctx.renderKdxParts(root); }
   const ctx = vm.createContext({
     S, D, document, window: { scrollTo() {} }, render, shapeIndexFor, shapeTails:tails,
+    shapeLabelsFor, shapeHeading, shapeSearch,
     tx: (ja,en) => english ? en : ja,
     withEn: (node, en) => { if (english) node.textContent = en; return node; },
     el: (...args) => new Element(...args), kdxGlyphName: (c,r) => [c,r].filter(Boolean).join(' '),
@@ -350,4 +352,70 @@ test('a component page preserves the preview and has a distinct route into each 
   assert.equal(app.hops[0].node.id, '鬱');
   assert.equal(app.hops[0].node.from, 'source');
   assert.equal(app.hops[0].invoker, last);
+});
+
+test('one typed match shows its usable name and the right kind of count in either UI language', async () => {
+  for (const english of [true, false]) {
+    const app = ui({parts:['氵','日'],st:12,partq:'氵'}, {english});
+    const part = app.field('kdxPart','氵');
+    assert.equal(part.attributes['aria-pressed'], 'true');
+    assert.equal(part.attributes['aria-label'], '氵 さんずい');
+    assert.equal(app.cls('kdx-part-caption').textContent, 'さんずい');
+    assert.equal(app.id(part.attributes['aria-describedby']).textContent,
+      english ? 'This form · 3 strokes' : 'この形で3画');
+    assert.equal(app.field('kdxRemoveSt','12').textContent, english ? '12 total ×' : '総12画 ×');
+    await app.id('kdx-shape-readings').click();
+    const input = app.id('kdx-partfilter');
+    const set = value => { input.value = value; input.handlers.input(); };
+    for (const q of ['サンズイ','water','３画','3 strokes']) {
+      set(q);
+      assert.equal(app.field('kdxPart','氵').attributes['aria-pressed'], 'true', q);
+      assert.deepEqual(app.chars(), ['温','湯','湿']);
+      assert.equal(app.id('kdx-shape-readings').attributes['aria-pressed'], 'true');
+      assert.equal(app.S.kdx.st, 12);
+    }
+    set('林');
+    assert.equal(app.field('kdxPart','林').disabled, true);
+    assert.equal(app.cls('kdx-sthead').textContent, english ? 'Character entry · 8 strokes' : '単字の索引 · 8画');
+    assert.equal(app.cls('kdx-part-caption').textContent, 'はやし');
+    set('辶');
+    assert.equal(app.cls('kdx-sthead').textContent, english ? 'Part index · 3 strokes' : '部品索引 · 3画');
+    assert.equal(app.cls('kdx-part-entry').textContent, english ? 'Character entry · 4 strokes' : '単字の索引 · 4画');
+    set('4画');
+    const viaEntry = app.field('kdxPart','辶');
+    assert.equal(app.id(viaEntry.attributes['aria-describedby']).textContent,
+      english ? 'Character entry · 4 strokes' : '単字の索引 · 4画');
+    assert.equal(walk(app.root).filter(n => n.dataset.kdxPart === '辶').length, 1);
+    assert.equal(app.field('kdxPart','氵'), undefined);
+    set('㑒');
+    assert.equal(app.cls('kdx-sthead').textContent, english ? 'By shape' : '形で探す');
+    assert(app.field('kdxPart','㑒'));
+    set('𠂉');
+    assert(app.field('kdxPart','𠂉'));
+    set('');
+    assert.equal(app.S.kdx.partq, '');
+    assert.deepEqual(app.chars(), ['温','湯','湿']);
+  }
+});
+
+test('all part pages avoid missing-name notices and unsupported position claims', () => {
+  const app = ui({parts:[]});
+  for (const p of Object.keys(radicals)) {
+    app.sheet({t:'radical',id:p});
+    assert.doesNotMatch(app.root.textContent, /uncounted|an unnamed part|no name in|画数のない部品|名称のない部品/i, p);
+  }
+  app.sheet({t:'radical',id:'氵'});
+  assert.equal(app.cls('hero-mean').textContent,'さんずい');
+  assert.equal(app.cls('shape-count').textContent,'This form · 3 strokes');
+  app.sheet({t:'radical',id:'灬'});
+  assert.equal(app.cls('hero-mean').textContent,'れっか');
+  assert.doesNotMatch(app.root.textContent, /ひへん|· left/);
+  app.sheet({t:'radical',id:'林'});
+  assert.equal(app.cls('hero-mean').textContent,'はやし');
+  assert.equal(app.cls('shape-count').textContent,'Character entry · 8 strokes');
+  app.sheet({t:'radical',id:'㑒'});
+  assert.equal(app.cls('shape-count'), undefined);
+  app.sheet({t:'radical',id:'阝'});
+  assert(app.field('classicalRadical','163'));
+  assert(app.field('classicalRadical','170'));
 });

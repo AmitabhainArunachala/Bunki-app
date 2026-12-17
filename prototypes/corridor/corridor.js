@@ -4,6 +4,7 @@ import { articleVocabulary } from './modules/article-vocabulary-host.mjs';
 import { createDeviceVoice, REASONS as DEVICE_VOICE_REASONS } from './device-voice.mjs';
 import { resolveKanjiContext } from './modules/kanji-context.mjs';
 import { resultDoor, findResultDoor, resultRow, presentResults, guardResultPress } from './modules/lookup-rows.mjs';
+import { shapeLabelsFor, shapeHeading, shapeSearch } from './modules/shape-labels.mjs';
 import { createRadicalVisits, radicalIndexFor } from './modules/radical-room.mjs';
 import { listsByRecency, moveLists, placeOf, savedBetween, validSaveMemory, withBoxOpened, withListDropped, withListRenamed, withListUsed } from './modules/save-places.mjs';
 import { registerEnglishEditions, hasEnglishEdition, readingTitle, articleEnglish, sentenceEnglish } from './modules/reader-english.mjs';
@@ -24192,21 +24193,6 @@ function renderKanjidex(main) {
   else renderKdxParts(main);
 }
 
-/* Stroke counts for the positional variants and fragments the component
- * table lists without a count (the stroke-order data covers whole kanji, not
- * variants). Counted the way Japanese dictionaries count them: 氵 and 忄 are
- * 3, 亻 and 刂 are 2, 辶 is 3, 飠 is 8. Used only to place a part on the SKIP
- * wheel's parts column; never shown as a kanji's own stroke count. */
-const VARIANT_STROKES = {
-  '亻': 2, '氵': 3, '扌': 3, '艹': 3, '乂': 2, '𠂉': 2, '辶': 3, '⻌': 3, '灬': 4, '彑': 3, '阝': 3, '⺕': 3,
-  '刂': 2, '攵': 4, '王': 4, '三': 3, '𠂊': 2, '⻖': 3, '忄': 3, '廿': 4, '中': 4, '⺤': 4, '䒑': 3, '罒': 5,
-  '千': 3, '丁': 2, '天': 4, 'マ': 2, '龶': 4, '龰': 4, '旦': 5, '古': 5, 'つ': 1, '西': 6, '九': 2, '⺌': 3,
-  '氺': 5, '耂': 4, '戸': 4, '七': 2, '夫': 4, '由': 5, '⻏': 3, '吉': 6, '⺨': 3, '业': 5, '早': 6, '兄': 5,
-  '少': 4, '礻': 4, '可': 5, '共': 6, '覀': 6, '未': 5, '各': 6, '林': 8, '了': 2, '勿': 4, '衤': 5, '且': 5,
-  '甫': 7, '川': 3, '云': 4, '母': 5, '正': 5, '戌': 6, '戍': 6, '者': 8, '反': 4, '冊': 5, '从': 4, '曲': 6,
-  '氷': 5, '束': 7, '莫': 10, '亡': 3, '飠': 8,
-};
-
 /** Shared SKIP grid + wheels. Search, 字引 and entry-code doors all use the
  * ordinary kanji sheet, including the sidecar's wider KANJIDIC2 metadata. */
 function skipState() {
@@ -24226,13 +24212,11 @@ function renderSkipLookup(host, options = {}) {
     // (operator, 2026-09-17: "see and scroll through the left side particles
     // … that CORRELATE WITH THE left stroke order number")
     partsOf: (c) => D.kanji[c]?.parts || [],
+    // SKIP keeps exactly the previous wheel slots, including positional
+    // fragments. Its filter tests containment, not the location of a part.
     partInfo: (p) => {
-      const r = D.radicals[p] || null;
-      if (r && Number.isInteger(r.st)) return r;
-      const st = VARIANT_STROKES[p];
-      if (!st) return r;
-      const row = Object.values(D.radInfo || {}).find((x) => x.var === p);
-      return { ...(r || {}), st, name: r?.name || row?.name || '' };
+      const row = shapeLabelsFor(D).get(p);
+      return row?.wheel ? { st: row.wheel, name: row.name } : null;
     },
     ...options,
     onOpen: (c, invoker) => go({ t: 'kanji', id: c, from: options.from }, { invoker }),
@@ -24328,11 +24312,11 @@ function renderKdxParts(main) {
     }
     if (state.st != null) {
       const n = state.st;
-      const undo = el('button', 'kdx-chip on-list', tx(`${n}画 ×`, `${n} ${n === 1 ? 'stroke' : 'strokes'} ×`));
+      const undo = el('button', 'kdx-chip on-list', tx('総' + n + '画 ×', n + ' total ×'));
       undo.type = 'button';
       undo.id = 'kdx-shape-remove-st';
       undo.dataset.kdxRemoveSt = String(n);
-      undo.setAttribute('aria-label', tx(`${n}画の条件を外す`, `Remove the stroke count of ${n}`));
+      undo.setAttribute('aria-label', tx('総画数' + n + '画の条件を外す', 'Remove the ' + n + '-stroke kanji filter'));
       undo.addEventListener('click', ev => { state.st = null; repaint(ev, 'kdx-shape-strokes'); });
       chosen.append(undo);
     } else if (result?.counts.size) {
@@ -24340,7 +24324,7 @@ function renderKdxParts(main) {
       const select = el('select', 'kdx-shape-strokes');
       select.id = 'kdx-shape-strokes';
       select.setAttribute('aria-label', tx('漢字の総画数', 'Total strokes of the kanji'));
-      const first = el('option', '', tx('総画数', 'Strokes'));
+      const first = el('option', '', tx('総画数', 'Total'));
       first.value = '';
       select.append(first);
       for (const [n, count] of [...result.counts].sort((a,b) => a[0] - b[0])) {
@@ -24374,8 +24358,8 @@ function renderKdxParts(main) {
   const filt = el('input', 'kdx-field');
   filt.type = 'search';
   filt.id = 'kdx-partfilter';
-  filt.placeholder = tx('部品をしぼる（名前・字）', 'Filter parts by name or shape');
-  filt.setAttribute('aria-label', filt.placeholder);
+  filt.placeholder = tx('形・名前・画数で絞る', 'Shape, name or strokes');
+  filt.setAttribute('aria-label', tx('部品を形・名前・画数で絞る', 'Filter parts by shape, name or stroke count'));
   filt.value = state.partq || '';
   filt.autocomplete = 'off';
   if (!active) main.append(withEn(el('p', 'eyebrow', '部品'), 'tap the parts you can see', 'en-inline'));
@@ -24484,12 +24468,14 @@ function renderKdxShapeGrid(host, hits) {
 function kdxPartGrid(coPresent, repaint) {
   const wrap = el('div');
   wrap.id = 'kdx-partgrid';
-  const q = (S.kdx.partq || '').trim().toLowerCase();
+  const q = (S.kdx.partq || '').trim();
+  const directory = shapeLabelsFor(D);
+  const labels = q ? shapeSearch(directory, q) : directory;
   // Keep the usual wall compact. Named searches, valid next shapes and
   // the complete wall also reach families with fewer than eight members.
   const all = Object.values(D.radicals);
   const parts = all.filter(r => q
-    ? r.c === q || r.name?.toLowerCase().includes(q)
+    ? labels.has(r.c)
     : S.kdx.shapeAll || r.kanjiCount >= 8 || S.kdx.parts.includes(r.c) ||
       (S.kdx.parts.length && coPresent?.has(r.c)));
   if (q && !parts.length) wrap.append(el('p', 'fine', tx('部品が見つかりません。', 'No part found.')));
@@ -24503,17 +24489,25 @@ function kdxPartGrid(coPresent, repaint) {
     });
     wrap.append(fewer);
   }
-  parts.sort((a, b) => (a.st || 99) - (b.st || 99) || b.kanjiCount - a.kanjiCount);
+  // One filing per exact glyph. On a mixed row the heading describes the
+  // index, never how a given kanji must be written.
+  const bucket = r => labels.get(r.c)?.st ?? Infinity;
+  const alternate = r => labels.get(r.c)?.alternate === true;
+  parts.sort((a, b) => bucket(a) - bucket(b) || Number(alternate(a)) - Number(alternate(b)) || b.kanjiCount - a.kanjiCount);
   const bySt = new Map();
   for (const r of parts) {
-    const g = r.st || 99;
+    const g = alternate(r) ? 'entry-' + bucket(r) : bucket(r);
     if (!bySt.has(g)) bySt.set(g, []);
     bySt.get(g).push(r);
   }
-  for (const [g, group] of bySt) {
-    wrap.append(
-      el('p', 'kdx-sthead', g === 99 ? tx('画数のない部品', 'uncounted') : tx(`${g} 画`, `${g} stroke${g === 1 ? '' : 's'}`)),
-    );
+  for (const [key, group] of bySt) {
+    const g = bucket(group[0]);
+    const kinds = new Set(group.map(r => labels.get(r.c)?.kind));
+    const kind = kinds.size === 1 ? kinds.values().next().value : 'index';
+    const heading = el('p', 'kdx-sthead', shapeHeading(tx, kind, g));
+    heading.id = 'kdx-part-group-' + (Number.isFinite(g) ? key : 'other');
+    heading.lang = tx('ja', 'en');
+    wrap.append(heading);
     const row = el('div', 'kdx-row');
     for (const r of group) {
       const sel = S.kdx.parts.includes(r.c);
@@ -24526,13 +24520,35 @@ function kdxPartGrid(coPresent, repaint) {
       b.dataset.kdxPart = r.c; // the journey verifier's seam (c76edfb4's contract)
       b.id = 'kdx-part-' + r.c.codePointAt(0).toString(16);
       b.lang = 'ja';
-      if (r.name) b.setAttribute('aria-label', r.c + ' ' + r.name);
+      const info = labels.get(r.c);
+      const title = info?.name || info?.reading;
+      if (title) b.setAttribute('aria-label', r.c + ' ' + title);
+      b.setAttribute('aria-describedby', heading.id);
       if (dead) b.disabled = true;
       b.addEventListener('click', ev => {
         S.kdx.parts = sel ? S.kdx.parts.filter((x) => x !== r.c) : [...S.kdx.parts, r.c];
         repaint(ev, b.id);
       });
       row.append(b);
+      if (q && parts.length === 1) {
+        const second = q === r.c && info?.entry && info.entry !== g;
+        if (!title && !second) continue;
+        const caption = el('span', 'kdx-part-caption');
+        if (title) {
+          const name = el('span', '', title);
+          name.lang = 'ja';
+          name.dataset.uiContent = 'learning';
+          caption.append(name);
+        }
+        if (second) {
+          const extra = el('span', 'kdx-part-entry', shapeHeading(tx, 'entry', info.entry));
+          extra.lang = tx('ja', 'en');
+          extra.id = b.id + '-entry';
+          b.setAttribute('aria-describedby', heading.id + ' ' + extra.id);
+          caption.append(extra);
+        }
+        row.append(caption);
+      }
     }
     wrap.append(row);
   }
@@ -26760,6 +26776,7 @@ function wwDetail(model, section) {
   }
   if (model.marks.length) {
     const dl = el('dl', 'ww-marks');
+    if (c.type === 'part') dl.dataset.wwPart = '';
     for (const [k, v, ja] of model.marks) {
       const cell = el('div', null);
       cell.append(el('dt', null, k));

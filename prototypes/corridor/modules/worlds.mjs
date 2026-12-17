@@ -1,3 +1,4 @@
+import { shapeLabelsFor, shapeHeading } from './shape-labels.mjs';
 import { shapeIndexFor } from './shape-families.mjs';
 import { shapeTails } from '../data/share_alike/shape-tails.mjs';
 import { wordKanjiContext } from '../corridor.js';
@@ -1276,14 +1277,9 @@ function wwKanjiCap(c) {
 }
 
 function wwPartName(p) {
-  const official = D.radByGlyph?.[p]?.name;
-  if (official) return official;
-  const named = String(D.radicals?.[p]?.name || '');
-  if (!named) return '';
-  const k = D.kanji[p];
-  const readings = new Set([...(k?.kun || []), ...(k?.on || [])].map((r) => String(r).replace(/\..*$/, '').replace(/-/g, '')));
-  const kata = named.replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
-  return readings.has(named) || readings.has(kata) ? '' : named;
+  const part = shapeLabelsFor(D).get(p);
+  // No position for a bare 阝. Keep alternatives in the detailed marks.
+  return part && !part.ambiguous ? part.name : '';
 }
 
 function wwPartCap(p, mine) {
@@ -1464,11 +1460,15 @@ function wwModel(centre, mine) {
     nodes.push({ type: 'kanji', key: ring[i], x, y, from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, mine: mine.kanji.has(ring[i]), live: prev?.key === ring[i] });
   });
   const cap = wwPartCap(p, mine);
-  const st = D.radicals?.[p]?.st || D.kanji[p]?.st || 0;
-  const rad = D.radByGlyph?.[p] || null;
+  const part = shapeLabelsFor(D).get(p);
+  const rad = !part?.ambiguous && D.radByGlyph?.[p];
   const marks = [];
-  if (cap.ja) marks.push([tx('名前', 'Name'), cap.ja, true]);
-  if (st) marks.push([tx('画数', 'Strokes'), String(st)]);
+  if (part?.name) marks.push([tx('名前', 'Name'), part.name, true]);
+  if (part?.st) {
+    const title = part.kind === 'form' ? tx('この形', 'This form')
+      : part.kind === 'entry' ? tx('単字の索引', 'Entry') : tx('部品索引', 'Part index');
+    marks.push([title, tx(part.st + '画', part.st + (part.st === 1 ? ' stroke' : ' strokes'))]);
+  }
   // the family line above the marks already carries the count and how many are yours; the
   // marks hold only what it does not say
   if (rad) marks.push([tx('部首番号', 'Radical no.'), String(rad.n)]);
@@ -1476,7 +1476,7 @@ function wwModel(centre, mine) {
   if (D.kanji[p]?.kk) marks.push([tx('漢検', 'Kanken'), bi() ? kankenGradeLabel(D.kanji[p].kk) : D.kanji[p].kk]);
   if (D.kanjiFreq?.[p]) marks.push([tx('頻度順位', 'Frequency rank'), String(D.kanjiFreq[p])]);
   return {
-    centre: { ...centre, glyph: p, reading: cap.ja, gloss: bi() ? partGloss(null, p) : '', strokes: st },
+    centre: { ...centre, glyph: p, reading: cap.ja, gloss: bi() ? partGloss(null, p) : '', strokes: part?.ticks || 0 },
     nodes, marks, senses: [], examples: [], family: members, familyCount: cap.count, familyMine: cap.mine,
   };
 }
@@ -1852,10 +1852,11 @@ function mainParts(c) {
 
 function componentLabel(c) {
   const r = D.radicals[c];
-  if (r?.name) return r.name;
+  const name = shapeLabelsFor(D).get(c)?.name;
+  if (name) return name;
   const n = r?.kanjiCount;
   if (n) return tx(`部品 — ${n} 字に使われる`, `component — used in ${n} kanji`);
-  return tx('部品 — 漢検の部首表に名前がない', 'component — no name in the Kanji Kentei radical table');
+  return tx('部品', 'Part');
 }
 
 /** The classical radical, named as a learner names it (tighten pass, 2026-11-10): a door to every kanji filed under it.
@@ -2546,8 +2547,7 @@ function renderRadicalNode(sheet, node) {
   // as one — the operator's point: the radical system is real, not "up for
   // debate". If not, it is a shape-component and says so plainly.
   const official = choices.length === 1 ? D.radInfo[choices[0]] : null;
-  const posText =
-    official && (official.pos === '独立' ? tx('独立', 'stands alone') : tx(official.pos, `${official.pos} · ${official.posEn}`));
+  const part = shapeLabelsFor(D).get(node.id);
 
   const hero = el('div', 'hero');
   hero.append(el('div', 'hero-glyph', r.c));
@@ -2557,15 +2557,12 @@ function renderRadicalNode(sheet, node) {
       'div',
       'hero-mean',
       (choices.length > 1 ? tx('左右で異なる部首', 'Two different radicals') : '') ||
-      (official && (official.c === node.id ? official.base : official.name)) || r.name || tx('（名称は漢検の部首表にない部品）', '(a part with no name in the Kanji Kentei radical table)'),
+      part?.name || part?.reading || tx('この形を含む字', 'Kanji with this shape'),
     ),
   );
   const chips = el('div', 'shelf-meta');
-  if (official) {
-    chips.append(el('span', 'pool-tag', tx(`部首 ${official.n}`, `radical ${official.n}`)));
-    chips.append(el('span', 'pool-tag', posText));
-  }
-  if (r.st) chips.append(el('span', 'pool-tag', tx(`${r.st} 画`, `${r.st} strokes`)));
+  if (official) chips.append(el('span', 'pool-tag', tx('部首 ' + official.n, 'radical ' + official.n)));
+  if (part?.st) chips.append(el('span', 'pool-tag shape-count', shapeHeading(tx, part.kind, part.st)));
   chips.append(el('span', 'pool-tag', tx(`${r.kanjiCount} 字`, `${r.kanjiCount} kanji`)));
   meta.append(chips);
   hero.append(meta);

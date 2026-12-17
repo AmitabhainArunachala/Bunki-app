@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = process.env.BUNKI_VISUAL_SOURCE_ROOT || fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(resolve(root, path), 'utf8');
+import { shapeLabelsFor, shapeHeading } from '../modules/shape-labels.mjs';
 import {radicalIndexFor, radicalDestination} from '../modules/radical-room.mjs';
 const source = read('corridor.js') + '\n' + read('modules/worlds.mjs');
 const data = JSON.parse(read('data/share_alike/kanji.json'));
@@ -52,6 +53,7 @@ function family(glyph, english, renderSource = declaration('renderRadicalNode'))
   const tx = (ja, en) => english ? en : ja;
   const ctx = vm.createContext({
     D: { radicals: data.radicals, kanji: data.kanji, radInfo: official, radByGlyph, kanken: {} }, radicalIndexFor, radicalDestination,
+    shapeLabelsFor, shapeHeading,
     el, tx, withEn: (node, en) => { if (english) node.textContent = en; return node; },
     partGloss: () => 'fire', kankenGradeLabel: x => x, renderStudyFold() {},
     chipsFor: (items, callback) => { const group = el('div', 'chips'); group.items = items; group.callback = callback; groups.push(group); return group; },

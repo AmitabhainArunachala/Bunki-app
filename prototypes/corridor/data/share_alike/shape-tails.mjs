@@ -7,6 +7,8 @@
  * https://creativecommons.org/licenses/by-sa/4.0/ · https://creativecommons.org/licenses/by-sa/3.0/
  * RADK compact JSON sha256 1eb5c4d5cefa1b79c02b32e9024b4af55c009ac059cf8a99e76ca6dbc9d19391
  * kanji.json sha256 8ce7ad0151a2bf487bda72c384460eca908fc1bdc2a4073042b9e3db7342d2ce
+ * Headword supplement from KANJIDIC2 primary stroke counts. Exact forms only.
+ * kanji-indexes.json sha256 ccb9e322a7a3fd09bd5356ab045c24bb45bcf9eb620a5824af36d6002b46df7c
  */
 export const shapeTails = Object.freeze({
   "一": Object.freeze(["画苛虎邸阻亭単垣奏威宣峠恒拾春昼柄査栃洞浅畏祖窃胆虐訂俸倫倹剣夏峰桟殉殊残泰浜烈病租胴荷蚕託酌配酎酒停副域埼寂寄崎得悪戚捻淑粗組羞虚貪酔陰険頂僅勤喩場塔富寒尊幅幾弾惑愉揚搭普暁棒椅検極殖減湯無焼猶琴畳筒答給葉葬裂詞貯酢量陽傷嗣塞微感戦歳溝滅督禅福腸蒸虜虞蜂践酪酬鈴隔零飼僕寧構歌瘍蔑酵酷酸銅銭領劇慮憂戯撲膚舞論賦輝輪遵鋳霊壇壌嬢憾機縫興融諭輸醒講謹購醜齢癒糧騎験璽譜麗譲醸",1658595680]),
@@ -38,3 +40,4 @@ export const shapeTails = Object.freeze({
   "手": Object.freeze(["揮援揺搭損搬携搾摂摘誓摩摯撃撤撮撲擁操擦擬",994855203]),
   "氵": Object.freeze(["満滋落塗源準溝溶溺滅滑滝滞漠漢羨滴漁漂漆漏演漫漬漸潔潜潟潤潮潰澄激濁濃薄濯濫藩瀬簿藻",4188947337]),
 });
+export const shapeHeadwordStrokes = Object.freeze({"亻":2,"覀":7,"舛":6,"艹":6,"䒑":6,"开":4,"关":6,"豸":7,"㐮":13,"耂":6,"复":9,"𢦏":6,"㓁":4,"䍃":10,"㕣":5,"𠂢":6,"㐬":7,"爻":4,"睘":13,"牙":5,"𠂤":6,"飠":8,"阝":3,"孛":7,"兪":9,"赫":14,"冢":10,"眞":10,"㝵":8,"栗":10,"隽":10,"窄":10,"雍":13,"舄":12,"鼡":8,"爾":14,"愈":13,"隺":10,"羔":10,"肙":10,"䚯":9,"匃":5,"滕":15,"潘":15,"澡":16,"皃":7,"戎":6,"乕":7,"麥":11});

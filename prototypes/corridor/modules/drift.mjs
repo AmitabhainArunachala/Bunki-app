@@ -1,3 +1,4 @@
+import { shapeLabelsFor } from './shape-labels.mjs';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
@@ -132,12 +133,15 @@ function todayIsRadical(part, c) {
   return !!row && row.n === D.kanji?.[c]?.rad;
 }
 
-/** A radical's Japanese name from the official table (radicals214 `name`), only for the written form that name belongs
- * to: the positional variant (氵 さんずい) or a radical with one form (言 ごんべん, 門 もんがまえ). A standalone form whose
- * table name is its variant's (水 beside 氵) gets none: a name is never guessed. */
+/** Today already selected a radical in context. Give its written form
+ * the attested name. Don't transfer a variant's name to a base character. */
 function todayRadicalName(part) {
   const row = D.radByGlyph?.[part];
-  return row?.name && (row.var ? part === row.var : part === row.c) ? row.name : '';
+  if (!row?.name) return '';
+  if (!row.var) return row.c === part ? row.name : '';
+  if (part !== row.var) return '';
+  const info = shapeLabelsFor(D).get(part);
+  return info && !info.ambiguous ? info.name : '';
 }
 
 function todaySharedPart(ks) {
