@@ -1059,11 +1059,13 @@ function neverEmpty() {
 
 async function mountStreet() {
   const run = ++streetRun;
-  const refused = drawingRefused();
-  if (refused) return toStars(new Error(refused));
+  // The departing stars are already gone. Let this street own even a failed
+  // context probe so toStars can retry or restore the old screen and its menu.
   standing = 'kyoto';
   status.engine = 'kyoto';
   settle('loading');
+  const refused = drawingRefused();
+  if (refused) return toStars(new Error(refused));
   try {
     showStill(run);
     const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]), 'the street’s files');
@@ -1129,6 +1131,7 @@ function drawSwitch() {
 let switching = false;
 async function switchTo(kind) {
   if (switching || gaveBack || kind === standing) return;
+  const fromSwitch = document.activeElement === switchEl;
   switching = true;
   switchEl.disabled = true;
   try {
@@ -1139,6 +1142,11 @@ async function switchTo(kind) {
   } finally {
     switching = false;
     switchEl.disabled = false;
+    if (fromSwitch && document.activeElement === document.body && !document.hidden && !covered() &&
+        !document.querySelector('dialog[open], .nav-scrim, #sheet')) {
+      const target = gaveBack ? document.getElementById('ginga-symbol') : switchEl;
+      if (target?.isConnected && !target.closest('[inert], [hidden]')) target.focus({ preventScroll: true });
+    }
   }
 }
 
