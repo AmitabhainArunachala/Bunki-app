@@ -257,6 +257,133 @@ export function officialSectionResults(facts, form, scoreItems) {
   });
 }
 
+// Current bundled, public written forms only. The retained controller verifies these
+// digests. This path must work after an offline resume without a catalog fetch.
+const READING_PRACTICE_FORMS = new Set([
+  '56d6ea3b6024cd04447a72c36640ee99c672808d93bcd22f7ccdb4c1e2c198a2',
+  'f39ec8a0a058a090fdad8ec6d57a63c4af2f0aa5917f052363f2b5f51e6f57f9',
+  'bb143cd86521c2f25c33904dbb5a6d2629cfd130e8308924847fb3acbc7100b3',
+  'd86463420406db0841f71d90ad4cb5f783a91702ee676f9223529212aceb2a84',
+  'bc7ff46c213cd61b09eaeb35987f61a5a888f4e06bed5452b9994eee0e1b948e',
+  '9b81f02f8df876e104619ede272b31985a50963917bc1471ea6805d470af5825',
+  '1683c3c2fd53f27995099e32ff2fac67c63574b97c3eee1cd345d7ee3f8e387e',
+  '893cdb36bdb10b3eef0d18af4bb93229025389ba94b8acddd25d67d9014f235a',
+  '659981f0bed16c00f39fbdedc85dd5c58e4a2b8c0e38a07845bdce5d7961c58c',
+  '790145b4aada694c91c696305be7bd5877cb77ff0585b99ff4f94f02302b891c',
+  'f1977b39aa6992f8dd39aac6fadc77409fd1320b564c568252183c2c2d32a818',
+  '92ab4769a9fba5da086187889e7ace2e8a91f736f69676ff3f5b576e6c751bd8',
+  '4b42948f2362c2c87b0fe4c797a2f619a4f1b2ced3e83f9da0dd08ec3d0186df',
+  '9cb18c309bb609fc13712eae6d474c92f64b6904659ccb5c5dc0995a9f7ab659',
+  'd3377cc1d00150ad8475f49e96e5c6099f5c5c4375ad152fdbc007545a0c6b51',
+  'f8fe61cb355fd2532a15151e32766b6cb02494ff8a3de9898d82142b8f9e8178',
+  'ae50bf3d41d790fdf738e93b5922e8726e08cc3a50331744ddcccf565dfdb517',
+  '03209d3bec52f7b8722876c6b13df584c5654df6163b8ccb805ec4cf7f45de01',
+  'bacb14f18b5055ab43a900f1fcb55d09f13586aef184ff3710e3451786502315',
+  'cc853ac05d2fab6fca1fd819a8c5c3c1b5af5bf4caa7ac44954c17da3664c7c7',
+  '0e6188b42bc54b9c0b893a6ace3d106fb311a1f0840559a4b96905a436074975',
+  'c4d497c961e25ce6d6e2be01f5b8acaf390a0754ce68b91af44b36a5a96253d8',
+  '18485941dc166bcc29fe540e4dd4942f7ffa223d1579abbed704d146ea30f34a',
+  '8ef3cf90bfaa72f76bc526d949927651814be01eaae84c1a208839c0766b5c58',
+  '84ddfc0a425245a42dc983f9268848efe3e6d8b818e8ea4055f7e2d9bce719b8',
+  '5c1ee0e9cf6c79d7ee3317f994da6efcf77226a7d8dc808787e8d9f3d8c7c381',
+  'a2490f66af135bb32b94ff352c9b757097f9ed4a6b82f9eb757262fefbf4ab31',
+]);
+
+// A short published sentence with the exact surface and token reading, followed
+// by its source title. Use only after a committed assisted miss in a matching form.
+const READING_PASSAGES = [
+  ["点検","てんけん","動画の疑問符から出発し、本文へ戻り、言葉の荷物を点検する。","「創造神」という言葉はどこまで正しいか"],
+  ["継続","けいぞく","グリットと成績や継続との相関は中程度にとどまり、誠実性とは非常に強く相関していた。","「やり抜く力」は確かめられたか――グリット研究のその後"],
+  ["収穫","しゅうかく","約束を守るには過去の記憶が要るし、種をまくには未来の収穫を思う必要がある。","過去・現在・未来と「中今」"],
+  ["上達","じょうたつ","他方では、その気楽さが上達を止めることもある。","都市の匿名性と言語"],
+  ["機能","きのう","ビジコンの計画は、電卓の機能ごとに専用のチップを何種類も作るものだった。","世界初の汎用マイクロプロセッサは、日本の電卓から生まれた"],
+  ["準備","じゅんび","まだ早い時間でしたが、店の人たちはもう準備を終えていました。","朝の市場"],
+  ["経験","けいけん","語られているのは本人の経験か、他人から聞いた話か。","体験談をどう受け取るか"],
+  ["会議","かいぎ","ただし、そこには大きな音も、光の爆発も、神々の会議も描かれていない。","世界のはじまりに現れた三柱"],
+  ["季節","きせつ","川沿いには、季節の変化がはっきり出る。","川沿いの道"],
+  ["住所","じゅうしょ","封筒には切手が貼ってありましたが、住所は書いてありませんでした。","引き出しの中の手紙"],
+  ["無理","むり","二つを混ぜず、どちらも無理に押し付けない。","「助けて」より先に「ありがとう」？"],
+  ["水","みず","水の音も聞こえます。","台所の音"],
+  ["電車","でんしゃ","電車はまだ来ません。","駅で待つ時間"],
+  ["毎朝","まいあさ","毎朝、六時に部屋を出ます。","となりの部屋の人"],
+  ["手紙","てがみ","私はその手紙を捨てないで、本の間に入れておきました。","引き出しの中の手紙"],
+  ["公園","こうえん","公園のベンチでパンを食べました。","静かな朝"],
+  ["名前","なまえ","私は駅の名前をゆっくり読みました。","駅で待つ時間"],
+  ["料理","りょうり","夜、母が台所で料理を作っています。","台所の音"],
+];
+
+function kanaBeats(kana) {
+  if (typeof kana !== 'string' || !/^[ぁ-ゖー]{1,24}$/u.test(kana)) return null;
+  const units = [];
+  for (const letter of kana) {
+    if ('ゃゅょぁぃぅぇぉゎ'.includes(letter)) {
+      const last = units.at(-1);
+      if (!last || last.length !== 1 || 'っんー'.includes(last)) return null;
+      units[units.length - 1] += letter;
+    } else units.push(letter);
+  }
+  return units;
+}
+
+// Local comparison only. Keep contracted sounds together, preserve small っ,
+// and anchor an insertion or deletion to a neighbouring beat on both sides.
+function readingChange(chosen, key) {
+  const a = kanaBeats(chosen), b = kanaBeats(key);
+  if (!a || !b || chosen === key) return null;
+  let start = 0, endA = a.length, endB = b.length;
+  while (start < endA && start < endB && a[start] === b[start]) start++;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+  if (start === endA || start === endB) {
+    if (start) start--;
+    else { endA++; endB++; }
+  }
+  const from = a.slice(start, endA).join(''), to = b.slice(start, endB).join('');
+  if (!from || !to || from === to) return null;
+  return { from, to, beat: endA === endB && endB === start + 1 ? start + 1 : null };
+}
+
+/** Read the controller's durable explanation. Never reconstruct the key from
+ * a form, infer a reading from spelling, judge a free answer or alter a mark. */
+export function assessmentReadingContrast(selected, item, explanation) {
+  const attempt = selected?.attempt, form = selected?.form;
+  if (!attempt || attempt.mode !== 'practice' || attempt.status !== 'in-progress' || attempt.clock?.interrupted !== false ||
+      !READING_PRACTICE_FORMS.has(form?.sha256) || attempt.form?.sha256 !== form.sha256 ||
+      attempt.form.id !== form.id || attempt.form.revisionId !== form.revisionId ||
+      attempt.editorialAtStart?.status !== 'ai-reviewed-practice' ||
+      form.provenance?.kind !== 'original-ai' || form.rights?.display?.status !== 'allowed' ||
+      form.rights?.adapt?.status !== 'allowed' || !Array.isArray(attempt.conditions) ||
+      !attempt.conditions.includes('assisted') || !Array.isArray(attempt.answers)) return null;
+  if (!item || item.skill !== 'vocabulary' || item.task !== 'kanji-reading' ||
+      item.response?.kind !== 'selected' || item.rights?.display?.status !== 'allowed' ||
+      item.rights?.adapt?.status !== 'allowed' || item.provenance?.kind !== 'original-ai' ||
+      attempt.cursor?.itemId !== item.id || !Array.isArray(form.items) || !form.items.includes(item) ||
+      typeof item.prompt !== 'string' ||
+      explanation?.verdict !== 'incorrect' || explanation.itemId !== item.id ||
+      explanation.itemRevisionId !== item.revisionId) return null;
+  const answer = attempt.answers?.find(row => row?.item?.id === item.id);
+  const mark = answer?.assistance, { chosen, key } = explanation;
+  if (answer?.reached !== true || answer.item.revisionId !== item.revisionId || answer.item.sha256 !== item.sha256 ||
+      answer.response?.kind !== 'selected' || answer.response.optionId !== chosen?.optionId ||
+      mark?.kind !== 'explanation' || !Number.isSafeInteger(mark.at) || mark.at < 0 ||
+      mark.response?.kind !== 'selected' || mark.response.optionId !== chosen?.optionId ||
+      explanation.assistance?.kind !== mark.kind || explanation.assistance.at !== mark.at ||
+      explanation.assistance.response?.kind !== 'selected' || explanation.assistance.response.optionId !== chosen?.optionId ||
+      typeof chosen?.optionId !== 'string' || typeof key?.optionId !== 'string' || chosen.optionId === key.optionId) return null;
+  const options = item.response.options;
+  if (!Array.isArray(options) || ![chosen, key].every(part =>
+    options.filter(option => option?.id === part.optionId && option.text === part.text).length === 1)) return null;
+  const marked = Array.from(item.prompt.matchAll(/【([^】]+)】/gu), match => match[1]).filter(term => term.trim());
+  if (marked.length !== 1 || !/^[\p{Script=Han}ぁ-ゖ々]{1,20}$/u.test(marked[0])) return null;
+  const term = marked[0];
+  const change = readingChange(chosen.text, key.text);
+  if (!change) return null;
+  const passage = item.subjects?.length === 1 && item.subjects[0] === `word:${term}` &&
+    READING_PASSAGES.find(([word, reading]) => word === term && reading === key.text);
+  const example = passage && !item.prompt.replace(/[【】\s]/gu, '').includes(passage[2].replace(/\s/gu, ''))
+    ? { text: passage[2], title: passage[3], reading: passage[1] } : null;
+  return { term, ...change, example };
+}
+
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
@@ -1028,6 +1155,68 @@ export function createAssessmentView(host) {
     }
     whyOpenItemId = itemId; focusAfterRender = '#exam-why-title'; refresh();
   }
+  function appendReadingContrast(sheet, selected, item, explanation) {
+    const contrast = assessmentReadingContrast(selected, item, explanation);
+    if (!contrast) return;
+    const { term, from, to, beat, example } = contrast;
+    const line = node('p', 'exam-reading-change');
+    const left = node('span', 'exam-reading-before', from); left.lang = 'ja';
+    const right = node('strong', 'exam-reading-after', to); right.lang = 'ja';
+    const label = beat
+      ? tx(`この文の「${term}」の${beat}拍目`, `${term} here · beat ${beat}`)
+      : tx(`この文の「${term}」`, `${term} here`);
+    const hint = node('span', 'exam-reading-position', label);
+    const change = node('span', 'exam-reading-difference');
+    change.append(left, document.createTextNode(' → '), right);
+    line.append(hint, change); sheet.append(line);
+    if (!example || typeof document.createElement('dialog').showModal !== 'function') return;
+
+    // The prompt is a separate, opaque surface. No option labels, readings, source title,
+    // audio or clickable annotation enter its accessible tree until the reader asks.
+    const generation = lifecycle;
+    const current = () => {
+      if (!sheet.isConnected || !alive(generation) || host.pending() || whyOpenItemId !== item.id) return false;
+      const now = selection();
+      return now?.attempt?.attemptId === selected.attempt.attemptId &&
+        now.attempt.revisionId === selected.attempt.revisionId && now.attempt.status === 'in-progress' &&
+        now.attempt.mode === 'practice' && !now.attempt.clock?.interrupted && now.attempt.cursor?.itemId === item.id;
+    };
+    const door = button(tx('別の文で読む', 'Read it in another sentence'), null, () => {
+      if (!current() || sheet.querySelector('dialog[open]')) return;
+      const dialog = node('dialog', 'exam-reading-stage');
+      const heading = tx(`この文の「${term}」を読んでみよう`, `How do you read ${term} here?`);
+      dialog.setAttribute('aria-label', heading);
+      const title = node('h3', 'exam-reading-question', heading); title.tabIndex = -1;
+      const sentence = node('p', 'exam-reading-sentence', example.text); sentence.lang = 'ja';
+      const back = button(tx('解説に戻る', 'Back to the explanation'), null, dismiss, 'exam-reading-back');
+      const compare = button(tx('読みを確かめる', 'Compare the reading'), null, () => {
+        if (!dialog.open || !compare.isConnected) return;
+        if (!current()) { dismiss(); return; }
+        const reading = node('p', 'exam-reading-key', `${term}　${example.reading}`);
+        reading.lang = 'ja'; reading.tabIndex = -1;
+        const source = node('p', 'exam-reading-source', tx('出典　', 'From '));
+        const name = node('span', '', example.title); name.lang = 'ja'; source.append(name);
+        compare.replaceWith(reading, source);
+        reading.focus();
+      }, 'exam-reading-compare');
+      function dismiss() {
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        if (current()) door.focus({ preventScroll: true });
+      }
+      dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+      dialog.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault(); event.stopPropagation(); dismiss();
+      });
+      dialog.append(title, sentence, compare, back);
+      sheet.append(dialog);
+      try { dialog.showModal(); } catch { dialog.remove(); door.remove(); return; }
+      title.focus();
+    }, 'exam-reading-door');
+    door.setAttribute('aria-haspopup', 'dialog');
+    sheet.append(door);
+  }
   function renderWhySheet(main, explanation, selected, question) {
     const sheet = node('section', 'exam-why-sheet'); sheet.id = 'exam-why-sheet';
     sheet.setAttribute('role', 'region'); sheet.setAttribute('aria-labelledby', 'exam-why-title');
@@ -1041,9 +1230,11 @@ export function createAssessmentView(host) {
     appendText(chosen, explanation.chosen.text, selected, question.id, 'choice');
     const key = node('p', '', `${tx('正解', 'Correct answer')}: `);
     appendText(key, explanation.key.text, selected, question.id, 'choice');
-    sheet.append(title, verdict, chosen, key, rule,
-      node('p', 'exam-why-absent', tx('ほかの選択肢が違う理由は、まだ書かれていません。', 'Why the other choices are wrong hasn’t been written yet.')),
-      button(tx('閉じる', 'Close'), 'exam-why-close', closeWhy));
+    sheet.append(title, verdict, chosen, key);
+    sheet.append(rule);
+    appendReadingContrast(sheet, selected, question, explanation);
+    sheet.append(node('p', 'exam-why-absent', tx('ほかの選択肢には解説がありません。', 'No explanation is available for the other choices.')));
+    sheet.append(button(tx('閉じる', 'Close'), 'exam-why-close', closeWhy));
     sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeWhy(); } });
     main.append(sheet);
   }
