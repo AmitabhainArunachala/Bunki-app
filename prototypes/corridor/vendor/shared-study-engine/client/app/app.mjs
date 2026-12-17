@@ -700,6 +700,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     catch {
       if(!disposed&&generation===saveStatusGeneration){
         if(statusLine.hidden){lastSaveStatus=null;paintSharedStatus();}
+        const finishSync=main.querySelector('[data-finish-sync]');
+        if(finishSync)renderInterfacePair(finishSync,'保存状態を確認できません。','Could not check save status.',interfaceLanguage);
         message('保存状態を読み取れません。再読み込み前にバックアップを取ってください。','save-status');
       }
       return;
@@ -725,7 +727,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     lastSaveStatus=status;
     const paired=['paired-dev','paired-prod','native-worker-qa'].includes(platform.storageKind)||nativeSyncState.paired||platform.isPaired?.()===true;
     const hostState=platform.getSyncState?.(),flight=nativeSyncBusy||hostState==='syncing';
-    const synced=paired&&status.pendingUpload===0&&status.applied===status.head&&(hostState!==undefined?hostState==='up-to-date':platform.storageKind!=='native-worker-prod'||nativeSyncState.state==='up-to-date');
+    const synced=paired&&online()&&!status.blocked&&status.head!=null&&status.pendingUpload===0&&status.applied===status.head&&(hostState!==undefined?hostState==='up-to-date':platform.storageKind!=='native-worker-prod'||nativeSyncState.state==='up-to-date');
     const hostError=platform.getSyncError?.()||(hostState==='update-required'?'update-required':hostState==='paused-auth'?'authentication-required':['error','blocked','backoff'].includes(hostState)?'sync-unavailable':null);
     const detail=nativeSyncNeedsAttention()?nativeSyncDescription():hostError==='update-required'?'アプリの更新が必要です。記録は端末に残っています。':hostError==='authentication-required'?'同期の設定を確認してください。記録は端末に残っています。':hostError?'通信を確認できませんでした。未送信の記録は端末に残っています。同じ操作を再試行できます。':'';
     const jp=flight?'同期中…':detail||(!paired?'この端末に保存しました。同期は未設定です。':`${synced?'同期済み':'同期を待っています'}${status.pendingUpload?`・未送信${status.pendingUpload}件`:''}`);
@@ -1032,10 +1034,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     shelf.append(library,h('p',{class:'content-note'},corpus?.release3FullCorpus?`語彙${corpus.vocabularyCount.toLocaleString('ja-JP')}件（わたしの言葉${corpus.personalVocabularyCount}件を含む）・文法${corpus.grammarTasks}カード。${corpus.generatedVocabularyCount?`引き継いだ${corpus.basePersonalVocabularyCount}件に、新しい言葉${corpus.generatedVocabularyCount}件を追加しています。`:''}全文英訳は配布内容を表示しています。`:`このプレビューは ${catalog.filter(contentReady).length} 件の確認済みカードを表示します。全8,508カードの導入・コンテンツ検証は別途確認が必要です。`));
     return section;
   }
-  function appendDayConditions(parent,view){
+  function appendDayConditions(parent,view,finish=false){
     const add=(ja,en)=>parent.append(copy('p',ja,en,{class:'secondary day-condition','data-day-condition':''}));
     if(view.conditions.laterToday){const date=new Date(view.laterToday.nextAt),options={timeStyle:'short',timeZone:view.today.timezone},jpTime=date.toLocaleTimeString('ja-JP',options),enTime=date.toLocaleTimeString('en-US',options);add(`今日中にあと${view.laterToday.count}枚が再出題されます（次は${jpTime}）。`,`${view.laterToday.count} ${view.laterToday.count===1?'card comes':'cards come'} back later today (next at ${enTime}).`);}
-    if(view.conditions.limitReached)add(`今日の新規カード上限（${view.today.limit}枚）に達しました。上限はすべてのデッキ・iPhoneとMacで共通です。`,`Today's new-card limit (${view.today.limit}) is reached. It is shared by all decks on iPhone and Mac.`);
+    if(view.conditions.limitReached&&finish)add(`今日の新規カード上限（${view.today.limit}枚）に達しました。`,`You've reached today's limit of ${view.today.limit} new cards.`);
+    else if(view.conditions.limitReached)add(`今日の新規カード上限（${view.today.limit}枚）に達しました。上限はすべてのデッキ・iPhoneとMacで共通です。`,`Today's new-card limit (${view.today.limit}) is reached. It is shared by all decks on iPhone and Mac.`);
     if(view.conditions.noNewLeft)parent.append(h('p',{class:'secondary day-condition','data-day-condition':''},'未学習の新規カードはもうありません。'));
     if(view.conditions.offline){if(view.availability.readyNew)add(`オフラインで学習できる新規カードはあと${view.availability.readyNew}枚です。`,`Offline: ${view.availability.readyNew} new ${view.availability.readyNew===1?'card is':'cards are'} available until you reconnect.`);else parent.append(h('p',{class:'secondary day-condition','data-day-condition':''},'オフラインで学習できる新規カードはありません。復習は続けられます。'));}
     if(view.conditions.reservedElsewhere)add(`新規カード${view.availability.reservedElsewhere}枚分は別の端末で利用できます。`,`${view.availability.reservedElsewhere} new-card ${view.availability.reservedElsewhere===1?'place is':'places are'} available on another device.`);
@@ -1167,6 +1170,13 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     section.append(button('カスタム学習…',finish?finishAction(openCustomSession):openCustomSession,{class:'quiet','data-finish-custom':'',...(finish?{'data-finish-action':'',disabled:finishBlocked()}:{})}));parent.append(section);
   }
+  // Refresh only the current availability text. Never reconstruct a completed sitting on reconnect.
+  function refreshFinishConditions(node,view){
+    const original=finishState.view.today;
+    node.replaceChildren();
+    if(view.today.day===original.day&&view.today.timezone===original.timezone)appendDayConditions(node,view,true);
+    node.hidden=node.childNodes.length===0;
+  }
   function finishScreen(){
     const state=finishState;
     const {summary,view}=state,section=h('section',{class:'finish-screen','data-finish':'',tabindex:'-1','aria-labelledby':'finish-title','data-finish-source':state.source});
@@ -1175,14 +1185,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const stats=h('section',{class:'finish-summary','data-session-summary':''},h('h2',{},'今回の学習'));
     if(state.practice)stats.append(copy('p',`${state.practised}枚を追加練習しました。復習予定は変わりません。`,`Practised ${state.practised} cards. The review schedule is unchanged.`));
     else{stats.append(copy('p',`復習${summary.reviewed}枚・[もう一度]${summary.again}枚・新規${summary.new}枚${formatStudyMinutes(summary,'ja')?`・${formatStudyMinutes(summary,'ja')}`:''}`,`${summary.reviewed} reviewed · ${summary.again} Again · ${summary.new} new${formatStudyMinutes(summary,'en')?` · ${formatStudyMinutes(summary,'en')}`:''}`,{'data-session-totals':''}));if(summary.matured)stats.append(copy('p',`習熟期に入ったカード${summary.matured}枚（間隔21日以上）`,`${summary.matured} cards matured (interval 21 days or more)`,{class:'secondary'}));
-      if(view.totals.reviewed>summary.reviewed)stats.append(copy('p',`今日の合計：復習${view.totals.reviewed}枚${formatStudyMinutes(view.totals,'ja')?`・${formatStudyMinutes(view.totals,'ja')}`:''}（iPhoneとMac）`,`Today in total: ${view.totals.reviewed} reviews${formatStudyMinutes(view.totals,'en')?` · ${formatStudyMinutes(view.totals,'en')}`:''} (iPhone and Mac)`,{class:'secondary','data-finish-day-totals':''}));}
-    section.append(stats);
+      if(view.totals.reviewed>summary.reviewed)stats.append(copy('p',`今日の合計：復習${view.totals.reviewed}枚${formatStudyMinutes(view.totals,'ja')?`・${formatStudyMinutes(view.totals,'ja')}`:''}`,`Today in total: ${view.totals.reviewed} reviews${formatStudyMinutes(view.totals,'en')?` · ${formatStudyMinutes(view.totals,'en')}`:''}`,{class:'secondary','data-finish-day-totals':''}));}
+    const sync=copy('p','保存状態を確認中…','Checking save status…',{class:'secondary',role:'status','data-finish-sync':''});
+    section.append(sync,stats);
     if(summary.misses.length){const missed=h('section',{'data-session-misses':''},copy('h2',`今回忘れたカード（${summary.misses.length}枚）`,`Missed this session (${summary.misses.length})`)),entries=new Map(catalog.map(entry=>[entry.taskKey,entry])),list=h('ul');for(const key of summary.misses.slice(0,state.showAll?Infinity:5)){const entry=entries.get(key);if(entry)list.append(h('li',{'data-vocabulary-source':''},h('strong',{},entry.term),entry.reading?h('span',{},entry.reading):null,entry.meaning?h('span',{},entry.meaning):null));}missed.append(list);if(summary.misses.length>5&&!state.showAll)missed.append(button('すべて表示',finishAction(()=>{state.showAll=true;render();}),{class:'text-link','data-show-all-misses':'','data-finish-action':'',disabled:finishBlocked()}));section.append(missed);}
-    appendTomorrow(section,view);const conditions=h('section',{'data-finish-conditions':''});appendDayConditions(conditions,view);if(conditions.childNodes.length)section.append(conditions);if(boundaryNotice)section.append(copy('p',boundaryNotice.ja,boundaryNotice.en,{class:'secondary',role:'status','data-boundary-update':''}));
+    appendTomorrow(section,view);const conditions=h('section',{'data-finish-conditions':''});refreshFinishConditions(conditions,state.conditionView??view);section.append(conditions);if(boundaryNotice)section.append(copy('p',boundaryNotice.ja,boundaryNotice.en,{class:'secondary',role:'status','data-boundary-update':''}));
     const activity=h('div',{'data-finish-activity':''});appendSharedActivity(activity);if(activity.childNodes.length)section.append(activity);
     appendStudyOffers(section,view,state.offers,{finish:true});
     if(view.continuity)section.append(copy('p',`直近30日のうち${view.continuity.days}日学習`,`Studied ${view.continuity.days} of the last 30 days`,{class:'secondary continuity','data-study-continuity':''}));
-    const sync=h('p',{class:'secondary',role:'status','data-finish-sync':''});sync.append(...[...statusLine.childNodes].map(node=>node.cloneNode(true)));section.append(sync);return h('div',{class:'finish-shell'},section,h('div',{class:'finish-done'},button('完了',finishAction(finishDone),{class:'primary','data-finish-done':'','data-finish-action':'',disabled:finishBlocked()})));
+    return h('div',{class:'finish-shell'},section,h('div',{class:'finish-done'},button('完了',finishAction(finishDone),{class:'primary','data-finish-done':'','data-finish-action':'',disabled:finishBlocked()})));
   }
   const allowanceSyncCopy=['新規カードを準備するには、設定で「同期」をタップしてから、準備を再試行してください。','Tap Sync in Settings, then retry new-card preparation.'];
   function allowanceReady(result){const preparation=result?.preparation,setting=preparation?.setting;return preparation?.status==='ready'&&(setting?.status==='unchanged'||setting?.status==='applied'&&setting.eventId===result.eventId&&setting.outcome?.status==='applied');}
@@ -1812,7 +1823,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     try{return voiceKeyFor('record','selection');}catch{return null;}
   }
   function readSpeakSelection(target=selectionSpeechTarget,onEnd=null){
-    if(updateBoundary?.held||!target?.host.isConnected)return null;
+    if(updateBoundary?.held||disposed||!target?.host.isConnected||target.host.closest?.('[inert]'))return null;
+    if(screen==='study'&&silentFront(current)&&target.host.closest?.('[data-card],aside.word-popover'))return null;
     let sentences;
     try{sentences=splitSentences(target.text);}catch{return null;}
     if(!sentences.length)return null;
@@ -1916,10 +1928,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     try{sentences=splitSentences(text??speakableText(host));}catch{return;}
     if(!sentences.length)return;
     host.dataset.speakHost=kind;
+    const ownerScreen=screen;
     const session={host,sentences,profile,voiceKey,cardKey,button:null,queue:null,request:null};
     const label=sharedAudioText(...VOICE_WORDS.listen);
     const control=button('🔊',()=>{
-      if(updateBoundary?.held)return;
+      if(updateBoundary?.held||disposed||screen!==ownerScreen||!control.isConnected||!host.isConnected||host.closest?.('[inert]'))return;
+      if(screen==='study'&&silentFront(current))return;
       clearVoiceWhy();
       if(blockSpeech?.button===control&&['loading','playing','paused'].includes(session.queue.state)){stopSpeakBlocks();return;}
       const readerTurn=yieldReader(reason=>{if(blockSpeech===session){session.timedOut=reason;stopSpeakBlocks();}});
@@ -2040,7 +2054,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     return {term:null,passage:card?.querySelector(':scope > p.passage[data-passage="passage"]')??null};
   }
   // The card's read on the face shown, if it is that face's.
-  function cardReader(c=current){return c?.entry&&speakReader?.cardKey===c.entry.taskKey&&speakReader.face===(c.revealed?'back':'front')?speakReader:null;}
+  function cardReader(c=current){return c?.entry&&!silentFront(c)&&speakReader?.cardKey===c.entry.taskKey&&speakReader.attemptId===c.attempt?.id&&speakReader.face===(c.revealed?'back':'front')?speakReader:null;}
   // N8: the question side has the read too (cardFrontRead: the card as that face prints it), in the same voice key, so a
   // sentence heard on one face is not asked again on the other (N6-9).
   function syncSpeakReader(c=current){
@@ -2073,7 +2087,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     if(!items.length)return;
     const session={
-      id:++readSessions,face,kind,cardKey:c.entry.taskKey,passage,passages,term,text,texts,word,
+      id:++readSessions,face,kind,cardKey:c.entry.taskKey,attemptId:c.attempt?.id,passage,passages,term,text,texts,word,
       sentences:items,originalItems:items,profile,voiceKey:'card:'+guid,queue:null,lit:null,turn:null,
       turnState:null,kept:false,played:false,request:null,recovery:null,
     };
@@ -2396,10 +2410,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     let voiceKey;
     if(target&&guid)voiceKey='card:'+guid;
     else try{voiceKey=voiceKeyFor('word',text);}catch{return null;}
+    const ownerAttempt=c?.attempt;
     let node=null;
     const name=state=>sharedAudioText(...(['loading','playing'].includes(state)?VOICE_WORDS.stop:VOICE_WORDS.listen));
     node=button(speakerGlyph(),()=>{
-      if(updateBoundary?.held)return;
+      if(updateBoundary?.held||disposed||!node.isConnected||node.closest?.('[inert]')||screen!=='study'||c!==current||!c?.revealed||c.attempt!==ownerAttempt)return;
       clearVoiceWhy();
       // N7: a one-word control while it speaks says Stop, and a press stops it.
       if(wordSpeech?.node===node&&['loading','playing'].includes(wordSpeech.queue.state)){stopWordSpeech();return;}
@@ -3477,8 +3492,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(chained)anchor=previous.anchor;
     const lastWord=chained?previous.position?.anchorRect:null;
     closePopover();
+    const owner=current,ownerAttempt=owner.attempt;
     const e=current.entry,resolved=needsLookupDictionary(e,info)?await resolveLookupWord(e,info):dictionary?.resolve(info);
-    if(disposed||updateBoundary?.held||!current?.revealed||current.entry!==e||busy||pendingIntent)return;
+    if(disposed||updateBoundary?.held||screen!=='study'||current!==owner||current.attempt!==ownerAttempt||!current.revealed||current.entry!==e||busy||pendingIntent)return;
     const target=info.isTarget&&e.contractId==='vocabulary.read.v1'?e:resolved?resolved.deck||null:resolveWord(info.surface),p=backend.readProjection();
     const meaning=target?.defJa||(resolved?.kind==='dictionary'?resolved.glosses.join('; '):resolved?.kind==='kanji'?resolved.meanings.join('; '):null);
     const reading=target?.reading||resolved?.reading||(resolved?.kind==='kanji'?resolved.readings.join('・'):null);
@@ -4382,8 +4398,19 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const unsubscribe=backend.subscribe(()=>{observeSharedActivity();updateStatus({presentation:true}).catch(()=>{});if(!['study','finish'].includes(screen)&&!busy)render();});
   if(backend.refreshLocalDayBudget)budgetWatcher=watchLocalDayBudget({refresh:trackBudgetRefresh,getProjection:()=>backend.readProjection(),now,canRefresh:()=>!updateBoundary?.held&&!busy&&!typedBusy&&!customBusy&&!pendingIntent&&!(screen==='study'&&current?.revealed),onRefresh:()=>{if(!['study','finish'].includes(screen))render();},schedule:(fn,delay)=>win.setTimeout(fn,delay),cancel:id=>win.clearTimeout(id)});
   const budgetWake=()=>{if(updateBoundary?.held||document.visibilityState==='hidden')return;if(parkedStudy)render();budgetWatcher?.check();};
-  const availabilityWake=()=>{if(online())startedOffline=false;observeSharedActivity();if(updateBoundary?.held)return;if(screen==='today')render();else updateStatus();};
-  const unsubscribeSyncState=platform.subscribeSyncState?.(()=>updateStatus({presentation:true}).catch(()=>{}));
+  function refreshFinishConnection(){
+    if(disposed||updateBoundary?.held||screen!=='finish'||!finishState)return;
+    if((finishState.conditionView??finishState.view).conditions.offline===!online())return;
+    const node=main.querySelector('[data-finish-conditions]');if(!node)return;
+    const sync=main.querySelector('[data-finish-sync]');
+    if(sync)renderInterfacePair(sync,'保存状態を確認中…','Checking save status…',interfaceLanguage);
+    const {today,availability,laterToday,conditions}=dayView({restEvidence:false});
+    finishState.conditionView={today,availability,laterToday,conditions};
+    refreshFinishConditions(node,finishState.conditionView);
+    localize();
+  }
+  const availabilityWake=()=>{if(online())startedOffline=false;observeSharedActivity();if(updateBoundary?.held)return;if(screen==='today')render();else{refreshFinishConnection();updateStatus();}};
+  const unsubscribeSyncState=platform.subscribeSyncState?.(()=>{refreshFinishConnection();updateStatus({presentation:true}).catch(()=>{});});
   win.addEventListener('online',availabilityWake);win.addEventListener('offline',availabilityWake);
   win.addEventListener('focus',budgetWake);document.addEventListener('visibilitychange',budgetWake);
   // Row 119 sync policy (paired Mac native-worker-prod): never autosync after
