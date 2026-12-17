@@ -210,7 +210,7 @@ describe('Q05 contrast and pigment integrity regressions', () => {
   test('sumi, shu, iwa, and keyblock Me dark-plate stops root within C3 tolerance (<=3) and Learn glow uses Chromium-safe gentle slope', () => {
     assert.match(
       depthCss,
-      /html\[data-live-depth='1'\]\[data-theme='sumi'\]\s*\{\s*--head-ink:\s*var\(--ink\);\s*\}/u,
+      /html\[data-live-depth='1'\]\[data-theme='sumi'\]\s*\{\s*--head-ink:\s*color-mix\(in srgb,\s*var\(--ink\) 75%,\s*var\(--ai\)\);\s*\}/u,
     );
     assert.match(
       depthCss,
@@ -222,7 +222,8 @@ describe('Q05 contrast and pigment integrity regressions', () => {
     );
 
     const cases = [
-      { name: 'sumi', head: null, lift: '--ink-2' },
+      // a cool charcoal: its own ink with a quarter of its own indigo
+      { name: 'sumi', head: (t) => mixSrgb(t['--ink'], 75, t['--ai']), lift: '--ink-2' },
       { name: 'shu', head: hexToRgb('#2f241f'), lift: '--red' },
       { name: 'iwa', head: hexToRgb('#3a2415'), lift: '--ink-2' },
       { name: 'keyblock', head: hexToRgb('#1c1b1a'), lift: '--ink-2' },
@@ -230,7 +231,7 @@ describe('Q05 contrast and pigment integrity regressions', () => {
     for (const { name, head, lift } of cases) {
       const t = parseThemeTokens(name);
       const pigments = [...Object.values(t), hexToRgb('#c8a96e')];
-      const night = head || t['--ink'];
+      const night = typeof head === 'function' ? head(t) : head;
       const mid = mixSrgb(night, 86, t[lift]);
       const foot = mixSrgb(night, 70, t[lift]);
       const glow = mixSrgb(t['--zen-accent'], 58, night);
