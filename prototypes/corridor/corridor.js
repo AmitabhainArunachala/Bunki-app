@@ -36625,11 +36625,66 @@ function posterHost() {
   };
 }
 
+let posterReady = null;
 function bootKanjiPoster() {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return;
-  void import('./poster/poster-app.mjs')
+  return posterReady ||= import('./poster/poster-app.mjs')
     .then((mod) => mod.mountKanjiPoster(posterHost()))
-    .catch((err) => console.warn('kanji poster unavailable', err));
+    .catch((err) => { posterReady = null; console.warn('kanji poster unavailable', err); });
+}
+
+function stillHome() {
+  return S.ready && S.view === 'drift' && !S.stack.length && !window.__CORRIDOR_BUNDLE__
+    && window.__bunkiSkyApp?.state === 'gave-back' && !window.__SKY__;
+}
+
+let stillRequest = 0;
+async function openStillDoor(which) {
+  if (!stillHome()) return;
+  closeGateMenu();
+  const gate = () => document.getElementById('ginga-symbol');
+  const from = gate(), request = ++stillRequest, epoch = recordEpoch, lang = S.lang;
+  const departures = S.navigationDepartures, entry = S.wordEntrySerial;
+  const current = () => departures === S.navigationDepartures && request === stillRequest && epoch === recordEpoch && lang === S.lang
+    && S.view === 'drift' && !S.navOpen && !window.__SKY__ && window.__bunkiSkyApp?.state === 'gave-back'
+    && !document.documentElement.hasAttribute('data-poster-open') && !document.documentElement.hasAttribute('data-lens-open');
+  const fresh = () => current() && entry === S.wordEntrySerial && from?.isConnected && !S.stack.length && !document.querySelector('dialog[open], #sheet');
+  try {
+    if (which === 'wall') {
+      const wall = await bootKanjiPoster();
+      if (!fresh()) return;
+      if (!wall) throw Error('Wall unavailable');
+      wall.open();
+      document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
+      return;
+    }
+    const { showStillChart } = await import('./sky/star7/chart-still.mjs');
+    if (!fresh()) return;
+    await showStillChart({
+      ja: !bi(), fresh, current, gate,
+      hasGlyph: ch => Boolean(D.kanji?.[ch]),
+      reading: word => (D.dict?.[word] || D.words?.[word])?.r || '',
+      open(hit) {
+        if (!current() || S.stack.length) return false;
+        const door = window.__BUNKI_OPEN_ENTRY;
+        if (!door?.has(hit.kind, hit.text)) return false;
+        if (hit.kind === 'word' && lookup(hit.text)?.r !== hit.reading) return false;
+        return door.open(hit.kind, hit.text) !== false;
+      },
+      miss(dialog) {
+        let note = dialog.querySelector('[role="status"]');
+        if (!note) {
+          note = el('p', 'nc-mini');
+          note.setAttribute('role', 'status');
+          dialog.querySelector('.nc-find').append(note);
+          dialog.querySelector('.nc-query').addEventListener('input', () => note.remove(), { once: true });
+        }
+        note.textContent = tx('この項目は今は開けません。', 'This entry is unavailable right now.');
+      },
+    });
+  } catch {
+    if (fresh()) showReaderToast(tx('今は開けません。検索からも探せます。', 'Unavailable right now. Try Search.'));
+  }
 }
 
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
@@ -40696,6 +40751,12 @@ function buildGateMenu(root, over = false) {
     places.append(row);
   }
   const more = el('div', 'nav-stations nav-more');
+  if (!over && stillHome()) {
+    more.append(
+      navStation('nav-chart', ['星図', 'Star chart'], ['仲間・漢字・言葉を探す', 'Find families, kanji and words'], () => openStillDoor('chart')),
+      navStation('nav-wall', ['漢字一覧表', 'Kanji Wall'], ['学年・部首・読みから探す', 'By grade, radical or reading'], () => openStillDoor('wall')),
+    );
+  }
   // Review with today's due count, one tap into Today; at 0 the count steps away, the door stays. Where Review is one of
   // the five places (the layout under test) it is not said twice.
   const review = navStation('nav-review', ['復習', 'Review'], ['今日待っている札', 'Cards waiting today'], () => {

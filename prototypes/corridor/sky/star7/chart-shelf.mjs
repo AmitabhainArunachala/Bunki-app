@@ -4,7 +4,7 @@
 
 const isText = s => typeof s === 'string' && s.trim() !== '';
 
-export function makeChartShelf(root, { index, ja, choose } = {}) {
+export function makeChartShelf(root, { index, ja, choose, pages = false } = {}) {
   const doc = root?.ownerDocument;
   const familyMap = index?.families;
   const regions = Array.isArray(index?.regions) ? index.regions.filter(r => r && Number.isInteger(r.i)) : [];
@@ -40,6 +40,8 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
   let renderToken = 0;
   let currentRegion = regions[0]?.i ?? 0;
   let invoker = null;
+  let family = null;
+  const links = pages ? new WeakMap() : null;
   let markButtons = new Map();
   const markHandlers = new Map();
 
@@ -92,6 +94,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     const onMark = () => {
       if (destroyed) return;
       currentRegion = region.i;
+      family = null;
       query.value = '';
       render();
     };
@@ -204,6 +207,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     const name = localized(family, 'ja', 'en') || textOf(family, 'sign') || '';
     const mini = node('span', 'nc-mini', glyphs.length ? `${name} · ${glyphs.slice(0, 3).join(' ')}` : name);
     row.append(glyph, mini);
+    links?.set(row, 'family:' + ci);
     if (glyphs.length > 3) {
       row.append(node('span', 'nc-tally', `+${glyphs.length - 3}`));
     }
@@ -261,6 +265,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     const row = node('button', 'nc-row');
     attr(row, 'type', 'button');
     row.append(glyph, node('span', 'nc-mini', miniText));
+    links?.set(row, found.kind + ':' + id);
     row.addEventListener('click', () => {
       if (destroyed || dialog.open !== true || token !== renderToken || row.isConnected === false) return;
       activate(found.kind, id);
@@ -288,6 +293,40 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     if (!shown) list.append(node('p', 'nc-empty', words.empty));
   }
 
+  // The flat chart keeps the same shelf, query and selected row across an ordinary page visit.
+  function remember(kind, id) {
+    const top = list.scrollTop, x = nav.scrollLeft;
+    return () => {
+      const target = Array.from(list.children).find(el => links.get(el) === kind + ':' + id);
+      (target || query).focus({ preventScroll: true });
+      list.scrollTop = top;
+      nav.scrollLeft = x;
+    };
+  }
+
+  function leaveFamily() {
+    const prior = family;
+    family = null;
+    render();
+    prior.back();
+  }
+
+  function renderFamily() {
+    const selected = familyAt(family.id);
+    const back = node('button', 'nc-row nc-family-back', ja ? '← 仲間の一覧' : '← Families');
+    attr(back, 'type', 'button');
+    const token = renderToken;
+    back.addEventListener('click', () => {
+      if (!destroyed && token === renderToken && dialog.open) leaveFamily();
+    });
+    list.append(back);
+    addHeading(localized(selected, 'ja', 'en') || selected.sign);
+    for (const k of selected.members) {
+      const ch = index.character(k);
+      if (ch?.ci === family.id) addResult(ch, token);
+    }
+  }
+
   function render() {
     if (destroyed) return;
     renderToken += 1;
@@ -295,7 +334,9 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     for (const [ci, mark] of markButtons) {
       attr(mark, 'aria-pressed', ci === currentRegion ? 'true' : 'false');
     }
-    if (isText(query.value)) renderSearch(query.value);
+    if (pages) list.classList.toggle('nc-members', !!family);
+    if (family) renderFamily();
+    else if (isText(query.value)) renderSearch(query.value);
     else renderBrowse();
   }
 
@@ -314,6 +355,26 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
 
   function activate(kind, id) {
     if (destroyed || !dialog.open) return;
+    if (pages) {
+      const back = remember(kind, id);
+      if (kind === 'family') {
+        family = { id, back };
+        render();
+        list.scrollTop = 0;
+        list.firstElementChild?.focus({ preventScroll: true });
+        choose(kind, id);
+        return;
+      }
+      close();
+      choose(kind, id, from => {
+        if (destroyed || dialog.open) return;
+        invoker = from;
+        render();
+        dialog.showModal();
+        back();
+      });
+      return;
+    }
     close();
     choose?.(kind, id);
   }
@@ -327,12 +388,14 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
       || regions.find(r => r.i === currentRegion)
       || regions[0];
     if (requested) currentRegion = requested.i;
+    family = null;
     query.value = '';
     render();
     if (!dialog.open) dialog.showModal();
   }
 
   const onInput = () => {
+    family = null;
     if (!destroyed) render();
   };
   const onClick = event => {
@@ -341,12 +404,15 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
   const onCancel = event => {
     if (destroyed) return;
     if (typeof event?.preventDefault === 'function') event.preventDefault();
+    if (family) return leaveFamily();
     close();
   };
   const onKeydown = event => {
     if (destroyed || event?.isComposing || event?.keyCode === 229) return;
     if (event?.key === 'Escape' || event?.key === 'Esc') {
       if (typeof event.preventDefault === 'function') event.preventDefault();
+      if (pages) event.stopPropagation?.();
+      if (family) return leaveFamily();
       close();
     }
   };
@@ -354,7 +420,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     if (typeof event?.stopPropagation === 'function') event.stopPropagation();
   };
   const onCloseEvent = () => {
-    if (destroyed) return;
+    if (destroyed || (pages && dialog.open)) return;
     renderToken += 1;
     restoreFocus();
   };
