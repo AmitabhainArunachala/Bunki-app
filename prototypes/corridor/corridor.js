@@ -29666,7 +29666,9 @@ function srsReviewsDoneToday(now = new Date()) {
  * what the daily new limit and the review room both leave (Anki: the review limit also caps
  * new cards). A scope (one list) narrows the cards, never the room. `order` is the exact
  * sequence a session serves; `held` counts the due reviews the room held back. Button and
- * session read this at the same instant, so they cannot disagree. */
+ * session read this at the same instant, so they cannot disagree. With nothing left for now,
+ * `ahead` holds the learning cards due within the learn-ahead limit: they are nobody's count,
+ * since a session shows one only by the learner's own choice at its close (reviewNextStep). */
 function todayQueue(now = new Date(), scope = null) {
   const inScope = Array.isArray(scope) ? new Set(scope.map((i) => srsKey(i.t, i.id))) : null;
   const due = [];
@@ -29727,12 +29729,7 @@ function todayQueue(now = new Date(), scope = null) {
   const newRoom = Math.max(0, Math.min(srsNewPerDay() - (S.stats[day]?.nnew || 0), reviewRoom - review.length));
   const fresher = fresh.slice(0, newRoom);
   order.push(...fresher);
-  if (!order.length && ahead.length) {
-    ahead.sort(byDue);
-    learn.push(...ahead);
-    order.push(...ahead);
-  }
-  return { learn, review, new: fresher, order, held, reviewRoom, buried };
+  return { learn, review, new: fresher, order, ahead: order.length ? [] : ahead.sort(byDue), held, reviewRoom, buried };
 }
 /** Midnight at the start of a date, in the learner's own calendar. */
 /** Relative due label for a tray line — the row tells the truth per item,
@@ -30023,7 +30020,8 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
   const now = new Date();
   if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) { clearPendingReview(); return null; }
   const today = todayQueue(now, Array.isArray(scope) ? scope : null);
-  const queue = today.order;
+  // an open card taken early, by his choice, is still open after a reload
+  const queue = [...today.order, ...today.ahead];
   const foundIx = queue.findIndex((it) => srsKey(it.t, it.id) === saved.itemKey);
   if (foundIx < 0) { clearPendingReview(); return null; }
   const item = queue[foundIx];
@@ -30098,7 +30096,7 @@ async function preparePendingReviewOnBoot() {
   if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) return false;
   let today = null;
   try { today = todayQueue(now, Array.isArray(scope) ? scope : null); } catch { return false; }
-  const item = Array.isArray(today?.order) ? today.order.find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
+  const item = today ? [...today.order, ...today.ahead].find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
   if (!item || item.t !== 'word') return false;
   if (reviewSrsSignature(item) !== saved.srsSig) return false;
   if (saved.cloze.src === 'a') {

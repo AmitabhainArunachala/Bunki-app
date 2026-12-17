@@ -2075,7 +2075,7 @@ html[data-live-depth='1']:not(#\#) #sheet .hero:has(> .hero-glyph) ~ dl.kv dt { 
    lower edge runs out into the paper as a printer's gradation does. Day looks; the night looks follow.
    ===================================================================================== */
 html[data-live-depth='1']:is(:not([data-theme]), [data-theme=''], [data-theme='hokusai']) { --head-ink: #14305a; }
-html[data-live-depth='1'][data-theme='sumi'] { --head-ink: #2a2d33; }
+html[data-live-depth='1'][data-theme='sumi'] { --head-ink: color-mix(in srgb, var(--ink) 75%, var(--ai)); }
 html[data-live-depth='1'][data-theme='shu'] { --head-ink: #2f241f; }
 html[data-live-depth='1'][data-theme='akafuji'] { --head-ink: #1b3355; }
 html[data-live-depth='1'][data-theme='iwa'] { --head-ink: #3a2415; }
