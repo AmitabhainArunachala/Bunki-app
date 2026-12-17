@@ -1885,6 +1885,13 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 104px;
   }
+  /* The seal starts 24px to the right of centre, spans 44px, and
+     can show sound rings. Keep that edge clear at every line break. */
+  #bunki-poster-root:not([data-fullscreen='1']) .kp-wing-r {
+    justify-self: end;
+    padding-inline-start: 44px;
+    box-sizing: border-box;
+  }
   .kp-bar :is(.kp-wing-l, .kp-wing-r) {
     max-width: none;
     flex-wrap: wrap;
@@ -1897,6 +1904,14 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-head .kp-title { font-size: 18px; }
   .kp-head .kp-wing-r .kp-btn { height: auto; }
   .kp-head .kp-wing-r .kp-menu-wrap { max-width: 100%; }
+}
+
+@media (min-width: 821px) and (max-width: 1499px) {
+  /* Keep the layout, scope and expansion commands together below
+     the four menus when all seven controls cannot share a row. */
+  #bunki-poster-root:not([data-fullscreen='1']) .kp-wing-r {
+    width: min(100%, 436px);
+  }
 }
 
 /* The initial 320px wall otherwise spends an extra row on Fullscreen
