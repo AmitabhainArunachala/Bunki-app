@@ -580,6 +580,7 @@
       if (!web.cur) return; for (const it of web.items.values()) { it.leavingAt = S.t; it.home = true; web.leaving.push(it); }
       web.takenG = new Set(); web.items = new Map(); for (const l of web.lines) web.linesOut.push(l); web.lines = []; fam.on = false; W.signFocus = -1; W.overFocus = -1; for (const cap of web.caps) cap.node.remove(); web.caps = []; web.cur = null; web.trail = []; if (web.fromStar) { web.fromStar = false; if (W.lens !== 'star' && W.star && W.star.ok) W.setLens('star'); } /* (builder 4: a family opened from its title among the stars closes back among the stars) */ drawTrail(); legend.classList.remove('on'); tools.classList.remove('away');
       reachSig = ''; refreshReach(true); say.textContent = L.sayBack;
+      finishWallVisit();
       if (opt.onState) opt.onState({ open: false });
     }
     function drawTrail() {
@@ -752,12 +753,88 @@
     /* a search or a door from the app arrives among the stars: at the character itself, or at the first star of the word (which then opens) */
     api.open = (word) => { const i = W.byWord.get(word); if (i != null && W.star && W.star.ok && W.starWordOpen && W.starWordOpen(i)) return true;   // (star6: among the stars a word arrives in its own view)
       if (i != null) { if (W.star && W.star.ok) { const k0 = W.D.words[i][4].find((k) => W.star.con[k] >= 0); if (k0 != null) W.starGo(k0); } open('w', i); } return i != null; };
-    api.openKanji = (ch) => { const i = W.byKanji.get(ch); if (i != null) { if (!(W.star && W.star.ok && W.starGo(i))) open('k', i); } return i != null; };
+    // Wall handoff begins
+    /* (star7) The Wall asks for one exact word, or for a character, and may wait for the visit to end. A word is the row it is written with:
+     * spelling exactly, and the kana reading when one is given (folded NFKC, katakana to hiragana with its voicing kept). A surface written
+     * twice, or a reading that fits two rows, is not guessed at; nor is a row the stars keep hidden. One callback waits at a time: a newer
+     * successful entry or teardown tells the old one false, a refusal tells nobody, and a real close tells the waiting one that it is done. */
+    let wallPending = null, wallGen = 0;
+    const wallAlive = () => !S.dead && !!W.ready;
+    const wallHira = (text) => {
+      const s0 = typeof text === 'string' ? text : String(text == null ? '' : text);
+      const folded = s0.normalize ? s0.normalize('NFKC') : s0;
+      return Array.from(folded).map((ch) => { const c = ch.codePointAt(0); return c >= 0x30a1 && c <= 0x30f6 ? String.fromCodePoint(c - 0x60) : ch; }).join('');
+    };
+    function wallWord(word, reading) {
+      const D = W.D, hid = W.star && W.star.hid;
+      if (!D || !D.words || typeof word !== 'string' || !word) return -1;
+      const want = reading == null ? null : wallHira(reading);
+      const hit = (row, i) => !(hid && hid.has && hid.has(i)) && !!row && row[0] === word && (want == null || wallHira(row[1]) === want);
+      const first = D.words.findIndex(hit);
+      return first < 0 || D.words.some((row, i) => i !== first && hit(row, i)) ? -1 : first;
+    }
+    const wallHere = (kind, id) => wallAlive() && !!web.cur && web.cur.kind === kind && web.cur.id === id;
+    function wallSupersede() {
+      const prev = wallPending; wallPending = null; wallGen += 1;
+      if (prev) prev(false);
+    }
+    function wallInstall(onClose) {
+      if (typeof onClose !== 'function') { wallSupersede(); return true; }
+      const at = wallGen; wallSupersede();
+      if (at + 1 !== wallGen) return false;   // a callback opened a newer visit while the old one was told
+      wallPending = onClose; wallGen += 1; return true;
+    }
+    function finishWallVisit() {
+      const prev = wallPending; wallPending = null; wallGen += 1;
+      if (prev) prev();
+    }
+    api.openWord = (word, reading, onClose) => {
+      if (!wallAlive()) return false;
+      const i = wallWord(word, reading);
+      if (i < 0) return false;
+      open('w', i);
+      if (!wallHere('w', i)) return false;
+      if (typeof onClose !== 'function') { wallSupersede(); return wallHere('w', i); }
+      if (!wallInstall(onClose)) return false;
+      if (wallHere('w', i)) return true;
+      wallSupersede(); return false;
+    };
+    api.openKanji = (ch, onClose) => {
+      if (!wallAlive()) return false;
+      const i = W.byKanji && W.byKanji.get ? W.byKanji.get(ch) : null;
+      if (i == null || !W.D || !W.D.kanji || !W.D.kanji[i] || !W.D.kanji[i][0]) return false;
+      if (typeof onClose === 'function') {
+        open('k', i);
+        if (!wallHere('k', i)) return false;
+        if (!wallInstall(onClose)) return false;
+        if (wallHere('k', i)) return true;
+        wallSupersede(); return false;
+      }
+      const framed = !!(W.star && W.star.ok && W.starGo && W.starGo(i));
+      if (!framed) open('k', i);
+      if (framed || wallHere('k', i)) wallSupersede();
+      return framed || wallHere('k', i);
+    };
+    const wallOpenBefore = api.open;
+    if (typeof wallOpenBefore === 'function') api.open = function (word) {
+      const before = web.cur, beforeWv = W.star && W.star.wv;
+      const ok = wallOpenBefore.apply(this, arguments);
+      if (ok && wallAlive() && (web.cur !== before || (W.star && W.star.wv) !== beforeWv)) wallSupersede();
+      return ok;
+    };
+    const wallDestroyBefore = api.destroy;
+    if (typeof wallDestroyBefore === 'function') api.destroy = function () {
+      const prev = wallPending; wallPending = null; wallGen += 1;
+      const out = wallDestroyBefore.apply(this, arguments);
+      if (prev) prev(false);
+      return out;
+    };
+    // Wall handoff ends
     /* the whole family of a radical: by its own glyph first (月 is the moon), then by a stored side form (氵), then by a form the characters carry (犭 for 犬).
      * 阝 is two radicals: say which with 'left' (阜, the hill) or 'right' (邑, the town); without that nothing is opened. */
     api.openFamily = (ch, side) => { const D = W.D, gs = W.radicalOrder().groups.filter((x) => !x.none); let g = gs.find((x) => x.key === ch) || gs.find((x) => x.formIds.some((p) => D.parts[p][0] === ch)) || null;
       if (!g) { const also = gs.filter((x) => x.also === ch); g = also.length === 1 ? also[0] : also.find((x) => (side === 'left' && x.key === '阜') || (side === 'right' && x.key === '邑')) || null; }
-      if (g) open('r', g.i); return !!g; };
+      if (g) { const before = web.cur; open('r', g.i); if (wallAlive() && web.cur !== before) wallSupersede(); } return !!g; };
     api.close = close;
   };
 })();
