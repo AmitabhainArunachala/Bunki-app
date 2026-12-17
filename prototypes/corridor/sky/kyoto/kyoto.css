@@ -1437,6 +1437,27 @@
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-part-chip { min-height: 44px; align-items: center; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-mini-btn { min-height: 44px; padding: 0 4px; }
 
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-dictionary { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-dictionary .fw-k-rd b { font-size: 20px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-word-gloss { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-word-gloss small { font: 14px/1.35 system-ui, sans-serif; color: var(--gold); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pair { grid-column: 1 / -1; width: 100%; min-width: 0; overflow-wrap: anywhere; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pair summary {
+    min-height: 44px; box-sizing: border-box; padding: 9px 0; font-size: 18px;
+    line-height: 1.45; color: var(--gold); cursor: pointer;
+  }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pair summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pair summary span, #bunki-sky .bunki-kyoto-wrap .is-flow .fw-paired-entry > b {
+    display: inline-block; max-width: 100%; font: 18px/1.55 var(--serif); color: var(--ink-ivory);
+  }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-paired-entry { margin: 6px 0 12px; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-paired-entry > span { display: block; font-size: 15px; line-height: 1.4; }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-paired-line {
+    margin: 4px 0 0; font: 18px/1.7 var(--serif); text-align: left; color: var(--ink-ivory);
+  }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-paired-line > b { color: var(--gold-bright); }
+  #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pair-sources { font-size: 14px; }
+
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-centre-actions.is-hidden { display: none; }
   #bunki-sky .bunki-kyoto-wrap .is-flow .fw-pill-btn { min-height: 46px; padding: 0 5px; font-size: 14px; line-height: 1.2; letter-spacing: 0; white-space: normal;
