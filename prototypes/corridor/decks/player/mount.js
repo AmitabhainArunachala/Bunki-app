@@ -1764,15 +1764,34 @@ function coverOf(n, units) {
 }
 
 const termMaps = new WeakMap();
-/** the word of this deck a token stands for: its lemma, its ref or its surface is a deck term
- * (build.py gloss_map follows the same rule) */
+// An annotated token belongs to this deck only if the headword AND reading match.
+// Keep all readings of duplicate terms, with the former last-row default for unannotated text.
 function deckWordOf(t) {
   let map = termMaps.get(ctx.deck);
   if (!map) {
-    map = new Map(ctx.deck.words.map((w) => [w.term, w]));
+    map = new Map();
+    for (const word of ctx.deck.words) {
+      if (!map.has(word.term)) map.set(word.term, []);
+      map.get(word.term).push(word);
+    }
     termMaps.set(ctx.deck, map);
   }
-  for (const key of [t?.b, t?.ref, t?.s]) if (key && map.has(key)) return map.get(key);
+  if (t?.k === '語' && t.r) {
+    const kana = (s) => String(s || '').replace(/[ァ-ヶ]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    const asRead = (words, reading) => {
+      const candidates = words?.filter((word) => kana(word.reading) === kana(reading));
+      return candidates?.length === 1 ? candidates[0] : null;
+    };
+    if (t.b && t.b !== t.s && t.ref === t.s) {
+      const exact = asRead(map.get(t.s), t.r);
+      if (exact) return exact;
+    }
+    const words = map.get(t.b || t.s);
+    if (!words) return null;
+    const reading = t.b && t.b !== t.s ? safely(() => ctx.host?.readingFor?.(t), '') : t.r;
+    return (reading && asRead(words, reading)) || null;
+  }
+  for (const key of [t?.b, t?.ref, t?.s]) if (key && map.has(key)) return map.get(key).at(-1);
   return null;
 }
 
@@ -1969,9 +1988,26 @@ function wireDeckHold(root) {
     void held(node.kpHoldUnit, node, { keyboard: !e.clientX && !e.clientY });
   });
 }
+// Only the most recent activation may use a late dictionary answer. A held word
+// can save, so recheck the mounted card and face before it can act.
+let lookupTurn = 0;
+function prepareDeckLookup(unit, node) {
+  const turn = ++lookupTurn;
+  const owner = ctx, card = ui.queue[ui.pos], screen = ui.screen;
+  const pending = safely(() => owner.host?.prepareLookup?.(unit.tok), null);
+  if (!pending) return null;
+  const current = () => turn === lookupTurn && owner === ctx && node.isConnected &&
+    owner.root.contains(node) && ui.screen === screen && ui.queue[ui.pos] === card &&
+    (screen !== 'study' || ui.revealed);
+  return Promise.resolve(pending).then(current, () => false);
+}
+
 async function held(unit, node, { keyboard = false, ring = null } = {}) {
   // a late or synthetic hold never turns a sealed front into a door
   if (ui.screen === 'study' && !ui.revealed) { ring?.cancel(); return; }
+  const pending = prepareDeckLookup(unit, node);
+  if (pending && !(await pending)) { ring?.cancel(); return; }
+  const turn = lookupTurn;
   const host = ctx?.host;
   const frame = frameOf(unit);
   const entry = frame.entry || (frame.word
@@ -1981,7 +2017,8 @@ async function held(unit, node, { keyboard = false, ring = null } = {}) {
   let kept = was;
   if (!was) { try { kept = !!(await host.take(entry)); } catch { kept = false; } }
   ring?.settle(kept);
-  if (!kept || !node.isConnected) return;
+  if (!kept || turn !== lookupTurn || !node.isConnected || ctx?.host !== host ||
+    (ui.screen === 'study' && !ui.revealed)) return;
   safely(() => host.addToList(entry, node, { seal: true, created: !was, keyboard }));
 }
 
@@ -2087,12 +2124,18 @@ function frameOf(unit) {
   // No dictionary identity is asserted for this named person: use the existing missing-entry
   // frame with the passage reading, rather than the unrelated "small village" entry.
   if (tok?.personContext === 'komura-jutaro') return { label: tok.s, reading: tok.r, ja: '', en: '', key: '', kind: '', level: '', surface: tok.s };
-  const word = unit.word || (tok ? deckWordOf(tok) : null);
+  // Re-evaluate annotated tokens after a cold dictionary request. Other spans keep their own word.
+  const word = tok?.k === '語' && tok.r ? deckWordOf(tok) : unit.word || (tok ? deckWordOf(tok) : null);
   if (word) return { word, label: word.term, reading: word.reading, ja: word.defJa || '', en: word.meaning || '', key: `deck:${word.id}`, kind: '語', level: word.level || '', surface: tok?.s || word.term };
   const entry = safely(() => ctx.host?.lookup(tok) || null, null);
   // the host lexicon is English-only: a word that is not the deck's own takes its Japanese sense
   // from the deck's tokens file (build.py, source/gloss_ja.json), keyed as the build keyed it
-  const ja = (entry?.ja || '') || lemmaSense(tok);
+  const ja = entry?.ja || (entry?.tokenGloss === false ? '' : lemmaSense(tok, entry));
+  if (!entry && tok?.k === '語' && tok.r && tok.b && tok.b !== tok.s) {
+    // An authored passage definition can exist even when the dictionary has no entry.
+    const reading = safely(() => ctx.host?.readingFor?.(tok), '');
+    return { label: reading ? tok.b : tok.s, reading: reading || tok.r, ja, en: '', key: '', kind: ja ? '語' : '', level: '', surface: tok.s };
+  }
   if (entry) return { entry, label: entry.label || entry.id, reading: entry.reading || '', ja, en: entry.en || entry.gloss || '', key: `${entry.t}:${entry.id}`, kind: ENTRY_KIND[entry.t] || '', level: entry.level || '', surface: tok.s };
   return { label: tok?.b || tok?.s || '', reading: tok?.r || '', ja, en: '', key: '', kind: ja ? '語' : '', level: '', surface: tok?.s || '' };
 }
@@ -2100,11 +2143,12 @@ function frameOf(unit) {
 /** a 語 token's Japanese sense from the tokens file's defs, tried by ref, lemma, then surface (the
  * order build.py gloss_keys() keys them); deck word ids share that table and are never matched
  * here, since a deck word never reaches this point. '' when the table has no row. */
-function lemmaSense(tok) {
+function lemmaSense(tok, entry) {
   const defs = ctx.tokenFile?.defs;
   if (!tok || tok.k !== '語' || !defs || typeof defs !== 'object') return '';
   const ids = deckIds();
-  for (const key of [tok.ref, tok.b, tok.s]) {
+  const keys = tok.r && tok.b && tok.b !== tok.s ? [entry?.id || tok.b] : [tok.ref, tok.b, tok.s];
+  for (const key of keys) {
     if (!key || ids.has(key) || !Object.hasOwn(defs, key)) continue;
     const rows = defs[key];
     if (!Array.isArray(rows)) return '';
@@ -2136,9 +2180,11 @@ function lightWord(node) {
   for (const lit of ctx.root.querySelectorAll('.kp-tok.kp-lit')) if (lit !== node) lit.classList.remove('kp-lit');
   node?.classList.add('kp-lit');
 }
-function tapped(unit, node, { card, where, depth }) {
+async function tapped(unit, node, { card, where, depth }) {
   // A late or synthetic activation must not turn a sealed front into a lookup door.
   if (ui.screen === 'study' && !ui.revealed) return;
+  const pending = prepareDeckLookup(unit, node);
+  if (pending && !(await pending)) return;
   const frame = frameOf(unit);
   if (!ctx.host) {
     lightWord(node);

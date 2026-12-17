@@ -3761,7 +3761,8 @@ let srsCustom = null;
 const DICTIONARY_INDEX_PATH = 'data/share_alike/dict-v2/index.json';
 const DICTIONARY_CORE_PATH = 'data/share_alike/dict.json';
 const DICTIONARY_SHARD_PATH = (id) => `data/share_alike/dict-v2/${id}.json`;
-const DICTIONARY_SEARCH_SETTLE_MS = 320;
+const DICTIONARY_SEARCH_SETTLE_MS = 80;
+const DICTIONARY_SEARCH_PREFIX_SETTLE_MS = 320;
 let dictionaryIndexPromise = null;
 const dictionaryShardPromises = new Map();
 let dictionaryWorker = null;
@@ -3770,8 +3771,34 @@ let dictionarySearchGeneration = 0;
 let dictionarySearchInFlight = null;
 let dictionarySearchQueued = null;
 let dictionarySearchTimer = null;
+let dictionaryComposing = false;
 let navSearchRepaint = null;
 const dictionaryWorkerRequests = new Map();
+const isDictionaryInput = (target) => target?.matches?.('#search, #nav-search-input, #nav-search-door');
+// The finished word asks the full dictionary itself. Its last input arrived while composing and was already painted,
+// so a repaint stops at the shelf's render-token check and would never reach the worker. Composition end and focus
+// leaving a composing field (a tap elsewhere on the phone) both come here; a search queued before composing restarts.
+function finishDictionaryComposition() {
+  dictionaryComposing = false;
+  const query = activeDictionaryQuery();
+  if (query) searchResults(query);
+  if (dictionarySearchQueued && !dictionarySearchInFlight && dictionarySearchTimer == null) {
+    dictionarySearchTimer = setTimeout(
+      dispatchQueuedDictionarySearch,
+      Math.max(0, dictionarySearchQueued.eligibleAt - performance.now()),
+    );
+  }
+  queueMicrotask(refreshDictionaryBodies);
+}
+addEventListener('compositionstart', (event) => {
+  if (isDictionaryInput(event.target)) dictionaryComposing = true;
+}, { capture: true });
+addEventListener('compositionend', (event) => {
+  if (isDictionaryInput(event.target)) finishDictionaryComposition();
+}, { capture: true });
+addEventListener('focusout', (event) => {
+  if (isDictionaryInput(event.target) && dictionaryComposing) finishDictionaryComposition();
+}, { capture: true });
 
 
 /** Hfix-1A (W-2, W-1) · the app's own data loads. The page abandons them itself when it goes (pagehide): a load the
@@ -26287,7 +26314,7 @@ function clearDictionarySearchTimer() {
 
 function dispatchQueuedDictionarySearch() {
   clearDictionarySearchTimer();
-  if (dictionarySearchInFlight || !dictionarySearchQueued) return;
+  if (dictionaryComposing || dictionarySearchInFlight || !dictionarySearchQueued) return;
   const queued = dictionarySearchQueued;
   if (
     activeDictionaryQuery() !== queued.key ||
@@ -26392,26 +26419,31 @@ function dispatchQueuedDictionarySearch() {
 function requestDictionarySearch(context, matchingCoreIds) {
   const key = context.q;
   if (
-    !key ||
+    !key || dictionaryComposing ||
     D.dictionaryMode !== 'worker' ||
     D.dictionaryState !== 'ready' ||
     D.dictionarySearchCache?.has(key) ||
-    dictionarySearchInFlight?.key === key
+    dictionarySearchInFlight?.key === key ||
+    dictionarySearchQueued?.key === key
   ) {
     return;
   }
-  // Exactly one replaceable request waits behind the active worker call. A
-  // natural typing stream continuously replaces this slot; only 320ms of
-  // quiet makes the latest visible query eligible to cross the worker seam.
+  // Broad one/two-letter Roman prefixes can start a large unused lookup while
+  // a slow input turn is still painting. Give those fragments the original
+  // settle interval; longer queries and Japanese text use the faster lane.
+  const settleMs = /^[a-z]{1,2}$/iu.test(key)
+    ? DICTIONARY_SEARCH_PREFIX_SETTLE_MS
+    : DICTIONARY_SEARCH_SETTLE_MS;
+  // Exactly one replaceable request waits behind the active worker call.
   dictionarySearchQueued = {
     key,
     context,
     matchingCoreIds: new Set(matchingCoreIds),
-    eligibleAt: performance.now() + DICTIONARY_SEARCH_SETTLE_MS,
+    eligibleAt: performance.now() + settleMs,
   };
   if (!dictionarySearchInFlight) {
     clearDictionarySearchTimer();
-    dictionarySearchTimer = setTimeout(dispatchQueuedDictionarySearch, DICTIONARY_SEARCH_SETTLE_MS);
+    dictionarySearchTimer = setTimeout(dispatchQueuedDictionarySearch, settleMs);
   }
 }
 
@@ -43455,7 +43487,21 @@ function deckHost() {
   if (!deckHostAdapter) {
     const norm = (p) => String(p || '').replace(/[〜～\s（）()]/g, '');
     deckHostAdapter = deckHostModule.createHost({
-      word: (id, reading) => lookup(id, null, reading),
+      // A deck annotation is a surface reading. Use the reader's inflection and dictionary
+      // rules so a card, its slip, and the eventual saved word all name the same entry.
+      readingFor: tokenReading,
+      prepareWord: readyTokenReading,
+      word: (id, reading, token) => {
+        if (!token) return lookup(id, null, reading);
+        const door = readingTokenEntry(token);
+        if (door.b !== id || door.several || door.kanjiOnly || door.noFit || (door.unfit && !door.seq)) return null;
+        const record = lookup(id, door.seq, reading);
+        if (!record?.r || kataToHira(record.r) !== kataToHira(reading)) return null;
+        const core = D.dict?.[id];
+        return core?.r && kataToHira(core.r) !== kataToHira(reading)
+          ? { ...record, tokenGloss: false } : record;
+      },
+      captureState: wordCaptureState,
       kanji: (glyph) => D.kanji?.[glyph] || kanjiDisplayRecord(glyph) || null,
       component: (glyph) =>
         D.radicals?.[glyph]
