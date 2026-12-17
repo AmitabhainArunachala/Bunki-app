@@ -212,13 +212,19 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
   for(const [view,step,act,expected]of [['scene',1,'voice','森'],['craft',1,'voice-kanji','森林'],['master',2,'voice',a+b],
     ['master',2,'s2-hear',a+b],['master',3,'voice',z+b],['master',3,'s3-ear','森']]){
     let handler,seen=[];
-    runInNewContext(clicks,{view,step,cur,s3Solved:false,noteReadingHelp:noop,dialog:{addEventListener:(_,f)=>handler=f},
-      speakWithNotice:(text,opt)=>seen.push({text,press:opt?.press})});
+    const shownCues=new Set(),help=[];
+    runInNewContext(clicks,{view,step,cur,s3Solved:false,shownCues,s3Key:()=>cur.term,
+      voiceKey:()=>cur.term,readingPrompt:{text:cur.wordSpec.coldPassage},noteReadingHelp:v=>help.push(v),dialog:{addEventListener:(_,f)=>handler=f},
+      speakWithNotice:(text,opt)=>seen.push({text,press:opt?.press,cardKey:opt?.cardKey})});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});
-    assert.deepEqual(seen,[{text:expected,press:true}],act)
+    assert.deepEqual(seen,[{text:expected,press:true,cardKey:cur.term}],act);
+    assert.deepEqual(help,step===3?['audio-reading']:[]);
+    if(step!==3) assert.ok(shownCues.has(cur.term),act);
   }
   const watch=segment('function startWatchItForm(', 'function renderCraft(');
-  assert.match(watch,/speakWithNotice\(\s*w\.word\s*,\s*\{[^}]*press:\s*false/u);
+  // The current Watch animation never requests narration. Even a background request is forbidden.
+  assert.match(watch,/Watch|watch-ico/u);
+  assert.doesNotMatch(watch,/\b(?:speakWithNotice|speak|prefetchFamily|voiceKey)\s*\(/u);
   for(const name of ['setView','switchEntry','enterStep','close']){
     const body=segment('function '+name+'(','\n  }');
     assert.match(body,/audio\.stopVoice\(\)/,name+' must retire playback at the transition');

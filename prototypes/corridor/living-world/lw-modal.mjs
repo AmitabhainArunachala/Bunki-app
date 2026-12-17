@@ -480,7 +480,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     try { ok = await audio.speak(text, options); } catch { ok = false; }
     if (req !== voiceStatusReq) return;
     if (ok) { clearVoiceStatus(); return; }
-    voiceStatus.textContent = tx('今はこの音声を再生できません。', 'This recording isn’t available here.');
+    voiceStatus.textContent = tx('今はこの音声を再生できません。', 'No recording available.');
     voiceStatusTimer = setTimeout(() => {
       voiceStatusTimer = 0;
       if (req === voiceStatusReq) clearVoiceStatus();
