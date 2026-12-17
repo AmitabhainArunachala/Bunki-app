@@ -515,6 +515,23 @@ let gaveBack = false;
 /** which first screen stands now: '' before the first, then 'kyoto' or one of the star skies */
 let standing = '';
 
+/** The optional night chart, once the star sky owns the screen; if it does not arrive or fails, the sky goes on. */
+async function mountChart(instance) {
+  const S = instance && instance.S;
+  if (!instance?.ok || !S || S.dead || instance !== api || standing !== 'star7') return undefined;
+  return import(here('star7/night-chart.mjs')).then(
+    (chart) => {
+      if (instance !== api || standing !== 'star7') return;
+      try {
+        chart.installNightChart(instance);
+      } catch {
+        /* optional */
+      }
+    },
+    () => {},
+  );
+}
+
 /* THE OLD SCREEN SLEEPS UNDER THE SKY (27 Nov 2026).
  * The old first screen stays in the page under the sky, and until now it also stayed RUNNING there, unseen: in every frame it wrote a
  * style on each of its words (about 4,500 writes a second), and it measured its words and the learner's own stars again and again (in
@@ -809,6 +826,7 @@ function start() {
     if (engineSetPaused && covered()) engineSetPaused(true);
   }
   window.__SKY__ = api;
+  mountChart(api);
   askEarFirst(api);
   sayGround();
   if (api && api.ok && !street) settle('mounted');   // (the street says so itself, once it is drawn: mountStreet)
