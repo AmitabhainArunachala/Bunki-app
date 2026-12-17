@@ -673,3 +673,23 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   .lw-step-rail { padding: 0 6px; gap: 4px; }
   .lw-sbtn { min-height: 40px; padding: 0 8px; font-size: 12px; }
 }
+
+/* Whole, unsegmented forms stay on one sheet of ink. No colour key before a choice. */
+.lw-bframe.lw-intact {
+  font: 500 clamp(72px, 19vw, 112px)/1.2 var(--lw-serif);
+  border-block: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  padding: 0.16em 0.38em;
+}
+.lw-cbtn.lw-index-option {
+  --c-pigment: var(--lw-gold);
+  font: 500 clamp(29px, 8vw, 40px)/1.15 var(--lw-serif);
+  color: inherit;
+  min-width: 1.88em;
+  min-height: 1.88em;
+  padding: 0.18em;
+}
+.lw-cbtn.lw-index-option.is-correct { border-width: 2px; }
+.lw-cbtn.lw-index-option.is-wrong { border-style: dashed; }
+.lw-bframe.lw-intact ~ .lw-bmean { max-width: 27ch; line-height: 1.6; }
+.lw-bframe.lw-intact ~ .lw-fb { line-height: 1.65; }
+.lw-dialog .lw-cbtn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
