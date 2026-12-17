@@ -5333,11 +5333,13 @@ function replaceScalePages(path, { paint = true } = {}) {
   else render();
   if (!path.length) returnScroll();
 }
-function focusScaleControl(selector, visit = S.scaleVisit) {
+function focusScaleControl(selector, visit = S.scaleVisit, alternatives = []) {
   const view = S.view, epoch = pageEpoch, owner = recordEpoch;
-  const focus = () => {
+  const focus = (settled = false) => {
     if (S.view !== view || S.stack.length || pageEpoch !== epoch || recordEpoch !== owner || S.scaleVisit !== visit) return false;
-    const target = [...document.querySelectorAll(selector)].find(node => {
+    const targets = [...document.querySelectorAll(selector)];
+    if (settled) for (const fallback of alternatives) targets.push(...document.querySelectorAll(fallback));
+    const target = targets.find(node => {
       if (!node.isConnected || node.matches(':disabled') || node.closest('[inert], [hidden], [aria-hidden="true"]') ||
           !node.getClientRects().length) return false;
       const style = getComputedStyle(node), box = node.getBoundingClientRect();
@@ -5348,7 +5350,14 @@ function focusScaleControl(selector, visit = S.scaleVisit) {
     target.focus({ preventScroll: true });
     return document.activeElement === target;
   };
-  if (!focus()) requestAnimationFrame(focus);
+  if (!focus()) {
+    const before = document.activeElement;
+    requestAnimationFrame(() => {
+      if (before !== document.activeElement || S.navOpen || document.hidden ||
+          document.querySelector('dialog[open], #sheet') || document.documentElement.hasAttribute('data-poster-open')) return;
+      focus(true);
+    });
+  }
 }
 // Home and Back are deliberately different. Back walks one scale. Home
 // exits a browsing visit in one action, without taking a learner out of
@@ -5454,7 +5463,10 @@ function scaleOut() {
     retireScaleDestination();
     S.view = 'drift'; S.tabRoot = null;
     withoutRoomTransition(render);
-    focusScaleControl('#drift-layer button[data-article-id], #app .scale-thread [data-scale-in]');
+    // The live sky hides Drift's article button and has no rail. Prefer the real
+    // article star when painted. Read is its keyboard route on a live ground.
+    focusScaleControl('#drift-layer button[data-article-id], #app .scale-thread [data-scale-in]',
+      S.scaleVisit, ['#tab-read', '#ginga-symbol']);
   }
   syncWalkSentinel();
   return true;
@@ -38490,6 +38502,7 @@ function posterHost() {
   const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
   return {
     loadRadicalIndex, openRadical: radicalVisits.openRadical,
+    loadKanjiStructure,
     getAllKanji() { return D.kanji || {}; },
     getRadInfo() { return D.radInfo || {}; },
     getAllWords() { return D.words || {}; },
@@ -38607,7 +38620,12 @@ async function openStillDoor(which) {
       const wall = await bootKanjiPoster();
       if (!fresh()) return;
       if (!wall) throw Error('Wall unavailable');
-      wall.open();
+      // A native page may have replaced the original menu. Recover its current gate
+      // only when this same fallback visit is explicitly closed.
+      wall.open({ onWallExit() {
+        if (current() && stillHome() && !document.querySelector('dialog[open], #sheet'))
+          gate()?.focus({ preventScroll: true });
+      } });
       document.querySelector('#bunki-poster-root [data-act="close"]')?.focus({ preventScroll: true });
       return;
     }

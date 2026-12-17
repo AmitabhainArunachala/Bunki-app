@@ -449,6 +449,7 @@ export async function mountKanjiPoster(host) {
 
   // Mount High-DPI Spatial Broadsheet Canvas Engine
   const canvasEngine = createPosterCanvas(el('stage'), el('minimap'), {
+    loadKanjiStructure: host.loadKanjiStructure,
     isEnglish: () => document.body.classList.contains('ui-bi'),
     liftTop: () => {
       const bar = el('elev-bar');
@@ -3787,7 +3788,7 @@ export async function mountKanjiPoster(host) {
     if (actBtn.disabled) return;
     const act = actBtn.dataset.act;
 
-    if (act === 'close') close();
+    if (act === 'close') exitWall();
     else if (act === 'clear-search') {
       searchInput.value = '';
       if (state.wordFocus) clearWordFocus();
@@ -3953,7 +3954,7 @@ export async function mountKanjiPoster(host) {
         requestAnimationFrame(() => canvasEngine.resize());
         return;
       }
-      close();
+      exitWall();
       return;
     }
     if (inInput) return;
@@ -4018,6 +4019,12 @@ export async function mountKanjiPoster(host) {
   obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   obs.observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 
+  let onWallExit = null;
+  function exitWall() {
+    const after = onWallExit;
+    close();
+    after?.();
+  }
   function open(opts = {}) {
     if (radicalVisit) return;
     const epoch = (state.wallEpoch || 0) + 1;
@@ -4028,6 +4035,7 @@ export async function mountKanjiPoster(host) {
     const restoring = Boolean(opts.restoreSnapshot && state.returnSnapshot);
     const restoreSnap = restoring ? state.returnSnapshot : null;
     if (!restoring) {
+      onWallExit = typeof opts.onWallExit === 'function' ? opts.onWallExit : null;
       state.wordFocus = null;
       const wfEl = el('word-focus');
       if (wfEl) { wfEl.innerHTML = ''; wfEl.classList.add('is-hidden'); }
@@ -4070,6 +4078,7 @@ export async function mountKanjiPoster(host) {
     state.wordFocus = null;
     state.open = false;
     if (!preserveReturn) {
+      onWallExit = null;
       state.pendingEntryReturn = false;
       stopEntryReturnWatch();
     }

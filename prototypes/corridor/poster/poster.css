@@ -1870,6 +1870,17 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-wf-card { max-height: calc(100dvh - 170px); }
 }
 
+/* The initial 320px wall otherwise spends an extra row on Fullscreen
+   alone. Reclaim the interior padding and keep wrapping at large type. */
+@media (min-width: 320px) and (max-width: 360px) {
+  #bunki-poster-root:not([data-fullscreen='1']) .kp-bar { row-gap: 5px; }
+  #bunki-poster-root:not([data-fullscreen='1']) .kp-wing-r { column-gap: 3px; }
+  .kp-head .kp-wing-r .kp-seg-btn { min-width: 44px; padding-inline: 2px; }
+  .kp-head .kp-wing-r [data-el='btn-ext'] { padding-inline: 2px; gap: 2px; min-width: 44px; }
+  .kp-head .kp-wing-r .kp-btn:not([data-el='btn-ext'], .kp-btn-fs) { padding-inline: 6px; }
+  .kp-head .kp-back-k, .kp-head .kp-wing-r .kp-btn > [lang='ja'] { font-size: 18px; }
+}
+
 /* Dictionary scope and SKIP controls */
 .kp-head :is([data-el='btn-ext'], [data-scope-id], [data-sk-sc],
              label:has([data-sk-alts]), [data-sk-apply], [data-sk-more]) {
@@ -2319,3 +2330,31 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
 .kp-lift .kp-lift-host .kp-lift-name { color: var(--ink); }
 .kp-lift-cue { font: 650 15px/1.3 system-ui, sans-serif; color: var(--tone); }
 .kp-lift-gloss:lang(ja), .kp-lift-cue:lang(ja) { font-size: 18px; }
+
+/* Give the compared characters the same column on first paint and after
+   source verification. A heavier stroke distinguishes the shared shape. */
+.kp-lift:is([data-lens='parts'], [data-lens='sound']) .kp-lift-row .kp-lift-glyph {
+  font-size: 58px;
+}
+.kp-lift-context {
+  display: inline-block; position: relative; vertical-align: middle;
+  font: 600 46px/1 var(--kp-serif); color: var(--ink);
+}
+.kp-lift :is(.kp-lift-context, .kp-lift-glyph)[data-exact-shape] {
+  color: transparent;
+}
+.kp-lift [data-exact-shape] > svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  fill: none; stroke: var(--soft); stroke-linecap: round; stroke-linejoin: round;
+  stroke-width: 3.5;
+}
+.kp-lift [data-exact-shape] .kp-lift-shared {
+  stroke: var(--tone); stroke-width: 5.35;
+}
+.kp-lift[data-vivid='true'] .kp-lift-glyph[data-exact-shape]::before {
+  content: none;
+}
+@media (forced-colors: active) {
+  .kp-lift :is(.kp-lift-context, .kp-lift-glyph)[data-exact-shape] { color: CanvasText; }
+  .kp-lift [data-exact-shape] > svg { display: none; }
+}

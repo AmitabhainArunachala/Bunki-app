@@ -12,7 +12,7 @@
 // • 120fps Offscreen Broadsheet Cache + 3-Stage Semantic Zoom + Direct Trackpad/Safari/Touch Hand!
 
 import { PAPER_STOCKS } from './poster-data.mjs';
-import { loadStrokeAtlas, getStrokeStartPoints, isReducedMotionPreferred } from '../modules/stroke-player.mjs';
+import { loadStrokeAtlas, getStrokeStartPoints, isReducedMotionPreferred, exactSingleGlyph } from '../modules/stroke-player.mjs';
 
 const MINCHO_STACK = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif';
 const SANS_STACK = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
@@ -34,6 +34,106 @@ function hexToRgba(hex, alpha) {
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
   const n = parseInt(h, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
+// The shared structure model has already checked the exact stroke source,
+// group ancestry and runtime path parity. A listed part alone is not a mask.
+export function liftOccurrence(model, host, part) {
+  if (!model || !exactSingleGlyph(host) || !exactSingleGlyph(part) || host === part) return null;
+  try {
+    const item = model.inspect(host), source = item.grouping;
+    if (item.reference?.type !== 'kanji' || item.reference.id !== host || source.status !== 'available' || source.strokeParity !== 'exact'
+        || source.viewBox !== '0 0 109 109' || !source.source?.sha256
+        || !item.listedMembership.some(m => m.relation === 'listed-component'
+          && m.reference?.type === 'part' && m.reference.id === part)) return null;
+    const rows = item.occurrences.filter(o => o.reference?.type === 'part' && o.reference.id === part);
+    if (!rows.length) return null;
+    // Keep the original host and its path order, including contextual forms.
+    const project = id => {
+      const p = model.project(host, id);
+      return p?.reference?.type === 'kanji' && p.reference.id === host && p.occurrenceId === id && p.viewBox === source.viewBox
+        && p.source?.sha256 === source.source.sha256 && p.paths.length === p.pathIndices.length ? p : null;
+    };
+    const whole = project(source.rootOccurrenceId);
+    if (!whole || whole.paths.length !== item.strokeCount || !whole.paths.length ||
+        whole.pathIndices.some((v, i) => v !== i) || whole.paths.some(d => typeof d !== 'string'
+          || !/^\s*[Mm][-+.\d\s]/u.test(d) || /[^MmLlHhVvCcSsQqTtAaZzEe\d\s+.,-]/u.test(d))) return null;
+    const used = new Set();
+    for (const r of rows) {
+      // Split groups are fragments. Never splice them together or count
+      // their fragments as independent occurrences.
+      const attrs = r.sourceAttributes, ns = '{http://kanjivg.tagaini.net}';
+      if (attrs?.[ns + 'element'] !== part || attrs[ns + 'part'] !== undefined ||
+          attrs[ns + 'partial'] !== undefined) return null;
+      const p = project(r.id);
+      if (!p || !p.paths.length || p.paths.length >= whole.paths.length ||
+          p.pathIndices.length !== r.strokeIndices.length) return null;
+      for (const [j, i] of p.pathIndices.entries()) {
+        if (!Number.isInteger(i) || i !== r.strokeIndices[j] || (j && i <= p.pathIndices[j - 1])
+            || used.has(i) || whole.paths[i] !== p.paths[j]) return null;
+        used.add(i);
+      }
+    }
+    // With repeated disjoint groups the visual comparison explicitly shows
+    // one example. A reading never singles out a repeated occurrence.
+    return { host, paths: whole.paths, indices: rows[0].strokeIndices, count: rows.length };
+  } catch {
+    return null; // Optional projection unavailable. Keep the original type.
+  }
+}
+
+// The lift has two independent authorities. Its existing relation chooses
+// the pair. The source occurrence alone decides which strokes may change.
+export function liftShapePlan(data, cards, model) {
+  const focus = cards?.[0], lens = focus?.lens, out = [];
+  if (!focus?.isAnchor || focus.item?.char !== focus.char || !model ||
+      (lens !== 'parts' && lens !== 'sound')) return out;
+  const put = (row, host, part, slot = 'glyph') => {
+    if (host?.char === part || !host?.parts?.includes(part)) return;
+    const ink = liftOccurrence(model, host.char, part);
+    if (ink && (lens !== 'sound' || ink.count === 1)) out.push({ row, slot, ink });
+  };
+  const peers = cards.slice(1).filter(r => !r.isAnchor && r.char === r.item?.char && r.char !== focus.char);
+  if (lens === 'parts') {
+    for (const row of peers) {
+      if (row.rel?.kind === 'part-in') put(row, focus.item, row.char, 'context');
+      if (row.rel?.kind === 'part-out') put(row, row.item, focus.char);
+    }
+    return out;
+  }
+  const family = data?.readingFamily?.(focus.char), part = family?.core;
+  if (!part || part !== focus.item.phoneticCore || !family.readingsByChar?.get(focus.char)?.length) return out;
+  // The anchor is also eligible when the comparison includes the core itself.
+  const matched = peers.filter(row => {
+    const reads = family.readingsByChar.get(row.char);
+    return row.rel?.kind === 'sound' && reads?.length && row.rel.label === reads.join('・');
+  });
+  if (matched.length) put(focus, focus.item, part);
+  for (const row of matched) put(row, row.item, part);
+  return out;
+}
+
+function paintLiftOccurrence(target, ink) {
+  if (!target?.isConnected || target.textContent !== ink.host || target.dataset.exactShape) return false;
+  const doc = target.ownerDocument;
+  if (!doc?.createElementNS) return false;
+  const tag = name => doc.createElementNS('http://www.w3.org/2000/svg', name);
+  const svg = tag('svg'), picked = new Set(ink.indices);
+  svg.setAttribute('viewBox', '0 0 109 109');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('width', '0');
+  svg.setAttribute('height', '0');
+  ink.paths.forEach((d, i) => {
+    const path = tag('path');
+    path.setAttribute('d', d);
+    if (picked.has(i)) path.setAttribute('class', 'kp-lift-shared');
+    svg.append(path);
+  });
+  // Preserve the original text, including its accessible name and focus key.
+  target.append(svg);
+  target.dataset.exactShape = '1';
+  return true;
 }
 
 export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
@@ -94,6 +194,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   let elevStart = 0;
   let elevFrom = 0;
   let elevCards = [];
+  let liftStructure = null; // one optional load per open, including failure
   let elevHoverChar = null;
   let elevScrollY = 0;
   let elevMaxScrollY = 0;
@@ -189,6 +290,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       elevatedMode = false;
       showLift(false);
       lift.hidden = true;
+      liftStructure = null;
       liftHead.replaceChildren();
       liftList.replaceChildren();
       elevCards = [];
@@ -828,6 +930,15 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       if (title) {
         const sentence = english && (row.isAnchor || lens === 'parts');
         const main = label('kp-lift-name', title, sentence ? 'en' : 'ja');
+        if (row.rel?.kind === 'part-in') {
+          // Compare the standalone part against the actual host already
+          // named here. The tap still belongs to the standalone part.
+          const pieces = title.split(item.char);
+          if (pieces.length === 2) {
+            row.context = label('kp-lift-context', item.char);
+            main.replaceChildren(pieces[0], row.context, pieces[1]);
+          }
+        }
         if (row.rel?.kind === 'word') {
           // Keep the exact compound intact, with just the focus character in relief.
           main.replaceChildren(...[...title].map(s => s === item.char
@@ -888,6 +999,41 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     liftList.replaceChildren(...nodes);
     measureLift(anchor);
     if (oldFocus) nodes[cursor].focus({ preventScroll: true });
+    if (lens === 'parts' || lens === 'sound') void illuminateLift(elevCards);
+  }
+
+  async function illuminateLift(cards) {
+    const anchor = cards[0];
+    const current = () => !paused && elevatedMode && !lift.hidden && lift.isConnected &&
+      elevCards === cards && relationLens === anchor.lens && selectedChar === anchor.char;
+    if (!current() || !callbacks.loadKanjiStructure) return;
+    let model;
+    try {
+      liftStructure ??= Promise.resolve(callbacks.loadKanjiStructure());
+      model = await liftStructure;
+    } catch { return; }
+    if (!model || !current()) return;
+    const plans = liftShapePlan(dataRef, cards, model);
+    if (!plans.length) return;
+    // Only an explicit repeat count can change row height. Keep the same
+    // first visible row even if the optional structure arrived after scroll.
+    const repeat = plans.some(({ ink }) => ink.count > 1);
+    const scroll = liftList.scrollTop;
+    const first = repeat && cards.slice(1).find(r => r.node.offsetTop + r.node.offsetHeight > scroll);
+    const before = first ? first.node.offsetTop : 0;
+    for (const { row, slot, ink } of plans) {
+      if (!paintLiftOccurrence(row[slot], ink) || ink.count === 1) continue;
+      const cue = document.createElement('span');
+      cue.className = 'kp-lift-cue';
+      cue.lang = anchor.english ? 'en' : 'ja';
+      cue.textContent = anchor.english ? '1 of ' + ink.count + ' marked' : ink.count + 'つのうち1つを強調';
+      row.node.querySelector('.kp-lift-caption')?.append(cue);
+    }
+    if (repeat) {
+      elevScrollY = scroll + (first ? first.node.offsetTop - before : 0);
+      measureLift(anchor);
+      scheduleDraw();
+    }
   }
 
   function measureLift(anchor) {
