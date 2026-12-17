@@ -162,6 +162,113 @@ describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv a
     expect(wordGuideModule.wordGuideRows('constructor')).toEqual([]);
   });
 
+  it('loads each marked entry by its own reading and offers three bilingual uses without substituting a standalone word', async () => {
+    const data = (rel) => JSON.parse(readFileSync(resolve(CORRIDOR, rel), 'utf8'));
+    const dict = data('data/share_alike/dict.json').words;
+    const host = makeFakeHost({
+      D: { dict },
+      exampleFnv: realExampleFnv,
+      fetchData: async (rel) => ({ ok: true, json: async () => data(rel) }),
+    });
+    wordGuideModule.configureWordGuideHost(host);
+    const marked = new Set();
+    for (let shard = 0; shard < 16; shard++) {
+      const part = data(
+        'data/proprietary_safe/word-guide/w-' + String(shard).padStart(2, '0') + '.json',
+      );
+      for (const [key, rows] of Object.entries(part.words)) {
+        assert.equal(realExampleFnv(key), shard, key);
+        if (!key.includes('～')) continue;
+        assert.ok(Object.hasOwn(dict, key), key);
+        assert.ok(!marked.has(key), key);
+        marked.add(key);
+        const sound = dict[key].r;
+        await wordGuideModule.loadWordGuide(key);
+        const guide = wordGuideModule.wordGuide(key, sound);
+        assert.ok(guide, key);
+        assert.equal(guide[0], sound, key);
+        assert.ok(guide[1].trim(), key);
+        assert.equal(guide[2].length, 3, key);
+        assert.equal(new Set(guide[2].map((row) => row[0])).size, 3, key);
+        assert.equal(wordGuideModule.wordGuide(key, sound + 'よみ'), null, key);
+        assert.ok(
+          rows.some((r) => r[0] === sound),
+          key,
+        );
+        for (const [ja, kana, en] of guide[2]) {
+          assert.match(ja, /[一-鿿ぁ-んァ-ヶ]/u, key);
+          assert.match(kana, /^[ぁ-ゖァ-ヶー]+$/u, key);
+          assert.match(en, /[A-Za-z]/u, key);
+          assert.doesNotMatch(en, /[一-鿿ぁ-んァ-ヶ]/u, key);
+        }
+        if (/^(?:～[ぁ-ん]+|[ぁ-ん]+～)$/u.test(sound)) {
+          assert.ok(
+            guide[2].some(([, kana]) => kana.includes(sound.replace('～', ''))),
+            key,
+          );
+        }
+      }
+    }
+    assert.ok(marked.size >= 209);
+    for (const [key, phrase, reading] of [
+      ['～枚', 'チケットを２枚買う', 'チケットをにまいかう'],
+      ['～ずつ', '二人ずつ入る', 'ふたりずつはいる'],
+      ['～港', '神戸港に入る', 'こうべこうにはいる'],
+      ['～月', 'ふた月休む', 'ふたつきやすむ'],
+      ['～前', '食前に飲む', 'しょくぜんにのむ'],
+      ['最～', '最新の情報', 'さいしんのじょうほう'],
+      ['～続く', '雨が降り続く', 'あめがふりつづく'],
+      ['～番目', '何番目に並んだ？', 'なんばんめにならんだ'],
+      ['～泊', 'ホテルに二泊する', 'ホテルににはくする'],
+      ['～所', '発電所を見学する', 'はつでんしょをけんがくする'],
+      ['～敗', '３勝２敗', 'さんしょうにはい'],
+      ['～観', '人生観が変わる', 'じんせいかんがかわる'],
+      ['建て', '二階建ての家', 'にかいだてのいえ'],
+      ['お～', 'お水を一杯', 'おみずをいっぱい'],
+    ]) {
+      await wordGuideModule.loadWordGuide(key);
+      const guide = wordGuideModule.wordGuide(key, dict[key].r);
+      const sheet = new FakeElement('div');
+      assert.equal(wordGuideModule.renderWordUse(sheet, guide), true, key);
+      const rows = sheet.findAll((el) => el.className === 'use-ja');
+      assert.equal(rows.length, 3, key);
+      assert.ok(
+        rows.some((el) => el.textContent === phrase && el.dataset.kana === reading),
+        key,
+      );
+      assert.equal(
+        sheet.findAll((el) => el.className === 'use-en' && el.textContent.trim()).length,
+        3,
+      );
+    }
+    for (const [bare, markedKey, sound, first] of [
+      ['代', '～代', 'だい', '食事代を払う'],
+      ['もち', '～もち', 'もち', 'もち行くよ'],
+    ]) {
+      await wordGuideModule.loadWordGuide(bare);
+      const ordinary = wordGuideModule.wordGuide(bare, sound);
+      assert.equal(ordinary[2][0][0], first);
+      assert.notEqual(ordinary[1], wordGuideModule.wordGuide(markedKey, sound)[1]);
+    }
+    for (const [bare, markedKey] of [
+      ['円', '～円'],
+      ['月', '～月'],
+      ['前', '～前'],
+      ['一', '一～'],
+      ['学部', '～学部'],
+    ]) {
+      await wordGuideModule.loadWordGuide(bare);
+      const value = wordGuideModule.wordGuide(bare, dict[bare].r);
+      assert.ok(value, bare);
+      assert.notDeepEqual(value, wordGuideModule.wordGuide(markedKey, dict[markedKey].r), bare);
+    }
+    const front = wordGuideModule.wordGuide('前～', 'ぜん～');
+    const end = wordGuideModule.wordGuide('～前', '～ぜん');
+    assert.ok(front[2].some(([ja]) => ja.startsWith('前社長')));
+    assert.ok(end[2].some(([ja]) => ja.startsWith('食前')));
+    assert.ok(!wordGuideModule.wordGuide('～月', '～つき')[2].some(([ja]) => ja.includes('来月')));
+  });
+
   it('renders use, mixups, built-on words, and kanji-kin links that navigate via go() and preserves honest AI credit verbatim', async () => {
     const navigations = [];
     const dict = {
