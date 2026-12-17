@@ -1713,7 +1713,15 @@
     insist(KINDS.includes(kind), 'course-target-unknown');
     return `${COURSE_ID}:r${unit.revision}:${unitId}:${kind}`;
   }
+  // These prompts give the written word alone. Accept attested variants here
+  // without rewriting the course source, the selected keyword or family tasks.
+  // JMdict in dict-v2: 1465580 / 1465590, 1255840, 1299740 and 1307040.
+  const otherReadings = freeze({ 入る: 'いる', 月末: 'つきずえ', 三つ: 'みつ', 四つ: 'よつ' });
+
   function promptFor(unit, target, kind) {
+    const acceptedAnswers = kind === 'meaning' ? [target.id] : [...target.readings];
+    const alternate = otherReadings[target.wordKey];
+    if (kind === 'reading' && alternate && !acceptedAnswers.includes(alternate)) acceptedAnswers.push(alternate);
     const index = unit.targets.indexOf(target);
     const choices = kind === 'meaning'
       ? [...target.distractors.slice(0, index % 4), target.id, ...target.distractors.slice(index % 4)]
@@ -1728,9 +1736,9 @@
       scope: kind === 'meaning' ? 'selected-character-keyword' : 'whole-word-reading',
       prompt: kind === 'meaning' ? `Choose the selected keyword for ${target.kanji}.`
         : `Recall the whole word’s reading: ${target.wordKey}`,
-      correctAnswer: kind === 'meaning' ? target.displayKeyword || target.meaning : target.readings.join(' / '),
+      correctAnswer: kind === 'meaning' ? target.displayKeyword || target.meaning : acceptedAnswers.join(' / '),
       answerId: kind === 'meaning' ? target.id : null,
-      acceptedAnswers: kind === 'meaning' ? [target.id] : [...target.readings],
+      acceptedAnswers,
       choices,
     });
   }
