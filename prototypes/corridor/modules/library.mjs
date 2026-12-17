@@ -734,7 +734,7 @@ function readerChoiceMatch(choice, rows) {
       // a kana match is shown under a spelling its own reading permits (垂れ for だれ,
       // not the entry's kana head たれ), or as itself when it is kana only (ダレ)
       const head = spelled ? base : row[4].find((form) => readerReadingFits(row, k, form)) || row[5][k];
-      found.push({ seq: String(row[0]), head, reading: row[5][k], gloss: readerSummaryFor(row, k)[2] });
+      found.push({ seq: String(row[0]), head, reading: row[5][k], gloss: readerSummaryFor(row, k, head)[2] });
     }
     return found;
   };

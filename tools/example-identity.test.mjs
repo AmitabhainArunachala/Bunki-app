@@ -524,6 +524,8 @@ test('a numbered spelling stays on the page only when the entry allows that read
         'GLOSS_MESSY',
         'kataToHira',
         'dictionaryRowBySeq',
+        'WRITTEN_GLOSS_INDEX',
+        'writtenGlosses',
         'dictionaryReadingSummaries',
       ]),
       corridorDeclarations('modules/dictionary.mjs', [
@@ -723,5 +725,211 @@ test('the next shard opens exact bilingual examples on the first visit and after
     assert(!example.tokens.some((t) => matches(entry('留まる', 'とどまる', '2657130'), t)));
   } finally {
     Object.assign(D, keep);
+  }
+});
+
+/** The compact index names one display form per reading. The source shards
+ * independently tell us which senses apply to every other printed form. */
+function writtenRoutes() {
+  const state = {
+    dict: {},
+    dictionaryIndex: { shardCount: index.shardCount },
+    dictionaryBySeq: new Map(index.entries.map((row) => [row[0], row])),
+    dictionarySearchCache: new Map(),
+    dictionaryByForm: new Map(),
+    dictionaryCompleteForms: new Set(),
+    dictionaryDetails: new Map(),
+  };
+  const api = runInNewContext(
+    [
+      corridorDeclarations('corridor.js', [
+        'KATA_TO_HIRA_OFFSET',
+        'GLOSS_MESSY',
+        'GLOSS_LEAD',
+        'READER_KANA',
+        'READER_KANJI',
+        'kataToHira',
+        'dictionaryRowBySeq',
+        'WRITTEN_GLOSS_INDEX',
+        'writtenGlosses',
+        'searchSpellingHit',
+        'dictionaryReadingSummaries',
+        'searchResults',
+        'readerReadingFits',
+        'readerSummaryFor',
+        'explicitWordSnapshot',
+        'searchNearMisses',
+        'entryKanaIndex',
+      ]),
+      corridorDeclarations('modules/dictionary.mjs', [
+        'lookup',
+        'hiraToKata',
+        'dictionaryReadingSupportsForm',
+        'dictionaryGlossSummary',
+        'dictionarySummaryFor',
+        'dictionaryRowsForForm',
+        'dictionaryHomographChoices',
+        'normalizeGloss',
+        'dictionarySearchContext',
+        'dictionaryQueryKey',
+        'dictionaryCoreMatch',
+      ]),
+      corridorDeclarations('modules/library.mjs', ['readerChoiceMatch', 'searchRowShownByCore']),
+      '({lookup,explicitWordSnapshot,searchResults,searchSpellingHit,dictionaryHomographChoices,readerChoiceMatch,writtenGlosses,dictionaryReadingSummaries,searchNearMisses,WRITTEN_GLOSS_INDEX})',
+    ].join('\n'),
+    {
+      D: state,
+      S: {},
+      nonEmptyString: (v) => typeof v === 'string' && !!v.trim(),
+      plainRecord: (v) => v && typeof v === 'object',
+      owns: (v, k) => Object.hasOwn(v, k),
+      wordStudied: () => false,
+      nonBlankMeanings: (a) => a.filter(Boolean),
+      wordSelection: () => false,
+      searchIndex: [],
+      buildSearchIndex() {},
+      requestDictionarySearch() {},
+      ROMAJI: () => '',
+      dictionaryInflectionCandidates: () => [],
+    },
+  );
+  return { state, api };
+}
+test('every permitted spelling and reading has a lead from a sense allowing BOTH forms', () => {
+  const { api } = writtenRoutes();
+  const projected = {},
+    fits = (scope, form) => scope.includes('*') || scope.includes(form);
+  const exact = new Map(index.entries.map((row) => [row[0], row]));
+  let seen = 0,
+    combinations = 0,
+    changed = 0;
+  for (let shard = 0; shard < index.shardCount; shard++) {
+    for (const [seq, spellings, readings, senses] of data(
+      'share_alike/dict-v2/' + shard.toString(16).padStart(2, '0'),
+    ).entries) {
+      seen++;
+      const row = exact.get(seq);
+      const summaries = api.dictionaryReadingSummaries(row);
+      for (const [k, [word]] of spellings.entries())
+        for (const [q, [reading, , , scope]] of readings.entries()) {
+          if (!fits(scope, word)) continue;
+          combinations++;
+          const offsets = [];
+          let g = 0;
+          for (const sense of senses) {
+            const allowed = fits(sense[1], word) && fits(sense[2], reading);
+            for (const [gloss] of sense[10]) {
+              assert.equal(gloss, row[6][g]);
+              if (allowed) offsets.push(g);
+              g++;
+            }
+          }
+          const expected = offsets.map((offset) => row[6][offset]);
+          const prior = summaries[q][2];
+          const actual = api.writtenGlosses(row, word, reading);
+          if (expected.includes(prior)) {
+            assert.equal(actual, null);
+            continue;
+          }
+          changed++;
+          (projected[seq] ??= []).push([k, q, ...offsets]);
+          assert.deepEqual([...actual], expected, word);
+          const result = api.lookup(word, seq, reading);
+          assert.equal(result.head, word);
+          assert.equal(result.r, reading);
+          assert.equal(result.m[0], expected[0]);
+          assert.ok(result.m.every((gloss) => expected.includes(gloss)));
+          const hit = Object.freeze({
+            t: 'word',
+            id: word,
+            w: word,
+            reading,
+            r: reading,
+            g: prior,
+            matchedGloss: prior,
+            seq,
+            dictionaryRow: row,
+          });
+          const shown = api.searchSpellingHit(hit);
+          assert.equal(shown.g, expected[0]);
+          assert.equal(shown.matchedGloss, expected[0]);
+          const opened = api.lookup(word, seq, reading, shown.matchedGloss);
+          assert.equal(opened.head, word);
+          assert.equal(opened.m[0], shown.g);
+          assert.equal(opened.r, reading);
+          const deliberate = Object.freeze({
+            ...hit,
+            g: expected.at(-1),
+            matchedGloss: expected.at(-1),
+          });
+          assert.equal(api.searchSpellingHit(deliberate), deliberate);
+        }
+    }
+  }
+  assert.equal(seen, 70181);
+  assert.equal(combinations, 50545);
+  assert.equal(changed, 106);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.WRITTEN_GLOSS_INDEX)), projected);
+}, 15000);
+
+test('printed form survives search, a cold click, the reader and a fresh card, and leaves old answers alone', () => {
+  const { api: a, state: s } = writtenRoutes();
+  for (const [word, seq, reading, expected] of [
+    ['槽', '1602800', 'ふね', 'tank'],
+    ['穏和', '1589620', 'おんわ', 'gentle (nature, personality, etc.)'],
+    ['祖', '1365040', 'おや', 'founder'],
+    ['皇女', '1693760', 'みこ', 'child of an emperor'],
+    ['山型', '1755220', 'やまがた', 'mountain shape'],
+    ['猫目', '1845620', 'ねこのめ', 'cat-eye style (in makeup)'],
+  ]) {
+    const row = s.dictionaryBySeq.get(seq);
+    const before = JSON.stringify(row);
+    const prior = a.dictionaryReadingSummaries(row).find(([kana]) => kana === reading)[2];
+    assert.notEqual(prior, expected);
+    const old = Object.freeze({
+      t: 'word',
+      id: word,
+      seq,
+      w: word,
+      r: reading,
+      reading,
+      g: prior,
+      matchedGloss: prior,
+      dictionaryRow: row,
+    });
+    const held = Object.freeze({ r: reading, seq, m: ['my own answer'] });
+    for (const worker of [false, true]) {
+      if (worker) {
+        s.dictionaryIndex = { shardCount: 16 };
+        s.dictionarySearchCache.set(word, {
+          scored: [{ e: old, score: 100, tie: 0 }],
+          near: [old],
+        });
+        assert.equal(a.searchNearMisses(word)[0].g, expected);
+      } else s.dictionaryIndex = { entries: [row] };
+      const hit = a.searchResults(word).find((e) => e.seq === seq);
+      assert.ok(hit, word);
+      assert.equal(hit.w, word);
+      assert.equal(hit.g, expected);
+      assert.equal(hit.matchedGloss, expected);
+      const rec = a.lookup(hit.id, hit.seq, hit.reading, hit.matchedGloss);
+      assert.equal(rec.head, word);
+      assert.equal(rec.m[0], expected);
+      assert.equal(
+        a.readerChoiceMatch({ form: word, b: word, r: reading, s: word, reading }, [row]).rows[0]
+          .gloss,
+        expected,
+      );
+      assert.equal(
+        a.dictionaryHomographChoices(word).find((x) => x.summary[0] === reading).summary[2],
+        expected,
+      );
+      assert.equal(a.explicitWordSnapshot(hit, { deepWords: { [word]: held } }), held);
+      const saved = a.explicitWordSnapshot(hit, {});
+      assert.equal(saved.m[0], expected);
+      assert.ok(!saved.m.includes(prior));
+      assert.equal(old.g, prior);
+    }
+    assert.equal(JSON.stringify(row), before);
   }
 });

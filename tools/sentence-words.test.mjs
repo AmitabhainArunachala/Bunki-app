@@ -962,7 +962,13 @@ test('a written は or へ and its spoken reading both find the particle among t
   const list = vm.runInNewContext(
     corridorDeclarations('corridor.js', ['PARTICLES']) + ';PARTICLES',
   );
-  const pick = corridorDeclarations('corridor.js', ['searchResults']);
+  const pick = corridorDeclarations('corridor.js', [
+    'WRITTEN_GLOSS_INDEX',
+    'writtenGlosses',
+    'dictionaryReadingSummaries',
+    'searchSpellingHit',
+    'searchResults',
+  ]);
   for (const pt of list) {
     for (const q of new Set([pt.p, pt.r])) {
       const other = { t: 'word', core: true, w: q, r: q, rh: q, id: q },
@@ -976,7 +982,15 @@ test('a written は or へ and its spoken reading both find the particle among t
       }));
       const searchIndex = [other, ...near, lesson];
       for (const warm of [false, true]) {
-        const numbered = { t: 'word', w: q, r: q, id: q, seq: '72' };
+        const numbered = {
+          t: 'word',
+          w: q,
+          r: q,
+          id: q,
+          seq: '72',
+          reading: q,
+          dictionaryRow: ['72', q, q, 'sample', [], [q], ['sample']],
+        };
         const search = vm.runInNewContext(pick + ';searchResults', {
           D: {
             dictionarySearchCache: warm

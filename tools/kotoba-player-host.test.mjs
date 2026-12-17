@@ -148,6 +148,8 @@ describe('the reading in a deck passage', () => {
       'LEMMA_ONBIN',
       'LEMMA_NIDAN',
       'readerReadingFits',
+      'WRITTEN_GLOSS_INDEX',
+      'writtenGlosses',
       'dictionaryReadingSummaries',
       'dictionaryRowBySeq',
       'TE_FORM_AUXILIARY',

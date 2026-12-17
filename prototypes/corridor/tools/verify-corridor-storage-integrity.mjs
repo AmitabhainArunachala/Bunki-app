@@ -1321,7 +1321,7 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     // D23: the word capture plan and what it reads (the saved answer and the explicit-cue validation)
     'plainRecord', 'nonEmptyString', 'srsKey', 'nonBlankMeanings', 'wordSelection', 'savedAnswerFor', 'wordAnswerIdentity',
     'sameWordIdentity', 'wordStudied', 'wordCardIdentity', 'explicitWordSnapshot', 'wordCapturePlan', 'dictionaryRowBySeq',
-    'readerReadingFits', 'readerSummaryFor', 'dictionaryReadingSummaries', 'kataToHira', 'KATA_TO_HIRA_OFFSET',
+    'readerReadingFits', 'readerSummaryFor', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'dictionaryReadingSummaries', 'kataToHira', 'KATA_TO_HIRA_OFFSET',
     // e9bf1eba: the explicit-cue validation names the entry's kana form across scripts (entryKanaIndex)
     'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS',
     // PR-7 (learner_journey_20261121): explicit review start promotion helper called by captureStorePatch

@@ -90,7 +90,8 @@ function defineRows() {
   const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const NAMES = ['personalHost', 'plainRecord', 'owns', 'nonEmptyString', 'safeJsonValue', 'finiteNumber', 'srsKey', 'NODE_KIND',
     'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD', 'dayKey',
-    'lookup', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
+    'QUICK_ENGLISH', 'learnerGlosses', 'resultGloss', 'slipWordDisplay', 'wordSenseRef',
+    'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'searchSpellingHit', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
     'dictionarySummaryFor', 'validDictionaryRow', 'cacheDictionaryRow', 'cacheDictionaryFormRows', 'dictionaryRowBySeq',
     'dictionaryRowsForForm', 'readerReadingFits', 'readerSummaryFor', 'readerQuickRecord', 'readerGlossMissText', 'readerCaptureReasonText',
     // the inflection search seam (modules/dictionary.mjs): its candidates and the rows/rules/godan table it reads
