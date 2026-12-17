@@ -14,21 +14,24 @@ import vm from 'node:vm';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+import {radicalIndexFor, radicalDestination} from '../modules/radical-room.mjs';
 const source = read('../corridor.js');
+const modules = Object.fromEntries(['worlds','dictionary'].map(name=>[name,read('../modules/'+name+'.mjs')]));
 const coreSource = read('../reference-core.js');
 const coreContext = { module: { exports: {} } };
 vm.runInNewContext(coreSource, coreContext, { filename: 'reference-core.js' });
 const core = coreContext.module.exports;
-const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+const ast = ts.createSourceFile('corridor.js', [source,...Object.values(modules)].join('\n'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 assert.equal(ast.parseDiagnostics.length, 0, 'Actual corridor source must parse');
-const inputTexts = Object.fromEntries(['kanji', 'strokes', 'radicals214', 'reference-extra']
+const inputTexts = Object.fromEntries(['kanji', 'strokes', 'radicals214', 'reference-extra','kanji-indexes']
   .map(name => [name, read(`../data/share_alike/${name}.json`)]));
 const canonical = JSON.parse(inputTexts.kanji).kanji;
 const strokeData = JSON.parse(inputTexts.strokes).strokes;
 const radicalInfo = JSON.parse(inputTexts.radicals214);
+const indexData = JSON.parse(inputTexts['kanji-indexes']);
 const extra = JSON.parse(inputTexts['reference-extra']);
 console.log('source-only input SHA256', JSON.stringify(Object.fromEntries(
-  Object.entries({ 'corridor.js': source, 'reference-core.js': coreSource, ...inputTexts })
+  Object.entries({ 'corridor.js': source, 'reference-core.js': coreSource, ...modules, ...inputTexts })
     .map(([name, text]) => [name, createHash('sha256').update(text).digest('hex')]),
 )));
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -157,12 +160,12 @@ function app({ supplement = extra, pending = false, error = null, state = {}, co
     getElementById(id) { return this.root ? visit(this.root).find(node => node.id === id) || null : null; },
     querySelector(selector) { return this.root ? query(this.root, selector, true)[0] || null : null; },
   };
-  const D = { kanji: canonical, strokes: strokeData, radInfo: radicalInfo, referenceExtra: supplement };
+  const D = { kanji: canonical, strokes: strokeData, radInfo: radicalInfo, referenceExtra: supplement, kanjiIndexes: indexData, kanken: {} };
   const S = { lang: 'bi', kdx: {}, taken: [], stack: [], srs: {}, revlog: [], obslog: [], stats: {}, ...state };
   const timers = new Map();
   let nextTimer = 0;
   const context = vm.createContext({
-    D, S, document, window: { BunkiReferenceCore: core },
+    D, S, document, radicalIndexFor, radicalDestination, window: { BunkiReferenceCore: core },
     // Typography/layout and transport are outside this pure adapter contract.
     jaFlow: () => false, placesLayout: () => false,
     go: node => { context.lastOpened = plain(node); },
@@ -275,6 +278,10 @@ test('actual classical finder and rendered hit actions use classical facts, neve
   button.events.click();
   assert.deepEqual(a.context.lastOpened, { t: 'kanji', id: '酒' });
   assert(result.textContent.includes('Dictionary classification'));
+  const soil = a.radical(32);
+  assert.equal(hits(soil).length, 220);
+  assert(hits(soil).includes('㙊'));
+  assert.equal(hits(a.radical(75)).length,531);
 });
 
 function assertMeaningSearch(a) {
@@ -529,7 +536,7 @@ test('negative controls kill legacy-radical, keyword-only search and saved-answe
     state: { taken: [{ t: 'kanji', id: '頼', kanjiRecord: snapshot }] },
     control: {
       function: 'kanjiEntryRecord',
-      from: 'retainedKanjiRecord(id) || kanjiDisplayRecord(id, reference)',
+      from: 'retainedKanjiRecord(id) ||\n    kanjiDisplayRecord(id, reference)',
       to: 'kanjiDisplayRecord(id, reference) || retainedKanjiRecord(id)',
     },
   });
