@@ -250,7 +250,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   border-right: none; border-radius: 5px 0 0 5px;
 }
 .kp-search-wrap .kp-search-clr {
-  position: static; transform: none; flex: none; width: 32px; height: 32px;
+  position: static; transform: none; flex: none; width: 44px; height: 44px;
 }
 .kp-search-wrap:has(.kp-search-clr:not(.is-hidden)) .kp-search.has-smode {
   padding-right: 8px;
@@ -1870,6 +1870,35 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-wf-card { max-height: calc(100dvh - 170px); }
 }
 
+/* The voice control floats over the true viewport centre. Give each
+   wing its own lane even as filter text and the count change. */
+.kp-head :is(.kp-btn, .kp-back, .kp-search, .kp-smode-btn, .kp-search-clr, .kp-seg-btn, .kp-rk-summary) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.kp-head .kp-back-k, .kp-head .kp-wing-r .kp-btn > [lang='ja'] { font-size: 18px; }
+.kp-head .kp-search-wrap .kp-search { min-width: 44px; }
+.kp-head .kp-ac, .kp-head .kp-pop { top: calc(100% + 4px); }
+@media (min-width: 821px) {
+  #bunki-poster-root:not([data-fullscreen='1']) .kp-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 104px;
+  }
+  .kp-bar :is(.kp-wing-l, .kp-wing-r) {
+    max-width: none;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .kp-head .kp-wing-r .kp-btn, .kp-head .kp-seg-btn, .kp-head .kp-back {
+    font-size: max(12px, .8rem);
+  }
+  .kp-head .kp-search { font-size: 16px; }
+  .kp-head .kp-title { font-size: 18px; }
+  .kp-head .kp-wing-r .kp-btn { height: auto; }
+  .kp-head .kp-wing-r .kp-menu-wrap { max-width: 100%; }
+}
+
 /* The initial 320px wall otherwise spends an extra row on Fullscreen
    alone. Reclaim the interior padding and keep wrapping at large type. */
 @media (min-width: 320px) and (max-width: 360px) {
@@ -1878,7 +1907,6 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-head .kp-wing-r .kp-seg-btn { min-width: 44px; padding-inline: 2px; }
   .kp-head .kp-wing-r [data-el='btn-ext'] { padding-inline: 2px; gap: 2px; min-width: 44px; }
   .kp-head .kp-wing-r .kp-btn:not([data-el='btn-ext'], .kp-btn-fs) { padding-inline: 6px; }
-  .kp-head .kp-back-k, .kp-head .kp-wing-r .kp-btn > [lang='ja'] { font-size: 18px; }
 }
 
 /* Dictionary scope and SKIP controls */
