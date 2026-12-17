@@ -1728,6 +1728,9 @@ try {
         const before = learning(await readAppRecord(page));
         page.__verifierPhase = 'open article';
         await openArticle(page, ARTICLE);
+        await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+        if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+        await page.locator('#reader-show-word').click();
         await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
         const demonstration = await page.evaluate(() => ({
           word: document.querySelector('#mini[data-demo="true"] .mini-word')?.textContent.trim(),

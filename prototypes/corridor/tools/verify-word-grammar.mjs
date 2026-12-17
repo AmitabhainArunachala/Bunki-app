@@ -3391,12 +3391,15 @@ try {
       const learning = (r) => Object.fromEntries(['taken', 'srs', 'obslog', 'revlog', 'deepWords', 'lists'].map((key) => [key, r[key] ?? null]));
       const before = learning(await readAppRecord(page));
       await openStory(page);
+      await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+      if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+      await page.locator('#reader-show-word').click();
       await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
       const seen = await page.evaluate(() => ({ stages: document.querySelectorAll('#mini').length, word: document.querySelector('#mini[data-demo="true"] .mini-word')?.textContent.trim(),
         tip: document.querySelectorAll('#reader-tip').length, text: /Tap any word for its meaning\./u.test(document.body.innerText), key: localStorage.getItem('kairo-word-ladder-demo-v1') }));
       check('G3.demo.once', 'one word demonstrates its stage without a permanent instructional tip', seen.stages === 1 && !!seen.word && !seen.tip && !seen.text && seen.key === '1', seen);
       await delay(800);
-      check('G3.demo.no-work', 'the automatic demonstration creates no lookup, saved card or review work', JSON.stringify(learning(await readAppRecord(page))) === JSON.stringify(before), { before, after: learning(await readAppRecord(page)) });
+      check('G3.demo.no-work', 'the requested demonstration creates no lookup, saved card or review work', JSON.stringify(learning(await readAppRecord(page))) === JSON.stringify(before), { before, after: learning(await readAppRecord(page)) });
       await page.keyboard.press('Escape');
       await openStory(page); await delay(900);
       check('G3.demo.no-replay', 'navigation does not replay the demonstration', await page.locator('#mini[data-demo="true"], #reader-tip').count() === 0, await slipFacts(page));
@@ -4585,6 +4588,9 @@ try {
 
     await g4Walk('G4-demo', async (page) => {
       await openStory(page);
+      await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+      if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+      await page.locator('#reader-show-word').click();
       await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
       await delay(900);
       const demo = await inkFacts(page);

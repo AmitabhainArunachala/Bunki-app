@@ -8950,26 +8950,36 @@ function freshWordLadderRecord() {
       'mockRun', 'suspended', 'stats', 'feedLibrary', 'publisherLibrary', 'sourceInbox'].some(key =>
       S[key] && Object.keys(S[key]).length);
 }
-function demonstrateWordLadder(reader) {
+function demonstrateWordLadder(reader, holder) {
   if (wordLadderDemoSeen || !freshWordLadderRecord()) return;
   try { if (localStorage.getItem(WORD_LADDER_DEMO_KEY) === '1') return; } catch { /* session guard below */ }
   const readingVisit = readingVisits;
   const mayDemonstrate = () => !learningSourceVisit && !S.scaleVisit && targetedReadingVisit !== readingVisits &&
     readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
     !wordLadderDemoSeen && freshWordLadderRecord();
-  if (!mayDemonstrate()) return;
-  setTimeout(() => {
-    if (!mayDemonstrate()) return;
-    const anchor = [...reader.querySelectorAll('.tok.content')].find(node => {
+  if (!mayDemonstrate() || !reader.querySelector('.tok.content')) return;
+  const guide = el('button', 'reader-show-word', tx('語の調べ方', 'Try a lookup'));
+  guide.type = 'button';
+  guide.id = 'reader-show-word';
+  // A new reader owns the page. Demonstrate on one real word only on request.
+  holder.append(guide);
+  guide.addEventListener('click', () => {
+    if (!mayDemonstrate()) { guide.remove(); return; }
+    const eligible = [...reader.querySelectorAll('.tok.content')].filter(node => readerTokenDoors.get(node));
+    const visible = eligible.find(node => {
       const box = node.getBoundingClientRect();
       return box.top > 80 && box.bottom < innerHeight - 80;
     });
+    const anchor = visible || eligible[0];
     const door = anchor && readerTokenDoors.get(anchor);
-    if (!door) return;
+    if (!door) { guide.remove(); return; }
     wordLadderDemoSeen = true;
     try { localStorage.setItem(WORD_LADDER_DEMO_KEY, '1'); } catch { /* session only */ }
+    guide.remove();
+    anchor.focus({ preventScroll: true });
+    if (!visible) anchor.scrollIntoView({ block: 'center', behavior: 'instant' });
     door.quickLook('programmatic', { demo: true });
-  }, 650);
+  });
 }
 
 /** The kanji school grade an article's characters reach (the 学年 filter's measure), as a quiet tag. */
@@ -15205,7 +15215,7 @@ function renderReader(main) {
   // The same token elements and handlers are mounted; no layout or focus is needed here.
   installReaderRoving(reader);
   main.append(readerHelp(), reader);
-  demonstrateWordLadder(reader);
+  demonstrateWordLadder(reader, head);
   main.append(renderReadingPlaces(p));
 
   // The article's foot: finish the reading, then everything about the text itself — source,
