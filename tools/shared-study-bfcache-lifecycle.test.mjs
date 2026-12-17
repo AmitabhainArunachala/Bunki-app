@@ -340,6 +340,10 @@ if (!vm.SourceTextModule) {
       'dictionary.mjs': { prepareOfflineDictionary: async () => ({}) },
       'shared-study-presentation.mjs': {
         bindStudyPresentation: (backend) => backend,
+        // The frame links this by name; only an address with `start` may press the engine's own start.
+        startWhenReady() {
+          throw Error('a frame opened without a start door must not press start');
+        },
         bindSharedStudyViewport({ app: mounted, root, onCardStart }) {
           assert.equal(mounted, app);
           assert.equal(root, appRoot);
