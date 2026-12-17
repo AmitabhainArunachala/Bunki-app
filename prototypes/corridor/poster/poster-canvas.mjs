@@ -725,7 +725,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   function fitToScreen(smooth = true) {
     const isPortrait = vw < 680;
     const padW = fullscreenMode ? 8 : (isPortrait ? 14 : 58);
-    const padH = fullscreenMode ? 12 : (isPortrait ? 68 : 84);
+    // The tools now stand outside the drawing. The landscape fit no longer
+    // needs a 48px extra margin or an off-centre print to avoid the old dock.
+    const padH = fullscreenMode ? 12 : (isPortrait ? 68 : 36);
     const scaleX = (vw - padW) / Math.max(200, sheet.w);
     const scaleY = (vh - padH) / Math.max(180, sheet.h);
     let targetZoom = fullscreenMode ? Math.max(Math.min(scaleX, scaleY), Math.min(scaleX * 0.99, scaleY * 1.15)) : Math.min(scaleX, scaleY);
@@ -736,7 +738,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     } else {
       targetZoom = clamp(targetZoom, 0.36, 2.4);
       cam.tx = sheet.w * 0.5;
-      cam.ty = sheet.h * 0.5 + (fullscreenMode || isPortrait ? 0 : 10 / targetZoom);
+      cam.ty = sheet.h * 0.5;
     }
     cam.tZoom = targetZoom;
     cam.minZoom = Math.min(0.32, targetZoom * 0.72);
