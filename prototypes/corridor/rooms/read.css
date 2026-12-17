@@ -1721,7 +1721,7 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   color: var(--color-muted);
 }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .reader-meta::before { content: none; }
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.listen-row.play-bar[data-open='false'], .dials-toggle) {
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.listen-row.play-bar[data-open='false'], .english-toggle, .dials-toggle) {
   position: static;
   display: flex;
   flex-direction: column;
@@ -1744,7 +1744,7 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .
   color: var(--color-ink-2);
 }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .listen-row.play-bar[data-open='false'] { order: 1; }
-html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .dials-toggle { order: 2; }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > :is(.english-toggle, .dials-toggle) { order: 2; }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .tool-glyph { font: 400 var(--type-lead)/1 var(--font-reading); height: 20px; display: grid; place-items: center; }
 .tool-word { display: none; }
 html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head .tool-word { display: block; font: 500 var(--type-caption)/1 var(--font-ui); letter-spacing: 0; color: inherit; white-space: nowrap; }
@@ -2065,3 +2065,19 @@ html[data-room='source-inbox']:not(#\#) .shelf-inbox > section:last-child {
 html[data-room='source-inbox']:not(#\#) .shelf-inbox > section:last-child :is(h2, h3) { font: 800 var(--type-lead)/1.3 var(--font-headword); }
 html[data-room='source-inbox']:not(#\#):not(#\#) .shelf-inbox #source-capture-save:not(:disabled) { min-height: 48px; border: 0; background: var(--color-ink); color: var(--tone-raised); box-shadow: none; }
 html[data-room='shelf']:not(#\#) #shelf-tools-filter { scroll-margin-top: 64px; }
+
+/* THE ARTICLE'S ENGLISH (John, 2026-12-17): under each paragraph, quieter than the Japanese; the sentence being read is lit */
+.english-toggle-mark { font: 600 18px/1 var(--serif); }
+html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .english-toggle[aria-pressed='true'] { color: var(--color-accent); }
+#reader > .para-en {
+  display: block;
+  margin: 0.7em 0 1.5em;
+  padding-left: 14px;
+  border-left: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  color: var(--reader-ink-2, var(--ink-2));
+  font: 400 var(--type-body)/1.65 var(--sans);
+  letter-spacing: 0;
+  writing-mode: horizontal-tb;
+}
+#reader > .para-en > .para-en-s { transition: color 120ms linear; }
+#reader > .para-en > .para-en-s.is-read { color: var(--reader-ink, var(--ink)); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }

@@ -4554,6 +4554,29 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
 .bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: transform var(--motion-sheet) var(--ease-standard); }
 .bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
+/* HOME (John, 2026-12-17): 宙 beside Back on every bar, one press from any depth to the universe */
+body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0 0 0 4px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-bar-ink);
+  font: var(--type-control)/1 var(--sans);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bar-home-mark { font-family: var(--serif); font-size: 18px; line-height: 1; }
+body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) {
+  .bar-home-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home { margin-left: 0; padding: 0 8px; justify-content: center; }
+}
 body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
   box-sizing: border-box;
   flex: 0 1 auto;
@@ -5645,3 +5668,32 @@ body.ginga #app > .scale-thread { position: fixed; left: 0; top: calc(56px + env
 /* The choices sit on the room's paper, without the generic note/chip tint. */
 body .ww .ww-reading-choices > :is(.note, .ww-reading-choice) { background: transparent; box-shadow: none; }
 body .ww .ww-reading-choices > .note { color: var(--color-ink); }
+
+/* ONE RADICAL, ONE PAGE (John, 2026-12-17): the part large, its name as a learner says it, then every kanji that has it */
+.radical-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; margin: 8px 0 28px; }
+.radical-glyph {
+  display: grid;
+  place-items: center;
+  width: clamp(112px, 16vw, 176px);
+  aspect-ratio: 1;
+  border: 1px solid var(--ed-rule);
+  border-radius: var(--radius-card);
+  background: var(--ground-0, transparent);
+  color: var(--red);
+  font: 600 clamp(72px, 11vw, 120px)/1 var(--serif);
+}
+.sheet .radical-name { margin: 0; font-size: var(--type-headword); line-height: 1.25; }
+.radical-written { margin: 2px 0 10px; color: var(--ed-ink-2, var(--ink-2)); font: 500 var(--type-reading)/1.4 var(--serif); letter-spacing: 0.08em; }
+.radical-meaning { margin: 0; color: var(--ed-ink); font-size: var(--type-lead); font-weight: 600; }
+.radical-place { margin: 2px 0 0; color: var(--ed-ink-2, var(--ink-2)); font-size: var(--type-control); line-height: 1.6; }
+.radical-self { margin-top: 12px; }
+.cat-grid.radical-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.radical-grid .cat-glyph { font-size: 38px; }
+.cat-read { color: var(--ed-ink-2, var(--ink-2)); font-size: var(--type-caption); line-height: 1.3; text-align: center; }
+
+/* A SENTENCE, WORD BY WORD: the word, how it is read, what it means, on one line each */
+.sent-words .sent-word { display: grid; grid-template-columns: minmax(6.5em, auto) minmax(6em, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 6px 18px; width: 100%; text-align: left; }
+.sent-word-ja { font: 600 var(--type-lead)/1.5 var(--serif); color: var(--ed-ink); }
+.sent-word-read { font-size: var(--type-control); color: var(--ed-ink-2, var(--ink-2)); }
+.sent-word-en { font-size: var(--type-control); line-height: 1.5; color: var(--ed-ink); }
+@media (max-width: 520px) { .sent-words .sent-word { grid-template-columns: auto minmax(0, 1fr) auto; } .sent-word-en { grid-column: 1 / 3; grid-row: 2; } }

@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx } from '../corridor.js';
+import { D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -212,18 +212,14 @@ function scaleThread() {
       if (bead.node.seq != null) button.dataset.seq = String(bead.node.seq);
     }
     if (bead.out) {
-      const outside = scaleOutTarget();
-      button.dataset.scaleOut = ''; button.dataset.scaleTarget = outside || '';
-      const shortcut = !adjacentScaleOutTarget() && scaleFallbackOut();
-      if (shortcut) button.dataset.scaleShortcut = 'caller';
-      button.disabled = !outside || !scaleNavigationAllowed();
-      button.setAttribute('aria-label', shortcut ? tx('この項目をひらいた場所へ戻る', 'Return to the place that opened this entry')
-        : outside ? tx(`ひとつ外へ · ${scaleLabel(outside)}`, `One scale out · ${scaleLabel(outside)}`)
-        : scale === 'sky' ? tx('宙 · いちばん外側', 'Sky · outermost scale')
-          : tx('この訪問の外側の出典はありません', 'No enclosing source in this visit'));
+      // 宙 is home: one press from any depth, never one step at a time (Back takes the steps)
+      const away = S.view !== 'drift' || S.stack.length > 0 || S.driftDepth > 0;
+      button.dataset.scaleOut = ''; button.dataset.scaleTarget = away ? 'sky' : '';
+      button.disabled = !away || !scaleNavigationAllowed();
+      button.setAttribute('aria-label', away ? tx('宙へ戻る', 'Home, the universe') : tx('宙 · いちばん外側', 'Sky · outermost scale'));
       button.addEventListener('click', event => {
         event.stopPropagation();
-        if (button.isConnected && S.view === view && S.stack.at(-1) === top) scaleOut();
+        if (button.isConnected && S.view === view && S.stack.at(-1) === top) goUniverse();
       });
     } else {
       if (!current) button.disabled = !scaleNavigationAllowed();

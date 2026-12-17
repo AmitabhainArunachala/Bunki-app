@@ -3,6 +3,7 @@ import { D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder,
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
 import { dayAge, dayKey } from './drift.mjs';
+import { describeRadical } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
@@ -406,7 +407,7 @@ function searchRowShownByCore(e, core) {
 }
 
 function catalogLabel(by, value) {
-  if (by === 'classical-radical') return tx(`伝統部首 ${value}・${D.radInfo?.[value]?.c || ''}`, `Classical radical ${value} · ${D.radInfo?.[value]?.c || ''}`);
+  if (by === 'classical-radical') return `${D.radInfo?.[value]?.c || value} ${D.radInfo?.[value]?.name || ''}`.trim();
   if (by === 'strokes') return tx(`${value} 画`, `${value} strokes`);
   if (by === 'kanken') return tx(`漢検 ${value}`, `Kanji Kentei ${kankenGradeLabel(value)}`);
   if (by === 'jlpt') return `JLPT ${value}`;
@@ -456,13 +457,9 @@ function catalogChip(ja, en, by, value, from) {
 
 function renderCatalogNode(sheet, node) {
   const { by, value } = node;
+  if (by === 'classical-radical') { renderRadicalPage(sheet, node); return; }
   const chars = catalogMatch(by, value);
   sheet.append(withEn(el('h1', 'view-title', catalogLabel(by, value)), catalogEn(by, value), 'en-inline'));
-  if (by === 'classical-radical') {
-    kanjiFactsStatus(sheet, kanjiFactsState(), 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
-    if (kanjiFactsState() !== 'complete') return;
-    sheet.append(el('p', 'fine', tx('字引に収録した字の分類。部品の形や語源の説明ではありません。', 'Classification of characters in this finder. This does not describe their visible parts or origins.')));
-  }
   sheet.append(
     el('p', 'gloss', tx(`このくくりの漢字 — 全 ${chars.length} 字`, `every kanji in this group — all ${chars.length}`)),
   );
@@ -471,15 +468,88 @@ function renderCatalogNode(sheet, node) {
     return;
   }
   const grid = el('div', 'cat-grid');
-  for (const c of chars) {
-    const cell = el('button', 'cat-cell');
-    cell.type = 'button';
-    cell.append(el('span', 'cat-glyph', c));
-    cell.append(el('span', 'cat-mean', kanjiReferenceView(c, D.kanji[c] || kanjiReference(c)).meanings.join('; ')));
-    cell.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: cell }));
-    grid.append(cell);
-  }
+  for (const c of chars) grid.append(kanjiTile(c, node));
   sheet.append(grid);
+}
+
+/** One kanji in a list of kanji: the character, how it is read, what it means. */
+function kanjiTile(c, node, { reading = false } = {}) {
+  const record = D.kanji[c] || kanjiReference(c);
+  const cell = el('button', 'cat-cell');
+  cell.type = 'button';
+  cell.dataset.kanji = c;
+  cell.append(el('span', 'cat-glyph', c));
+  if (reading) {
+    const said = [...(record?.on || []).slice(0, 1), ...(record?.kun || []).slice(0, 1)]
+      .map((r) => String(r).replace(/[.．-]/gu, '')).filter(Boolean).join('・');
+    if (said) { const line = el('span', 'cat-read', said); line.lang = 'ja'; cell.append(line); }
+  }
+  cell.append(el('span', 'cat-mean', reading ? shortMeaning(c, record) : kanjiReferenceView(c, record).meanings.join('; ')));
+  cell.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: cell }));
+  return cell;
+}
+
+function shortMeaning(c, record) {
+  return String(kanjiReferenceView(c, record).meanings[0] || '').split(/[;,]/u)[0].replace(/\s*\(.*$/u, '').trim();
+}
+
+/** The one page of a radical: every 土 in the app opens it. Its name as a learner says it (つちへん, 土偏), what it
+ * means, where it stands; then every kanji filed under it, the everyday ones first, then the other kanji it is a part of. */
+function renderRadicalPage(sheet, node) {
+  const row = D.radInfo?.[node.value];
+  const rad = describeRadical(row);
+  if (!rad) { sheet.append(el('div', 'sem-empty', tx('この部首はこの層にない。', 'This radical is not in this layer.'))); return; }
+  sheet.classList.add('radical-page');
+  const hero = el('div', 'radical-hero');
+  const shown = node.form || rad.form || rad.glyph;
+  const glyph = el('div', 'radical-glyph', shown);
+  glyph.lang = 'ja';
+  const names = el('div', 'radical-names');
+  const title = el('h1', 'view-title radical-name', rad.name);
+  title.lang = 'ja';
+  title.dataset.uiContent = 'learning';
+  names.append(title);
+  if (rad.written) { const written = el('p', 'radical-written', rad.written); written.lang = 'ja'; written.dataset.uiContent = 'learning'; names.append(written); }
+  const english = rad.english ? `${rad.english[0].toUpperCase()}${rad.english.slice(1)}` : '';
+  const place = rad.placeEn ? tx(`漢字の${rad.placeJa}部首。`, `The part that ${rad.placeEn} of a kanji.`) : '';
+  names.append(el('p', 'radical-meaning', bi() ? `${english} radical` : tx(english, english)));
+  if (place) names.append(el('p', 'radical-place', place));
+  if (rad.form && rad.form !== rad.glyph) {
+    names.append(el('p', 'radical-place', tx(`もとの形は${rad.glyph}。部首では${rad.form}と書く。`, `A form of ${rad.glyph}, written ${rad.form} as a part.`)));
+  }
+  if (D.kanji[rad.glyph]) {
+    const self = el('button', 'chip radical-self', tx(`「${rad.glyph}」の字を見る ›`, `${rad.glyph} as a kanji of its own ›`));
+    self.type = 'button';
+    self.addEventListener('click', () => go({ t: 'kanji', id: rad.glyph, from: node.from }, { invoker: self }));
+    names.append(self);
+  }
+  hero.append(glyph, names);
+  sheet.append(hero);
+
+  const state = kanjiFactsState();
+  kanjiFactsStatus(sheet, state, 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
+  if (state !== 'complete') return;
+  const chars = classicalRadicalHits(node.value).filter((c) => c !== rad.glyph);
+  const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
+  const level = (c) => D.kmeta?.[c]?.jlpt || '';
+  const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
+    (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
+  const section = (ja, en, list, id) => {
+    if (!list.length) return;
+    const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
+    head.dataset.sec = id;
+    const grid = el('div', 'cat-grid radical-grid');
+    for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
+    sheet.append(head, grid);
+  };
+  const everyday = chars.filter((c) => rank[level(c)] !== undefined && D.kanji[c]);
+  const rest = chars.filter((c) => !everyday.includes(c));
+  section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
+  section(`ほかの${rad.name}の漢字 — ${rest.length}字`, `Less common · ${rest.length}`, rest, 'radical-rest');
+  const filed = new Set([...chars, rad.glyph, rad.form]);
+  const inside = [...new Set([rad.glyph, rad.form].flatMap((part) => D.radicals?.[part]?.kanji || []))]
+    .filter((c) => !filed.has(c) && D.kanji[c]);
+  section(`${rad.glyph}が中にある漢字 — ${inside.length}字`, `${rad.glyph} inside other kanji · ${inside.length}`, inside, 'radical-inside');
 }
 
 function articleFingerprint(p) {
@@ -689,4 +759,4 @@ function renderReaderChoiceNote(sheet, node) {
   sheet.append(note);
 }
 
-export { levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };
+export { renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };

@@ -818,7 +818,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta,
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .reader-meta :is(span, time) { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .reader-card .level-chip { border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; color: var(--dp-star); }
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .reader-head > :is(.dials-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
+html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:has(> .dials) > .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials { background: var(--dp-sheet); box-shadow: inset 0 1px 0 var(--dp-catch), var(--dp-shadow-card); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > main:has(> .dials) > .dials .seg {
   background: color-mix(in oklab, var(--dp-well) 50%, var(--dp-sheet));
@@ -885,15 +885,19 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   box-shadow: none;
   object-fit: cover;
   object-position: 50% 28%;
+  filter: none;
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero::after {
   content: '';
   position: absolute;
   inset: 0;
+  /* the picture is seen whole in every look: only its last strip runs into the night the headline is set on */
   background: /* bokashi: ichimonji — layered paper depth — depth */
-    linear-gradient(180deg, transparent 0%, transparent 22%, color-mix(in oklab, var(--dp-night) 70%, transparent) 50%, color-mix(in oklab, var(--dp-night) 95%, transparent) 80%, var(--dp-night) 100%);
-  /* the night looks clip their own lamp light here; the cover's shade is never clipped */
+    linear-gradient(180deg, transparent 0%, transparent 78%, color-mix(in oklab, var(--dp-night) 55%, transparent) 92%, var(--dp-night) 100%);
+  /* the night looks clip and move their own rain on this layer; the cover's edge is never clipped and never moves */
   clip-path: none;
+  animation: none;
+  transform: none;
   pointer-events: none;
 }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero::before { inset: 0; }
@@ -934,7 +938,7 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta > * { color: color-mix(in oklab, var(--dp-star) 70%, var(--dp-night)); }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-meta .date-abs { color: inherit; }
 html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .level-chip { color: var(--dp-star); border-color: color-mix(in oklab, var(--dp-star) 46%, transparent); background: none; }
-html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
+html[data-live-depth='1'][data-room='reader']:not(#\#) body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero + .reader-card .reader-head > :is(.dials-toggle, .english-toggle, #layers-mark, .listen-row > .play-mark) { color: var(--dp-star); }
 /* a phone: edge to edge */
 @media (max-width: 520px) {
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > main:not(:has(> .dials)) > .reader-hero { height: clamp(104px, 15svh, 132px); }

@@ -135,6 +135,81 @@ const KP_KANGXI_STROKE_LIST = [
   17,
 ];
 
+/* ---------- a radical as a learner meets it: what it means, what it is called, how that name is written ---------- */
+const KP_RADICAL_ENGLISH = Object.freeze([
+  'one', 'line', 'dot', 'slash', 'second', 'hook', 'two', 'lid',
+  'person', 'legs', 'enter', 'eight', 'down box', 'cover', 'ice', 'table',
+  'open box', 'knife', 'power', 'wrap', 'spoon', 'right open box', 'hiding enclosure', 'ten',
+  'divination', 'seal', 'cliff', 'private', 'again', 'mouth', 'enclosure', 'earth',
+  'scholar', 'go', 'go slowly', 'evening', 'big', 'woman', 'child', 'roof',
+  'inch', 'small', 'lame', 'corpse', 'sprout', 'mountain', 'river', 'work',
+  'oneself', 'cloth', 'dry', 'thread', 'dotted cliff', 'long stride', 'two hands', 'ceremony',
+  'bow', 'snout', 'bristle', 'step', 'heart', 'spear', 'door', 'hand',
+  'branch', 'strike', 'script', 'dipper', 'axe', 'square', 'not', 'sun',
+  'say', 'moon', 'tree', 'lack', 'stop', 'death', 'weapon', 'do not',
+  'compare', 'fur', 'clan', 'steam', 'water', 'fire', 'claw', 'father',
+  'crossing', 'split wood', 'slice', 'fang', 'cow', 'dog', 'profound', 'jewel',
+  'melon', 'tile', 'sweet', 'life', 'use', 'field', 'bolt of cloth', 'sickness',
+  'footsteps', 'white', 'skin', 'dish', 'eye', 'spear', 'arrow', 'stone',
+  'altar', 'track', 'grain', 'cave', 'stand', 'bamboo', 'rice', 'silk',
+  'jar', 'net', 'sheep', 'feather', 'old', 'and', 'plow', 'ear',
+  'brush', 'meat', 'minister', 'self', 'arrive', 'mortar', 'tongue', 'oppose',
+  'boat', 'stopping', 'color', 'grass', 'tiger', 'insect', 'blood', 'go',
+  'clothes', 'west', 'see', 'horn', 'speech', 'valley', 'bean', 'pig',
+  'badger', 'shell', 'red', 'run', 'foot', 'body', 'cart', 'bitter',
+  'morning', 'walk', 'village', 'wine', 'distinguish', 'village', 'metal', 'long',
+  'gate', 'mound', 'slave', 'short-tailed bird', 'rain', 'blue', 'wrong', 'face',
+  'leather', 'tanned leather', 'leek', 'sound', 'leaf', 'wind', 'fly', 'eat',
+  'head', 'fragrant', 'horse', 'bone', 'tall', 'hair', 'fight', 'sacrificial wine',
+  'cauldron', 'ghost', 'fish', 'bird', 'salt', 'deer', 'wheat', 'hemp',
+  'yellow', 'millet', 'black', 'embroidery', 'frog', 'tripod', 'drum', 'rat',
+  'nose', 'even', 'tooth', 'dragon', 'turtle', 'flute',
+]);
+const KP_RADICAL_WRITTEN_NAMES = Object.freeze({
+  9: '人偏', 13: '同構', 14: 'ワ冠', 15: '二水', 16: '几繞', 17: '受け箱', 18: '立刀',
+  20: '包構', 22: '匚構', 26: '節旁', 27: '雁垂', 30: '口偏', 31: '国構', 32: '土偏', 34: '冬頭',
+  35: '夊繞', 38: '女偏', 39: '子偏', 40: 'ウ冠', 42: '小頭', 46: '山偏', 48: '工偏', 50: '巾偏',
+  52: '糸頭', 53: '麻垂', 54: '延繞', 55: '二十脚', 56: '式構', 57: '弓偏', 59: '三旁', 60: '行人偏',
+  61: '立心偏', 62: '戈旁', 63: '戸垂', 64: '手偏', 65: '支繞', 66: 'ノ文', 69: '斤旁', 70: '方偏',
+  72: '日偏', 74: '月偏', 75: '木偏', 77: '止偏', 78: '歹偏', 84: '气構', 85: '三水', 86: '火偏',
+  87: '爪冠', 91: '片偏', 93: '牛偏', 94: '獣偏', 96: '王偏', 102: '田偏', 103: '疋偏', 104: '病垂',
+  105: '発頭', 106: '白偏', 109: '目偏', 110: '矛偏', 111: '矢偏', 112: '石偏', 113: '示偏', 115: '禾偏',
+  116: '穴冠', 117: '立偏', 118: '竹冠', 119: '米偏', 120: '糸偏', 122: '網頭', 125: '老冠', 128: '耳偏',
+  129: '聿旁', 130: '肉月', 135: '舌偏', 136: '舞脚', 137: '舟偏', 138: '艮旁', 140: '草冠', 141: '虎頭',
+  142: '虫偏', 144: '行構', 145: '衣偏', 146: '覆冠', 148: '角偏', 149: '言偏', 151: '豆偏', 153: '狢偏',
+  154: '貝偏', 155: '赤偏', 156: '走繞', 157: '足偏', 158: '身偏', 159: '車偏', 162: '之繞', 163: '大里',
+  164: '酉偏', 165: 'ノ米偏', 166: '里偏', 167: '金偏', 169: '門構', 170: '阜偏', 171: '隷旁', 172: '旧鳥',
+  173: '雨冠', 177: '革偏', 181: '大貝', 184: '食偏', 187: '馬偏', 188: '骨偏', 190: '髪頭', 191: '闘構',
+  194: '鬼繞', 195: '魚偏', 196: '鳥偏', 199: '麦繞', 200: '麻冠', 211: '歯偏',
+});
+const KP_RADICAL_PLACES = Object.freeze({
+  left: ['左に立つ', 'stands on the left'],
+  right: ['右に立つ', 'stands on the right'],
+  top: ['上にのる', 'sits on top'],
+  bottom: ['下につく', 'sits underneath'],
+  enclosure: ['まわりを囲む', 'wraps around the rest'],
+  hanging: ['上から左へ垂れる', 'hangs over the top and left'],
+  wrap: ['左から下へまわる', 'runs down the left and along the bottom'],
+  standalone: ['', ''],
+});
+
+/** One radical, named the same way wherever the app shows it: 土, つちへん, 土偏, "earth", "stands on the left".
+ * `row` is its record in the radical table ({ n, c, var, name, posEn }). */
+export function describeRadical(row) {
+  if (!row || !Number.isInteger(row.n)) return null;
+  const [placeJa, placeEn] = KP_RADICAL_PLACES[row.posEn] || ['', ''];
+  return Object.freeze({
+    number: row.n,
+    glyph: row.c,
+    form: row.var || '',
+    name: row.name || '',
+    written: KP_RADICAL_WRITTEN_NAMES[row.n] || '',
+    english: KP_RADICAL_ENGLISH[row.n - 1] || '',
+    placeJa,
+    placeEn,
+  });
+}
+
 export function getKangxiRadicalStrokes(radicalNumber) {
   if (!Number.isInteger(radicalNumber) || radicalNumber < 1 || radicalNumber > 214) {
     return null;

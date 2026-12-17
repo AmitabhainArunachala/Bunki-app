@@ -1,11 +1,11 @@
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
-import { creditSources, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
+import { articleEnglish, creditSources, readerTokenLead, ensureArticleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
-import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine } from './dictionary.mjs';
+import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
-import { catalogChip, levelChip, readerChoiceMatch, shelfDateLabel } from './library.mjs';
+import { catalogChip, levelChip, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
 import { teacherSentence } from './teacher.mjs';
@@ -1641,7 +1641,17 @@ function renderSentenceNode(sheet, node) {
     start: node.start,
   });
   sheet.append(line);
-  if (node.en) sheet.append(el('p', 'sent-reader-en', node.en));
+  // its English, always: the bank's own, or the article's (its file may still be on the way)
+  const home0 = node.passage ? D.passages.find((p) => p.id === node.passage) : null;
+  const english = el('p', 'sent-reader-en', node.en || articleEnglish(home0, node.start, node.tokens.length));
+  english.hidden = !english.textContent;
+  sheet.append(english);
+  if (!english.textContent && home0) {
+    void ensureArticleEnglish(home0).then(() => {
+      english.textContent = articleEnglish(home0, node.start, node.tokens.length);
+      english.hidden = !english.textContent;
+    });
+  }
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted
@@ -1668,8 +1678,45 @@ function renderSentenceNode(sheet, node) {
     doorRow.append(door);
     sheet.append(doorRow);
   }
+  renderSentenceWords(sheet, node);
   // the reader's ladder in one quiet line (the reader's own settings keep the long hint)
   sheet.append(el('p', 'sent-hint', tx('語をタップ：読み、意味、項目の順。長押しで保存。', 'Tap a word: reading, meaning, entry. Hold to save.')));
+}
+
+/** The sentence, word by word: each of its words once, in order, with its reading and what it means; a row opens the word. */
+function renderSentenceWords(sheet, node) {
+  const source = sentenceSource(node.tokens, node.passage, node.start);
+  const p = source ? D.passages.find((entry) => entry.id === source.passage) : null;
+  const seen = new Set();
+  const words = node.tokens.map((token, index) => ({ token, index }))
+    .filter(({ token }) => token.c && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s || ''))
+    .filter(({ token }) => !seen.has(token.b || token.s) && seen.add(token.b || token.s));
+  if (!words.length) return;
+  const head = withEn(el('p', 'eyebrow', '語ごとに'), 'word by word', 'en-inline');
+  head.dataset.sec = 'sentence-words';
+  const rows = el('div', 'entry-rows sent-words');
+  for (const { token, index } of words) {
+    const door = readingToken(token);
+    const row = el('button', 'entry-row sent-word');
+    row.type = 'button';
+    row.dataset.word = door.b || token.b;
+    const word = el('span', 'sent-word-ja', door.kanjiOnly ? token.s : door.b || token.b || token.s);
+    word.lang = 'ja';
+    const read = el('span', 'sent-word-read', door.r || tokenReading(door) || '');
+    read.lang = 'ja';
+    if (read.textContent === word.textContent) read.textContent = '';
+    const gloss = el('span', 'sent-word-en', readerTokenLead(token) || '');
+    if (!gloss.textContent) {
+      void Promise.resolve(ensureDictionaryRowsForForm(door.b || token.b)).catch(() => {})
+        .then(() => { gloss.textContent = readerTokenLead(token) || ''; });
+    }
+    row.append(word, read, gloss, el('span', 'row-go', '›'));
+    row.addEventListener('click', () => go(p ? readerEntryNode(token, source.index + index, p)
+      : door.kanjiOnly ? { t: 'kanji', id: door.b }
+        : { t: 'word', id: door.b, ...(door.seq ? { seq: door.seq, reading: door.r || tokenReading(door) } : {}) }, { invoker: row }));
+    rows.append(row);
+  }
+  sheet.append(head, rows);
 }
 
 function sentenceDoor(ex, target, targetOffset = null) {
@@ -2487,6 +2534,7 @@ function renderRadicalNode(sheet, node) {
   // as one — the operator's point: the radical system is real, not "up for
   // debate". If not, it is a shape-component and says so plainly.
   const official = D.radByGlyph?.[node.id];
+  if (official) { renderRadicalPage(sheet, { ...node, value: official.n, form: node.id }); return; }
   const posText =
     official && (official.pos === '独立' ? tx('独立', 'stands alone') : tx(official.pos, `${official.pos} · ${official.posEn}`));
 
