@@ -368,14 +368,16 @@ test('a plain question keeps its own English in memory and the proof carries no 
 test('Reader examples exclude clipped news and headings while keeping complete quotes and genuine repetition', async () => {
   const name = '開票';
   const ids = [
-    35016, 35028, 35059, 35060, 35097, 35111, 35138, 35165, 35180, 35306, 35993, 36707, 37022,
-    37028,
+    35016, 35028, 35059, 35060, 35097, 35111, 35138, 35165, 35180, 35306, 35552, 39018, 35993,
+    36707, 37022, 37028,
   ];
   const good = [10867, 35662, 35260, 41703];
   const pairs = [
     ['彼は「よく来たね」と言った。', true],
     ['彼は『また「明日」と言った』と答えた。', true],
     ['彼は「明日（昼）」と言った。', true],
+    ['来週(火)は休みです。', true],
+    ['来週( )は休みです。', false],
     ['彼は「明日（昼」）と言った。', false],
     ['」たとえば「。', false],
     ['話し合いは来週です。', true],
@@ -424,4 +426,36 @@ test('Reader examples exclude clipped news and headings while keeping complete q
   ]);
   assert.equal(JSON.stringify(assigned.map((i) => bank[i])), stored);
   assert.equal(D.exampleBank.get(name), rows);
+});
+
+test('Words that relied on a clipped news excerpt still have a complete everyday example', () => {
+  const terms =
+    'ばりばり ギャップ ギャル ジャッジ ドラマチック ドラ息子 パビリオン ヘリウム ポンポン ルーキー レタス 印鑑 引き締まる 皆無 完遂 還流 丸刈り 喜寿 岐路 気丈 気泡 義父 極寒 原点 固め 綱紀 豪快 国益 獄中 細分 酸味 死活 重苦しい 潤む 照準 神風 神妙 尋常 ちどり 代謝 衷心 東邦 発芽 表する 報じる 無念 冥福 名実 黙とう 余力 あゆ 覚書 育む 総論 巻き返し 部局 カチューシャ 小口 新政 絶賛 白地 都議 怒涛 エコ'.split(
+      ' ',
+    );
+  assert.equal(new Set(terms).size, 64);
+  for (const term of terms) {
+    const direct = index[term].map((sid) => sentences[sid]);
+    assert(
+      direct.some(([, , source]) => sources[source].name.startsWith('ja.wikinews')),
+      term,
+    );
+    assert(
+      direct.some(
+        ([tokens, en, source, flag]) =>
+          sources[source].name === 'bunki-learning-originals' &&
+          !flag &&
+          en.trim() &&
+          tokens.some(([s, b, r, c]) => c && s === term && b === term && r === dict[term].r),
+      ),
+      term,
+    );
+  }
+  const seed = rows('発芽').find((row) => text(row) === '先週蒔いた種が発芽した。');
+  assert.equal(seed?.tokens.find((token) => token.s === '種')?.r, 'たね');
+  assert.equal(seed.tokens.find((token) => token.s === '蒔い')?.b, '蒔く');
+  const river = rows('あゆ').find((row) => text(row) === 'この川にはあゆが棲んでいる。');
+  assert.equal(river?.tokens.find((token) => token.s === '棲ん')?.b, '棲む');
+  const leader = rows('名実').find((row) => text(row) === '彼は名実共にチームのリーダーだ。');
+  assert.equal(leader?.tokens.find((token) => token.s === '共')?.r, 'とも');
 });

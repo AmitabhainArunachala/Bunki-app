@@ -34470,7 +34470,7 @@ function standaloneNewsExample(tokens) {
     if (pairs[char]) expected.push(pairs[char]);
     else if ('」』）】)]'.includes(char) && expected.pop() !== char) return false;
   }
-  if (expected.length || /（\s*）/u.test(text)) return false;
+  if (expected.length || /[（(]\s*[）)]/u.test(text)) return false;
   const heading = /^([ぁ-ゖァ-ヾ一-鿿々ー]{3,18})\1(?:は|が|を|で|に|の|、)/u.exec(text);
   if (heading && /[一-鿿]/u.test(heading[1])) return false;
   if (/(?:以下|下記|次)の(?:通り|とおり)(?:です|だった|である|(?:で)?行(?:う|われる)|の組み合わせとなった)?(?:（[^）]*）)?。$/u.test(text)) return false;
