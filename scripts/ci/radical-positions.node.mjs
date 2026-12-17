@@ -146,17 +146,35 @@ for (const lang of ['en','ja']) {
     D.kanji['別'] = {c:'別'};
     let complete = true;
     let includeSelf = true;
-    const render = runInNewContext(fn(lib, 'renderRadicalPage')+'; renderRadicalPage', {
+    for (const ch of chars) D.kanji[ch].rad=32;
+    const code=[fn(lib,'radicalInKanji'),fn(lib,'renderRadicalPage'),fn(load('corridor.js'),'livingParts'),
+      '({render:renderRadicalPage, describe:radicalInKanji, parts:livingParts})'].join('\n');
+    const {render,describe,parts} = runInNewContext(code, {
       D,tx,bi:()=>lang==='en',el:element,describeRadical,
+      mainParts:()=>['土'],kanjiPartsDeep:()=>new Set(['土']),
       withEn:(el,en)=>{if(lang==='en') el.textContent=en;return el;},
       kanjiFactsState:()=>complete?'complete':'loading',kanjiFactsStatus(){},
-      classicalRadicalHits:()=>includeSelf ? chars : chars.slice(1),radicalAt:c=>'地場'.includes(c),
+      classicalRadicalHits:()=>complete ? (includeSelf ? chars : chars.slice(1)) : [],radicalAt:c=>'地場'.includes(c),
       kanjiTile:c=>element('button','cat-glyph',c),
     });
     render(sheet,{value:32});
     const nodes = flatten(sheet);
     const total=nodes.filter(e=>e.className.includes('radical-total'));
     assert.equal(total.length,1);
+    const checkDoors = expected => {
+      for(const ch of ['地','堂']) {
+        const details=describe(ch);
+        assert.equal(details.count,expected);
+        const [part]=parts(ch);
+        assert.equal(part.title,ch==='地'?'つちへん':'つち');
+        if (expected) assert.match(part.sub,new RegExp(lang==='en' ? expected+' kanji$' : '全'+expected+'字$'));
+        else assert.doesNotMatch(part.sub,/\d/u);
+        assert.doesNotMatch(part.sub,/\b0 kanji\b/u);
+      }
+    };
+    checkDoors(6);
+    assert(nodes.some(n=>n.className.includes('radical-place') && n.textContent.includes('土') &&
+      n.textContent.includes('つちへん') && n.textContent.includes('つち）')));
     assert.match(total[0].textContent,lang==='ja'?/全6字.*土.*ほか5字/u:/6 kanji.*土.*5 others/u);
     const first=nodes.find(e=>e.dataset.sec==='radical-everyday');
     assert(nodes.indexOf(total[0])<nodes.indexOf(first));
@@ -169,9 +187,11 @@ for (const lang of ['en','ja']) {
     const count=flatten(noSelf).find(e=>e.className.includes('radical-total'));
     assert.match(count.textContent,lang==='ja'?/全5字/u:/5 kanji/u);
     assert.doesNotMatch(count.textContent,/ほか|others/u);
+    checkDoors(5);
     complete=false;
     const cold=element('div');cold.classList=sheet.classList;
     render(cold,{value:32});
     assert(!flatten(cold).some(e=>e.className.includes('radical-total')));
+    checkDoors(0);
   });
 }

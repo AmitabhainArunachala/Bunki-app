@@ -532,7 +532,8 @@ function radicalInKanji(c) {
   // 争 is filed under 爪, which nobody can see in it: a question about a part is only asked of one that shows
   const visible = left || written.has(form) || written.has(rad.glyph);
   return { ...rad, form, name: atFoot ? rad.foot.name : plain && rad.base ? rad.base : rad.name, left, visible,
-    count: classicalRadicalHits(rad.number).filter((x) => x !== rad.glyph).length };
+    // Match Finder and the family page. The separate button for the radical is still one member.
+    count: classicalRadicalHits(rad.number).length };
 }
 
 function renderRadicalPage(sheet, node) {
@@ -553,10 +554,17 @@ function renderRadicalPage(sheet, node) {
   const writtenName = atFoot ? rad.foot.written : rad.written;
   if (writtenName) { const written = el('p', 'radical-written', writtenName); written.lang = 'ja'; written.dataset.uiContent = 'learning'; names.append(written); }
   const english = rad.english ? `${rad.english[0].toUpperCase()}${rad.english.slice(1)}` : '';
-  const place = rad.placeEn ? tx(`漢字の${rad.placeJa}部首。`, `The part that ${rad.placeEn} of a kanji.`) : '';
+  const explainLeft = row.posEn === 'left' && rad.base && !atFoot;
+  let place = rad.placeEn ? tx(`漢字の${rad.placeJa}部首。`, `The part that ${rad.placeEn} of a kanji.`) : '';
+  if (explainLeft) {
+    const base = `${rad.glyph}（${rad.base}）`;
+    place = rad.form
+      ? tx(`${base}は左側では「${rad.form}」と書き、「${rad.name}」と呼ぶ。`, `On the left, ${base} is written ${rad.form} and called ${rad.name}.`)
+      : tx(`${base}は左側では「${rad.name}」と呼ばれる。`, `On the left, ${base} is called ${rad.name}.`);
+  }
   names.append(el('p', 'radical-meaning', bi() ? `${english} radical` : tx(english, english)));
   if (place && !atFoot) names.append(el('p', 'radical-place', place));
-  if (rad.form && rad.form !== rad.glyph) {
+  if (!explainLeft && rad.form && rad.form !== rad.glyph) {
     names.append(el('p', 'radical-place', tx(`もとの形は${rad.glyph}。部首では${rad.form}と書く。`, `A form of ${rad.glyph}, written ${rad.form} as a part.`)));
   }
   if (rad.foot) {

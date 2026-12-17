@@ -37287,8 +37287,10 @@ function livingParts(ch) {
   return parts.map((p) => {
     if (own && !named && (p === own.form || p === own.glyph)) {
       named = true;
+      const meaning = own.english[0].toUpperCase() + own.english.slice(1);
+      const total = own.count ? tx(` · 全${own.count}字`, ` · ${own.count} kanji`) : '';
       return { glyph: p, radical: true, number: own.number, title: own.name,
-        sub: tx(`部首 · ${own.english}`, `${own.english[0].toUpperCase()}${own.english.slice(1)} · the radical · ${own.count} kanji`) };
+        sub: tx('部首', `${meaning} · the radical`) + total };
     }
     const meaning = partGloss(null, p) || String(D.kanji?.[p]?.m || '').split(/[;,]/)[0].trim();
     const name = D.radicals?.[p]?.name || '';

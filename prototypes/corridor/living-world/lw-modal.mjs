@@ -882,7 +882,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         : r.char ? tx(`「${r.char}」の字`, `More kanji with ${r.char}`) : '');
     const all = el('fam-all');
     all.classList.toggle('lw-hidden', !listed);
-    all.innerHTML = `<span>${wrapJaHtml(tx(`部首が「${own?.form || r.char}」の字 ${count}字をすべて見る ›`, `See all ${count} kanji under ${own?.form || r.char} ›`))}</span>`;
+    const familyGlyph = own?.glyph || own?.form || r.char;
+    all.innerHTML = `<span>${wrapJaHtml(tx(`部首「${familyGlyph}」の全${count}字を見る ›`, `See all ${count} kanji under ${familyGlyph} ›`))}</span>`;
     const rail = el('fam-rail');
     rail.parentElement.classList.toggle('lw-hidden', !cur.hasBlender3D && !listed && cur.familyChars.length < 2);
     rail.replaceChildren();
