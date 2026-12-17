@@ -169,26 +169,34 @@
   overflow: hidden;
   padding: 0.35rem clamp(0.4rem, 2.6vw, 0.9rem);
   border-radius: 0.35rem;
+  mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
   touch-action: pan-y pinch-zoom;
   cursor: ew-resize;
 }
 .page-light .pl-strip {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) fit-content(58%) minmax(0, 1fr);
   align-items: baseline;
   gap: 0.35em;
+  min-width: 0;
   padding-block: 0.18em;
-  overflow: hidden;
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  overflow: visible;
+  transform: translateX(calc((50% - var(--pl-light, 50%)) * .30));
 }
 .page-light .pl-pre,
 .page-light .pl-post {
+  min-width: 0;
+  inline-size: max-content;
+  overflow: visible;
   color: var(--pl-silver);
   font: 400 max(18px, 1.125rem)/1.75 var(--serif, 'Hiragino Mincho ProN', serif);
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-wrap: nowrap;
+  text-shadow: 0 0 10px color-mix(in srgb, #06142a 68%, transparent);
 }
 .page-light .pl-pre {
   justify-self: end;
@@ -199,15 +207,27 @@
 }
 .page-light .pl-glyph {
   grid-column: 2;
-  color: #e3ebf2;
+  min-width: 0;
+  max-inline-size: 100%;
+  color: var(--pl-cream);
   font: 600 max(32px, 2rem)/1.2 var(--serif, 'Hiragino Mincho ProN', serif);
   letter-spacing: 0.02em;
   text-align: center;
-  text-shadow: 0 0 10px rgba(0, 0, 0, 0.42);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  background: radial-gradient(58% 118% at 50% 54%, color-mix(in srgb, #ffd77a 16%, transparent), transparent 72%);
+  text-shadow:
+    0 0 8px color-mix(in srgb, var(--gold, #d8a94f) 62%, transparent),
+    0 0 22px color-mix(in srgb, var(--gold, #d8a94f) 30%, transparent);
 }
 .page-light[data-light-region='before'] .pl-pre,
-.page-light[data-light-region='word'] .pl-glyph,
 .page-light[data-light-region='after'] .pl-post {
+  color: color-mix(in srgb, var(--pl-cream) 54%, var(--pl-silver));
+  text-shadow:
+    0 0 8px color-mix(in srgb, var(--gold, #d8a94f) 46%, transparent),
+    0 0 18px color-mix(in srgb, var(--gold, #d8a94f) 24%, transparent);
+}
+.page-light[data-light-region='word'] .pl-glyph {
   color: var(--pl-cream);
   text-shadow:
     0 0 8px color-mix(in srgb, var(--gold, #d8a94f) 74%, transparent),
@@ -217,24 +237,25 @@
   position: absolute;
   inset-block: 0.1rem;
   left: var(--pl-light, 50%);
-  inline-size: 2px;
+  inline-size: clamp(3rem, 16vw, 6.5rem);
   transform: translateX(-50%);
-  border-radius: 999px;
-  background: linear-gradient(180deg, transparent 0, #ffe7a1 16%, #fff3c8 50%, #ffe7a1 84%, transparent 100%);
-  box-shadow:
-    0 0 6px #ffdc8a,
-    0 0 20px color-mix(in srgb, var(--gold, #d8a94f) 58%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(50% 58% at 50% 50%, color-mix(in srgb, #ffd77a 22%, transparent), transparent 74%);
+  filter: blur(2px);
+  opacity: 0.85;
   pointer-events: none;
-  z-index: 2;
+  z-index: 0;
 }
 .page-light .pl-aperture::before {
   content: '';
   position: absolute;
-  inset-block: -12%;
+  inset-block: 6%;
   left: 50%;
-  inline-size: clamp(2.5rem, 12vw, 5rem);
+  inline-size: 34%;
   transform: translateX(-50%);
-  background: radial-gradient(closest-side, color-mix(in srgb, #ffd77a 30%, transparent), transparent 74%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, transparent 0, color-mix(in srgb, #ffe7a1 28%, transparent) 24%, color-mix(in srgb, #fff3c8 36%, transparent) 50%, color-mix(in srgb, #ffe7a1 28%, transparent) 76%, transparent 100%);
+  filter: blur(3px);
   pointer-events: none;
 }
 .page-light .pl-tools {
@@ -443,6 +464,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .page-light .pl-strip {
+    transform: none;
+  }
   .page-light .pl-action:active,
   .page-light .pl-show:active,
   .page-light .pl-station:active {
