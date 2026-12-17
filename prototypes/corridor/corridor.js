@@ -26996,6 +26996,10 @@ function wordCapturePlan(latest, node, { replace = false, doorReading = false } 
       }
     }
   }
+  // Recheck a native Living World choice after waiting for the latest record.
+  if (node.livingIdentity && (node.livingEpoch !== recordEpoch || !sameWordIdentity(node.livingIdentity, identity))) {
+    throw Object.assign(new Error('word-identity-conflict'), { code: 'word-identity-conflict' });
+  }
   const guarded = !!row || studied;
   const same = guarded && sameWordIdentity(identity, wordCardIdentity(latest, id));
   if (row && same) return { dedupe: true };
@@ -29884,7 +29888,7 @@ async function commitStandardGrade({ rv, item, key, skey, rating, now, day, answ
  * passive or refused call writes nothing. A hook's kanji attempt still takes the admission and this window's ownership,
  * only without a mark; a deck 字 card is the deck's own path. */
 /** the record owner's facts about the card an item names, for srsCore.bindTarget */
-function hookCardFacts(latest, item, key) {
+function hookCardFacts(latest, item, key, word = null) {
   const colon = key.indexOf(':');
   const t = key.slice(0, colon);
   const id = key.slice(colon + 1);
@@ -29895,6 +29899,14 @@ function hookCardFacts(latest, item, key) {
   // a reading can be checked against. It binds as not on the schedule, so a surface offers its keep, which completes it
   const row = latest.taken.find((entry) => entry.t === t && entry.id === id);
   if (answer?.reason === 'no-record' && !nonEmptyString(row.cueReading) && !wordStudied(latest, id)) return null;
+  if (word) {
+    if (!livingWordChoices.has(word)) return { enrolled: true, reading: null, sameEntry: false };
+    // The selected item's saved answer can differ from the spelling-only core.
+    const sameEntry = word.id === id && item.term === id && word.reading === item.reading &&
+      word.seq === String(item.seq || '') && answer?.status === 'available' &&
+      sameWordIdentity(word.identity, wordCardIdentity(latest, id));
+    return { enrolled: true, reading: answer?.reading || null, sameEntry };
+  }
   const reading = D.dict?.[id]?.r || answer?.reading || null;
   // a task naming a dictionary entry must name the card's saved one; a task naming none takes the saved identity
   const sameEntry = item.seq == null ? true
@@ -30015,7 +30027,8 @@ async function reportHookAttempt(evidence, binding = null) {
         const item = evidence?.item;
         const key = srsCore.validItem(item) ? srsKey(item.kind, item.kind === 'word' ? item.term : item.literal) : null;
         const named = evidence?.card ?? null;
-        const bound = srsCore.bindTarget(item, named, key ? hookCardFacts(latest, item, named ?? key) : null);
+        const word = evidence?.surface === 'world:living-world' ? binding?.livingWord : null;
+        const bound = srsCore.bindTarget(item, named, key ? hookCardFacts(latest, item, named ?? key, word) : null);
         if (bound.refuse) {
           decision = { write: false, reason: bound.refuse };
           throw declineWrite(bound.refuse);
@@ -35380,7 +35393,7 @@ function renderWordNode(sheet, node) {
   if (pos) facts.push(el('span', 'entry-fact', tx(...pos)));
   if (rowChars.length) facts.push(el('span', 'entry-fact', tx(`漢字 ${rowChars.length} 字`, `${rowChars.length} kanji`)));
   // a word that has a painted place carries one more door among its facts (lensDoor)
-  const inside = unresolved ? null : lensDoor(label);
+  const inside = unresolved ? null : lensDoor(label, node, own);
   if (inside) facts.push(inside);
   if (facts.length) {
     const line = el('p', 'entry-facts');
@@ -36638,8 +36651,19 @@ function livingWorldHost() {
       const dueStr = rec.due ? new Date(rec.due).toLocaleDateString() : '';
       return days > 0 ? `next review in ${days} day${days === 1 ? '' : 's'} (${dueStr})` : `in active learning steps (${rec.reps || 1} rep${(rec.reps || 1) === 1 ? '' : 's'})`;
     },
-    async enrollItem(kind, id, label, reading) {
+    async enrollItem(kind, id, label, reading, word = null) {
+      if (word && (!livingWordChoices.has(word) || kind !== 'word' || word.epoch !== recordEpoch || word.id !== id ||
+        word.term !== label || !reading || word.reading !== reading)) return false;
       const node = kind === 'word' ? { t: 'word', id, reading: reading || D.dict?.[id]?.r || '' } : { t: 'kanji', id };
+      if (word) {
+        node.livingIdentity = word.identity;
+        node.livingEpoch = word.epoch;
+        if (word.seq) {
+          node.seq = word.seq;
+          node.matchedHead = word.term;
+          if (word.meaning) node.matchedGloss = word.meaning;
+        }
+      }
       const res = await keepWord(node, label || id);
       return res?.status === 'created' || res?.status === 'already-kept';
     },
@@ -36650,17 +36674,39 @@ function livingWorldHost() {
   };
 }
 
+// A native word retains the lexical choice made on the sheet. Keep this out of HTML and storage.
+const livingWordDoors = new WeakMap();
+const livingWordChoices = new WeakSet();
+function selectedLivingWord(node, record, term) {
+  const id = node.id;
+  const raw = typeof record?.r === 'string' ? record.r.trim() : '';
+  const selected = String(node.seq || '');
+  // A cold saved deep snapshot can supply the chosen row even if lookup has no index loaded.
+  const saved = !selected && !record?.seq && !D.dict?.[id] ? S.deepWords?.[id] : null;
+  const fromSaved = saved?.seq && saved.r === raw && saved.m === record?.m ? saved.seq : '';
+  const seq = selected || String(record?.seq || fromSaved);
+  const matches = (!selected || !record?.seq || String(record.seq) === selected)
+    && (!node.reading || kanaReadingKey(node.reading) === kanaReadingKey(raw));
+  const reading = matches && READER_KANA.test(raw) ? raw : '';
+  const meaning = matches ? nonBlankMeanings(record?.m)[0] || '' : '';
+  const core = D.dict?.[id];
+  const identity = seq
+    ? { kind: 'seq', seq, reading: entryCueReading({ id, seq, reading }) }
+    : core ? { kind: 'core' } : { kind: 'text', reading, gloss: meaning || null };
+  const choice = Object.freeze({ id, term, seq, reading, meaning, identity: Object.freeze(identity), epoch: recordEpoch });
+  livingWordChoices.add(choice);
+  return choice;
+}
+
 /** The door into the Living World of `text`: shown on ANY kanji or kanji-bearing word in the served app. */
-function lensDoor(text) {
+function lensDoor(text, node, record) {
   if (typeof window === 'undefined' || window.__CORRIDOR_BUNDLE__) return null;
   const clean = String(text || '').trim();
   if (!clean) return null;
-  const isFlagship = FLAGSHIP_LIVING.has(clean);
+  const isFlagship = FLAGSHIP_LIVING.has(clean) && [...clean].length > 1;
   const hasKanji = [...clean].some((c) => D.kanji?.[c] || D.strokes?.[c]);
   if (!hasKanji && !isFlagship) return null;
-  const label = isFlagship
-    ? tx('景 中に入る・情景', '景 Step inside · Living Scene')
-    : tx('版 中に入る・立体字', '版 Step inside · 3D Craft');
+  const label = tx('版 この言葉を探る', '版 Explore this word');
   // the seal (版 / 景) is a span of its own so it keeps a legible size beside the small label (DESIGN-LAW §4.5); a
   // label written in kanji takes that size whole
   const [seal, ...rest] = label.split(' ');
@@ -36672,6 +36718,7 @@ function lensDoor(text) {
   door.type = 'button';
   door.dataset.lens = clean;
   door.dataset.livingWorld = clean;
+  livingWordDoors.set(door, selectedLivingWord(node, record, clean));
   door.dataset.livingTier = isFlagship ? '2' : '1';
   return door;
 }
@@ -36681,11 +36728,12 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     const door = event.target instanceof Element ? event.target.closest('button[data-living-world]') : null;
     if (!door) return;
     event.preventDefault();
-    void import('./living-world/lw-modal.mjs').then((lw) => lw.openLivingWorld({
-      text: door.dataset.livingWorld,
-      opener: door,
-      host: livingWorldHost(),
-    })).catch((err) => console.warn('living-world unavailable', err));
+    const word = livingWordDoors.get(door);
+    if (!word || word.term !== door.dataset.livingWorld) return;
+    void import('./living-world/lw-modal.mjs').then((lw) => {
+      if (!door.isConnected || word.epoch !== recordEpoch || livingWordDoors.get(door) !== word) return;
+      return lw.openLivingWorld({ text: word.term, word, opener: door, host: livingWorldHost() });
+    }).catch((err) => console.warn('living-world unavailable', err));
   });
   // Allow pinch-through dive events from the Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {

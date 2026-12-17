@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { strokeReader, strokePaths } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { indexComparison, resolveLivingEntry, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { indexComparison, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -136,9 +136,9 @@ function dictionaryPanel(entry, host, tx) {
 
 let activeModal = null;
 
-export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
+export async function openLivingWorld({ text, word = null, opener = null, host = {} } = {}) {
   if (activeModal) activeModal.close(true);
-  const entry = resolveLivingEntry(text, host);
+  const entry = word ? resolveSheetWord(text, word, host) : resolveLivingEntry(text, host);
   if (!entry) return null;
   await ensureCss();
 
@@ -433,6 +433,9 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   let step = 1;
   let showFurigana = true;
   let alive = true;
+  // Neither a completed report nor a delayed Add can settle a later answer.
+  let lessonVisit = 0;
+  const stillSettling = visit => alive && visit === lessonVisit && view === 'master' && step === 4 && s3Solved;
   let raf = 0;
 
   // Real back-stack so clicking 感 or a sibling NEVER traps or strands the learner!
@@ -536,7 +539,12 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     el('eq').classList.remove('is-dim');
   }
 
+  const voiceKey = () => cur.sheetWord ? JSON.stringify([cur.term, cur.reading]) : cur.term;
   function setView(v) {
+    lessonVisit += 1;
+    for (const action of ['voice', 'voice-kanji', 's3-ear']) {
+      $('[data-act="' + action + '"]').disabled = !!cur.sheetWord && !cur.reading;
+    }
     clearVoiceStatus();
     audio.stopVoice();
     if (v === 'scene' && !cur.hasScene) v = 'craft';
@@ -579,14 +587,14 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   function switchEntry(newText, keepView = null, { pushHistory = true, anchor = null } = {}) {
     clearVoiceStatus();
     audio.stopVoice();
-    const next = resolveLivingEntry(newText, host);
+    const next = entry.sheetWord && newText === entry.primaryKanji ? entry : resolveLivingEntry(newText, host);
     if (!next) return;
     if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
       const place = anchor && view === 'craft' ? {
         char: anchor.dataset.kin, grid: anchor.classList.contains('lw-uni-btn'),
         open: !el('drawer').classList.contains('lw-hidden'), scroll: $('.lw-body').scrollTop,
       } : null;
-      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place });
+      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place, selected: cur.sheetWord ? cur : null });
     }
     cur = next;
     s3Solved = false; // an answer belongs to the entry it was given for
@@ -602,7 +610,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   function popHistory() {
     const prev = historyStack.pop();
     if (!prev) { close(); return; }
-    const restored = resolveLivingEntry(prev.term, host);
+    const restored = prev.selected || resolveLivingEntry(prev.term, host);
     if (!restored) { close(); return; }
     cur = restored;
     s3Solved = false;
@@ -716,7 +724,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       else {
         audio.playKoto(5, 0.09);
         // Clicking "Watch it form" is a deliberate user gesture, so speak the finished word clearly!
-        speakWithNotice(w.word, { press: false, cardKey: cur.term });
+        speakWithNotice(w.word, { press: false, cardKey: voiceKey() });
       }
       vigTimer = setTimeout(() => runBeat(idx + 1), 2800);
     };
@@ -865,6 +873,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   function enterStep(s) {
+    lessonVisit += 1;
     clearVoiceStatus();
     audio.stopVoice();
     // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
@@ -925,7 +934,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
           ? `<span class="lw-fslot"><span class="lw-fq">？</span><span style="opacity:.3">|</span><span>${k.spine}</span></span>`
           : `<span class="lw-fslot"><span class="lw-fq">？</span></span>`;
       }
-      el('s1-frame').innerHTML = `${w.slotBefore || ''}${slotHtml}${w.slotAfter || ''}`;
+      el('s1-frame').innerHTML = `${escapeHtml(w.slotBefore)}${slotHtml}${escapeHtml(w.slotAfter)}`;
       el('s1-mean').textContent = `"${cur.meaning}"`;
 
       const mq = el('mortise-q');
@@ -999,7 +1008,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       }
     } else if (step === 2) {
       // no attested reading: the term stands bare, with no reading borrowed for it
-      const traced = cur.reading ? `<ruby>${cur.term}<rt>${cur.reading}</rt></ruby>` : cur.term;
+      const traced = cur.reading ? `<ruby>${escapeHtml(cur.term)}<rt>${escapeHtml(cur.reading)}</rt></ruby>` : escapeHtml(cur.term);
       const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${traced}</span>`;
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(cur.term, w.warmRuby, w.warmPassage, targetHtml);
@@ -1018,7 +1027,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       s3Help = (s3Given.get(s3Key()) || []).map((row) => ({ ...row }));
       lastAnsweredAt = 0;
       const judged = isJudged();
-      const targetHtml = `<span class="lw-plain-target">${cur.term}</span>`;
+      const targetHtml = `<span class="lw-plain-target">${escapeHtml(cur.term)}</span>`;
       const pEl = el('s3-pass');
       // Surrounding hard kanji can keep gentle furigana while TARGET word stays 100% plain uncued ink!
       pEl.innerHTML = renderPassageHtml(cur.term, w.coldRuby, w.coldPassage, targetHtml);
@@ -1086,7 +1095,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
   }
 
   function submitPlain(raw, clickedBtn = null) {
-    if (s3Solved || !isJudged()) return;
+    if (!alive || view !== 'master' || step !== 3 || s3Solved || !isJudged()) return;
     const cleaned = normalizeReadingAnswer(raw);
     if (!cleaned) return;
     const accepted = acceptedReadings(cur).map(normalizeReadingAnswer);
@@ -1120,7 +1129,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     // the card is the term the prompt showed (cardIdentity): 清 shows 清水, so the word is what was answered
     const card = cardIdentity(cur);
     const item = card.kind === 'word'
-      ? { kind: 'word', term: card.id, reading: cur.reading }
+      ? { kind: 'word', term: card.id, reading: cur.reading, ...(cur.sheetWord?.seq ? { seq: cur.sheetWord.seq } : {}) }
       : { kind: 'kanji', literal: card.id };
     return window.__KAIRO_HOOKS__.report({
       kind: 'attempt',
@@ -1131,7 +1140,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       revealed: true,
       answeredAt: lastAnsweredAt || Date.now(),
       help: s3Help.slice(),
-    });
+    }, ...(cur.sheetWord ? [{ epoch: cur.sheetWord.epoch, livingWord: cur.sheetWord }] : []));
   }
 
   async function renderSettledAndSyncFsrs() {
@@ -1143,7 +1152,13 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
     const enrollBtn = el('btn-enroll');
     enrollBtn.classList.add('lw-hidden');
 
+    const visit = lessonVisit;
+    badge.textContent = line.textContent = el('s4-summary').textContent = '';
     const res = await reportToRealBunkiFsrs();
+    if (!stillSettling(visit)) {
+      if (res?.write) host.onScheduleChanged?.();
+      return;
+    }
     const effectiveRating = res?.write ? res.rating : (s3Help.some((h) => h.reveals.includes('reading')) ? 1 : s3Help.length ? Math.min(lastRating, 2) : lastRating);
     const band = effectiveRating === 4 ? 'Instant' : effectiveRating === 3 ? 'Steady' : effectiveRating === 2 ? 'Building' : 'Needs another pass';
     const note = s3Help.length ? ' (assisted)' : '';
@@ -1227,7 +1242,8 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
         ? cur.wordSpec.warmPassage
         : (act === 'voice' && view === 'master' && step === 3) ? cur.wordSpec.coldPassage
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
-      speakWithNotice(spoken, { press: true, cardKey: cur.term });
+      const cue = cur.sheetWord && spoken === cur.term ? cur.reading : spoken;
+      if (cue) speakWithNotice(cue, { press: true, cardKey: voiceKey() });
     } else if (act === 'watch') {
       if (vigRunning) stopVignette();
       else startWatchItForm();
@@ -1265,7 +1281,7 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       el('s2-pass').classList.toggle('no-furi', !showFurigana);
       el('s3-pass').classList.toggle('no-furi', !showFurigana);
     } else if (act === 's2-hear') {
-      speakWithNotice(cur.wordSpec.warmPassage, { press: true, cardKey: cur.term });
+      speakWithNotice(cur.wordSpec.warmPassage, { press: true, cardKey: voiceKey() });
     } else if (act === 's2-next') {
       enterStep(3);
     } else if (act === 's3-choices') {
@@ -1274,15 +1290,22 @@ export async function openLivingWorld({ text, opener = null, host = {} } = {}) {
       if (view === 'master' && step === 3 && !s3Solved) {
         noteReadingHelp('audio-reading');
       }
-      speakWithNotice(cur.term, { press: true, cardKey: cur.term });
+      if (!cur.sheetWord || cur.reading) speakWithNotice(cur.sheetWord ? cur.reading : cur.term, { press: true, cardKey: voiceKey() });
     } else if (act === 'enroll-srs') {
+      const visit = lessonVisit;
+      if (!stillSettling(visit) || actEl.disabled || actEl.classList.contains('lw-hidden')) return;
       actEl.disabled = true;
       actEl.textContent = 'Adding to Bunki Review…';
       // one card for the enrollment, the report that follows it and the summary: the one the first report named
       const card = cardIdentity(cur);
-      const ok = await host.enrollItem?.(card.kind, card.id, cur.term, cur.reading);
+      const ok = await host.enrollItem?.(card.kind, card.id, cur.term, cur.reading, ...(cur.sheetWord ? [cur.sheetWord] : []));
+      if (!stillSettling(visit)) {
+        if (ok) host.onScheduleChanged?.();
+        return;
+      }
       if (ok) {
         const res2 = await reportToRealBunkiFsrs();
+        if (!stillSettling(visit)) { host.onScheduleChanged?.(); return; }
         const info = host.getSrsSummary?.(card.kind, card.id);
         el('s4-fsrs-badge').textContent = res2?.write ? 'Enrolled & Graded in Bunki FSRS-6' : 'Added to Bunki Review';
         const tx = host.tx || ((_ja, en) => en);
