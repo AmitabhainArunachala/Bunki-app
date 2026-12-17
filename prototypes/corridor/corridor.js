@@ -35706,6 +35706,41 @@ function ownSentenceExample(node) {
   return { tokens: p.tokens.slice(start, end + 1), source: learnerSourceLabel(p), passage: p.id, start, own: true,
     en: articleEnglish(p, start, end + 1 - start) };
 }
+/** One flat row of jumps to the sections a word page really has. It is a shortcut, never a
+ * second rendering: each button moves the keyboard's place to that section's own heading, and
+ * a heading that is not on the page contributes no button. Two sections make a row. */
+function wordSectionLinks(sheet) {
+  const sections = [
+    ['kanji', '漢字', 'Kanji'],
+    ['meaning', '意味', 'Meaning'],
+    ['use', '使い方', 'Usage'],
+    ['examples', '例文', 'Examples'],
+  ];
+  const headings = new Map();
+  for (const child of sheet.children) {
+    const sec = child.tagName === 'P' ? child.dataset.sec : null;
+    if (sec && !headings.has(sec)) headings.set(sec, child);
+  }
+  const found = sections.filter(([sec]) => headings.has(sec));
+  if (found.length < 2) return;
+  sheet.querySelector(':scope > nav.word-jumps')?.remove();
+  for (const [sec] of found) headings.get(sec).tabIndex = -1;
+  const nav = el('nav', 'word-jumps');
+  nav.setAttribute('aria-label', tx('この語の頁の節', 'Sections of this word page'));
+  for (const [sec, ja, en] of found) {
+    const button = el('button', null, tx(ja, en));
+    button.type = 'button';
+    button.dataset.section = sec;
+    button.addEventListener('click', () => {
+      const heading = headings.get(sec);
+      if (!heading) return;
+      heading.scrollIntoView({ block: 'start' });
+      heading.focus({ preventScroll: true });
+    });
+    nav.append(button);
+  }
+  sheet.append(nav);
+}
 function renderWordNode(sheet, node) {
   if (node.keptAnswer) { renderKeptWordNode(sheet, node); return; }
   // D11: a reader token the core lacks is matched by reading before any entry opens
@@ -35943,9 +35978,18 @@ function renderWordNode(sheet, node) {
         contextId: ex.passage || 'bank',
         start: ex.start,
       });
-      text.append(sentenceDoor(ex, node.id));
       line.append(text);
       if (ex.en) line.append(el('p', 'example-en', ex.en));
+      // the sentence's own page is a word-by-word action, not the sentence's sound:
+      // the door sentenceDoor already made keeps its route, and the sentence it opens
+      // is named on the button for a screen reader
+      const open = sentenceDoor(ex, node.id);
+      open.classList.add('example-open');
+      open.textContent = tx('語ごとに見る ›', 'Word by word ›');
+      const sentence = (ex.tokens || []).map((token) => token.s || '').join('');
+      open.setAttribute('aria-label',
+        `${open.getAttribute('aria-label') || tx('この文だけをひらく', 'open this sentence on its own page')} — ${sentence}`);
+      line.append(open);
       return line;
     };
     for (const ex of leadExamples) sheet.append(exampleLine(ex));
@@ -35977,6 +36021,7 @@ function renderWordNode(sheet, node) {
   const edges = D.sem[node.id];
   if (guide) renderWordMixups(sheet, guide, node);
   if (!unresolved) renderWordsBuiltOn(sheet, label, shownReading, node);
+  wordSectionLinks(sheet);
   const semWrap = el('div');
   semWrap.dataset.sec = 'nearby';
   semWrap.append(

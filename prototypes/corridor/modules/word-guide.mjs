@@ -95,7 +95,16 @@ export function renderWordUse(sheet, guide) {
     const line = el('p', 'use-ja', ja);
     line.lang = 'ja';
     line.dataset.kana = kana;
-    row.append(line, el('p', 'use-en', en));
+    row.append(line);
+    // the reading is visible under the phrase when it says something the written
+    // form does not; the line keeps data-kana so its sound still opens from the same place
+    const spoken = String(kana || '').trim();
+    if (spoken && hira(spoken) !== hira(String(ja || '').trim())) {
+      const reading = el('span', 'use-kana', spoken);
+      reading.lang = 'ja';
+      row.append(reading);
+    }
+    row.append(el('p', 'use-en', en));
     box.append(row);
   }
   if (!box.childElementCount) return false;
