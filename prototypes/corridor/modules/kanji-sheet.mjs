@@ -756,6 +756,13 @@ function ksAppendWithKanji(doc, parent, text) {
   return parent;
 }
 
+/** The small second line of a tile. It stands inside a button, so a kanji in it is never under the floor: a Japanese
+ * line is set larger as a whole (`lang`), a Latin line keeps its size and only its kanji are larger. */
+function ksTileSub(doc, text) {
+  const line = ksAppendWithKanji(doc, ksEl(doc, 'span', 'kj-tile-sub'), text);
+  return /[A-Za-z]/u.test(text) ? line : ksMarkJapanese(line);
+}
+
 /** The radical a book files the kanji under, with its stroke split; `key` tells two filings apart. */
 function ksBookRadical(entry) {
   if (!entry || entry.radical_glyph == null) return null;
@@ -1505,7 +1512,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       tile.append(gSpan);
       const said = ksEl(doc, 'span', 'kj-tile-meta');
       if (title) said.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-title', title)));
-      if (detail.length) said.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', detail.join(' · '))));
+      if (detail.length) said.append(ksTileSub(doc, detail.join(' · ')));
       if (said.childElementCount) tile.append(said);
       const targetType = radEntry || radical ? 'radical' : 'kanji';
       tile.addEventListener('click', () => deps.go?.({ t: targetType, id: partGlyph, from: node?.from }, { invoker: tile }));
@@ -1630,7 +1637,7 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const differs = [];
       if (item.radical) differs.push(ksTx(deps, `部首「${item.radical}」`, `radical ${item.radical}`));
       if (group.confusable && soundToo.has(item.text)) differs.push(ksTx(deps, '音も同じ', 'same sound'));
-      if (differs.length) info.append(ksMarkJapanese(ksEl(doc, 'span', 'kj-tile-sub', differs.join(' · '))));
+      if (differs.length) info.append(ksTileSub(doc, differs.join(' · ')));
       tile.append(g, info);
       tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: item.text, from: node?.from }, { invoker: tile }));
       grid.append(tile);

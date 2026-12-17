@@ -821,6 +821,7 @@ html:not(#\#) #sheet .kj-book .kj-part-tile .kj-tile-glyph {
 }
 html #sheet .kj-book .kj-part-tile .kj-tile-title { font: 700 var(--type-lead)/1.3 var(--font-headword); }
 html #sheet .kj-book .kj-part-tile .kj-tile-sub { font: 400 var(--type-control)/1.4 var(--font-reading); color: var(--color-muted); }
+html #sheet .kj-book .kj-part-tile .kj-tile-sub[lang='ja'], html #sheet .kj-book .kj-part-tile .kj-tile-sub .kj-inline-kanji { font-size: max(18px, 1.125rem); }
 /* the kanji near this one: the same row and the same window as the parts */
 html:not(#\#):not(#\#):not(#\#) #sheet .kj-book .kj-near-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 var(--space-5); margin: 0; }
 html:not(#\#):not(#\#):not(#\#) #sheet .kj-book .kj-near-tile {
@@ -842,6 +843,7 @@ html:not(#\#):not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-glyph {
 }
 html:not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-title { font: 700 var(--type-lead)/1.3 var(--font-headword); }
 html:not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-sub { font: 400 var(--type-control)/1.4 var(--font-reading); color: var(--color-muted); }
+html:not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-sub[lang='ja'], html:not(#\#) #sheet .kj-book .kj-near-tile .kj-tile-sub .kj-inline-kanji { font-size: max(18px, 1.125rem); }
 /* a part that gives the sound or the meaning: the same window, then what it gives */
 html:not(#\#) #sheet .kj-built .kanji-formation-chip { gap: var(--space-4); min-height: 68px; }
 html:not(#\#) #sheet .kj-built .kanji-formation-glyph {

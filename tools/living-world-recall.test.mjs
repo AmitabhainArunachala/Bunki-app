@@ -270,7 +270,7 @@ describe('Living World plain recall', () => {
           contentType: 'text/html',
           body: '<!doctype html><meta charset="utf-8"><body></body>',
         });
-      if (!/^\/(?:living-world|modules)\/[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname))
+      if (!/^\/(?:living-world|modules)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname))
         return route.abort();
       const file = fileURLToPath(new URL(url.pathname.slice(1), root));
       return route.fulfill({
