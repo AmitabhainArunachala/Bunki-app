@@ -324,6 +324,7 @@ export function mountPageLight(host, options = {}) {
         node.type = 'button';
         node.setAttribute('type', 'button');
         node.setAttribute('id', slot.id);
+        node.setAttribute('data-excerpt-idle', slot.label);
         const handler = () => {
           if (!alive || mark !== generation) return;
           if (slot.playable()) safe(listen, slot.anchor, node);

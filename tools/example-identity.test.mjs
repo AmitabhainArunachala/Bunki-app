@@ -13,6 +13,7 @@ const terms = new Set([
   '履く',
   '入る',
   'ならう',
+  'とける',
   '開く',
   '市場',
   '辛い',
@@ -360,5 +361,25 @@ test('a saved word and an encounter only carry the context of the occurrence act
     assert.equal(api.ownSentenceExample({ t: 'word', id: '同形語のテスト', from }), null);
   } finally {
     D.passages = [];
+  }
+});
+
+test('a cached row cannot prove that the written form belongs only to that entry', () => {
+  const saved = D.dictionaryIndex;
+  const warmForms = D.dictionaryCompleteForms;
+  const melt = entry('とける', 'とける', '1546070');
+  const ambiguous = token('解ける', 'とける', '解ける', '動詞');
+  assert(D.dictionaryBySeq.has(melt.seq));
+  try {
+    D.dictionaryIndex = { shardCount: 16 };
+    D.dictionaryCompleteForms = new Set();
+    assert(!matches(melt, ambiguous));
+    D.dictionaryCompleteForms.add('とける');
+    assert(!matches(melt, ambiguous));
+    assert(matches(melt, { ...ambiguous, seq: melt.seq }));
+    assert(!matches(melt, { ...ambiguous, seq: '1198910' }));
+  } finally {
+    D.dictionaryIndex = saved;
+    D.dictionaryCompleteForms = warmForms;
   }
 });

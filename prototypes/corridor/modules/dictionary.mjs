@@ -2202,13 +2202,18 @@ function exampleIdentity(id, node = null) {
   const certain = candidates.length === 1 && (!own.seq || String(candidates[0][0]) === String(own.seq));
   const ambiguous = kanaHead && selected && !certain;
   const supports = (row, form) => dictionaryReadingSupportsForm(row, shown, form);
+  const taggedForms = new Set();
   if (core?.alt && (!selected || (kataToHira(core.r || '') === shown &&
-      (own.seq || certain) && rows.some(row => supports(row, core.alt))))) forms.add(core.alt);
+      (certain || (!kanaHead && own.seq)) && rows.some(row => supports(row, core.alt))))) forms.add(core.alt);
   if (kanaHead && own.seq) {
+    const named = candidates.some(row => String(row[0]) === String(own.seq));
     for (const row of rows) {
       for (const form of row[4] || []) {
-        if (supports(row, form) && !candidates.some(other => String(other[0]) !== String(own.seq) &&
-            supports(other, form))) forms.add(form);
+        if (!supports(row, form)) continue;
+        // A worker can return one entry before the list of competing entries.
+        // Until the full list is known, a written alias needs its own sense tag.
+        const shared = !named || candidates.some(other => String(other[0]) !== String(own.seq) && supports(other, form));
+        (shared ? taggedForms : forms).add(form);
       }
     }
   }
@@ -2278,7 +2283,7 @@ function exampleIdentity(id, node = null) {
   if (readings && /^[Ａ-ＺA-Z]{2,}$/u.test(key)) {
     for (const yomi of readings) if (yomi.includes('・')) readings.add(yomi.replaceAll('・', ''));
   }
-  return { forms, kana, readings, foreign, selected, ambiguous, missing, seq: own.seq ? String(own.seq) : '' };
+  return { forms, kana, readings, foreign, selected, ambiguous, missing, taggedForms, seq: own.seq ? String(own.seq) : '' };
 }
 
 /** What the kanji of a word is read as, without the kana written after it: ひらく on 開く is ひら. */
@@ -2308,13 +2313,13 @@ function exampleOwnRows(key) {
 function exampleTokenIsWord(token, identity) {
   if (!token?.c || identity.missing) return false;
   const spelled = identity.forms.has(token.b) || (READER_KANA.test(String(token.b || '')) && identity.kana.has(kataToHira(String(token.b))));
-  if (!spelled) return false;
+  const tagged = token.sense?.seq || token.seq;
+  if (!spelled && !(identity.seq && identity.seq === String(tagged) && identity.taggedForms?.has(token.b))) return false;
   if (identity.foreign?.whole.size) {
     if (token.s === token.b && token.r && identity.foreign.whole.has(kataToHira(String(token.r)))) return false;
     const kanji = (token.f || []).filter((pair) => pair?.r);
     if (token.s !== token.b && kanji.length === 1 && identity.foreign.stems.has(kataToHira(String(kanji[0].r)))) return false;
   }
-  const tagged = token.sense?.seq || token.seq;
   if (identity.seq && tagged && identity.seq !== String(tagged)) return false;
   if (identity.ambiguous && READER_KANA.test(String(token.b || '')) &&
       (!identity.seq || !tagged)) return false;

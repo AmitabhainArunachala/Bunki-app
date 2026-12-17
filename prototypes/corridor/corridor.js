@@ -14319,7 +14319,7 @@ function retireExcerptControl() {
   excerptControl = null;
   if (!previous) return;
   previous.classList.remove('is-speaking');
-  previous.textContent = excerptListenLabel();
+  previous.textContent = previous.dataset?.excerptIdle || excerptListenLabel();
   stopRecAudio();
 }
 /** Cancel whatever excerpt is speaking: raise the generation so an in-flight clip's completion
@@ -14334,7 +14334,7 @@ function cancelExcerptPlayback() {
 
 async function playNarratedExcerpt(text, button, sourceId = null) {
   retireCardSpeech();
-  const original = excerptListenLabel();
+  const original = button.dataset?.excerptIdle || excerptListenLabel();
   if (button.classList.contains('is-speaking')) { cancelExcerptPlayback(); button.classList.remove('is-speaking'); button.textContent = original; return; }
   // the handoff first, then this run's claim: taking the generation before cancelling would
   // cancel this very run, and the quote would answer a tap with nothing at all

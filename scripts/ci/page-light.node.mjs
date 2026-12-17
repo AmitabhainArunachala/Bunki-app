@@ -124,6 +124,7 @@ test('syncListen starts fail-closed, reveals verified originals with displayAnch
  const row=walk(host).find(x=>x.attr.class==='pl-actions');
  assert.deepEqual(row.children.map(x=>x.id),['page-light-read-origin','page-light-read-target','page-light-listen-origin','page-light-next']);
  const revealedOrigin=node(host,'listen-origin');
+ assert.equal(revealedOrigin.getAttribute('data-excerpt-idle'),revealedOrigin.textContent);
  // Idempotent syncListen keeps the exact DOM node without duplicating buttons.
  control.syncListen();
  assert.equal(node(host,'listen-origin'),revealedOrigin);
