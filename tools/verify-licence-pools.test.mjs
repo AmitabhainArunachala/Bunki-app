@@ -410,14 +410,40 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
     }
     expect(totalGuideWords).toBeGreaterThan(0);
 
-    // Meaningful distributed total: 108 prior + 16 word-guide shards = 124 pool files + manifest.json + jmdict-pin.json = 126
+    // 108 earlier files + 16 guides + the next example shard. The two pins travel alongside.
+    const exampleFiles = manifest.pools.proprietary_safe.filter((rel) =>
+      rel.startsWith('examples/s-'),
+    );
+    const expectedExamples = Array.from(
+      { length: 24 },
+      (_, n) => 'examples/s-' + String(n).padStart(2, '0') + '.json',
+    );
+    expect(exampleFiles).toEqual(expectedExamples);
+    const exampleMetadata = readJson(join(DATA, 'proprietary_safe/examples/manifest.json'));
+    expect(exampleMetadata.sharding.sentenceShards).toBe(expectedExamples.length);
+    let sentenceCount = 0;
+    for (const rel of expectedExamples) {
+      const file = readFileSync(join(DATA, 'proprietary_safe', rel));
+      expect(manifest.poolFileDigests.proprietary_safe[rel]).toEqual({
+        bytes: file.length,
+        sha256: sha256(file),
+      });
+      expect(sourceAssets.has('data/proprietary_safe/' + rel)).toBe(true);
+      expect(excludedSet.has('data/proprietary_safe/' + rel)).toBe(false);
+      const rows = JSON.parse(file.toString('utf8'));
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.length).toBeLessThanOrEqual(2000);
+      if (rel !== expectedExamples.at(-1)) expect(rows).toHaveLength(2000);
+      sentenceCount += rows.length;
+    }
+    expect(exampleMetadata.coverage.sentences).toBe(sentenceCount);
     const distributedPoolFiles = POOL_ORDER.reduce(
       (sum, pool) =>
         sum + manifest.pools[pool].filter((rel) => !excludedSet.has(`data/${pool}/${rel}`)).length,
       0,
     );
-    expect(distributedPoolFiles).toBe(124);
-    expect(distributedPoolFiles + 2).toBe(126);
+    expect(distributedPoolFiles).toBe(125);
+    expect(distributedPoolFiles + 2).toBe(127);
   });
 });
 
@@ -1228,9 +1254,9 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         expectedDistributed.set(siteRel, manifest.poolFileDigests[pool][rel].sha256);
       }
     }
-    expect(expectedDistributed.size).toBe(126); // 124 distributed pool files (108 prior + 16 proprietary_safe/word-guide shards) + data/manifest.json + data/jmdict-pin.json
+    expect(expectedDistributed.size).toBe(127); // 125 distributed pool files (108 prior + 16 guide shards + examples/s-23) + data/manifest.json + data/jmdict-pin.json
 
-    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 126 distributed files
+    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 127 distributed files
     const sourceAssets = new Set(
       corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)),
     );
@@ -1456,7 +1482,7 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         filter: ['**/*'],
       });
       const poolSummary = verifyPackagedLicencePools(stagedSite.directory);
-      expect(poolSummary.verifiedDistributedFiles).toBe(126);
+      expect(poolSummary.verifiedDistributedFiles).toBe(127);
       assertCompletePackagedSite(stagedSite.directory, 'Desktop-staged');
 
       // Negative fail-closed proofs on Bunki.app/Contents/Resources/site/corridor:

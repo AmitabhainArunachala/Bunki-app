@@ -600,3 +600,128 @@ test('grammatical endings and a time noun do not hide the better example', () =>
     assert(matches(node, example.tokens[example.targetOffset]));
   }
 });
+
+test('the next shard opens exact bilingual examples on the first visit and after the dictionary loads', () => {
+  const first = 45967;
+  const upper = 2000 * 24;
+  const end = Math.min(upper, sentences.length);
+  assert.equal(manifest.sharding.sentsPerShard, 2000);
+  assert.equal(manifest.coverage.sentences, sentences.length);
+  assert.ok(end >= first + 400);
+  assert.equal(bank('s-22').length, 2000);
+  assert.ok(bank('s-23').length >= first + 400 - 46000);
+  const hit = new Map();
+  const keys = new Set();
+  const examples = new Map();
+  for (const [id, list] of Object.entries(ids)) {
+    for (const sid of list) {
+      if (sid < first || sid >= end) continue;
+      const [ts, en, src, flag] = sentences[sid];
+      if (manifest.sources[src].name !== 'bunki-learning-originals') continue;
+      assert(!flag, id);
+      assert(!hit.has(sid), id);
+      hit.set(sid, id);
+      keys.add(id);
+      const tokens = ts.map(api.inflateExampleToken);
+      const found = ts.filter(
+        ([s, b, r, c]) => s === id && b === id && r === dict[id]?.r && c === 1,
+      );
+      assert.equal(found.length, 1, id);
+      const line = tokens.map((t) => t.s).join('');
+      assert.match(line, /^[^。？！<>]{7,25}[。？！]$/u);
+      assert.match(en, /[a-zA-Z]{2}/u);
+      assert.doesNotMatch(en, /[一-鿿ぁ-ゖァ-ヶ<>]/u);
+      const row = Object.freeze({ sid, en, tokens, late: 0, bank: true });
+      if (!examples.has(id)) examples.set(id, []);
+      examples.get(id).push(row);
+    }
+  }
+  assert.ok(keys.size >= 400);
+  const forms = new Map([...keys].map((key) => [key, []]));
+  const seqs = new Map();
+  for (const row of index.entries) {
+    for (const k of new Set([row[1], ...row[4], ...row[5]])) {
+      if (forms.has(k)) {
+        forms.get(k).push(row);
+        seqs.set(String(row[0]), row);
+      }
+    }
+  }
+  const keep = { ...D };
+  try {
+    Object.assign(D, { exampleBank: examples, dictionaryDetails: new Map() });
+    for (const warm of [false, true]) {
+      D.dictionaryIndex = warm ? index : null;
+      D.dictionaryByForm = warm ? forms : new Map();
+      D.dictionaryBySeq = warm ? seqs : new Map();
+      D.dictionaryCompleteForms = warm ? keys : new Set();
+      for (const id of keys) {
+        const offered = api.wordExamples({ t: 'word', id });
+        assert.ok(offered.length, id);
+        const t = offered[0].tokens[offered[0].targetOffset];
+        assert.equal(t.s, id, id);
+        assert.equal(t.r, dict[id].r, id);
+        assert.equal(offered[0].en, sentences[offered[0].sid][1], id);
+      }
+    }
+    const expected = {
+      お母さん: 'きょうはおかあさんのたんじょうびだ。',
+      二つ: 'えきにはでぐちがふたつあります。',
+      '９日': 'らいげつのここのかにひっこします。',
+      お茶: 'あたたかいおちゃをいれましょうか？',
+      少しも: 'このかれーはすこしもからくない。',
+      停留所: 'つぎのていりゅうじょでおります。',
+      手ぬぐい: 'てぬぐいでひたいのあせをふいた。',
+    };
+    for (const [k, sound] of Object.entries(expected)) {
+      const match = examples.get(k)?.some(
+        (ex) =>
+          ex.tokens
+            .map((t) => t.r || t.s)
+            .join('')
+            .replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96)) === sound,
+      );
+      assert.ok(match, k);
+    }
+    // Check the words around the target too. A plausible reading of an isolated
+    // character can still send a learner to the wrong dictionary entry.
+    for (const [id, surface, lemma, reading, pos] of [
+      ['必ずしも', '良い', '良い', 'よい', '形容詞'],
+      ['焚く', '薪', '薪', 'まき', '名詞'],
+      ['坊さん', '鳴らし', '鳴らす', 'ならし', '動詞'],
+      ['違いない', 'あの', 'あの', 'あの', '連体詞'],
+      ['お目に掛かる', 'また', 'また', 'また', '副詞'],
+      ['お元気で', 'また', 'また', 'また', '副詞'],
+      ['尤も', '尤も', '尤も', 'もっとも', '形状詞'],
+      ['こうして', 'こうして', 'こうして', 'こうして', '副詞'],
+      ['お金', 'ください', 'ください', 'ください', '動詞'],
+    ]) {
+      assert(
+        examples
+          .get(id)
+          ?.some((ex) =>
+            ex.tokens.some(
+              (t) => t.s === surface && t.b === lemma && t.r === reading && t.p === pos,
+            ),
+          ),
+        id,
+      );
+    }
+    for (const id of ['ですから', 'だけど', 'だが']) {
+      assert(
+        examples.get(id)?.some((ex) => ex.tokens[0].s === id && ex.tokens[0].p === '接続詞'),
+        id,
+      );
+    }
+    for (const id of ['０', 'ＯＵＴ', '×']) {
+      const mark = examples.get(id)[0].tokens.find((t) => t.b === id);
+      assert.equal(mark.f[0].t, id);
+      assert.equal(mark.f[0].r, dict[id].r);
+    }
+    assert(examples.has('留まる'));
+    const example = examples.get('留まる')[0];
+    assert(!example.tokens.some((t) => matches(entry('留まる', 'とどまる', '2657130'), t)));
+  } finally {
+    Object.assign(D, keep);
+  }
+});
