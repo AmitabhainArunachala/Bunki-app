@@ -94,6 +94,15 @@ test('a recording the player cannot decode is forgotten, whole copy and all', as
   assert.equal(f.calls.length, 2, 'the bad copy is not replayed from memory');
 });
 
+test('a recording that will not decode before it is whole is forgotten once the whole is there', async () => {
+  const f = rig(); f.read(); await flush();
+  f.calls[0].start(); await flush(); f.plays[0].fail(new Error('audio-error')); await flush();
+  assert.equal(f.states.at(-1), 'error:decode');
+  f.calls[0].finish(); await flush();
+  assert.equal(f.stored.size, 0); assert.equal(f.dropped.length, 1);
+  f.read(); await flush(); assert.equal(f.calls.length, 2);
+});
+
 test('leaving after the start lets the recording finish and be kept; the next press asks for nothing', async () => {
   const f = rig(); const reading = f.read(); await flush();
   f.calls[0].start(); await flush(); reading.stop(); await flush();

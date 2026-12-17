@@ -471,7 +471,9 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   }
   /** A clip that would not play leaves this page's memory and the device's store. */
   function forget(clip) {
-    if (clip.whole || cache.get(clip.key) === clip) cache.delete(clip.key);
+    // what is kept of a live recording is its whole: that is what has to go, as soon as it is there
+    if (clip.whole) { clip.whole.then(forget, () => {}); return; }
+    if (cache.get(clip.key) === clip) cache.delete(clip.key);
     if (store) quietly(() => store.drop?.(clip.key));
   }
   /** The player the queue drives: one clip may be a recorded file, a server clip, or the parts of a split sentence. */
