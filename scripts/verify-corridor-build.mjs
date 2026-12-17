@@ -401,14 +401,16 @@ try {
       'Negative-output fixture must be canonically outside allowed roots',
     );
     assert(!existsSync(outside));
-    for (const output of [ROOT, outside, site]) {
+    // The build shelf of a separate disk is one named folder on a disk that is really mounted, nothing beside it.
+    const noDisk = `/Volumes/kairo-no-such-disk-${process.pid}/bunki-builds/site`;
+    for (const output of [ROOT, outside, noDisk, site]) {
       const child = spawnSync(
         process.execPath,
         ['scripts/build-corridor-site.mjs', '--out', output],
         { cwd: ROOT, env, encoding: 'utf8', timeout: 30_000 },
       );
       assert.equal(child.status, 1, child.stderr || String(child.error));
-      if (output === outside)
+      if (output === outside || output === noDisk)
         assert.match(child.stderr, /Build output must be under ~\/\.dharma or CI RUNNER_TEMP\./u);
     }
     const html = join(OUT, 'corridor-standalone.html');
@@ -421,6 +423,7 @@ try {
     assert.equal(child.status, 1, child.stderr || String(child.error));
     assert.deepEqual(readFileSync(html), original);
     assert(!existsSync(outside));
+    assert(!existsSync(dirname(dirname(noDisk))));
     assert.deepEqual(readFileSync(join(site, 'modules/reading-core.mjs')), originalModule);
   });
 } catch (error) {

@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -76,12 +77,14 @@ try {
   }
   const allowedRoots = [join(homedir(), '.dharma')];
   if (process.env.CI && process.env.RUNNER_TEMP) allowedRoots.push(process.env.RUNNER_TEMP);
-  // A folder on a separately mounted disk is as far from the checkout and the system as ~/.dharma is
-  // (John, 2026-12-17: use the external 2 TB drive). A name under /Volumes that is not a mounted disk is not one.
-  const mount = /^\/Volumes\/[^/]+(?=\/.)/u.exec(destination)?.[0];
-  if (mount && existsSync(mount) && statSync(mount).dev !== statSync('/').dev) allowedRoots.push(mount);
+  // Locally one more place counts: the folder `bunki-builds` at the top of a separately mounted disk, made by hand
+  // beforehand and owned by whoever builds (John, 2026-12-17: use the external drive). Anywhere else there is refused.
+  const shelf = /^\/Volumes\/[^/]+\/bunki-builds(?=\/.)/u.exec(destination)?.[0];
+  const made = shelf && lstatSync(shelf, { throwIfNoEntry: false });
+  if (!process.env.CI && made?.isDirectory() && made.uid === process.getuid() && made.dev !== statSync('/').dev)
+    allowedRoots.push(shelf);
   if (!allowedRoots.some((path) => inside(canonicalDestination(path), destination))) {
-    throw new Error('Build output must be under ~/.dharma, on a separate mounted disk, or CI RUNNER_TEMP.');
+    throw new Error('Build output must be under ~/.dharma or CI RUNNER_TEMP.');
   }
   if (existsSync(output))
     throw new Error('Output already exists; choose a new directory. No files were replaced.');
