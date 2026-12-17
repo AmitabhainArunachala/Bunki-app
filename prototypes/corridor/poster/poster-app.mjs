@@ -2562,6 +2562,7 @@ export async function mountKanjiPoster(host) {
     skyBtn.dataset.act = 'open-word-in-sky';
     skyBtn.textContent = english ? 'Open in Sky' : '宙で開く';
     skyBtn.disabled = typeof window.__SKY__?.openWord !== 'function';
+    skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
     const pageBtn = document.createElement('button');
     pageBtn.type = 'button';
     pageBtn.className = 'kp-wf-btn';
@@ -2942,6 +2943,7 @@ export async function mountKanjiPoster(host) {
     const pageBtn = root.querySelector('[data-act="open-page"]');
     if (skyBtn) {
       skyBtn.disabled = !inSky || typeof window.__SKY__?.openKanji !== 'function';
+      skyBtn.classList.toggle('is-hidden', skyBtn.disabled);
       skyBtn.style.opacity = skyBtn.disabled ? '0.45' : '';
       skyBtn.title = skyBtn.disabled ? 'Sky is unavailable for this entry' : 'Fly to this kanji in Bunki Living Sky';
     }

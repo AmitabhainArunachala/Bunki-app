@@ -21,6 +21,7 @@ body:has([data-practice-once-modal='true']) #bunki-reports-root .br-rail { displ
 /* the full-screen Wall/Poster owns the phone screen: poster-app.mjs sets data-poster-open='1' on <html> until close, and
  * the top-layer popover must not cover its word cards and controls. !important defeats the UA open-popover display. */
 html[data-poster-open='1'] #bunki-reports-root .br-rail { display: none !important; }
+body:has(.nav-scrim) #bunki-reports-root .br-rail { display: none !important; }
 /* the bug (FEEL pass, 2026-10-02: "far more subtle"): a small plain glyph in soft grey inside its
    44px door — no disc, no outline — that gains contrast and a quiet 32px circle on hover or focus */
 #bunki-reports-root .br-rail .br-bug { position: relative; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(110 110 118 / 88%); box-shadow: none; transition: none; }

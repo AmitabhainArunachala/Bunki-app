@@ -98,6 +98,7 @@ body:has([data-practice-once-modal='true']) #bunki-prototype-root .pl-rail { dis
 /* the full-screen Wall/Poster owns the phone screen: poster-app.mjs sets data-poster-open='1' on <html> until close, and
  * the top-layer popover must not cover its word cards and controls. !important defeats the UA open-popover display. */
 html[data-poster-open='1'] #bunki-prototype-root .pl-rail { display: none !important; }
+body:has(.nav-scrim) #bunki-prototype-root .pl-rail { display: none !important; }
 #bunki-prototype-root .pl-open {
   position: relative;
   isolation: isolate;
