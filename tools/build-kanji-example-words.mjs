@@ -15,6 +15,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import console from 'node:console';
 import process from 'node:process';
 import { URL, fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
 const OUTPUT = fileURLToPath(new URL('modules/kanji-example-words.mjs', CORRIDOR));
@@ -121,8 +123,84 @@ function readingClarity(word, reading, readings) {
   return clear;
 }
 
-function candidateFor(word, record, lengths, readings) {
+/** The corridor's own practice contract, lifted once for a whole build. */
+function productionContract(dict, kanji, exampleBank) {
+  const D = { dict, kanji, exampleBank };
+  return vm.runInNewContext(
+    corridorDeclarations('modules/dictionary.mjs', ['kanjiReadingsInWord']) +
+      '\n' +
+      corridorDeclarations('corridor.js', ['practiceExampleRows', 'inflateExampleToken']) +
+      ';({ readings: kanjiReadingsInWord, rows: practiceExampleRows, inflate: inflateExampleToken })',
+    { D },
+  );
+}
+
+function inflateBankToken(token, inflate) {
+  if (typeof token === 'string') return inflate([token]);
+  if (token && typeof token === 'object' && !Array.isArray(token)) {
+    if (typeof token.s !== 'string') return null;
+    return {
+      s: token.s,
+      b: token.b,
+      r: token.r,
+      c: !!token.c,
+      p: token.p,
+      f: Array.isArray(token.f) ? token.f : [],
+    };
+  }
+  if (!Array.isArray(token) || typeof token[0] !== 'string') return null;
+  const features = token[5];
+  if (
+    features != null &&
+    (!Array.isArray(features) ||
+      !features.every((pair) => Array.isArray(pair) && typeof pair[0] === 'string'))
+  ) {
+    return null;
+  }
+  return inflate(token);
+}
+
+/** Raw shard rows, with ids and malformed rows rejected before the real inflater sees them. */
+function fillExampleBank(bank, words, index, sentences, sources, inflate) {
+  const rows = Array.isArray(sentences) ? sentences : [];
+  for (const word of words) {
+    const ids = index?.[word];
+    if (!Array.isArray(ids)) continue;
+    const entries = [];
+    for (const id of ids) {
+      if (!Number.isSafeInteger(id) || id < 0 || id >= rows.length) continue;
+      const row = rows[id];
+      if (!Array.isArray(row)) continue;
+      const [tokens, english, source, flag] = row;
+      if (!Array.isArray(tokens) || tokens.length === 0) continue;
+      const pieces = [];
+      let malformed = false;
+      for (const token of tokens) {
+        const piece = inflateBankToken(token, inflate);
+        if (!piece) {
+          malformed = true;
+          break;
+        }
+        pieces.push(piece);
+      }
+      if (malformed) continue;
+      const name = sources?.[source]?.name;
+      entries.push({
+        bank: true,
+        late: flag || !name || name.startsWith('ja.wikinews') ? 1 : 0,
+        tokens: pieces,
+        en: english,
+      });
+    }
+    bank.set(word, entries);
+  }
+}
+
+function candidateFor(word, record, lengths, readings, production) {
   const useful = lengths.filter((length) => length >= 9 && length <= 26);
+  const chars = Array.from(word).filter((char) => readings.has(char));
+  const sounds = production.readings(chars, record.r, word);
+  const usable = production.rows(word, record.r).length > 0;
   return {
     word,
     multihead: record.alt ? 1 : 0,
@@ -132,6 +210,10 @@ function candidateFor(word, record, lengths, readings) {
     shortest: useful.reduce((shortest, length) => Math.min(shortest, length), 47),
     clarity: readingClarity(word, record.r, readings),
     glyphs: Array.from(word).length,
+    usable,
+    chars,
+    sounds,
+    allSounds: sounds.every(Boolean),
   };
 }
 
@@ -156,6 +238,17 @@ const compareCandidates = (a, b) =>
   a.glyphs - b.glyphs ||
   byCodePoint(a.word, b.word);
 
+const compareForCharacter = (char) => (a, b) => {
+  const left = a.chars.indexOf(char);
+  const right = b.chars.indexOf(char);
+  return (
+    (a.usable ? 0 : 1) - (b.usable ? 0 : 1) ||
+    (left >= 0 && a.sounds[left] ? 0 : 1) - (right >= 0 && b.sounds[right] ? 0 : 1) ||
+    (a.allSounds ? 0 : 1) - (b.allSounds ? 0 : 1) ||
+    compareCandidates(a, b)
+  );
+};
+
 /**
  * One practice word for every eligible kanji, in stable character order.
  * Only rows with real English and an exact surface/base/reading token count.
@@ -168,17 +261,32 @@ export function chooseExampleWords({
   sources = [],
 } = {}) {
   const readings = readingIndex(kanji);
-  const candidates = [];
+  const bank = new Map();
+  const production = productionContract(dict, kanji, bank);
+  const rows = Array.isArray(sentences) ? sentences : [];
+  const pending = [];
   for (const [word, record] of Object.entries(dict)) {
-    if (!isListedWord(word, record) || !Array.isArray(index[word])) continue;
+    if (!isListedWord(word, record) || !Array.isArray(index?.[word])) continue;
     const lengths = [];
     for (const id of index[word]) {
       if (!Number.isSafeInteger(id) || id < 0) continue;
-      const length = witnessLength(sentences[id], word, record.r, sources);
+      const length = witnessLength(rows[id], word, record.r, sources);
       if (length) lengths.push(length);
     }
-    if (lengths.length) candidates.push(candidateFor(word, record, lengths, readings));
+    if (lengths.length) pending.push({ word, record, lengths });
   }
+
+  fillExampleBank(
+    bank,
+    pending.map(({ word }) => word),
+    index,
+    sentences,
+    sources,
+    production.inflate,
+  );
+  const candidates = pending.map(({ word, record, lengths }) =>
+    candidateFor(word, record, lengths, readings, production),
+  );
 
   const byChar = new Map();
   for (const candidate of candidates) {
@@ -193,7 +301,7 @@ export function chooseExampleWords({
   return Object.fromEntries(
     [...byChar.entries()]
       .sort(([a], [b]) => byCodePoint(a, b))
-      .map(([char, choices]) => [char, [...choices].sort(compareCandidates)[0].word]),
+      .map(([char, choices]) => [char, [...choices].sort(compareForCharacter(char))[0].word]),
   );
 }
 
