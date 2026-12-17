@@ -1024,6 +1024,7 @@ function toStars(err) {
   if (standing !== 'kyoto' && standing !== '') return undefined;
   streetRun += 1;
   if (!dataUrl) joined = null;   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
+  if (visitChoice() === 'kyoto') keepVisitChoice('stars');
   status.kyoto = String((err && err.message) || err);
   console.warn(`The Kyoto street stood down: ${status.kyoto}`);
   leaveStanding();
@@ -1032,6 +1033,7 @@ function toStars(err) {
 function leaveStanding() {
   try { if (api && api.destroy) api.destroy(); } catch { /* it was already down */ }
   api = null;
+  standing = '';
   window.__SKY__ = null;
   document.documentElement.removeAttribute('data-bunki-street');
   dropStill();
@@ -1062,15 +1064,24 @@ let switching = false;
 async function switchTo(kind) {
   if (switching || gaveBack || kind === standing) return;
   switching = true;
-  switchEl.disabled = true;
+  if (switchEl) switchEl.disabled = true;
   try {
+    if (kind === 'kyoto') {
+      const refused = drawingRefused();
+      if (refused && standing === 'star7' && api) {
+        if (visitChoice() === 'kyoto') keepVisitChoice('stars');
+        status.kyoto = String(refused);
+        console.warn(`The Kyoto street stood down: ${status.kyoto}`);
+        return;
+      }
+    }
     keepVisitChoice(kind === 'kyoto' ? 'kyoto' : 'stars');
     streetRun += 1;
     leaveStanding();
     if (kind === 'kyoto') await mountStreet(); else await mountStars('star7');
   } finally {
     switching = false;
-    switchEl.disabled = false;
+    if (switchEl) switchEl.disabled = false;
   }
 }
 
