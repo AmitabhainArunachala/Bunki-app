@@ -178,3 +178,40 @@ test('On phones the kanji and radical controls leave the right edge of every row
     await host.close();
   }
 }, 60000);
+
+test('the theme seal clears the Save button on the first frame after narrowing the reader', async () => {
+  const host = await openCorridorSourcePage({
+    viewport: { width: 1400, height: 900 },
+    html: `<div id="app"><header class="chrome" style="position:fixed;inset:0 0 auto;height:46px">
+      <button id="reader-take" style="position:absolute;right:max(8px, 50vw - 540px);width:120px;height:44px">Save 時間</button>
+    </header></div>`,
+  });
+  try {
+    const { page } = host;
+    await page.evaluate(`Object.assign(document.body.dataset, { ready: '1', view: 'reader' }) && true`);
+    await page.addScriptTag({ url: '/look-seal.js' });
+    await page.locator('#bunki-look-seal').waitFor({ state: 'visible' });
+    // Let the initial app mount settle. Observe the first resized frame, before any polling fallback.
+    await page.waitForTimeout(220);
+    for (const width of [1024, 1400, 1024]) {
+      await page.evaluate(`void (window.firstFrame = new Promise(resolve => {
+        window.addEventListener('resize', () => requestAnimationFrame(() => {
+          const save = document.getElementById('reader-take').getBoundingClientRect();
+          const seal = document.getElementById('bunki-look-seal').getBoundingClientRect();
+          resolve({
+            width: innerWidth,
+            target: document.elementFromPoint(save.x + save.width * .91, save.y + save.height / 2)?.id,
+            clear: seal.x >= save.right || seal.y >= save.bottom,
+            below: seal.y >= save.bottom,
+          });
+        }), { once: true });
+      }))`);
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate('window.firstFrame')).toEqual({
+        width, target: 'reader-take', clear: true, below: width === 1024,
+      });
+    }
+  } finally {
+    await host.close();
+  }
+}, 60000);

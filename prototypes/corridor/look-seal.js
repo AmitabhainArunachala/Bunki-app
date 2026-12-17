@@ -489,6 +489,13 @@
       return !!app;
     };
     if (!watch()) { var t = setInterval(function () { var app = document.getElementById('app'); if (app) { clearInterval(t); new MutationObserver(queue).observe(app, { childList: true }); queue(); } }, 300); }
+    // Resizing can bring Save under the seal without a DOM change. Move it before the next paint.
+    var lastWidth = window.innerWidth;
+    window.addEventListener('resize', function () {
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      sync();
+    }, { passive: true });
     setInterval(queue, 1200);
     sync();
     // the 読 seal is printed before the Read list is first drawn; the design layer's own sheets (the look's dark and
