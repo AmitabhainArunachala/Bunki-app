@@ -4931,8 +4931,19 @@ function prefetchArticles() {
 }
 
 /* ------------------------------------------------------- navigation state */
+// A page can open from a canvas or a control in an open shadow tree.
+// The document knows only its host. Keep the live invoker for this visit
+// off the history record, and never guess a corresponding node on remount.
+const innerInvokers = new WeakMap();
 function invokerKey(node) {
   if (!node) return null;
+  let inner = node;
+  while (inner.shadowRoot?.activeElement) inner = inner.shadowRoot.activeElement;
+  if (inner !== node && node === document.activeElement) {
+    const key = { kind: 'inner-control' };
+    innerInvokers.set(key, { host: node, control: inner });
+    return key;
+  }
   if (node.matches?.('#reader .tok[data-index]')) {
     return {
       kind: 'reader-token',
@@ -4957,7 +4968,21 @@ function restoreDialogInvoker() {
   requestAnimationFrame(() => {
     if (S.view !== view || S.passageId !== passageId || S.stack.at(-1) !== top) return;
     let target = null;
-    if (key.kind === 'reader-token') {
+    if (key.kind === 'inner-control') {
+      const pair = innerInvokers.get(key);
+      if (!pair?.control.isConnected || !pair.host.isConnected || !pair.control.getClientRects().length) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement && active !== pair.host) return;
+      if (active === pair.host && active.shadowRoot?.activeElement) return;
+      let root = pair.control;
+      while (root !== pair.host) {
+        if (root.closest('[hidden], [inert]')) return;
+        root = root.getRootNode().host;
+        if (!root) return;
+      }
+      if (root.closest('[hidden], [inert]')) return;
+      target = pair.control;
+    } else if (key.kind === 'reader-token') {
       target = document.querySelector(
         `#reader .tok[data-index="${key.index}"][data-target-kind="${key.targetKind}"]`,
       );
