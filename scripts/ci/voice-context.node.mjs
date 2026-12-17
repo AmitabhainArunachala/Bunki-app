@@ -19,7 +19,7 @@ const {paragraphOf,validateDeck,codePoints}=await load('decks/context-dense/engi
 const {cardVoiceKey,japaneseSentences}=await load('modules/voice-layer.mjs');
 const {CLOSED,questionUnit,selectionClosed,findUnit}=await load('modules/ear.mjs');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(digest(fixture),'41050f8d193a746fcfbdf06663370ff5fa328f1de96ae6ad19a3479db46953ae');
+assert.equal(digest(fixture),'dfca39a9c716e1247bdb215015c6b7501a26857ede6032026d54eb21e098bec8');
 function part(s,start,end){
  const from=s.indexOf(start),to=s.indexOf(end,from+start.length);
  assert(from>=0&&to>from,start);return s.slice(from,to);
