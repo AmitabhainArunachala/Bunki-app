@@ -2,7 +2,7 @@
 // access, sidecar validation and request reuse stay in this invocation; readingLeaves decides.
 import { articleOccurrences, makeOccurrence, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hashLemma, hasSameMetadata, isAdmitted, isObject, stampOriginal } from './encounter-library.mjs';
-import { readingLeaves } from './reading-leaves.mjs';
+import { readingLeaves, resumeReadingLeaves, unmarkedLines } from './reading-leaves.mjs';
 
 const MODES = new Set(['explore', 'after-attempt']);
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
@@ -40,6 +40,10 @@ function bucketPositions(index, hash) {
   return positions.every((p, i) => Number.isSafeInteger(p) && p >= 0 && p < index.p.length &&
     (i === 0 || positions[i - 1] < p)) ? positions : null;
 }
+function publicOriginal(row) {
+  return isObject(row) && !row.libraryCandidate && !row.private && !row.personalHost && row.by !== 'sensei' &&
+    !row.sourceContext && !row.sourceContextRef && isAdmitted(row);
+}
 function makeContext(options) {
   if (!isObject(options)) return null;
   const { current, allowed, getArticle, catalog, loadIndex, signal } = options;
@@ -47,7 +51,15 @@ function makeContext(options) {
   const rows = catalogRows(catalog); if (rows === null) return null;
   const live = () => !aborted(signal);
   const currentOk = () => { try { return current() === true; } catch { return false; } };
-  const eligible = (id) => { try { return isText(id) && live() && currentOk() && allowed(id) === true; } catch { return false; } };
+  const accepted = new Map();
+  const eligible = (id) => {
+    try {
+      if (!isText(id) || !live() || !currentOk() || allowed(id) !== true || !live() || !currentOk()) return false;
+      const row = rows.get(id), body = accepted.get(id);
+      return publicOriginal(row) && (!body || (publicOriginal(body) &&
+        hasSameMetadata(row, body) && body.title === row.title));
+    } catch { return false; }
+  };
   const articles = new Map(); const load = (id) => {
     if (!isText(id) || articles.has(id)) return articles.get(id) ?? Promise.resolve(null);
     const row = rows.get(id);
@@ -56,8 +68,10 @@ function makeContext(options) {
       const snapshot = { ...row }, entry = { ...row };
       try {
         const result = await getArticle(entry), body = result === undefined ? entry : result;
-        return !live() || !eligible(id) ? null : isObject(body) && body.id === id && isAdmitted(body) &&
-          hasSameMetadata(body, snapshot) ? body : null;
+        if (!live() || !eligible(id) || !publicOriginal(body) || body.id !== id ||
+            !hasSameMetadata(body, snapshot) || body.title !== snapshot.title) return null;
+        accepted.set(id, body);
+        return eligible(id) ? body : null;
       } catch { return null; }
     })());
     return articles.get(id);
@@ -112,6 +126,18 @@ export async function prepareReadingLight(options) {
     if (!isObject(options) || !MODES.has(options.mode) || !INTENTS.has(options.intent)) return [];
     const { source } = options; if (!isObject(source)) return [];
     const context = makeContext(options); if (context === null || !context.live() || !context.currentOk()) return [];
+    if (Object.hasOwn(options, 'resume')) {
+      // The original dictionary lookup or suggestion selected a specific
+      // pair. Its query cannot rediscover it reliably after a detour.
+      const bookmark = options.resume, origin = bookmark?.active?.origin;
+      if (!origin || source.word !== origin.word || normalizedReading(source.reading) !== origin.reading ||
+          ('passage' in source ? source.passage !== origin.passage : options.intent !== 'compare')) return [];
+      return await resumeReadingLeaves({
+        mode: options.mode, intent: options.intent, eligible: context.eligible,
+        loadArticle: context.load, loadIndex: context.hasIndex ? context.getIndex : null,
+        getEvidence: evidenceHandler(context, origin.passage), level: options.level, signal: options.signal,
+      }, bookmark);
+    }
     let origin;
     if ('passage' in source || 'index' in source) {
       const { passage: id, index, word } = source;
@@ -138,7 +164,8 @@ export async function prepareReadingLight(options) {
       return index;
     };
     const evidence = evidenceHandler(context, origin.passage); if (evidence !== null) args.getEvidence = evidence;
-    return await readingLeaves(args);
+    const found = await readingLeaves(args);
+    return options.intent === 'fresh' && options.unmarked === true ? unmarkedLines(found) : found;
   } catch {
     return [];
   }
@@ -147,6 +174,17 @@ export async function prepareReadingLight(options) {
 export async function verifyLightAnchor(anchor, options) {
   try {
     if (!isObject(anchor) || !isText(anchor.passage)) return null;
+    if (options && Object.hasOwn(options, 'resume')) {
+      const active = options.resume?.active;
+      if (!active) return null;
+      const leaves = await prepareReadingLight({ ...options,
+        resume: { ...options.resume, choices: [active] } });
+      if (leaves.length !== 1 || options.current() !== true || aborted(options.signal)) return null;
+      const { origin, target } = leaves[0];
+      const exact = actual => ['passage','quote','nth','count','offset','word','surface','reading']
+        .every(key => actual[key] === anchor[key]);
+      return [origin, target].find(exact) ?? null;
+    }
     const context = makeContext(options);
     if (!context || !context.live() || !context.currentOk() || !context.eligible(anchor.passage)) return null;
     const body = await context.load(anchor.passage); if (body === null || !context.live() || !context.eligible(anchor.passage)) return null;

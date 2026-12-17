@@ -1,9 +1,9 @@
-// Reading invitation: one proven word the reader has met, and unread sentences that use it again.
+// One supported origin. A missing event says nothing about prior reading.
 // Read-only. Consent, permission, text and records all come from the caller and stay in this call.
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hasSameMetadata, isAdmitted } from './encounter-library.mjs';
 import { projectEncounterEvidence } from './encounter-evidence.mjs';
-import { readingLeaves } from './reading-leaves.mjs';
+import { readingLeaves, unmarkedLines } from './reading-leaves.mjs';
 
 // Strongest reason to meet a word again first.
 const KINDS = Object.freeze(['confused', 'kept', 'seen']);
@@ -261,14 +261,14 @@ async function chooseInvitation(options) {
       getEvidence: evidenceFor(passage, anchor, kind, at),
     });
     if (!live()) return null;
-    const leaves = found.filter(
+    const leaves = unmarkedLines(found.filter(
       (leaf) =>
         leaf.evidence.origin === kind &&
         leaf.evidence.target === null &&
         leaf.origin.index === anchor.index &&
         stands(leaf.origin, leaf.sourceTitle) &&
         stands(leaf.target, leaf.targetTitle),
-    );
+    ));
     if (!live()) return null;
     if (leaves.length === 0) continue;
     const { index: position, word, reading } = anchor;
@@ -277,7 +277,7 @@ async function chooseInvitation(options) {
   return null;
 }
 
-/** A proven source and its unread leaves, or null whenever consent, currency or proof is missing. */
+/** A proven source with no matching target event, or null if unavailable. */
 export async function readingInvitation(options) {
   try {
     // Consent is decided first: during a test or on a personal host nothing else is looked at.

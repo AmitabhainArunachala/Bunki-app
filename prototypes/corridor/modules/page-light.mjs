@@ -43,13 +43,21 @@ const validLeaf = (leaf) => isObject(leaf) && validAnchor(leaf.origin) &&
 const copyAnchor = (a) => Object.fromEntries(FIELDS.map((key) => [key, a[key] ?? null]));
 const sameAnchor = (a, b) => isObject(a) && isObject(b) &&
   FIELDS.every((key) => (a[key] ?? null) === (b[key] ?? null));
-const identityOf = (intent, leaf) => ({ intent, origin: copyAnchor(leaf.origin), target: copyAnchor(leaf.target) });
+const identityOf = (intent, leaf) => ({ intent, key: leaf.key ?? null, relation: leaf.relation ?? null,
+  origin: copyAnchor(leaf.origin), target: copyAnchor(leaf.target) });
 // A state is restored only when it names this very intent and both current anchors.
-function restoredState(state, intent, leaves) {
-  if (!isObject(state) || !isObject(state.identity) || (state.identity.intent ?? state.intent) !== intent ||
-    !Number.isSafeInteger(state.index) || state.index < 0 || state.index >= leaves.length) return null;
-  const expected = identityOf(intent, leaves[state.index]);
-  return sameAnchor(state.identity.origin, expected.origin) && sameAnchor(state.identity.target, expected.target) ? state : null;
+export function restoredState(state, intent, leaves) {
+  const id = state?.identity;
+  if (!isObject(id) || id.intent !== intent || !Array.isArray(leaves)) return null;
+  let index = -1;
+  for (const [i, leaf] of leaves.entries()) {
+    if (!validLeaf(leaf) || (id.key ?? null) !== (leaf.key ?? null) ||
+        (id.relation ?? null) !== (leaf.relation ?? null) ||
+        !sameAnchor(id.origin, leaf.origin) || !sameAnchor(id.target, leaf.target)) continue;
+    if (index !== -1) return null;
+    index = i;
+  }
+  return index < 0 ? null : { index, align: clampAlign(state.align), revealed: state.revealed === true };
 }
 /** Mount the private reading page. Every callback is optional. */
 export function mountPageLight(host, options = {}) {
@@ -60,11 +68,13 @@ export function mountPageLight(host, options = {}) {
   const english = language === 'en';
   const text = COPY[english ? 'en' : 'ja'];
   const intent = INTENTS.has(rawIntent) ? rawIntent : 'fresh';
-  const leaves = Array.isArray(rawLeaves) ? rawLeaves.filter(validLeaf) : [];
-  const restored = restoredState(state, intent, leaves);
-  let index = restored ? state.index : 0;
-  let align = restored ? clampAlign(state.align) : 50;
-  let revealed = restored ? (intent === 'fresh' ? state.revealed === true : true) : intent !== 'fresh';
+  const offered = Array.isArray(rawLeaves) ? rawLeaves.filter(validLeaf) : [];
+  const restored = restoredState(state, intent, offered);
+  // Never attach a missing choice or an old disclosure to a replacement.
+  const leaves = state != null && !restored ? [] : offered;
+  let index = restored?.index ?? 0;
+  let align = restored?.align ?? 50;
+  let revealed = intent !== 'fresh' || !!restored?.revealed;
   let alive = true, generation = 0, unbinders = [], root = null, range = null;
   let notice = null, stations = [], focused = false, focusables = new Map();
   let pointerId = null, activeField = null;
@@ -229,18 +239,31 @@ export function mountPageLight(host, options = {}) {
         row.appendChild(node);
       }
     }
-    if (leaves.length > 1) {
+    if (intent === 'fresh' ? index + 1 < leaves.length : leaves.length > 1) {
       row.appendChild(button('page-light-next', text.next, () => {
         safe(stop); if (!alive) return;
-        index = (index + 1) % leaves.length;
-        align = 50;
-        revealed = intent !== 'fresh';
-        render(); emit();
+        present((index + 1) % leaves.length, intent !== 'fresh', true);
       }));
     }
     return row;
   };
-  function render() {
+  function present(at, show, reset) {
+    const mark = generation;
+    const commit = leaf => {
+      if (!alive || mark !== generation || !validLeaf(leaf) ||
+          !sameAnchor(leaf.origin, leaves[at].origin) || !sameAnchor(leaf.target, leaves[at].target) ||
+          leaf.key !== leaves[at].key || leaf.relation !== leaves[at].relation) return;
+      leaves[at] = leaf;
+      index = at;
+      if (reset) align = 50;
+      revealed = show;
+      render(true);
+      emit();
+    };
+    if (typeof options.confirmPage === 'function') safe(options.confirmPage, at, commit);
+    else commit(leaves[at]);
+  }
+  function render(moved = false) {
     generation += 1;
     endPointer();
     for (const unbind of unbinders) unbind();
@@ -267,11 +290,12 @@ export function mountPageLight(host, options = {}) {
       if (!revealed) {
         const first = make('p', 'pl-first');
         first.setAttribute('lang', 'ja');
+        first.setAttribute('tabindex', '-1');
         first.textContent = leaf.target.quote;
         section.append(
           first,
           make('p', 'pl-invite', text.invite),
-          button('page-light-show', text.show, () => { revealed = true; render(); emit(); }, 'pl-show'),
+          button('page-light-show', text.show, () => present(index, true, false), 'pl-show'),
         );
       } else {
         const pairTitle = pickPair(leaf.title, english);
@@ -289,12 +313,17 @@ export function mountPageLight(host, options = {}) {
       }
     }
     host.replaceChildren(section);
-    if (focusId && !focused) {
+    if (moved) {
+      const place = section.querySelector?.(revealed ? '.pl-sentence' : '.pl-first') ?? heading;
+      place.setAttribute('tabindex', '-1');
+      place.focus();
+    } else if (focusId && !focused) {
       focused = true;
-      (focusables.get(focusId) ?? heading).focus();
+      (focusables.get(focusId) ?? heading).focus({ preventScroll: true });
     }
   }
   render();
+  emit();
   return {
     destroy() {
       if (!alive) return;

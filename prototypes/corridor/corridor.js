@@ -7720,10 +7720,10 @@ function paperQuestWord(label, reading) {
 function pageLightSource(node, shownReading) {
   if (!node || node.t !== 'word' || typeof node.id !== 'string' || !node.id ||
     !['search', 'shelf', 'reader'].includes(S.view) || personalHost || learningSourceVisit || S.focus ||
-    node.by === 'sensei' || node.sourceContext || node.sourceContextRef) return null;
+    S.aiQuiz || S.review?.pending || node.by === 'sensei' || node.sourceContext || node.sourceContextRef) return null;
   if (S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
     frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
-      'sentence-practice', 'contextdeck'].includes(frame.view))) return null;
+      'sentence-practice', 'contextdeck', 'dojo'].includes(frame.view))) return null;
   const from = node.from;
   if (from == null) {
     const reading = S.view === 'search' && normalizeReadingKey(shownReading || node.reading);
@@ -7777,24 +7777,24 @@ function pageLightDoor(source, intent) {
     door.textContent = tx('読み比べる', 'Compare passages');
   }
   door.disabled = !recordReady(epoch);
-  // A fresh invitation is only spoken from an ordinary, quiet room: no test, quiz, training,
-  // focus or personal route, no pending assessment, and no detour still waiting to return.
+  // Both entry points require an ordinary reading context.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
-  const freshAllowed = attached => {
+  const permitted = attached => {
     if ((attached && !door.isConnected) || !recordReady(epoch) || personalHost || S.aiQuiz ||
-      S.focus || S.review?.pending) return false;
-    if (!['shelf', 'tray', 'me'].includes(S.view)) return false;
+      learningSourceVisit || S.focus || S.review?.pending) return false;
+    const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader'];
+    if (!rooms.includes(S.view)) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
     return !frames.some(frame => frame && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
-  if (fresh && !freshAllowed(false)) return null;
+  if (fresh && !permitted(false)) return null;
   door.addEventListener('click', () => {
-    if (fresh && !freshAllowed(true)) return;
+    if (!permitted(true)) return;
     roomTransition(() => {
       if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-      if (fresh && !freshAllowed(true)) return;
+      if (!permitted(true)) return;
       keepNavigationReturn('page-light', door);
       S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent,
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
@@ -7891,12 +7891,12 @@ function renderPageLight(main, load = async () => Object.assign({},
   // Base transport validity: this host is still the mounted, current top page-light frame.
   const current = () => host.isConnected && S.view === 'page-light' && !!visit && !personalHost &&
     visit === S.navigationReturns.at(-1)?.pageLight && recordReady(visit.epoch);
-  // The fresh page is a quiet room's invitation: it leaves as soon as a test, quiz, pending
+  // Both rooms leave as soon as a test, quiz, pending
   // review or another return frame takes ownership. Its own frame is the one it stands in.
   const freshRoutes = ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
     'sentence-practice', 'contextdeck', 'dojo'];
   const freshRoom = () => {
-    if (S.aiQuiz || S.focus || S.review?.pending) return false;
+    if (learningSourceVisit || S.aiQuiz || S.focus || S.review?.pending) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
     return !frames.some((frame, index) => {
       if (!frame) return false;
@@ -7905,9 +7905,7 @@ function renderPageLight(main, load = async () => Object.assign({},
         frame.paperQuest || freshRoutes.includes(frame.view);
     });
   };
-  // One live predicate for every read and deferred action. Base transport validity and the
-  // fresh-only restriction stay separate: a comparison page keeps its ordinary transport.
-  const live = () => current() && (visit?.intent !== 'fresh' || freshRoom());
+  const live = () => current() && freshRoom();
   const captures = () => {
     try {
       // This frame's scoped journal is read independently of Study engine readiness: a cold
@@ -7924,7 +7922,9 @@ function renderPageLight(main, load = async () => Object.assign({},
   const allowed = id => {
     if (!live()) return false;
     const row = D.passages?.find(article => article.id === id);
-    return !!row && !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
+    return !!row && !row.private && !row.personalHost && row.by !== 'sensei' &&
+      !row.sourceContext && !row.sourceContextRef && !row.hidden && row.published !== false &&
+      !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
       !String(row.file || '').startsWith('archive/');
   };
   const stop = () => {
@@ -7952,21 +7952,42 @@ function renderPageLight(main, load = async () => Object.assign({},
   }
   host.addEventListener('focusin', event => {
     if (!live() || !visit || event.target.id !== visit.focusId || visit.sourceY == null) return;
-    const y = visit.sourceY; delete visit.sourceY;
+    const y = visit.sourceY;
     requestAnimationFrame(() => {
-      if (live() && document.activeElement === event.target) window.scrollTo(0, y);
+      if (!live() || document.activeElement !== event.target || visit.sourceY !== y) return;
+      window.scrollTo(0, y);
+      delete visit.sourceY;
+      delete visit.focusId;
     });
   });
+  const unavailable = () => {
+    if (!current()) return;
+    pageLightController?.destroy();
+    pageLightController = null;
+    const message = el('p', '', tx('この二つの文をもう一度確認できませんでした。', 'We couldn’t verify these two passages again.'));
+    message.setAttribute('role', 'status');
+    if (!live()) { host.replaceChildren(leave); leave.focus(); return; }
+    const retry = el('button', 'chip', tx('もう一度ひらく', 'Try again'));
+    retry.type = 'button';
+    retry.addEventListener('click', start, { once: true });
+    host.replaceChildren(message, retry, leave);
+    retry.focus();
+  };
   const start = async () => {
+    if (!live()) return;
     host.replaceChildren(el('p', 'loading', tx('透かし読みをひらいています。', 'Opening the light.')), leave);
     try {
       const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation } = await load();
       if (!live()) return;
+      const catalog = D.passages;
       const articleFor = async entry => {
-        if (!live()) return null;
+        if (!live() || D.passages !== catalog) return null;
         const id = typeof entry === 'string' ? entry : entry?.id;
-        const article = await ensureArticle(D.passages.find(row => row.id === id));
-        return live() ? article : null;
+        const row = catalog.find(r => r.id === id);
+        if (!row || !allowed(id)) return null;
+        const article = await ensureArticle(row);
+        return live() && D.passages === catalog && catalog.find(r => r.id === id) === row &&
+          article === row && allowed(id) ? article : null;
       };
       const loadIndex = async () => {
         if (!live()) return null;
@@ -7987,36 +8008,46 @@ function renderPageLight(main, load = async () => Object.assign({},
       const options = () => ({
         mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
         getArticle: articleFor,
-        allowed, current: live,
+        allowed, current: () => D.passages === catalog && live(),
         loadIndex,
         getEvidence,
       });
+      // Only public anchors and the relation travel with this navigation
+      // frame. The selected identity is independent of its last ordinal.
+      const remember = l => Object.freeze({
+        origin: Object.freeze({ ...l.origin }), target: Object.freeze({ ...l.target }),
+        key: l.key, relation: l.relation,
+      });
+      const bookmark = (active = visit.active, choices = visit.choices, revealed = !!visit.state?.revealed) =>
+        ({ choices, active, intent: visit.intent, revealed, personalized: visit.personalized === true });
       let leaves;
-      if (visit.intent === 'fresh') {
+      if (visit.choices) {
+        leaves = await prepareReadingLight({ ...options(), resume: bookmark() });
         if (!live()) return;
+        if (!leaves?.length) { unavailable(); return; }
+      } else if (visit.intent === 'fresh') {
         if (visit.source == null) {
-          // Only a fresh visit, on its first opening, asks the reader's own record for a proven
-          // source. That source stays on this ephemeral visit, so a detour that returns reopens
-          // the same text instead of rolling another.
           const invited = typeof readingInvitation === 'function' ? await readingInvitation({
             mode: 'explore', personalHost: false, catalog: D.passages, getArticle: articleFor,
-            getTaken: readTaken, getCaptures: readCaptures, savedAnswerFor: savedAnswer, current: live, allowed,
+            getTaken: readTaken, getCaptures: readCaptures, savedAnswerFor: savedAnswer,
+            current: () => D.passages === catalog && live(), allowed,
             loadIndex,
           }) : null;
           if (!live()) return;
           if (invited && Array.isArray(invited.leaves) && invited.leaves.length) {
             visit.source = invited.source;
+            visit.personalized = true;
             leaves = invited.leaves;
           } else {
             // Nothing proven yet: one authored beginner reading, offered plainly and without
             // claiming the learner has met it before.
             const spare = { passage: 'bunki-graded-n5-station', index: 4, word: '駅', reading: 'えき' };
-            leaves = await prepareReadingLight({ ...options(), source: spare });
+            leaves = await prepareReadingLight({ ...options(), source: spare, unmarked: true });
             if (!live()) return;
             if (Array.isArray(leaves) && leaves.length) visit.source = spare;
           }
         } else {
-          leaves = await prepareReadingLight(options());
+          leaves = await prepareReadingLight({ ...options(), unmarked: true });
           if (!live()) return;
         }
       } else {
@@ -8024,16 +8055,41 @@ function renderPageLight(main, load = async () => Object.assign({},
       }
       if (!live()) return;
       leaves = Array.isArray(leaves) ? leaves : [];
+      const choices = Object.freeze(leaves.map(remember));
+      if (choices.length) {
+        visit.choices = choices;
+        visit.active ??= choices[0];
+      }
+      const usable = choice => !!choice && D.passages === catalog && live() && allowed(choice.origin.passage) &&
+        allowed(choice.target.passage) && live();
+      const checkAnchor = anchor => verifyLightAnchor(anchor, {
+        ...options(), resume: bookmark(visit.active, [visit.active], true),
+      });
       pageLightController = mountPageLight(host, {
         leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
         focusId: visit.focusId, stop, onClose: close,
-        onChange(state) { if (live()) visit.state = state; },
+        onChange(state) {
+          if (!live() || !choices[state.index]) return;
+          visit.active = choices[state.index];
+          visit.state = state;
+        },
+        async confirmPage(index, commit) {
+          const choice = choices[index], serial = ++actionSerial;
+          if (!usable(choice)) { unavailable(); return; }
+          const rows = await prepareReadingLight({
+            ...options(), resume: bookmark(choice, [choice], false),
+          });
+          if (serial !== actionSerial) return;
+          if (!usable(choice) || rows.length !== 1) { unavailable(); return; }
+          commit(rows[0]);
+        },
         listen(anchor, button) {
           void (async () => {
             const serial = ++actionSerial;
             if (!live()) return;
-            const actual = await verifyLightAnchor(anchor, options());
-            if (serial !== actionSerial || !live() || actual === null || button?.isConnected === false) return;
+            const actual = await checkAnchor(anchor);
+            if (serial !== actionSerial || button?.isConnected === false) return;
+            if (!actual || !usable(visit.active)) { unavailable(); return; }
             ownsAudio = true;
             playNarratedExcerpt(actual.quote, button, actual.passage);
           })();
@@ -8042,10 +8098,16 @@ function renderPageLight(main, load = async () => Object.assign({},
           void (async () => {
             const serial = ++actionSerial;
             if (!live()) return;
-            const actual = await verifyLightAnchor(anchor, options());
-            if (serial !== actionSerial || !live() || actual === null || !Number.isInteger(actual.index)) return;
+            const actual = await checkAnchor(anchor);
+            if (serial !== actionSerial) return;
+            if (!actual || !Number.isInteger(actual.index) || !usable(visit.active)) { unavailable(); return; }
+            // roomTransition may defer the actual source handoff.
+            const textStamp = () => JSON.stringify([visit.active.origin, visit.active.target].map(({passage}) =>
+              D.passages.find(p => p.id === passage)?.tokens?.map(t => [t?.s,t?.b,t?.r,t?.c,t?.p])));
+            const stamp = textStamp();
             roomTransition(() => {
-              if (serial !== actionSerial || !live()) return;
+              if (serial !== actionSerial) return;
+              if (!usable(visit.active) || textStamp() !== stamp) { unavailable(); return; }
               const caller = learningSourceCaller(focusId);
               visit.sourceY = caller.scroll; visit.focusId = focusId;
               openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false });
