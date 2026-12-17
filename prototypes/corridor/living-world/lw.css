@@ -767,3 +767,104 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   .lw-dialog .lw-tab { padding: 0 5px; }
   .lw-dialog .lw-back { max-width: 62px; }
 }
+
+/* A single lit impression. A rim of the relit relief remains visible around
+   the high-contrast, selectable cores of its original pen paths. */
+.lw-print {
+  position: relative;
+  isolation: isolate;
+  width: min(350px, 74vw);
+  max-width: 100%;
+}
+.lw-print > .lw-craft-canvas, .lw-print > .lw-ink-study { width: 100%; }
+.lw-print > .lw-craft-canvas { height: auto; aspect-ratio: 1; }
+.lw-vessel.is-intact {
+  --ground: #0d1c29;
+  --grain: #224359;
+  --rim: #c6a273;
+  --thread: #fbeccc;
+  --live: #ffad50;
+  --spark: #ffffea;
+  --edge: #391c10;
+  --shade: #060c13;
+  cursor: auto;
+  touch-action: pan-y pinch-zoom;
+  padding: 4px 6px;
+  gap: 12px;
+}
+.lw-dialog[data-theme="day"] .lw-vessel.is-intact {
+  --ground: #ecdabc;
+  --grain: #fff9ea;
+  --rim: #8e6337;
+  --thread: #102f45;
+  --live: #942d17;
+  --spark: #661d0b;
+  --edge: #fff2cc;
+  --shade: #855124;
+}
+.lw-vessel.is-intact .lw-print { width: min(350px, 77vw, max(204px, 43svh)); }
+.lw-vessel.is-intact .lw-print::before {
+  content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 1;
+  z-index: -1; pointer-events: none;
+  border-radius: 48% 52% 49% 51% / 51% 48% 52% 49%;
+  background:
+    repeating-linear-gradient(107deg, #88431704 0 1px, #fffcf108 1px 2px, transparent 2px 8px),
+    radial-gradient(ellipse at 49% 40%, var(--grain) 0, var(--ground) 67%);
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 -2px 1px var(--shade),
+    0 15px 25px -20px var(--shade);
+}
+.lw-vessel.is-intact .lw-print::after {
+  content: ""; position: absolute; top: 0; margin-top: 3%; left: 3%; width: 94%; aspect-ratio: 1;
+  border-radius: 50%; pointer-events: none;
+  border-block: 1px solid color-mix(in srgb, var(--rim) 54%, transparent);
+  rotate: -22deg;
+}
+.lw-glaze { position: absolute; inset: 0; pointer-events: none; }
+.lw-glaze:empty, .lw-in-use:empty, .lw-in-use > span:empty, .lw-card-story:empty { display: none; }
+.lw-glaze svg { display: block; width: 100%; height: 100%; }
+.lw-glaze g { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.lw-glaze .lw-near { stroke: transparent; stroke-width: 12; }
+.lw-glaze .lw-inlay { stroke: var(--thread); stroke-width: 3.45; }
+.lw-glaze path { pointer-events: stroke; cursor: pointer; }
+.lw-glaze .is-lit { stroke: var(--live); stroke-width: 4.5; }
+.lw-glaze .lw-first-light {
+  fill: var(--spark); stroke: var(--edge); stroke-width: .6;
+  filter: drop-shadow(0 0 2px var(--live)); pointer-events: none;
+}
+.lw-vessel.is-intact .lw-ink-body { --line: var(--thread); --focus: var(--live); --bead: var(--spark); }
+.lw-vessel.is-intact .lw-ink-controls { padding-top: 5px; }
+.lw-vessel.is-intact .lw-vessel-hint {
+  flex-basis: 100%; max-width: 34ch; opacity: 1; text-wrap: balance; line-height: 1.48;
+}
+.lw-dialog:lang(ja) :is(.lw-ink-label, .lw-vessel-hint, .lw-fb, .lw-bmean) { font-size: 18px; }
+.lw-in-use {
+  display: flex; align-items: center; justify-content: center;
+  flex-wrap: wrap; gap: 6px 12px; max-width: 100%; line-height: 1.4;
+}
+.lw-in-use ruby { font: 550 clamp(28px, 9vw, 36px)/1.34 var(--lw-serif); }
+.lw-in-use rt { font-size: 17px; font-weight: 500; }
+.lw-in-use mark {
+  color: inherit; background: transparent;
+  text-decoration: underline solid var(--live) 2px; text-underline-offset: .09em;
+}
+.lw-in-use > span { max-width: 21ch; overflow-wrap: anywhere; font-size: 17px; }
+.lw-in-use .lw-pill { padding: 0 10px; justify-content: center; }
+.lw-dialog .lw-card-reads, .lw-dialog .lw-card-mean { overflow-wrap: anywhere; }
+.lw-dialog .lw-card-reads strong, .lw-dialog:lang(ja) .lw-card-reads { font-size: 18px; }
+.lw-dialog .lw-bframe, .lw-dialog .lw-fslot, .lw-dialog .lw-ck { color: inherit; }
+.lw-dialog .lw-fslot { font-size: max(28px, .91em); }
+.lw-dialog[data-theme="day"] .lw-fq { color: var(--lw-ai); }
+.lw-dialog .lw-index-option.is-wrong { opacity: 1; border-style: dashed; }
+.lw-dialog .lw-index-option.is-correct { box-shadow: 0 0 0 2px currentColor; }
+.lw-dialog .lw-bframe.lw-intact ~ .lw-bmean { font-size: 18px; }
+.lw-dialog .lw-bframe.lw-intact ~ .lw-fb { font-size: 18px; opacity: 1; }
+.lw-dialog .lw-vessel .lw-pill, .lw-dialog .lw-hint-row .lw-link-btn { font-family: inherit; font-size: 16px; }
+.lw-dialog:lang(ja) .lw-vessel .lw-pill, .lw-dialog:lang(ja) .lw-hint-row .lw-link-btn { font-size: 18px; }
+@media (max-width: 780px) {
+  .lw-craft, .lw-craft-grid { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lw-dialog, .lw-dialog.is-closing, .lw-dialog *, .lw-dialog *::before, .lw-dialog *::after {
+    animation: none !important; transition: none !important;
+  }
+}

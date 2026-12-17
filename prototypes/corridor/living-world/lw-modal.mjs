@@ -79,6 +79,9 @@ function renderIndexCheck(el, entry, exercise, tx, current) {
       if (option.char === exercise.answer) {
         solved = true;
         button.classList.add('is-correct');
+        button.lang = tx('ja', 'en');
+        button.setAttribute('aria-label', tx(`${option.char}、正解。部首は${exercise.radical}。`,
+          `${option.char}, correct. Indexed under ${exercise.radical}.`));
         for (const item of buttons) item.setAttribute('aria-disabled', 'true');
         hint.classList.add('lw-hidden');
         next.classList.remove('lw-hidden');
@@ -88,6 +91,9 @@ function renderIndexCheck(el, entry, exercise, tx, current) {
         );
       } else {
         button.classList.add('is-wrong');
+        button.lang = tx('ja', 'en');
+        button.setAttribute('aria-label', tx(`${option.char}、部首は${option.radical}。`,
+          `${option.char}, indexed under ${option.radical}.`));
         line.textContent = tx(
           `「${option.char}」の部首は「${option.radical}」。もう一度選んでみましょう。`,
           `${option.char} is indexed under ${option.radical}. Try another character.`,
@@ -132,6 +138,58 @@ function dictionaryPanel(entry, host, tx) {
         ? tx(`「${char}」と同じ部首の字です。`, `These share the dictionary radical of ${char}.`)
         : tx(`辞書で「${char}」を探すときの手がかりです。`, `Use this radical to find ${char} in a kanji dictionary.`);
   return { title, story, items };
+}
+
+// Match the 10% border around the 109-unit drawing in buildDynamicKanjiTexture.
+// Keep both impressions aligned even as the real light moves underneath.
+const PRINT_BOX = '-13.625 -13.625 136.25 136.25';
+
+function lightStrokes(mount, paths, cursor, select) {
+  const node = (tag, attrs) => {
+    const el = mount.ownerDocument.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+    return el;
+  };
+  const field = node('svg', { viewBox: PRINT_BOX, focusable: 'false' });
+  const near = node('g', { class: 'lw-near' });
+  const ink = node('g', { class: 'lw-inlay' });
+  // Stack all wide hit areas BELOW all the actual lines. A near miss can
+  // select a neighbour, but it can never steal a hit on the actual mark.
+  for (const [i, d] of paths.entries()) {
+    const attrs = { d, 'data-stroke': i + 1 };
+    near.append(node('path', attrs));
+    ink.append(node('path', attrs));
+  }
+  field.append(near, ink);
+  mount.replaceChildren(field);
+  const progress = Math.max(0, Math.min(cursor || 0, paths.length));
+  const n = Math.ceil(progress) || 1;
+  const selected = ink.children[n - 1];
+  selected.classList.add('is-lit');
+  try {
+    const at = progress ? selected.getTotalLength() * (progress - n + 1) : 0;
+    const p = selected.getPointAtLength(at);
+    field.append(node('circle', { class: 'lw-first-light', cx: p.x, cy: p.y, r: 2.5 }));
+  } catch { /* A path without point metrics can still be selected. */ }
+  // The native Stroke order button and range are the keyboard equivalent.
+  field.addEventListener('click', event => {
+    const line = Number(event.target.getAttribute('data-stroke'));
+    if (field.parentNode === mount && line > 0 && line <= paths.length) select(line);
+  });
+}
+
+// On some devices context creation succeeds and shader compilation fails.
+// No optional surface should leave a modal with all of its panes hidden.
+function makeSurface(Renderer, canvas) {
+  try {
+    const surface = new Renderer(canvas, HERE);
+    if (surface.ok) return surface;
+  } catch {
+    try { canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); }
+    catch { /* Context creation itself may be disabled. */ }
+  }
+  canvas.classList.add('lw-hidden');
+  return { ok: false, resize() {}, render() {}, setPlate() {}, destroy() {} };
 }
 
 let activeModal = null;
@@ -241,10 +299,14 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
           </div>
           <div class="lw-craft-grid">
             <div class="lw-vessel" data-el="vessel">
-              <canvas class="lw-craft-canvas" data-el="craft-canvas"></canvas>
-              <div class="lw-ink-study lw-hidden" data-el="ink-study"></div>
+              <div class="lw-print">
+                <canvas class="lw-craft-canvas" data-el="craft-canvas" aria-hidden="true"></canvas>
+                <div class="lw-glaze" data-el="glaze" aria-hidden="true"></div>
+                <div class="lw-ink-study lw-hidden" data-el="ink-study"></div>
+              </div>
+              <div class="lw-in-use" data-el="in-use"></div>
               <div class="lw-vessel-bar">
-                <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
+                <span class="lw-vessel-hint" data-el="vessel-hint"></span>
                 <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">${tx('分ける', 'Pull Apart')}</button>
                 <button type="button" class="lw-pill lw-hidden" data-el="ink-toggle">Stroke order</button>
               </div>
@@ -379,16 +441,18 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   const bgCanvas = $('.lw-bg-canvas');
   const fxCanvas = $('.lw-fx-canvas');
-  const fxCtx = fxCanvas.getContext('2d');
+  let fxCtx = null;
+  try { fxCtx = fxCanvas.getContext('2d'); } catch { /* Optional ornament. */ }
   const craftCanvas = el('craft-canvas');
   const buildCanvas = el('build-canvas');
 
-  const bgGL = new LwBackdropGL(bgCanvas, HERE);
-  const craftGL = new LwReliefGL(craftCanvas, HERE);
+  const bgGL = makeSurface(LwBackdropGL, bgCanvas);
+  bgCanvas.addEventListener('webglcontextlost', () => bgCanvas.classList.add('lw-hidden'));
+  const craftGL = makeSurface(LwReliefGL, craftCanvas);
   let buildGL = null; // Lazy WebGL2 context: allocated ONLY when entering Practice!
   function ensureBuildGL() {
-    if (!buildGL) buildGL = new LwReliefGL(buildCanvas, HERE);
-    return buildGL;
+    if (!buildGL) buildGL = makeSurface(LwReliefGL, buildCanvas);
+    return buildGL.ok ? buildGL : null;
   }
 
   const audio = new LwAudio();
@@ -500,7 +564,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const h = Math.max(1, Math.floor(window.innerHeight * dpr));
     if (fxCanvas.width !== w || fxCanvas.height !== h) {
       fxCanvas.width = w; fxCanvas.height = h;
-      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      fxCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
   }
 
@@ -725,15 +789,53 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   const changeInk = el('ink-toggle');
   let hands = null, shown = '', inkOnly = !craftGL.ok;
   let inInk = inkOnly;
+  const paperChosen = new Set();
+
+  // Use the host's chosen example and its WHOLE reading exactly once.
+  // Move the one speaker to the word it actually says.
+  function placeExample() {
+    const example = !cur.hasBlender3D && cur.kind === 'kanji' && cur.beginnerWord;
+    const line = el('in-use');
+    const speaker = $('[data-act="voice-kanji"]');
+    line.replaceChildren();
+    if (!example) {
+      $('.lw-card-head').append(speaker);
+      speaker.setAttribute('aria-label', tx('読みを聞く', 'Hear the reading'));
+      return;
+    }
+    const ruby = document.createElement('ruby');
+    ruby.lang = 'ja';
+    for (const ch of example.word) {
+      if (ch !== cur.primaryKanji) { ruby.append(ch); continue; }
+      const mark = document.createElement('mark');
+      mark.textContent = ch;
+      ruby.append(mark);
+    }
+    const rt = document.createElement('rt');
+    rt.textContent = example.reading;
+    ruby.append(rt);
+    const gloss = document.createElement('span');
+    gloss.textContent = tx('', example.meaning);
+    speaker.setAttribute('aria-label', tx(`${example.word}の読みを聞く`, `Hear ${example.word}`));
+    line.append(ruby, gloss, speaker);
+  }
+
   function craftSurface() {
-    if (hands && shown) inkPositions.set(shown, hands.value());
+    if (hands?.count && shown) inkPositions.set(shown, hands.value());
     const k = cur.kanjiSpec;
     const r = cur.radical;
     shown = k.char;
     const paths = strokePaths(k.strokes?.length ? k.strokes : host.getStrokes?.(k.char));
-    inInk = inkOnly || (inInk && !!paths.length);
+    const ordinary = !cur.hasBlender3D;
+    const glaze = el('glaze');
+    glaze.replaceChildren();
+    el('vessel').classList.toggle('is-intact', ordinary);
+    inInk = inkOnly || (paperChosen.has(shown) && !!paths.length) || (ordinary && !paths.length);
     changeInk.classList.toggle('lw-hidden', inkOnly || !paths.length);
     changeInk.textContent = inInk ? tx('立体に戻す', 'Relief') : tx('書き順', 'Stroke order');
+    changeInk.setAttribute('aria-label', inInk
+      ? tx(`${shown}を立体に戻す`, `Relief · ${shown}`)
+      : tx(`${shown}の書き順`, `Stroke order · ${shown}`));
     el('vessel').classList.toggle('is-paper', inInk);
     craftCanvas.classList.toggle('lw-hidden', inInk);
     inkMount.classList.toggle('lw-hidden', !inInk);
@@ -744,7 +846,9 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       anim.pull = anim.pullTarget = anim.pullVel = 0;
       el('btn-hold').textContent = tx('分ける', 'Pull Apart');
       hands = strokeReader(inkMount, shown, paths, tx, inkPositions.get(shown));
-      hint.textContent = hands.count ? tx('線を選ぶと、そこまでの書き順が見えます。', 'Touch a stroke to see what comes before it.') : '';
+      if (ordinary) inkMount.querySelector('svg')?.setAttribute('viewBox', PRINT_BOX);
+      hint.textContent = hands.count ? tx('線に触れるか、つまみを動かして、書き順をたどれます。',
+        'Touch a stroke or slide to follow the brush.') : '';
       return;
     }
     hands = null;
@@ -756,13 +860,33 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         : tx(`${r.char}を左に動かして分ける`, `Drag ${r.char} left to pull the parts apart · move pointer to relight`));
     } else {
       // An ordinary glyph has real strokes but no authored part mask.
-      craftGL.setDynamicKanji(k.char, paths, null, k.radPos || 'left');
-      hint.textContent = tx('指で光を動かす', 'Move the light across the strokes');
+      try { craftGL.setDynamicKanji(k.char, paths, null, k.radPos || 'left'); }
+      catch {
+        inkOnly = inInk = true;
+        craftSurface();
+        return;
+      }
+      const last = inkPositions.get(shown) || 0;
+      lightStrokes(glaze, paths, last, n => {
+        if (!alive || view !== 'craft' || shown !== k.char || inInk) return;
+        inkPositions.set(shown, n);
+        paperChosen.add(shown);
+        craftSurface();
+        const slider = inkMount.querySelector('input[type="range"]');
+        slider?.focus({ preventScroll: true });
+        slider?.scrollIntoView({ block: 'nearest' });
+      });
+      hint.textContent = last
+        ? tx(`${Math.ceil(last)}画目。別の線にも触れてみましょう。`,
+          `Stroke ${Math.ceil(last)} of ${paths.length}. Touch another line.`)
+        : tx('光る線が一画目です。好きな線に触れてみましょう。',
+          'The first stroke is lit. Touch any line.');
     }
   }
   changeInk.addEventListener('click', () => {
     if (inkOnly || view !== 'craft') return;
-    inInk = !inInk;
+    if (inInk) paperChosen.delete(shown);
+    else paperChosen.add(shown);
     craftSurface();
   });
   craftCanvas.addEventListener('webglcontextlost', () => {
@@ -774,6 +898,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function renderCraft() {
     const k = cur.kanjiSpec;
     const r = cur.radical;
+    placeExample();
     craftSurface();
 
     const panel = dictionaryPanel(cur, host, tx);
@@ -834,7 +959,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       el('spine-lbl').textContent = tx('音を表す部分', k.spineHint || 'Sound component');
     }
     const story = carved ? tx(`「${k.char}」の音読みは「${k.onyomi}」。`, k.story) : k.story;
-    el('card-story').innerHTML = wrapJaHtml(story);
+    el('card-story').innerHTML = el('in-use').childElementCount ? '' : wrapJaHtml(story);
     el('drawer-title').innerHTML = wrapJaHtml(panel?.title || '');
     el('drawer-story').innerHTML = wrapJaHtml(panel?.story || '');
     const grid = el('drawer-grid');
@@ -913,6 +1038,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         return;
       }
       const bgl = inkOnly ? null : ensureBuildGL();
+      el('s1-box').classList.toggle('lw-hidden', !bgl);
       if (k.slug) bgl?.setBlenderPair(k.slug, k.slug);
 
       // Position-aware frame equation (left, right, top, bottom — NEVER fake "形"!)
@@ -1004,17 +1130,42 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         chBox.append(b);
       }
     } else if (step === 2) {
-      // no attested reading: the term stands bare, with no reading borrowed for it
-      if (showFurigana) shownCues.add(s3Key());
-      const traced = showFurigana && cur.reading ? `<ruby>${escapeHtml(cur.term)}<rt>${escapeHtml(cur.reading)}</rt></ruby>` : escapeHtml(cur.term);
-      const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${traced}</span>`;
+      // A character's dictionary reading cannot be injected into a compound.
+      // The host gives us a word, not a verified reading of this occurrence.
+      const single = cur.kind === 'kanji' && cur.term === cur.primaryKanji && !cur.hasBlender3D;
+      const sample = single && cur.beginnerWord;
+      const readings = single ? [k.onyomi, k.kunyomi].filter(x => x && x !== '—').join('・') : '';
+      const canShow = single ? !!(sample || readings) : !!cur.reading;
+      const show = showFurigana && canShow;
+      if (show) shownCues.add(s3Key());
+      const traced = show && !single ? `<ruby>${escapeHtml(cur.term)}<rt>${escapeHtml(cur.reading)}</rt></ruby>` : escapeHtml(cur.term);
+      const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95${single ? ';padding-inline:0' : ''}">${traced}</span>`;
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(cur.term, w.warmRuby, w.warmPassage, targetHtml);
-      pEl.classList.toggle('no-furi', !showFurigana);
-      el('btn-furi').textContent = showFurigana ? tx('ふりがなを隠す', 'Hide furigana') : tx('ふりがな', 'Show furigana');
-      el('btn-furi').classList.toggle('lw-hidden', !cur.reading);
-      el('btn-furi').setAttribute('aria-pressed', String(showFurigana));
-      el('s2-en').textContent = showFurigana ? tx('', w.warmEnglish || '') : '';
+      pEl.classList.toggle('no-furi', !show);
+      el('btn-furi').textContent = single
+        ? show ? tx('読みを隠す', 'Hide reading') : tx('読みの例', 'Reading example')
+        : show ? tx('ふりがなを隠す', 'Hide furigana') : tx('ふりがな', 'Show furigana');
+      el('btn-furi').classList.toggle('lw-hidden', !canShow);
+      el('btn-furi').setAttribute('aria-pressed', String(show));
+      const note = el('s2-en');
+      note.textContent = show ? tx('', w.warmEnglish || '') : '';
+      if (show && single) {
+        const example = document.createElement('span');
+        example.className = 'lw-ja';
+        example.lang = 'ja';
+        example.textContent = sample
+          ? `${sample.word}（${sample.reading}）`
+          : `${cur.primaryKanji}（${readings}）`;
+        const kind = sample ? tx('単語の例　', 'Word example · ') : tx('字の読み　', 'Kanji readings · ');
+        // A generated fallback gloss may already spell out the entire example.
+        const fallback = sample && `You see ${cur.primaryKanji} (${k.meaning || cur.meaning}) inside the everyday word ${sample.word} (${sample.reading} · ${sample.meaning}).`;
+        if (sample && note.textContent === fallback) {
+          note.textContent = tx('', sample.meaning);
+        }
+        if (note.textContent) note.prepend(document.createElement('br'));
+        note.prepend(kind, example);
+      }
       el('s2-next-lbl').textContent = isJudged() ? tx('読んでみる →', 'Try reading →') : tx('字を見る →', 'See in print →');
       setTimeout(() => {
         const sp = dialog.querySelector('[data-live-trace]');
@@ -1365,12 +1516,14 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let lastTs = performance.now();
   function loop(ts) {
     if (!alive) return;
     const dt = Math.min(0.05, Math.max(0.004, (ts - lastTs) / 1000));
     lastTs = ts;
-    const t = ts * 0.001;
+    const quiet = !!reduceMotion?.matches;
+    const t = quiet ? 0 : ts * 0.001;
     const lerp = 1 - Math.exp(-dt * 7.5);
     const nLerp = anim.targetNight < anim.night ? 1 - Math.exp(-dt * 11.0) : lerp;
 
@@ -1385,6 +1538,15 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const f = (anim.pullTarget - anim.pull) * 0.16;
     anim.pullVel = (anim.pullVel + f) * 0.72;
     anim.pull = Math.max(0, anim.pull + anim.pullVel);
+
+    if (quiet) {
+      anim.night = anim.targetNight;
+      anim.dioramaMix = anim.targetDioramaMix;
+      anim.woodblockDay = anim.targetWoodblockDay;
+      anim.spx = anim.spy = 0.5;
+      anim.motion = anim.vigBeat = anim.pullVel = 0;
+      anim.pull = anim.pullTarget;
+    }
 
     if (view === 'scene' && cur.wordSpec?.effect === 'still') {
       el('still-note').innerHTML = anim.motion < 0.06
@@ -1403,8 +1565,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (view === 'craft' && !inInk) {
       craftGL.resize();
       const r = craftCanvas.getBoundingClientRect();
-      const lx = r.width > 0 ? Math.max(0, Math.min(1, (anim.spx * window.innerWidth - r.left) / r.width)) : 0.5;
-      const ly = r.height > 0 ? Math.max(0, Math.min(1, (anim.spy * window.innerHeight - r.top) / r.height)) : 0.5;
+      const lx = !quiet && r.width > 0 ? Math.max(0, Math.min(1, (anim.spx * window.innerWidth - r.left) / r.width)) : 0.5;
+      const ly = !quiet && r.height > 0 ? Math.max(0, Math.min(1, (anim.spy * window.innerHeight - r.top) / r.height)) : 0.5;
       const radPos = cur.kanjiSpec.radPos || 'left';
       const sideSign = radPos === 'right' ? 1.0 : -1.0;
       craftGL.render({
@@ -1430,7 +1592,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     }
 
     // Subtle tension strands on Scene (when not running Watch it form) or Craft unravel
-    fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    fxCtx?.clearRect(0, 0, window.innerWidth, window.innerHeight);
     let alpha = 0;
     if (view === 'scene' && !vigRunning) {
       const rL = $('[data-act="eq-left"]').getBoundingClientRect();
@@ -1460,8 +1622,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         alpha = Math.min(1, anim.pull * 2.5);
       }
     }
-    fx.step(dt * 60, t);
-    fx.render(fxCtx, alpha);
+    if (!quiet) fx.step(dt * 60, t);
+    if (fxCtx && !quiet) fx.render(fxCtx, alpha);
     raf = requestAnimationFrame(loop);
   }
 
