@@ -24,7 +24,8 @@ const sentences = Array.from({ length: sharding.sentenceShards }, (_, i) => shar
 
 test('the checked-in practice index can be rebuilt from this bank without changing any bytes', () => {
   execFileSync(process.execPath, [generator, '--check'], { encoding: 'utf8', timeout: 15000 });
-  const generated = chooseExampleWords({ dict, kanji, index, sentences, sources });
+  const { entries } = read('share_alike/dict-v2/index');
+  const generated = chooseExampleWords({ dict, kanji, index, sentences, sources, entries });
   assert.deepEqual(
     Object.fromEntries(
       Object.keys(kanji).flatMap((c) => {
@@ -137,4 +138,59 @@ test('a near match, stale pointer or unrelated translation cannot displace a rea
     林: '山林',
   });
   assert.deepEqual(chooseExampleWords({ ...base, sentences: [] }), {});
+});
+
+test('a spelling usually read in kana stays available without displacing a common written compound', () => {
+  // The spelling matters on a kanji's first visit. The word page and the
+  // English-learning level alone cannot establish that it is normally printed.
+  const forChar = (char, names, entries) =>
+    chooseExampleWords({
+      dict: Object.fromEntries(names.map((w) => [w, dict[w]])),
+      kanji: { [char]: kanji[char] },
+      index,
+      sentences,
+      sources,
+      entries,
+    })[char];
+  const row = read('share_alike/dict-v2/index').entries.find((r) => r[4].includes('片仮名'));
+  assert.equal(row[1], 'カタカナ');
+  assert(row[12].every((tags) => tags[2].includes('uk')));
+  assert.equal(kanjiExampleWord('仮'), '仮定');
+  assert.equal(kanjiExampleWord('片'), '片付け');
+  assert.equal(forChar('仮', ['片仮名'], [row]), '片仮名');
+  const both = ['片仮名', '仮定'];
+  assert.equal(forChar('仮', both, [row]), '仮定');
+  assert.equal(forChar('仮', both, []), '片仮名');
+  // Ambiguous, primary, unreadable or incompletely tagged spellings keep
+  // their ordinary priority. Never lose the only usable sentence.
+  const variant = (field, value) => row.map((v, i) => (i === field ? value : v));
+  for (const entries of [
+    [variant(1, '片仮名')],
+    [variant(5, ['べつ'])],
+    [
+      variant(
+        11,
+        row[5].map(() => 1),
+      ),
+    ],
+    [
+      variant(
+        11,
+        row[5].map(() => [1]),
+      ),
+    ],
+    [variant(12, [])],
+    [variant(12, [...row[12], [2, 1, [], [], []]])],
+    [row, variant(12, [[0, 2, [], [], []]])],
+  ])
+    assert.equal(forChar('仮', both, entries), '片仮名');
+  assert.equal(
+    forChar('仮', both, [
+      variant(
+        11,
+        row[5].map(() => [0]),
+      ),
+    ]),
+    '仮定',
+  );
 });

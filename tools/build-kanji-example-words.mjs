@@ -4,7 +4,7 @@
  *   node tools/build-kanji-example-words.mjs            regenerate
  *   node tools/build-kanji-example-words.mjs --check    byte check, no writes
  *
- * Sources: prototypes/corridor/data/share_alike/{dict,kanji}.json for the
+ * Sources: prototypes/corridor/data/share_alike/{dict,kanji,dict-v2/index}.json for the
  * dictionary and readings, and prototypes/corridor/data/proprietary_safe/
  * examples/ (manifest + shards) for bilingual example witnesses. Flagged rows,
  * missing sources and ja.wikinews rows are never practice evidence.
@@ -42,7 +42,8 @@ function readBank() {
     ...Array.from({ length: sharding.indexShards }, (_, i) => shard('ex', i)),
   );
   const sentences = Array.from({ length: sharding.sentenceShards }, (_, i) => shard('s', i)).flat();
-  return { dict, kanji, index, sentences, sources };
+  const { entries } = readJson('share_alike/dict-v2/index');
+  return { dict, kanji, index, sentences, sources, entries };
 }
 
 function isListedWord(word, record) {
@@ -196,13 +197,46 @@ function fillExampleBank(bank, words, index, sentences, sources, inflate) {
   }
 }
 
-function candidateFor(word, record, lengths, readings, production) {
+// An easy word is not necessarily an easy way to learn its written parts.
+// Prefer an ordinary written compound to a secondary spelling that learners
+// usually meet in kana. Keep single-kanji words with their own kana endings,
+// ambiguous spellings and the only usable witness for a character.
+function kanaFirstCompounds(entries, dict) {
+  const choices = new Map();
+  for (const row of entries) {
+    const [, head, , , forms, readings, , , , , , scopes, senses] = row;
+    for (const [at, spelling] of forms.entries()) {
+      if (!/[一-鿿].*[一-鿿]/u.test(spelling)) continue;
+      const sound = dict[spelling]?.r;
+      if (
+        !sound ||
+        !readings.some((reading, i) => {
+          const scope = scopes[i];
+          return (
+            hiragana(reading) === sound &&
+            (scope === 0 || (Array.isArray(scope) && scope.includes(at)))
+          );
+        })
+      )
+        continue;
+      const secondary =
+        head !== spelling &&
+        senses?.length > 0 &&
+        senses.every((s) => Array.isArray(s[2]) && s[2].includes('uk'));
+      choices.set(spelling, secondary && choices.get(spelling) !== false);
+    }
+  }
+  return choices;
+}
+
+function candidateFor(word, record, lengths, readings, production, kanaFirst) {
   const useful = lengths.filter((length) => length >= 9 && length <= 26);
   const chars = Array.from(word).filter((char) => readings.has(char));
   const sounds = production.readings(chars, record.r, word);
   const usable = production.rows(word, record.r).length > 0;
   return {
     word,
+    secondary: kanaFirst.get(word) ? 1 : 0,
     multihead: record.alt ? 1 : 0,
     difficulty: JLPT_RANK[String(record.jlpt || '').toUpperCase()] ?? 5,
     useful: useful.length,
@@ -228,6 +262,7 @@ function byCodePoint(a, b) {
 }
 
 const compareCandidates = (a, b) =>
+  a.secondary - b.secondary ||
   a.multihead - b.multihead ||
   a.difficulty - b.difficulty ||
   (a.useful ? 0 : 1) - (b.useful ? 0 : 1) ||
@@ -259,6 +294,7 @@ export function chooseExampleWords({
   index = {},
   sentences = [],
   sources = [],
+  entries = [],
 } = {}) {
   const readings = readingIndex(kanji);
   const bank = new Map();
@@ -284,8 +320,9 @@ export function chooseExampleWords({
     sources,
     production.inflate,
   );
+  const kanaFirst = kanaFirstCompounds(entries, dict);
   const candidates = pending.map(({ word, record, lengths }) =>
-    candidateFor(word, record, lengths, readings, production),
+    candidateFor(word, record, lengths, readings, production, kanaFirst),
   );
 
   const byChar = new Map();
