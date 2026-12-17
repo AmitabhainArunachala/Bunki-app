@@ -130,6 +130,7 @@ test('partial, stale, empty, reordered or duplicated narration must never replac
     const {plans,state}=reader(clips,true);
     assert.equal(state.narrated,false,JSON.stringify(clips));
     assert.equal(joined(plans),full);assert.equal(plans.length,3);assert(plans.every(p=>!p.recorded&&p.els.length===1));
+    assert.match(state.note,/^(?:全3文|3 sentences)$/u,'the bar counts sentences; it never names the machine that speaks');
   }
 });
 test('only the primary Living World control reads each displayed passage, with recall help still recorded',async()=>{
