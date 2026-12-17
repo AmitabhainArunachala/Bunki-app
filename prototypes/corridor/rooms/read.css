@@ -1367,6 +1367,9 @@ html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-her
     margin: calc(-1 * var(--s2, 16px)) calc(50% - 50vw) 0;
     border-radius: 0;
   }
+  html[data-room='reader'] body:not(.zen):not([data-view='drift']) #app > main > :is(#reader-source-back, #source-entry-return) + .reader-hero {
+    margin-block-start: 0;
+  }
 }
 
 /* while the text settings are open the print folds to a slim band on its mat, at every width, so the
