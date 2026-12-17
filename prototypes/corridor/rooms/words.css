@@ -1821,3 +1821,75 @@ body button.radical-family-link {
   border-color: var(--set-accent);
 }
 #sheet .radical-set :is(button,select):focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* Shape lookup stays in the paper index. A deliberate second view gives
+   the same buttons room for their readings, including long kun lists. */
+body :is(#kdx-shape-strokes, #kdx-shape-readings, #kdx-all-parts) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: 46px;
+  padding: 6px 10px;
+  color: var(--color-ink);
+  background: transparent;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-seal);
+  font: 600 max(16px, var(--type-control))/1.35 var(--font-ui);
+  cursor: pointer;
+}
+body #kdx-shape-strokes { inline-size: 6.35em; }
+body :is(.kdx-chosen, #kdx-partfilter, #kdx-partgrid button, #kdx-shape-list button) {
+  scroll-margin-block: calc(86px + env(safe-area-inset-top)) calc(72px + env(safe-area-inset-bottom));
+}
+body #kdx-all-parts, body #kdx-shape-readings { border-inline: 0; border-radius: 0; border-top: 0; }
+body #kdx-shape-readings[aria-pressed='true'] { box-shadow: inset 0 -3px currentColor; }
+body :is(#kdx-shape-strokes, #kdx-shape-readings, #kdx-all-parts, #kdx-shape-list button, #kdx-partgrid button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+html:not(#\#):not(#\#):not(#\#) body :is(#kdx-partgrid, .kdx-chosen) button.kdx-chip.kdx-part {
+  font-size: max(18px, var(--type-lead));
+}
+html:not(#\#):not(#\#) body #kdx-shape-list .kdx-grid button.kdx-glyph[data-kdx-hit] {
+  font-size: max(28px, calc(var(--type-section) * 1.25));
+}
+#kdx-shape-list [data-shape-saved]::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto auto 4px;
+  width: 5px;
+  height: 8px;
+  background: currentColor;
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 72%,0 100%);
+}
+#kdx-shape-list[data-readings='true'] .kdx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+html:not(#\#):not(#\#) body #kdx-shape-list[data-readings='true'] .kdx-grid button.kdx-glyph {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  text-align: start;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 64px;
+  padding: 9px 8px;
+  border-radius: 0;
+  border-bottom: var(--stroke-hairline) solid var(--color-line);
+}
+#kdx-shape-list[data-readings='true'] .kdx-glyph[data-level]::after { display: none; }
+#kdx-shape-list .shape-letter { text-align: center; font-size: max(34px, 1em); }
+#kdx-shape-list .shape-lines {
+  display: grid;
+  min-width: 0;
+  color: var(--color-ink);
+  font: 500 max(18px, var(--type-lead))/1.45 var(--font-reading);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  letter-spacing: normal;
+}
+#kdx-shape-list .shape-on { font-weight: 750; }
+#kdx-shape-list .shape-outside { font: 500 var(--type-control)/1.4 var(--font-ui); }

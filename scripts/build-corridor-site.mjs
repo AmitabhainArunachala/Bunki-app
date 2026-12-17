@@ -80,6 +80,8 @@ try {
   execFileSync(process.execPath, [join(repo, 'scripts/verify-shared-study.mjs')], {
     stdio: 'pipe',
   });
+  // No package may ship the right count with the wrong shape members.
+  execFileSync(process.execPath, [join(source, 'tools/build-shape-tails.mjs'), '--check'], { stdio: 'pipe' });
   for (const path of [
     'corridor.js',
     'device-voice.mjs',
@@ -90,6 +92,8 @@ try {
     'modules/study-host.mjs',
     'modules/return.mjs',
     'modules/worlds.mjs',
+    'modules/shape-families.mjs',
+    'data/share_alike/shape-tails.mjs',
     'modules/radical-index.mjs',
     'modules/radical-room.mjs',
     'modules/reader-english.mjs',

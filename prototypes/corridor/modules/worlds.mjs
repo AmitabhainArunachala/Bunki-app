@@ -1,3 +1,5 @@
+import { shapeIndexFor } from './shape-families.mjs';
+import { shapeTails } from '../data/share_alike/shape-tails.mjs';
 import { wordKanjiContext } from '../corridor.js';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
@@ -784,20 +786,15 @@ function kdxGlyphName(c, reading = '') {
 }
 
 function kdxPartHits() {
-  const sel = S.kdx.parts;
-  let chars;
-  if (sel.length) {
-    chars = [...(D.radicals[sel[0]]?.kanji || [])];
-    for (const p of sel.slice(1)) {
-      const set = new Set(D.radicals[p]?.kanji || []);
-      chars = chars.filter((c) => set.has(c));
-    }
-  } else {
-    chars = S.kdx.st ? Object.keys(D.kanji) : [];
+  const { parts, st } = S.kdx;
+  const result = shapeIndexFor(D, shapeTails)(parts, st);
+  if (result && !parts.length && st != null) {
+    // Until a shape is chosen, use the same universe as the Strokes lens.
+    result.hits = kanjiFinderUniverse()
+      .filter(c => (D.kanji[c] || kanjiReference(c))?.st === st)
+      .sort((a,b) => a < b ? -1 : a > b ? 1 : 0);
   }
-  chars = chars.filter((c) => D.kanji[c] && (!S.kdx.st || D.kanji[c].st === S.kdx.st));
-  chars.sort((a, b) => D.kanji[a].st - D.kanji[b].st || (a < b ? -1 : 1));
-  return chars;
+  return result;
 }
 
 function classicalRadicalHits(radical) {
@@ -2612,6 +2609,25 @@ function renderRadicalNode(sheet, node) {
       'en-inline',
     ),
   );
+  if (count > r.kanji.length) {
+    const all = el('button', 'radical-family-link', tx(
+      `この部品の全${count}字を調べる`, `Find all ${count} with this part`));
+    all.type = 'button';
+    all.id = 'shape-family-' + r.c.codePointAt(0).toString(16);
+    all.dataset.shapeFamily = r.c;
+    all.addEventListener('click', () => {
+      // A detour through the same Parts finder. Restore the caller's
+      // filters, sheet stack, scroll and focus with the ordinary Back frame.
+      keepNavigationReturn('kanjidex', all);
+      S.kdx = { mode: 'parts', parts: [r.c], open: `parts:${r.c}:` };
+      S.navOpen = false;
+      S.view = 'kanjidex';
+      render();
+      window.scrollTo(0, 0);
+      document.querySelector('.kdx-chosen .kdx-part')?.focus({ preventScroll: true });
+    });
+    sheet.append(all);
+  }
   sheet.append(
     chipsFor(
       r.kanji.map((c) => ({ label: c, sub: D.kanken[c]?.kk ? tx(D.kanken[c].kk, kankenGradeLabel(D.kanken[c].kk)) : '' })),

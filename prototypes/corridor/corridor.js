@@ -24232,12 +24232,14 @@ function renderSkipLookup(host, options = {}) {
  * than its first page carries one "show all" door (K05). `key` names the query: an opened grid stays open for that
  * query in this session (S.kdx, never the record), so Back from an entry lands on the same place. `empty: false`
  * leaves out the no-match line when the lookup itself is not complete (a failure is not a no-match, K06). */
-function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = null, readingOf = null } = {}) {
+function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = null, readingOf = null, openHit = null } = {}) {
   const open = !!key && S.kdx?.open === key;
-  const heading = (shown) => tx(`見つかった字 — ${chars.length}`, shown < chars.length
+  const heading = (shown) => tx(openHit && shown < chars.length
+    ? `見つかった字 — ${chars.length}字のうち${shown}字` : `見つかった字 — ${chars.length}`, shown < chars.length
     ? `${chars.length.toLocaleString('en')} found — first ${shown} shown` : `${chars.length.toLocaleString('en')} found`);
   const eyebrow = el('p', 'eyebrow', heading(kdxGridShown(chars, CAP, open).length));
   eyebrow.dataset.kdxCount = String(chars.length);
+  if (openHit) eyebrow.setAttribute('role', 'status');
   host.append(eyebrow);
   if (!chars.length) {
     if (empty) host.append(el('div', 'sem-empty', tx('この条件の字はない。', 'No character matches that yet.')));
@@ -24253,7 +24255,7 @@ function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = 
       if (kk) b.dataset.level = String(kk);
       b.setAttribute('aria-label', kdxGlyphName(c, readingOf?.(c) || ''));
       mark?.(b, c);
-      b.addEventListener('click', () => go({ t: 'kanji', id: c }));
+      b.addEventListener('click', () => openHit ? openHit(b, c) : go({ t: 'kanji', id: c }));
       grid.append(b);
     }
   };
@@ -24265,11 +24267,12 @@ function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = 
     more.dataset.kdxMore = key || 'grid';
     const remain = chars.length - CAP;
     more.textContent = tx(`のこり ${remain} 字をすべて見る`, `show all ${chars.length.toLocaleString('en')} — ${remain.toLocaleString('en')} more`);
-    more.addEventListener('click', () => {
+    more.addEventListener('click', ev => {
       if (key) (S.kdx ||= {}).open = key;
       add(chars.slice(CAP));
       eyebrow.textContent = heading(chars.length);
       more.remove();
+      if (openHit && !ev.detail) grid.children[CAP]?.focus();
     });
     host.append(more);
   }
@@ -24280,64 +24283,212 @@ function renderKdxGrid(host, chars, CAP = 200, key = '', { empty = true, mark = 
  * grey out. A filter names the grid — Jisho's single most-hated screen is its
  * unlabelled radical wall; this one you can search and it collapses as you go. */
 function renderKdxParts(main) {
-  if (S.kdx.parts.length) {
+  const state = S.kdx;
+  const active = state.parts.length > 0 || state.st != null;
+  const result = active ? kdxPartHits() : null;
+  const repaint = (ev, id) => {
+    delete state.shapeReadings;
+    render();
+    const anchor = document.getElementById(id) ||
+      document.querySelector('.kdx-chosen button, #kdx-partfilter');
+    if (ev.detail === 0) {
+      anchor?.focus({ preventScroll: true });
+      anchor?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    } else {
+      const top = document.querySelector('.kdx-chosen, #kdx-partfilter');
+      top?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  };
+  if (active) {
     const chosen = el('div', 'kdx-chosen');
-    for (const p of S.kdx.parts) {
+    for (const p of state.parts) {
       const b = el('button', 'kdx-chip kdx-part on-list', `${p} ×`);
       b.dataset.uiContentValue = p;
       b.type = 'button';
-      // the chosen row is a REMOVE control, not a toggle, and says so (PR #77 007479d0)
       b.setAttribute('aria-label', tx(`${p} を外す`, `remove ${p}`));
-      b.addEventListener('click', () => {
-        S.kdx.parts = S.kdx.parts.filter((x) => x !== p);
-        render();
+      b.addEventListener('click', ev => {
+        state.parts = state.parts.filter(x => x !== p);
+        repaint(ev, 'kdx-partfilter');
       });
       chosen.append(b);
     }
-    const clr = el('button', 'kdx-clear', tx('ぜんぶ消す', 'clear'));
-    clr.type = 'button';
-    clr.addEventListener('click', () => {
-      S.kdx.parts = [];
-      render();
+    if (state.st != null) {
+      const n = state.st;
+      const undo = el('button', 'kdx-chip on-list', tx(`${n}画 ×`, `${n} ${n === 1 ? 'stroke' : 'strokes'} ×`));
+      undo.type = 'button';
+      undo.id = 'kdx-shape-remove-st';
+      undo.dataset.kdxRemoveSt = String(n);
+      undo.setAttribute('aria-label', tx(`${n}画の条件を外す`, `Remove the stroke count of ${n}`));
+      undo.addEventListener('click', ev => { state.st = null; repaint(ev, 'kdx-shape-strokes'); });
+      chosen.append(undo);
+    } else if (result?.counts.size) {
+      // Exact totals for this intersection, including members off the first page.
+      const select = el('select', 'kdx-shape-strokes');
+      select.id = 'kdx-shape-strokes';
+      select.setAttribute('aria-label', tx('漢字の総画数', 'Total strokes of the kanji'));
+      const first = el('option', '', tx('総画数', 'Strokes'));
+      first.value = '';
+      select.append(first);
+      for (const [n, count] of [...result.counts].sort((a,b) => a[0] - b[0])) {
+        const option = el('option', '', tx(`${n}画 · ${count}字`, `${n} ${n === 1 ? 'stroke' : 'strokes'} · ${count}`));
+        option.value = String(n);
+        select.append(option);
+      }
+      select.addEventListener('change', () => {
+        const n = Number(select.value);
+        if (!result.counts.has(n)) return;
+        delete state.shapeReadings;
+        state.st = n;
+        render();
+        document.getElementById('kdx-shape-remove-st')?.focus({ preventScroll: true });
+      });
+      chosen.append(select);
+    }
+    const clear = el('button', 'kdx-clear', tx('ぜんぶ消す', 'Clear all'));
+    clear.type = 'button';
+    clear.addEventListener('click', ev => {
+      state.parts = [];
+      state.partq = '';
+      state.st = null;
+      delete state.shapeAll;
+      if (state.open?.startsWith('parts:')) delete state.open;
+      repaint(ev, 'kdx-partfilter');
     });
-    chosen.append(clr);
+    chosen.append(clear);
     main.append(chosen);
   }
-
-  const hits = kdxPartHits();
-  if (S.kdx.parts.length || S.kdx.st) renderKdxGrid(main, hits, 160, `parts:${S.kdx.parts.join('')}:${S.kdx.st || ''}`);
-
-  // which components still co-occur with the current hits? (the union of the
-  // hits' own parts). Nothing selected → everything is available.
-  let coPresent = null;
-  if (S.kdx.parts.length) {
-    coPresent = new Set(S.kdx.parts);
-    for (const c of hits) for (const p of D.kanji[c].parts || []) coPresent.add(p);
-  }
-
-  main.append(withEn(el('p', 'eyebrow', '部品'), 'tap the parts you can see', 'en-inline'));
   const filt = el('input', 'kdx-field');
   filt.type = 'search';
   filt.id = 'kdx-partfilter';
-  filt.placeholder = tx('部品をしぼる（名前・字）', 'filter parts — by name or shape');
-  filt.value = S.kdx.partq || '';
+  filt.placeholder = tx('部品をしぼる（名前・字）', 'Filter parts by name or shape');
+  filt.setAttribute('aria-label', filt.placeholder);
+  filt.value = state.partq || '';
   filt.autocomplete = 'off';
-  filt.addEventListener('input', () => {
-    S.kdx.partq = filt.value;
-    document.getElementById('kdx-partgrid')?.replaceWith(kdxPartGrid(coPresent));
-  });
-  main.append(filt);
-  main.append(kdxPartGrid(coPresent));
+  if (!active) main.append(withEn(el('p', 'eyebrow', '部品'), 'tap the parts you can see', 'en-inline'));
+  const results = el('div', 'kdx-shape-results');
+  main.append(filt, results);
+  if (result) renderKdxShapeGrid(results, result.hits);
+  else if (active) {
+    const note = el('p', 'sem-empty', tx('この部品の一覧を開けません。', 'The list for this part is unavailable.'));
+    note.setAttribute('role', 'status');
+    note.dataset.kdxParts = 'unavailable';
+    results.append(note);
+  }
+  // Keep a typed next part beside its field. The browsing wall follows
+  // the results, so reaching a match never requires crossing the wall.
+  let chart;
+  const showParts = () => {
+    chart?.remove();
+    chart = kdxPartGrid(result?.coPresent || null, repaint);
+    if (filt.value.trim()) results.before(chart);
+    else results.after(chart);
+  };
+  filt.addEventListener('input', () => { state.partq = filt.value; showParts(); });
+  showParts();
 }
-function kdxPartGrid(coPresent) {
+
+// The exact 2010 on and kun rows in dictionary order. An absent row
+// is outside this table. A shared spelling never asserts a phonetic link.
+function renderKdxShapeGrid(host, hits) {
+  const state = S.kdx;
+  const key = `parts:${state.parts.join('')}:${state.st || ''}`;
+  const list = el('div', 'kdx-shape-list');
+  list.id = 'kdx-shape-list';
+  const kept = new Set((S.taken || []).filter(row => row.t === 'kanji').map(row => row.id));
+  const toggle = el('button', 'kdx-shape-readings', tx('常用漢字の読みを比べる', 'Compare Jōyō readings'));
+  toggle.id = 'kdx-shape-readings';
+  toggle.type = 'button';
+  toggle.setAttribute('aria-controls', list.id);
+  const status = el('p', 'fine');
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  const allowed = () => state.parts.length && hits.length > 1 && !kanjiFamilyLiveVisit();
+  const paint = () => {
+    const table = allowed() && state.shapeReadings === key ? kanjiReferenceRows() : null;
+    toggle.setAttribute('aria-pressed', String(!!table));
+    list.dataset.readings = String(!!table);
+    list.replaceChildren();
+    renderKdxGrid(list, hits, 160, key, {
+      mark: (button, c) => {
+        button.id = 'kdx-shape-hit-' + c.codePointAt(0).toString(16);
+        button.dataset.uiContent = 'learning';
+        if (kept.has(c)) button.dataset.shapeSaved = 'true';
+        let said = '';
+        if (table) {
+          const on = table.joyoOn.get(c), kun = table.joyoKun.get(c);
+          const glyph = el('span', 'shape-letter', c);
+          glyph.lang = 'ja';
+          const words = el('span', 'shape-lines');
+          if (on && kun) {
+            words.lang = 'ja';
+            if (on.length) words.append(el('span', 'shape-on', on.join('・')));
+            if (kun.length) words.append(el('span', 'shape-kun', kun.join('・')));
+          } else words.append(el('span', 'shape-outside', tx('表外字', 'Outside Jōyō')));
+          button.replaceChildren(glyph, words);
+          said = [...words.children].map(line => line.textContent).join(' · ');
+        }
+        button.setAttribute('aria-label', [kdxGlyphName(c, said), kept.has(c) ? tx('保存済み', 'saved') : ''].filter(Boolean).join(' · '));
+      },
+      openHit: (button, c) => {
+        const frame = S.navigationReturns.at(-1);
+        const origin = S.view === 'kanjidex' && frame?.destination === 'kanjidex' ? frame.stack.at(-1) : null;
+        const fromPart = origin?.t === 'radical' && state.parts.includes(origin.id);
+        go({ t: 'kanji', id: c, ...(fromPart ? { from: origin.from, sourceContext: origin.sourceContext } : {}) }, { invoker: button });
+      },
+    });
+  };
+  if (allowed()) {
+    toggle.addEventListener('click', async () => {
+      if (!allowed() || toggle.hasAttribute('aria-busy')) return;
+      status.hidden = true;
+      if (state.shapeReadings === key && kanjiReferenceRows()) delete state.shapeReadings;
+      else {
+        if (!kanjiReferenceRows()) {
+          toggle.setAttribute('aria-busy', 'true');
+          status.hidden = false;
+          status.textContent = tx('読みを読み込み中…', 'Loading readings…');
+          await loadReferenceExtra();
+          toggle.removeAttribute('aria-busy');
+          status.hidden = true;
+          if (!host.isConnected || S.kdx !== state || S.stack.length || !allowed()) return;
+          if (!kanjiReferenceRows()) {
+            status.hidden = false;
+            status.textContent = tx('読みを開けません。もう一度押してください。', 'Readings unavailable. Select again to retry.');
+            return;
+          }
+        }
+        state.shapeReadings = key;
+      }
+      paint();
+    });
+    host.append(toggle, status);
+  }
+  host.append(list);
+  paint();
+}
+
+function kdxPartGrid(coPresent, repaint) {
   const wrap = el('div');
   wrap.id = 'kdx-partgrid';
   const q = (S.kdx.partq || '').trim().toLowerCase();
-  // a part used in fewer than 8 kanji stays out of the browsing wall, but the exact part or its exact name
-  // typed in the filter always finds it (K05: 父, ちち)
-  let parts = Object.values(D.radicals).filter((r) =>
-    (r.kanjiCount || 0) >= 8 || (q && (r.c === q || (r.name && r.name.toLowerCase() === q))));
-  if (q) parts = parts.filter((r) => r.c === q || (r.name && r.name.toLowerCase().includes(q)));
+  // Keep the usual wall compact. Named searches, valid next shapes and
+  // the complete wall also reach families with fewer than eight members.
+  const all = Object.values(D.radicals);
+  const parts = all.filter(r => q
+    ? r.c === q || r.name?.toLowerCase().includes(q)
+    : S.kdx.shapeAll || r.kanjiCount >= 8 || S.kdx.parts.includes(r.c) ||
+      (S.kdx.parts.length && coPresent?.has(r.c)));
+  if (q && !parts.length) wrap.append(el('p', 'fine', tx('部品が見つかりません。', 'No part found.')));
+  if (!q && S.kdx.shapeAll) {
+    const fewer = el('button', 'kdx-all-parts', tx('よく使う部品に戻す', 'Back to common parts'));
+    fewer.id = 'kdx-all-parts';
+    fewer.type = 'button';
+    fewer.addEventListener('click', ev => {
+      delete S.kdx.shapeAll;
+      repaint(ev, 'kdx-partfilter');
+    });
+    wrap.append(fewer);
+  }
   parts.sort((a, b) => (a.st || 99) - (b.st || 99) || b.kanjiCount - a.kanjiCount);
   const bySt = new Map();
   for (const r of parts) {
@@ -24359,16 +24510,27 @@ function kdxPartGrid(coPresent) {
       b.setAttribute('aria-pressed', String(sel));
       b.dataset.uiContent = 'learning';
       b.dataset.kdxPart = r.c; // the journey verifier's seam (c76edfb4's contract)
-      if (r.name) b.setAttribute('aria-label', r.name);
+      b.id = 'kdx-part-' + r.c.codePointAt(0).toString(16);
+      b.lang = 'ja';
+      if (r.name) b.setAttribute('aria-label', r.c + ' ' + r.name);
       if (dead) b.disabled = true;
-      b.addEventListener('click', () => {
+      b.addEventListener('click', ev => {
         S.kdx.parts = sel ? S.kdx.parts.filter((x) => x !== r.c) : [...S.kdx.parts, r.c];
-        render();
-        window.scrollTo(0, 0);
+        repaint(ev, b.id);
       });
       row.append(b);
     }
     wrap.append(row);
+  }
+  if (!q && parts.length < all.length) {
+    const more = el('button', 'kdx-all-parts', tx(`部品をすべて見る（${all.length}）`, `Show all ${all.length} parts`));
+    more.type = 'button';
+    more.id = 'kdx-all-parts';
+    more.addEventListener('click', ev => {
+      S.kdx.shapeAll = true;
+      repaint(ev, 'kdx-partfilter');
+    });
+    wrap.append(more);
   }
   return wrap;
 }
