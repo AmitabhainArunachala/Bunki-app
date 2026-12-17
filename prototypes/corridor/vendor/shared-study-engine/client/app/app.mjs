@@ -1299,7 +1299,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function savePendingScroll(){
     const c=current,card=pendingScrollCard(c);
     if(!card)return;
-    const top=card.scrollTop===0&&scrollRestore?.current===c?scrollRestore.top:card.scrollTop;
+    // A second interruption during host layout must retain the requested position.
+    // A manual move owns the new offset even when it is back at zero.
+    const waiting=scrollRestore?.current===c&&card.scrollTop===scrollRestore.applied;
+    if(!waiting&&card.clientHeight===0)return;
+    const top=waiting?scrollRestore.top:card.scrollTop;
     if(!Number.isFinite(top)||top<0)return;
     const storage=pendingSessionStorage();
     if(!storage)return;
@@ -1317,15 +1321,24 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   function restorePendingScroll(c,top){
     if(!top)return;
-    const pending=scrollRestore={current:c,top};
-    pending.frame=win.requestAnimationFrame(()=>{
+    // The embedded host seats its frame after two paints. A short, temporary
+    // range must not turn a still-valid answer position into the top of the card.
+    const pending=scrollRestore={current:c,top,applied:0,paint:0,frame:null};
+    const position=()=>{
       if(scrollRestore!==pending)return;
-      scrollRestore=null;
       const card=pendingScrollCard(c);
-      if(!card||card.scrollTop!==0)return;
+      if(!card||card.scrollTop!==pending.applied){cancelPendingScroll();return;}
       const max=card.scrollHeight-card.clientHeight;
-      if(Number.isFinite(max)&&max>0)card.scrollTop=Math.min(top,max);
-    });
+      pending.paint++;
+      if(card.clientHeight>0&&Number.isFinite(max)&&max>0&&(max>=top||pending.paint>=3)){
+        const target=Math.min(top,max);
+        if(card.scrollTop!==target)card.scrollTop=target;
+        pending.applied=card.scrollTop;
+      }
+      if(pending.applied===top||pending.paint>=8){scrollRestore=null;return;}
+      pending.frame=win.requestAnimationFrame(position);
+    };
+    pending.frame=win.requestAnimationFrame(position);
   }
   function validPendingAttempt(saved,taskKey,{practice=false,learnAhead=false,at=now()}={}){
     if(!saved||typeof saved!=='object'||Array.isArray(saved)||saved.v!==1)return null;
@@ -1649,6 +1662,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     // The private voice can start a sentence while its recording still arrives. Only the whole recording is ever kept.
     const about={voiceKey,input,key,cardVoice};
+    // An opted-in whole-clip bridge can withdraw this queue's interest right up to dispatch.
+    // Native and streaming clients keep their existing call shape and stream ownership.
+    if(signal&&win.nihongoSpeak?.queuedSpeechSignal===true)return wholeClip(speakJoined(voiceKey,input,{signal}),about);
     if(!manualPassage||!speakPlayer.live)return wholeClip(speakJoined(voiceKey,input),about);
     return new Promise((resolve,reject)=>{
       const whole=wholeClip(speakJoined(voiceKey,input,{onAudio:({stream,contentType})=>{
@@ -3252,14 +3268,30 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     let pointer=null,clickReady=false;
     const interactive=target=>{const control=target.closest('button,a,summary,input,textarea,select,audio,video,[contenteditable],[role=button],[role=link]');return control&&control!==card;};
     const selected=()=>win.getSelection()?.isCollapsed===false;
+    const cancelPosition=()=>{
+      if(scrollRestore?.current===c&&pendingScrollCard(c)===card)cancelPendingScroll();
+    };
+    if(c.revealed&&c.attempt.mode==='scored'&&c.attempt.session==null){
+      card.addEventListener('wheel',cancelPosition,{passive:true});
+      card.addEventListener('keydown',e=>{
+        if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))cancelPosition();
+      });
+      // Keep the existing tab-only slot current even if the browser retires
+      // a background page without delivering pagehide.
+      card.addEventListener('scrollend',()=>{
+        if(scrollRestore?.current!==c&&pendingScrollCard(c)===card)savePendingScroll();
+      });
+    }
     card.addEventListener('pointerdown',ev=>{
+      cancelPosition();
       pointer=null;clickReady=false;
       if(ev.isPrimary!==false&&ev.button===0&&!interactive(ev.target))pointer={x:ev.clientX,y:ev.clientY,id:ev.pointerId,moved:false,scrolled:false,selected:selected()};
     });
     card.addEventListener('pointermove',ev=>{if(pointer?.id===ev.pointerId&&Math.hypot(ev.clientX-pointer.x,ev.clientY-pointer.y)>10)pointer.moved=true;});
     card.addEventListener('scroll',()=>{
       if(pointer)pointer.scrolled=true;clickReady=false;
-      if(scrollRestore?.current===c&&card.isConnected)cancelPendingScroll();
+      // A scroll event raised by our own clamp is not a competing gesture.
+      if(scrollRestore?.current===c&&card.scrollTop!==scrollRestore.applied)cancelPosition();
     });
     card.addEventListener('pointerup',ev=>{
       const from=pointer;pointer=null;
@@ -4546,6 +4578,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const backupWake=()=>backupObserver.wake();
   if(typeof platform.backupStatus==='function'){win.addEventListener('focus',backupWake);document.addEventListener('visibilitychange',backupWake);}
   const updateDraftWake=()=>updateBoundary?.sync();root.addEventListener('input',updateDraftWake);root.addEventListener('change',updateDraftWake);
+  const onPositionHidden=()=>{if(document.visibilityState==='hidden')savePendingScroll();};
+  document.addEventListener('visibilitychange',onPositionHidden);
   const onPageHide=()=>{savePendingScroll();void flushBeforeClose();};
   win.addEventListener('pagehide',onPageHide);
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)armPeriodicSync();
@@ -4596,6 +4630,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   if(platform.storageKind==='native-worker-prod'&&platform.nativeSync)updateStatus().catch(()=>{});
   return Object.freeze({requestUpdateBoundary:token=>updateBoundary.request(token),readUpdateState:()=>updateBoundary.read(),releaseUpdateBoundary:token=>updateBoundary.release(token),subscribeUpdateState:listener=>updateBoundary.subscribe(listener),showTask,navigate:next=>{if(['today','words','record','settings'].includes(next))navigate(next);},refreshStatus:updateStatus,flushBeforeClose,readIntentProjection,appendIntent,syncIntentJournal,openPracticeOnce,read:()=>({screen,module,current,busy:busy||typedBusy||customBusy,pendingIntent,theme,themePreferenceSet,interfaceLanguage,audioPreload:audioPreloader?.snapshot()??null,practiceOnceOpen:!!practiceOnceModal,intentHeadSeq:readIntentProjection().headServerSeq}),dispose(){if(current&&!current.committed)savePendingAttempt(current);
     if(nativeAppUpdate)win.removeEventListener('nihongo-app-update-check',appUpdateCheckEvent);
+    document.removeEventListener('visibilitychange',onPositionHidden);
     savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',onPageHide);
     closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(observationSyncTimer);win.clearTimeout(periodicSyncTimer);periodicSyncTimer=null;win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('offline',markOfflineForSync);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }
