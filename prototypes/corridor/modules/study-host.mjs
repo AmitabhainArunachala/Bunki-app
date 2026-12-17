@@ -724,9 +724,11 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
   const button = el('button', 'today-deck-door');
   button.id = 'today-study-deck';
   button.type = 'button';
-  const ownerView = S.view;
+  const watchesView = typeof onQuiet === 'function' && typeof S !== 'undefined';
+  const ownerView = watchesView ? S.view : undefined;
   const quiet = () => {
-    if (typeof onQuiet !== 'function' || !button.isConnected || S.view !== ownerView) return;
+    if (typeof onQuiet !== 'function' || !button.isConnected) return;
+    if (watchesView && (typeof S === 'undefined' || S.view !== ownerView)) return;
     try { onQuiet(); } catch { /* the room's own callback must not break the door */ }
   };
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
@@ -756,9 +758,12 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
         catch { return [id, '', null]; }
       }));
       if (!button.isConnected) return;
-      const settled = rows.length > 0 && rows.every(([, , sum]) => sum !== null);
-      const allQuiet = settled && rows.every(([, , sum]) =>
-        !(sum?.pendingAttemptAt > 0) && !(sum?.due > 0) && !(sum?.everyDue > 0));
+      const allQuiet = rows.length > 0 && rows.every(([, , sum]) =>
+        !!sum && typeof sum === 'object' && !Array.isArray(sum) &&
+        Number.isInteger(sum.due) && sum.due >= 0 &&
+        (sum.everyDue === undefined || (Number.isInteger(sum.everyDue) && sum.everyDue >= 0)) &&
+        (sum.pendingAttemptAt === undefined || (Number.isFinite(sum.pendingAttemptAt) && sum.pendingAttemptAt >= 0)) &&
+        !(sum.pendingAttemptAt > 0 || sum.due > 0 || sum.everyDue > 0));
       const pending = rows.find(([, , sum]) => sum?.pendingAttemptAt > 0);
       sitting = pending || nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
       if (!sitting) { if (allQuiet) quiet(); return; }
