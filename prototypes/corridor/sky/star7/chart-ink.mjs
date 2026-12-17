@@ -583,18 +583,34 @@ export const nightInk = `
 /* The live word branches set their own room under a narrow word; the native word controls keep
    their place behind them, at a size a thumb can still find, and their hint steps aside. */
 @media (max-width: 899px) {
-  [data-word-branches="on"] .cap.wvcap .act {
+  .ui .cap.wvcap .act {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 44px;
+    align-self: stretch;
+    padding-block: 5px;
+    padding-inline: 2px;
+    margin-top: 5px;
     font-size: 13px;
     letter-spacing: .01em;
-    padding: 5px 4px;
-    margin-top: 5px;
-    white-space: normal;
     line-height: 1.3;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
     max-width: 100%;
   }
-  [data-word-branches="on"] .cap.wvcap .mk { font-size: 14px; }
-  [data-word-branches="on"] .cap.wvcap .cx { margin-top: 6px; }
+  .ui .cap.wvcap > div:last-child {
+    width: 100%;
+    max-width: 100%;
+    gap: 5px !important;
+    flex-wrap: nowrap !important;
+  }
+  .ui .cap.wvcap .act:focus-visible {
+    outline: 2px solid var(--nc-focus, Highlight);
+    outline-offset: 2px;
+  }
+  .ui .cap.wvcap .mk { font-size: 14px; }
+  .ui .cap.wvcap .cx { margin-top: 6px; }
   [data-word-branches="on"] .hint { display: none; }
 }
 `;

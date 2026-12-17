@@ -4,7 +4,7 @@
 
 const NEAR = 0.25; // st.fzS below this: the sky is still close in on the word
 const CLEAR = 0.78; // how far the word has faded in before its branches may stand
-const EDGE = { left: 14, right: 72, top: 6, foot: 117 };
+const EDGE = { left: 42, right: 72, top: 6, foot: 117 }; // left 42 + the 8px inline start padding below clears the 44px level track
 const MIN_W = 206, MIN_H = 90;
 const WIDE = 480; // room for a third column
 const ROWS = 3;

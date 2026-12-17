@@ -1650,11 +1650,11 @@ void main(){
     }
     /** Where everything of an open word stands, in px of the view, decided once at the touch (and again if the window changes). */
     function wordLayout(wi) {
-      const st = star, D = W.D, ja = opt.lang === 'ja', nar = S.W < 900, w = D.words[wi], text = cutT(w[0]) || String(w[0]), chars = Array.from(text), n = chars.length, cx = nar ? (S.W - 58) / 2 : S.px;
+      const st = star, D = W.D, ja = opt.lang === 'ja', nar = S.W < 900, w = D.words[wi], text = cutT(w[0]) || String(w[0]), chars = Array.from(text), n = chars.length, cx = nar ? (S.W - 24) / 2 : S.px;
       const u = nar ? clamp(S.W / 620, 0.58, 1) : clamp(Math.min(S.W / 1728, (S.H - S.foot) / 1024), 0.66, 1.08);
-      let G = WVG[Math.min(n, 6) - 1] * (n > 6 ? 6 / n : 1) * u; if (nar) G = Math.min(G, (S.W - 86) / (n * 1.03));
+      let G = WVG[Math.min(n, 6) - 1] * (n > 6 ? 6 / n : 1) * u; if (nar) G = Math.min(G, (S.W - 120) / (n * 1.03));
       const pitch = G * 1.03, ya = S.small ? 104 : 92, yb = Math.min(S.H - S.foot - (S.small ? 96 : 70), (st.seaY > 0 && st.seaY < S.H ? st.seaY : S.H) - 12), wy = nar ? ya + 30 * u + G * 0.62 : S.py - 58 * u;
-      const lay = { wi, text, n, G, pitch, cx, wy, u, nar, own: W.front[wi] === 1, W: S.W, H: S.H, glyphs: [], groups: [], rd: null, rs: 0, rdY: 0, capY: wy + G * 0.6 + 12 * u, capW: Math.min(500 * u, nar ? S.W - 86 : S.W - 28), capS: nar ? 1 : clamp(u, 0.78, 1) };   // (capS: in a smaller window the type under the word is set smaller by the same measure, down to 78%)
+      const lay = { wi, text, n, G, pitch, cx, wy, u, nar, own: W.front[wi] === 1, W: S.W, H: S.H, glyphs: [], groups: [], rd: null, rs: 0, rdY: 0, capY: wy + G * 0.6 + 12 * u, capW: Math.min(500 * u, nar ? S.W - 120 : S.W - 28), capS: nar ? 1 : clamp(u, 0.78, 1) };   // (capS: in a smaller window the type under the word is set smaller by the same measure, down to 78%)
       chars.forEach((ch, i) => { lay.glyphs.push({ ch, k: HANC.test(ch) && W.byKanji.has(ch) ? W.byKanji.get(ch) : -1, x: cx + (i - (n - 1) / 2) * pitch }); });
       /* its reading: over each kanji, as small as it must be for two neighbours not to touch; if that would be too small to read, one reading across the whole word */
       const rd = lay.rd = wordRead(wi), rs0 = clamp(G * 0.2, 13, 21); let rs = rs0;

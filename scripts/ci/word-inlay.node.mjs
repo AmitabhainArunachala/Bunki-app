@@ -52,7 +52,7 @@ test('leave the trail, controls, caption, Kyoto and nav clear, round the geometr
   const f=inlayFrame(S,v);
   if(h>=688)assert.ok(f);
   if(!f)continue;
-  assert.ok(f.left>=12 && f.left+f.width<=w-72 && f.width>=206);
+  assert.ok(f.left>=42 && f.left+f.width<=w-72 && f.width>=206);
   assert.ok(f.top>=305 && f.top+f.height<=h-60-110 && f.height>=90);
   assert.ok([f.left,f.top,f.width,f.height].every(Number.isInteger));seen++;
  }
@@ -100,4 +100,12 @@ test('stable live buttons, native trail calls, drawn only for the live word, sta
  S.paused=false;v.a=0.1;assert.equal(view.sync(true),null);
  v.a=1;assert.equal(view.sync(true),v);
  view.destroy();assert.equal(ui.children.length,0);assert.equal(view.sync(true),null);
+});
+test('room between the level control and the side tools reaches both branches',()=>{
+ const {S,v}=sample();
+ for(let width=320;width<900;width++){
+   S.W=v.lay.W=width;
+   const frame=inlayFrame(S,v);
+   assert.ok(frame && frame.left>=42 && frame.left+frame.width<=width-72 && frame.width>=206);
+ }
 });

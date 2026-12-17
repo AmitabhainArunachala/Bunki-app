@@ -127,5 +127,12 @@ test('the central word and native close target remain when narrow branches take 
  assert.ok(ownership>body.indexOf('if (cur) st.vHits.length = 0'));
  assert.ok(ownership < body.indexOf("st.vHits.push({ t: 'vk'"));
  assert.ok(body.includes("st.vHits.push({ t: 'vv'"));
- assert.ok(body.includes('lay.nar'));assert.ok(src.includes('S.W - 86'));
+ assert.ok(body.includes('lay.nar'));const layout=src.slice(src.indexOf('function wordLayout('),src.indexOf('function wordRoute('));
+ assert.ok(layout.includes('(S.W - 120) / (n * 1.03)'));
+ assert.ok(layout.includes('nar ? S.W - 120 : S.W - 28'));
+ assert.ok(layout.includes('cx = nar ? (S.W - 24) / 2 : S.px'));
+ for(let width=320;width<900;width++){
+  const cx=(width-24)/2,span=width-120;
+  assert.ok(cx-span/2>=48 && cx+span/2<=width-72);
+ }
 });
