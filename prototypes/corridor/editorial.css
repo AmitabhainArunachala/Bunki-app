@@ -5064,6 +5064,11 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > h
    restores the same fill and ring; the painter and learner record are untouched, and no line box moves. */
 #reader .tok[data-depth-aside='meaning'] > .tok-word::after,
 .japanese-lookup-word[data-depth-aside='meaning']::after { opacity: 0; }
+/* First read without personal dots or rings. Their space, saved
+   state and full entry stay intact. Touch hints still belong to the reader. */
+[data-hide-word-marks] #reader .tok:is([data-depth], [data-kept]) > .tok-word::after,
+[data-hide-word-marks] .reader-card .japanese-lookup-word:is([data-depth], [data-kept])::after { opacity: 0; }
+[data-hide-word-marks] .reader-card .reader-mine { visibility: hidden; }
 /* a dot of its own (the page's headword, a list row, a mirror row, the basis line): inline, after the word */
 .depth-dot {
   display: none;

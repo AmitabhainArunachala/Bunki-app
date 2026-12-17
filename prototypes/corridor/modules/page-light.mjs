@@ -306,6 +306,17 @@ export function mountPageLight(host, options = {}) {
         section.appendChild(tools());
         const note = pickPair(leaf.note, english);
         if (note) section.appendChild(make('p', 'pl-note', note));
+        if (intent === 'fresh' && options.personalized === true) {
+          const origin = leaf.evidence?.origin;
+          const reason = origin === 'confused'
+            ? (english ? 'You marked this word as unfamiliar or uncertain in the first text.' : '最初の文で「知らない」か「あやふや」を選んだことばです。')
+            : origin === 'kept'
+              ? (english ? 'You kept this word from the first passage.' : '最初の文からこのことばを保存しました。')
+              : origin === 'seen'
+                ? (english ? 'The first sentence is in your reading record.' : '最初の文は読書の記録に残っています。')
+                : '';
+          if (reason) section.appendChild(make('p', 'pl-invite pl-reason', reason));
+        }
         section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
         section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
         section.appendChild(actions(leaf));

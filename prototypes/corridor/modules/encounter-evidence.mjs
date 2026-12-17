@@ -407,6 +407,8 @@ export function projectEncounterEvidence(options) {
   const originEntry = resolveEntry(originCopy, originRaw, origin);
   if (originEntry === null) return [];
 
+  let active;
+  try { active = options.freshInvitation === true; } catch { return []; }
   const anchors = [];
   const anchorKeys = new Set();
   const addAnchor = (entry) => {
@@ -425,7 +427,16 @@ export function projectEncounterEvidence(options) {
       const copy = copyById(byId, id);
       if (copy === null) continue;
       const entry = resolveEntry(copy, byId.get(id)[0], candidate);
-      if (entry !== null) addAnchor(entry);
+      if (entry === null) continue;
+      addAnchor(entry);
+      // For an unmarked front, prove earlier captures on any word in
+      // the candidate sentence. Preserve each word's own exact anchor.
+      if (id !== originId && active) {
+        for (const anchor of articleOccurrences(copy)) {
+          if (anchor.quote !== entry.anchor.quote) continue;
+          addAnchor({ anchor, original: copy, token: rawToken(byId.get(id)[0], anchor.index) });
+        }
+      }
     } catch {
       continue;
     }
@@ -450,6 +461,9 @@ export function projectEncounterEvidence(options) {
     events.push({ kind, at, anchor });
   };
 
+  // Only the invitation asks which self-rating still stands. Raw history
+  // and every other evidence consumer keep the full sequence.
+  const known = new Map();
   const captureIndex = buildCaptureIndex(anchors);
   const captureIds = captureIdCounts(captures);
   for (const row of listOf(captures)) {
@@ -461,7 +475,12 @@ export function projectEncounterEvidence(options) {
       const kind = CAPTURE_KINDS.get(row.kind);
       if (kind === undefined) continue;
       const entry = captureMatch(row, captureIndex);
-      if (entry !== null) emit(kind, row.ts, entry.anchor);
+      if (entry === null) continue;
+      emit(kind, row.ts, entry.anchor);
+      if (active && row.kind === 'known') {
+        const key = identityKey(entry.anchor);
+        known.set(key, Math.max(known.get(key) ?? -1, row.ts));
+      }
     } catch {
       continue;
     }
@@ -492,5 +511,8 @@ export function projectEncounterEvidence(options) {
   }
 
   events.sort(compareEvents);
-  return events;
+  // A newer explicit Know it retires older uncertainty in this very
+  // occurrence. A lookup cannot undo it. A tied time is inconclusive.
+  return !active || !known.size ? events : events.filter(event => event.kind !== 'confused' ||
+    (known.get(identityKey(event.anchor)) ?? -1) <= event.at);
 }

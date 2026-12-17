@@ -7026,6 +7026,7 @@ function renderShelfBody(search = null) {
     (hasReading ? readTools : settingTools).append(aread);
   }
 
+  settingTools.append(readerMarksControl());
   toolsBox.append(...toolGroups.filter((section) => section.querySelector('button')));
   // The accessible name follows the same active label as the visible tile.
   for (const door of toolsBox.querySelectorAll('button'))
@@ -8138,7 +8139,7 @@ function renderPageLight(main, load = async () => Object.assign({},
       // start can schedule the engine after this view settles and never redraw. A paired
       // adapter's warming bridge returns [] and must not borrow this frame's captures.
       const bridge = typeof getCorridorStudyBridge === 'function' ? getCorridorStudyBridge() : null;
-      return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures() : [];
+      return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures({ preserveClaims: visit.intent === 'fresh' }) : [];
     } catch { return []; }
   };
   const readCaptures = () => (live() ? captures() : []);
@@ -8229,13 +8230,16 @@ function renderPageLight(main, load = async () => Object.assign({},
         if (!live()) return [];
         const events = projectEncounterEvidence({
           ...input, personalHost: false, captures: readCaptures(), taken: readTaken(),
-          savedAnswerFor: savedAnswer,
+          savedAnswerFor: savedAnswer, freshInvitation: visit.intent === 'fresh',
         });
         return live() ? events : [];
       };
+      // A deliberate Finish can rule out a destination. It never
+      // proves recognition or prevents reopening the original.
+      const freshTarget = id => live() && D.passages === catalog && !Object.hasOwn(S.readDone || {}, id);
       const options = () => ({
         mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
-        getArticle: articleFor,
+        getArticle: articleFor, freshTarget,
         allowed, current: () => D.passages === catalog && live(),
         loadIndex,
         getEvidence,
@@ -8259,7 +8263,7 @@ function renderPageLight(main, load = async () => Object.assign({},
             mode: 'explore', personalHost: false, catalog: D.passages, getArticle: articleFor,
             getTaken: readTaken, getCaptures: readCaptures, savedAnswerFor: savedAnswer,
             current: () => D.passages === catalog && live(), allowed,
-            loadIndex,
+            loadIndex, freshTarget,
           }) : null;
           if (!live()) return;
           if (invited && Array.isArray(invited.leaves) && invited.leaves.length) {
@@ -8295,6 +8299,7 @@ function renderPageLight(main, load = async () => Object.assign({},
       });
       pageLightController = mountPageLight(host, {
         leaves, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
+        personalized: visit.personalized === true,
         focusId: visit.focusId, stop, onClose: close,
         onChange(state) {
           if (!live() || !choices[state.index]) return;
@@ -15611,7 +15616,36 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) foldReaderLayers();
 }, true);
 
+// A reading preference for this open tab and this learner only.
+// Dots are useful for study. Hide all of them together, before opening
+// an unfamiliar article. No word is singled out. No record is changed.
+let quietWordMarksEpoch = null;
+function readerMarksControl(main = null) {
+  const epoch = recordEpoch;
+  const button = el('button', main ? 'chip' : 'grammar-link');
+  button.id = 'reader-word-marks'; button.type = 'button';
+  button.dataset.japaneseLookup = 'off';
+  const paint = () => {
+    const muted = quietWordMarksEpoch === epoch;
+    const label = muted ? tx('語の印を戻す', 'Show word marks') : tx('語の印を隠す', 'Hide word marks');
+    button.replaceChildren(el('span', 'l-ja', label));
+    button.setAttribute('aria-label', label);
+    button.dataset.marks = muted ? 'hidden' : 'shown';
+    button.title = tx('この画面を再読み込みするまで、調べた語や保存した語の印を切り替えます。',
+      'Hide or show marks for words you looked up or saved until the app reloads.');
+    main?.toggleAttribute('data-hide-word-marks', muted);
+  };
+  button.addEventListener('click', () => {
+    if (!button.isConnected || epoch !== recordEpoch) return;
+    quietWordMarksEpoch = quietWordMarksEpoch === epoch ? null : epoch;
+    paint();
+  });
+  paint();
+  return button;
+}
+
 function renderReader(main) {
+  main.toggleAttribute('data-hide-word-marks', quietWordMarksEpoch === recordEpoch);
   readerTokenPainters.clear();
   const p = passage();
   if (!p) {
@@ -15765,6 +15799,7 @@ function renderReader(main) {
         ['文節', 'phrases'],
       ]),
     );
+    dials.append(readerMarksControl(main));
     // the tap ladder, recallable here after the one-time tip is gone
     dials.append(el('p', 'dials-hint', tapLadderHint()));
     main.append(dials);
@@ -25415,7 +25450,21 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     };
   };
 
-  const readCaptures = () => {
+  const readCaptures = (options) => {
+    // Missing mirrors are normal in a local journal and in a replica.
+    // Two present, contradictory claims cannot establish an occurrence.
+    // Preserve malformed rows so they also continue to block duplicate ids.
+    const normalize = options?.preserveClaims === true ? c => {
+      if (!c || typeof c !== 'object') return c;
+      if (Object.hasOwn(c, 'source') &&
+          (!c.source || typeof c.source !== 'object' || Array.isArray(c.source))) return c;
+      const hasLine = Object.hasOwn(c, 'contextSentence');
+      const hasSource = c.source && Object.hasOwn(c.source, 'context');
+      if ((hasLine && typeof c.contextSentence !== 'string') ||
+          (hasSource && typeof c.source.context !== 'string') ||
+          (hasLine && hasSource && c.contextSentence !== c.source.context)) return c;
+      return normalizeCaptureContext(c);
+    } : normalizeCaptureContext;
     if (typeof adapter?.backend?.capture === 'function') {
       const list = adapter.backend.readProjection?.()?.captures;
       return (Array.isArray(list) ? list : [])
@@ -25423,7 +25472,7 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         .map((c) => {
           const ctxKey = c.contextTaskKey || c.source?.corridorContextKey || c.source?.passage || null;
           const withKey = ctxKey && !c.contextTaskKey ? { ...c, contextTaskKey: ctxKey } : c;
-          return normalizeCaptureContext(withKey);
+          return normalize(withKey);
         })
         .sort((a, b) => (a.ts || 0) - (b.ts || 0));
     }
@@ -25432,11 +25481,11 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         const raw = storageHandle.getItem(capturesStorageKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed.map(normalizeCaptureContext);
+          if (Array.isArray(parsed)) return parsed.map(normalize);
         }
       } catch { /* fall back to in-memory copy */ }
     }
-    return memCaptures.map(normalizeCaptureContext);
+    return memCaptures.map(normalize);
   };
 
   return {
@@ -25526,7 +25575,8 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
         contextTaskKey: capture.contextTaskKey || null,
         contextSentence: String(capture.contextSentence || '').trim(),
       };
-      const merged = [...readCaptures().filter((c) => c?.id !== next.id), next].slice(-500);
+      // Appending another lookup must not launder a previous contradiction.
+      const merged = [...readCaptures({ preserveClaims: true }).filter((c) => c?.id !== next.id), next].slice(-500);
       memCaptures = merged;
       if (storageHandle) {
         try {
@@ -37041,14 +37091,22 @@ function renderWordNode(sheet, node) {
             repaintSheetPreservingScroll();
           };
           try {
+            // The footer may display the last encounter as a study aid.
+            // A new self-rating belongs to a passage only if this sheet
+            // actually supplied the same passage AND its exact sentence.
+            const here = tap.contextTaskKey && tap.contextSentence && (
+              (node.from?.passage === ownEx?.passage && tap.contextTaskKey === ownEx?.passage &&
+               tap.contextSentence === exampleText(ownEx)) ||
+              (tap.contextTaskKey === node.contextTaskKey && tap.contextSentence === node.contextSentence)
+            );
             const capRes = bridge.addCapture({
               kind: tap.kind,
               surface: tap.surface,
               lemma: tap.lemma,
               reading: tap.reading,
               targetTaskKey: tap.targetTaskKey,
-              contextTaskKey: tap.contextTaskKey,
-              contextSentence: tap.contextSentence,
+              contextTaskKey: here ? tap.contextTaskKey : null,
+              contextSentence: (here || tap.contextSentence === contextSentence) ? tap.contextSentence : '',
             });
             if (capRes && typeof capRes.then === 'function') {
               void capRes.then(handleCapRes, handleCapErr);

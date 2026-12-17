@@ -118,7 +118,9 @@ export async function readingLeaves(options) {
     const allowed = (id) => {
       if (!isText(id)) return false;
       try {
-        return eligible(id) === true;
+        if (eligible(id) !== true) return false;
+        return intent !== 'fresh' || id === originId || options.freshTarget === undefined ||
+          options.freshTarget(id) === true;
       } catch {
         return false;
       }
@@ -173,7 +175,7 @@ export async function readingLeaves(options) {
       const pair = await readPair(hint?.key, {
         origin: primary,
         mode,
-        eligible,
+        eligible: allowed,
         loadArticle: load,
         signal,
       });
@@ -204,7 +206,7 @@ export async function readingLeaves(options) {
       published = await findCandidates(primary, {
         loadIndex,
         loadArticle: load,
-        eligible,
+        eligible: allowed,
         level: learner ?? undefined,
         limit: 4,
         signal,
@@ -330,7 +332,7 @@ export async function readingLeaves(options) {
       if (leaves.length === MAX_CHOICES) break;
     }
     if (!live([originId])) return [];
-    return leaves;
+    return intent === 'fresh' && options.unmarked === true ? unmarkedLines(leaves, history) : leaves;
   } catch {
     return [];
   }
@@ -339,16 +341,27 @@ export async function readingLeaves(options) {
 // "Fresh" describes the front, never the learner's history. Missing
 // evidence cannot certify a first exposure. Do not manufacture an uncued
 // opportunity by deleting ink from an edition that supplies its own ruby.
-export function unmarkedLines(leaves) {
-  const shown = new Set();
+export function unmarkedLines(leaves, history = [], disclosed = null) {
+  // Collapsing typography is only an exclusion test. It never creates a link
+  // between occurrences. An earlier tap on a neighbouring word can disqualify
+  // that line, but cannot become evidence for this word.
+  const key = text => text.normalize('NFKC').replace(/\s/gu, '');
+  const shown = new Set(history.map(event => key(event.anchor.quote)));
+  const pages = new Set();
+  if (disclosed) {
+    shown.add(key(disclosed.target.quote));
+    pages.add(disclosed.target.passage);
+  }
   return leaves.filter(({ origin, target, evidence }) => {
-    if (evidence?.target !== null || origin.passage === target.passage ||
-        origin.quote === target.quote || shown.has(target.quote)) return false;
+    const line = key(target.quote);
+    if (evidence?.target !== null || origin.passage === target.passage || pages.has(target.passage) ||
+        key(origin.quote) === line || shown.has(line)) return false;
     const quote = target.quote.normalize('NFKC');
     const literal = target.surface.normalize('NFKC');
     if (quote.split(literal).slice(1).some(rest =>
         /^\s*[(【《\[〈]\s*[ぁ-ゖァ-ヺー]+[\s、,・/／ぁ-ゖァ-ヺー]*[)】》\]〉]/u.test(rest))) return false;
-    shown.add(target.quote);
+    shown.add(line);
+    pages.add(target.passage);
     return true;
   });
 }
@@ -370,8 +383,12 @@ export async function resumeReadingLeaves(options, bookmark) {
     if (hits.length !== 1 || !choices.every(c => sameIdentity(c.origin, active.origin))) return [];
     const selected = hits[0], fresh = intent === 'fresh';
     const remaining = fresh ? choices.slice(choices.indexOf(selected)) : choices;
-    const available = id => signal?.aborted !== true && eligible(id) === true;
     const sourceId = selected.origin.passage;
+    // Returning to a disclosed pair stays possible after finishing its
+    // article. The exemption never overrides source permission.
+    const available = id => signal?.aborted !== true && eligible(id) === true &&
+      (!fresh || id === sourceId || (revealed && id === selected.target.passage) ||
+       options.freshTarget === undefined || options.freshTarget(id) === true);
     const okay = id => available(sourceId) && available(id);
     if (!okay(selected.target.passage)) return [];
     const source = await loadArticle(sourceId);
@@ -442,9 +459,8 @@ export async function resumeReadingLeaves(options, bookmark) {
     if (!fresh) return leaves;
     // A lookup during a requested detour is allowed to confirm the line
     // already shown. Never present it as another unmarked opportunity.
-    if (revealed) return [current, ...unmarkedLines(leaves.filter(leaf =>
-      leaf !== current && leaf.target.quote !== current.target.quote))];
-    const fronts = unmarkedLines(leaves);
+    if (revealed) return [current, ...unmarkedLines(leaves.filter(leaf => leaf !== current), history, current)];
+    const fronts = unmarkedLines(leaves, history);
     return fronts[0] === current ? fronts : [];
   } catch { return []; }
 }

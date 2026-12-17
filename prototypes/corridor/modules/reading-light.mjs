@@ -2,7 +2,7 @@
 // access, sidecar validation and request reuse stay in this invocation; readingLeaves decides.
 import { articleOccurrences, makeOccurrence, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hashLemma, hasSameMetadata, isAdmitted, isObject, stampOriginal } from './encounter-library.mjs';
-import { readingLeaves, resumeReadingLeaves, unmarkedLines } from './reading-leaves.mjs';
+import { readingLeaves, resumeReadingLeaves } from './reading-leaves.mjs';
 
 const MODES = new Set(['explore', 'after-attempt']);
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
@@ -134,6 +134,7 @@ export async function prepareReadingLight(options) {
           ('passage' in source ? source.passage !== origin.passage : options.intent !== 'compare')) return [];
       return await resumeReadingLeaves({
         mode: options.mode, intent: options.intent, eligible: context.eligible,
+        freshTarget: options.intent === 'fresh' ? options.freshTarget : undefined,
         loadArticle: context.load, loadIndex: context.hasIndex ? context.getIndex : null,
         getEvidence: evidenceHandler(context, origin.passage), level: options.level, signal: options.signal,
       }, bookmark);
@@ -157,6 +158,7 @@ export async function prepareReadingLight(options) {
     if (!context.eligible(origin.passage)) return [];
     const args = { origin, mode: options.mode, intent: options.intent, eligible: context.eligible,
       loadArticle: context.load, signal: options.signal };
+    if (options.intent === 'fresh') { args.freshTarget = options.freshTarget; args.unmarked = options.unmarked === true; }
     if (options.level !== undefined) args.level = options.level;
     if (context.hasIndex) args.loadIndex = async () => {
       const index = validIndex(await context.getIndex());
@@ -164,8 +166,7 @@ export async function prepareReadingLight(options) {
       return index;
     };
     const evidence = evidenceHandler(context, origin.passage); if (evidence !== null) args.getEvidence = evidence;
-    const found = await readingLeaves(args);
-    return options.intent === 'fresh' && options.unmarked === true ? unmarkedLines(found) : found;
+    return await readingLeaves(args);
   } catch {
     return [];
   }

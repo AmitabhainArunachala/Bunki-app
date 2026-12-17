@@ -3,7 +3,7 @@
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hasSameMetadata, isAdmitted } from './encounter-library.mjs';
 import { projectEncounterEvidence } from './encounter-evidence.mjs';
-import { readingLeaves, unmarkedLines } from './reading-leaves.mjs';
+import { readingLeaves } from './reading-leaves.mjs';
 
 // Strongest reason to meet a word again first.
 const KINDS = Object.freeze(['confused', 'kept', 'seen']);
@@ -192,6 +192,7 @@ async function chooseInvitation(options) {
       articles: view.articles,
       eligible,
       personalHost: false,
+      freshInvitation: true,
       captures,
       taken,
       savedAnswerFor: guardedSavedAnswerFor,
@@ -253,6 +254,7 @@ async function chooseInvitation(options) {
       origin: anchor,
       mode: 'explore',
       intent: 'fresh',
+      unmarked: true, freshTarget: options.freshTarget,
       eligible,
       loadArticle,
       loadIndex: loadIndexOnce,
@@ -261,14 +263,14 @@ async function chooseInvitation(options) {
       getEvidence: evidenceFor(passage, anchor, kind, at),
     });
     if (!live()) return null;
-    const leaves = unmarkedLines(found.filter(
+    const leaves = found.filter(
       (leaf) =>
         leaf.evidence.origin === kind &&
         leaf.evidence.target === null &&
         leaf.origin.index === anchor.index &&
         stands(leaf.origin, leaf.sourceTitle) &&
         stands(leaf.target, leaf.targetTitle),
-    ));
+    );
     if (!live()) return null;
     if (leaves.length === 0) continue;
     const { index: position, word, reading } = anchor;
