@@ -40,6 +40,23 @@ const terms = new Set([
   '貼る',
   'ＢＧＭ',
   'ＣＭ',
+  '留まる',
+  '穏和',
+  '祖',
+  '槽',
+  'ええ',
+  '安定',
+  '器用',
+  '規則',
+  'ぶどう',
+  'そう',
+  'よう',
+  '結婚',
+  '思い切る',
+  '一心',
+  '全体',
+  '願う',
+  'たまる',
   '自動車',
 ]);
 const byForm = new Map([...terms].map((k) => [k, []]));
@@ -427,5 +444,159 @@ test('the restored examples stay attached to their own written form, sense and r
     const term = loose.find((ex) => ex.sid === sid)?.tokens.find((t) => t.b === '緩い');
     assert.equal(term?.r, 'ゆるい');
     assert.equal(term.f[0].r, 'ゆる');
+  }
+});
+
+test('a full word is easier to learn outside a larger one, including a negative or hesitation', () => {
+  for (const [id, reject] of [
+    ['安定', /不安定/u],
+    ['規則', /不規則/u],
+    ['器用', /不器用/u],
+    ['ええ', /ええと/u],
+    ['ぶどう', /ぶどう酒/u],
+  ]) {
+    const node = entry(id);
+    const lines = api.wordExamples(node, { includeSensitive: true, bankLimit: 8 });
+    const compact = api.wordExamples(node);
+    assert.deepEqual(compact, lines.slice(0, 6));
+    assert.equal(lines.length, D.exampleBank.get(id).length, id + ' keeps every line');
+    const render = (row) => row.tokens.map((t) => t.s).join('');
+    assert(
+      lines.some((ex) => reject.test(render(ex))),
+      id + ' still has the compound',
+    );
+    assert.doesNotMatch(render(lines[0]), reject);
+    assert.equal(lines[0].late, 0);
+    assert.ok(matches(node, lines[0].tokens[lines[0].targetOffset]), id);
+    assert.equal(api.exampleOrder(node, lines).first[0].sid, lines[0].sid);
+  }
+});
+
+test('the best use can be past the cap or the second mention, without moving news ahead', () => {
+  const id = '安定';
+  const source = D.exampleBank.get(id);
+  const target = token(id, 'あんてい');
+  const prefix = { s: '不', p: '接頭辞', c: false };
+  const after = (s) => ({ s, c: false, p: '助動詞' });
+  const row = (sid, tokens, late = 0) =>
+    Object.freeze({ sid, bank: true, tokens: Object.freeze(tokens), late, en: 'An example.' });
+  const near = Array.from({ length: 8 }, (_, i) =>
+    row(i, [prefix, target, after('な状態です。' + i)]),
+  );
+  const free = row(8, [prefix, target, after('なときでも、家計は'), target, after('していた。')]);
+  const news = row(9, [target, after('した。')], 1);
+  try {
+    D.exampleBank.set(id, Object.freeze([news, ...near, free]));
+    const result = api.wordExamples(entry(id));
+    assert.equal(result.length, 6);
+    assert.equal(result[0].sid, 8);
+    assert.equal(result[0].targetOffset, 3);
+    assert.deepEqual(
+      Array.from(result, (r) => r.sid),
+      [8, 0, 1, 2, 3, 4],
+    );
+    assert(!Object.hasOwn(free, 'targetOffset'));
+    const long = row(10, [target, after('について。'.repeat(8))]);
+    D.exampleBank.set(id, Object.freeze([long, ...near]));
+    assert.equal(api.wordExamples(entry(id))[0].sid, 0);
+    D.exampleBank.set(id, Object.freeze([long, free]));
+    assert.equal(api.wordExamples(entry(id))[0].sid, 8);
+    D.exampleBank.set(id, Object.freeze([news, ...near]));
+    assert.equal(api.wordExamples(entry(id))[0].sid, 0);
+  } finally {
+    D.exampleBank.set(id, source);
+  }
+});
+
+test('a numbered spelling stays on the page only when the entry allows that reading and meaning together', () => {
+  const local = {
+    dict,
+    words: {},
+    dictionaryBySeq: bySeq,
+    dictionaryIndex: { shardCount: 16 },
+    dictionaryDetails: new Map(),
+  };
+  const lookup = runInNewContext(
+    [
+      corridorDeclarations('corridor.js', [
+        'KATA_TO_HIRA_OFFSET',
+        'GLOSS_LEAD',
+        'GLOSS_MESSY',
+        'kataToHira',
+        'dictionaryRowBySeq',
+        'dictionaryReadingSummaries',
+      ]),
+      corridorDeclarations('modules/dictionary.mjs', [
+        'dictionaryGlossSummary',
+        'normalizeGloss',
+        'dictionaryReadingSupportsForm',
+        'dictionarySummaryFor',
+        'lookup',
+        'dictionaryShardNumber',
+      ]),
+      '({lookup,dictionaryShardNumber})',
+    ].join('\n'),
+    { D: local, S: {} },
+  );
+  const rows = [
+    ['留まる', '1310620', 'とまる', 'to stop (moving)', true],
+    ['留まる', '2657130', 'とどまる', 'to remain', true],
+    ['停まる', '1310620', 'とまる', 'to stop (moving)', true],
+    ['穏和', '1589620', 'おんわ', 'mild (climate)', false],
+    ['祖', '1365040', 'おや', 'parent', false],
+    ['槽', '1602800', 'ふね', 'ship', false],
+  ];
+  const prior = JSON.stringify(dict['留まる']);
+  for (const [word, seq, r, gloss, allowed] of rows) {
+    const indexRow = bySeq.get(seq);
+    const shard = lookup.dictionaryShardNumber(seq).toString(16).padStart(2, '0');
+    const detail = data('share_alike/dict-v2/' + shard).entries.find(([key]) => key === seq);
+    assert(detail && indexRow);
+    local.dictionaryDetails.clear();
+    const cold = lookup.lookup(word, seq, r, gloss);
+    assert.equal(cold.head, indexRow[1]);
+    assert.equal(cold.r, r);
+    local.dictionaryDetails.set(seq, detail);
+    const hot = lookup.lookup(word, seq, r, gloss);
+    assert.equal(hot.seq, seq);
+    assert.equal(hot.m[0], gloss);
+    assert.equal(hot.head, allowed ? word : indexRow[1]);
+    assert.notEqual(hot.head, hot.alt);
+    assert.deepEqual(
+      [...hot.k],
+      [...hot.head].filter((c) => /[一-鿌々]/u.test(c)),
+    );
+    if (allowed) {
+      local.dictionaryDetails.set(seq, [seq, detail[1], [[r, 1, [], []]], detail[3]]);
+      assert.equal(lookup.lookup(word, seq, r, gloss).head, indexRow[1]);
+      local.dictionaryDetails.set(seq, [
+        seq,
+        detail[1],
+        detail[2],
+        detail[3].map((s) => [s[0], s[1], ['他'], ...s.slice(3)]),
+      ]);
+      assert.equal(lookup.lookup(word, seq, r, gloss).head, indexRow[1]);
+    }
+  }
+  assert.equal(JSON.stringify(dict['留まる']), prior);
+  assert.equal(lookup.lookup('留まる').head, '留まる');
+});
+
+test('grammatical endings and a time noun do not hide the better example', () => {
+  for (const [id, expected] of [
+    ['そう', '晴れそうだ。'],
+    ['よう', '焼けるように熱い。'],
+    ['結婚', '彼女は来年結婚する。'],
+    ['思い切る', '思い切って'],
+    ['一心', '彼女は一心に祈っていた。'],
+    ['全体', '全体は部分からなっている。'],
+    ['願う', 'ぜひお願いします。'],
+    ['たまる', 'ストレスがたまってきたよ。'],
+  ]) {
+    const node = entry(id);
+    const example = api.wordExamples(node)[0];
+    const text = example.tokens.map((t) => t.s).join('');
+    assert(text.includes(expected), id + ' got ' + text);
+    assert(matches(node, example.tokens[example.targetOffset]));
   }
 });

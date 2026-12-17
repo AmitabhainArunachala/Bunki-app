@@ -36409,8 +36409,10 @@ function renderWordNode(sheet, node) {
   // token carries the reader's ladder (ふりがな → gloss → full entry)
   const bankComing = !personalHost && !D.exampleBank?.has(node.id) && window.__CORRIDOR_STANDALONE__ !== true;
   if (bankComing) ensureBankExamples(node.id).then(() => refreshWordSheet(node));
+  // Keep the first three visible. The full page can offer the bank's longer
+  // lists under More examples even after the standalone uses move up.
   const { first: leadExamples, more: moreExamples, sensitive } =
-    exampleOrder(node, wordExamples(node, { bankComing, includeSensitive: true }));
+    exampleOrder(node, wordExamples(node, { bankComing, includeSensitive: true, bankLimit: 8 }));
   // an article's sentence brings its English with it
   const untranslated = [...new Set([...leadExamples, ...moreExamples].filter((ex) => ex.passage && !ex.en).map((ex) => ex.passage))]
     .map((id) => D.passages.find((p) => p.id === id)).filter((p) => p && !p.english && (!p.englishMissed || p._english));

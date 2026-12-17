@@ -39,8 +39,22 @@ function lookup(id, seq = null, requestedReading = '', requestedGloss = '') {
       glossSummary && (!requestedReading || kataToHira(glossSummary[0]) === kataToHira(requestedReading))
         ? glossSummary
         : dictionarySummaryFor(indexed, requestedReading, id);
-    const [reading, head, firstGloss] = requestedSummary ||
+    const [reading, displayHead, firstGloss] = requestedSummary ||
       dictionarySummaryFor(indexed, requestedReading, id) || [defaultReading, defaultHead, defaultGloss];
+    // A search hit can name another spelling in the same entry (留まる and
+    // 止まる). The index names one display form per gloss. Only the loaded
+    // senses can prove that the chosen spelling also takes that gloss.
+    let head = displayHead;
+    if (seq && requestedReading && requestedSummary && requestedSummary === glossSummary &&
+        id !== displayHead && written?.includes(id) && dictionaryReadingSupportsForm(indexed, reading, id)) {
+      const detail = D.dictionaryDetails?.get(String(entrySeq));
+      const permits = (scope, value) => Array.isArray(scope) && (scope[0] === '*' || scope.includes(value));
+      if (detail && String(detail[0]) === String(entrySeq) &&
+          detail[1]?.some(([text]) => text === id) &&
+          detail[2]?.some(([kanaForm, , , forms]) => kanaForm === reading && permits(forms, id)) &&
+          detail[3]?.some((sense) => permits(sense[1], id) && permits(sense[2], reading) &&
+            sense[10]?.some(([meaning]) => meaning === firstGloss))) head = id;
+    }
     const core = D.dict[id] || D.dict[head];
     const orderedMeanings = firstGloss
       ? [firstGloss, ...(glosses || []).filter((gloss) => gloss !== firstGloss)]
@@ -2853,34 +2867,85 @@ function requestDictionaryDetails(node) {
 /** A word page's sentences (John, 2026-12-17: "our example sentence need not be connected to source articles in the first
  * place", "some have english under them others don't"): everyday sentences with their English first, the shelf's own
  * sentences after them. Nothing untranslated stands beside a translated one. */
-function wordExamples(node, { bankComing = false, includeSensitive = false } = {}) {
+function wordExamples(node, { bankComing = false, includeSensitive = false, bankLimit = 6 } = {}) {
   const banked = bankExamplesFor(node.id, node, { includeSensitive }).filter((ex) => ex.en);
   // the bank is a moment away: the shelf's sentences wait for it, so the page never swaps its first example
   if (bankComing) return [];
+  const identity = exampleIdentity(node.id, node);
+  const dict = D.dict || {};
+  const hasRole = (word, role) => String(dict[word]?.p || '').split(' · ').includes(role);
+  const bound = ['aux', 'n-suf', 'prefix', 'suffix'].some((role) => hasRole(node.id, role));
+  // A token boundary is not always a word boundary. 不 + 安定 means the
+  // opposite of 安定, and ええ + と is a hesitation rather than an answer.
+  // Honorifics and plural markers leave their noun available in its own right.
+  const embedded = (tokens, at) => {
+    // A suffix needs a host. 晴れそうだ and 焼けるように actually teach
+    // the selected use. A longer dictionary hit is not evidence against it.
+    if (bound) return false;
+    const token = tokens[at];
+    const left = tokens[at - 1], right = tokens[at + 1];
+    const polite = left?.p === '接頭辞' && ['お', 'ご', '御'].includes(left.s);
+    const personal = right?.p === '接尾辞' &&
+      ['さん', 'さま', '様', 'ちゃん', 'くん', '君', '氏', 'たち', '達', 'ら', 'ども', '方', 'がた'].includes(right.s);
+    if (token.p === '名詞' || token.p === '形状詞') {
+      if ((left?.p === '接頭辞' && !polite) || (right?.p === '接尾辞' && !personal)) return true;
+      const noun = (t) => t?.p === '名詞' || t?.p === '代名詞';
+      // Time words such as 来年 in 来年結婚する can modify the following verb.
+      if (token.p === '名詞' && ((noun(left) && noun(right)) ||
+          (noun(left) && !hasRole(left.b, 'adverb')) ||
+          (noun(right) && !hasRole(token.b, 'adverb')))) return true;
+    }
+    // The bank can divide a fixed expression into several parts. Only
+    // demote it for a longer attested form containing this very occurrence.
+    for (let start = Math.max(0, at - 4); start <= at; start += 1) {
+      let form = '';
+      for (let end = start; end < tokens.length && end < start + 5; end += 1) {
+        form += tokens[end].s;
+        if (end < at || start === end || form === node.id || form === token.b) continue;
+        if (start === at - 1 && polite && (end === at || token.p === '動詞')) continue;
+        if (start === at && end === at + 1 && personal) continue;
+        if (!Object.hasOwn(dict, form)) continue;
+        // A verb ending can itself be indexed (思い切って). The verb is
+        // still being used here, unless the whole is a separate expression.
+        if (token.p === '動詞' && start === at && !hasRole(form, 'expression')) continue;
+        if (start === at && token.p !== '感動詞' && !hasRole(form, 'i-adjective') &&
+            tokens.slice(at + 1, end + 1).every((item) => item.p === '助詞' || item.p === '助動詞')) continue;
+        return true;
+      }
+    }
+    return false;
+  };
+  const withTarget = (ex) => {
+    let targetOffset = -1, best = 0, part = false;
+    ex.tokens.forEach((token, index) => {
+      if (!exampleTokenIsWord(token, identity)) return;
+      const tagged = identity.seq && String(token.sense?.seq || token.seq || '') === identity.seq;
+      const rank = tagged ? 3 : token.b === node.id ? 2 : 1;
+      if (rank < best) return;
+      const inside = embedded(ex.tokens, index);
+      if (rank > best || (part && !inside)) { targetOffset = index; best = rank; part = inside; }
+    });
+    return { example: { ...ex, targetOffset }, part };
+  };
   const text = (ex) => ex.tokens.map((token) => token.s).join('');
-  const length = (ex) => [...text(ex)].length;
   const seen = new Set();
-  const everyday = [...banked].sort((a, b) => length(a) - length(b)).filter((ex) => !seen.has(text(ex)) && seen.add(text(ex)));
-  // very short ones say little about the word: they stand after the sentences of an ordinary length
-  // and an everyday sentence stands before one from the news or a sensitive event (ex.late)
-  const late = (ex) => ex.late || 0;
-  everyday.sort((a, b) => late(a) - late(b) || length(a) - length(b));
-  const full = everyday.filter((ex) => length(ex) >= 9), brief = everyday.filter((ex) => length(ex) < 9);
+  const everyday = [];
+  for (const ex of banked) {
+    const line = text(ex);
+    if (seen.has(line)) continue;
+    seen.add(line);
+    everyday.push({ ...withTarget(ex), late: ex.late || 0, length: [...line].length });
+  }
+  // Order the whole bank before taking six. Keep everyday ahead of news
+  // and the separate sensitive fold, then prefer a free use in a full line.
+  const extra = (row) => Math.max(0, row.length - 32);
+  everyday.sort((a, b) => a.late - b.late || extra(a) - extra(b) || Number(a.part) - Number(b.part) ||
+    Number(a.length < 9) - Number(b.length < 9) || a.length - b.length);
   const shelf = findExamples(node.id, 4, node).filter((ex) => ex.passage && !seen.has(text(ex)))
     .filter((ex) => ex.en || !D.passages.find((p) => p.id === ex.passage)?.english);
-  const identity = exampleIdentity(node.id, node);
-  const ordinaryCount = everyday.filter(ex => !ex.grim && late(ex) < 4).length;
-  return [...full, ...brief].sort((a, b) => late(a) - late(b)).slice(0, 6).concat(shelf.slice(0, ordinaryCount >= 3 ? 2 : 4))
-    .map((ex) => {
-      let targetOffset = -1, best = 0;
-      ex.tokens.forEach((token, index) => {
-        if (!exampleTokenIsWord(token, identity)) return;
-        const tagged = identity.seq && String(token.sense?.seq || token.seq || '') === identity.seq;
-        const rank = tagged ? 3 : token.b === node.id ? 2 : 1;
-        if (rank > best) { targetOffset = index; best = rank; }
-      });
-      return { ...ex, targetOffset };
-    });
+  const ordinaryCount = everyday.filter(({ example, late }) => !example.grim && late < 4).length;
+  return everyday.slice(0, bankLimit).map((row) => row.example)
+    .concat(shelf.slice(0, ordinaryCount >= 3 ? 2 : 4).map((ex) => withTarget(ex).example));
 }
 
 function exampleOrder(node, examples) {
