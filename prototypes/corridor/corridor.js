@@ -30034,6 +30034,12 @@ async function reportHookAttempt(evidence, binding = null) {
           throw declineWrite(bound.refuse);
         }
         const stored = bound.eligible ? latest.srs[bound.key] : undefined;
+        // Unscheduled practice may still offer Keep. Only a clean typed
+        // answer in a verified sentence may reach the scheduler.
+        if (stored && evidence?.surface === 'world:living-world' && !acceptsLivingReview(evidence, binding, latest)) {
+          decision = { write: false, reason: 'review-unverified' };
+          throw declineWrite(decision.reason);
+        }
         const record = stored
           ? { ...stored, due: new Date(stored.due), ...(stored.last_review ? { last_review: new Date(stored.last_review) } : {}) }
           : null;
@@ -36533,8 +36539,69 @@ function voiceSettingsBlock() { return voiceLayer ? voiceLayer.settingsBlock() :
  * recursive radical siblings, zero-spoiler build probes, and plain-print recall wired into Bunki's ONE FSRS-6 engine. */
 const FLAGSHIP_LIVING = new Set(['清水', '晴天', '感情', '精神', '静か', '清', '晴', '情', '精', '静', '組織', '職業', '知識', '意識', '織', '職', '識', '組']);
 
+// Only the on-screen practice step can mint this in-memory reference.
+// An item spelling, a fresh Add, or a serialized attempt cannot recreate it.
+const livingPlainLines = new WeakMap();
+function livingSentenceProof(entry, text) {
+  const id = entry.sheetWord?.id || entry.term;
+  const word = entry.sheetWord || null;
+  if (word && (!livingWordChoices.has(word) || word.epoch !== recordEpoch ||
+      word.term !== entry.term || word.reading !== entry.reading)) return null;
+  const proof = Object.freeze({});
+  livingPlainLines.set(proof, { id, word, reading: entry.reading, epoch: recordEpoch });
+  return Object.freeze({ text, proof });
+}
+
+function livingReadingLines(entry) {
+  const { term, reading, sheetWord: word } = entry;
+  if (!term || !reading || (word && !livingWordChoices.has(word))) return [];
+  if (entry.hasScene && FLAGSHIP_LIVING.has(term) && entry.wordSpec?.word === term &&
+      entry.wordSpec.reading === reading && (!word || word.identity.kind === 'core')) {
+    return [entry.wordSpec.warmPassage, entry.wordSpec.coldPassage]
+      .filter(text => text && text.split(term).length === 2 && text.length > term.length + 1)
+      .map(text => livingSentenceProof(entry, text)).filter(Boolean);
+  }
+  // A character's many readings do not establish which one a particular
+  // word requires. A selected deep sense needs a token attested for that row.
+  if (entry.kind !== 'word' || (word && !word.seq && word.identity.kind !== 'core')) return [];
+  const id = word?.id || term;
+  const seq = word?.seq || '';
+  try {
+    const match = reviewTokenMatcher(id, {
+      status: 'available', source: seq ? 'deep' : 'core', head: term, reading, seq,
+    });
+    const exact = t => {
+      if (t?.s !== term || !match(t)) return false;
+      const tagged = String(t.sense?.seq || t.seq || '');
+      return seq ? tagged === seq : !tagged || String(D.dict?.[id]?.seq || '') === tagged;
+    };
+    const out = [];
+    for (const row of findExamples(id, 12, null, exact)) {
+      const tokens = row?.tokens;
+      if (!Array.isArray(tokens) || !tokens.some(exact) || tokens.some(t => !t || typeof t.s !== 'string')) continue;
+      const text = tokens.map(t => t.s).join('');
+      if (text.length > 72 || text.split(term).length !== 2 || !/[。！？][」』）]*$/u.test(text) ||
+          !/[ぁ-んァ-ン一-龯]/u.test(text.replace(term, '')) || out.some(line => line.text === text)) continue;
+      const result = livingSentenceProof(entry, text);
+      if (result) out.push(result);
+    }
+    return out;
+  } catch { return []; }
+}
+
+function acceptsLivingReview(evidence, binding, latest) {
+  const line = livingPlainLines.get(binding?.plainLine);
+  const { item, tests, help } = evidence;
+  if (!line || line.epoch !== recordEpoch || tests !== 'reading' || !Array.isArray(help) || help.length ||
+      !binding.typedFirst || item?.kind !== 'word' || item.term !== line.id || item.reading !== line.reading ||
+      (binding.livingWord || null) !== line.word || String(item.seq || '') !== (line.word?.seq || '')) return false;
+  const identity = line.word?.identity || { kind: 'core' };
+  return sameWordIdentity(identity, wordCardIdentity(latest, line.id));
+}
+
 function livingWorldHost() {
   return {
+    readingLines(entry) { return livingReadingLines(entry); },
     tx: (ja, en) => tx(ja, en),
     getKanji(ch) {
       const rec = D.kanji?.[ch];

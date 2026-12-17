@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { strokeReader, strokePaths } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { indexComparison, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { indexComparison, plainReadingPrompt, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -332,11 +332,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
           <div class="lw-spanel lw-hidden" data-spanel="3">
             <div class="lw-skicker" data-el="s3-kicker">Step 3 of 3 · Recall From Plain Print</div>
             <p class="lw-passage" data-el="s3-pass" lang="ja"></p>
-            <p class="lw-en" data-el="s3-en"></p>
             <div class="lw-plain-row">
-              <span class="lw-plain-word" data-el="s3-word" lang="ja"></span>
-              <span style="opacity:.35">·</span>
-              <span data-el="s3-mean"></span>
               <button type="button" class="lw-ear" data-act="s3-ear" title="Hear pronunciation" aria-label="Hear pronunciation">${SPK_SVG}</button>
             </div>
             <form class="lw-form" data-el="s3-form" autocomplete="off">
@@ -432,7 +428,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   let cur = entry;
   let view = cur.hasScene ? 'scene' : 'craft';
   let step = 1;
-  let showFurigana = true;
+  let showFurigana = false;
   let alive = true;
   // Neither a completed report nor a delayed Add can settle a later answer.
   let lessonVisit = 0;
@@ -451,12 +447,15 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   let s3Solved = false;
   let s3WrongCount = 0;
   let s3Help = [];
+  let readingPrompt = null;
+  let typedFirst = false;
+  const shownCues = new Set();
   // Only a term with an attested reading of its own is judged (lw-data acceptedReadings); any other is looked at.
   const isJudged = () => acceptedReadings(cur).length > 0;
   // Reading help the learner asked for on the recall step, kept by entry for as long as this room is open: stepping
   // back into the step, or over to another entry and back, does not unsay that the answer was shown.
   const s3Given = new Map();
-  const s3Key = () => cur.term; // the term the prompt shows: 清 and 清水 both show 清水 and share its answer
+  const s3Key = () => JSON.stringify([cur.term, cur.reading]);
   const s3ChoicesGiven = () => (s3Given.get(s3Key()) || []).some((row) => row.what === 'multiple-choice-chips');
   function noteReadingHelp(what) {
     const row = { what, reveals: ['reading'], at: Date.now() };
@@ -575,6 +574,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     // Preload Tier 2 3D pack while viewing Scene so Parts opens with ZERO blank canvas flash!
     if (!inkOnly && cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
 
+    if (view === 'scene' || (view === 'craft' && (cur.sheetWord || cur.kind === 'kanji'))) shownCues.add(s3Key());
     if (view === 'scene') renderScene();
     if (view === 'craft') renderCraft();
     if (view === 'master') enterStep(step >= 1 && step <= 3 ? step : 1);
@@ -872,8 +872,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   function renderPassageHtml(targetTerm, rubyTpl, plainText, targetHtml) {
     if (rubyTpl) return rubyTpl.replace('{TARGET}', targetHtml);
-    const safe = escapeHtml(plainText);
-    return safe.includes(targetTerm) ? safe.replace(targetTerm, targetHtml) : safe;
+    const plain = String(plainText || '');
+    const index = plain.indexOf(targetTerm);
+    return index < 0 ? escapeHtml(plain) : escapeHtml(plain.slice(0, index)) + targetHtml +
+      escapeHtml(plain.slice(index + targetTerm.length));
   }
 
   // The old pane can disappear under a tap, leaving the page behind the
@@ -1024,7 +1026,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       }
     } else if (step === 2) {
       // no attested reading: the term stands bare, with no reading borrowed for it
-      const traced = cur.reading ? `<ruby>${escapeHtml(cur.term)}<rt>${escapeHtml(cur.reading)}</rt></ruby>` : escapeHtml(cur.term);
+      if (showFurigana) shownCues.add(s3Key());
+      const traced = showFurigana && cur.reading ? `<ruby>${escapeHtml(cur.term)}<rt>${escapeHtml(cur.reading)}</rt></ruby>` : escapeHtml(cur.term);
       const targetHtml = `<span class="lw-trace" data-live-trace style="--trace-c:${r.color};--trace-a:0.95">${traced}</span>`;
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(cur.term, w.warmRuby, w.warmPassage, targetHtml);
@@ -1043,14 +1046,13 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       s3Help = (s3Given.get(s3Key()) || []).map((row) => ({ ...row }));
       lastAnsweredAt = 0;
       const judged = isJudged();
-      const targetHtml = `<span class="lw-plain-target">${escapeHtml(cur.term)}</span>`;
+      readingPrompt = plainReadingPrompt(cur, host);
+      typedFirst = false;
+      const targetHtml = `<span class="lw-plain-target" data-el="s3-word" lang="ja">${escapeHtml(cur.term)}</span>`;
       const pEl = el('s3-pass');
-      // Surrounding hard kanji can keep gentle furigana while TARGET word stays 100% plain uncued ink!
-      pEl.innerHTML = renderPassageHtml(cur.term, w.coldRuby, w.coldPassage, targetHtml);
-      pEl.classList.toggle('no-furi', !showFurigana);
-      el('s3-en').textContent = w.coldEnglish || '';
-      el('s3-word').textContent = cur.term;
-      el('s3-mean').textContent = cur.meaning;
+      pEl.innerHTML = renderPassageHtml(cur.term, null, readingPrompt.text, targetHtml);
+      el('s2-pass').replaceChildren();
+      el('s2-en').textContent = '';
       el('s3-kicker').textContent = judged ? 'Step 3 of 3 · Recall From Plain Print' : 'Step 3 of 3 · Plain Print';
 
       // A term with no attested reading of its own is shown to be looked at: no field, no verdict, no schedule.
@@ -1114,8 +1116,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (!alive || view !== 'master' || step !== 3 || s3Solved || !isJudged()) return;
     const cleaned = normalizeReadingAnswer(raw);
     if (!cleaned) return;
-    const accepted = acceptedReadings(cur).map(normalizeReadingAnswer);
+    const accepted = readingPrompt?.proof
+      ? [normalizeReadingAnswer(cur.reading)] : acceptedReadings(cur).map(normalizeReadingAnswer);
     if (accepted.includes(cleaned)) {
+      typedFirst = !clickedBtn && s3WrongCount === 0 && !s3Help.length && !shownCues.has(s3Key());
+      shownCues.add(s3Key());
       s3Solved = true;
       el('s3-input').disabled = true;
       const now = Date.now();
@@ -1126,6 +1131,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       audio.playKoto(5, 0.10);
       enterStep(4);
     } else {
+      shownCues.add(s3Key());
       s3WrongCount += 1;
       s3Help.push({ what: 'wrong-attempt', reveals: [], at: Date.now() });
       if (clickedBtn) clickedBtn.classList.add('is-wrong');
@@ -1156,7 +1162,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       revealed: true,
       answeredAt: lastAnsweredAt || Date.now(),
       help: s3Help.slice(),
-    }, ...(cur.sheetWord ? [{ epoch: cur.sheetWord.epoch, livingWord: cur.sheetWord }] : []));
+      // Keep only a memory reference beside an attempt. No sentence, hint or input goes into the record.
+    }, {
+      plainLine: readingPrompt?.proof || null, typedFirst,
+      ...(cur.sheetWord ? { epoch: cur.sheetWord.epoch, livingWord: cur.sheetWord } : {}),
+    });
   }
 
   async function renderSettledAndSyncFsrs() {
@@ -1251,12 +1261,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       el('sound-lbl').textContent = on ? 'SFX On' : 'SFX Off';
       if (on) audio.playCue(cur.kanjiSpec.effect);
     } else if (act === 'voice' || act === 'voice-kanji') {
-      if (view === 'master' && step === 3 && !s3Solved) {
-        noteReadingHelp('audio-reading');
-      }
+      shownCues.add(s3Key());
+      if (view === 'master' && step === 3 && !s3Solved) noteReadingHelp('audio-reading');
       const spoken = (view === 'master' && step === 2)
         ? cur.wordSpec.warmPassage
-        : (act === 'voice' && view === 'master' && step === 3) ? cur.wordSpec.coldPassage
+        : (act === 'voice' && view === 'master' && step === 3) ? readingPrompt?.text
         : (act === 'voice-kanji' ? (cur.beginnerWord?.word || cur.reading || cur.primaryKanji) : cur.term);
       const cue = cur.sheetWord && spoken === cur.term ? cur.reading : spoken;
       if (cue) speakWithNotice(cue, { press: true, cardKey: voiceKey() });
@@ -1293,11 +1302,14 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       enterStep(2);
     } else if (act === 'toggle-furi') {
       showFurigana = !showFurigana;
-      el('btn-furi').textContent = showFurigana ? 'Furigana: On' : 'Furigana: Off';
-      el('s2-pass').classList.toggle('no-furi', !showFurigana);
-      el('s3-pass').classList.toggle('no-furi', !showFurigana);
+      if (showFurigana) shownCues.add(s3Key());
+      enterStep(2);
+      el('btn-furi').focus({ preventScroll: true });
     } else if (act === 's2-hear') {
-      speakWithNotice(cur.wordSpec.warmPassage, { press: true, cardKey: voiceKey() });
+      shownCues.add(s3Key());
+      const sentence = cur.wordSpec.warmPassage;
+      const spoken = cur.sheetWord && sentence === cur.term ? cur.reading : sentence;
+      if (spoken) speakWithNotice(spoken, { press: true, cardKey: voiceKey() });
     } else if (act === 's2-next') {
       enterStep(3);
     } else if (act === 's3-choices') {

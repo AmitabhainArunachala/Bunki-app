@@ -425,6 +425,22 @@ export function indexComparison(entry, host) {
   return { char, radical: base.radChar, choices, answer: peer.char };
 }
 
+// The plain step never derives a challenge from a spelling-only example.
+// Keep a real sentence separate from bare-word rehearsal and from its ruby.
+export function plainReadingPrompt(entry, host) {
+  const { term, reading } = entry;
+  const answers = acceptedReadings(entry).map(normalizeReadingAnswer).filter(Boolean);
+  const fallback = { text: term, proof: null };
+  if (!reading || !answers.length || !term || !/\p{Script=Han}/u.test(term)) return fallback;
+  const lines = host.readingLines?.(entry) || [];
+  // Prefer a second sentence. Never re-use the one just read in this visit.
+  for (const line of [...lines.slice(1), lines[0]]) {
+    if (line?.proof && typeof line.text === 'string' && line.text !== entry.wordSpec?.warmPassage &&
+        line.text.split(term).length === 2 && !printsRecallAnswer({ ja: line.text }, answers)) return line;
+  }
+  return fallback;
+}
+
 // Native sheet entry only. Reuse the character art, preserve the selected lexical answer.
 export function resolveSheetWord(text, word, host) {
   if (!word?.id || !word.term || text !== word.term) return null;
