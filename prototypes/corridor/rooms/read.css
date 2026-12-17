@@ -323,7 +323,7 @@ html[data-room='reader'] .listen-row .play-pending::after {
 @media (max-width: 520px) {
   /* the woodblock runs to both edges and up to the chrome */
   html[data-room='reader'] body:not(.zen) #app > main > .reader-hero {
-    margin: calc(-1 * var(--s2, 16px)) calc(50% - 50vw) 4px;
+    margin: 0 calc(50% - 50vw) 4px;
     border-radius: 0;
   }
   html[data-room='reader'] body[data-view='reader'] #app > main > h1.view-title.on-hero { margin-top: -16px; }
@@ -1364,7 +1364,7 @@ html[data-room='reader'] body:not([data-view='drift']) #app > main > .reader-her
 }
 @media (max-width: 520px) {
   html[data-room='reader'] body:not(.zen):not([data-view='drift']) #app > main > .reader-hero {
-    margin: calc(-1 * var(--s2, 16px)) calc(50% - 50vw) 0;
+    margin: 0 calc(50% - 50vw) 0;
     border-radius: 0;
   }
 }
@@ -2138,3 +2138,21 @@ body[data-view] #mini .sentence-translation > p.parallel-english { font-size: 17
     padding-block-end: 0;
   }
 }
+/* Only a print at the paper's top may extend into its leading margin.
+   A preceding return, error or source control keeps its entire hit area. */
+@media (max-width: 520px) {
+  html[data-room='reader'] body:not(.zen):not([data-view='drift']) #app > main > .reader-hero:first-child {
+    margin-top: calc(-1 * var(--s2, 16px));
+  }
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head:has(#reader-show-word) {
+    margin-inline: 0;
+    justify-content: space-between;
+    column-gap: 0;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head:has(#reader-show-word) >
+    :is(.reader-show-word, .english-switch) {
+    margin-inline: 0;
+    padding-inline: 2px;
+  }
+}
+html[data-room='reader'] #app > main > .reader-card .view-title { text-wrap: balance; }

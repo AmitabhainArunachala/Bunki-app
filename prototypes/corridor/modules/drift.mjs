@@ -1,4 +1,5 @@
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
+import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
@@ -302,7 +303,7 @@ function todayScene() {
   if (!frame) return el('span', 'today-scene is-empty');
   const scene = el('button', 'today-scene');
   scene.type = 'button';
-  scene.setAttribute('aria-label', tx(`今日の読み物を開く：${p.title}`, `Open today's reading: ${p.titleEn || p.title}`));
+  scene.setAttribute('aria-label', tx(`今日の読み物を開く：${readingTitle(p)}`, `Open today's reading: ${readingTitle(p, true) || readingTitle(p)}`));
   scene.append(frame);
   scene.addEventListener('click', () => openPassage(p.id, { returnView: 'tray' }));
   return scene;
@@ -384,7 +385,7 @@ function todayWordInPlace(pick) {
  * over the catalogue and the level list. */
 export function todayStoryWords(passage) {
   const forms = passage?.readingFacets?.forms || [];
-  const text = `${passage?.title || ''}\n${passage?.snippet || ''}`;
+  const text = `${readingTitle(passage) || ''}\n${passage?.snippet || ''}`;
   const han = (c) => /\p{Script=Han}/u.test(c || '');
   const whole = (w) => {
     const chars = [...w];
@@ -623,7 +624,7 @@ function renderTodayLine(door, read, deckDoor) {
     const on = el('button', 'today-resume');
     on.type = 'button';
     on.append(el('span', 'today-then-l', tx('読みかけ', 'Continue reading')),
-      todayPhrases(todayLearning('span', 'today-resume-title'), unfinished.title),
+      todayPhrases(todayLearning('span', 'today-resume-title'), readingTitle(unfinished)),
       el('span', 'today-go', tx('続きから読む', 'Go on reading')), el('i', 'today-arrow'));
     on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray' }));
     line.append(on);
@@ -632,7 +633,7 @@ function renderTodayLine(door, read, deckDoor) {
     const then = el('button', 'today-then');
     then.type = 'button';
     then.append(el('span', 'today-then-l', unfinished?.id === read.passage.id ? tx('読みかけ', 'Continue reading') : tx('今日の読み物', "Today's reading")),
-      todayPhrases(todayLearning('span', 'today-then-title'), read.passage.title));
+      todayPhrases(todayLearning('span', 'today-then-title'), readingTitle(read.passage)));
     if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
     then.append(el('span', 'today-go', unfinished?.id === read.passage.id ? tx('続きから読む', 'Go on reading') : tx('読む', 'Start reading')), el('i', 'today-arrow'));
     // Back from the reading returns to Today, where it was opened (tighten pass 2026-11-10; it landed on the bookshelf)

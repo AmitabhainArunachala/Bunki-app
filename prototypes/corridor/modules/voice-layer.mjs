@@ -15,6 +15,7 @@
  * corridor.js installs it beside the app (installVoiceLayer) and passes the few things it needs from the app. The
  * pairing screen and the status line stand under Settings, 筆と声 · Writing and voice. */
 import { createAudioPlayer } from './nihongo-speech/audio/speech-player.mjs';
+import { readingTitle } from './reader-english.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isNormalSpeechText, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
 import { answerReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
@@ -964,7 +965,7 @@ export function installVoiceLayer(host) {
     // as the bar keeps its play (fix round 2, the re-check's F3)
     const takenUp = reader.halted && reader.pid === p.id;
     reader.pid = p.id;
-    reader.title = String(p.title || '');
+    reader.title = String(readingTitle(p) || '');
     // which read this is, on the page: a read that goes on keeps its number (the checks read it)
     doc.documentElement.dataset.readSession = String(++readSessions);
     reader.sentences = articleSentences(p);

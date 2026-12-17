@@ -17,7 +17,7 @@ test('shelf, source, publication version, sentence boundaries, no learner payloa
     assert.deepEqual(opts, {credentials:'omit',referrerPolicy:'no-referrer'});
     return new Response(bytes);
   };
-  const p = {id:'bunki-essay-n2-feel-jingu-musubi', title:'映像が伝える「むすひ」', text:'同じ。次？え',tokens:[{s:'同じ',b:'同じ'},{s:'。'},{s:'次'},{s:'？'},{s:'え'}],paras:[0,1,2]};
+  const p = {id:'test-print', title:'風景', titleEn:'Landscape',editorialHeading:{id:'test-print',title:'風景',titleEn:'Landscape',ja:'伊勢神宮の森',en:'The Forest of Ise Shrine'}, text:'同じ。次？え',tokens:[{s:'同じ',b:'同じ'},{s:'。'},{s:'次'},{s:'？'},{s:'え'}],paras:[0,1,2]};
   const rest = structuredClone(p);
   assert.equal(await loadEnglish(rest), null);
   assert.equal(calls,0);

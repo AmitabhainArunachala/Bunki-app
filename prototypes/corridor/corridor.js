@@ -5273,7 +5273,7 @@ function scaleOut() {
     const home = S.scaleVisit;
     if (home?.skyPlace) window.__DRIFT__?.restorePlace?.(home.skyPlace);
     const article = scalePassage(home);
-    if (article) window.__DRIFT__?.focusArticle?.({ articleId: article.id, title: article.title, words: jaWords(article.title), reveal: !home?.skyPlace });
+    if (article) window.__DRIFT__?.focusArticle?.({ articleId: article.id, title: readingTitle(article), words: jaWords(readingTitle(article)), reveal: !home?.skyPlace });
     retireScaleDestination();
     S.view = 'drift'; S.tabRoot = null;
     withoutRoomTransition(render);
@@ -5347,7 +5347,7 @@ function scaleThreadPath() {
   if (['reader', 'shelf', 'archive'].includes(S.view)) {
     path.push({ scale: 'shelf', label: scaleLabel('shelf'), view: S.view === 'reader' ? scaleShelfView() : S.view });
     if (S.view === 'reader') {
-      path.push({ scale: 'article', label: passage()?.title || scaleLabel('article'), view: 'reader' });
+      path.push({ scale: 'article', label: readingTitle(passage()) || scaleLabel('article'), view: 'reader' });
       const visit = S.scaleVisit;
       if (S.stack.length && visit?.recordEpoch === recordEpoch && visit.passageId === S.passageId &&
           scaleNodeBelongs(S.stack[0], visit) &&
@@ -5443,7 +5443,7 @@ function freshScaleKeptWord(key) {
 function installScaleBridge() {
   const article = scalePassage() || passage() || D.passages.find(p => D.libraryDiscoverable?.(p) !== false && !String(p.file || '').startsWith('archive/'));
   // Hfix-1A · the star's caption breaks only between the title's words (Q's one word rule)
-  if (article) window.__DRIFT__?.focusArticle?.({ articleId: article.id, title: article.title, words: jaWords(article.title) });
+  if (article) window.__DRIFT__?.focusArticle?.({ articleId: article.id, title: readingTitle(article), words: jaWords(readingTitle(article)) });
   // Reading alone stays on the sky: its next tap must still reach the stage.
   // The shared pointer gate must exclude overlays, not strand this first rung.
   const skyReady = () => S.view === 'drift' && !S.stack.length && !standingSlip() && (!ladderVisit || ladderVisit.rung === 'reading') && scaleNavigationAllowed();
@@ -6544,7 +6544,7 @@ function renderShelfBody(search = null) {
     todayRead.append(el('span', 'shelf-today-read-l', readPick.count
       ? tx(`今日の読み物 · あなたの語 ${readPick.count}`, `Today's reading · ${readPick.count} of your words`)
       : tx('今日の読み物', "Today's reading")),
-    setJaWords(todayLearning('span', 'shelf-today-read-t'), readPick.passage.title), el('i', 'shelf-today-read-arrow'));
+    setJaWords(todayLearning('span', 'shelf-today-read-t'), readingTitle(readPick.passage)), el('i', 'shelf-today-read-arrow'));
     todayRead.addEventListener('click', () => openPassage(readPick.passage.id));
     body.append(todayRead);
   }
@@ -8960,7 +8960,7 @@ function demonstrateWordLadder(reader, holder) {
     readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
     !wordLadderDemoSeen && freshWordLadderRecord();
   if (!mayDemonstrate() || !reader.querySelector('.tok.content')) return;
-  const guide = el('button', 'reader-show-word', tx('語の調べ方', 'Try a lookup'));
+  const guide = el('button', 'reader-show-word', tx('調べ方', 'Look up'));
   guide.type = 'button';
   guide.id = 'reader-show-word';
   // A new reader owns the page. Demonstrate on one real word only on request.
@@ -16259,7 +16259,7 @@ function updateReadingPlaces(container) {
   for (const view of views) {
     const article = el('article', 'reading-place');
     const local = D.passages.find((p) => `bundled-reading:${p.id}` === view.sourceId);
-    article.append(el('p', 'reading-place-title', local?.title || tx('保存した読書の場所', 'A saved reading place')));
+    article.append(el('p', 'reading-place-title', readingTitle(local) || tx('保存した読書の場所', 'A saved reading place')));
     if (!view.headResumes.length) article.append(el('p', 'teacher-note', tx('この栞は削除されている。履歴は残っている。', 'This place was removed. Its history is preserved.')));
     if (view.projection.requiresChoice) article.append(el('p', 'teacher-note', tx(
       '続ける場所を選ぶ。ほかの場所も履歴に残る。', 'Choose where to continue. Other places stay in history.')));
@@ -30902,7 +30902,7 @@ function renderReviewNext(main) {
     picture?.classList.add('review-next-pic');
     const text = el('span', 'review-next-text');
     text.append(el('span', 'review-next-l', tx('つぎの扉 · 読む', 'Next door · Read')),
-      todayLearning('span', 'review-next-title', read.passage.title));
+      todayLearning('span', 'review-next-title', readingTitle(read.passage)));
     if (read.count) text.append(el('span', 'review-next-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
     const go = el('span', 'review-next-go btn-primary', tx('今すぐ読む', 'Read it now'));
     go.append(el('i', 'today-arrow'));
@@ -33212,7 +33212,7 @@ function renderDeckPlay(main) {
         const read = todayReadPick();
         return read ? {
           label: read.count ? tx(`今日の読み物 · あなたの語 ${read.count}`, `Today's reading · ${read.count} of your words`) : tx('今日の読み物', "Today's reading"),
-          title: read.passage.title,
+          title: readingTitle(read.passage),
           open: () => openPassage(read.passage.id),
         } : null;
       },
@@ -42406,7 +42406,7 @@ function crumbRoom(parts, root) {
   if (S.view === 'reader' && passage()) {
     // an archive read names the stack it came from — its back door
     if (String(passage().file || '').startsWith('archive/')) parts.push(tx(...ROOM_NAMES.rooms.archive));
-    parts.push(passage().title);
+    parts.push(readingTitle(passage()));
   }
 }
 /** The room chrome's crumb: the room's trail, then every page on the stack. render() paints it on a fresh crumb; the

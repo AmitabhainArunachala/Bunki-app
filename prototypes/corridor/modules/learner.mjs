@@ -1,4 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
+import { readingTitle } from './reader-english.mjs';
 import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
@@ -1007,7 +1008,7 @@ function maintenanceScreenName() {
     const story = S.view === 'reader' ? passage() : null;
     const name = story ? null : ROOM_NAMES.rooms[S.view];
     const detail = S.stack.at(-1);
-    return [story ? tx(`読み物「${story.title}」`, `the story ${story.title}`) : name ? tx(...name) : '',
+    return [story ? tx(`読み物「${readingTitle(story)}」`, `the story ${readingTitle(story, true) || readingTitle(story)}`) : name ? tx(...name) : '',
       detail?.id ? tx(`「${detail.id}」のページ`, `the page for ${detail.id}`) : ''].filter(Boolean).join(' · ');
   } catch { return ''; }
 }

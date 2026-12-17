@@ -9,11 +9,14 @@ export function registerEnglishEditions(articles) {
 export function hasEnglishEdition(p) {
   return catalog.has(p) && !p.libraryCandidate && Array.isArray(p.tokens) && p.tokens.length > 0;
 }
+// A heading describes a reading. The original title still identifies its source
+// in a quotation, voice recording, saved context and translation seal.
 export function readingTitle(p, english = false) {
-  if (p?.id === 'bunki-essay-n2-feel-jingu-musubi' && p.title === '映像が伝える「むすひ」')
-    return english ? 'How Ise Shrine’s Film Evokes Musuhi' : '伊勢神宮の映像が描く「むすひ」';
-  if (p?.id === 'bunki-graded-n3-musubi-visual' && p.title === '天・地・祈りをつなぐ「むすひ」' && english)
-    return 'Musuhi and the Ties Between Sky, Earth and Prayer';
+  const h = p?.editorialHeading;
+  if (h && h.id === p.id && h.title === p.title && h.titleEn === p.titleEn &&
+      typeof h.ja === 'string' && h.ja.trim() && typeof h.en === 'string' && h.en.trim()) {
+    return english ? h.en : h.ja;
+  }
   return english ? p?.titleEn : p?.title;
 }
 
