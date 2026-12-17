@@ -603,7 +603,14 @@
 #bunki-sky .bunki-kyoto-wrap #fractal-stage.is-ink-arrival .fw-centre-kanji,
 #bunki-sky .bunki-kyoto-wrap #fractal-stage .fw-arc-word.is-return-row { animation: none; opacity: 1; }
 /* Keep the reading's layout in place while the glyph travels across it. */
-#bunki-sky .bunki-kyoto-wrap #fractal-stage .fw-kanji-plate.is-ink-crossing { visibility: hidden; pointer-events: none; }
+/* A descendant with a visibility transition stays painted after its parent
+   hides. Keep the whole plate quiet for exactly this glyph's crossing. */
+#bunki-sky .bunki-kyoto-wrap #fractal-stage .fw-kanji-plate.is-ink-crossing,
+#bunki-sky .bunki-kyoto-wrap #fractal-stage .fw-kanji-plate.is-ink-crossing * {
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
 
 #bunki-sky .bunki-kyoto-wrap #fractal-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 #bunki-sky .bunki-kyoto-wrap #fractal-nodes { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
@@ -725,7 +732,7 @@
   border-bottom: 1px solid rgba(232, 222, 200, 0.22);
   color: rgba(234, 228, 215, 0.72);
   font-size: 10.5px; letter-spacing: 0.08em; padding: 3px 2px; cursor: pointer;
-  transition: all 140ms ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 #bunki-sky .bunki-kyoto-wrap .fw-pill-btn:hover { color: var(--gold-bright); border-bottom-color: var(--gold); }
 
@@ -749,7 +756,7 @@
   padding: 2px 4px; background: none; border: none;
   border-bottom: 1px solid rgba(232, 222, 200, 0.16);
   color: rgba(234, 228, 215, 0.78); font-size: 10.5px; cursor: pointer;
-  transition: all 140ms ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 #bunki-sky .bunki-kyoto-wrap .fw-part-chip b { font-family: var(--serif); font-size: 15px; font-weight: 500; color: var(--gold-bright); }
 #bunki-sky .bunki-kyoto-wrap .fw-part-chip.is-rad { border-bottom-color: rgba(201, 78, 58, 0.48); }
