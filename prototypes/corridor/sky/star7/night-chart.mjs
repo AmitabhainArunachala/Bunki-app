@@ -43,13 +43,17 @@ export function installNightChart(api) {
   let tried = false, gone = false;
   let index = null, view = null, inlay = null, companion = null, intro = null;
   let back = null; // W's one-use bookmark of the view before the last choice
-  let lastSel = -1;
+  let lastSel = -1, lastOpened = null;
+  // Cache only the latest verified record for display. The index owns membership.
+  const record = ci => {
+    if (index.visit(ci)) lastOpened = index.families.get(ci);
+  };
   let drawnState = '', drawnSeat = '';
 
   const nameOf = r => (ja ? r.ja || r.en : r.en || r.ja) || r.mark;
-  const regionOf = ci => index.families.get(ci)?.region;
-  const activeRegion = () => regionOf(W.star.con1) ?? regionOf(W.star.face)
-    ?? regionOf(index.recent()[0]) ?? view.regions[0].i;
+  const origin = () => index.families.get(W.star.con1) ?? index.families.get(W.star.bearingCi)
+    ?? index.families.get(W.star.face);
+  const activeRegion = () => origin()?.region ?? lastOpened?.region ?? view.regions[0].i;
 
   const introUp = () => {
     if (!intro?.isConnected) intro = doc.querySelector('.pl-intro'); // it may arrive late
@@ -82,7 +86,7 @@ export function installNightChart(api) {
     const bookmark = W.nightBookmark?.();
     if (flights[kind](id) === false) return;
     back = typeof bookmark === 'function' ? bookmark : null;
-    if (kind === 'family') index.visit(id); // a character is recorded when st.sel really changes
+    if (kind === 'family') record(id); // a character is recorded when st.sel really changes
   };
 
   const node = (tag, className, text) => {
@@ -120,17 +124,23 @@ export function installNightChart(api) {
       const pin = button('nc-pin', r.mark, () => shelf.show(r.i, pin));
       return pin;
     });
-    rose.append(canvas, ...pins);
+    const at = node('div', 'nc-origin');
+    at.setAttribute('aria-hidden', 'true'); // also named on the existing map button
+    const sign = node('strong', 'nc-origin-sign');
+    at.append(node('span', '', ja ? '出発点' : 'From'), sign);
+    rose.append(canvas, at, ...pins);
     root.append(bar, caption, rose);
     const shelf = makeChartShelf(root, { index, ja, choose });
 
     const style = node('style', '', nightInk);
     ui.append(style, root);
-    return { style, root, shelf, map, tally, prior, caption, rose, canvas, regions, pins };
+    return { style, root, shelf, map, tally, prior, caption, rose, canvas, regions, pins, at, sign };
   };
 
   const hide = () => {
+    chart.bearing = null;
     chart.ready = false;
+    drawnState = '';
     if (!view) return;
     if (view.shelf.dialog.open) view.shelf.close();
     if (!view.root.hidden) view.root.hidden = true;
@@ -146,15 +156,28 @@ export function installNightChart(api) {
     return chartBearing(S.W, S.H, S.foot, S.px, S.py, points);
   };
 
-  const writeState = ({ region, light, overview, seat }) => {
+  const writeState = ({ region, light, overview, seat, current, latest, wide, centre }) => {
     const { root, map, tally, prior, caption, regions, pins } = view;
     const seen = index.count(), total = index.families.size;
     root.dataset.ground = light ? 'paper' : 'night';
     tally.textContent = `${seen}/${total}`;
-    map.setAttribute('aria-label', [words.title, words.find, words.visited(seen, total)].join(' · '));
+    const zone = regions.find(r => r.i === region);
+    const next = index.families.get(index.next(region));
+    const from = current && (ja ? `出発点 ${current.sign}` : `From ${current.sign}`);
+    const last = latest && (ja ? `最近 ${latest.sign}` : `Last ${latest.sign}`);
+    // The shelf lists this exact family first. A completed region offers its
+    // ordinary shelf. No view or suggestion is recorded by this code.
+    const door = seat ? zone.mark : words.title;
+    const guide = next ? (ja ? `${door}で${next.sign}を探す` : `Open ${door} for ${next.sign}`)
+      : seat ? words.seals : words.chart;
+    map.setAttribute('aria-label', [words.title, words.find, words.visited(seen, total),
+      nameOf(zone), from, last, guide].filter(Boolean).join(' · '));
     prior.hidden = !back;
-    caption.hidden = !overview;
-    caption.textContent = `${nameOf(regions.find(r => r.i === region))} · ${seat ? words.seals : words.chart}`;
+    view.at.hidden = !centre;
+    view.sign.textContent = current?.sign ?? '';
+    caption.hidden = !wide;
+    caption.textContent = [!centre && from, last, guide].filter(Boolean).join(' · ');
+    chart.bearing = wide ? { ci: current?.ci, seen: index.seen, overview } : null;
     regions.forEach((r, n) => {
       const visits = index.count(r.i);
       if (visits) pins[n].dataset.seen = '1';
@@ -165,6 +188,7 @@ export function installNightChart(api) {
   };
 
   const drawSeat = ({ region, light, seat }) => {
+    view.at.style.transform = `translate3d(${quarter(seat.cx)}px,${quarter(seat.cy)}px,0) translate(-50%,-50%)`;
     seat.pins.forEach((p, n) => {
       view.pins[n].style.transform =
         `translate3d(${quarter(p.x) - PIN_HALF}px,${quarter(p.y) - PIN_HALF}px,0)`;
@@ -186,7 +210,7 @@ export function installNightChart(api) {
     const st = W.star;
     if (st.sel !== lastSel) {
       lastSel = st.sel;
-      index.visit(index.character(lastSel)?.ci);
+      record(index.character(lastSel)?.ci);
     }
     const allowed = !api.wall?.mode?.() && !W.web?.isOpen?.() && !introUp();
     const live = inlay.sync(allowed);
@@ -199,10 +223,14 @@ export function installNightChart(api) {
 
     const overview = !!st.far && st.fzS >= OVERVIEW;
     const seat = overview ? findSeat() : null;
-    const now = { region: activeRegion(), light: S.look === 'paper', overview, seat };
-
-    // Visits only ever grow, so their count stands for the whole set.
-    const state = [now.region, now.light, overview, !!seat, !!back, index.count()].join();
+    const current = origin(), latest = lastOpened;
+    const wide = overview || st.fzS > 0.19 || (st.unit > 0 && st.unit < 11.5);
+    const centre = !!current && !!seat && seat.radius >= 68;
+    const region = current?.region ?? latest?.region ?? view.regions[0].i;
+    const now = { region, light: S.look === 'paper', overview, seat, current, latest, wide, centre };
+    // Revisiting a family can change order without changing the count.
+    const state = [region, now.light, overview, !!seat, !!back, index.count(),
+      current?.ci, latest?.ci, wide, centre].join();
     if (state !== drawnState) {
       writeState(now);
       drawnState = state;
@@ -221,6 +249,7 @@ export function installNightChart(api) {
   };
 
   const chart = {
+    bearing: null,
     ready: false,
     forked: null,
     fanned: null,
@@ -257,6 +286,7 @@ export function installNightChart(api) {
     destroy() {
       if (gone) return;
       gone = true;
+      chart.bearing = null;
       chart.ready = false;
       chart.forked = null;
       chart.fanned = null;
@@ -267,7 +297,7 @@ export function installNightChart(api) {
       view?.shelf.destroy();
       view?.root.remove();
       view?.style.remove();
-      index = view = intro = back = null;
+      index = view = intro = back = lastOpened = null;
       if (W.nightChart === chart) delete W.nightChart;
     },
   };

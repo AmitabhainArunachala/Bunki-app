@@ -167,6 +167,34 @@ export const nightInk = `
   pointer-events: none;
 }
 
+/* A reading in the hub of the chart. It never owns a pointer or a keystroke. */
+.nc-origin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  color: var(--nc-ink-strong);
+  background: radial-gradient(ellipse closest-side, var(--nc-surface) 0 68%, transparent 100%);
+  pointer-events: none;
+}
+
+.nc-origin-sign {
+  font: 600 30px/1.1 "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+}
+
+.nc-chart .nc-caption {
+  font-size: max(18px, .875rem);
+  line-height: 1.34;
+  background: var(--nc-surface);
+  color: var(--nc-ink-strong);
+  overflow-wrap: anywhere;
+}
+
 .nc-engraving {
   position: absolute;
   inset: 0;
