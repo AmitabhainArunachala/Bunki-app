@@ -546,3 +546,44 @@ body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #b
     outline-color: currentColor;
   }
 }
+
+/* The two small reader tools dock alongside the theme seal, off the prose and clear of the five primary tabs. */
+@media (max-width: 599px) {
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)) #app > .scale-thread {
+    border-inline-end: 148px solid transparent;
+    background-clip: border-box;
+    background-origin: border-box;
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+    > :is(#bunki-prototype-root, #bunki-reports-root) :is(.pl-rail, .br-rail) {
+    top: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px));
+    bottom: auto; left: auto;
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+    > #bunki-prototype-root .pl-rail { right: 56px; }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+    > #bunki-reports-root .br-rail { right: 102px; }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+    > #bunki-reports-root .br-rail .br-bug { color: var(--bar-ink, var(--color-bar-ink, currentColor)); outline-color: currentColor; }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+    > #bunki-reports-root .br-rail .br-bug:is(:hover, :focus-visible)::before {
+    background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: none;
+  }
+}
+
+@media (max-width: 599px) {
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread) #bunki-look-seal[style*="top:"] { margin-top: -6px; }
+  /* Keep all actions, trimming only the article title that is already on the cover below. */
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"] #app > .scale-thread:has(> .scale-current:nth-child(3) + .scale-in:last-child) {
+    padding-inline: 0; gap: 1px;
+  }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"] #app > .scale-thread > :is(.scale-bead, .scale-in) { padding-inline: 3px; }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"] #app > .scale-thread > .scale-current:nth-child(3):has(+ .scale-in:last-child) {
+    min-width: 0; padding-inline: 0; flex: 1 1 auto; text-align: center;
+  }
+}
+@media (max-width: 355px) {
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"] #app > .scale-thread > .scale-current:nth-child(3):has(+ .scale-in:last-child) {
+    clip-path: inset(50%);
+  }
+}

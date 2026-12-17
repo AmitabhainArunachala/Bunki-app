@@ -37,6 +37,14 @@ test('jump to real sections by keyboard, skip missing sections, large usable tex
         await page.setViewportSize({ width: w, height: 845 });
         const btns = page.locator('#sheet .word-jumps button');
         assert.equal(await btns.count(), 3);
+        assert.equal(
+          await page.locator('#sheet .word-jumps').evaluate((nav) => {
+            const heading = nav.parentElement.querySelector('p[data-sec]');
+            return nav.nextElementSibling === heading;
+          }),
+          true,
+          'assistive technology must reach the shortcuts before the first section',
+        );
         const metrics = await btns.evaluateAll((ns) =>
           ns.map((b) => {
             const r = b.getBoundingClientRect();

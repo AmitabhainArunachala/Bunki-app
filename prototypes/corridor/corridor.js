@@ -35762,7 +35762,8 @@ function wordSectionLinks(sheet) {
     });
     nav.append(button);
   }
-  sheet.append(nav);
+  // Keep keyboard and screen-reader navigation ahead of the sections it leads to.
+  sheet.insertBefore(nav, headings.values().next().value);
 }
 function renderWordNode(sheet, node) {
   if (node.keptAnswer) { renderKeptWordNode(sheet, node); return; }

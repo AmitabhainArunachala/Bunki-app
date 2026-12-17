@@ -1529,7 +1529,7 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> p.eyebr
 
 /* ---- the page's own jumps: one flat line of section names on a hairline, under the depth line and above
    "kanji in this word". The page is a grid, so the row sorts by `order`; it shares depth-basis's order 5 and,
-   because it is appended last, follows it (and still precedes the kanji heading's order 6). The generic
+   before the first section heading, follows it (and precedes the kanji heading's order 6). The generic
    raised-paper skin gives every part an inset border and wash; a line of type takes both back. ---- */
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > nav.word-jumps {
   order: 5;
@@ -1556,6 +1556,16 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > nav.word-ju
   outline: 2px solid var(--color-accent, var(--color-ink)); outline-offset: 2px;
 }
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p[data-sec] { scroll-margin-top: 116px; }
+
+/* Keep the four destinations on one line at phone size, with the width between labels also tappable. */
+@media (max-width: 480px) {
+  html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > nav.word-jumps { gap: 0; }
+  html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > nav.word-jumps > button {
+    flex: 1 0 auto; padding-inline: 2px; letter-spacing: normal;
+    color: var(--color-ink, currentColor);
+  }
+  html:not(#\#):not(#\#):not(#\#):not(#\#) body.ui-bi #sheet:has(> h2.headword) > nav.word-jumps > button { font-size: 16px; }
+}
 
 /* "how it is used": the phrase's reading stands visibly under it; the phrase keeps its data-kana for its sound */
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase > .use-kana {

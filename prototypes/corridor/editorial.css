@@ -4559,6 +4559,7 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
 .bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
 /* HOME (John, 2026-12-17): 宙 beside Back on every bar, one press from any depth to the universe */
+body.zen #sheet > .sheet-bar > button.bar-home,
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home {
   display: inline-flex;
   align-items: center;
@@ -4579,6 +4580,7 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home {
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 640px) {
   .bar-home-mark { display: none; }
+  body.zen #sheet > .sheet-bar > button.bar-home,
   body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home { margin-left: 0; min-height: 44px; padding: 0 4px; justify-content: center; }
 }
 body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
@@ -4634,7 +4636,7 @@ body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 @media (max-width: 760px) {
   #sheet > .sheet-bar:has(> #sheet-home) > :is(#sheet-back, #sheet-home) { flex: none; }
   #sheet > .sheet-bar > #sheet-home { margin-inline-start: 8px; }
-  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-close { margin-left: 0; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take + #sheet-close { margin-left: 0; }
   #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take { margin-left: auto; }
 }
 @media (max-width: 440px), (min-width: 521px) and (max-width: 660px) {
@@ -5827,4 +5829,36 @@ body .sheet .sent-words .sent-word-info { cursor: default; }
   body .sheet .sent-words .sent-word-read:empty { display: none; }
   body .sheet .sent-words .sent-word-en { grid-column: 2; grid-row: 1 / span 2; }
   body .sheet .sent-words .row-go { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* An open word sheet uses its own controls even when the review beneath is in focus mode. */
+body.zen #sheet > .sheet-bar > .bar-gate {
+  min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0;
+  background: transparent; color: var(--color-bar-ink, currentColor);
+}
+@media (max-width: 760px) {
+  body.zen #sheet > .sheet-bar:has(> .sheet-close:not([hidden])) > .bar-gate { display: none; }
+}
+body[data-view='reader'] #app main .listen-row.preview-voice-caption {
+  position: static; width: auto; min-height: 0; padding-block: 0; margin-block: 12px 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--color-ink-2, var(--ink-2)); text-align: start;
+}
+body[data-view='reader'] #app main .listen-row.preview-voice-caption .preview-voice-note {
+  display: block; color: inherit; font: 500 max(14px, var(--type-label))/1.5 var(--sans); letter-spacing: normal;
+}
+/* Keep the byline together on small screens. The familiar actions share the next line. */
+@media (max-width: 520px) {
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head:has(> .reader-meta) {
+    margin-inline-end: 0; justify-content: space-between;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .eyebrow.reader-meta {
+    flex: 1 0 100%; padding-block: 8px 0;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head:has(> .reader-meta) > button.reader-show-word {
+    margin-inline: 0; padding-inline: 0;
+  }
+}
+@media (max-width: 370px) {
+  html[data-room='reader'] body.ui-bi[data-view='reader'] #app > main > .reader-card > .reader-head:has(> .reader-meta) > button.reader-show-word { font-size: 16px; }
 }
