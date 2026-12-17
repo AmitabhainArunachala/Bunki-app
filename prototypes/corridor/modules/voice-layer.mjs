@@ -203,9 +203,12 @@ export function createArticlePractice(host) {
     const seq = sense.seq;
     if (!(typeof seq === 'string' ? seq.trim().length > 0 : Number.isSafeInteger(seq))) return null;
     if (!Number.isInteger(sense.k) || sense.k < 0) return null;
+    // A ranked first guess among several meanings cannot establish a repeat.
+    const pinned = Array.isArray(sense.why) && sense.why.some((why) => typeof why === 'string' && /^sidecar:.+/u.test(why));
+    if (host.wordPage && (door.b !== token.b || (sense.left !== 1 && !pinned))) return null;
     const gloss = sense.glosses[0];
     if (typeof gloss !== 'string' || !gloss.trim()) return null;
-    return { id: `${String(seq)}:${sense.k}`, gloss };
+    return { id: `${String(seq)}:${sense.k}`, seq: String(seq), k: sense.k, gloss };
   };
   const lookup = (p, token, index, anchor) => {
     const now = readVisit();
@@ -246,6 +249,7 @@ export function createArticlePractice(host) {
       if (loaded.tokens[example.start + at] !== example.tokens[at]) return null;
     const targets = [];
     for (let at = 0; at < example.tokens.length; at += 1) {
+      if (host.wordPage && at !== example.targetOffset) continue;
       const item = example.tokens[at];
       if (!realToken(item) || item.s !== token.s || item.b !== token.b || item.r !== token.r) continue;
       const candidate = senseOf(item);
@@ -295,6 +299,12 @@ export function createArticlePractice(host) {
     }
     if ((start !== example.start || end !== originalEnd) && text.length > 100) return null;
     if (!text.trim() || practiceSurfaces(now.article.tokens).includes(text)) return null;
+    // Do not ask for a reading the passage itself supplies as an annotation.
+    if (host.wordPage && /\p{Unified_Ideograph}/u.test(token.s)) {
+      const kana = value => value.normalize('NFKC').replace(/\s+/gu, '').replace(/[ァ-ヶ]/gu,
+        c => String.fromCharCode(c.charCodeAt(0) - 96));
+      if (kana(text).includes(kana(token.r))) return null;
+    }
     const first = text.indexOf(token.s);
     for (const target of targets) {
       if (target < start || target >= end) continue;
@@ -302,6 +312,41 @@ export function createArticlePractice(host) {
         return { text, passageId, start };
     }
     return null;
+  };
+  // Served examples belong to a particular word page and occurrence. Re-open
+  // only its warm, exact query. The public desk deliberately returns copies and
+  // records each copy's canonical place in TOKEN_CONTEXT. Never admit an
+  // arbitrary lookalike, a parallel bank line or a different mention.
+  const examplesFor = (group, points, sense, now) => {
+    try {
+      if (!host.wordPage) return findExamples(group.token.b, ARTICLE_PRACTICE_EXAMPLES, null,
+        (candidate) => candidate?.s === group.word);
+      const out = [];
+      for (const { token, index } of points) {
+        const node = host.wordPage(token, index, now.article);
+        if (node?.t !== 'word' || node.id !== token.b || node.from?.passage !== now.articleId ||
+            node.from.index !== index || String(node.sense?.seq) !== sense.seq || node.sense?.k !== sense.k) continue;
+        // Up to six bank lines can sort ahead of the six article excerpts.
+        for (const row of findExamples(node.id, 12, node, null)) {
+          if (row.bank || row.fit !== 'exact' || row.form !== node.id || row.passage === now.articleId ||
+              String(row.seq) !== sense.seq || row.sense !== sense.k || !Number.isSafeInteger(row.start) ||
+              row.start < 0 || !Number.isSafeInteger(row.targetOffset) || row.targetOffset < 0 ||
+              row.targetOffset >= row.tokens.length || row.index !== row.start + row.targetOffset) continue;
+          const page = source(row.passage);
+          if (!page || page.id !== row.passage || !Array.isArray(page.tokens)) continue;
+          const owned = row.tokens.every((copy, i) => {
+            const place = host.examplePlace(copy);
+            const real = page.tokens[row.start + i];
+            return real && place?.passage === page.id && place.tokens === page.tokens &&
+              place.index === row.start + i && copy.s === real.s && copy.b === real.b && copy.r === real.r;
+          });
+          if (!owned || out.some((hit) => hit.passage === row.passage && hit.index === row.index)) continue;
+          out.push({ ...row, title: page.title, tokens: page.tokens.slice(row.start, row.start + row.tokens.length) });
+          if (out.length === ARTICLE_PRACTICE_EXAMPLES) return out;
+        }
+      }
+      return out;
+    } catch { return []; }
   };
   const finish = (mine, completion) => {
     if (!mine || mine !== ticket || mine.settled) return;
@@ -346,12 +391,7 @@ export function createArticlePractice(host) {
         points.push(point);
       }
       if (mixed || !sense || points.length < 2) continue;
-      let examples = null;
-      try {
-        examples = typeof findExamples === 'function'
-          ? findExamples(group.token.b, ARTICLE_PRACTICE_EXAMPLES, null, (candidate) => candidate?.s === group.word)
-          : null;
-      } catch { examples = null; }
+      const examples = examplesFor(group, points, sense, now);
       if (!Array.isArray(examples)) continue;
       for (const example of examples) {
         const fresh = exampleFor(example, group.token, sense, now);
@@ -387,22 +427,44 @@ export function createArticlePractice(host) {
           button.style?.setProperty?.('min-height', '44px');
           button.style?.setProperty?.('font-size', '18px');
         }
+        const { s: surface, b: lemma, r: reading } = group.token;
+        const stillOffered = (at) => {
+          if (!host.wordPage) return true;
+          if (!points.every(({ token, index }) => at.article.tokens?.[index] === token && realToken(token) &&
+              token.s === surface && token.b === lemma && token.r === reading && senseOf(token)?.id === sense.id)) return false;
+          if (senseOf(points.at(-1).token)?.gloss !== sense.gloss) return false;
+          // A new cache generation, a changed source or an expired word page
+          // may withdraw the invitation even while its button remains in view.
+          const live = examplesFor(group, points, sense, at);
+          return Array.isArray(live) && live.some((hit) => {
+            if (hit.passage !== example.passage || hit.start !== example.start ||
+                hit.targetOffset !== example.targetOffset || hit.title !== example.title ||
+                hit.tokens?.length !== example.tokens.length || !hit.tokens.every((t, i) => t === example.tokens[i])) return false;
+            const again = exampleFor(hit, group.token, sense, at);
+            return again?.text === fresh.text && again.start === fresh.start;
+          });
+        };
+        const retire = (at) => {
+          record.dismissed = true;
+          record.offer = null;
+          const note = el('p', 'fine', label('今は別の文で練習できません。', 'Practice in another sentence is unavailable right now.'));
+          note.setAttribute('role', 'status');
+          row.replaceChildren(note);
+          at.footer.querySelector?.('#read-fin')?.focus?.({ preventScroll: true });
+        };
         practice.addEventListener('click', () => {
           const at = readVisit();
-          if (!at || at.article !== record.article || at.articleId !== record.articleId ||
-              at.readingId !== record.readingId) return;
-          if (record.dismissed || record.row !== row || record.offer !== offer || row.isConnected !== true) return;
-          if (typeof launch !== 'function') return;
+          if (!at || !sameVisit(at, record) || at.root !== now.root || at.footer !== now.footer ||
+              record.dismissed || record.row !== row || record.offer !== offer || row.isConnected !== true) return;
           try {
+            if (typeof launch !== 'function' || !stillOffered(at)) { retire(at); return; }
             launch({
-              surface: group.token.s,
-              lemma: group.token.b,
-              reading: group.token.r,
-              gloss: sense.gloss,
-              invoker: practice,
-              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start, source: example.source, sourceKind: 'bundled-passage' },
+              surface, lemma, reading, gloss: sense.gloss, invoker: practice,
+              articlePrompt: !!host.wordPage,
+              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start,
+                source: example.source, title: example.title, sourceKind: 'bundled-passage' },
             });
-          } catch { /* the app's own practice door */ }
+          } catch { retire(at); }
         });
         skip.addEventListener('click', () => {
           const at = readVisit();

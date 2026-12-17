@@ -660,6 +660,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   };
 
   const hasTransfer = Boolean(ctx.transferSentence?.ja);
+  const articlePrompt = hasTransfer && ctx.articlePrompt === true;
   const mode = hasTransfer ? 'transfer' : 'rehearsal';
   const sentenceJa = hasTransfer
     ? ctx.transferSentence.ja
@@ -690,9 +691,10 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     doc,
     'span',
     'ws-practice-once-badge',
-    mode === 'transfer'
-      ? wsTx(deps, '別の文で確認 · 成績なし', 'In another sentence · not graded')
-      : wsTx(deps, 'この文で練習 · 成績なし', 'In this sentence · not graded'),
+    articlePrompt ? wsTx(deps, '別の文で読んでみよう · 成績なし', 'Read it in another sentence · not graded')
+      : mode === 'transfer'
+        ? wsTx(deps, '別の文で確認 · 成績なし', 'In another sentence · not graded')
+        : wsTx(deps, 'この文で練習 · 成績なし', 'In this sentence · not graded'),
   );
   const closeBtn = wsEl(doc, 'button', 'ws-practice-once-close', wsTx(deps, '閉じる', 'Done'));
   closeBtn.type = 'button';
@@ -705,17 +707,20 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   sentEl.lang = 'ja';
   // Q10 rule: hold all speech (speaker mark and Ear) until the learner deliberately reveals the answer
   sentEl.dataset.clozeWithheld = '1';
-  if (targetSurface && sentenceJa.includes(targetSurface)) {
-    const idx = sentenceJa.indexOf(targetSurface);
-    if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
-    const mark = wsEl(doc, 'mark', 'ws-practice-once-target', targetSurface);
-    sentEl.append(mark);
-    if (idx + targetSurface.length < sentenceJa.length) {
-      sentEl.append(doc.createTextNode(sentenceJa.slice(idx + targetSurface.length)));
+  const paintSentence = (showTarget) => {
+    if (showTarget && targetSurface && sentenceJa.includes(targetSurface)) {
+      const idx = sentenceJa.indexOf(targetSurface);
+      if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
+      const mark = wsEl(doc, 'mark', 'ws-practice-once-target', targetSurface);
+      sentEl.append(mark);
+      if (idx + targetSurface.length < sentenceJa.length) {
+        sentEl.append(doc.createTextNode(sentenceJa.slice(idx + targetSurface.length)));
+      }
+    } else {
+      sentEl.textContent = sentenceJa || targetSurface;
     }
-  } else {
-    sentEl.textContent = sentenceJa || targetSurface;
-  }
+  };
+  paintSentence(!articlePrompt);
   const declaredSource = (() => {
     if (hasTransfer) {
       const ts = ctx.transferSentence;
@@ -768,20 +773,31 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const revealBox = wsEl(doc, 'div', 'ws-practice-once-answer');
   revealBox.dataset.practiceOnceAnswer = 'true';
   revealBox.hidden = true;
-  const wordLine = wsEl(
-    doc,
-    'p',
-    'ws-practice-once-word',
-    [targetSurface, targetReading ? `（${targetReading}）` : ''].filter(Boolean).join(' '),
-  );
-  wordLine.lang = 'ja';
-  revealBox.append(wordLine);
-  if (targetGloss) {
-    revealBox.append(wsEl(doc, 'p', 'ws-practice-once-gloss', targetGloss));
-  }
-  if (sentenceEn && sentenceEn !== targetGloss) {
-    revealBox.append(wsEl(doc, 'p', 'ws-practice-once-en', sentenceEn));
-  }
+  const fillAnswer = () => {
+    const wordLine = wsEl(
+      doc,
+      'p',
+      'ws-practice-once-word',
+      [targetSurface, targetReading ? `（${targetReading}）` : ''].filter(Boolean).join(' '),
+    );
+    wordLine.lang = 'ja';
+    revealBox.append(wordLine);
+    if (targetGloss) {
+      revealBox.append(wsEl(doc, 'p', 'ws-practice-once-gloss', targetGloss));
+    }
+    if (sentenceEn && sentenceEn !== targetGloss) {
+      revealBox.append(wsEl(doc, 'p', 'ws-practice-once-en', sentenceEn));
+    }
+    if (articlePrompt && typeof ctx.transferSentence.title === 'string' && ctx.transferSentence.title.trim() &&
+        ctx.transferSentence.title !== ctx.transferSentence.passage) {
+      const from = wsEl(doc, 'p', 'ws-practice-once-gloss');
+      const title = wsEl(doc, 'span', 'ws-practice-once-source', ctx.transferSentence.title);
+      title.lang = 'ja';
+      from.append(doc.createTextNode(wsTx(deps, '『', 'From “')), title, doc.createTextNode(wsTx(deps, '』より', '”')));
+      revealBox.append(from);
+    }
+  };
+  if (!articlePrompt) fillAnswer();
   card.append(revealBox);
 
   const actions = wsEl(doc, 'div', 'ws-practice-once-actions');
@@ -789,6 +805,12 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   revealBtn.type = 'button';
   revealBtn.dataset.practiceOnceReveal = 'true';
   revealBtn.addEventListener('click', () => {
+    if (articlePrompt) {
+      if (!revealBox.hidden) return;
+      sentEl.replaceChildren();
+      paintSentence(true);
+      fillAnswer();
+    }
     revealBox.hidden = false;
     revealBtn.hidden = true;
     overlay.dataset.practiceOnceRevealed = 'true';

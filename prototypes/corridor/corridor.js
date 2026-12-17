@@ -37258,6 +37258,10 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
         },
         source(id) { return (D.passages || []).find((p) => p.id === id) || null; },
         readingToken: (token) => readingToken(token),
+        ...(window.__CORRIDOR_STANDALONE__ === true ? {} : {
+          wordPage: readerEntryNode,
+          examplePlace: (token) => TOKEN_CONTEXT.get(token),
+        }),
         findExamples: (lemma, limit, node, matches) => findExamples(lemma, limit, node, matches),
         launch: (ctx) => launchUngradedPracticeOnce(document.body, ctx, { tx }),
         el,
