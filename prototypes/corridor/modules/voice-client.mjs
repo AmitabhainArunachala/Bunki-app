@@ -28,8 +28,8 @@ export const isVoiceServer = (value) => typeof value === 'string' && value.lengt
 
 const PAIR_CODES = new Set(['invalid-pairing', 'authentication-required', 'installation-exists', 'authentication-rate-limit', 'pairing-unavailable']);
 const SPEAK_CODES = new Set(['speech-input-invalid', 'speech-input-not-normal', 'japanese-only', 'profile-not-approved',
-  'authentication-required', 'budget-exhausted', 'not-in-release', 'speech-input-too-large', 'day-budget', 'request-rate-limit',
-  'voice-unavailable', 'server-failed', 'upgrade-required']);
+  'authentication-required', 'budget-exhausted', 'not-in-release', 'audio-cache-miss', 'speech-input-too-large', 'day-budget',
+  'request-rate-limit', 'voice-unavailable', 'server-failed', 'upgrade-required']);
 /** The code an answer carries when its body names none the contract knows: a 401 ends the pairing, a 426 asks for a newer
  * app (its line says to update, not to tap again), anything else is the server's failure. */
 const STATUS_CODES = new Map([[401, 'authentication-required'], [426, 'upgrade-required']]);
@@ -338,8 +338,10 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
       return { ok: true, installation: scope.installation };
     },
 
-    /** One sentence. Resolves { bytes, contentType, voiceId, inputKey }; rejects with a VoiceError code or an AbortError. */
-    async speak({ text, voiceKey, signal } = {}) {
+    /** One sentence. Resolves { bytes, contentType, voiceId, inputKey }; rejects with a VoiceError code or an AbortError.
+     * `cacheOnly` asks the server's read-only lookup and never becomes a synthesis: a miss is the distinct
+     * 'audio-cache-miss', and this request is not retried as a regular one. */
+    async speak({ text, voiceKey, signal, cacheOnly = false } = {}) {
       await ready();
       if (!pairing) throw new VoiceError('not-paired');
       let normal = null;
@@ -347,7 +349,7 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
       if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
         throw new VoiceError('not-speakable');
       const input = createSpeechInput({ segments: [{ language: 'ja', text: normal, pronunciationDirectives: [] }], profile: SPEAK_PROFILE });
-      const response = await ask(server, '/v1/audio/speak', { method: 'POST',
+      const response = await ask(server, cacheOnly ? '/v1/audio/speak?cache=only' : '/v1/audio/speak', { method: 'POST',
         headers: { Authorization: `Bearer ${pairing.token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ format: input.format, version: input.version, inputKey: input.inputKey, segments: input.segments, profile: input.profile, voiceKey }) }, signal, readSpeech);
       if (response.status !== 200) {

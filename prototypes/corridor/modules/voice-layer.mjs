@@ -817,7 +817,7 @@ export function installVoiceLayer(host) {
     reader.yielding = null;
     reader.index = y.index;
     const p = host.passage();
-    if (y.resume && p && p.id === y.pid && !seam.active()) startReader(p, y.index);
+    if (y.resume && p && p.id === y.pid && !seam.active()) startReader(p, y.index, { press: true });
     else {
       if (!y.resume && p && p.id === y.pid) reader.yielding = { pid: y.pid, index: y.index, resume: false, word: null };
       barChanged();
@@ -1503,8 +1503,6 @@ export function installVoiceLayer(host) {
           onNote: (line) => { control.title = line || ''; noteBeside(control, line); } });
       });
       row.append(control);
-      // Warm the word clip on the question side so revealing the answer plays instantly with zero network stall.
-      if (!manualPassage && !doc.hidden && host.bySelf?.()) void seam.warm(says);
     }).catch(() => { /* no reading to be had: no control */ });
   }
   /* ------------------------------------------------------------------ the ear (modules/ear.mjs, 2026-11-11) */
@@ -1631,15 +1629,6 @@ export function installVoiceLayer(host) {
       }
       // the ear's marks come last: a mark that cannot be placed throws here, with the rest of the look already done
       ear.mount();
-      // Warm Bunki review-card front audio ahead of reveal when paired and auto-speak is on.
-      if (!manualPassage && !doc.hidden && host.bySelf?.()) {
-        const frontBtn = doc.getElementById('card-say-front');
-        if (frontBtn && frontBtn.dataset.voiceWarmed !== '1' && frontBtn.dataset.voiceText) {
-          frontBtn.dataset.voiceWarmed = '1';
-          const ask = wordVoiceRequest(frontBtn.dataset.voiceText, frontBtn.dataset.voiceWord);
-          if (ask.text) void seam.warm(ask);
-        }
-      }
     }, 16);
   };
   // the ear's own writes (its marks, their struck line, its bands: [data-ear-own]) are no reason to look at the page
