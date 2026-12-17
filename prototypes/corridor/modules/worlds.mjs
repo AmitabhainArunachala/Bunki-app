@@ -1683,39 +1683,150 @@ function renderSentenceNode(sheet, node) {
   sheet.append(el('p', 'sent-hint', tx('語をタップ：読み、意味、項目の順。長押しで保存。', 'Tap a word: reading, meaning, entry. Hold to save.')));
 }
 
-/** The sentence, word by word: each of its words once, in order, with its reading and what it means; a row opens the word. */
+/** The surface and its pronunciation stay in sentence order. Only a verified entry gets a link. */
 function renderSentenceWords(sheet, node) {
-  const source = sentenceSource(node.tokens, node.passage, node.start);
-  const p = source ? D.passages.find((entry) => entry.id === source.passage) : null;
-  const seen = new Set();
-  const words = node.tokens.map((token, index) => ({ token, index }))
-    .filter(({ token }) => token.c && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s || ''))
-    .filter(({ token }) => !seen.has(token.b || token.s) && seen.add(token.b || token.s));
-  if (!words.length) return;
+  const tokens = node.tokens || [];
+  const source = sentenceSource(tokens, node.passage, node.start);
+  const p = source && D.passages.find((entry) => entry.id === source.passage);
+  const rows = el('div', 'entry-rows sent-words');
+  const lexical = (t) => /[\p{L}\p{N}]/u.test(t?.s || '');
+  const selected = (t) => Number.isInteger(node.targetOffset)
+    ? t === tokens[node.targetOffset] : Boolean(node.target && t.b === node.target);
+  const free = (t) => !p && !node.passage && !t.seq && !t.sense && !t.senseName && !selected(t) && t.s !== node.target;
+  // A noun in 〜でいっぱいだ means full of something. The adverb in 中でいっぱい虫に… is different.
+  const filled = (at) => {
+    const left = tokens[at - 1], noun = tokens[at], right = tokens[at + 1];
+    return left?.p === '助詞' && left.s === 'で' && noun?.p === '名詞' && noun.s === 'いっぱい' &&
+      noun.r === 'いっぱい' && right?.p === '助動詞' && (right.b === 'だ' || right.b === 'です');
+  };
+  const role = (pt, at) => {
+    const prev = tokens[at - 1], next = tokens[at + 1];
+    if (pt.p === 'か' && (!next || /^[。？！?!]$/u.test(next.s))) return tx('疑問', 'question');
+    if (pt.p === 'で' && filled(at + 1)) return tx('何で満ちているか', 'with');
+    if (['動詞', '形容詞', '助動詞'].includes(prev?.p)) {
+      if (pt.p === 'が') return tx('文をつなぐ', 'links clauses');
+      if (pt.p === 'の' && next?.p === '助詞' && /^(が|を|は)$/u.test(next.s)) {
+        return tx('名詞にする', 'turns a phrase into a noun');
+      }
+    }
+    return tx(pt.roleJa, pt.role);
+  };
+  // Without an entry, show only grammar supported by the token and its neighbours.
+  const help = (t, at, surface) => {
+    if (filled(at)) return tx('満ちている', 'full');
+    if (t.p === '助動詞') {
+      if (t.b === 'だ' && surface === 'だった') return tx('過去', 'was / were · past');
+      if (t.b === 'です' && surface === 'でした') return tx('丁寧な過去', 'was / were · polite past');
+      if (t.b === 'だ' && surface === 'だ') return tx('普通形', 'is / are · plain');
+      if (t.b === 'です' && surface === 'です') return tx('丁寧形', 'is / are · polite');
+      if (t.b === 'だ' && surface === 'な' && tokens[at + 1]?.p === '名詞') return tx('名詞につなぐ', 'links to a noun');
+      return tx('助動詞', 'auxiliary');
+    }
+    if (t.p === '助詞') return tx('助詞', 'particle');
+    if (t.p === '接頭辞') return tx('接頭辞', 'prefix');
+    if (t.p === '接尾辞') return tx('接尾辞', 'suffix');
+    if (/^\p{N}+$/u.test(surface)) return tx('数', 'number');
+    if (t.p === '名詞') return tx('名詞', 'noun');
+    if (t.p === '動詞') return tx('動詞', 'verb');
+    if (t.p === '形容詞') return tx('形容詞', 'adjective');
+    if (t.p === '副詞') return tx('副詞', 'adverb');
+    return '';
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const index = i;
+    const t = tokens[i];
+    if (!lexical(t)) continue;
+    const next = tokens[i + 1];
+    const particle = t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
+    let identity = t;
+    let polite = false;
+    if (t.p === '助動詞' && !t.c && (t.b === 'だ' || t.b === 'です') &&
+        (t.s === 'だっ' || t.s === 'でし') && next?.p === '助動詞' && !next.c && next.s === 'た' && next.b === 'た') {
+      i++;
+    } else if (t.p === '動詞' || t.p === '形容詞') {
+      while (tokens[i + 1]?.p === '助動詞' && !tokens[i + 1].c && lexical(tokens[i + 1])) {
+        const ending = tokens[++i];
+        if (ending.b === 'ます') polite = true;
+      }
+      // Some adverbial forms have an entry of their own. The adjective alone need not mean the same thing.
+      const own = D.dict?.[t.s];
+      if (i === index && free(t) && t.s !== t.b && t.r && own?.r === t.r &&
+          ((t.p === '形容詞' && /く$/u.test(t.s) && own.p === 'adverb') ||
+           (t.p === '動詞' && own.p === 'expression' && t.s.length >= 3))) {
+        identity = { ...t, b: t.s };
+      }
+    } else if (t.c && t.p === '名詞' && (next?.p === '名詞' || next?.p === '接尾辞') &&
+        t.s === t.b && next.s === next.b && t.r && next.r && free(t) && free(next)) {
+      // An unsplit bank compound needs the complete spelling AND pronunciation in the dictionary.
+      const word = t.s + next.s, reading = t.r + next.r;
+      if (D.dict?.[word]?.r === reading) {
+        identity = { s: word, b: word, r: reading, p: '名詞', c: true };
+        i++;
+      }
+    } else if (!t.c && t.p === '接尾辞' && free(t) && t.r && D.dict?.[t.s]?.r === t.r && D.dict[t.s].p === 'counter') {
+      identity = { ...t, b: t.s, c: true };
+    }
+    const group = tokens.slice(index, i + 1);
+    const surface = group.map((part) => part.s).join('');
+    const reading = particle ? particle.r : group.every((part) => part.r) ? group.map((part) => part.r).join('') : '';
+    const makeRow = (lead, lemma, open) => {
+      const row = el(open ? 'button' : 'div', open ? 'entry-row sent-word' : 'entry-row sent-word-info');
+      const word = el('span', 'sent-word-ja', surface);
+      if (group.some(selected)) word.dataset.sentenceTarget = '';
+      const read = el('span', 'sent-word-read', reading && reading !== surface ? reading : '');
+      word.lang = read.lang = 'ja';
+      const gloss = el('span', 'sent-word-en', lead);
+      if (!open || particle) gloss.lang = bi() ? 'en' : 'ja';
+      if (open && lemma !== surface) {
+        const form = el('span', 'sent-word-lemma', lemma + (polite ? tx(' · 丁寧形', ' · polite') : ''));
+        gloss.append(form);
+      }
+      row.append(word, read, gloss);
+      if (open) {
+        row.type = 'button';
+        row.dataset.word = lemma;
+        row.append(el('span', 'row-go', '›'));
+        row.addEventListener('click', () => open(row));
+      }
+      return row;
+    };
+    if (particle) {
+      rows.append(makeRow(role(particle, index), surface, (invoker) => go({ t: 'particle', id: particle.id }, { invoker })));
+      continue;
+    }
+    if (!identity.c || !identity.b) {
+      rows.append(makeRow(help(t, index, surface)));
+      continue;
+    }
+    const open = (invoker) => {
+      if (p) return go(readerEntryNode(t, source.index + index, p), { invoker });
+      const door = readingToken(identity);
+      if (door.kanjiOnly) return go({ t: 'kanji', id: door.b }, { invoker });
+      const own = tokenReading(door);
+      go({ t: 'word', id: door.b, ...(own ? { reading: own } : {}), ...(door.seq ? { seq: door.seq } : {}),
+        ...(door.sense?.seq ? { sense: { seq: door.sense.seq, k: door.sense.k } } : {}) }, { invoker });
+    };
+    const entry = () => {
+      const lead = readerTokenLead(identity);
+      const door = readingToken(identity);
+      return lead && door.b && !door.senseName && !(door.unfit && !door.seq)
+        ? makeRow(lead, door.b, open) : null;
+    };
+    const known = entry();
+    const row = known || makeRow(help(t, index, surface));
+    rows.append(row);
+    if (!known) {
+      // Leave text alone while the shard arrives. Late results never touch another sentence or manufacture a link.
+      void ensureDictionaryRowsForForm(readingToken(identity).b || identity.b).then(() => {
+        if (!row.isConnected) return;
+        const resolved = entry();
+        if (resolved) row.replaceWith(resolved);
+      }).catch(() => {});
+    }
+  }
+  if (!rows.children.length) return;
   const head = withEn(el('p', 'eyebrow', '語ごとに'), 'word by word', 'en-inline');
   head.dataset.sec = 'sentence-words';
-  const rows = el('div', 'entry-rows sent-words');
-  for (const { token, index } of words) {
-    const door = readingToken(token);
-    const row = el('button', 'entry-row sent-word');
-    row.type = 'button';
-    row.dataset.word = door.b || token.b;
-    const word = el('span', 'sent-word-ja', door.kanjiOnly ? token.s : door.b || token.b || token.s);
-    word.lang = 'ja';
-    const read = el('span', 'sent-word-read', door.r || tokenReading(door) || '');
-    read.lang = 'ja';
-    if (read.textContent === word.textContent) read.textContent = '';
-    const gloss = el('span', 'sent-word-en', readerTokenLead(token) || '');
-    if (!gloss.textContent) {
-      void Promise.resolve(ensureDictionaryRowsForForm(door.b || token.b)).catch(() => {})
-        .then(() => { gloss.textContent = readerTokenLead(token) || ''; });
-    }
-    row.append(word, read, gloss, el('span', 'row-go', '›'));
-    row.addEventListener('click', () => go(p ? readerEntryNode(token, source.index + index, p)
-      : door.kanjiOnly ? { t: 'kanji', id: door.b }
-        : { t: 'word', id: door.b, ...(door.seq ? { seq: door.seq, reading: door.r || tokenReading(door) } : {}) }, { invoker: row }));
-    rows.append(row);
-  }
   sheet.append(head, rows);
 }
 

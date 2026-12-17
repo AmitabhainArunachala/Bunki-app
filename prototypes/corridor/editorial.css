@@ -5754,3 +5754,56 @@ body .sheet .built-gloss { font: var(--type-control)/1.5 var(--sans); color: var
   body .sheet .mix-how { grid-column: 1; grid-row: 2; }
   body .sheet .mix-row > .row-go { grid-column: 2; grid-row: 1 / span 2; }
 }
+/* Read a sentence in order, with the form just seen, its reading, and its meaning. */
+body .sheet .sent-words :is(.sent-word, .sent-word-info) {
+  display: grid;
+  grid-template-columns: minmax(0, 26fr) minmax(0, 24fr) minmax(0, 50fr) 1em;
+  gap: 3px clamp(8px, 1.7vw, 20px);
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 6px;
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid var(--hairline);
+  overflow-wrap: anywhere;
+}
+body .sheet .sent-words .sent-word-ja {
+  color: var(--text);
+  font: 600 max(18px, var(--type-lead))/1.45 var(--serif);
+}
+body .sheet .sent-words .sent-word-ja[data-sentence-target] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+body .sheet .sent-words .sent-word-read {
+  color: var(--text-2);
+  font: max(16px, var(--type-control))/1.4 var(--serif);
+}
+body .sheet .sent-words :is(.sent-word, .sent-word-info) .sent-word-en {
+  color: var(--text);
+  font: var(--type-control)/1.45 var(--sans);
+}
+body .sheet .sent-words :is(.sent-word, .sent-word-info) .sent-word-en[lang="ja"] {
+  font-size: max(18px, var(--type-control));
+}
+body .sheet .sent-words .sent-word-lemma {
+  display: block;
+  color: var(--text-2);
+  font-size: max(18px, var(--type-control));
+  margin-top: 2px;
+}
+body .sheet .sent-words .row-go { text-align: right; }
+body .sheet .sent-words .sent-word-info { cursor: default; }
+@media (max-width: 600px) {
+  body .sheet .sent-words :is(.sent-word, .sent-word-info) {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr) 1em;
+  }
+  body .sheet .sent-words .sent-word-ja { grid-column: 1; grid-row: 1; align-self: end; }
+  body .sheet .sent-words .sent-word-read { grid-column: 1; grid-row: 2; align-self: start; }
+  body .sheet .sent-words .sent-word-ja:has(+ .sent-word-read:empty) { grid-row: 1 / span 2; align-self: center; }
+  body .sheet .sent-words .sent-word-read:empty { display: none; }
+  body .sheet .sent-words .sent-word-en { grid-column: 2; grid-row: 1 / span 2; }
+  body .sheet .sent-words .row-go { grid-column: 3; grid-row: 1 / span 2; }
+}

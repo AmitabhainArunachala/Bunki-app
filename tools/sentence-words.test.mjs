@@ -1,0 +1,393 @@
+import { setImmediate as tick } from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { test } from 'vitest';
+import { corridorDeclarations } from './corridor-declarations.mjs';
+
+const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
+
+const parents = new WeakMap();
+function el(tag, className = '', text = '') {
+  const children = [];
+  return {
+    tag,
+    className,
+    children,
+    dataset: {},
+    attributes: {},
+    isConnected: true,
+    get textContent() {
+      return text + children.map((c) => c.textContent ?? c).join('');
+    },
+    set textContent(value) {
+      text = value;
+      children.length = 0;
+    },
+    append(...items) {
+      for (const item of items) if (typeof item === 'object') parents.set(item, children);
+      children.push(...items);
+    },
+    replaceWith(other) {
+      const siblings = parents.get(this);
+      assert(siblings?.includes(this));
+      siblings[siblings.indexOf(this)] = other;
+      this.isConnected = false;
+      parents.set(other, siblings);
+    },
+    setAttribute(k, v) {
+      this.attributes[k] = v;
+    },
+    addEventListener(type, handle) {
+      this[type] = handle;
+    },
+  };
+}
+
+const all = (e) => [e, ...(e.children || []).flatMap(all)];
+const withClass = (e, name) => all(e).filter((x) => x.className?.split(' ').includes(name));
+const text = (e, name) => withClass(e, name)[0]?.textContent;
+const surface = (row) => text(row, 'sent-word-ja');
+const word = (s, b, r, p = '名詞', c = true) => ({ s, b, r, p, c });
+const particle = (s) => word(s, s, s, '助詞', false);
+const quote = word('。', '。', '', '補助記号', false);
+const masu = word('ます', 'ます', 'ます', '助動詞', false);
+const shimasu = [word('し', 'する', 'し', '動詞'), masu];
+const noun = (s, r) => word(s, s, r);
+
+function draw(
+  tokens,
+  { article = false, ja = false, dict = {}, pending, lead, door, target, targetOffset } = {},
+) {
+  const passage = { id: 'a', tokens };
+  const root = el('div');
+  const known = {
+    免許: { r: 'めんきょ', m: ['license'] },
+    証: { r: 'あかし', m: ['proof'] },
+    免許証: { r: 'めんきょしょう', m: ['license'] },
+    搭乗: { r: 'とうじょう', m: ['boarding'] },
+    券: { r: 'けん', m: ['ticket'] },
+    拝見: { r: 'はいけん', m: ['seeing'] },
+    する: { r: 'する', m: ['to do'] },
+    できる: { r: 'できる', m: ['can'] },
+    書く: { r: 'かく', m: ['to write'] },
+    ...dict,
+  };
+  const clicked = [];
+  const environment = {
+    el,
+    withEn: (n) => n,
+    tx: (a, b) => (ja ? a : b),
+    bi: () => !ja,
+    S: { lang: ja ? 'ja' : 'en' },
+    sentenceSource: () => (article ? { passage: 'a', index: 12 } : null),
+    readerEntryNode: (token, index, p) => ({
+      t: 'word',
+      id: token.b,
+      from: { passage: p.id, index },
+    }),
+    D: { passages: [passage], dict: known },
+    PARTICLES: [
+      { p: 'を', r: 'を', role: 'direct object', roleJa: '対格', id: 'wo' },
+      { p: 'は', r: 'わ', role: 'topic', roleJa: '主題', id: 'wa' },
+      { p: 'で', r: 'で', role: 'place-of-action · means', roleJa: '動作場所・手段', id: 'de' },
+      { p: 'が', r: 'が', role: 'subject', roleJa: '主格', id: 'ga' },
+      { p: 'の', r: 'の', role: 'of · belonging', roleJa: '連体・所有', id: 'no' },
+      { p: 'か', r: 'か', role: 'question · or', roleJa: '疑問・選択', id: 'ka' },
+    ],
+    readingToken: (t) =>
+      door?.(t) || (t.b !== t.s && known[t.b] ? { ...t, s: t.b, r: known[t.b].r } : t),
+    tokenReading: (t) => t.r,
+    readerTokenLead: (t) => lead?.(t) ?? known[t.b]?.m[0] ?? '',
+    lookup: (b) => known[b] || null,
+    ensureDictionaryRowsForForm: pending || (() => Promise.resolve([])),
+    go: (n, opts) => clicked.push({ n, opts }),
+  };
+  vm.runInNewContext(render + '; renderSentenceWords', environment)(root, {
+    tokens,
+    passage: article ? 'a' : null,
+    start: 12,
+    target,
+    targetOffset,
+  });
+  const rows = withClass(root, 'sent-words')[0]?.children || [];
+  return { rows, clicked, root };
+}
+
+test('exact surfaces, polite form and particle retain their own dictionary doors', () => {
+  const tokens = [
+    noun('搭乗', 'とうじょう'),
+    noun('券', 'けん'),
+    particle('を'),
+    noun('拝見', 'はいけん'),
+    ...shimasu,
+    quote,
+  ];
+  const before = JSON.stringify(tokens);
+  const { rows, clicked } = draw(tokens);
+  assert.deepEqual(rows.map(surface), ['搭乗', '券', 'を', '拝見', 'します']);
+  assert.match(rows[2].textContent, /object/u);
+  assert.equal(rows[2].tag, 'button');
+  rows[2].click();
+  assert.equal(clicked[0].n.t, 'particle');
+  assert.equal(clicked[0].n.id, 'wo');
+  assert.equal(clicked[0].opts.invoker, rows[2]);
+  assert.match(rows[4].textContent, /する/u);
+  assert.match(rows[4].textContent, /polite/iu);
+  assert.equal(rows[4].dataset.word, 'する');
+  rows[4].click();
+  assert.equal(clicked[1].n.id, 'する');
+  assert.equal(clicked[1].n.reading, 'する');
+  assert.equal(JSON.stringify(tokens), before);
+});
+
+test('the license compound requires the combined reading and a real dictionary entry', () => {
+  const tokens = [
+    noun('免許', 'めんきょ'),
+    word('証', '証', 'しょう', '接尾辞', false),
+    particle('を'),
+    noun('拝見', 'はいけん'),
+    word('でき', 'できる', 'でき', '動詞'),
+    masu,
+    particle('か'),
+    quote,
+  ];
+  const { rows, clicked } = draw(tokens);
+  assert.deepEqual(rows.map(surface), ['免許証', 'を', '拝見', 'できます', 'か']);
+  assert.equal(text(rows[0], 'sent-word-read'), 'めんきょしょう');
+  assert.match(rows[0].textContent, /license/u);
+  assert.equal(rows[0].dataset.word, '免許証');
+  rows[0].click();
+  assert.equal(clicked[0].n.id, '免許証');
+  rows[3].click();
+  assert.equal(clicked[1].n.id, 'できる');
+  assert.equal(clicked[1].n.reading, 'できる');
+  assert.equal(text(rows[3], 'sent-word-read') || '', '');
+  const other = draw(tokens, { dict: { 免許証: { r: 'あかし', m: ['unrelated'] } } });
+  assert.deepEqual(other.rows.slice(0, 2).map(surface), ['免許', '証']);
+  assert.doesNotMatch(other.root.textContent, /unrelated|proof/u);
+});
+
+test('source occurrence offsets include punctuation and auxiliaries and repeated lemmas', () => {
+  const writing = word('書き', '書く', 'かき', '動詞');
+  const tokens = [writing, masu, quote, writing, masu, quote];
+  const { rows, clicked } = draw(tokens, { article: true });
+  assert.deepEqual(rows.map(surface), ['書きます', '書きます']);
+  assert.equal(text(rows[0], 'sent-word-read'), 'かきます');
+  assert.match(rows[0].textContent, /書く/u);
+  rows[0].click();
+  rows[1].click();
+  assert.deepEqual(
+    clicked.map((x) => x.n.from.index),
+    [12, 15],
+  );
+  assert.deepEqual(
+    clicked.map((x) => x.n.from.passage),
+    ['a', 'a'],
+  );
+});
+
+test('a name without a verified meaning stays legible and no false particle is linked', () => {
+  const tokens = [
+    word('泉', '泉', 'いずみ', '名詞', false),
+    particle('は'),
+    word('し', 'する', 'し', '動詞'),
+    masu,
+    quote,
+  ];
+  const { rows } = draw(tokens, { ja: true });
+  assert.deepEqual(rows.map(surface), ['泉', 'は', 'します']);
+  assert.equal(text(rows[0], 'sent-word-read'), 'いずみ');
+  assert.equal(rows[0].click, undefined);
+  assert.doesNotMatch(rows[0].textContent, /›/u);
+  assert.match(rows[1].textContent, /主題/u);
+  assert.equal(text(rows[1], 'sent-word-read'), 'わ');
+  assert.match(rows[2].textContent, /丁寧/u);
+  assert.doesNotMatch(rows[2].textContent, /polite/iu);
+});
+
+test('after a late dictionary answer a bank link follows that exact reading and sequence', async () => {
+  let resolved = false;
+  const tokens = [noun('市場', 'いちば')];
+  const { rows, clicked } = draw(tokens, {
+    lead: () => (resolved ? 'market' : ''),
+    door: (t) => (resolved ? { ...t, seq: 'correct' } : t),
+    pending: async () => {
+      resolved = true;
+      return [];
+    },
+  });
+  await tick();
+  assert.match(rows[0].textContent, /market/u);
+  rows[0].click();
+  assert.equal(clicked[0].n.id, '市場');
+  assert.equal(clicked[0].n.reading, 'いちば');
+  assert.equal(clicked[0].n.seq, 'correct');
+});
+
+test('a failed lookup leaves text and reading, not a blank actionable row', async () => {
+  const { rows } = draw([noun('拝読', 'はいどく'), quote], {
+    pending: async () => {
+      throw Error('offline');
+    },
+  });
+  await tick();
+  assert.equal(surface(rows[0]), '拝読');
+  assert.equal(text(rows[0], 'sent-word-read'), 'はいどく');
+  assert.equal(rows[0].click, undefined);
+  assert.notEqual(rows[0].tag, 'button');
+  assert.doesNotMatch(rows[0].textContent, /›/u);
+});
+
+test('a target keeps its own identity and no missing reading is reconstructed', () => {
+  const pair = [noun('免許', 'めんきょ'), word('証', '証', 'しょう', '接尾辞', false)];
+  assert.deepEqual(draw(pair, { target: '免許' }).rows.map(surface), ['免許', '証']);
+  assert.deepEqual(draw(pair, { article: true }).rows.map(surface), ['免許', '証']);
+  const { rows } = draw([word('書き', '書く', '', '動詞'), masu]);
+  assert.equal(text(rows[0], 'sent-word-read') || '', '');
+});
+
+test('quantities and counters retain the printed number without a made-up pronunciation', () => {
+  const { rows } = draw(
+    [word('２', '２', '', '名詞', false), word('枚', '枚', 'まい', '接尾辞', false), quote],
+    { dict: { 枚: { r: 'まい', p: 'counter', m: ['counter for flat objects'] } } },
+  );
+  assert.deepEqual(rows.map(surface), ['２', '枚']);
+  assert.equal(rows[0].click, undefined);
+  assert.equal(text(rows[0], 'sent-word-read') || '', '');
+  assert.equal(text(rows[1], 'sent-word-read'), 'まい');
+  assert.match(rows[1].textContent, /counter/u);
+});
+
+test('a written adverb with its own attested reading does not inherit an adjective meaning', () => {
+  const tokens = [
+    word('ひどく', 'ひどい', 'ひどく', '形容詞'),
+    word('辛い', '辛い', 'からい', '形容詞'),
+  ];
+  const { rows, clicked } = draw(tokens, {
+    dict: {
+      ひどい: { r: 'ひどい', p: 'i-adjective', m: ['cruel'] },
+      ひどく: { r: 'ひどく', p: 'adverb', m: ['terribly'] },
+      辛い: { r: 'からい', m: ['spicy'] },
+    },
+  });
+  assert.match(rows[0].textContent, /terribly/u);
+  assert.doesNotMatch(rows[0].textContent, /cruel/u);
+  rows[0].click();
+  assert.equal(clicked[0].n.id, 'ひどく');
+  assert.equal(clicked[0].n.reading, 'ひどく');
+});
+
+test('only an actual final question marker is labeled as a question', () => {
+  const { rows } = draw([noun('拝見', 'はいけん'), ...shimasu, particle('か'), quote]);
+  assert.match(rows.at(-1).textContent, /question/iu);
+  assert.doesNotMatch(rows.at(-1).textContent, /\bor\b/iu);
+});
+
+const aux = (s, b) => word(s, b, s, '助動詞', false);
+const deshita = [aux('でし', 'です'), aux('た', 'た')];
+const datta = [aux('だっ', 'だ'), aux('た', 'た')];
+
+test('past copulas stay intact with a localized explanation and no manufactured door', () => {
+  for (const [tokens, label, polite] of [
+    [deshita, 'でした', true],
+    [datta, 'だった', false],
+  ]) {
+    const { rows } = draw([noun('昨日', 'きのう'), ...tokens, quote]);
+    assert.deepEqual(rows.map(surface), ['昨日', label]);
+    assert.match(rows[1].textContent, /past/iu);
+    assert.equal(/polite/iu.test(rows[1].textContent), polite);
+    assert.equal(rows[1].click, undefined);
+    const japanese = draw(tokens, { ja: true }).rows[0];
+    assert.match(japanese.textContent, /過去/u);
+    assert.equal(/丁寧/u.test(japanese.textContent), polite);
+  }
+});
+
+test('a predicate with でいっぱい keeps its grammatical meaning separate from adverbial いっぱい', () => {
+  const subject = noun('聴衆', 'ちょうしゅう');
+  const { rows, clicked } = draw([
+    subject,
+    particle('で'),
+    noun('いっぱい', 'いっぱい'),
+    ...datta,
+    quote,
+  ]);
+  assert.deepEqual(rows.map(surface), ['聴衆', 'で', 'いっぱい', 'だった']);
+  assert.match(rows[1].textContent, /with/iu);
+  rows[1].click();
+  assert.equal(clicked[0].n.id, 'de');
+  assert.match(rows[2].textContent, /full/iu);
+  assert.equal(rows[2].click, undefined);
+  assert.doesNotMatch(rows[2].textContent, /cup|glass/iu);
+  const adverb = draw([
+    noun('中', 'なか'),
+    particle('で'),
+    word('いっぱい', 'いっぱい', 'いっぱい', '副詞'),
+    noun('虫', 'むし'),
+  ]);
+  assert.doesNotMatch(adverb.rows[2].textContent, /full/iu);
+  const unrelated = draw([particle('で'), noun('いっぱい', 'いっぱい'), noun('虫', 'むし')]);
+  assert.doesNotMatch(unrelated.rows[1].textContent, /full/iu);
+});
+
+test('clause-final が and nominalizing の avoid noun-only explanations', () => {
+  const { rows } = draw([
+    ...shimasu,
+    particle('が'),
+    noun('拝見', 'はいけん'),
+    word('する', 'する', 'する', '動詞'),
+    particle('の'),
+    particle('が'),
+  ]);
+  assert.doesNotMatch(rows[1].textContent, /subject/iu);
+  assert.match(rows[1].textContent, /clause/iu);
+  assert.match(rows.at(-2).textContent, /noun/iu);
+  assert.match(rows.at(-1).textContent, /subject/iu);
+});
+
+test('a number and a name get plain information even without a verified dictionary entry', () => {
+  const { rows } = draw([
+    word('２', '２', '', '名詞', false),
+    word('泉', '泉', 'いずみ', '名詞', false),
+  ]);
+  assert.match(rows[0].textContent, /number/iu);
+  assert.match(rows[1].textContent, /noun/iu);
+  assert.equal(rows[1].click, undefined);
+});
+
+test('a highlighted occurrence stays at its position and opens with its reading and sense', () => {
+  const one = noun('拝見', 'はいけん'),
+    two = { ...one, seq: 20, sense: { seq: 20, k: 1 } };
+  const { rows, clicked } = draw([one, particle('か'), two], { target: '拝見', targetOffset: 2 });
+  const marked = rows.filter((r) => Object.hasOwn(r.children[0].dataset, 'sentenceTarget'));
+  assert.deepEqual(marked, [rows[2]]);
+  assert.match(rows[1].textContent, /\bor\b/u);
+  marked[0].click();
+  assert.equal(clicked[0].n.id, '拝見');
+  assert.equal(clicked[0].n.reading, 'はいけん');
+  assert.equal(clicked[0].n.seq, 20);
+  assert.equal(clicked[0].n.sense.k, 1);
+});
+
+test('a name or mismatched reading cannot borrow a dictionary gloss or link', () => {
+  for (const patch of [{ senseName: true }, { unfit: true }]) {
+    const item = noun('拝見', 'はいけん');
+    const { rows } = draw([item], { door: () => ({ ...item, ...patch }) });
+    assert.equal(rows[0].click, undefined);
+    assert.doesNotMatch(rows[0].textContent, /seeing/u);
+  }
+});
+
+test('an attested written request keeps its own meaning and entry', () => {
+  const req = word('ください', 'くださる', 'ください', '動詞');
+  const entries = {
+    ください: { r: 'ください', p: 'expression', m: ['please'] },
+    くださる: { r: 'くださる', p: 'verb', m: ['to give'] },
+  };
+  const { rows, clicked } = draw([req], { dict: entries });
+  assert.match(rows[0].textContent, /please/u);
+  rows[0].click();
+  assert.equal(clicked[0].n.id, 'ください');
+  const selected = draw([req], { dict: entries, target: 'くださる' });
+  assert.equal(selected.rows[0].dataset.word, 'くださる');
+});
