@@ -258,7 +258,7 @@ const inlayInk = `
 }
 .nc-inlay[hidden]{display:none}
 .nc-inlay *{box-sizing:border-box}
-.nc-inlay .nc-branch{min-width:0;margin:0;padding:0 0 0 11px}
+.nc-inlay .nc-branch{min-width:0;margin:0;padding:0 0 0 11px;container-type:inline-size}
 .nc-inlay button{
   -webkit-appearance:none;appearance:none;display:flex;align-items:center;justify-content:center;
   width:100%;min-width:0;min-height:48px;margin:0;padding:1px 0;border:0;border-radius:6px;
@@ -296,6 +296,24 @@ const inlayInk = `
 .nc-branch-word{font-size:${WORD_PX}px;text-wrap:balance}
 .nc-branch-shared{color:var(--nc-gold)}
 .nc-inlay .nc-branch-more{font-size:14px;color:var(--nc-pale)}
+@container (max-width:155px){
+  .nc-inlay .nc-branch-head{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    justify-content:center;justify-items:center;align-content:center;
+    column-gap:6px;row-gap:2px;text-align:center;
+  }
+  .nc-branch-side{display:contents}
+  .nc-branch-glyph{grid-column:1;grid-row:1;justify-self:center;max-width:100%}
+  .nc-branch-reading{
+    grid-column:2;grid-row:1;justify-self:center;min-width:0;max-width:100%;
+    overflow-wrap:anywhere;-webkit-hyphens:none;hyphens:none;
+  }
+  .nc-branch-gloss{
+    grid-column:1 / -1;justify-self:center;min-width:0;max-width:100%;
+    -webkit-hyphens:none;hyphens:none;overflow-wrap:anywhere;word-break:normal;
+  }
+  .nc-inlay .nc-branch-head > .nc-branch-glyph:only-child{grid-column:1 / -1}
+}
 @media (hover:hover){
   .nc-inlay button:hover :is(.nc-branch-glyph,.nc-branch-word),.nc-inlay .nc-branch-more:hover{
     text-decoration:underline 1px var(--nc-line);text-underline-offset:4px;
