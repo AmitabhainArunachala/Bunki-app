@@ -258,3 +258,32 @@ test('after a handoff a delayed fresh reader cannot open a passage or play a lat
   await settle(6);assert.deepEqual(heard,[]);assert.notEqual(S.view,'reader');
  }
 });
+
+test('A cold Study surface still reads the scoped journal on first entry, without warming a quiz or falling through between learners',async()=>{
+  const {offer,ctx,options,heard,S}=fixture('shelf');
+  let reads=0;
+  ctx.studySurfaceReady=()=>false;
+  ctx.getCorridorStudyBridge=()=>({readCaptures(){reads++;return [seen()]}});
+  assert.equal(reads,0);
+  offer();await settle(12);
+  assert.equal(S.view,'page-light');
+  assert.ok(reads>0);
+  const o=options();
+  assert.ok(o);
+  assert.equal(o.leaves[0].origin.index,97);
+  assert.equal(o.leaves[0].target.index,691);
+  assert.ok(!o.state?.revealed);
+  assert.equal(heard.length,0);
+  o.onClose();
+  assert.equal(S.view,'shelf');
+
+  const blocked=fixture('shelf');
+  blocked.ctx.studySurfaceReady=()=>false;
+  blocked.ctx.getCorridorStudyBridge=()=>{throw new Error('unavailable')};
+  const original=reads;
+  blocked.S.review={pending:true};
+  assert.ok(!blocked.offer());
+  await settle();
+  assert.equal(reads,original);
+  assert.ok(!blocked.options());
+});

@@ -7678,8 +7678,10 @@ function renderPageLight(main, load = async () => Object.assign({},
   const live = () => current() && (visit?.intent !== 'fresh' || freshRoom());
   const captures = () => {
     try {
-      if (typeof studySurfaceReady !== 'function' || !studySurfaceReady()) return [];
-      const bridge = getCorridorStudyBridge();
+      // This frame's scoped journal is read independently of Study engine readiness: a cold
+      // start can schedule the engine after this view settles and never redraw. A paired
+      // adapter's warming bridge returns [] and must not borrow this frame's captures.
+      const bridge = typeof getCorridorStudyBridge === 'function' ? getCorridorStudyBridge() : null;
       return typeof bridge?.readCaptures === 'function' ? bridge.readCaptures() : [];
     } catch { return []; }
   };
