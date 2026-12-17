@@ -942,7 +942,28 @@ export function installVoiceLayer(host) {
     const words = litWords();
     return [...words, ...words.map((node) => node.closest('p') || node.parentElement), doc.getElementById('reader'), doc.body];
   });
-  function showSentence(index) {
+  function followSentence(first) {
+    if (coverOpen()) return;
+    const box = first.getBoundingClientRect();
+    if (box.top < 96 || box.bottom > view.innerHeight - 140)
+      first.scrollIntoView({ block: 'center', behavior: view.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function showSentence(index, resume = false) {
+    // Pausing keeps the band and its observers. Let playback resume without
+    // remeasuring the page. Only follow if this same read is still on screen.
+    if (resume && reader.lit === index) {
+      const first = reader.sentences[index]?.els.find(node => node.isConnected);
+      if (first?.hasAttribute('data-speaking') && view?.requestAnimationFrame) {
+        const session = reader.session;
+        view.requestAnimationFrame(() => {
+          if (doc.hidden || reader.session !== session || session?.state !== 'playing' ||
+              session.index !== index || reader.lit !== index || !first.isConnected ||
+              !first.hasAttribute('data-speaking') || host.passage()?.id !== reader.pid) return;
+          followSentence(first);
+        });
+        return;
+      }
+    }
     clearSpeaking();
     if (!reader.sentences[index]) return;
     reader.lit = index;
@@ -951,10 +972,7 @@ export function installVoiceLayer(host) {
     // "no highlighting at all" (Settings, 筆と声): nothing is drawn over the text; the words still carry data-speaking
     // (state, no style), the read goes on in its order, and the page follows the sentence below
     if (highlighting()) paintLit();
-    if (coverOpen()) return;
-    const box = first.getBoundingClientRect();
-    if (box.top < 96 || box.bottom > view.innerHeight - 140)
-      first.scrollIntoView({ block: 'center', behavior: view.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    followSentence(first);
   }
   /** The article's sentences as they stand on the page: the text from the article's own tokens, the place from the
    * page's words. A reading printed in brackets after a word is not said twice. */
@@ -1169,7 +1187,12 @@ export function installVoiceLayer(host) {
         else if (reader.sentences.some(stale) && !remapReader()) { startReader(p, 0, { press: true }); return; }
         // his play on the paused read is his press: it ends the short wait after a lost connection or a slow answer, so
         // the read asks for the sentence it held back and goes on (rule 8; the bar, the lock screen and the earphones)
-        else { prime(); reader.session.resume({ press: true }); showSentence(reader.session.index); }
+        else {
+          const session = reader.session;
+          prime();
+          session.resume({ press: true });
+          if (reader.session === session && session.state === 'playing') showSentence(session.index, true);
+        }
         barChanged();
         return;
       }
