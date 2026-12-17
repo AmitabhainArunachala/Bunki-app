@@ -90,6 +90,7 @@ const SHELL = [
   'modules/kanji-sheet.mjs',
   'modules/word-sheet.mjs',
   'modules/pinned-word-study.mjs',
+  'modules/cloze-annotation-guard.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',

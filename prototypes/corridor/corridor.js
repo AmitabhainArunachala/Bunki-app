@@ -27991,12 +27991,26 @@ function renderSentenceRecallFace(face, rv, item) {
     early.id = 'kanji-reading-early-step'; early.setAttribute('role', 'status'); face.append(early);
   }
   const line = el('p', 'sentence-recall-cue'); line.lang = 'ja';
-  const parts = reading ? [{s: text.slice(0, start)}, {s: text.slice(start, end), r: entry.plan.readingCue.token.r}, {s: text.slice(end)}] : null;
-  const afterReading = phoneticAnnotationRanges(text, parts).find(([open]) => open === end)?.[1] ?? end;
-  line.append(text.slice(0, start), el('span', reading || rv.revealed ? 'sentence-answer' : 'sentence-gap',
-    reading || rv.revealed ? text.slice(start, end) : '［ … ］'));
-  if (rv.revealed && afterReading !== end) line.append(el('span', 'phonetic-annotation', text.slice(end, afterReading)));
-  line.append(text.slice(afterReading));
+  const recallReading = reading ? entry.plan.readingCue?.token?.r || '' : '';
+  const parts = reading ? [{ s: text.slice(0, start) }, { s: text.slice(start, end), r: recallReading }, { s: text.slice(end) }] : null;
+  const recallGuard = !rv.revealed && reading && recallReading
+    ? findNoteOwners([
+      ...(start > 0 ? [{ s: text.slice(0, start), r: '' }] : []),
+      { s: text.slice(start, end), r: recallReading },
+      ...(end < text.length ? [{ s: text.slice(end), r: '' }] : []),
+    ], new Set([start > 0 ? 1 : 0]), [recallReading])
+    : null;
+  const provenAfter = recallGuard?.proven.find(([, open]) => open === end)?.[2] ?? end;
+  const afterReading = Math.max(phoneticAnnotationRanges(text, parts).find(([open]) => open === end)?.[1] ?? end, provenAfter);
+  if (!rv.revealed && recallGuard && (recallGuard.suspected.length || recallGuard.residual.length)) {
+    line.dataset.clozeWithheld = '1';
+    line.append(el('span', 'sentence-answer', text.slice(start, end)));
+  } else {
+    line.append(text.slice(0, start), el('span', reading || rv.revealed ? 'sentence-answer' : 'sentence-gap',
+      reading || rv.revealed ? text.slice(start, end) : '［ … ］'));
+    if (rv.revealed && afterReading !== end) line.append(el('span', 'phonetic-annotation', text.slice(end, afterReading)));
+    line.append(text.slice(afterReading));
+  }
   face.append(line);
   if (reading) face.append(el('p', 'teacher-note', tx('文中の語全体の読みと照合する。',
     'Read the whole word in this sentence.')));
@@ -30616,19 +30630,32 @@ function renderReview(main) {
         } else mountSettledFrontVoice(item);
       });
     }
-    matches = reviewTokenMatcher(item.id, presented?.answer || savedAnswerFor(item));
+    const resolvedAnswer = presented?.answer || savedAnswerFor(item);
+    matches = reviewTokenMatcher(item.id, resolvedAnswer);
+    const answerReadings = [...new Set([
+      resolvedAnswer?.reading,
+      item?.reading,
+      D.dict?.[item?.id]?.r,
+    ].filter((r) => typeof r === 'string' && r.trim()))];
+    const safeCloze = (candidate) => Boolean(candidate && !planSafeClozePrompt(candidate.tokens, matches, answerReadings).withhold);
+    let clozeWithheld = false;
     const lockedHere = rv.promptItemKey === itemKey && rv.promptMode;
     if (lockedHere && rv.promptMode === 'cloze' && rv.clozeSnapshot) {
       cloze = rv.clozeSnapshot;
+      if (!rv.revealed && !safeCloze(cloze)) clozeWithheld = true;
       faceSettled = true;
     } else if (lockedHere && rv.promptMode === 'word') {
       cloze = null;
       faceSettled = true;
     } else {
       cloze = takenContext(item, matches);
+      if (cloze && !safeCloze(cloze)) {
+        clozeWithheld = true;
+        cloze = null;
+      }
       const inSentence = (S.srs[itemKey]?.reps || 0) % 2 === 1;
       if (!cloze && inSentence) {
-        cloze = findExamples(item.id, 1, null, matches)[0] || null;
+        cloze = findExamples(item.id, 4, null, matches).find(safeCloze) || null;
       }
       faceSettled = !!cloze || (!takenContextPending(item) && (!inSentence || exampleSearchSettled(item.id)));
       if (faceSettled && !S.focus) {
@@ -30638,10 +30665,14 @@ function renderReview(main) {
         persistPendingReview(rv);
       }
     }
+    rv._answerReadings = answerReadings;
+    rv._clozeWithheld = clozeWithheld;
   }
   const face = el('div', 'review-face');
   face.dataset.voiceCard = String([...srsKey(item.t, item.id)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261));
   const wordLen = String(Math.min(8, [...String(item.label || '')].length || 1));
+  const clozeWithheld = Boolean(item.t === 'word' && !rv.revealed && rv._clozeWithheld);
+  let clozeShownOnFront = false;
   if (item.t === 'question') {
     renderAssessmentQuestionRecall(face, rv, item);
   } else if (item.t === 'sentence') {
@@ -30651,22 +30682,30 @@ function renderReview(main) {
       appendReviewVoice(row, reviewVoiceTarget(item));
       face.append(row);
     }
-  } else if (cloze) {
+  } else if (cloze && (rv.revealed || !clozeWithheld)) {
     const line = el('p', 'review-cloze' + (rv.revealed ? ' reveal r-0' : ''));
     // the card's sentence carries the reader's full gesture grammar — every
     // word tap-circles, holds float its definition
     renderSentenceTokens(line, cloze.tokens, {
       targetId: item.id, matches,
       hideTarget: !rv.revealed,
+      answerReadings: item.t === 'word' ? (rv._answerReadings || []) : [],
       contextId: cloze.passage || 'bank',
       start: cloze.start,
     });
-    if (rv.revealed) line.append(sentenceDoor(cloze, item.id, cloze.targetOffset ?? cloze.tokens.findIndex(matches)));
-    face.append(line);
-    if (rv.revealed) {
-      const front = el('div', 'review-front reveal r-0', item.label);
+    if (!rv.revealed && line.dataset.clozeWithheld === '1') {
+      const front = el('div', 'review-front', item.label);
       front.dataset.len = wordLen;
       face.append(front);
+    } else {
+      if (!rv.revealed) clozeShownOnFront = true;
+      if (rv.revealed) line.append(sentenceDoor(cloze, item.id, cloze.targetOffset ?? cloze.tokens.findIndex(matches)));
+      face.append(line);
+      if (rv.revealed) {
+        const front = el('div', 'review-front reveal r-0', item.label);
+        front.dataset.len = wordLen;
+        face.append(front);
+      }
     }
   } else {
     const front = el('div', 'review-front', item.label);
@@ -30675,7 +30714,9 @@ function renderReview(main) {
   }
   // voice on the front (John, 2026-11-11): only where the asked word is printed on this face. A word asked inside its
   // sentence has the word blanked out (`cloze`), and there the hidden answer is never spoken.
-  if (!rv.revealed && ['word', 'kanji'].includes(item.t) && faceSettled) appendReviewFrontVoice(face, item, { printed: !cloze, blanked: !!cloze });
+  if (!rv.revealed && ['word', 'kanji'].includes(item.t) && faceSettled) {
+    appendReviewFrontVoice(face, item, { printed: !clozeShownOnFront && !clozeWithheld, blanked: clozeShownOnFront || clozeWithheld });
+  }
   // on a question face the only voice is the card's own control (the lead's ruling after the combine's review, F1): the ear
   // (modules/ear.mjs) reads only the printed word where that control stands, and says what it says; nothing else here
   if (!rv.revealed) face.dataset.cardFace = 'question';
@@ -31960,7 +32001,8 @@ function learnStageFace(order) {
   const item = order.find((it) => it.t === 'word' || it.t === 'kanji');
   if (!item) return { item: null };
   if (item.t === 'word' && item.ctx) {
-    const matches = reviewTokenMatcher(item.id, savedAnswerFor(item));
+    const savedAnswer = savedAnswerFor(item);
+    const matches = reviewTokenMatcher(item.id, savedAnswer);
     const cloze = takenContext(item, matches);
     if (!cloze) {
       const p = D.passages.find((x) => x.id === item.ctx.p);
@@ -31970,20 +32012,16 @@ function learnStageFace(order) {
       }
       return p && !p.tokens ? null : { item, label: item.label || item.id };
     }
-    const parts = [];
-    let text = '';
-    let seen = 0;
-    for (const token of cloze.tokens) {
-      if (matches(token)) {
-        parts.push({ text, at: seen });
-        text = '';
-        seen += 1;
-      } else text += token.s;
-    }
-    if (seen) {
-      parts.push({ text, at: -1 });
+    const answerReadings = [...new Set([
+      savedAnswer?.reading,
+      item?.reading,
+      D.dict?.[item?.id]?.r,
+    ].filter((r) => typeof r === 'string' && r.trim()))];
+    const parts = buildSafeLearnParts(cloze.tokens, matches, answerReadings);
+    if (parts) {
       // open just before the asked place: the gap stays on the card's first lines
-      if (parts[0].text.length > 30) parts[0].text = `…${parts[0].text.slice(-26)}`;
+      const headChars = [...parts[0].text];
+      if (headChars.length > 30) parts[0].text = `…${headChars.slice(-26).join('')}`;
       return { item, parts, source: cloze.source };
     }
   }
@@ -32218,6 +32256,7 @@ function loadDeckPlayer() {
   return deckPlayerLoading;
 }
 
+import { buildSafeLearnParts, findNoteOwners, planSafeClozePrompt } from './modules/cloze-annotation-guard.mjs';
 import { readerPinnedAction, validPinnedReturn } from './modules/pinned-word-study.mjs';
 import { isSharedDeck, moduleForSharedDeck } from './shared-study-content.mjs';
 let deckOpenRequest = null;
@@ -32819,9 +32858,13 @@ function renderProbe(main) {
     renderSentenceTokens(line, context.tokens, {
       targetId: it.w,
       contextId: context.passage || 'bank',
+      hideReadingAnnotations: !pr.revealed,
+      answerReadings: it.r ? [it.r] : [],
     });
-    if (pr.revealed) line.append(sentenceDoor(context, it.w));
-    face.append(line);
+    if (line.dataset.clozeWithheld !== '1') {
+      if (pr.revealed) line.append(sentenceDoor(context, it.w));
+      face.append(line);
+    }
   } else if (!D.exampleBank?.has(it.w) && window.__CORRIDOR_STANDALONE__ !== true) {
     ensureBankExamples(it.w).then((entries) => {
       if (entries.length && S.view === 'probe' && S.probe?.queue[S.probe.ix] === it && !S.probe.revealed) render();
@@ -33267,31 +33310,55 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   const contextId = opts.contextId || 'sentence';
   const source = sentenceSource(tokens, contextId, opts.start);
   const annotations = phoneticAnnotationIndices(tokens);
+  const isReviewCloze = Boolean(
+    container?.classList?.contains?.('review-cloze') ||
+    (typeof container?.className === 'string' && container.className.split(/\s+/u).includes('review-cloze')),
+  );
+  const useClozeGuard = (isReviewCloze && Boolean(opts.hideTarget)) || Boolean(opts.hideReadingAnnotations);
+  const clozeGuard = useClozeGuard
+    ? planSafeClozePrompt(
+      tokens,
+      (token) => (opts.matches ? opts.matches(token) : Boolean(target && token.b === target)),
+      opts.answerReadings || [],
+      { blankTarget: !opts.hideReadingAnnotations },
+    )
+    : null;
+  if (clozeGuard && (clozeGuard.withhold || !clozeGuard.cells)) {
+    if (container?.dataset) container.dataset.clozeWithheld = '1';
+    return false;
+  }
+  let prevWasGuardGap = false;
   tokens.forEach((token, index) => {
     const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
-    const isReviewCloze = Boolean(
-      container?.classList?.contains?.('review-cloze') ||
-      (typeof container?.className === 'string' && container.className.split(/\s+/u).includes('review-cloze')),
-    );
-    if (isReviewCloze && annotations.has(index)) {
-      let at = index - 1;
-      while (at >= 0 && annotations.has(at)) at--;
-      const previous = tokens[at];
+    if (clozeGuard) {
+      const cell = clozeGuard.cells[index];
+      if (!cell.length) return;
+      const inNote = clozeGuard.annotationIndices.has(index) || annotations.has(index);
+      if (cell.length === 1 && cell[0] === null) {
+        if (!prevWasGuardGap || !inNote) container.append(document.createTextNode('＿＿＿'));
+        prevWasGuardGap = true;
+        return;
+      }
+      if (cell.length > 1 || cell[0] !== token.s) {
+        for (const piece of cell) {
+          if (piece === null) {
+            if (!prevWasGuardGap || !inNote) container.append(document.createTextNode('＿＿＿'));
+            prevWasGuardGap = true;
+          } else if (piece.length) {
+            prevWasGuardGap = false;
+            container.append(inNote ? el('span', 'phonetic-annotation', piece) : document.createTextNode(piece));
+          }
+        }
+        return;
+      }
+      prevWasGuardGap = false;
+      if (inNote) {
+        container.append(el('span', 'phonetic-annotation', token.s));
+        return;
+      }
+    }
+    if (isReviewCloze && !opts.hideTarget && annotations.has(index)) {
       const cut = token.s.search(/[）)]/u) + 1 || token.s.length;
-      const previousHidden = Boolean(
-        opts.hideTarget &&
-        previous &&
-        (opts.matches ? opts.matches(previous) : target && previous.b === target),
-      );
-      if (previousHidden) {
-        if (cut < token.s.length) container.append(token.s.slice(cut));
-        return;
-      }
-      if (isTarget && opts.hideTarget) {
-        container.append(document.createTextNode('＿＿＿'));
-        if (cut < token.s.length) container.append(token.s.slice(cut));
-        return;
-      }
       container.append(el('span', 'phonetic-annotation', token.s.slice(0, cut)));
       if (cut < token.s.length) container.append(token.s.slice(cut));
       return;
