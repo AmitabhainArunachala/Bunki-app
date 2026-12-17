@@ -160,13 +160,21 @@ function lessonChoices(run) {
   const right = lessonGloss(run.kind, word);
   const pool = lessonLaneIds(run.kind, run.lvl).filter((w) => w !== word);
   const wrong = new Set();
+  // A second gloss of the target can also answer a context-free question.
+  // Keep the taught lead and exact scoring. Remove ambiguous distractors
+  // before the learner sees them, including target glosses below the fold.
+  const key = value => typeof value === 'string'
+    ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase() : '';
+  const senses = run.kind === 'kanji' ? null : lookup(word)?.m;
+  const used = new Set([key(right), ...(Array.isArray(senses) ? senses.map(key) : [])]);
   // Each draw shrinks the local pool, even for blank or duplicate meanings.
   while (wrong.size < 3 && pool.length > 0) {
     const i = Math.floor(Math.random() * pool.length);
     const cand = lessonGloss(run.kind, pool[i]);
     pool[i] = pool[pool.length - 1];
     pool.pop();
-    if (typeof cand === 'string' && cand.trim() && cand !== right) wrong.add(cand);
+    const label = key(cand);
+    if (label && !used.has(label)) { used.add(label); wrong.add(cand); }
   }
   const opts = [right, ...wrong];
   for (let i = opts.length - 1; i > 0; i--) {

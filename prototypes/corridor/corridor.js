@@ -19966,6 +19966,58 @@ function renderKanjiCourse(main) {
     }, 'take'));
     if (visit.supportedPractice) actions.append(button('kanji-course-practise', 'すぐ練習する', 'Practise now', () => start('check')));
     else actions.append(button('kanji-course-preview', '説明を見ずに試す', 'Try the checks before studying', () => start('preview')));
+    // Only deliberate Keep creates these evidence rows. Answer text,
+    // pauses, reveals and skipped prompts cannot be reconstructed.
+    // A full lesson, a repair, and two kinds of question stay independent.
+    function recordedChecks() {
+      if (typeof course.retryRecorded !== 'function' || unit.id === 'shiki-shoku' || visit.room || visit.run || visit.stage !== 'intro' ||
+          !Array.isArray(S.obslog) || !S.obslog.length) return null;
+      const jobs = new Map();
+      for (const kind of ['meaning', 'reading']) {
+        const key = course.lessonId(unit.id, kind);
+        const lastFull = S.lessonsDone?.[key]?.ts;
+        if (lastFull != null && (!Number.isSafeInteger(lastFull) || lastFull < 0)) continue;
+        const jobsByWord = new Map();
+        for (const target of unit.targets) {
+          const word = kind === 'reading' ? 'word:' + target.wordKey : 'kanji:' + target.kanji;
+          jobsByWord.set(word, { id: unit.id + '/' + target.id + '/' + kind, at: -1, due: false, lastFull });
+        }
+        jobs.set(key, jobsByWord);
+        jobs.set(key + ':missed', jobsByWord);
+      }
+      for (const row of S.obslog) {
+        if (!Array.isArray(row) || row.length !== 5 || row[1] !== 'lesson') continue;
+        const record = jobs.get(row[4])?.get(row[2]);
+        if (!record) continue;
+        const at = row[0];
+        if (!Number.isSafeInteger(at) || at < 0 || ![1, 3].includes(row[3])) {
+          record.invalid = true; continue;
+        }
+        if (at < record.at || at < (record.lastFull ?? 0)) continue;
+        // Equal times cannot order a success and a miss. Do not invite a guess.
+        record.due = row[3] === 1 && (at !== record.at || record.due);
+        record.at = at;
+      }
+      const ids = [];
+      for (const group of new Set(jobs.values())) {
+        for (const record of group.values()) if (record.due && !record.invalid) ids.push(record.id);
+      }
+      return ids.length ? course.retryRecorded(unit.id, ids) : null;
+    }
+    const recorded = recordedChecks();
+    if (recorded) {
+      const count = recorded.promptIds.length;
+      const retry = button('kanji-course-recorded', '記録からもう一度（' + count + '問）',
+        count === 1 ? 'Practise one check from your record' : 'Practise ' + count + ' checks from your record', () => {
+          const fresh = recordedChecks();
+          if (!fresh || JSON.stringify(fresh.promptIds) !== JSON.stringify(recorded.promptIds)) { redraw(); return; }
+          visit.run = fresh; visit.stage = 'check'; visit.draft = ''; visit.feedback = null;
+          visit.saved = false; visit.evidenceTime = null; visit.noEvidence = false;
+          redraw();
+        });
+      actions.append(retry);
+      actions.append(el('p', 'fine', tx('記録からの練習では、元の点数は変わりません。', 'Retrying checks from your record keeps the original scores.')));
+    }
     intro.append(actions);
     main.append(intro);
     return;
@@ -20033,6 +20085,47 @@ function renderKanjiCourse(main) {
     if (result.status !== 'skipped') {
       main.append(el('div', 'review-front', prompt.kind === 'meaning' ? prompt.kanji : prompt.wordKey));
       main.append(el('p', 'review-sense', result.correctAnswer ?? prompt.correctAnswer));
+    }
+    // Only after a submitted reading has been checked. The course's own
+    // comparison word is not a claim about a particular kanji's pronunciation.
+    // Exclude examples that would preview a different target in this unit.
+    if (visit.run.schemaVersion === 1 && prompt.kind === 'reading' && result.status === 'wrong') {
+      const typed = typeof result.response === 'string' ? result.response.trim() : '';
+      if (/^[ぁ-ゖァ-ヶー]{1,24}$/u.test(typed)) {
+        const prior = el('p', 'gloss', tx('入力した読み　', 'Your reading · '));
+        const reading = el('span', '', typed); reading.lang = 'ja';
+        prior.append(reading); main.append(prior);
+      }
+      const target = unit.targets.find(row => row.id === prompt.targetId);
+      const sibling = target?.examples?.find(example => example.wordKey !== target.wordKey && example.wordKey.includes(target.kanji) &&
+        example.readings.length && !unit.targets.some(row => row !== target && example.wordKey.includes(row.kanji)));
+      if (sibling) {
+        const compare = button('kanji-course-compare', '同じ字を別のことばで読む', 'Try this kanji in another word', () => {
+          if (visit.feedback?.result !== result || !compare.isConnected) return;
+          const step = compare.dataset.step;
+          if (step === 'done') return;
+          if (!step) {
+            const word = el('p', 'review-front', sibling.wordKey);
+            word.id = 'kanji-course-contrast-word'; word.lang = 'ja';
+            compare.before(word);
+            compare.setAttribute('aria-describedby', word.id);
+            compare.dataset.step = 'ask';
+            compare.textContent = tx('読み方の例を見る', 'Show one reading');
+          } else {
+            const reading = el('p', 'review-reading', sibling.readings.join(' / '));
+            reading.id = 'kanji-course-contrast-reading'; reading.lang = 'ja'; reading.tabIndex = -1;
+            const label = el('p', 'fine', tx('読み方の例', 'One reading'));
+            const meaning = el('p', 'fine', tx('この例の意味　', 'Meaning here · ') +
+              (sibling.displayMeaning || sibling.wordMeaning));
+            meaning.id = 'kanji-course-contrast-sense';
+            reading.setAttribute('aria-describedby', 'kanji-course-contrast-word ' + meaning.id);
+            compare.dataset.step = 'done';
+            compare.replaceWith(label, reading, meaning);
+            reading.focus();
+          }
+        });
+        main.append(compare);
+      }
     }
     if (result.attemptId && ['correct', 'wrong'].includes(result.status)) {
       const outcome = visit.hookOutcomes?.[result.attemptId];
@@ -20266,7 +20359,7 @@ function renderLessons(main) {
     const backc = reviewBack({ t: run.kind || 'word', id: word });
     main.append(el('p', 'card-kind', `${run.id} — ${run.ix + 1} / ${run.words.length}`));
     if ((run.lastMissed || []).includes(word)) {
-      const missed = el('p', 'lesson-missed-mark', tx('× 前回まちがえた', '× missed last time'));
+      const missed = el('p', 'lesson-missed-mark', tx('前回の全問テストで ×', 'Marked × on the last full quiz'));
       missed.dataset.lessonMissed = word;
       main.append(missed);
     }
