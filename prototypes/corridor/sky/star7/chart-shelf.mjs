@@ -12,6 +12,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     title: '星図',
     close: '星図を閉じる',
     find: '漢字・言葉・読みで探す',
+    hint: '漢字・言葉・読み',
     regions: '八つの領域',
     recent: '最近の仲間',
     results: '漢字・言葉',
@@ -24,6 +25,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
     title: 'Star chart',
     close: 'Close star chart',
     find: 'Find a kanji or word by spelling or reading',
+    hint: 'Kanji, word or reading',
     regions: 'Regions',
     recent: 'Recent families',
     results: 'Kanji and words',
@@ -75,7 +77,7 @@ export function makeChartShelf(root, { index, ja, choose } = {}) {
   const query = node('input', 'nc-query');
   attr(query, 'type', 'search');
   attr(query, 'aria-label', words.find);
-  attr(query, 'placeholder', words.find);
+  attr(query, 'placeholder', words.hint);
   attr(query, 'autocomplete', 'off');
   find.append(query);
 

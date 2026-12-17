@@ -15,13 +15,14 @@
  * are the octagon vertices for that phase, which keeps the regions in order and
  * prevents crossing leaders.
  *
- * The octagon is centred in the label-safe rectangle.  Once the continuous
- * phase is known, its actual axis extent is measured and the available
- * half-width and half-height (minus one 44px touch half-extent and a pixel of
- * slack) are divided by that extent.  A regular octagon rotated away from the
- * axes needs less room than its cardinal orientation, so this recovers the
- * radius that keeps diagonal neighbours at least 45px apart; the cap never
- * shrinks a radius that already worked.  The fit is accepted only when it is
+ * Once the continuous phase is known, its actual axis extent is measured and
+ * the available half-width and half-height (minus one 44px touch half-extent
+ * and a pixel of slack) are divided by that extent.  A regular octagon rotated
+ * away from the axes needs less room than its cardinal orientation, so this
+ * recovers the radius that keeps diagonal neighbours at least 45px apart; the
+ * cap never shrinks a radius that already worked.  The octagon then follows
+ * the projected disc point, clamped to the label-safe interval on each axis
+ * after the radius is known.  The fit is accepted only when it is
  * coherent:
  * each pin's bearing must still be within roughly 36 degrees of its real region
  * bearing, and all eight targets must be separated.  Otherwise the caller keeps
@@ -67,8 +68,6 @@ export function chartBearing(w, h, foot, x, y, points) {
     0.37 * Math.min(w, h - foot),
   );
 
-  const cx = (left + right) / 2;
-  const cy = (top + bottom) / 2;
   const ux = new Array(8);
   const uy = new Array(8);
   const originalX = new Array(8);
@@ -129,6 +128,19 @@ export function chartBearing(w, h, foot, x, y, points) {
     availableHeight / extent,
   );
   if (!(radius >= MIN_RADIUS)) return null;
+
+  const inset = TOUCH_HALF + EDGE_SLACK;
+  const clamp = (value, low, high) => Math.max(low, Math.min(value, high));
+  const cx = clamp(
+    x,
+    left + radius * extent + inset,
+    right - radius * extent - inset,
+  );
+  const cy = clamp(
+    y,
+    top + radius * extent + inset,
+    bottom - radius * extent - inset,
+  );
 
   const pins = new Array(8);
   for (let i = 0; i < 8; i++) {

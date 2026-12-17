@@ -263,6 +263,14 @@ export const nightInk = `
 
 .nc-chart[data-ground="paper"] .nc-caption { text-shadow: none; }
 
+.ui:has(.trail.on) .nc-bar {
+  top: calc(98px + env(safe-area-inset-top));
+}
+
+.ui:has(.trail.on) .nc-caption {
+  top: calc(146px + env(safe-area-inset-top));
+}
+
 .nc-sheet {
   --nc-sheet-ink: #241c12;
   --nc-sheet-muted: #5a4b36;
@@ -308,6 +316,7 @@ export const nightInk = `
 .nc-sheet[open] {
   display: flex;
   flex-direction: column;
+  height: min(85dvh, 46rem);
 }
 
 .nc-sheet:not([open]) { display: none; }
