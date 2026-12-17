@@ -8,6 +8,7 @@ import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDok
 import { buildWallKanjiRecord, destroyKanjiSheetResources, isWallOrCatalogKanji, remountKanjiSheetResources } from './modules/kanji-sheet.mjs';
 import { appendCanonicalWordSheetLayers, closeActivePracticeOnce, launchUngradedPracticeOnce, renderWordsInboxTabs } from './modules/word-sheet.mjs';
 import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
+import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
 import { loadWordGuide, renderWordMixups, renderWordUse, renderWordsBuiltOn, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordsWithKanjiAs } from './modules/word-guide.mjs';
@@ -34200,7 +34201,9 @@ async function ensureBankExamples(word) {
       if (!D.exampleIndexShards.has(ix)) {
         D.exampleIndexShards.set(ix, await fetchExampleJson(`ex-${String(ix).padStart(2, '0')}.json`));
       }
-      const sids = D.exampleIndexShards.get(ix)[word] || [];
+      const original = D.exampleIndexShards.get(ix)[word] || [];
+      const extra = !original.length && D.dict?.[word]?.k?.length >= 2 ? await import('./modules/example-compounds.mjs') : null;
+      const sids = extra ? extra.compoundExampleIds(word) : original;
       const per = D.exampleManifest.sharding.sentsPerShard;
       D.exampleSentShards ||= new Map();
       const entries = [];
@@ -34214,8 +34217,10 @@ async function ensureBankExamples(word) {
         // x: crude or contemptuous, never shown. g: a killing or a disaster, w: a doubtful translation: these come last.
         if (row?.[1] && row[3] !== 'x') {
           const src = D.exampleManifest.sources?.[row[2]] || null;
+          const pieces = extra ? extra.compoundExampleTokens(word, D.dict?.[word], row, src?.name) : row[0];
+          if (!pieces) continue;
           entries.push({
-            tokens: row[0].map(inflateExampleToken),
+            tokens: pieces.map(inflateExampleToken),
             en: row[1] || '',
             late: (row[3] === 'g' ? 4 : row[3] === 'w' ? 2 : 0) + (/^ja\.wikinews/u.test(src?.name || '') ? 1 : 0),
             grim: row[3] === 'g',
@@ -36971,6 +36976,65 @@ function livingSentenceProof(entry, text) {
   return Object.freeze({ text, proof });
 }
 
+/** The bank's own practice rows for a spelling and its attested reading: complete everyday sentences that hold the
+ * word exactly once as a content token, never a fragment or a word inside a longer dictionary word. */
+function practiceExampleRows(term, reading) {
+  if (typeof term !== 'string' || !term || typeof reading !== 'string' || !reading) return [];
+  const bank = D.exampleBank?.get(term) || [];
+  const japanese = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/u;
+  const markup = /<[^>]*>|&(?:#\d+|[a-z][a-z0-9]*);/iu;
+  const pairs = {
+    '「': '」', '『': '』', '（': '）', '(': ')', '［': '］', '[': ']',
+    '｛': '｝', '{': '}', '〈': '〉', '《': '》', '【': '】', '〔': '〕',
+  };
+  const closers = new Set(Object.values(pairs));
+  const balanced = (text) => {
+    const stack = [];
+    for (const ch of text) {
+      if (Object.hasOwn(pairs, ch)) stack.push(pairs[ch]);
+      else if (closers.has(ch) && stack.pop() !== ch) return false;
+    }
+    return stack.length === 0;
+  };
+  const insideBiggerWord = (tokens, at) => {
+    for (let start = Math.max(0, at - 4); start <= at; start += 1) {
+      for (let end = at; end <= Math.min(tokens.length - 1, at + 4); end += 1) {
+        if (start === at && end === at) continue;
+        const word = tokens.slice(start, end + 1).map((t) => t.s).join('');
+        if (word === term || word.length <= term.length || !Object.hasOwn(D.dict || {}, word)) continue;
+        if (word === `お${term}` || word === `ご${term}`) continue;
+        return true;
+      }
+    }
+    return false;
+  };
+  const seen = new Set();
+  const rows = [];
+  for (const row of bank) {
+    if (!row || row.bank !== true || row.late !== 0 || row.grim) continue;
+    const tokens = row.tokens;
+    if (!Array.isArray(tokens) || tokens.length < 2 || tokens.some((t) => !t || typeof t.s !== 'string')) continue;
+    const text = tokens.map((t) => t.s).join('');
+    if (text.length < 5 || text.length > 46 || !/[。！？]$/u.test(text)) continue;
+    if (text.split(term).length !== 2) continue;
+    const en = typeof row.en === 'string' ? row.en.trim() : '';
+    if (!/[a-z]{2}/iu.test(en) || japanese.test(en) || markup.test(en)) continue;
+    if (!balanced(text) || !japanese.test(text.split(term).join(''))) continue;
+    const at = tokens.findIndex((t) => t.c && t.s === term && t.b === term && t.r === reading);
+    if (at < 0 || insideBiggerWord(tokens, at)) continue;
+    const key = text.replace(/[\p{P}\p{S}\s]/gu, '');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    rows.push(row);
+  }
+  const length = (row) => row.tokens.map((t) => t.s).join('').length;
+  return rows.sort((a, b) => {
+    const left = length(a);
+    const right = length(b);
+    return Number(!(left >= 9 && left <= 26)) - Number(!(right >= 9 && right <= 26)) || left - right;
+  });
+}
+
 function livingReadingLines(entry) {
   const { term, reading, sheetWord: word } = entry;
   if (!term || !reading || (word && !livingWordChoices.has(word))) return [];
@@ -36995,7 +37059,7 @@ function livingReadingLines(entry) {
       return seq ? tagged === seq : !tagged || String(D.dict?.[id]?.seq || '') === tagged;
     };
     const out = [];
-    for (const row of findExamples(id, 12, null, exact).sort((a, b) => (a.late || 0) - (b.late || 0))) {
+    for (const row of practiceExampleRows(id, reading)) {
       const tokens = row?.tokens;
       if (row.grim || !Array.isArray(tokens) || !tokens.some(exact) || tokens.some(t => !t || typeof t.s !== 'string')) continue;
       const text = tokens.map(t => t.s).join('');
@@ -37040,8 +37104,10 @@ const livingWordFor = new Map(); // kanji → the word its practice found a sent
 /** The everyday words a kanji can be practised in, the earliest met first. */
 function beginnerWords(kanjiChar) {
   const jlptRank = { N5: 1, N4: 2, N3: 3, N2: 4, N1: 5 };
+  const preferred = kanjiExampleWord(kanjiChar);
   const cands = [];
   for (const w of D.kanjiWords?.[kanjiChar] || []) {
+    if (/[;；、()（）～〜\s]/u.test(w)) continue;
     const rec = D.dict?.[w];
     if (!rec?.r || !/^[\u3041-\u3096ー]+$/.test(rec.r)) continue;
     if (w.length < 2 || w.length > 4 || !w.includes(kanjiChar)) continue;
@@ -37050,7 +37116,7 @@ function beginnerWords(kanjiChar) {
     const rank = jlptRank[rec.jlpt] || 6;
     cands.push({ word: w, reading: rec.r, meaning: String(mean).split(';')[0].trim(), score: rank * 20 + w.length * 3 });
   }
-  return cands.sort((a, b) => a.score - b.score);
+  return cands.sort((a, b) => Number(a.word !== preferred) - Number(b.word !== preferred) || a.score - b.score);
 }
 function livingWorldHost() {
   return {
@@ -37163,20 +37229,11 @@ function livingWorldHost() {
     },
     findExamples(term, limit = 2) {
       try {
-        const rows = wordExamples({ t: 'word', id: term });
-        // the dictionary answers in tokens ({ tokens, source, passage, start }; a bank row carries its translation in
-        // en, a reader sentence has none): the sentence is its tokens' written forms joined, never a token's reading.
-        // The older text and tuple shapes are still read.
-        return (rows || []).map((r) => ({
-          ja: r.ja || r.jp || r.text || (Array.isArray(r.tokens) ? r.tokens.map((t) => t.s).join('')
-            : Array.isArray(r[0]) ? r[0].map((t) => t[0]).join('') : ''),
-          en: r.en || r.english || r[1] || '',
-          ruby: sentenceRuby(r.tokens, term) || undefined, late: r.late || 0,
-        // practice takes everyday sentences only: none from the news, none about a killing, none with a doubtful English
-        })).filter((x) => x.ja && x.ja.length <= 46 && !x.late)
-          // a sentence that can be understood comes first, and one long enough to say something
-          .sort((a, b) => Number(!a.en) - Number(!b.en) || Number(a.ja.length < 9) - Number(b.ja.length < 9) || a.ja.length - b.ja.length)
-          .slice(0, limit);
+        return practiceExampleRows(term, D.dict?.[term]?.r || '').slice(0, limit).map((row) => ({
+          ja: row.tokens.map((t) => t.s).join(''),
+          en: row.en || '',
+          ruby: sentenceRuby(row.tokens, term) || undefined,
+        }));
       } catch { return []; }
     },
     findReadingDistractors(correctReading, count = 3, isKanji = false) {
