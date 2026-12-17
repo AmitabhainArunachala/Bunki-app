@@ -45,7 +45,7 @@ html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'head' 'first' 'second' 'scene' 'then' 'word' 'sky' 'up' 'later';
+  grid-template-areas: 'head' 'first' 'second' 'scene' 'then' 'word' 'sky' 'up' 'quiet' 'later';
   margin: -24px -18px 0;
   padding: 24px 18px 8px;
 }
@@ -81,8 +81,8 @@ html[data-room='tray'] .today-print .story-hero-kanji { font: 800 120px/1 var(--
 @media (min-width: 860px) {
   html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr auto auto auto;
-    grid-template-areas: 'head head' 'first first' 'second second' 'scene word' 'then word' 'sky sky' 'up up' 'later later';
+    grid-template-rows: auto auto auto auto 1fr auto auto auto auto;
+    grid-template-areas: 'head head' 'first first' 'second second' 'scene word' 'then word' 'sky sky' 'up up' 'quiet quiet' 'later later';
     column-gap: 40px;
   }
   html[data-room='tray'] .today-hero:has(> .today-scene.is-empty) > .today-dayword { grid-column: 1 / -1; }
@@ -360,7 +360,9 @@ html[data-room='tray'] .today-deck-door .today-deck-due {
 html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck], .today-resume) { grid-area: first; }
 html[data-room='tray'] .today-line:has(> #review-start:not(.quiet)) > .today-resume,
 html[data-room='tray'] .today-line:has(> .today-deck-door[data-stage-deck]) > .today-resume { grid-area: second; }
-html[data-room='tray'] .today-line > :is(#review-start.quiet, .today-deck-door:not([data-stage-deck])) { grid-area: later; }
+/* nothing due and no deck chosen yet stand together: each keeps its own row */
+html[data-room='tray'] .today-line > #review-start.quiet { grid-area: quiet; }
+html[data-room='tray'] .today-line > .today-deck-door:not([data-stage-deck]) { grid-area: later; }
 html[data-room='tray'] .today-line > .today-then { grid-area: then; align-self: start; border-top: 0; }
 html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck]) { margin-top: var(--space-3, 12px); min-height: 76px; }
 html[data-room='tray'] .today-deck-door[data-stage-deck] .today-deck-label,
