@@ -217,8 +217,16 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k], size = st.cs[k];
     if (!Number.isFinite(x) || !(size > 0) || x < 24 || x > S.W - 40) return hide();
     const space = wordSpace(S.W, S.H, S.foot, S.py, Math.max(lay.cs, size) * .56);
-    if (!space || y < space.top + space.n * space.pitch + size * .45 || y > space.base - 60) return hide();
-    const stamp = [S.W,S.H,S.foot,space.n,space.pitch,S.look].join('/');
+    if (!space) return hide();
+    // The star can ride above the S.py anchor. Keep the stable pitch, but give the
+    // real glyph half its ink plus 4px, dropping whole rows that no longer clear it.
+    const clear = y - size * .5 - 4;
+    const gap = Math.floor((space.pitch - 48) / 2);
+    const fit = Math.floor((clear - space.top - gap - 48) / space.pitch) + 1;
+    const n = Math.min(space.n, fit);
+    if (n < 1 || y > space.base - 60) return hide();
+    const fitSpace = n === space.n ? space : { ...space, n };
+    const stamp = [S.W,S.H,S.foot,fitSpace.n,fitSpace.pitch,S.look].join('/');
     const hx = Math.round(x), hy = Math.round(y - size * .47);
     if (active?.lay === lay && active.stamp === stamp) {
       active.anchor(hx, hy);
@@ -230,7 +238,7 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     if (!rows.length) return hide();
     const family = index.families.get(star.ci);
     if (!family) return hide();
-    const pages = wordPages(rows,space);
+    const pages = wordPages(rows,fitSpace);
     const placeKey = st.places?.at(-1);
     const key = placeKey?.k === k ? placeKey : lay;
     const book = positions.get(key) ?? {page:0,word:null};
@@ -242,7 +250,7 @@ export function makeStarWords({ S, W, ui, index, ja }) {
     }
     if (!root) build();
     root.dataset.ground = S.look === 'paper' ? 'paper' : 'night';
-    place({star,family,space,k,lay,rows,pages,stamp,heartX:hx,heartY:hy},book,false);
+    place({star,family,space:fitSpace,k,lay,rows,pages,stamp,heartX:hx,heartY:hy},book,false);
     return active;
   }
   return {sync,contains(el){return !!active && !!el && root.contains(el)},destroy(){

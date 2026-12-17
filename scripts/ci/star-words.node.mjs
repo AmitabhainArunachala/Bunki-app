@@ -116,3 +116,28 @@ test('The 48px branches reserve room for descending ink in the Japanese system f
   assert.match(css,/font-size\s*:\s*23px/u);
   assert.doesNotMatch(css,/clip|hidden|ellipsis/u);
 });
+
+test('A word tying two high stars keeps a usable fork all the way down to one row', () => {
+  const { view,st,buttons,ui,opened }=fixture();
+  st.sx[7]=190.88;st.sy[7]=330.90;st.cs[7]=43.23;
+  const first=view.sync(true);
+  assert.equal(first?.total,12);
+  assert.ok(first.count>=2);
+  assert.ok(buttons().every(b=>parseFloat(b.style.top)+48<=st.sy[7]-st.cs[7]*.5-4));
+  const w=buttons()[0];w.focus();
+  for(const y of [331,331.6,329.8,330.5]){
+    st.sy[7]=y;
+    assert.equal(view.sync(true),first);
+    assert.equal(buttons()[0],w);
+    assert.equal(ui.ownerDocument.focus,w);
+  }
+  st.sy[7]=238;
+  const high=view.sync(true);
+  assert.equal(high?.count,2);
+  assert.equal(high.total,12);
+  assert.ok(buttons().every(b=>parseFloat(b.style.top)+48<=st.sy[7]-st.cs[7]*.5-4));
+  w.click();assert.equal(opened.length,0);
+  st.sy[7]=169;
+  assert.equal(view.sync(true),null);
+  assert.equal(ui.dataset.starWords,undefined);
+});
