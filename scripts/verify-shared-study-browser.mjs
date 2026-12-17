@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Headless, fresh browser profile only. No native app, screenshots or live data. */
-/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel */
+/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel, location, crypto */
 /* global bunkiSharedStudy, __boundStudyFixture */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { startStaticHost } from '../prototypes/bunki-desktop/lib/static-host.cjs
 import { silenceBrowserAudio } from '../prototypes/corridor/tools/browser-audio-silence.mjs';
 import { resolveCorridorSite, resolveCorridorEvidence } from './resolve-corridor-site.mjs';
 import { checkSharedBacklog } from './shared-study-backlog-browser.mjs';
+import { eagerBootClosure } from '../prototypes/corridor/tools/offline-boot-closure.mjs';
 import { observeSharedStudyLegacyWrites } from './shared-study-legacy-observer.mjs';
 if (process.argv.includes('--if-ci') && !process.env.CI && !process.env.KAIRO_SITE_DIR) {
   console.log(
@@ -920,25 +921,86 @@ try {
   await offlinePage.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
     timeout: 60000,
   });
-  const sharedCached = await offlinePage.evaluate(async () => {
-    const names = await caches.keys(),
-      urls = (
-        await Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))
-      )
-        .flat()
-        .map((request) => new URL(request.url).pathname);
-    const canonicalScheduler = new Set([
-      '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
-      '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
-    ]);
-    return urls.filter(
-      (path) =>
-        !canonicalScheduler.has(path) &&
-        (path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study')),
-    );
-  });
-  assert.deepEqual(sharedCached, []);
+  // Before any Study frame opens, verify precisely the parent dependency graph.
+  // Read from the stamped install cache itself. A warmed older generation or
+  // a fetch from the host must not make a missing boot module look present.
+  const identity = JSON.parse(readFileSync(resolve(site, 'build-identity.json'), 'utf8'));
+  assert.equal(identity.sourceDirty, false);
+  assert.match(identity.sourceAssetSha256, /^[a-f0-9]{64}$/u);
+  const parentRoots = [
+    'shared-study-paired-host.mjs',
+    'shared-study-runtime.mjs',
+    'decks/player/shared-mount.mjs',
+    'vendor/shared-study-engine/client/app/browser-audio-pack-host.mjs',
+    'vendor/shared-study-engine/client/app/accepted-audio-host.mjs',
+  ];
+  const parents = await eagerBootClosure(site, parentRoots);
+  const initialStudy = [
+    ...parents.filter((path) => path.startsWith('vendor/shared-study-engine/')),
+    'vendor/shared-study-engine/client/vendor/fsrs-pin.json',
+  ].sort();
+  for (const name of [
+    'client/vendor/ts-fsrs.mjs',
+    'client/vendor/srs-core.mjs',
+    'client/app/prod-native-sync.mjs',
+    'client/player/passage-reading-evidence.mjs',
+  ])
+    assert(initialStudy.includes('vendor/shared-study-engine/' + name), name);
+  assert(!initialStudy.some((name) => /\/(?:app\/app\.mjs|fonts\/)|\.woff2$/u.test(name)));
+  const expectedEntries = identity.files
+    .filter((row) => initialStudy.includes(row.path))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path === b.path ? 0 : 1));
+  assert.deepEqual(
+    expectedEntries.map((row) => row.path),
+    initialStudy,
+  );
+  const observed = await offlinePage.evaluate(async (stamp) => {
+    const registration = await navigator.serviceWorker.ready;
+    if (registration.scope !== location.origin + '/') throw new Error('Unexpected install scope');
+    const live = 'kairo:' + registration.scope + ':kairo-' + stamp;
+    const names = await caches.keys();
+    if (!names.includes(live)) throw new Error('Missing stamped cache');
+    const entries = [];
+    for (const name of names) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        const url = new URL(request.url);
+        if (
+          !url.pathname.includes('/vendor/shared-study-engine/') &&
+          !url.pathname.includes('/data/shared-study')
+        )
+          continue;
+        if (name !== live || url.origin !== location.origin || url.search)
+          throw new Error('Unexpected Study cache, origin or variant');
+        const response = await cache.match(request);
+        if (response?.status !== 200) throw new Error('Missing Study boot response');
+        const bytes = await response.arrayBuffer();
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        const sha256 = Array.from(digest, (x) => x.toString(16).padStart(2, '0')).join('');
+        entries.push({ path: url.pathname.slice(1), bytes: bytes.byteLength, sha256 });
+      }
+    }
+    return entries.sort((a, b) => (a.path < b.path ? -1 : a.path === b.path ? 0 : 1));
+  }, identity.sourceAssetSha256);
+  assert.deepEqual(observed, expectedEntries);
   receipt.checks.push('normal-install-does-not-precache-shared-corpus-or-fonts');
+  await offlineContext.setOffline(true);
+  try {
+    const loaded = await offlinePage.evaluate(async (roots) => {
+      if (!navigator.serviceWorker.controller || navigator.onLine)
+        throw new Error('Uncontrolled page or still online');
+      const pair = await import(new URL(roots[0], location.origin + '/').href);
+      const runtime = await import(new URL(roots[1], location.origin + '/').href);
+      return (
+        typeof pair.openPairedStudyHost === 'function' &&
+        typeof runtime.sharedStudyRuntime === 'function'
+      );
+    }, parentRoots);
+    assert.equal(loaded, true);
+    receipt.checks.push('normal-install-offline-parent-before-frame');
+  } finally {
+    await offlineContext.setOffline(false);
+  }
   // First bound use downloads and verifies shared content through the active
   // worker; ordinary installation no longer preloads the optional corpus.
   await offlinePage.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {
