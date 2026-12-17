@@ -157,6 +157,8 @@
   @media (hover: hover) and (pointer: fine) { .tools button:hover .nm { opacity: 0; } }
   .tools button:focus-visible .nm { opacity: 0; }
   @media (max-width: 719px) { .tools:not(.named) button .nm { opacity: 0; } }
+  /* a narrow view: the names pass over the stars for a few seconds, so each stands on the sky's own dark */
+  @media (max-width: 719px) { .tools button .nm { padding: 5px 8px 6px; border-radius: 9px; background: color-mix(in srgb, var(--sky-deep) 88%, transparent); } .tools.named button .nm { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .tools button .nm { transition: none; } }
   .tools button:focus-visible::after { opacity: 1; }
   .tools button:focus-visible { outline: 2px solid var(--sky-mark); outline-offset: 2px; }
@@ -179,6 +181,8 @@
     .cap.hub.tight { width: 112px; } .cap.hub.tight .kin, .cap.hub.tight .plus ~ i:nth-of-type(n+3) { display: none; } .cap.note.wrap { width: 172px; white-space: normal; } .cap .gl { font-size: 15px; } .cap .act { margin-top: 8px; padding: 5px 13px 6px; font-size: 12.5px; } .legend { display: none; } }
   @media (max-width: 700px) { .hint.line.star { font-size: 11.5px; letter-spacing: 0.04em; padding: 4px 8px 5px; width: 70%; } .skey { left: 10px; top: 124px; bottom: auto; font-size: 10.5px; line-height: 1.7; } }
   @media (max-width: 700px) { .tools { right: 8px; } .hint { font-size: 11px; letter-spacing: 0.04em; white-space: normal; width: 92%; text-align: center; line-height: 1.5; } .hint.top { left: 14px; top: 58px; width: 190px; text-align: left; } .legend { left: 14px; top: 84px; font-size: 10.5px; } .trail { left: 12px; top: 52px; font-size: 13px; } }
+  /* a narrow view: each of the three moves has a line of its own */
+  @media (max-width: 719px) { .hint.line.star.rows { white-space: pre-line; width: max-content; max-width: calc(100% - 84px); padding: 5px 14px 6px; } }
   `);
 
   window.BunkiSkyWeb = function (api, opt) {
@@ -272,7 +276,7 @@
       if (web.cur) text = '';
       else if (W.lens === 'star' && W.star && W.star.ok) { const st = W.star; if (st.kk > 0.9 && W.fonts && st.fzS < 0.25) {   // the stars: one short line that says what a touch does, until he has touched a star in this visit; with a star touched, what its lines are; with a line touched, what that word is made of
           if (st.wv) { text = wordFootOf(st.wv); cls = 'line'; }   /* (star6) a word is open: the word itself is told in the middle of the view; the foot says what a touch does from here (round 2: it names the kanji and says where their names stand, because the large word itself is no door) */
-          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = coarse ? L.hintStarTouch : (W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar) /* (a world may say its own: the unified sky's fingers go into a kanji. Star Sky 6 sets none and keeps its line) */; cls = 'line'; } } }
+          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = coarse ? L.hintStarTouch : (W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar); if (!wide) text = text.split('　・　').join('\n') /* (a world may say its own: the unified sky's fingers go into a kanji. Star Sky 6 sets none and keeps its line) */; cls = 'line'; } } }
       else if (above) { if (over > 0.84) { text = (coarse || !wide ? L.hintOverTouch : L.hintOver) + (W.lens === 'mean' ? ' ' + L.overNames : '') + (wide ? ' ' + L.overLegend : ''); cls = 'top'; } }
       else if (over < 0.12 && W.fieldAlpha && W.fieldAlpha() > 0.9 && S.view.fwd[1] > -0.2 && S.view.fwd[1] < 0.05 && Math.abs(S.view.eye[1]) < 130) {   // only while the paper margin is what lies at the foot of the view
         /* from the first moment: what the order is and which words are his; until the first touch, also how to move */
@@ -280,7 +284,7 @@
         if (!hinted) { text = wide ? HINT + '\n' + line : HINT; } else { text = line; cls = 'line'; }
       }
       const key = cls + '|' + text; if (key === marginKey) return; marginKey = key;
-      if (text) { hint.textContent = text; hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : ''); } else hint.classList.remove('on');
+      if (text) { hint.textContent = text; hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : '') + (cls === 'line' && text.includes('\n') ? ' rows' : ''); } else hint.classList.remove('on');
     }
     /* (builder 4) the key: while a kanji is touched, one small note at the foot says what the two kinds of line are. No other kind of line is drawn among the stars. */
     const skey = el('div', 'skey'), skeyT = L.starKey.map((t, q) => { const row = el('div', ''), tx = document.createTextNode(t); row.append(el('i', q ? 'g' : ''), tx); skey.append(row); return tx; }); ui.append(skey);
