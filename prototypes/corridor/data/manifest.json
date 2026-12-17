@@ -179,8 +179,8 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 61,
-      "totalBytes": 47361228,
-      "poolSha256": "c01302acb6315613371cf6eaf09cf8fd053bc1ece78ffafb71411f248e136b76"
+      "totalBytes": 47393345,
+      "poolSha256": "73ab28153645aee9a6082b50857383194b88d27a986bbcbe2a3cc1d3b4eaf66d"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
@@ -401,68 +401,68 @@
         "sha256": "3f6b1db554876973f5d672ffb77f5ce56bccaa886085162beb132ed5d4f88f08"
       },
       "word-guide/w-00.json": {
-        "bytes": 210701,
-        "sha256": "9016524c9ee739458a8af186fc5da8b528681488b3bc88f2343e3a5b77cc0090"
+        "bytes": 213956,
+        "sha256": "d847aa4820be69478be1dd3635b1cccad233ad7a30129075cf5b85fcbab0adcd"
       },
       "word-guide/w-01.json": {
-        "bytes": 224101,
-        "sha256": "ac331d00fc857e61546a1cc2f48a0296fd9579b4f92aa03b127f040403a7e0d9"
+        "bytes": 226474,
+        "sha256": "878ed985a9d9adef0a69bce87b8ebbfe86b637496a655e4c091716634411d658"
       },
       "word-guide/w-02.json": {
-        "bytes": 201726,
-        "sha256": "ec9acfbdc55e6410880bad93fe3fe0b7668bff22c3441e25408ddc7bff2fb14a"
+        "bytes": 202891,
+        "sha256": "c0e4b903cc254d9fea4477ad0890e916ec9f18466776c449585c161cf9b3cf9e"
       },
       "word-guide/w-03.json": {
-        "bytes": 193287,
-        "sha256": "1f688609d673f13c67dcc92136942d062aae3daf6a08b4350d8650e7fe431ae7"
+        "bytes": 196249,
+        "sha256": "00aa8753acfd8c6204a929e263683b9043ac9ff70c6d194c11e1cf4690d0046b"
       },
       "word-guide/w-04.json": {
-        "bytes": 193762,
-        "sha256": "efbe637735fdb5e30559a6ce4be935c2ca883fff68d8b30f91480da3e10f1c4f"
+        "bytes": 197594,
+        "sha256": "a39b4489782ea62666ee79c41592ea23bf05dafe1b52f71650d39829ebc867d6"
       },
       "word-guide/w-05.json": {
-        "bytes": 231667,
-        "sha256": "f858f9f70c1d2a7e4f19194bc0d15169f7fafc0aec85c2fd194c6bd9ba90d91a"
+        "bytes": 232252,
+        "sha256": "c071d07367d0a411f1c804e6cbaaa81fda5bd2f7b518f7185f690fe7b0dd5be1"
       },
       "word-guide/w-06.json": {
-        "bytes": 196786,
-        "sha256": "f8393396595f4002a2138ece6808c1b490ce8dbdbd5430ff364c54eac9e0335b"
+        "bytes": 200340,
+        "sha256": "9a9f4247a03560760b8d0bc2c2fa02a4677ee7af59a75339253f7fdcdcd269ef"
       },
       "word-guide/w-07.json": {
-        "bytes": 182401,
-        "sha256": "3fd60cdb24a32b36ad6ae53802e0483a786ddb129177bff0a580ec9779b3db62"
+        "bytes": 183052,
+        "sha256": "a6b14ad361868c7541b7b6d9aa52a7099e8da5ad5f9a4ba276432273dbb30517"
       },
       "word-guide/w-08.json": {
-        "bytes": 198791,
-        "sha256": "b6a12a5d97030eeb643c928c8242ee64ffcbe9d35dbe8bab716a51e84e2209c0"
+        "bytes": 199394,
+        "sha256": "00e5df7e2dc18ea9cf5f411426bebbe770f22783b6856972cde6c2c1a0d31de9"
       },
       "word-guide/w-09.json": {
-        "bytes": 192828,
-        "sha256": "0c387fbc4e7fafef3b2d66ea901a43fceaf996bef98db004157a1f8db59821e6"
+        "bytes": 194031,
+        "sha256": "b134f358deecd92b60699eebf82baf254f333effb1707bd97ff57a48ee628185"
       },
       "word-guide/w-10.json": {
-        "bytes": 216730,
-        "sha256": "8fa62ef554a10cb67c82ba5f4271ddb7a6ac141614ccd15bc1f860305823e98a"
+        "bytes": 220701,
+        "sha256": "8e54e7949651b62c77fbf1117f05eb8583103584b8b5e16be22149445f504afb"
       },
       "word-guide/w-11.json": {
-        "bytes": 189437,
-        "sha256": "63b44a14fd761b135a4d0d1ba1935aa86d78818d7b63e11ea906a49c81e88b50"
+        "bytes": 190529,
+        "sha256": "8a34ba4518ae183a7fd6735b47735befec656e2ab600f51bfd3098f294cb1d36"
       },
       "word-guide/w-12.json": {
-        "bytes": 217635,
-        "sha256": "5ec42dab3903e4185bd08acc3b83363c33ba3ab88308e91a34914f5634fb35c6"
+        "bytes": 219176,
+        "sha256": "6afbcf0f9abd44a961ba5e9854f47279a95fd0aaf7bbd80526e5d6c16ec88332"
       },
       "word-guide/w-13.json": {
-        "bytes": 212753,
-        "sha256": "65b7bc742c7aa4505fbf2b78903ae4c713839a8889ea4c730a9119edc1c254b6"
+        "bytes": 214594,
+        "sha256": "58b4afeb3148eea935eb93fb8bbd296e7d6817d3e325add11e2054ce1fe28c63"
       },
       "word-guide/w-14.json": {
-        "bytes": 185628,
-        "sha256": "6af031a8caae4134484e49eb42929a0832e8ec4b9de9d179290f5c68725856fe"
+        "bytes": 187973,
+        "sha256": "f25bd17cdc50c1783f65e9f7cf84835f80cf2ad279a57055351210e41766064f"
       },
       "word-guide/w-15.json": {
-        "bytes": 214760,
-        "sha256": "2846a9c7d29c54e60cf99a490d405b67de6d3c4942742e230bbb820ff1d23db0"
+        "bytes": 215904,
+        "sha256": "0f711aa4fa0778286c1f68c730fc2ae72e486125534a29c93cccc0179a22c945"
       }
     },
     "share_alike": {

@@ -162,6 +162,72 @@ describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv a
     expect(wordGuideModule.wordGuideRows('constructor')).toEqual([]);
   });
 
+  it('gives every N5–N2 headword usage for its own reading, including the combined and annotated entries', async () => {
+    const load = (rel) => JSON.parse(readFileSync(resolve(CORRIDOR, rel), 'utf8'));
+    const dict = load('data/share_alike/dict.json').words;
+    const paths = new Set();
+    const host = makeFakeHost({
+      D: { dict },
+      fetchData: async (rel) => {
+        assert.ok(!paths.has(rel), rel);
+        paths.add(rel);
+        return { ok: true, json: async () => load(rel) };
+      },
+    });
+    wordGuideModule.configureWordGuideHost(host);
+    const covered = { N5: 0, N4: 0, N3: 0, N2: 0 };
+    for (const [word, entry] of Object.entries(dict)) {
+      if (!Object.hasOwn(covered, entry.jlpt)) continue;
+      await wordGuideModule.loadWordGuide(word);
+      const guide = wordGuideModule.wordGuide(word, entry.r);
+      assert.ok(guide, word);
+      assert.ok(guide[1].trim(), word);
+      const sheet = new FakeElement('article');
+      assert.equal(wordGuideModule.renderWordUse(sheet, guide), true, word);
+      const phrases = sheet.findAll((el) => el.className === 'use-ja');
+      const english = sheet.findAll((el) => el.className === 'use-en');
+      assert.equal(phrases.length, 3, word);
+      assert.equal(phrases.length, english.length, word);
+      assert.equal(phrases.length, guide[2].length, word);
+      for (const [j, [ja, kana, en]] of guide[2].entries()) {
+        assert.equal(phrases[j].textContent, ja, word);
+        assert.equal(phrases[j].dataset.kana, kana, word);
+        assert.equal(english[j].textContent, en, word);
+        // The phrase voice receives these pauses. Keep them aligned with the
+        // written Japanese and check every spoken span, including short replies.
+        const breaks = kana.match(/[、。？！・]/gu) || [];
+        if (breaks.length) assert.deepEqual(breaks, ja.match(/[、。？！・]/gu), word);
+        const sounds = kana.replace(/[。？！]$/u, '').split(/[、。？！・]/u);
+        for (const sound of sounds) assert.match(sound, /^[ぁ-ゖァ-ヶー]+$/u, word);
+        assert.match(en, /[A-Za-z]/u, word);
+      }
+      assert.equal(wordGuideModule.wordGuide(word, entry.r + 'よみ'), null, word);
+      covered[entry.jlpt]++;
+    }
+    assert.deepEqual(covered, { N5: 706, N4: 659, N3: 2046, N2: 1745 });
+    assert.equal(paths.size, 16);
+    for (const [word, ja, sound] of [
+      ['〜 (まる) ごと', 'りんごをまるごと食べた。', 'りんごをまるごとたべた'],
+      ['〜(日本) 式', '日本式のお風呂に入った。', 'にほんしきのおふろにはいった'],
+      ['～人', '父は日本人です。', 'ちちはにほんじんです'],
+      ['～中', '昨日は一日中雨だった。', 'きのうはいちにちじゅうあめだった'],
+      ['～沿い', '川沿いの小道を歩いた。', 'かわぞいのこみちをあるいた'],
+      ['～沿い', '川に沿い、小道が続く。', 'かわにそいこみちがつづく'],
+      ['～口', '木の切り口に年輪が見える。', 'きのきりくちにねんりんがみえる'],
+    ]) {
+      const [, , samples] = wordGuideModule.wordGuide(word, dict[word].r);
+      assert(
+        samples.some(([s, k]) => s === ja && k === sound),
+        word,
+      );
+    }
+    const uses = (word) => wordGuideModule.wordGuide(word, dict[word].r)[1];
+    assert.match(uses('キロ; キロメートル'), /distance/iu);
+    assert.match(uses('キロ; キログラム'), /weigh/iu);
+    assert.notEqual(uses('～人'), uses('人'));
+    assert.notEqual(uses('～中'), uses('中'));
+  });
+
   it('loads each marked entry by its own reading and offers three bilingual uses without substituting a standalone word', async () => {
     const data = (rel) => JSON.parse(readFileSync(resolve(CORRIDOR, rel), 'utf8'));
     const dict = data('data/share_alike/dict.json').words;
@@ -178,7 +244,7 @@ describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv a
       );
       for (const [key, rows] of Object.entries(part.words)) {
         assert.equal(realExampleFnv(key), shard, key);
-        if (!key.includes('～')) continue;
+        if (!/[～〜]/u.test(key)) continue;
         assert.ok(Object.hasOwn(dict, key), key);
         assert.ok(!marked.has(key), key);
         marked.add(key);
@@ -209,7 +275,7 @@ describe('modules/word-guide.mjs — zero-import leaf with injected exampleFnv a
         }
       }
     }
-    assert.ok(marked.size >= 209);
+    assert.ok(marked.size >= 226);
     for (const [key, phrase, reading] of [
       ['～枚', 'チケットを２枚買う', 'チケットをにまいかう'],
       ['～ずつ', '二人ずつ入る', 'ふたりずつはいる'],
