@@ -40,6 +40,143 @@ const REMIX_REALM_JA = {
   life: '草木と生き物', craft: '糸と食', house: '家・道具・道', marks: '数と印',
 };
 
+// The same controls stand in the margin on a wide sheet and unfold in
+// named groups on a phone. Their click actions still belong to the Wall.
+function wallWorkbench(bar, stocks) {
+  const find = selector => bar.querySelector(selector);
+  const view = find('.kp-distance .kp-open');
+  const tools = find('.kp-materials .kp-open');
+  const views = [...bar.querySelectorAll('[data-alt]')];
+  const papers = [...bar.querySelectorAll('[data-paper-id]')];
+  const visible = node => !!node?.getClientRects().length;
+  const here = node => node?.closest?.('.kp-distance, .kp-materials');
+  const pressed = (button, on) => {
+    if (button.getAttribute('aria-pressed') !== String(on)) {
+      button.setAttribute('aria-pressed', String(on));
+    }
+    button.classList.toggle('is-active', on);
+  };
+  const first = button => button.nextElementSibling.querySelector(
+    '[data-alt][aria-pressed="true"], [data-paper-id][aria-pressed="true"]'
+  ) || button.nextElementSibling.querySelector('button');
+  let owner = null, last = null, altitude = 0;
+  const close = (restore = false) => {
+    const old = owner;
+    owner = null;
+    if (old) {
+      old.setAttribute('aria-expanded', 'false');
+      if (restore && visible(old)) old.focus({ preventScroll: true });
+    }
+  };
+  const room = () => {
+    if (!owner) return;
+    const top = bar.getBoundingClientRect().top;
+    // The native voice and look controls float above ordinary Atlas. Let
+    // the tray scroll before its first action can slide underneath them.
+    let edge = 0;
+    if (!bar.closest('[data-fullscreen="1"]')) {
+      for (const node of bar.ownerDocument.querySelectorAll('#ginga-symbol + .ear-spot, body > #bunki-look-seal')) {
+        const rect = node.getBoundingClientRect();
+        if (rect.width && rect.height && rect.top < top) edge = Math.max(edge, rect.bottom);
+      }
+    }
+    bar.style.setProperty('--kp-room', Math.max(56, Math.floor(top - edge) - 8) + 'px');
+  };
+  const reflow = () => {
+    if (owner && !visible(owner)) close();
+    room();
+    // Never strand focus when the inspector, large type or rotation changes
+    // the available room. Leave it alone when it has moved elsewhere.
+    if (!last || visible(last) || !visible(bar)) return;
+    const active = bar.ownerDocument.activeElement;
+    if (active && active !== last && active !== bar.ownerDocument.body) return;
+    const opener = here(last)?.querySelector('.kp-open');
+    if (opener) (visible(opener) ? opener : first(opener))?.focus({ preventScroll: true });
+  };
+  const leave = e => {
+    if (!owner && !last) return;
+    if (!bar.contains(e.target)) { last = null; close(); }
+    else if (owner && !owner.parentElement.contains(e.target)) close();
+  };
+  bar.ownerDocument.addEventListener('pointerdown', leave, true);
+  bar.ownerDocument.addEventListener('focusin', leave, true);
+  bar.addEventListener('focusin', e => { last = e.target; });
+  bar.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button === view || button === tools) {
+      const same = owner === button;
+      close(same);
+      if (same || !visible(button)) return;
+      owner = button;
+      room();
+      owner.setAttribute('aria-expanded', 'true');
+      const start = owner === view ? first(view) : owner.nextElementSibling.querySelector('button');
+      start?.focus({ preventScroll: true });
+      start?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } else if (button.hasAttribute('data-alt') || button.hasAttribute('data-paper-id')) close(true);
+  });
+  bar.addEventListener('keydown', e => {
+    if (!owner || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      const list = [...owner.nextElementSibling.querySelectorAll('button')];
+      const step = ['ArrowUp','ArrowLeft'].includes(e.key) ? -1 : 1;
+      const i = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 :
+        (Math.max(0, list.indexOf(e.target)) + list.length + step) % list.length;
+      e.preventDefault();
+      e.stopPropagation();
+      list[i]?.focus();
+    } else if (['/', 'f', 'g', 'p', '0', '=', '+', '-'].includes(e.key.toLowerCase())) {
+      close(true); // the existing Wall shortcut still owns the action
+    }
+  });
+  function camera(stage) {
+    if (stage === altitude) return;
+    altitude = stage;
+    views.forEach(b => pressed(b, Number(b.dataset.alt) === stage));
+    view.setAttribute('aria-label', view.textContent + ' · ' + views[stage].textContent);
+  }
+  function sync(english, paper, marks, sound) {
+    const t = (en, ja) => english ? en : ja;
+    bar.lang = t('en', 'ja');
+    bar.setAttribute('aria-label', t('Wall controls', '一覧の操作'));
+    find('.kp-magnification').setAttribute('aria-label', t('Zoom', '倍率'));
+    const fit = find('[data-zoom="fit"]');
+    fit.textContent = t('Fit', '標準');
+    fit.title = t('Fit the wall (F)', '標準の大きさに戻す (F)');
+    find('[data-zoom="out"]').setAttribute('aria-label', t('Zoom out','縮小'));
+    find('[data-zoom="in"]').setAttribute('aria-label', t('Zoom in','拡大'));
+    view.textContent = t('View','表示');
+    view.nextElementSibling.setAttribute('aria-label', t('Detail level','表示の細かさ'));
+    const labels = t(['Wall','Gloss','Cards','Microscope'],['一覧','意味','カード','細部']);
+    views.forEach(b => { b.textContent = labels[Number(b.dataset.alt)]; });
+    view.setAttribute('aria-label', view.textContent + ' · ' + labels[altitude]);
+    tools.textContent = t('Tools','道具');
+    tools.title = t('Paper, study marks and sound','用紙・学習の印・音');
+    tools.setAttribute('aria-label', tools.textContent + ' · ' + tools.title);
+    tools.nextElementSibling.setAttribute('aria-label', tools.title);
+    find('.kp-paper-pills').setAttribute('aria-label', t('Paper','用紙'));
+    for (const b of papers) {
+      const stock = stocks.find(p => p.id === b.dataset.paperId);
+      b.lastElementChild.textContent = t(stock.label,stock.ja);
+      pressed(b, stock.id === paper.id);
+    }
+    for (const [key, name, on] of [['marks',t('Study marks','学習の印'),marks],
+      ['sound',t('Sound','音'),sound]]) {
+      const b = find('[data-el="btn-' + key + '"]');
+      b.firstElementChild.textContent = name;
+      b.lastElementChild.textContent = on ? t('On','オン') : t('Off','オフ');
+      pressed(b, on);
+      b.classList.toggle('is-on', on);
+    }
+  }
+  return { sync, camera, reflow, close, reset() { last = null; close(); }, view, tools };
+}
+
 function ensureCss() {
   const existing = document.querySelector('link[data-poster-css]');
   if (existing) return existing.sheet ? Promise.resolve() : new Promise((ok) => { existing.addEventListener('load', ok, { once: true }); setTimeout(ok, 400); });
@@ -270,27 +407,9 @@ export async function mountKanjiPoster(host) {
           <div class="kp-spark-fb" data-el="drill-fb"></div>
         </div>
 
-        <div class="kp-dock">
+        <div class="kp-mini-seat">
           <div class="kp-minimap-wrap" title="Click or drag to pan the whole wall">
             <canvas class="kp-minimap" data-el="minimap"></canvas>
-          </div>
-          <div class="kp-dock-bar">
-            <div class="kp-alt-pills" data-el="alt-pills" title="Optical Semantic Zoom Depth — click to glide straight to any altitude">
-              <button type="button" class="kp-alt-btn is-active" data-alt="0">Wall</button>
-              <button type="button" class="kp-alt-btn" data-alt="1">Gloss</button>
-              <button type="button" class="kp-alt-btn" data-alt="2">Cards</button>
-              <button type="button" class="kp-alt-btn" data-alt="3">Microscope</button>
-            </div>
-            <span class="kp-dock-sep"></span>
-            <button type="button" class="kp-dock-btn" data-act="toggle-marks" data-el="btn-marks" title="Overlay orthogonal study marks (朱・金 Maki-e Review, Shuten Due, Indigo Words, Crop-Mark Frontier, Kenten Practice)">朱・金 Marks</button>
-            <button type="button" class="kp-dock-btn" data-act="toggle-sound" data-el="btn-sound" title="Toggle Wall audio (muted by default)" aria-label="Toggle Wall audio">🔇</button>
-            <span class="kp-dock-sep"></span>
-            <button type="button" class="kp-dock-btn" data-zoom="fit" title="Fit whole wall (F)">Fit</button>
-            <button type="button" class="kp-dock-btn" data-zoom="out" aria-label="Zoom out">−</button>
-            <span class="kp-dock-btn" style="cursor:default;min-width:40px;text-align:center" data-el="zoom-pct">100%</span>
-            <button type="button" class="kp-dock-btn" data-zoom="in" aria-label="Zoom in">+</button>
-            <span class="kp-dock-sep"></span>
-            <div class="kp-paper-pills" data-el="paper-dots" title="Broadsheet paper stock"></div>
           </div>
         </div>
       </div>
@@ -379,6 +498,46 @@ export async function mountKanjiPoster(host) {
         <button type="button" class="kp-cta-sec" data-act="open-page" style="width:100%;margin-top:auto">Open full Bunki kanji page ›</button>
       </aside>
     </div>
+
+    <div class="kp-workbench kp-dock" data-el="workbench" role="group">
+      <div class="kp-dock-bar">
+        <div class="kp-magnification" role="group">
+          <button type="button" data-zoom="fit">Fit</button>
+          <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <span data-el="zoom-pct" dir="ltr">100%</span>
+          <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        </div>
+
+        <div class="kp-instruments">
+          <div class="kp-distance">
+            <button type="button" class="kp-open" aria-expanded="false" aria-controls="kp-optics">View</button>
+            <div class="kp-tray" id="kp-optics" role="group">
+              <div class="kp-alt-pills" data-el="alt-pills">
+                <button type="button" class="kp-alt-btn is-active" data-alt="0" aria-pressed="true">Wall</button>
+                <button type="button" class="kp-alt-btn" data-alt="1" aria-pressed="false">Gloss</button>
+                <button type="button" class="kp-alt-btn" data-alt="2" aria-pressed="false">Cards</button>
+                <button type="button" class="kp-alt-btn" data-alt="3" aria-pressed="false">Microscope</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kp-materials">
+            <button type="button" class="kp-open" aria-expanded="false" aria-controls="kp-print-tools">Tools</button>
+            <div class="kp-tray" id="kp-print-tools" role="group">
+              <div class="kp-toggles">
+                <button type="button" data-act="toggle-marks" data-el="btn-marks" aria-pressed="false">
+                  <span>Marks</span><span aria-hidden="true"></span>
+                </button>
+                <button type="button" data-act="toggle-sound" data-el="btn-sound" aria-pressed="false">
+                  <span>Sound</span><span aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="kp-paper-pills" data-el="paper-dots" role="group"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   `;
 
   document.body.append(root);
@@ -424,11 +583,12 @@ export async function mountKanjiPoster(host) {
     const p = activePaper();
     root.dataset.paper = p.id;
     root.dataset.tone = p.dark ? 'dark' : 'light';
-    root.querySelectorAll('.kp-ppill').forEach((d) => d.classList.toggle('is-active', d.dataset.paperId === p.id));
+    bench.sync(document.body.classList.contains('ui-bi'), p,
+      state.showStudyMarks || state.colorBy === 'srs', state.soundEnabled);
     return p;
   }
 
-  // Build clearly labeled museum paper stock selector in bottom-right dock
+  // Keep one paper button per stock across all viewport sizes.
   const dotsWrap = el('paper-dots');
   for (const ps of PAPER_STOCKS) {
     const d = document.createElement('button');
@@ -446,6 +606,8 @@ export async function mountKanjiPoster(host) {
     });
     dotsWrap.append(d);
   }
+  const bench = wallWorkbench(el('workbench'), PAPER_STOCKS);
+  syncPaperDom(); // size the localized controls before the camera first measures the stage
 
   // Mount High-DPI Spatial Broadsheet Canvas Engine
   const canvasEngine = createPosterCanvas(el('stage'), el('minimap'), {
@@ -488,6 +650,7 @@ export async function mountKanjiPoster(host) {
       const focused = document.activeElement;
       const moveFocus = fromList || el('elev-bar').contains(focused) ||
         (on && root.contains(focused) && focused?.matches?.(':focus-visible'));
+      if (on) bench.reset();
       state.elevated = on;
       root.dataset.elevated = on ? '1' : '0';
       renderElevatedBar();
@@ -508,11 +671,25 @@ export async function mountKanjiPoster(host) {
       el('zoom-pct').textContent = `${Math.round(z * 100)}%`;
       const mWrap = root.querySelector('.kp-minimap-wrap');
       if (mWrap) mWrap.classList.toggle('is-hidden', !overflows);
-      root.querySelectorAll('.kp-alt-btn').forEach((b) => {
-        b.classList.toggle('is-active', Number(b.dataset.alt) === stageIdx);
-      });
+      bench.camera(stageIdx);
     },
   });
+
+  // The margin takes real space. Correct the backing size after a wrapped
+  // row, lift or inspector changes the stage without a window resize.
+  if (typeof ResizeObserver === 'function') {
+    const stage = el('stage');
+    const observer = new ResizeObserver(entries => {
+      if (!state.open || !root.getClientRects().length) return;
+      if (!state.elevated) bench.reflow();
+      const box = entries.find(entry => entry.target === stage)?.contentRect;
+      const canvas = stage.querySelector('.kp-canvas');
+      if (box?.width && box.height && canvas &&
+        (canvas.style.width !== Math.round(box.width) + 'px' ||
+         canvas.style.height !== Math.round(box.height) + 'px')) canvasEngine.resize();
+    });
+    for (const node of [stage, bench.view, bench.tools]) observer.observe(node);
+  }
 
   // Mount Kyoto Kanji Museum Arcade Games Studio (4 playable games, zero automatic FSRS spam!)
   const games = createPosterGames({
@@ -1031,6 +1208,7 @@ export async function mountKanjiPoster(host) {
   }
 
   function toggleFullscreen(forceVal = null) {
+    bench.close();
     state.fullscreen = forceVal === null ? !state.fullscreen : Boolean(forceVal);
     root.dataset.fullscreen = state.fullscreen ? '1' : '0';
     el('fs-pill').classList.toggle('is-hidden', !state.fullscreen);
@@ -2641,14 +2819,6 @@ export async function mountKanjiPoster(host) {
     el('btn-color')?.classList.toggle('is-funky-on', state.colorBy === 'funky');
     el('btn-fs-funky')?.classList.toggle('is-active', state.colorBy === 'funky');
     el('btn-fs-funky')?.setAttribute('aria-pressed', String(state.colorBy === 'funky'));
-    el('btn-marks')?.classList.toggle('is-on', state.showStudyMarks || state.colorBy === 'srs');
-    const sndBtn = el('btn-sound');
-    if (sndBtn) {
-      sndBtn.textContent = state.soundEnabled ? '♪' : '🔇';
-      sndBtn.classList.toggle('is-on', state.soundEnabled);
-      sndBtn.title = state.soundEnabled ? 'Wall audio ON (click to mute)' : 'Wall audio muted (click to enable soft chimes)';
-    }
-
     const extBtn = el('btn-ext');
     const english = document.body.classList.contains('ui-bi');
     const scope = effectiveScope();
@@ -4072,6 +4242,7 @@ export async function mountKanjiPoster(host) {
   }
 
   function close({ preserveReturn = false } = {}) {
+    bench.reset();
     radicalVisit = null;
     state.wallEpoch = (state.wallEpoch || 0) + 1;
     state.skyVisit = null;
