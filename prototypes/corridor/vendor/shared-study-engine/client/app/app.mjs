@@ -113,6 +113,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   if(platform.presentation!==undefined&&!['phone','desktop'].includes(platform.presentation))throw Error('invalid-study-presentation');
   const phonePresentation=platform.presentation===undefined?pairedPhone:platform.presentation==='phone';
   const embedded=platform.embedded===true;
+  const bunkiStudy=embedded&&platform.storageKind==='bunki-shared';
+  // A pronunciation is a clue on a scored front. Only practice allows help before reveal.
+  const silentFront=c=>bunkiStudy&&!!c&&!c.revealed&&c.attempt?.mode!=='practice';
   const showNav=!embedded||platform.embeddedNav===true;
   if(embedded)document.documentElement.dataset.embedded='1';
   else delete document.documentElement.dataset.embedded;
@@ -288,22 +291,37 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   let typedBusy=false,typedDraft='',typedSentence='';
   const typedSaved={word:'',sentence:''};
   let swipeGrading=false;try{swipeGrading=preferences.getItem('nihongo.swipe-grading.v1')==='true';}catch{}
-  let speakOnReveal=true;try{speakOnReveal=preferences.getItem('nihongo.speak-on-reveal.v1')!=='false';}catch{}
-  // Speak on reveal (John 2026-11-10): the clip is asked for when the front appears and plays once on reveal; P reuses it.
+  const savedReveal=()=>wholeCardSpeech&&typeof win.nihongoSpeak?.local==='function';
+  let speakOnReveal=!bunkiStudy;
+  try{
+    const choice=preferences.getItem('nihongo.speak-on-reveal.v1');
+    speakOnReveal=bunkiStudy?choice==='true':choice!=='false';
+  }catch{}
+  const currentReveal=c=>!disposed&&screen==='study'&&c===current&&c?.revealed===true&&
+    speakOnReveal&&savedReveal()&&document.visibilityState!=='hidden';
+  // Bunki checks the device only after reveal. Standalone Study retains its original front request.
   // Offline it still asks the bridge (a kept clip may answer); an offline answer is silent. A refusal that will not fix
   // itself stops automatic requests for the session.
   const requestCardClip=c=>cardSpeakBridge.speak(sharedAudioGuid(c.entry),speechInputFor(cardSpeakTarget(c.entry).text,cardVoiceProfile(c.entry)));
   const revealSpeak=createRevealSpeak({
     speak:requestCardClip,
     prepare:async c=>{
+      if(bunkiStudy){
+        if(currentReveal(c)){
+          const saved=await win.nihongoSpeak.local(sharedAudioGuid(c.entry),speechInputFor(cardSpeakTarget(c.entry).text,cardVoiceProfile(c.entry)));
+          if(saved?.ok===true&&saved.cache==='local'&&saved.rawBytes instanceof Uint8Array&&saved.rawBytes.length)return saved;
+        }
+        return {ok:false,error:'not-cached'};
+      }
       if(!audioPreloader||audioPreloader.canPrefetch(win.nihongoSpeak.canRequest?.()===true))return requestCardClip(c);
       // During a service pause the automatic reveal may use only saved audio.
       const saved=await win.nihongoSpeak.local?.(sharedAudioGuid(c.entry),speechInputFor(cardSpeakTarget(c.entry).text,cardVoiceProfile(c.entry)));
       return saved?.ok?saved:{ok:false,error:'preload-paused'};
     },
-    play:(c,reply)=>playCardSpeak(c,{reply,auto:true}),fail:(c,reply)=>playCardSpeak(c,{reply,auto:true}),
+    play:(c,reply)=>{if(!bunkiStudy||currentReveal(c))playCardSpeak(c,{reply,auto:true});},
+    fail:(c,reply)=>{if(!bunkiStudy)playCardSpeak(c,{reply,auto:true});},
     enabled:()=>speakOnReveal,
-    canSpeak:c=>cardSpeakSpeakable(c),
+    canSpeak:c=>(!bunkiStudy||currentReveal(c))&&cardSpeakSpeakable(c),
     stops:reply=>autoSpeechStops(reply?.error),
     prime:()=>{try{resumeCardSpeakContext(ensureCardSpeakContext());}catch{}},
   });
@@ -408,7 +426,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         paintAudioPreload();
       },{class:'text-link','data-audio-preload-action':''}));
   }
-  if(!manualPassage&&cardSpeakBridge?.prefetch){
+  // Day preparation and rolling look-ahead can both buy clips on a cache miss.
+  if(!bunkiStudy&&!manualPassage&&cardSpeakBridge?.prefetch){
     audioPreloader=createSessionPreloader({
       prefetch:(target,input,opts)=>win.nihongoSpeak.prefetch(target,input,opts),
       has:(target,input)=>win.nihongoSpeak.has?.(target,input)===true,
@@ -469,7 +488,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(preferenceChanged('nihongo.interface-language.v1',interfaceLanguage,defaultLanguage,value=>['ja','en','both'].includes(value)))blockers.add('preference-language');
     if(preferenceChanged('nihongo.qa.appearance.v1',theme,'auto',value=>value==='auto'||Object.hasOwn(themes.themes,value)))blockers.add('preference-theme');
     if(preferenceChanged('nihongo.swipe-grading.v1',String(swipeGrading),'false',value=>value==='true'||value==='false'))blockers.add('preference-swipe');
-    if(preferenceChanged('nihongo.speak-on-reveal.v1',String(speakOnReveal),'true',value=>value==='true'||value==='false'))blockers.add('preference-speak-on-reveal');
+    if(preferenceChanged('nihongo.speak-on-reveal.v1',String(speakOnReveal),String(!bunkiStudy),value=>value==='true'||value==='false'))blockers.add('preference-speak-on-reveal');
     if(preferenceChanged('nihongo.interval-hints.v1',String(intervalHints),'true',value=>value==='true'||value==='false'))blockers.add('preference-hints');
     if(nativePairDraft.trim())blockers.add('pairing-draft');
     for(const field of document.querySelectorAll('[data-host-settings] input,[data-host-settings] textarea')){
@@ -642,7 +661,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     },aim:unit=>{aimEarHighlight(unit);earBands.set('aim',unit?.host?.isConnected?rangeFor(unit.host,unit.start,unit.end):null);},
     setTimer:earTimer,clearTimer:earClear,availability:()=>earAvailability({bridge:win.nihongoSpeak,dynamicSpeech}),quiet:()=>readerReading()});
   const earHandlers=createEarHandlers({ear,phone:phonePresentation,caretAt:event=>earCaretAt(document,event),isMark:node=>earParts.root.contains(node),
-    find:(target,options)=>findEarUnit(target,{...options,readingFor:term=>{if(earReadingFrom!==catalog){earReadingFrom=catalog;earReading=earReadingIndex(catalog);}return earReading(term);}})});
+    find:(target,options)=>silentFront(current)&&(target?.nodeType===3?target.parentElement:target)?.closest?.('[data-card][data-reveal]')?null:findEarUnit(target,{...options,readingFor:term=>{if(earReadingFrom!==catalog){earReadingFrom=catalog;earReading=earReadingIndex(catalog);}return earReading(term);}})});
   for(const [type,listener] of Object.entries(createEarMarkHandlers({ear,setTimer:earTimer,clearTimer:earClear})))earParts.mark.addEventListener(type,listener);
   // One sound at a time (N2-INT): a path about to sound claims the floor; every other path stops.
   const oneVoice=createOneVoice();
@@ -1825,6 +1844,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   // The ear speaks through the 読む session, so every other speaker already stops it and it stops them.
   function earSpeak(unit,signal){
+    if(unit.front&&silentFront(current))return Promise.resolve('stopped');
     const profile=speakProfile(current);
     let voiceKey=null;
     if(unit.kind==='element'&&!unit.host.closest('[data-card],aside.word-popover'))voiceKey=screenSpeakWord(unit.label)?.voiceKey??null;
@@ -2020,6 +2040,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // N8: the question side has the read too (cardFrontRead: the card as that face prints it), in the same voice key, so a
   // sentence heard on one face is not asked again on the other (N6-9).
   function syncSpeakReader(c=current){
+    if(silentFront(c))return;
     if(disposed||!dynamicSpeechAvailable()||screen!=='study'||!c?.entry)return;
     const face=c.revealed?'back':'front';
     const {term,passage,passages=passage?[passage]:[]}=face==='back'?readHosts(c):frontHosts();
@@ -2038,7 +2059,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     if(speakReader)stopSpeakReader();
     let items=[],kind=null;
-    if(face==='front'){const plan=cardFrontRead(c.entry,{pattern,passage:text,manualPassage});items=plan?.items??[];kind=plan?.kind??null;}
+    if(face==='front'){const plan=cardFrontRead(c.entry,{pattern,passage:text,manualPassage:manualPassage||bunkiStudy});items=plan?.items??[];kind=plan?.kind??null;}
     else{
       if(word&&term)items.push({text:word,start:0,end:speakableText(term).length,part:'word'});
       for(const [passageIndex,source] of texts.entries()){
@@ -2292,9 +2313,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // answer side's. A matching saved vocabulary passage can stand in if the first sentence fails. Its
   // light is on the sentence being read. Nothing speaks there by itself; showing the answer ends it (reveal).
   function frontReadable(c=current){
-    return !!c?.entry&&!c.revealed&&(recordedOnly||(manualPassage||dynamicSpeechAvailable())&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry));
+    return !!c?.entry&&!c.revealed&&!silentFront(c)&&(recordedOnly||(manualPassage||dynamicSpeechAvailable())&&!!sharedAudioGuid(c.entry)&&!!cardFrontRead(c.entry));
   }
   function pressFrontAudio(c=current){
+    if(silentFront(c))return;
     if(updateBoundary?.held||disposed||screen!=='study'||!c||c!==current||c.revealed)return;
     const session=cardReader(c);
     // N7: the true cause, not "could not fetch": no bridge (C1), no new sentences (C16), or nothing printed to say (C14).
@@ -2326,6 +2348,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   function pressAnswerAudio(c=current){
     if(updateBoundary?.held||disposed||screen!=='study'||!c||c!==current||!c.revealed)return;
     if(!cardSpeakBridge&&!sharedAudioDeclared){playTrialAudio(c);return;}
+    if(bunkiStudy){
+      // A deliberate press wins even if a local-only reveal read has yet to miss.
+      if(revealSpeak.read()?.settled)revealSpeak.cancel();
+      else revealSpeak.forget(c);
+    }
     const session=cardReader(c),clip=answerClip(c);
     const path=answerAudioPath({freeText:freeText(),reader:!!session,cardClip:clip.ready});
     const press=answerAudioPress({path,read:readOf(session),clipPlaying:clip.playing,clipAuto:clip.auto,clipHeld:clip.held});
@@ -3139,7 +3166,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         'aria-describedby':'study-card-content','aria-keyshortcuts':'Space Enter','data-reveal':''})});
     cardViews.set(card,{current:c,revealed:c.revealed});
     if(customRun)section.append(h('p',{id:'study-progress','data-session-progress':''},'カスタム学習',' · ',`${customRun.completed+1} / ${customRun.total}`,customRun.options?.mode==='review-ahead'?h('span',{},' · ','先取り復習'):null));
-    if(!c.revealed){card.append(frontFor(e).node.cloneNode(true));revealSpeak.prefetch(c);}
+    if(!c.revealed){card.append(frontFor(e).node.cloneNode(true));if(bunkiStudy)revealSpeak.drop();else revealSpeak.prefetch(c);}
     else if(e.manual){
       card.append(c.revealed?h('div',{'data-vocabulary-source':'','data-manual-back':'','data-learner-typed':''},h('h2',{},e.term),h('p',{},e.reading),h('p',{},e.meaning),h('p',{},e.ja),e.note?h('p',{},e.note):null):passage(e.ja,{front:true}));
     } else if (e.contractId.startsWith('grammar.') && grammar && e.grammarRecord) {
@@ -4278,7 +4305,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       catch{swipeGrading=previous;input.checked=previous;message('この端末に操作の設定を保存できません。');}
       finally{end();}
     }});
-    const revealSpeakToggle=cardSpeakBridge?h('input',{type:'checkbox',checked:speakOnReveal,'data-speak-on-reveal':'',onchange:async event=>{
+    const revealSpeakToggle=(bunkiStudy?savedReveal():cardSpeakBridge)?h('input',{type:'checkbox',checked:speakOnReveal,'data-speak-on-reveal':'',onchange:async event=>{
       if(updateBoundary?.held)return;const input=event.currentTarget,previous=speakOnReveal;speakOnReveal=input.checked;
       const end=beginFlight('preference');
       try{await preferences.setItem('nihongo.speak-on-reveal.v1',String(speakOnReveal));}
@@ -4289,7 +4316,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const sheet=(id,kicker,title,description,...body)=>h('section',{class:'sheet','data-settings-section':id},h('div',{class:'sheet-head'},h('p',{class:'kicker'},kicker),h('h2',{},title),description?h('p',{class:'sheet-desc'},description):null),...body);
     return h('section',{class:'settings'},h('header',{class:'screen-head stacked'},h('h1',{},'設定'),h('p',{class:'secondary'},'この端末の表示と、すべてのデッキ共通の学習設定。')),...(platform.nativeSync?[nativeSyncSettings()]:[]),...(typeof platform.backupStatus==='function'?[backupDetail()]:[]),platform.onScreenChange?h('section',{class:'sheet host-settings','data-host-settings':''}):null,
       ...((platform.audioDownloads||platform.audioDownloadFailure)?[audioDownloadsDetail()]:[]),appVersionSettings(),screensVersionSettings(),
-      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),wholeCardSpeech&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
+      sheet('appearance','表示','この端末の見え方','色はこの端末だけに保存します。学習履歴や他の端末の色は変わりません。',h('div',{class:'control-grid'},themePicker(),languagePicker()),h('label',{class:'swipe-grading-setting'},swipe,h('span',{},'スワイプで採点（この端末のみ）')),h('p',{id:'swipe-grading-help',class:'secondary'},'初期設定はオフです。左で「もう一度」、右で「正解」。'),h('label',{class:'swipe-grading-setting'},h('input',{type:'checkbox',checked:intervalHints,'data-interval-hints':'',onchange:async event=>{if(updateBoundary?.held)return;intervalHints=event.target.checked;const end=beginFlight('preference');try{await preferences.setItem('nihongo.interval-hints.v1',String(intervalHints));}catch{message('この端末に表示設定を保存できません。');}finally{end();}}}),h('span',{},'次の復習までの間隔を表示（この端末のみ）')),wholeCardSpeech&&revealSpeakToggle?h('label',{class:'swipe-grading-setting'},revealSpeakToggle,bunkiStudy?copy('span','答えを表示したら端末にある音声だけを再生','Play saved audio only when I reveal an answer'):h('span',{},VOICE_WORDS.speakOnReveal[0])):null,
         readingLightKept()?readingLightPicker():null),
       ...(legacyHistory?[sheet('legacy-display','引き継ぎ','引き継いだ表示設定',null,...legacyHistory.decks.map(d=>h('p',{class:'secondary','data-legacy-settings':''},`${d.deckId} · 一日の新規 ${d.preferences.newPerDay} · 読み方 ${d.preferences.mode} · 全文英訳 ${d.preferences.gloss} · 文脈 ${d.preferences.zoom}`)),h('p',{class:'secondary'},themePreferenceSet?'色はこの端末の指定を使っています。':'以前の色指定は未設定です。自動表示のまま、設定値は書き込んでいません。'))]:[]),
       sheet('pace','学習','共通の学習ペース','1日の新規カード上限と学習日の区切りは、すべてのデッキ共通です。変更は翌日の学習日から有効です。',h('div',{class:'setting-row'},h('label',{},'1日の新規カード上限',newCount),button('翌日から変更',()=>{const value=newCount.valueAsNumber;if(!Number.isSafeInteger(value)||value<1||value>200)return message('1日の新規カード上限は1〜200の整数を入力してください。');savePace('newPerDayTotal',newCount,value);},{disabled:weekdayPolicy})),weekdayPolicy?h('p',{class:'secondary','data-weekday-policy-active':''},'曜日ごとの新規カード上限を使っています。今日のカスタム学習パネルで変更できます。'):null,
