@@ -195,7 +195,7 @@ export function makeStarWords({ S, W, ui, index, ja }) {
         book.word = entry.id;
         const outer = ui.getBoundingClientRect(), glyph = text.getBoundingClientRect();
         // Give the native word flight its actual origin, even after the phone rotates.
-        W.starWordOpen(entry.id, { from: { x: glyph.left + glyph.width / 2 - outer.left,
+        W.starWordOpen(entry.id, { letter: k, from: { x: glyph.left + glyph.width / 2 - outer.left,
           y: glyph.top + glyph.height / 2 - outer.top, size: parseFloat(doc.defaultView.getComputedStyle(text).fontSize) } });
       });
       btn.lang = 'ja';

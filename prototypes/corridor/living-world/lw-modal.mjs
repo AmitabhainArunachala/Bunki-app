@@ -7,10 +7,10 @@
 // - Pure-hiragana recall with ZERO spoilers, ZERO fake FSRS writes, wired to Bunki's ONE FSRS-6 engine!
 
 import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
-import { strokeReader, strokePaths } from './lw-strokes.mjs';
+import { strokeReader, strokePaths, wordImpression } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { indexComparison, plainReadingPrompt, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { carrySkyWord, inspectLetter, indexComparison, plainReadingPrompt, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -192,12 +192,32 @@ function makeSurface(Renderer, canvas) {
   return { ok: false, resize() {}, render() {}, setPlate() {}, destroy() {} };
 }
 
+// Register the 109-unit kanji inside its 10% print border with the actual
+// projected letter in CSS pixels. Reject clipped, repeated or stale geometry.
+function skyRegistration(frame, ch, sky, plate, clip) {
+  if (!frame || !sky || !plate || !clip || !Array.isArray(frame.glyphs)) return null;
+  const matches = frame.glyphs.filter(g => g?.ch === ch);
+  if (matches.length !== 1) return null;
+  for (const key of ['left', 'top', 'width', 'height'])
+    if (!Number.isFinite(sky[key]) || !Number.isFinite(frame[key]) || Math.abs(sky[key] - frame[key]) > 1) return null;
+  const { x } = matches[0], { y, size } = frame;
+  const { left, top, width, height } = plate;
+  if (![x,y,size,left,top,width,height,clip.left,clip.top,clip.right,clip.bottom].every(Number.isFinite) ||
+      size < 18 || width < 1 || Math.abs(width-height) > 1 || size >= width * .8) return null;
+  const cx = frame.left + x, cy = frame.top + y, radius = size / 2;
+  if (x < radius || y < radius || x + radius > frame.width || y + radius > frame.height ||
+      cx - radius < clip.left || cy - radius < clip.top || cx + radius > clip.right || cy + radius > clip.bottom ||
+      left < clip.left || top < clip.top || left + width > clip.right || top + height > clip.bottom) return null;
+  return { x: cx - left - width / 2, y: cy - top - height / 2, scale: size / (.8 * width) };
+}
+
 let activeModal = null;
 
-export async function openLivingWorld({ text, word = null, opener = null, host = {}, valid, onClose } = {}) {
+export async function openLivingWorld({ text, word = null, skyWord = null, opener = null, host = {}, valid, onClose } = {}) {
   await ensureCss();
   if (valid && !valid()) return null;
-  const entry = word ? resolveSheetWord(text, word, host) : resolveLivingEntry(text, host);
+  const base = word ? resolveSheetWord(text, word, host) : resolveLivingEntry(text, host);
+  const entry = skyWord && !word ? carrySkyWord(base, skyWord, host) : base;
   if (!entry) return null;
   if (activeModal) activeModal.close(true, 'discard');
 
@@ -208,6 +228,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   const tx = host.tx || ((ja, en) => en);
   const dialog = document.createElement('dialog');
   dialog.className = 'lw-dialog';
+  if (entry.skyLetters && skyWord?.frame) dialog.classList.add('lw-sky-origin');
   dialog.lang = tx('ja', 'en');
   dialog.dataset.theme = entry.hasScene ? 'night' : (woodblock ? 'day' : 'night');
   dialog.setAttribute('aria-label', tx(`${entry.term}の世界`, `${entry.term} · Living Kanji World`));
@@ -518,6 +539,8 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   // back into the step, or over to another entry and back, does not unsay that the answer was shown.
   const s3Given = new Map();
   const s3Key = () => JSON.stringify([cur.term, cur.reading]);
+  // A reading already printed in the sky is not a cold first attempt.
+  if (!word && skyWord?.reading) shownCues.add(s3Key());
   const s3ChoicesGiven = () => (s3Given.get(s3Key()) || []).some((row) => row.what === 'multiple-choice-chips');
   function noteReadingHelp(what) {
     const row = { what, reveals: ['reading'], at: Date.now() };
@@ -558,7 +581,61 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     el('wood-lbl').textContent = woodblock ? tx('夜の漆', '☾ Night Lacquer') : tx('木版', '☀ Carved Wood');
   }
 
+  // Transform only the live impression. A press on its ink freezes that
+  // exact pen line through pointerup. No clone, synthetic click or extra RAF loop.
+  let travel = null;
+  function endTravel() {
+    const current = travel;
+    travel = null;
+    if (current) {
+      current.events.abort();
+      current.motion.cancel();
+    }
+  }
+  function travelWord(back = false) {
+    if (back && travel) {
+      const a = travel.motion;
+      const elapsed = Number(a.currentTime || 0);
+      if (elapsed <= 0) { a.pause(); return; }
+      a.playbackRate = -Math.max(1, elapsed / 154);
+      a.play();
+      return;
+    }
+    endTravel();
+    if (!cur.skyLetters || !skyWord?.frame || view !== 'craft' || !opener?.isConnected || opener.disabled ||
+        reduceMotion?.matches || !strokePaths(cur.kanjiSpec.strokes).length) return;
+    const sky = opener.closest('.sky.hand-seals');
+    const plate = inInk ? $('.lw-ink-body') : $('.lw-print');
+    if (!sky || !plate?.animate || typeof AbortController !== 'function') return;
+    const body = $('.lw-body');
+    const p = skyRegistration(skyWord.frame, cur.primaryKanji, sky.getBoundingClientRect(),
+      plate.getBoundingClientRect(), body.getBoundingClientRect());
+    if (!p) return;
+    const small = 'translate(' + p.x + 'px,' + p.y + 'px) scale(' + p.scale + ')';
+    const big = 'translate(0px,0px) scale(1)';
+    const events = new AbortController(), { signal } = events;
+    const motion = plate.animate({ transform: back ? [big,small] : [small,big] }, {
+      duration: back ? 158 : 285, easing: back ? 'cubic-bezier(.46,0,.8,.55)' : 'cubic-bezier(.2,.65,.27,1)',
+      fill: 'both',
+    });
+    const own = travel = { motion, events };
+    const stop = () => { if (travel === own) endTravel(); };
+    motion.onfinish = () => { if (alive) stop(); };
+    body.addEventListener('scroll', stop, { signal, passive: true });
+    reduceMotion?.addEventListener?.('change', stop, { signal });
+    if (back) return;
+    dialog.addEventListener('pointerdown', e => {
+      if (!alive || e.target.closest('[data-act="back"], [data-act="close"]')) return;
+      if (!plate.contains(e.target) || !e.isPrimary) { stop(); return; }
+      motion.pause();
+      window.addEventListener('pointercancel', stop, { signal, capture: true });
+      window.addEventListener('pointerup', () => requestAnimationFrame(stop), { signal, capture: true, once: true });
+      window.addEventListener('blur', stop, { signal, once: true });
+    }, { signal, capture: true });
+  }
+
   function resizeAll() {
+    endTravel();
     bgGL.resize(); craftGL.resize();
     if (buildGL) buildGL.resize();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -654,7 +731,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         char: anchor.dataset.kin, grid: anchor.classList.contains('lw-uni-btn'),
         open: !el('drawer').classList.contains('lw-hidden'), scroll: $('.lw-body').scrollTop,
       } : null;
-      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place, selected: cur.sheetWord ? cur : null });
+      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place, selected: (cur.sheetWord || cur.skyLetters) ? cur : null });
     }
     cur = next;
     s3Solved = false; // an answer belongs to the entry it was given for
@@ -800,6 +877,64 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   let inInk = inkOnly;
   const paperChosen = new Set();
 
+  // One whole reading over the word. A letter changes the lens in place,
+  // never the word or the Back stack. Repeated instances light together.
+  let paintLetter = null;
+  function placeWord(line, speaker) {
+    const here = cur;
+    const block = document.createElement('div');
+    block.className = 'lw-source-word';
+    block.lang = 'ja';
+    const reading = document.createElement('span');
+    reading.textContent = here.reading;
+    const row = document.createElement('div');
+    row.className = 'lw-letters';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', here.term);
+    const marks = [];
+    for (const [index, ch] of [...here.term].entries()) {
+      const supported = here.skyLetters.includes(ch);
+      const active = ch === here.primaryKanji;
+      const tile = document.createElement(supported ? 'button' : 'span');
+      tile.textContent = ch;
+      row.append(tile);
+      if (!supported) continue;
+      tile.type = 'button';
+      tile.lang = dialog.lang;
+      tile.setAttribute('aria-pressed', String(active));
+      tile.setAttribute('aria-label', tx('「' + here.term + '」の「' + ch + '」を見る', 'Inspect ' + ch + ' in ' + here.term));
+      const glyph = document.createElement('span');
+      glyph.lang = 'ja';
+      glyph.textContent = ch;
+      tile.replaceChildren(glyph);
+      const mark = active && wordImpression(here.kanjiSpec.strokes);
+      if (mark) {
+        marks.push(mark);
+        glyph.className = 'lw-aligned';
+        tile.append(mark.field);
+      }
+      tile.addEventListener('click', () => {
+        if (!alive || parked || view !== 'craft' || cur !== here || !line.contains(tile)) return;
+        const next = inspectLetter(here, ch, host);
+        if (next !== here) {
+          clearVoiceStatus();
+          audio.stopVoice();
+          cur = next;
+          el('drawer').classList.add('lw-hidden');
+          syncPigment();
+          renderCraft();
+          resizeAll();
+          line.querySelector('.lw-letters')?.children[index]?.focus({ preventScroll: true });
+        }
+        el('vessel').scrollIntoView({ block: 'nearest' });
+      });
+    }
+    paintLetter = amount => marks.forEach(mark => mark.paint(amount));
+    block.append(reading, row);
+    speaker.setAttribute('aria-label', tx(here.term + 'の読みを聞く', 'Hear ' + here.term));
+    line.append(block, speaker);
+  }
+
   // Use the host's chosen example and its WHOLE reading exactly once.
   // Move the one speaker to the word it actually says.
   function placeExample() {
@@ -807,6 +942,12 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     const line = el('in-use');
     const speaker = $('[data-act="voice-kanji"]');
     line.replaceChildren();
+    paintLetter = null;
+    if (cur.skyLetters) {
+      shownCues.add(s3Key());
+      placeWord(line, speaker);
+      return;
+    }
     if (!example) {
       $('.lw-card-head').append(speaker);
       speaker.setAttribute('aria-label', tx('読みを聞く', 'Hear the reading'));
@@ -830,6 +971,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   }
 
   function craftSurface() {
+    endTravel();
     if (hands?.count && shown) inkPositions.set(shown, hands.value());
     const k = cur.kanjiSpec;
     const r = cur.radical;
@@ -854,7 +996,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
       anim.pullLocked = false;
       anim.pull = anim.pullTarget = anim.pullVel = 0;
       el('btn-hold').textContent = tx('分ける', 'Pull Apart');
-      hands = strokeReader(inkMount, shown, paths, tx, inkPositions.get(shown));
+      hands = strokeReader(inkMount, shown, paths, tx, inkPositions.get(shown), paintLetter);
       if (ordinary) inkMount.querySelector('svg')?.setAttribute('viewBox', PRINT_BOX);
       hint.textContent = hands.count ? tx('線に触れるか、つまみを動かして、書き順をたどれます。',
         'Touch a stroke or slide to follow the brush.') : '';
@@ -876,6 +1018,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
         return;
       }
       const last = inkPositions.get(shown) || 0;
+      paintLetter?.(last || 1);
       lightStrokes(glaze, paths, last, n => {
         if (!alive || view !== 'craft' || shown !== k.char || inInk) return;
         inkPositions.set(shown, n);
@@ -937,6 +1080,11 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   function renderCraft() {
     const k = cur.kanjiSpec;
     const r = cur.radical;
+    // Put the impression and the word above the fold. DOM and keyboard
+    // order agree, including on return from a different dictionary family.
+    const top = $('.lw-craft-top');
+    if (cur.skyLetters) $('.lw-card-head').after(top);
+    else if (top.parentNode !== $('.lw-craft')) $('.lw-craft').prepend(top);
     placeExample();
     craftSurface();
 
@@ -1532,6 +1680,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
   });
 
   function detach() {
+    endTravel();
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     window.removeEventListener('resize', resizeAll);
@@ -1600,6 +1749,10 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
     if (s1PreviewTimer) clearTimeout(s1PreviewTimer);
     if (s1AutoNextTimer) clearTimeout(s1AutoNextTimer);
     if (immediate || parked) { teardown(reason); return; }
+    if (dialog.classList.contains('lw-sky-origin')) {
+      dialog.style.setProperty('--lw-leaving-alpha', getComputedStyle(dialog).opacity);
+      if (reason === 'back') try { travelWord(true); } catch { endTravel(); }
+    }
     dialog.classList.add('is-closing');
     closingTimer = setTimeout(() => teardown(reason), 180);
   }
@@ -1719,6 +1872,7 @@ export async function openLivingWorld({ text, word = null, opener = null, host =
 
   syncPigment();
   setView(view);
+  try { travelWord(); } catch { endTravel(); }
   raf = requestAnimationFrame(loop);
 
   const modal = { close, dialog, setView, enterStep, switchEntry, popHistory };

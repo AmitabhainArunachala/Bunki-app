@@ -22,7 +22,30 @@ function svg(kind, attrs) {
   return node;
 }
 
-export function strokeReader(mount, character, source, translate, initial = 0) {
+// Show the intact character at word size with exactly the selected pen
+// segment from the large copy. Zero on paper means Whole, not Stroke 1.
+export function wordImpression(source) {
+  const paths = strokePaths(source);
+  if (!paths.length) return null;
+  const field = svg('svg', { viewBox: '0 0 109 109', 'aria-hidden': 'true', focusable: 'false' });
+  for (const d of paths) field.append(svg('path', { d }));
+  const live = svg('path', { class: 'lw-word-live', pathLength: '1' });
+  field.append(live);
+  let index = -2;
+  function paint(value) {
+    const at = strokePosition(value, paths.length);
+    if (at.index !== index) {
+      index = at.index;
+      live.setAttribute('visibility', index < 0 ? 'hidden' : 'visible');
+      if (index >= 0) live.setAttribute('d', paths[index]);
+    }
+    if (index >= 0) live.setAttribute('stroke-dasharray', at.fraction + ' 1');
+  }
+  paint(0);
+  return { field, paint };
+}
+
+export function strokeReader(mount, character, source, translate, initial = 0, onPaint = null) {
   const lines = strokePaths(source);
   const count = lines.length;
   const t = translate || ((ja, en) => en);
@@ -87,6 +110,7 @@ export function strokeReader(mount, character, source, translate, initial = 0) {
       const pt = p.getPointAtLength(lengths.get(index) * fraction);
       dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
     }
+    if (body.parentNode === mount) onPaint?.(progress);
   }
   slider.addEventListener('input', () => paint(slider.valueAsNumber));
   slider.addEventListener('keydown', e => {

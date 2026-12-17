@@ -38,6 +38,13 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 .lw-dialog.is-closing {
   animation: lw-out 180ms cubic-bezier(.4, 0, 1, 1) forwards;
 }
+/* The plate has its own measured transform. Do not also move its parents. */
+@keyframes lw-opaque { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lw-clear { from { opacity: var(--lw-leaving-alpha, 1); } to { opacity: 0; } }
+.lw-dialog.lw-sky-origin { animation-name: lw-opaque; }
+.lw-dialog.lw-sky-origin::backdrop { background: transparent; }
+.lw-dialog.lw-sky-origin [data-pane="craft"].lw-pane-enter { animation: none; }
+.lw-dialog.lw-sky-origin.is-closing { animation: lw-clear 180ms ease-in both; }
 .lw-dialog::backdrop { background: rgba(5, 9, 16, 0.85); }
 .lw-dialog[data-theme="day"] { color: var(--lw-ink); background: #f4f0e6; }
 .lw-dialog * { box-sizing: border-box; }
@@ -867,6 +874,37 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 }
 .lw-in-use > span { max-width: 21ch; overflow-wrap: anywhere; font-size: 17px; }
 .lw-in-use .lw-pill { padding: 0 10px; justify-content: center; }
+.lw-card > .lw-craft-top { margin: 0 0 16px; }
+.lw-source-word {
+  display: grid; min-width: 0; max-width: 100%; justify-items: center;
+  font-size: 18px; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
+}
+.lw-letters { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; min-width: 0; }
+.lw-letters > * {
+  position: relative; display: grid; place-items: center; min-width: 1em;
+  font: 550 clamp(28px, 9vw, 34px)/1.15 var(--lw-serif);
+}
+.lw-letters > button {
+  min-width: 44px; min-height: 48px; padding: 0 2px 3px;
+  color: inherit; border: 0; background: transparent; cursor: pointer;
+}
+.lw-letters > button::after {
+  content: ""; position: absolute; inset: auto 6px 0;
+  border-bottom: 1px dotted currentColor;
+}
+.lw-letters > button[aria-pressed="true"]::after { border-bottom: 3px solid var(--live); }
+.lw-letters .lw-aligned { opacity: 0; }
+.lw-letters svg {
+  position: absolute; width: 1.08em; height: 1.08em; top: calc(50% - .54em - 2px); left: calc(50% - .54em);
+  fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+  pointer-events: none;
+}
+.lw-letters .lw-word-live { stroke: var(--live); stroke-width: 6; }
+@media (forced-colors: active) {
+  .lw-letters .lw-aligned { opacity: 1; }
+  .lw-letters svg { display: none; }
+  .lw-letters > button[aria-pressed="true"]::after { border-color: Highlight; }
+}
 .lw-dialog .lw-card-reads, .lw-dialog .lw-card-mean { overflow-wrap: anywhere; }
 .lw-dialog .lw-card-reads strong, .lw-dialog:lang(ja) .lw-card-reads { font-size: 18px; }
 .lw-dialog .lw-bframe, .lw-dialog .lw-fslot, .lw-dialog .lw-ck { color: inherit; }

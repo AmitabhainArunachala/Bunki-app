@@ -129,13 +129,13 @@ export function makeWordInlay({ S, W, ui, index, ja }) {
     return head;
   };
 
-  const peerOf = (made, { id, text, reading, marks }) => {
+  const peerOf = (made, { id, text, reading, marks }, letter) => {
     const word = node('span', 'nc-branch-word');
     [...text].forEach((c, i) => word.append(marks.includes(i) ? node('span', 'nc-branch-shared', c) : c));
     const peer = button(made, 'nc-branch-peer', say.word(text, reading), () => {
       const t = word.getBoundingClientRect(), u = ui.getBoundingClientRect();
       const x = t.left + t.width / 2 - u.left, y = t.top + t.height / 2 - u.top;
-      W.starWordOpen(id, { from: { x, y, size: WORD_PX } });
+      W.starWordOpen(id, { letter, from: { x, y, size: WORD_PX } });
     });
     peer.dataset.word = id;
     peer.append(node('span', 'nc-branch-reading', reading), word);
@@ -156,7 +156,7 @@ export function makeWordInlay({ S, W, ui, index, ja }) {
     section.setAttribute('aria-label', rows.length ? say.branch(ch) : ch);
     section.append(headOf(made, branch));
     if (!rows.length) return section;
-    const twigs = rows.slice(0, ROWS).map(row => peerOf(made, row));
+    const twigs = rows.slice(0, ROWS).map(row => peerOf(made, row, branch.k));
     if (rows.length > ROWS) twigs.push(moreOf(made, branch));
     const list = node('ul', 'nc-branch-peers');
     for (const twig of twigs) {

@@ -1839,7 +1839,7 @@ void main(){
           if (al > 0.02) { if (!away) { pushKno(wx, y, it.size, sp, null, al, 0, true); pushLabel(wx, y, it.size, sp, 0, own || hot ? mk : tc, al, mk, it.marks.length ? 1 : 0, 0); }
             if (sr2) pushLabel(wx, y - it.size * 0.62 - it.rs * 0.6, it.rs, sr2, 0, wvD, 0.92 * al, mk, 0, 0);
             if (sg2) pushLabel(g.edge + sgn * (2 + ww + 12 * u + gw / 2), y + 1, it.gs, sg2, 0, hot ? tc : wvD, 0.92 * al, mk, 0, 0); }
-          if (cur) { const w = ww + (gw ? 12 * u + gw : 0) + 12, top = it.size * 0.7 + (it.rdT ? it.rs * 1.1 : 0); st.vHits.push({ t: 'vw', i: it.wi, x: g.edge + sgn * (w / 2 - 4), y: y - (top - it.size * 0.7) / 2, w, h: top + it.size * 0.7 + 2, wx, wy: y, ws: it.size }); } }
+          if (cur) { const w = ww + (gw ? 12 * u + gw : 0) + 12, top = it.size * 0.7 + (it.rdT ? it.rs * 1.1 : 0); st.vHits.push({ t: 'vw', i: it.wi, letter: g.k, x: g.edge + sgn * (w / 2 - 4), y: y - (top - it.size * 0.7) / 2, w, h: top + it.size * 0.7 + 2, wx, wy: y, ws: it.size }); } }
         if ((g.none || g.more > 0) && pa > 0.02) { const t = g.none ? (ja ? 'この空に、ほかの言葉はない' : 'no other word in this sky') : ja ? 'ほか ' + g.more + '語　·　' + g.ch + ' へ' : g.more + ' more　·　go to ' + g.ch, sz = 13 * u, sn = spriteFor('wvn' + g.k + ':' + (g.none ? 'x' : g.more), t, ja ? 'w' : 'e', sz * d, null, 500, true), y = g.y1 + oy - 8 * u;
           if (sn) { const w = spW(sn, sz), x = g.edge + sgn * (2 + w / 2); pushLabel(x, y, sz, sn, 0, hotK && !g.none ? tc : wvD, 0.97 * pa, mk, 0, 0); if (cur && !g.none && st.con[g.k] >= 0) st.vHits.push({ t: 'vk', i: g.k, x, y, w: w + 10, h: sz * 1.7, more: 1 }); } } }
       /* the word itself and its type outside the canvas are no door: a touch there does nothing (the app's page is opened by its own small door) */
@@ -1861,16 +1861,17 @@ void main(){
       let at = o.back != null ? o.back : st.places.findIndex((p) => p.w === wi), pl;
       if (at >= 0 && st.places[at] && st.places[at].w === wi) { st.places.length = at + 1; pl = st.places[at]; if (o.back == null) pl.view = goal; }
       else { pl = { w: wi, view: goal }; st.places.push(pl); if (st.places.length > 7) st.places.shift(); }
+      if (o.back == null) pl.letter = Number.isInteger(o.letter) ? o.letter : -1;
       st.trail = trailOf(); river.sel = -1; st.con1 = -1; st.thread = null;
       starDrop();   // (the kanji he came from is let go, and a word that was open leaves: each fades, neither is cut off)
-      st.dim0 = st.selS.x; const v = st.wv = { wi, lay: wordLayout(wi), a: S.reduced ? 1 : 0, from: S.reduced ? null : from, cap: null, fly: false, T: 0.45, t0: performance.now(), tap: null };   // (round 2: t0, when it opened; tap, where the click that opened it landed: see wordHeld)
+      st.dim0 = st.selS.x; const v = st.wv = { wi, letter: pl.letter, lay: wordLayout(wi), a: S.reduced ? 1 : 0, from: S.reduced ? null : from, cap: null, fly: false, T: 0.45, t0: performance.now(), tap: null };   // (round 2: t0, when it opened; tap, where the click that opened it landed: see wordHeld)
       if (v.from) v.T = clamp(0.4 + Math.hypot(v.from.x - v.lay.cx, v.from.y - v.lay.wy) / 1100, 0.45, 0.9);   // (how long its one movement takes: under half a second from near by, up to nine tenths from the far side of the view, so it never crosses the view faster than about 1,400 px a second)
       if (o.back != null) { const vw = pl.view; v.fly = true; v.from = null; starFlyTo(vw.E, vw.a, vw.p, vw.lf, vw.fz || 0, { tr: true, touch: true, arc: true }); if (!st.fly) v.fly = false; }   // (a step back: the eye returns to where it stood when this word was open; from there it has not moved, so nothing travels)
       else if (st.fzTo > 0.5) starFar(false);
       if (W.onStar) W.onStar(); if (W.onWordView) W.onWordView(wi); return true;
     }
     /* the open word leaves: it fades where it stands (it is not cut off) */
-    function wordShut() { const st = star, v = st.wv; if (!v) return; st.wv = null; st.wvOut = S.reduced || v.a < 0.03 ? null : v; st.vHits.length = 0; st.dim0 = st.selS.x; if (!st.ank) st.pOut = 0; }
+    function wordShut() { const st = star, v = st.wv; if (!v) return; if (v.inside) v.inside.disabled = true; st.wv = null; st.wvOut = S.reduced || v.a < 0.03 ? null : v; st.vHits.length = 0; st.dim0 = st.selS.x; if (!st.ank) st.pOut = 0; }
     W.starWordOpen = wordOpen;
     W.starWordKanji = (k) => { const v = star.wv; if (!v || !(star.con[k] >= 0)) return false; return starGo(k, { via: v.wi, keep: true, quiet: true, fwd: star.places.find((p) => p.w == null && p.k === k) || true }); };   // one of the open word's kanji touched: the eye goes to that kanji, and the word he came from stands first on its ring. (truth round) Both names go forward: the word stays on the way he came (宙 > 火 > 花火 > 火) and Escape comes back to it. The kanji he came from is arrived at as before, with its ring and its steps as he left them and the eye where it stood there (o.fwd: that place, copied)
     /** (builder 4) A family's title, read from the file and the kanji table: its radical's readings (the radical as a kanji: 人 ひと・ジン・ニン; where the radical is no kanji of the table, its Japanese name),
@@ -3174,7 +3175,7 @@ void main(){
     function pickStar1(px, py, slop) {
       const st = star, inB = (h) => Math.abs(px - h.x) <= h.w / 2 + slop && Math.abs(py - h.y) <= h.h / 2 + slop;
       if (st.wv && st.fzS < 0.25 && wordHeld(px, py)) return { t: 'vv', i: st.wv.wi, held: true };   // (round 2) where the opening click landed: no door, and not the empty sky either
-      if (st.wv && st.fzS < 0.25) { for (const h of st.vHits) { const sl = h.t === 'vv' ? 0 : Math.min(slop, 6); if (Math.abs(px - h.x) <= h.w / 2 + sl && Math.abs(py - h.y) <= h.h / 2 + sl) return { t: h.t, i: h.i, more: h.more || 0 }; } return null; }   /* (star6) a word is open: its kanji ('vk'), the words beside it ('vw') and the word itself ('vv', no door); the lights behind it are not touched */
+      if (st.wv && st.fzS < 0.25) { for (const h of st.vHits) { const sl = h.t === 'vv' ? 0 : Math.min(slop, 6); if (Math.abs(px - h.x) <= h.w / 2 + sl && Math.abs(py - h.y) <= h.h / 2 + sl) return { t: h.t, i: h.i, more: h.more || 0, letter: h.letter }; } return null; }   /* (star6) a word is open: its kanji ('vk'), the words beside it ('vw') and the word itself ('vv', no door); the lights behind it are not touched */
       for (const h of st.pHits) if (Math.abs(px - h.x) <= h.w / 2 + 1 && Math.abs(py - h.y) <= h.h / 2 + 1) return { t: 'sw', i: h.wi, k: h.k, rd: W.rdS[h.wi], mate: true }; /* (a partner kanji written past a word: the same word, flown to that partner) */ for (const h of st.aHits) if (inB(h)) return { t: 'sa', i: h.ci }; /* (the door in a family's title: see all its kanji) */ for (const h of st.wHits) if (inB(h)) return { t: 'sw', i: h.wi, k: h.k, rd: W.rdS[h.wi] }; for (const h of st.oHits) if (inB(h)) return { t: 'w', i: h.wi };
       { let bw = null; for (const h of st.fHits) if (inB(h) && (!bw || h.h > bw.h)) bw = h; if (bw && bw.h >= 16) return { t: 'w', i: bw.wi }; var wordUnder = bw; }   // a word that can be read near its star (a large one before the star beside it; a small one after)
       let best = -1, bd = 1e9; for (const k of st.hits) { const dx = px - st.sx[k] - st.dx[k], dy = py - st.sy[k] - st.dy[k], rr = Math.max(9, st.cs[k] * 0.58) + slop, hb = st.cs[k] * 0.54 + slop, d2 = dx * dx + dy * dy; if ((d2 < rr * rr || (Math.abs(dx) <= hb && Math.abs(dy) <= hb)) && d2 < bd) { bd = d2; best = k; } }   /* (star7) the glyph's own square counts, not only the circle in it */

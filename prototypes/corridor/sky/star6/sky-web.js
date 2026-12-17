@@ -397,6 +397,33 @@
   }
   `);
 
+  // Shape evidence only. The app owns its record, answer, example and review.
+  function skyWordPrint(S, W, v, wrap) {
+    const st = W.star;
+    if (!v || st?.wv !== v || W.lens !== 'star' || !st.ok || S.dead || S.paused) return null;
+    const lay = v.lay, word = W.D.words[v.wi];
+    if (!lay || !word || !(v.capA > .5) || lay.wi !== v.wi) return null;
+    const letters = new Set();
+    let origin = '';
+    if (word[0] === lay.text && lay.glyphs.map(g => g.ch).join('') === lay.text) {
+      for (const { k, ch } of lay.glyphs) {
+        if (!(k >= 0) || W.D.kanji[k]?.[0] !== ch || !word[4]?.includes(k) ||
+            !st.words[k]?.includes(v.wi)) continue;
+        letters.add(ch);
+        if (k === v.letter) origin = ch;
+      }
+    }
+    const result = { term: word[0], reading: lay.rd?.whole || '', letters: [...letters], origin };
+    // Do not extrapolate a moving caption or animate from a guessed instance.
+    if (letters.size && !S.reduced && v.a === 1 && lay.W === S.W && lay.H === S.H && wrap) {
+      const box = wrap.getBoundingClientRect();
+      if (Math.round(box.width) === S.W && Math.round(box.height) === S.H)
+        result.frame = { left: box.left, top: box.top, width: box.width, height: box.height,
+          y: lay.wy, size: lay.G, glyphs: lay.glyphs.map(({ ch, x }) => ({ ch, x })) };
+    }
+    return result;
+  }
+
   window.BunkiSkyWeb = function (api, opt) {
     const { S, wrap, ui } = api, W = api.W, L = TXT[opt.lang === 'ja' ? 'ja' : 'en'];
     if (typeof W.next === 'boolean') wrap.classList.add('hand-seals');   // (star7) the seventh engine's look turns the column into a page-edge index
@@ -470,7 +497,7 @@
       if (W.tgt && W.tgt.ov > 0.5) { setReach(W.sectors().filter((s) => s.name !== '…').map((s) => ({ key: 'sec' + s.name, label: L.sayDown(s.name + (s.sub ? ' ' + s.sub : '')), act: () => { W.cam.aTo = s.th; W.setOver(false); }, pos: () => null })), L.reachOver); return; }
       if (W.lens === 'star' && W.star && W.star.ok && W.star.wv) { const st = W.star, list = [], seen = new Set();   // (star6) a word is open: its kanji, then the words beside it
         for (const h of st.vHits) { if (h.t === 'vv') continue; const key = h.t + h.i; if (seen.has(key)) continue; seen.add(key); const k = h.t === 'vk' ? W.D.kanji[h.i] : null;
-          list.push({ key, label: k ? L.sayStar(k[0], kGl(h.i), (st.words[h.i] || []).length) : wordLabel(h.i), act: () => web.tap({ t: h.t, i: h.i }), pos: () => { const q = st.vHits.find((z) => z.t === h.t && z.i === h.i); return q ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; } }); }
+          list.push({ key, label: k ? L.sayStar(k[0], kGl(h.i), (st.words[h.i] || []).length) : wordLabel(h.i), act: () => web.tap({ t: h.t, i: h.i, letter: h.letter }), pos: () => { const q = st.vHits.find((z) => z.t === h.t && z.i === h.i); return q ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; } }); }
         setReach(list, L.reach); return; }
       if (W.lens === 'star' && W.star && W.star.ok) { const st = W.star, list = [];   // among the stars: the words of the touched star, then the largest stars in view, then the constellations named in view
         for (const h of (st.aHits || [])) { const c = st.cons[h.ci]; list.push({ key: 'sa' + h.ci, label: L.sayFamily((c.sign || c.label) + ' ' + c.name, c.cnt), act: () => web.tap({ t: 'sa', i: h.ci }), pos: () => { const q = st.aHits.find((z) => z.ci === h.ci); return q ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; } }); }   // (the door in the leading family's title)
@@ -596,7 +623,22 @@
       sentenceBlock(node, wi);
       const actRow = el('div'); actRow.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;';
       if (canOpen('w', wi)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', wi); }); actRow.append(b); }
-      const lwBtn = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lwBtn.type = 'button'; lwBtn.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); }); actRow.append(lwBtn);
+      const lwBtn = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →');
+      lwBtn.type = 'button';
+      if (hand) v.inside = lwBtn;
+      lwBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!hand) {
+          window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } }));
+          return;
+        }
+        const skyWord = skyWordPrint(S, W, v, wrap);
+        if (!skyWord || v.inside !== lwBtn || lwBtn.disabled || !lwBtn.isConnected) return;
+        lwBtn.dispatchEvent(new CustomEvent('bunki:sky-dive', {
+          bubbles: true, composed: true, detail: { text: w[0], skyWord },
+        }));
+      });
+      actRow.append(lwBtn);
       node.append(actRow);
       node.style.opacity = '0'; node.style.visibility = 'hidden'; ui.insertBefore(node, reach); wvNodes.set(v, node); hideWordCard(); hinted = true; starSeen = true; say.textContent = wordLabel(wi) + (cut >= 0 ? '　·　' + line.slice(cut + 3) : ''); };   // (said aloud: the word, the reading the engine keeps (none where it has blanked it), its meaning, how it is made)
     function placeWordView() { const st = W.star;
@@ -991,12 +1033,12 @@
     web.tap = (h) => {
       if (!h) { hideWordCard(); if (web.cur) close(); else if (W.lens === 'star' && W.star && W.star.ok) { if (W.star.wv) W.starBack(); else W.starLetGo(); } return; }   // a touch on the empty sky lets go of what was touched (star6: with a word open it is one step back, as Escape is; round 2: not in the first 0.7 s after the word opened, not where the click that opened it landed, and never by the second click of a double click: sky-world.js wordHeld, onUp)
       if (h.t === 'vv') return;   // (star6) the open word itself: no door (its page is opened by the small door under it)
-      if (h.t === 'vw') { W.starWordOpen(h.i); return; }   // (star6) a word beside the open word: that word opens
+      if (h.t === 'vw') { W.starWordOpen(h.i, { letter: h.letter }); return; }   // (star6) a word beside the open word: that word opens
       if (h.t === 'vk') { W.starWordKanji(h.i); return; }   // (star6) one of the open word's kanji: the eye goes to that kanji
       if (h.t === 's') { if (W.star.sel === h.i && W.star.selA > 0.9) { if (!W.starMore()) open('k', h.i); } else W.starGo(h.i); return; }   // a star: it is framed with the nearest layers of its words; touched again, its next layer comes; after the last, its character opens
       /* (star6, his note 77) A word of the touched kanji: ONE touch opens the word itself, in the middle of the view (W.starWordOpen). It used to take one touch to read it at the foot and a second to fly
        * along it to its other kanji, so the word never opened. Only the partner kanji written past a word is still a flight: it is a kanji, and a touch on a kanji goes to that kanji. */
-      if (h.t === 'sw') { if (h.mate && h.k >= 0) { hideWordCard(); say.textContent = L.sayAlong(W.D.words[h.i][0], W.D.kanji[h.k][0]); W.starAlong(h.i, h.k); } else W.starWordOpen(h.i); return; }
+      if (h.t === 'sw') { if (h.mate && h.k >= 0) { hideWordCard(); say.textContent = L.sayAlong(W.D.words[h.i][0], W.D.kanji[h.k][0]); W.starAlong(h.i, h.k); } else W.starWordOpen(h.i, { letter: W.star.sel }); return; }
       if (h.t === 'sa') { const cc = W.star.cons[h.i], gi = cc ? W.radicalOrder().groups.findIndex((g) => g.key === cc.key && !g.none) : -1; if (gi >= 0) { open('r', gi); web.fromStar = !!web.cur; } else W.starFrame(h.i); return; }   // (builder 4) "see all" in a family's title: the whole family, every kanji of the radical
       if (h.t === 'sc') { const now = performance.now(); if ((conTap.ci === h.i && now - conTap.t < 480) || (W.star.sel >= 0 && W.star.con[W.star.sel] === h.i)) { W.starFrame(h.i); conTap.ci = -1; } /* (with a star touched, the name of its own family is the door to its radical: one touch frames the whole figure) */ else { conTap = { ci: h.i, t: now }; W.starCon(h.i); } return; }   // the name of a constellation: it brightens; touched twice, the eye frames the whole figure
       if (h.t === 'w' && !web.cur && W.lens === 'star' && W.star && W.star.ok) { W.starWordOpen(h.i); return; }   // (star6) among the stars a word that floats opens at ONE touch, in the middle of the view (it used to take three: its line, a small card, the app's page)

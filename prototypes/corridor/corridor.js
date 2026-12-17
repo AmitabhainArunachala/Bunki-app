@@ -38389,6 +38389,12 @@ async function enterLiving(options, fromWall = null) {
   // A late reference load may repaint this sheet while the import settles.
   // Accept only one equivalent door, under the same frame and lexical choice.
   function liveOpener() {
+    if (options.skyWord) {
+      const door = options.opener;
+      if (!door?.isConnected || door.disabled || !door.closest('.sky.hand-seals .wvcap') ||
+          door.closest('.wvcap').style.pointerEvents === 'none' || getComputedStyle(door).visibility !== 'visible') return null;
+      return door;
+    }
     if (options.opener?.isConnected) return options.opener;
     const source = livingWordDoors.get(options.opener);
     if (!source) return null;
@@ -38647,7 +38653,16 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (d.stage && d.stage !== 'deeper') return;
     const ch = d.kanji || d.text || d.char;
     if (!ch) return;
-    void enterLiving({text:ch}).catch(err => console.warn('living-world dive unavailable', err));
+    const options = { text: ch };
+    if (d.skyWord) {
+      // The canvas and caption live inside the sky's open shadow root.
+      const door = event.composedPath()[0];
+      if (d.stage || d.skyWord.term !== ch || !(door instanceof HTMLButtonElement) ||
+          !door.matches('.sky.hand-seals .wvcap button.act')) return;
+      options.skyWord = d.skyWord;
+      options.opener = door;
+    }
+    void enterLiving(options).catch(err => console.warn('living-world dive unavailable', err));
   });
 }
 
