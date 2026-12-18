@@ -208,16 +208,23 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
   it('a note can open its own related entry offline and keep the original retry without carrying article context', () => {
     const p = article('bunki-essay-n2-feel-jingu-musubi');
     const index = p.tokens.findIndex((t) => t.s === '産霊');
-    const source = corridorDeclarations('corridor.js', ['readerChoiceContext', 'renderWordNode']);
+    const source = corridorDeclarations('corridor.js', [
+      'readerKanjiDoors',
+      'readerChoiceContext',
+      'renderWordNode',
+    ]);
     for (const state of ['none', 'unavailable', 'choose', 'moved', 'pending']) {
       const choice = { index, passage: p.id, state };
       const node = { id: '産霊', from: { passage: p.id, index }, readerChoice: choice };
       const opened = [],
-        D = { dict: { 生命: { r: 'せいめい', m: ['life'] } } },
+        D = { kanji: { 産: {}, 霊: {} }, dict: { 生命: { r: 'せいめい', m: ['life'] } } },
         S = { stack: [node] };
       const el = (tag, cls, text) => {
         const n = new FakeElement(tag, cls, text);
         n.prepend = (...children) => n.children.unshift(...children);
+        n.setAttribute = (name, value) => {
+          n[name] = value;
+        };
         n.isConnected = true;
         return n;
       };
@@ -248,12 +255,18 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
         ...Object.values(host),
       )(sheet, node);
       const links = box.findAll((n) => n.id === 'reader-related-word');
+      const characters = box.findAll((n) => n.dataset.readerKanji);
       if (!['none', 'unavailable'].includes(state)) {
+        assert.equal(characters.length, 0);
         assert.equal(links.length, 0);
         assert.equal(credits.length, 0);
         continue;
       }
       assert.equal(links.length, 1);
+      assert.deepEqual(
+        characters.map((n) => n.children[0].textContent),
+        ['産', '霊'],
+      );
       assert.equal(credits.length, 1);
       assert.match(credits[0].textContent, /written for Bunki by AI/u);
       assert.equal(box.findAll((n) => n.className === 'dictionary-credit').length, 0);
@@ -283,6 +296,180 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
       link.click();
       assert.equal(opened.length, 1);
     }
+  });
+  it('keeps the printed kanji in order, even when a reference arrives after the quick entries', async () => {
+    const src = corridorDeclarations('corridor.js', ['readerKanjiDoors']);
+    const { kanji } = data('share_alike/kanji');
+    const classical = new Map(
+      data('share_alike/reference-extra').kanjiFacts.map(([c, , number]) => [c, number]),
+    );
+    const firstRare = [...classical.keys()].find((c) => c.codePointAt(0) > 0xffff && !kanji[c]);
+    assert(firstRare);
+    assert(kanji['国'] && kanji['学'] && !kanji['國'] && classical.has('國'));
+    const mount = (state = 'none', s = '国國学國び', failed = false) => {
+      const D = { kanji },
+        choice = { state },
+        node = { readerChoice: choice },
+        S = { stack: [node] };
+      const visited = [];
+      let finish,
+        valid = true;
+      const el = (...args) => {
+        const b = new FakeElement(...args);
+        b.isConnected = true;
+        b.setAttribute = (name, v) => {
+          b[name] = v;
+        };
+        b.insertBefore = (child, before) => b.children.splice(b.children.indexOf(before), 0, child);
+        const append = b.append.bind(b);
+        b.append = (...nodes) => {
+          append(...nodes);
+          for (const n of nodes) if (n instanceof FakeElement) n.parentNode = b;
+        };
+        return b;
+      };
+      const box = el('div', 'reader-choice-context');
+      const host = {
+        D,
+        S,
+        el,
+        tx: (ja, en) => en,
+        go: (...args) => visited.push(args),
+        readerChoiceTokenHolds: () => valid,
+        referenceExtraTask: new Promise((resolve) => {
+          finish = () => {
+            D.referenceExtra = {};
+            resolve(true);
+          };
+        }),
+        kanjiReferenceRows: () => ({ classical }),
+      };
+      let newLoads = 0;
+      const previous = host.referenceExtraTask;
+      if (failed) host.referenceExtraTask = null;
+      host.loadReferenceExtra = () => {
+        newLoads++;
+        return previous;
+      };
+      const call = new Function(...Object.keys(host), src + ';return readerKanjiDoors;')(
+        ...Object.values(host),
+      );
+      const refresh = call(box, node, { s, b: '別', c: true });
+      const buttons = () => box.findAll((b) => b.dataset.readerKanji);
+      const printed = () =>
+        buttons()
+          .map((b) => {
+            assert.equal(b.children.length, 1);
+            assert.equal(b.children[0].lang, 'ja');
+            return b.children[0].textContent;
+          })
+          .join('');
+      return {
+        finish,
+        refresh,
+        newLoads: () => newLoads,
+        buttons,
+        printed,
+        box,
+        visited,
+        node,
+        S,
+        move: () => {
+          valid = false;
+        },
+      };
+    };
+    for (const state of ['none', 'unavailable']) {
+      const a = mount(state);
+      assert.equal(a.printed(), '国学');
+      const last = a.buttons().at(-1);
+      a.finish();
+      await Promise.resolve();
+      assert.equal(a.printed(), '国國学');
+      assert.equal(a.buttons().at(-1), last);
+      assert.equal(a.box.childElementCount, 1);
+      const b = a.buttons()[1];
+      assert.equal(b.id, 'reader-kanji-22283');
+      assert.equal(b.type, 'button');
+      assert.equal(b.dataset.uiContentValue, '國');
+      assert.match(b['aria-label'], /國/u);
+      b.click();
+      assert.deepEqual(a.visited[0][0], { t: 'kanji', id: '國' });
+      assert.equal(a.visited[0][1].invoker, b);
+      assert.equal(a.visited[0][1].inheritSourceContext, false);
+      a.S.stack.push({});
+      b.click();
+      a.S.stack.pop();
+      a.node.readerChoice.state = 'pending';
+      b.click();
+      a.node.readerChoice.state = state;
+      b.isConnected = false;
+      b.click();
+      b.isConnected = true;
+      a.move();
+      b.click();
+      assert.equal(a.visited.length, 1);
+    }
+    for (const failed of [false, true]) {
+      const page = mount('none', '國学', failed);
+      assert.equal(page.newLoads(), failed ? 1 : 0);
+      const original = page.buttons()[0];
+      page.box.isConnected = false;
+      page.S.stack.push({});
+      page.finish();
+      await Promise.resolve();
+      assert.equal(page.printed(), '学');
+      page.box.isConnected = true;
+      page.refresh();
+      assert.equal(page.printed(), '学');
+      page.S.stack.pop();
+      page.refresh();
+      page.refresh();
+      assert.equal(page.printed(), '國学');
+      assert.equal(page.buttons()[1], original);
+      assert.equal(page.newLoads(), failed ? 1 : 0);
+    }
+    const rare = mount('none', firstRare);
+    assert.equal(rare.printed(), '');
+    rare.finish();
+    await Promise.resolve();
+    assert.equal(rare.printed(), firstRare);
+    assert.equal(rare.buttons()[0].id, 'reader-kanji-' + firstRare.codePointAt(0));
+    for (const state of ['pending', 'moved', 'choose']) {
+      const a = mount(state);
+      a.finish();
+      await Promise.resolve();
+      assert.equal(a.printed(), '');
+    }
+    for (const reason of ['detach', 'move', 'other entry', 'retry']) {
+      const f = mount('none', '國');
+      if (reason === 'detach') f.box.isConnected = false;
+      if (reason === 'move') f.move();
+      if (reason === 'other entry') f.S.stack.push({});
+      if (reason === 'retry') f.node.readerChoice.state = 'pending';
+      f.finish();
+      await Promise.resolve();
+      assert.equal(f.printed(), '');
+      assert.equal(f.box.childElementCount, 0);
+    }
+    const kana = mount('none', 'かなAI々');
+    kana.finish();
+    await Promise.resolve();
+    assert.equal(kana.box.childElementCount, 0);
+    const rules = readFileSync(resolve(CORRIDOR, 'rooms/read.css'), 'utf8');
+    const declaration = rules.split('button.reader-kanji-link {')[1].split('}')[0];
+    for (const required of [
+      'min-height: 48px',
+      'min-width: 48px',
+      'max(28px',
+      'background: transparent',
+      'color: var(--color-ink)',
+    ])
+      assert.ok(declaration.includes(required), required);
+    assert.match(
+      rules,
+      /button\.reader-kanji-link:focus-visible\s*\{[^}]*outline: 2px solid currentColor/u,
+    );
   });
 });
 

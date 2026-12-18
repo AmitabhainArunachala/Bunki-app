@@ -12769,14 +12769,23 @@ function readerContextEnglish(line, sentence, current, resize = () => {}) {
   const valid = () => line.isConnected && current() && S.view === 'reader' && S.passageId === p.id &&
     p.file === file && p.tokens === tokens && D.passages.find(row => row.id === p.id) === p &&
     tokens.slice(start, end).map(t => t.s).join('') === quote;
+  // A deeper page can temporarily detach this one. Keep the outcome for the
+  // same mounted occurrence, without running another request when Back returns.
+  let started = false, pendingPaint = null;
   const paint = async (again = null) => {
     if (!valid() || again?.getAttribute('aria-disabled') === 'true') return;
+    started = true;
     if (again) {
       again.setAttribute('aria-disabled', 'true');
       again.textContent = tx('英訳を読み込み中…', 'Loading English…');
     }
     if (!p.english && !p.englishAbsent) await ensureArticleEnglish(p);
+    pendingPaint = () => display(again);
+    pendingPaint();
+  };
+  const display = (again) => {
     if (!valid() || (again && !again.isConnected)) return;
+    pendingPaint = null;
     const focused = again && document.activeElement === again;
     const covers = Array.isArray(p.english) && p.english.some(row => Array.isArray(row) && Number.isInteger(row[0]) &&
       Number.isInteger(row[1]) && row[0] <= index && row[1] > index && row[0] >= 0 &&
@@ -12809,8 +12818,65 @@ function readerContextEnglish(line, sentence, current, resize = () => {}) {
     }
     resize();
   };
+  const refresh = () => {
+    if (!valid()) return;
+    if (!started) void paint();
+    else pendingPaint?.();
+  };
   // Jumping to an entry can build its sheet just before insertion.
-  queueMicrotask(() => { void paint(); });
+  queueMicrotask(refresh);
+  return refresh;
+}
+
+// A dictionary miss does not make the printed characters unknown. Use only the
+// surface the learner tapped. Never infer an in-word reading from a kanji entry.
+function readerKanjiDoors(context, node, token) {
+  const choice = node.readerChoice, state = choice.state;
+  if (!token?.c || typeof token.s !== 'string' || !['none', 'unavailable'].includes(state)) return;
+  const chars = [...new Set(token.s)].filter(c => /\p{Unified_Ideograph}/u.test(c));
+  if (!chars.length) return;
+  const current = () => context.isConnected && S.stack.at(-1) === node &&
+    node.readerChoice === choice && choice.state === state && readerChoiceTokenHolds(choice);
+  const group = el('div', 'reader-kanji-links');
+  const label = el('span', 'reader-kanji-label', tx('漢字を調べる', 'Look up a kanji'));
+  label.id = 'reader-kanji-label';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', label.id);
+  group.append(label);
+  const doors = new Map();
+  function show() {
+    const reference = D.referenceExtra && kanjiReferenceRows()?.classical;
+    for (const [i, c] of chars.entries()) {
+      if (doors.has(c) || !(D.kanji?.[c] || D.wallChars?.has(c) ||
+          D.kanjiIndexes?.entries?.[c] || reference?.has(c))) continue;
+      const button = el('button', 'reader-kanji-link');
+      const glyph = el('span', '', c);
+      glyph.lang = 'ja';
+      button.append(glyph);
+      button.type = 'button';
+      button.id = 'reader-kanji-' + c.codePointAt(0);
+      button.dataset.readerKanji = c;
+      button.dataset.uiContentValue = c;
+      button.setAttribute('aria-label', tx(`漢字「${c}」を開く`, `Open the kanji ${c}`));
+      button.addEventListener('click', () => {
+        if (!button.isConnected || !current()) return;
+        go({ t: 'kanji', id: c }, { invoker: button, inheritSourceContext: false });
+      });
+      // Fill late gaps in place. An already focused character keeps its node.
+      const next = chars.slice(i + 1).find(char => doors.has(char));
+      if (next) group.insertBefore(button, doors.get(next));
+      else group.append(button);
+      doors.set(c, button);
+    }
+    if (doors.size && !group.parentNode) context.append(group);
+  }
+  show();
+  const refresh = () => { if (doors.size < chars.length && current()) show(); };
+  if (doors.size < chars.length && !D.referenceExtra) {
+    const pending = referenceExtraTask || loadReferenceExtra();
+    pending.then(extra => { if (extra) refresh(); });
+  }
+  return refresh;
 }
 
 function readerChoiceContext(sheet, node) {
@@ -12865,9 +12931,14 @@ function readerChoiceContext(sheet, node) {
       context.append(link);
     }
   }
+  const refreshKanji = D.kanji ? readerKanjiDoors(context, node, token) : null;
   box.prepend(context);
-  readerContextEnglish(en, sentence, () => S.stack.at(-1) === node && node.readerChoice === choice &&
+  const refreshEnglish = readerContextEnglish(en, sentence, () => S.stack.at(-1) === node && node.readerChoice === choice &&
     readerChoiceTokenHolds(choice));
+  sheet.refreshReaderContext = () => {
+    refreshKanji?.();
+    refreshEnglish?.();
+  };
   return credit;
 }
 
@@ -40592,7 +40663,10 @@ function renderLayer({ prebuilt = null, preserveRoom = false } = {}) {
     old.remove();
   }
   if (S.stack.length) renderSheet(root, { prebuilt });
-  if (prebuilt) prebuilt.refreshCaptureNote?.();
+  if (prebuilt) {
+    prebuilt.refreshCaptureNote?.();
+    prebuilt.refreshReaderContext?.();
+  }
   for (const button of root.querySelectorAll('#sheet .save-one')) button.saveOnePaint?.();
   adoptSaveMenuOwner();
   paintRoomScaleThread(root);

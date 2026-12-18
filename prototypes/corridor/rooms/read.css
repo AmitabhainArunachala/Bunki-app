@@ -1190,6 +1190,44 @@ body:not(.ui-bi) #mini .mini-band-label { letter-spacing: 0.08em; }
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+#sheet .reader-choice-context .reader-kanji-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-block: var(--space-2) 0;
+  color: var(--color-ink);
+}
+#sheet .reader-kanji-label {
+  margin-inline-end: 4px;
+  font: 500 max(18px, var(--type-label))/1.4 var(--font-ui);
+}
+#sheet .reader-choice-context button.reader-kanji-link {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--color-ink);
+  font: 500 max(28px, var(--type-lead))/1.35 var(--font-reading);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+#sheet .reader-choice-context button.reader-kanji-link:is(:hover, :focus-visible, :active) {
+  text-decoration-thickness: 2px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+#sheet .reader-choice-context button.reader-kanji-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 #sheet .reader-choice-context .reader-context-ja {
   margin: 0 0 var(--space-2);
   font: 400 max(20px, var(--type-body))/1.7 var(--font-reading);

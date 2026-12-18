@@ -404,6 +404,97 @@ test('a slow translation cannot follow the reader or paint into a replacement or
   }
 });
 
+test('returning to an article entry settles its own English once, including failed and retried requests', async () => {
+  for (const retrying of [false, true]) {
+    for (const status of [200, 503, 410]) {
+      const f = passageTranslationFixture();
+      const remount = f.run();
+      await tick();
+      if (retrying) {
+        f.requests[0](503);
+        await tick();
+        f.line.children[0].click({ stopPropagation() {} });
+      }
+      const sent = retrying ? 2 : 1;
+      assert.equal(f.requests.length, sent);
+      const prior = f.line.textContent;
+      f.line.isConnected = false;
+      f.requests.at(-1)(status);
+      await tick();
+      assert.equal(f.line.textContent, prior);
+      const paints = f.paints();
+      remount();
+      await tick();
+      assert.equal(f.paints(), paints);
+      f.line.isConnected = true;
+      remount();
+      remount();
+      await tick();
+      assert.equal(f.requests.length, sent);
+      assert.equal(f.paints(), paints + 1);
+      if (status === 200) assert.equal(f.line.textContent, 'One ear and the other.');
+      else if (status === 503) {
+        assert.equal(f.line.children.length, 1);
+        const btn = f.line.children[0];
+        assert.equal(btn.textContent, 'Retry English');
+        assert.notEqual(btn.getAttribute('aria-disabled'), 'true');
+        btn.click({ stopPropagation() {} });
+        btn.click({ stopPropagation() {} });
+        assert.equal(f.requests.length, sent + 1);
+        f.requests.at(-1)(200);
+        await tick();
+        assert.equal(f.line.textContent, 'One ear and the other.');
+      } else if (retrying) {
+        assert.equal(f.line.textContent, 'No English is available for this sentence.');
+      } else assert.equal(f.line.hidden, true);
+      assert.equal(f.document.activeElement, null);
+    }
+  }
+  const wait = passageTranslationFixture();
+  wait.line.isConnected = false;
+  const initial = wait.run();
+  await tick();
+  assert.equal(wait.requests.length, 0);
+  wait.line.isConnected = true;
+  initial();
+  initial();
+  await tick();
+  assert.equal(wait.requests.length, 1);
+  wait.requests[0]();
+  await tick();
+  initial();
+  assert.equal(wait.paints(), 1);
+  for (const change of [
+    (f) => f.close(),
+    (f) => {
+      f.S.passageId = 'other';
+    },
+    (f) => {
+      f.p.file = 'old';
+    },
+    (f) => {
+      f.p.tokens[4].s = '口';
+    },
+  ]) {
+    const g = passageTranslationFixture();
+    const remount = g.run();
+    await tick();
+    g.line.isConnected = false;
+    g.requests[0]();
+    await tick();
+    g.line.isConnected = true;
+    change(g);
+    remount();
+    await tick();
+    assert.equal(g.paints(), 0);
+    assert(g.line.hidden);
+  }
+  assert.match(
+    corridorDeclarations('corridor.js', ['renderLayer']),
+    /prebuilt\.refreshReaderContext\?\.\(\)/u,
+  );
+});
+
 test('a transient English miss has one retry, repeated taps do not multiply requests and focus returns to the text', async () => {
   const f = passageTranslationFixture();
   f.run();
