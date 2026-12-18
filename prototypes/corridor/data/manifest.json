@@ -179,8 +179,8 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 61,
-      "totalBytes": 47922455,
-      "poolSha256": "4cbf8f6e1a43f9bbc8bba8656e1173cf34d022b159dde36d0e753bb65c6fdb25"
+      "totalBytes": 47922645,
+      "poolSha256": "442c2072637ef83abde704e1cb081a66dde4ba696af1cbc2486efcdb97970acb"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
@@ -401,20 +401,20 @@
         "sha256": "3f6b1db554876973f5d672ffb77f5ce56bccaa886085162beb132ed5d4f88f08"
       },
       "word-guide/w-00.json": {
-        "bytes": 248912,
-        "sha256": "dced67507333f9b347141d789a31cdab46c7a5d4914dce00501df43703882086"
+        "bytes": 248903,
+        "sha256": "f6a54f93672b86316239f4a08071ab88ab31d262dc8299d01ab504139012239d"
       },
       "word-guide/w-01.json": {
-        "bytes": 264048,
-        "sha256": "e68850506034208cf05051021b46ddb2cd76963b094d71a9b0242a3a4fb8f97b"
+        "bytes": 264140,
+        "sha256": "5eab97cd5521b2b197f0157cd4db344f87fda85d0e54527a6e0b6b231d6e43d1"
       },
       "word-guide/w-02.json": {
-        "bytes": 234975,
-        "sha256": "a4281519f077464ae4865221adf79f8bce6d808848867e7f96883ae4938b4551"
+        "bytes": 235061,
+        "sha256": "a63cd90eff20058c026b010776b84f86ac60d8b5fd72586b3ec3914d096b5aa4"
       },
       "word-guide/w-03.json": {
-        "bytes": 227864,
-        "sha256": "d9bb53568b26e70439d9fae15f352b37816969fb550318d025cfc267e4205acd"
+        "bytes": 227885,
+        "sha256": "3fa992897bf97789861ba5c674a117d477573da1e5fe0e40dfcd790139d8af7c"
       },
       "word-guide/w-04.json": {
         "bytes": 228816,
@@ -426,7 +426,7 @@
       },
       "word-guide/w-06.json": {
         "bytes": 233596,
-        "sha256": "488a48b58ae4bd8bb93b07fc9747c08e12f71bb34c973ac8b23110de3bf89282"
+        "sha256": "a8301f4c6ea5faee453c24fb0eb086f77c9cb33d86a29b09a87d124bbe58bd2d"
       },
       "word-guide/w-07.json": {
         "bytes": 212139,
@@ -462,7 +462,7 @@
       },
       "word-guide/w-15.json": {
         "bytes": 249656,
-        "sha256": "215786750e0340d84d10530b9ef5b91c906ea6ab39031d95edbcb5d939e5eed7"
+        "sha256": "42990a1941ef5ec3be310cc8ecd915a55e4994a1d5abbdb149d2d591b42ee6ea"
       }
     },
     "share_alike": {

@@ -141,6 +141,35 @@ describe('short phrases retain one reading for each printed part', () => {
     }
   });
 
+  it('distinguishes a sphere and a vote from the everyday words read たま and いな', () => {
+    for (const [key, ja, reading, part] of [
+      ['否', '「否」の票を数える', 'ひ', '名詞'],
+      ['球', '球の半径', 'きゅう', '名詞'],
+      ['世論', '世論を操作する', 'よろん', '名詞'],
+      ['家', '家に上がる', 'いえ', '名詞'],
+      ['付く', '靴に土が付く', 'つく', '動詞'],
+      ['付く', '靴に泥が付く', 'つく', '動詞'],
+    ]) {
+      const { phrase } = rows.find((row) => row.phrase[0] === ja);
+      const tokens = wordGuideModule.guidePhraseTokens(phrase);
+      assert.ok(
+        tokens.some((t) => t.b === key && t.p === part && t.r === reading && t.c),
+        ja,
+      );
+    }
+    assert.equal(
+      rows.filter(
+        (row) =>
+          row.word === '背' &&
+          row.sound === 'せい' &&
+          wordGuideModule
+            .guidePhraseTokens(row.phrase)
+            ?.some((t) => t.s === '背' && t.r === 'せい'),
+      ).length,
+      3,
+    );
+  });
+
   it('leaves old lines and malformed or incomplete cuts unlinked and never mutates a stored phrase', () => {
     const read = wordGuideModule.guidePhraseTokens;
     const line = ['花が咲く', 'はながさく', 'flowers bloom'];

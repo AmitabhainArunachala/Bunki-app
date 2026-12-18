@@ -113,6 +113,8 @@ def joined(tokens, key):
             result.append(tokens[start])
             start += 1
     for pos, t in enumerate(result[:-1]):
+        if key == "否" and t["s"] == "否" and t["p"] == "感動詞":
+            t["p"] = "名詞"  # A vote, not the interjection いな.
         if t["s"] == "あの" and result[pos + 1]["p"] == "名詞":
             t["p"] = "連体詞"
     return result
@@ -204,9 +206,6 @@ def cuts_for(ja, kana, known, tagger, key):
     if not (ja and kana and len(ja) <= 80):
         return None
     tokens = joined(phrase_tokens(ja, tagger), key)
-    # Two old lines attached the entry's sound to a different sense.
-    if ja in {"球が速い", "否と答える"}:
-        return None
     # These readings are not evidence for a homophone's meaning.
     for i, t in enumerate(tokens):
         # Scoop rice into a bowl: neither よす (stop) nor 予想 (prediction).
