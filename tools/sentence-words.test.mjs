@@ -8,6 +8,7 @@ import { corridorDeclarations } from './corridor-declarations.mjs';
 import {
   guidePhrasePattern,
   guidePhraseTokens,
+  sentenceParticleUse,
   sharedWordRegister,
   wordSenseRef,
 } from '../prototypes/corridor/modules/word-guide.mjs';
@@ -105,6 +106,7 @@ function draw(
   const environment = {
     el,
     withEn: (n) => n,
+    sentenceParticleUse,
     sharedWordRegister,
     wordSenseRef,
     tx: (a, b) => (ja ? a : b),
@@ -119,6 +121,7 @@ function draw(
     D: { passages: [passage], dict: known, dictionaryByForm: new Map(entries) },
     GRAMMARS: () => grammar,
     PARTICLES: [
+      { p: 'から', r: 'から', role: 'from · because', roleJa: '起点・理由', id: 'kara' },
       { p: 'と', r: 'と', role: 'with · and · quotation', roleJa: '共同・並列・引用', id: 'to' },
       {
         p: 'に',
@@ -2030,6 +2033,152 @@ test('place labels need a place and a compatible predicate', () => {
   ]) {
     const { rows } = draw([before, pt, ...after]);
     assert.equal(text(rows[1], 'sent-word-en'), expected, before.s + pt.s + after[0].s);
+  }
+});
+
+test('motion and time distinguish the use of a particle and open that use first', () => {
+  const particles = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['PARTICLES']) + ';PARTICLES',
+  );
+  const initial = JSON.stringify(particles);
+  const ni = particle('に'),
+    kara = particle('から'),
+    te = particle('て');
+  const eat = verb('食べ', '食べる', 'たべ'),
+    go = verb('行く', '行く', 'いく');
+  const cases = [
+    [[eat, ni, go], 1, 'purpose', '目的', 'purpose'],
+    [
+      [verb('会い', '会う', 'あい'), ni, verb('来', '来る', 'き'), te],
+      1,
+      'purpose',
+      '目的',
+      'purpose',
+    ],
+    [[verb('寝る', '寝る', 'ねる'), noun('前', 'まえ'), ni], 2, 'before', '前に', 'before'],
+    [[eat, te, kara], 2, 'after', '順序・起点', 'after / since'],
+    [
+      [verb('読ん', '読む', 'よん'), particle('で'), kara],
+      2,
+      'after',
+      '順序・起点',
+      'after / since',
+    ],
+    [
+      [word('若い', '若い', 'わかい', '形容詞'), noun('うち', 'うち'), ni],
+      2,
+      'while',
+      '間に',
+      'while',
+    ],
+    [
+      [noun('今日', 'きょう'), particle('の'), noun('うち', 'うち'), ni],
+      3,
+      'within',
+      '期間内に',
+      'within',
+    ],
+    [
+      [word('近い', '近い', 'ちかい', '形容詞'), noun('うち', 'うち'), ni],
+      2,
+      'soon',
+      'もうすぐ',
+      'soon',
+    ],
+  ];
+  for (const ja of [false, true]) {
+    const show = vm.runInNewContext(
+      corridorDeclarations('modules/worlds.mjs', ['renderParticleNode']) + ';renderParticleNode',
+      {
+        PARTICLES: particles,
+        el,
+        tx: (j, e) => (ja ? j : e),
+        bi: () => !ja,
+        withEn: (n) => n,
+      },
+    );
+    for (const [tokens, at, use, labelJa, labelEn] of cases) {
+      tokens.forEach(Object.freeze);
+      Object.freeze(tokens);
+      const { rows, clicked } = draw(tokens, { ja, guidePhrase: true });
+      assert.equal(text(rows[at], 'sent-word-en'), ja ? labelJa : labelEn, use);
+      rows[at].click();
+      const [{ n, opts }] = clicked;
+      assert.equal(n.t, 'particle');
+      assert.equal(n.particleUse, use);
+      assert.equal(opts.invoker, rows[at]);
+      const pt = particles.find((p) => p.id === n.id);
+      const example = pt.ex.find((e) => e.context === use);
+      assert.ok(example, use);
+      const page = el('div');
+      show(page, n);
+      const lines = withClass(page, 'example');
+      assert.equal(lines.length, pt.ex.length);
+      assert.equal(text(lines[0], 'example-ja'), example.ja);
+      assert.equal(text(lines[0], 'example-hit'), pt.p);
+      for (const particleUse of [undefined, 'not-a-meaning']) {
+        const plain = el('div');
+        show(plain, { t: 'particle', id: n.id, particleUse });
+        assert.equal(text(withClass(plain, 'example')[0], 'example-ja'), pt.ex[0].ja);
+      }
+    }
+    const opened = [];
+    const make = vm.runInNewContext(phraseSource + ';renderSentenceEnding', {
+      PARTICLES: particles,
+      el,
+      guidePhrasePattern,
+      tx: (j, e) => (ja ? j : e),
+      go: (node, opts) => opened.push({ node, opts }),
+    });
+    const panel = el('div');
+    make(panel, [eat, ni, go], true);
+    const [title, detail] = panel.children[0].children;
+    assert.equal(title.dataset.uiContentValue, '食べに行く');
+    assert.ok(detail.textContent.includes(ja ? '目的' : 'purpose'));
+    title.click();
+    assert.deepEqual({ ...opened[0].node }, { t: 'particle', id: 'ni', particleUse: 'purpose' });
+    assert.equal(opened[0].opts.invoker, title);
+    assert.equal(opened[0].opts.inheritSourceContext, false);
+  }
+  assert.equal(JSON.stringify(particles), initial);
+  const asArticle = draw([eat, ni, go], { article: true });
+  asArticle.rows[1].click();
+  assert.equal(asArticle.clicked[0].n.particleUse, undefined);
+});
+
+test('time and purpose need the exact words, sounds and boundaries', () => {
+  const ni = particle('に'),
+    go = verb('行く', '行く', 'いく'),
+    eat = verb('食べ', '食べる', 'たべ');
+  for (const tokens of [
+    [noun('学校', 'がっこう'), ni, go],
+    [noun('食べ', 'たべ'), ni, go],
+    [verb('食べる', '食べる', 'たべる'), ni, go],
+    [eat, ni, verb('行う', '行う', 'おこなう')],
+    [eat, ni, { ...go, r: 'おこなう' }],
+    [{ ...eat, seq: '1' }, ni, go],
+    [eat, { ...ni, senseName: 'chosen' }, go],
+    [eat, ni, { ...go, sense: {} }],
+    [noun('駅', 'えき'), noun('前', 'まえ'), ni],
+    [noun('うち', 'うち'), ni, verb('帰る', '帰る', 'かえる')],
+    [verb('しよっ', 'する'), particle('て'), particle('から'), ni],
+    [noun('車', 'くるま'), particle('で'), particle('から')],
+    [eat, particle('で'), particle('から')],
+  ]) {
+    for (let i = 0; i < tokens.length; i++) assert.equal(sentenceParticleUse(tokens, i), null);
+  }
+  for (const [id, expected] of [
+    [45517, 'purpose'],
+    [18542, null],
+    [44346, 'after'],
+    [32809, 'after'],
+    [45453, 'before'],
+    [12591, 'while'],
+    [33935, null],
+  ]) {
+    const tokens = bankLine(id);
+    const uses = tokens.map((t, i) => sentenceParticleUse(tokens, i)).filter(Boolean);
+    assert.deepEqual(uses, expected ? [expected] : [], String(id));
   }
 });
 

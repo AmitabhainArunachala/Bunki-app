@@ -1220,6 +1220,48 @@ export function sentenceTeSense(token, near) {
   return null;
 }
 
+// Match the words on both sides. The same に before 行く can mark a
+// destination (学校に) or the purpose of the trip (食べに).
+export function sentenceParticleUse(tokens, index) {
+  const marker = tokens?.[index];
+  if (marker?.p !== '助詞' || marker.c || !['に', 'から'].includes(marker.s)) return null;
+  const prev = tokens[index - 1], earlier = tokens[index - 2], next = tokens[index + 1];
+  const marked = t => t?.seq || t?.sense || t?.senseName || t?.te;
+  if (!prev || [prev, marker, next].some(marked)) return null;
+  if (marker.s === 'から') {
+    // しよってからに is emphatic. The から here does not order events.
+    if (prev.p !== '助詞' || !['て', 'で'].includes(prev.s) || marked(earlier)) return null;
+    if (next?.s === 'に' && (tokens[index + 2]?.b !== 'なる' || marked(tokens[index + 2]))) return null;
+    if (earlier?.p === '助動詞' && ['れ', 'られ', 'せ', 'させ'].includes(earlier.s) && prev.s === 'て') {
+      return tokens[index - 3]?.p === '動詞' && !marked(tokens[index - 3]) ? 'after' : null;
+    }
+    if (earlier?.p !== '動詞' || !earlier.b || earlier.s === earlier.b) return null;
+    if (prev.s === 'で' && !/[んい]$/u.test(earlier.s)) return null;
+    return 'after';
+  }
+  if (prev.s === '前' && prev.r === 'まえ' && prev.p === '名詞' && earlier?.p === '動詞' &&
+      earlier.s === earlier.b && !marked(earlier)) return 'before';
+  if (prev.s === 'うち' && prev.p === '名詞' && !marked(earlier) && !marked(tokens[index - 3])) {
+    const at = k => tokens[index - 1 + k];
+    const sense = sentenceKanaSense(prev, { prev: earlier, prev2: at(-2), next: marker, next2: next, at });
+    if (sense?.seq !== '1457730' || sense.k !== 1) return null;
+    if (earlier?.s === '近い') return 'soon';
+    return sense.lead === 2 ? 'within' : 'while';
+  }
+  if (prev.p !== '動詞' || !prev.c || !prev.b || !prev.r || prev.s === prev.b ||
+      next?.p !== '動詞' || !next.c || !next.r) return null;
+  const motion = (['行く', 'いく'].includes(next.b) && /^[いゆ]/u.test(next.r)) ||
+    (['来る', 'くる'].includes(next.b) && /^[きくこ]/u.test(next.r)) ||
+    (next.b === '出かける' && next.r.startsWith('でかけ'));
+  if (!motion) return null;
+  // Check the ます stem. A noun followed by に行く is left open.
+  const base = prev.b.slice(0, -1), last = prev.b.at(-1);
+  const ending = { う: 'い', く: 'き', ぐ: 'ぎ', す: 'し', つ: 'ち', ぬ: 'に', ぶ: 'び', む: 'み', る: 'り' }[last];
+  const stem = (last === 'る' && prev.s === base) || (ending && prev.s === base + ending) ||
+    (prev.b === 'する' && prev.s === 'し');
+  return stem ? 'purpose' : null;
+}
+
 // The usage guide contains both short utterances and fragments. Explain
 // a proven construction in the learner's own wording, never a loose substring.
 // Nothing here supplies a dictionary answer or a practice cue.
@@ -1234,6 +1276,16 @@ export function guidePhrasePattern(tokens) {
     const at = offset => tokens[i + offset];
     const word = at(0), prev = at(-1), prev2 = at(-2), next = at(1), next2 = at(2);
     const near = { prev, prev2, next, next2, at };
+
+    if (part(word, 'に') && sentenceParticleUse(tokens, i) === 'purpose') {
+      const come = ['来る', 'くる'].includes(next.b);
+      const tail = part(next2, 'て') && part(at(3), 'ね') ? i + 4 : i + 2;
+      const ja = '「' + prev.s + 'ます」の「ます」を取って「に」をつけると、' +
+        (come ? '何をしに来るのか' : '何をしに行くのか') + '、その目的を表せる。';
+      const en = 'Drop ます from ' + prev.s + 'ます and add に to show the purpose of the trip. ' +
+        (come ? '来る means someone comes to do it.' : '行く means someone goes to do it.');
+      return { ...note(i - 1, tail, ja, en), particle: 'ni', context: 'purpose' };
+    }
 
     // In 困ったことがある, 困った modifies こと. Do not teach the
     // past-experience reading of 聞いたことがある for this example.
@@ -1269,10 +1321,13 @@ export function guidePhrasePattern(tokens) {
       return note(start, i + 2, '「前に」の前の動詞は辞書形。その動作や変化よりも先に、何かをする。',
         'The verb before 前に names the later event. 寝る前に means “before going to bed.”', 'maeni');
     }
-    if (part(word, 'から') && part(prev, 'て') && prev2?.p === '動詞') {
+    if (part(word, 'から') && sentenceParticleUse(tokens, i) === 'after' && prev2.p === '動詞') {
+      if (prev2.b === 'する' && at(-3)?.s === 'しばらく') return note(i - 3, i + 1,
+        '「しばらくしてから」は、少し時間がたったあとで、という意味。',
+        'しばらくしてから means “after a while.” Some time passes before the next event.', 'tekara');
       const start = prev2.b === 'する' && ['名詞', '副詞'].includes(at(-3)?.p) ? i - 3 : i - 2;
       return note(start, i + 1, '「てから」の前にあることが先に起こる。そのあとに次のことが続く。',
-        'The action before てから happens first. What follows takes place after it.', 'tekara');
+        'Read てから as “after.” The event before it happens first.', 'tekara');
     }
     if (part(word, 'ながら') && prev?.p === '動詞' && next?.p === '動詞') {
       return note(0, i + 2, '「ながら」は二つのことを同時にする形。後ろの動詞が主な動作になる。',
@@ -1327,7 +1382,7 @@ export function guidePhrasePattern(tokens) {
       if (sense.seq === '1191740') return note(i, i + 3, '家族の話で「うちの」を人の呼び方の前に置くと、自分の家族の一員だと分かる。',
         'うちの means “my” or “our” when introducing a member of the speaker’s family.');
     }
-    if (sense && word.b === 'いかが' && next?.s === 'です' && part(next2, 'か')) {
+    if (sense && word.b === 'いかが' && part(prev, 'は') && next?.s === 'です' && part(next2, 'か')) {
       if (sense.lead === 2) return note(0, i + 3, '「いかがですか」で相手の気持ちを尋ねながら、丁寧に勧めている。',
         'いかがですか turns the question into a polite offer. Here it means “Would you like some?”');
       return note(0, i + 3, '「いかがですか」は「どうですか」の丁寧な言い方。相手の感想や都合を尋ねる。',

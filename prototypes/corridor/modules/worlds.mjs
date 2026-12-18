@@ -2,7 +2,7 @@
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
-import { guidePhrasePattern, learnerGlosses, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
+import { guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -1581,7 +1581,10 @@ function renderParticleNode(sheet, node) {
   explanation.dataset.uiContentValue = (explanation.textContent.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) || []).join('|');
   sheet.append(explanation);
   sheet.append(withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline'));
-  for (const ex of pt.ex) {
+  // Put the use just seen first, leaving the dictionary order intact.
+  const seen = node.particleUse && pt.ex.find(ex => ex.context === node.particleUse);
+  const examples = seen ? [seen, ...pt.ex.filter(ex => ex !== seen)] : pt.ex;
+  for (const ex of examples) {
     const line = el('div', 'example');
     const ja = el('p', 'example-ja');
     ja.lang = 'ja';
@@ -1895,17 +1898,21 @@ function renderSentenceEnding(sheet, tokens, guide = false) {
   const grammar = tip.grammar && GRAMMARS().find(row => row.id === tip.grammar);
   const strip = el('div', 'sent-pattern');
   strip.dataset.japaneseLookup = 'off';
-  const title = el(grammar ? 'button' : 'strong', 'sent-pattern-phrase');
+  const particle = tip.particle && PARTICLES.find(pt => pt.id === tip.particle && pt.ex.some(ex => ex.context === tip.context));
+  const title = el(grammar || particle ? 'button' : 'strong', 'sent-pattern-phrase');
   const phrase = el('span', '', tip.phrase);
   phrase.lang = 'ja';
   title.append(phrase);
-  if (grammar) {
+  if (grammar || particle) {
     title.id = 'sent-pattern-open';
     title.dataset.uiContentValue = tip.phrase;
     title.type = 'button';
     title.lang = tx('ja', 'en');
     title.setAttribute('aria-label', tx(tip.phrase + 'の文法を開く', 'Grammar in ' + tip.phrase));
-    title.addEventListener('click', () => go({ t: 'grammar', id: grammar.id }, { invoker: title }));
+    title.addEventListener('click', () => {
+      if (particle) go({ t: 'particle', id: particle.id, particleUse: tip.context }, { invoker: title, inheritSourceContext: false });
+      else go({ t: 'grammar', id: grammar.id }, { invoker: title });
+    });
   }
   const explanation = el('p', 'sent-pattern-use', tx(tip.ja, tip.en));
   explanation.lang = tx('ja', 'en');
@@ -2296,7 +2303,17 @@ function renderSentenceWords(sheet, node, focus = null) {
       continue;
     }
     if (particle) {
-      rows.append(makeRow(role(particle, index), surface, (invoker) => go({ t: 'particle', id: particle.id }, { invoker })));
+      const context = !p && !node.passage && ['に', 'から'].includes(particle.p) && sentenceParticleUse(tokens, index);
+      const meaning = context && {
+        purpose: ['目的', 'purpose'], before: ['前に', 'before'], after: ['順序・起点', 'after / since'],
+        while: ['間に', 'while'], within: ['期間内に', 'within'], soon: ['もうすぐ', 'soon'],
+      }[context];
+      const lead = meaning ? tx(...meaning) : role(particle, index);
+      rows.append(makeRow(lead, surface, (invoker) => {
+        const page = { t: 'particle', id: particle.id };
+        if (meaning) page.particleUse = context;
+        go(page, { invoker });
+      }));
       continue;
     }
     if (!identity.c || !identity.b) {
