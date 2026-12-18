@@ -38153,7 +38153,7 @@ function posterHost() {
         const rec = D.dict?.[w] || D.words?.[w];
         if (!rec?.r || !/^[\u3041-\u3096ー]+$/.test(rec.r)) continue;
         if (w.length < 2 || w.length > 5) continue;
-        const mean = Array.isArray(rec.m) ? rec.m[0] : (rec.m || '');
+        const mean = Array.isArray(rec.m) ? learnerGlosses(w, rec, D.dict)[0] : (rec.m || '');
         if (!mean) continue;
         const rank = jlptRank[rec.jlpt] || 6;
         out.push({

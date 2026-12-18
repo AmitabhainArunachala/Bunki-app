@@ -493,6 +493,41 @@ test('the short English heading, quick look and search agree without changing a 
   assert.equal(JSON.stringify(dict), before);
 });
 
+test('related words on the wall, kanji page and web use the same meanings without changing their records', () => {
+  const D = { dict, words: {}, kanjiWords: { 伯: ['伯父さん'], 叔: ['叔父さん'] } };
+  const lookup = (id) => ({ head: id, ...dict[id] });
+  const ctx = { ...quick, D, lookup, livingWorldHost: () => ({}) };
+  const wall = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['posterHost']) + ';posterHost()',
+    ctx,
+  );
+  const { wwWord, kanjiWordLabel } = vm.runInNewContext(
+    corridorDeclarations('modules/worlds.mjs', ['wwWord', 'kanjiWordLabel']) +
+      ';({wwWord,kanjiWordLabel})',
+    ctx,
+  );
+  const before = JSON.stringify(dict);
+  for (const [id, correct] of [
+    ['伯父さん', 'older'],
+    ['叔父さん', 'younger'],
+  ]) {
+    const [hit] = wall.getWordsForKanji(id[0]);
+    assert.equal(hit.word, id);
+    const expected = quick.learnerGlosses(id, dict[id], dict)[0];
+    assert.ok(expected.includes(correct));
+    assert.equal(hit.meaning, expected);
+    assert.equal(wwWord(id).senses[0], expected);
+    assert.equal(kanjiWordLabel({ id }, lookup(id)).meaning, expected);
+    assert.equal(kanjiWordLabel({ id, form: '別' }, lookup(id)).word, '別');
+    assert.equal(kanjiWordLabel({ id, seq: '1', form: '別' }, lookup(id)).meaning, dict[id].m[0]);
+    assert.equal(kanjiWordLabel({ id }, { ...lookup(id), m: ['as saved'] }).meaning, 'as saved');
+  }
+  const id = '伯父; 叔父さん';
+  assert.equal(kanjiWordLabel({ id }, lookup(id)).word, '伯父さん・叔父さん');
+  assert.equal(kanjiWordLabel({ id: '外' }, null).word, '外');
+  assert.equal(JSON.stringify(dict), before);
+});
+
 test('the whole core has intact short English, including marked endings and split glosses', () => {
   const changed = [];
   for (const [id, word] of Object.entries(dict)) {

@@ -1710,10 +1710,12 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const main = ksEl(doc, 'span', 'row-stack');
       const top = ksEl(doc, 'span', 'row-word');
       top.lang = 'ja';
-      top.append(doc.createTextNode(item.form || item.id));
-      if (g?.r) top.append(ksEl(doc, 'span', 'row-reading', g.r));
+      const label = deps.kanjiWordLabel?.(item, g);
+      top.append(doc.createTextNode(label?.word || item.form || item.id));
+      const reading = label?.reading ?? g?.r;
+      if (reading) top.append(ksEl(doc, 'span', 'row-reading', reading));
       main.append(top);
-      const gloss = [g?.m?.[0], deps.writtenFormNote?.(item.tags)].filter(Boolean).join(' — ');
+      const gloss = [label?.meaning ?? g?.m?.[0], deps.writtenFormNote?.(item.tags)].filter(Boolean).join(' — ');
       if (gloss) main.append(ksEl(doc, 'span', 'row-gloss', gloss));
       const openNode = item.seq
         ? { t: 'word', id: item.form, seq: item.seq, reading: item.reading, from: node?.from }

@@ -2,7 +2,7 @@
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
-import { sharedWordRegister, wordSenseRef } from './word-guide.mjs';
+import { learnerGlosses, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -1125,7 +1125,7 @@ function wwWord(w) {
   let rec;
   try { rec = lookup(w); } catch { rec = null; }
   const graded = D.words[w];
-  const senses = rec?.m?.length ? rec.m : graded?.g ? [graded.g] : [];
+  const senses = rec?.m?.length ? learnerGlosses(w, rec, D.dict) : graded?.g ? [graded.g] : [];
   return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null };
 }
 
@@ -2446,6 +2446,15 @@ function showAllRow(total, shown, id, reveal, kind = 'compounds') {
   return more;
 }
 
+function kanjiWordLabel(item, record) {
+  const caption = !item.form && wordCaption(item.id, record, D.dict, item);
+  return {
+    word: item.form || caption?.word || item.id,
+    reading: caption?.reading || record?.r,
+    meaning: learnerGlosses(item.id, record, D.dict, item)[0],
+  };
+}
+
 function renderKanjiNode(sheet, node) {
   const deps = {
     D,
@@ -2463,6 +2472,7 @@ function renderKanjiNode(sheet, node) {
     showAllRow,
     chipsFor,
     lookup,
+    kanjiWordLabel,
     writtenFormNote,
     catalogChip,
     kankenGradeLabel,
