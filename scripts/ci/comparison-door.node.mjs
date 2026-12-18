@@ -303,3 +303,37 @@ test('a delayed redraw preserves only a visible heading on the same section and 
     assert.equal(again.root.comparisonScroll, undefined);
   }
 });
+
+test('a link opened under Usage stays there when reading supplies the first Examples', async () => {
+  const x = fixture('聞く', 'きく');
+  x.ctx.voiceLayer = null;
+  const first = comparisonLine(x, 1644, 1528, 'use');
+  await first.mount();
+  first.door.click();
+  x.actions.shift()();
+  assert.equal(x.S.view, 'page-light');
+  first.detach();
+  x.S.view = 'search';
+  x.S.navigationReturns.pop();
+  const back = comparisonLine(x, 2509);
+  const usage = {
+    dataset: { sec: 'use' },
+    getBoundingClientRect: () => ({ top: 33 + 1644 - back.root.scrollTop }),
+    append(door) {
+      assert.equal(door, back.door);
+      door.parentElement = this;
+    },
+  };
+  back.root.querySelector = (selector) => (selector === '[data-sec="use"]' ? usage : null);
+  await back.mount();
+  assert.equal(back.door.parentElement, usage);
+  assert.equal(back.root.comparisonScroll, 1528);
+  assert.equal(back.door.available(), true);
+  back.detach();
+  x.D.passages = [...x.D.passages];
+  const again = comparisonLine(x, 2509);
+  again.root.querySelector = back.root.querySelector;
+  await again.mount();
+  assert.equal(again.door.parentElement.dataset.sec, 'examples');
+  assert.equal(again.root.comparisonScroll, undefined);
+});

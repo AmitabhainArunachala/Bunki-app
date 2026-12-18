@@ -7965,6 +7965,7 @@ function bindComparisonDoor(sheet, door, node, source, reading,
   sheet.rememberComparison = door.rememberComparison = (opening = false) => {
     const heading = door.parentElement;
     if (!offer?.valid || door.hidden || !heading || !mounted()) return;
+    if (opening) offer.openedAt = heading.dataset.sec;
     const top = lineTop();
     const moved = !opening && sheet.comparisonScroll != null && sheet.scrollTop !== sheet.comparisonScroll;
     if (top >= 0 && top < sheet.clientHeight) offer.place = { section: heading.dataset.sec, top: moved ? null : top };
@@ -7982,6 +7983,10 @@ function bindComparisonDoor(sheet, door, node, source, reading,
         .catch(() => null);
     }
     if (offer.valid) {
+      // Opening the passages can supply the first Examples. Keep the link on the line used for this visit.
+      if (offer.openedAt && offer.openedAt !== door.parentElement.dataset.sec) {
+        sheet.querySelector(`[data-sec="${offer.openedAt}"]`)?.append(door);
+      }
       show(true);
       const heading = door.parentElement, place = offer.place;
       delete offer.place;
