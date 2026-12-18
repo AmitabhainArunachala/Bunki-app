@@ -211,3 +211,106 @@ export async function summary(deckId) {
 export async function missedTerms(deckId,since) {
   try{return await(await sharedStudyRuntime()).missedTerms(deckId,since);}catch{return [];}
 }
+
+/* ---- SRS Study Room: the whole Nihongo Study app in one room of Bunki ----
+ * The room is the released Study screen in its own chrome (its header, Today, Words, Record, Settings, its themes and
+ * language), all decks, no Bunki styling inside it. It lives beside the page, not in it, so a redraw of Bunki or a visit
+ * to another tab never reloads it: the room keeps its place the way a window does. */
+const ROOM_ID='srs-study-room';
+let room=null;
+
+function placeRoom(host) {
+  const top=Math.max(0,Math.round(document.querySelector('.chrome')?.getBoundingClientRect().bottom??0));
+  host.style.top=`${top}px`;
+}
+
+function roomHost() {
+  let host=document.getElementById(ROOM_ID);
+  if(host)return host;
+  host=element('section');host.id=ROOM_ID;host.dataset.studyRoom='loading';
+  // one step above the tab line, so the line's upward shadow does not tint the room; the room ends where the line begins
+  Object.assign(host.style,{position:'fixed',left:'0',right:'0',bottom:'var(--nav-clearance, 0px)',zIndex:'71',
+    margin:'0',padding:'0',border:'0',background:'Canvas',color:'CanvasText',overflow:'hidden'});
+  document.body.append(host);
+  return host;
+}
+
+function roomMessage(host,english,line,code) {
+  host.replaceChildren();
+  const box=element('div');Object.assign(box.style,{padding:'24px',maxWidth:'40rem',margin:'0 auto',font:'16px/1.6 system-ui, sans-serif'});
+  const message=element('p',english?line[1]:line[0]);message.setAttribute('role','alert');
+  const again=element('button',english?'Try opening again':'もう一度開く');again.type='button';
+  again.onclick=()=>{closeRoom();void showRoom({english});};
+  box.append(message,again);
+  if(code){const details=element('details'),label=element('summary',english?'Technical details':'詳細');details.append(label,element('p',String(code)));box.append(details);}
+  host.append(box);
+}
+
+/** Put the room away and end its screen. Used when its record can no longer be written, and by retry. */
+export function closeRoom() {
+  const current=room;room=null;
+  if(current){
+    for(const stop of current.disposers){try{stop();}catch{/* already gone */}}
+    current.voice?.abortAll?.();
+    try{current.frame?.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
+  }
+  document.getElementById(ROOM_ID)?.remove();
+}
+
+/** Leave the room standing but out of sight: its card, scroll and session stay as they are. */
+export function hideRoom() {
+  const host=document.getElementById(ROOM_ID);
+  if(!host||host.hidden)return;
+  host.hidden=true;host.style.display='none';
+  room?.voice?.abortAll?.();
+}
+
+export async function showRoom({english=true}={}) {
+  const host=roomHost();
+  host.hidden=false;host.style.display='block';
+  host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
+  placeRoom(host);
+  if(room){room.frame?.focus?.();return;}
+  const disposers=new Set(),mine=room={state:'loading',frame:null,voice:null,disposers};
+  const onResize=()=>{if(!host.hidden)placeRoom(host);};
+  window.addEventListener('resize',onResize);disposers.add(()=>window.removeEventListener('resize',onResize));
+  const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
+  if(stopped){host.dataset.studyRoom='ended';roomMessage(host,english,stopped.line,stopped.code);return;}
+  const opening=element('p',english?'Opening your study record…':'学習記録を開いています…');
+  opening.setAttribute('role','status');Object.assign(opening.style,{padding:'24px',font:'16px/1.6 system-ui, sans-serif'});
+  host.replaceChildren(opening);
+  let adapter,voice=null;
+  try {[adapter,voice]=await Promise.all([sharedStudyRuntime({local:true}),openBunkiStudyVoice().catch(()=>null)]);}
+  catch(error){
+    if(room!==mine)return;
+    host.dataset.studyRoom='blocked';
+    const line=Array.isArray(error?.bunkiLine)&&error.bunkiLine.length===2?error.bunkiLine:
+      ['学習記録を開けませんでした。記録はそのままです。','Your study record could not be opened. Nothing in it was changed.'];
+    roomMessage(host,english,line,error?.message);
+    return;
+  }
+  if(room!==mine){voice?.abortAll?.();return;}
+  mine.voice=voice;
+  const frame=element('iframe');mine.frame=frame;
+  frame.title=english?'SRS Study Room':'SRS学習室';frame.dataset.sharedStudyFrame='';frame.dataset.studyRoomFrame='';
+  frame.allow='autoplay';
+  Object.assign(frame.style,{display:'block',width:'100%',height:'100%',border:'0',margin:'0',padding:'0'});
+  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('room','1');
+  const capability=adapter.platform.audio;
+  const audio=capability?Object.freeze({protocol:capability.protocol,release:structuredClone(capability.release),
+    async read(ref,{signal}={}) {
+      if(signal?.aborted)throw new DOMException('Audio read aborted','AbortError');
+      const bytes=await capability.resources.read(structuredClone(ref),{signal});
+      if(signal?.aborted)throw new DOMException('Audio read aborted','AbortError');
+      return bytes;
+    },packState:packId=>capability.resources.packState(packId)}):null;
+  frame.bunkiStudyPort=Object.freeze({adapter,room:true,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{})});
+  frame.src=url.href;
+  host.replaceChildren(frame);host.dataset.studyRoom='ready';mine.state='ready';
+  const unhear=paired?.onClosed?.(notice=>{
+    unhear?.();if(room!==mine)return;
+    closeRoom();const next=roomHost();next.dataset.studyRoom='ended';next.style.display='block';placeRoom(next);
+    roomMessage(next,english,notice.line,notice.code);
+  });
+  if(unhear)disposers.add(unhear);
+}

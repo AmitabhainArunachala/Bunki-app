@@ -4,13 +4,40 @@ import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
 import {moduleForSharedDeck,readRestorableRevealedPending,sharedDictionaryBuild} from '../../shared-study-content.mjs';
+import {renderInterfacePair,translateInterfaceText} from '../../vendor/shared-study-engine/client/app/interface-language.mjs';
 
-const root=document.querySelector('#app');
 const params=new URLSearchParams(location.search);
-const english=params.get('ui')==='en';
+// The SRS Study Room (?room=1) is the whole Nihongo Study app: its own page, chrome, themes and language, all decks.
+const room=params.get('room')==='1';
+const ROOM_PREFIX='bunki-srs-study-room:';
+const ROOM_OWN_KEYS=new Set(['nihongo.interface-language.v1','nihongo.qa.appearance.v1']);
+if(room){
+  // The same document Nihongo Study draws itself into (client/app/index.html): no Bunki rule reaches the room.
+  for(const style of document.head.querySelectorAll('style'))style.remove();
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
+  const scheme=document.createElement('meta');scheme.name='color-scheme';scheme.content='light dark';document.head.append(scheme);
+  document.title='集中道場 · Nihongo Study QA';
+  const skip=document.createElement('a');skip.className='skip-link';skip.href='#main';skip.textContent='本文へ';
+  const app=document.createElement('div');app.id='app';
+  const status=document.createElement('p');status.setAttribute('role','status');status.textContent='学習内容を確認しています…';app.append(status);
+  document.body.replaceChildren(skip,app);
+}
+const root=document.querySelector('#app');
+let roomLanguage=null;
+if(room){
+  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens.
+  roomLanguage='ja';
+  try{const stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');if(['ja','en','both'].includes(stored))roomLanguage=stored;}catch{/* storage unavailable */}
+  const bootstrapUI=(node,text)=>renderInterfacePair(node,text,translateInterfaceText(text),roomLanguage,{inline:node.tagName==='BUTTON'});
+  document.documentElement.lang=roomLanguage==='en'?'en':'ja';
+  bootstrapUI(document.querySelector('.skip-link'),'本文へ');
+  bootstrapUI(root.querySelector('[role=status]'),'学習内容を確認しています…');
+}
+const english=room?roomLanguage==='en':params.get('ui')==='en';
 const opening=root.querySelector('[role="status"]');
 function openingStatus(ja,en) {
-  if(opening)opening.textContent=english?en:ja;
+  // the room keeps Nihongo Study's own single opening line
+  if(opening&&!room)opening.textContent=english?en:ja;
 }
 const json=async(path,hash,withDigest=false)=>{
   const response=await fetch(new URL(path,import.meta.url));if(!response.ok)throw Error('shared-ui-content-unavailable');
@@ -273,10 +300,13 @@ try {
     throw Error('pinned-study-unavailable');
   }
   const prefix='bunki-shared-study:appearance:';
-  const initialAppearance=typeof port.readAppearance==='function'?port.readAppearance():null;
+  const initialAppearance=!room&&typeof port.readAppearance==='function'?port.readAppearance():null;
   let sessionLanguage=initialAppearance?.language||params.get('ui')||null;
   let sessionTheme=initialAppearance?.baseTheme||null;
-  const preferences={
+  const preferences=room?{
+    getItem:key=>localStorage.getItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key),
+    setItem:(key,value)=>{localStorage.setItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key,value);},
+  }:{
     getItem:key=>{
       if(key==='nihongo.interface-language.v1')return sessionLanguage||localStorage.getItem(prefix+key);
       if(key==='nihongo.qa.appearance.v1')return sessionTheme||localStorage.getItem(prefix+key);
@@ -288,9 +318,9 @@ try {
       localStorage.setItem(prefix+key,value);
     },
   };
-  const corpus={release3FullCorpus:true,vocabularyCount:binding.counts.vocabulary,grammarTasks:binding.counts.grammar,personalVocabularyCount:catalog.filter(e=>e.module==='kotoba').length};
+  const corpus=room?build:{release3FullCorpus:true,vocabularyCount:binding.counts.vocabulary,grammarTasks:binding.counts.grammar,personalVocabularyCount:catalog.filter(e=>e.module==='kotoba').length};
   const backend=bindStudyPresentation(adapter.backend,catalog);
-  const initialModule=moduleForSharedDeck(params.get('deck'));
+  const initialModule=room?'all':moduleForSharedDeck(params.get('deck'));
   const audioPort=packsConfigured?(packHost?.audio?{
     protocol:packHost.audio.protocol,release:packHost.audio.release,
     read:(...args)=>packHost.audio.resources.read(...args),
@@ -349,7 +379,7 @@ try {
   // Bunki's origin serves none of Nihongo Study's Kore trial clips. A canonical screen whose host gives it no
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
-  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
+  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;
     const base=themes?.themes?.[next.baseTheme];
@@ -386,8 +416,8 @@ try {
     }
   }
   applyHostAppearance(initialAppearance);
-  const disposeAppearance=typeof port.subscribeAppearance==='function'?port.subscribeAppearance(next=>applyHostAppearance(next,{syncLanguage:true})):()=>{};
-  const disposeViewport=bindSharedStudyViewport({app,root,onCardStart:port.onCardStart});
+  const disposeAppearance=!room&&typeof port.subscribeAppearance==='function'?port.subscribeAppearance(next=>applyHostAppearance(next,{syncLanguage:true})):()=>{};
+  const disposeViewport=room?()=>{}:bindSharedStudyViewport({app,root,onCardStart:port.onCardStart});
   // Rotating changes the parent header and the trial copy's line wrapping. Seat
   // the same card below the new header without remounting its reading surface.
   let frameWidth = window.innerWidth;

@@ -33933,6 +33933,24 @@ function sharedDeckSurfaceLive() {
   if (!surface) return false;
   return !sharedDeckMountOwner || (sharedDeckMountOwner.main.isConnected && sharedDeckMountOwner.main.contains(surface) && sharedDeckMountOwner.deckId === deckId);
 }
+/** The SRS Study Room: the whole Nihongo Study app (the same engine, cards and screens) standing in one room of
+ * Bunki. The page under it holds only its name; the room itself is kept beside the page (shared-mount showRoom). */
+function renderStudyRoom(main) {
+  const name = el('h1', 'study-room-name', tx(...ROOM_NAMES.rooms['study-room']));
+  name.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+  main.append(name);
+  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi() }); };
+  if (sharedDeckMount) { open(sharedDeckMount); return; }
+  const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
+  main.append(loading);
+  loadSharedDeckMount().then(
+    (mod) => { loading.remove(); open(mod); },
+    (err) => {
+      console.error(err);
+      loading.textContent = tx('SRS学習室を開けませんでした。', 'The SRS Study Room could not be opened.');
+    },
+  );
+}
 function loadSharedDeckMount() {
   if (sharedDeckMount) return Promise.resolve(sharedDeckMount);
   if (!sharedDeckMountLoading) {
@@ -43040,8 +43058,9 @@ const ROOM_NAMES = Object.freeze({
     yoji: ['四字熟語', 'Four-character idioms'], thesaurus: ['言葉のつながり', 'Word web'],
     me: ['日本語の一年', 'Your year in Japanese'], kagami: ['学びの足跡', 'Your progress'],
     'srs-stats': ['復習の統計', 'Review statistics'], settings: ['設定', 'Settings'], ai: ['先生', 'Tutor'],
+    'study-room': ['SRS学習室', 'SRS Study Room'],
   }),
-  line: Object.freeze({ tray: ['今日', 'Today'], shelf: ['読む', 'Read'], dojo: ['学ぶ', 'Learn'], search: ['辞書', 'Words'], me: ['私', 'Me'] }),
+  line: Object.freeze({ tray: ['今日', 'Today'], shelf: ['読む', 'Read'], dojo: ['学ぶ', 'Learn'], search: ['辞書', 'Words'], me: ['私', 'Me'], studyRoom: ['SRS学習室', 'SRS Study Room'] }),
   places: Object.freeze({ dojo: ['復習', 'Review'], shelf: ['本棚', 'Bookshelf'], search: ['辞書', 'Dictionary'], tests: ['試験', 'Tests'], me: ['記録', 'Progress'] }),
 });
 /** The room's name pair for the layout in use (the layout under test calls the dojo "Review"; a timed sitting is
@@ -43059,6 +43078,8 @@ const tabWords = ([ja, en]) => ({ ja, en });
 /** The current layout's label table; rooms retain their existing navigation paths. */
 const PRIMARY_TABS = [
   { id: 'today', ...tabWords(ROOM_NAMES.line.tray), view: 'tray', views: ['tray', 'list', 'browse', 'review', 'aiquiz'] },
+  // John, 2026-12-19: the whole Nihongo Study app, the same engine and cards, as a room of Bunki under this name
+  { id: 'study-room', ...tabWords(ROOM_NAMES.line.studyRoom), view: 'study-room', views: ['study-room'] },
   { id: 'read', ...tabWords(ROOM_NAMES.line.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
   { id: 'learn', ...tabWords(ROOM_NAMES.line.dojo), view: 'dojo', views: ['dojo', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'ai', 'speak'] },
   { id: 'words', ...tabWords(ROOM_NAMES.line.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
@@ -43076,6 +43097,7 @@ const PRIMARY_TABS = [
  * whose station carries today's count. */
 const PLACES_TABS = [
   { id: 'review', ...tabWords(ROOM_NAMES.places.dojo), view: 'dojo', due: true, views: ['dojo', 'review', 'deckplay', 'contextdeck', 'personaldeck', 'probe', 'saved', 'list', 'browse', 'aiquiz'] },
+  { id: 'study-room', ...tabWords(ROOM_NAMES.line.studyRoom), view: 'study-room', views: ['study-room'] },
   { id: 'bookshelf', ...tabWords(ROOM_NAMES.places.shelf), view: 'shelf', views: ['shelf', 'reader', 'archive', 'airead', 'feed', 'publisher', 'source-inbox', 'source-reader', 'paper-quest', 'page-light'] },
   { id: 'dictionary', ...tabWords(ROOM_NAMES.places.search), view: 'search', views: ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus'] },
   { id: 'tests', ...tabWords(ROOM_NAMES.places.tests), view: 'tests', views: ['tests', 'mock', 'guided', 'lessons', 'levels', 'sentence-practice', 'speak'] },
@@ -43165,6 +43187,9 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
   // square, and it slides (transform only) from the last station to this one. Stations and the
   // car carry no text, so each button's text stays exactly its label.
   const tabs = primaryTabs();
+  bar.style.setProperty('--stations', String(tabs.length));
+  // six stations that need two rows on a narrow bar stand three and three, never five and one
+  if (tabs.length > 5) bar.style.setProperty('--station-basis', `${(100 / Math.ceil(tabs.length / 2)).toFixed(3)}%`);
   const at = tabs.findIndex((tab) => tab.views.includes(S.view));
   bar.dataset.station = at < 0 ? '' : tabs[at].id;
   // Today's live due count: the same truth the galaxy bar's 復習 N reads (todayQueue), never a guess
@@ -44392,6 +44417,8 @@ function render() {
   if (S.view !== 'reader') stopReadAloud();
   // The context deck's focus state belongs only to its own room.
   if (S.view !== 'contextdeck') delete document.documentElement.dataset.cdFocus;
+  // The SRS Study Room stands beside the page; any other room puts it out of sight with its place kept.
+  if (S.view !== 'study-room') sharedDeckMount?.mount.hideRoom();
 
   // A room that throws must never leave an empty page: that is how a blank
   // room reached the learner with no message (2026-09-24).
@@ -44412,6 +44439,7 @@ function render() {
     else if (S.view === 'tests') renderTests(main);
     else if (S.view === 'saved') renderSaved(main);
     else if (S.view === 'deckplay') renderDeckPlay(main);
+    else if (S.view === 'study-room') renderStudyRoom(main);
     else if (S.view === 'aiquiz') renderAiQuiz(main);
     else if (S.view === 'levels') renderLevels(main);
     else if (S.view === 'ai') renderAiSetup(main);

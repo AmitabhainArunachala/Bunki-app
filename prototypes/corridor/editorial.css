@@ -2650,14 +2650,14 @@ body { --nav-clearance: 0px; }
 body.has-primary-tabs { --nav-clearance: var(--primary-tabs-height, calc(60px + env(safe-area-inset-bottom, 0px))); }
 body.has-primary-tabs #app { padding-bottom: var(--nav-clearance); }
 .primary-tabs {
-  /* the Line (concept D graft, skinned C+A): five stations on one hairline track */
+  /* the Line (concept D graft, skinned C+A): the stations on one hairline track; the bar says how many (--stations) */
   --tabs-pad: max(8px, env(safe-area-inset-left, 0px));
   --line-y: 17px;
   position: fixed;
   z-index: 70;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stations, 5), minmax(0, 1fr));
   gap: 0;
   box-sizing: border-box;
   min-height: calc(60px + env(safe-area-inset-bottom, 0px));
@@ -2703,7 +2703,7 @@ body:not(.ui-bi) .primary-tabs .primary-tab { font: 800 var(--type-label)/1 var(
   pointer-events: none;
 }
 .primary-tabs .primary-tab:first-child::before { left: 50%; }
-.primary-tabs .primary-tab:nth-child(5)::before { right: 50%; }
+.primary-tabs .primary-tab:last-of-type::before { right: 50%; }
 .primary-tabs .primary-tab::after { content: none; }
 .primary-tabs .station-node {
   position: absolute;
@@ -2744,7 +2744,7 @@ body:not(.ui-bi) .primary-tabs .primary-tab { font: 800 var(--type-label)/1 var(
   position: absolute;
   top: calc(var(--line-y) - 6px);
   left: var(--tabs-pad);
-  width: calc((100% - 2 * var(--tabs-pad)) / 5);
+  width: calc((100% - 2 * var(--tabs-pad)) / var(--stations, 5));
   height: 12px;
   pointer-events: none;
   transform: translateX(calc(var(--ix, 0) * 100%));
@@ -4075,7 +4075,7 @@ body.has-primary-tabs .primary-tabs {
   --tabs-end: max(var(--tabs-pad), calc(54px + env(safe-area-inset-right, 0px)));
   padding-right: var(--tabs-end);
 }
-body.has-primary-tabs .primary-tabs .line-car { width: calc((100% - var(--tabs-pad) - var(--tabs-end)) / 5); }
+body.has-primary-tabs .primary-tabs .line-car { width: calc((100% - var(--tabs-pad) - var(--tabs-end)) / var(--stations, 5)); }
 body.has-primary-tabs #bunki-reports-root .br-rail {
   right: calc(4px + env(safe-area-inset-right, 0px));
   bottom: calc(8px + env(safe-area-inset-bottom, 0px));
@@ -4752,7 +4752,7 @@ body:not(.ui-bi) .primary-tabs .primary-tab[aria-current='page'] { font-weight: 
 .primary-tabs .primary-tab-label { white-space: nowrap; }
 .primary-tabs[data-wrapped='true'] { display: flex; flex-wrap: wrap; gap: 4px 0; }
 .primary-tabs[data-wrapped='true'] .primary-tab {
-  flex: 1 0 auto;
+  flex: 1 0 var(--station-basis, auto);
   flex-direction: row;
   align-items: center;
   justify-content: center;

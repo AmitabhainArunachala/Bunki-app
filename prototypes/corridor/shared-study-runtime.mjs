@@ -24,9 +24,10 @@ export function sharedPresentationBinding(adapter) {
 
 /** The product shell supplies an authenticated identity/storage/transport binding.
  * Existing Bunki schedules cannot be guessed into that binding. */
-export function sharedStudyRuntime() {
+export function sharedStudyRuntime({local=false}={}) {
   const host=globalThis.bunkiSharedStudyHost;
-  const preview=!host && new URLSearchParams(globalThis.location?.search||'').get('sharedStudy')==='preview';
+  // The SRS Study Room always has a record to open: the bound host's, or this device's own copy.
+  const preview=!host && (local===true || new URLSearchParams(globalThis.location?.search||'').get('sharedStudy')==='preview');
   if (!host && !preview) return Promise.reject(Error('shared-profile-not-bound'));
   if (host) {
     if (isHostClosed(host)) { runtimeByHost.delete(host); return Promise.reject(Error('shared-host-superseded')); }
