@@ -1,0 +1,213 @@
+/* What differs when the street stands inside the app. The app's own torii, ear, search and look stand along the top, its tabs
+   at the foot (--foot is their height), the learner's level at the left edge and the way to the star sky at the lower right:
+   the street's panels keep clear of all of them. Nothing here is under 12 px. */
+:root { --foot: 0px; }
+.hud-top {
+  height: 64px; padding: 0 124px 0 20px; align-items: center; border-bottom: none;
+  background: linear-gradient(180deg, rgba(2, 7, 17, 0.72) 0%, transparent 100%);
+}
+.hud-search-wrap { display: none; }             /* the app has its own search, one tap away at the top */
+[data-lens="mastery"] { display: none; }        /* it would be empty: the app does not yet hand the street what he knows */
+.hud-crumb, .seg-btn, .icon-pill { font-size: 13px; }
+.hud-crumb { color: rgba(229, 223, 208, 0.86); }
+.seg-btn, .icon-pill { color: rgba(234, 228, 215, 0.78); min-height: 36px; }
+.seg-btn.is-active, .icon-pill.is-active { color: var(--gold-bright); }
+/* in the street only what works in the street: the readings on the signs, and sound */
+.hud-right > * { order: 2; }
+#lens-seg, #order-seg, #btn-grammar { display: none; }
+.hud-whisper { top: 66px; font-size: 12.5px; letter-spacing: 0.04em; color: rgba(240, 234, 220, 0.82); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+/* Japanese that is read as text (a sentence, an explanation, a word to choose) is 18 px or more. Readings over a word and the names of buttons may be smaller. */
+.fw-sent-ja, .fw-gram-ja, .fw-gram-form, .fw-lex-note.is-ja, .fw-lex-self-top .fw-lex-means, .fw-lex-ja, .sat-w-ja, .fw-lex-self b, .fw-lex-glyph.is-ref,
+.fw-part-chip b, .fw-kin-chip, .fw-bond-badge b, .fw-inline-link b { font-size: 18px; }
+.fw-gram-ja, .fw-gram-form { font-family: var(--serif); line-height: 1.5; }
+.fw-gram-form .fw-form-tag { font-size: 13px; letter-spacing: 0.06em; font-family: var(--sans); }
+.fw-lex-note.is-ja, .fw-lex-self-top .fw-lex-means { font-family: var(--serif); line-height: 1.45; }
+.fw-lex-shelf.is-wide-single .fw-lex-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }   /* the reading and the words it is used in on one line, the meaning under them at its full size */
+.fw-lex-shelf.is-wide-single .fw-lex-note { order: 1; flex: 1 0 100%; }
+.sat-word-chip.is-core .sat-w-ja { font-size: 19px; }
+body[data-lang="ja"] .hud-whisper { font-family: var(--serif); font-size: 18px; letter-spacing: 0.02em; }
+/* A line of Japanese ends only between phrases: a phrase is set as one piece, and only one that is wider than its line gives way inside (ja-lines.js). */
+span.ja-ph.ja-ph { display: inline-block; max-width: 100%; letter-spacing: inherit; font-size: inherit; line-height: inherit; text-transform: none; color: inherit; }
+.city-nav-dock { left: 20px; bottom: calc(var(--foot) + 14px); padding: 4px 8px; border-radius: 8px; max-width: calc(100% - 40px); overflow-x: auto; scrollbar-width: none; }
+.city-nav-dock::-webkit-scrollbar { display: none; }
+.city-nav-btn { font-size: 13px; min-height: 40px; padding: 4px 10px; color: rgba(236, 229, 212, 0.86); }
+/* the rail of heights: in the street the dock below has the same places and more, so the rail waits for the sky */
+.alt-rail { display: none; right: 20px; }
+.alt-btn { min-height: 44px; }
+.alt-lbl { font-size: 12px; letter-spacing: 0.08em; text-transform: none; color: rgba(234, 228, 215, 0.82); }
+.depth-focus-rail { left: 64px; }
+.df-hdr, .df-btn, .df-cnt { font-size: 12px; letter-spacing: 0.06em; }
+.zone-bar { top: 66px; }
+.zb-btn, .zb-act, .zb-title strong, .zb-title span { font-size: 12.5px; }
+.zb-btn, .zb-act { min-height: 36px; }
+.prox-cta { bottom: calc(var(--foot) + 40px); font-size: 13px; min-height: 44px; align-items: center; }
+.living-sentence-bar { bottom: calc(var(--foot) + 24px); }
+.fractal-trail { top: 66px; }
+
+body[data-tier="sky"] #lens-seg, body[data-tier="sky"] #order-seg { display: inline-flex; }
+body[data-tier="sky"] #btn-grammar { display: block; }
+body[data-tier="sky"] .alt-rail { display: flex; }
+
+@media (max-width: 820px) {
+  .hud-top { height: 112px; padding: 58px 12px 0; flex-wrap: nowrap; justify-content: space-between; pointer-events: none; }
+  .hud-right { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .city-nav-dock { left: 10px; max-width: calc(100% - 20px); bottom: calc(var(--foot) + 6px); }
+  .alt-rail { right: 8px; }
+  .living-sentence-bar { bottom: calc(var(--foot) + 126px); }   /* above the way to the star sky */
+  .prox-cta { bottom: calc(var(--foot) + 126px); max-width: calc(100% - 24px); }
+  /* in the sky there is more to say than one row of a phone holds: the place first, its choices in a row of their own that slides.
+     The rows stand on the night itself, not on glass: no kanji shows through them or runs on under them. */
+  body[data-tier="sky"] .hud-top { height: 162px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0;
+    background: linear-gradient(180deg, rgb(3, 8, 20) 0%, rgb(4, 11, 26) 90%, rgba(4, 11, 26, 0) 100%); }
+  body[data-tier="sky"] .hud-crumb { min-height: 44px; }
+  body[data-tier="sky"] #btn-audio { position: absolute; top: 58px; right: 12px; }   /* beside the place, not at the far end of the sliding row */
+  body[data-tier="sky"] .hud-crumb { max-width: calc(100% - 84px); overflow-x: auto; scrollbar-width: none; }
+  .hud-crumb .crumb-btn, .seg-btn, .icon-pill, .city-nav-btn { min-height: 44px; }
+  body[data-tier="sky"] #btn-readings { display: none; }   /* it writes over the street's signs, and there are none up here */
+  body[data-tier="sky"] .living-sentence-bar, body[data-tier="sky"] .prox-cta { bottom: calc(var(--foot) + 62px); }   /* the way to the star sky stands lower up here */
+  .living-sentence-bar { max-width: none; left: 10px; right: 10px; transform: none; padding: 8px 12px; }
+  .ls-foot { font-size: 13px; }
+  .ls-btn { min-width: 44px; min-height: 44px; font-size: 15px; }
+  .ls-word, .ls-kanji { min-height: 44px; }
+  /* the names in the sky, and the words round a family: to be read, and to be touched */
+  .const-badge { min-height: 44px; }
+  .const-badge-en, .const-badge-ja, .const-badge-cnt { font-size: 13px; letter-spacing: 0.04em; }
+  .hud-crumb .crumb-sep { font-size: 13px; }
+  .sat-word-chip { min-height: 44px; padding: 5px 9px; justify-content: center; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .sat-word-chip.is-core .sat-w-ja { font-size: 18px; }
+  .sat-w-rd, .sat-w-en { font-size: 13px; letter-spacing: 0; }
+
+  /* inside a family: where he is, and under it that family's own bar. The whole sky's choices wait until he is out in it again. */
+  body[data-at="family"] #lens-seg, body[data-at="family"] #order-seg, body[data-at="family"] #btn-grammar { display: none; }
+  body[data-at="family"] .hud-top { flex-direction: row; align-items: flex-start; justify-content: space-between; height: 166px; }
+  .zone-bar { z-index: 46; top: 102px; left: 0; right: 0; transform: none; padding: 0 12px; gap: 12px; overflow-x: auto; scrollbar-width: none; animation: none;
+    background: none; border: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .zone-bar::-webkit-scrollbar { display: none; }
+  .zone-bar .zb-actions { order: -1; gap: 4px; flex-direction: row-reverse; }   /* the way out stands first */
+  .zone-bar .zb-seg { border-right: none; padding-right: 0; }
+  .zone-bar .zb-title { display: none; }   /* the place line above says it */
+  .zb-btn, .zb-act { min-height: 44px; font-size: 13px; padding: 0 9px; }
+
+  /* inside a kanji's world: one line says the way he came, and the world under it is a page for the thumb */
+  body[data-at="world"] .hud-crumb, body[data-at="world"] #lens-seg, body[data-at="world"] #order-seg,
+  body[data-at="world"] #btn-grammar, body[data-at="world"] #btn-readings { display: none; }
+  body[data-at="world"] .hud-top { height: 112px; flex-direction: row; align-items: flex-start; justify-content: flex-end; z-index: 43;
+    background: linear-gradient(180deg, rgb(3, 8, 20) 0%, rgb(4, 11, 26) 86%, rgba(4, 11, 26, 0) 100%); }
+  .fractal-trail { top: 56px; left: 10px; right: 84px; max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 0; font-size: 14px; }
+  .fractal-trail::-webkit-scrollbar { display: none; }
+  .ft-home, .ft-step { min-height: 44px; min-width: 32px; padding: 2px 6px; flex: none; color: rgba(234, 228, 215, 0.82); }
+  .ft-tag { font-size: 13px; }
+  .ft-sep { flex: none; width: 8px; }
+
+  #fractal-stage.is-flow { cursor: default; background:
+    radial-gradient(ellipse at 50% 30%, rgb(14, 37, 68), rgb(7, 22, 44) 58%, rgb(3, 9, 21) 100%); }
+  .is-flow #fractal-svg { display: none; }
+  .is-flow #fractal-nodes {
+    top: 104px; bottom: calc(var(--foot) + 54px); height: auto; padding: 10px 46px 22px;   /* it ends above the two controls at the foot */
+   
+    display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; align-items: flex-start; gap: 6px 4px;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 20px), transparent 100%);
+  }
+  .is-flow #fractal-nodes::-webkit-scrollbar { display: none; }
+  .is-flow .fw-node { position: relative; left: auto; top: auto; will-change: auto; order: 2; touch-action: pan-y; }
+  .is-flow .fw-centre-kanji, .is-flow .fw-centre-word, .is-flow .fw-centre-part, .is-flow .fw-centre-grammar { order: 0; flex: 0 0 100%; max-width: none; padding: 0; }
+  .is-flow .fw-centre-word, .is-flow .fw-centre-grammar { background: none; border-top: none; padding-bottom: 8px; }
+  .is-flow .fw-arc-word, .is-flow .fw-more-node.is-words, .is-flow .fw-bond-badge { order: 1; }
+  .is-flow .fw-lex-shelf { order: 3; }
+
+  .is-flow .fw-kanji-halo { width: 172px; height: 172px; }
+  .is-flow .fw-kanji-plate, .is-flow .fw-part-meta { width: 100%; margin-top: 6px; padding: 4px 0 8px; }
+  .is-flow .fw-k-rd { font-size: 17px; }
+  .is-flow .fw-k-mean { font-size: 19px; }
+  .is-flow .fw-k-sub, .is-flow .fw-sound-tag, .is-flow .fw-gloss, .is-flow .fw-sw-furi, .is-flow .fw-sw-gloss, .is-flow .fw-kin-m, .is-flow .fw-kin-rd,
+  .is-flow .fw-part-gloss, .is-flow .fw-part-cnt, .is-flow .fw-role-tag, .is-flow .fw-lex-en, .is-flow .fw-lex-note:not(.is-ja), .is-flow .fw-lex-rd,
+  .is-flow .fw-lex-comps, .is-flow .fw-lex-pill, .is-flow .fw-lex-attr, .is-flow .fw-lex-self-top > span:not(.fw-lex-means), .is-flow .fw-hub-rd, .is-flow .fw-part-chip, .is-flow .fw-part-chip em,
+  .is-flow .fw-kind-tag, .is-flow .fw-jlpt-tag, .is-flow .fw-sent-en, .is-flow .fw-sent-foot, .is-flow .fw-mini-btn, .is-flow .fw-more-pill, .is-flow .fw-bond-badge,
+  .is-flow .fw-sem-tag, .is-flow .fw-sem-note, .is-flow .fw-stroke-counter, .is-flow .fw-plus { font-size: 13px; letter-spacing: 0.02em; }
+  .is-flow .fw-k-sub, .is-flow .fw-part-cnt, .is-flow .fw-lex-en, .is-flow .fw-sent-en, .is-flow .fw-sent-foot, .is-flow .fw-lex-attr { color: rgba(234, 228, 215, 0.74); }
+  .is-flow .fw-lex-en, .is-flow .fw-role-tag { text-transform: none; }
+  .is-flow .fw-gloss { font-size: 16px; }
+  .is-flow .fw-k-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; }
+  .is-flow .fw-inline-link { min-height: 44px; padding: 0 4px; border-bottom: none; text-decoration: underline; text-decoration-color: rgba(201, 78, 58, 0.62); text-underline-offset: 5px; }
+  .is-flow .fw-inline-link b { font-size: 18px; }
+  .is-flow .fw-sound-row { margin-top: 0; gap: 2px; }
+  .is-flow .fw-kin-chip { min-width: 44px; min-height: 44px; font-size: 22px; }
+  .is-flow .fw-part-chip { min-height: 44px; align-items: center; }
+  .is-flow .fw-mini-btn { min-height: 44px; padding: 0 4px; }
+
+  .is-flow .fw-centre-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .is-flow .fw-centre-actions.is-hidden { display: none; }
+  .is-flow .fw-pill-btn { min-height: 46px; padding: 0 5px; font-size: 14px; line-height: 1.2; letter-spacing: 0; white-space: normal;
+    color: rgba(240, 235, 222, 0.94); background: rgba(13, 30, 56, 0.86); border: 1px solid rgba(213, 180, 95, 0.34); border-radius: 8px; }
+  .is-flow .fw-pill-btn.is-accent { color: var(--gold-bright); background: rgba(201, 167, 96, 0.16); border-color: rgba(226, 186, 108, 0.62); }
+  .is-flow .fw-pill-btn.is-native { color: #bceae2; border-color: rgba(120, 184, 174, 0.52); }
+  .is-flow .fw-pill-btn:only-child { grid-column: 1 / 3; }
+  .is-flow .fw-rest-btn { font-size: 20px; }
+  .is-flow .fw-rest-btn.is-open { color: var(--gold-bright); border-color: var(--gold-bright); }
+
+  .is-flow .fw-arc-word, .is-flow .fw-subword { flex: 1 1 30%; min-width: min-content; max-width: 48%; min-height: 64px; padding: 6px 7px; }   /* (a long word takes the room it needs: two never run into one) */
+  .is-flow .fw-sw-text { font-size: 25px; white-space: nowrap; }
+  .is-flow .fw-sw-gloss { max-width: none; white-space: normal; line-height: 1.25; }
+  .is-flow .fw-more-node { flex: 0 0 100%; text-align: center; }
+  .is-flow .fw-more-node .fw-pill-btn { min-width: 168px; }
+  .is-flow .fw-more-pill { min-height: 44px; display: inline-flex; align-items: center; border-bottom: none; text-decoration: underline; text-underline-offset: 5px; }
+  .is-flow .fw-bond-badge { flex: 0 0 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-bottom: none; white-space: normal; }
+
+  /* a part of the kanji, and under it the others that carry it */
+  .is-flow .fw-part-hub { flex: 0 0 100%; min-width: 0; margin-top: 12px; padding: 6px 4px 2px; display: grid; grid-template-columns: 58px 1fr auto; grid-template-rows: auto auto;
+    column-gap: 10px; align-items: center; text-align: left; justify-items: start; }
+  .is-flow .fw-part-glyph { grid-column: 1; grid-row: 1 / 3; margin: 0; font-size: 46px; justify-self: center; }
+  .is-flow .fw-role-tag { grid-column: 2; grid-row: 1; align-self: end; }
+  .is-flow .fw-part-gloss { grid-column: 2; grid-row: 2; align-self: start; font-size: 15px; margin: 0; }
+  .is-flow .fw-part-cnt { grid-column: 3; grid-row: 1 / 3; }
+  .is-flow .fw-kin-kanji { flex: 1 1 22%; min-width: min-content; max-width: 31%; min-height: 64px; padding: 4px 2px; }
+  .is-flow .fw-kin-m { max-width: none; white-space: normal; line-height: 1.2; }
+
+  /* a word's own page: the word, its sentence, then each of its kanji with the words that share it */
+  .is-flow .fw-furi { font-size: 16px; }
+  .is-flow .fw-big-word { font-size: 60px; }
+  .is-flow .fw-big-word.is-long { font-size: 44px; }
+  .is-flow .fw-sent-ja { font-size: 18px; line-height: 44px; }
+  .is-flow .fw-sent-word-btn { min-height: 44px; line-height: 30px; border-bottom: none; text-decoration: underline; text-decoration-color: rgba(201, 167, 96, 0.6); text-underline-offset: 6px; }
+  .is-flow .fw-sent-en { font-size: 14px; }
+  .is-flow .fw-fork-hub { flex: 0 0 100%; width: auto; margin-top: 12px; display: grid; grid-template-columns: 96px 1fr; column-gap: 10px; text-align: left; padding: 8px 4px; align-items: start; }
+  .is-flow .fw-fork-hub .fw-parts-row, .is-flow .fw-fork-hub .fw-sound-row { justify-content: flex-start; margin-top: 0; }
+  .is-flow .fw-hub-rd { font-size: 15px; }
+  .is-flow .fw-hub-mean { font-size: 17px; }
+
+  .is-flow .fw-lex-shelf, .is-flow .fw-lex-shelf.cols-1, .is-flow .fw-lex-shelf.cols-1.is-wide-single, .is-flow .fw-lex-shelf.cols-2, .is-flow .fw-lex-shelf.cols-3, .is-flow .fw-lex-shelf.cols-4 {
+    flex: 0 0 100%; width: 100%; max-width: none; margin-top: 14px; padding: 10px 0 4px; background: none; box-shadow: none; border-bottom: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .is-flow .fw-lex-grid { grid-template-columns: minmax(0, 1fr); }
+  .is-flow .fw-lex-list, .is-flow .fw-lex-shelf.is-wide-single .fw-lex-list { display: flex; max-height: none; overflow: visible; }
+  .is-flow .fw-lex-item { min-height: 54px; }
+  .is-flow .fw-lex-glyph { font-size: 25px; }
+  .is-flow .fw-lex-comps { white-space: normal; }
+  .is-flow .fw-lex-hdr { flex-wrap: wrap; }
+  .is-flow .fw-gram-sib { flex: 1 1 44%; max-width: none; min-height: 60px; }
+  .is-flow .fw-sem-note { white-space: normal; }
+  .is-flow .fw-part-seal { width: 148px; height: 148px; font-size: 84px; }
+}
+
+/* a short phone: the kanji stands beside its reading, so that what can be done with it stays above the fold */
+@media (max-width: 820px) and (max-height: 680px) {
+  body[data-tier="sky"] .living-sentence-bar { left: 46px; }
+  body[data-tier="sky"] .alt-rail { top: 154px; transform: none; gap: 0; }
+  body[data-tier="sky"] .alt-line { display: none; }
+  .is-flow .fw-centre-kanji { display: grid; grid-template-columns: 112px 1fr; column-gap: 10px; align-items: center; }
+  .is-flow .fw-centre-kanji .fw-kanji-plate { display: contents; }
+  .is-flow .fw-centre-kanji .fw-kanji-halo { grid-column: 1; grid-row: 1 / 3; width: 112px; height: 112px; margin: 0; }
+  .is-flow .fw-centre-kanji .fw-hero-cv { width: 102px !important; height: 102px !important; }
+  .is-flow .fw-centre-kanji .fw-k-rd { grid-column: 2; grid-row: 1; align-self: end; }
+  .is-flow .fw-centre-kanji .fw-k-mean { grid-column: 2; grid-row: 2; align-self: start; }
+  .is-flow .fw-centre-kanji .fw-k-sub, .is-flow .fw-centre-kanji .fw-sound-row, .is-flow .fw-centre-kanji .fw-centre-actions { grid-column: 1 / 3; }
+  .is-flow .fw-centre-word { display: flex; flex-direction: column; align-items: stretch; }
+  .is-flow .fw-centre-word .fw-centre-actions { order: 1; }
+  .is-flow .fw-centre-word .fw-sent-box { order: 2; margin-top: 12px; }
+  .is-flow .fw-big-word { font-size: 46px; }
+}
+@media (max-width: 350px) {
+  .is-flow #fractal-nodes { padding-right: 14px; }
+  .is-flow .fw-kin-kanji { flex: 0 0 47%; max-width: 47%; }   /* two and two: a last one alone looks forgotten */
+}

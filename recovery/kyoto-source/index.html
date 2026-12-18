@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bunki · Kyoto Night Crossing to Cosmos</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050812'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' fill='%23e5c37a' font-family='serif'%3E%E5%A4%9C%3C/text%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;500;600;700&family=Yuji+Syuku&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="sky-app">
+      <canvas id="gl-canvas"></canvas>
+
+      <!-- Subtle 35mm Optical Vignette + Top/Bottom Scrims (zero HUD text bleed) -->
+      <div class="cinema-vignette" aria-hidden="true"></div>
+
+      <!-- 3D Projected World Typography (Constellations, Readings, Quiet Hover Gloss) -->
+      <div id="world-overlay"></div>
+
+      <!-- Recursive Fractal Mini-World Layer (Word Fork ⇄ Kanji Anatomy ⇄ Part Astrolabe ⇄ Particle/Grammar) -->
+      <div id="fractal-stage" class="is-hidden">
+        <svg id="fractal-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div id="fractal-nodes"></div>
+      </div>
+      <nav id="fractal-trail" class="fractal-trail is-hidden" aria-label="Exploration trail"></nav>
+
+      <!-- Quiet Architectural Top Rail -->
+      <header class="hud-top">
+        <nav class="hud-crumb" id="hud-crumb" aria-label="Location"></nav>
+
+        <div class="hud-search-wrap" id="hud-search-wrap">
+          <span class="search-ico" aria-hidden="true">⌕</span>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search word, kanji, radical, or particle…  書店 · 蕎麦 · 喫茶 · 電車 · 言 · によると"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <kbd class="search-kbd">/</kbd>
+          <div id="search-drop" class="search-drop is-hidden"></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="seg-pill" id="lens-seg" role="group" aria-label="Focus filter">
+            <button type="button" class="seg-btn is-active" data-lens="all" title="All 2,035 kanji">All</button>
+            <button type="button" class="seg-btn" data-lens="foundations" title="Highlight ~360 foundational kanji">Foundations</button>
+            <button type="button" class="seg-btn" data-lens="mastery" title="Highlight mastered kanji">Known</button>
+          </div>
+
+          <div class="seg-pill" id="order-seg" role="group" aria-label="Sky arrangement">
+            <button type="button" class="seg-btn is-active" data-order="galaxy" title="Constellations">Constellations</button>
+            <button type="button" class="seg-btn" data-order="sound" title="Sound Families">Sound</button>
+            <button type="button" class="seg-btn" data-order="depth" title="Depth Field">Depth</button>
+          </div>
+
+          <button type="button" class="icon-pill" id="btn-readings" title="Toggle Street Sign Readings (R)">ふりがな</button>
+          <button type="button" class="icon-pill" id="btn-audio" title="Toggle Kyoto Night & Cosmos Soundscape (M)">♪ Sound</button>
+          <button type="button" class="icon-pill is-gram-pill" id="btn-grammar" title="Grammar & Particles (G)">文 Particles</button>
+
+          <div class="seg-pill" role="group" aria-label="Surface">
+            <button type="button" class="seg-btn is-active">World</button>
+            <a class="seg-btn" href="http://127.0.0.1:19619/?poster=1" target="_blank" rel="noopener">Wall ↗</a>
+          </div>
+
+          <button type="button" class="icon-pill" id="btn-tune" title="Atmosphere & Optics Studio (T)">Studio</button>
+        </div>
+      </header>
+
+      <!-- Right-Edge Quiet Vertical Elevation Rail: Alley -> Crossing -> Rooftops -> Night Sky -->
+      <aside class="alt-rail" id="alt-rail" aria-label="Elevation">
+        <button type="button" class="alt-btn" data-alt="sky" title="Ascend into the Volumetric Night Sky (4)">
+          <span class="alt-lbl">Night Sky</span>
+          <span class="alt-kanji">宙</span>
+        </button>
+        <div class="alt-line" aria-hidden="true"></div>
+        <button type="button" class="alt-btn" data-alt="rooftops" title="Rise above Kyoto Rooftops & Lantern Words (3)">
+          <span class="alt-lbl">Rooftops</span>
+          <span class="alt-kanji">階</span>
+        </button>
+        <div class="alt-line" aria-hidden="true"></div>
+        <button type="button" class="alt-btn" data-alt="crossing" title="Stroll to the Kyoto Cross-Street, Train & Torii (2)">
+          <span class="alt-lbl">Crossing</span>
+          <span class="alt-kanji">交</span>
+        </button>
+        <div class="alt-line" aria-hidden="true"></div>
+        <button type="button" class="alt-btn is-active" data-alt="street" title="Enter the Rain-Slicked Kyoto Night Alley (1)">
+          <span class="alt-lbl">Alley</span>
+          <span class="alt-kanji">路</span>
+        </button>
+      </aside>
+
+      <!-- Left-Edge Optical Rack-Focus Plane Scrubber (appears cleanly inside 3D Depth Corridors!) -->
+      <aside class="depth-focus-rail is-hidden" id="depth-focus-rail" aria-label="Optical Depth Plane Focus"></aside>
+
+      <!-- Active Constellation Fractal Galaxy & Depth Order Strip -->
+      <div class="zone-bar is-hidden" id="zone-bar" role="region" aria-label="Zone depth order">
+        <div class="zb-title" id="zb-title"></div>
+        <div class="zb-seg" id="zb-order-seg" role="group" aria-label="Zone layout">
+          <button type="button" class="zb-btn is-active" data-zorder="fractal" title="Living 3D Fractal Galaxy with orbiting related Japanese words">✦ Fractal Galaxy</button>
+          <button type="button" class="zb-btn" data-zorder="common" title="3D Optical Depth Corridor — most common sharp in front, rarer deeper in 35mm bokeh">Depth Corridor</button>
+          <button type="button" class="zb-btn" data-zorder="strokes" title="Stepping 3D Architectural Stroke Planes">Stroke Planes</button>
+          <button type="button" class="zb-btn" data-zorder="sound" title="Hanging Gojūon Reading Scrolls in 3D Space (読)">読 Reading Scrolls</button>
+        </div>
+        <div class="zb-actions">
+          <button type="button" class="zb-act" id="zb-part-btn" title="Open Radical Anatomy World">Radical</button>
+          <button type="button" class="zb-act is-exit" id="zb-exit-btn" title="Return to Open Sky (Esc)">Return to Sky</button>
+        </div>
+      </div>
+
+      <!-- Quiet Kyoto City Explorer Bar (visible only in the city — vanishes cleanly in the Night Sky!) -->
+      <nav class="city-nav-dock" id="city-nav-dock" aria-label="Kyoto street exploration">
+        <button type="button" class="city-nav-btn is-stroll" id="btn-city-stroll" title="Gentle autonomous walk down Pontocho Alley into the Night Sky">▶ Stroll</button>
+        <span class="city-nav-sep" aria-hidden="true"></span>
+        <button type="button" class="city-nav-btn is-active" data-spot="street">路 Shops</button>
+        <button type="button" class="city-nav-btn" data-spot="lane">灯 Lantern Lane</button>
+        <button type="button" class="city-nav-btn" data-spot="crossing">交 Crossing</button>
+        <button type="button" class="city-nav-btn" data-spot="shrine">⛩ Shrine</button>
+        <button type="button" class="city-nav-btn" data-spot="rooftops">階 Roofs</button>
+        <button type="button" class="city-nav-btn is-sky" data-spot="sky">宙 Sky</button>
+      </nav>
+
+      <!-- Subtle Proximity Corridor Dive Prompt -->
+      <button type="button" class="prox-cta is-hidden" id="prox-cta"></button>
+
+      <!-- Living Reading Sentence Passing Star-to-Star Through the Night Sky -->
+      <div class="living-sentence-bar is-hidden" id="living-sentence-bar" role="status" aria-live="polite"></div>
+
+      <!-- Quiet Opening Whisper -->
+      <div class="hud-whisper" id="hud-whisper">
+        <span>Click the wet stone street to walk · Hover any sign to trace its kanji into the sky</span>
+        <span>·</span>
+        <span>Click any star in the Night Sky to bloom its Fractal Galaxy &amp; related words</span>
+      </div>
+
+      <!-- Minimal Bottom Horizon Caption -->
+      <footer class="hud-dock">
+        <div class="dock-pill">
+          <span class="dock-item is-active" id="dock-scale">Kyoto Night Alley</span>
+          <span class="dock-sep">·</span>
+          <span class="dock-item" id="dock-corpus">2,035 kanji · 7,693 words · 194 constellations · 244 particles</span>
+          <span class="dock-sep">·</span>
+          <span class="dock-item" id="dock-fps">60 fps</span>
+        </div>
+      </footer>
+
+      <!-- Live Atmosphere & Optics Studio -->
+      <div id="tweakpane-host" class="tp-host is-hidden"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
