@@ -110,6 +110,7 @@ export function mountPageLight(host, options = {}) {
     const zone = align < 34 ? 0 : align < 67 ? 1 : 2;
     if (root) {
       root.style.setProperty('--pl-light', `${align}%`);
+      if (comparing) root.style.setProperty('--pl-pan', String(Math.min(1, Math.max(-1, (50 - align) / 35))));
       root.setAttribute('data-light-region', REGIONS[zone]);
     }
     if (range) {
@@ -173,6 +174,23 @@ export function mountPageLight(host, options = {}) {
         make('span', 'pl-post', anchor.quote.slice(anchor.offset + anchor.surface.length)),
       );
       field.appendChild(strip);
+    }
+    // Each sentence has its own length. Measure only when the type or the
+    // window changes, so dragging can bring either end fully into the light.
+    if (comparing && doc.defaultView?.ResizeObserver) {
+      const strips = [...field.children];
+      const measure = new doc.defaultView.ResizeObserver(() => {
+        for (const strip of strips) {
+          const [pre, , post] = strip.children, width = strip.clientWidth, edge = width * 0.08;
+          strip.style.setProperty('--pl-left', `${Math.max(0, edge - pre.offsetLeft)}px`);
+          strip.style.setProperty('--pl-right', `${Math.max(0, post.offsetLeft + post.offsetWidth + edge - width)}px`);
+        }
+      });
+      for (const strip of strips) {
+        measure.observe(strip);
+        for (const part of strip.children) measure.observe(part);
+      }
+      unbinders.push(() => measure.disconnect());
     }
     field.appendChild(make('span', 'pl-aperture'));
     const at = (event) => alignAt(event, field);

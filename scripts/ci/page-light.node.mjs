@@ -508,3 +508,62 @@ test('a Japanese prompt lets the reader try before opening the explanation, and 
   assert.equal(find(cold, 'pl-question'), undefined);
   assert.equal(cold.host.textContent.includes(first.note[1]), false);
 });
+
+test('the slider can reach both ends of unequal sentences without shifting the other line', () => {
+  let measure,
+    disconnected = 0;
+  document.defaultView = {
+    scrollTo({ top }) {
+      assert.equal(top, 0);
+    },
+    ResizeObserver: class {
+      constructor(callback) {
+        measure = callback;
+      }
+      observe() {}
+      disconnect() {
+        disconnected++;
+      }
+    },
+  };
+  try {
+    const { host, control } = start({ intent: 'compare' });
+    const strips = walk(host).filter((x) => x.getAttribute('class')?.startsWith('pl-strip '));
+    assert.equal(strips.length, 2);
+    for (const [i, strip] of strips.entries()) {
+      strip.clientWidth = 250;
+      strip.children[0].offsetLeft = i === 0 ? -94 : 45;
+      Object.assign(strip.children[2], { offsetLeft: 160, offsetWidth: i === 0 ? 36 : 310 });
+    }
+    measure();
+    assert.deepEqual(
+      strips.map((s) => [s.style['--pl-left'], s.style['--pl-right']]),
+      [
+        ['114px', '0px'],
+        ['0px', '240px'],
+      ],
+    );
+    const range = node(host, 'align');
+    for (const [v, pan] of [
+      [50, '0'],
+      [0, '1'],
+      [15, '1'],
+      [85, '-1'],
+      [100, '-1'],
+    ]) {
+      range.value = String(v);
+      range.fire('input');
+      assert.equal(host.children[0].style['--pl-pan'], pan);
+    }
+    strips[1].clientWidth = 800;
+    measure();
+    assert.equal(strips[1].style['--pl-right'], '0px');
+    node(host, 'next').click();
+    assert.equal(disconnected, 1);
+    assert.equal(host.children[0].style['--pl-pan'], '0');
+    control.destroy();
+    assert.equal(disconnected, 2);
+  } finally {
+    delete document.defaultView;
+  }
+});
