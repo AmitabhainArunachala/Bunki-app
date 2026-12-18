@@ -198,3 +198,19 @@ test('authored units such as 聞かれた start at the selected token and have a
   }
   assert.equal(checked, 29);
 });
+
+test('the clue identifies both speakers in the actual question, then switches their roles', async () => {
+  const pair = await readPair('asked', {
+    origin: makeOccurrence(read('bunki-graded-n4-market'), 121),
+    mode: 'explore',
+    eligible: () => true,
+    loadArticle: read,
+  });
+  assert.equal(pair.target.quote, '友達に「信じているの？」と聞かれた。');
+  assert.match(pair.title[0], /友達に聞かれた.+？$/);
+  assert.match(pair.note[0], /「信じているの？」.*友達に聞いた/);
+  assert.match(
+    pair.note[1],
+    /My friend asked me.*Do you believe in it.*友達に聞いた.*I asked my friend/,
+  );
+});

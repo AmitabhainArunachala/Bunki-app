@@ -325,12 +325,12 @@ const NOTES = [
     "key": "listen-while",
     "relation": "usage",
     "title": [
-      "聞きながら、何をする？",
-      "What else are you doing?"
+      "鳥の声を聞きながら、何をした？",
+      "What did the writer do while listening to the birds?"
     ],
     "note": [
-      "「聞く」の「く」を「き」に変えて「ながら」をつけます。音楽を聞きながら歩きます。",
-      "To do two things at once, change 聞く to 聞きながら. 音楽を聞きながら歩きます means “I walk while listening to music.”"
+      "ノートに書きました。「聞きながら」の後に、同時にするもう一つの動作を続けます。音楽を聞きながら歩きます。",
+      "The writer took notes. Put the main action after 聞きながら. 音楽を聞きながら歩きます means “I walk while listening to music.”"
     ],
     "left": {
       "passage": "bunki-graded-n4-market",
@@ -360,12 +360,12 @@ const NOTES = [
     "key": "asked",
     "relation": "usage",
     "title": [
-      "誰が質問した？",
-      "Who asked the question?"
+      "友達に聞かれた。質問したのは誰？",
+      "Who asked “Do you believe in it?”"
     ],
     "note": [
-      "「話し言葉で聞く」のは自分です。「友達に『大丈夫？』と聞かれた」なら、質問したのは友達です。",
-      "話し言葉で聞く means hearing it in conversation. In 友達に「大丈夫？」と聞かれた, a friend asked me “Are you OK?”"
+      "「信じているの？」と質問したのは友達です。「友達に聞いた」に変えると、質問したのは自分です。",
+      "My friend asked me, “Do you believe in it?” Change 聞かれた to 聞いた and the roles switch. 友達に聞いた means “I asked my friend.”"
     ],
     "left": {
       "passage": "bunki-graded-n4-market",
@@ -395,12 +395,12 @@ const NOTES = [
     "key": "ask",
     "relation": "usage",
     "title": [
-      "聞こえた言葉と、自分の質問",
-      "Hearing a word and asking a question"
+      "生徒は何と聞いた？",
+      "What did the student ask?"
     ],
     "note": [
-      "「話し言葉で聞く」ときは耳を使います。質問をそのまま伝えるなら、「何時ですか」と聞きました。",
-      "You hear a word in 話し言葉で聞く. To report a question, put と after it. 「何時ですか」と聞きました means “I asked what time it was.”"
+      "「では、書いてあることは本当に起きたのですか」と聞きました。質問をそのまま伝えるときは、最後に「と」をつけます。",
+      "The student asked whether the events really happened. Use と after the exact words of a question. 「何時ですか」と聞きました means “I asked what time it was.”"
     ],
     "left": {
       "passage": "bunki-graded-n4-market",
@@ -430,12 +430,12 @@ const NOTES = [
     "key": "shrine-visitors",
     "relation": "usage",
     "title": [
-      "参拝者と参拝客",
-      "Two names for a worshipper"
+      "参拝者と参拝客、どう違う？",
+      "What does 客 add?"
     ],
     "note": [
-      "参拝者（さんぱいしゃ）も参拝客（さんぱいきゃく）も、お参りをする人です。「客」には、そこを訪れる人という響きがあります。",
-      "Both 参拝者（さんぱいしゃ）and 参拝客（さんぱいきゃく）mean people who come to pray. 客 brings out their role as visitors."
+      "どちらもお参りに来た人です。「参拝客」は、神社やお寺を訪れるお客さんとして見た言い方です。",
+      "Both words describe people who come to pray. 客 in 参拝客 draws attention to their role as visitors."
     ],
     "left": {
       "passage": "bunki-essay-n2-feel-jingu-musubi",
