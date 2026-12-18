@@ -37033,6 +37033,11 @@ function renderKanjiFamily(sheet, node) {
         if (next.kind === 'geometry' && next.sameHost) {
           node.kanjiOccurrenceId = next.node.kanjiOccurrenceId;
           activateKanjiStructure(sheet);
+          const drawing = sheet.querySelector('.kj-inside');
+          if (drawing) drawing.open = true;
+          const caption = sheet.querySelector(`#kanji-structure-selection-${node.id}`);
+          caption?.focus({ preventScroll: true });
+          caption?.scrollIntoView?.({ block: 'center' });
         } else go({ ...next.node }, { invoker: door, inheritSourceContext: false });
       });
       return door;
@@ -37079,6 +37084,25 @@ function renderKanjiFamily(sheet, node) {
       roles.append(door);
     }
     if (roles.childElementCount) section.append(roles);
+    // A component's dictionary entry and the strokes it occupies are distinct destinations.
+    const shapes = el('div', 'kanji-formation-strokes');
+    for (const row of view.occurrences) {
+      if (row.geometry?.status !== 'available' ||
+          runtime.navigation.destination(row.edgeId, view.reference).status !== 'available') continue;
+      const part = row.component.id, host = row.host.id;
+      const label = tx(`${host}の${part}`, `${part} in ${host}`);
+      const door = doorFor(row, el('span', '', label));
+      door.className = 'kanji-formation-stroke';
+      door.dataset.formationRole = 'strokes';
+      door.dataset.uiContentValue = `${part}|${host}`;
+      door.setAttribute('aria-label', tx(`${host}の中の${part}を示す`, `Highlight ${part} in ${host}`));
+      shapes.append(door);
+    }
+    if (shapes.childElementCount) {
+      const line = el('div', 'kanji-formation-drawing');
+      line.append(el('span', 'kanji-formation-stroke-label', tx('筆画を見る', 'Highlight strokes')), shapes);
+      section.append(line);
+    }
     renderKanjiFamilyDisclosure(section, node, view.exposures, (panel) => {
       const members = view.family?.members || [];
       if (members.length > 1 && members.some((m) => m.id === node.id)) {
@@ -40523,7 +40547,8 @@ function enterWord(node, { from = null, invoker = null, instant = false, ticketC
   finishPageTransition();
   const layered = layerPathFor();
   const depth = S.stack.length + 1;
-  const ready = layered && !node.familyExample ? takePrebuiltPage(node, depth) : null;
+  const shapeVisit = node.t === 'kanji' && node.kanjiOccurrenceId && invoker?.dataset?.formationRole === 'strokes';
+  const ready = layered && !node.familyExample && !shapeVisit ? takePrebuiltPage(node, depth) : null;
   const pushed = ready?.node || node;
   // rev 3.2 §7.8: with the journey on, a dictionary page opened from a course shows once its help is kept (within 300 ms)
   const show = () => {
@@ -40550,6 +40575,18 @@ function enterWord(node, { from = null, invoker = null, instant = false, ticketC
     else render();
     const sheet = document.getElementById('sheet');
     if (sheet && !pushed.sheetScroll) sheet.scrollTop = 0;
+    if (sheet && shapeVisit) {
+      const drawing = sheet.querySelector('.kj-inside');
+      if (drawing) drawing.open = true;
+      // Follow the ordinary mount focus, once, only on the requested visit.
+      queueMicrotask(() => {
+        if (!sheet.isConnected || S.stack.at(-1) !== pushed || !drawing?.open || S.strokes) return;
+        const caption = drawing.querySelector(`#kanji-structure-selection-${pushed.id}`);
+        if (document.activeElement !== document.body && document.activeElement !== sheet.querySelector('#sheet-back')) return;
+        caption?.focus({ preventScroll: true });
+        caption?.scrollIntoView?.({ block: 'center' });
+      });
+    }
     if (ready) reviveBuiltAhead(pushed);
     if (leaves) flyWord(leaves, heroOf(sheet));
     sampleTransition('page', where);

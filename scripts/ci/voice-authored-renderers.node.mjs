@@ -191,6 +191,8 @@ const body = [
   fun(src, 'articleEnglish'),
   fun(worlds, 'sentenceSource'),
   fun(worlds, 'renderSentenceWords'),
+  fun(worlds, 'sentenceEnding'),
+  fun(worlds, 'renderSentenceEnding'),
   fun(worlds, 'renderSentenceNode'),
   fun(worlds, 'sentenceDoor'),
   fun(worlds, 'renderGrammarNode'),

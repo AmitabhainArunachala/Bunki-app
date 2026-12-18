@@ -1653,6 +1653,260 @@ function renderGrammarNode(sheet, node) {
   }
 }
 
+// Explain the construction on the opened sentence only. Offsets count tokens back
+// from the end, skipping final punctuation. A substring alone is not evidence:
+// つないでください contains the letters ないで but asks for a connection.
+function sentenceEnding(tokens) {
+  if (!Array.isArray(tokens) || !/^[。！？!?]$/u.test(tokens.at(-1)?.s)) return null;
+  const end = tokens.length - 1;
+  if (end < 2 || tokens.slice(0, end).some(t => !t?.s || /[。！？!?]/u.test(t.s))) return null;
+  const at = n => tokens[end - n];
+  const is = (n, pos, surface, lemma = surface) => {
+    const t = at(n);
+    return t?.p === pos && t.s === surface && t.b === lemma;
+  };
+  const noun = (n, s) => is(n, '名詞', s);
+  const part = (n, s) => is(n, '助詞', s);
+  const aux = (n, s, b) => is(n, '助動詞', s, b);
+  const verb = (n, s, b) => is(n, '動詞', s, b);
+  const action = n => at(n)?.p === '動詞' && !!at(n).b;
+  const te = n => part(n, 'て') || part(n, 'で');
+  const teVerb = n => te(n) && action(n + 1);
+  const past = n => aux(n, 'た') || aux(n, 'だ', 'た');
+  // Expand the displayed example only after the ending itself has been proved.
+  // Keep the action intact in 冷え切る, 持ってくる, and お詫びする.
+  const actionStart = n => {
+    if (!action(n)) return n;
+    while (action(n)) {
+      if (action(n + 1)) { n++; continue; }
+      if (teVerb(n + 1) && ['いる', 'いく', '行く', 'くる', '来る', 'もらう', 'くれる',
+        'おく', 'しまう', 'あげる', 'みる', 'やる', 'いただく', 'くださる'].includes(at(n).b)) {
+        n += 2;
+        continue;
+      }
+      break;
+    }
+    if (['する', 'いたす', '致す', 'できる'].includes(at(n).b) && at(n + 1)?.p === '名詞') {
+      n++;
+      // Two nouns before する need not be a compound (毎朝ジョギングする).
+      // Include a split loanword, a quantity with 等分, or a known lexical pair.
+      const first = at(n + 1), lastNoun = at(n).s;
+      if (first?.p === '名詞' &&
+          ((/^[ァ-ヶー]+$/u.test(first.s) && /^[ァ-ヶー]+$/u.test(lastNoun)) ||
+           (lastNoun === '等分' && /^[0-9０-９一二三四五六七八九十百]+$/u.test(first.s)) ||
+           ['煮沸消毒', '署名押印', '定期購読', '確定申告'].includes(first.s + lastNoun))) n++;
+    } else if (verb(n, 'き', 'くる') && is(n + 1, '副詞', 'ほっと')) n++;
+    if (at(n + 1)?.p === '接頭辞' && ['お', 'ご', '御', '相'].includes(at(n + 1).s)) n++;
+    return n;
+  };
+  const note = (n, ja, en, grammar) => ({
+    phrase: tokens.slice(end - actionStart(n), end).map(t => t.s).join(''), ja, en, grammar,
+  });
+  const ask = part(1, 'か');
+  if (!ask && /[？?]/u.test(tokens.at(-1).s)) return null;
+  const last = ask ? 2 : 1;
+  const masu = aux(last, 'ます');
+  const masen = aux(last, 'ん', 'ぬ') && aux(last + 1, 'ませ', 'ます');
+  const mashita = aux(1, 'た') && aux(2, 'まし', 'ます');
+
+  if (ask && masu && verb(3, 'でき', 'できる') && noun(4, '拝見') && part(5, 'を')) {
+    return note(4, '「拝見する」は、自分が「見る」ことをへりくだって言う形。「できますか」で、見てもいいかを丁寧に尋ねている。',
+      '拝見する is the humble way to say “see.” Adding できますか asks permission to look, as in “May I see …?”');
+  }
+  if (mashita && verb(3, 'し', 'する') && (noun(4, '拝見') || noun(4, '拝読'))) {
+    const see = noun(4, '拝見');
+    return note(4, see ? '「拝見する」は「見る」の謙譲語。「しました」で、もう見たことを伝えている。' :
+      '「拝読する」は「読む」の謙譲語。「しました」で、もう読んだことを伝えている。',
+    see ? '拝見する is the humble form of “see.” しました puts it in the past, so the speaker has already seen it.' :
+      '拝読する is the humble form of “read.” しました tells you the speaker has already read it.');
+  }
+  if (aux(1, 'ます') && (verb(2, 'し', 'する') || verb(2, 'いたし', 'いたす')) && noun(3, '拝見')) {
+    return note(3, '自分が見ることをへりくだって伝える言い方。係の人が切符などを見せてほしいときにも使う。',
+      '拝見 is humble language for looking at something. Staff can use it to ask to see a ticket or pass.');
+  }
+
+  const kudasai = n => verb(n, 'ください', 'くださる') || verb(n, '下さい', '下さる') ||
+    verb(n, 'ください') || verb(n, '下さい');
+  if (kudasai(1)) {
+    if (part(2, 'で') && aux(3, 'ない') && action(4)) {
+      return note(4, '「ない形」に「でください」をつけると、その動作をしないように頼む言い方になる。',
+        'The verb ends in ない. Adding でください turns the negative into a request to avoid the action, “please don’t …”');
+    }
+    if (part(2, 'て') && verb(3, 'み', 'みる') && teVerb(4)) {
+      return note(5, '「てみる」は試しにすること。「ください」を添えて、試すように勧めている。',
+        'てみる means to try something and see how it goes. ください invites the listener to give it a try.', 'temiru');
+    }
+    if (teVerb(2)) {
+      if (part(2, 'で')) {
+        return note(3, 'この動詞のて形は「で」で終わる。「ください」を添えて、相手にその動作を頼んでいる。',
+          'This verb’s て form ends in で. Add ください to ask someone to do the action politely.', 'tekudasai');
+      }
+      return note(3, '動詞をて形にして「ください」をつけると、相手に動作を頼む言い方になる。',
+        'The verb gives the action in its て form. Adding ください turns it into a polite request.', 'tekudasai');
+    }
+  }
+  if (ask && (masu || masen)) {
+    const n = masu ? 3 : 4;
+    if (teVerb(n + 1) && (verb(n, 'くれ', 'くれる') || verb(n, 'いただけ', 'いただける') ||
+        verb(n, 'もらえ', 'もらえる') || kudasai(n))) {
+      if (verb(n, 'もらえ', 'もらえる') && is(end, '代名詞', 'どこ') &&
+          (part(end - 1, 'へ') || part(end - 1, 'に') || part(end - 1, 'で'))) {
+        return note(n + 2, '「てもらえる」は、人にその動作をしてもらえるということ。「どこ」で、それを頼める場所を尋ねている。',
+          'てもらえる means you can get someone to do something for you. どこ asks where you can get it done.');
+      }
+      return note(n + 2,
+        masen ? '「ませんか」はここでは相手に動作を頼む表現。否定の疑問形にして、控えめに頼んでいる。' :
+          '相手にしてほしい動作をて形で示し、疑問の形で丁寧に頼んでいる。',
+        masen ? 'This is a request. The negative question softens it, much like “Would you mind …?”' :
+          'The て form names the action. The question asks the listener to do it as a favor, “Could you …?”');
+    }
+  }
+  if (aux(1, 'ます') && verb(2, 'し', 'する') && verb(3, '願い', '願う') && is(4, '接頭辞', 'お') && part(5, 'を')) {
+    return note(5, '「を」の前に、ほしいものや頼みたいことを置く。「お願いします」で丁寧に頼める。',
+      'Name what you want before を. お願いします makes the request polite, like “I’d like …, please.”');
+  }
+  if (ask && aux(2, 'です') && is(3, '形容詞', 'いい') && part(4, 'も') && teVerb(5)) {
+    return note(6, '「てもいい」は、その動作をしてもかまわないということ。「ですか」をつけて、してもいいかを尋ねている。',
+      'てもいい means “it’s okay to.” With ですか, the speaker checks whether doing this is okay.', 'temoii');
+  }
+  const must = aux(1, 'ない') && verb(2, 'なら', 'なる') ? 2 :
+    !ask && masen && verb(3, 'なり', 'なる') ? 3 : 0;
+  if (must && part(must + 1, 'ば') && aux(must + 2, 'なけれ', 'ない') && action(must + 3)) {
+    return note(must + 3, '「しなければ、だめだ」という二つの否定が重なって、その動作が必要だと伝えている。',
+      'The two negatives work together. “It won’t do if you don’t” means “must” or “have to.”', 'nakerebanaranai');
+  }
+  const ikenai = aux(1, 'ない') && verb(2, 'いけ', 'いける') ? 2 :
+    !ask && masen && verb(3, 'いけ', 'いける') ? 3 : 0;
+  if (ikenai) {
+    if ((part(ikenai + 1, 'と') && aux(ikenai + 2, 'ない') && action(ikenai + 3)) ||
+        (part(ikenai + 1, 'は') && part(ikenai + 2, 'て') && aux(ikenai + 3, 'なく', 'ない') && action(ikenai + 4))) {
+      return note(ikenai + (part(ikenai + 1, 'と') ? 3 : 4), 'しないと困る、つまり、する必要があるという言い方。',
+        'Skipping the action would be a problem. Together the two negatives mean “have to.”');
+    }
+    if (part(ikenai + 1, 'は') && teVerb(ikenai + 2)) {
+      return note(ikenai + 3, '「てはいけない」は、その動作を禁止したり、しないように注意したりする言い方。',
+        'The て form names the action. はいけない tells you to avoid it, “you mustn’t …”', 'tewaikenai');
+    }
+  }
+  if (aux(last, 'ましょう', 'ます') && action(last + 1)) {
+    return note(last + 1, ask ? '「ましょうか」で、一緒にするかを尋ねたり、自分がしようかと申し出たりしている。' :
+      '「ましょう」で、一緒にすることを提案したり、自分からすると申し出たりする。',
+    ask ? 'ましょうか invites a response. “Shall we?” proposes a shared action. “Shall I?” offers to help.' :
+      'ましょう proposes an action, often “let’s …” It can also be an offer to do something.', 'mashou');
+  }
+  if (verb(1, 'なさい', 'なさる') && action(2) && !is(3, '接頭辞', 'お') && !is(3, '接頭辞', 'ご')) {
+    return note(2, '動詞のます形から「ます」を取って「なさい」をつける。親や先生などが相手に指示するときの形。',
+      'なさい replaces ます to give a firm instruction, often from a parent or teacher.', 'nasai');
+  }
+  const tai = aux(1, 'たい') ? 1 : aux(1, 'です') && aux(2, 'たい') ? 2 : 0;
+  if (tai && action(tai + 1)) {
+    return note(tai + 1, '動詞のます形から「ます」を取って「たい」をつけると、自分の希望を伝えられる。',
+      'Put たい in place of ます to say what you want to do.', 'tai');
+  }
+  if ((aux(1, 'です') || aux(1, 'だ')) && noun(2, 'つもり') && action(3)) {
+    return note(3, '「つもり」の前に置いた動詞が、これからしようと考えていることを表す。',
+      'The verb before つもり names what someone intends to do.', 'tsumori');
+  }
+  const possible = aux(1, 'ない') || aux(1, 'た') || aux(1, 'ます') ? 2 : !ask && masen ? 3 : 1;
+  if (((possible === 1 && verb(1, 'できる')) || (possible > 1 && verb(possible, 'でき', 'できる'))) &&
+      part(possible + 1, 'が') && noun(possible + 2, 'こと') && action(possible + 3)) {
+    return note(possible + 3, '「こと」で前の動作を名詞のようにまとめる。「できる」で、それが可能かどうかを表す。',
+      'こと turns the action into a noun. できる tells you whether that action is possible.', 'kotogadekiru');
+  }
+  const experience = verb(1, 'ある') || is(1, '形容詞', 'ない') ? 1 :
+    masu && verb(last + 1, 'あり', 'ある') ? last + 1 : 0;
+  if (experience && part(experience + 1, 'が') && noun(experience + 2, 'こと') && past(experience + 3) && action(experience + 4)) {
+    const negative = is(1, '形容詞', 'ない');
+    return note(experience + 4,
+      ask ? 'た形に「ことがありますか」をつけて、今までに経験があるかを尋ねている。' :
+        negative ? 'た形に「ことがない」をつけると、まだ一度も経験がないという意味になる。' :
+          'た形の後ろに「ことがある」をつけて、これまでの経験を伝えている。',
+      ask ? 'A past verb followed by ことがありますか asks “Have you ever …?”' :
+        negative ? 'ことがない after a past verb means “have never done this.”' :
+          'A past verb followed by ことがある means someone has done this before.', 'takotogaaru');
+  }
+  if (is(1, '形容詞', 'いい') && part(2, 'が') && (noun(3, '方') || noun(3, 'ほう')) && past(4) && action(5)) {
+    return note(5, '動詞はた形でも、ここでは「そうするのがおすすめだ」という助言になる。',
+      'The past form pairs with ほうがいい to give advice, “it would be better to …”', 'hougaii');
+  }
+  const maybe = aux(1, 'ない') ? 2 : !ask && masen ? 3 : 0;
+  if (maybe && verb(maybe, 'しれ', 'しれる') && part(maybe + 1, 'も') && part(maybe + 2, 'か')) {
+    return note(maybe + 2, '話し手は、そうなる可能性を示している。まだ確かだとは言い切っていない。',
+      'The speaker leaves room for doubt. Read the ending as “might” or “may.”', 'kamoshirenai');
+  }
+  if (aux(1, 'た') && part(3, 'に') && noun(4, 'こと') && action(5)) {
+    if (verb(2, 'し', 'する')) {
+      return note(5, '「ことにした」は自分で決めたことを表す。決まった経緯に目を向けるときは「ことになった」を使う。',
+        'ことにした presents a choice someone made. Compare ことになった, which puts the emphasis on the outcome.', 'kotonisuru');
+    }
+    if (verb(2, 'なっ', 'なる')) {
+      return note(5, '「ことになった」は、誰が決めたかより、どう決まったか、どんな結果になったかを伝える。',
+        'ことになった focuses on how things turned out or what was decided. The person who decided can stay unnamed.', 'kotoninaru');
+    }
+  }
+  if ((aux(1, 'た') && verb(2, 'しまっ', 'しまう') && teVerb(3)) ||
+      (mashita && verb(3, 'しまい', 'しまう') && teVerb(4))) {
+    return note(mashita ? 5 : 4, '「しまう」は動作がすっかり終わったことを表す。残念な気持ちや、意図しなかったという気持ちを添えることもある。',
+      'しまう marks completion. It can also add a sense of regret or surprise, like “ended up …”', 'teshimau');
+  }
+  if ((aux(1, 'た') || aux(1, 'ます')) && verb(2, 'み', 'みる') && teVerb(3)) {
+    return note(4, 'て形に「みる」をつけると、どんな結果になるか、実際に試すという意味になる。',
+      'みる after the て form means to try the action and see what happens.', 'temiru');
+  }
+  if (is(1, '形容詞', 'ほしい') && teVerb(2)) {
+    return note(3, '「てほしい」は、誰かにしてもらいたいことや、そうなってほしいことを表す。',
+      'ほしい after the て form expresses what someone wants another person to do or wants to happen.', 'tehoshii');
+  }
+  if (aux(1, 'た') && teVerb(3)) {
+    if (verb(2, 'くれ', 'くれる')) {
+      return note(4, '「くれた」は、誰かが自分や自分に近い人のためにしてくれたことを表す。',
+        'くれた puts the giver in focus. Someone did this for the speaker or someone close to them.', 'age-kure-morau');
+    }
+    if (verb(2, 'もらっ', 'もらう')) {
+      return note(4, '「もらった」は、相手に何かをしてもらった側から、その動作を伝える形。',
+        'もらった puts the recipient in focus. They got the benefit of someone else doing this.', 'age-kure-morau');
+    }
+  }
+  if ((part(2, 'と') && verb(1, '思う')) ||
+      (part(3, 'と') && ((verb(2, '思い', '思う') && aux(1, 'ます')) || (verb(2, '思っ', '思う') && aux(1, 'た'))))) {
+    return note(part(2, 'と') ? 2 : 3, '「と」の前が、思っている内容。長い文でも「と」を目印にして区切れる。',
+      'Look just before と for the thought or opinion. 思う introduces it the way English uses “think.”');
+  }
+  if (ask && aux(2, 'です') && is(3, '代名詞', 'どこ') && part(4, 'は')) {
+    return note(4, '「は」の前に探しているものを置き、「どこですか」でその場所を尋ねている。',
+      'は marks the topic. どこ asks for the place or position. To answer, replace どこ and drop か.');
+  }
+  if (ask && aux(2, 'です') && noun(3, 'いくら') && part(4, 'は')) {
+    return note(4, '「は」の前に話題を置き、「いくらですか」で金額や温度などの数値を尋ねている。',
+      'は marks the topic. いくらですか asks for a number, often a price or a measurement.');
+  }
+  return null;
+}
+
+function renderSentenceEnding(sheet, tokens) {
+  const tip = sentenceEnding(tokens);
+  if (!tip) return;
+  const grammar = tip.grammar && GRAMMARS().find(row => row.id === tip.grammar);
+  const strip = el('div', 'sent-pattern');
+  strip.dataset.japaneseLookup = 'off';
+  const title = el(grammar ? 'button' : 'strong', 'sent-pattern-phrase');
+  const phrase = el('span', '', tip.phrase);
+  phrase.lang = 'ja';
+  title.append(phrase);
+  if (grammar) {
+    title.id = 'sent-pattern-open';
+    title.dataset.uiContentValue = tip.phrase;
+    title.type = 'button';
+    title.lang = tx('ja', 'en');
+    title.setAttribute('aria-label', tx(tip.phrase + 'の文法を開く', 'Grammar in ' + tip.phrase));
+    title.addEventListener('click', () => go({ t: 'grammar', id: grammar.id }, { invoker: title }));
+  }
+  const explanation = el('p', 'sent-pattern-use', tx(tip.ja, tip.en));
+  explanation.lang = tx('ja', 'en');
+  strip.append(title, explanation);
+  sheet.append(strip);
+}
+
 function renderSentenceNode(sheet, node) {
   if (node.familyExample) { renderFamilyExampleNode(sheet, node); return; }
   // The title reuses the marked occurrence's lookup, never a separate surface search.
@@ -1698,6 +1952,7 @@ function renderSentenceNode(sheet, node) {
   english.hidden = !english.textContent;
   sheet.append(english);
   if (!english.textContent && home0) completeExampleEnglish(english, node);
+  renderSentenceEnding(sheet, node.tokens);
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted

@@ -1,6 +1,8 @@
 import { setImmediate as tick } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { sharedWordRegister, wordSenseRef } from '../prototypes/corridor/modules/word-guide.mjs';
@@ -164,6 +166,226 @@ function draw(
   const rows = withClass(root, 'sent-words')[0]?.children || [];
   return { rows, clicked, root, focus };
 }
+
+const phraseSource = corridorDeclarations('modules/worlds.mjs', [
+  'sentenceEnding',
+  'renderSentenceEnding',
+]);
+const readEnding = vm.runInNewContext(phraseSource + ';sentenceEnding');
+const inflateForEnding = vm.runInNewContext(
+  corridorDeclarations('corridor.js', ['inflateExampleToken']) + ';inflateExampleToken',
+);
+const phraseShards = new Map();
+function bankLine(id) {
+  const shard = String(Math.floor(id / 2000)).padStart(2, '0');
+  if (!phraseShards.has(shard)) {
+    const path = '../prototypes/corridor/data/proprietary_safe/examples/s-' + shard + '.json';
+    phraseShards.set(shard, JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')));
+  }
+  return Object.freeze(
+    phraseShards.get(shard)[id % 2000][0].map((row) => Object.freeze(inflateForEnding(row))),
+  );
+}
+
+test('the humble request on an opened example differs from a report of what the speaker saw', () => {
+  for (const id of [9486, 12093]) {
+    const note = readEnding(bankLine(id));
+    assert.equal(note.phrase, '拝見できますか');
+    assert.match(note.ja, /へりくだ.+見てもいい/u);
+    assert.match(note.en, /humble.+permission/u);
+  }
+  for (const id of [34017, 45539, 45831]) {
+    const note = readEnding(bankLine(id));
+    assert.equal(note.phrase, '拝見しました');
+    assert.match(note.en, /humble.+past/u);
+    assert.doesNotMatch(note.en, /permission/u);
+  }
+  const text = bankLine(12093);
+  assert.equal(readEnding(text.filter((t) => t.s !== 'でき')), null);
+  assert.equal(
+    readEnding(text.map((t) => (t.s === '拝見' ? { ...t, b: '拝む', p: '動詞' } : t))),
+    null,
+  );
+  assert.equal(readEnding(text.slice(0, -1)), null);
+  assert.equal(readEnding([...bankLine(9486), ...text]), null);
+  assert.equal(readEnding([]), null);
+});
+
+test('requests and instructions require matching verb, particle and auxiliary tokens', () => {
+  for (const id of [674, 800, 33375, 46189])
+    assert.equal(readEnding(bankLine(id)), null, String(id));
+  // A polite question can contain ください but must never open the imperative lesson.
+  for (const id of [16635, 21580, 28152, 33614, 17072, 18358, 21809, 34183]) {
+    const question = readEnding(bankLine(id));
+    assert.match(question.phrase, /(?:ください|下さい)ま(?:す|せん)か$/u);
+    assert.equal(question.grammar, undefined);
+    assert.match(
+      question.en,
+      question.phrase.endsWith('ませんか') ? /Would you mind/ : /Could you/,
+    );
+  }
+  const positive = readEnding(bankLine(18373));
+  assert.equal(positive.phrase, 'つないでください');
+  assert.equal(positive.grammar, 'tekudasai');
+  assert.doesNotMatch(positive.en, /don’t/u);
+  const negative = readEnding(bankLine(8461));
+  assert.match(negative.en, /don’t/u);
+  assert.equal(negative.grammar, undefined);
+  for (const id of [16426, 8968, 17549]) {
+    const tip = readEnding(bankLine(id));
+    assert.match(tip.en, /have to/);
+    assert.match(tip.ja, /必要/u);
+  }
+  assert.equal(readEnding(bankLine(3365)).grammar, 'tewaikenai');
+  assert.equal(
+    readEnding(bankLine(3365).map((t) => (t.s === 'て' ? { ...t, p: '名詞' } : t))),
+    null,
+  );
+  assert.equal(readEnding(bankLine(11042)).grammar, 'temoii');
+  assert.match(readEnding(bankLine(710)).en, /Shall we/);
+  assert.match(readEnding(bankLine(4071)).en, /Could you/);
+});
+
+test('the learner sees the whole action without changing the matched ending or the sentence', () => {
+  for (const [id, phrase] of [
+    [1511, '黙っていなさい'],
+    [8968, '前払いしなければならない'],
+    [11042, '入浴してもいいですか'],
+    [11403, '疲れ果ててしまった'],
+    [12093, '拝見できますか'],
+    [13633, 'ほっときなさい'],
+    [13655, '持ってきてください'],
+    [16426, 'お詫びしなければなりません'],
+    [18177, '切りすぎないでください'],
+    [20290, '冷え切ってしまった'],
+    [23515, '冷え切ってしまいました'],
+    [44031, '相まみえることになった'],
+  ]) {
+    const line = bankLine(id);
+    const tip = readEnding(line);
+    assert.equal(tip.phrase, phrase, String(id));
+    assert.ok(
+      line
+        .map((t) => t.s)
+        .join('')
+        .endsWith(phrase + '。'),
+    );
+  }
+  assert.equal(readEnding(bankLine(20290)).grammar, 'teshimau');
+  assert.equal(readEnding(bankLine(1511)).grammar, 'nasai');
+  assert.equal(readEnding(bankLine(44031)).grammar, 'kotoninaru');
+});
+
+test('compound actions keep only the noun group used with the verb', () => {
+  for (const [id, action] of [
+    [12462, '煮沸消毒'],
+    [13605, 'ドレスアップ'],
+    [17918, '署名押印'],
+    [21465, '６等分'],
+    [26960, 'モーニングコール'],
+    [30556, '定期購読'],
+    [30944, 'ウォーミングアップ'],
+    [33642, '確定申告'],
+  ]) {
+    assert.ok(readEnding(bankLine(id)).phrase.startsWith(action + 'し'), String(id));
+  }
+  for (const [id, action] of [
+    [13846, 'ジョギング'],
+    [18586, '配達'],
+    [24820, 'チェック'],
+    [28198, 'プレイ'],
+  ]) {
+    assert.ok(readEnding(bankLine(id)).phrase.startsWith(action), String(id));
+  }
+});
+
+test('questions about amounts and places use the sentence around the ending', () => {
+  const amount = readEnding(bankLine(4244));
+  assert.match(amount.en, /measurement/u);
+  assert.match(amount.ja, /数値/u);
+  const place = readEnding(bankLine(31625));
+  assert.match(place.en, /where/u);
+  assert.match(place.ja, /どこ/u);
+  assert.doesNotMatch(place.en, /Could you/u);
+  for (const id of [4071, 30766, 30950, 32132])
+    assert.match(readEnding(bankLine(id)).en, /Could you/u);
+});
+
+test('the phrase remains legible without a lesson and only verified lessons become buttons in both languages', () => {
+  const routes = [
+    [97, 'nasai'],
+    [124, 'mashou'],
+    [689, 'tekudasai'],
+    [45967, 'tekudasai'],
+    [2140, 'tsumori'],
+    [511, 'tai'],
+    [13685, 'temiru'],
+    [3365, 'tewaikenai'],
+    [4282, 'teshimau'],
+    [7443, 'tehoshii'],
+    [7930, 'age-kure-morau'],
+    [8968, 'nakerebanaranai'],
+    [10614, 'hougaii'],
+    [11042, 'temoii'],
+    [13846, 'kotonisuru'],
+    [13974, 'kotogadekiru'],
+    [14075, 'kamoshirenai'],
+    [19636, 'takotogaaru'],
+    [38167, 'kotoninaru'],
+  ];
+  for (const lang of ['ja', 'en']) {
+    const doors = [];
+    let available = grammar;
+    const show = vm.runInNewContext(phraseSource + ';renderSentenceEnding', {
+      el,
+      tx: (ja, en) => (lang === 'ja' ? ja : en),
+      GRAMMARS: () => available,
+      go: (node, flags) => doors.push({ node, flags }),
+    });
+    for (const [id, lesson] of routes) {
+      const s = el('div');
+      const tokens = bankLine(id);
+      show(s, tokens);
+      const [strip] = s.children;
+      assert.equal(strip.dataset.japaneseLookup, 'off');
+      const [button, detail] = strip.children;
+      assert.equal(button.tag, 'button', String(id));
+      assert.equal(button.type, 'button');
+      assert.equal(button.dataset.uiContentValue, button.textContent);
+      assert.ok(button.attributes['aria-label'].includes(button.textContent));
+      assert.equal(button.children[0].lang, 'ja');
+      assert.ok(
+        tokens
+          .map((t) => t.s)
+          .join('')
+          .slice(0, -1)
+          .endsWith(button.textContent),
+      );
+      assert.equal(detail.lang, lang);
+      assert.equal(detail.textContent, readEnding(tokens)[lang]);
+      assert.ok(detail.textContent.length > 10);
+      assert.doesNotMatch(detail.textContent, /undefined|null/);
+      if (lang === 'ja') assert.doesNotMatch(detail.textContent, /[a-z]/i);
+      button.click();
+      const opened = doors.pop();
+      assert.equal(opened.node.t, 'grammar');
+      assert.equal(opened.node.id, lesson, String(id));
+      assert.equal(opened.flags.invoker, button);
+    }
+    available = [];
+    const host = el('div');
+    show(host, bankLine(33375));
+    assert.equal(host.children.length, 0);
+    show(host, bankLine(689));
+    show(host, bankLine(12093));
+    assert.equal(host.children.length, 2);
+    for (const strip of host.children) {
+      assert.equal(strip.children[0].tag, 'strong');
+      assert.equal(strip.children[0].click, undefined);
+    }
+    assert.equal(doors.length, 0);
+  }
+});
 
 test('exact surfaces, polite form and particle retain their own dictionary doors', () => {
   const tokens = [

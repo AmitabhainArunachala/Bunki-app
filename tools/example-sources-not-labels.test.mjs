@@ -21,6 +21,8 @@ const code = [
   corridorDeclarations('modules/worlds.mjs', [
     'sentenceSource',
     'renderSentenceWords',
+    'sentenceEnding',
+    'renderSentenceEnding',
     'renderSentenceNode',
   ]),
 ].join('\n');

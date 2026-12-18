@@ -1556,12 +1556,6 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
       const inside = ksEl(doc, 'details', 'kj-inside');
       inside.append(ksEl(doc, 'summary', '', ksTx(deps, '字の中を見る', 'Look inside, part by part')), structureEl);
       builtSec.append(inside);
-      // a part's own door in this section may point into that drawing (戠 on 職): then it opens
-      let shown = node?.kanjiOccurrenceId;
-      builtSec.addEventListener('click', () => {
-        if (node?.kanjiOccurrenceId && node.kanjiOccurrenceId !== shown) inside.open = true;
-        shown = node?.kanjiOccurrenceId;
-      });
     }
   }
   if (typeof deps.renderKanjiFamily === 'function') {
