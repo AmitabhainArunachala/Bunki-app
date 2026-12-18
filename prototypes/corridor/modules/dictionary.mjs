@@ -1,5 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
-import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
+import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
@@ -1315,8 +1315,23 @@ function senseExpression(token, near) {
 }
 
 function senseChoice(token, door) {
-  if (!door || door.te || door.senseName) return null;
+  if (!door || door.senseName) return null;
   const near = senseNeighbours(token);
+  if (door.te) {
+    // The auxiliary resolver already chose the entry. Carry the same verified
+    // sense to the word page, without changing a reader's sidecar or identity.
+    if (!Array.isArray(door.te) || !near || near.passage || door.sense || door.several || door.kanjiOnly ||
+        door.noFit || door.unfit || token.b !== door.b || tokenReading(door) !== door.b) return null;
+    const use = sentenceTeSense(token, near);
+    if (!use || door.seq !== use.seq) return null;
+    const detail = D.dictionaryDetails?.get(use.seq);
+    const raw = detail?.[3]?.[use.k];
+    if (!raw?.[0]?.includes('aux-v') || !door.te.some((group) => Array.isArray(group) && group[use.lead] === use.gloss) ||
+        wordSenseLead({ id: door.b, seq: use.seq, sense: use }, door.b, door.r, [detail]) !== use.gloss) return null;
+    const glosses = senseLed(senseGlosses(raw), use.lead);
+    const sense = { seq: use.seq, k: use.k, lead: use.lead, glosses, why: ['phrase'], left: 1 };
+    return { door: { ...door, te: [glosses], sense } };
+  }
   // a reading, not a word: the kana the text spells a word's reading in after it (悉曇（しったん）: never 知る "to know"
   // for しっ, nor "yes" for ん, whatever entry its kana could name), or one the sidecar names. It has no dictionary
   // meaning; its card shows the text's own form
@@ -1392,10 +1407,13 @@ function senseChoice(token, door) {
   }
   // For untagged examples only, a short construction can be stronger than the
   // predicted part of speech. Never attach an absent or re-numbered sense.
+  // ほしい has no core entry. A lookup can name its dictionary entry before
+  // this step, but must never override a token explicitly tagged by its author.
+  const resolvedWant = form === 'ほしい' && !D.dict?.[form] && !token.seq;
   if (!side && near && !near.passage && form === reading && form === token.s &&
-      !door.seq && !door.sense && !door.several && !door.unfit) {
+      (!door.seq || resolvedWant) && !door.sense && !door.several && !door.unfit) {
     const use = sentenceKanaSense(token, near);
-    if (use) {
+    if (use && (!door.seq || door.seq === use.seq)) {
       const hit = pairs.find((pair) => pair.seq === use.seq && pair.k === use.k);
       const node = { id: form, seq: use.seq, sense: use };
       if (hit && wordSenseLead(node, form, reading, [D.dictionaryDetails.get(use.seq)]) === use.gloss) {
@@ -1806,6 +1824,11 @@ function readerDoorLead(door, token = door) {
   if (kanji) return String(kanji.m || '').toLowerCase();
   const note = readerStudyNote(token, door);
   if (note) return note.lead;
+  // The parenthetical is essential in “to do for (the sake of someone else)”
+  // and “I want (you, them, etc.) to (do)”. Keep the verified phrase intact.
+  if ((door.te || door.b === 'ほしい') && door.sense?.why?.includes('phrase') && door.sense.glosses?.[0]) {
+    return door.sense.glosses[0];
+  }
   return boxLeadGloss(readerQuickRecordAsRead(door));
 }
 

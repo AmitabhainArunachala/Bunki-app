@@ -1080,6 +1080,10 @@ export function sentenceKanaSense(token, near) {
   const { prev, prev2, next, next2 } = near;
   const pick = (seq, k, gloss, lead = 0) => ({ seq, k, gloss, lead });
   const particle = (t, text) => t?.p === '助詞' && t.s === text;
+  if (token.b === 'ほしい' && token.p === '形容詞' && prev2?.p === '動詞' &&
+      (particle(prev, 'て') || particle(prev, 'で'))) {
+    return pick('1547330', 1, 'I want (you, them, etc.) to (do)');
+  }
   if (token.b === 'いけません' && token.p === '表現' && prev2?.s === 'それ' && particle(prev, 'は') && particle(next, 'ね')) {
     return pick('1612750', 0, 'not good', 1);
   }
@@ -1121,6 +1125,97 @@ export function sentenceKanaSense(token, near) {
     if (['子', '子供', '娘', '息子', '末っ子', '母', '弟', 'パパ', '主人', '女房', '旦那', '嫁', '亭主', '家族', '者'].includes(next2.s)) {
       return pick('1191740', 0, "one's family", 2);
     }
+  }
+  return null;
+}
+
+// Match the construction before promoting an auxiliary meaning. The verb
+// before て matters: 置いておく keeps a state, 調べておく prepares for later.
+export function sentenceTeSense(token, near) {
+  if (!near || near.passage || !token?.c || token.seq || token.sense || token.senseName ||
+      token.te || token.p !== '動詞' || !token.r || token.r !== token.s) return null;
+  const { prev, prev2: verb, next, next2 } = near;
+  if (prev?.p !== '助詞' || !['て', 'で'].includes(prev.s) || verb?.p !== '動詞') return null;
+  const stem = verb.b;
+  const before = near.at(-3)?.s;
+  const left = near.at(-4)?.s;
+  const pick = (seq, k, gloss, lead = 0) => ({ seq, k, gloss, lead });
+  switch (token.b) {
+    case 'くる': {
+      if (stem === '行く' && verb.s === '行っ' && verb.r !== 'おこなっ' &&
+          (['へ', 'に'].includes(before) || (!before && next?.b === 'ます'))) {
+        return pick('1547720', 1, 'to do ... and come back', 1);
+      }
+      if (['帰る', '戻る', '返る'].includes(stem)) return pick('1547720', 1, 'to come back');
+      if (['続ける', '積み重ねる', '繰り返す', '積み上げる', '培う', '取り組む'].includes(stem)) {
+        return pick('1547720', 2, 'to continue', 4);
+      }
+      if (stem === '慣れる') return pick('1547720', 2, 'to get', 2);
+      if (['なる', '変わる', 'かわる', '太る', '冷える', '混む', '弱まる', '強まる', '狭まる'].includes(stem)) {
+        return pick('1547720', 2, 'to become', 1);
+      }
+      if (['降る', '曇る', '晴れる', '見える', '聞こえる', 'わかる', '増える', '減る'].includes(stem) ||
+          (stem === 'する' && ['紅葉', '混雑', '増加', '緊迫'].includes(before))) {
+        return pick('1547720', 2, 'to come to be');
+      }
+      break;
+    }
+    case 'いく':
+      if (['減る', '遠のく', '深まる', '薄らぐ', '薄れる', '老いる', '溶ける'].includes(stem)) {
+        return pick('1578850', 9, 'to gradually ...', 3);
+      }
+      if (['生きる', '暮らす', '進める', '取り組む', '励む'].includes(stem) || (stem === '食う' && before === 'で')) {
+        return pick('1578850', 9, 'to continue ...');
+      }
+      break;
+    case 'おく':
+      if (['置く', '放る', 'ほうる', '残す', '空ける', 'つなぐ', '生かす'].includes(stem) ||
+          (stem === 'する' && (['そっと', '放置'].includes(before) ||
+           (before === 'に' && ['そのまま', '内緒', '保留', '綺麗', '清潔', '安静', '個別', '共有', '状態', '禁止', 'うやむや'].includes(left))))) {
+        return pick('1421850', 9, 'to leave something in a certain state');
+      }
+      if (['調べる', '断る', '言付ける', '知る', '確かめる', '整える', '終える'].includes(stem) ||
+          (stem === '通す' && before === 'を' && left === '目') ||
+          (stem === 'する' && before === 'に' && left === '明確') ||
+          (stem === 'する' && ['準備', '予習', '確認', '用意', '入手', '予約', '連絡', '作成', '記入'].includes(before))) {
+        return pick('1421850', 8, 'to do something in advance');
+      }
+      break;
+    case 'しまう':
+      if (before === 'うっかり' || ['忘れる', 'なくす', '無くす', 'こぼす', 'はぐれる', '乗り越す', '見落とす'].includes(stem) ||
+          (stem === '破く' && before === 'を' && left === '服')) {
+        return pick('1305380', 4, 'to do accidentally');
+      }
+      if (['片付ける', '売り払う'].includes(stem) ||
+          (stem === '終える' && before === 'を' && ['宿題', '作業', '仕事'].includes(left)) ||
+          (['全部', 'すっかり'].includes(before) && ['食べる', '飲む', '書く', '使う', '読む'].includes(stem))) {
+        return pick('1305380', 3, 'to do completely');
+      }
+      if (next?.b !== 'たい' && ['なる', '寝る', '眠る', '驚く', '枯れる', '死ぬ', '腐る', '消える', '焦げる', 'はずれる', '無くなる'].includes(stem)) {
+        return pick('1305380', 4, 'to end up ...', 3);
+      }
+      break;
+    case 'みる':
+      if (stem === 'はじめる' || stem === '通す') return null;
+      // A discovery after an action differs from a proposal to try it.
+      if (next?.s === 'と' || next?.s === 'ば' || (next?.s === 'た' && next2?.s === 'ところ')) {
+        return pick('1259290', 5, 'to find (that) ...', 1);
+      }
+      if (next?.s === 'たら' && next2 && !['どう', '。', '？'].includes(next2.s)) return null;
+      return pick('1259290', 4, 'to try ...');
+    case 'もらう': return pick('1535910', 1, 'to get someone to do something');
+    case 'いただく': return pick('1587290', 4, 'to get someone to do something');
+    case 'あげる': return pick('1352320', 22, 'to do for (the sake of someone else)');
+    case 'くれる':
+      if (['手伝う', '教える', '見せる', '待つ', '届ける', '来る', '助ける', '貸す', '聞く', '励ます', '見つける', '送る'].includes(stem) ||
+          (next?.s === 'て' && next2?.s === 'ありがとう')) return pick('1269130', 2, 'to do for one');
+      break;
+    case 'ある':
+      // Exclude a split あるいた (歩いた), which carries a separate い token.
+      if (prev.s === 'て' && next?.p !== '動詞' && !['なる', 'いる'].includes(stem)) {
+        return pick('1296400', 5, 'to exist (in a completed state)');
+      }
+      break;
   }
   return null;
 }

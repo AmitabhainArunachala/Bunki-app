@@ -39,7 +39,23 @@ describe('short phrases retain one reading for each printed part', () => {
   };
 
   const senseTools = () => {
-    const forms = ['うち', 'いくら', 'いかが', 'いけません'];
+    const forms = [
+      'うち',
+      'いくら',
+      'いかが',
+      'いけません',
+      'くる',
+      'おく',
+      'しまう',
+      'みる',
+      'いく',
+      'もらう',
+      'あげる',
+      'いただく',
+      'くれる',
+      'ほしい',
+      'ある',
+    ];
     const data = (name) =>
       JSON.parse(readFileSync(resolve(CORRIDOR, 'data/share_alike', name + '.json'), 'utf8'));
     const index = data('dict-v2/index');
@@ -53,10 +69,18 @@ describe('short phrases retain one reading for each printed part', () => {
       dictionaryCompleteForms: new Set(),
       senseSidecar: {},
     };
-    const env = { D, TOKEN_CONTEXT: new WeakMap(), ...wordGuideModule };
+    const env = {
+      D,
+      TOKEN_CONTEXT: new WeakMap(),
+      readerStudyNote: () => null,
+      ...wordGuideModule,
+    };
     const defs =
       corridorDeclarations('corridor.js', [
         'markSenseContext',
+        'TE_FORM_AUXILIARY',
+        'TE_FORM_NOTE',
+        'markTeFormAuxiliaries',
         'senseLed',
         'senseGlosses',
         'senseWeekdayBracket',
@@ -75,6 +99,17 @@ describe('short phrases retain one reading for each printed part', () => {
       ]) +
       corridorDeclarations('modules/dictionary.mjs', [
         'senseNeighbours',
+        'readingForm',
+        'readingTokenEntry',
+        'readerDoorLead',
+        'readingAsksIndex',
+        'lemmaReading',
+        'kanaIru',
+        'teFormAnswer',
+        'teFormSenseGlosses',
+        'narrowLemmaEntries',
+        'teFormRecord',
+        'senseRecord',
         'sidecarSense',
         'senseNegation',
         'senseChoice',
@@ -92,7 +127,8 @@ describe('short phrases retain one reading for each printed part', () => {
       ]);
     const api = new Function(
       ...Object.keys(env),
-      defs + ';return {senseChoice,senseDoor,markSenseContext}',
+      defs +
+        ';return {senseChoice,senseDoor,markSenseContext,markTeFormAuxiliaries,teFormAnswer,teFormRecord,senseRecord,readingTokenEntry,readerDoorLead}',
     )(...Object.values(env));
     const loaded = new Set();
     const identify = (tokens, form, passage = null) => {
@@ -118,8 +154,172 @@ describe('short phrases retain one reading for each printed part', () => {
       assert.equal(ask(), undefined);
       return api.senseDoor(t, t);
     };
-    return { read, D };
+    const readTe = (tokens, form, passage = null) => {
+      if (form === 'ほしい') {
+        read(tokens, form, passage);
+        const t = identify(tokens, form, passage);
+        const resolved = api.readingTokenEntry(t);
+        assert.equal(resolved.seq, '1547330');
+        const door = api.senseDoor(t, resolved);
+        return { door, rec: api.senseRecord({ m: [] }, door.sense) };
+      }
+      const t = identify(tokens, form, passage);
+      api.markTeFormAuxiliaries(tokens);
+      const ask = () => api.teFormAnswer(t);
+      if (ask()?.need?.forms.length) D.dictionaryCompleteForms.add(form);
+      for (const shard of ask()?.need?.shards || []) {
+        for (const entry of data('dict-v2/' + shard).entries)
+          D.dictionaryDetails.set(String(entry[0]), entry);
+      }
+      const raw = ask()?.door;
+      assert.ok(raw?.te, form);
+      const door = api.senseDoor(t, raw);
+      return { door, rec: api.senseRecord(api.teFormRecord({ m: [] }, door.te), door.sense) };
+    };
+    return { read, readTe, D, breakdownLead: api.readerDoorLead };
   };
+
+  it('keeps the contextual auxiliary meaning on the slip, in the breakdown and on the word page', () => {
+    const { readTe, D, breakdownLead } = senseTools();
+    const cases = [
+      ['(かさを～) さす', '雨が降ってきたので傘をさす。', 'くる', '1547720', 2, 0, 'to come to be'],
+      ['慣れる', '仕事に慣れてきた', 'くる', '1547720', 2, 2, 'to get'],
+      ['年月', '積み重ねてきた年月', 'くる', '1547720', 2, 4, 'to continue'],
+      ['行ってきます', '行ってきます', 'くる', '1547720', 1, 1, 'to do ... and come back'],
+      ['だんだん', 'だんだんと減っていく', 'いく', '1578850', 9, 3, 'to gradually ...'],
+      ['試し', '試しに使ってみる', 'みる', '1259290', 4, 0, 'to try ...'],
+      ['前もって', '前もって調べておく', 'おく', '1421850', 8, 0, 'to do something in advance'],
+      [
+        'そっと',
+        'そっとしておく',
+        'おく',
+        '1421850',
+        9,
+        0,
+        'to leave something in a certain state',
+      ],
+      [
+        '置く',
+        'ここに置いておく',
+        'おく',
+        '1421850',
+        9,
+        0,
+        'to leave something in a certain state',
+      ],
+      ['～(て) しまう', 'うっかり忘れてしまう', 'しまう', '1305380', 4, 0, 'to do accidentally'],
+      ['破く', '服を破いてしまう', 'しまう', '1305380', 4, 0, 'to do accidentally'],
+      ['～(て) しまう', '全部食べてしまう', 'しまう', '1305380', 3, 0, 'to do completely'],
+      ['紹介', '仕事を紹介してもらう', 'もらう', '1535910', 1, 0, 'to get someone to do something'],
+      ['親切', '親切に教えてくれる', 'くれる', '1269130', 2, 0, 'to do for one'],
+      [
+        'いただく',
+        '説明していただく',
+        'いただく',
+        '1587290',
+        4,
+        0,
+        'to get someone to do something',
+      ],
+      [
+        '歌う',
+        '子どもに歌ってあげる',
+        'あげる',
+        '1352320',
+        22,
+        0,
+        'to do for (the sake of someone else)',
+      ],
+      [
+        'せめて',
+        'せめて連絡してほしい',
+        'ほしい',
+        '1547330',
+        1,
+        0,
+        'I want (you, them, etc.) to (do)',
+      ],
+    ];
+    for (const [key, phrase, form, seq, k, lead, gloss] of cases) {
+      const tokens = tokensFor(key, phrase);
+      const before = JSON.stringify(tokens);
+      const { door, rec } = readTe(tokens, form);
+      const sense = { seq, k, ...(lead ? { lead } : {}) };
+      assert.deepEqual(wordGuideModule.wordSenseRef(door.sense), sense, phrase);
+      assert.deepEqual(rec.sense, sense, phrase);
+      assert.equal(rec.m[0], gloss, phrase);
+      assert.equal(breakdownLead(door), gloss, phrase);
+      assert.equal(door.b, form);
+      assert.equal(
+        wordGuideModule.wordSenseLead({ id: form, seq: door.seq, sense }, form, door.r, [
+          D.dictionaryDetails.get(seq),
+        ]),
+        gloss,
+        phrase,
+      );
+      assert.equal(JSON.stringify(tokens), before);
+    }
+    const example = () => tokensFor('置く', 'ここに置いておく');
+    for (const patch of [{ c: false }, { seq: '1421850' }, { senseName: true }, { r: 'おか' }]) {
+      const tokens = example();
+      Object.assign(tokens.at(-1), patch);
+      assert.equal(
+        wordGuideModule.sentenceTeSense(tokens.at(-1), {
+          prev: tokens.at(-2),
+          prev2: tokens.at(-3),
+          at: (n) => tokens.at(n - 1),
+        }),
+        null,
+      );
+    }
+    assert.equal(readTe(example(), 'おく', 'article').door.sense, undefined);
+    assert.equal(
+      readTe(tokensFor('せっかく', 'せっかくだから食べていく'), 'いく').door.sense,
+      undefined,
+    );
+    const bank = (id) => {
+      const shard = String(Math.floor(id / 2000)).padStart(2, '0');
+      const file = resolve(CORRIDOR, 'data/proprietary_safe/examples/s-' + shard + '.json');
+      const [tokens] = JSON.parse(readFileSync(file, 'utf8'))[id % 2000];
+      return tokens.map(([s, b, r, c, p]) => ({ s, b, r, c, p }));
+    };
+    for (const [id, form] of [
+      [20038, 'ある'],
+      [21764, 'みる'],
+      [32065, 'みる'],
+      [33992, 'いく'],
+      [22898, 'おく'],
+      [38565, 'しまう'],
+    ]) {
+      const tokens = bank(id);
+      const index = tokens.findIndex((x) => x.b === form);
+      assert(index >= 2);
+      assert.equal(
+        wordGuideModule.sentenceTeSense(tokens[index], {
+          prev: tokens[index - 1],
+          prev2: tokens[index - 2],
+          next: tokens[index + 1],
+          at: (n) => tokens[index + n],
+        }),
+        null,
+      );
+    }
+    assert.equal(readTe(bank(34302), 'おく').door.sense?.k, 8);
+    assert.equal(readTe(bank(12240), 'しまう').door.sense?.k, 3);
+    const want = tokensFor('せめて', 'せめて連絡してほしい');
+    const wanted = want.at(-1);
+    wanted.seq = '1547330';
+    assert.equal(readTe(want, 'ほしい').door.sense?.k, 0);
+    assert.equal(
+      readTe(tokensFor('せめて', 'せめて連絡してほしい'), 'ほしい', 'article').door.sense?.k,
+      0,
+    );
+    const row = D.dictionaryDetails.get('1421850');
+    const changed = structuredClone(row);
+    changed[3][9][10][0][0] = 'different sense';
+    D.dictionaryDetails.set('1421850', changed);
+    assert.equal(readTe(example(), 'おく').door.sense, undefined);
+  });
 
   it('distinguishes home, time, groups, offers, and sympathetic replies using real examples and dictionary entries', () => {
     const { read, D } = senseTools();
