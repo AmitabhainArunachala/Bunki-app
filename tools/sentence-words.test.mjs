@@ -624,6 +624,48 @@ function passageTranslationFixture({ loaded = false } = {}) {
   };
 }
 
+test('Back from Word by word returns to the same lookup-only span across a reader repaint', () => {
+  const src = corridorDeclarations('corridor.js', ['invokerKey', 'restoreDialogInvoker']);
+  const jobs = [];
+  const S = { view: 'reader', passageId: 'market', stack: [] };
+  const anchor = {
+    dataset: { index: '12', para: '0' },
+    matches: (selector) => selector === '#reader .tok[data-index]',
+  };
+  const focused = [];
+  let current;
+  const { invokerKey, restoreDialogInvoker } = vm.runInNewContext(
+    src + ';({ invokerKey, restoreDialogInvoker })',
+    {
+      S,
+      requestAnimationFrame: (fn) => jobs.push(fn),
+      readerTokenAtIndex: (index) => (Number(index) === 12 ? current : null),
+      document: { querySelector: () => null },
+      focusProseWord: (node) => {
+        if (node) focused.push(node);
+      },
+    },
+  );
+  function back(dataset, leave = false) {
+    S.dialogInvoker = invokerKey(anchor);
+    current = { dataset };
+    restoreDialogInvoker();
+    assert.equal(S.dialogInvoker, null);
+    if (leave) S.passageId = 'next';
+    jobs.shift()();
+  }
+  back({ ...anchor.dataset });
+  const replacement = current;
+  assert.equal(focused[0], replacement);
+  back({ ...anchor.dataset, targetKind: 'word' });
+  back({ ...anchor.dataset, targetKind: 'particle' });
+  back({ index: '12' });
+  back({ index: '11', indexEnd: '12', para: '0' });
+  back({ ...anchor.dataset }, true);
+  assert.deepEqual(focused, [replacement]);
+  assert.deepEqual(anchor.dataset, { index: '12', para: '0' });
+});
+
 test('a reader sentence shows only its own English, and only when the aligned range covers the word', async () => {
   const f = passageTranslationFixture({ loaded: true });
   f.run();

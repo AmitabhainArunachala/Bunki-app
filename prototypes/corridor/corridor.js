@@ -5151,6 +5151,10 @@ function prefetchArticles() {
 function invokerKey(node) {
   if (!node) return null;
   if (node.matches?.('#reader .tok[data-index]')) {
+    // Lookup-only words and endings can open a sentence without being study targets.
+    if (node.dataset.para != null && !node.dataset.targetKind) {
+      return { kind: 'reader-lookup', index: node.dataset.index };
+    }
     return {
       kind: 'reader-token',
       index: node.dataset.index,
@@ -5174,7 +5178,10 @@ function restoreDialogInvoker() {
   requestAnimationFrame(() => {
     if (S.view !== view || S.passageId !== passageId || S.stack.at(-1) !== top) return;
     let target = null;
-    if (key.kind === 'reader-token') {
+    if (key.kind === 'reader-lookup') {
+      const token = readerTokenAtIndex(key.index);
+      if (token?.dataset.index === key.index && token.dataset.para != null && !token.dataset.targetKind) target = token;
+    } else if (key.kind === 'reader-token') {
       target = document.querySelector(
         `#reader .tok[data-index="${key.index}"][data-target-kind="${key.targetKind}"]`,
       );
