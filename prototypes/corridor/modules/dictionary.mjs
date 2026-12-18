@@ -984,15 +984,21 @@ function inlineGloss(rec) {
 // Use a reading note only at its own position in the open article. It is
 // display text, never an answer returned by lookup or readerQuickRecord.
 function readerStudyNote(token, door = token) {
-  if (S.view !== 'reader' || !token?.c || !door || door.b !== token.b || door.s !== token.s ||
-      door.r !== token.r || door.seq || door.sense || door.senseName || door.te || door.kanjiOnly ||
+  if (S.view !== 'reader' || !token?.c || !door || door.b !== token.b ||
+      door.seq || door.sense || door.senseName || door.te || door.kanjiOnly || door.readerChoice ||
       door.unfit || door.several || door.noFit || D.dict?.[token.b] || D.words?.[token.b]?.g ||
       S.deepWords?.[token.b]) return null;
   const at = TOKEN_CONTEXT.get(token);
   if (!at?.passage || at.passage !== S.passageId || at.tokens[at.index] !== token) return null;
   const p = D.passages.find(row => row.id === at.passage);
   if (p?.tokens !== at.tokens || (D.dictionaryIndex && (D.dictionaryMode === 'main' || D.dictionaryCompleteForms?.has(token.b)) && dictionaryRowsForForm(token.b).length)) return null;
-  return articleWordNote(p, at.index);
+  const note = articleWordNote(p, at.index);
+  if (!note) return null;
+  if (door.s === token.s && door.r === token.r && !door.inflected) return note;
+  // readingForm keeps the printed spelling on an inflected door. Its new
+  // reading must be the one attested for this exact verb or adjective.
+  return note.baseReading && token.b !== token.s && door.inflected === token.s &&
+    door.s === token.b && door.r === note.baseReading ? note : null;
 }
 
 function readerWordNote(p, token, door = token) {
@@ -1774,17 +1780,17 @@ function dictionaryAnsweredForm(form = '') {
   return !!form && !!D.dictionaryIndex && (D.dictionaryMode === 'main' || !!D.dictionaryCompleteForms?.has(String(form)));
 }
 
-function readerDoorGloss(door) {
+function readerDoorGloss(door, token = door) {
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
   const record = readerQuickRecordAsRead(door);
-  return record?.m?.length ? inlineGloss(record) : readerStudyNote(door)?.lead || '';
+  return record?.m?.length ? inlineGloss(record) : readerStudyNote(token, door)?.lead || '';
 }
 
-function readerDoorLead(door) {
+function readerDoorLead(door, token = door) {
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
-  const note = readerStudyNote(door);
+  const note = readerStudyNote(token, door);
   if (note) return note.lead;
   return boxLeadGloss(readerQuickRecordAsRead(door));
 }

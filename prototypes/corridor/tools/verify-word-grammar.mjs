@@ -4125,8 +4125,8 @@ try {
         // Ladder R2 · the English rung takes the word's own first gloss, never the sense its sentence uses
         { id: 'english-ignores-sense', run: 'L-gloss', body: ladderGloss, options: glossView, kills: ['L.gloss.sense'],
           witness: (row) => row.observed.words?.some((w) => w.wrong?.length > 0),
-          edits: [{ file: 'corridor.js', key: 'english-without-sense', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token));',
-            to: 'const readerTokenLead = (token) => readerDoorLead(readingTokenEntry(token)); // Ladder negative: the English never takes the sense' }] },
+          edits: [{ file: 'corridor.js', key: 'english-without-sense', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token), token);',
+            to: 'const readerTokenLead = (token) => readerDoorLead(readingTokenEntry(token), token); // Ladder negative: the English never takes the sense' }] },
       ];
       for (const spec of ladderSpecs) {
         // a narrowed run (KAIRO_LADDER_WALKS) runs only the controls of the walks it ran

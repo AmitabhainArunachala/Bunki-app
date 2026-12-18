@@ -127,13 +127,13 @@ const EDITS = Object.freeze({
   keepPopup: { file: 'corridor.js', from: '  if (slip !== keep) slip?.remove();\n  miniAnchor = null;', to: '  // VH control: leave the mounted popup\n  miniAnchor = null;' },
   // c99586be4 moved tokenGlossLine to modules/dictionary.mjs. Both the ready and
   // asynchronous branches still read this one lead from the measured corridor.js.
-  contentEnglish: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token));',
-    to: 'const readerTokenLead = (token) => token.s === "これ" ? "VH_INLINE_ENGLISH" : readerDoorLead(readingToken(token));' },
+  contentEnglish: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token), token);',
+    to: 'const readerTokenLead = (token) => token.s === "これ" ? "VH_INLINE_ENGLISH" : readerDoorLead(readingToken(token), token);' },
   namedEnglish: { file: 'corridor.js', from: "  span.classList.toggle('lit', shown);\n  nameReaderToken(span, token, index, 'named');",
     to: "  span.classList.toggle('lit', shown);\n  if (shown && index === 1 && !span.querySelector('.tok-en')) { span.append(el('span', 'tok-en', 'VH_INLINE_ENGLISH')); span.classList.add('has-en'); }\n  nameReaderToken(span, token, index, 'named');" },
   // Ladder: with ふりがな なし a tap shows the touched word's reading; the control puts back the old dial gate, so off shows none
   // Ladder R4: a reader word's English rung settles with no English (its gloss missing)
-  englishEmpty: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token));',
+  englishEmpty: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token), token);',
     to: "const readerTokenLead = (token) => ''; // control: the English rung settles with no English" },
   offHidden: { file: 'corridor.js', from: '  if (S.dials.furigana === 2) return;\n  const before = S.revealed ? [...S.revealed] : [];',
     to: '  if (S.dials.furigana !== 1) return; // control: off never shows the touched word\'s reading\n  const before = S.revealed ? [...S.revealed] : [];' },

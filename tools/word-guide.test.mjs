@@ -30,6 +30,14 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
     const extra = new Set(
       data('share_alike/dict-v2/index').entries.flatMap((row) => [row[1], ...row[4], ...row[5]]),
     );
+    const formsByKey = new Function(
+      corridorDeclarations('modules/word-guide.mjs', ['ARTICLE_FORM_NOTES']) +
+        '; return ARTICLE_FORM_NOTES;',
+    )();
+    const printed = new Set(),
+      formsIn = new Set(),
+      rules = new Set();
+    let explained = 0;
     const witnessed = new Set(),
       books = new Set();
     let total = 0;
@@ -45,6 +53,36 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
           if (!t.c) return;
           const note = notes(p, i);
           if (!note) return;
+          if (note.baseReading) {
+            const key = [t.b, t.s, t.r].join(' ');
+            const [pos, base, uses] = formsByKey.get(key);
+            assert.equal(t.p, pos);
+            assert.equal(note.baseReading, base);
+            assert.equal(dict[t.b], undefined, key);
+            assert.ok(!old[t.b]?.g && !extra.has(t.b), key);
+            assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
+            assert.ok(note.lead && [...note.lead].length <= 24, key);
+            assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+            assert.match(note.en, /[a-z]/iu);
+            const before = p.tokens
+              .slice(Math.max(0, i - 8), i)
+              .map((q) => q.s)
+              .join('');
+            const after = p.tokens
+              .slice(i + 1, i + 9)
+              .map((q) => q.s)
+              .join('');
+            const rule = uses.find(
+              ([left, right]) => before.endsWith(left) && after.startsWith(right),
+            );
+            assert.ok(rule);
+            assert.deepEqual(rule.slice(2), [note.lead, note.ja, note.en, note.related]);
+            rules.add(rule);
+            printed.add(key);
+            formsIn.add(p.id);
+            explained++;
+            return;
+          }
           total++;
           books.add(p.id);
           const key = t.s + ' ' + t.r;
@@ -64,6 +102,137 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
     assert.deepEqual(witnessed, new Set(notesByKey.keys()));
     assert.ok(witnessed.size >= 155);
     assert.ok(total >= 774 && books.size >= 176);
+    assert.deepEqual(printed, new Set(formsByKey.keys()));
+    assert.equal(
+      rules.size,
+      [...formsByKey.values()].reduce((n, v) => n + v[2].length, 0),
+    );
+    assert.ok(printed.size >= 93 && rules.size >= 139 && explained >= 339 && formsIn.size >= 198);
+  });
+  it('uses the printed ending even when the dictionary door shows the same base in all three passages', () => {
+    const expected = [
+      ['bunki-graded-n4-market', 62, '読める', 'can’t read', '読む'],
+      ['bunki-graded-n3-town', 85, '読める', 'couldn’t read', '読む'],
+      ['bunki-essay-n2-mountain', 193, '読める', 'could read', '読む'],
+      ['bunki-graded-n5-morning', 62, 'ござる', 'good morning', 'おはよう'],
+      ['bunki-graded-n3-gratitude-week', 96, 'ござる', 'thank you', 'ありがとう'],
+      ['bunki-read-n1-soai-nobel', 142, '重ね合わせる', 'can’t be superimposed', '重ねる'],
+      ['bunki-read-n2-sleep-memory', 374, '知らす', 'wasn’t told', '知らせる'],
+      ['bunki-read-n2-sleep-memory', 382, '知らす', 'to be told', '知らせる'],
+      ['real-tsurezure', 137, '書き留める', 'to jot down', '書く'],
+    ];
+    const code =
+      corridorDeclarations('modules/dictionary.mjs', [
+        'readerStudyNote',
+        'readerWordNote',
+        'readerDoorGloss',
+        'readerDoorLead',
+        'readerTokenState',
+      ]) + corridorDeclarations('corridor.js', ['readerTokenLead', 'readerTokenGloss']);
+    for (const [name, i, base, lead, related] of expected) {
+      const p = article(name),
+        t = p.tokens[i];
+      const note = notes(p, i);
+      assert.equal(t.b, base);
+      assert.equal(note?.lead, lead);
+      assert.equal(note.related, related);
+      const door = t.b === t.s ? t : { ...t, s: base, r: note.baseReading, inflected: t.s };
+      const TOKEN_CONTEXT = new WeakMap([[t, { passage: p.id, tokens: p.tokens, index: i }]]);
+      const D = {
+        passages: [p],
+        dict: {},
+        words: {},
+        dictionaryIndex: {},
+        dictionaryMode: 'worker',
+        dictionaryCompleteForms: new Set(),
+      };
+      const S = {
+        view: 'reader',
+        passageId: p.id,
+        dials: { furigana: 0 },
+        glossed: new Set([i]),
+        deepWords: {},
+      };
+      const env = {
+        S,
+        D,
+        TOKEN_CONTEXT,
+        articleWordNote: notes,
+        dictionaryRowsForForm: () => [['1234']],
+        readingToken: () => door,
+        tokenReading: (x) => x.r,
+        readerQuickRecord: () => null,
+        readerQuickRecordAsRead: () => null,
+        boxLeadGloss: () => '',
+      };
+      const api = new Function(
+        ...Object.keys(env),
+        code +
+          ';return {readerStudyNote,readerWordNote,readerTokenLead,readerTokenGloss,readerTokenState};',
+      )(...Object.values(env));
+      const original = JSON.stringify([t, door, S, D]);
+      assert.equal(api.readerTokenLead(t), lead);
+      assert.equal(api.readerTokenGloss(t), lead);
+      assert.ok(api.readerTokenState(t, i, 'word').includes(lead));
+      assert.equal(api.readerWordNote(p, t, door)?.lead, lead);
+      assert.equal(api.readerWordNote(p, t)?.lead, lead);
+      assert.equal(api.readerStudyNote({ ...t }, door), null);
+      for (const changes of [
+        { inflected: 'other' },
+        { b: '他' },
+        { r: 'ほか' },
+        { s: 'その他' },
+        { seq: '1' },
+        { te: [] },
+        { sense: {} },
+        { noFit: true },
+        { readerChoice: {} },
+        { unfit: true },
+      ]) {
+        assert.equal(
+          api.readerStudyNote(t, { ...door, ...changes }),
+          null,
+          JSON.stringify(changes),
+        );
+      }
+      if (t.b !== t.s) assert.equal(api.readerStudyNote(t, { ...door, inflected: '' }), null);
+      assert.equal(JSON.stringify([t, door, S, D]), original);
+      S.deepWords[t.b] = { m: ['saved'] };
+      assert.equal(api.readerTokenLead(t), '');
+      delete S.deepWords[t.b];
+      D.dictionaryCompleteForms.add(t.b);
+      assert.equal(api.readerTokenGloss(t), '');
+    }
+  });
+  it('keeps rhetorical, passive and restricted forms local to the exact neighboring text', () => {
+    const form = (s, r, b, left, right, overrides = {}) => {
+      const p = {
+        id: 'story',
+        source: 'aozorabunko-clean',
+        file: 'story.json',
+        tokens: [{ s: left }, { s, r, b, p: '動詞', c: true }, { s: right }],
+        ...overrides,
+      };
+      return notes(p, 1)?.lead || '';
+    };
+    for (const left of ['では', 'じゃあ']) {
+      assert.equal(form('ござい', 'ござい', 'ござる', left, 'ませんか'), 'isn’t that so?');
+      assert.equal(form('ござい', 'ござい', 'ござる', left, 'ません。'), 'polite negative');
+    }
+    assert.equal(form('ござい', 'ござい', 'ござる', 'と云ったら', 'ません。'), 'beyond words');
+    assert.equal(form('打ち砕か', 'うちくだか', '打ち砕く', '希望が', 'れた'), 'to be shattered');
+    assert.equal(form('打ち砕か', 'うちくだか', '打ち砕く', '希望を', 'ない'), '');
+    assert.equal(form('称え', 'たたえ', '称える', '功績が', 'られた'), 'to be praised');
+    assert.equal(form('称え', 'たたえ', '称える', 'ぬとも', 'られている'), '');
+    assert.equal(form('作れ', 'つくれ', '作れる', '今年', 'り'), '');
+    assert.equal(form('採れ', 'とれ', '採れる', 'ここでしか', 'ない'), 'available only here');
+    assert.equal(form('採れ', 'とれ', '採れる', '海でしか', 'ない'), '');
+    assert.equal(form('採れ', 'とれ', '採れる', 'ここでしか', 'ない', { paras: [1] }), '');
+    for (const bad of [{ paras: [2] }, { file: '' }, { source: 'private' }]) {
+      assert.equal(form('読め', 'よめ', '読める', '字が', 'ない', bad), '');
+    }
+    assert.equal(form('読め', 'よめ', '読む', '字が', 'ない'), '');
+    assert.equal(form('読め', 'よみ', '読める', '字が', 'ない'), '');
   });
   it('the spelling, reading, adjacent words and source must agree', () => {
     const body = article('bunki-essay-n2-feel-jingu-musubi'),

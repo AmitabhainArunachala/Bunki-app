@@ -13,7 +13,7 @@
 // require their immediate neighbor(s), e.g. 大理 is only explained in 大理石.
 const READING_SOURCES = new Set([
   'ja.wikinews', 'ja.wikipedia', 'globalvoices-ja', 'jp.globalvoices.org', 'aozorabunko-clean',
-  'bunki-original', 'bunki-v11-reading-catalog', 'bunki-wp9b-reading-catalog', 'bunki-original-reading-catalog',
+  'bunki-original', 'bunki-v11-historical', 'bunki-v11-reading-catalog', 'bunki-wp9b-reading-catalog', 'bunki-original-reading-catalog',
   'env.go.jp', 'kantei.go.jp', 'mhlw.go.jp', 'mext.go.jp', 'mext.go.jp/sports', 'gov-online.go.jp',
 ]);
 
@@ -175,15 +175,346 @@ const ARTICLE_READING_NOTES = new Map([
   ["黙読 もくどく", ["名詞", "silent reading", "声を出さずに読むこと。", "黙 means keeping silent. Compare 音読, reading aloud.", "読む", "*"]],
 ]);
 
+// Only the printed forms met in the articles qualify. Each form names its
+// dictionary reading, then tests the adjacent text in order. The first match
+// wins, so おはようございます is explained before the general polite ending.
+const ARTICLE_FORM_NOTES = new Map([
+  ["ござる ござい ござい", ["動詞", "ござる", [
+    ["おはよう", "ます", "good morning", "「おはようございます」は「おはよう」の丁寧な言い方。", "おはよう means “good morning.” Add ございます when greeting a teacher or someone you don’t know well.", "おはよう"],
+    ["ありがとう", "ます", "thank you", "「ありがとうございます」は、ていねいに感謝を伝えるあいさつ。", "The whole phrase means “thank you.” ございます makes the thanks more polite.", "ありがとう"],
+    ["有難う", "ます", "thank you", "「ありがとうございます」は、ていねいに感謝を伝えるあいさつ。", "The whole phrase means “thank you.” ございます makes the thanks more polite.", "ありがとう"],
+    ["有り難う", "ます", "thank you", "「ありがとうございます」は、ていねいに感謝を伝えるあいさつ。", "The whole phrase means “thank you.” ございます makes the thanks more polite.", "ありがとう"],
+    ["ありがとう", "ました", "thank you", "「ありがとうございました」は、してもらったことにお礼を言う表現。", "ありがとうございました thanks someone for something they’ve already done.", "ありがとう"],
+    ["おめでとう", "ます", "congratulations", "「おめでとう」に続けて、祝う気持ちをていねいに伝える。", "おめでとう carries the congratulations. The ending makes the greeting more formal.", "おめでとう"],
+    ["おめでとう", "ました", "congratulations", "「おめでとう」に続けて、祝う気持ちをていねいに伝える。", "おめでとう carries the congratulations. The ending makes the greeting more formal.", "おめでとう"],
+    ["申し訳", "ません", "I’m very sorry", "「申し訳ございません」は「申し訳ありません」よりも改まったおわび。", "申し訳ございません is a formal apology. Compare the more familiar すみません.", "申し訳ない"],
+    ["で", "ます", "formal statement", "「でございます」は「です」の改まった言い方。", "Here でございます does the work of です. It gives the sentence a formal or courteous tone.", "でございます"],
+    ["で", "ましょう", "probably", "「でございましょう」は「でしょう」を改まって言う形。", "Read でございましょう as a very polite でしょう. The speaker is making a guess.", "でございます"],
+    ["で", "ました", "was", "「でございました」は「でした」の改まった言い方。", "でございました is a formal way to end a statement about the past, much like でした.", "でございます"],
+    ["では", "ませんか", "isn’t that so?", "「ではございませんか」は、ここでは驚きや強い気持ちを込めて事実を示す言い方。「じゃあ」は「では」の話し言葉。", "Here the question ending ではございませんか draws attention to what actually happened. Compare “didn’t they!” or “isn’t it!”", "でございます"],
+    ["じゃあ", "ませんか", "isn’t that so?", "「ではございませんか」は、ここでは驚きや強い気持ちを込めて事実を示す言い方。「じゃあ」は「では」の話し言葉。", "Here the question ending ではございませんか draws attention to what actually happened. Compare “didn’t they!” or “isn’t it!”", "でございます"],
+    ["と云ったら", "ません", "beyond words", "「〜と云ったらございません」は、言葉では表せないほどだという強調。今の「〜といったらない」に当たる。", "The whole phrase と云ったらございません emphasizes how intense the feeling is. Compare といったらない, “incredibly.”", "ございます"],
+    ["相違", "ません", "without a doubt", "「〜に相違ございません」は「〜に違いありません」の改まった言い方。", "Read に相違ございません together. The speaker is certain. Compare に違いありません.", "ございます"],
+    ["では", "ません", "polite negative", "「ではございません」は「ではありません」をさらに丁寧に言う形。「じゃあ」は「では」の話し言葉。", "ではございません is a formal negative. In conversation では can sound like じゃあ.", "でございます"],
+    ["じゃあ", "ません", "polite negative", "「ではございません」は「ではありません」をさらに丁寧に言う形。「じゃあ」は「では」の話し言葉。", "ではございません is a formal negative. In conversation では can sound like じゃあ.", "でございます"],
+    ["仕方が", "ません", "it can’t be helped", "「仕方がございません」は「仕方がない」の丁寧な言い方。", "仕方がございません is a polite way of saying there’s nothing to be done about it.", "仕方がない"],
+    ["", "ません", "polite negative", "「ございません」は「ありません」をさらに丁寧に言う形。", "Read ございません as a more formal ありません. The ending ません makes it negative.", "ございます"],
+    ["早う", "ました", "it was early", "「早うございました」は「早かったです」を丁寧に言う昔の表現。", "早うございました is an older, polite form of 早かったです. The timing is early.", "早い"],
+    ["よう", "ます", "it’s all right", "「ようございます」は「よいです」の丁寧な言い方。", "ようございます is a courteous way to say よいです. After ても, it gives permission.", "良い"],
+    ["合わせて", "ます", "has been set", "「合わせてございます」は「合わせてあります」を丁寧に言う形。", "合わせてございます means that someone has already set it to match. Compare 合わせてあります.", "ございます"],
+    ["", "ます", "polite ending", "「ございます」は「あります」などを改まって言うときに使う。", "ございます adds formality. For instance, 時間がございます is a more polite way to say 時間があります.", "ございます"],
+  ]]],
+  ["ござる ござり ござり", ["動詞", "ござる", [
+    ["で", "ます", "formal statement", "「でござります」は古い言い方で、今の「でございます」に当たる。", "The older ending でござります corresponds to でございます in modern Japanese.", "でございます"],
+  ]]],
+  ["つなげる つなげ つなげ", ["動詞", "つなげる", [
+    ["", "", "to connect or lead to", "二つのものを結ぶ。結果を表す語に「に」を付けて、そこへ結び付けることも言う。", "AをBにつなげる connects A to B. B can also be a result someone hopes to achieve.", "つなぐ"],
+  ]]],
+  ["つなげる つなげる つなげる", ["動詞", "つなげる", [
+    ["", "", "to connect or lead to", "二つのものを結ぶ。結果を表す語に「に」を付けて、そこへ結び付けることも言う。", "AをBにつなげる connects A to B. B can also be a result someone hopes to achieve.", "つなぐ"],
+  ]]],
+  ["読める 読め よめ", ["動詞", "よめる", [
+    ["", "ない", "can’t read", "「読めない」は「読める」の否定で、読むことができないという意味。", "読める means “can read.” Here 読めない means the reader can’t read or interpret something.", "読む"],
+    ["", "なかった", "couldn’t read", "「読めなかった」は「読めない」の過去の形。", "Compare 読める, “can read,” with 読めなかった, “couldn’t read.” With しか, English often uses “could only read.”", "読む"],
+    ["", "た", "could read", "「読めた」は「読める」の過去の形。", "読めた is the past of 読める. It says someone was able to read something.", "読む"],
+    ["", "ても", "even if one can read", "「読めても」は、読むことができるとしても、という意味。", "ても adds “even if” to 読める. Being able to read the characters may still leave something unclear.", "読む"],
+  ]]],
+  ["際する 際し さいし", ["動詞", "さいする", [
+    ["に", "", "on the occasion of", "「〜に際し」は、何かをするときや出来事が起こるときに使う改まった言い方。", "に際し and に際して introduce the occasion for an action. In everyday speech, とき often works.", "際"],
+  ]]],
+  ["欠かせる 欠かせ かかせ", ["動詞", "かかせる", [
+    ["", "ない", "essential", "「欠かせない」は、なくては困るほど大切なこと。", "欠かせない describes something you can’t do without. The negative ending helps express how necessary it is.", "必要"],
+  ]]],
+  ["書き写す 書き写し かきうつし", ["動詞", "かきうつす", [
+    ["", "", "to copy out", "元の文章を見て、同じように書く。", "書き写す means copying a text by writing it out. 写す supplies the idea of making a copy.", "写す"],
+  ]]],
+  ["書き写す 書き写さ かきうつさ", ["動詞", "かきうつす", [
+    ["", "れ", "to be copied out", "「書き写される」は「書き写す」の受け身。", "書き写す means to copy a text by hand. The passive ending turns the focus to the text being copied.", "写す"],
+  ]]],
+  ["思い出せる 思い出せ おもいだせ", ["動詞", "おもいだせる", [
+    ["", "ない", "can’t remember", "「思い出せない」は、覚えていたことが頭に浮かばないという意味。", "思い出せる means “can recall.” The negative 思い出せない describes trying to remember without success.", "思い出す"],
+    ["", "た", "could remember", "「思い出せた」は、記憶にあることを思い出すことができたという意味。", "思い出せた is the past of 思い出せる. Something came back to mind.", "思い出す"],
+  ]]],
+  ["書き留める 書き留める かきとめる", ["動詞", "かきとめる", [
+    ["", "", "to jot down", "あとで思い出せるように、書いて残す。", "書き留める means to make a written note so that you can return to it later.", "書く"],
+  ]]],
+  ["書き留める 書き留め かきとめ", ["動詞", "かきとめる", [
+    ["", "", "to jot down", "あとで思い出せるように、書いて残す。", "書き留める means to make a written note so that you can return to it later.", "書く"],
+  ]]],
+  ["まきつく まきつき まきつき", ["動詞", "まきつく", [
+    ["", "", "to wind around", "細長いものが、別のもののまわりにからむ。漢字では「巻き付く」。", "まきつく is also written 巻き付く. Picture a vine winding around a fence.", "巻く"],
+  ]]],
+  ["まきつく まきつい まきつい", ["動詞", "まきつく", [
+    ["", "", "to wind around", "細長いものが、別のもののまわりにからむ。漢字では「巻き付く」。", "まきつく is also written 巻き付く. Picture a vine winding around a fence.", "巻く"],
+  ]]],
+  ["知らす 知らさ しらさ", ["動詞", "しらす", [
+    ["", "れなかった", "wasn’t told", "「知らされなかった」は、人から情報を伝えられなかったという意味。", "The passive 知らされる means “to be told.” なかった says that the information wasn’t given.", "知らせる"],
+    ["", "れ", "to be told", "「知らされる」は、人から情報を伝えられること。", "The passive 知らされる puts the person who receives the news first. Compare 知らせる, “to inform.”", "知らせる"],
+  ]]],
+  ["かたどる かたどっ かたどっ", ["動詞", "かたどる", [
+    ["", "た", "modeled on", "「かたどる」は、何かの形に似せて作ること。", "The words before を name the model. AをかたどったB is a B made in the shape of A.", "形"],
+  ]]],
+  ["忘れかける 忘れかけ わすれかけ", ["動詞", "わすれかける", [
+    ["", "", "beginning to forget", "「忘れかける」は、記憶が消え始めること。", "かける here means an action has started but isn’t complete. A memory is beginning to fade.", "忘れる"],
+  ]]],
+  ["映せる 映せ うつせ", ["動詞", "うつせる", [
+    ["", "ない", "can’t capture", "「映せない」は、カメラなどで映すことができないという意味。", "映せる means “can capture on camera.” ない makes that negative.", "映す"],
+  ]]],
+  ["映せる 映せる うつせる", ["動詞", "うつせる", [
+    ["", "", "can capture", "「映す」の可能の形で、カメラなどで映すことができるという意味。", "映す is to capture an image. 映せる expresses what a camera can show.", "映す"],
+  ]]],
+  ["書き出す 書き出し かきだし", ["動詞", "かきだす", [
+    ["", "", "to write out", "思い浮かぶものを、順に書く。", "Here 書き出す means putting the things that come to mind down on paper.", "書く"],
+  ]]],
+  ["書き出す 書き出さ かきださ", ["動詞", "かきだす", [
+    ["", "せ", "to have someone list", "「書き出させる」は、人に書き出してもらうこと。", "書き出す means to write things out. The causative 書き出させる means to have someone do the writing.", "書く"],
+  ]]],
+  ["来れる 来れ これ", ["動詞", "これる", [
+    ["", "ますか", "can you come?", "「来られますか」から「ら」が抜けた話し言葉。", "来れますか is common in speech. In the fuller 来られますか, listen for the extra ら after こ.", "来る"],
+  ]]],
+  ["突き破る 突き破っ つきやぶっ", ["動詞", "つきやぶる", [
+    ["", "", "to pierce through", "強く突いて、破って通り抜ける。", "突く supplies the push and 破る the break. Together they describe forcing a way through something.", "破る"],
+  ]]],
+  ["突き破る 突き破る つきやぶる", ["動詞", "つきやぶる", [
+    ["", "", "to pierce through", "強く突いて、破って通り抜ける。", "突く supplies the push and 破る the break. Together they describe forcing a way through something.", "破る"],
+  ]]],
+  ["解する 解すれ かいすれ", ["動詞", "かいする", [
+    ["", "ば", "if we interpret it", "「解すれば」は、そのように意味を受け取るなら、という言い方。", "解する means to interpret. ば introduces a condition on how we understand something.", "解釈"],
+  ]]],
+  ["解する 解する かいする", ["動詞", "かいする", [
+    ["", "", "to interpret", "意味を考えて、ある見方で受け取る。", "The words before と give an interpretation of what something means.", "解釈"],
+  ]]],
+  ["選べる 選べ えらべ", ["動詞", "えらべる", [
+    ["", "ない", "can’t choose", "「選べる」の否定で、選ぶことができないという意味。", "選べる says a choice is possible. 選べない says that choice isn’t available.", "選ぶ"],
+    ["", "た", "could choose", "「選べる」の過去の形で、選ぶことができたという意味。", "選べた is the past of 選べる. Someone had a choice.", "選ぶ"],
+  ]]],
+  ["銘ずる 銘じ めいじ", ["動詞", "めいずる", [
+    ["肝に", "", "take to heart", "「肝に銘じる」は、忘れないように心に深く刻むこと。", "Read 肝に銘じる together. It means taking a lesson to heart and keeping it firmly in mind.", "覚える"],
+  ]]],
+  ["於く 於い おい", ["動詞", "おく", [
+    ["に", "て", "in or at", "「に於いて」は「において」とも書き、場所や場面を表す。", "に於いて is often written において. It sets the scene, much like で, in formal writing.", "場所"],
+  ]]],
+  ["於く 於け おけ", ["動詞", "おく", [
+    ["に", "る", "in or at", "「に於ける」は「における」とも書き、後ろの名詞がどの場所や場面に関わるかを示す。", "In Aに於けるB, A tells you where or in what setting B belongs.", "場所"],
+  ]]],
+  ["称える 称え たたえ", ["動詞", "たたえる", [
+    ["が", "られ", "to be praised", "「称えられる」は、功績などが高く評価されること。", "称える means “to praise.” The passive 称えられる shifts attention to the achievement that earns praise.", "褒める"],
+    ["を", "", "to praise", "人の働きや功績などを高く評価して、ほめる。", "称える expresses admiration, often in public recognition of an achievement.", "褒める"],
+  ]]],
+  ["称える 称える たたえる", ["動詞", "たたえる", [
+    ["を", "", "to praise", "人の働きや功績などを高く評価して、ほめる。", "称える expresses admiration, often in public recognition of an achievement.", "褒める"],
+  ]]],
+  ["先立つ 先立ち さきだち", ["動詞", "さきだつ", [
+    ["に", "", "before", "「〜に先立ち」「〜に先立って」は、ある出来事よりも前にという意味。", "In Aに先立ってB, B happens first. News reports also use the shorter に先立ち.", "事前"],
+  ]]],
+  ["先立つ 先立っ さきだっ", ["動詞", "さきだつ", [
+    ["に", "", "before", "「〜に先立ち」「〜に先立って」は、ある出来事よりも前にという意味。", "In Aに先立ってB, B happens first. News reports also use the shorter に先立ち.", "事前"],
+  ]]],
+  ["少なし 少なから すくなから", ["形容詞", "すくなし", [
+    ["", "ず", "quite a bit", "「少なからず」は、決して少なくないこと。", "少なからず literally says “not a little.” It suggests a considerable number or degree.", "少ない"],
+  ]]],
+  ["採れる 採れ とれ", ["動詞", "とれる", [
+    ["", "た", "harvested", "作物などを収穫できたことを表す。", "採れた describes something harvested or collected. Look for で to see where it came from.", "収穫"],
+    ["ここでしか", "ない", "available only here", "「ここでしか採れない」は、ほかの場所では採ることができないという意味。", "Look back at しか. Together with 採れない, it limits where something can be gathered.", "収穫"],
+  ]]],
+  ["採れる 採れる とれる", ["動詞", "とれる", [
+    ["", "", "can be gathered", "農作物などがその場所で手に入ること。", "採れる tells you what a place yields, such as fruit you can pick there.", "収穫"],
+  ]]],
+  ["評する 評し ひょうし", ["動詞", "ひょうする", [
+    ["", "", "to describe or assess", "ものや人をどう見ているか、意見を述べる。", "評する means giving an assessment. Look just before と for the description someone chose.", "評価"],
+  ]]],
+  ["ゆすぶる ゆすぶっ ゆすぶっ", ["動詞", "ゆすぶる", [
+    ["", "て", "to shake", "手などで何度か揺らす。「揺すぶる」とも書く。", "ゆすぶる means making someone or something move back and forth, often by hand.", "揺れる"],
+  ]]],
+  ["ゆすぶる ゆすぶら ゆすぶら", ["動詞", "ゆすぶる", [
+    ["", "れ", "to be shaken", "「ゆすぶる」の受け身。ほかの人などに揺らされること。", "ゆすぶる means to shake something. The passive ゆすぶられる tells us who feels it.", "揺れる"],
+  ]]],
+  ["作れる 作れ つくれ", ["動詞", "つくれる", [
+    ["", "ない", "can’t make", "「作れない」は、作ることができないという意味。", "作れる means “can make.” 作れない says someone can’t make it.", "作る"],
+    ["歴史を", "た", "could make", "「作れた」は「作れる」の過去の形。", "作れた says that someone managed to make something. 歴史を作る means to make history.", "作る"],
+  ]]],
+  ["切り抜ける 切り抜け きりぬけ", ["動詞", "きりぬける", [
+    ["", "", "to get through", "困った状況をうまく乗り越えること。", "切り抜ける means finding a way through a difficult situation, such as getting out of a tight spot in a game.", "困難"],
+  ]]],
+  ["然り 然る しかる", ["動詞", "しかり", [
+    ["", "べき", "appropriate", "「然るべき」は、その状況にふさわしいという意味。", "然るべき goes before a noun. 然るべきタイミング is the appropriate time to act.", "適切"],
+  ]]],
+  ["然り 然ら しから", ["動詞", "しかり", [
+    ["", "ば", "if so", "「然らば」は「それならば」という古い言い方。", "然らば introduces what follows if the previous idea is true. Compare それなら.", "場合"],
+  ]]],
+  ["申し合わせる 申し合わせ もうしあわせ", ["動詞", "もうしあわせる", [
+    ["", "たように", "as if by agreement", "「申し合わせたように」は、まるで前もって相談して決めたかのように、という意味。", "申し合わせたように suggests people acted as if they had planned it together.", "相談"],
+  ]]],
+  ["腹立たしい 腹立たしく はらだたしく", ["形容詞", "はらだたしい", [
+    ["", "", "infuriating", "腹が立って、いらいらする気持ちを表す。", "腹立たしい describes something that makes you angry. Compare 腹が立つ, “to get angry.”", "怒る"],
+  ]]],
+  ["腹立たしい 腹立たしかっ はらだたしかっ", ["形容詞", "はらだたしい", [
+    ["", "", "infuriating", "腹が立って、いらいらする気持ちを表す。", "腹立たしい describes something that makes you angry. Compare 腹が立つ, “to get angry.”", "怒る"],
+  ]]],
+  ["腹立たしい 腹立たしい はらだたしい", ["形容詞", "はらだたしい", [
+    ["", "", "infuriating", "腹が立って、いらいらする気持ちを表す。", "腹立たしい describes something that makes you angry. Compare 腹が立つ, “to get angry.”", "怒る"],
+  ]]],
+  ["重ね合わせる 重ね合わせ かさねあわせ", ["動詞", "かさねあわせる", [
+    ["", "られない", "can’t be superimposed", "「重ね合わせられない」は、重ねてもぴったり一致しないこと。", "Here 重ね合わせられない means you can’t make the two shapes coincide by placing one over the other.", "重ねる"],
+    ["", "", "to superimpose", "二つのものを重ねる。別の経験を重ねて考えるときにも使う。", "重ね合わせる can mean laying one shape over another or seeing the parallels between two experiences.", "重ねる"],
+  ]]],
+  ["こなせる こなせ こなせ", ["動詞", "こなせる", [
+    ["", "なかった", "couldn’t manage", "「こなせなかった」は、仕事などをうまくやり終えることができなかったという意味。", "こなす is to handle a task. こなせなかった says it proved too much.", "成し遂げる"],
+  ]]],
+  ["こなせる こなせる こなせる", ["動詞", "こなせる", [
+    ["", "", "can handle", "仕事などをうまく進め、やり終えることができる。", "こなせる is the potential form of こなす. It describes being able to handle the work.", "成し遂げる"],
+  ]]],
+  ["書ける 書け かけ", ["動詞", "かける", [
+    ["", "ない", "can’t write", "「書けない」は、書くことができないという意味。", "書ける refers to being able to write. 書けない makes that negative.", "書く"],
+  ]]],
+  ["もらえる もらえ もらえ", ["動詞", "もらえる", [
+    ["て", "ませんか", "could you…?", "「〜てもらえませんか」は、相手に丁寧に頼む言い方。", "The negative question てもらえませんか politely asks someone to do something for you.", "お願い"],
+    ["勇気を", "た", "was given", "「勇気をもらえた」は、誰かのおかげで勇気が出たという意味。", "勇気をもらえた literally means “received courage.” Someone gave the speaker heart.", "もらう"],
+    ["運んで", "た", "got someone to come", "「足を運んでもらえた」は、相手がわざわざ来てくれたということ。", "足を運ぶ means to make a trip. もらえた shows the speaker is grateful that someone came.", "もらう"],
+    ["て", "ない", "can’t get someone to…", "「〜てもらえない」は、相手がそうしてくれないことを表す。", "てもらえない says that the speaker can’t get someone to do the action before て.", "もらう"],
+  ]]],
+  ["もらえる もらえれ もらえれ", ["動詞", "もらえる", [
+    ["て", "ば", "if someone would…", "「〜てもらえれば」は、人がそうしてくれるなら、という意味。", "てもらえれば sets a condition. The speaker hopes someone will do the action before て.", "もらう"],
+  ]]],
+  ["もらえる もらえる もらえる", ["動詞", "もらえる", [
+    ["て", "", "to have someone do…", "「〜てもらえる」は、ほかの人がそうしてくれることを表す。", "てもらえる or でもらえる looks at an action from the point of view of someone who benefits from it.", "もらう"],
+    ["で", "", "to have someone do…", "「〜てもらえる」は、ほかの人がそうしてくれることを表す。", "てもらえる or でもらえる looks at an action from the point of view of someone who benefits from it.", "もらう"],
+    ["に", "", "can receive", "「もらう」の可能の形。", "もらえる says that someone can receive something. Look at the next noun to see what it is.", "もらう"],
+  ]]],
+  ["勝てる 勝て かて", ["動詞", "かてる", [
+    ["", "なかった", "couldn’t win", "「勝てなかった」は「勝てない」の過去の形。", "Compare 勝てる, “can win,” and 勝てなかった, “couldn’t win.”", "勝つ"],
+    ["", "ない", "can’t win", "「勝てない」は、勝つことができないという意味。", "勝てる means “can win.” Here ない makes it negative.", "勝つ"],
+    ["", "た", "managed to win", "「勝つ」ことができた、という意味。", "勝てる is the potential form of 勝つ. Here the speaker looks back on managing to win.", "勝つ"],
+    ["", "て", "managed to win", "「勝つ」ことができた、という意味。", "勝てる is the potential form of 勝つ. Here the speaker looks back on managing to win.", "勝つ"],
+  ]]],
+  ["勝てる 勝てる かてる", ["動詞", "かてる", [
+    ["", "", "can win", "「勝つ」の可能の形で、勝つことができるという意味。", "Compare 勝つ, “to win,” and 勝てる, “to be able to win.”", "勝つ"],
+  ]]],
+  ["挙がる 挙がっ あがっ", ["動詞", "あがる", [
+    ["声が", "", "voices are raised", "「声が挙がる」は、意見が出ること。", "声が挙がる means people are speaking up. Look before 声 for the view they are expressing.", "意見"],
+    ["声も", "", "voices are raised", "「声が挙がる」は、意見が出ること。", "声が挙がる means people are speaking up. Look before 声 for the view they are expressing.", "意見"],
+    ["候補に", "た", "was put forward", "「候補に挙がる」は、候補の一つとして名前が出ること。", "候補に挙がる means being named as one of the possibilities being considered.", "意見"],
+  ]]],
+  ["挙がる 挙がり あがり", ["動詞", "あがる", [
+    ["声が", "", "voices are raised", "「声が挙がる」は、意見が出ること。", "声が挙がる means people are speaking up. Look before 声 for the view they are expressing.", "意見"],
+  ]]],
+  ["まとう まとい まとい", ["動詞", "まとう", [
+    ["", "", "to wear or be clad in", "衣服などを身に付けること。色や雰囲気にも使う。", "まとう can describe being dressed in clothing or, more figuratively, being wrapped in a color or mood.", "衣服"],
+  ]]],
+  ["まとう まとっ まとっ", ["動詞", "まとう", [
+    ["", "", "to wear or be clad in", "衣服などを身に付けること。色や雰囲気にも使う。", "まとう can describe being dressed in clothing or, more figuratively, being wrapped in a color or mood.", "衣服"],
+  ]]],
+  ["まとう まとう まとう", ["動詞", "まとう", [
+    ["", "", "to wear or be clad in", "衣服などを身に付けること。色や雰囲気にも使う。", "まとう can describe being dressed in clothing or, more figuratively, being wrapped in a color or mood.", "衣服"],
+  ]]],
+  ["呼び歩く 呼び歩い よびあるい", ["動詞", "よびあるく", [
+    ["", "", "to walk about calling", "歩きながら、声を出して人に知らせる。", "呼び歩く combines calling out with walking around, as a street vendor might do.", "呼ぶ"],
+  ]]],
+  ["呼び歩く 呼び歩く よびあるく", ["動詞", "よびあるく", [
+    ["", "", "to walk about calling", "歩きながら、声を出して人に知らせる。", "呼び歩く combines calling out with walking around, as a street vendor might do.", "呼ぶ"],
+  ]]],
+  ["出せる 出せ だせ", ["動詞", "だせる", [
+    ["結果を", "て", "got results", "「結果を出せて」は、成果を上げることができて、という意味。", "結果を出す means to get results. 出せて tells us that the person managed it.", "結果"],
+  ]]],
+  ["消し止める 消し止め けしとめ", ["動詞", "けしとめる", [
+    ["", "られ", "to be put out", "「消し止められる」は「消し止める」の受け身で、火が消されたことを表す。", "Here the passive 消し止められた means the fire was put out.", "消す"],
+    ["", "た", "to put out a fire", "燃え広がる火を完全に消すこと。", "消し止める means putting out a fire and stopping it from spreading.", "消す"],
+  ]]],
+  ["会える 会え あえ", ["動詞", "あえる", [
+    ["一回しか", "ない", "can meet only once", "「一回しか会えない」は、会えるのは一度だけという意味。", "会える means “can meet.” With 一回しか and the negative 会えない, the speaker can meet someone only once.", "会う"],
+    ["", "た", "got to meet", "「会う」ことができたという意味。", "会えた is the past of 会える. It emphasizes getting the chance to meet or encounter someone.", "会う"],
+  ]]],
+  ["会える 会える あえる", ["動詞", "あえる", [
+    ["", "", "can meet", "「会う」の可能の形で、会うことができるという意味。", "会える expresses the possibility of meeting. 会えるといいですね is a wish for that to happen.", "会う"],
+  ]]],
+  ["売り歩く 売り歩い うりあるい", ["動詞", "うりあるく", [
+    ["", "", "to sell on the move", "あちこちを歩きながら、品物を売る。", "売り歩く describes going from place to place selling goods.", "売る"],
+  ]]],
+  ["売り歩く 売り歩く うりあるく", ["動詞", "うりあるく", [
+    ["", "", "to sell on the move", "あちこちを歩きながら、品物を売る。", "売り歩く describes going from place to place selling goods.", "売る"],
+  ]]],
+  ["挽く 挽い ひい", ["動詞", "ひく", [
+    ["", "", "to grind", "豆などを細かく砕く。", "挽く means grinding something into smaller pieces. For example, 大豆を挽く means to grind soybeans.", "粉"],
+  ]]],
+  ["挽く 挽く ひく", ["動詞", "ひく", [
+    ["", "", "to grind", "豆などを細かく砕く。", "挽く means grinding something into smaller pieces. For example, 大豆を挽く means to grind soybeans.", "粉"],
+  ]]],
+  ["淹れる 淹れ いれ", ["動詞", "いれる", [
+    ["", "たて", "freshly brewed", "「淹れたて」は、お茶などを淹れたばかりという意味。", "淹れる means to brew tea or coffee. たて tells you it was made just now.", "お茶"],
+    ["", "方", "how to brew", "「淹れ方」は、お茶などを淹れる方法。", "Add 方 to the stem of 淹れる to talk about how a drink is brewed.", "お茶"],
+  ]]],
+  ["淹れる 淹れる いれる", ["動詞", "いれる", [
+    ["", "", "to brew", "茶葉に湯を注いで、お茶を作る。", "お茶を淹れる means brewing tea. This spelling of いれる is used for making drinks.", "お茶"],
+  ]]],
+  ["申し立てる 申し立てれ もうしたてれ", ["動詞", "もうしたてる", [
+    ["", "ば", "if a claim is made", "「申し立てれば」は、正式に意見や主張を述べた場合を表す。", "The conditional ば changes 申し立てる, “to state formally,” into “if someone makes a claim.”", "手続き"],
+  ]]],
+  ["申し立てる 申し立て もうしたて", ["動詞", "もうしたてる", [
+    ["", "", "to state formally", "意見や要求を、正式に相手に伝える。", "申し立てる is to put forward a request or claim formally. 異議を申し立てる means to raise an objection.", "手続き"],
+  ]]],
+  ["申し立てる 申し立てる もうしたてる", ["動詞", "もうしたてる", [
+    ["", "", "to state formally", "意見や要求を、正式に相手に伝える。", "申し立てる is to put forward a request or claim formally. 異議を申し立てる means to raise an objection.", "手続き"],
+  ]]],
+  ["買い取る 買い取っ かいとっ", ["動詞", "かいとる", [
+    ["", "", "to buy from someone", "人が持っているものを、代金を払って引き取る。", "買い取る emphasizes taking over ownership of something by paying the previous owner.", "買う"],
+  ]]],
+  ["買い取る 買い取る かいとる", ["動詞", "かいとる", [
+    ["", "", "to buy from someone", "人が持っているものを、代金を払って引き取る。", "買い取る emphasizes taking over ownership of something by paying the previous owner.", "買う"],
+  ]]],
+  ["鑑みる 鑑み かんがみ", ["動詞", "かんがみる", [
+    ["", "", "in light of", "事情などをよく考えて、判断の参考にすること。", "鑑みる means taking a circumstance into account when deciding what to do.", "考慮"],
+  ]]],
+  ["もぐる もぐっ もぐっ", ["動詞", "もぐる", [
+    ["", "", "to burrow", "地面などの中に入り込むこと。漢字では「潜る」。", "もぐる here means going below the surface. In these lines the animals burrow into the earth.", "地面"],
+  ]]],
+  ["もぐる もぐり もぐり", ["動詞", "もぐる", [
+    ["", "", "to burrow", "地面などの中に入り込むこと。漢字では「潜る」。", "もぐる here means going below the surface. In these lines the animals burrow into the earth.", "地面"],
+  ]]],
+  ["届け出る 届け出 とどけで", ["動詞", "とどけでる", [
+    ["", "", "to file a notice", "役所や警察などに、決められた事柄を正式に知らせる。", "届け出る means formally notifying an authority, such as reporting something to the police.", "手続き"],
+  ]]],
+  ["届け出る 届け出る とどけでる", ["動詞", "とどけでる", [
+    ["", "", "to file a notice", "役所や警察などに、決められた事柄を正式に知らせる。", "届け出る means formally notifying an authority, such as reporting something to the police.", "手続き"],
+  ]]],
+  ["打ち砕く 打ち砕か うちくだか", ["動詞", "うちくだく", [
+    ["", "れ", "to be shattered", "「打ち砕かれる」は「打ち砕く」の受け身。希望などが失われるときにも使う。", "The passive 打ち砕かれる means “to be shattered.” This can happen to someone’s hopes.", "希望"],
+  ]]],
+  ["打ち砕く 打ち砕い うちくだい", ["動詞", "うちくだく", [
+    ["", "て", "to shatter", "強く打って細かく壊す。希望が失われる場合にも使う。", "打ち砕く can mean breaking something to pieces. When the object is 希望, it means dashing someone’s hopes.", "破る"],
+  ]]],
+  ["移り住む 移り住む うつりすむ", ["動詞", "うつりすむ", [
+    ["", "", "to move and settle", "ほかの場所へ移って、そこで暮らす。", "移り住む combines moving to a new place with making a home there.", "住む"],
+  ]]],
+  ["移り住む 移り住ん うつりすん", ["動詞", "うつりすむ", [
+    ["", "", "to move and settle", "ほかの場所へ移って、そこで暮らす。", "移り住む combines moving to a new place with making a home there.", "住む"],
+  ]]],
+  ["端折る 端折っ はしょっ", ["動詞", "はしょる", [
+    ["", "", "to tuck up a hem", "着物の裾などを折り上げて、動きやすくする。", "Here 端折る means tucking up part of a kimono so the wearer can move more easily.", "着物"],
+  ]]],
+  ["行える 行える おこなえる", ["動詞", "おこなえる", [
+    ["", "", "can carry out", "「行う」の可能の形。", "行える means that someone can carry out an action. The reading is おこなえる.", "行う"],
+  ]]],
+  ["行える 行え おこなえ", ["動詞", "おこなえる", [
+    ["", "ない", "can’t carry out", "「行えない」は、実行することができないという意味。", "Compare 行える, “can carry out,” with the negative 行えない.", "行う"],
+    ["", "なかった", "couldn’t carry out", "「行えなかった」は「行えない」の過去の形。", "行えなかった is the negative past of 行える. Carrying out the action wasn’t possible.", "行う"],
+  ]]],
+  ["讃える 讃える たたえる", ["動詞", "たたえる", [
+    ["", "", "to honor or praise", "人の行いや功績などを高く評価し、ほめる。「称える」とも書く。", "讃える gives public credit for someone’s work or achievements. Another spelling is 称える.", "褒める"],
+  ]]],
+  ["讃える 讃え たたえ", ["動詞", "たたえる", [
+    ["", "", "to honor or praise", "人の行いや功績などを高く評価し、ほめる。「称える」とも書く。", "讃える gives public credit for someone’s work or achievements. Another spelling is 称える.", "褒める"],
+  ]]],
+]);
+
 export function articleWordNote(p, at) {
   if (!p?.file || !READING_SOURCES.has(p.source) || !Array.isArray(p.tokens) ||
       !Number.isSafeInteger(at) || at < 0 || at >= p.tokens.length) return null;
   const t = p.tokens[at];
-  if (!t?.c || t.s !== t.b || typeof t.s !== 'string' || typeof t.r !== 'string') return null;
-  const row = ARTICLE_READING_NOTES.get(t.s + ' ' + t.r);
-  if (!row) return null;
-  const [pos, lead, ja, en, related, scope, left, right] = row;
-  if (t.p !== pos || (scope === 'b' && !(p.source.startsWith('bunki-') && p.id?.startsWith('bunki-')))) return null;
+  if (!t?.c || typeof t.b !== 'string' || typeof t.s !== 'string' || typeof t.r !== 'string') return null;
+  const key = t.s + ' ' + t.r;
+  const row = t.s === t.b && ARTICLE_READING_NOTES.get(key);
+  const form = !row && ARTICLE_FORM_NOTES.get(t.b + ' ' + key);
+  if (!row && !form) return null;
   const matches = (text, step) => {
     let part = '';
     for (let i = at + step; part.length < text.length; i += step) {
@@ -194,8 +525,18 @@ export function articleWordNote(p, at) {
     }
     return step < 0 ? part.endsWith(text) : part.startsWith(text);
   };
-  if ((left && !matches(left, -1)) || (right && !matches(right, 1))) return null;
-  return { lead, ja, en, related };
+  const fits = (left, right) => (!left || matches(left, -1)) && (!right || matches(right, 1));
+  if (form) {
+    const [pos, baseReading, uses] = form;
+    if (t.p !== pos) return null;
+    const use = uses.find(([left, right]) => fits(left, right));
+    if (!use) return null;
+    const [, , lead, ja, en, related] = use;
+    return { lead, ja, en, related, baseReading };
+  }
+  const [pos, lead, ja, en, related, scope, left, right] = row;
+  if (t.p !== pos || (scope === 'b' && !(p.source.startsWith('bunki-') && p.id?.startsWith('bunki-')))) return null;
+  return fits(left, right) ? { lead, ja, en, related } : null;
 }
 
 const GUIDE_DIR = 'data/proprietary_safe/word-guide';

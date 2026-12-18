@@ -12902,9 +12902,10 @@ function readerChoiceContext(sheet, node) {
   const token = p.tokens[index];
   const state = choice.state;
   const note = token?.c && (state === 'none' || state === 'unavailable') && !choice.formRows &&
-    token.b === node.id && readerWordNote(p, token);
+    token.b === node.id && !node.seq && !node.sense && readerWordNote(p, token);
   let credit = null;
-  if (note?.lead) {
+  if (note?.lead && (!note.baseReading || (token.s === token.b && !choice.form) ||
+      (choice.form === token.b && choice.reading === note.baseReading))) {
     const gloss = el('p', 'reader-note-meaning', note.lead);
     gloss.lang = 'en';
     const detail = el('p', 'reader-note-detail', tx(note.ja, note.en));
@@ -14237,10 +14238,10 @@ function openReadingSlip(anchor, token, draw) {
  * answer's gloss if it has one read so. */
 /** R2 · a reader word's gloss speaks for its door (readingToken): an inflected word's dictionary form read the text's
  * way, a sound change's entry, a lone kanji's meaning; '' when the entry at hand has none read so. */
-const readerTokenGloss = (token) => readerDoorGloss(readingToken(token));
+const readerTokenGloss = (token) => readerDoorGloss(readingToken(token), token);
 /** Ladder R4 · the English row's gloss for a reader door: the box's lead (boxLeadGloss) where readerDoorGloss gave its
  * shortest candidate; a lone kanji's meaning as before. */
-const readerTokenLead = (token) => readerDoorLead(readingToken(token));
+const readerTokenLead = (token) => readerDoorLead(readingToken(token), token);
 
 /* R4 (2026-09-30) — a reader word is named by the word itself. How to work it and what it shows now
  * ride as its description: the kind and the keyboard help are shared by the whole reader
