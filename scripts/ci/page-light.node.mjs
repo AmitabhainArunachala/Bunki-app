@@ -476,3 +476,35 @@ test('Japanese leads a comparison and the translation hook receives only its two
   node(plain.host, 'show').click();
   assert.equal(seen.length, 4);
 });
+
+test('a Japanese prompt lets the reader try before opening the explanation, and Back keeps that choice', () => {
+  const find = (x, cls) => walk(x.host).find((n) => n.getAttribute('class') === cls);
+  const page = start({ intent: 'compare', language: 'en' });
+  const question = find(page, 'pl-question');
+  assert.equal(question.tagName, 'DETAILS');
+  assert.equal(question.open, false);
+  assert.equal(question.children[0].tagName, 'SUMMARY');
+  assert.equal(find(page, 'pl-pair-title').textContent, first.title[0]);
+  assert.equal(find(page, 'pl-pair-title').getAttribute('lang'), 'ja');
+  assert.equal(find(page, 'pl-hint').textContent, first.title[1]);
+  assert.equal(question.children[1].textContent, first.note[1]);
+  question.open = true;
+  question.fire('toggle');
+  const state = page.states.at(-1);
+  assert.equal(state.explained, true);
+  const back = start({ intent: 'compare', leaves: [second, first], state, language: 'ja' });
+  assert.equal(find(back, 'pl-question').open, true);
+  assert.equal(find(back, 'pl-hint'), undefined);
+  assert.equal(find(back, 'pl-note').textContent, first.note[0]);
+  node(page.host, 'next').click();
+  assert.equal(find(page, 'pl-question'), undefined);
+  assert.equal(page.states.at(-1).explained, false);
+  question.open = false;
+  question.fire('toggle');
+  assert.equal(page.states.at(-1).index, 1);
+  node(page.host, 'next').click();
+  assert.equal(find(page, 'pl-question').open, false);
+  const cold = start({ intent: 'fresh', state });
+  assert.equal(find(cold, 'pl-question'), undefined);
+  assert.equal(cold.host.textContent.includes(first.note[1]), false);
+});

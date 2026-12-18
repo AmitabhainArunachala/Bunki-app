@@ -52,7 +52,8 @@ const matches = (id, intent, leaf) => id?.intent === intent && id.key === (leaf.
 function restoredState(state, intent, leaves) {
   const index = leaves.findIndex(leaf => matches(state?.identity, intent, leaf));
   if (index < 0 || leaves.slice(index + 1).some(leaf => matches(state.identity, intent, leaf))) return null;
-  return { index, align: clampAlign(state.align), revealed: state.revealed === true };
+  return { index, align: clampAlign(state.align), revealed: state.revealed === true,
+    explained: state.explained === true };
 }
 
 // Prefer the first unseen pair in the resolver's order, then the least recently read.
@@ -77,13 +78,14 @@ export function mountPageLight(host, options = {}) {
   let index = restored?.index ?? (comparing ? nextComparison(leaves, options.recent) : 0);
   let align = restored?.align ?? 50;
   let revealed = intent !== 'fresh' || !!restored?.revealed;
+  let explained = !!restored?.explained;
   let alive = true, generation = 0, unbinders = [], root = null, headingNode = null, range = null;
   let notice = null, stations = [], focused = false, focusables = new Map();
   let actionRow = null, nextButton = null, staticBefore = [], listenSlots = [];
   let pointerId = null, activeField = null;
   const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
   const emit = (selected = false) => {
-    if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, identity: identityOf(intent, leaves[index]) }, selected);
+    if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, explained, identity: identityOf(intent, leaves[index]) }, selected);
   };
   const bind = (node, type, handler) => {
     const mark = generation;
@@ -235,11 +237,32 @@ export function mountPageLight(host, options = {}) {
     box.append(label, range, notice, group);
     return box;
   };
+  // Leave the Japanese in sight. One native disclosure opens the reason and
+  // the two translations. A reader detour restores it only for this exact pair.
+  const question = (title, note) => {
+    const fold = make('details', 'pl-question');
+    const summary = make('summary', 'pl-prompt');
+    const prompt = make('span', 'pl-pair-title');
+    for (const part of title[0].split(/(?<=[、。？])/u)) prompt.appendChild(make('span', '', part));
+    prompt.setAttribute('lang', 'ja');
+    summary.appendChild(prompt);
+    if (english) summary.appendChild(make('span', 'pl-hint', title[1]));
+    summary.appendChild(make('span', 'pl-explain', english ? 'Explain' : '解説'));
+    fold.append(summary, make('p', 'pl-note', note));
+    fold.open = explained;
+    bind(fold, 'toggle', () => {
+      if (fold.open === explained) return;
+      explained = fold.open;
+      emit();
+    });
+    return fold;
+  };
   const turn = () => {
     safe(stop); if (!alive) return;
     index = (index + 1) % leaves.length;
     align = 50;
     revealed = intent !== 'fresh';
+    explained = false;
     render(true); emit(true);
   };
   const actions = (leaf) => {
@@ -337,9 +360,12 @@ export function mountPageLight(host, options = {}) {
           if (typeof relation === 'string') section.appendChild(make('p', 'pl-relation', relation));
         }
         section.append(device(leaf), tools());
-        if (comparing && pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
         const note = pickPair(leaf.note, english);
-        if (note) section.appendChild(make('p', 'pl-note', note));
+        if (comparing && pairTitle && note) section.appendChild(question(leaf.title, note));
+        else {
+          if (comparing && pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
+          if (note) section.appendChild(make('p', 'pl-note', note));
+        }
         const spread = comparing ? make('div', 'pl-spread') : section;
         spread.append(leafBlock(leaf.origin, leaf.sourceTitle), leafBlock(leaf.target, leaf.targetTitle));
         if (comparing) section.appendChild(spread);
