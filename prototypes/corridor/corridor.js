@@ -7959,7 +7959,18 @@ function bindComparisonDoor(sheet, door, node, source, reading,
     show(false);
     return false;
   };
+  // Usage or the full dictionary can arrive above Examples during a visit or a redraw.
+  // Save the line that was visible, only for this offer, and consume it on the next mount.
+  const lineTop = () => door.parentElement.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+  sheet.rememberComparison = door.rememberComparison = (opening = false) => {
+    const heading = door.parentElement;
+    if (!offer?.valid || door.hidden || !heading || !mounted()) return;
+    const top = lineTop();
+    const moved = !opening && sheet.comparisonScroll != null && sheet.scrollTop !== sheet.comparisonScroll;
+    if (top >= 0 && top < sheet.clientHeight) offer.place = { section: heading.dataset.sec, top: moved ? null : top };
+  };
   sheet.offerComparison = () => {
+    delete sheet.comparisonScroll;
     if (!mounted() || !owns()) return show(false);
     offer = comparisonOffers.get(node);
     if (!offer || offer.epoch !== epoch || offer.view !== view || offer.catalog !== catalog ||
@@ -7970,7 +7981,17 @@ function bindComparisonDoor(sheet, door, node, source, reading,
       offer.pending = load().then(({ confirmComparison }) => owns() && confirmComparison(access, source))
         .catch(() => null);
     }
-    if (offer.valid) return show(true);
+    if (offer.valid) {
+      show(true);
+      const heading = door.parentElement, place = offer.place;
+      delete offer.place;
+      if (place && place.section === heading.dataset.sec) {
+        // The preview's recording status also occupies a line above the examples.
+        if (voiceLayer?.isStoredPreview) voiceLayer.mount(sheet);
+        if (place.top != null) sheet.comparisonScroll = Math.max(0, Math.round(sheet.scrollTop + lineTop() - place.top));
+      }
+      return;
+    }
     const request = offer;
     return request.pending.then(valid => {
       if (comparisonOffers.get(node) !== request) return;
@@ -8015,6 +8036,7 @@ function pageLightDoor(source, intent) {
     if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
     roomTransition(() => {
       if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light' || !permitted()) return;
+      door.rememberComparison?.(true);
       keepNavigationReturn('page-light', door);
       const visit = { epoch, source: fresh ? null : source, intent, encounterIndex: door.indexForVisit?.(),
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
@@ -36513,6 +36535,7 @@ function refreshWordSheet(node, { actionFocusOverride = null } = {}) {
     deferredWordSheetRefreshNode = node;
     return;
   }
+  live?.rememberComparison?.();
   S.sheetScrollRestore = live?.scrollTop || 0;
   const activeEl = document.activeElement;
   const hasOverride = Boolean(
@@ -36714,7 +36737,11 @@ function wordSectionLinks(sheet) {
   const found = sections.filter(([sec]) => headings.has(sec));
   if (found.length < 2) return;
   sheet.querySelector(':scope > nav.word-jumps')?.remove();
-  for (const [sec] of found) headings.get(sec).tabIndex = -1;
+  for (const [sec] of found) {
+    const heading = headings.get(sec);
+    heading.tabIndex = -1;
+    heading.id ||= 'word-heading-' + sec;
+  }
   const nav = el('nav', 'word-jumps');
   nav.setAttribute('aria-label', tx('この語の頁の節', 'Sections of this word page'));
   for (const [sec, ja, en] of found) {
@@ -36965,7 +36992,10 @@ function renderWordNode(sheet, node) {
   // HOW IT IS USED — the note and phrases that belong to this spelling read this way (modules/word-guide.mjs)
   const guideComing = !unresolved && shownReading && window.__CORRIDOR_STANDALONE__ !== true && wordGuideRows(label) === undefined;
   if (guideComing && !node.guideMissed) {
-    loadWordGuide(label).then(() => { if (wordGuide(label, shownReading)) refreshWordSheet(node); }, () => { node.guideMissed = true; });
+    loadWordGuide(label).then(() => {
+      // Redraw only the live or prebuilt page. Older subscribers would displace its focus.
+      if ((sheet.isConnected || pagePrebuilt?.page === sheet) && wordGuide(label, shownReading)) refreshWordSheet(node);
+    }, () => { node.guideMissed = true; });
   }
   const guide = unresolved ? null : wordGuide(label, shownReading);
   if (guide && renderWordUse(sheet, guide, renderSentenceTokens, node)) toSources(sheet, wordGuideCredit());
@@ -40813,7 +40843,7 @@ function mountPageEffects(sheet, node) {
   // FULL-R1 · and its doors' lines, against the visit standing now (reconcileSheetActionLines)
   reconcileSheetActionLines(sheet);
   // reading position survives the doors: Back hands a ~2,700px entry its place, never its top (P1, review)
-  const savedSheetScroll = node.sheetScroll || 0;
+  const savedSheetScroll = sheet.comparisonScroll ?? (node.sheetScroll || 0);
   if (savedSheetScroll) {
     sheet.scrollTop = savedSheetScroll;
     requestAnimationFrame(() => {
@@ -40823,7 +40853,7 @@ function mountPageEffects(sheet, node) {
   // The sheet keeps its place across a full re-render: 筆順 carries the
   // scrollTop it left with and hands it straight back.
   const restore = S.strokes ? S.strokes.sheetScroll : S.sheetScrollRestore;
-  if (restore != null) sheet.scrollTop = restore;
+  if (restore != null && sheet.comparisonScroll == null) sheet.scrollTop = restore;
   S.sheetScrollRestore = null;
 
   if (S.strokes) return; // the stroke page above owns focus

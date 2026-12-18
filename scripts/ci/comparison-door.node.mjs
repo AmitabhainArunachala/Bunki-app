@@ -230,3 +230,76 @@ test('the light keeps a printed verb ending or two contrasting particles with th
   );
   assert.ok((await see('参拝', 'さんぱい')).some((p) => p.phrases?.includes('参拝客')));
 });
+
+function comparisonLine(x, height, scroll = 0, section = 'examples') {
+  const page = x.sheet();
+  page.root.scrollTop = scroll;
+  page.root.clientHeight = 640;
+  page.root.getBoundingClientRect = () => ({ top: 33 });
+  const heading = {
+    dataset: { sec: section },
+    getBoundingClientRect: () => ({ top: 33 + height - page.root.scrollTop }),
+  };
+  page.door.parentElement = heading;
+  return page;
+}
+
+test('the same heading keeps its line after the guide arrives, including the recording status', async () => {
+  const x = fixture('聞く', 'きく');
+  const first = comparisonLine(x, 1551.5, 1435);
+  await first.mount();
+  first.door.click();
+  x.actions.shift()();
+  assert.equal(x.S.view, 'page-light');
+  first.detach();
+  x.S.view = 'search';
+  x.S.navigationReturns.pop();
+  const back = comparisonLine(x, 2454.8);
+  const calls = [];
+  x.ctx.voiceLayer = {
+    isStoredPreview: true,
+    mount(sheet) {
+      calls.push(sheet);
+      back.door.parentElement.getBoundingClientRect = () => ({
+        top: 33 + 2474.4 - sheet.scrollTop,
+      });
+    },
+  };
+  await back.mount();
+  assert.deepEqual(calls, [back.root]);
+  assert.equal(back.root.comparisonScroll, 2358);
+  assert.equal(back.door.hidden, false);
+  // If the learner reads earlier lines, an incoming glossary may not drag them back.
+  back.root.scrollTop = back.root.comparisonScroll - 480;
+  back.root.rememberComparison();
+  back.detach();
+  const moved = comparisonLine(x, 2650);
+  await moved.mount();
+  assert.equal(moved.root.comparisonScroll, undefined);
+  assert.deepEqual(x.requests, ['data/encounter-index.json']);
+});
+
+test('a delayed redraw preserves only a visible heading on the same section and visit', async () => {
+  for (const [top, section, replace, expected] of [
+    [116, 'examples', false, 1404],
+    [-500, 'examples', false, undefined],
+    [680, 'examples', false, undefined],
+    [116, 'use', false, undefined],
+    [116, 'examples', true, undefined],
+  ]) {
+    const x = fixture('聞く', 'きく');
+    x.ctx.voiceLayer = null;
+    const first = comparisonLine(x, 1200 + top, 1200);
+    await first.mount();
+    first.root.rememberComparison();
+    first.detach();
+    if (replace) x.D.passages = [...x.D.passages];
+    const later = comparisonLine(x, 1520, 0, section);
+    await later.mount();
+    assert.equal(later.root.comparisonScroll, expected);
+    later.detach();
+    const again = comparisonLine(x, 1850);
+    await again.mount();
+    assert.equal(again.root.comparisonScroll, undefined);
+  }
+});
