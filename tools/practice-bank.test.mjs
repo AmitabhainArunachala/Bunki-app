@@ -243,6 +243,16 @@ test('new entries have a real match, a reading, English, and the right source on
   assert(see('拝見').some((x) => x.en.trim()));
 });
 
+test('saving examples leave a full verb for 努める in Living World practice', () => {
+  const [effort] = see('努める');
+  assert.equal(effort?.ja, '電気の節約に努める。');
+  assert.equal(effort.en, 'I make an effort to save electricity.');
+  assert.deepEqual(
+    Array.from(see('節約'), (x) => x.ja),
+    ['今月は水を節約した。', '近道をして時間を節約した。'],
+  );
+});
+
 test('Words with only sensitive news now have ordinary bilingual first examples in practice', () => {
   for (const [term, line, english] of [
     ['山林', 'この町には広い山林がある。', 'This town has a vast stretch of mountain forest.'],

@@ -58,6 +58,7 @@ const terms = new Set([
   '願う',
   'たまる',
   '自動車',
+  '節約',
 ]);
 const byForm = new Map([...terms].map((k) => [k, []]));
 const bySeq = new Map();
@@ -600,6 +601,42 @@ test('grammatical endings and a time noun do not hide the better example', () =>
     const text = example.tokens.map((t) => t.s).join('');
     assert(text.includes(expected), id + ' got ' + text);
     assert(matches(node, example.tokens[example.targetOffset]));
+  }
+});
+
+test('節約 teaches saving water and time before the older corpus examples', () => {
+  const first = 46400;
+  const expected = [
+    ['今月は水を節約した。', 'こんげつはみずをせつやくした', 'I used less water this month.'],
+    [
+      '近道をして時間を節約した。',
+      'ちかみちをしてじかんをせつやくした',
+      'I saved time by taking a shortcut.',
+    ],
+  ];
+  // Earlier sentences keep their original IDs and credits for existing references.
+  for (const [sid, en] of [
+    [6508, 'Please use the water with economy.'],
+    [17297, 'A housewife should be economical.'],
+  ]) {
+    assert.equal(sentences[sid][1], en);
+    assert.equal(manifest.sources[sentences[sid][2]].name, 'snow-t15-t23');
+    for (const [key, rows] of Object.entries(ids)) assert(!rows.includes(sid), key);
+  }
+  for (const key of ['節約', 'せつやく', '主婦', 'しゅふ', '努める', '力める', '勉める'])
+    assert(ids[key].length >= 4, key);
+  const rows = api.wordExamples(entry('節約'));
+  for (const [i, [ja, reading, en]] of expected.entries()) {
+    const ex = rows[i];
+    assert.equal(ex.sid, first + i);
+    assert.equal(ex.tokens.map((token) => token.s).join(''), ja);
+    assert.equal(ex.tokens.map((token) => token.r).join(''), reading);
+    assert.equal(ex.en, en);
+    assert.equal(manifest.sources[sentences[ex.sid][2]].name, 'bunki-learning-originals');
+    const target = ex.tokens[ex.targetOffset];
+    assert.equal(target.s, '節約');
+    assert.equal(target.r, 'せつやく');
+    assert(matches(entry('節約'), target));
   }
 });
 
