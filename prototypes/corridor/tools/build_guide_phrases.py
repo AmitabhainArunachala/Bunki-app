@@ -120,6 +120,114 @@ def joined(tokens, key):
     return result
 
 
+# A guide key is evidence for a lexical boundary in its own examples.
+# It isn't a general licence to merge the same letters anywhere: なんで
+# does not belong in なんでも and ところで can follow a past-tense verb.
+HEAD_PARTS = {
+    "noun": "名詞", "numeric": "名詞", "pronoun": "代名詞", "adverb": "副詞",
+    "conjunction": "接続詞", "interjection": "感動詞", "expression": "表現",
+    "i-adjective": "形容詞", "na-adjective": "形状詞",
+    "godan verb": "動詞", "ichidan verb": "動詞",
+}
+# Records with no part of speech, and expressions whose role is more precise
+# in these examples. Include neither bound counters nor productive endings.
+HEAD_ROLES = {
+    "名詞": "お互い お子さん お皿 お祭り お見舞い お酒 テープレコーダー 伯父さん 叔父さん "
+            "小母さん 小父さん 形容動詞 先々月 先々週 加速度 洋品店 無沙汰 男の人 女の人 久しぶり",
+    "副詞": "あんなに うんと こうして できれば もうすぐ やたらに ゆっくりと 一段と 勝手に",
+    "感動詞": "バイバイ",
+    "接続詞": "そのため それと それなのに",
+    "形容詞": "おめでたい 面倒臭い 申し訳ない",
+    "動詞": "お目に掛かる びっくりする コピーする チェックする 役に立つ 気に入る 気をつける",
+    "表現": "おかけください お世話になりました お元気で お待ちください お気の毒に こちらこそ "
+            "どうぞよろしく 構いません 行っていらっしゃい",
+}
+HEAD_ROLE = {w: pos for pos, words in HEAD_ROLES.items() for w in words.split()}
+
+# With these verbs いく and くる express direction, not gradual change.
+MOTION = {"持っていく", "持ってくる", "連れていく", "連れてくる"}
+
+# Outside the named entry, try only reviewed compounds on lines where a
+# component alone would not have an attested reading or dictionary form.
+RECOVER = {
+    "名詞": "お参り お母さん お父さん お誕生日 "
+            "一冊 一周 一品 一戸建て 一歩 一軒 一通 "
+            "一週間 一階 九九 二重 四畳半 人差し指 人気者 停留所 定休日 御社 改札口 "
+            "日本一 日本人 日本史 日本式 日本酒 和菓子 日本製 日焼け止め 洗濯物 社会人 第一線 腕時計 "
+            "誕生日 通行止め 電池切れ 寝不足 最年少 おなじみ １０００円 月曜日 金曜日 日曜日 "
+            "九時 ７時 ８時 "
+            "１分 ３分 ５分 １０分 三十分",
+    "形状詞": "画期的",
+    "形容詞": "興味深い",
+    "連体詞": "見知らぬ",
+    "動詞": "欲しがる 報われる 気がつく 目を通す",
+    "副詞": "まるごと",
+}
+RECOVERY_ROLE = {w: pos for pos, words in RECOVER.items() for w in words.split()}
+DIGITS = re.compile("[〇一二三四五六七八九十百千万億兆０-９0-9]")
+
+
+def head_part(key, before, after):
+    record = core_words().get(key)
+    if not record or not record.get("r") or not record.get("m"):
+        return None
+    label = (record.get("p") or "").split(" · ")[0]
+    pos = HEAD_ROLE.get(key, HEAD_PARTS.get(label))
+    if pos == "接続詞" and before and key != "または" and key != "それとも":
+        return None
+    if key in {"その上", "そのため"} and not after.startswith("、"):
+        return None
+    # The first gloss of ３日 is the calendar date. Do not teach it
+    # as the duration in ３日で終わる or the ordinal in ３日目.
+    if re.fullmatch("[０-９]+日", key) and after and not after.startswith(("に", "まで", "から", "の")):
+        return None
+    if key in {"そうして", "なんで", "どうも"}:
+        return None
+    if (key == "そのうち" and after.startswith("の") or
+            key in {"お休み", "お帰り"} and after.startswith("なさい") or
+            key == "ございます" and before.endswith("で") or
+            key == "仕方がない" and before.endswith("て")):
+        return None
+    return pos
+
+
+def lexical_units(tokens, key, known, recover):
+    """Do not absorb a literal guide key. A stem can belong to 持っていく."""
+    result = []
+    start = 0
+    line = "".join(t["s"] for t in tokens)
+    cursor = 0
+    while start < len(tokens):
+        item = tokens[start]
+        for end in range(min(start + 7, len(tokens)), start + 1, -1):
+            text = "".join(t["s"] for t in tokens[start:end])
+            if text not in known:
+                continue
+            before, after = line[:cursor], line[cursor + len(text):]
+            if text == key:
+                pos = head_part(key, before, after)
+            elif key in text or any(line.startswith(key, j) for j in range(cursor + 1, cursor + len(text))):
+                continue
+            elif text == "いけません" and before.endswith("それは") and after.startswith("ね"):
+                # A response meaning "that's not good", not a form of 行ける.
+                pos = "表現"
+            elif text in MOTION:
+                pos = "動詞"
+            elif recover:
+                pos = RECOVERY_ROLE.get(text)
+            else:
+                continue
+            if not pos or (DIGITS.match(text) and DIGITS.match(before[-1:])):
+                continue
+            item = {"s": text, "b": text, "p": pos, "c": True, "r": text}
+            start = end - 1
+            break
+        result.append(item)
+        cursor += len(item["s"])
+        start += 1
+    return result
+
+
 def verb_readings(printed, base, original, forms):
     """Accept another indexed stem only when the written stem agrees exactly."""
     choices = {original}
@@ -206,6 +314,16 @@ def cuts_for(ja, kana, known, tagger, key):
     if not (ja and kana and len(ja) <= 80):
         return None
     tokens = joined(phrase_tokens(ja, tagger), key)
+    original = encode(tokens, ja, kana, known)
+    units = lexical_units(tokens, key, known, recover=not original)
+    if len(units) < len(tokens):
+        # The pre-existing cuts stay usable if the proposed reading is
+        # ambiguous, or if the whole phrase would become a single word.
+        return encode(units, ja, kana, known) or original
+    return original
+
+
+def encode(tokens, ja, kana, known):
     # These readings are not evidence for a homophone's meaning.
     for i, t in enumerate(tokens):
         # Scoop rice into a bowl: neither よす (stop) nor 予想 (prediction).

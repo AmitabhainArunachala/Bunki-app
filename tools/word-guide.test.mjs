@@ -193,6 +193,95 @@ describe('short phrases retain one reading for each printed part', () => {
     }
   });
 
+  it('keeps directional verbs whole without swallowing a change over time', () => {
+    for (const [key, line, word, reading] of [
+      ['洗面', '洗面用具を持っていく', '持っていく', 'もっていく'],
+      ['持つ', '傘を持っていく', '持っていく', 'もっていく'],
+      ['はんこ', 'はんこを持ってくる', '持ってくる', 'もってくる'],
+      ['ペット', 'ペットを連れていく', '連れていく', 'つれていく'],
+      ['～頭', '馬を二頭連れてくる', '連れてくる', 'つれてくる'],
+    ]) {
+      const last = tokensFor(key, line).at(-1);
+      assert.deepEqual(
+        [last.s, last.b, last.r, last.p, last.c],
+        [word, word, reading, '動詞', true],
+      );
+    }
+    assert.deepEqual(
+      tokensFor('だんだん', 'だんだんと減っていく')
+        .slice(-3)
+        .map((t) => t.b),
+      ['減る', 'て', 'いく'],
+    );
+  });
+
+  it('keeps beginner readings together where the expression has its own entry', () => {
+    for (const [key, line, reading, part] of [
+      ['二十歳', '二十歳になる', 'はたち', '名詞'],
+      ['八つ', '八つに切る', 'やっつ', '名詞'],
+      ['４日', '４日に戻る', 'よっか', '名詞'],
+      ['お姉さん', 'お姉さんにそっくり', 'おねえさん', '名詞'],
+      ['三日月', '細い三日月', 'みかづき', '名詞'],
+      ['五十音', '五十音表を見る', 'ごじゅうおん', '名詞'],
+      ['いってらっしゃい', 'はい、いってらっしゃい', 'いってらっしゃい', '感動詞'],
+      ['なんでも', 'なんでもいいよ', 'なんでも', '表現'],
+      ['そのうち', 'そのうち慣れる', 'そのうち', '表現'],
+      ['その上', 'その上、値段も安い', 'そのうえ', '接続詞'],
+    ]) {
+      assert.ok(
+        tokensFor(key, line).some(
+          (t) => t.c && t.p === part && t.b === key && t.s === key && t.r === reading,
+        ),
+        line,
+      );
+    }
+
+    const glance = tokensFor('一通り', '資料に一通り目を通す');
+    assert.deepEqual(
+      glance.map((t) => t.b),
+      ['資料', 'に', '一通り', '目を通す'],
+    );
+    assert.equal(glance.at(-1).r, 'めをとおす');
+    const reply = tokensFor('それはいけませんね (かん)', '毎日寝不足ですか。それはいけませんね。');
+    assert.ok(reply.some((t) => t.c && t.b === 'いけません' && t.p === '表現'));
+    assert.ok(!reply.some((t) => t.b === 'いける'));
+    // ３時 also indexes 三次. The date and time path does not guess a homograph.
+    const clock = rows.filter(({ phrase }) => /^午後３時/u.test(phrase[0]));
+    assert.ok(clock.length >= 3);
+    for (const { phrase } of clock) {
+      assert.ok(!wordGuideModule.guidePhraseTokens(phrase)?.some((t) => t.b === '３時'), phrase[0]);
+    }
+
+    for (const line of [
+      '３日で終わる',
+      '８日後に帰国する',
+      '７日以内に発送する',
+      '入院４日目',
+      '旅行の２日目',
+      '６日ぶりに会う',
+      '１０日後に届く',
+    ]) {
+      const { phrase } = rows.find((row) => row.phrase[0] === line);
+      assert.ok(
+        !wordGuideModule.guidePhraseTokens(phrase)?.some((t) => /^[０-９]+日$/u.test(t.b)),
+        line,
+      );
+    }
+    for (const [key, line, avoid] of [
+      ['そのうち', 'そのうちの一人', 'そのうち'],
+      ['その上', 'その上に置く', 'その上'],
+      ['ところで', '今さら謝ったところで', 'ところで'],
+      ['いくら', 'いくらなんでも', 'なんで'],
+      ['いくら', 'いくらなんでも', 'なんでも'],
+      ['なんでも', 'なんでも食べる', 'なんで'],
+      ['来月', '来月の十五日', '五日'],
+      ['お休み', 'お休みなさい', 'お休み'],
+      ['お帰り', 'お帰りなさい', 'お帰り'],
+    ]) {
+      assert.ok(!tokensFor(key, line).some((t) => t.b === avoid), line);
+    }
+  });
+
   it('distinguishes a sphere and a vote from the everyday words read たま and いな', () => {
     for (const [key, ja, reading, part] of [
       ['否', '「否」の票を数える', 'ひ', '名詞'],
