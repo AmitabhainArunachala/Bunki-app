@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "6876017574450749182629cd84a77254e10fe418",
+    "commit": "84d2ad08d27d042871bddc7f7ec67e689ce1be42",
     "mode": "committed",
     "changedFiles": []
   },
@@ -68,8 +68,8 @@
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 380795,
-      "sha256": "87ea371bf9bbc790b93f3d91b9be7771e50391b22754fa1e074941634d2dd67b"
+      "bytes": 397012,
+      "sha256": "0ca31c330d80c9b3c64496e75c9f33524540f781e8513d7117dbe52dea92b6b2"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1548,8 +1548,8 @@
     },
     {
       "path": "client/audio/speak-join.mjs",
-      "bytes": 1559,
-      "sha256": "c11f6217f1f388248080a8e3febf1ab5352ab9dfa401ceec72a890a7f130b543"
+      "bytes": 2866,
+      "sha256": "57cc810f6e55bc4fc78e978f724b3512f873fb1d3fbadbaca62b0437a28e6f29"
     },
     {
       "path": "client/audio/speak-keys.mjs",
@@ -1653,8 +1653,8 @@
     },
     {
       "path": "client/player/content-ready.mjs",
-      "bytes": 189,
-      "sha256": "73dac727a32c994cc8763f346961e2771c4e5ff8d388008cc01c66a0638a6b28"
+      "bytes": 515,
+      "sha256": "d4d2bc43a32b832459d04b51b75b165e7c43f5eb719b88890c0ca6b85ee7f03d"
     },
     {
       "path": "client/player/dictionary.mjs",
@@ -1688,13 +1688,13 @@
     },
     {
       "path": "client/player/passage-reading-evidence.mjs",
-      "bytes": 4167,
-      "sha256": "f3200d45a4231a2d3966d27a315b18b9f5a963b2f5c3ae81fb2cec56cd5a20b0"
+      "bytes": 13585,
+      "sha256": "04a928aea3e66f6bc57dd47129d56103c98dc0bc42b68d76b7325fd948bcc5e0"
     },
     {
       "path": "client/player/passage-reading-rules.mjs",
-      "bytes": 753368,
-      "sha256": "7301637fd15a3b7752f873be5954ccea4d7748fca01723524f04062fa04eb98f"
+      "bytes": 757013,
+      "sha256": "252b1e7b803af300c218b173f3364e48726970447d745fb8e9e0937f54eeed0e"
     },
     {
       "path": "client/player/presentation.mjs",
@@ -1738,8 +1738,8 @@
     },
     {
       "path": "client/player/vocabulary.mjs",
-      "bytes": 9982,
-      "sha256": "0c94a756864e5f3213fab4467d16bdcd02ebcf033f1bebc64e578424cb4916f9"
+      "bytes": 11507,
+      "sha256": "66fd38e9143a024dbfc76728a6a4e469810a8faff26000cee886f06d2df0c71b"
     },
     {
       "path": "client/replay.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "a83db20e4bc3739fc82a2e26c6838fda3970bfb6e5c29b7a70d0af7cc924b891"
+  "closureSha256": "f2d42931769ca8a78494a33df1c575cb634e12bd89e4de223643ff1658a9aef1"
 }
