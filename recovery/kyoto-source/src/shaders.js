@@ -132,7 +132,8 @@ export function createCosmosBackdropMaterial() {
         col += vec3(0.56, 0.41, 0.16) * fleckMask * fleckTwinkle * 0.48;
 
         // 4. Kyoto horizon sodium-amber + blue-hour mist underglow (attenuates cleanly with altitude)
-        float horBand = exp(-pow((elev - 0.008) * 6.2, 2.0));
+        float horizon = (elev - 0.008) * 6.2;
+        float horBand = exp(-horizon * horizon);
         vec3 cityAmber = vec3(0.115, 0.056, 0.022);
         vec3 cityIndigoMist = vec3(0.024, 0.046, 0.084);
         col += mix(cityAmber, cityIndigoMist, inkMed * 0.62 + uWideSkyBlend * 0.30)

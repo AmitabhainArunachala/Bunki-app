@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {attachSignLift} from '../src/sign-route.js';
+const read=f=>readFileSync(new URL('../src/'+f,import.meta.url),'utf8');
+const s=read('kyoto-engine.js');
+test('the real camera and existing street are connected once',()=>{
+ assert.match(s,/import\s*\{\s*attachSignLift\s*\}\s*from\s*['"]\.\/sign-route\.js['"]/);
+ assert.match(s,/import\s*\{\s*createLiftPicker\s*\}\s*from\s*['"]\.\/lift-picker\.js['"]/);
+ assert.equal(s.split('attachSignLift(').length,2);
+ const i=s.indexOf('const rayTargets ='),j=s.indexOf('function pickTargetAt',i);
+ assert.ok(i>0&&j>i);
+ const block=s.slice(i,s.indexOf('function animate(now)'));
+ assert.match(block,/signLift\s*=\s*attachSignLift\(/);
+ for(const part of ['targets: rayTargets','signs: city.signTargets','stars: starRecords','control: camCtrl','stage: wrap','rect: getHostRect','reduced: prefersReducedMotion'])assert.ok(block.includes(part),part);
+ assert.match(s,/fractal\.open\(['"]k['"], ki\)/);
+ assert.ok(s.includes("id=\"btn-sign-lift\"")&&s.includes("$('#btn-sign-lift')")&&s.includes('id="btn-city-stroll"'));
+ const frame=s.slice(s.indexOf('function animate(now)'));
+ assert.ok(frame.indexOf('signLift.tick(now)')>frame.indexOf('camCtrl.update(dt)')&&frame.indexOf('signLift.tick(now)')<frame.indexOf('const camY ='));
+ assert.match(s.slice(s.indexOf('onClose() {'),s.indexOf('function setLens')),/signLift\??\.home\(\)/);
+ assert.match(s.slice(s.indexOf('function flyAltitude('),s.indexOf('function followWordIntoSky(')),/signLift\??\.forget\(\)/);
+ const destroy=s.slice(s.indexOf('destroyed = true;'),s.indexOf('if (renderer)'));
+ assert.ok(destroy.indexOf('signLift.destroy()')>=0&&destroy.indexOf('signLift.destroy()')<destroy.indexOf('camCtrl.destroy()'));
+ assert.match(s,/if \(isPaused\) \{[^}]*signLift\.interrupted\(\)/);
+ assert.match(read('style.css'),/\.is-lifting-ink[^{]+#world-overlay\s*\{/);
+ assert.match(read('style.css'),/#btn-sign-lift\[hidden\]\s*\{[^}]*display:\s*none/);
+});
+test('never swallow the host focus or blur event while the parent app owns the screen',()=>{
+ const win=new EventTarget(),canvas=new EventTarget();canvas.ownerDocument={defaultView:win};
+ const ride=attachSignLift({canvas,stage:canvas,ready:()=>false});
+ let calls=0;win.addEventListener('blur',()=>calls++);
+ assert.ok(win.dispatchEvent(new Event('blur',{cancelable:true})));
+ assert.equal(calls,1);
+ ride.destroy();assert.ok(win.dispatchEvent(new Event('blur',{cancelable:true})));
+ assert.equal(calls,2);
+});

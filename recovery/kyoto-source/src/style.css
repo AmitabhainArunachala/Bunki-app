@@ -110,7 +110,7 @@ html, body, #sky-app {
 /* V12 Kyoto City Exploration Waypoint & Guided Stroll Dock (auto-hides in Sky!) */
 .city-nav-dock {
   position: fixed; left: 22px; bottom: 44px; z-index: 36;
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap;
   padding: 5px 10px;
   background: rgba(4, 10, 22, 0.72);
   border: 1px solid rgba(213, 180, 95, 0.22);
@@ -118,22 +118,37 @@ html, body, #sky-app {
   -webkit-backdrop-filter: blur(10px);
   border-radius: 3px;
   transition: opacity 260ms ease, transform 260ms ease, visibility 260ms ease;
+  max-width: calc(100% - 44px);
+  overflow-x: auto;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 10px;
+  scroll-snap-type: x proximity;
 }
 .city-nav-dock.is-hidden {
   opacity: 0; visibility: hidden; pointer-events: none;
   transform: translateY(8px);
 }
 .city-nav-sep {
+  flex: none;
   width: 1px; height: 14px; margin: 0 4px;
   background: rgba(213, 180, 95, 0.22);
 }
 .city-nav-btn {
+  flex: none;
   background: none; border: none;
-  padding: 4px 7px; border-radius: 2px;
+  padding: 2px 8px; border-radius: 2px;
   color: rgba(232, 224, 206, 0.66);
-  font-size: 11px; letter-spacing: 0.04em;
+  min-width: 44px; min-height: 44px;
+  font-size: max(18px, 1.125rem); line-height: 1.15;
+  letter-spacing: 0.04em;
   cursor: pointer; white-space: nowrap;
+  scroll-snap-align: start;
   transition: color 150ms ease, background 150ms ease;
+}
+.city-nav-btn:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
 }
 .city-nav-btn:hover { color: var(--ink-ivory); background: rgba(213, 180, 95, 0.12); }
 .city-nav-btn.is-active { color: var(--gold-bright); background: rgba(213, 180, 95, 0.16); }
@@ -141,6 +156,40 @@ html, body, #sky-app {
 .city-nav-btn.is-stroll.is-active { color: #050a14; background: var(--gold-bright); }
 .city-nav-btn.is-sky { color: #9ec4ea; }
 .city-nav-btn.is-sky:hover { color: #d8ecff; }
+#btn-sign-lift[hidden] { display: none; }
+#btn-sign-lift {
+  flex: none;
+  color: var(--ink-ivory);
+  font-family: var(--serif);
+  font-size: max(18px, 1.125rem); line-height: 1.15;
+  min-width: 44px; min-height: 44px;
+  padding: 2px 8px;
+  background: rgba(213, 180, 95, 0.08);
+  border-bottom: 1px solid var(--hairline-gold);
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+}
+#btn-sign-lift:hover { color: var(--gold-bright); background: rgba(213, 180, 95, 0.12); }
+.is-lifting-ink #world-overlay { opacity: 0; pointer-events: none; }
+.is-lifting-ink #living-sentence-bar,
+.is-lifting-ink #prox-cta { opacity: 0; pointer-events: none; }
+.is-lifting-ink #city-nav-dock { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
+/* The sky tier can change while real sign ink is still under the finger.
+   Clear its header, including the phone's opaque upper band, until arrival. */
+.is-lifting-ink .hud-top,
+.is-lifting-ink #alt-rail,
+.is-lifting-ink #hud-crumb,
+.is-lifting-ink #hud-whisper,
+.is-lifting-ink .realm-arm-badge,
+.is-lifting-ink .const-badge,
+.is-lifting-ink .alt-kanji,
+.is-lifting-ink .realm-arm-ch,
+.is-lifting-ink .const-badge-ch,
+.is-lifting-ink .sound-cluster-badge,
+.is-lifting-ink .zone-tier-label,
+.is-lifting-ink .sat-word-chip,
+.is-lifting-ink .star-tip,
+.is-lifting-ink .street-reading-tag { visibility: hidden; opacity: 0; pointer-events: none; }
 
 /* V12 Living 3D Fractal Galaxy Related Word Satellites (orbiting kanji right in 3D space!) */
 .sat-word-chip {
@@ -550,6 +599,18 @@ html, body, #sky-app {
 }
 #fractal-stage.is-tilting { cursor: grabbing; }
 @keyframes fwStageIn { from { opacity: 0; } to { opacity: 1; } }
+#fractal-stage.is-ink-arrival,
+#fractal-stage.is-ink-arrival .fw-centre-kanji,
+#fractal-stage .fw-arc-word.is-return-row { animation: none; opacity: 1; }
+/* Keep the reading's layout in place while the glyph travels across it. */
+/* A descendant with a visibility transition stays painted after its parent
+   hides. Keep the whole plate quiet for exactly this glyph's crossing. */
+#fractal-stage .fw-kanji-plate.is-ink-crossing,
+#fractal-stage .fw-kanji-plate.is-ink-crossing * {
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
 
 #fractal-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 #fractal-nodes { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
@@ -575,28 +636,44 @@ html, body, #sky-app {
 /* Hairline Silk Breadcrumb Trail */
 .fractal-trail {
   position: fixed; top: 56px; left: 22px; z-index: 44;
-  display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap;
-  max-width: calc(100vw - 44px);
-  padding: 4px 0;
-  font-size: 11.5px; letter-spacing: 0.04em;
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  max-width: calc(100% - 44px); padding: 0;
+  font: 18px/1.3 var(--serif); letter-spacing: 0;
+  color: var(--ink-ivory); text-shadow: 0 1px 5px #020711;
 }
-.ft-knot {
-  display: inline-block; width: 5px; height: 5px; border-radius: 50%;
-  background: var(--shu); margin-right: 6px;
+.ft-scroll {
+  display: block; min-width: 0; overflow-x: auto; overflow-y: hidden;
+  overscroll-behavior-inline: contain; scrollbar-width: none;
+}
+.ft-scroll::-webkit-scrollbar { display: none; }
+.ft-path {
+  display: flex; width: max-content; min-width: 100%; gap: 4px; align-items: center;
 }
 .ft-home, .ft-step {
-  display: inline-flex; align-items: center; gap: 4px;
-  background: none; border: none; color: rgba(234, 228, 215, 0.56);
-  font: inherit; cursor: pointer; padding: 2px 4px; transition: color 140ms ease;
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 44px; min-width: 44px; padding: 2px 4px;
+  background: none; border: none; color: inherit; text-shadow: inherit;
+  font: inherit; cursor: pointer;
 }
+.ft-knot { font: 22px/1 var(--sans); color: #ffac90; }
+.ft-home { max-width: 35vw; }
+.ft-step { max-width: calc(100vw - 180px); }
+.ft-origin, .ft-word { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ft-home:hover, .ft-step:hover { color: var(--gold-bright); }
-.ft-step.is-current { color: var(--gold-bright); font-weight: 500; }
-.ft-tag {
-  font-family: var(--serif); font-size: 9.5px;
-  color: rgba(201, 78, 58, 0.86);
-  padding-right: 2px;
+.ft-step.is-current { color: var(--gold-bright); font-weight: 600; }
+.ft-step.is-current .ft-word { box-shadow: 0 1px currentColor; }
+.ft-tag { font-size: 18px; color: #ffac90; }
+.ft-sep { flex: none; width: 12px; height: 1px; background: #c58467; }
+.ft-step:focus-visible, .ft-home:focus-visible {
+  outline: 2px solid var(--gold-bright); outline-offset: -3px;
 }
-.ft-sep { width: 14px; height: 1px; background: rgba(201, 78, 58, 0.42); }
+@media (max-width: 820px) {
+  .ft-home.is-compact .ft-origin, .ft-tag { display: none; }
+  .ft-home { max-width: min(calc(100% - 54px), 156px); }
+  .ft-home.is-compact { width: 44px; padding: 0; }
+  .ft-sep { width: 6px; }
+  .ft-path { gap: 3px; }
+}
 
 /* Center Word & Grammar Architectural Plates (Refined Hairlines — NO clunky SaaS card boxes!) */
 .fw-centre-word, .fw-centre-grammar {
@@ -610,10 +687,10 @@ html, body, #sky-app {
 .fw-centre-grammar { max-width: 490px; border-top-color: rgba(120, 184, 174, 0.30); }
 .fw-badge-row { display: inline-flex; gap: 10px; align-items: center; margin-bottom: 6px; }
 .fw-kind-tag {
-  font-size: 8.5px; letter-spacing: 0.24em; font-weight: 600; color: var(--shu);
+  font-size: 14px; letter-spacing: 0.08em; font-weight: 600; color: #ffa58b;
 }
 .fw-kind-tag.is-gram { color: var(--opal); }
-.fw-jlpt-tag { font-size: 9px; letter-spacing: 0.16em; color: var(--gold); }
+.fw-jlpt-tag { font-size: 14px; letter-spacing: 0.06em; color: var(--gold); }
 .fw-jlpt-tag.is-gram { color: var(--opal); }
 
 .fw-furi { font-size: 13px; color: var(--gold); letter-spacing: 0.18em; margin-top: 2px; }
@@ -638,7 +715,7 @@ html, body, #sky-app {
 }
 .fw-g-ex + .fw-g-ex { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(232, 222, 200, 0.07); }
 .fw-sent-ja { font-family: var(--serif); font-size: 14.5px; line-height: 1.65; color: var(--ink-ivory); }
-.fw-sent-hi { color: var(--shu); font-weight: 600; }
+.fw-sent-hi { color: #ffa58b; font-weight: 600; }
 .fw-sent-word-btn {
   background: none; border: none;
   border-bottom: 1px solid rgba(201, 167, 96, 0.52);
@@ -671,7 +748,7 @@ html, body, #sky-app {
   border-bottom: 1px solid rgba(232, 222, 200, 0.22);
   color: rgba(234, 228, 215, 0.72);
   font-size: 10.5px; letter-spacing: 0.08em; padding: 3px 2px; cursor: pointer;
-  transition: all 140ms ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 .fw-pill-btn:hover { color: var(--gold-bright); border-bottom-color: var(--gold); }
 
@@ -695,7 +772,7 @@ html, body, #sky-app {
   padding: 2px 4px; background: none; border: none;
   border-bottom: 1px solid rgba(232, 222, 200, 0.16);
   color: rgba(234, 228, 215, 0.78); font-size: 10.5px; cursor: pointer;
-  transition: all 140ms ease;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 .fw-part-chip b { font-family: var(--serif); font-size: 15px; font-weight: 500; color: var(--gold-bright); }
 .fw-part-chip.is-rad { border-bottom-color: rgba(201, 78, 58, 0.48); }
@@ -1024,6 +1101,12 @@ html, body, #sky-app {
   border-top: 1px solid rgba(201, 167, 96, 0.22);
 }
 .fw-k-rd { font-family: var(--serif); font-size: 12.5px; color: var(--gold); letter-spacing: 0.10em; }
+.fw-k-rd [data-fw-source] {
+  display: block; margin: auto; max-width: 100%; min-height: 44px; padding: 2px 4px;
+  background: none; color: var(--ink-ivory); border: 0; font: inherit; font-size: 18px;
+  line-height: 1.55; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
+}
+.fw-heard { color: var(--gold-bright); text-decoration: underline; text-underline-offset: .16em; }
 .fw-k-mean { font-family: var(--serif); font-size: 17px; font-weight: 500; color: var(--ink-ivory); margin-top: 2px; }
 .fw-k-sub { font-size: 11px; color: rgba(234, 228, 215, 0.54); margin-top: 4px; }
 .fw-inline-link { background: none; border: none; color: inherit; font: inherit; cursor: pointer; border-bottom: 1px solid rgba(201, 78, 58, 0.52); }
@@ -1154,7 +1237,24 @@ html, body, #sky-app {
 }
 .ls-ja {
   font-family: var(--serif); font-size: 20px; letter-spacing: 0.08em; line-height: 1.45;
-  color: rgba(234, 228, 215, 0.52);
+  color: #c6c8d3;
+}
+.sentence-light { position:absolute; inset:0; z-index:7; width:100%; height:100%; pointer-events:none; }
+.sentence-light[hidden] { display:none; }
+/* Only the selected caption's button owns this projected ink. Its original
+   layout and accessible name remain the same. The anchor is the true star. */
+.ls-ja [data-sky-letter][data-sky-ink] { position:relative; overflow:visible; }
+.ls-ja [data-sky-letter][data-sky-ink]::before {
+  content: attr(data-sky-ink);
+  position:absolute; left:0; top:0; width:56px; height:69px;
+  transform:translate3d(calc(var(--sky-dx) - 28px), calc(var(--sky-dy) - 55px), 0);
+  font:600 36px/46px var(--serif); letter-spacing:0; color:#fff5dc;
+  text-align:center; white-space:nowrap; pointer-events:auto;
+  text-shadow:0 1px 2px #061021, 0 0 5px #020c1f, 0 0 15px #031024;
+}
+.ls-ja [data-sky-letter][data-sky-ink].is-carried::before { color:#ffda86; }
+.ls-ja [data-sky-letter][data-sky-ink]:focus-visible::before {
+  outline:2px solid var(--gold-bright); outline-offset:1px;
 }
 .ls-word, .ls-kanji {
   background: none; border: none; padding: 0 1px; margin: 0; font: inherit; color: inherit;
@@ -1177,7 +1277,7 @@ html, body, #sky-app {
 .ls-kana.is-lit { color: rgba(234, 228, 215, 0.78); }
 .ls-foot {
   margin-top: 5px; display: inline-flex; align-items: center; gap: 10px;
-  font-size: 11px; color: rgba(234, 228, 215, 0.62); letter-spacing: 0.03em;
+  font-size: 14px; color: #d3d4da; letter-spacing: 0.02em;
 }
 .ls-btn {
   background: none; border: 1px solid rgba(234, 228, 215, 0.18);
@@ -1185,6 +1285,11 @@ html, body, #sky-app {
   padding: 1px 7px; cursor: pointer; transition: color 150ms, border-color 150ms;
 }
 .ls-btn:hover { color: var(--gold-bright); border-color: var(--gold); }
+.sky-voice-text { font-size: 18px; overflow-wrap: anywhere; }
+.sky-voice-note {
+  display: block; flex-basis: 100%; grid-column: 1 / -1; color: var(--ink-ivory);
+  font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; text-align: center;
+}
 
 .is-hidden { display: none !important; }
 

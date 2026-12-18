@@ -307,6 +307,8 @@ export async function loadBunkiCorpus(opt = {}, signal = undefined) {
     constellations,
     stars,
     wordsOf,
+    readIn: starsData.readIn || null,
+    staleReadings: Array.isArray(starsData.furiganaStale) ? new Set(starsData.furiganaStale) : null,
     kanjiRows,
     wordRows,
     parts,

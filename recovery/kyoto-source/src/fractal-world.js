@@ -1,8 +1,11 @@
 import { renderHeroKanjiCanvas } from './atlas.js';
+import { wordFlight } from './word-flight.js';
 import { createStrokeOrderPlayer } from './strokes-player.js';
-import { getCachedStrokes } from './corpus.js';
+import { getCachedStrokes, loadKanjiStrokes } from './corpus.js';
+import { mountInkRelief } from './ink-relief.js';
 import { setPhrases, phrasesHtml } from './ja-lines.js';
 import { createLexicalRelationsEngine, IJI_DOKUN_ATTRIBUTION } from './lexical-relations.js';
+import { wordPieces, sourceReading, readingContext } from './word-pieces.js';
 
 const HAN = /[㐀-鿿豈-﫿]/;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -28,6 +31,23 @@ function escHtml(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+// Reveal enough to read the comparison without scrolling the host or losing
+// the source. The panel can be inside a scaled host. Oversize passages still pan.
+function fitReading(panel, head, sheet) {
+  const frame = panel.getBoundingClientRect();
+  const scale = frame.height / panel.offsetHeight;
+  const first = head.getBoundingClientRect(), last = sheet.getBoundingClientRect();
+  if (!(scale > 0) || !Number.isFinite(scale) || !first.height || !last.height ||
+      first.top >= frame.bottom || last.bottom <= frame.top) return null;
+  const space = (first.top - frame.top) / scale - 6;
+  const need = (last.bottom - frame.bottom) / scale + 8;
+  const move = Math.min(space, need);
+  if (!(move > 1)) return null;
+  const from = panel.scrollTop;
+  panel.scrollTop = from + Math.ceil(move);
+  return { from, to: panel.scrollTop };
 }
 
 function highlightChar(word, ch) {
@@ -111,6 +131,8 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     edges: [],
     svgRefs: [],
     activeStrokePlayer: null,
+    activeInkRelief: null,
+    activeTrace: null,
     yaw: 0,
     pitch: 0,
     tYaw: 0,
@@ -184,14 +206,21 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     }
     const originLbl = callbacks.getOriginLabel?.() || say('宙 Night sky', '宙 夜空');
     const kindGlyph = { w: '詞', k: '字', p: '部', g: '文' };
-    const html = [
-      `<button type="button" class="ft-home" data-ft-close${tip('Back (Esc)', '戻る（Esc）')}><span class="ft-knot"></span>${escHtml(originLbl)}</button>`,
-      ...state.trail.map((step, i) => {
-        const isLast = i === state.trail.length - 1;
-        return `<span class="ft-sep"></span><button type="button" class="ft-step${isLast ? ' is-current' : ''}" data-ft-idx="${i}"><span class="ft-tag">${kindGlyph[step.kind] || ''}</span>${escHtml(step.label)}</button>`;
-      }),
-    ].join('');
-    trailEl.innerHTML = html;
+    // Keep one unambiguous exit, even when the trail is many screens long.
+    // Only the scrollport starts on the right. Reading and tab order stay chronological.
+    const attr = s => escHtml(s).replace(/"/g, '&quot;');
+    const back = say(`Close · ${originLbl}`, `閉じる　${originLbl}`);
+    const compact = state.trail.length > 1 || Array.from(state.trail.at(-1).label || '').length > 2;
+    const steps = state.trail.map((step, i) => {
+      const here = i === state.trail.length - 1;
+      const tag = kindGlyph[step.kind] || '';
+      return `${i ? '<span class="ft-sep" aria-hidden="true"></span>' : ''}
+        <button type="button" class="ft-step${here ? ' is-current' : ''}" data-ft-idx="${i}"${here ? ' aria-current="location"' : ''}
+          aria-label="${attr(tag + ' ' + step.label)}"><span class="ft-tag" lang="ja">${tag}</span><span class="ft-word" lang="ja">${escHtml(step.label)}</span></button>`;
+    }).join('');
+    trailEl.innerHTML = `<button type="button" class="ft-home${compact ? ' is-compact' : ''}" data-ft-close
+        aria-label="${attr(back)}" title="${attr(back)}"><span class="ft-knot" aria-hidden="true">×</span><span class="ft-origin">${escHtml(originLbl)}</span></button>
+      <span class="ft-scroll" dir="rtl"><span class="ft-path" dir="ltr">${steps}</span></span>`;
     trailEl.classList.remove('is-hidden');
   }
 
@@ -202,13 +231,44 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     if (!btn) return;
     const idx = Number(btn.dataset.ftIdx);
     const step = state.trail[idx];
-    if (step) open(step.kind, step.id, { page: step.page || 0, sentIdx: step.sentIdx || 0 });
+    if (step) {
+      // The same glyph can occur twice on a return through the sky. Use the
+      // actual selected step instead of searching by the glyph alone.
+      const earlierVisit = idx < state.trail.length - 1;
+      state.trail.length = idx + 1;
+      open(step.kind, step.id, { page: step.page || 0, sentIdx: step.sentIdx || 0, keepTrail: true, earlierVisit });
+    }
   }, { signal: sig });
 
+  // The centre and all of its controls belong to the crossing frame. The
+  // following rows have their own entrance delays. Build in phone reading
+  // order, after the centre has had a rendering opportunity.
+  let rowFrame = null, rowElapsed = 0;
+  function spreadRows(rows) {
+    const owner = state.cur;
+    const current = () => !sig.aborted && state.flow && state.cur === owner;
+    const draw = () => {
+      if (!current()) return;
+      rowFrame = null;
+      rowElapsed = Math.max(0, performance.now() - state.openAt);
+      const row = rows.shift();
+      try { row(); } finally { rowElapsed = 0; }
+      if (rows.length && current()) rowFrame = requestAnimationFrame(draw);
+    };
+    rowFrame = requestAnimationFrame(draw);
+  }
+
   function clearDom() {
+    if (rowFrame !== null) cancelAnimationFrame(rowFrame);
+    rowFrame = null;
+    state.activeTrace = null;
     if (state.activeStrokePlayer) {
       state.activeStrokePlayer.destroy();
       state.activeStrokePlayer = null;
+    }
+    if (state.activeInkRelief) {
+      state.activeInkRelief.destroy();
+      state.activeInkRelief = null;
     }
     nodesEl.innerHTML = '';
     svgEl.innerHTML = '';
@@ -225,10 +285,11 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
   };
 
   /** What can be done with the thing in the middle. On a phone the first three stand in sight and the rest wait behind one button. */
-  function actionsHtml(first, rest) {
+  function actionsHtml(first, rest, about = '') {
     const a = first.filter(Boolean), b = rest.filter(Boolean);
     if (!state.flow) return `<div class="fw-centre-actions">${[...a, ...b].join('')}</div>`;
-    return `<div class="fw-centre-actions is-first">${a.join('')}${b.length ? `<button type="button" class="fw-pill-btn fw-rest-btn" data-fw-rest aria-expanded="false" aria-label="${say('More', 'ほかの操作')}">⋯</button>` : ''}</div>
+    const more = about ? say(`About ${about} and more actions`, `「${about}」の字とほかの操作`) : say('More', 'ほかの操作');
+    return `<div class="fw-centre-actions is-first">${a.join('')}${b.length ? `<button type="button" class="fw-pill-btn fw-rest-btn" data-fw-rest aria-expanded="false" aria-label="${escHtml(more)}">${about ? escHtml(about) + ' ' : ''}⋯</button>` : ''}</div>
       ${b.length ? `<div class="fw-centre-actions is-rest is-hidden">${b.join('')}</div>` : ''}`;
   }
   nodesEl.addEventListener('click', (e) => {
@@ -245,7 +306,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
   function addNode({ key, bx, by, z = 0, cls = '', html = '', role = 'item', onClick = null, delay = 0 }) {
     const el = document.createElement('div');
     el.className = `fw-node ${cls}`;
-    el.style.setProperty('--fw-delay', `${delay}ms`);
+    el.style.setProperty('--fw-delay', `${Math.max(0, delay - rowElapsed)}ms`);
     el.innerHTML = html;
     if (onClick) {
       el.setAttribute('data-fw-click', '1');
@@ -589,10 +650,13 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     const nHubs = clamp(uniqKanji.length, 0, 4);
     const usedWords = new Set([wi]);
 
+    let titleOffset = 0;
     const wordLettersHtml = chars.map((c) => {
+      const at = titleOffset;
+      titleOffset += c.length;
       const cki = kanjiByChar.get(c);
       if (cki != null) {
-        return `<button type="button" class="fw-word-char" data-open-k="${cki}">${escHtml(c)}</button>`;
+        return `<button type="button" class="fw-word-char" data-title-at="${at}" data-open-k="${cki}">${escHtml(c)}</button>`;
       }
       return `<span class="fw-word-kana">${escHtml(c)}</span>`;
     }).join('');
@@ -623,7 +687,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
         ${mean(wMean) ? `<div class="fw-gloss">${escHtml(wMean)}</div>` : ''}
         ${sentHtml}
         ${actionsHtml([
-          `<button type="button" class="fw-pill-btn" data-fw-speak="${escHtml(wText)}">${say('♪ Listen', '♪ 聞く')}</button>`,
+          `<button type="button" class="fw-pill-btn" data-ear-own data-fw-speak="${escHtml(wText)}">${say('♪ Listen', '♪ 聞く')}</button>`,
           uniqKanji.length ? `<button type="button" class="fw-pill-btn is-accent" data-follow-sky="${wi}">${say('✦ Follow into the sky', '✦ 空へ追う')}</button>` : '',
           canOpenNative ? `<button type="button" class="fw-pill-btn is-native" data-open-native>${say('Open page ↗', '開く ↗')}</button>` : '',
         ], [
@@ -634,20 +698,46 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
       `,
     });
 
+    // The title has an exact tapped occurrence. A character chip in a
+    // neighbouring family or an unrelated word in the line does not.
+    const owner = state.cur, origin = state.trail.at(-1);
+    const displayed = state.flow && sentHtml
+      ? wordFlight(wi, sentIdx, data)?.sentence : null;
     centre.el.querySelectorAll('[data-open-k]').forEach((b) => {
-      b.addEventListener('click', (e) => { e.stopPropagation(); open('k', Number(b.dataset.openK)); });
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (sig.aborted || !b.isConnected || owner !== state.cur || origin !== state.trail.at(-1)) return;
+        const id = Number(b.dataset.openK), titleAt = Number(b.dataset.titleAt);
+        if (displayed && Number.isInteger(titleAt) && titleAt >= 0) {
+          const next = { kind: 'k', id, page: 0, sentIdx: 0, label: labelFor('k', id),
+            source: { sentence: displayed, at: displayed.focus.start + titleAt,
+              ch: b.textContent, reading: wRead, titleAt } };
+          if (sourceReading(origin, next, data)) {
+            origin.wordTop = nodesEl.scrollTop;
+            state.trail.push(next);
+            if (state.trail.length > 10) state.trail.shift();
+            open('k', id, { keepTrail: true });
+            if (e.detail === 0) nodesEl.querySelector('[data-fw-source]')?.focus({ preventScroll: true });
+            return;
+          }
+        }
+        open('k', id);
+      });
     });
     centre.el.querySelectorAll('[data-open-w]').forEach((b) => {
       b.addEventListener('click', (e) => { e.stopPropagation(); open('w', Number(b.dataset.openW)); });
     });
     centre.el.querySelector('[data-fw-speak]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      callbacks.onSpeak?.(e.currentTarget.dataset.fwSpeak);
+      const checked = wordPieces(wi, data);
+      callbacks.onSpeak?.(e, checked?.text === wText && checked.reading === wRead
+        ? { kind: 'word', word: wText, text: wRead } : null);
     });
     centre.el.querySelector('[data-follow-sky]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      close();
-      callbacks.onFollowToSky?.(wi);
+      // Decide the route while the selected occurrence and lift still exist.
+      if (state.cur?.kind !== 'w' || state.cur.id !== wi || !e.currentTarget.isConnected) return;
+      callbacks.onFollowToSky?.(wi, sentIdx);
     });
     centre.el.querySelector('[data-open-native]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -866,11 +956,11 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
   // =========================================================================
   // ARCHITECTURE 2: KANJI FRACTAL WORLD — WITH LIVE KANJIVG BRUSH-STROKE CEREMONY!
   // =========================================================================
-  function buildKanjiWorld(ki, page = 0) {
+  function buildKanjiWorld(ki, page = 0, arrival = false) {
     const sr = starRecords[ki];
     if (!sr) return;
     const allWords = sr.words || [];
-    const flow = isFlow();
+    const flow = state.flow;
     const perPage = flow ? 6 : 5;
     const totalPages = Math.max(1, Math.ceil(allWords.length / perPage));
     const safePage = ((page % totalPages) + totalPages) % totalPages;
@@ -879,12 +969,47 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     const onStr = sr.on.slice(0, 3).join('・');
     const kunHtml = cleanKunHtml(sr.kun, 2);
     const rdHtml = [escHtml(onStr), kunHtml].filter(Boolean).join(' / ');
+    const visit = state.trail.at(-1), parent = state.trail.at(-2);
+    const context = flow && visit?.id === ki ? readingContext(parent, visit, pageWords, data) : null;
+    const source = flow ? context?.left : (visit?.id === ki ? sourceReading(parent, visit, data) : null);
+    const marked = (s, i, count) => escHtml(s.slice(0, i)) +
+      `<u class="fw-heard">${escHtml(s.slice(i, i + count))}</u>` + escHtml(s.slice(i + count));
+    const markedKana = (s, p) => p ? marked(s, p.at, p.kana.length) : escHtml(s);
+    function sourceLine() {
+      if (!source) return '';
+      const { text, reading, part, ch, offset } = source;
+      const target = say(`Back to the sentence with ${text}, ${reading}. `, `「${text}（${reading}）」の例文に戻る。`);
+      const relation = part ? say(`${ch} reads ${part.kana} in this word.`, `この言葉では「${ch}」は「${part.kana}」。`)
+        : say('Whole word reading.', '言葉全体の読み。');
+      const back = escHtml(target + relation).replace(/"/g, '&quot;');
+      if (context) return `<button type="button" data-fw-source aria-label="${back}">
+        <span class="fw-carried-word" lang="ja"><span aria-hidden="true">↶ </span>${marked(text, offset, ch.length)}</span>
+        <span class="fw-carried-reading" lang="ja">${markedKana(reading, part)}</span>
+      </button>`;
+      return `<button type="button" data-fw-source aria-label="${back}">↶ <span lang="ja">${marked(text, offset, ch.length)}　${markedKana(reading, part)}</span></button>`;
+    }
+    function returnToLine(e) {
+      e.stopPropagation();
+      if (!e.currentTarget.isConnected || state.trail.at(-1) !== visit || !source ||
+          state.trail.at(-2) !== parent || !sourceReading(parent, visit, data)) return;
+      stepBack();
+      if (state.trail.at(-1) === parent && !Number.isInteger(visit.source?.titleAt))
+        nodesEl.querySelector('[data-follow-sky]')?.focus({ preventScroll: true });
+    }
+    function nearbyReading(wi, w) {
+      if (!source?.part) return escHtml(w[1]);
+      const same = wordPieces(wi, data)?.parts.filter(p => p.ch === sr.ch);
+      return markedKana(w[1], same?.length === 1 ? same[0] : null);
+    }
     const radChar = sr.radPart >= 0 ? parts[sr.radPart]?.[0] : '';
     const radGloss = sr.radPart >= 0 ? (parts[sr.radPart]?.[2] || parts[sr.radPart]?.[1] || '') : '';
     const isKnown = callbacks.isKanjiKnown?.(sr.ch);
     const isMounted = Boolean(callbacks.isMounted);
     const canOpenNative = Boolean(callbacks.canOpen?.({ kind: 'kanji', char: sr.ch }));
 
+    const ordinary = sr.kun[0]?.replace(/\./g, '') || sr.on[0] || '';
+    const own = /^[ぁ-ゖァ-ヶー]+$/u.test(ordinary) ? { kind: 'kanji', word: sr.ch, text: ordinary } : null;
+    const listen = (s) => say(`Listen to ${s}`, `${s}を聞く`);
     const strokeMeta = getCachedStrokes()?.meta?.[sr.ch];
     const metaTags = [];
     if (strokeMeta?.jlpt) metaTags.push(strokeMeta.jlpt);
@@ -892,13 +1017,80 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     const soundRowHtml = buildPhoneticRowHtml(ki, sr);
     const wordsPager = `<button type="button" class="fw-pill-btn" data-k-next>${say('Words', '言葉')} ${safePage + 1} / ${totalPages} →</button>`;
 
+    // Keep the visible gloss attached to its whole word. A kanji lookup is
+    // still one deliberate action away, alongside the isolated reading.
+    const headword = item => `<span class="fw-in-word">${marked(item.text, item.offset, item.ch.length)}</span>　` +
+      `<span class="fw-in-reading">${markedKana(item.reading, item.part)}</span>`;
+    const pairedLines = () => {
+      if (!context) return '';
+      const { left, right } = context;
+      const titles = new Set();
+      const line = (item) => {
+        if (!item.line) return '';
+        const { artId, jaText, start } = item.line;
+        const art = artId >= 0 ? articles?.get(artId) : null;
+        const title = art && art[0] === artId ? note(art[2])
+          : artId === -2 ? say('Tanaka Corpus', '田中コーパス')
+          : artId === -3 ? say('ja.wikinews', 'ウィキニュース')
+          : artId === -1 ? say('Bunki', '文机') : '';
+        if (!title) return '';
+        titles.add(title);
+        const at = marked(item.text, item.offset, item.ch.length);
+        const words = setPhrases([
+          { t: jaText.slice(0, start), cut: escHtml },
+          { t: item.text, html: `<b>${at}</b>` },
+          { t: jaText.slice(start + item.text.length), cut: escHtml },
+        ]);
+        return `<p lang="ja" class="fw-paired-line">${words}</p>`;
+      };
+      const first = line(left);
+      const second = first && right ? line(right) : '';
+      if (!right && !first) return '';
+      const label = right ? say('Compare', '読み比べ') : say('Read the sentence', '例文を読む');
+      const name = right ? say(
+        `Compare ${left.text} and ${right.text}. ${left.ch} reads ${left.part.kana} in ${left.text} and ${right.part.kana} in ${right.text}.`,
+        `「${left.ch}」の読み比べ。「${left.text}」では「${left.part.kana}」、「${right.text}」では「${right.part.kana}」。`) : label;
+      const mark = right ? `<span class="fw-pair-preview" lang="ja">${headword(right)}</span>` : '';
+      // These are two written portions in witnessed words. Do not imply
+      // a sound change when the words differ but the kana are identical.
+      const different = right && left.part.kana !== right.part.kana;
+      const result = !right ? label : different
+        ? say(`Different kana for ${left.ch}`, `「${left.ch}」のかなが違う`) : say(`Same kana for ${left.ch}`, `「${left.ch}」のかなは同じ`);
+      const src = titles.size ? `<details class="fw-pair-sources"><summary>${say('Sources', '出典')}</summary>${[...titles].map(escHtml).join(' · ')}</details>` : '';
+      // The selected full word, exact sound and gloss already head the page.
+      // A second heading belongs only to the second entry, once it opens.
+      const other = right ? `<div class="fw-paired-entry is-other">
+          <b lang="ja">${headword(right)}</b>
+          ${mean(right.gloss) ? `<span lang="en">${escHtml(right.gloss)}</span>` : ''}
+          ${second}
+        </div>` : '';
+      return `<details class="fw-pair${right ? (different ? ' has-change' : ' has-match') : ''}">
+        <summary aria-label="${escHtml(name).replace(/"/g, '&quot;')}"><span class="fw-closed-label">${label}</span> ${mark}<span class="fw-open-label">${escHtml(result)}</span></summary>
+        ${first ? `<div class="fw-paired-entry">${first}</div>` : ''}
+        ${other}
+        ${src}
+      </details>`;
+    };
+    const dictionary = `
+          <div class="fw-k-rd">${context ? `<b lang="ja">${escHtml(sr.ch)}</b>　` : sourceLine()}${rdHtml || '—'}</div>
+          ${mean(sr.meaning) ? `<div class="fw-k-mean">${escHtml(sr.meaning)}</div>` : ''}
+          <div class="fw-k-sub">
+            ${radChar ? `${say('Radical', '部首')} <button type="button" class="fw-inline-link" data-open-part="${sr.radPart}"><b>${escHtml(radChar)}</b>${mean(radGloss) ? ` (${escHtml(radGloss)})` : ''}</button>${state.flow ? '' : ' · '}` : ''}
+            ${sr.strokes}画 · ${say(`${allWords.length} words`, `言葉${allWords.length}`)}${metaTags.length ? ` · ${escHtml(metaTags.join(' · '))}` : ''}
+          </div>
+          ${soundRowHtml}`;
+    const plate = !context ? dictionary : `
+          <div class="fw-k-rd">${sourceLine()}${source.part ? '' : say('Whole word reading', '言葉全体の読み')}</div>
+          ${mean(context.left.gloss) ? `<div class="fw-k-mean fw-word-gloss" lang="en" role="group" aria-label="Word">${escHtml(context.left.gloss)}</div>` : ''}
+          ${pairedLines()}`;
+
     const centre = addNode({
       key: `k:${ki}`,
       bx: 0,
       by: -52,
       z: 20,
       role: 'centre',
-      cls: 'fw-centre-kanji',
+      cls: context ? 'fw-centre-kanji is-word-child' : 'fw-centre-kanji',
       delay: 0,
       html: `
         <div class="fw-kanji-halo" data-stroke-stage>
@@ -906,48 +1098,105 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
           <span class="fw-stroke-counter is-hidden" data-stroke-cnt></span>
         </div>
         <div class="fw-kanji-plate">
-          <div class="fw-k-rd">${rdHtml || '—'}</div>
-          ${mean(sr.meaning) ? `<div class="fw-k-mean">${escHtml(sr.meaning)}</div>` : ''}
-          <div class="fw-k-sub">
-            ${radChar ? `${say('Radical', '部首')} <button type="button" class="fw-inline-link" data-open-part="${sr.radPart}"><b>${escHtml(radChar)}</b>${mean(radGloss) ? ` (${escHtml(radGloss)})` : ''}</button>${state.flow ? '' : ' · '}` : ''}
-            ${sr.strokes}画 · ${say(`${allWords.length} words`, `言葉${allWords.length}`)}${metaTags.length ? ` · ${escHtml(metaTags.join(' · '))}` : ''}
-          </div>
-          ${soundRowHtml}
+          ${plate}
           ${actionsHtml([
             `<button type="button" class="fw-pill-btn is-accent" data-fw-trace>${say('筆 Stroke order', '筆 書き順')}</button>`,
-            `<button type="button" class="fw-pill-btn" data-fw-speak="${escHtml(sr.kun[0]?.replace(/\./g, '') || sr.on[0] || sr.ch)}">${say('♪ Listen', '♪ 聞く')}</button>`,
+            source
+              ? `<button type="button" class="fw-pill-btn" data-ear-own data-fw-speak aria-label="${escHtml(listen(source.text))}">♪ <span lang="ja" class="sky-voice-text">${escHtml(source.text)}</span></button>`
+              : `<button type="button" class="fw-pill-btn" data-ear-own data-fw-speak>${say('♪ Listen', '♪ 聞く')}</button>`,
             canOpenNative ? `<button type="button" class="fw-pill-btn is-native" data-open-native>${say('Open page ↗', '開く ↗')}</button>` : '',
           ], [
+            context ? `<div class="fw-dictionary">${dictionary}</div>` : '',
             `<button type="button" class="fw-pill-btn" data-fw-step>${say('One stroke →', '一画ずつ →')}</button>`,
+            source && own ? `<button type="button" class="fw-pill-btn" data-ear-own data-fw-isolated aria-label="${escHtml(listen(ordinary))}">♪ <span lang="ja" class="sky-voice-text">${escHtml(ordinary)}</span></button>` : '',
             (!isMounted) ? `<button type="button" class="fw-pill-btn${isKnown ? ' is-known' : ''}" data-fw-known>${isKnown ? say('✓ Known', '✓ 覚えた') : say('Mark known', '覚えた')}</button>` : '',
             (totalPages > 1 && !flow) ? wordsPager : '',
             `<button type="button" class="fw-pill-btn" data-fly-corridor="${ki}">${say('Its family', '仲間を見る')}</button>`,
-          ])}
+          ], context ? sr.ch : '')}
         </div>
       `,
     });
 
+    const sourceDoor = centre.el.querySelector('[data-fw-source]');
+    sourceDoor?.addEventListener('click', returnToLine);
+    const sheet = centre.el.querySelector('.fw-pair');
+    if (sourceDoor && sheet) {
+      let reveal = null;
+      sheet.addEventListener('toggle', e => {
+        if (e.target !== sheet || !sheet.isConnected || sig.aborted ||
+            state.trail.at(-1) !== visit || state.trail.at(-2) !== parent) return;
+        if (sheet.open) {
+          reveal = fitReading(nodesEl, sourceDoor, sheet);
+        } else {
+          // Respect a hand which moved the page after opening it.
+          if (reveal && Math.abs(nodesEl.scrollTop - reveal.to) < 1) nodesEl.scrollTop = reveal.from;
+          reveal = null;
+        }
+      });
+    }
     const stageBox = centre.el.querySelector('[data-stroke-stage]');
     const cntEl = centre.el.querySelector('[data-stroke-cnt]');
-    renderHeroKanjiCanvas(centre.el.querySelector('canvas'), sr.ch, 158);
+    const hero = centre.el.querySelector('canvas');
+    let painted = false;
+    const paintHero = () => {
+      if (painted) return;
+      renderHeroKanjiCanvas(hero, sr.ch, 158);
+      painted = true;
+    };
 
     const player = createStrokeOrderPlayer({
+      beforeTrace: paintHero,
       containerEl: stageBox,
       ch: sr.ch,
       onProgress(done, total) {
-        if (!cntEl) return;
+        if (state.activeStrokePlayer !== player || !cntEl) return;
         cntEl.textContent = `${done} / ${total}画`;
         cntEl.classList.remove('is-hidden');
       },
       onComplete(ok) {
+        if (state.activeStrokePlayer !== player) return;
         const traceBtn = centre.el.querySelector('[data-fw-trace]');
         if (traceBtn) traceBtn.textContent = ok ? say('筆 Again', '筆 もう一度') : say('筆 No strokes yet', '筆 なし');
       },
     });
     state.activeStrokePlayer = player;
 
+    const closeTrace = () => {
+      if (state.activeStrokePlayer !== player || !stageBox.classList.contains('is-tracing')) return false;
+      if (!stageBox.classList.contains('has-ink-relief')) return false;
+      player.closeTrace();
+      cntEl?.classList.add('is-hidden');
+      const traceBtn = centre.el.querySelector('[data-fw-trace]');
+      if (traceBtn) traceBtn.textContent = say('筆 Stroke order', '筆 書き順');
+      return true;
+    };
+    state.activeTrace = { player, close: closeTrace };
+
+    const mountRelief = (strokesData) => {
+      if (state.activeStrokePlayer !== player) return;
+      const mounted = mountInkRelief(stageBox, {
+        ch: sr.ch,
+        paths: strokesData?.strokes?.[sr.ch],
+        radical: radChar,
+        components: (sr.parts || []).map((i) => parts[i]?.[0]),
+        say,
+      });
+      if (mounted) state.activeInkRelief = mounted;
+    };
+    const cachedStrokes = getCachedStrokes();
+    if (cachedStrokes) mountRelief(cachedStrokes);
+    else loadKanjiStrokes().then(mountRelief).catch(() => {});
+    // The relief hides its canvas until stroke order begins. Keep the
+    // exact box for an immediate reversal. A cold or invalid relief needs
+    // a visible character in this frame, just like a normal open.
+    if (arrival && state.activeInkRelief) {
+      hero.style.width = hero.style.height = '158px';
+    } else paintHero();
+
     const runTrace = (e) => {
       e.stopPropagation();
+      if (e.currentTarget === stageBox && closeTrace()) return;
+      if (state.activeStrokePlayer !== player) return;
       const traceBtn = centre.el.querySelector('[data-fw-trace]');
       if (traceBtn) traceBtn.textContent = say('筆 Writing…', '筆 書いています');
       callbacks.onPhoneticPing?.(ki);
@@ -957,6 +1206,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     centre.el.querySelector('[data-fw-trace]')?.addEventListener('click', runTrace);
     centre.el.querySelector('[data-fw-step]')?.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (state.activeStrokePlayer !== player) return;
       player.step();
     });
 
@@ -970,7 +1220,14 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     });
     centre.el.querySelector('[data-fw-speak]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      callbacks.onSpeak?.(e.currentTarget.dataset.fwSpeak);
+      const current = source && state.trail.at(-1) === visit && state.trail.at(-2) === parent
+        ? sourceReading(parent, visit, data) : null;
+      const exact = current && current.text === source.text && current.reading === source.reading;
+      callbacks.onSpeak?.(e, source ? (exact ? { kind: 'word', word: source.text, text: source.reading } : null) : own);
+    });
+    centre.el.querySelector('[data-fw-isolated]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      callbacks.onSpeak?.(e, own);
     });
     centre.el.querySelector('[data-open-native]')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -994,6 +1251,8 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     });
 
     // 2. LEFT & RIGHT STRUCTURAL WINGS: COMPONENT PARTS (部品) + KIN KANJI
+    const wings = [];
+    const wing = draw => { if (arrival) wings.push(draw); else draw(); };
     const compParts = (sr.parts || []).slice(0, 4);
     if (compParts.length > 0) {
       const WING_POS = {
@@ -1004,7 +1263,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
       };
       const usedKin = new Set([ki]);
 
-      compParts.forEach((pi, pIdx) => {
+      compParts.forEach((pi, pIdx) => wing(() => {
         const p = parts[pi];
         if (!p) return;
         const [px, py, side] = WING_POS[compParts.length][pIdx];
@@ -1062,7 +1321,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
           });
           state.edges.push({ aKey: pKey, bKey: kKey, kind: 'fam', bow: ky > 0 ? 12 : -12 });
         });
-      });
+      }));
     } else {
       const selfPartIdx = sr.radPart >= 0 ? sr.radPart : partIdxByChar.get(sr.ch);
       const builtFrom = (selfPartIdx != null ? (partToKanji[selfPartIdx] || []) : [])
@@ -1071,7 +1330,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
       const LEFT_ARC = [[-360, -162], [-420, -82], [-420, 2], [-360, 82]];
       const RIGHT_ARC = [[360, -162], [420, -82], [420, 2], [360, 82]];
 
-      builtFrom.slice(0, 4).forEach((dki, q) => {
+      if (builtFrom.length) wing(() => builtFrom.slice(0, 4).forEach((dki, q) => {
         const ds = starRecords[dki];
         const [dx, dy] = LEFT_ARC[q];
         const key = `derL:${dki}`;
@@ -1082,8 +1341,8 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
           html: `<span class="fw-kin-ch">${escHtml(ds.ch)}</span>${kinLine(ds)}`,
         });
         state.edges.push({ aKey: centre.key, bKey: key, kind: 'cord', bow: dy > 0 ? 14 : -14 });
-      });
-      builtFrom.slice(4, 8).forEach((dki, q) => {
+      }));
+      if (builtFrom.length > 4) wing(() => builtFrom.slice(4, 8).forEach((dki, q) => {
         const ds = starRecords[dki];
         const [dx, dy] = RIGHT_ARC[q];
         const key = `derR:${dki}`;
@@ -1094,52 +1353,69 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
           html: `<span class="fw-kin-ch">${escHtml(ds.ch)}</span>${kinLine(ds)}`,
         });
         state.edges.push({ aKey: centre.key, bKey: key, kind: 'cord', bow: dy > 0 ? -14 : 14 });
-      });
+      }));
     }
 
-    // 3. UPPER LIVING WORD CRESCENT (compounds built with this kanji!)
-    const NORTH_SLOTS = [
-      [0, -326], [-192, -304], [192, -304], [-375, -258], [375, -258],
-    ];
+    const words = () => {
+      // 3. UPPER LIVING WORD CRESCENT (compounds built with this kanji!)
+      const NORTH_SLOTS = [
+        [0, -326], [-192, -304], [192, -304], [-375, -258], [375, -258],
+      ];
 
-    pageWords.forEach((wi, q) => {
-      const w = wordRows[wi];
-      if (!w) return;
-      const [wx, wy] = NORTH_SLOTS[q] || [0, -320];
-      const wKey = `kw:${wi}`;
-      addNode({
-        key: wKey,
-        bx: wx,
-        by: wy,
-        z: -32,
-        role: 'ownword',
-        cls: `fw-arc-word${w[3] >= 4 ? ' is-gold' : ''}`,
-        delay: 120 + q * 28,
-        onClick: () => open('w', wi),
-        html: `
-          <span class="fw-sw-furi">${escHtml(w[1])}</span>
-          <span class="fw-sw-text">${highlightChar(w[0], sr.ch)}</span>
-          ${glossLine(w[2])}
-        `,
+      pageWords.forEach((wi, q) => {
+        const w = wordRows[wi];
+        if (!w) return;
+        const [wx, wy] = NORTH_SLOTS[q] || [0, -320];
+        const wKey = `kw:${wi}`;
+        addNode({
+          key: wKey,
+          bx: wx,
+          by: wy,
+          z: -32,
+          role: 'ownword',
+          cls: `fw-arc-word${w[3] >= 4 ? ' is-gold' : ''}`,
+          delay: 120 + q * 28,
+          onClick: (e) => {
+            if (source && wi === parent.id) return returnToLine(e);
+            const step = state.trail[state.trail.length - 1];
+            if (state.flow && step?.kind === 'k' && step.id === ki) {
+              const text = e.currentTarget.querySelector('.fw-sw-text').getBoundingClientRect();
+              const area = nodesEl.getBoundingClientRect();
+              step.chosenRow = { wi, page: step.page, top: nodesEl.scrollTop,
+                mid: text.top + text.height / 2 - area.top };
+            }
+            open('w', wi);
+          },
+          html: `
+            <span class="fw-sw-furi">${nearbyReading(wi, w)}</span>
+            <span class="fw-sw-text">${highlightChar(w[0], sr.ch)}</span>
+            ${glossLine(w[2])}
+          `,
+        });
+        state.edges.push({ aKey: centre.key, bKey: wKey, kind: 'fam', bow: wx > 0 ? -12 : 12 });
       });
-      state.edges.push({ aKey: centre.key, bKey: wKey, kind: 'fam', bow: wx > 0 ? -12 : 12 });
-    });
-    if (flow && totalPages > 1) {
-      const more = addNode({ key: 'kwmore', bx: 0, by: 0, role: 'more', cls: 'fw-more-node is-words', delay: 260, html: wordsPager });
-      more.el.querySelector('[data-k-next]').addEventListener('click', nextWords);
-    }
+      if (flow && totalPages > 1) {
+        const more = addNode({ key: 'kwmore', bx: 0, by: 0, role: 'more', cls: 'fw-more-node is-words', delay: 260, html: wordsPager });
+        more.el.querySelector('[data-k-next]').addEventListener('click', nextWords);
+      }
+    };
 
-    // 4. V14 LOWER LEXICAL DELINEATION SANCTUARY (near.json + official 異字同訓 ONLY!)
-    const kanjiRels = lexEngine.getKanjiRelations(ki);
-    addLexicalDelineationShelf({
-      centreKey: centre.key,
-      selfText: sr.ch,
-      mode: 'kanji',
-      rels: kanjiRels,
-      by: 274,
-      z: 10,
-      delay: 200,
-    });
+    const shelf = () => {
+      // 4. V14 LOWER LEXICAL DELINEATION SANCTUARY (near.json + official 異字同訓 ONLY!)
+      const kanjiRels = lexEngine.getKanjiRelations(ki);
+      addLexicalDelineationShelf({
+        centreKey: centre.key,
+        selfText: sr.ch,
+        mode: 'kanji',
+        rels: kanjiRels,
+        by: 274,
+        z: 10,
+        delay: 200,
+      });
+    };
+
+    if (arrival) spreadRows([words, ...wings, shelf]);
+    else { words(); shelf(); }
   }
 
   // =========================================================================
@@ -1351,8 +1627,45 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     });
   }
 
-  function open(kind, id, { page = 0, sentIdx = 0, keepTrail = false } = {}) {
-    const heldAt = keepTrail && state.flow && state.cur?.kind === kind && state.cur.id === id ? nodesEl.scrollTop : 0;
+  function chosenRow() {
+    const step = state.trail[state.trail.length - 1];
+    const saved = step?.chosenRow;
+    if (!state.flow || !saved || state.cur?.kind !== 'k' || step.kind !== 'k' ||
+        step.id !== state.cur.id || saved.page !== state.cur.page) return null;
+    const el = state.nodes.find(n => n.key === 'kw:' + saved.wi)?.el;
+    return el ? { el, saved } : null;
+  }
+
+  function restoreRow() {
+    const row = chosenRow();
+    if (!row) return;
+    const { el, saved } = row;
+    // The tapped row already belongs to this visit. No delayed second entrance.
+    el.classList.add('is-return-row');
+    if (saved.top <= 0) return;
+    nodesEl.scrollTop = saved.top;
+    const area = nodesEl.getBoundingClientRect();
+    const text = el.querySelector('.fw-sw-text').getBoundingClientRect();
+    const ruby = el.querySelector('.fw-sw-furi').getBoundingClientRect();
+    const scale = area.height / nodesEl.offsetHeight;
+    if (!(scale > 0) || !Number.isFinite(scale) || !text.height) return;
+    // Preserve the text's centre in the scrollport across a reflow. Allow for
+    // both ends of the existing scroll mask and keep its reading with it.
+    const here = text.top + text.height / 2 - area.top;
+    const low = text.top + text.height / 2 - ruby.top + 14 * scale;
+    const high = area.height - 20 * scale - text.height / 2;
+    if (low <= high) nodesEl.scrollTop += (here - clamp(saved.mid, low, high)) / scale;
+  }
+
+  function open(kind, id, { page = 0, sentIdx = 0, keepTrail = false, earlierVisit = false } = {}) {
+    const entering = kind === 'k' && !state.cur && !state.trail.length && !keepTrail && !earlierVisit && page === 0;
+    const returning = kind === 'k' && (earlierVisit || state.cur?.kind !== 'k' || state.cur.id !== id);
+    const tail = state.trail[state.trail.length - 1];
+    if (state.flow && state.cur?.kind === 'w' && tail?.kind === 'w' && state.cur.id === tail.id)
+      tail.wordTop = nodesEl.scrollTop;
+    const remembered = kind === 'w' ? state.trail.find(s => s.kind === kind && s.id === id)?.wordTop : 0;
+    const heldAt = keepTrail && !earlierVisit && state.flow && state.cur?.kind === kind && state.cur.id === id
+      ? nodesEl.scrollTop : remembered || 0;
     clearDom();
     state.flow = isFlow();
     stageEl.classList.toggle('is-flow', state.flow);
@@ -1378,13 +1691,14 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
       last.sentIdx = sentIdx;
     }
 
+    const arrival = entering && state.flow && callbacks.receivingInk?.(id) === true;
     if (kind === 'w') buildWordWorld(id, sentIdx);
-    else if (kind === 'k') buildKanjiWorld(id, page);
+    else if (kind === 'k') buildKanjiWorld(id, page, arrival);
     else if (kind === 'p') buildPartWorld(id, page);
     else if (kind === 'g') buildGrammarWorld(id);
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    state.svgRefs = state.edges.map((e) => {
+    state.svgRefs = state.flow ? [] : state.edges.map((e) => {
       const path = document.createElementNS(SVG_NS, 'path');
       path.setAttribute('class', `fw-edge is-${e.kind}`);
       svgEl.appendChild(path);
@@ -1403,10 +1717,22 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     });
 
     stageEl.classList.remove('is-hidden');
+    if (arrival) {
+      // Batch the host and trail writes before scrollTop flushes layout.
+      // startInkArrival reads the actual halo box right after open returns.
+      const owner = state.cur;
+      renderTrail();
+      callbacks.onStateChange?.(owner);
+      if (state.cur === owner && !sig.aborted) nodesEl.scrollTop = heldAt;
+      return;
+    }
     nodesEl.scrollTop = heldAt;
+    if (returning) restoreRow();
     renderTrail();
 
-    requestAnimationFrame(() => {
+    const owner = state.cur;
+    if (!state.flow) requestAnimationFrame(() => {
+      if (sig.aborted || state.cur !== owner) return;
       measureNodes();
       state.lastRenderSig = '';
       update(0.016);
@@ -1415,8 +1741,45 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
     callbacks.onStateChange?.(state.cur);
   }
 
+  // Park one lifted word before close() can release the original sign. The
+  // trail stays in this instance. Returning to a component keeps its word parent.
+  function parkWord(wi) {
+    const saved = state.cur;
+    if (saved?.kind !== 'w' || saved.id !== wi || sig.aborted) return null;
+    const trail = state.trail;
+    const step = trail[trail.length - 1];
+    if (!step || step.kind !== 'w' || step.id !== wi) return null;
+    step.wordTop = state.flow ? nodesEl.scrollTop : 0;
+    state.cur = null;
+    state.trail = [];
+    clearDom();
+    stageEl.classList.add('is-hidden');
+    renderTrail();
+    callbacks.onStateChange?.(null);
+    let used = false;
+    return (next = null) => {
+      if (used || sig.aborted || state.cur) return false;
+      used = true;
+      state.trail = trail;
+      if (next?.kind === 'k' && starRecords[next.id]) {
+        // Even the originally lifted glyph keeps the selected word as parent.
+        const id = next.id;
+        state.trail.push({ kind: 'k', id, label: labelFor('k', id), page: 0, sentIdx: 0, source: next.source });
+        if (state.trail.length > 10) state.trail.shift();
+        open('k', id, { keepTrail: true });
+      } else if (next?.kind === 'w' && next.id !== wi && wordRows[next.id]) {
+        open('w', next.id);
+      } else {
+        open('w', wi, { page: saved.page, sentIdx: saved.sentIdx, keepTrail: true });
+        nodesEl.querySelector('[data-follow-sky]')?.focus({ preventScroll: true });
+      }
+      return true;
+    };
+  }
+
   function close() {
     if (!state.cur) return;
+    callbacks.onBeforeClose?.(state.cur, chosenRow()?.el);
     state.cur = null;
     state.trail = [];
     clearDom();
@@ -1428,10 +1791,16 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
 
   function stepBack() {
     if (!state.cur) return false;
+    if (state.activeTrace?.close()) return true;
+    if (state.activeInkRelief?.cancelGrip?.()) return true;
     if (state.trail.length > 1) {
-      state.trail.pop();
+      const leaving = state.trail.pop();
       const prev = state.trail[state.trail.length - 1];
       open(prev.kind, prev.id, { page: prev.page || 0, sentIdx: prev.sentIdx || 0, keepTrail: true });
+      const at = leaving.source?.titleAt;
+      if (prev.kind === 'w' && Number.isInteger(at) && sourceReading(prev, leaving, data)) {
+        nodesEl.querySelector(`.fw-word-char[data-title-at="${at}"]`)?.focus({ preventScroll: true });
+      }
       return true;
     }
     close();
@@ -1545,6 +1914,7 @@ export function createFractalWorld({ stageEl, nodesEl, svgEl, trailEl, data, cal
 
   return {
     open,
+    parkWord,
     close,
     stepBack,
     refresh,

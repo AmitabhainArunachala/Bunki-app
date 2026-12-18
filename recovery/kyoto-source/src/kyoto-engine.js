@@ -28,9 +28,17 @@ import { loadBunkiCorpus } from './corpus.js';
 import { createGalaxyFlightCamera } from './camera.js';
 import { createFractalWorld } from './fractal-world.js';
 import { setPhrases } from './ja-lines.js';
-import { createKyotoTokyoCity } from './city.js';
+import { createKyotoTokyoCity, prepareStreetMaterials } from './city.js';
 import { createNightSoundscape } from './audio.js';
+import { createSkyVoice } from './sky-voice.js';
 import { buildAmanogawaUniverse, layoutFractalGalaxy, zoneGlyphSize } from './sky-layout.js';
+import { createSkyCurrent } from './sky-current.js';
+import { createLiftPicker } from './lift-picker.js';
+import { attachSignLift } from './sign-route.js';
+import { createWorldDoor } from './world-door.js';
+import { wordFlight } from './word-flight.js';
+import { carriedWord, fitWord } from './word-optics.js';
+import { showWordLight } from './word-light.js';
 
 const TAU = Math.PI * 2;
 const HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
@@ -179,6 +187,7 @@ const MOUNT_TEMPLATE = `
   </div>
   <nav class="city-nav-dock" id="city-nav-dock" aria-label="Kyoto street exploration">
     <button type="button" class="city-nav-btn is-stroll" id="btn-city-stroll" aria-pressed="false">▶ Stroll</button>
+    <button type="button" class="city-nav-btn" id="btn-sign-lift" hidden></button>
     <span class="city-nav-sep" aria-hidden="true"></span>
     <button type="button" class="city-nav-btn is-active" data-spot="street">路 Shops</button>
     <button type="button" class="city-nav-btn" data-spot="lane">灯 Lantern Lane</button>
@@ -273,6 +282,13 @@ export function mountKyoto(host, opt = {}) {
   labelPanels();
 
   let destroyed = false;
+  const skyVoice = createSkyVoice({
+    wrap, say, paused: () => destroyed || opt.paused?.(), request: opt.playSkyRecording,
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) skyVoice.retire();
+  }, { signal: sig });
+  window.addEventListener('pagehide', skyVoice.retire, { signal: sig });
   let rafId = 0;
   let whisperTimer = 0;
   let contextLostTimer = 0;
@@ -283,6 +299,9 @@ export function mountKyoto(host, opt = {}) {
   let reflTarget = null;
   let envRt = null;
   let city = null;
+  let skyCurrent = null;
+  let signLift = null, skyTrip = null;
+  let worldDoor = null;
   let camCtrl = null;
   let fractal = null;
   let soundscape = null;
@@ -311,6 +330,7 @@ export function mountKyoto(host, opt = {}) {
       if (applyFrontFn) applyFrontFn(pendingFront);
     },
     setLang(next) {
+      skyVoice.retire();
       lang = next === 'ja' ? 'ja' : 'en';
       labelPanels();
     },
@@ -320,9 +340,19 @@ export function mountKyoto(host, opt = {}) {
     textAt(x, y) {
       return textAtFn ? textAtFn(x, y) : null;
     },
+    openKanji(ch, onClose) {
+      if (!worldDoor || !S.ready || destroyed || !api.ok) return false;
+      return worldDoor.openKanji(ch, onClose);
+    },
+    openWord(word, reading, onClose) {
+      if (!worldDoor || !S.ready || destroyed || !api.ok) return false;
+      return worldDoor.openWord(word, reading, onClose);
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      skyVoice.retire();
+      skyTrip = null;
       api.ok = false;
       resolveReady?.(false);
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
@@ -332,6 +362,9 @@ export function mountKyoto(host, opt = {}) {
       if (resizeObs) { resizeObs.disconnect(); resizeObs = null; }
       if (studioPane) { try { studioPane.dispose(); } catch {} studioPane = null; }
       if (fractal) { fractal.destroy(); fractal = null; }
+      if (signLift) { signLift.destroy(); signLift = null; }
+      worldDoor?.destroy();
+      worldDoor = null;
       if (camCtrl) { camCtrl.destroy(); camCtrl = null; }
       if (soundscape) { soundscape.destroy(); soundscape = null; }
       if (city) { city.dispose(); city = null; }
@@ -345,6 +378,11 @@ export function mountKyoto(host, opt = {}) {
       if (envRt) { envRt.dispose(); envRt = null; }
       if (composerTarget) { composerTarget.dispose(); composerTarget = null; }
       if (composer) { try { composer.dispose(); } catch {} composer = null; }
+      if (skyCurrent) {
+        skyCurrent.root.removeFromParent();
+        skyCurrent.dispose();
+        skyCurrent = null;
+      }
       if (renderer) {
         try { renderer.dispose(); renderer.forceContextLoss?.(); } catch {}
         renderer = null;
@@ -397,17 +435,21 @@ export function mountKyoto(host, opt = {}) {
     // The signs are painted once, so their two typefaces must be here first (an app that sends its type in pieces sends a
     // piece only when a letter of it is asked for). At most 1.8 s: after that the Mac's own Mincho stands in.
     const letters = typeof __SIGN_LETTERS__ === 'string' ? __SIGN_LETTERS__ : '';
-    await Promise.race([
+    const lettersReady = Promise.race([
       Promise.allSettled([
         document.fonts?.ready,
         ...(letters && document.fonts ? ['"Yuji Syuku"', '"Shippori Mincho B1"'].map((face) => document.fonts.load(`500 40px ${face}`, letters)) : []),
       ]),
       new Promise((res) => setTimeout(res, 1800)),
     ]);
-    if (destroyed) return;
-
-    const corpus = await loadBunkiCorpus(opt, sig);
-    if (destroyed) return;
+    // The recipes do not need the signs or dictionaries. Make progress during
+    // those reads, yielding between sets while the street is still reversible.
+    let [corpus, prepared] = await Promise.all([
+      loadBunkiCorpus(opt, sig),
+      prepareStreetMaterials(sig, gpuDisposables.texs),
+      lettersReady,
+    ]);
+    if (destroyed || !prepared) return;
 
     const {
       realms, constellations, stars, wordsOf, kanjiRows, wordRows,
@@ -470,6 +512,8 @@ export function mountKyoto(host, opt = {}) {
     }, { signal: sig });
 
     const scene = new THREE.Scene();
+    skyCurrent = createSkyCurrent(realmRecords);
+    scene.add(skyCurrent.root);
     // Blue-hour Kyoto PMREM Environment Map -> authentic wet reflections on PBR cedar, glass, brass & kawara!
     envRt = createKyotoNightEnvMap(renderer);
     scene.environment = envRt.texture;
@@ -541,7 +585,12 @@ export function mountKyoto(host, opt = {}) {
     scene.add(skyDome);
 
     // Layer 1: V12 Photorealistic Lit Kyoto/Tokyo Neighborhood + Physical 3D Building Colliders!
-    city = createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRecords });
+    city = createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRecords, prepared });
+    // The fully constructed city now owns all of these maps and disposes them on teardown.
+    for (const maps of Object.values(prepared)) {
+      for (const texture of Object.values(maps)) gpuDisposables.texs.delete(texture);
+    }
+    prepared = null;
     resolveWorldCollisionHook = (pt, r, floorY) => city.colliders.resolvePoint(pt, r, floorY);
     city.streetMat.uniforms.uReflTex.value = reflTarget.texture;
     city.streetMat.uniforms.uHasRefl.value = 1.0;
@@ -934,9 +983,23 @@ export function mountKyoto(host, opt = {}) {
       lastPickIdx: -1,
     };
     const livingBarEl = $('#living-sentence-bar');
+    const selectedStar = new THREE.Vector3();
+    let roof;
+    function projectLetter(pos, w, h) {
+      roof ??= (city.skyline || []).reduce((y, box) => Math.max(y, box[2]), 24);
+      if (Math.min(camera.position.y, pos.y) <= roof && behindTheTown(pos,0,0)) return null;
+      selectedStar.copy(pos).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -selectedStar.z;
+      if (depth < 8 || depth > camera.far) return null;
+      selectedStar.applyMatrix4(camera.projectionMatrix);
+      return { x:(selectedStar.x+1)*w/2, y:(1-selectedStar.y)*h/2, z:selectedStar.z, depth };
+    }
+    sig.addEventListener('abort', () => livingState.active?.ink?.destroy(), { once:true });
 
     function stopLivingSentence(cooldownMs = 20000) {
       if (livingState.active) {
+        skyVoice.retire();
+        if (livingState.active.ink) { livingState.active.ink.destroy(); edgesStale = true; }
         livingState.active = null;
         livingState.cooldownUntil = performance.now() + cooldownMs;
         sentBeamMat.uniforms.uOpacity.value = 0;
@@ -988,29 +1051,77 @@ export function mountKyoto(host, opt = {}) {
         durMs,
         stepIdx: 0,
       };
-      renderLivingSentenceCaption(entry, 0);
+      const word = skyTrip?.route?.sentence === entry ? skyTrip.word : null;
+      renderLivingSentenceCaption(entry, word ? -1 : 0);
+      if (word && livingBarEl) {
+        edgesStale = true;
+        const ls = livingState.active;
+        ls.ink = showWordLight({ wrap, bar:livingBarEl, word, startedAt:ls.startedAt,
+          project:projectLetter, dirty:()=>{ edgesStale = true; } });
+        if (ls.ink) {
+          ls.stepIdx = -1;
+          sentBeamGeo.setDrawRange(0, 0);
+        } else renderLivingSentenceCaption(entry, 0);
+      }
       return true;
     }
 
+    let captionEntry = null;
     function renderLivingSentenceCaption(entry, activeSeqIdx) {
       if (!livingBarEl) return;
       const litIndices = new Set(entry.seq.slice(0, activeSeqIdx + 1).map((s) => s.charIndex));
       const curCharIdx = entry.seq[activeSeqIdx]?.charIndex ?? -1;
 
+      // Keep the same buttons under a finger while the beam passes each star.
+      const focus = entry.focus;
+      if (captionEntry === entry && activeSeqIdx > 0 && livingBarEl.querySelector('[data-sky-at]')) {
+        for (const el of livingBarEl.querySelectorAll('[data-sky-at]')) {
+          const i = Number(el.dataset.skyAt), end = i + el.textContent.length;
+          el.classList.toggle('is-cur', i <= curCharIdx && curCharIdx < end);
+          el.classList.toggle('is-lit', [...litIndices].some(at => i <= at && at < end));
+        }
+        return;
+      }
       const pieces = [];
       const txt = entry.jaText;
+      // Keep UTF-16 positions for the corpus, including supplementary characters.
+      const letter = at => String.fromCodePoint(txt.codePointAt(at));
+      const plain = (ch, at) => `<span data-sky-at="${at}" class="ls-kana${litIndices.has(at) ? ' is-lit' : ''}">${escHtml(ch)}</span>`;
       let i = 0;
       while (i < txt.length) {
+        if (focus && i === focus.start) {
+          let buttons = '';
+          for (const ch of focus.text) {
+            const ki = kanjiByChar.get(ch);
+            if (ki != null && starRecords[ki]?.ch === ch) {
+              const from = signLift?.heldKi === ki;
+              const lit = litIndices.has(i), cur = i === curCharIdx;
+              buttons += `<button type="button" data-sky-at="${i}" data-sky-letter data-ls-k="${ki}" class="ls-kanji${from ? ' is-carried' : ''}${lit ? ' is-lit' : ''}${cur ? ' is-cur' : ''}">${escHtml(ch)}</button>`;
+            } else buttons += plain(ch, i);
+            i += ch.length;
+          }
+          pieces.push({ t: focus.text, html: buttons });
+          continue;
+        }
         // Clickable 2-3 char corpus words right inside the drifting sky sentence!
         let matched = false;
-        for (const L of [3, 2]) {
-          if (i + L <= txt.length) {
+        // Never cut through a code point or steal part of the selected occurrence.
+        const end = focus && i < focus.start ? focus.start : txt.length;
+        const edges = [];
+        for (let j = i; j < end && edges.length < 3;) {
+          j += letter(j).length;
+          edges.push(j);
+        }
+        for (const next of edges.slice(1).reverse()) {
+          const L = next - i;
+          if (i + L <= end) {
             const sub = txt.slice(i, i + L);
-            if (HAN.test(sub) && wordByText.has(sub)) {
+            if (/\p{Script=Han}/u.test(sub) && wordByText.has(sub)) {
               const wi = wordByText.get(sub);
+              if (hideWordSet?.has(wi) || wordRows[wi]?.[0] !== sub) continue;
               const anyLit = Array.from({ length: L }, (_, q) => litIndices.has(i + q)).some(Boolean);
               const isCur = Array.from({ length: L }, (_, q) => (i + q) === curCharIdx).some(Boolean);
-              pieces.push({ t: sub, html: `<button type="button" class="ls-word${anyLit ? ' is-lit' : ''}${isCur ? ' is-cur' : ''}" data-ls-w="${wi}">${escHtml(sub)}</button>` });
+              pieces.push({ t: sub, html: `<button type="button" data-sky-at="${i}" class="ls-word${anyLit ? ' is-lit' : ''}${isCur ? ' is-cur' : ''}" data-ls-w="${wi}">${escHtml(sub)}</button>` });
               i += L;
               matched = true;
               break;
@@ -1018,16 +1129,16 @@ export function mountKyoto(host, opt = {}) {
           }
         }
         if (!matched) {
-          const ch = txt[i];
+          const ch = letter(i);
           const ki = kanjiByChar.get(ch);
           const isLit = litIndices.has(i);
           const isCur = i === curCharIdx;
-          if (ki != null) {
-            pieces.push({ t: ch, html: `<button type="button" class="ls-kanji${isLit ? ' is-lit' : ''}${isCur ? ' is-cur' : ''}" data-ls-k="${ki}">${escHtml(ch)}</button>` });
+          if (ki != null && starRecords[ki]?.ch === ch) {
+            pieces.push({ t: ch, html: `<button type="button" data-sky-at="${i}" class="ls-kanji${isLit ? ' is-lit' : ''}${isCur ? ' is-cur' : ''}" data-ls-k="${ki}">${escHtml(ch)}</button>` });
           } else {
-            pieces.push({ t: ch, html: `<span class="ls-kana${isLit ? ' is-lit' : ''}">${escHtml(ch)}</span>` });
+            pieces.push({ t: ch, html: plain(ch, i) });
           }
-          i++;
+          i += ch.length;
         }
       }
 
@@ -1037,23 +1148,29 @@ export function mountKyoto(host, opt = {}) {
         <div class="ls-ja">${setPhrases(pieces)}</div>
         <div class="ls-foot">
           ${entry.enText && !inJa() ? `<span class="ls-en">${escHtml(entry.enText)}</span>` : `<span class="ls-en">${escHtml(src)}</span>`}
-          <button type="button" class="ls-btn" data-ls-speak aria-label="${say('Listen to the sentence', '文を聞く')}">♪</button>
+          <button type="button" class="ls-btn" data-ls-speak data-ear-own aria-label="${say('Listen to the sentence', '文を聞く')}">♪</button>
           <button type="button" class="ls-btn" data-ls-close aria-label="${say('Close', '閉じる')}">×</button>
         </div>
       `;
+      captionEntry = entry;
       livingBarEl.classList.remove('is-hidden');
     }
 
     livingBarEl?.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (e.target.closest('[data-ls-close]')) { stopLivingSentence(24000); return; }
-      if (e.target.closest('[data-ls-speak]') && livingState.active) {
-        soundscape.speakJa(livingState.active.entry.jaText);
+      if (e.target.closest('[data-ls-close]')) {
+        if (!backToWord()) stopLivingSentence(24000);
+        return;
+      }
+      const listen = e.target.closest('[data-ls-speak]');
+      if (listen && livingState.active && captionEntry === livingState.active.entry) {
+        skyVoice.listen(e, listen, { kind: 'sentence', text: captionEntry.jaText, word: 'sentence' });
         return;
       }
       const wb = e.target.closest('[data-ls-w]');
       if (wb) {
         const wi = Number(wb.dataset.lsW);
+        if (skyTrip) { backToWord({ kind: 'w', id: wi }); return; }
         stopLivingSentence(14000);
         fractal.open('w', wi);
         return;
@@ -1061,38 +1178,25 @@ export function mountKyoto(host, opt = {}) {
       const kb = e.target.closest('[data-ls-k]');
       if (kb) {
         const ki = Number(kb.dataset.lsK);
+        if (skyTrip) {
+          const sentence = skyTrip.route.sentence;
+          const source = sentence && livingState.active?.entry === sentence && captionEntry === sentence &&
+            kb.hasAttribute('data-sky-letter') && kb.hasAttribute('data-sky-at') && livingBarEl.contains(kb)
+            ? { sentence, at: Number(kb.dataset.skyAt), ch: kb.textContent, reading: wordRows[sentence.focus.wi][1] }
+            : null;
+          backToWord({ kind: 'k', id: ki, source });
+          return;
+        }
         stopLivingSentence(14000);
         fractal.open('k', ki);
       }
     }, { signal: sig });
 
     // Pick a nearby real sentence whose stars live near the current Night Sky vista
-    function pickLivingSentenceForView(preferredWi = -1) {
-      if (preferredWi >= 0) {
-        const links = sentByWord.get(preferredWi) || [];
-        for (const lk of links) {
-          const row = sentences.get(lk.sid);
-          if (!row || !row[2]) continue;
-          const seq = [];
-          const seen = new Set();
-          for (let i = 0; i < row[2].length; i++) {
-            const ch = row[2][i];
-            if (!HAN.test(ch)) continue;
-            const ki = kanjiByChar.get(ch);
-            if (ki != null) { seq.push({ ki, ch, charIndex: i }); seen.add(ch); }
-          }
-          if (seen.size >= 2) {
-            return { sid: lk.sid, artId: row[1], jaText: row[2], enText: row[3] || '', seq };
-          }
-        }
-        // Fallback: sentence containing the first kanji of preferredWi
-        const wTxt = wordRows[preferredWi]?.[0] || '';
-        for (const ch of wTxt) {
-          const ki = kanjiByChar.get(ch);
-          const list = ki != null ? livingByKanji.get(ki) : null;
-          if (list && list.length) return livingSentences[list[0]];
-        }
-      }
+    function pickLivingSentenceForView(preferredWi = -1, selected = 0) {
+      if (preferredWi >= 0) return wordFlight(preferredWi, selected, {
+        wordRows, sentByWord, sentences, starRecords, kanjiByChar, hideWordSet,
+      })?.sentence ?? null;
       if (!livingSentences.length) return null;
       livingState.lastPickIdx = (livingState.lastPickIdx + 1) % livingSentences.length;
       return livingSentences[livingState.lastPickIdx];
@@ -1681,6 +1785,9 @@ export function mountKyoto(host, opt = {}) {
     function enterZone(constIdx, order = 'fractal', focusKi = -1) {
       const fam = constRecords[constIdx];
       if (!fam) return;
+      dropSkyReturn();
+      worldDoor?.supersede();
+      if (signLift?.active || signLift?.inside) signLift.forget();
       fractal.close();
       stopLivingSentence(8000);
       clearTip();
@@ -1798,6 +1905,9 @@ export function mountKyoto(host, opt = {}) {
     };
 
     function flyAltitude(tier) {
+      dropSkyReturn();
+      worldDoor?.supersede();
+      if (signLift?.active || signLift?.inside) signLift.forget();
       fractal.close();
       stopLivingSentence(10000);
       if (appState.activeZone >= 0) exitZone(false);
@@ -1810,40 +1920,90 @@ export function mountKyoto(host, opt = {}) {
       camCtrl.flyTo(v.pivot, v.dist, { yaw: v.yaw, pitch: v.pitch, durationMs: 1040 });
     }
 
-    // SIGNATURE MOMENT ("Follow into the Sky"): street sign -> golden filaments -> continuous ascent -> Living Sky Sentence!
-    function followWordIntoSky(wi) {
-      const wRow = wordRows[wi];
-      if (!wRow) return;
-      const wText = wRow[0];
-      fractal.close();
-      if (appState.activeZone >= 0) exitZone(false);
+    // The parked word owns the one lift that got us here. A camera gesture can
+    // replace a flight, but the way back stays available until a different route wins.
+    function dropSkyReturn() {
+      if (!skyTrip) return;
+      skyTrip = null;
+      camCtrl.cancelFlight();
+      stopLivingSentence(12000);
+      signLift?.forget();
+      renderCrumb();
+    }
 
-      // Find matching Kyoto street sign (if any) to ignite golden Bézier filaments straight from the alley!
-      const matchedSign = appState.lastClickedSign?.text === wText
-        ? appState.lastClickedSign
-        : city.signTargets.find((sg) => sg.text === wText);
-      if (matchedSign) triggerSignFilaments(matchedSign, 4200);
-
-      const sent = pickLivingSentenceForView(wi);
-      const anchorKis = sent?.seq?.map((s) => s.ki) || [...wText].map((c) => kanjiByChar.get(c)).filter((k) => k != null);
-      const centroid = new THREE.Vector3();
-      let cnt = 0;
-      for (const ki of anchorKis) {
-        const sr = starRecords[ki];
-        if (sr) { centroid.add(sr.pos); cnt++; }
-      }
-      if (cnt > 0) centroid.divideScalar(cnt);
-      else centroid.copy(VIEW_SKY.pivot);
-
-      soundscape.playChime(wi, true);
-      camCtrl.flyTo(centroid, 168, {
-        yaw: 0.24,
-        pitch: 0.12,
-        durationMs: 1380,
+    function backToWord(next = null) {
+      const trip = skyTrip;
+      if (!trip || destroyed || opt.paused?.()) return false;
+      const leg = ++trip.leg;
+      stopLivingSentence(12000);
+      camCtrl.flyTo(trip.eye.pivot, trip.eye.dist, {
+        yaw: trip.eye.yaw, pitch: trip.eye.pitch, durationMs: 620,
         onArrive() {
-          if (sent && !destroyed) startLivingSentence(sent);
+          if (destroyed || skyTrip !== trip || leg !== trip.leg || opt.paused?.()) return;
+          skyTrip = null;
+          if (!trip.resume(next)) { signLift?.forget(); renderCrumb(); }
         },
       });
+      return true;
+    }
+
+    function followWordIntoSky(wi, selected = 0) {
+      if (destroyed || opt.paused?.() || skyTrip) return false;
+      const route = wordFlight(wi, selected, { wordRows, sentByWord, sentences, starRecords, kanjiByChar, hideWordSet });
+      if (!route) return false;
+      const points = route.stars.map(k => starRecords[k]?.pos);
+      if (points.some(p => !p?.isVector3)) return false;
+      const centroid = points.reduce((p, v) => p.add(v), new THREE.Vector3()).divideScalar(points.length);
+      // Bound only the verified word, so an incidental kanji at the far side
+      // of the sentence cannot pull the camera away from the lifted letter.
+      const angle = THREE.MathUtils.degToRad(camera.fov / 2);
+      const half = Math.atan(Math.tan(angle) * Math.min(0.60, 0.80 * camera.aspect));
+      const radius = Math.max(...points.map(p => p.distanceTo(centroid)));
+      const fit = Math.min(1050, Math.max(168, radius / Math.sin(half)));
+
+      if (signLift?.inside && appState.activeZone < 0) {
+        const { pivot, dist, yaw, pitch } = camCtrl.state;
+        const eye = { pivot: pivot.clone(), dist, yaw, pitch };
+        const resume = fractal.parkWord(wi);
+        if (!resume) return false;
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'crumb-btn is-root is-current';
+        back.dataset.crumb = 'return-word';
+        back.textContent = '↶ ' + route.text;
+        skyTrip = { route, resume, eye, back, leg: 0 };
+        renderCrumb();
+        back.focus({ preventScroll: true });
+      } else {
+        // Existing non-lift entry points keep their normal close semantics.
+        fractal.close();
+        worldDoor?.supersede();
+        if (appState.activeZone >= 0) exitZone(false);
+      }
+      // Only the exact sign that supplied the ink can light a route from the street.
+      const source = skyTrip && signLift.source;
+      if (source?.kind === 'w' && source.id === wi && source.text === route.text &&
+          source.reading === wordRows[wi][1]) triggerSignFilaments(source, 4200);
+      const trip = skyTrip, leg = trip?.leg;
+      let pose = null;
+      if (trip && route.sentence) {
+        const word = carriedWord(route, {wordRows,starRecords,kanjiByChar,hideWordSet});
+        if (word) {
+          const {w,h} = getHostSize();
+          pose = fitWord(word.points.map(p=>p.pos), {w,h,foot:S.foot || 0,fov:camera.fov});
+          if (pose) trip.word = word;
+        }
+      }
+      const end = pose ? new THREE.Vector3(pose.pivot.x,pose.pivot.y,pose.pivot.z) : centroid;
+      soundscape.playChime(wi, true);
+      camCtrl.flyTo(end, pose?.dist ?? fit, {
+        yaw: pose?.yaw ?? 0.24, pitch: pose?.pitch ?? 0.12, durationMs: 1120,
+        onArrive() {
+          if (destroyed || opt.paused?.() || document.hidden || skyTrip !== trip || leg !== trip?.leg) return;
+          if (route.sentence && !fractal.isOpen()) startLivingSentence(route.sentence);
+        },
+      });
+      return true;
     }
 
     altRailEl.addEventListener('click', (e) => {
@@ -1872,6 +2032,8 @@ export function mountKyoto(host, opt = {}) {
       : tier === 'rooftops' ? say('階 Rooftops', '階 屋根の上') : say('宙 Night sky', '宙 夜空'));
     const famName = (f) => `${f.displaySign} ${inJa() ? (f.nameJa || '') : f.gloss}`.trim();
     function currentOriginLabel() {
+      const home = signLift?.source;
+      if (home?.text) return say('Street · ' + home.text, '路 ' + home.text);
       if (appState.activeZone >= 0) return famName(constRecords[appState.activeZone]);
       return placeName(appState.altitudeTier);
     }
@@ -1884,18 +2046,20 @@ export function mountKyoto(host, opt = {}) {
       getHostSize,
       data: {
         starRecords, wordRows, wordsOf, parts, soundSeries, soundByKanji,
+        readIn: corpus.readIn, staleReadings: corpus.staleReadings,
         partToKanji, radMasks, radGrid, semByWord, sentByWord, sentences,
         articles, grammarList, wordByText, kanjiByChar, nearData, ijiDokunData, hideWordSet,
       },
       callbacks: {
         say,
         isMounted: !isStandalone,
+        receivingInk: ki => !prefersReducedMotion() && signLift?.inside && signLift.heldKi === ki,
         getOriginLabel: currentOriginLabel,
         isKanjiKnown: (ch) => knownKanjiSet.has(ch),
         canOpen: (t) => Boolean(opt.canOpen?.(t)),
         onOpenNative: (t) => openPage(t),
         onPhoneticPing: (seed) => soundscape.playChime(seed, true),
-        onFollowToSky: (wi) => followWordIntoSky(wi),
+        onFollowToSky: (wi, selected) => followWordIntoSky(wi, selected),
         onToggleKnownChars(chars) {
           if (!isStandalone) return false;
           const allKnown = chars.every((c) => knownKanjiSet.has(c));
@@ -1907,7 +2071,7 @@ export function mountKyoto(host, opt = {}) {
           soundscape.playChime(allKnown ? 1 : 6, !allKnown);
           return !allKnown;
         },
-        onSpeak: (text) => soundscape.speakJa(text),
+        onSpeak: (e, target) => skyVoice.listen(e, e.currentTarget, target),
         onFlyToKanjiStar(ki) {
           const sr = starRecords[ki];
           if (!sr) return;
@@ -1920,6 +2084,8 @@ export function mountKyoto(host, opt = {}) {
           if (sr) enterZone(sr.constIdx, appState.zoneOrder || 'fractal', ki);
         },
         onStateChange(cur) {
+          skyVoice.retire();
+          if (cur && skyTrip) dropSkyReturn();
           clearTip();
           if (cur) stopLivingSentence(12000);
           altRailEl.classList.toggle('is-dim', Boolean(cur));
@@ -1935,12 +2101,17 @@ export function mountKyoto(host, opt = {}) {
           } else appState.focusedKi = -1;
           renderCrumb();
         },
+        onBeforeClose(cur, row) {
+          if (signLift?.inside) signLift.prepareHome(cur, row);
+        },
         onClose() {
           appState.focusedKi = -1;
           altRailEl.classList.remove('is-dim');
           zoneBarEl.classList.toggle('is-hidden', appState.activeZone < 0);
           renderDepthFocusRail();
           renderCrumb();
+          if (signLift?.inside) signLift.home();
+          worldDoor?.close();
         },
       },
     });
@@ -1992,6 +2163,14 @@ export function mountKyoto(host, opt = {}) {
     }
 
     function renderCrumb(overrideFam = undefined) {
+      if (skyTrip) {
+        const { back, route } = skyTrip;
+        back.setAttribute('aria-label', say('Back to ' + route.text, route.text + 'に戻る'));
+        if (crumbEl.firstChild !== back) crumbEl.replaceChildren(back);
+        wrap.dataset.at = '';
+        edgesStale = true;
+        return;
+      }
       const tier = appState.altitudeTier;
       const rootLabel = placeName(tier);
       const isTopVista = !fractal.isOpen() && appState.activeZone < 0;
@@ -2039,6 +2218,14 @@ export function mountKyoto(host, opt = {}) {
     crumbEl.addEventListener('click', (e) => {
       const b = e.target.closest('[data-crumb]');
       if (!b) return;
+      if (b.dataset.crumb === 'return-word') {
+        if (b === skyTrip?.back) {
+          e.preventDefault();
+          e.stopPropagation();
+          backToWord();
+        }
+        return;
+      }
       fractal.close();
       if (b.dataset.crumb === 'root') flyAltitude(appState.altitudeTier === 'street' ? 'sky' : 'street');
       else if (b.dataset.crumb === 'family') enterZone(Number(b.dataset.id), appState.zoneOrder);
@@ -2046,6 +2233,7 @@ export function mountKyoto(host, opt = {}) {
 
     // === 6. SKY ARRANGEMENT MORPHING ===
     function setOrder(order) {
+      dropSkyReturn();
       params.order = order;
       fractal.close();
       stopLivingSentence(10000);
@@ -2209,6 +2397,50 @@ export function mountKyoto(host, opt = {}) {
     const ndcPtr = new THREE.Vector2();
     const rayTargets = [...city.signMeshes, ...city.occluderMeshes];
     let currentTimeSec = 0;
+
+    const liftPicker = createLiftPicker({camera, targets: rayTargets, signs: city.signTargets, stars: starRecords, kanjiByChar, rect: getHostRect});
+    signLift = attachSignLift({
+      canvas,
+      stage: wrap,
+      camera,
+      scene,
+      neighbors: [kanjiMesh, wordMesh, wmMesh],
+      control: camCtrl,
+      button: $('#btn-sign-lift'),
+      rect: getHostRect,
+      pick: liftPicker.pick,
+      choose: liftPicker.choose,
+      reduced: prefersReducedMotion,
+      say,
+      ready: () => !destroyed && S.ready && !opt.paused?.() && !fractal.isOpen() && appState.activeZone < 0 && camera.position.y < 28 && params.order === 'galaxy',
+      open(ki) {
+        if (destroyed || opt.paused?.() || !starRecords[ki]) return false;
+        clearTip();
+        stopLivingSentence(12000);
+        fractal.open('k', ki);
+        const cur = fractal.getCurrent();
+        return Boolean(cur && cur.kind === 'k' && cur.id === ki);
+      },
+    });
+
+    worldDoor = createWorldDoor({
+      ready: () => S.ready && !destroyed && Boolean(api.ok),
+      wordRows,
+      starRecords,
+      kanjiByChar,
+      hideWordSet,
+      open(kind, id) {
+        if (destroyed) return false;
+        dropSkyReturn();
+        camCtrl.holdHere();
+        signLift?.forget();
+        clearTip();
+        stopLivingSentence(12000);
+        fractal.open(kind, id);
+        const cur = fractal.getCurrent();
+        return Boolean(cur && cur.kind === kind && cur.id === id);
+      },
+    });
 
     function pickTargetAt(clientX, clientY, noItems = false) {   // HAND MENDS: noItems asks what would be lit here if no word or grammar item were (the pinch's own question)
       const rect = getHostRect();
@@ -2714,6 +2946,11 @@ export function mountKyoto(host, opt = {}) {
       if (!hit) return;
 
       const inZone = appState.activeZone >= 0;
+      if (skyTrip && hit.kind === 'k' && !hit.sign && skyTrip.route.stars.includes(hit.id)) {
+        backToWord({ kind: 'k', id: hit.id });
+        return;
+      }
+      if (skyTrip) dropSkyReturn();
       if (hit.kind === 'street') {
         camCtrl.walkToStreetPoint(hit.point);
         return;
@@ -2746,12 +2983,19 @@ export function mountKyoto(host, opt = {}) {
     }
 
     window.addEventListener('keydown', (e) => {
-      if (document.activeElement === searchInput || document.activeElement?.tagName === 'TEXTAREA') return;
-      if (opt.paused?.()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || opt.paused?.()) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.composedPath?.()[0] || e.target;
+      if (target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+      // Native controls already have their own Enter action. The host's menu and
+      // tab bar must never enter a nearby family behind the learner's back.
+      if (!isStandalone && target !== document.body && target !== document.documentElement &&
+          target?.nodeType === 1 && !wrap.contains(target)) return;
+      if (e.key === 'Enter' && target?.closest?.('button, a, summary, [role="button"]')) return;
       if (e.key === '/' && isStandalone) { e.preventDefault(); searchInput?.focus(); searchInput?.select(); }
       else if (e.key === 'Escape') {
         if (fractal.isOpen()) fractal.stepBack();
+        else if (skyTrip) { e.preventDefault(); backToWord(); }
         else if (livingState.active) stopLivingSentence(20000);
         else if (appState.activeZone >= 0) exitZone(true);
       } else if (e.key === 'Enter' && appState.activeZone < 0 && !fractal.isOpen() && appState.proxConstIdx >= 0) {
@@ -2788,6 +3032,7 @@ export function mountKyoto(host, opt = {}) {
     };
 
     camCtrl.state.onInteract = () => {
+      if (skyTrip) skyTrip.leg++;
       if (livingState.active) stopLivingSentence(22000);
       if (!appState.hasInteracted) {
         appState.hasInteracted = true;
@@ -2810,6 +3055,13 @@ export function mountKyoto(host, opt = {}) {
       const isPaused = Boolean(document.hidden || opt.paused?.());
       soundscape.setPaused(isPaused);
       if (isPaused) {
+        if (!wasPaused) skyVoice.retire();
+        if (!wasPaused && signLift?.active) signLift.interrupted();
+        if (!wasPaused && skyTrip) {
+          skyTrip.leg++;
+          camCtrl.holdHere();
+          stopLivingSentence(12000);
+        }
         wasPaused = true;
         return;
       }
@@ -2826,7 +3078,8 @@ export function mountKyoto(host, opt = {}) {
       const reduced = prefersReducedMotion();
 
       camCtrl.update(dt);
-      processHoverPick();
+      signLift.tick(now);
+      if (!signLift?.active) processHoverPick();
 
       const camY = camera.position.y;
       const camZ = camera.position.z;
@@ -2920,7 +3173,7 @@ export function mountKyoto(host, opt = {}) {
       // === LIVING READING SENTENCE CHOREOGRAPHY (mid-sky stillness; pauses in d>460 wide panorama!) ===
       let litSentKi = -1;
       if (!isFractalOpen && !inZone && camY > 155 && camCtrl.state.dist < 460 && params.order === 'galaxy') {
-        if (!livingState.active && !camCtrl.state.flight && now > livingState.cooldownUntil && (now - camCtrl.state.lastInputAt) > 5200) {
+        if (!skyTrip && !livingState.active && !camCtrl.state.flight && now > livingState.cooldownUntil && (now - camCtrl.state.lastInputAt) > 5200) {
           const nextSent = pickLivingSentenceForView(-1);
           if (nextSent) startLivingSentence(nextSent);
         }
@@ -2937,15 +3190,15 @@ export function mountKyoto(host, opt = {}) {
 
         sentBeamMat.uniforms.uTime.value = t;
         sentBeamMat.uniforms.uProgress.value = p;
-        sentBeamMat.uniforms.uOpacity.value = 0.88 * fadeOut * (1.0 - appState.focusBlend);
+        sentBeamMat.uniforms.uOpacity.value = ls.ink ? 0 : 0.88 * fadeOut * (1.0 - appState.focusBlend);
 
-        const stepIdx = Math.min(ls.entry.seq.length - 1, Math.floor(p * ls.entry.seq.length));
+        const stepIdx = ls.ink ? -1 : Math.min(ls.entry.seq.length - 1, Math.floor(p * ls.entry.seq.length));
         litSentKi = ls.entry.seq[stepIdx]?.ki ?? -1;
         if (stepIdx !== ls.stepIdx) {
           ls.stepIdx = stepIdx;
           renderLivingSentenceCaption(ls.entry, stepIdx);
         }
-        if (elapsed >= holdEnd) {
+        if (elapsed >= holdEnd && !skyVoice.holding(livingBarEl)) {
           stopLivingSentence(18000);
         }
       } else {
@@ -2966,6 +3219,7 @@ export function mountKyoto(host, opt = {}) {
       bloomPass.threshold = params.bloomThreshold;
 
       const isGal = params.order === 'galaxy';
+      skyCurrent.update({time:t, sky:skyReveal, zone:appState.zoneBlend, focus:appState.focusBlend, galaxy:isGal && params.lens==='all', reduced, light: ['hokusai','iwa','akafuji','shu','keyblock','rokusho'].includes(wrap.dataset.look || 'hokusai')});
       const lensDustDim = params.lens === 'all' ? 1.0 : 0.42;
       const keepOpenSky = (inZone && (appState.zoneOrder === 'fractal' || appState.zoneOrder === 'constellation')) ? 1.0 : 0.0;
 
@@ -2974,22 +3228,23 @@ export function mountKyoto(host, opt = {}) {
       const nebZoneDim = keepOpenSky > 0.5 ? 0.36 : 0.72;
       const dustZoneDim = keepOpenSky > 0.5 ? 0.42 : 0.92;
 
-      skyMat.uniforms.uTime.value = t;
+      skyMat.uniforms.uTime.value = reduced ? 0 : t;
       skyMat.uniforms.uNebulaStrength.value = params.nebulaIntensity;
       skyMat.uniforms.uCityGlow.value = (1.0 - appState.zoneBlend * skyZoneDim) * (0.36 + 0.64 * streetBoost);
       skyMat.uniforms.uSkyReveal.value = skyReveal;
       skyMat.uniforms.uWideSkyBlend.value = wideSkyBlend;
 
-      nebulaMat.uniforms.uTime.value = t;
+      nebulaMat.uniforms.uTime.value = reduced ? 0 : t;
       nebulaMat.uniforms.uWideSkyBlend.value = wideSkyBlend;
       nebulaMat.uniforms.uIntensity.value = params.nebulaIntensity
         * (isGal ? 1.0 : 0.35)
         * lensDustDim
         * (0.28 + 0.72 * Math.max(skyReveal, wideSkyBlend))
         * (1 - appState.zoneBlend * nebZoneDim)
-        * (1 - appState.focusBlend * 0.65);
+        * (1 - appState.focusBlend * 0.65)
+        * (1 - (skyCurrent.root.visible ? 0.35 * skyReveal * (1 - appState.zoneBlend) * (1 - appState.focusBlend) : 0));
 
-      pMat.uniforms.uTime.value = t;
+      pMat.uniforms.uTime.value = reduced ? 0 : t;
       pMat.uniforms.uGlow.value = params.starfieldGlow;
       pMat.uniforms.uFocalDist.value = appState.focalDist;
       pMat.uniforms.uSkyReveal.value = skyReveal;
@@ -3122,6 +3377,10 @@ export function mountKyoto(host, opt = {}) {
       const marginRight = phone ? W - 8 : W - 138;
       const marginTop = edges.top;
       const marginBot = H - (phone ? 16 : 72) - footPx;
+      const wordOnGlass = livingState.active?.ink?.paint({
+        w:W, h:H, left:phone ? Math.max(56,marginLeft) : marginLeft, right:phone ? Math.min(W-48,marginRight) : marginRight,
+        top:marginTop, bottom:marginBot, boxes:placedBoxes,
+      }, now, reduced);
 
       function fitsBox(x, y, hw, hh) {
         if (x - hw < marginLeft || x + hw > marginRight || y - hh < marginTop || y + hh > marginBot) return false;
@@ -3168,7 +3427,7 @@ export function mountKyoto(host, opt = {}) {
       }
 
       // 2A. EIGHT CORPUS REALM TERRITORY EMBLEMS (cleanly visible in wide atlas d > 350!)
-      const skyLabelVis = clamp((camY - 58) / 90, 0, 1);
+      const skyLabelVis = wordOnGlass ? 0 : clamp((camY - 58) / 90, 0, 1);
       const effDist = Math.max(camCtrl.state.dist, camSkyDist);
       const showRealmEmblems = isGal && !isFractalOpen && !inZone && skyLabelVis > 0.08 && effDist > 345;
       const realmAlpha = showRealmEmblems ? clamp((effDist - 345) / 145, 0.45, 0.96) * skyLabelVis : 0;

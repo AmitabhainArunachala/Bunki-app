@@ -202,24 +202,9 @@ export function createNightSoundscape() {
     }
   }
 
-  function speakJa(text) {
-    if (destroyed || !text || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'ja-JP';
-      u.rate = 0.92;
-      const voices = window.speechSynthesis.getVoices?.() || [];
-      const ja = voices.find((v) => v.lang?.toLowerCase().startsWith('ja'));
-      if (ja) u.voice = ja;
-      window.speechSynthesis.speak(u);
-    } catch {}
-  }
-
   function destroy() {
     destroyed = true;
     enabled = false;
-    try { window.speechSynthesis?.cancel(); } catch {}
     if (ctx) {
       ctx.close().catch(() => {});
       ctx = null;
@@ -233,7 +218,6 @@ export function createNightSoundscape() {
     setPaused,
     update,
     playChime,
-    speakJa,
     destroy,
   };
 }

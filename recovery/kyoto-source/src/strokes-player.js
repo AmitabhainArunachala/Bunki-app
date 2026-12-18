@@ -14,7 +14,7 @@ function prefersReducedMotion() {
  * Mounts an animated KanjiVG stroke-order SVG overlay inside `containerEl` (over or replacing the hero canvas).
  * Returns { play(), step(), stop(), destroy(), hasStrokes }.
  */
-export function createStrokeOrderPlayer({ containerEl, ch, onProgress = null, onComplete = null }) {
+export function createStrokeOrderPlayer({ containerEl, ch, beforeTrace = null, onProgress = null, onComplete = null }) {
   let rafId = 0;
   let destroyed = false;
   let playing = false;
@@ -37,6 +37,7 @@ export function createStrokeOrderPlayer({ containerEl, ch, onProgress = null, on
   }
 
   function buildSvg(strokeStrings) {
+    beforeTrace?.();
     clearSvg();
     svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 109 109');

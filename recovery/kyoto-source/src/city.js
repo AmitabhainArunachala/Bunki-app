@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { rainyEvening } from './rainy-evening.js';
+import { drawSignInk } from './sign-ink.js';
 import { PALETTE } from './palette.js';
 import {
   createPBRTextureSet,
@@ -8,6 +10,7 @@ import {
   upgradeBuildingFacadePhotoreal,
 } from './pbr-materials.js';
 import { createCityColliderSystem } from './city-colliders.js';
+import { COACH, WINDOW_Y, trainPosition, closestCarOffset, carriageLight, catchLetter, receiver, carriageGLSL } from './carriage-light.js';
 
 const MINCHO = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif';
 const BRUSH  = '"Yuji Syuku", "Shippori Mincho B1", "Hiragino Mincho ProN", serif';
@@ -306,7 +309,7 @@ function createWoodPlaqueTexture(text, subText = '', { darkWood = true, vertical
       ctx.fillStyle = 'rgba(4,3,2,0.75)';
       ctx.fillText(ch, W * 0.5 + 2, cy + 3);
       ctx.fillStyle = darkWood ? '#f2deb0' : '#160f0a';
-      ctx.fillText(ch, W * 0.5, cy);
+      drawSignInk(ctx, ch, W * 0.5, cy);
     });
   } else {
     const fs = Math.min(76, Math.floor((W - 48) / Math.max(2, chars.length) * 0.88));
@@ -314,7 +317,7 @@ function createWoodPlaqueTexture(text, subText = '', { darkWood = true, vertical
     ctx.fillStyle = 'rgba(4,3,2,0.75)';
     ctx.fillText(text, W * 0.5 + 2, H * 0.52 + 2);
     ctx.fillStyle = darkWood ? '#dfc89a' : '#160f0a';
-    ctx.fillText(text, W * 0.5, H * 0.52);
+    drawSignInk(ctx, text, W * 0.5, H * 0.52);
   }
 
   // Subtle vermilion artist hanko seal
@@ -379,7 +382,7 @@ function createAndonLanternTexture(text, subText = '', {
   ctx.textBaseline = 'middle';
   ctx.font = `500 ${fs}px ${BRUSH}`;
   ctx.fillStyle = inkHex;
-  chars.forEach((ch, idx) => ctx.fillText(ch, W * 0.5, topY + stepY * (idx + 0.5)));
+  chars.forEach((ch, idx) => drawSignInk(ctx, ch, W * 0.5, topY + stepY * (idx + 0.5)));
 
   // Small crimson hanko stamp + quiet reading below crossbar
   ctx.fillStyle = accentHex;
@@ -435,7 +438,7 @@ function createBacklitFasciaTexture(text, {
   ctx.fillStyle = fgHex;
   const fs = text.length <= 3 ? 88 : text.length <= 5 ? 74 : 52;
   ctx.font = `500 ${fs}px ${MINCHO}`;
-  ctx.fillText(text, W * 0.5, sub ? H * 0.46 : H * 0.52);
+  drawSignInk(ctx, text, W * 0.5, sub ? H * 0.46 : H * 0.52);
   if (sub) {
     ctx.fillStyle = accentHex;
     ctx.font = `500 15px ${SANS}`;
@@ -497,7 +500,7 @@ function createKanbanSignTexture(text, subText = '', {
   ctx.textBaseline = 'middle';
   ctx.font = `500 ${fs}px ${MINCHO}`;
   ctx.fillStyle = fgHex;
-  chars.forEach((ch, idx) => ctx.fillText(ch, W * 0.5, topOff + stepY * (idx + 0.5)));
+  chars.forEach((ch, idx) => drawSignInk(ctx, ch, W * 0.5, topOff + stepY * (idx + 0.5)));
 
   if (!pharmacyCross) {
     ctx.fillStyle = accentHex;
@@ -559,14 +562,14 @@ function createChochinTexture(text, baseHex = '#8c2315', glowHex = '#f5a654') {
   const fs = chars.length === 1 ? 164 : chars.length === 2 ? 116 : 84;
   ctx.font = `500 ${fs}px ${BRUSH}`;
   for (const cx of [W * 0.25, W * 0.75]) {
-    if (chars.length === 1) ctx.fillText(chars[0], cx, H * 0.52);
+    if (chars.length === 1) drawSignInk(ctx, chars[0], cx, H * 0.52);
     else if (chars.length === 2) {
-      ctx.fillText(chars[0], cx, H * 0.36);
-      ctx.fillText(chars[1], cx, H * 0.66);
+      drawSignInk(ctx, chars[0], cx, H * 0.36);
+      drawSignInk(ctx, chars[1], cx, H * 0.66);
     } else {
-      ctx.fillText(chars[0], cx, H * 0.27);
-      ctx.fillText(chars[1], cx, H * 0.51);
-      ctx.fillText(chars[2], cx, H * 0.75);
+      drawSignInk(ctx, chars[0], cx, H * 0.27);
+      drawSignInk(ctx, chars[1], cx, H * 0.51);
+      drawSignInk(ctx, chars[2], cx, H * 0.75);
     }
   }
   const tex = new THREE.CanvasTexture(cv);
@@ -625,7 +628,7 @@ function createNorenTexture(text, { clothTop = '#101d36', clothBot = '#192b4c', 
   ctx.fillStyle = inkHex;
   const fs = text.length <= 1 ? 124 : text.length <= 2 ? 102 : 78;
   ctx.font = `500 ${fs}px ${BRUSH}`;
-  ctx.fillText(text, W * 0.5, H * 0.56);
+  drawSignInk(ctx, text, W * 0.5, H * 0.56);
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -676,6 +679,8 @@ function createParallaxInteriorMaterial(photoTex, {
       uniform sampler2D uPhoto;
       uniform float uRoomDepth;
       uniform float uGlowBoost;
+      uniform float uWetReturn;
+      ${carriageGLSL}
       uniform vec3  uTint;
       uniform float uTime;
       varying vec2 vUv;
@@ -716,6 +721,13 @@ function createParallaxInteriorMaterial(photoTex, {
         float grazing = pow(1.0 - clamp(dot(V, vWorldNormal), 0.0, 1.0), 3.6);
         col += vec3(0.018, 0.032, 0.062) * grazing * 0.75;
 
+        // Grazing rays pick up individual windows. A much softer return from
+        // the wet threshold warms only the foot of the glass, behind the slats.
+        vec3 coach = coachImage(vWorldPos, reflect(-V, normalize(vWorldNormal)), 0.021);
+        col += coach * (0.035 + 0.13 * grazing) * jambAO * lintelAO;
+        col += vec3(0.060, 0.039, 0.018) * uWetReturn * jambAO
+             * (1.0 - smoothstep(0.08, 0.72, vUv.y)) * (0.35 + 0.65 * grazing);
+
         // Very subtle warm interior candle/lamp breathing (<2.5%, calm & organic)
         col *= 0.985 + 0.015 * sin(uTime * 1.4 + vWorldPos.z * 0.7);
 
@@ -735,7 +747,7 @@ function createGlassDecalTexture(title, sub = '', color = '#f0dec0') {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
   ctx.font = `500 ${title.length <= 3 ? 66 : 44}px ${MINCHO}`;
-  ctx.fillText(title, W * 0.5, sub ? H * 0.44 : H * 0.52);
+  drawSignInk(ctx, title, W * 0.5, sub ? H * 0.44 : H * 0.52);
   if (sub) {
     ctx.fillStyle = 'rgba(235,225,205,0.72)';
     ctx.font = `400 22px ${SANS}`;
@@ -926,17 +938,24 @@ function createTrainCarTexture() {
     const wy = s.door ? 20 : 22;
     const wh = s.door ? 48 : 44;
     const wg = ctx.createLinearGradient(s.x, wy, s.x, wy + wh);
-    wg.addColorStop(0, '#fff4d4');
-    wg.addColorStop(0.55, '#efc982');
+    wg.addColorStop(0, s.door ? '#fff9e9' : '#fff1cf');
+    wg.addColorStop(0.55, s.door ? '#f8dfb0' : '#eac076');
     wg.addColorStop(1, '#a87436');
     ctx.fillStyle = wg;
     ctx.fillRect(s.x + 3, wy, s.w - 6, wh);
+    ctx.fillStyle = 'rgba(255,249,228,0.64)';
+    ctx.fillRect(s.x + 4, wy + 1, s.w - 8, 2);
+    if (s.door) {
+      ctx.fillStyle = '#27303b';
+      ctx.fillRect(s.x + s.w * 0.5 - 1.6, wy, 3.2, wh);
+    }
     // Mullion + overhead strap + subtle passenger silhouette
     ctx.fillStyle = 'rgba(22,18,20,0.44)';
     if (!s.door) {
       ctx.fillRect(s.x + 6, wy + 5, s.w - 12, 2.5);
-      ctx.beginPath(); ctx.arc(s.x + s.w * 0.36, wy + 25, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(s.x + s.w * 0.36 - 7, wy + 31, 14, 13);
+      const seat = s.x === 154 || s.x === 466 ? 0.62 : 0.36;
+      ctx.beginPath(); ctx.arc(s.x + s.w * seat, wy + 25, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(s.x + s.w * seat - 7, wy + 31, 14, 13);
     }
   }
   // Small LED destination board above center door
@@ -1135,6 +1154,7 @@ function createWetCobblestoneMaterial(lightPosArr, lightColArr, stoneTex = null)
       uniform float     uHasStone;
       uniform vec3      uLightPos[16];
       uniform vec3      uLightCol[16];
+      ${carriageGLSL}
       varying vec3      vWorldPos;
       varying vec4      vClipPos;
 
@@ -1272,6 +1292,14 @@ function createWetCobblestoneMaterial(lightPosArr, lightColArr, stoneTex = null)
         lightBounce = lightBounce / (vec3(1.0) + lightBounce * 1.15);
 
         vec3 col = baseStone + mirrorCol * 0.76 + lightBounce * 0.78;
+        // A narrow warm catch survives the half-resolution mirror filter.
+        // The same cut stone that breaks the reflection distorts the train.
+        vec3 reflected = vec3(-V.x, V.y, -V.z);
+        reflected.xy += clamp(stoneSlope, -0.2, 0.2) * vec2(0.047, 0.072)
+                      + vec2(rings * 0.001, -rings * 0.002);
+        vec3 glint = coachImage(vWorldPos, reflected, mix(0.055, 0.012, puddleMask));
+        float polish = (0.12 + 0.88 * mortar) * (0.45 + 0.55 * fresnel) * curbAO;
+        col += glint * polish * mix(0.13, 0.36, wetGloss) * (1.0 - drainStrip);
         col += vec3(0.24, 0.30, 0.40) * rings * (0.14 + length(mirrorCol + lightBounce) * 0.45);
 
         // Blue-hour atmospheric distance mist
@@ -1334,10 +1362,44 @@ function createGpuRainMaterial() {
   });
 }
 
+// Only procedural CPU maps. Keep photo loading, signs, scene and camera initialization synchronous.
+function* streetMaterials() {
+  yield ['yakisugiSet', createPBRTextureSet('yakisugiCedar', 512, 11)];
+  yield ['natCedarSet', createPBRTextureSet('naturalCedar', 512, 23)];
+  yield ['shikkuiSet', createPBRTextureSet('shikkuiPlaster', 512, 37)];
+  yield ['greenTileSet', createPBRTextureSet('darkCeramicTile', 512, 47)];
+  yield ['pharmTileSet', createPBRTextureSet('pharmacyTile', 512, 59)];
+  yield ['kawaraSet', createPBRTextureSet('kawaraTile', 512, 71)];
+  yield ['graniteSet', createPBRTextureSet('wetGranite', 256, 83)];
+  yield ['concreteSet', createPBRTextureSet('weatheredConcrete', 512, 97)];
+  yield ['shutterSet', createPBRTextureSet('shutterSteel', 256, 107)];
+  yield ['brassSet', createPBRTextureSet('agedBrass', 256, 113)];
+  yield ['ironSet', createPBRTextureSet('paintedIron', 256, 127)];
+  yield ['rainGlass', createRainGlassMaps(256)];
+}
+
+export async function prepareStreetMaterials(signal, owner) {
+  if (signal.aborted) return null;
+  const prepared = {};
+  let start = performance.now();
+  for (const [name, maps] of streetMaterials()) {
+    prepared[name] = maps;
+    // The engine owns every completed texture even if it is destroyed during the next yield.
+    for (const texture of Object.values(maps)) owner.add(texture);
+    if (!globalThis.document?.hidden && performance.now() - start >= 8) {
+      if (typeof globalThis.scheduler?.yield === 'function') await globalThis.scheduler.yield();
+      else await new Promise((resolve) => setTimeout(resolve, 0));
+      if (signal.aborted) return null;
+      start = performance.now();
+    }
+  }
+  return prepared;
+}
+
 // ============================================================================
 // 5. BUILD THE V10 AUTHORED KYOTO / TOKYO WORLD
 // ============================================================================
-export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRecords }) {
+export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRecords, prepared }) {
   const group = new THREE.Group();
   const colliders = createCityColliderSystem();
   const signTargets = [];
@@ -1349,14 +1411,6 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
   const trackGeo = (g) => { disposables.geos.add(g); return ensureUv2(g); };
   const trackMat = (m) => { disposables.mats.add(m); return m; };
   const trackTex = (t) => { disposables.texs.add(t); return t; };
-
-  function trackPBRSet(set) {
-    trackTex(set.map);
-    trackTex(set.normalMap);
-    trackTex(set.roughnessMap);
-    trackTex(set.aoMap);
-    return set;
-  }
 
   function resolvePool(list) {
     const out = [];
@@ -1378,21 +1432,14 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
     return out;
   }
 
-  // ---- SHARED PBR MATERIAL LIBRARY (1024/512px Albedo + Sobel Normal + Roughness + AO!) ----
-  const yakisugiSet = trackPBRSet(createPBRTextureSet('yakisugiCedar', 512, 11));
-  const natCedarSet = trackPBRSet(createPBRTextureSet('naturalCedar', 512, 23));
-  const shikkuiSet  = trackPBRSet(createPBRTextureSet('shikkuiPlaster', 512, 37));
-  const greenTileSet= trackPBRSet(createPBRTextureSet('darkCeramicTile', 512, 47));
-  const pharmTileSet= trackPBRSet(createPBRTextureSet('pharmacyTile', 512, 59));
-  const kawaraSet   = trackPBRSet(createPBRTextureSet('kawaraTile', 512, 71));
-  const graniteSet  = trackPBRSet(createPBRTextureSet('wetGranite', 256, 83));
-  const concreteSet = trackPBRSet(createPBRTextureSet('weatheredConcrete', 512, 97));
-  const shutterSet  = trackPBRSet(createPBRTextureSet('shutterSteel', 256, 107));
-  const brassSet    = trackPBRSet(createPBRTextureSet('agedBrass', 256, 113));
-  const ironSet     = trackPBRSet(createPBRTextureSet('paintedIron', 256, 127));
-  const rainGlass   = createRainGlassMaps(256);
-  trackTex(rainGlass.normalMap);
-  trackTex(rainGlass.roughnessMap);
+  const surfaces = prepared || Object.fromEntries(streetMaterials());
+  const {
+    yakisugiSet, natCedarSet, shikkuiSet, greenTileSet, pharmTileSet, kawaraSet,
+    graniteSet, concreteSet, shutterSet, brassSet, ironSet, rainGlass,
+  } = surfaces;
+  for (const maps of Object.values(surfaces)) {
+    for (const texture of Object.values(maps)) trackTex(texture);
+  }
 
   const makeStdMat = (set, opts = {}) => trackMat(new THREE.MeshStandardMaterial({
     map: set.map,
@@ -1646,6 +1693,7 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
     interiorPane.position.set(parallaxX, 0.16 + openH * 0.5, zCenter);
     interiorPane.rotation.y = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
     group.add(interiorPane);
+    parallaxMat.userData.pane = interiorPane.position;
 
     // Real physical PointLight inside vestibule spilling warmly through glass & koshi onto wet basalt street!
     if (lightIntensity > 0) {
@@ -2264,6 +2312,7 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
     winPane.position.set(faceX + dirIn * 0.02, 1.25, sb.zCenter);
     winPane.rotation.y = sb.side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
     group.add(winPane);
+    secIntMat.userData.pane = winPane.position;
     const nSecSlats = Math.max(5, Math.floor((sb.frontageM * 0.66) / 0.24));
     for (let k = 0; k <= nSecSlats; k++) {
       const kz = sb.zCenter - sb.frontageM * 0.33 + (k / nSecSlats) * (sb.frontageM * 0.66);
@@ -2516,11 +2565,11 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
   const trainFaceMat = trackMat(new THREE.MeshBasicMaterial({ map: trainTex }));
   const trainShellMat = trackMat(new THREE.MeshStandardMaterial({ color: '#243042', roughness: 0.45, metalness: 0.42 }));
   const carMats = [trainShellMat, trainShellMat, trainShellMat, trainShellMat, trainFaceMat, trainFaceMat];
-  const carGeo = trackGeo(new THREE.BoxGeometry(12.2, 2.95, 2.5));
+  const carGeo = trackGeo(new THREE.BoxGeometry(COACH.length, COACH.height, COACH.depth));
   const bogieGeo = trackGeo(new THREE.BoxGeometry(2.2, 0.52, 2.1));
   const hvacGeo = trackGeo(new THREE.BoxGeometry(3.2, 0.36, 1.55));
-  for (let c = 0; c < 5; c++) {
-    const cx = c * 12.6 - 25.2;
+  for (let c = -COACH.halfCount; c <= COACH.halfCount; c++) {
+    const cx = c * COACH.pitch;
     const car = new THREE.Mesh(carGeo, carMats);
     car.position.set(cx, 0, 0);
     trainGroup.add(car);
@@ -2550,7 +2599,7 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
   trainGroup.add(tailGlow);
 
   const trainLight = new THREE.PointLight(PALETTE.tempTrain, 12.0, 26, 1.6);
-  trainLight.position.set(0, -1.2, 2.8);
+  trainLight.position.set(0, WINDOW_Y, COACH.depth * 0.5);
   trainGroup.add(trainLight);
 
   trainGroup.position.set(-80, viaductY + 2.85, viaductZ);
@@ -2569,8 +2618,30 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
     });
     signTargets.push(trainTargetObj);
   }
-  sharedLightPos[15].set(0, viaductY + 2.0, viaductZ);
-  sharedLightCol[15].set(PALETTE.tempTrain);
+  // The existing point represents the nearest occupied bay. Wet reflections
+  // see every bay through one reference to the already painted train texture.
+  const windowZ = viaductZ + COACH.depth * 0.5;
+  const windowY = trainGroup.position.y + WINDOW_Y;
+  const coachFrame = new THREE.Vector4(0, windowY, windowZ, 0);
+  const coachUniforms = { uCoach: { value: coachFrame }, uCoachMap: { value: trainTex } };
+  const signCatches = [];
+  for (const sign of signTargets) {
+    if (sign.archetype !== 'kanban') continue;
+    const sides = sign.mesh.material;
+    const face = Array.isArray(sides) ? sides[4] : sides;
+    // The upper face is always the shared wood or iron frame. Never tint it.
+    if (!face?.map || !face.color || face === sides[2]) continue;
+    signCatches.push(catchLetter(face, sign.pos.x, sign.pos.z, windowZ));
+  }
+  for (const pane of parallaxInteriorMats) {
+    Object.assign(pane.uniforms, coachUniforms);
+    const pos = pane.userData.pane;
+    const { sampleX, strength } = receiver(pos.x, pos.z, windowZ);
+    pane.uniforms.uWetReturn = { value: 0 };
+    signCatches.push((x, fade) => {
+      pane.uniforms.uWetReturn.value = carriageLight(x, sampleX) * strength * fade;
+    });
+  }
 
   // ============================================================================
   // 5D. SIDE-OFFSET SHINTO TORII (SHRINE APPROACH) + ATMOSPHERIC DISTANT PAGODA
@@ -2849,6 +2920,7 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
 
   // ---- WET KYOTO STREET PLANE (WITH REAL PHOTOGRAPHED ISHIDATAMI DARK BASALT!) ----
   const streetMat = trackMat(createWetCobblestoneMaterial(sharedLightPos, sharedLightCol, wetStoneTex));
+  Object.assign(streetMat.uniforms, coachUniforms);
   const streetMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(760, 760)), streetMat);
   streetMesh.rotation.x = -Math.PI * 0.5;
   streetMesh.position.set(0, 0, -55);
@@ -2898,6 +2970,8 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
   rainLines.frustumCulled = false;
   group.add(rainLines);
 
+  const pedestrians = rainyEvening(THREE, { group, trackGeo, trackMat });
+
   // Layer 1 isolation for half-res wet-street reflection pass (skips stars/kanji!)
   group.traverse((obj) => {
     if (obj !== streetMesh && obj !== rainLines) obj.layers.enable(1);
@@ -2929,10 +3003,10 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
   let trainCrossingNow = false;
   function update(t, dt, cameraPos, zoneBlend, focusBlend, reducedMotion = false) {
     const worldFade = (1.0 - zoneBlend * 0.96) * (1.0 - focusBlend * 0.88);
-    streetMat.uniforms.uTime.value = t;
+    streetMat.uniforms.uTime.value = reducedMotion ? 0 : t;
     streetMat.uniforms.uFade.value = worldFade;
     for (let i = 0; i < parallaxInteriorMats.length; i++) {
-      parallaxInteriorMats[i].uniforms.uTime.value = t;
+      parallaxInteriorMats[i].uniforms.uTime.value = reducedMotion ? 0 : t;
     }
     cityBokehMat.uniforms.uFade.value = (1.0 - zoneBlend * 0.92) * (1.0 - focusBlend * 0.85);
     group.visible = zoneBlend < 0.96;
@@ -2948,20 +3022,28 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
     }
     for (const sg of signTargets) {
       if (sg.masteryState === 'fragile' && sg.halo) {
-        sg.halo.material.opacity = (sg.baseHaloOpacity || 0.14) * (0.68 + 0.48 * (0.5 + 0.5 * Math.sin(t * 3.1)));
+        sg.halo.material.opacity = (sg.baseHaloOpacity || 0.14) * (0.68 + 0.48 * (0.5 + 0.5 * Math.sin(reducedMotion ? 0 : t * 3.1)));
       }
     }
 
     // 2. Gliding 5-car Kyoto commuter train (gracefully visible across Alley & Crossing!)
-    const trainCycle = reducedMotion ? 74 : ((t * 5.8 + 56) % 148);
-    const trainX = -74 + trainCycle;
+    const trainX = trainPosition(t, reducedMotion);
     trainGroup.position.x = trainX;
     trainCrossingNow = Math.abs(trainX) < 34;
     if (trainTargetObj) trainTargetObj.pos.x = trainX;
-    sharedLightPos[15].set(trainX, viaductY + 2.0, viaductZ);
+    const attention = Math.max(0, 1 - Math.max(zoneBlend, focusBlend));
+    const fade = attention * Math.max(0, Math.min(1, (74 - Math.abs(trainX)) / 8));
+    coachFrame.set(trainX, windowY, windowZ, fade);
+    trainLight.position.x = closestCarOffset(-trainX);
+    const spill = carriageLight(trainX, 0) * fade;
+    trainLight.intensity = 12.0 * spill;
+    pedestrians.update(t, cameraPos, reducedMotion, spill);
+    sharedLightPos[15].set(trainX + trainLight.position.x, windowY, windowZ);
+    sharedLightCol[15].copy(trainLight.color).multiplyScalar(spill);
+    for (const illuminate of signCatches) illuminate(trainX, fade);
 
     // 3. Kyoto 3-lens traffic signals
-    const sigPhase = (t * 0.14) % 1.0;
+    const sigPhase = reducedMotion ? 0 : (t * 0.14) % 1.0;
     const isGreen = sigPhase < 0.60;
     const isAmber = !isGreen && sigPhase < 0.72;
     const isRed   = !isGreen && !isAmber;
@@ -2988,6 +3070,7 @@ export function createKyotoTokyoCity({ wordByText, wordRows, kanjiByChar, starRe
   }
 
   function dispose() {
+    pedestrians.dispose();
     for (const g of disposables.geos) g.dispose();
     for (const m of disposables.mats) m.dispose();
     for (const t of disposables.texs) t.dispose();

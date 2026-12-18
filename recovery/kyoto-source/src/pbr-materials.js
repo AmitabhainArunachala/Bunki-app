@@ -5,33 +5,60 @@ function hash2(x, y, seed = 1) {
   return s - Math.floor(s);
 }
 
-function tileNoise(u, v, freqX, freqY, seed = 1) {
-  const gx = ((u * freqX) % freqX + freqX) % freqX;
-  const gy = ((v * freqY) % freqY + freqY) % freqY;
-  const ix = Math.floor(gx);
-  const iy = Math.floor(gy);
-  const fx = gx - ix;
-  const fy = gy - iy;
-  const sx = fx * fx * (3 - 2 * fx);
-  const sy = fy * fy * (3 - 2 * fy);
-  const ix1 = (ix + 1) % freqX;
-  const iy1 = (iy + 1) % freqY;
-  const a = hash2(ix, iy, seed);
-  const b = hash2(ix1, iy, seed);
-  const c = hash2(ix, iy1, seed);
-  const d = hash2(ix1, iy1, seed);
-  return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+// Build the small periodic grid once. A texture pixel still interpolates the same four
+// double-precision samples, with exactly the same coordinate wrapping and operation order.
+function noiseAxis(size, freq, scale, bias, stride) {
+  const offset = new Uint32Array(size);
+  const mix = new Float64Array(size);
+  for (let i = 0; i < size; i++) {
+    const u = i / size * scale + bias;
+    const g = ((u * freq) % freq + freq) % freq;
+    const cell = Math.floor(g);
+    const f = g - cell;
+    offset[i] = cell * stride;
+    mix[i] = f * f * (3 - 2 * f);
+  }
+  return { offset, mix };
 }
 
-function tileFbm(u, v, baseX, baseY, seed = 1, octaves = 4) {
-  let val = 0, amp = 0.5, fx = baseX, fy = baseY;
+function makeNoise(size, fx, fy, seed, { uScale = 1, vScale = 1, uBias = 0, vBias = 0 } = {}) {
+  const stride = fx + 1;
+  const grid = new Float64Array(stride * (fy + 1));
+  for (let y = 0; y < fy; y++) {
+    const row = y * stride;
+    for (let x = 0; x < fx; x++) grid[row + x] = hash2(x, y, seed);
+    grid[row + fx] = grid[row];
+  }
+  grid.copyWithin(fy * stride, 0, stride);
+  const xs = noiseAxis(size, fx, uScale, uBias, 1);
+  const ys = noiseAxis(size, fy, vScale, vBias, stride);
+  return (x, y) => {
+    const i = xs.offset[x] + ys.offset[y];
+    const sx = xs.mix[x], sy = ys.mix[y];
+    const a = grid[i], b = grid[i + 1], c = grid[i + stride], d = grid[i + stride + 1];
+    return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+  };
+}
+
+function makeFbm(size, fx, fy, seed, octaves, transform) {
+  const levels = [];
   for (let o = 0; o < octaves; o++) {
-    val += amp * tileNoise(u, v, fx, fy, seed + o * 19);
+    levels.push(makeNoise(size, fx, fy, seed + o * 19, transform));
     fx *= 2;
     fy *= 2;
-    amp *= 0.5;
   }
-  return val;
+  return (x, y) => {
+    let val = 0, amp = 0.5;
+    for (let o = 0; o < levels.length; o++) {
+      val += amp * levels[o](x, y);
+      amp *= 0.5;
+    }
+    return val;
+  };
+}
+
+function tileColors(cols, rows, seed) {
+  return Float64Array.from({ length: cols * rows }, (_, i) => hash2(i % cols, Math.floor(i / cols), seed));
 }
 
 function clamp01(x) {
@@ -46,16 +73,16 @@ function hexToRgb(hex) {
 // Convert a seamless float heightfield [0..1] into a crisp OpenGL tangent-space Normal Map via 3x3 Sobel!
 function heightToNormalDataTex(height, W, H, strength = 2.6) {
   const data = new Uint8Array(W * H * 4);
-  const sample = (x, y) => {
-    const wx = ((x % W) + W) % W;
-    const wy = ((y % H) + H) % H;
-    return height[wy * W + wx];
-  };
   for (let y = 0; y < H; y++) {
+    const row = y * W;
+    const top = y === 0 ? (H - 1) * W : row - W;
+    const bottom = y + 1 === H ? 0 : row + W;
     for (let x = 0; x < W; x++) {
-      const tl = sample(x - 1, y - 1), t = sample(x, y - 1), tr = sample(x + 1, y - 1);
-      const l  = sample(x - 1, y),                           r  = sample(x + 1, y);
-      const bl = sample(x - 1, y + 1), b = sample(x, y + 1), br = sample(x + 1, y + 1);
+      const left = x === 0 ? W - 1 : x - 1;
+      const right = x + 1 === W ? 0 : x + 1;
+      const tl = height[top + left], t = height[top + x], tr = height[top + right];
+      const l = height[row + left], r = height[row + right];
+      const bl = height[bottom + left], b = height[bottom + x], br = height[bottom + right];
       const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
       const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
       let nx = -dx * strength;
@@ -140,6 +167,16 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
     const baseRgb = isCharred ? [52, 43, 39] : [118, 86, 58];
     const hiRgb   = isCharred ? [78, 63, 55] : [152, 114, 78];
     normalStrength = isCharred ? 3.2 : 2.4;
+    const plankNoise = Array.from({ length: planks }, (_, pIdx) => {
+      const pVar = hash2(pIdx, 3, seed);
+      const sample = makeFbm(W, 16, 4, seed + pIdx * 5, 4,
+        { uScale: 2, vScale: 0.35, uBias: pVar * 0.7, vBias: pVar * 3.1 });
+      return { pVar, sample };
+    });
+    const fineAt = makeNoise(W, 64, 16, seed + 41);
+    const crackleAt = isCharred ? makeNoise(W, 32, 64, seed + 77) : null;
+    const rainAt = makeNoise(W, 8, 4, seed + 99);
+    const streakAt = makeNoise(W, 24, 4, seed + 13, { vScale: 0.25 });
 
     for (let y = 0; y < H; y++) {
       const v = y / H;
@@ -147,18 +184,18 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
         const u = x / W;
         const pIdx = Math.floor(u * planks);
         const pu = (u * planks) - pIdx;
-        const pVar = hash2(pIdx, 3, seed);
+        const { pVar, sample } = plankNoise[pIdx];
         const groove = (pu < 0.045 || pu > 0.955) ? 0.0 : 1.0;
         const bevel = Math.min(1, Math.min(pu, 1 - pu) / 0.09);
 
         // Elongated vertical cedar grain + subtle charred alligator crackle for yakisugi
-        const grain = tileFbm(u * 2.0 + pVar * 0.7, v * 0.35 + pVar * 3.1, 16, 4, seed + pIdx * 5, 4);
-        const fine  = tileNoise(u, v, 64, 16, seed + 41);
-        const charCrackle = isCharred ? tileNoise(u, v, 32, 64, seed + 77) * 0.25 : 0;
+        const grain = sample(x, y);
+        const fine = fineAt(x, y);
+        const charCrackle = isCharred ? crackleAt(x, y) * 0.25 : 0;
 
         // Rain damp darkening & glossy sheen near lower capillary zone (v > 0.72)
-        const wetBand = clamp01((v - 0.66) / 0.34) * (0.65 + 0.35 * tileNoise(u, v, 8, 4, seed + 99));
-        const streak  = tileNoise(u, v * 0.25, 24, 4, seed + 13) * 0.14;
+        const wetBand = clamp01((v - 0.66) / 0.34) * (0.65 + 0.35 * rainAt(x, y));
+        const streak = streakAt(x, y) * 0.14;
 
         const hVal = groove * (0.28 + 0.42 * bevel + 0.22 * grain + 0.08 * fine - charCrackle * 0.35);
         const shade = (0.76 + 0.24 * pVar) * (0.78 + 0.34 * grain) * (0.35 + 0.65 * bevel) * (1 - wetBand * 0.28 - streak);
@@ -176,15 +213,18 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
   } else if (kind === 'shikkuiPlaster') {
     const baseRgb = [132, 128, 120];
     normalStrength = 1.9;
+    const trowelAt = makeFbm(W, 6, 6, seed, 4);
+    const gritAt = makeNoise(W, 48, 48, seed + 23);
+    const stainAt = makeFbm(W, 12, 4, seed + 55, 3, { vScale: 0.3 });
+    const crackAt = makeFbm(W, 8, 8, seed + 89, 3, { uScale: 1.4, vScale: 1.4 });
     for (let y = 0; y < H; y++) {
       const v = y / H;
       for (let x = 0; x < W; x++) {
-        const u = x / W;
-        const trowel = tileFbm(u, v, 6, 6, seed, 4);
-        const grit   = tileNoise(u, v, 48, 48, seed + 23);
-        const stain  = tileFbm(u, v * 0.3, 12, 4, seed + 55, 3);
+        const trowel = trowelAt(x, y);
+        const grit = gritAt(x, y);
+        const stain = stainAt(x, y);
         const topEaveDamp = clamp01(1 - v * 4.5) * 0.18;
-        const crackWave = Math.abs(tileFbm(u * 1.4, v * 1.4, 8, 8, seed + 89, 3) - 0.5);
+        const crackWave = Math.abs(crackAt(x, y) - 0.5);
         const crack = crackWave < 0.012 ? (1 - crackWave / 0.012) * 0.35 : 0;
 
         const idx = y * W + x;
@@ -204,6 +244,8 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
     const baseRgb = isPharm ? [136, 146, 144] : [36, 68, 58]; // Showa bottle-green glaze vs clean pharmacy tile
     const groutRgb = isPharm ? [64, 70, 70] : [20, 26, 26];
     normalStrength = 3.0;
+    const colors = tileColors(cols, rows, seed);
+    const glazeAt = makeFbm(W, 8, 8, seed + 17, 3);
     for (let y = 0; y < H; y++) {
       const v = y / H;
       const rIdx = Math.floor(v * rows);
@@ -215,8 +257,8 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
         const cu = offU - cIdx;
         const grout = (cu < 0.06 || cu > 0.94 || rv < 0.08 || rv > 0.92);
         const edge = Math.min(1, Math.min(Math.min(cu, 1 - cu) / 0.12, Math.min(rv, 1 - rv) / 0.15));
-        const tileVar = hash2(cIdx, rIdx, seed);
-        const glaze = tileFbm(u, v, 8, 8, seed + 17, 3);
+        const tileVar = colors[rIdx * cols + cIdx];
+        const glaze = glazeAt(x, y);
         const idx = y * W + x;
         if (grout) {
           rgb[idx * 3 + 0] = groutRgb[0];
@@ -240,6 +282,8 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
     // Authentic ibushi-gin silver-charcoal wavy overlapping Kyoto clay roof tiles!
     const cols = 10, rows = 8;
     normalStrength = 4.2;
+    const colors = tileColors(cols, rows, seed);
+    const sheenAt = makeFbm(W, 10, 10, seed + 31, 3);
     for (let y = 0; y < H; y++) {
       const v = y / H;
       const rIdx = Math.floor(v * rows);
@@ -250,8 +294,8 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
         const cu = (u * cols) - cIdx;
         const wave = 0.5 + 0.5 * Math.cos(cu * Math.PI * 2.0); // Raised cylindrical rib + concave trough
         const lap = rv < 0.14 ? rv / 0.14 : 1.0;
-        const tileVar = hash2(cIdx, rIdx, seed);
-        const sheen = tileFbm(u, v, 10, 10, seed + 31, 3);
+        const tileVar = colors[rIdx * cols + cIdx];
+        const sheen = sheenAt(x, y);
         const idx = y * W + x;
         const base = 66 + tileVar * 22 + wave * 18 + sheen * 10;
         const shadowLap = 0.45 + 0.55 * lap;
@@ -267,14 +311,16 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
     const isConc = kind === 'weatheredConcrete';
     const baseRgb = isConc ? [88, 94, 104] : [80, 86, 94];
     normalStrength = isConc ? 2.4 : 3.2;
+    const macroAt = makeFbm(W, 6, 6, seed, 4);
+    const grainAt = makeNoise(W, 48, 48, seed + 19);
+    const streakAt = isConc ? makeNoise(W, 20, 4, seed + 61, { vScale: 0.2 }) : null;
     for (let y = 0; y < H; y++) {
       const v = y / H;
       for (let x = 0; x < W; x++) {
-        const u = x / W;
-        const macro = tileFbm(u, v, 6, 6, seed, 4);
-        const grain = tileNoise(u, v, 48, 48, seed + 19);
+        const macro = macroAt(x, y);
+        const grain = grainAt(x, y);
         const seamY = isConc && (Math.abs((v * 4) % 1) < 0.025) ? 0.55 : 1.0;
-        const streak = isConc ? tileNoise(u, v * 0.2, 20, 4, seed + 61) * 0.22 : 0;
+        const streak = isConc ? streakAt(x, y) * 0.22 : 0;
         const wet = isConc ? clamp01((v - 0.6) * 1.4) * 0.25 : 0.45 * macro;
         const idx = y * W + x;
         const s = (0.74 + 0.34 * macro + (grain - 0.5) * 0.16 - streak) * seamY * (1 - wet * 0.25);
@@ -290,14 +336,14 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
     // Corrugated dark Showa shop shutter
     const slats = 28;
     normalStrength = 3.8;
+    const grimeAt = makeFbm(W, 8, 8, seed + 41, 3);
     for (let y = 0; y < H; y++) {
       const v = y / H;
       const sIdx = Math.floor(v * slats);
       const sv = (v * slats) - sIdx;
       const rib = Math.sin(sv * Math.PI);
       for (let x = 0; x < W; x++) {
-        const u = x / W;
-        const grime = tileFbm(u, v, 8, 8, seed + 41, 3);
+        const grime = grimeAt(x, y);
         const wear  = clamp01((v - 0.55) * 1.6) * 0.22;
         const idx = y * W + x;
         const base = (58 + rib * 24) * (0.84 + 0.22 * grime - wear);
@@ -314,12 +360,12 @@ export function createPBRTextureSet(kind, size = 512, seed = 1) {
     const isBrass = kind === 'agedBrass';
     const baseRgb = isBrass ? [168, 134, 74] : [58, 66, 78];
     normalStrength = 1.6;
+    const baseAt = makeFbm(W, 8, 8, seed + 7, 3);
+    const streakAt = makeNoise(W, 32, 6, seed + 29, { vScale: 0.25 });
     for (let y = 0; y < H; y++) {
-      const v = y / H;
       for (let x = 0; x < W; x++) {
-        const u = x / W;
-        const m = tileFbm(u, v, 8, 8, seed + 7, 3);
-        const streak = tileNoise(u, v * 0.25, 32, 6, seed + 29);
+        const m = baseAt(x, y);
+        const streak = streakAt(x, y);
         const idx = y * W + x;
         const s = 0.80 + 0.24 * m + (streak - 0.5) * 0.10;
         rgb[idx * 3 + 0] = baseRgb[0] * s;
@@ -347,12 +393,12 @@ export function createRainGlassMaps(size = 256) {
   const W = size, H = size;
   const height = new Float32Array(W * H);
   const rough = new Float32Array(W * H);
+  const streakAt = makeNoise(W, 36, 4, 17, { vScale: 0.18 });
+  const dropAt = makeNoise(W, 48, 28, 33);
   for (let y = 0; y < H; y++) {
-    const v = y / H;
     for (let x = 0; x < W; x++) {
-      const u = x / W;
-      const streak = tileNoise(u, v * 0.18, 36, 4, 17);
-      const drop = Math.pow(tileNoise(u, v, 48, 28, 33), 4.0);
+      const streak = streakAt(x, y);
+      const drop = Math.pow(dropAt(x, y), 4.0);
       const idx = y * W + x;
       height[idx] = clamp01(0.45 + streak * 0.22 + drop * 0.33);
       rough[idx] = clamp01(0.08 + (1 - streak) * 0.16 + drop * 0.08);

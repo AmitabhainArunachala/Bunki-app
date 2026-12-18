@@ -21,6 +21,7 @@ function held(selector) {
   if (/^(:root|html|body|#sky-app)$/.test(s)) return SCOPE;
   if (s === '*') return `${SCOPE} *`;
   if (s.startsWith('body[')) return SCOPE + s.slice(4);   // a state the wrap itself carries (app.css)
+  if (s.startsWith('.is-lifting-ink ')) return SCOPE + s;  // this class is on the wrap itself, not below it
   return `${SCOPE} ${s}`;
 }
 export function scopeCss(text) {
@@ -66,7 +67,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   writeFileSync(join(out, 'kyoto.mjs'), chunks[0].code);
   writeFileSync(
     join(out, 'kyoto.css'),
-    ['src/style.css', 'src/app.css'].map((path) => scopeCss(readFileSync(join(here, path), 'utf8'))).join('\n'),
+    ['src/style.css', 'src/app.css', 'src/ink-relief.css'].map((path) => scopeCss(readFileSync(join(here, path), 'utf8'))).join('\n'),
   );
   const pictures = join(here, 'public/assets/kyoto');
   for (const name of readdirSync(pictures).filter((n) => /\.(jpg|webp)$/.test(n))) copyFileSync(join(pictures, name), join(out, 'assets', name));
