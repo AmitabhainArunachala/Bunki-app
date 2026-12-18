@@ -2156,3 +2156,42 @@ describe('context travels from the same word through a slip or a sentence', () =
     }
   });
 });
+
+it('keeps English usage and translations within reach in Japanese without changing the phrase or visit', () => {
+  const guide = [
+    'いちば',
+    'A physical marketplace.',
+    [['市場のせり', 'いちばのせり', 'the auction at the market']],
+  ];
+  const visit = {};
+  function page(lang, owner, entry = guide) {
+    wordGuideModule.configureWordGuideHost(makeFakeHost({ lang }));
+    const sheet = new FakeElement('section');
+    assert.equal(wordGuideModule.renderWordUse(sheet, entry, null, owner), true);
+    const find = (cls) => sheet.findAll((node) => node.className === cls)[0];
+    assert.equal(find('word-use-note').textContent, guide[1]);
+    assert.equal(find('use-ja').textContent, guide[2][0][0]);
+    assert.equal(find('use-ja').dataset.kana, guide[2][0][1]);
+    assert.equal(find('use-en').textContent, guide[2][0][2]);
+    return find('use-english');
+  }
+  assert.equal(page('en', visit), undefined);
+  const fold = page('ja', visit);
+  assert.equal(fold.tagName, 'DETAILS');
+  assert.equal(fold.children[0].tagName, 'SUMMARY');
+  assert.equal(fold.children[0].textContent, '英語の説明と訳');
+  assert.equal(fold.open, false);
+  fold.isConnected = true;
+  fold.open = true;
+  fold.listeners.get('toggle')[0]();
+  assert.equal(page('ja', visit).open, true);
+  assert.equal(page('ja', {}).open, false);
+  assert.equal(page('ja', visit, [...guide]).open, false);
+  fold.isConnected = false;
+  fold.open = false;
+  fold.listeners.get('toggle')[0]();
+  assert.equal(page('ja', visit).open, true);
+  fold.isConnected = true;
+  fold.listeners.get('toggle')[0]();
+  assert.equal(page('ja', visit).open, false);
+});

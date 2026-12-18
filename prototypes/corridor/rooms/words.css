@@ -1615,6 +1615,18 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase >
   outline: 2px solid currentColor; outline-offset: 2px;
 }
 
+/* Japanese reading keeps English close, folded with the usage explanation. */
+#sheet .word-use > .use-english > summary {
+  width: fit-content;
+  min-height: 44px;
+  font: 500 max(18px, 1.125rem)/44px var(--font-ui, sans-serif);
+  color: var(--color-accent, currentColor);
+  cursor: pointer;
+  scroll-margin-block: 104px 155px;
+}
+#sheet .use-english > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#sheet .use-english:not([open]) ~ .use-phrase > .use-en { display: none; }
+
 /* A gloss stays with its printed expression, reading and whole translation. */
 #sheet .use-phrase .use-expression {
   appearance: none;

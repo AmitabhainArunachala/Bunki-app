@@ -1739,11 +1739,9 @@ export function guidePhraseTokens(phrase) {
 
 // In a partly explained phrase, only the marked expression opens. The other
 // words keep their place on the line, without claiming a dictionary sense.
-const openPhraseNotes = new WeakMap();
-function explainInPlace(sheet, visit, row, line, phrase, tokens, index) {
+const openWordHelp = new WeakMap();
+function explainInPlace(sheet, open, row, line, phrase, tokens, index) {
   const { el, tx } = requireWordGuideHost();
-  let open = openPhraseNotes.get(visit);
-  if (!open) openPhraseNotes.set(visit, open = new WeakMap());
   const notes = [];
   function show(at) {
     if (at == null) open.delete(phrase);
@@ -1796,10 +1794,23 @@ export function renderWordUse(sheet, guide, drawSentence = null, visit = sheet) 
   const { el, go, tx } = requireWordGuideHost();
   const [, use, phrases] = guide;
   const box = el('section', 'word-use');
+  let open = openWordHelp.get(visit);
+  if (!open) openWordHelp.set(visit, open = new WeakMap());
   if (use) {
     const note = el('p', 'word-use-note', use);
     note.lang = 'en';
-    box.append(note);
+    const label = tx('英語の説明と訳', '');
+    if (label && phrases?.length) {
+      const help = el('details', 'use-english');
+      help.open = open.has(guide);
+      help.append(el('summary', '', label), note);
+      help.addEventListener('toggle', () => {
+        if (!help.isConnected) return;
+        if (help.open) open.set(guide, true);
+        else open.delete(guide);
+      });
+      box.append(help);
+    } else box.append(note);
   }
   for (const [index, phrase] of (phrases || []).entries()) {
     const [ja, kana, en] = phrase;
@@ -1823,7 +1834,7 @@ export function renderWordUse(sheet, guide, drawSentence = null, visit = sheet) 
     const gloss = el('p', 'use-en', en);
     gloss.lang = 'en';
     row.append(gloss);
-    if (explained) explainInPlace(sheet, visit, row, line, phrase, tokens, index);
+    if (explained) explainInPlace(sheet, open, row, line, phrase, tokens, index);
     else if (tokens) {
       const action = tx('語ごとに見る', 'Word by word');
       const door = el('button', 'guide-phrase-open', action + ' ›');
