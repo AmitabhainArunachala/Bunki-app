@@ -37744,7 +37744,7 @@ function beginnerWords(kanjiChar) {
     const rec = D.dict?.[w];
     if (!rec?.r || !/^[\u3041-\u3096ー]+$/.test(rec.r)) continue;
     if (w.length < 2 || w.length > 4 || !w.includes(kanjiChar)) continue;
-    const mean = Array.isArray(rec.m) ? rec.m[0] : (rec.m || '');
+    const mean = Array.isArray(rec.m) ? learnerGlosses(w, rec, D.dict)[0] : (rec.m || '');
     if (!mean) continue;
     const rank = jlptRank[rec.jlpt] || 6;
     cands.push({ word: w, reading: rec.r, meaning: String(mean).split(';')[0].trim(), score: rank * 20 + w.length * 3 });
@@ -37779,7 +37779,7 @@ function livingWorldHost() {
         .filter(({ word, rec }) => rec?.r && rec.m && word.length > 1 && word.length <= 4 && word.includes(ch))
         .sort((a, b) => (rank[a.rec.jlpt] || 6) - (rank[b.rec.jlpt] || 6) || a.word.length - b.word.length)
         .slice(0, limit).map(({ word, rec }) => ({ word, reading: rec.r,
-          meaning: String(Array.isArray(rec.m) ? rec.m[0] : rec.m).split(';')[0].trim() }));
+          meaning: String(Array.isArray(rec.m) ? learnerGlosses(word, rec, D.dict)[0] : rec.m).split(';')[0].trim() }));
     },
     // a kanji is practised in an everyday word that has a real sentence with its English: the first such word, in the
     // order the learner meets them, or the first word alone when none of the six has one
@@ -37814,7 +37814,7 @@ function livingWorldHost() {
     getWord(term) {
       const rec = D.dict?.[term] || D.words?.[term] || null;
       if (!rec) return null;
-      const mean = Array.isArray(rec.m) ? rec.m.slice(0, 2).join(', ') : (rec.m || '');
+      const mean = Array.isArray(rec.m) ? learnerGlosses(term, rec, D.dict).slice(0, 2).join(', ') : (rec.m || '');
       const meaning = mean || rec.g || D.words?.[term]?.g || '';
       return { word: rec.head || term, reading: rec.r || '', meaning };
     },

@@ -85,6 +85,11 @@ describe('Living World via a resolved native word',()=>{
     for(const [id,order] of [['伯父さん','older'],['叔父さん','younger']]){
       const core=f.D.dict[id]={r:'おじさん',m:['(hon.) middle-aged gentleman','uncle']};
       const live=f.open(id,{head:id,...core});
+      f.D.kanjiWords={[id[0]]:[id]};
+      const standAlone=f.host.getWord(id);
+      assert.ok(standAlone.meaning.startsWith(live.word.meaning),standAlone.meaning);
+      assert.equal(f.host.findWords(id[0])[0].meaning,live.word.meaning);
+      assert.equal(standAlone.reading,core.r);
       assert.equal(live.word.meaning, "a parent's "+order+" brother (uncle)");
       assert.equal(live.lesson.meaning,live.word.meaning);
       assert.equal(f.open(id,{head:id,...core,m:[...core.m]}).word.meaning,core.m[0]);

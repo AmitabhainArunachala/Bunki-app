@@ -39,6 +39,7 @@ const dict={
   開く:{r:'ひらく',m:['to open'],alt:'拓く'}
 };
 import { corridorDeclarations } from '../../tools/corridor-declarations.mjs';
+import { learnerGlosses } from '../../prototypes/corridor/modules/word-guide.mjs';
 import { kanjiExampleWord } from '../../prototypes/corridor/modules/kanji-example-words.mjs';
 const actualHost = [
   corridorDeclarations('corridor.js',['livingWorldHost','beginnerWords','livingWordFor','practiceExampleRows']),
@@ -49,7 +50,7 @@ function inventoryHost(D,ja=false){
   // These inventory fixtures carry a numbered index, not the position of a part in its stroke data.
   const classical=new Map(Object.entries(D.kanji).map(([c,k]) => [c,k.rad]));
   const api=vm.runInNewContext(actualHost, {
-    D, kanjiReferenceRows:()=>({classical}),
+    D, learnerGlosses, kanjiReferenceRows:()=>({classical}),
     tx:(jp,en)=>ja?jp:en,kanjiExampleWord,
     mainParts:c=>D.kanji[c]?.parts || [], radicalInKanji:()=>null,
   });

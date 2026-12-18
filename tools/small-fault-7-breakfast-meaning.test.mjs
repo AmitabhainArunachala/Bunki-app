@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 import vm from 'node:vm';
 
+import { learnerGlosses } from '../prototypes/corridor/modules/word-guide.mjs';
 import { resolveLivingEntry } from '../prototypes/corridor/living-world/lw-data.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 
@@ -20,9 +21,15 @@ test(
       radInfo: {},
       strokes: {},
     };
-    const source = corridorDeclarations('corridor.js', ['livingWorldHost']);
+    const source = corridorDeclarations('corridor.js', [
+      'kanjiReferenceIndexFor',
+      'kanjiReferenceIndex',
+      'kanjiReferenceRows',
+      'livingWorldHost',
+    ]);
     const host = vm.runInNewContext(`${source}\nlivingWorldHost();`, {
       D,
+      learnerGlosses,
       findExamples: () => [],
       S: { srs: {}, stack: [] },
       tx: (ja, en) => en,

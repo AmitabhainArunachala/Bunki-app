@@ -12,6 +12,7 @@ import {
   resolveSheetWord,
 } from '../prototypes/corridor/living-world/lw-data.mjs';
 import { normalizeReadingAnswer as norm } from '../prototypes/corridor/modules/romaji-kana.mjs';
+import { learnerGlosses } from '../prototypes/corridor/modules/word-guide.mjs';
 import { kanjiExampleWord } from '../prototypes/corridor/modules/kanji-example-words.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
@@ -49,6 +50,9 @@ const declarations =
     'KANA_VOWEL_ROWS',
     'kanaReadingKey',
     'dictionaryRowBySeq',
+    'kanjiReferenceIndexFor',
+    'kanjiReferenceIndex',
+    'kanjiReferenceRows',
     'livingWorldHost',
   ]) +
   '\n' +
@@ -67,8 +71,9 @@ const {
     'ensureDictionaryRowsForForm',
     'acceptedReadings',
     'normalizeReadingAnswer',
+    'learnerGlosses',
   ],
-)(D, rows, async (form) => rows(form), acceptedReadings, norm);
+)(D, rows, async (form) => rows(form), acceptedReadings, norm, learnerGlosses);
 const lookup = (entry, single = false) =>
   host.findReadingDistractors(entry.reading, 3, single, entry);
 // Use the app's word/kanji readers without the scene, graphics or sentence hosts.

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { learnerGlosses } from '../prototypes/corridor/modules/word-guide.mjs';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
@@ -31,6 +32,7 @@ const host = vm.runInNewContext(
   ]) + '; ({...livingWorldHost(), inflateExampleToken, beginnerWords})',
   {
     D,
+    learnerGlosses,
     kanjiExampleWord,
     recordEpoch: 5,
     reviewTokenMatcher: (id, answer) => (t) => t.c && t.b === id && t.r === answer.reading,
@@ -75,6 +77,41 @@ test('the actual host selects only verified spelling, reading, source and word, 
         w,
       );
     }
+  }
+});
+test('a word keeps its short learner gloss in both the kanji list and the first exercise', () => {
+  const saved = D.kanjiWords;
+  try {
+    D.kanjiWords = {};
+    let tested = 0;
+    for (const [word, record] of Object.entries(dict)) {
+      const rendered = learnerGlosses(word, record, dict);
+      if (rendered === record.m || /[;；、()（）～〜\s]/u.test(word)) continue;
+      const c = Array.from(word).find((ch) => kanji[ch]);
+      if (!c) continue;
+      D.kanjiWords[c] = [word];
+      const expected = rendered[0].split(';')[0].trim();
+      const page = host.getWord(word);
+      assert.equal(page.reading, record.r);
+      assert.equal(page.meaning, rendered.slice(0, 2).join(', '));
+      for (const row of [...host.beginnerWords(c), ...host.findWords(c)]) {
+        assert.equal(row.meaning, expected, word);
+        assert.equal(row.reading, record.r);
+      }
+      tested++;
+    }
+    assert(tested > 0);
+    for (const [word, age] of [
+      ['伯父さん', 'older'],
+      ['叔父さん', 'younger'],
+    ]) {
+      D.kanjiWords[word[0]] = [word];
+      const row = host.beginnerWords(word[0])[0];
+      assert.equal(row.meaning, "a parent's " + age + ' brother (uncle)');
+      assert.equal(host.findWords(word[0])[0].meaning, row.meaning);
+    }
+  } finally {
+    D.kanjiWords = saved;
   }
 });
 test('automatically chosen practice takes the generated word and an exact bilingual example from the raw bank', () => {
