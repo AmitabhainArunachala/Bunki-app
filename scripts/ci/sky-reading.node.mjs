@@ -56,6 +56,16 @@ test('a genuine seal can reverse beside the narrow rail without bleeding through
     assert.equal(S.mask[0][4],34);assert.equal(count(),2);
   }
 });
+test('a projected label must clear the whole viewport and the measured bottom bar',()=>{
+  const {S,clearAt}=field(568);
+  S.H=320; S.foot=50;
+  assert.ok(clearAt(152,247,23));
+  assert.equal(clearAt(152,248,23),false);
+  assert.equal(clearAt(251,363,11),false);
+  assert.equal(clearAt(152,22,23),false);
+  assert.equal(clearAt(14,120,15),false);
+  assert.equal(clearAt(560,120,15),false);
+});
 test('extra shell controls still own their real rectangle beyond the five host slots',()=>{
   const f=field(320);
   f.S.clear=[[0,10,15,15],[30,10,10,20],[55,10,23,20],[92,10,20,20],[160,10,20,20],
@@ -90,6 +100,8 @@ test('claim the real member, then put an honest title and its hit on the same cl
   const star={seaY:600,con1:4,con:{2:4,3:4},role:{2:0,3:0},aHits:[],nHits:[]};
   const printed=[];
   const {framedMember,familyLine}=runInNewContext([
+    clip('const steady7 = [','function roomAtRest7('),
+    clip('function familyCount(','function starTitle('),
     clip('function nativeSpan(','function cutPiece('),
     clip('function framedMember(','// The live group'),
     '({framedMember,familyLine})'

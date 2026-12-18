@@ -27,11 +27,12 @@ const funcs = runInNewContext([
   'const U = TAU / (K.unitsAround*SPREAD[0]), u = star.u = STAR_R*U;',
   clip(world, 'const put = (x, y, dep,', 'const rj = T.mulberry(9113)'),
   'star.put = put;',
+  clip(world, 'function tuneKana(', 'function clearSkyPicks('),
   clip(world, 'function kanaBanks(', '/* the sheet of every kanji in the print face'),
   clip(world, 'function sproj(', 'const hueC ='),
   clip(world, 'function figureWeight(', 'function figStroke('),
   'setKana(K); ({ kanaBanks, figureWeight, camera: (v,s) => {view=v;S=s;return {sproj,sray};} });',
-].join('\n'), { star, river, K, T, view: null, S: null, clamp:T.clamp, lerp:T.lerp, smooth:T.smooth });
+].join('\n'), { star, river, K, T, opt: {}, view: null, S: null, clamp:T.clamp, lerp:T.lerp, smooth:T.smooth });
 const banks = river.banks;
 const sky = clip(shader, 'const FS_SKY = ', 'const FS_COMP = ');
 
@@ -125,13 +126,16 @@ test('a distant authentic figure gains weight without thickening the leader or b
   assert.match(world,/wS = figureWeight\(c, st\.unit, st\.fzS, lit\)/);
   assert.match(world,/if \(st.con\[k1\] !== c.i \|\| st.role\[k1\] !== 0\) return;/);
   const points=clip(world,'const outline = fig && c.figN', 'if (ca < 0.99) { pushPt(X');
-  const light=runInNewContext('(function(fig,here,visited){ const c={i:4,figN:6,tier:1},wide=1,distance=1,ca=0,ps=1,pa=1,starCol=[0,0,0];'+
-    'const bearings={ci:here?4:-1,seen:()=>visited}, pal={cord:[1,0,0]},wm=[1,1,0];'+
+  const light=runInNewContext('(function(fig,here,visited,excluded=false){ const c={i:4,figN:6,tier:1},wide=1,distance=1,ca=0,ps=1,pa=1,starCol=[0,0,0];'+
+    'const st={study:excluded?{counts:Array(8).fill(0)}:null};'+
+    'const bearings={ci:here?4:-1,seen:()=>visited}, mk=[1,0,0],wm=[1,1,0];'+
     points+'return [pointSize,pointAlpha,...starCol];})',{lerp:T.lerp});
   const a=light(true,false,false), b=light(false,false,false);
   assert.ok(a[0]>b[0] && a[1]>b[1]);
   assert.deepEqual(Array.from(a.slice(2)),[0,0,0]);
   const home=light(true,true,true), seen=light(true,false,true);
+  for (const start of [false,true]) for (const visited of [false,true])
+    assert.deepEqual(light(true,start,visited,true),a,'a filtered family must not inherit origin or visit light');
   assert.ok(home[0]>seen[0] && seen[0]>a[0]);
   near(home[2],.9);near(home[3],0);near(seen[2],.9);near(seen[3],.9);
 });
@@ -175,15 +179,32 @@ test('the sweep follows actual family centres, neither their size nor encounter 
   assert.match(sky,/familyFlow\(plane\)/);
 });
 
+// The same two-dimensional value noise as the shader, evaluated in
+// double precision. Sampling fixed values would miss seams in a bent ridge.
+const fract = x => x-Math.floor(x);
+function h12(x,y) {
+  const a=fract(x*.1031), b=fract(y*.1031);
+  const d=a*(b+33.33)+b*(a+33.33)+a*(a+33.33);
+  return fract((a+d+b+d)*(a+d));
+}
+function vn([x,y]){
+  const i=Math.floor(x), j=Math.floor(y);
+  const fx=T.smooth(0,1,x-i), fy=T.smooth(0,1,y-j);
+  return T.lerp(T.lerp(h12(i,j),h12(i+1,j),fx),
+    T.lerp(h12(i,j+1),h12(i+1,j+1),fx),fy);
+}
+
 // Probe the actual per-channel arithmetic with explicit noise and derivative
 // inputs. This does not replace a WebGL compile or a composited screenshot.
 const point = p=>({x:p[0],y:p[1],z:p[2],xz:[p[0],p[2]]});
 const material=clip(sky,'    float writing =', '    vec3 newSky =')
-  .replace(/\b(?:vec[23]|float)\s+(\w+)\s*=/g,'const $1 =');
-const sample=runInNewContext('(function({focus,e,uZen,uDim,uMistA,uMistM,uGlow,uC3,uRiver,front,back,grain,w,cl,openSky,c,span}){'+
+  .replace('(px-uCut.xy) / max(vec2(1.),uCut.zw)',
+    'px.map((v,i)=>(v-uCut.xy[i])/Math.max(1,uCut.zw[i]))')
+  .replace(/\b(?:vec[23]|float)\s+(\w+)\s*=/g,'let $1 =');
+const sample=runInNewContext('(function({focus,e,uZen,uDim,uMistA,uMistM,uGlow,uC3,uRiver,front,back,grain,w,cl,openSky,c,span,uT=0,uPresence=0,uCut={xy:[0,0],zw:[1,1]},px=[0,0]}){'+
   'const fwidth=()=>span;\n'+material+
   'return {light,writing,value:c,delta:c-old};})',{
-    ...common,uBanks:{z:banks[2],w:banks[3]},riverD:()=>.02,
+    ...common,vn,length:v=>Math.hypot(...v),uBanks:{z:banks[2],w:banks[3]},riverD:()=>.02,
     riverW:(x,a,b)=>Math.exp(-((x/(x>0?a:b))**2)),turnSum,familyFlow
   });
 function channel(change={}) {
@@ -208,6 +229,36 @@ test('the city and writing get clear air, with both passes agreeing on the rim',
   assert.match(sky,/m\.a\*rim\*\(1\.-0\.5\*uDim\)/);
   assert.match(sky,/mix\(c, m\.rgb, m\.a\*rim\);/);
   assert.match(shader,/gl\.uniform4fv\(u\.uBanks, api\.W\?\.river\?\.banks \|\| noBanks\)/);
+});
+
+test('the sky makes room for the projected character and returns when it recedes',()=>{
+  const uCut={xy:[217,351],zw:[37,92]};
+  const ordinary=channel().light;
+  const at=(x,y,uPresence=1)=>channel({px:[x,y],uCut,uPresence}).light;
+  near(at(217,351),ordinary*.44);
+  near(at(217,351,.5),ordinary*.72);
+  near(at(217,351,0),ordinary);
+  near(at(217+37,351),at(217,351-92));
+  assert.ok(at(217+37,351)>at(217,351+37));
+  near(at(217+74,351),ordinary);
+  near(at(217,351-184),ordinary);
+  assert.ok(Number.isFinite(channel({px:[0,0],uCut:{xy:[0,0],zw:[0,0]},uPresence:0}).light));
+});
+
+test('the near cuts and the distant cloud close at the meridian and both poles',()=>{
+  const value=(az,e,t=0)=>{
+    const p=point(xyz(az,e));
+    return channel({front:p,back:p,e,uT:t,uZen:1}).value;
+  };
+  let moving=0;
+  for(let step=-80;step<=80;step++) {
+    const e=step/80;
+    near(value(-Math.PI+1e-9,e),value(Math.PI-1e-9,e),2e-5);
+    near(value(.41,e),value(.41,e));
+    moving=Math.max(moving,Math.abs(value(.41,e)-value(.41,e,120)));
+  }
+  for(const az of angles) for(const e of [-1,1]) near(value(az,e),value(0,e));
+  assert.ok(moving>1e-4);
 });
 
 test('all looks retain finite pigment, calm blank space and a visible asymmetric wash',()=>{

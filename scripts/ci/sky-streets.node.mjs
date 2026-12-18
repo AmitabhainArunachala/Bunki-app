@@ -20,7 +20,7 @@ function probe() {
     .replace('vec2 point = uEye.xz + ray.xz*t;', 'const point={x:uEye.x+ray.x*t,y:uEye.z+ray.z*t};');
   const math={ TAU_TOWN:tau, max:Math.max, sqrt:Math.sqrt, atan:Math.atan2,
     dot:(a,b)=>a[0]*b[0]+a[1]*b[1],vec2:(...args)=>args };
-  return runInNewContext('(function(uEye,ray,radius){'+js+'})',math,{timeout:350});
+  return runInNewContext('(function(uEye,ray,radius,uStreetY=uEye.y){'+js+'})',math,{timeout:350});
 }
 const vector=(x,y,z)=>({x,y,z,xz:[x,z]});
 const point=(a,r,y)=>vector(Math.sin(a)*r,y,Math.cos(a)*r);
@@ -52,6 +52,12 @@ test('orbit, side light, reversals and seam keep the identical points on their s
       const [b,y]=cast(eye,toward(eye,dest),r);
       near(diff(b,angle/tau+.5),0);
       near(y,dest.y);
+      for (const lift of [76,1060,1610,1060,76,0]) {
+        const raised=vector(eye.x,eye.y+lift,eye.z);
+        const [az,h]=cast(eye,toward(raised,dest),r,raised.y);
+        near(diff(az,b),0);
+        near(h,dest.y);
+      }
     }
   }
 });

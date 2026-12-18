@@ -16,6 +16,8 @@ import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.m
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { validSaveMemory } from '../modules/save-places.mjs';
 import { owns } from '../modules/host.mjs';
+import { bindArticleBody } from '../modules/article-source.mjs';
+import { READER_SENSE_OFFSETS } from '../modules/reader-sense-boundaries.mjs';
 
 const corridorPath = fileURLToPath(new URL('../corridor.js', import.meta.url));
 const source = readFileSync(corridorPath, 'utf8');
@@ -206,7 +208,7 @@ function fakeDocument() {
 
 // This is the real legacy decoder/hydrator, read-only migration-input work.
 // It deliberately excludes removed saveStore/writeStore and all active host code.
-const legacySchemaBlock = between("const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots') + '\n' + definitions('storeEnvelope');
+const legacySchemaBlock = between("const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots') + '\n' + definitions('storeEnvelope', 'protectOpenStudy');
 const document = fakeDocument();
 // SAVE · the record root saveMemory is validated by its own module (modules/save-places.mjs), imported by corridor.js
 const storeContext = vm.createContext({ S: state(), document, localStorage: storage(), validSaveMemory, owns,
@@ -680,7 +682,7 @@ function noticeAlertFixture(bytes = source, kind = 'legacy') {
   });
   ctx.recordWritable = epoch => (epoch === undefined || epoch === ctx.recordEpoch) && !ctx.S.storeReadOnly;
   const schema = betweenIn(bytes, "const STORE_KEY = 'kairo-corridor-v1';", '// Only acknowledged changed roots');
-  vm.runInContext(liftCorridor(bytes, [...REVIEW_EXIT_NAMES, 'scaleTokenFingerprint']) + '\n' + schema, ctx);
+  vm.runInContext(liftCorridor(bytes, [...REVIEW_EXIT_NAMES, 'scaleTokenFingerprint', 'protectOpenStudy']) + '\n' + schema, ctx);
   const main = doc.createElement('main'), button = doc.createElement('button');
   button.textContent = 'original'; main.append(button); doc.body.append(main); button.isConnected = true;
   const rv = { pending: {}, queue: [], ix: 0 }; ctx.S = state({ view: 'review', review: rv });
@@ -757,6 +759,7 @@ await verifiedAsync('article-rejection-http-failure-and-retry', async () => {
   const review = { queue: words, ix: 0 };
   const settlements = [];
   const articleContext = vm.createContext({
+    bindArticleBody, READER_SENSE_OFFSETS,
     window: {},
     D: {},
     S: { review },
@@ -775,10 +778,10 @@ await verifiedAsync('article-rejection-http-failure-and-retry', async () => {
       fetches += 1;
       if (fetches === 1) throw new Error('network failed');
       if (fetches === 2) return { ok: false, status: 503 };
-      return { ok: true, json: async () => ({ text: '本文', tokens: [{ s: '本文' }] }) };
+      return { ok: true, json: async () => ({ id: 'retry', file: 'retry.json', text: '本文', tokens: [{ s: '本文' }] }) };
     },
   });
-  vm.runInContext(`${articleArrival}\n${articleBlock}\n;globalThis.__articleApi = { ensureArticle, TOKEN_CONTEXT };`, articleContext, {
+  vm.runInContext(`${articleArrival}\n${articleBlock}\n;globalThis.__articleApi = { ensureArticle, TOKEN_CONTEXT, ensureSenseSidecar };`, articleContext, {
     filename: 'corridor-article-block.js',
   });
   await assert.rejects(articleContext.__articleApi.ensureArticle(passage), /network failed/);
@@ -800,6 +803,9 @@ await verifiedAsync('article-rejection-http-failure-and-retry', async () => {
   const place = articleContext.__articleApi.TOKEN_CONTEXT.get(passage.tokens[0]);
   assert.equal(place?.passage, 'retry');
   assert.equal(place.index, 0);
+  const senses = await articleContext.__articleApi.ensureSenseSidecar();
+  assert.equal(senses, articleContext.D.failedSenseSidecar, 'the failed table remains eligible for a deliberate retry');
+  assert.deepEqual(Object.keys(senses), []);
   assert.equal(sidecarFetches, 1);
   assert.deepEqual(settlements[2], { id: words[2].id, fetches: 3, sidecarFetches: 1, failed: false, tokens: true });
   assert.equal(settlements.length, 3, 'success settles the current word once after cleanup and article marks');

@@ -44,6 +44,12 @@ function check(name, run) {
 
 async function installRafProbe(context) {
   await context.addInitScript(() => {
+    // This check specifically mounts the standalone One canvas. Ordinary
+    // archived URLs now open the same sky as a new visit. Declare the
+    // document's renderer before the module loads and keep all frame checks.
+    const requestOne = () => { document.documentElement.dataset.bunkiSkyEngine = 'one'; };
+    if (document.documentElement) requestOne();
+    else document.addEventListener('readystatechange', requestOne, { once: true });
     const origRaf = window.requestAnimationFrame.bind(window);
     const origCancel = window.cancelAnimationFrame.bind(window);
     const pendingOne = new Set();

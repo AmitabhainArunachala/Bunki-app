@@ -56,6 +56,9 @@ import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { READER_SENSE_OFFSETS } from '../modules/reader-sense-boundaries.mjs';
+import { calendarMember } from '../modules/calendar-display.mjs';
+import { resolveKanjiContext } from '../modules/kanji-context.mjs';
 import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
@@ -96,7 +99,7 @@ function defineRows() {
     // the inflection search seam (modules/dictionary.mjs): its candidates and the rows/rules/godan table it reads
     'dictionaryInflectionCandidates', 'INFLECTION_ROWS', 'INFLECTION_RULES', 'GODAN_ROW',
     'nonBlankMeanings', 'wordSelection', 'savedAnswerFor', 'wordAnswerIdentity', 'sameWordIdentity', 'wordStudied',
-    'wordCardIdentity', 'wordNodeIdentity', 'explicitWordSnapshot', 'wordCapturePlan', 'captureStorePatch', 'commitCapture',
+    'wordCardIdentity', 'wordNodeIdentity', 'explicitWordSnapshot', 'readerCaptureHeld', 'wordCapturePlan', 'captureStorePatch', 'commitCapture',
     'capturePending', 'toggleTaken', 'replaceWordCard', 'wordCaptureState', 'wordCaptureReadingMismatch', 'wordCaptureHeldText', 'showMini',
     // G1 (2026-10-16): a slip stands only beside a word on the top layer, and a slip leaving into its page is not standing
     'slipAllowed', 'standingSlip',
@@ -111,7 +114,7 @@ function defineRows() {
     'hideReaderToast', 'showReaderToast', 'miniAnchor', 'SAVE_PRESS_MS', 'placeFloating', 'keepFloatingBeside',
     // Ladder R2/R4 (e4b3c1c5): placeFloating rides the word's own scroller and closes a cut's fold ([data-fold])
     'slipScroller',
-    'miniKanjiWeb', 'revealFloatingFocus',
+    'miniKanjiWeb', 'wordKanjiContext', 'revealFloatingFocus',
     // Q (2026-10-17): the slip stands clear of its word with the word's reading (anchorBox); a kanji's part is named by
     // its plain meaning (partGloss); the bar's Save fits its bar (fitChromeKeep)
     'anchorBox', 'partGloss', 'partMeaning', 'PART_WRITTEN', 'RADICAL_VARIANT', 'fitChromeKeep', 'chromeKeepFitting',
@@ -297,7 +300,7 @@ function defineRows() {
   function app({ mode = 'none', record = blank(), view = null, trap = false, authority = null, lang = 'en', data = SERVED } = {}) {
     const D = makeD(mode, data);
     const context = vm.createContext({
-      D: trap ? trapped(D) : D,
+      D: trap ? trapped(D) : D, calendarMember, resolveKanjiContext, READER_SENSE_OFFSETS,
       S: roundTrip(view || record),
       latest: roundTrip(record),
       suppressions: [], failures: [], lastError: null,

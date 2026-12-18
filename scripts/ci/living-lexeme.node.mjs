@@ -3,18 +3,25 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { corridorDeclarations } from '../../tools/corridor-declarations.mjs';
 import * as lw from '../../prototypes/corridor/living-world/lw-data.mjs';
+import { createLearningLevel, gradesFor, levelCode } from '../../prototypes/corridor/modules/learning-level.mjs';
+import { owns } from '../../prototypes/corridor/modules/host.mjs';
+import { radicalIndexFor } from '../../prototypes/corridor/modules/radical-room.mjs';
 import { bindTarget } from '../../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
-const extra = ['livingWordDoors','livingWordChoices','selectedLivingWord'];
 const hostSource = corridorDeclarations('corridor.js',[
   'srsKey','plainRecord','nonEmptyString','nonBlankMeanings','wordSelection','savedAnswerFor',
   'wordAnswerIdentity','sameWordIdentity','wordStudied','wordCardIdentity','wordNodeIdentity',
   'entryKanaIndex','KANA_VOWEL_ROWS','kanaReadingKey','READER_KANA','wordCapturePlan',
-  'hookCardFacts','FLAGSHIP_LIVING','livingWorldHost','lensDoor',...extra
-],extra);
+  'KATA_TO_HIRA_OFFSET','kataToHira','dictionaryRowBySeq','validatedRadicalSource','currentRadicals',
+  'discoveryWordGrade','livingVisitHost','hookCardFacts','FLAGSHIP_LIVING','livingWorldHost','lensDoor',
+  'livingWordDoors','livingWordChoices','selectedLivingWord'
+]);
 const cueSource = corridorDeclarations('modules/word-entry.mjs',['entryCueReading']);
+const dictionarySource = corridorDeclarations('modules/dictionary.mjs',['lookup','dictionaryRowsForForm']);
 
-function fixture(){
+function fixture(stop='all'){
+  const learningLevel=createLearningLevel();
+  assert.ok(learningLevel.choose(stop));
   const D = {dict:{
     空:{r:'から',m:['emptiness']}, 開く:{r:'ひらく',m:['to open']},
     上手:{r:'じょうず',m:['skillful']}, 清水:{r:'しみず',m:['clear water']}
@@ -27,15 +34,16 @@ function fixture(){
   const S = {deepWords:{},taken:[],srs:{}};
   const kept=[];
   const injected = {
-    D,S, recordEpoch:7, window:{}, owns:Object.hasOwn, tx:(_ja,en)=>en,
-    kataToHira:s=>String(s).replace(/[ァ-ヶ]/gu,c=>String.fromCharCode(c.charCodeAt(0)-96)),
-    dictionaryRowBySeq:()=>null, lookup:id=>D.dict[id],
+    D,S, recordEpoch:7, window:{}, owns, tx:(_ja,en)=>en,
+    learningLevel,gradesFor,levelCode,radicalIndexFor,
     el:()=>({classList:{add(){}},dataset:{},append(){}}),
     keepWord:async (node,label)=>{kept.push({node,label});return {status:'created'}}
   };
-  const api=vm.runInNewContext([hostSource,cueSource,
-    '({ lensDoor, host:livingWorldHost(), choice:el=>typeof livingWordDoors !== "undefined" && livingWordDoors.get(el), hookCardFacts, wordCapturePlan })'
+  const api=vm.runInNewContext([hostSource,cueSource,dictionarySource,
+    '({ lensDoor, host:livingVisitHost(), choice:el=>livingWordDoors.get(el), hookCardFacts, wordCapturePlan })'
   ].join('\n'),injected);
+  // A native word may open before the optional radical sidecars are ready.
+  assert.equal(api.host.radicalIndex(), null);
   function open(id,record,explicit={},label=id){
     const button=api.lensDoor(label,{t:'word',id,...explicit},record);
     const word=api.choice(button);
@@ -49,6 +57,18 @@ function record(id,seq,reading,meaning){
     deepWords:seq?{[id]:{seq,r:reading,m:[meaning]}}:{},srs:{}};
 }
 describe('Living World via a resolved native word',()=>{
+  it('keeps grade evidence on its own reading while an explicit other sense stays open',()=>{
+    const f=fixture('N2');
+    f.D.dict.空.jlpt='N5';
+    f.D.words.空.jlpt=2;
+    assert.equal(f.host.study.word('空','ソラ'),true);
+    assert.equal(f.host.study.word('空','から'),false);
+    assert.equal(f.host.study.word('空','くう'),false);
+    const {lesson}=f.open('空',f.D.dict.空);
+    assert.equal(lesson.meaning,'emptiness');
+    assert.deepEqual(structuredClone(lw.acceptedReadings(lesson)),['から']);
+    assert.deepEqual(structuredClone(lw.cardIdentity(lesson)),{kind:'word',id:'空'});
+  });
   it('distinguishes the word 空 from a character visit and preserves its chosen sense',()=>{
     const f=fixture();
     const {word,lesson,button}=f.open('空',{head:'空',r:'そら',m:['sky'],seq:117},{seq:'117',reading:'そら'});

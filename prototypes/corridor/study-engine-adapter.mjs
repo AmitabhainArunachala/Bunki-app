@@ -2,6 +2,8 @@
  * admission, event construction, history replay, budget and durable store logic. */
 import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
 import {isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
+import {vocabularyOccurrence,passageReadingEvidence} from './vendor/shared-study-engine/client/player/passage-reading-evidence.mjs';
+import {sha256} from './vendor/shared-study-engine/client/schema/event.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
@@ -163,6 +165,48 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
     dayAllowance: (ms = now()) => studyDayAllowance(backend.readProjection(), ms),
     entry:key=>liveEntry(key),
+    // Same passage address as the player. No attempt, dictionary or scheduler work.
+    reviewOccurrence(entry) {
+      if (!entry?.player || entry.manual || liveEntry(entry.taskKey) !== entry ||
+          entry.contractId !== 'vocabulary.read.v1' || entry.contentReady !== true) return null;
+      const {ja,term,reading,rubySegments}=entry;
+      if (typeof ja!=='string' || sha256(ja)!==entry.contentRevision) return null;
+      const occurrence=vocabularyOccurrence(entry);
+      const span=occurrence.span;
+      if (!span || occurrence.repeated || (entry.form||term)!==term || !reading) return span;
+      // The player can locate a sole literal without ascribing a reading
+      // to it. Me prints the heading beside that line, so withhold an
+      // example when complete evidence at this exact address contradicts it.
+      const fold=value=>value.normalize('NFKC').replace(/[ァ-ヶヽヾ]/gu,ch=>String.fromCharCode(ch.charCodeAt(0)-96)).normalize('NFC');
+      // A leading or trailing wave marks an affix in our vocabulary books.
+      // It is part of the printed headword label, never part of the voice.
+      const expected=fold(reading.replace(/^[〜～]|[〜～]$/gu,''));
+      const reviewed=passageReadingEvidence(entry,{location:'passage',span,surface:term,source:{context:ja}});
+      if (reviewed.length) return reviewed.some(row=>row.relation==='exact' && fold(row.reading)!==expected) ? null : span;
+      if (!Array.isArray(rubySegments) || !rubySegments.length) return span;
+      let at=0, voice='', before='', after='';
+      for (const part of rubySegments) {
+        if (!Array.isArray(part) || typeof part[0]!=='string' || !part[0] || !ja.startsWith(part[0],at)) return null;
+        const [surface,kana]=part, end=at+surface.length;
+        if (!kana && !part[2] && /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(surface)) {
+          if (end===span.start) before=fold(surface);
+          if (at===span.end) after=fold(surface);
+        }
+        if (end>span.start && at<span.end) {
+          if (kana && (typeof kana!=='string' || at<span.start || end>span.end)) return null;
+          voice+=kana||ja.slice(Math.max(at,span.start),Math.min(end,span.end));
+        }
+        at=end;
+      }
+      if (at!==ja.length) return null;
+      const sound=fold(voice);
+      if (!/^[\p{Script=Hiragana}\p{M}ー]+$/u.test(sound) || sound===expected) return span;
+      // A listed affix can include an adjacent, unmarked kana row (我が).
+      // Require the entire row. Never move the card's own marked span.
+      if (/[〜～]$/u.test(reading) && sound+after===expected) return span;
+      if (/^[〜～]/u.test(reading) && before+sound===expected) return span;
+      return null;
+    },
     entries(deckId) { supported(deckId); return liveCatalog().filter(entry=>inDeck(entry,deckId)); },
     sitting(deckId,options={}) { supported(deckId); return backend.sitting({module:moduleForSharedDeck(deckId),...options}); },
     begin(taskKey,options) { if (!liveEntry(taskKey)) throw Error('unmapped-shared-task'); return backend.snapshotAttempt(taskKey,options); },

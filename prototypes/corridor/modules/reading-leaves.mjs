@@ -25,6 +25,11 @@ const isObject = (value) => typeof value === 'object' && value !== null;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const knownLevel = (value) => (LEVELS.includes(value) ? value : null);
+
+// A deliberate comparison can still read the chosen original's peers at
+// an easier rail setting. Use the same bound when reattesting on return.
+const libraryLevel = (intent, source, learner) =>
+  intent === 'compare' && LEVELS.indexOf(source) > LEVELS.indexOf(learner) ? source : learner;
 const isAttempt = (kind) => kind === 'recalled' || kind === 'confused';
 const sameIdentity = (a, b) => IDENTITY.every((field) => a?.[field] === b?.[field]);
 const identityKey = (anchor) => JSON.stringify(IDENTITY.map((field) => anchor?.[field]));
@@ -208,7 +213,8 @@ export async function readingLeaves(options) {
         loadIndex,
         loadArticle: load,
         eligible: allowed,
-        level: learner ?? undefined,
+        level: libraryLevel(intent, primary.level, learner) ?? undefined,
+        preferLevel: intent === 'compare' ? learner : undefined,
         limit: 4,
         signal,
       });
@@ -435,7 +441,8 @@ export async function resumeReadingLeaves(options, bookmark) {
       } else if (c.key === null && typeof loadIndex === 'function') {
         const index = await loadIndex();
         if (!okay(id)) continue;
-        const relation = await witness({ index, origin, target, source, other: body, level: learner,
+        const relation = await witness({ index, origin, target, source, other: body,
+          level: libraryLevel(intent, origin.level, learner),
           current: () => okay(id) });
         if (!relation || relation !== c.relation) continue;
       } else continue;
@@ -453,6 +460,9 @@ export async function resumeReadingLeaves(options, bookmark) {
     const history = verifiedEvents(raw, now);
     const reason = strongest(history, identityKey(origin));
     if (personalized && !reason) return [];
+    if (personalized && bookmark.reason && (reason !== bookmark.reason.kind ||
+        !history.some(event => event.kind === reason && event.at === bookmark.reason.at &&
+          sameIdentity(event.anchor, origin)))) return [];
     const leaves = eligibleLeaves.filter(present).map(leaf => ({ ...leaf,
       evidence: { origin: reason, target: strongest(history, identityKey(leaf.target)) } }));
     const current = leaves.find(leaf => samePair(leaf, selected));

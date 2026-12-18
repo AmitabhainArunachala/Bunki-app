@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {visitExchange} from '../../prototypes/corridor/sky/visit-exchange.mjs';
+import {createLearningLevel} from '../../prototypes/corridor/modules/learning-level.mjs';
 const base=new URL('../../prototypes/corridor/',import.meta.url);
 const read=p=>readFileSync(new URL(p,base),'utf8');
 const src=read('sky/mount.mjs');
@@ -17,7 +19,7 @@ function model({alreadyElsewhere=false,steal=false,hidden=false,covered=false,in
   const document={querySelector:()=>null,activeElement:alreadyElsewhere?another:handoff,body:{},hidden,
     getElementById:id=>id==='ginga-symbol'?gate:null};
   Object.defineProperty(handoff,'disabled',{set(v){if(v&&this===document.activeElement)document.activeElement=document.body;}});
-  const ctx={switchEl:handoff,document,streetRun:0,standing:initial,covered:()=>covered,status:{},gaveBack:false,switching:false,
+  const ctx={visits:visitExchange(createLearningLevel(),()=>null),api:null,switchEl:handoff,document,streetRun:0,standing:initial,covered:()=>covered,status:{},gaveBack:false,switching:false,
     leaveStanding:()=>{log.push('leave')},keepVisitChoice:v=>log.push(v),dataUrl:'local',
     settle:s=>log.push(s),drawingRefused:()=>{log.push('probe');return 'no webgl2';},
     giveBack:()=>{ctx.gaveBack=true;handoff.isConnected=false;if(steal)document.activeElement=another;log.push('restore');}};
@@ -59,5 +61,9 @@ test('a freshly installed chart brings all of its static imports, with GPU rende
       visit.add('sky/star7/'+name.slice(2));
   }
   assert.ok(visit.size>=4);
+  for (const path of ['data/share_alike/sky.json','sky/star6/sky-stars.json','sky/star6/sky-kana.json']) {
+    assert.ok(shell.includes("'"+path+"'"),path);
+    assert.ok(JSON.parse(read(path)));
+  }
   for (const path of ['sky/kyoto/kyoto.mjs','sky/star7/sky-world.js'])assert.ok(!shell.includes("'"+path+"'"),path);
 });

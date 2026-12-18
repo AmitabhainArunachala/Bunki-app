@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { strokeReader, strokePaths, wordImpression } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { carrySkyWord, inspectLetter, indexComparison, plainReadingPrompt, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { carrySkyWord, inspectLetter, indexComparison, plainReadingPrompt, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta, familyStrokeCount, sharedFamilyOn } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -214,10 +214,11 @@ function skyRegistration(frame, ch, sky, plate, clip) {
 let activeModal = null;
 
 export async function openLivingWorld({ text, word = null, skyWord = null, opener = null, host = {}, valid, onClose } = {}) {
+  if (skyWord && !word) return null;
   await ensureCss();
   if (valid && !valid()) return null;
-  const base = word ? resolveSheetWord(text, word, host) : resolveLivingEntry(text, host);
-  const entry = skyWord && !word ? carrySkyWord(base, skyWord, host) : base;
+  const base = word ? resolveSheetWord(text, word, host, { inspect: !skyWord }) : resolveLivingEntry(text, host);
+  const entry = skyWord ? carrySkyWord(base, skyWord, host, word) : base;
   if (!entry) return null;
   if (activeModal) activeModal.close(true, 'discard');
 
@@ -270,19 +271,19 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
 
           <div class="lw-stage-wrap">
             <div class="lw-eq" data-el="eq">
-              <button type="button" class="lw-eq-node" data-act="eq-left" title="Inspect this kanji">
+              <div class="lw-eq-node" data-el="eq-left">
                 <span class="lw-eq-k" data-el="eq-lk" lang="ja"></span>
                 <span class="lw-eq-r" data-el="eq-lr"></span>
-              </button>
+              </div>
               <div class="lw-eq-mid">
                 <span class="lw-eq-word" data-el="eq-w" lang="ja"></span>
                 <span class="lw-eq-read" data-el="eq-rd" lang="ja"></span>
                 <span class="lw-eq-mean" data-el="eq-mn"></span>
               </div>
-              <button type="button" class="lw-eq-node" data-act="eq-right" title="Inspect this kanji">
+              <div class="lw-eq-node" data-el="eq-right">
                 <span class="lw-eq-k" data-el="eq-rk" lang="ja"></span>
                 <span class="lw-eq-r" data-el="eq-rr"></span>
-              </button>
+              </div>
             </div>
 
             <!-- Real choreographed 3-beat visual formation stage -->
@@ -528,6 +529,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   let s1WrongFlash = 0;
   let s3StartTs = 0;
   let s3Solved = false;
+  let matchedKana = '';
   let s3WrongCount = 0;
   let s3Help = [];
   let readingPrompt = null;
@@ -540,7 +542,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   const s3Given = new Map();
   const s3Key = () => JSON.stringify([cur.term, cur.reading]);
   // A reading already printed in the sky is not a cold first attempt.
-  if (!word && skyWord?.reading) shownCues.add(s3Key());
+  if (skyWord?.reading) shownCues.add(s3Key());
   const s3ChoicesGiven = () => (s3Given.get(s3Key()) || []).some((row) => row.what === 'multiple-choice-chips');
   function noteReadingHelp(what) {
     const row = { what, reveals: ['reading'], at: Date.now() };
@@ -675,8 +677,14 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   const voiceKey = () => cur.sheetWord ? JSON.stringify([cur.term, cur.reading]) : cur.term;
   function setView(v) {
     lessonVisit += 1;
-    for (const action of ['voice', 'voice-kanji', 's3-ear']) {
-      $('[data-act="' + action + '"]').disabled = !!cur.sheetWord && !cur.reading;
+    // Printed dictionary readings do not select a pronunciation. Only an
+    // attested example may speak for a character without a study answer.
+    const lookOnly = cur.kind === 'kanji' && !isJudged();
+    for (const action of ['voice', 'voice-kanji', 's3-ear', 's2-hear']) {
+      const button = $('[data-act="' + action + '"]');
+      const unavailable = lookOnly && !(action === 'voice-kanji' && cur.beginnerWord);
+      button.disabled = unavailable || (!!cur.sheetWord && !cur.reading && action !== 's2-hear');
+      button.classList.toggle('lw-hidden', unavailable);
     }
     clearVoiceStatus();
     audio.stopVoice();
@@ -708,7 +716,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     if (!inkOnly && cur.hasBlender3D && cur.kanjiSpec.slug) craftGL.preloadPack(cur.kanjiSpec.slug);
 
     if (view === 'scene' || (view === 'craft' && (cur.sheetWord || cur.kind === 'kanji'))) shownCues.add(s3Key());
-    if (view === 'scene') renderScene();
+    if (view === 'scene') { renderScene(); bindSceneParts(); }
     if (view === 'craft') renderCraft();
     if (view === 'master') enterStep(step >= 1 && step <= 3 ? step : 1);
     syncTargets();
@@ -726,12 +734,16 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     audio.stopVoice();
     const next = entry.sheetWord && newText === entry.primaryKanji ? entry : resolveLivingEntry(newText, host);
     if (!next) return;
-    if (pushHistory && (cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
+    // A story's primary letter can be the same glyph and term. Its
+    // inspection is still a new stop with a distinct return target.
+    const part = view === 'scene' && keepView === 'craft' && anchor?.dataset.act;
+    if (pushHistory && (part || cur.term !== next.term || cur.primaryKanji !== next.primaryKanji)) {
       const place = anchor && view === 'craft' ? {
         char: anchor.dataset.kin, grid: anchor.classList.contains('lw-uni-btn'),
         open: !el('drawer').classList.contains('lw-hidden'), scroll: $('.lw-body').scrollTop,
-      } : null;
-      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place, selected: (cur.sheetWord || cur.skyLetters) ? cur : null });
+      } : part ? { part, scroll: $('.lw-body').scrollTop } : null;
+      historyStack.push({ term: cur.kind === 'kanji' ? cur.primaryKanji : cur.term, view, step, place,
+        marks: view === 'craft' ? saveMarks() : null, selected: (cur.sheetWord || cur.skyLetters) ? cur : null });
     }
     cur = next;
     s3Solved = false; // an answer belongs to the entry it was given for
@@ -756,7 +768,13 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     el('drawer').classList.add('lw-hidden');
     syncPigment();
     step = prev.step || 1;
+    if (prev.marks) restoreMarks(prev.marks);
     setView(prev.view || (cur.hasScene ? 'scene' : 'craft'));
+    if (view === 'scene' && prev.place?.part) {
+      $('.lw-body').scrollTop = prev.place.scroll;
+      const target = el(prev.place.part);
+      if (target?.dataset.act === prev.place.part) target.focus({ preventScroll: true });
+    }
     if (view === 'craft' && prev.place) {
       const { grid, char, open, scroll } = prev.place;
       if (open) setDrawer(true, false);
@@ -778,6 +796,41 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       el('drawer').scrollIntoView({ block: 'nearest' });
       $('[data-act="close-drawer"]').focus({ preventScroll: true });
     } else trigger.focus();
+  }
+
+  // Keep the whole spelling in the story. Only an exact, inspectable
+  // character owns a button. A kana ending has no substitute target.
+  function sceneLetter(action) {
+    const w = cur.wordSpec;
+    if (!cur.hasScene || w?.parts?.length !== 2 || w.parts.map(p => p.char).join('') !== w.word) return '';
+    const ch = w.parts[action === 'eq-left' ? 0 : 1].char;
+    if (!/^\p{Script=Han}$/u.test(ch)) return '';
+    if (FLAGSHIP_KANJI[ch]?.char === ch) return ch;
+    const record = host.getKanji?.(ch) || host.getKanjiDisplay?.(ch);
+    return record?.c === ch ? ch : '';
+  }
+
+  function bindSceneParts() {
+    for (const side of ['eq-left', 'eq-right']) {
+      const prior = el(side), ch = sceneLetter(side);
+      const node = document.createElement(ch ? 'button' : 'div');
+      node.className = 'lw-eq-node';
+      node.dataset.el = side;
+      node.append(...prior.children);
+      const [glyph, gloss] = node.children;
+      if (ch) {
+        const term = cur.wordSpec.word;
+        const label = tx(`「${term}」の「${ch}」を見る`, `Inspect ${ch} in ${term}`);
+        node.type = 'button';
+        node.dataset.act = side;
+        node.setAttribute('title', label);
+        node.setAttribute('aria-label', label + tx('', ' · ' + gloss.textContent));
+      } else if (/^[\p{Script=Hiragana}\p{Script=Katakana}]+$/u.test(glyph.textContent)) {
+        gloss.textContent = tx('かな', gloss.textContent);
+      }
+      prior.after(node);
+      prior.remove();
+    }
   }
 
   function renderScene() {
@@ -804,6 +857,12 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     el('still-note').classList.toggle('lw-hidden', w.effect !== 'still');
   }
 
+  // Orientation belongs to the carving. The drawer separately names the
+  // dictionary radical, which may be a different shape.
+  function sideOf(k, spine = false) {
+    return (k.radPos === 'right') !== spine ? tx('右', 'right') : tx('左', 'left');
+  }
+
   // REAL 3-BEAT VISUAL & SPOKEN "WATCH IT FORM" ANIMATION!
   function startWatchItForm() {
     const w = cur.wordSpec;
@@ -818,40 +877,40 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
 
     const beats = [
       {
-        label: wrapJaHtml(`1 · Meaning (${r.char})`),
+        label: wrapJaHtml(tx('1 · 形', '1 · Part') + ` (${r.char})`),
         visual: `
           <div class="lw-tile is-rad">
             <span class="lw-tile-k" lang="ja">${r.char}</span>
-            <span class="lw-tile-sub">${escapeHtml(r.name)} (meaning part)</span>
+            <span class="lw-tile-sub">${sideOf(k)}</span>
           </div>`,
-        caption: `First comes the meaning seed: ${r.char} means "${r.name.toLowerCase()}".`,
+        caption: tx(`「${k.char}」の${sideOf(k)}側に「${r.char}」があります。`, `Find ${r.char} on the ${sideOf(k)} of ${k.char}.`),
       },
       {
-        label: wrapJaHtml(`2 · Kanji (${k.char})`),
+        label: wrapJaHtml(tx('2 · 漢字', '2 · Kanji') + ` (${k.char})`),
         visual: k.radPos === 'right'
           ? `
-            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${escapeHtml(k.spineHint || 'sound core')}</span></div>
+            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${sideOf(k, true)}</span></div>
             <span class="lw-tile-op">+</span>
-            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${escapeHtml(r.name)}</span></div>
+            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${sideOf(k)}</span></div>
             <span class="lw-tile-op">=</span>
             <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${escapeHtml(k.meaning)}</span></div>`
           : `
-            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${escapeHtml(r.name)}</span></div>
+            <div class="lw-tile is-rad"><span class="lw-tile-k" lang="ja">${r.char}</span><span class="lw-tile-sub">${sideOf(k)}</span></div>
             <span class="lw-tile-op">+</span>
-            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${escapeHtml(k.spineHint || 'sound core')}</span></div>
+            <div class="lw-tile"><span class="lw-tile-k" lang="ja">${k.spine}</span><span class="lw-tile-sub">${sideOf(k, true)}</span></div>
             <span class="lw-tile-op">=</span>
             <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${k.char}</span><span class="lw-tile-sub">${escapeHtml(k.meaning)}</span></div>`,
-        caption: `${r.char} (${r.name}) locks onto ${k.spine} to build ${k.char} — "${k.meaning}".`,
+        caption: tx(`「${r.char}」と「${k.spine}」を合わせると「${k.char}」になります。`, `${r.char} and ${k.spine} form ${k.char}.`),
       },
       {
-        label: wrapJaHtml(`3 · Word (${w.word})`),
+        label: wrapJaHtml(tx('3 · 言葉', '3 · Word') + ` (${w.word})`),
         visual: `
           <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[0].char}</span><span class="lw-tile-sub">${escapeHtml(w.parts[0].role)}</span></div>
           <span class="lw-tile-op">+</span>
           <div class="lw-tile"><span class="lw-tile-k" lang="ja">${w.parts[1].char}</span><span class="lw-tile-sub">${escapeHtml(w.parts[1].role)}</span></div>
           <span class="lw-tile-op">=</span>
           <div class="lw-tile is-fused"><span class="lw-tile-k" lang="ja">${w.word}</span><span class="lw-tile-sub">${wrapJaHtml(w.reading)} · ${escapeHtml(w.meaning)}</span></div>`,
-        caption: `Together they form ${w.word} (${w.reading}) — "${w.meaning}".`,
+        caption: tx(`「${w.word}」は「${w.reading}」と読みます。`, `Together they form ${w.word} (${w.reading}) — "${w.meaning}".`),
       },
     ];
 
@@ -876,6 +935,24 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   let hands = null, shown = '', inkOnly = !craftGL.ok;
   let inInk = inkOnly;
   const paperChosen = new Set();
+
+  // A deeper family can lead to the very same glyph. Save only the
+  // departing spelling's marks so Back restores its place in each letter.
+  function saveMarks() {
+    return (cur.skyLetters || [cur.primaryKanji]).map(ch => ({
+      ch, value: ch === shown && hands?.count ? hands.value() : inkPositions.get(ch),
+      paper: paperChosen.has(ch),
+    }));
+  }
+  function restoreMarks(marks) {
+    // Retire the child reader before craftSurface can overwrite the parent.
+    if (hands?.count && shown) inkPositions.set(shown, hands.value());
+    hands = null;
+    for (const { ch, value, paper } of marks) {
+      if (value == null) inkPositions.delete(ch); else inkPositions.set(ch, value);
+      if (paper) paperChosen.add(ch); else paperChosen.delete(ch);
+    }
+  }
 
   // One whole reading over the word. A letter changes the lens in place,
   // never the word or the Back stack. Repeated instances light together.
@@ -931,6 +1008,14 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     }
     paintLetter = amount => marks.forEach(mark => mark.paint(amount));
     block.append(reading, row);
+    // Keep the sheet's word meaning next to its spelling. The card below
+    // describes the selected character in isolation.
+    if (!skyWord && tx('', here.meaning)) {
+      const gloss = document.createElement('span');
+      gloss.lang = 'en';
+      gloss.textContent = here.meaning;
+      block.append(gloss);
+    }
     speaker.setAttribute('aria-label', tx(here.term + 'の読みを聞く', 'Hear ' + here.term));
     line.append(block, speaker);
   }
@@ -1090,9 +1175,11 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
 
     const panel = dictionaryPanel(cur, host, tx);
     const carved = cur.hasBlender3D;
-    const label = carved
-      ? tx(`音を表す部分　${k.spine}`, `Sound family · ${k.spine}`)
-      : tx(`部首　${r.char}`, `Under ${r.char}`);
+    const shared = sharedFamilyOn(cur, host);
+    const label = !carved ? tx(`部首　${r.char}`, `Under ${r.char}`)
+      : cur.familyChars.length === 1 ? tx(`部品　${k.spine}`, `Part · ${k.spine}`)
+        : tx(`共通の形　${k.spine}`, `Shared part · ${k.spine}`) +
+          (shared ? tx(`　音読み ${shared}`, ` · On ${shared}`) : '');
     const linked = groupTitle(el('fam-label'), label, !carved);
     const rail = el('fam-rail');
     rail.parentElement.classList.toggle('lw-hidden', !linked && !carved && cur.familyChars.length < 2);
@@ -1108,11 +1195,13 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       btn.className = `lw-fam-btn${selected ? ' is-active' : ''}`;
       if (selected) btn.setAttribute('aria-current', 'true');
       btn.style.setProperty('--m-pigment', fRad.color);
-      const meaning = host.getKanji?.(ch)?.m;
-      const gloss = String((Array.isArray(meaning) ? meaning[0] : meaning) || '').split(/[;,]/)[0].trim();
+      const count = fMon ? 0 : familyStrokeCount(ch, host);
+      const caption = fMon ? tx(`${sideOf(fMon)}に${fRad.char}`, `${fRad.char} on the ${sideOf(fMon)}`)
+        : count ? tx(`${count}画`, `${count} ${count === 1 ? 'stroke' : 'strokes'}`) : '';
+      btn.setAttribute('aria-label', caption ? tx(`${ch}、${caption}`, `${ch}, ${caption}`) : ch);
       const subHtml = fMon
-        ? `<span class="lw-fam-rad" lang="ja">${escapeHtml(fRad.char)}</span><span>${escapeHtml(tx('', fRad.name))}</span>`
-        : tx('', gloss ? `<span>${escapeHtml(gloss)}</span>` : '');
+        ? `<span class="lw-fam-rad" lang="ja">${escapeHtml(fRad.char)}</span><span>${sideOf(fMon)}</span>`
+        : caption ? `<span>${caption}</span>` : '';
       btn.innerHTML = `<span class="lw-fam-k" lang="ja">${escapeHtml(ch)}</span>${subHtml}`;
       btn.addEventListener('click', () => {
         if (selected) {
@@ -1137,14 +1226,14 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     trigger.setAttribute('aria-expanded', String(!el('drawer').classList.contains('lw-hidden') && !!panel));
     el('rad-k').textContent = r.char;
     el('rad-lbl').textContent = carved
-      ? tx(panel ? '形と部首' : '形', panel ? `${r.name} · Dictionary` : r.name)
+      ? tx(panel ? '形と部首' : '形', panel ? 'Shape and radical' : 'Part')
       : panel?.items.length ? tx('部首を比べる', 'Compare radicals') : tx('部首', 'Dictionary radical');
     const hasSpine = carved && Boolean(k.spine);
     el('spine-plus').classList.toggle('lw-hidden', !hasSpine);
     el('spine-chip').classList.toggle('lw-hidden', !hasSpine);
     if (hasSpine) {
       el('spine-k').textContent = k.spine;
-      el('spine-lbl').textContent = tx('音を表す部分', k.spineHint || 'Sound component');
+      el('spine-lbl').textContent = sideOf(k, true);
     }
     const story = carved ? tx(`「${k.char}」の音読みは「${k.onyomi}」。`, k.story) : k.story;
     el('card-story').innerHTML = el('in-use').childElementCount ? '' : wrapJaHtml(story);
@@ -1361,6 +1450,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       }, 650);
     } else if (step === 3) {
       s3Solved = false;
+      matchedKana = '';
       s3StartTs = performance.now();
       s3WrongCount = 0;
       s3Help = (s3Given.get(s3Key()) || []).map((row) => ({ ...row }));
@@ -1383,8 +1473,10 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       el('s3-form').classList.toggle('lw-hidden', !judged);
       el('s3-help-row').classList.toggle('lw-hidden', !judged);
       el('s3-look-acts').classList.toggle('lw-hidden', judged);
-      el('s3-fb').textContent = judged ? ''
-        : tx('読み方はまだ確認できません。', 'There’s no confirmed reading for this entry yet.');
+      const printed = !judged && cur.kind === 'kanji'
+        ? [k.onyomi, k.kunyomi, tx('', k.meaning)].filter(x => x && x !== '—').join(' · ') : '';
+      el('s3-fb').textContent = judged ? '' : printed ||
+        tx('読み方はまだ確認できません。', 'There’s no confirmed reading for this entry yet.');
 
       // The choices hold the answer, so uncued recall starts without them: they enter the page only when the
       // learner asks (showS3Choices), and asking is recorded as help. Once asked for, they stay for this entry.
@@ -1437,9 +1529,17 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     if (!alive || view !== 'master' || step !== 3 || s3Solved || !isJudged()) return;
     const cleaned = normalizeReadingAnswer(raw);
     if (!cleaned) return;
-    const accepted = readingPrompt?.proof
-      ? [normalizeReadingAnswer(cur.reading)] : acceptedReadings(cur).map(normalizeReadingAnswer);
-    if (accepted.includes(cleaned)) {
+    const candidates = readingPrompt?.proof ? [cur.reading] : acceptedReadings(cur);
+    if (cur.skyOtherReadings?.includes(cleaned)) {
+      // A different attested reading is neither a mistake nor evidence for
+      // this card. Keep its answer hidden while the learner tries again.
+      el('s3-fb').textContent = tx('その読み方もあります。宙で見た読み方を試しましょう。',
+        'That’s another reading. Try the one you saw in the sky.');
+      return;
+    }
+    const match = candidates.find(kana => normalizeReadingAnswer(kana) === cleaned);
+    if (match) {
+      matchedKana = match;
       typedFirst = !clickedBtn && s3WrongCount === 0 && !s3Help.length && !shownCues.has(s3Key());
       shownCues.add(s3Key());
       s3Solved = true;
@@ -1490,8 +1590,12 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
 
   async function renderSettledAndSyncFsrs() {
     el('s4-word').textContent = cur.term;
-    el('s4-reading').textContent = cur.reading === cur.term ? '' : cur.reading || '';
-    el('s4-meaning').textContent = tx('', cur.meaning || '');
+    // A bare character can accept several readings. Its English keyword
+    // does not attest a sense for the particular reading just entered.
+    const bare = cur.kind === 'kanji' && cur.term === cur.primaryKanji;
+    const reading = bare ? matchedKana : cur.reading;
+    el('s4-reading').textContent = reading === cur.term ? '' : reading || '';
+    el('s4-meaning').textContent = bare ? '' : tx('', cur.meaning || '');
 
     const badge = el('s4-fsrs-badge');
     const line = el('s4-fsrs-line');
@@ -1589,8 +1693,15 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       if (vigRunning) stopVignette();
       else startWatchItForm();
     } else if (act === 'eq-left' || act === 'eq-right') {
-      const partCh = cur.wordSpec?.parts?.[act === 'eq-left' ? 0 : 1]?.char;
-      switchEntry(partCh && host.getKanji?.(partCh) ? partCh : cur.primaryKanji, 'craft', { pushHistory: true });
+      if (!alive || parked || view !== 'scene' || vigRunning || el(act) !== actEl) return;
+      const ch = sceneLetter(act);
+      if (!ch || actEl.children[0].textContent !== ch) {
+        renderScene();
+        bindSceneParts();
+        dialog.querySelector('.lw-tab.is-active')?.focus({ preventScroll: true });
+        return;
+      }
+      switchEntry(ch, 'craft', { anchor: actEl });
     } else if (act === 'to-craft') {
       setView('craft');
     } else if (act === 'to-master') {
@@ -1838,8 +1949,8 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     fxCtx?.clearRect(0, 0, window.innerWidth, window.innerHeight);
     let alpha = 0;
     if (view === 'scene' && !vigRunning) {
-      const rL = $('[data-act="eq-left"]').getBoundingClientRect();
-      const rR = $('[data-act="eq-right"]').getBoundingClientRect();
+      const rL = el('eq-left').getBoundingClientRect();
+      const rR = el('eq-right').getBoundingClientRect();
       if (rL.width > 0 && rR.width > 0) {
         const cy = (rL.top + rL.bottom) * 0.5;
         fx.setAnchors([-10, -3, 4, 11].map((off, i) => ({

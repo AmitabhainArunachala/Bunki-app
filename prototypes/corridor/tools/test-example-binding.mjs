@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {occurrenceSentence} from '../modules/second-encounter.mjs';
 import {createWordExamples} from '../modules/word-examples.mjs';
 const read = name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const app=read('../corridor.js'), dict=read('../modules/dictionary.mjs'), worlds=read('../modules/worlds.mjs');
@@ -29,7 +30,7 @@ function setup(){
         start:0,index:targetOffset,passage:'short'}],alternate:[],complete:true};
     },
   });
-  const h={D,kataToHira:kana,tokenReading:t=>t.r,READER_KANA:/^[ぁ-ん]+$/u,
+  const h={D,occurrenceSentence,kataToHira:kana,tokenReading:t=>t.r,READER_KANA:/^[ぁ-ん]+$/u,
     exampleOwnRows:()=>[],dictionaryRowBySeq:()=>null,
     learnerSourceLabel:p=>p.title,readerRenderedTokens:p=>p.tokens.map((token,index)=>({token,index})),glossaryCrossRefPlan:()=>null};
   h.exampleIdentity=exec(dict,'exampleIdentity',h);

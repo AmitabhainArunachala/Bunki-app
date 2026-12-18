@@ -5,15 +5,26 @@ import {runInNewContext} from 'node:vm';
 const source=readFileSync(new URL('../../prototypes/corridor/sky/star7/sky-world.js',import.meta.url),'utf8');
 const from=source.indexOf('const onMove = (e) => {'), to=source.indexOf('if (pt.down && e.pointerId === pt.id)',from);
 assert.ok(from>0&&to>from);
+const helpers=source.indexOf('const pointerSlop = ');
+assert.ok(helpers>0&&helpers<from);
 function handOnGlass(){
   const canvas={},wrap={},button={},anchor={},moves=[],hover=[];
-  const pinch={ids:new Map([[7,[100,320]],[9,[220,320]]]),anc:anchor,dl:120,mx:160,my:320};
+  // The captured positions carry their previous sample for coalesced motion.
+  // Keep the coordinate tuple and its history independently checkable.
+  let timeStamp=100;
+  const down=(x,y)=>Object.defineProperty([x,y],'last7',{value:{time:timeStamp,x,y},writable:true});
+  const initial=down(100,320);
+  const pinch={ids:new Map([[7,initial],[9,down(220,320)]]),anc:anchor,dl:120,mx:160,my:320};
   const pt={multi:true,down:false};
-  const dispatch=runInNewContext(source.slice(from,to)+'}; onMove;',{
-    pt,pinch,canvas,local:e=>[e.x,e.y],W:{lens:'star'},hand:{anc:anchor},
+  const dispatch=runInNewContext(source.slice(helpers,to)+'}; onMove;',{
+    pt,pinch,canvas,roseHold:null,local:e=>[e.x,e.y],W:{lens:'star'},hand:{anc:anchor},
     star:{ok:true,kk:1,fzTo:0},setHover:x=>hover.push(x),starZoom:(dz,x,y,a)=>moves.push({dz,x,y,a})
   });
-  return {pinch,moves,hover,pt,send:(pointerId,x,y,target=pointerId===7?wrap:canvas)=>dispatch({pointerId,target,x,y,pointerType:'touch'}),button,anchor,wrap};
+  function send(pointerId,x,y,target=pointerId===7?wrap:canvas){
+    timeStamp+=16;
+    dispatch({pointerId,target,x,y,pointerType:'touch',timeStamp});
+  }
+  return {pinch,moves,hover,pt,initial,send,button,anchor,wrap};
 }
 test('The original captured finger contributes its entire spread, translation and reversal',()=>{
   const {send,anchor,moves,hover,pinch}=handOnGlass();
@@ -28,13 +39,15 @@ test('The original captured finger contributes its entire spread, translation an
   assert.equal(hover.length,0);assert.equal(pinch.dl,120);
 });
 test('Only the two held contacts get the exception to the ordinary controls',()=>{
-  const {send,button,wrap,hover,moves,pt,pinch}=handOnGlass();
+  const {send,button,wrap,hover,moves,pt,pinch,initial}=handOnGlass();
   send(511,130,310,button);
   assert.equal(hover.length,1);assert.equal(moves.length,0);
   send(9,229,290,wrap);assert.equal(moves.length,1);
   assert.equal(moves[0].y,305);assert.equal(moves[0].x,164.5);
   pinch.ids.delete(9);send(7,221,250,wrap);
   assert.equal(hover.length,2);assert.equal(pt.inside,false);assert.equal(moves.length,1);
+  assert.equal(pinch.ids.get(7),initial);
+  assert.deepEqual(initial.last7,{time:100,x:100,y:320});
   assert.deepEqual(pinch.ids.get(7),[100,320]);
 });
 

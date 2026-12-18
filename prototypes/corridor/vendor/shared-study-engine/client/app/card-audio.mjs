@@ -14,18 +14,15 @@
  * card as that face prints it (cardFrontRead); the whole clip is also used for an exact visible passage on the paired web app. */
 import {splitSentences, normaliseSpeechText, MAX_DYNAMIC_CODEPOINTS} from '../audio/speech-text.mjs';
 import {cardSpeakTarget, cardSpeakEligible, speechInputFor} from '../audio/speak-keys.mjs';
+import {patternKanaReading} from '../player/ruby-segments.mjs';
 
 const speakable = value => typeof value === 'string' && /\S/u.test(value) ? value.trim() : null;
 const MEANING = 'grammar.meaning.v1', CLOZE = 'grammar.cloze.v1', VOCABULARY = 'vocabulary.read.v1';
 
 const SLOTS = /[〜～~…]+/gu;
-// A kana bracket straight after a kanji holds either an optional part (〜際（に）, 〜以上（は）) or that kanji's reading
-// (〜上（じょう）). These words are optional parts; any other kana there is a reading. tests/player/card-audio-patterns.test.mjs
-// walks the shipped catalog and makes every such bracket a decision by hand.
-const OPTIONAL_AFTER_KANJI = new Set(['に', 'は', 'も', 'の', 'を', 'が', 'て', 'で', 'と', 'へ', 'には', 'では', 'とも', 'して']);
 
 function formSpeech(form) {
-  return form.replace(/(\p{Script=Han})[（(]([\p{Script=Hiragana}ー]+)[）)]/gu, (all, kanji, kana) => OPTIONAL_AFTER_KANJI.has(kana) ? kanji + kana : kana)
+  return form.replace(/(\p{Script=Han})[（(]([\p{Script=Hiragana}ー]+)[）)]/gu, (all, kanji, kana) => patternKanaReading(kana) ?? kanji + kana)
     .replace(/[（）()［］\[\]]/gu, '').replace(/\s+/gu, ' ').trim()
     .replace(SLOTS, '〜').replace(/^〜+|〜+$/gu, '').replace(/\s*〜\s*/gu, '、');
 }

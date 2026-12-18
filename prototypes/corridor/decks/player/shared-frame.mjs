@@ -1,9 +1,26 @@
-import {mountStudyApp} from '../../vendor/shared-study-engine/client/app/app.mjs';
+import * as sharedClient from '../../vendor/shared-study-engine/client/app/app.mjs';
+const {mountStudyApp}=sharedClient;
 import * as grammar from '../../vendor/shared-study-engine/client/grammar/renderer.mjs';
 import {createEmbeddedDictionaryStore,loadOfflineDictionary} from '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs';
 import {prepareOfflineDictionary} from '../../vendor/shared-study-engine/client/player/dictionary.mjs';
 import {bindStudyPresentation,bindSharedStudyViewport,startWhenReady} from '../../shared-study-presentation.mjs';
 import {moduleForSharedDeck,readRestorableRevealedPending,sharedDictionaryBuild} from '../../shared-study-content.mjs';
+
+function readFreshStudy(port,params) {
+  const field=Object.getOwnPropertyDescriptor(port,'freshStudy');
+  if((field&&!('value' in field))||(!field&&'freshStudy' in port))throw Error('shared-level-choice');
+  const offer=field?.value;
+  if(offer===undefined&&params.get('start')!=='level')return null;
+  if(!offer||!Object.isFrozen(offer)||params.get('start')!=='level'||port.pinnedStudy!==undefined||
+    typeof sharedClient.freshStudyView!=='function')throw Error('shared-level-choice');
+  const value=key=>Object.getOwnPropertyDescriptor(offer,key)?.value;
+  const level=value('level'),mode=value('mode'),current=value('current'),deckId=value('deckId');
+  if(value('version')!==1||typeof level!=='string'||!/^N[1-5]$/u.test(level)||
+    !['1','due','resume'].includes(mode)||deckId!==params.get('deck')||
+    (mode==='1'&&deckId!==level.toLowerCase())||typeof current!=='function'||current()!==true)
+    throw Error('shared-level-choice');
+  return Object.freeze({level,mode,current});
+}
 
 const root=document.querySelector('#app');
 const params=new URLSearchParams(location.search);
@@ -24,13 +41,20 @@ try {
   const port=window.frameElement?.bunkiStudyPort;
   const adapter=port?.adapter;
   if(!adapter)throw Error('shared-host-frame-binding-required');
-  const pinnedCurrent=()=>root.isConnected&&window.frameElement?.bunkiStudyPort===port&&port.adapter===adapter&&
-    port.pinnedStudy.deckId===params.get('deck')&&port.pinnedStudy.isCurrent()===true;
+  const fresh=readFreshStudy(port,params);
+  const pinnedCurrent=offered=>root.isConnected&&window.frameElement?.bunkiStudyPort===port&&port.adapter===adapter&&
+    port.pinnedStudy.deckId===params.get('deck')&&port.pinnedStudy.isCurrent(offered)===true;
+  const requirePinned=dispose=>{
+    if(port.pinnedStudy===undefined)return;
+    try{if(pinnedCurrent())return;}catch{}
+    dispose?.();
+    throw Error('pinned-study-unavailable');
+  };
   let startPinnedStudy;
   if(port.pinnedStudy!==undefined){
-    if(!pinnedCurrent())throw Error('pinned-study-unavailable');
+    requirePinned();
     ({startPinnedStudy}=await import('../../modules/pinned-word-study.mjs'));
-    if(!pinnedCurrent())throw Error('pinned-study-unavailable');
+    requirePinned();
   }
   openingStatus('学習教材を開いています…','Opening study materials…');
   const binding=structuredClone(port.binding);
@@ -42,12 +66,15 @@ try {
     json('../../vendor/shared-study-engine/themes/tokens.json'),
     json('../../data/shared-study/BUILD.json',binding.dictionary.buildSha256,true),
   ]);
+  requirePinned();
   const prepared=await grammar.prepareGrammarModule(module,{identityRegistry:registry,reviewIndex:reviews,qaMode:false});
+  requirePinned();
   let packHost=null,audioDownloadFailure=false;
   const packsConfigured=typeof adapter.ensureAudioPacks==='function';
   if(packsConfigured) {
     try { packHost=await adapter.ensureAudioPacks({build,buildSha256,registry,grammarRecords:prepared.records}); }
     catch { audioDownloadFailure=true; }
+    requirePinned();
   }
   const records=new Map(prepared.records.map(r=>[r.guid,r])),tasks=new Map(prepared.tasks.map(t=>[t.taskKey,t]));
   // Canonical source planning validates plain records/arrays in this realm.
@@ -236,6 +263,7 @@ try {
         if(!initialController&&swContainer.controller)return true;
         return false;
       });
+      requirePinned(disposeSwDict);
       if(initialPin.stale){
         if(swContainer.controller&&initialPinAttempts<3){
           initialPinAttempts+=1;
@@ -261,16 +289,20 @@ try {
       dictOfflineState.status='idle';
     }
   }
-  const dictionaryInput=await loadOfflineDictionary({
-    build:sharedDictionaryBuild(binding,build),
-    base:new URL('../../data/shared-study/',import.meta.url).href,
-    ...(embeddedStore?{embeddedStore}:{}),
-  });
-  openingStatus('例文と辞書の対応を確認しています…','Checking dictionary entries against the study passages…');
-  const dictionary=await prepareOfflineDictionary(dictionaryInput,catalog);
-  if(port.pinnedStudy!==undefined&&!pinnedCurrent()){
+  let dictionary;
+  try {
+    const dictionaryInput=await loadOfflineDictionary({
+      build:sharedDictionaryBuild(binding,build),
+      base:new URL('../../data/shared-study/',import.meta.url).href,
+      ...(embeddedStore?{embeddedStore}:{}),
+    });
+    requirePinned();
+    openingStatus('例文と辞書の対応を確認しています…','Checking dictionary entries against the study passages…');
+    dictionary=await prepareOfflineDictionary(dictionaryInput,catalog);
+    requirePinned();
+  } catch(error) {
     disposeSwDict();
-    throw Error('pinned-study-unavailable');
+    throw error;
   }
   const prefix='bunki-shared-study:appearance:';
   const initialAppearance=typeof port.readAppearance==='function'?port.readAppearance():null;
@@ -291,6 +323,7 @@ try {
   const corpus={release3FullCorpus:true,vocabularyCount:binding.counts.vocabulary,grammarTasks:binding.counts.grammar,personalVocabularyCount:catalog.filter(e=>e.module==='kotoba').length};
   const backend=bindStudyPresentation(adapter.backend,catalog);
   const initialModule=moduleForSharedDeck(params.get('deck'));
+  const startMode=fresh?.mode??params.get('start');
   const audioPort=packsConfigured?(packHost?.audio?{
     protocol:packHost.audio.protocol,release:packHost.audio.release,
     read:(...args)=>packHost.audio.resources.read(...args),
@@ -356,7 +389,7 @@ try {
   // Bunki's origin serves none of Nihongo Study's Kore trial clips. A canonical screen whose host gives it no
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
-  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
+  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,initialFreshLevel:fresh?.level,platform:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;
     const base=themes?.themes?.[next.baseTheme];
@@ -410,15 +443,16 @@ try {
     try {
       // Match the mounted player's synchronous pre-grade slot, including its web preference prefix.
       const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
-      started=pinnedCurrent()&&startPinnedStudy({pinnedStudy:port.pinnedStudy,backend,catalog,
-        intent:adapter.intentJournal.readProjection(),initialModule,preferences:storage,app,now:adapter.now});
+      const pinnedStudy=Object.freeze({...port.pinnedStudy,isCurrent:pinnedCurrent});
+      started=pinnedCurrent()&&startPinnedStudy({pinnedStudy,backend,catalog,
+        intent:adapter.intentJournal.readProjection(),initialModule,preferences:storage,nativePending:storage!==preferences,app,now:adapter.now});
     } catch { /* An unreadable record cannot be replaced. */ }
     if(!started){
       window.removeEventListener('resize',onResize);
       disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
-  } else if(['1','due','resume'].includes(params.get('start'))){
+  } else if(['1','due','resume'].includes(startMode)){
     const hasRestorableRevealedPending=()=>{
       const storage=window.nihongoAppearancePreferences==null?preferences:window.sessionStorage;
       const learner=backend.learner||adapter.identity?.learner;
@@ -439,7 +473,8 @@ try {
       preferStudyAll:()=>hasRestorableRevealedPending(),
       // A door that promised reviews or resuming an unfinished card never opens on a brand-new card.
       ready:()=>{
-        const mode=params.get('start');
+        if(fresh&&(!root.isConnected||window.frameElement?.bunkiStudyPort!==port||fresh.current()!==true))return false;
+        const mode=startMode;
         if(mode==='resume')return hasRestorableRevealedPending();
         if(mode!=='due')return true;
         if(hasRestorableRevealedPending())return true;

@@ -5734,3 +5734,138 @@ html body .ww .ww-node .ww-cap.word-kanji-sound {
   color: color-mix(in oklab, var(--ai) 64%, var(--color-ink));
   font-family: var(--font-reading, var(--serif));
 }
+
+/* The paper belongs to the page. While the sky is in front, its own
+   horizon extends to the edge. Keep the same torii, one-tap stations,
+   count badges and full touch boxes. Nothing here affects an open sheet. */
+@media not (forced-colors: active) {
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) {
+    --evening:#061122;
+    --lamp:#f2d397;
+    --water:#d4dfec;
+    --moon:#fff7e9;
+    --haze:color-mix(in srgb,var(--evening) 89%,transparent);
+    --glint:0 1px 3px var(--evening),0 0 8px var(--evening);
+  }
+  html[data-theme='paper'][data-room='door']:not([data-bunki-street]) body.ginga[data-view='drift']:has(#bunki-sky) {
+    --evening:#fcf4de; --lamp:#784512; --water:#324154; --moon:#171f28;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #door-paper { display:none; }
+
+  /* At rest, let the three marks read as ink. The listening ear retains
+     its separate armed, speaking and held appearances. */
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #ginga-symbol.nav-symbol:not(.open)::after,
+  html[data-ear='off'][data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) .ear-mark[data-ear-own]::before,
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #bunki-reports-root #bunki-report-bug::before,
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #bunki-prototype-root #prototype-open::before {
+    background:transparent; border-color:transparent; box-shadow:none;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #ginga-symbol.nav-symbol:not(.open) {
+    color:var(--moon);
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #ginga-symbol.nav-symbol svg {
+    width:26px; height:26px; opacity:1; filter:drop-shadow(0 1px 3px var(--evening));
+  }
+  html[data-ear='off'][data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) .ear-mark .ear-glyph,
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #bunki-prototype-root #prototype-open {
+    color:var(--water); text-shadow:var(--glint); font-family:var(--display,serif); font-weight:500;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #bunki-reports-root #bunki-report-bug {
+    color:var(--water);
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #bunki-prototype-root .pl-rail .pl-intro {
+    color:var(--water); border:0; background:linear-gradient(90deg,var(--haze),transparent);
+    text-shadow:var(--glint); box-shadow:none;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #bunki-prototype-root .pl-intro .pl-intro-ok {
+    color:var(--lamp); text-decoration-color:currentColor; text-shadow:var(--glint);
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #ginga-theme-seal.ginga-seal {
+    color:var(--water); text-shadow:var(--glint); font-weight:500;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #ginga-theme-seal.ginga-seal::after {
+    background:transparent; border-color:transparent;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) :is(#ginga-symbol,#prototype-open,#bunki-report-bug,.ear-mark,#ginga-search,#ginga-theme-seal):focus-visible {
+    outline:2px solid var(--lamp); outline-offset:-3px;
+  }
+
+  /* The Kyoto sign on the learner's left is itself a grip. Keep its
+     lettering clear and park the rail in the sky above it on phones. */
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] {
+    --ai:#f5d28f; --pig1:var(--ai); --world-paper:#071424;
+    --world-ink:#d3dfef; --print-white:#d3dfef;
+    width:44px; opacity:1; border-radius:0; font-variant-numeric:tabular-nums;
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] #lvlTrack {
+    left:11px; width:1px; box-shadow:0 0 4px #040917;
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] #lvlHandle {
+    left:5px; width:13px; height:13px; margin-top:-6.5px; box-sizing:border-box;
+    border:1.5px solid #061222; box-shadow:0 0 0 1px #ffe1a380,0 0 5px #020719;
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] #lvlLabels {
+    left:21px; font:600 var(--type-label,13px)/1 var(--font-ui,system-ui);
+    text-shadow:0 1px 2px #020914,0 0 5px #020914,0 0 10px #020914; letter-spacing:0;
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] .lvlab:not([data-current])::before {
+    content:""; position:absolute; top:50%; left:-12px; width:5px; height:1px;
+    visibility:visible; background:#c2d3dd;
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider']:is(.hot,:focus-visible) {
+    width:56px; background:linear-gradient(90deg,#051225bb,transparent);
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider']:focus-visible { --level-focus:var(--lamp); }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] #lvlInfo { display:none; }
+  @media(max-width:600px) and (orientation:portrait) {
+    html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky .bunki-kyoto-wrap[data-tier="street"]:not([data-at="world"])) > #lvl[role='slider'] {
+      transform:none; top:calc(132px + env(safe-area-inset-top));
+      height:clamp(110px,calc(42svh - 136px - env(safe-area-inset-top)),300px);
+    }
+  }
+  @media(max-height:525px) and (orientation:landscape) {
+    html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(> #bunki-sky) > #lvl[role='slider'] { top:46%; height:clamp(120px,calc(100svh - 204px),266px); }
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer:has(#city-places:not([hidden]),.is-lifting-ink) > #bunki-sky-switch {
+    visibility:hidden;
+  }
+  html[data-bunki-street='1'] body.ginga[data-view='drift'] #drift-layer > #bunki-sky-switch {
+    background:radial-gradient(ellipse,#07111fea 22%,transparent 78%);
+    text-shadow:0 1px 3px #040812,0 0 9px #040812; box-shadow:none; color:var(--moon);
+    border-color:transparent; font-size:max(15px,.92rem); padding:4px 8px;
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+
+  /* The rail remains continuous, but it now lies in the water. */
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs {
+    --color-rule:color-mix(in srgb,var(--lamp) 45%,transparent);
+    --color-bar:var(--evening); --color-bar-ink:var(--moon);
+    --color-accent:var(--lamp); --color-muted:var(--water);
+    color:var(--moon); border-color:transparent;
+    background:linear-gradient(var(--haze),var(--evening));
+    box-shadow:0 -10px 24px color-mix(in srgb,var(--evening) 41%,transparent);
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs .primary-tab {
+    color:var(--water); font-weight:530; letter-spacing:.025em;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs .primary-tab::before { background:var(--color-rule); }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs .primary-tab .station-node {
+    width:6px; height:6px; left:calc(50% - 3px); top:calc(var(--line-y) - 9px);
+    background:var(--evening); border-color:var(--water); border-radius:100%;
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs :is(#home-review,.primary-tab:hover,.primary-tab[aria-current='page']) {
+    color:var(--lamp);
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs #home-review .station-node {
+    background:var(--lamp); border-color:var(--lamp); box-shadow:0 0 8px var(--lamp);
+  }
+  html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) #primary-tabs :is(.station-kept,.station-due) { color:var(--moon); }
+  html[data-room='door']:not([data-bunki-street]) body.ginga[data-view='drift']:has(#bunki-sky) #bunki-sky-switch {
+    color:var(--moon); text-shadow:var(--glint); border-radius:0; border-color:transparent; box-shadow:none;
+    background:radial-gradient(ellipse at center,var(--haze),transparent 76%); font-weight:500;
+  }
+  html[data-room='door']:not([data-bunki-street]) body.ginga[data-view='drift']:has(#bunki-sky) #bunki-sky-switch b {
+    color:var(--lamp);
+  }
+}

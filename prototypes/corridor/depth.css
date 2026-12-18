@@ -806,6 +806,8 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen)
   --color-muted: color-mix(in oklab, var(--dp-star) 68%, var(--dp-night));
   --color-accent: var(--dp-night-read);
   --ink: var(--dp-star);
+  --reader-ink: var(--dp-star);
+  --reader-card: var(--dp-night-mid);
   border-color: transparent;
   color: var(--dp-star);
   background: /* bokashi: ichimonji — layered paper depth — depth */ linear-gradient(180deg, var(--dp-night) 0%, var(--dp-night-mid) 100%);
@@ -939,6 +941,8 @@ html[data-live-depth='1'][data-room='reader'] body[data-view='reader'] #app > ma
   --color-muted: color-mix(in oklab, var(--dp-star) 68%, var(--dp-night));
   --color-accent: var(--dp-night-read);
   --ink: var(--dp-star);
+  --reader-ink: var(--dp-star);
+  --reader-card: var(--dp-night-mid);
   position: relative;
   z-index: 1;
   /* The headline stands on its own field of ink. */
@@ -1362,11 +1366,84 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf']::before { position: absolute; }
 /* the beginner's door stands on its own washi slip so it reads clearly on every day sky and on keyblock */
 html[data-live-depth='1']:not(#\#):not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] :is(#shelf-body, .shelf-page) #beginner-start.shelf-beginner-start {
-  padding: 0 14px;
-  border-radius: var(--radius-control);
+  padding: 4px 14px;
+  border-radius: 0;
+  border-inline-start: 3px solid var(--dp-night);
   background: var(--dp-sheet);
-  box-shadow: var(--dp-shadow-slip);
   color: var(--ink);
+}
+html[data-live-depth='1'][data-room='shelf'] body[data-view='shelf'] #app #shelf-body #beginner-start.shelf-beginner-start {
+  gap: .45em;
+  font-family: var(--font-headword);
+  font-size: max(18px,1.125rem);
+  font-weight: 500;
+  text-decoration: none;
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #beginner-start.shelf-beginner-start::after {
+  margin-inline-start: .3em;
+}
+/* A level belongs with the current collection. Print the selector and
+   reading invitation on a continuous band, even as the sky behind the
+   masthead fades, or a long title pushes us beyond the end of the print. */
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content > :is(.shelf-levels,#page-light-fresh) {
+  --shelf-field: color-mix(in srgb, var(--dp-night) 88%, var(--ai));
+  --shelf-mark: var(--dp-star);
+  position: relative;
+  color: var(--shelf-mark);
+  background: linear-gradient(110deg, var(--shelf-field), var(--dp-night-mid));
+  margin-block: 0;
+  --shelf-bleed: var(--space-4);
+  margin-inline: calc(0px - var(--shelf-bleed));
+  padding-inline: clamp(4px, 50vw - 155px, var(--space-4));
+  inline-size: calc(100% + 2 * var(--shelf-bleed));
+  max-inline-size: none;
+  border: 0;
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content > .shelf-levels {
+  display: flex; flex-wrap: wrap; align-items: stretch;
+  gap: 0; justify-content: space-between;
+  container: levels / inline-size;
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content .shelf-level-chip {
+  position: relative; padding: 4px 0; min-height: 48px;
+  flex: 1 1 auto;
+  color: color-mix(in oklab, var(--shelf-mark) 86%, var(--shelf-field));
+  font: 600 max(14px,.9rem)/1.33 var(--font-ui);
+  background: transparent; box-shadow: none; white-space: normal;
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content .shelf-level-chip:is([aria-pressed="true"],:hover) {
+  color: var(--shelf-mark);
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content .shelf-level-chip[aria-pressed="true"]::after {
+  content:''; position:absolute; bottom:4px; height:2px;
+  inset-inline: 19%; background:currentColor;
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content .shelf-level-chip:nth-child(-n+2) {
+  font-size: max(18px,1.125rem);
+}
+/* Keep the five rungs together below the two modes when type grows. */
+@container levels (max-width: 22rem) {
+  html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content .shelf-level-chip:nth-child(-n+2) {
+    flex: 1 1 48%;
+  }
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content > #page-light-fresh {
+  display: grid; grid-template-columns: max-content minmax(0,1fr) max-content;
+  align-items: center; letter-spacing: .015em; column-gap: .4em;
+  padding: 10px var(--space-4) 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  font-size: max(18px,1.125rem);
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content :is(.shelf-level-chip,#page-light-fresh):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+
+@media (min-width: 781px) {
+  html[data-live-depth='1'][data-room='shelf'] #shelf-body #shelf-content > :is(.shelf-levels,#page-light-fresh) {
+    --shelf-bleed: 0px;
+  }
 }
 /* Search results inside the shelf stand on a washi sheet so dark ink never sits directly over the sky bokashi */
 html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data-theme='hokusai'], [data-theme='sumi'], [data-theme='shu'], [data-theme='akafuji'], [data-theme='iwa'], [data-theme='keyblock'])[data-room='shelf'] body[data-view='shelf'] #shelf-content :is(#search-results, .search-syn) {
@@ -1773,7 +1850,7 @@ html[data-live-depth='1'][data-theme='yoru'] { --bar-bg: color-mix(in srgb, var(
 html[data-live-depth='1'][data-theme='rokusho'] { --bar-bg: var(--ink); --bar-ink: var(--zen-stage-crown); --bar-ink-2: var(--ground-0); --bar-line: color-mix(in srgb, var(--zen-stage-crown) 34%, transparent); --bar-red: var(--zen-stage-crown); }
 html[data-live-depth='1'][data-theme='nami'] { --bar-bg: var(--ink); --bar-ink: var(--ground); --bar-ink-2: var(--ground-0); --bar-line: color-mix(in srgb, var(--ground) 36%, transparent); --bar-red: var(--ground); }
 html[data-live-depth='1'][data-theme='hakuu'] { --bar-bg: color-mix(in srgb, var(--ink) 80%, var(--ink-2)); --bar-ink: var(--ground); --bar-ink-2: var(--ground-0); --bar-line: color-mix(in srgb, var(--ground) 36%, transparent); --bar-red: var(--ground); }
-html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-theme='nami'], [data-theme='hakuu']):not(#\#) body:not(.zen) :is(#app > .chrome, #app > .scale-thread, .primary-tabs, #sheet > .sheet-bar, #sheet > .scale-thread) {
+html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-theme='nami'], [data-theme='hakuu']):not(#\#) body:not(.zen) :is(#app > .chrome, #app > .scale-thread, .primary-tabs:not(:where(html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) *)), #sheet > .sheet-bar, #sheet > .scale-thread) {
   background: url('print/washi-soft.webp') 0 0 / 3000px auto, var(--bar-bg);
   background-blend-mode: multiply;
   color: var(--bar-ink);
@@ -2048,7 +2125,7 @@ html[data-live-depth='1']:not(#\#):is(:not([data-theme]), [data-theme=''], [data
 /* (2) the gold mount is gold leaf: the faint seams between leaves, a sheen, and a printed edge where it meets the picture.
    Toned down 13:36 on John's note 70 ("the above header color is too crass"): an aged, matte gold (#ab966a, was #c9a455),
    seams and sheen at half strength. */
-html[data-live-depth='1'][data-theme='yoru']:not(#\#) body:not(.zen) :is(#app > .chrome, #app > .scale-thread, .primary-tabs, #sheet > .sheet-bar, #sheet > .scale-thread) {
+html[data-live-depth='1'][data-theme='yoru']:not(#\#) body:not(.zen) :is(#app > .chrome, #app > .scale-thread, .primary-tabs:not(:where(html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) *)), #sheet > .sheet-bar, #sheet > .scale-thread) {
   background: /* drawn: gold leaf sheen and leaf seams */
     linear-gradient(180deg, color-mix(in srgb, var(--ink) 6%, transparent), transparent 42%, color-mix(in srgb, var(--ground) 5%, transparent)),
     repeating-linear-gradient(90deg, transparent 0, transparent 109px, color-mix(in srgb, var(--ground) 11%, transparent) 109px, color-mix(in srgb, var(--ground) 11%, transparent) 110px),
@@ -3078,7 +3155,7 @@ html[data-live-depth='1']:is([data-theme='nami'], [data-theme='kaku']):not(#\#) 
    The bars of 金 are gold leaf: faint seams between the leaves and a sheen (John's note 70: "an aged, matte gold").
    The seams and the sheen were written in their own browns and cream. They are the look's own gold, darkened for the
    seams and lightened for the sheen, at the same strengths and in the same places. */
-html[data-live-depth='1'][data-theme='yoru']:not(#\#):not(#\#) body:not(.zen) :is(#app > .chrome, #app > .scale-thread, .primary-tabs, #sheet > .sheet-bar, #sheet > .scale-thread) {
+html[data-live-depth='1'][data-theme='yoru']:not(#\#):not(#\#) body:not(.zen) :is(#app > .chrome, #app > .scale-thread, .primary-tabs:not(:where(html[data-room='door'] body.ginga[data-view='drift']:has(#bunki-sky,#still-sky) *)), #sheet > .sheet-bar, #sheet > .scale-thread) {
   background: /* drawn: gold leaf sheen and leaf seams */
     linear-gradient(180deg, color-mix(in srgb, var(--ink) 6%, transparent), transparent 42%, color-mix(in srgb, var(--ground) 5%, transparent)),
     repeating-linear-gradient(90deg, transparent 0, transparent 109px, color-mix(in srgb, var(--ground) 11%, transparent) 109px, color-mix(in srgb, var(--ground) 11%, transparent) 110px),

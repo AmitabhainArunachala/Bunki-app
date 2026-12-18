@@ -1,6 +1,7 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { occurrenceSentence } from './second-encounter.mjs';
+import { refreshLearningLevel, attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -129,7 +130,7 @@ function primaryTabs() {
 }
 
 /* ---- the learner's own test goal: asked once, kept on this device, outside the study record ---- */
-const ME_GOAL_KEY = 'bunki-goal-v1';
+export const ME_GOAL_KEY = 'bunki-goal-v1';
 const ME_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
 /** session only: the level picked while a goal is being chosen, and whether the plate is being changed */
 let meGoalDraft = null;
@@ -170,6 +171,7 @@ function meSetGoal(goal) {
   try {
     localStorage.setItem(ME_GOAL_KEY, JSON.stringify({ v: 1, ...goal }));
   } catch { /* no storage: the choice lasts for this page only */ }
+  refreshLearningLevel(goal);
 }
 
 /** Whole days from today to a date: 0 on the day, negative once it has passed. */
@@ -197,6 +199,7 @@ let meFailure = null;
 let meReading = null;
 let meBook = null;
 const meBindings = new WeakMap();
+const meReturnRows = new WeakMap();
 const meHost = () => window.bunkiSharedStudyHost || null;
 // A cooldown limits automatic visits. It is never authority to show old numbers.
 const meMasked = () => !!meFailure && meFailure.host === meHost();
@@ -216,6 +219,20 @@ function meDecks(shared) {
   }
 }
 
+function meCarryReturns(old, fresh, active) {
+  const picked = meReturnRows.get(active);
+  const open = new Set([...old.querySelectorAll('.me-home-w[aria-expanded="true"],.me-card-context[aria-expanded="true"]')]
+    .map(node => meReturnRows.get(node)?.key).filter(Boolean));
+  if (!picked && !open.size) return null;
+  let target = null;
+  for (const node of fresh.querySelectorAll('.me-home-w[aria-expanded],.me-card-context[aria-expanded]')) {
+    const row = meReturnRows.get(node);
+    if (open.has(row?.key)) row.paint(true);
+    if (row && row.key === picked?.key) target = node;
+  }
+  return target;
+}
+
 function meRefreshVisible() {
   if (!meBook?.isConnected) return;
   const binding = meBindings.get(meBook);
@@ -233,7 +250,9 @@ function meRefreshVisible() {
   if (!meBook?.isConnected || meBook === old) return;
   const same = active?.id && doc.getElementById(active.id);
   const region = part && [...meBook.querySelectorAll('[data-me-part]')].find(n => n.dataset.mePart === part);
-  const candidate = index < 0 ? null : (region || meBook).querySelectorAll('button')[index];
+  const returned = meCarryReturns(old, meBook, active);
+  const candidate = meReturnRows.has(active) ? returned :
+    index < 0 ? null : (region || meBook).querySelectorAll('button')[index];
   const target = same && meBook.contains(same) ? same :
     candidate && candidate.closest('[data-me-part]')?.dataset.mePart === part &&
     candidate.textContent === active?.textContent && !candidate.disabled ? candidate :
@@ -546,7 +565,12 @@ function meCameHome(decks, examples = []) {
     }
   }
   const seen = new Set();
-  return rows.sort((a, b) => b.home - a.home).filter((r) => !seen.has(r.surface) && seen.add(r.surface)).slice(0, 4);
+  return rows.sort((a, b) => b.home - a.home).filter(r => {
+    const label = JSON.stringify([r.surface, r.reading || '']);
+    if (seen.has(label)) return false;
+    seen.add(label);
+    return true;
+  }).slice(0, 4);
 }
 
 function meCopiedLine() {
@@ -785,6 +809,90 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
   return sec;
 }
 
+// The heading gives the dictionary reading. The line uses the card's actual
+// form and occurrence. The reader may have met a prior version of this card.
+function meCardText(item, short = false, sourceLabel = null) {
+  const p = el('p', 'me-review-text');
+  p.lang = 'ja';
+  p.dataset.uiContent = 'learning';
+  const { text, source } = item;
+  if (!source) { p.textContent = text; return p; }
+  const { start, end, form } = source;
+  let left = 0, right = text.length;
+  // Use the Reader's Japanese dialogue and punctuation boundaries. Neither
+  // neighboring segment may contribute a reading or move the marked word.
+  if ((short || sourceLabel) && !/[（）()“”]/u.test(text)) {
+    const parts = [text.slice(0, start), form, text.slice(end)].filter(Boolean).map(s => ({ s }));
+    const line = occurrenceSentence(parts, start ? 1 : 0);
+    if (line) {
+      left = start - (line.targetOffset ? line.tokens[0].s.length : 0);
+      right = left + line.tokens.reduce((length, token) => length + token.s.length, 0);
+    }
+  }
+  const extend = sourceLabel && (left > 0 || right < text.length);
+  const before = extend && el('span', 'me-more-copy', text.slice(0, left));
+  if (extend) p.append(before);
+  p.append(text.slice(left, start), el('mark', 'me-card-form', form), text.slice(end, right));
+  if (extend) {
+    const after = el('span', 'me-more-copy', text.slice(right));
+    p.append(after);
+    p.id = 'me-progress-card';
+    const button = el('button', 'me-card-context');
+    button.type = 'button';
+    button.setAttribute('aria-controls', p.id);
+    const paint = open => {
+      before.hidden = after.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+      button.textContent = open ? tx('一文に戻す', 'One sentence') : tx('全文を読む', 'Full passage');
+    };
+    meReturnRows.set(button, { key: source.key, paint });
+    button.addEventListener('click', () => {
+      if (!button.isConnected || !meBook?.contains(button) || meBindings.get(meBook)?.host !== meHost()) return;
+      if (before.hidden && !meStillCurrent(item)) { meRefreshVisible(); return; }
+      paint(before.hidden);
+    });
+    paint(false);
+    sourceLabel.append(button);
+  }
+  return p;
+}
+
+function meStillCurrent(item) {
+  const live = meReviewState().examples?.find(e => e.source?.key === item.source.key);
+  return !!live && live.text === item.text && live.reading === item.reading &&
+    live.surface === item.surface && live.source.start === item.source.start &&
+    live.source.end === item.source.end;
+}
+
+function meBindReturn(li, word, item, i) {
+  const line = el('div', 'me-current-card');
+  line.hidden = true;
+  line.id = 'me-current-card-' + i;
+  word.type = 'button';
+  word.setAttribute('aria-controls', line.id);
+  const paint = open => {
+    word.setAttribute('aria-expanded', String(open));
+    const label = item.surface + (item.reading && item.reading !== item.surface ? ' · ' + item.reading : '');
+    word.setAttribute('aria-label', open
+      ? tx('「' + label + '」の札を閉じる', 'Hide current card for ' + label)
+      : tx('「' + label + '」の今の札を読む', 'Read current card for ' + label));
+    if (open && !line.firstChild) line.append(
+      el('p', 'me-review-source', tx('今の札から', 'From the current card')), meCardText(item, true));
+    line.hidden = !open;
+  };
+  meReturnRows.set(word, { key: item.source.key, paint });
+  paint(false);
+  word.addEventListener('click', () => {
+    if (!word.isConnected || !meBook?.contains(word) || meBindings.get(meBook)?.host !== meHost()) return;
+    if (!line.hidden) { paint(false); return; }
+    // A new grade, a different reading, an undo or a failed local read must
+    // never lead from the old row to another entry with a similar title.
+    if (!meStillCurrent(item)) { meRefreshVisible(); return; }
+    paint(true);
+  });
+  li.append(line);
+}
+
 function meCameHomePart(decks, active, examples = []) {
   const home = meCameHome(decks, examples);
   if (!home.length && !active) return null;
@@ -798,7 +906,7 @@ function meCameHomePart(decks, active, examples = []) {
   home.forEach((h, i) => {
     const li = el('li', 'me-home');
     li.style.setProperty('--i', String(i));
-    const word = el('span', 'me-home-w');
+    const word = el(h.source ? 'button' : 'span', 'me-home-w');
     const surface = el('span', 'me-home-surface', h.surface);
     surface.lang = 'ja';
     surface.dataset.uiContent = 'learning';
@@ -816,6 +924,7 @@ function meCameHomePart(decks, active, examples = []) {
     when.append(el('span', '', tx(`${meDate(h.lapsed)} もう一度`, `Again · ${meDate(h.lapsed)}`)),
       el('b', '', tx(`${meDate(h.home)} ${meReviewGrade(h.grade, h.saved)}`, `${meReviewGrade(h.grade, h.saved)} · ${meDate(h.home)}`)));
     li.append(word, seam, when);
+    if (h.source) meBindReturn(li, word, h, i);
     list.append(li);
   });
   sec.append(list);
@@ -844,7 +953,7 @@ function meLinePart() {
 
 // A local activity calendar, never a proficiency estimate. A pending grade
 // can leave a day mark, but only two applied grades can illustrate a return.
-function meReviewEvidence(p, entryOf, now = Date.now()) {
+function meReviewEvidence(p, entryOf, now = Date.now(), occurrenceOf = null) {
   if (p?.error || p?.updateRequired || !Array.isArray(p?.reviews) || !Array.isArray(p.pending) ||
     !p.tasks || !p.outcomes || !Number.isSafeInteger(p.appliedSeq)) throw Error('study projection unavailable');
   const today = new Date(now);
@@ -909,13 +1018,30 @@ function meReviewEvidence(p, entryOf, now = Date.now()) {
       e.taskKey !== k || e.module !== task.module || e.noteGuid !== task.noteGuid || e.contractId !== task.contract ||
       e.passageId !== task.passageId || JSON.stringify([e.noteGuid, e.contractId, e.passageId]) !== k ||
       !/^[a-f0-9]{64}$/.test(e.contentRevision) || task.contentRevision !== e.contentRevision ||
-      !ja(e.term) || !ja(e.ja) || !e.ja.includes(e.term) || words.has(e.term)) continue;
-    words.add(e.term);
-    examples.push({ surface: e.term, reading: ja(e.reading) ? e.reading : '', text: e.ja,
+      !ja(e.term) || !ja(e.ja)) continue;
+    const reading = ja(e.reading) ? e.reading : '';
+    const label = JSON.stringify([e.term, reading]);
+    if (words.has(label)) continue;
+    let source = null;
+    if (occurrenceOf) {
+      let span;
+      try { span = occurrenceOf(e); } catch { continue; }
+      const form = e.form || e.term;
+      if (!ja(form) || span?.unit !== 'utf16-code-unit' ||
+        !Number.isSafeInteger(span.start) || !Number.isSafeInteger(span.end) ||
+        span.start < 0 || span.end <= span.start || span.end > e.ja.length ||
+        e.ja.slice(span.start, span.end) !== form) continue;
+      // Keep this identity in memory only. A second card with the same surface
+      // cannot stand in for a different review or a changed revision.
+      source = { start: span.start, end: span.end, form,
+        key: JSON.stringify([k, e.contentRevision, miss.id, r.id, miss.at, r.at, r.rawRating, e.term, reading, span.start, span.end]) };
+    } else if (!e.ja.includes(e.term)) continue; // Older adapters keep their plain, unmarked paragraph.
+    words.add(label);
+    examples.push({ surface: e.term, reading, text: e.ja, source,
       lapsed: miss.at, home: r.at, grade: r.rawRating });
     if (examples.length === 4) break;
   }
-  return { times, count, days: days.size, latest, local, examples };
+  return { times, count, days: days.size, latest, local, examples, asOf: now };
 }
 
 function meReviewState() {
@@ -923,12 +1049,63 @@ function meReviewState() {
     try {
       const adapter = window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.();
       if (!adapter) return { phase: 'opening' };
-      return { phase: 'ready', ...meReviewEvidence(adapter.backend.readProjection(), key => adapter.entry(key)) };
+      const occurrence = typeof adapter.reviewOccurrence === 'function'
+        ? entry => adapter.reviewOccurrence(entry) : null;
+      return { phase: 'ready', ...meReviewEvidence(adapter.backend.readProjection(), key => adapter.entry(key), Date.now(), occurrence) };
     } catch {
       meFailure = { host: meHost(), at: Date.now(), offline: meOffline() };
     }
   }
   return { phase: 'unavailable' };
+}
+
+// Calendar boundaries in the same local time as the book. Each cell means
+// a day with at least one recorded review, never confidence or correctness.
+function meReviewPeriods(state) {
+  if (!state.count || !Number.isFinite(state.asOf)) return [];
+  const today = new Date(state.asOf);
+  const cells = Array.from({ length: 90 }, (_, i) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 89 + i);
+    return { stamp: date.getTime(), key: dayKey(date), count: 0 };
+  });
+  const byDate = new Map(cells.map(cell => [cell.key, cell]));
+  for (const at of state.times) {
+    if (at < cells[0].stamp || at > state.asOf) continue;
+    const day = byDate.get(dayKey(new Date(at)));
+    if (day) day.count++;
+  }
+  const periods = [0, 30, 60].map(from => {
+    const rows = cells.slice(from, from + 30);
+    return { start: rows[0].stamp, end: rows[29].stamp, active: rows.filter(row => row.count).length,
+      count: rows.reduce((n, row) => n + row.count, 0), marks: rows.map(row => row.count > 0) };
+  });
+  if (periods.reduce((n,p) => n + p.count, 0) !== state.count ||
+      periods.reduce((n,p) => n + p.active, 0) !== state.days) return [];
+  // Avoid drawing two empty months before a learner's first week.
+  while (periods.length && !periods[0].count) periods.shift();
+  return periods;
+}
+
+function meReviewBands(section, state) {
+  const periods = meReviewPeriods(state);
+  if (!periods.length) return;
+  const title = tx('復習した日 · 30日ごと', 'Days with reviews · 30 days per line');
+  const list = el('ol', 'me-review-periods');
+  list.setAttribute('aria-label', title);
+  for (const p of periods) {
+    const row = el('li', 'me-review-period');
+    const cross = new Date(p.start).getFullYear() !== new Date(p.end).getFullYear();
+    const stamp = el('span', 'me-period-dates', meDate(p.start, cross) + ' – ' + meDate(p.end, cross));
+    const n = meNum(p.count), d = meNum(p.active);
+    const totals = el('span', 'me-period-total', tx(d + '日 · ' + n + '回',
+      d + (p.active === 1 ? ' day' : ' days') + ' · ' + n + (p.count === 1 ? ' review' : ' reviews')));
+    const strip = el('span', 'me-period-line');
+    strip.setAttribute('aria-hidden', 'true');
+    for (const active of p.marks) strip.append(el('i', active ? 'me-mark-day' : ''));
+    row.append(stamp, totals, strip);
+    list.append(row);
+  }
+  section.append(el('h2', 'me-period-title', title), list);
 }
 
 function meReviewGrade(n, saved = false) {
@@ -969,17 +1146,19 @@ function meReviewView(book, state, kind) {
       : tx('共通の復習記録はまだありません。', 'No shared reviews recorded here yet.');
   if (state.local) section.append(el('p', 'me-review-pending',
     tx(`うち${meNum(state.local)}回はこの端末で処理待ち`, `Includes ${meNum(state.local)} pending on this device`)));
+  if (kind === 'stats') meReviewBands(section, state);
   const item = state.examples[0];
   if (kind !== 'progress' || !item) return section;
   const example = el('div', 'me-reviewed-example');
   const word = el('p', 'me-review-word', item.surface);
   if (item.reading && item.reading !== item.surface) word.append(el('span', 'me-review-reading', item.reading));
-  const text = el('p', 'me-review-text', item.text);
+  const label = el('p', 'me-review-source', tx('今の札の例文', 'On the card now'));
+  const text = meCardText(item, false, label);
   for (const n of [word, text]) { n.lang = 'ja'; n.dataset.uiContent = 'learning'; }
   const then = meDate(item.lapsed), now = meDate(item.home), grade = meReviewGrade(item.grade);
   const dates = el('p', 'me-review-date', tx(`同じ札での自己評価 · ${then}「もう一度」→ ${now}「${grade}」`,
     `You rated this card Again on ${then} and ${grade} on ${now}.`));
-  example.append(word, dates, el('p', 'me-review-source', tx('今の札の例文', 'On the card now')), text);
+  example.append(word, dates, label, text);
   section.append(example);
   return section;
 }
@@ -1093,8 +1272,18 @@ function renderMe(main, shared, previous = null) {
       if (!index) { d.indexFailed = true; redrawHorizons(); return; }
       d.index = index;
       redrawHorizons(true);
+      if (d.shared) return; // Only local ledgers use this index to supply return rows.
       const nextHome = meCameHomePart(decks, !partial && !!first, history?.examples);
-      if (home && nextHome) home.replaceWith(nextHome);
+      if (home && nextHome) {
+        const active = home.ownerDocument.activeElement;
+        const target = meCarryReturns(home, nextHome, active);
+        home.replaceWith(nextHome);
+        if (target) target.focus({ preventScroll: true });
+        else if (meReturnRows.has(active)) {
+          nextHome.tabIndex = -1;
+          nextHome.focus({ preventScroll: true });
+        }
+      }
       else if (nextHome) horizons.after(nextHome);
       if (nextHome) home = nextHome;
     };

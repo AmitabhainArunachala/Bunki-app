@@ -87,7 +87,21 @@ export function makeNightIndex(W) {
     if (!members.every(backed)) return null;
     return freeze({ kind: 'word', id: wi, text, reading, members: freeze([...members]) });
   });
-  const word = wi => (Number.isInteger(wi) && words[wi] && !hidden.has(wi) ? wordRecord(wi) : null);
+  // Keep the original record for auditing reciprocal links. A route to
+  // one particular spelling must use only the letters actually in it.
+  const word = (wi, letter) => {
+    const source=Number.isInteger(wi) && words[wi] && !hidden.has(wi) ? wordRecord(wi) : null;
+    if (!source || letter == null) return source;
+    if (letter !== -1 && !source.members.includes(letter)) return null;
+    const forms=source.text.split(/[;；、]/u).map(s=>s.split(/[(（]/u)[0].trim()).filter(Boolean);
+    const glyph=stars.get(letter)?.text;
+    const text=glyph ? forms.find(t=>t.includes(glyph)) : forms[0];
+    if (!text || (W.starForm && W.starForm(wi,letter)!==text)) return null;
+    if (source.text===text) return source;
+    const members=source.members.filter(k=>text.includes(stars.get(k).text));
+    if (!members.length) return null;
+    return freeze({...source,text,members:freeze(members),letter:letter>=0 ? letter : members[0]});
+  };
 
   const characterRecord = memo(k => freeze({
     kind: 'kanji', id: k, ...stars.get(k),
@@ -120,8 +134,13 @@ export function makeNightIndex(W) {
     const found = glyphs.has(q) ? [character(glyphs.get(q))] : [];
     for (const wi of [...spelled, ...read, ...prefixed, ...containing]) {
       if (found.length === FIND_MAX) break;
-      const w = word(wi);
-      if (w) found.push(w);
+      const wholeEntry = word(wi);
+      if (!wholeEntry) continue;
+      if (!/[;；、]/u.test(wholeEntry.text)) { found.push(wholeEntry); continue; }
+      const forms=wholeEntry.members.map(k=>word(wi,k)).filter(Boolean);
+      const exact=forms.find(w=>fold(w.text)===q);
+      const hit=exact || forms.find(w=>fold(w.text).includes(q)) || forms[0];
+      if (hit) found.push(hit);
     }
     return found;
   };
@@ -139,5 +158,6 @@ export function makeNightIndex(W) {
     ? visited.size : regionAt.get(region)?.families.filter(seen).length ?? 0);
   const next = region => regionAt.get(region)?.families.find(ci => !seen(ci)) ?? null;
 
-  return { regions, families, character, word, find, visit, seen, recent, count, next };
+  return { regions, families, character, word, find, visit, seen, recent, count, next,
+    readFamilies: () => [...visited] };
 }

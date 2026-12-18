@@ -23,7 +23,8 @@
     return element;
   };
 
-  function create({ catalog, tx, onChange, onOpen, onExit, onStudy, onMock, onSearch, getReturnLabel, getTaken, note, roomName }) {
+  function create({ catalog, tx, onChange, onOpen, onExit, onStudy, onMock, onSearch, getReturnLabel, getTaken, note, roomName,
+    levelControl, includesCollection = () => true }) {
     // the one honest note (contract §5), from the host; without one the element is drawn without its words
     const honest = (kind) => { if (note) return note(kind); const line = node('p', 'note'); line.dataset.kind = kind; return line; };
     /** A row's readings: every reading (Kanji-trust K01); one only the official 2010 table gives is starred. */
@@ -266,6 +267,7 @@
         '級を選んで、語彙と漢字を探せます。項目を開くと、読み方・意味・使い方がわかります。',
         'Choose a level to explore Japanese words and kanji. Open an entry for its reading, meaning and connections.',
       )));
+      if (levelControl) head.append(levelControl());
       root.append(head);
       const taken = studySet();
       const jlpt = node('section', 'reference-family');
@@ -292,12 +294,18 @@
       }
       jlpt.append(tabs);
       const grid = node('div', 'reference-level-grid reference-jlpt-grid');
-      collections.forEach((collection, index) => {
-        if (collection.family === (state.jlptKind === 'kanji' ? 'jlpt-kanji' : 'jlpt')) {
-          grid.append(levelCard(collection, index, taken));
-        }
-      });
-      jlpt.append(grid);
+      const family = state.jlptKind === 'kanji' ? 'jlpt-kanji' : 'jlpt';
+      const shown = collections.filter(collection => collection.family === family && includesCollection(collection));
+      if (family === 'jlpt-kanji' && shown.length === 1 && !shown[0].count) {
+        const level = shown[0].level;
+        jlpt.append(node('p', 'reference-quiet-note', tx(
+          `この辞書に ${level} の印がついた漢字はありません。下の漢検の級から探せます。`,
+          `This dictionary has no kanji marked ${level}. Explore the Kanji Kentei grades below.`,
+        )));
+      } else {
+        for (const collection of shown) grid.append(levelCard(collection, collections.indexOf(collection), taken));
+        jlpt.append(grid);
+      }
       jlpt.append(node('p', 'reference-footnote', tx(
         '辞書についている級の目安です。試験にはここにない語や漢字も出ます。',
         'These groups follow the level labels in our dictionaries. The exam may include other words and kanji.',
@@ -316,7 +324,7 @@
       )));
       const grades = node('div', 'reference-level-grid reference-kanken-grid');
       collections.forEach((collection, index) => {
-        if (collection.family === 'kanken') grades.append(levelCard(collection, index, taken));
+        if (collection.family === 'kanken' && includesCollection(collection)) grades.append(levelCard(collection, index, taken));
       });
       kanken.append(grades);
       root.append(kanken, node('p', 'reference-quiet-note', tx(

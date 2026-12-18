@@ -5,12 +5,12 @@ import {applyKinsoku} from './kinsoku.mjs';
 import {splitSourceRuby} from './ruby-segments.mjs';
 import {sha256} from '../schema/event.mjs';
 import {passageReadingRules} from './passage-reading-rules.mjs';
-import {vocabularyOccurrence} from './passage-reading-evidence.mjs';
+import {vocabularyOccurrence,reviewedAffixHost,reviewedWordRepairs,publicationRubyHolds,ownsMarkedToken} from './passage-reading-evidence.mjs';
 const reviewedByGuid=new Map();
 for(const rule of passageReadingRules){const rules=reviewedByGuid.get(rule.guid)??[];rules.push(rule);reviewedByGuid.set(rule.guid,rules);}
 const hasKanji=text=>/\p{Script=Han}/u.test(text);
-const sourceReadings=(surface,reading,start)=>{
- const split=splitSourceRuby(surface,reading);
+const sourceReadings=(surface,reading,start,literalDigits=false)=>{
+ const split=splitSourceRuby(surface,reading,{literalDigits});
  return split.segments.filter(part=>part.reading).map(part=>({start:start+part.start,end:start+part.end,reading:part.reading,alignment:split.status,reason:split.reason}));
 };
 /** Keep readings bound to their exact source offsets, never dictionary lemmas. */
@@ -20,9 +20,12 @@ function sourcePassageReadings(entry,text,field){
   if(!entry.rubySegments.every(r=>Array.isArray(r)&&typeof r[0]==='string'&&r[0]&&
      (r[1]==null||typeof r[1]==='string')))return [];
   if(entry.rubySegments.map(([surface])=>surface).join('')!==text)return [];
+  const holds=publicationRubyHolds(entry);
+  const literalDigits=entry.contractId==='vocabulary.read.v1'&&!entry.manual;
   let offset=0;
   return entry.rubySegments.flatMap(([surface,reading])=>{const start=offset;offset+=surface.length;
-   return reading&&hasKanji(surface)?sourceReadings(surface,reading,start):[];});
+   if(holds?.has(start))return [];
+   return reading&&hasKanji(surface)?sourceReadings(surface,reading,start,literalDigits):[];});
  }
  // Older cards retain an ordered passage-only ruby list. Do not reuse a
  // homograph's first reading for every later occurrence in the sentence.
@@ -52,27 +55,72 @@ function passageReadings(entry,text,field){
  // splitting its pronunciation to preserve the unreviewed prefix would guess.
  return [...sourcePassageReadings(entry,text,field).filter(old=>!overrides.some(span=>old.start<span.end&&old.end>span.start)),...overrides.flatMap(span=>span.readings)].sort((a,b)=>a.start-b.start);
 }
+// Every source address, including a unique literal, owns its exact ink.
+// Rebuild only broken windows and preserve independent indexed neighbours.
+function passageSegments(entry,text,indexed,occurrence){
+ const original=indexed?.length?indexed:null;
+ if(!original&&occurrence?.span){
+  const {start,end}=occurrence.span;
+  return {segments:[...wordSegments(text.slice(0,start)),
+   {surface:text.slice(start,end),start,end,isWord:true},
+   ...wordSegments(text.slice(end)).map(s=>({...s,start:s.start+end,end:s.end+end}))]};
+ }
+ const base=original?original.flatMap((s,i)=>{
+  const before=i?original[i-1].end:0,items=[];
+  if(s.start>before)items.push({surface:text.slice(before,s.start),start:before,end:s.start,isWord:false});
+  items.push(s);
+  if(i===original.length-1&&s.end<text.length)items.push({surface:text.slice(s.end),start:s.end,end:text.length,isWord:false});
+  return items;
+ }):wordSegments(text);
+ if(!occurrence||!original)return {segments:base};
+ const repairs=reviewedWordRepairs(entry,occurrence,base);
+ const host=reviewedAffixHost(entry,occurrence,base);
+ if(occurrence.span&&!host){
+  const {start,end}=occurrence.span;
+  let at=start;
+  for(const s of base){
+   if(s.end<=start||s.start>=end)continue;
+   if(!s.isWord||s.start!==at||s.end<=at||s.end>end||text.slice(s.start,s.end)!==s.surface){
+    at=-1;break;
+   }
+   at=s.end;
+  }
+  if(at!==end)repairs.push({surface:text.slice(start,end),start,end,isWord:true});
+ }
+ if(!repairs.length)return {segments:base,host};
+ const segments=[];
+ function native(start,end){
+  if(start>=end)return;
+  for(const s of wordSegments(text.slice(start,end)))segments.push({...s,start:s.start+start,end:s.end+start});
+ }
+ function gap(start,end){
+  if(start>=end)return;
+  const intact=base.filter(s=>s.start>=start&&s.end<=end);
+  // Keep an orphaned kana tail with its contiguous kana neighbours (って).
+  const kana=s=>/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(s);
+  if(intact.length&&kana(text.slice(start,intact[0].start)))
+   while(intact.length&&kana(intact[0].surface))intact.shift();
+  if(intact.length&&kana(text.slice(intact.at(-1).end,end)))
+   while(intact.length&&kana(intact.at(-1).surface))intact.pop();
+  if(!intact.length){native(start,end);return;}
+  native(start,intact[0].start);
+  segments.push(...intact);
+  native(intact.at(-1).end,end);
+ }
+ let cursor=0;
+ for(const fixed of repairs.sort((a,b)=>a.start-b.start)){
+  gap(cursor,fixed.start);segments.push(fixed);cursor=fixed.end;
+ }
+ gap(cursor,text.length);
+ return {segments,host,retained:new Set(original)};
+}
 /** Readings belong to their exact passage. Definition homographs never borrow passage ruby. */
 export function renderVocabularyPassage(document,entry,text,{front=false,field='passage',onWord=()=>{},dictionary=null}={}){
  const h=(tag,attrs,...children)=>createNode(document,tag,attrs,...children),node=h('p',{class:'passage','data-passage':field,'data-readings':front?'reserved':'visible',lang:'ja'});
  const occurrence=field==='passage'&&text===entry.ja?vocabularyOccurrence(entry):null;
  const target=entry.form||entry.term,at=occurrence?.span?.start??-1;
- let indexed=dictionary?.segments(entry,text,field);
- // A lookup shard can group several source units. In a collision, use the
- // same source-bound presentation as the unindexed face if the addresses
- // cannot paint exactly the entire confirmed target. Never slice a token.
- if(indexed?.length&&(occurrence?.repeated||occurrence?.compound)){
-  const {start,end}=occurrence.span;let cursor=start;
-  for(const s of indexed){
-   if(s.end<=start||s.start>=end)continue;
-   if(!s.isWord||s.start!==cursor||s.end<=cursor||s.end>end||text.slice(s.start,s.end)!==s.surface){
-    cursor=-1;break;
-   }
-   cursor=s.end;
-  }
-  if(cursor!==end)indexed=null;
- }
- const segments=indexed?.length?indexed.flatMap((s,i)=>{const before=i?indexed[i-1].end:0;return [...(s.start>before?[{surface:text.slice(before,s.start),start:before,end:s.start,isWord:false}]:[]),s,...(i===indexed.length-1&&s.end<text.length?[{surface:text.slice(s.end),start:s.end,end:text.length,isWord:false}]:[])];}):(at<0?wordSegments(text):[...wordSegments(text.slice(0,at)),{surface:target,start:at,end:at+target.length,isWord:true},...wordSegments(text.slice(at+target.length)).map(s=>({...s,start:s.start+at+target.length,end:s.end+at+target.length}))]);
+ const indexed=dictionary?.segments(entry,text,field);
+ const {segments,host,retained}=passageSegments(entry,text,indexed,occurrence);
  const readings=passageReadings(entry,text,field),boundaries=[...new Set(segments.flatMap(s=>[s.start,s.end]))].sort((a,b)=>a-b);
  // A source reading can span several dictionary tokens (e.g. 博士号). Its
  // single ruby wraps those lookup buttons rather than inventing split readings.
@@ -96,8 +144,9 @@ export function renderVocabularyPassage(document,entry,text,{front=false,field='
     const parts=content(from,to,withRuby);
     if(!s.isWord)children.push(...parts);
     else {
-     const selected=at>=0&&s.start<at+target.length&&s.end>at;
-     children.push(h(front?'span':'button',{type:front?null:'button',class:`word ${selected?'target':''}`,'data-word':front?null:s.surface,'aria-label':!front&&(from!==s.start||to!==s.end)?s.surface:null,tabindex:!front&&from>s.start?-1:null,'data-target-token':selected,...(!front?{onclick:e=>onWord({surface:s.surface,span:{start:s.start,end:s.end,unit:'utf16-code-unit'},location:field,source:{context:text,field},dictionaryToken:indexed?s:null,isTarget:selected},e.currentTarget)}:{} )},...parts));
+     const selected=at>=0&&s.start>=at&&s.end<=at+target.length;
+     const marked=selected||s===host;
+     children.push(h(front?'span':'button',{type:front?null:'button',class:`word ${marked?'target':''}`,'data-word':front?null:s.surface,'aria-label':!front&&(from!==s.start||to!==s.end)?s.surface:null,tabindex:!front&&from>s.start?-1:null,'data-target-token':marked,...(!front?{onclick:e=>onWord({surface:s.surface,span:{start:s.start,end:s.end,unit:'utf16-code-unit'},location:field,source:{context:text,field},dictionaryToken:indexed?.length&&(!retained||retained.has(s))?s:null,isMarkedForm:selected,isTarget:selected&&ownsMarkedToken(entry,s)},e.currentTarget)}:{} )},...parts));
     }
    }
    if(s.end>end)break;tokenIndex++;
@@ -138,7 +187,7 @@ export function renderVocabularyBack(document,entry,options={}){
   const lang=document.documentElement?.lang;
   const en=lang==='en'||lang?.startsWith('en-');
   const usage=createNode(document,'p',{'data-passage-compound':''},
-   createNode(document,'span',{'data-interface-copy':'',lang:en?'en':'ja'},en?'In this passage · ':'本文では　'),
+   createNode(document,'span',{'data-interface-copy':'','data-interface-ja':'本文では','data-interface-en':'In this passage','data-interface-layout':'inline'},en?'In this passage':'本文では'),' · ',
    createNode(document,'span',{'data-vocabulary-source':'',lang:'ja'},whole.surface+'（'+whole.reading+'）'));
   vocabulary.firstElementChild?.append(usage);
  }

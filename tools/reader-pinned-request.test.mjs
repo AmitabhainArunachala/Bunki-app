@@ -439,6 +439,50 @@ test('a lookup made on the waiting front while the reply is on its way keeps tha
   stayed(c);
   assert.equal(c.control.pending, held(false));
 });
+test('a new Keep cannot take over a request or its Back even at the exact same word and position', async () => {
+  const c = setup();
+  // An earlier Keep from the other occurrence, intentionally recontextualized.
+  Object.assign(c.row, { ts: now, from: { passage: article.id, index: 165 } });
+  const act = c.action();
+  assert.equal(typeof act, 'function');
+  c.press(act);
+  c.finish();
+  await next();
+  await next();
+  const { pinnedStudy } = c.log.moves[0];
+  const [home] = c.S.navigationReturns;
+  const active = () => [pinnedStudy.isCurrent(c.adapter), home.pinnedReturn()];
+  c.S.taken = [structuredClone(c.row)];
+  assert.deepEqual(active(), [true, true]);
+  for (const replacement of [
+    { ...c.row, ts: now + 1 },
+    { ...c.row, from: { passage: article.id, index: 245 } },
+    { ...c.row, from: null },
+    { ...c.row, sourceContextRef: 'teacher-context:' + 'a'.repeat(64) },
+    { ...c.row, by: 'sensei' },
+  ]) {
+    c.S.taken = [replacement];
+    assert.deepEqual(active(), [false, false]);
+  }
+  assert.deepEqual(c.projection.introductions, {});
+  assert.deepEqual(c.projection.reviews, []);
+});
+test('a consistent contextual sense keeps a core answer unnumbered', async () => {
+  const c = setup();
+  c.deps.node.sense = { seq: '1234567', k: 0 };
+  c.press(c.action());
+  c.finish();
+  await next();
+  await next();
+  const { pinnedStudy } = c.log.moves[0];
+  assert.equal(pinnedStudy.entrySeq, null);
+  assert.equal(pinnedStudy.taskKey, taskKey);
+  assert.equal(pinnedStudy.reading, reading);
+  assert.equal(pinnedStudy.isCurrent(c.adapter), true);
+  c.deps.node.sense.k = 1;
+  assert.equal(pinnedStudy.isCurrent(c.adapter), false);
+  assert.equal(c.S.navigationReturns[0].pinnedReturn(), false);
+});
 test('an opened visit ends when another card takes the slot, and survives its own card in it', async () => {
   const c = setup();
   c.projection.captures = [];
@@ -493,6 +537,18 @@ for (const [why, change] of Object.entries({
   ambiguous: (c) => c.adapter.catalog.push({ ...c.entry }),
   unkept: (c) => (c.S.taken = []),
   source: (c) => (c.row.ctx.i = 165),
+  malformedSource: (c) => (c.row.from = { passage: article.id, index: -1 }),
+  malformedSave: (c) => (c.row.ts = NaN),
+  malformedScope: (c) => (c.row.ctx.scope = 'another'),
+  malformedSense: (c) => (c.deps.node.sense = { seq: '1234567', k: -1 }),
+  conflictingEntry: (c) => {
+    c.deps.node.sense = { seq: '1234567', k: 0 };
+    c.deps.node.seq = '1234568';
+  },
+  conflictingSense: (c) => {
+    c.deps.node.sense = { seq: '1234567', k: 0 };
+    c.row.sense = { seq: '1234567', k: 1 };
+  },
   reading: (c) => (c.entry.reading = 'べつ'),
   alias: (c) => (c.deps.taskKey = 'else'),
   excluded: (c) => (c.intent.excludedTaskKeys = [taskKey]),
@@ -664,6 +720,8 @@ for (const [reason, mutate] of Object.entries({
   departed: (c) => c.S.navigationDepartures++,
   detached: (c) => (c.invoker.isConnected = false),
   source: (c) => (c.row.ctx.i = 165),
+  newKeep: (c) => (c.S.taken = [{ ...c.row, ts: now + 1 }]),
+  newSource: (c) => (c.row.from = { passage: article.id, index: 165 }),
   owner: (c) => (c.deps.currentAdapter = () => null),
   foreign: (c) => (c.backend.installation = 'test-foreign'),
   revoked: (c) => (c.intent.pinnedTaskKeys = []),

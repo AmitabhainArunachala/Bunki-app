@@ -53,6 +53,28 @@ test('actual searchResults ranks an exact numbered hit first after worker reply,
   updated[1].click();opened(h,updated[1],food);
   assert.equal(h.S.navQ,'生物');
 });
+test('an exact lone character keeps its place when a rarer dictionary spelling arrives',()=>{
+  const glyph={t:'kanji',id:'傾',w:'傾',r:'ケイ・かたむ.く',g:'Lean'};
+  const prefix={...core,id:'傾向',w:'傾向',r:'けいこう',g:'tendency'};
+  const alternate={...life,id:'傾',w:'傾',reading:'ななめ',r:'ななめ',g:'slanting',matchedGloss:'slanting'};
+  const h=room({ranked:[prefix,glyph]});h.write('傾');
+  const [first,related]=h.all();
+  h.replies.set('傾',{scored:[{e:alternate,score:100,tie:0}]});
+  h.redraw();
+  const updated=h.all();
+  assert.equal(updated.length,3);
+  assert.ok(first===updated[0]&&related===updated[2]);
+  assert.ok(h.enter().defaultPrevented);opened(h,first,glyph);
+  updated[1].click();opened(h,updated[1],alternate);
+  // A spelling that already has a word retains the ordinary word policy.
+  const common={...core,id:'上',w:'上',r:'うえ',g:'above'};
+  const single={...glyph,id:'上',w:'上',r:'ジョウ',g:'Up'};
+  const other={...alternate,id:'上',w:'上',reading:'かみ',r:'かみ',g:'upper',matchedGloss:'upper'};
+  const hh=room({ranked:[common,single]});hh.write('上');
+  const [prior]=hh.all();
+  hh.replies.set('上',{scored:[{e:other,score:100,tie:0}]});hh.redraw();
+  const next=hh.all();assert.ok(next[1]===prior);next[0].click();opened(hh,next[0],other);
+});
 test('caption updates keep one door and open its latest payload, but a different reading or numbered entry cannot inherit it',()=>{
   const h=list();h.paint([life]);const row=h.all()[0],key=resultDoor(row);row.focus();
   const changed={...life,seq:String(life.seq),g:'biology',matchedGloss:'biology'};

@@ -141,6 +141,35 @@ function splitSentences(text) {
   }));
 }
 
+// Text, not the tokenizer's placement of a full stop, identifies a sentence.
+// Keep the original target token and article index. If a plain separator
+// straddles the edge, only its printed part belongs here. Never split a word
+// or transfer its reading, lookup or ruby to a fragment.
+export function occurrenceSentence(tokens, index) {
+  if (!Array.isArray(tokens) || !Number.isInteger(index) || index < 0 || index >= tokens.length) return null;
+  let offset = 0;
+  for (const [i, token] of tokens.entries()) {
+    if (!token || typeof token.s !== 'string' || !token.s) return null;
+    if (i < index) offset += token.s.length;
+  }
+  const part = splitSentences(tokens.map(t => t.s).join('')).find(s => s.end > offset);
+  if (!part || offset + tokens[index].s.length > part.end) return null;
+  let start = index, end = index + 1, lo = offset, hi = offset + tokens[index].s.length;
+  while (lo > part.start) lo -= tokens[--start].s.length;
+  while (hi < part.end) hi += tokens[end++].s.length;
+  const line = tokens.slice(start, end);
+  if (lo < part.start) {
+    if (Object.keys(line[0]).some(k => k !== 's')) return null;
+    line[0] = { s: line[0].s.slice(part.start - lo) };
+  }
+  if (hi > part.end) {
+    const last = line.length - 1;
+    if (Object.keys(line[last]).some(k => k !== 's')) return null;
+    line[last] = { s: line[last].s.slice(0, part.end - hi) };
+  }
+  return { tokens: line, start, targetOffset: index - start };
+}
+
 // A quote is one complete sentence, or the final unterminated fragment of its passage.
 function isOneSentence(quote) {
   if (typeof quote !== 'string' || quote === '') return false;

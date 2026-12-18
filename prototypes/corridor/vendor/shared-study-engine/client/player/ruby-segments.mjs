@@ -4,6 +4,22 @@ const kana = text => /^[\p{Script=Hiragana}\p{Script=Katakana}\p{M}ー]+$/u.test
 const normalize = text => text.normalize('NFKC').normalize('NFD')
   .replace(/[\u30a1-\u30f6\u30fd\u30fe]/g, char => String.fromCharCode(char.charCodeAt(0)-0x60)).normalize('NFC');
 
+// A parenthesis immediately after a kanji in a grammar heading may be an
+// optional part (〜以上（は）) or a printed reading (〜上（じょう）).
+// card-audio-patterns.test.mjs audits this choice for each published form.
+const OPTIONAL_AFTER_KANJI = new Set(['に', 'は', 'も', 'の', 'を', 'が', 'て', 'で', 'と', 'へ', 'には', 'では', 'とも', 'して']);
+export function patternKanaReading(value) {
+  return typeof value === 'string' && /^[\p{Script=Hiragana}ー]+$/u.test(value) && !OPTIONAL_AFTER_KANJI.has(value) ? value : null;
+}
+
+export function printedPatternReading(pattern, token) {
+  if (typeof pattern !== 'string' || token?.unit !== 'utf16' || typeof token.surface !== 'string' || !/^\p{Script=Han}$/u.test(token.surface) ||
+      !Number.isSafeInteger(token.start) || !Number.isSafeInteger(token.end) ||
+      token.start < 0 || token.end > pattern.length || pattern.slice(token.start, token.end) !== token.surface) return null;
+  const bracket = /^(?:（([^（）]+)）|\(([^()]+)\))/u.exec(pattern.slice(token.end));
+  return patternKanaReading(bracket?.[1] ?? bracket?.[2]);
+}
+
 // Keep combining marks/halfwidth voicing marks attached, while retaining the
 // original UTF-16 offsets. Matching normalization never changes displayed text.
 function units(text) {
@@ -21,7 +37,7 @@ function units(text) {
  * A unique kana-anchor alignment splits ruby onto Han runs. Ambiguous or
  * mismatched evidence remains one explicitly labelled source ruby, never a
  * guessed pronunciation. Kana-only bases are always plain. */
-export function splitSourceRuby(surface,reading) {
+export function splitSourceRuby(surface,reading,{literalDigits=false}={}) {
   if(typeof surface!=='string'||typeof reading!=='string')throw new TypeError('Ruby source strings required');
   const part=(start,end,readingStart,readingEnd,annotated)=>({surface:surface.slice(start,end),start,end,
     reading:annotated?reading.slice(readingStart,readingEnd):null,readingStart,readingEnd});
@@ -37,6 +53,17 @@ export function splitSourceRuby(surface,reading) {
     else runs.push({...unit,kind});
   }
   if(runs.length===1&&runs[0].kind==='han')return whole('whole');
+  // A literal numeral between two Han runs can anchor its own source
+  // offsets. Leave the number in the base and never produce its kana.
+  if(literalDigits&&runs.length===3&&runs[0].kind==='han'&&runs[1].kind==='other'&&runs[2].kind==='han'){
+    const m=/^([ぁ-ゖァ-ヶー]+)([0-9]+|[０-９]+)([ぁ-ゖァ-ヶー]+)$/u.exec(reading);
+    if(m&&m[2]===runs[1].text){
+      const {start,end}=runs[1],a=m[1].length,b=a+m[2].length;
+      return {status:'split',reason:null,segments:[
+        part(0,start,0,a,true),part(start,end,a,b,false),part(end,surface.length,b,reading.length,true),
+      ]};
+    }
+  }
   if(runs.some(run=>run.kind==='other'))return whole('fallback','unsupported-surface');
   if(!kana(normalize(reading)))return whole('fallback','unsupported-reading');
   const readingUnits=units(reading),normalized=readingUnits.map(unit=>normalize(unit.text)),bounds=[0];

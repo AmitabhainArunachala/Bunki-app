@@ -27,6 +27,12 @@
 
 /** The two pool files into the one object the engine reads (sky-world.js): each meaning link's two words become row
  * numbers of the share_alike file. A link naming a word the file does not hold fails the join, and with it the sky. */
+import { learningLevel, levelCode } from '../modules/learning-level.mjs';
+import { projectSky, kanaBands, gradeOpenings } from './level-sky.mjs';
+import { projectWall } from './level-wall.mjs';
+import { streetDiscovery } from './level-kyoto.mjs';
+import { visitExchange } from './visit-exchange.mjs';
+
 function joinSkyData(sky, sem) {
   const rows = new Map(sky.words.map((row, i) => [row[0], i]));
   const rowOf = (word) => {
@@ -177,14 +183,22 @@ function offReason() {
 
 const lookOf = () => document.documentElement.getAttribute('data-theme') || 'hokusai';
 const langOf = () => (document.body.classList.contains('ui-bi') ? 'en' : 'ja');
-/** the learner's own words, as the old first screen shows them: [word, fragile] */
-function ownWords() {
-  return Array.prototype.map
-    .call(document.querySelectorAll('#drift-layer #sky > .word'), (e) => {
+/** Discovery seeds are visible words, not evidence of previous study.
+ * Keep the complete field for positioning in the sky and explicitly mark
+ * which entries can steer the camera, the Wall or a Kyoto encounter. */
+function ownWords(street = standing === 'kyoto') {
+  return Array.from(document.querySelectorAll('#drift-layer #sky > .word'))
+    .filter(e => e.style.pointerEvents !== 'none')
+    .map(e => {
       const b = e.querySelector('.base');
-      return [(b ? b.textContent : '').trim(), e.classList.contains('fragile') ? 1 : 0];
+      const word = (b?.textContent || '').trim();
+      const source = e.dataset.encounter;
+      const known = source === 'known' || source === 'again';
+      if (!word || (street && !known)) return null;
+      const again = source === 'again' ? 1 : 0;
+      return street ? [word,again] : [word,again,known];
     })
-    .filter((x) => x[0]);
+    .filter(Boolean);
 }
 /** the sky rests while another view, the app's page, the kanji poster, or the living world is in front of it */
 let externalPaused = false;
@@ -409,6 +423,11 @@ function said(sky, h) {
     return text ? { text, reading: KANA_SAID.test(text) ? text : '', id: `g${i}` } : null;
   };
   if (h.t === 'w') return word(h.i);
+  if (h.t === 'kw') {
+    // A kana pick is numbered within the river, independently of D.words.
+    const text = W.kanaRow?.(h)?.[0];
+    return text ? { text, reading: text, id: 'kw' + h.i } : null;
+  }
   if (h.t === 'g') {
     const g = W.gramById && W.gramById.get(h.i);
     return g ? pattern(h.i, g.p) : null;
@@ -522,8 +541,30 @@ function askEarFirst(sky) {
   };
 }
 
-let api = null;
+let api = null, streetWord = null;
+// One subscription for the lifetime of the host. A slow load, a language
+// change or a return from Kyoto reads the same live selection on mount.
+const study = { control: learningLevel, projectSky, projectWall, kanaBands, gradeOpenings, levelCode };
+// A lost canvas must not interrupt a level change in another room.
+function retune(surface, state) {
+  if (!surface) return;
+  try { surface.setLearningLevel?.(state); }
+  catch { console.warn('Bunki could not retune a sky surface.'); }
+}
+learningLevel.subscribe(state => {
+  retune(api, state);
+  retune(api?.wall, state);
+  try { streetWord?.update(); }
+  catch { console.warn('Bunki could not refresh the street word.'); }
+});
 let host = null;
+const visits = visitExchange(learningLevel, () => door()?.holdSkyVisit?.());
+window.addEventListener('pagehide', visits.clear);
+function resumeSky(mine) {
+  if (mine !== api || gaveBack) return;
+  if (covered() || document.hidden) { visits.clear(); return; }
+  visits.arrive(standing, mine);
+}
 let lang = null;
 let dataUrl = null;
 let contextUrl = null;
@@ -658,17 +699,14 @@ const keepVisitChoice = (value) => { try { sessionStorage.setItem(VISIT_KEY, val
  * renderer and web (star6/sky.js, star6/sky-web.js) and its own stars and masks, with star7/sky-world.js in place
  * of Star Sky 6's world (the families stand at real depths, the hand carries the sky exactly, a kanji brought near
  * is framed and can be entered) and star7/wall.js beside it (the wall of every kanji as a view of its own).
- * ?skydir=kyoto and ?skydir=star7 ask for one of the two by name.
- * ?skydir=sky-star6|star6 is Star Sky 6 as it was, for comparing; ?skydir=sky|v3 is version 3. A driven browser
- * without ?skydir= keeps version 3, so existing checks meet the screen they were written for. */
+ * A saved link to an earlier sky goes to the current universe. The host of
+ * the standalone One canvas can still request it explicitly in its document.
+ * A URL or a browser automation preference cannot swap out the renderer. */
 function engineChoice() {
   const asked = (new URLSearchParams(location.search).get('skydir') || '').trim();
   if (asked === 'kyoto') return 'kyoto';
-  if (asked === 'sky' || asked === 'v3') return 'v3';
-  if (asked === 'sky-star7' || asked === 'star7') return 'star7';
-  if (asked === 'sky-star6' || asked === 'star6') return 'star6';
-  if (asked === 'one') return 'one';   /* (28 Nov: the bare core, sky/one, a body beside the others; only ever when asked for by name) */
-  if (navigator.webdriver === true) return 'v3';
+  if (asked === 'one' && document.documentElement.dataset.bunkiSkyEngine === 'one') return 'one';
+  if (['sky', 'v3', 'sky-star6', 'star6', 'one', 'sky-star7', 'star7'].includes(asked)) return 'star7';
   return visitChoice() === 'kyoto' ? 'kyoto' : 'star7';
 }
 
@@ -709,7 +747,11 @@ function failure(err) {
 /** anything wrong with the new sky: the old first screen comes back, whole */
 function giveBack(err) {
   if (gaveBack) return;
+  visits.clear();
+  streetWord?.destroy();
+  streetWord = null;
   gaveBack = true;
+  dropJoined();
   const reason = failure(err);
   try {
     console.error('SKY gave the first screen back', err);
@@ -726,6 +768,9 @@ function giveBack(err) {
   api = null;
   window.__SKY__ = null;
   settle('gave-back', reason);
+  // The corridor owns the nonmodal chart, its destinations and the way out.
+  if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function')
+    window.dispatchEvent(new CustomEvent('bunki:still-sky'));
 }
 
 function makeHost(layer) {
@@ -751,11 +796,13 @@ function makeHost(layer) {
        * twice in one frame every 250 ms: 22 ms and 21 ms, a freeze of 50 ms four times a second in a browser that holds a real study record (the browser's own account of its
        * long frames, from John's Chrome on 27 Nov, 18:07 JST: drift-layer.js frame, then sky.js frame or the tab bar's measuring). A test browser has no record and never showed it. */
       'html[data-bunki-sky="1"] #drift-layer > #sky{display:none!important}' +
-      /* the learner's level control stays, on top of the new sky; it decides which words are his own */
+      /* The rail stays in front of the new sky and controls discovery. */
       'html[data-bunki-sky="1"] #drift-layer > #lvl{z-index:6}' +
       '#bunki-street-still{position:absolute;inset:0;z-index:2;background:#04070f center/auto 100% no-repeat;pointer-events:none;transition:opacity .4s}#bunki-street-still.gone{opacity:0}' +
       /* the front door's little band of city roofs belongs to the old screen's plain sky; over a real street it is a second city */
       'html[data-bunki-street="1"] #door-paper .door-city{display:none!important}' +
+      '#bunki-sky .bunki-kyoto-wrap :is(#city-nav-dock,#city-word) .bunki-level-word{color:var(--gold-bright);font-size:max(18px,1rem);min-height:44px;white-space:normal;max-width:100%}' +
+      '#bunki-sky .bunki-kyoto-wrap :is(#city-nav-dock,#city-word) .bunki-level-word[hidden]{display:none}' +
       /* the way between the street and the star sky */
       '#bunki-sky-switch{position:absolute;right:72px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
       'html:not([data-bunki-street]) #bunki-sky-switch[lang="ja"] span{font-size:max(18px,.8125rem)}' +
@@ -769,6 +816,7 @@ function makeHost(layer) {
       '@media (max-width:364px) and (max-height:860px){html:not([data-bunki-street]) #bunki-sky-switch b{display:none}}' +
       /* on a phone the street's place bar takes the whole foot: the switch stands above it */
       '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}' +
+      '@media (max-height:620px){html[data-bunki-street] #bunki-sky-switch{left:64px;max-width:calc(100% - 78px)}}' +
       /* up in its sky, and inside a family or a kanji, that bar is gone and the switch stands at the foot */
       '#bunki-sky:has(.bunki-kyoto-wrap:is([data-tier="sky"],[data-at="family"],[data-at="world"])) ~ #bunki-sky-switch{bottom:calc(var(--nav-clearance,64px) + 8px)}}';
     document.head.appendChild(style);
@@ -792,7 +840,15 @@ function start() {
   else document.documentElement.removeAttribute('data-bunki-street');
   if (api) api.destroy();
   lang = langOf();
+  // A dialog hides the tabs for a few frames. Taking that as a new
+  // horizon moves the target under the reader's hand during a colour
+  // change. Only a visible bar can replace the last measured inset.
+  let dock = 0;
   api = engine.mount(host, {
+    ...(standing === 'star7' ? {
+      study, onUniverseReady: resumeSky,
+      loadBrush: () => import(here('star7/brush-cuts.mjs')).then(m => m.skyBrush()),
+    } : {}),
     ...(street ? kyotoOptions() : {}),
     look: lookOf(),
     lang,
@@ -800,8 +856,7 @@ function start() {
     ...(starsUrl ? { starsUrl } : {}),
     ...(kanaUrl ? { kanaUrl } : {}),
     ...(wallUrl ? { wallUrl } : {}),
-    contextUrl: !joined?.context || standing !== 'star7' ? contextUrl || undefined : undefined,
-    ...(standing === 'star7' && joined?.context ? { contextReady: joined.context } : {}),
+    ...readingOptions(standing),
     front: ownWords(),
     paused: covered,
     onFail: street ? toStars : giveBack,
@@ -809,10 +864,15 @@ function start() {
     /* how much of the bottom of the sky the app's tab bar covers, so nothing of the sky stands under it */
     foot: () => {
       const tabs = document.querySelector('.primary-tabs');
-      if (!tabs || !host) return 0;
-      const bar = tabs.getBoundingClientRect();
+      if (!host) return 0;
+      const bar = tabs?.getBoundingClientRect();
+      if (!bar?.height) {
+        if (!document.body.classList.contains('has-primary-tabs')) dock = 0;
+        return dock;
+      }
       const box = host.getBoundingClientRect();
-      return bar.height > 0 && bar.top < box.bottom ? box.bottom - bar.top : 0;
+      dock = Math.max(0, Math.min(bar.height, box.bottom - bar.top));
+      return dock;
     },
     /* the app's own buttons that lie over the sky, as boxes in the sky's own coordinates: no word prints under them
      * (the prototype's 試 and the design layer's 深 are not in every build: what is not there is skipped) */
@@ -837,17 +897,61 @@ function start() {
             out.push([left - box.left, q.top - box.top, right - left, q.height]);
         }
       }
+      // Reserve the hot width even at rest. A label beside the thumb
+      // must not disappear under a finger when the rail wakes.
+      const rail = document.getElementById('lvl');
+      if (rail?.getClientRects().length) {
+        const r = rail.getBoundingClientRect();
+        // #lvl::before extends the drag target above and below the track.
+        const reach = 20;
+        out.push([r.left - box.left, r.top - box.top - reach, Math.max(56,r.width), r.height + 2*reach]);
+      }
       return out;
     },
+    source: standing === 'star7' ? (request,active) => {
+      const owner = api;
+      const visible = () => !!owner?.ok && api === owner && !gaveBack && !covered() && active();
+      return visible() ? door()?.source?.(request,visible) : null;
+    } : undefined,
+    primaryReading: key => door()?.primaryReading?.(key) || '',
     canOpen: (t) => {
       const d = door();
-      return !!d && d.has(t.kind, t.kind === 'word' ? t.word : t.char);
+      return !!d && d.has(t.kind, t.kind === 'word' ? t.word : t.char, t.reading);
+    },
+    // The renderer calls this returned function only once the caption
+    // itself is visible. Hidden or retired views must never paint a late
+    // answer. A temporarily covered caption can try again after Back.
+    caption: (slot, word, reading, active, ready) => {
+      const owner = api;
+      const visible = () => owner === api && !gaveBack && slot.isConnected && active() && !covered();
+      let pending = false, settled = false;
+      function finish(value) {
+        pending = false;
+        if (!visible() || value === false) return;
+        settled = true;
+        slot.textContent = typeof value === 'string' ? value : '';
+        ready?.();
+      }
+      return () => {
+        if (settled || pending || !visible()) return;
+        pending = true;
+        try {
+          const answer = door()?.gloss?.(word, reading, visible);
+          if (typeof answer?.then === 'function') answer.then(finish, () => finish(''));
+          else finish(answer);
+        } catch { finish(''); }
+      };
     },
     onOpen: (t) => {
       const d = door();
       if (!d) return;
       const key = t.kind === 'word' ? t.word : t.char;
-      if (!d.has(t.kind, key)) return;
+      if (!d.has(t.kind, key, t.reading)) return;
+      if (t.kind === 'word') {
+        const owner = api;
+        return d.open('word', key, t.reading, () => owner === api && !gaveBack && !covered() &&
+          (!t.current || t.current()));
+      }
       const opened = (sky) => { if (t.dive) Object.assign(dive, { open: true, out: 0, deeper: 0, char: t.char, scale: 1, at: performance.now(), last: 0, rested: false, sky, next: !!t.next }); };
       if (t.dive && t.kind === 'kanji' && t.next && !calm()) veilOpen(() => d.open(t.kind, key), t, opened);   /* (level-up: see veilOpen) */
       else { d.open(t.kind, key); opened(null); }
@@ -871,19 +975,19 @@ function start() {
 function watch() {
   const sky = document.querySelector('#drift-layer #sky');
   let timer = 0;
-  let last = '';
+  let last = null;
   if (sky)
     new MutationObserver(() => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const own = ownWords();
-        const sig = own.map((x) => x[0]).sort().join('|');
-        if (api && api.setFront && own.length > 8 && sig !== last) {
+        const sig = JSON.stringify(own);
+        if (api && api.setFront && sig !== last) {
           last = sig;
           api.setFront(own);
         }
       }, 900);
-    }).observe(sky, { childList: true });
+    }).observe(sky, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-encounter'] });
   new MutationObserver((records) => {
     const themeChanged = records.some((r) => r.attributeName === 'data-theme');
     if (themeChanged) {
@@ -895,6 +999,7 @@ function watch() {
   new MutationObserver(() => {
     if (!api || langOf() === lang) return;
     if (typeof api.setLang === 'function') { lang = langOf(); api.setLang(lang); } else start();
+    streetWord?.update();
     drawSwitch();
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
@@ -922,10 +1027,10 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
-async function json(path) {
+async function json(path, signal) {
   let response;
   try {
-    response = await fetch(here(path));
+    response = await fetch(here(path), { signal });
   } catch (err) {
     throw new Error(`sky: ${path} did not arrive (${(err && err.message) || err})`);
   }
@@ -938,8 +1043,8 @@ const CONTEXT = ['share_alike', 'proprietary_safe', 'original'].map(
 );
 
 /** The moment the sky would mount: another sky in the page wins, and a browser that draws only in software keeps the
- * old screen; otherwise the engine, both data files and the three context files are fetched, and the sky goes up only
- * once they are here. (Until version 3 a window under 720 px kept the old screen too: the engine now lays an opened
+ * old screen; otherwise the sky can open as soon as its engine and two main data files are here.
+ * Context is joined separately. (Until version 3 a window under 720 px kept the old screen too: the engine now lays an opened
  * word out for a phone, proved in WebKit at 390 x 844 by tools/sky-first-screen.test.mjs.) */
 async function mountOnce() {
   if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]'))
@@ -957,35 +1062,93 @@ function inTime(work, what, ms = FILES_WAIT_MS) {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-/** The data both first screens read, fetched and joined once. */
+/** Context is optional for first light. A six-second clock bounds only a
+ * legacy reader's wait. Keep the actual join while a live sky can use it. */
 let joined = null;
-function joinedData(coreOnly = false) {
-  const run = joined ||= {};
-  run.core ||= (async () => {
-    const skyFile = json('../data/share_alike/sky.json');
-    const blob = (value) =>
-      URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
-    // Optional reading context may still arrive after the first real star.
-    // Kyoto and earlier engines retain their full initial join.
-    run.context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000)
-      .then(([sky, ...files]) => {
-        if (joined !== run || gaveBack) return null;
-        contextUrl = blob(joinSkyContext(sky, files));
-        status.context = 'joined';
-        return contextUrl;
-      }).catch((err) => {
-        if (joined !== run || gaveBack) return null;
-        status.context = `left out: ${(err && err.message) || err}`;
-        console.warn('SKY stands without its context', err);
-        return null;
-      });
-    const [sky, sem] = await Promise.all([skyFile, json('../data/proprietary_safe/sky-sem.json')]);
-    if (joined === run && !gaveBack) dataUrl = blob(joinSkyData(sky, sem));
-  })().catch((err) => {
-    if (joined === run) { joined = null; contextUrl = null; }
-    throw err;
+let releaseReader = null;
+function dropJoined() {
+  const run = joined;
+  joined = null;
+  releaseReader?.();
+  run?.abort.abort();
+  for (const url of [contextUrl, dataUrl]) if (url) URL.revokeObjectURL(url);
+  contextUrl = dataUrl = null;
+}
+window.addEventListener('pagehide', event => { if (!event.persisted) dropJoined(); });
+
+function contextBlob(run) {
+  if (joined !== run || gaveBack || !run.value) return undefined;
+  return contextUrl ||= skyBlob(run.value);
+}
+function skyBlob(value) {
+  return URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
+}
+
+// The context belongs to the catalogue. The obligation to deliver it belongs
+// to just one mount, even while a user switches back and forth before arrival.
+function readingOptions(kind) {
+  releaseReader?.();
+  const run = joined;
+  if (!run) return {};
+  if (kind !== 'star7' && kind !== 'kyoto') return { contextUrl: contextBlob(run) };
+  const detached = new Promise(done => {
+    releaseReader = () => { releaseReader = null; done(null); };
   });
-  return coreOnly ? run.core : run.core.then(() => run.context);
+  const owner = releaseReader;
+  const current = () => releaseReader === owner && joined === run && !gaveBack ? run.value || null : null;
+  const ready = Promise.race([run.context, detached]);
+  if (kind === 'kyoto') {
+    // Kyoto already accepts the joined rows. Keep them by reference so a
+    // second blob fetch cannot silently discard an otherwise complete join.
+    return { contextNow: current, contextReady: ready.then(current) };
+  }
+  return { contextReady: ready.then(() => current() ? contextBlob(run) : null).catch(() => null) };
+}
+
+function requestContext(run) {
+  const hereNow = () => joined === run && !gaveBack;
+  run.failed = false;
+  status.context = 'loading';
+  run.context = Promise.all([run.sky, ...CONTEXT.map(path => json(path, run.abort.signal))])
+    .then(([sky, ...files]) => {
+      if (!hereNow()) return null;
+      run.value = joinSkyContext(sky, files);
+      run.sky = null;
+      status.context = 'joined';
+      return run.value;
+    }).catch(err => {
+      if (!hereNow()) return null;
+      // Do not cache a missing file as a successful, empty catalogue. Retry
+      // only on the next deliberate mount, never in a background loop.
+      run.failed = true;
+      status.context = `left out: ${(err && err.message) || err}`;
+      console.warn('SKY stands without its context', err);
+      return null;
+    });
+  const job = run.context;
+  run.wait = inTime(job, 'the context files', 6000).catch(err => {
+    if (hereNow() && run.context === job && !run.value && !run.failed)
+      status.context = `pending: ${err.message}`;
+    return null;
+  });
+}
+
+function joinedData(coreOnly = false) {
+  const run = joined ||= { abort: new AbortController() };
+  if (!run.core) {
+    run.sky = json('../data/share_alike/sky.json', run.abort.signal);
+    requestContext(run);
+    run.core = Promise.all([run.sky, json('../data/proprietary_safe/sky-sem.json', run.abort.signal)])
+      .then(([sky, sem]) => {
+        if (joined !== run || gaveBack) return;
+        run.words = sky.words;
+        dataUrl = skyBlob(joinSkyData(sky, sem));
+      }).catch(err => {
+        if (joined === run) dropJoined();
+        throw err;
+      });
+  } else if (run.failed) requestContext(run);
+  return coreOnly ? run.core : run.core.then(() => run.wait);
 }
 
 /** What the page under the first screen needs once, whichever of the two stands first. */
@@ -1068,7 +1231,7 @@ async function mountStreet() {
   if (refused) return toStars(new Error(refused));
   try {
     showStill(run);
-    const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]), 'the street’s files');
+    const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData(true)]), 'the street’s files');
     if (run !== streetRun || gaveBack) return undefined;
     kyotoEngine = { mount: module.mountKyoto };
     starsUrl = here('star6/sky-stars.json');
@@ -1076,9 +1239,14 @@ async function mountStreet() {
     wallUrl = null;
     start();
     const mine = api;
+    // The level may have been selected before Kyoto was loaded.
+    retune(mine, learningLevel.state);
     const up = await Promise.race([mine.ready, new Promise((done) => setTimeout(() => done('late'), STREET_WAIT_MS))]);
     if (run !== streetRun || api !== mine) return undefined;   // (another first screen has taken its place meanwhile)
     if (up !== true) throw new Error(up === 'late' ? 'the street took too long to come up' : 'the street did not come up');
+    resumeSky(mine);
+    streetWord = streetDiscovery(mine, joined?.words, learningLevel, langOf,
+      () => api === mine && standing === 'kyoto' && !covered());
     settle('mounted');
     requestAnimationFrame(() => requestAnimationFrame(() => dropStill(true)));
     drawSwitch();
@@ -1092,13 +1260,17 @@ async function mountStreet() {
 function toStars(err) {
   if (standing !== 'kyoto' && standing !== '') return undefined;
   streetRun += 1;
-  if (!dataUrl) { joined = null; contextUrl = null; }   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
+  if (!dataUrl) dropJoined();   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
+  visits.clear();
   status.kyoto = String((err && err.message) || err);
   console.warn(`The Kyoto street stood down: ${status.kyoto}`);
   leaveStanding();
   return mountStars('star7');
 }
 function leaveStanding() {
+  releaseReader?.();
+  streetWord?.destroy();
+  streetWord = null;
   try { if (api && api.destroy) api.destroy(); } catch { /* it was already down */ }
   api = null;
   window.__SKY__ = null;
@@ -1111,7 +1283,7 @@ function leaveStanding() {
 /* ---- the way between the two: one small control, at the same place on both ---- */
 let switchEl = null;
 function drawSwitch() {
-  if (!host || gaveBack || (standing !== 'kyoto' && standing !== 'star7') || navigator.webdriver === true && engineChoice() === 'v3') return;
+  if (!host || gaveBack || (standing !== 'kyoto' && standing !== 'star7')) return;
   if (!switchEl) {
     switchEl = document.createElement('button');
     switchEl.type = 'button';
@@ -1135,6 +1307,7 @@ async function switchTo(kind) {
   switching = true;
   switchEl.disabled = true;
   try {
+    visits.leave(standing, api, kind);
     keepVisitChoice(kind === 'kyoto' ? 'kyoto' : 'stars');
     streetRun += 1;
     leaveStanding();
@@ -1154,23 +1327,18 @@ async function mountStars(engineKind) {
   const refused = drawingRefused();
   if (refused) return giveBack(new Error(refused));
   standing = engineKind;
-  const enginePrefix = engineKind === 'star6' ? 'star6/' : engineKind === 'star7' ? 'star7/' : '';
   status.engine = engineKind;
   settle('loading');
   try {
     const engine = engineKind === 'one'
       ? import(here('one/one.mjs')).then((m) => { window.BunkiSky = { mount: m.mountOne }; })
-      : engineKind === 'star7'
-      ? load('star6/sky.js')
+      : load('star6/sky.js')
         .then(() => load('star7/sky-world.js'))
         .then(() => load('star6/sky-web.js'))
-        .then(() => load('star7/wall.js'))
-      : load(`${enginePrefix}sky.js`)
-        .then(() => load(`${enginePrefix}sky-world.js`))
-        .then(() => load(`${enginePrefix}sky-web.js`));
+        .then(() => load('star7/wall.js'));
     await inTime(Promise.all([joinedData(engineKind === 'star7'), engine]), 'the star sky’s files');
-    starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
-    kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
+    starsUrl = here('star6/sky-stars.json');
+    kanaUrl = engineKind === 'star7' ? here('star6/sky-kana.json') : null;
     wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
     start();
     drawSwitch();
@@ -1189,8 +1357,9 @@ else {
   const wait = setInterval(() => {
     tries += 1;
     const ready = document.body.dataset.ready === '1' && document.getElementById('drift-layer');
-    // (the street does not wait for the learner's own words: they are handed to it when they come, see watch)
-    if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto')) {
+    // Membership comes from the shared level. A new learner with no
+    // judgments deserves the same first frame. Evidence can arrive later.
+    if (ready) {
       clearInterval(wait);
       mountOnce();
     } else if (tries > 120) {

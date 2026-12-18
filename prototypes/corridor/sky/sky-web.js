@@ -194,6 +194,26 @@
     web.turn = (dx, dy) => { rot.toYaw = clamp(rot.toYaw + dx * 0.0046, -0.52, 0.52); rot.toPitch = clamp(rot.toPitch - dy * 0.0036, -0.32, 0.32); };
     web.turnEnd = () => {};
     const mk = (o) => Object.assign({ x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, s: { x: 0, v: 0 }, a: { x: 0, v: 0 }, delay: 0, depth: 600, marks: null, w: 0, h: 0, born: false, zz: 0 }, o);
+    function wordCaption(node, wi, visible, ready) {
+      const text = W.D.words[wi][0], reading = W.rd[wi] || '';
+      if (!opt.caption) {
+        const original = W.D.words[wi][2];
+        if (original) node.append(el('div', 'gl', original));
+        return;
+      }
+      const slot = el('div', 'gl');
+      slot.setAttribute('aria-live', 'polite');
+      node.append(slot);
+      return opt.caption(slot, text, reading, () => !S.dead && !S.paused && visible(), ready);
+    }
+    function stepInsideWord(button, wi) {
+      if (S.dead || S.paused || button.disabled || !button.isConnected) return;
+      const text = W.D.words[wi][0];
+      const skyWord = { term: text, reading: W.rd[wi] || '', letters: [], origin: '' };
+      button.dispatchEvent(new CustomEvent('bunki:sky-dive', {
+        bubbles: true, composed: true, detail: { kind: 'word', text, skyWord },
+      }));
+    }
     function build(kind, id) {
       const D = W.D, items = [], lines = [], caps = [], used = new Set();
       const add = (o) => { const it = mk(o); it.dz = (DZ[it.role] || 0) + (it.role === 'fam' && it.size <= 21 ? 85 : 0); items.push(it); if (it.kind === 'w') used.add(it.id); return it; };
@@ -203,7 +223,10 @@
         const n = clamp(hubsCh.length, 1, 4), cs = chars.length <= 3 ? 70 : chars.length === 4 ? 58 : 46;
         const centre = add({ key: 'w' + id, kind: 'w', id, text: w[0], font: 'w', role: 'centre', tx: 0, ty: 0, size: cs, depth: 520 });
         caps.push({ of: centre, dy: -cs * 0.60 - 26, cls: 'cap', wait: 0.34, build: (n2) => n2.append(el('div', 'rd', W.rd[id])) });
-        caps.push({ of: centre, dy: cs * 0.60 + 8, cls: 'cap', wait: 0.46, build: (n2) => { if (w[2]) n2.append(el('div', 'gl', w[2])); const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;'; if (canOpen('w', id)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', id); }); row.append(b); } const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button'; lw.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); }); row.append(lw); n2.append(row); sentenceBlock(n2, id); } });
+        caps.push({ of: centre, dy: cs * 0.60 + 8, cls: 'cap', wait: 0.46, build(n2) {
+          this.caption = wordCaption(n2, id, () => web.cur?.kind === 'w' && web.cur.id === id,
+            () => { this.glossReady = true; });
+          const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;'; if (canOpen('w', id)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', id); }); row.append(b); } const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button'; lw.addEventListener('click', (e) => { e.stopPropagation(); stepInsideWord(lw, id); }); row.append(lw); n2.append(row); sentenceBlock(n2, id); } });
         /* linked by meaning: the stored relation and its note */
         const sem = (W.sem.get(id) || []).slice().sort((a, b) => REL_ORDER[a.rel] - REL_ORDER[b.rel]).slice(0, 5), semSlots = n >= 3 ? BOT : TOP;
         sem.forEach((e, q) => { const it = add({ key: 'w' + e.w, kind: 'w', id: e.w, text: D.words[e.w][0], font: 'w', role: 'sem', q, tx: semSlots[q][0], ty: semSlots[q][1], size: 24, depth: 640, delay: 0.62 + q * 0.05, from: centre });
@@ -231,7 +254,7 @@
       } else if (kind === 'k') {
         const k = D.kanji[id], parts = k[5].slice(0, 4), n = parts.length;
         const centre = add({ key: 'k' + id, kind: 'k', id, text: k[0], font: 'k', role: 'centre', tx: 0, ty: -4, size: 132, depth: 520, capH: 58 + (canOpen('k', id) ? 46 : 0) });
-        caps.push({ of: centre, dy: 132 * 0.56 + 2, cls: 'cap', build: (n2) => { n2.append(el('div', 'gl', k[1] + (k[4] ? '  ·  ' + L.strokes(k[4]) : ''))); n2.append(el('div', 'rd small', [k[2].slice(0, 3).join('・'), k[3].slice(0, 2).map(kun).join('・')].filter(Boolean).join('　'))); const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;'; if (canOpen('k', id)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('k', id); }); row.append(b); } const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button'; lw.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: k[0] } })); }); row.append(lw); n2.append(row); } });
+        caps.push({ of: centre, dy: 132 * 0.56 + 2, cls: 'cap', build: (n2) => { n2.append(el('div', 'gl', k[1] + (k[4] ? '  ·  ' + L.strokes(k[4]) : ''))); n2.append(el('div', 'rd small', [k[2].slice(0, 3).join('・'), k[3].slice(0, 2).map(kun).join('・')].filter(Boolean).join('　'))); const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;'; if (canOpen('k', id)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('k', id); }); row.append(b); } const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button'; lw.addEventListener('click', (e) => { e.stopPropagation(); lw.dispatchEvent(new CustomEvent('bunki:sky-dive', { bubbles:true, composed:true, detail:{ kind:'kanji', char:k[0] } })); }); row.append(lw); n2.append(row); } });
         const famAll = W.fam[id], page = web.page % Math.max(1, Math.ceil(famAll.length / 10)), mine = famAll.slice(page * 10, page * 10 + 10), slots = TOP.concat(BOT);
         mine.forEach((wi, q) => { const it = add({ key: 'w' + wi, kind: 'w', id: wi, text: D.words[wi][0], font: 'w', role: 'own', q, tx: slots[q][0] * 1.06, ty: slots[q][1] + (q < 5 ? -16 : 40), size: 25, depth: 610, marks: wordMarks(wi, k[0]), delay: 0.40 + q * 0.04, from: centre });
           lines.push({ a: centre, b: it, kind: 'fam', delay: 0.38 + q * 0.04 }); });
@@ -343,7 +366,7 @@
       if (at >= 0) web.trail.length = at + 1; else web.trail.push({ kind, id, label }); if (web.trail.length > 7) web.trail.splice(0, web.trail.length - 7);
       drawTrail(); buildLegend(kind, c.lines); legend.classList.add('on'); hinted = true; setTip(null);
       for (const cp of web.caps) if (cp.of.role === 'hub' && !cp.left && S.W >= 720) cp.of.capH = cp.node.offsetHeight / scaleU() + 6;   // a line to a word below a character starts under that character's note, never through it
-      refreshReach(); { const hubs = c.items.filter((it) => it.role === 'hub').map((it) => it.text + (it.kind === 'k' ? ' ' + W.D.kanji[it.id][1] : '')).join(', '), nRel = c.items.filter((it) => it.kind === 'w' && it.role !== 'centre').length; say.textContent = L.sayOpen(label + (kind === 'w' && W.D.words[id][2] ? ' (' + W.D.words[id][2] + ')' : ''), hubs, nRel); }
+      refreshReach(); { const hubs = c.items.filter((it) => it.role === 'hub').map((it) => it.text + (it.kind === 'k' ? ' ' + W.D.kanji[it.id][1] : '')).join(', '), nRel = c.items.filter((it) => it.kind === 'w' && it.role !== 'centre').length; say.textContent = L.sayOpen(label + (!opt.caption && kind === 'w' && W.D.words[id][2] ? ' (' + W.D.words[id][2] + ')' : ''), hubs, nRel); }
       if (opt.onState) opt.onState({ open: true, kind, id, label });
     }
     function close() {
@@ -358,9 +381,14 @@
       web.trail.forEach((t, n) => { trailEl.append(el('span', 'sep')); const b = el('button', '', t.label); b.type = 'button'; if (n === web.trail.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); open(t.kind, t.id); }); trailEl.append(b); });
       trailEl.classList.add('on');
     }
-    const target = (kind, id) => (kind === 'g' ? { kind: 'grammar' } : kind === 'w' ? { kind: 'word', word: W.D.words[id][0], reading: W.D.words[id][1] } : { kind: 'kanji', char: W.D.kanji[id][0] });
+    const target = (kind, id) => (kind === 'g' ? { kind: 'grammar' } : kind === 'w' ? { kind: 'word', word: W.D.words[id][0], reading: W.rd[id] || '' } : { kind: 'kanji', char: W.D.kanji[id][0] });
     function canOpen(kind, id) { if (kind !== 'w' && kind !== 'k') return false; return opt.canOpen ? !!opt.canOpen(target(kind, id)) : !!opt.onOpen; }
-    function openPage(kind, id) { if (!canOpen(kind, id)) return; const D = W.D; if (opt.onOpen) opt.onOpen(kind === 'w' ? { kind: 'word', word: D.words[id][0], reading: D.words[id][1] } : { kind: 'kanji', char: D.kanji[id][0] }); }
+    function openPage(kind, id) {
+      if (!canOpen(kind, id) || !opt.onOpen) return;
+      const entry = target(kind, id), page = web.cur;
+      if (kind === 'w') entry.current = () => !S.dead && web.cur === page && W.rd[id] === entry.reading;
+      return opt.onOpen(entry);
+    }
     web.isOpen = () => !!web.cur; web.open = open; web.close = close;
     web.tap = (h) => {
       if (!h) { if (web.cur) close(); return; }
@@ -430,6 +458,7 @@
       if (frontBtn && W.tgt) { const g = W.tgt, away = !web.cur && g.ov < 0.5 && (Math.abs(g.yaw) > 0.06 || Math.abs(g.pitch) > 0.06 || Math.abs(g.offY) > 25 || Math.abs(g.offZ) > 50); if (frontBtn.hidden === away) frontBtn.hidden = !away; }
       const tOpen = web.cur ? S.t - web.cur.t0 : 9;
       for (const cp of web.caps) { const it = cp.of, node = cp.node, a = it.born ? clamp((it.a.x - 0.35) / 0.65, 0, 1) * (cp.wait ? clamp((tOpen - cp.wait) / 0.24, 0, 1) : 1) : 0; node.style.opacity = a.toFixed(3); if (a <= 0) continue;
+        if (a > .5) cp.caption?.();
         const x = it.x.x + (cp.dx || 0) * u, y = it.y.x + cp.dy * (it.s.x / (it.size * u || 1)) * u; node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)' + (cp.left ? '' : ' translateX(-50%)') + (cp.up ? ' translateY(-100%)' : ''); }
       if (tipOn) { let x = 0, y = 0, s = 0, ok = false; if (tipOn.t === 'g') { const q = W.gHits.find((z) => z.i === tipOn.q.i); if (q) { x = q.x; y = q.y; s = q.s; ok = true; } } else if (tipOn.t === 'w') { if (W.visAt[tipOn.i] >= S.frame - 1) { const o = tipOn.i * 5; x = W.vis[o]; y = W.vis[o + 1]; s = W.vis[o + 2]; ok = true; } } else { const it = tipOn.item; x = it.x.x; y = it.y.x; s = it.s.x; ok = web.items.has(it.key); }
         if (ok) { tip.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; tip.firstChild.style.bottom = (s * 0.62 + 5) + 'px'; tip.lastChild.style.top = (s * 0.62 + 4) + 'px'; tip.style.opacity = '1'; } else tip.style.opacity = '0'; }

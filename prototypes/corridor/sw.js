@@ -100,6 +100,7 @@ const SHELL = [
   'modules/example-evidence.mjs',
   'modules/voice.mjs',
   'modules/learner.mjs',
+  'modules/learning-level.mjs',
   'modules/drift.mjs',
   'modules/library.mjs',
   // the second encounter's leaves, index and evidence travel with the install
@@ -185,12 +186,19 @@ const SHELL = [
   // 宙's mount, a boot script of index.html; the engine and its data load only where the sky shows, and offline
   // without them the mount gives the old first screen back
   'sky/mount.mjs',
+  'sky/level-sky.mjs',
+  'sky/level-kyoto.mjs',
+  'sky/visit-exchange.mjs',
+  'sky/level-wall.mjs',
   // Without GPU drawing, the Star chart is the only browsable family map.
-  // Its two JSON sources are already installed. Keep the 3D scenes lazy.
+  // Its three small indexes include words with no kanji. Keep the 3D scenes lazy.
+  'sky/star6/sky-kana.json',
   'sky/star7/chart-still.mjs',
+  'sky/star7/river-print.mjs',
   'sky/star7/chart-shelf.mjs',
   'sky/star7/night-index.mjs',
   'sky/star7/chart-ink.mjs',
+  'sky/star7/valley.mjs',
   // the print look's reader (an article's pigments, the old first screen's word inks), a boot script of index.html;
   // its plates (print/) are verified and cached on first use like any release asset
   'print-look.mjs',

@@ -31,38 +31,86 @@ function isoDateUtc(ts) {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-function findTransferSentence({ targetTaskKey, surface, lemma, reading, contextTaskKey, contextSentence, catalog }) {
+// A capture carries three facts (printed surface, headword and lexical
+// sound). A practice prompt or local draft can carry only two. Never pair
+// the headword's sound with a clipped stem such as 泳い.
+function dictionaryHead(cap, surface, lemma, reading) {
+  return !!reading && lemma && lemma !== surface && !cap.targetTaskKey &&
+    cap.resolution?.status === 'dictionary' && cap.resolution?.source === 'JMdict'
+    ? { surface: lemma, reading } : null;
+}
+
+// A displayed batch selection follows this exact source, even through
+// reordering or arrival of a new event with the same written form.
+export function historicalChoice(item) {
+  return JSON.stringify([item.surface, item.lemma, item.reading, item.contextTaskKey,
+    item.contextSentence, item.latestTimestamp, item.latestSignal, item.readingHeld === true]);
+}
+
+// Saved words and factory rows use the same rule as the source capture.
+export function captureReadingHeld(cap, lemma = normalizeIntentText(cap?.lemma ?? cap?.surface)) {
+  if (!cap?.resolution?.status || !['passage', 'definition', 'sheet'].includes(cap.location)) return false;
+  return !normalizeIntentText(cap.reading) || (cap.resolution.status === 'catalog-exact' &&
+    !cap.source?.tap && normalizeIntentText(cap.surface) !== lemma);
+}
+
+// The practice heading stays the same when a second sentence is opened.
+// Only offer a transfer with that spelling and reading. Distinct candidate
+// notes are ambiguous unless an existing catalog identity names the owner.
+export function findTransferSentence({ targetTaskKey, surface, reading, contextTaskKey, contextSentence, catalog }) {
   if (!Array.isArray(catalog) || !catalog.length) return null;
-  const normSurface = normalizeIntentText(surface);
-  const normLemma = normalizeIntentText(lemma);
-  const normReading = normalizeIntentText(reading);
-  const normContext = normalizeIntentText(contextSentence);
-  const targetEntry = targetTaskKey ? catalog.find((entry) => entry?.taskKey === targetTaskKey) : null;
-
+  const name = normalizeIntentText(surface);
+  const fold = value => normalizeIntentText(value).replace(/[ァ-ヶ]/gu, c => String.fromCharCode(c.charCodeAt(0) - 96));
+  const sound = fold(reading);
+  if (!name || !/^[\p{Script=Hiragana}\p{M}ー]+$/u.test(sound)) return null;
+  const original = normalizeIntentText(contextSentence);
+  const target = targetTaskKey ? catalog.find(item => item?.taskKey === targetTaskKey) : null;
+  if (targetTaskKey && (!target?.noteGuid || target.contractId !== 'vocabulary.read.v1')) return null;
+  let owner = target?.noteGuid ?? null, candidate = null;
   for (const entry of catalog) {
-    if (!entry || typeof entry.ja !== 'string' || !entry.ja.trim()) continue;
-    if (contextTaskKey && entry.taskKey === contextTaskKey) continue;
-    if (normContext && normalizeIntentText(entry.ja) === normContext) continue;
-
-    // Prefer a different sentence teaching the exact same lexeme/note or term+reading.
-    const sameNote = targetEntry?.noteGuid && entry.noteGuid === targetEntry.noteGuid;
-    const sameTerm =
-      (normLemma && normalizeIntentText(entry.term) === normLemma) ||
-      (normSurface && normalizeIntentText(entry.term) === normSurface);
-    const readingCompatible =
-      !normReading || !entry.reading || normalizeIntentText(entry.reading) === normReading;
-
-    if (sameNote || (sameTerm && readingCompatible)) {
-      return {
-        taskKey: entry.taskKey,
-        ja: entry.ja,
-        en: entry.en ?? '',
-        term: entry.term ?? '',
-        reading: entry.reading ?? '',
-      };
-    }
+    if (!entry?.noteGuid || entry.contractId !== 'vocabulary.read.v1' || entry.contentReady === false ||
+        !entry.taskKey || (target && entry.noteGuid !== target.noteGuid) ||
+        normalizeIntentText(entry.term) !== name || fold(entry.reading) !== sound) continue;
+    if (owner && entry.noteGuid !== owner) return null;
+    owner = entry.noteGuid;
+    if (candidate || contextTaskKey === entry.taskKey) continue;
+    const line = normalizeIntentText(entry.ja);
+    if (!line || line === original || !line.includes(name)) continue;
+    candidate = { taskKey: entry.taskKey, ja: entry.ja, en: entry.en ?? '',
+      term: entry.term, reading: entry.reading };
+    if (target) break;
   }
-  return null;
+  return candidate;
+}
+
+// Task-level deduplication can combine different examples. Only an equal,
+// internally consistent sentence may cancel a request from this word.
+// Empty on both sides still identifies a legacy task-only or bare lookup.
+function requestSentence({ contextSentence, sentenceHash }) {
+  if ((contextSentence != null && typeof contextSentence !== 'string') ||
+      (sentenceHash != null && typeof sentenceHash !== 'string')) return null;
+  const computed = sentenceContextHash(contextSentence);
+  const supplied = sentenceHash?.trim() || '';
+  if (supplied && !/^[a-f0-9]{64}$/u.test(supplied)) return null;
+  return computed && supplied && computed !== supplied ? null : computed || supplied;
+}
+
+// Only agreeing source fields describe an occurrence. A default lesson
+// sentence is no evidence that the learner touched that example.
+function encounterSource(cap) {
+  const source = cap.source;
+  const text = [cap.contextSentence, source?.context].filter(v => v != null);
+  const supplied = [cap.sentenceHash, source?.sentenceHash].filter(v => v != null);
+  const lines = new Set(text.map(normalizeIntentText));
+  const hashes = new Set(supplied.map(value => typeof value === 'string' ? value.trim() : ''));
+  const contextSentence = lines.size === 1 ? [...lines][0] : '';
+  const computed = sentenceContextHash(contextSentence);
+  const digest = [...hashes][0] || '';
+  const invalid = source != null && (typeof source !== 'object' || Array.isArray(source)) ||
+    text.some(v => typeof v !== 'string') || lines.size > 1 ||
+    supplied.some(v => typeof v !== 'string') || hashes.size > 1 ||
+    digest && (!/^[a-f0-9]{64}$/u.test(digest) || computed && digest !== computed);
+  return invalid ? null : { contextSentence, hash: computed || digest };
 }
 
 /**
@@ -104,53 +152,100 @@ export function wordActionEligibility({
       })
     : null;
 
-  const existingRequest =
-    (idempotencyKey && intentProjection?.cardRequests?.[idempotencyKey]?.status === 'requested'
-      ? intentProjection.cardRequests[idempotencyKey]
-      : null) ??
-    Object.values(intentProjection?.cardRequests ?? {}).find(
-      (req) =>
-        req?.status === 'requested' &&
-        normalizeIntentText(req.surface) === normSurface &&
-        (!normReading || !req.reading || normalizeIntentText(req.reading) === normReading),
-    ) ??
-    null;
+  // Keep the existing shared key and validate the actual body, including
+  // requests indexed under a custom key by an older producer.
+  const sentence = requestSentence({ contextSentence, sentenceHash });
+  const sameGroup = req => !!idempotencyKey && req?.status === 'requested' &&
+    normalizeIntentText(req.surface) === normSurface &&
+    normalizeIntentText(req.reading) === normReading &&
+    cardRequestIdempotencyKey(req) === idempotencyKey;
+  const indexed = idempotencyKey ? intentProjection?.cardRequests?.[idempotencyKey] : null;
+  let existingRequest = sameGroup(indexed) ? indexed : null;
+  const ownsLine = req => {
+    return sentence !== null && requestSentence(req) === sentence;
+  };
+  let undoRequest = existingRequest && ownsLine(existingRequest) ? existingRequest : null;
+  if (idempotencyKey) {
+    for (const req of Object.values(intentProjection?.cardRequests ?? {})) {
+      if (req === indexed || !sameGroup(req)) continue;
+      existingRequest ??= req;
+      if (!ownsLine(req)) continue;
+      // Never guess between two independent custom commands.
+      if (undoRequest && req.cmdId !== undoRequest.cmdId) { undoRequest = null; break; }
+      undoRequest = req;
+    }
+    if (undoRequest) existingRequest = undoRequest;
+  }
 
   const draftList = Array.isArray(drafts)
     ? drafts
     : drafts && typeof drafts === 'object'
       ? Object.values(drafts)
       : [];
-  const existingDraft =
-    draftList.find(
-      (d) =>
-        d &&
-        d.disposition !== 'discard' &&
-        ((targetTaskKey && d.taskKey === targetTaskKey) ||
-          (normSurface &&
-            normalizeIntentText(d.word ?? d.term ?? d.surface ?? '') === normSurface &&
-            (!normReading || !d.reading || normalizeIntentText(d.reading) === normReading))),
-    ) ?? null;
+  // The local factory may lag the journal. The request command, never
+  // spelling alone, binds a generated draft and its eventual confirmation.
+  const ownerId = undoRequest?.cmdId;
+  const expected = ownerId ? 'draft:' + ownerId : null;
+  const related = draftList.filter(d => d && ownerId &&
+    (d.requestCmdId === ownerId || d.draftId === expected));
+  const conflict = related.length > 1 || related.some(d =>
+    typeof d.draftId !== 'string' || !d.draftId.trim() || d.draftId !== d.draftId.trim() ||
+    d.draftId !== expected && Object.hasOwn(intentProjection?.drafts ?? {}, expected) ||
+    d.requestCmdId != null && d.requestCmdId !== ownerId ||
+    d.draftId.startsWith('draft:') && d.draftId !== expected);
+  const linked = conflict ? null : related[0] ?? null;
+  const draftId = linked?.draftId ?? expected;
+  const disposition = draftId && Object.hasOwn(intentProjection?.drafts ?? {}, draftId)
+    ? intentProjection.drafts[draftId] : null;
+  const draftKey = disposition?.taskKey || linked?.taskKey;
+  const draftClosed = conflict || linked?.discardPendingSync === true || linked?.disposition === 'discard' ||
+    disposition?.disposition === 'discard' || (draftKey && isFsrsTaskAdmitted(draftKey,fsrsProjection)) ||
+    (disposition && (disposition.draftId !== draftId || !disposition.cmdId));
+  const state = draftKey ? intentProjection?.taskStates?.[draftKey] : null;
+  const hasLaterAction = state?.cmdId && state.cmdId !== disposition?.cmdId &&
+    ['pinned','skipped'].includes(state.state);
+  // An unlinked older draft is actionable on its own exact task or bare word.
+  // A line inside a different lesson cannot borrow it.
+  const legacy = !ownerId && !existingRequest && !contextTaskKey && !sentence ?
+    draftList.filter(d => typeof d?.draftId === 'string' && d.draftId.trim() && !d.requestCmdId && d.disposition !== 'discard' &&
+      !String(d.draftId).startsWith('draft:') &&
+      (targetTaskKey ? d.taskKey === targetTaskKey : normSurface &&
+        normalizeIntentText(d.word ?? d.term ?? d.surface) === normSurface &&
+        normalizeIntentText(d.reading) === normReading)) : [];
+  const existingDraft = draftClosed || hasLaterAction ? null :
+    linked ?? (legacy.length === 1 ? legacy[0] : null);
 
   const canStudyNext = inLibrary && !fsrsAdmitted && effectiveState !== 'pinned';
   const canUnpin = inLibrary && !fsrsAdmitted && effectiveState === 'pinned';
   const canSkip = inLibrary && !fsrsAdmitted && effectiveState !== 'skipped';
   const canUnskip = inLibrary && !fsrsAdmitted && effectiveState === 'skipped';
   const canPracticeOnce = Boolean(normSurface || targetTaskKey);
-  const canMakeCard = Boolean(!inLibrary && normSurface && !existingRequest && !existingDraft);
+  const canMakeCard = Boolean(!inLibrary && normSurface && sentence !== null &&
+    indexed?.status !== 'requested' && !existingRequest && !existingDraft && !legacy.length);
 
   let canUndo = false;
   let undoTargetCmdId = null;
   let durability = null;
 
-  if (inLibrary && !fsrsAdmitted && rawTaskState?.cmdId && ['pinned', 'skipped'].includes(rawTaskState.state)) {
+  // Saving to the library can also pin a task. Undo would roll back
+  // the entire confirmation, so it still belongs to the requesting line.
+  // A later explicit task pin or skip has its own command.
+  if (inLibrary && rawTaskState?.source === 'draft-confirm') {
+    if (!fsrsAdmitted && !draftClosed && !hasLaterAction && ownerId && disposition?.taskKey === targetTaskKey &&
+        disposition.cmdId === rawTaskState.cmdId) {
+      canUndo = true;
+      undoTargetCmdId = disposition.cmdId;
+      durability = disposition.durability ?? 'pending';
+    }
+  } else if (inLibrary && !fsrsAdmitted && rawTaskState?.cmdId && ['pinned', 'skipped'].includes(rawTaskState.state)) {
     canUndo = true;
     undoTargetCmdId = rawTaskState.cmdId;
     durability = rawTaskState.durability ?? 'pending';
   } else if (!inLibrary && existingRequest?.cmdId) {
-    canUndo = true;
-    undoTargetCmdId = existingRequest.cmdId;
-    durability = existingRequest.durability ?? 'pending';
+    const chosen = !ownerId || draftClosed || hasLaterAction ? null : disposition || undoRequest;
+    canUndo = !!chosen?.cmdId;
+    undoTargetCmdId = chosen?.cmdId ?? null;
+    durability = (chosen || existingRequest).durability ?? 'pending';
   }
 
   let status = 'not-in-library';
@@ -183,8 +278,8 @@ export function wordActionEligibility({
 
 /**
  * Project Reading Encounters from canonical/local capture events.
- * Deduplicates repeat taps of the same word inside the same passage
- * `(contextTaskKey || sentenceHash, normalizedSurface, normalizedReading)` into ONE context row.
+ * Repeat taps collapse inside one sentence. Different sentences in one
+ * article or activity must retain the source that can undo its own request.
  */
 export function projectReadingEncounters({
   captures = [],
@@ -206,22 +301,31 @@ export function projectReadingEncounters({
     if (!surface) continue;
 
     const contextTaskKey = cap.contextTaskKey ?? null;
-    const contextEntry = contextTaskKey ? catalogByKey.get(contextTaskKey) : null;
-    const contextSentence =
-      normalizeIntentText(cap.source?.context ?? '') ||
-      normalizeIntentText(contextEntry?.ja ?? '');
-    const sentHash = sentenceContextHash(contextSentence);
+    const source = encounterSource(cap);
+    const contextSentence = source?.contextSentence ?? '';
+    const sentHash = source?.hash ?? '';
 
     const targetTaskKey = cap.targetTaskKey ?? null;
     const targetEntry = targetTaskKey ? catalogByKey.get(targetTaskKey) : null;
     const lemma = normalizeIntentText(cap.lemma ?? targetEntry?.term ?? surface) || surface;
+    // A new passage capture may deliberately lack a reading. A global
+    // form lookup or the headword on a different surface cannot fill it.
+    // Keep legacy events without these fields on their existing path.
+    const held = captureReadingHeld(cap, lemma);
     const resolvedDict =
-      !cap.reading && !targetEntry?.reading && typeof dictionary?.resolve === 'function'
+      !held && !cap.reading && !targetEntry?.reading && typeof dictionary?.resolve === 'function'
         ? dictionary.resolve({ surface, lemma })
         : null;
-    const reading = normalizeIntentText(cap.reading ?? targetEntry?.reading ?? resolvedDict?.reading ?? '');
+    const reading = held ? '' : normalizeIntentText(cap.reading ?? targetEntry?.reading ?? resolvedDict?.reading ?? '');
 
-    const dedupeKey = JSON.stringify([contextTaskKey || sentHash || '', surface, reading]);
+    const lexical = dictionaryHead(cap, surface, lemma, reading);
+    // Sibling examples in a grammar task are different passages. A second
+    // answer in the same example still updates its original row.
+    const origin = !source ? ['unverified',contextTaskKey,cap.id] :
+      cap.source?.recordRevision && cap.source?.field
+      ? [contextTaskKey, cap.source.recordRevision, cap.source.field, cap.source.exampleId, sentHash]
+      : contextTaskKey && sentHash ? [contextTaskKey, sentHash] : contextTaskKey || sentHash || '';
+    const dedupeKey = JSON.stringify([origin, surface, reading, lexical?.surface]);
     const ts = Number.isFinite(cap.ts) ? cap.ts : 0;
     const signal = cap.kind || 'lookup';
 
@@ -229,6 +333,7 @@ export function projectReadingEncounters({
     if (!existing) {
       groups.set(dedupeKey, {
         id: cap.id ?? dedupeKey,
+        lexical,
         dedupeKey,
         timestamp: ts,
         firstTimestamp: ts,
@@ -236,8 +341,10 @@ export function projectReadingEncounters({
         surface,
         lemma,
         reading,
+        held,
         signal,
         signalTs: ts,
+        contextHeld: !source,
         contextTaskKey,
         sentenceHash: sentHash || null,
         contextSentence,
@@ -246,6 +353,7 @@ export function projectReadingEncounters({
         captureIds: cap.id ? [cap.id] : [],
       });
     } else {
+      existing.held ||= held;
       existing.count += 1;
       if (cap.id && !existing.captureIds.includes(cap.id)) existing.captureIds.push(cap.id);
       if (ts < existing.firstTimestamp) existing.firstTimestamp = ts;
@@ -273,10 +381,15 @@ export function projectReadingEncounters({
 
   const rows = [];
   for (const row of groups.values()) {
+    // Keep an existing card's queue actions. An unresolved display has
+    // no request pair and must not expose another reading's Undo either.
+    const head = row.held && row.targetTaskKey ? catalogByKey.get(row.targetTaskKey) : null;
+    const practiceHead = head && normalizeIntentText(head.term) === row.lemma && head.reading
+      ? { surface: head.term, reading: head.reading } : row.lexical;
     const eligibility = wordActionEligibility({
       targetTaskKey: row.targetTaskKey,
-      surface: row.surface,
-      lemma: row.lemma,
+      surface: row.held || row.contextHeld ? '' : row.lexical?.surface || row.surface,
+      lemma: row.held || row.contextHeld ? '' : row.lemma,
       reading: row.reading,
       contextTaskKey: row.contextTaskKey,
       sentenceHash: row.sentenceHash,
@@ -286,9 +399,9 @@ export function projectReadingEncounters({
       drafts,
       catalog,
     });
-    const transferSentence = findTransferSentence({
+    const transferSentence = row.held ? null : findTransferSentence({
       targetTaskKey: row.targetTaskKey,
-      surface: row.surface,
+      surface: row.lexical?.surface || row.surface,
       lemma: row.lemma,
       reading: row.reading,
       contextTaskKey: row.contextTaskKey,
@@ -305,11 +418,15 @@ export function projectReadingEncounters({
       signal: row.signal,
       contextTaskKey: row.contextTaskKey,
       contextSentence: row.contextSentence,
+      ...(!row.contextSentence && row.sentenceHash ? { sentenceHash: row.sentenceHash } : {}),
       targetTaskKey: row.targetTaskKey,
       status: eligibility.status,
       eligibility,
       count: row.count,
-      canPracticeOnce: eligibility.canPracticeOnce,
+      ...(row.held ? { readingHeld: true } : {}),
+      canPracticeOnce: eligibility.canPracticeOnce && (!row.held || !!practiceHead),
+      ...(practiceHead ? { practiceHead } : {}),
+      ...(row.lexical ? { dictionaryHead: row.lexical } : {}),
       transferSentence,
       captureIds: row.captureIds,
     });
@@ -436,43 +553,53 @@ export function projectHistoricalCapturePreview({
 
     totalOutOfLibraryCaptures += 1;
     const ts = Number.isFinite(cap.ts) ? cap.ts : 0;
-    const contextSentence = normalizeIntentText(cap.source?.context ?? '');
+    const source = encounterSource(cap);
+    const contextSentence = source?.contextSentence ?? '';
+    const owner = lemma || surface;
+    const held = !source || !!source.hash && !contextSentence || captureReadingHeld(cap, owner);
+    const reading = held ? '' : normalizeIntentText(cap.reading ?? '');
+    const head = !held && dictionaryHead(cap, surface, owner, reading);
+    const evidence = {
+      lemma: owner, reading, dictionaryHead: head || null, readingHeld: held,
+      contextTaskKey: cap.contextTaskKey ?? null, contextSentence,
+      latestTimestamp: ts, latestDate: isoDateUtc(ts), latestSignal: cap.kind,
+    };
     const existing = bySurface.get(surface);
     if (!existing) {
       bySurface.set(surface, {
-        surface,
-        lemma: lemma || surface,
-        reading: normalizeIntentText(cap.reading ?? ''),
-        count: 1,
-        latestTimestamp: ts,
-        latestDate: isoDateUtc(ts),
-        latestSignal: cap.kind,
-        contextTaskKey: cap.contextTaskKey ?? null,
-        contextSentence,
-        captureIds: cap.id ? [cap.id] : [],
-        selected: false,
+        surface, ...evidence, count: 1,
+        captureIds: cap.id ? [cap.id] : [], selected: false,
       });
     } else {
       existing.count += 1;
       if (cap.id && !existing.captureIds.includes(cap.id)) existing.captureIds.push(cap.id);
-      if (ts >= existing.latestTimestamp) {
-        existing.latestTimestamp = ts;
-        existing.latestDate = isoDateUtc(ts);
-        if (cap.kind) existing.latestSignal = cap.kind;
-        if (contextSentence) existing.contextSentence = contextSentence;
-        if (cap.contextTaskKey) existing.contextTaskKey = cap.contextTaskKey;
+      // Context, lemma and sound belong to a single capture. Empty is
+      // meaningful. A newer withheld reading retires the previous sound.
+      if (ts > existing.latestTimestamp) Object.assign(existing, evidence);
+      else if (ts === existing.latestTimestamp) {
+        if (existing.lemma !== owner || existing.reading !== reading ||
+            existing.readingHeld !== held || existing.contextSentence !== contextSentence ||
+            existing.contextTaskKey !== evidence.contextTaskKey ||
+            !!existing.dictionaryHead !== !!head) {
+          Object.assign(existing, { lemma: surface, reading: '', readingHeld: true,
+            dictionaryHead: null, contextSentence: '', contextTaskKey: null });
+        }
+        if (SIGNAL_PRIORITY[cap.kind] > SIGNAL_PRIORITY[existing.latestSignal]) existing.latestSignal = cap.kind;
       }
-      if (!existing.reading && cap.reading) existing.reading = normalizeIntentText(cap.reading);
     }
   }
 
-  const items = [...bySurface.values()].sort(
+  // This is the request picker. Unconfirmed observations remain in
+  // Reading Encounters and are never passed to a batch action.
+  const withheld = [...bySurface.values()].filter(item => item.readingHeld);
+  const items = [...bySurface.values()].filter(item => !item.readingHeld).sort(
     (a, b) => b.latestTimestamp - a.latestTimestamp || (a.surface < b.surface ? -1 : a.surface > b.surface ? 1 : 0),
   );
 
   return deepFreeze({
-    totalCaptures: totalOutOfLibraryCaptures,
+    totalCaptures: totalOutOfLibraryCaptures - withheld.reduce((n, item) => n + item.count, 0),
     distinctSurfaces: items.length,
+    ...(withheld.length ? { withheld } : {}),
     dismissed: false,
     items,
   });

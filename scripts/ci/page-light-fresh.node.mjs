@@ -1,6 +1,11 @@
 // Exercise real doorway, navigation, reader and return functions with authored text and synthetic UI.
 import test from 'node:test';
-import {readingInvitation} from '../../prototypes/corridor/modules/reading-invitation.mjs';
+import { buildEncounterIndex } from '../build-encounter-index.mjs';
+import { hashLemma, originalVisit, uniqueOriginal } from '../../prototypes/corridor/modules/encounter-library.mjs';
+import { createLearningLevel } from '../../prototypes/corridor/modules/learning-level.mjs';
+import * as invitations from '../../prototypes/corridor/modules/reading-invitation.mjs';
+import {mountPageLight} from '../../prototypes/corridor/modules/page-light.mjs';
+const {readingInvitation}=invitations;
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
@@ -49,7 +54,7 @@ function fixture(view = 'reader') {
       this.tagName = tag.toUpperCase();
       this.ownerDocument = doc;
       this.children = [];
-      this.style = {};
+      this.style = {setProperty() {}};
       this.dataset = {};
       this.handlers = {};
       this.textContent = '';
@@ -63,6 +68,9 @@ function fixture(view = 'reader') {
         this.children.push(n);
       }
     }
+    appendChild(node) {this.append(node);return node;}
+    querySelector(sel) {return sel.startsWith('#') ? find(sel.slice(1)) :
+      all(this).find(n=>n.class===sel.slice(1));}
     prepend(...nodes){this.children.unshift(...nodes)}
     remove() {
       if (this.parentNode)
@@ -106,7 +114,7 @@ function fixture(view = 'reader') {
     window,
     document: doc,
     el,
-    D: { passages: stories },
+    D: { passages: stories }, originalVisit, uniqueOriginal, learningLevel:createLearningLevel(null),
     readerTicket: null,
     referenceLibrary: null,
     personalHost: null,
@@ -171,6 +179,243 @@ function fixture(view = 'reader') {
 }
 async function settle(n=6){while(n-->0) await turn()}
 
+
+async function adjacentFixture({ level='N3', targetLevel='N4', mode=level, sense, reading='ほしぞら',
+    tagged=false, pending=false, kind='lookup', lang='en', held=false, spoiler='', expose=false, withdrawn=false }={}) {
+  const make = (grade, tail, head, r) => {
+    const id = 'bunki-graded-' + grade.toLowerCase() + '-adjacent-' + tail;
+    return {id,file:id+'.json',title:'夕方の散歩 '+tail,authorLevel:grade,lane:'graded',
+      pool:'original',source:'bunki-original-reading-catalog',licence:'Bunki original',truncated:false,
+      tokens:[{s:head},{s:'星空',b:'星空',r,c:true,p:'noun'},{s:(tail==='new' ? spoiler : '')+'を見た。'}]};
+  };
+  const a=make(level,'old','昨日、','ほしぞら'), b=make(targetLevel,'new','冬の夜、',reading);
+  if (tagged) b.tokens[1].several=true;
+  const books=[...stories,a,b], index=await buildEncounterIndex({articles:[a,b]},id=>books.find(p=>p.id===id));
+  const quote=p=>p.tokens.map(t=>t.s).join('');
+  const seenAt=(p,n)=>({id:'visit-'+n,kind:'lookup',ts:n,surface:'星空',lemma:'星空',reading:'ほしぞら',
+    contextTaskKey:p.id,contextSentence:quote(p),source:{context:quote(p)}});
+  let journal=[seenAt(a,1)];
+  if(expose)journal.push(seenAt(b,2));
+  const x=fixture('shelf'),{ctx,S}=x, visits=[];
+  ctx.D.passages=books;
+  if (kind==='kept') {
+    journal=[];
+    S.taken=[{t:'word',id:'星空',ts:7,cueReading:'ほしぞら',ctx:{p:a.id,i:1,scope:'sent'},from:{passage:a.id,index:1}}];
+    ctx.savedAnswerFor=()=>({status:'available',source:'selection',reading:'ほしぞら'});
+  } else journal[0].kind=kind;
+  ctx.storyLevel=p=>({step:p.authorLevel});
+  ctx.READER_SENSE_OFFSETS=pending ? {[b.id]:[1]} : {};
+  ctx.passage=()=>books.find(p=>p.id===S.passageId);
+  ctx.bi=()=>lang==='en';
+  ctx.learningLevel.suggest({level});
+  ctx.learningLevel.choose(mode);
+  ctx.getCorridorStudyBridge=()=>({readCaptures:()=>journal});
+  if (sense) ctx.D.senseSidecar={[a.id]:{1:sense[0]}, [b.id]:{1:sense[1]}};
+  ctx.fetch=async()=>({ok:true,json:async()=>index});
+  let release;
+  if (held) {
+    const gate = new Promise(done => { release=done; });
+    b.tokens=null;
+    const body=make(targetLevel,'new','冬の夜、',reading);
+    ctx.ensureArticle=async row=>{
+      if (row===b) { await gate; row.tokens=body.tokens; if(withdrawn)journal=[]; }
+      return row;
+    };
+  }
+  const load=ctx.load;
+  ctx.load=async()=>({...await load(),adjacentRepeat:invitations.adjacentRepeat,
+    mountPageLight(host, options) { visits.push(options); return mountPageLight(host, options); }});
+  x.offer();
+  const settleProof=async()=>{for(let i=0;i<80;i++)await turn();};
+  await settleProof();
+  return {...x,a,b,visits,quote,release,settleProof,withdraw(){journal=[];},
+    visit:()=>S.navigationReturns.at(-1)?.pageLight, door:()=>x.find('page-light-adjacent')};
+}
+
+test('a proved, separate N4 reading leaves N3 exact, uncued and recoverable in both languages',async()=>{
+  for(const lang of ['en','ja']){
+    const x=await adjacentFixture({lang});
+    const {ctx,find,door,visit,quote,visits,S,doc,window,a,b,settleProof}=x;
+    const parent=visit(), lead=visits[0].leaves[0];
+    assert.equal(lead.target.level,'N3');assert.equal(parent.personalized,false);
+    assert.equal(parent.state.revealed,false);assert.ok(find(lead.target.quote));
+    assert.ok(door(),'verified adjacent action');assert.match(door().textContent,/N4/);
+    assert.doesNotMatch(door().textContent,/星空|ほしぞら|散歩|known|know|正解/);
+    assert.equal(door().type,'button');assert.equal(visits.length,1);
+    assert.equal(x.heard.length,0);assert.equal(parent.lines.length,0);
+    const oldDoor=door();oldDoor.focus();window.scrollY=127;oldDoor.click();oldDoor.click();await settleProof();
+    const detour=visit();
+    assert.equal(detour.adjacentParent,parent);assert.equal(visits.length,2);
+    assert.equal(ctx.learningLevel.mode,'N3');assert.equal(ctx.learningLevel.value,'N3');
+    assert.equal(detour.level,'N4');assert.equal(detour.state.revealed,false);
+    assert.equal(detour.active.target.quote,quote(b));assert.equal(detour.active.origin.quote,quote(a));
+    assert.ok(find(quote(b)));assert.ok(!find(quote(a)));assert.ok(!find('page-light-read-origin'));
+    assert.match(find('page-light-title').textContent,/N4/);assert.match(find('page-light-back').textContent,/N3/);
+    assert.equal(doc.activeElement,find('page-light-title'));
+    assert.equal(detour.lines.length,0);assert.equal(door(),undefined);
+    find('page-light-show').click();await settleProof();
+    assert.equal(detour.state.revealed,true);assert.equal(detour.lines.length,2);
+    assert.equal(visits.at(-1).leaves[0].evidence.origin,'seen');
+    assert.equal(visits.at(-1).leaves[0].relation,'repeat');
+    find('page-light-read-target').click();await settleProof();
+    assert.equal(S.view,'reader');assert.equal(S.passageId,b.id);
+    x.api.resumeLearningSource();await settleProof();
+    assert.equal(visit(),detour);assert.equal(detour.state.revealed,true);
+    assert.equal(doc.activeElement,find('page-light-read-target'));
+    const stale=find('page-light-back');
+    stale.click();await settleProof();
+    assert.equal(visit(),parent);assert.equal(visit().state.revealed,false);
+    assert.ok(find(lead.target.quote));assert.equal(visits.at(-1).leaves[0].target.level,'N3');
+    assert.equal(doc.activeElement,find('page-light-show'));assert.equal(window.scrollY,127);
+    assert.equal(door(),undefined);assert.equal(ctx.learningLevel.mode,'N3');
+    oldDoor.click();stale.click();await settleProof();assert.equal(visit(),parent);
+    find('page-light-back').click();assert.equal(S.view,'shelf');assert.equal(S.navigationReturns.length,0);
+  }
+});
+
+test('an exact personal front stays first, Auto and All have no alternate control',async()=>{
+  for (const mode of ['auto','all']){
+    const x=await adjacentFixture({mode});
+    assert.equal(x.ctx.learningLevel.mode,mode);assert.equal(x.door(),undefined);
+    if(mode==='auto')assert.equal(x.visit().active.target.level,'N3');
+  }
+  const x=await adjacentFixture({targetLevel:'N3'});
+  assert.equal(x.visit().personalized,true);assert.equal(x.visit().active.target.passage,x.b.id);
+  assert.equal(x.door(),undefined);assert.equal(x.ctx.learningLevel.value,'N3');
+});
+
+test('opting into a harder passage requires a supported equal reading and no disclosed answer',async()=>{
+  const pin=['123',0,'agree'];
+  for (const opts of [
+    {targetLevel:'N2'}, {targetLevel:'N4',sense:[pin,pin]},
+  ]) {
+    const x=await adjacentFixture(opts);
+    assert.ok(x.door());assert.ok(x.door().textContent.includes(opts.targetLevel));
+    x.door().click();await x.settleProof();assert.equal(x.visit().active.target.level,opts.targetLevel);
+    const event={key:'Escape',preventDefault(){this.defaultPrevented=true;}};
+    x.find('page-light-host').handlers.keydown(event);await x.settleProof();
+    assert.equal(event.defaultPrevented,true);assert.equal(x.visit().active.target.level,'N3');
+    assert.equal(x.door(),undefined);assert.equal(x.visit().lines.length,0);
+  }
+  for(const opts of [
+    {targetLevel:'N1'}, {reading:'せいくう'}, {pending:true}, {tagged:true}, {expose:true},
+    {spoiler:'（ほしぞら）'}, {sense:[pin,undefined]}, {sense:[pin,['123',1,'agree']]},
+    {sense:[pin,['124',0,'agree']]}, {sense:[['name'],['name']]},
+  ]){
+    const x=await adjacentFixture(opts);
+    assert.equal(x.visit().active.target.level,'N3',JSON.stringify(opts));
+    assert.equal(x.visit().personalized,false);
+    assert.equal(x.door(),undefined,JSON.stringify(opts));
+    assert.equal(x.visits.length,1);
+  }
+});
+
+test('unknown levels, lookalikes, and cueing fronts never count as adjacent',async()=>{
+  const x=await adjacentFixture(),lead=x.visit().active.target;
+  assert.ok(x.door());x.door().click();await x.settleProof();
+  const choice=x.visit().active, token=a=>x.ctx.D.passages.find(p=>p.id===a.passage).tokens[a.index];
+  const probe=(selected,target,front=lead)=>invitations.adjacentRepeat(
+    {...choice,target:{...choice.target,level:target}}, {...front,level:selected},selected,token,()=>null);
+  const levels=['N5','N4','N3','N2','N1'];
+  levels.forEach((a,i)=>levels.forEach((b,j)=>assert.equal(probe(a,b),Math.abs(i-j)===1)));
+  for(const bad of ['N0','N6','N4+','n4',' N4','N4\n','N'.repeat(50000),4,2**40,Infinity,NaN,
+    undefined,null,[],{}, {toString(){throw Error('do not coerce');}}]){
+    assert.equal(probe('N5',bad),false);assert.equal(probe(bad,'N5'),false);
+  }
+  for (const cue of ['星空','ほしぞら','ホシゾラ','星 空'])
+    assert.equal(probe('N3','N4',{...lead,quote:cue+'を見る。'}),false);
+});
+
+test('the original front is ready while optional proof waits, stale or answered fronts stay put',async()=>{
+  for (const action of ['ready','withdrawn','reveal','back','new owner','auto','preview']) {
+    const x=await adjacentFixture({held:true,withdrawn:action==='withdrawn'});
+    const parent=x.visit();
+    assert.equal(parent.state.revealed,false);assert.equal(parent.active.target.level,'N3');
+    assert.equal(x.door(),undefined);assert.ok(x.find(parent.active.target.quote));
+    if(action==='reveal')x.find('page-light-show').click();
+    if(action==='back')x.find('page-light-back').click();
+    if(action==='new owner')x.ctx.recordEpoch++;
+    if(action==='auto')x.ctx.learningLevel.choose('auto');
+    if(action==='preview')x.ctx.learningLevel.preview('N2');
+    x.release();await x.settleProof();
+    assert.equal(!!x.door(),action==='ready',action);
+    assert.equal(x.visits.length,1);
+    if(action==='back')assert.equal(x.S.view,'shelf');
+    else assert.equal(x.visit(),parent);
+  }
+});
+
+test('a late click rechecks the record, passage, answers, modal owner and selected stop',async()=>{
+  for (const action of ['withdraw','pin','ink','done','hidden','quiz','owner','level','overlay','disclosed','answer']){
+    const x=await adjacentFixture(),parent=x.visit(),door=x.door();assert.ok(door);
+    if(action==='withdraw')x.withdraw();
+    if(action==='pin')x.ctx.D.senseSidecar={[x.b.id]:{1:['122',1,'agree']}};
+    if(action==='ink')x.b.tokens[1].r='せいくう';
+    if(action==='done')x.S.readDone={[x.b.id]:21};
+    if(action==='hidden')x.ctx.D.libraryDiscoverable=row=>row!==x.b;
+    if(action==='quiz')x.S.review={pending:true};
+    if(action==='owner')x.ctx.recordEpoch++;
+    if(action==='level')x.ctx.learningLevel.choose('N2');
+    if(action==='overlay')x.S.navOpen=true;
+    if(action==='disclosed')parent.lines.push(x.quote(x.b));
+    if(action==='answer')x.find('page-light-show').click();
+    door.click();await x.settleProof();
+    assert.equal(x.visit(),parent,action);assert.equal(x.visits.length,1);
+    assert.equal(x.heard.length,0);
+  }
+});
+
+test('deferred handoff cannot reopen after Back, a new owner, a moved stop or a withdrawn record',async()=>{
+  for(const action of ['back','owner','level','withdraw']){
+    const x=await adjacentFixture(),parent=x.visit();
+    let deferred;x.ctx.roomTransition=fn=>{deferred=fn;};
+    assert.ok(x.door());x.door().click();await x.settleProof();assert.equal(typeof deferred,'function');
+    if(action==='back')x.api.returnFromNavigation();
+    if(action==='owner')x.ctx.recordEpoch++;
+    if(action==='level')x.ctx.learningLevel.choose('N1');
+    if(action==='withdraw')x.withdraw();
+    deferred();await x.settleProof();
+    assert.ok(x.visits.every(o=>o.personalized===false),action);
+    if(action==='back')assert.equal(x.S.view,'shelf');
+    else assert.equal(x.visit(),parent,action);
+  }
+});
+
+test('a saved word or an explicit answer keeps the exact reason without disclosing a hint',async()=>{
+  for(const [kind,expected] of [['kept','kept'],['unsure','confused'],['known','seen']]){
+    const x=await adjacentFixture({kind});
+    const parent=x.visit();
+    assert.ok(x.door(),kind);assert.equal(parent.personalized,false);
+    assert.doesNotMatch(x.door().textContent,/known|kept|saved|uncertain|ほしぞら|星空/);
+    x.door().click();await x.settleProof();
+    assert.equal(x.visit().reason.kind,expected);
+    assert.equal(x.visit().reason.at,kind==='kept'?7:1);
+    assert.equal(x.visit().state.revealed,false);
+    x.find('page-light-show').click();await x.settleProof();
+    assert.equal(x.visit().state.revealed,true);
+    assert.equal(x.visits.at(-1).leaves[0].evidence.origin,expected);
+    x.find('page-light-back').click();await x.settleProof();assert.equal(x.visit(),parent);
+  }
+});
+
+test('a revoked reason or conflicting sense before Compare restores the exact generic front',async()=>{
+  for(const action of ['sense','withdraw','finish','saved answer']){
+    const x=await adjacentFixture({kind:action==='saved answer'?'kept':'lookup'});
+    const parent=x.visit();assert.ok(x.door());x.door().click();await x.settleProof();
+    const child=x.visit();assert.equal(child.state.revealed,false);assert.notEqual(parent,child);
+    if(action==='sense')x.ctx.D.senseSidecar={[x.b.id]:{1:['431',0,'agree']}};
+    if(action==='finish')x.S.readDone={[x.b.id]:4};
+    if(action==='withdraw')x.withdraw();
+    if(action==='saved answer')x.ctx.savedAnswerFor=()=>({status:'available',source:'selection',reading:'せいくう'});
+    x.find('page-light-show').click();await x.settleProof();
+    assert.equal(x.visit()===parent,true,action);
+    assert.equal(child.state.revealed,false);assert.equal(parent.lines.length,0);
+    assert.ok(x.find(parent.active.target.quote));assert.equal(x.door(),undefined);
+    assert.equal(x.ctx.learningLevel.mode,'N3');
+  }
+});
+
+
 const seen=(ts=100)=>({id:'synthetic-'+ts,kind:'lookup',ts,seq:ts,install:'artificial',surface:'橋',lemma:'橋',reading:'はし',source:{context:'ある朝、橋の下に小さな看板を見つけた。',venue:'bunki-corridor',corridorContextKey:stories[1].id},contextSentence:'ある朝、橋の下に小さな看板を見つけた。',contextTaskKey:stories[1].id,location:'typed'});
 test('the ordinary invitation starts with an unmarked later sentence, from each permitted room',async()=>{
  for(const view of ['shelf','tray','me']){
@@ -184,6 +429,73 @@ test('the ordinary invitation starts with an unmarked later sentence, from each 
   assert.equal(heard.length,0);assert.ok(!o.state?.revealed);
   o.onClose();assert.equal(S.view,view);assert.equal(S.navigationReturns.length,0);
  }
+});
+test('Me passes only the warm pin at each exact occurrence to the fresh reading', async () => {
+  const { offer, ctx, options, heard } = fixture('me');
+  const pages = ['a','b','c'].map((suffix, i) => {
+    const id = 'bunki-graded-n4-' + suffix;
+    return { id, file:id + '.json', title:'読書 ' + suffix, authorLevel:'N4', lane:'graded',
+      pool:'original', source:'bunki-original-reading-catalog', licence:'Bunki original', truncated:false,
+      tokens:[{s:['山の','丘の','海の'][i]}, {s:'月', b:'月', r:'つき', c:true}, {s:'。'}] };
+  });
+  const index = await buildEncounterIndex({articles:pages}, id => pages.find(p => p.id === id));
+  const [source, first, second] = pages.map(p => p.id);
+  ctx.D.passages = pages;
+  ctx.D.senseSidecar = Object.fromEntries(pages.map(p => [p.id,
+    {0:['1234567', 0, 'agree'], 1:['1234567', Number(p.id === first), 'agree']}]));
+  const quote = '山の月。';
+  ctx.getCorridorStudyBridge = () => ({ readCaptures:() => [{ id:'test', kind:'lookup', ts:42,
+    surface:'月', lemma:'月', reading:'つき', source:{context:quote}, contextSentence:quote, contextTaskKey:source }] });
+  const fetched = [];
+  ctx.fetch = async url => { fetched.push(url); return {ok:true, json:async () => index}; };
+  const mounted = new Promise(resolve => {
+    const load = ctx.load;
+    ctx.load = async () => {
+      const api = await load();
+      return {...api, mountPageLight(...args) { const r = api.mountPageLight(...args); resolve(); return r; }};
+    };
+  });
+  offer();
+  await mounted;
+  const o = options();
+  assert.deepEqual(o.leaves.map(l => l.target.passage), [second, first]);
+  assert.deepEqual(fetched, ['data/encounter-index.json']);
+  assert.equal(o.personalized, true);
+  assert.equal(o.leaves[0].evidence.origin, 'seen');
+  assert.equal(o.leaves[0].note, null);
+  assert.equal(o.leaves[0].relation, 'repeat');
+  assert.equal(heard.length, 0);
+  assert.ok(!o.state?.revealed);
+  // The saved choice survives a cold sidecar on return. No second ranking on Reveal.
+  delete ctx.D.senseSidecar;
+  let actual;
+  await o.confirmPage(0, leaf => { actual = leaf; });
+  assert.deepEqual(actual, o.leaves[0]);
+});
+test('a deliberate authored contrast keeps its place ahead of an ordinary same-sense repeat', async () => {
+  const town = stories[3], city = JSON.parse(read('data/articles/bunki-read-n2-kobe-jain.json'));
+  const id = 'bunki-graded-n3-ordinary';
+  const other = { id, file:id + '.json', title:'散歩', authorLevel:'N3', lane:'graded',
+    pool:'original', source:'bunki-original-reading-catalog', licence:'Bunki original', truncated:false,
+    tokens:[{s:'静かな'}, {s:'街', b:'街', r:'まち', c:true}, {s:'を歩く。'}] };
+  const books = [town, city, other];
+  const index = await buildEncounterIndex({articles:books}, key => books.find(p => p.id === key));
+  const context = '戦間期から1970年代まで、神戸は日本で最大のインド人社会を抱える街だった。';
+  const readOptions = { mode:'explore', personalHost:false, current:() => true, allowed:() => true,
+    level:'N3', catalog:books, loadIndex:() => index, getTaken:() => [],
+    getCaptures:() => [{ id:'synthetic', kind:'unsure', ts:12, surface:'街', lemma:'街', reading:'まち',
+      contextTaskKey:city.id, contextSentence:context, source:{context} }] };
+  const plain = await readingInvitation(readOptions);
+  assert.equal(plain.leaves[0].key, 'street');
+  assert.equal(plain.leaves[0].relation, 'contrast');
+  assert.ok(plain.leaves.some(l => l.target.passage === other.id));
+  let calls = 0;
+  const held = await readingInvitation({ ...readOptions, senseAt:key => {
+    calls++;
+    return ['1234567', Number(key === town.id), 'agree'];
+  } });
+  assert.deepEqual(held, plain);
+  assert.equal(calls, 0);
 });
 test('a visitor gets real beginner Japanese with no claimed previous encounter',async()=>{
  const station=JSON.parse(read('data/articles/bunki-graded-n5-station.json'));
@@ -293,6 +605,112 @@ const tell = (o,revealed,other={}) => {
  o.onChange({index:0,revealed,align:50,identity:{...l,intent:o.intent,...other}});
 };
 const again = async (x) => { assert.ok(x.offer());await settle(10);return x.options() };
+test('Compare retains the authored pair and an exact Back while the stop selects secondary originals', async () => {
+  const index = JSON.parse(read('data/encounter-index.json'));
+  const books = index.r[hashLemma('橋')].map(i =>
+    JSON.parse(read('data/articles/' + index.p[i][0] + '.json')));
+  for (const stop of ['N5','N4','N3','N2','N1','all','auto']) {
+    const x = fixture();
+    x.ctx.D.passages = books;
+    x.ctx.fetch = async () => ({ok:true, json:async () => index});
+    x.ctx.learningLevel.suggest({level:'N1'});
+    x.ctx.learningLevel.choose(stop);
+    x.open();
+    x.ctx.learningLevel.choose(stop === 'N5' ? 'N1' : 'N5');
+    await settle(20);
+    const o = x.options();
+    assert.ok(o, stop);
+    assert.equal(o.leaves[0].origin.index, 97);
+    assert.equal(o.leaves[0].key, 'bridge');
+    assert.equal(o.leaves[0].target.index, 691);
+    const ordinary = o.leaves.filter(l => l.key === null);
+    assert.ok(ordinary.some(l => l.target.level === 'N2'), stop);
+    assert.equal(ordinary[0].target.level, ['auto','N1'].includes(stop) ? 'N1' : 'N2', stop);
+    if (stop === 'all') assert.deepEqual(ordinary.map(l => l.target.level), ['N2']);
+    const selected = ordinary[0], indexOfChoice = o.leaves.indexOf(selected);
+    let confirmed;
+    await o.confirmPage(indexOfChoice, l => { confirmed = l; });
+    assert.deepEqual(confirmed, selected, stop);
+    o.onChange({index:indexOfChoice, align:54, revealed:true, identity:{...selected, intent:'compare'}});
+    o.openOccurrence(selected.target, 'page-light-read-target');
+    await settle(20);
+    assert.equal(x.S.view, 'reader', stop);
+    assert.equal(x.S.passageId, selected.target.passage);
+    assert.equal(x.api.resumeLearningSource(), true);
+    await settle(20);
+    const resumed = x.options();
+    assert.notEqual(resumed, o);
+    assert.equal(x.S.view, 'page-light');
+    assert.deepEqual(resumed.leaves[resumed.state.index], selected);
+    assert.equal(resumed.state.align, 54);
+    resumed.onClose();
+    assert.equal(x.S.passageId, selected.origin.passage);
+    assert.equal(x.heard.length, 0);
+  }
+});
+
+test('a requested easier example reaches Compare before the bounded library fills with source peers', async () => {
+  const make = (level, suffix, head) => {
+    const id = 'bunki-graded-' + level.toLowerCase() + '-' + suffix;
+    return {id, file:id + '.json', title:'散歩', authorLevel:level, lane:'graded',
+      pool:'original', source:'bunki-original-reading-catalog', licence:'Bunki original', truncated:false,
+      tokens:[{s:head}, {s:'橋', b:'橋', r:'はし', c:true}, {s:'を渡る。'}]};
+  };
+  const easy = make('N5','light', '朝、');
+  const peers = ['夕方、','夜、','雨の日、','晴れた日、','仕事の後、'].map((head,i) =>
+    make('N3','peer-' + i, head));
+  const books = [stories[1], stories[4], ...peers, easy];
+  const index = await buildEncounterIndex({articles:books}, id => books.find(b => b.id === id));
+  for (const mode of ['N3','N5','auto','all','hidden']) {
+    const x = fixture(), loaded = [];
+    x.ctx.D.passages = books;
+    x.ctx.D.libraryDiscoverable = row => mode !== 'hidden' || row !== easy;
+    x.ctx.fetch = async () => ({ok:true,json:async () => index});
+    x.ctx.ensureArticle = async row => { loaded.push(row.id); return row; };
+    x.ctx.learningLevel.suggest({level:'N5'});
+    x.ctx.learningLevel.choose(mode === 'hidden' ? 'N5' : mode);
+    x.open();
+    await settle(24);
+    const o = x.options();
+    assert.equal(o.leaves[0].key, 'bridge');
+    const ordinary = o.leaves.filter(l => l.key === null);
+    assert.equal(ordinary.length, 4);
+    assert.equal(ordinary[0].target.passage, ['N5','auto'].includes(mode) ? easy.id : peers[0].id, mode);
+    assert.equal(loaded.includes(easy.id), ['N5','auto'].includes(mode), mode);
+    assert.ok(loaded.length <= 6, mode);
+    o.onClose();
+  }
+});
+
+test('deliberate comparisons count as shown only for this exact reader, line and owner', async () => {
+  for (const how of ['shown', 'stale', 'never-painted', 'forged', 'owner', 'epoch', 'quiz']) {
+    const x=fixture('reader'), row=Object.freeze(seen());
+    x.ctx.getCorridorStudyBridge=()=>({readCaptures:()=>[row]});
+    const before=JSON.stringify([x.S.taken,x.S.readDone,x.S.readerPos,row]);
+    x.open();
+    await settle(10);
+    const compare=x.options();
+    assert.equal(compare.intent,'compare');
+    assert.equal(compare.leaves[0].origin.index,97);
+    assert.equal(compare.leaves[0].target.index,691);
+    if (how==='stale') compare.onClose();
+    if (how==='quiz') x.S.review={pending:true};
+    if (how!=='never-painted') tell(compare,true, how==='forged'
+      ? {origin:{...compare.leaves[0].origin,index:96,offset:0,quote:'other'}} : {});
+    if (how==='quiz') delete x.S.review;
+    if (how!=='stale') compare.onClose();
+    if (how==='epoch') x.ctx.recordEpoch++;
+    if (how==='owner') x.ctx.bunkiSharedStudyHost={};
+    x.S.view='shelf';
+    const fresh=await again(x);
+    assert.notEqual(fresh,compare);
+    assert.equal(fresh.leaves[0].target.index,691);
+    assert.equal(fresh.reread,how==='shown',how);
+    assert.ok(!fresh.state?.revealed);
+    assert.deepEqual(x.heard,[]);
+    assert.equal(JSON.stringify([x.S.taken,x.S.readDone,x.S.readerPos,row]),before);
+  }
+});
 test('only a current plain-to-disclosed pair spends a front, with no change to the record',async()=>{
  for(const how of ['closed','ordinary','restored','stale','wrong-anchor','epoch','paired','quiz']){
   const x=fixture('shelf');const rows=Object.freeze([Object.freeze(seen())]);
@@ -336,6 +754,40 @@ test('a general opening follows a real goal or a finished volume, never a made-u
   assert.ok(!o.state?.revealed);assert.deepEqual(x.heard,[]);o.onClose();
  }
 });
+test('shared bridge and paired host must both own a disclosure across visits', async () => {
+  for (const intent of ['compare', 'fresh']) {
+    for (const how of ['same', 'replace host', 'add host', 'remove host', 'replace bridge', 'same object changes role']) {
+      const x = fixture(intent === 'compare' ? 'reader' : 'shelf');
+      const host = {}, bridge = how === 'same object changes role' ? host : {};
+      if (how !== 'add host') x.ctx.bunkiSharedStudyHost = host;
+      x.ctx.__BUNKI_SHARED_INTENT_BRIDGE__ = bridge;
+      const row = Object.freeze(seen());
+      x.ctx.getCorridorStudyBridge = () => ({ readCaptures: () => [row] });
+      if (intent === 'compare') { x.open(); await settle(10); }
+      else await again(x);
+      const first = x.options();
+      assert.equal(first.intent, intent);
+      assert.equal(first.leaves[0].target.index, 691);
+      if (intent === 'fresh') tell(first, false);
+      tell(first, true);
+      first.onClose();
+      if (how === 'replace host' || how === 'add host') x.ctx.bunkiSharedStudyHost = {};
+      if (how === 'remove host') delete x.ctx.bunkiSharedStudyHost;
+      if (how === 'replace bridge') x.ctx.__BUNKI_SHARED_INTENT_BRIDGE__ = {};
+      if (how === 'same object changes role') delete x.ctx.__BUNKI_SHARED_INTENT_BRIDGE__;
+      x.S.view = 'shelf';
+      const next = await again(x);
+      assert.notEqual(first, next);
+      assert.equal(next.intent, 'fresh');
+      assert.equal(next.leaves[0].target.index, 691);
+      assert.equal(next.reread, how === 'same', intent + ' / ' + how);
+      assert.ok(!next.state?.revealed);
+      assert.deepEqual(x.heard, []);
+      next.onClose();
+    }
+  }
+});
+
 test('same shared host across two rooms, replacement or retirement on a later click',async()=>{
  const x=fixture('shelf'),host={closed:()=>false};
  x.ctx.bunkiSharedStudyHost=host;

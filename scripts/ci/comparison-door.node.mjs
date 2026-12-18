@@ -23,7 +23,7 @@ function model({search=false,word='橋',reading='はし',passage=river,index=97}
    fetch:async url=>{fetches++;assert.equal(url,'data/encounter-index.json');return {ok:true,json:async()=>key}}};
  vm.runInNewContext('const comparisonOffers=new WeakMap();\n'+code('pageLightSource')+'\n'+code('bindComparisonDoor'),ctx);
  const fixture=()=>{
-   const door={style:{setProperty(k,v,p){assert.equal(p,'important');this[k]=v},removeProperty(k){delete this[k]}}};
+   const door={compareLevel:control.level,style:{setProperty(k,v,p){assert.equal(p,'important');this[k]=v},removeProperty(k){delete this[k]}}};
    const sheet={contains:c=>c===door};
    const src=ctx.pageLightSource(node,reading);
    if (src) ctx.bindComparisonDoor(sheet,door,node,src,reading,async()=>{
@@ -31,6 +31,7 @@ function model({search=false,word='橋',reading='はし',passage=river,index=97}
      if(control.hold)await control.hold;
      return {prepareReadingLight(input){
        assert.equal(input.getEvidence,undefined);assert.equal(input.intent,'compare');
+       (control.checked ||= []).push(input.level);
        return prepareReadingLight(input);
      }};
    });
@@ -82,6 +83,38 @@ test('a late public proof can cross a redraw, never a different owner, reading o
   release();await Promise.all([first,second]);assert.equal(a.door.hidden,true);
   assert.equal(b.door.hidden,replace!=='redraw');
  }
+});
+test('Compare preflight and redraw reuse only the same level for a word', async () => {
+  const x=model();
+  x.control.level='N5';
+  const a=x.fixture();
+  await a.start();
+  assert.equal(a.door.available(), true);
+  assert.deepEqual(x.control.checked,['N5']);
+  const redraw=x.fixture();
+  assert.equal(a.sheet.offerComparison.accepts(redraw.sheet.offerComparison),true);
+  await redraw.start();
+  assert.deepEqual(x.control.checked,['N5']);
+  x.control.level='N1';
+  const next=x.fixture();
+  assert.equal(a.sheet.offerComparison.accepts(next.sheet.offerComparison),false);
+  await next.start();
+  assert.equal(next.door.available(),true);
+  assert.deepEqual(x.control.checked,['N5','N1']);
+});
+test('a changed stop retires a late comparison proof even for the same source', async () => {
+  const x=model();
+  let release;
+  x.control.hold=new Promise(done=>{release=done});
+  x.control.level='N1';
+  const old=x.fixture(), first=old.start();
+  x.control.level='N5';
+  const latest=x.fixture(), second=latest.start();
+  release();
+  await Promise.all([first,second]);
+  assert.deepEqual(x.control.checked,['N1','N5']);
+  assert.equal(old.door.hidden,true);
+  assert.equal(latest.door.available(),true);
 });
 test('both deferred navigation and the real mounted entry enforce the offer',()=>{
  assert.match(code('pageLightDoor'),/door\.available\(\)/);

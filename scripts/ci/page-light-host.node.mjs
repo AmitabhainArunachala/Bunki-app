@@ -1,5 +1,6 @@
 // Exercise real doorway, navigation, reader and return functions with authored text and synthetic UI.
 import test from 'node:test';
+import { originalVisit, uniqueOriginal } from '../../prototypes/corridor/modules/encounter-library.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers';
@@ -105,7 +106,7 @@ function fixture(view = 'reader') {
     window,
     document: doc,
     el,
-    D: { passages: stories },
+    D: { passages: stories }, originalVisit, uniqueOriginal, learningLevel: { value: '' },
     readerTicket: null,
     referenceLibrary: null,
     personalHost: null,

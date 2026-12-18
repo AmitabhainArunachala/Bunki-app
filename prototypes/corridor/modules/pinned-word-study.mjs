@@ -41,8 +41,38 @@ export function pinnedSourceKey(input) {
       line += p.tokens[i].s;
     }
     if (!text(token.s) || line !== quote) return null;
+    // A resegmentation can move a different occurrence into the same token
+    // position without changing any of the fields below. Compare locations
+    // in the original text as well, without moving the learner's anchor.
+    let article = '', offset = 0, inQuote = 0;
+    for (let i = 0; i < p.tokens.length; i++) {
+      const s = p.tokens[i].s;
+      if (typeof s !== 'string') return null;
+      if (i < start) offset += s.length;
+      else if (i < index) inQuote += s.length;
+      article += s;
+    }
+    let occurrence = 0, count = 0;
+    for (let i = article.indexOf(quote); i !== -1; i = article.indexOf(quote, i + 1)) {
+      count++;
+      if (i === offset) occurrence = count;
+    }
+    if (!occurrence) return null;
+    // A context can be deliberately moved from the original Keep. Bind both
+    // coordinates and the save time so a later Keep cannot inherit this visit.
+    const from = row.from;
+    if ((from != null && (!record(from) || !text(from.passage) || !Number.isSafeInteger(from.index) || from.index < 0)) ||
+        (row.ts != null && !Number.isFinite(row.ts)) || !['sent', 'para'].includes(row.ctx.scope)) return null;
+    // A contextual sense can contradict an explicit entry. Check its claims
+    // without promoting a core answer to a dictionary selection or task ID.
+    const named = [node, row, token].map(item => item.sense).filter(sense => sense != null);
+    if (named.some(sense => !record(sense) || !/^[1-9]\d*$/.test(String(sense.seq)) ||
+        !Number.isSafeInteger(sense.k) || sense.k < 0 || sense.k !== named[0].k)) return null;
+    const senses = [node, row, token].map(item => [item.sense?.seq, item.sense?.k]);
     return JSON.stringify([passageId, index, start, end, quote, node.id, token.s, token.b, token.r, kana,
-      sequence(node, row, token, input), node.seq, token.seq, row.entrySeq, row.cueReading, row.ctx.scope]);
+      sequence(node, row, token, input, ...named), node.seq, token.seq, row.entrySeq, row.cueReading, row.ctx.scope,
+      offset, inQuote, occurrence, count, senses, node.reading, row.reading, row.ts, from?.passage, from?.index,
+      row.sourceContextRef, row.by, node.entrySeq, row.seq, token.entrySeq]);
   });
 }
 
@@ -73,15 +103,20 @@ function candidate(target, backend, catalog, intent, initialModule) {
     (e.contractId === 'vocabulary.read.v1' && termKey(e.term) === word && normalizeReadingKey(e.reading) === kana)));
   const canonical = unique(catalog), live = unique(backend.catalogEntries());
   if (!matches(canonical, target) || !matches(live, target) || live.player.wordId !== canonical.player.wordId) return null;
-  const projection = backend.readProjection(), task = projection.tasks[taskKey];
-  if (!record(projection.tasks) || !record(task) || task.taskKey !== taskKey || task.module !== initialModule ||
+  const projection = backend.readProjection(), task = currentTask(target, canonical, projection);
+  return task && { task, projection, wordId: canonical.player.wordId, seq: sequence(target, canonical, live) };
+}
+
+function currentTask({ taskKey, module, contentRevision }, canonical, projection) {
+  const task = projection.tasks[taskKey];
+  if (!record(projection.tasks) || !record(task) || task.taskKey !== taskKey || task.module !== module ||
       task.contentRevision !== contentRevision || (task.head !== null && !text(task.head)) ||
       task.card !== null || task.suspended || task.known || task.skipped || task.manual || !record(projection.introductions) ||
       projection.introductions[taskKey] != null) return null;
   for (const field of ['noteGuid', 'contractId', 'passageId']) {
     if (field in task && task[field] !== canonical[field]) return null;
   }
-  return { task, projection, wordId: canonical.player.wordId, seq: sequence(target, canonical, live) };
+  return task;
 }
 
 // A missing key in both queues is distinct from a duplicate, a mismatch or a partial admission.
@@ -144,9 +179,14 @@ function scored(attempt, task) {
 // a step ahead, a card that has moved on since, a field missing, a time or a place in the record that is yet to come.
 function otherCard(raw, taskKey, backend, at) {
   return safely(() => {
-    const saved = JSON.parse(raw), { attempt } = saved, { captures, tasks, appliedSeq } = backend.readProjection();
+    const saved = JSON.parse(raw), { attempt } = saved, { captures, tasks, appliedSeq, attempts } = backend.readProjection();
     if (saved.v !== 1 || !text(saved.taskKey) || saved.taskKey === taskKey || attempt.taskKey !== saved.taskKey) return null;
+    const { startsAt, endsAt } = backend.todayAllowance();
+    const consumed = Object.keys(attempts ?? {}).some(key =>
+      key.includes('|') && key.slice(key.indexOf('|') + 1) === attempt.id);
     const clean = saved.revealed === false && saved.thinkMs === null && saved.practice === false && saved.learnAhead === false &&
+      !consumed && saved.session == null && saved.heldQuestion === undefined &&
+      [at, startsAt, endsAt].every(Number.isFinite) && startsAt <= saved.savedAt && at < endsAt &&
       Number.isSafeInteger(saved.savedAt) && saved.savedAt <= at && scored(attempt, tasks[saved.taskKey]) &&
       attempt.base <= appliedSeq && captures.every(c => c.attemptId !== attempt.id);
     return clean ? 'front' : 'begun';
@@ -163,47 +203,100 @@ function agreedToLeave(invoker, terms) {
   return false;
 }
 const free = (raw, taskKey, backend, at) => raw === null || raw === '' || otherCard(raw, taskKey, backend, at) === 'front';
-const heldCard = (invoker, { learner, installation }) => invoker.ownerDocument.defaultView.localStorage.getItem(
-  `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`);
+const keyOf = (learner, installation) => `nihongo.pregrade-attempt.v1:${learner}:${installation}`;
+// Only a successful Storage read can witness an empty slot. The native
+// shell owns its window's session record, not the web appearance store.
+function slotRaw(storage, key) {
+  const raw = storage.getItem(key);
+  if (raw !== null && typeof raw !== 'string') throw Error('unreadable-pending-slot');
+  return raw ?? '';
+}
+function heldCard(invoker, { learner, installation }) {
+  const view = invoker.ownerDocument.defaultView;
+  const native = view.nihongoAppearancePreferences != null;
+  const key = keyOf(learner, installation);
+  const raw = native ? slotRaw(view.sessionStorage, key) : slotRaw(view.localStorage, 'bunki-shared-study:appearance:' + key);
+  return { key, raw, native };
+}
+const sameSlot = (a, b) => !!a && !!b && a.key === b.key && a.raw === b.raw && a.native === b.native;
 
 // The app owns the slot. Only a free slot or its own restorable scored attempt is safe to open.
-function pendingId({ backend, preferences, now, pinnedStudy }, { task, projection }) {
-  const learner = backend.learner || backend.status?.().learner;
-  const install = backend.installation || backend.status?.().installation;
-  if (!text(learner) || !text(install)) return false;
-  const raw = preferences.getItem(`nihongo.pregrade-attempt.v1:${learner}:${install}`);
-  if (free(raw, task.taskKey, backend, now())) return null;
+function pendingChoice(backend, { task, projection }, raw, at) {
+  if (free(raw, task.taskKey, backend, at)) return null;
   if (typeof raw !== 'string') return false;
   const saved = JSON.parse(raw), a = saved.attempt;
-  if (saved.v !== 1 || saved.taskKey !== task.taskKey || saved.practice !== false || saved.learnAhead !== false ||
+  if (saved.v !== 1 || saved.taskKey !== task.taskKey || saved.session != null || saved.practice !== false || saved.learnAhead !== false ||
       typeof saved.revealed !== 'boolean' || (saved.thinkMs !== null &&
         (!saved.revealed || !Number.isFinite(saved.thinkMs) || saved.thinkMs < 0)) ||
       !Number.isSafeInteger(saved.savedAt) || !scored(a, task) || a.base > projection.appliedSeq) return false;
-  const at = now(), { startsAt, endsAt } = backend.todayAllowance();
+  const { startsAt, endsAt } = backend.todayAllowance();
   if (![at, startsAt, endsAt].every(Number.isFinite) || saved.savedAt < startsAt ||
       saved.savedAt >= endsAt || saved.savedAt > at || at >= endsAt) return false;
-  if (pinnedStudy.isCurrent() !== true) return false;
-  const { id, base } = a;
-  const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: task.taskKey, session: null });
-  return scored(restored, task) && restored.id === id && restored.base === base ? id : false;
+  return saved;
+}
+
+// A reported start is not a receipt. Read the precise persisted attempt
+// after the synchronous player call, including its side and time.
+function confirmed(raw, current, task, previous) {
+  const saved = JSON.parse(raw);
+  return saved?.v === 1 && saved.taskKey === task.taskKey && saved.practice === false &&
+    saved.learnAhead === false && scored(saved.attempt, task) && saved.attempt.id === current.attempt.id &&
+    JSON.stringify(saved.attempt) === JSON.stringify(current.attempt) && saved.revealed === current.revealed &&
+    Number.isSafeInteger(saved.savedAt) && (saved.revealed ? saved.thinkMs ?? 0 : saved.thinkMs) === current.thinkMs &&
+    (previous ? previous.attempt.id === current.attempt.id : !current.revealed && saved.thinkMs === null);
 }
 
 export function startPinnedStudy(options) {
   return safely(() => {
     const { pinnedStudy, backend, catalog, intent, initialModule, app } = options;
-    if (typeof app.showTask !== 'function' || typeof options.now !== 'function' || pinnedStudy.isCurrent() !== true) return false;
+    // A cached older player ignores the ownership callbacks. Decline it
+    // before a restore, snapshot, render or write can occur.
+    if (Object.getOwnPropertyDescriptor(app, 'pinnedRequestVersion')?.value !== 1 ||
+        pinnedStudy.pinnedRequestVersion !== 1 || typeof app.showTask !== 'function' ||
+        typeof options.now !== 'function' || pinnedStudy.isCurrent() !== true) return false;
     const fresh = state => ['today', 'home'].includes(state.screen) && !state.busy && state.current === null &&
       !state.pendingIntent && !state.practiceOnceOpen && (state.module == null || state.module === initialModule);
     if (!fresh(app.read())) return false;
     const admitted = admission(pinnedStudy, backend, catalog, intent, initialModule);
     if (!admitted) return false;
     const { entry, task } = admitted;
-    const id = pendingId(options, admitted);
-    if (id === false || !fresh(app.read()) || pinnedStudy.isCurrent() !== true) return false;
-    app.showTask(entry, false, false, null);
+    const learner = backend.learner || backend.status?.().learner;
+    const install = backend.installation || backend.status?.().installation;
+    if (!text(learner) || !text(install)) return false;
+    const key = keyOf(learner, install), raw = slotRaw(options.preferences, key);
+    const offered = { key, raw, native: options.nativePending === true };
+    const at = options.now();
+    if (!Number.isFinite(at) || pinnedStudy.isCurrent(offered) !== true) return false;
+    const previous = pendingChoice(backend, admitted, raw, at);
+    if (previous === false) return false;
+    if (previous) {
+      const a = previous.attempt, { id, base } = a;
+      const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: task.taskKey, session: null });
+      if (!scored(restored, task) || restored.id !== id || restored.base !== base) return false;
+    }
+    if (!fresh(app.read()) || pinnedStudy.isCurrent(offered) !== true) return false;
+    // Only NT owns persistence. Its approval expires with this one call.
+    let entering = true, approved;
+    const authorize = () => {
+      if (!entering || pinnedStudy.isCurrent() !== true) return false;
+      // The player's last call is after its verified save, or immediately
+      // before restoring a held side. Retain only that exact envelope.
+      approved = slotRaw(options.preferences, key);
+      return true;
+    };
+    try {
+      app.showTask(entry, false, false, null, {
+        expectedSlot: { key, raw }, pendingAt: previous ? at : null,
+        isCurrent: authorize,
+        ownsFrame: () => pinnedStudy.isCurrent() === true,
+      });
+    } finally { entering = false; }
     const { screen, current } = app.read();
-    return screen === 'study' && current?.entry === entry && !current.committed && !current.stale && matches(current.entry, pinnedStudy) &&
-      scored(current.attempt, task) && (id === null ? !current.revealed : current.attempt.id === id);
+    if (screen !== 'study' || current?.entry !== entry || current.committed || current.stale ||
+        !matches(current.entry, pinnedStudy) || !scored(current.attempt, task)) return false;
+    const after = slotRaw(options.preferences, key);
+    return after === approved && (!previous || after === raw) && confirmed(after, current, task, previous) &&
+      pinnedStudy.isCurrent() === true && after === slotRaw(options.preferences, key);
   }) === true;
 }
 
@@ -213,7 +306,7 @@ export function validPinnedReturn(frame) {
 
 // The journal can repaint before requestNewCards resolves, and openDeck can defer
 // depart to a view transition. Hold this one button until departure or failure.
-async function requestStudy({ deps, invoker, adapter, platform, target, held, live, read, open }) {
+async function requestStudy({ deps, invoker, adapter, platform, target, held, live, read, open, admitted }) {
   const { sheet, node } = deps, { backend } = adapter;
   const label = invoker.textContent, deadline = Date.now() + 8000;
   let finished = false, cancelled = false, timer;
@@ -240,12 +333,15 @@ async function requestStudy({ deps, invoker, adapter, platform, target, held, li
     queueMicrotask(() => finish('cancelled'));
   };
   const current = () => {
-    if (cancelled || Date.now() >= deadline || !guard(node) || !canRequest(adapter, platform)) return null;
-    return heldCard(invoker, adapter.identity) === held && free(held, target.taskKey, backend, adapter.now()) && read();
+    if (cancelled || Date.now() >= deadline || !guard(node) || (!admitted && !canRequest(adapter, platform))) return null;
+    if (!sameSlot(heldCard(invoker, adapter.identity), held)) return null;
+    return (admitted || free(held.raw, target.taskKey, backend, adapter.now())) && read();
   };
   const ready = () => {
     const result = checkQueues(target, backend, current());
-    return result?.entry && permitState(adapter, result) === 'held';
+    return !!result?.entry && (admitted || permitState(adapter, result) === 'held') &&
+      pendingChoice(backend, result, held.raw, adapter.now()) !== false &&
+      live() && sameSlot(heldCard(invoker, adapter.identity), held);
   };
   try {
     Object.defineProperty(invoker, 'bunkiPinnedVisit', { value: guard, configurable: true });
@@ -253,6 +349,11 @@ async function requestStudy({ deps, invoker, adapter, platform, target, held, li
     invoker.textContent = label + '…';
     sheet.addEventListener?.('click', cancel, true);
     timer = setTimeout(finish, 8000);
+    if (admitted) {
+      if (!ready()) return finish();
+      await open(ready, finish);
+      return;
+    }
     const before = checkQueues(target, backend, current());
     if (!before || before.entry || permitState(adapter, before) !== 'requestable') return finish();
     const reply = await platform.requestNewCards();
@@ -315,12 +416,31 @@ export function readerPinnedAction(deps) {
       // The unfinished card as it stood at the press. Another tab may open one while this visit is on its way.
       // Once opened, the slot holds this word's own card: a frame drawn again finds its visit still current.
       const held = safely(() => heldCard(invoker, identity));
-      const undisturbed = () => {
-        const raw = heldCard(invoker, identity);
-        return raw === held || JSON.parse(raw).taskKey === taskKey;
+      if (!held) return deps.unavailable();
+      const undisturbed = offered => {
+        const slot = heldCard(invoker, identity);
+        if (sameSlot(slot, held) && other === 'front' &&
+            otherCard(slot.raw, taskKey, backend, adapter.now()) !== 'front') return false;
+        if (offered !== undefined) return sameSlot(offered, held) && sameSlot(slot, held);
+        // After an approved start the newly written attempt replaces the
+        // consented front. It must still be this task in this store.
+        if (sameSlot(slot, held)) return true;
+        if (slot.native !== held.native || slot.key !== held.key) return false;
+        const saved = JSON.parse(slot.raw);
+        return saved?.taskKey === taskKey && saved.attempt?.taskKey === taskKey;
       };
-      const isCurrent = mounted => safely(() => mounted === adapter && bound() && canReturn() &&
-        undisturbed() && isPinned(intentJournal.readProjection(), taskKey));
+      const unchanged = value => value && value.wordId === wordId && value.seq === seq && value.task.head === head &&
+        value.task.group === group && value.task.lexicalKey === lexicalKey && value;
+      // Departure and admission each check both complete queues. Rendering,
+      // scroll and reveal must not sort the catalog on every owner probe.
+      const ownsTask = () => {
+        if (!isPinned(intentJournal.readProjection(), taskKey) || !matches(entry, target)) return false;
+        const projection = backend.readProjection(), task = currentTask(target, entry, projection);
+        return !!task && !!unchanged({ task, wordId: entry.player.wordId, seq: sequence({ entrySeq: seq }, target, entry) }) &&
+          permitState(adapter, { task, projection }) === 'held';
+      };
+      const isCurrent = (mounted, offered) => safely(() => mounted === adapter && bound() && adapter.platform === platform &&
+        canReturn() && ownsTask() && undisturbed(offered));
       const open = (ready, finish) => {
         const depart = id => {
           if (home) return false;
@@ -334,30 +454,19 @@ export function readerPinnedAction(deps) {
           finish?.(ok ? 'departed' : 'failed');
           return ok;
         };
-        return deps.openDeck(target.deckId, { pinnedStudy: Object.freeze({ ...target, depart, isCurrent }) });
+        return deps.openDeck(target.deckId, { pinnedStudy: Object.freeze({ ...target, depart, isCurrent, pinnedRequestVersion: 1 }) });
       };
-      const read = () => {
-        const value = inspect();
-        return value && value.wordId === wordId && value.seq === seq && value.task.head === head &&
-          value.task.group === group && value.task.lexicalKey === lexicalKey && value;
-      };
+      const read = () => unchanged(inspect());
       const live = () => connected() && adapter.platform === platform && sameWord();
       if (!live()) return;
-      const other = otherCard(held, taskKey, backend, adapter.now());
+      const other = otherCard(held.raw, taskKey, backend, adapter.now());
       if (other === 'begun') return deps.unavailable('card-begun');
-      if (other === 'front' && !agreedToLeave(invoker, [taskKey, held, adapter, backend.learner, backend.installation,
+      if (other === 'front' && !agreedToLeave(invoker, [taskKey, held.key, held.native, held.raw, saved.key, adapter, backend.learner, backend.installation,
         stack, node, wordEntrySerial, navigationDepartures])) return deps.unavailable('card-waiting');
       const eligible = () => safely(() => checkQueues(target, backend, read()));
       const now = eligible();
-      if (now?.entry) {
-        open(() => {
-          if (!connected()) return false;
-          if (eligible()?.entry) return true;
-          deps.unavailable();
-          return false;
-        });
-      } else if (!first.entry) {
-        void requestStudy({ deps, invoker, adapter, platform, target, held, live, read, open });
+      if (now?.entry || !first.entry) {
+        void requestStudy({ deps, invoker, adapter, platform, target, held, live, read, open, admitted: !!now?.entry });
       } else deps.unavailable();
     });
   });

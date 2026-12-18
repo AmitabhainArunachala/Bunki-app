@@ -1,6 +1,6 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
-import { ANNOTATION_DIGITS, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
+import { ANNOTATION_DIGITS, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SHORT_EXAMPLE_CHARS, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, entryKanaIndex, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerKeptSenses, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
 import { readerReadingMissText } from './library.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
@@ -161,6 +161,14 @@ function dictionarySummaryFor(row, requestedReading = '', requestedHead = '') {
   if (!summaries.length) return null;
   const reading = kataToHira(requestedReading || '');
   if (reading) {
+    // A kana-only spelling can sound just like the reading permitted on
+    // this headword. Prefer the requested form's own scope and summary
+    // before considering normalized readings (e.g. 塵 ごみ beside ゴミ).
+    const k = requestedHead && Array.isArray(row[5]) ? row[5].indexOf(requestedReading) : -1;
+    if (k >= 0 && Array.isArray(row[11]) && readerReadingFits(row, k, requestedHead)) {
+      const listed = summaries.find(item => item[0] === requestedReading);
+      if (listed) return [listed[0], requestedHead, listed[2]];
+    }
     const exact = summaries.find(
       (summary) =>
         kataToHira(summary[0]) === reading &&
@@ -1210,20 +1218,29 @@ function senseChoice(token, door) {
   if (senseSpelledReading(token, near)) return asReading('reading');
   if (door.kanjiOnly || door.noFit) return null;
   // the sidecar is asked for with its article; a word tapped before it came waits for it (ensureSense)
-  if (near?.passage && D.senseSidecar === undefined) return { need: { forms: [], shards: [] } };
+  const marked = near?.passage && READER_SENSE_OFFSETS[near.passage]?.includes(near.index);
+  // The placeholder's fallback must also stay neutral if the table or a
+  // required detail shard fails after the learner has touched the slip.
+  const neutral = () => ({ door: { ...door, sense: {
+    unconfirmed: tx('この文での意味を確認できません。', 'Meaning unverified'),
+  } } });
+  const wait = (forms, shards) => ({ need: { forms, shards }, ...(marked ? neutral() : {}) });
+  if (near?.passage && D.senseSidecar === undefined) return wait([], []);
   const side = sidecarSense(near);
+  if (marked && !side) return neutral();
   if (side?.reading) return asReading(`sidecar:${side.source}`);
   const expression = senseExpression(token, near);
   if (expression) {
-    if (!dictionaryAnsweredForm(expression.b)) return { need: { forms: [expression.b], shards: [] } };
+    if (!dictionaryAnsweredForm(expression.b)) return wait([expression.b], []);
     const row = dictionaryRowsReadAs(expression.b, expression.r).find((candidate) => String(candidate[0]) === expression.seq);
     const detail = row ? D.dictionaryDetails?.get(expression.seq) : null;
-    if (row && !detail) return { need: { forms: [], shards: [dictionaryShardId(expression.seq)] } };
-    if (!detail) return null;
+    if (row && !detail) return wait([], [dictionaryShardId(expression.seq)]);
+    if (!detail) return marked ? neutral() : null;
     // the sidecar's sense of the expression where it names one (一枚岩: the rock, or unity); else the expression's own
     // (方がいい after a negative: "had better not"), else the sense noted as following the te-form (いけない: "must
     // not"), else its first (んだ, んです: their one sense)
     const sided = side?.seq === expression.seq && detail[3][side.k] ? side : null;
+    if (marked && (!sided || (sided.lead ?? 0) >= senseGlosses(detail[3][sided.k]).length)) return neutral();
     const k = sided ? sided.k : Number.isInteger(expression.k) ? expression.k
       : Math.max(0, detail[3].findIndex((sense) => (sense[8] || []).some((note) => TE_FORM_NOTE.test(String(note)))));
     const sense = { seq: expression.seq, k, glosses: senseLed(senseGlosses(detail[3][k]), sided?.lead),
@@ -1233,7 +1250,7 @@ function senseChoice(token, door) {
   if (side?.name) return { door: { ...door, senseName: true, sense: { name: true, why: [`sidecar:${side.source}`] } } };
   const form = String(door.b || ''), reading = kataToHira(String(tokenReading(door) || ''));
   if (!form || !reading) return null;
-  if (!dictionaryAnsweredForm(form)) return { need: { forms: [form], shards: [] } };
+  if (!dictionaryAnsweredForm(form)) return wait([form], []);
   // a grammar word (an auxiliary verb, a suffix, a prefix) is only ever an entry headed by its own spelling, as the
   // lookup door has always chosen (ます is never 升 "measuring container"), or — written in kana — one JMdict usually
   // writes in kana (the classical copula なり: 也); a counter after a number may be one written otherwise and read
@@ -1250,8 +1267,24 @@ function senseChoice(token, door) {
     .sort((a, b) => mine(b) - mine(a));
   const asked = helper || counting ? read : rows;
   const missing = asked.filter((row) => !D.dictionaryDetails?.get(String(row[0])));
-  if (missing.length) return { need: { forms: [], shards: [...new Set(missing.map((row) => dictionaryShardId(row[0])))] } };
-  if (!rows.length) return null;
+  // Use exactly the projection Keep already verifies when this shard is late.
+  // No alternative spelling, inferred entry, or borrowed occurrence.
+  if (marked && side?.seq && (!door.seq || String(door.seq) === side.seq) &&
+      token.s === form && token.b === form && !door.several && !door.unfit &&
+      !door.inflected && !TE_FORM_AUXILIARY.has(token) &&
+      missing.some(row => String(row[0]) === side.seq) &&
+      D.passages?.find(p => p.id === near.passage)?.tokens?.[near.index] === token) {
+    const row = dictionaryRowBySeq(side.seq);
+    const kana = row && entryKanaIndex(row, door.r);
+    if (row && String(row[0]) === side.seq && kana >= 0 && readerReadingFits(row, kana, form)) {
+      const from = { passage: near.passage, index: near.index };
+      const glosses = readerKeptSenses(from, form, row, kana, side);
+      if (glosses?.length) return { seq: side.seq, k: side.k, glosses, why: ['sidecar:' + side.source],
+        left: 1, entries: 1, entry: !mine(row), candidates: [[side.seq, side.k]] };
+    }
+  }
+  if (missing.length) return wait([], [...new Set(missing.map((row) => dictionaryShardId(row[0])))]);
+  if (!rows.length) return marked ? neutral() : null;
   let pairs = rows.flatMap((row, r) => (D.dictionaryDetails.get(String(row[0]))[3] || [])
     .map((sense, k) => ({ row, r, k, sense, seq: String(row[0]) })));
   // the sense the slip has shown: the door's own entry's sense holding the meaning it shows (the quick dictionary's
@@ -1266,8 +1299,10 @@ function senseChoice(token, door) {
     const hit = pairs.find((pair) => pair.seq === side.seq && pair.k === side.k);
     if (hit) {
       const chosen = result(hit, [`sidecar:${side.source}`]);
+      if (marked && (side.lead ?? 0) >= chosen.glosses.length) return neutral();
       return Number.isInteger(side.lead) ? { ...chosen, glosses: senseLed(chosen.glosses, side.lead), lead: side.lead } : chosen;
     }
+    if (marked) return neutral();
   }
   // the rules, each a test a sense passes or fails; the shown sense stays while it passes them all
   const pos = (pair) => pair.sense[0] || [];
@@ -1309,6 +1344,7 @@ function senseChoice(token, door) {
 
 function senseDoor(token, door) {
   const choice = senseChoice(token, door);
+  if (choice?.door?.sense?.unconfirmed) return choice.door;
   if (!choice || choice.need) return door;
   if (choice.door) return choice.door;
   if (door.several && choice.entries > 1) return door;
@@ -1327,6 +1363,7 @@ function senseIsQuick(door, seq) {
 
 function senseRecord(rec, sense) {
   if (!sense) return rec;
+  if (sense.unconfirmed) return rec && { ...rec, m: [sense.unconfirmed], sense: undefined, senseGlosses: [] };
   if (sense.name) return { r: rec?.r || '', m: [sense.reading ? tx('この文では読み方', 'a reading in this text') : tx('この文では名前', 'a name in this text')], senseName: true,
     senseKind: sense.reading ? 'reading' : 'name' };
   if (!rec || !Array.isArray(sense.glosses) || !sense.glosses.length) return rec;

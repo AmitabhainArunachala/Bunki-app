@@ -15,7 +15,7 @@ test('key ownership follows the composed button across the shadow host while ret
   for(const key of ['Enter','ArrowUp','Escape']){
    const t={matches:q=>q===name,closest:q=>q.split(', ').includes(name)};
    const call=(chart,owned=true)=>runInNewContext('(function(){'+gate+'return true;})()',
-    {e:{key,target:{},composedPath:()=>[t]},W:{nightChart:{key:()=>chart}},wrap:{contains:r=>owned&&t===r}});
+    {e:{key,target:{},composedPath:()=>[t]},star:{place7:null},W:{nightChart:{key:()=>chart}},wrap:{contains:r=>owned&&t===r}});
    assert.equal(call(true),undefined);
    const captures=name==='.tools'||name==='.nc-inlay'||name==='.hint[tabindex]'||(name==='.ui button'&&key==='Enter');
    assert.equal(call(false),key!=='Escape'&&captures?undefined:true,name+key);

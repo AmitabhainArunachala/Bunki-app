@@ -272,7 +272,8 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
   color: #fffaf0; cursor: pointer; backdrop-filter: blur(10px);
   transition: transform 160ms ease, border-color 160ms ease;
 }
-.lw-eq-node:hover { transform: translateY(-2px); border-color: var(--lw-pigment-soft); }
+.lw-eq-node:not(button) { cursor: default; border-color: transparent; background: rgba(8, 15, 26, .5); text-align: center; }
+button.lw-eq-node:hover { transform: translateY(-2px); border-color: var(--lw-pigment-soft); }
 .lw-eq-k { font: 600 clamp(38px, 5vw, 56px)/1 var(--lw-serif); }
 .lw-eq-r { font-size: 12px; opacity: 0.84; white-space: nowrap; }
 .lw-eq-mid {
@@ -951,3 +952,248 @@ html[data-lens-open] #bunki-prototype-root .pl-rail {
 }
 .lw-dialog .lw-group-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .lw-dialog .lw-group-link:active { opacity: 0.8; }
+
+/* The conservator's desk. Keep the real cherry and lacquer surface around
+   a mounted sheet. Both papers are already in the offline print collection. */
+.lw-dialog[data-theme] {
+  --lw-night: linear-gradient(116deg, #071524bb, #091a2ce3 74%), url('../print/konshi.webp') 50% 18% / cover, #0c1827;
+  --lw-page: var(--lw-night);
+  --lw-letter: #fff3d8;
+  --lw-note: #cad5de;
+  --lw-brass: #edca85;
+  --lw-rule: #d8b56965;
+  --lw-faint: #ecd7a717;
+  --lw-tint: #ffd994;
+  --lw-button: #f0d8a0;
+  --lw-button-ink: #14212b;
+  --lw-size: max(16px, 1rem);
+}
+.lw-dialog[data-theme="day"] {
+  --lw-page: linear-gradient(112deg, #fff7dd70, transparent 52%, #b87d2014),
+    url('../print/washi-soft.webp') 16% 10% / 1850px auto, #f4e9d1;
+  --lw-letter: #142b36;
+  --lw-note: #434f52;
+  --lw-brass: #754717;
+  --lw-rule: #8d672e60;
+  --lw-faint: #9b692713;
+  --lw-tint: #8a331a;
+  --lw-button: #133948;
+  --lw-button-ink: #fff7df;
+}
+.lw-dialog[lang="ja"] { --lw-size: max(18px, 1.125rem); }
+.lw-dialog:has([data-pane="craft"]:not(.lw-hidden))::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at 37% 23%, transparent 23%, #090f1a47 74%, #090f1a8c);
+}
+
+/* A single lacquer rail. Leave the height, the type and the two exits real
+   even where the lesson index occupies a second line. */
+.lw-dialog[data-theme] .lw-bar {
+  padding: max(5px, env(safe-area-inset-top)) max(12px, 2.5vw, env(safe-area-inset-right)) 4px max(12px, 2.5vw, env(safe-area-inset-left));
+  gap: 0 8px; color: #fff4df; background: var(--lw-night);
+  border-bottom: 1px solid #c7a56a;
+  box-shadow: inset 0 -3px #091622, 0 3px 8px #0c101938;
+}
+.lw-dialog[data-theme] .lw-bar :is(.lw-tabs,.lw-tab,.lw-back,.lw-tool) {
+  height: auto; border: none; border-radius: 0; background: none;
+  box-shadow: none; backdrop-filter: none; color: inherit; opacity: 1;
+  font: 500 var(--lw-size)/1.3 var(--lw-serif);
+  text-overflow: clip; white-space: normal; overflow-wrap: anywhere; overflow: visible;
+}
+.lw-dialog .lw-bar .lw-back { max-width: 100%; padding-inline: 1px; text-align: start; }
+.lw-dialog .lw-bar .lw-back-ext { flex-shrink: 0; }
+.lw-dialog .lw-bar .lw-tabs { justify-content: center; gap: clamp(3px, 1.8vw, 22px); padding: 0; }
+.lw-dialog .lw-bar .lw-tab { padding-inline: clamp(4px, 1.4vw, 13px); }
+.lw-dialog .lw-bar .lw-tab.is-active { color: #ffdc94; }
+.lw-dialog[data-theme] .lw-tab.is-active::before {
+  inset: auto 5px 1px; height: 2px; border-radius: 0;
+  background: linear-gradient(90deg, transparent, #ebc67a 17% 83%, transparent);
+}
+.lw-dialog .lw-bar .lw-tools { gap: 0; }
+.lw-dialog .lw-bar .lw-tool { justify-content: center; padding-inline: 8px; }
+.lw-dialog .lw-bar .lw-tool.is-icon { font-size: max(24px, 1.4rem); }
+.lw-dialog .lw-ico { width: 19px; height: 19px; }
+.lw-dialog .lw-bar button:hover { color: #ffdc94; }
+.lw-dialog .lw-bar button:focus-visible { outline-offset: -2px; }
+@media (max-width: 780px), (max-width: 50em) {
+  .lw-dialog[data-theme] .lw-bar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; padding-bottom: 0;
+  }
+  .lw-dialog .lw-bar .lw-tools { grid-area: 1 / 2; }
+  .lw-dialog .lw-bar .lw-back { grid-area: 1 / 1; justify-self: start; }
+  .lw-dialog .lw-bar :is(.lw-back-ext,.lw-tab-num,.lw-listen-lbl,.lw-sep) { display: none; }
+  .lw-dialog[data-theme] .lw-bar .lw-tabs {
+    grid-area: 2 / 1 / 3 / 3; width: 100%;
+    border-top: 1px solid #dbb57140;
+  }
+}
+
+/* Keep the same index on the practice page without styling its answers. */
+.lw-dialog[data-theme] .lw-step-rail {
+  width: 100%; border-inline: none; border-block: 1px solid var(--lw-brass);
+  border-radius: 0; color: var(--lw-letter); background: var(--lw-page);
+}
+.lw-dialog[data-theme="day"] .lw-step-rail { background-blend-mode: normal, multiply; }
+.lw-dialog .lw-master .lw-sbtn { font-size: var(--lw-size); max-width: 100%; white-space: normal; }
+.lw-dialog .lw-master .lw-sbtn.is-active::before {
+  inset: auto 5px 0; height: 2px; background: var(--lw-tint); border-radius: 0;
+}
+
+/* A continuous leaf, including a fold for notes on a wider desk. */
+.lw-dialog .lw-body:has([data-pane="craft"]:not(.lw-hidden)) {
+  padding-inline: clamp(8px, 2.3vw, 26px);
+}
+.lw-dialog [data-pane="craft"] { flex-shrink: 0; }
+.lw-dialog .lw-craft {
+  position: relative; width: min(1040px, 100%); padding: 4px clamp(12px, 3.2vw, 38px) clamp(22px, 3vw, 38px);
+  border-block: 2px solid var(--lw-brass); gap: clamp(10px, 1.5vw, 20px);
+  background: var(--lw-page); color: var(--lw-letter);
+  box-shadow: 0 1px 2px #0e0c0a77, 3px 13px 32px -12px #090a0b9c;
+}
+.lw-dialog[data-theme="day"] .lw-craft { background-blend-mode: normal, multiply; }
+.lw-dialog .lw-craft::before {
+  content: ""; position: absolute; inset: 0 clamp(5px, 1.3vw, 12px);
+  border-inline: 1px solid var(--lw-rule); pointer-events: none;
+}
+.lw-dialog .lw-craft :is(.lw-pill,.lw-fam-btn,.lw-part,.lw-uni-btn,.lw-cta) {
+  max-width: 100%; height: auto; border: none; border-radius: 0;
+  background: none; color: inherit; box-shadow: none; backdrop-filter: none;
+  font-weight: 500; line-height: 1.35; white-space: normal; overflow-wrap: anywhere;
+  transform: none;
+}
+.lw-dialog .lw-craft :is(.lw-pill,.lw-part,.lw-cta) { font-size: var(--lw-size); font-family: inherit; }
+.lw-dialog .lw-craft button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.lw-dialog .lw-craft-top {
+  display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); align-items: center; gap: 0 8px;
+  border-bottom: 1px solid var(--lw-rule);
+}
+.lw-dialog .lw-fam-wrap { display: contents; }
+.lw-dialog .lw-fam-label {
+  grid-area: 1 / 1; overflow-wrap: anywhere; color: var(--lw-letter); opacity: 1;
+  font: 500 max(18px, 1.125rem)/1.32 var(--lw-serif);
+}
+.lw-dialog .lw-craft-top .lw-pill {
+  grid-area: 1 / 2; justify-self: end; padding: 4px 1px; text-align: end;
+  color: var(--lw-brass); font-family: var(--lw-serif); font-size: var(--lw-size);
+}
+.lw-dialog .lw-craft-top:has(.lw-fam-wrap.lw-hidden) .lw-pill { grid-column: 1 / -1; }
+.lw-dialog .lw-group-link { text-decoration-color: var(--lw-brass); }
+.lw-dialog .lw-fam-rail {
+  grid-area: 2 / 1 / 3 / -1; gap: 0; align-items: stretch;
+  border-top: 1px solid var(--lw-rule);
+}
+.lw-dialog .lw-craft .lw-fam-btn {
+  flex: 1 1 min-content; min-width: 52px; padding: 7px 4px 8px;
+  flex-direction: column; justify-content: flex-start; gap: 3px;
+  font-size: max(16px, 1rem); line-height: 1.26; color: var(--lw-note); text-wrap: balance;
+  overflow-wrap: break-word; hyphens: auto;
+}
+.lw-dialog .lw-craft .lw-fam-btn > span { overflow-wrap: break-word; max-width: 100%; }
+.lw-dialog .lw-fam-btn .lw-fam-k { color: var(--lw-letter); font-size: max(30px, 1.92rem); }
+.lw-dialog .lw-craft .lw-fam-btn.is-active {
+  box-shadow: inset 0 -2px var(--lw-tint);
+  background: linear-gradient(transparent, var(--lw-faint));
+}
+.lw-dialog .lw-craft .lw-fam-btn.is-active .lw-fam-k { color: var(--lw-tint); }
+
+/* Fit the family to its own column. At large type give each reading a
+   full measure instead of shrinking the print or leaving one orphan. */
+.lw-dialog .lw-craft .lw-fam-rail { container: family / inline-size; }
+@container family (max-width: 20.5rem) {
+  .lw-dialog .lw-craft .lw-fam-btn {
+    flex: 1 1 48%; flex-direction: row; justify-content: flex-start;
+    padding-inline: 5px; text-align: start; column-gap: 6px;
+  }
+  .lw-dialog .lw-craft .lw-fam-btn > span:last-child { overflow-wrap: anywhere; }
+}
+@container family (max-width: 15rem) {
+  .lw-dialog .lw-craft .lw-fam-btn { flex-basis: 100%; column-gap: .38em; }
+}
+
+/* The square register stays outside all selectable paths. Never move or
+   crop the real canvas, its ink overlay or the live stroke control. */
+.lw-dialog .lw-vessel.is-intact {
+  --thread: #ffefc7; --live: #ffc26c; --edge: #4e2912; --spark: #fffdf2;
+  --ground: #091825; --grain: #1b3a4a; --rim: #c9ae6f;
+}
+.lw-dialog[data-theme="day"] .lw-vessel.is-intact {
+  --thread: #102b37; --live: #96361e; --edge: #fff1cb; --spark: #591f10;
+  --ground: #ead9b8; --grain: #fffaf0; --rim: #8f6129;
+}
+.lw-dialog .lw-vessel.is-intact .lw-print::before {
+  border-radius: 0;
+  background: linear-gradient(128deg, var(--grain), transparent 89%), var(--ground);
+  box-shadow: inset 0 0 0 1px var(--lw-rule), 0 1px 1px #0b11132c, 1px 5px 10px -7px #0b111382;
+}
+.lw-dialog .lw-vessel.is-intact .lw-print::after {
+  border: none; border-radius: 0; rotate: none; opacity: .75;
+  --mark: linear-gradient(var(--rim), var(--rim));
+  background:
+    var(--mark) left top / 13px 1px, var(--mark) left top / 1px 13px,
+    var(--mark) right top / 13px 1px, var(--mark) right top / 1px 13px,
+    var(--mark) left bottom / 13px 1px, var(--mark) left bottom / 1px 13px,
+    var(--mark) right bottom / 13px 1px, var(--mark) right bottom / 1px 13px;
+  background-repeat: no-repeat;
+}
+.lw-dialog .lw-craft .lw-in-use:not(:empty) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4em 10px; align-items: center;
+  width: min(100%, 350px); padding-top: 5px;
+}
+.lw-dialog .lw-in-use > :is(ruby,span,.lw-source-word) { grid-column: 1; justify-self: center; }
+.lw-dialog .lw-in-use ruby { color: var(--lw-letter); font-weight: 600; }
+.lw-dialog .lw-in-use rt { color: var(--lw-tint); font-size: max(18px, 1.125rem); line-height: 1.45; }
+.lw-dialog .lw-in-use > span {
+  max-width: 100%; color: var(--lw-note); font: 500 max(18px, 1.125rem)/1.35 var(--lw-serif);
+  text-align: center; text-wrap: balance;
+}
+.lw-dialog .lw-craft [data-act="voice-kanji"] {
+  grid-area: 1 / 2 / span 2 / 3; justify-content: center; flex: none; color: var(--lw-brass);
+  padding: 0 8px; border-left: 1px solid var(--lw-rule);
+}
+.lw-dialog .lw-vessel-bar { gap: 5px 12px; }
+.lw-dialog .lw-vessel-hint { color: var(--lw-note); font-size: var(--lw-size); opacity: 1; }
+.lw-dialog .lw-craft :is(.lw-vessel-bar,.lw-ink-controls) .lw-pill {
+  padding: 6px 14px; justify-content: center; font-family: var(--lw-serif); font-weight: 600;
+  border-block: 1px solid var(--lw-brass); color: var(--lw-letter);
+}
+.lw-dialog .lw-craft .lw-ink-controls .lw-pill { padding-inline: 7px; }
+.lw-dialog .lw-craft .lw-card {
+  padding: 18px 4px 0; border: none; border-top: 1px solid var(--lw-rule); border-radius: 0;
+  background: none; color: inherit; backdrop-filter: none;
+}
+.lw-dialog .lw-card-title { align-items: flex-start; }
+.lw-dialog .lw-card-mean { font: 600 max(21px, 1.32rem)/1.32 var(--lw-serif); }
+.lw-dialog .lw-card-reads { color: var(--lw-note); line-height: 1.65; opacity: 1; }
+.lw-dialog .lw-craft .lw-part { padding: 5px 0; color: var(--lw-note); }
+.lw-dialog .lw-craft button.lw-part { border-bottom: 1px solid var(--lw-rule); color: inherit; }
+.lw-dialog .lw-craft .lw-part.is-rad .lw-pk { color: var(--lw-tint); font-size: 25px; }
+.lw-dialog .lw-craft .lw-drawer {
+  border: none; border-inline-start: 2px solid var(--lw-brass); border-radius: 0;
+  background: var(--lw-faint); padding: 10px clamp(8px, 2vw, 16px);
+}
+.lw-dialog .lw-craft .lw-uni-btn { border-top: 1px solid var(--lw-rule); }
+.lw-dialog .lw-craft .lw-uni-k { color: var(--lw-letter); }
+.lw-dialog .lw-craft :is(.lw-drawer-story,.lw-card-story) { font-size: var(--lw-size); color: var(--lw-note); opacity: 1; }
+.lw-dialog .lw-craft .lw-cta {
+  padding: 12px 18px; background: var(--lw-button); color: var(--lw-button-ink);
+  box-shadow: inset 0 0 0 3px var(--lw-button), inset 0 0 0 4px var(--lw-rule);
+  line-height: 1.35; font-weight: 600;
+}
+.lw-dialog .lw-craft .lw-cta:focus-visible { outline-color: var(--lw-letter); outline-offset: 2px; }
+@media (min-width: 781px) {
+  .lw-dialog .lw-craft-grid { gap: clamp(12px, 2.5vw, 36px); }
+  .lw-dialog .lw-craft .lw-card {
+    border-top: none; border-inline-start: 1px solid var(--lw-rule);
+    padding: 10px 0 10px clamp(20px, 3vw, 40px);
+  }
+  .lw-dialog .lw-craft > .lw-craft-top { padding-block: 3px 0; }
+}
+@media (hover: hover) {
+  .lw-dialog .lw-craft :is(.lw-fam-btn,.lw-uni-btn,.lw-pill,.lw-group-link,.lw-part):enabled:hover {
+    color: var(--lw-tint); background-color: var(--lw-faint);
+  }
+}
+@media (forced-colors: active) {
+  .lw-dialog .lw-bar .lw-tab.is-active, .lw-dialog .lw-craft .lw-fam-btn.is-active { text-decoration: underline; }
+  .lw-dialog .lw-craft button, .lw-dialog .lw-bar button { border: 1px solid ButtonText; }
+}

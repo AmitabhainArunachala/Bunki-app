@@ -1,6 +1,9 @@
 // Hold to the light: a quiet, private page between two chapters.
 // Caller supplies eligible readingLeaves results; nothing here loads, stores or grades.
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
+const LEVELS = ['N5','N4','N3','N2','N1'];
+const adjacent = (a,b) => LEVELS.includes(a) && LEVELS.includes(b) &&
+  Math.abs(LEVELS.indexOf(a) - LEVELS.indexOf(b)) === 1;
 const FIELDS = ['passage', 'quote', 'offset', 'surface', 'word', 'reading', 'nth', 'count'];
 const REGIONS = ['before', 'word', 'after'];
 const isObject = (value) => typeof value === 'object' && value !== null;
@@ -324,14 +327,18 @@ export function mountPageLight(host, options = {}) {
     const relation = open && typeof text.relation[leaf.relation] === 'string' ? text.relation[leaf.relation] : null;
     const front = intent === 'fresh' && options.reread === true
       ? (english ? 'Read this line again' : 'この一文をもう一度') : text.first;
-    const title = leaf && !open ? front : pairTitle || relation || text.title;
+    const detour = leaf && intent === 'fresh' && options.personalized === true &&
+      adjacent(options.returnLevel, leaf.target.level);
+    const prompt = detour ? (english ? leaf.target.level + ' passage' : leaf.target.level + 'の一文') : front;
+    const title = leaf && !open ? prompt : pairTitle || relation || text.title;
     const heading = make('h1', pairTitle ? 'pl-title pl-pair-title' : relation ? 'pl-title pl-relation' : 'pl-title', title);
     heading.setAttribute('id', 'page-light-title');
     heading.setAttribute('tabindex', '-1');
     const head = make('div', 'pl-head');
     head.appendChild(heading);
     if (pairTitle && relation) head.appendChild(make('p', 'pl-relation', relation));
-    const close = button('page-light-back', text.back, () => {
+    const back = detour ? (english ? 'Back to ' + options.returnLevel : options.returnLevel + 'の文に戻る') : text.back;
+    const close = button('page-light-back', back, () => {
       safe(stop); if (alive) safe(onClose);
     }, 'pl-back');
     section.appendChild(head);
@@ -382,6 +389,16 @@ export function mountPageLight(host, options = {}) {
   render();
   emit();
   return {
+    // Appended only after proof. Leave the first line, its controls and focus in place.
+    offerAdjacent(level, choose) {
+      if (!alive || revealed || intent !== 'fresh' || index !== 0 || options.personalized ||
+          options.reread || !adjacent(leaves[0]?.target.level, level) ||
+          typeof choose !== 'function' || focusables.has('page-light-adjacent')) return;
+      const label = english ? 'Read a word again in an ' + level + ' passage' :
+        '前に出会ったことばを' + level + 'の文で読む';
+      const door = button('page-light-adjacent', label, () => safe(choose,door), 'pl-action');
+      root.appendChild(door);
+    },
     destroy() {
       if (!alive) return;
       endPointer();

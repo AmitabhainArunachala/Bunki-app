@@ -65,6 +65,13 @@ const WS_DRAFT_DISPOSITION_LABELS = Object.freeze({
   discard: ['破棄済み', 'Dismissed'],
 });
 
+function wsSavingLabel(deps, choice) {
+  if (choice === 'discard') return wsTx(deps, '破棄しています…', 'Discarding…');
+  if (choice === 'save-and-study-next') return wsTx(deps, '次のカードに設定しています…', 'Setting as next card…');
+  if (choice === 'add-to-study') return wsTx(deps, '学習に追加しています…', 'Adding to study…');
+  return wsTx(deps, '保存しています…', 'Saving…');
+}
+
 function wsIsFsrsAdmitted(taskKey, fsrsProjection) {
   if (!taskKey || !fsrsProjection || typeof fsrsProjection !== 'object') return false;
   if (fsrsProjection.tasks?.[taskKey]?.card != null) return true;
@@ -540,9 +547,10 @@ function renderWordEncountersSection(doc, encounters, deps = {}) {
       practiceBtn.dataset.encounterPracticeOnce = row.id || 'true';
       practiceBtn.addEventListener('click', () => {
         deps.onPracticeOnce({
-          surface: row.surface,
+          surface: row.practiceHead?.surface || row.surface,
+          printedSurface: row.surface,
           lemma: row.lemma,
-          reading: row.reading,
+          reading: row.practiceHead?.reading || row.reading,
           contextTaskKey: row.contextTaskKey || null,
           contextSentence: row.contextSentence,
           transferSentence: row.transferSentence || null,
@@ -574,6 +582,23 @@ function closeActivePracticeOnce() {
     activePracticeOnceClose = null;
     fn();
   }
+}
+
+// The tap belongs to one line. A stale offset, normalized match or repeated
+// spelling without an exact location cannot choose an occurrence for the learner.
+function practicePrintedSpan(text, head, source) {
+  const form = source?.printedSurface ?? head;
+  if (typeof text !== 'string' || typeof form !== 'string' || !form.trim()) return null;
+  const span = source?.printedSpan;
+  if (span != null) {
+    const { start, end, unit } = span;
+    if (unit !== 'utf16-code-unit' || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+        start < 0 || end > text.length || end <= start || text.slice(start, end) !== form) return null;
+    return { start, end };
+  }
+  const start = text.indexOf(form);
+  if (start < 0 || text.indexOf(form, start + 1) !== -1) return null;
+  return { start, end: start + form.length };
 }
 
 function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
@@ -664,12 +689,15 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const mode = hasTransfer ? 'transfer' : 'rehearsal';
   const sentenceJa = hasTransfer
     ? ctx.transferSentence.ja
-    : ctx.contextSentence || ctx.exampleSentence || ctx.surface || '';
+    : ctx.contextSentence || ctx.exampleSentence || ctx.printedSurface || ctx.surface || '';
   const sentenceEn = hasTransfer
     ? ctx.transferSentence.en || ''
     : ctx.contextSentenceEn || ctx.gloss || '';
   const targetSurface = ctx.surface || ctx.lemma || '';
-  const targetReading = ctx.reading || ctx.transferSentence?.reading || '';
+  // Explicitly withheld readings stay withheld, including on a homograph.
+  const targetReading = Object.hasOwn(ctx, 'reading') ? ctx.reading || ''
+    : hasTransfer && ctx.transferSentence.term === targetSurface ? ctx.transferSentence.reading || '' : '';
+  const targetSpan = practicePrintedSpan(sentenceJa, targetSurface, hasTransfer ? ctx.transferSentence : ctx);
   const targetGloss = ctx.gloss || '';
 
   const overlay = wsEl(doc, 'div', 'ws-practice-once-overlay');
@@ -708,14 +736,11 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   // Q10 rule: hold all speech (speaker mark and Ear) until the learner deliberately reveals the answer
   sentEl.dataset.clozeWithheld = '1';
   const paintSentence = (showTarget) => {
-    if (showTarget && targetSurface && sentenceJa.includes(targetSurface)) {
-      const idx = sentenceJa.indexOf(targetSurface);
-      if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
-      const mark = wsEl(doc, 'mark', 'ws-practice-once-target', targetSurface);
-      sentEl.append(mark);
-      if (idx + targetSurface.length < sentenceJa.length) {
-        sentEl.append(doc.createTextNode(sentenceJa.slice(idx + targetSurface.length)));
-      }
+    if (showTarget && targetSpan) {
+      const { start, end } = targetSpan;
+      if (start) sentEl.append(doc.createTextNode(sentenceJa.slice(0, start)));
+      sentEl.append(wsEl(doc, 'mark', 'ws-practice-once-target', sentenceJa.slice(start, end)));
+      if (end < sentenceJa.length) sentEl.append(doc.createTextNode(sentenceJa.slice(end)));
     } else {
       sentEl.textContent = sentenceJa || targetSurface;
     }
@@ -797,7 +822,6 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
       revealBox.append(from);
     }
   };
-  if (!articlePrompt) fillAnswer();
   card.append(revealBox);
 
   const actions = wsEl(doc, 'div', 'ws-practice-once-actions');
@@ -805,12 +829,12 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   revealBtn.type = 'button';
   revealBtn.dataset.practiceOnceReveal = 'true';
   revealBtn.addEventListener('click', () => {
+    if (!revealBox.hidden) return;
     if (articlePrompt) {
-      if (!revealBox.hidden) return;
       sentEl.replaceChildren();
       paintSentence(true);
-      fillAnswer();
     }
+    fillAnswer();
     revealBox.hidden = false;
     revealBtn.hidden = true;
     overlay.dataset.practiceOnceRevealed = 'true';
@@ -1073,6 +1097,26 @@ export function refreshWordFooter(current, next) {
   return true;
 }
 
+// When a draft becomes a library task, its confirmation can look like a
+// task pin. Ask the shared engine about the original line separately.
+// A later pin or skip made explicitly on the task keeps its own Undo.
+function wsWordEligibility(check, query, projected = null) {
+  const actions = projected || check(query);
+  const task = query.intentProjection?.taskStates?.[query.targetTaskKey];
+  if (!actions.inLibrary || task?.source !== 'draft-confirm') return actions;
+  const line = check?.({ ...query, targetTaskKey: null });
+  const canUndo = !actions.fsrsAdmitted && !!line?.canUndo && line.undoTargetCmdId === task.cmdId;
+  return { ...actions, canUndo, undoTargetCmdId: canUndo ? line.undoTargetCmdId : null };
+}
+
+function wsCurrentDraft(draft, state) {
+  if (!draft?.draftId || !Array.isArray(state?.drafts)) return false;
+  const matches = state.drafts.filter(item => item?.draftId === draft.draftId);
+  return matches.length === 1 && ['requestCmdId', 'taskKey', 'status', 'contentHash', 'word', 'surface', 'reading',
+    'meaning', 'example', 'sentenceJa', 'note', 'contextTaskKey', 'contextSentence', 'sentenceHash']
+    .every(key => matches[0][key] === draft[key]);
+}
+
 /**
  * Render the persistent sticky familiarity + contextual action footer
  * The mounted frame reserves its measured height. The study region remains sticky.
@@ -1089,23 +1133,31 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
   footer.setAttribute('role', 'region');
   footer.setAttribute('aria-label', wsTx(deps, 'この語の学習', 'Study this word'));
 
-  const eligibility =
-    ctx.eligibility ||
-    (typeof deps.wordActionEligibility === 'function'
-      ? deps.wordActionEligibility({
-          targetTaskKey: ctx.targetTaskKey || null,
-          surface: ctx.surface || '',
-          lemma: ctx.lemma || ctx.surface || '',
-          reading: ctx.reading || '',
-          contextTaskKey: ctx.contextTaskKey || null,
-          sentenceHash: ctx.sentenceHash || null,
-          contextSentence: ctx.contextSentence || null,
+  // Never combine the task, text and hash from different encounters.
+  const source = ctx.requestContext ?? ctx;
+  const requestContext = {
+    contextTaskKey: source.contextTaskKey ?? null,
+    sentenceHash: source.sentenceHash ?? null,
+    contextSentence: source.contextSentence ?? '',
+  };
+  const held = source.requestHeld === true ||
+    (requestContext.contextTaskKey != null && typeof requestContext.contextTaskKey !== 'string');
+  const query = {
+    targetTaskKey: ctx.targetTaskKey || null,
+    surface: held ? '' : ctx.surface || '',
+    lemma: held ? '' : ctx.lemma || ctx.surface || '',
+    reading: ctx.reading || '',
+    ...requestContext,
+  };
+  const eligibility = typeof deps.wordActionEligibility === 'function'
+      ? wsWordEligibility(deps.wordActionEligibility, {
+          ...query,
           intentProjection: ctx.intentProjection || deps.getIntentProjection?.() || null,
           fsrsProjection: ctx.fsrsProjection || deps.getFsrsProjection?.() || null,
           drafts: ctx.drafts || deps.getDrafts?.() || null,
           catalog: ctx.catalog || deps.getCatalog?.() || null,
         })
-      : {
+      : ctx.eligibility || {
           inLibrary: Boolean(ctx.targetTaskKey),
           fsrsAdmitted: false,
           status: ctx.targetTaskKey ? 'in-library-unseen' : 'not-in-library',
@@ -1114,12 +1166,12 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
           canSkip: Boolean(ctx.targetTaskKey),
           canUnskip: false,
           canPracticeOnce: Boolean(ctx.surface || ctx.targetTaskKey),
-          canMakeCard: Boolean(!ctx.targetTaskKey && ctx.surface),
+          canMakeCard: Boolean(!held && !ctx.targetTaskKey && ctx.surface),
           canUndo: false,
           undoTargetCmdId: null,
           durability: null,
           existingDraftId: null,
-        });
+        };
 
   footer.dataset.wordStatus = eligibility.status || 'not-in-library';
   if (eligibility.durability) {
@@ -1129,8 +1181,17 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
   // Row 1 — Epistemic familiarity taps (Unknown / Not sure / Know it)
   const famRow = wsEl(doc, 'div', 'ws-footer-row ws-familiarity-row');
   famRow.setAttribute('role', 'group');
-  famRow.setAttribute('aria-label', wsTx(deps, 'この語をどのくらい知っていますか', 'How well do you know this word?'));
-  const currentSignal = ctx.currentSignal || null;
+  const printed = ctx.printedQuestion;
+  const changed = printed && printed.surface !== printed.lemma;
+  const subject = changed ? printed.surface + '（' + printed.reading + '）' : '';
+  const title = subject ? wsTx(deps, '文中の形　' + subject, 'In this line · ' + subject) : '';
+  famRow.setAttribute('aria-label', title || wsTx(deps, 'この語をどのくらい知っていますか', 'How well do you know this word?'));
+  if (title) {
+    const caption = wsEl(doc, 'span', 'ws-reader-form', title);
+    caption.dataset.japaneseLookup = 'off';
+    famRow.append(caption);
+  }
+  const currentSignal = printed ? printed.signal : ctx.currentSignal || null;
 
   for (const kind of ['unknown', 'unsure', 'known']) {
     const [ja, en] = WS_SIGNAL_LABELS[kind];
@@ -1139,7 +1200,10 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     btn.type = 'button';
     btn.dataset.familiarityTap = kind;
     btn.setAttribute('aria-pressed', String(active));
-    bind(btn, () => {
+    if (subject) btn.setAttribute('aria-label', btn.textContent + ' · ' + subject);
+    const press = button => {
+      if (!button || button.wordFooterPress !== press || (title &&
+        button.parentElement?.querySelector(':scope > .ws-reader-form')?.textContent !== title)) return;
       deps.onFamiliarityTap?.({
         kind,
         surface: ctx.surface || '',
@@ -1148,8 +1212,9 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
         targetTaskKey: ctx.targetTaskKey || null,
         contextTaskKey: ctx.contextTaskKey || null,
         contextSentence: ctx.contextSentence || '',
-      });
-    });
+      }, button);
+    };
+    bind(btn, press);
     famRow.append(btn);
   }
 
@@ -1182,7 +1247,22 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     for (const [k, v] of Object.entries(extraAttrs)) {
       if (v != null) btn.setAttribute(k, String(v));
     }
-    bind(btn, handler);
+    // A retained control may outlive its request, its confirmation,
+    // a new pin, or the task's first scored answer.
+    bind(btn, button => {
+      if (deps.readWordActions && (actionId === 'make-card' || actionId === 'undo' || actionId.startsWith('draft-'))) {
+        const state = deps.readWordActions(button);
+        if (!state) return;
+        const live = wsWordEligibility(deps.wordActionEligibility, { ...query, ...state });
+        if (actionId === 'make-card' && !live.canMakeCard) return;
+        if (actionId === 'undo' && (!live.canUndo || live.undoTargetCmdId !== undoCmdId ||
+            wsIsFsrsAdmitted(draftCanonicalTaskKey, state.fsrsProjection))) return;
+        if (actionId.startsWith('draft-') && (live.existingDraftId !== matchedDraft.draftId ||
+            state.intentProjection?.drafts?.[matchedDraft.draftId]?.disposition ||
+            !wsCurrentDraft(matchedDraft, state))) return;
+      }
+      handler(button);
+    });
     actRow.append(btn);
     return btn;
   };
@@ -1238,15 +1318,13 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     });
   }
 
-  if (eligibility.canMakeCard) {
+  if (!held && eligibility.canMakeCard) {
     addAction('ws-act-primary', 'make-card', 'カードを作る', 'Make a card', () => {
       deps.onIntentAction?.({
         type: 'card-request',
         surface: ctx.surface || '',
         reading: ctx.reading || '',
-        contextTaskKey: ctx.contextTaskKey || null,
-        sentenceHash: ctx.sentenceHash || null,
-        contextSentence: ctx.contextSentence || '',
+        ...requestContext,
       });
     });
   }
@@ -1276,7 +1354,13 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     ctx.targetTaskKey ||
     wsFallbackDraftTaskKey(matchedDraft);
 
-  if (draftReadyAndUndisposed) {
+  const saving = matchedDraft && deps.savingDraftChoice?.(matchedDraft);
+  if (saving) {
+    const status = wsEl(doc, 'span', 'ws-inbox-meta', wsSavingLabel(deps, saving));
+    status.setAttribute('role', 'status');
+    actRow.append(status);
+  }
+  if (draftReadyAndUndisposed && saving !== 'discard') {
     addAction('ws-act-primary', 'draft-save', '保存', 'Save', () => {
       deps.onIntentAction?.({
         type: 'draft-confirm',
@@ -1310,9 +1394,15 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
       '1回だけ練習',
       'Practice once',
       (btn) => {
+        // The practice prompt stays on this sentence. The dictionary
+        // heading and its reading belong to the answer.
+        const printedSurface = printed?.contextTaskKey && printed.contextTaskKey === ctx.contextTaskKey &&
+          printed.contextSentence && printed.contextSentence === ctx.contextSentence &&
+          printed.lemma === ctx.lemma && printed.lemma === ctx.surface ? printed.surface : undefined;
         if (typeof deps.onPracticeOnce === 'function') {
           deps.onPracticeOnce({
             surface: ctx.surface || '',
+            printedSurface,
             lemma: ctx.lemma || ctx.surface || '',
             reading: ctx.reading || '',
             gloss: ctx.gloss || '',
@@ -1324,7 +1414,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
             invoker: btn,
           });
         } else {
-          launchUngradedPracticeOnce(doc.body, { ...ctx, invoker: btn }, deps);
+          launchUngradedPracticeOnce(doc.body, { ...ctx, printedSurface, invoker: btn }, deps);
         }
       },
       { 'data-practice-once': 'true' },
@@ -1335,16 +1425,10 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
   const draftFsrsAdmitted = Boolean(
     eligibility.fsrsAdmitted || wsIsFsrsAdmitted(projectedDraft?.taskKey || draftCanonicalTaskKey, fsrsProjForUndo),
   );
-  // When a draft has a projected confirmation, Undo MUST target the confirmation's
-  // cmdId (never the earlier card-request cmdId!) and MUST suppress Undo if discarded
-  // or if FSRS has already admitted the task.
-  const undoCmdId = projectedDraft
-    ? projectedDraft.disposition !== 'discard' && projectedDraft.cmdId && !draftFsrsAdmitted
-      ? projectedDraft.cmdId
-      : null
-    : eligibility.canUndo && !eligibility.fsrsAdmitted && eligibility.undoTargetCmdId
-      ? eligibility.undoTargetCmdId
-      : null;
+  // Only the shared journal projection identifies the command. Local
+  // draft arrival may veto a stale Undo but cannot manufacture one.
+  const undoCmdId = eligibility.canUndo && !draftFsrsAdmitted && projectedDraft?.disposition !== 'discard'
+    ? eligibility.undoTargetCmdId : null;
   if (undoCmdId) {
     addAction(
       'ws-act-undo',
@@ -1511,13 +1595,16 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
       reading,
       entrySeq: wordInfo.entrySeq ?? node?.seq ?? null,
       gloss,
-      targetTaskKey: wordInfo.targetTaskKey || latestEncounter?.targetTaskKey || null,
+      targetTaskKey: wordInfo.targetTaskKey || node?.targetTaskKey || null,
+      requestContext: wordInfo.requestContext ?? (node &&
+        ['contextTaskKey', 'sentenceHash', 'contextSentence', 'requestHeld'].some(key => Object.hasOwn(node, key)) ? node : wordInfo),
       contextTaskKey: wordInfo.contextTaskKey || latestEncounter?.contextTaskKey || null,
       sentenceHash: wordInfo.sentenceHash || latestEncounter?.sentenceHash || null,
       contextSentence: wordInfo.contextSentence || latestEncounter?.contextSentence || '',
       contextSentenceEn: wordInfo.contextSentenceEn || '',
       contextVoiceSource: wordInfo.contextVoiceSource || null,
       transferSentence: wordInfo.transferSentence || latestEncounter?.transferSentence || null,
+      printedQuestion: wordInfo.printedQuestion,
       currentSignal:
         wordInfo.currentSignal ||
         (latestEncounter?.signal !== 'lookup' ? latestEncounter?.signal : null) ||
@@ -1675,6 +1762,21 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
   const activeTab = opts.activeTab === 'drafts' ? 'drafts' : 'encounters';
 
   const encounters = Array.isArray(opts.encounters) ? opts.encounters : [];
+  const current = button => deps.readInboxActions ? deps.readInboxActions(button) : opts;
+  const rowActions = (row, state) => wsWordEligibility(deps.wordActionEligibility, {
+    targetTaskKey: row.targetTaskKey, surface: row.requestHeld ? '' : row.dictionaryHead?.surface || row.surface,
+    reading: row.reading, contextTaskKey: row.contextTaskKey, contextSentence: row.contextSentence,
+    sentenceHash: row.sentenceHash, intentProjection: state.intentProjection, fsrsProjection: state.fsrsProjection, drafts: state.drafts,
+  }, row.eligibility || {});
+  const liveRow = (row, button) => {
+    const state = current(button);
+    const known = state?.encounters?.find(item => item.id === row.id && item.surface === row.surface &&
+      item.lemma === row.lemma && item.reading === row.reading && item.contextTaskKey === row.contextTaskKey &&
+      item.contextSentence === row.contextSentence && item.sentenceHash === row.sentenceHash &&
+      item.targetTaskKey === row.targetTaskKey && item.requestHeld === row.requestHeld &&
+      item.dictionaryHead?.surface === row.dictionaryHead?.surface);
+    return known ? rowActions(known, state) : null;
+  };
   const drafts = Array.isArray(opts.drafts) ? opts.drafts : [];
   const historicalPreview = opts.historicalPreview || null;
   const queuedNewOrder = Array.isArray(opts.queuedNewOrder) ? opts.queuedNewOrder : [];
@@ -1798,11 +1900,13 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         surf.lang = 'ja';
         wordBtn.append(surf);
         if (row.reading) {
-          const rd = wsEl(doc, 'span', 'ws-inbox-reading', row.reading);
+          const rd = wsEl(doc, 'span', 'ws-inbox-reading', row.dictionaryHead
+            ? '→ ' + row.dictionaryHead.surface + '（' + row.dictionaryHead.reading + '）' : row.reading);
           rd.lang = 'ja';
           wordBtn.append(rd);
         }
         wordBtn.addEventListener('click', () => {
+          if (!liveRow(row, wordBtn)) return;
           deps.go?.(
             {
               t: 'word',
@@ -1811,6 +1915,8 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
               targetTaskKey: row.targetTaskKey || null,
               contextTaskKey: row.contextTaskKey || null,
               contextSentence: row.contextSentence || '',
+              ...(row.sentenceHash ? { sentenceHash: row.sentenceHash } : {}),
+              ...(row.requestHeld || row.readingHeld ? { requestHeld: true } : {}),
               transferSentence: row.transferSentence || null,
             },
             { invoker: wordBtn },
@@ -1841,7 +1947,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         }
 
         const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
-        const elg = row.eligibility || {};
+        const elg = rowActions(row, opts);
         if (elg.canStudyNext && row.targetTaskKey) {
           const b = wsEl(doc, 'button', 'ws-act-btn ws-act-primary', wsTx(deps, '次に学ぶ', 'Study next'));
           b.type = 'button';
@@ -1856,14 +1962,15 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           b.addEventListener('click', () => deps.onIntentAction?.({ type: 'new-skip', taskKey: row.targetTaskKey, surface: row.surface }));
           actRow.append(b);
         }
-        if (elg.canMakeCard) {
+        if (!row.requestHeld && elg.canMakeCard) {
           const b = wsEl(doc, 'button', 'ws-act-btn ws-act-primary', wsTx(deps, 'カードを作る', 'Make a card'));
           b.type = 'button';
           b.dataset.inboxAction = 'make-card';
           b.addEventListener('click', () =>
-            deps.onIntentAction?.({
+            liveRow(row, b)?.canMakeCard && deps.onIntentAction?.({
               type: 'card-request',
-              surface: row.surface,
+              ...(row.sentenceHash ? { sentenceHash: row.sentenceHash } : {}),
+              surface: row.dictionaryHead?.surface || row.surface,
               reading: row.reading,
               contextTaskKey: row.contextTaskKey,
               contextSentence: row.contextSentence,
@@ -1871,15 +1978,16 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           );
           actRow.append(b);
         }
-        if (elg.canPracticeOnce) {
+        if (elg.canPracticeOnce && row.canPracticeOnce !== false) {
           const b = wsEl(doc, 'button', 'ws-act-btn ws-act-practice', wsTx(deps, '1回だけ練習', 'Practice once'));
           b.type = 'button';
           b.dataset.inboxAction = 'practice-once';
           b.addEventListener('click', () =>
             deps.onPracticeOnce?.({
-              surface: row.surface,
+              surface: row.practiceHead?.surface || row.surface,
+              printedSurface: row.surface,
               lemma: row.lemma,
-              reading: row.reading,
+              reading: row.practiceHead?.reading || row.reading,
               contextTaskKey: row.contextTaskKey || null,
               contextSentence: row.contextSentence,
               transferSentence: row.transferSentence || null,
@@ -1888,18 +1996,16 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           );
           actRow.append(b);
         }
-        if (elg.canUndo && elg.undoTargetCmdId) {
+        if (elg.canUndo && elg.undoTargetCmdId && (!row.requestHeld || elg.inLibrary)) {
           const b = wsEl(doc, 'button', 'ws-act-btn ws-act-undo', wsTx(deps, '取り消す', 'Undo'));
           b.type = 'button';
           b.dataset.inboxAction = 'undo';
           b.dataset.undoCmdId = elg.undoTargetCmdId;
-          b.addEventListener('click', () =>
-            deps.onIntentAction?.({
-              type: 'undo',
-              targetCmdId: elg.undoTargetCmdId,
-              taskKey: row.targetTaskKey || null,
-            }),
-          );
+          b.addEventListener('click', () => {
+            const live = liveRow(row, b);
+            if (live?.canUndo && live.undoTargetCmdId === elg.undoTargetCmdId)
+              deps.onIntentAction?.({ type: 'undo', targetCmdId: elg.undoTargetCmdId, taskKey: row.targetTaskKey || null });
+          });
           actRow.append(b);
         }
         if (actRow.childElementCount) card.append(actRow);
@@ -1951,7 +2057,10 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
                   ? wsTx(deps, dispLabels[0], dispLabels[1])
                   : wsTx(deps, '確定済み', 'Saved')
                 : wsTx(deps, '確認待ち', 'Ready to confirm');
-        top.append(wsEl(doc, 'span', 'ws-inbox-meta', badgeText));
+        const saving = deps.savingDraftChoice?.(draft);
+        const badge = wsEl(doc, 'span', 'ws-inbox-meta', saving ? wsSavingLabel(deps, saving) : badgeText);
+        if (saving) badge.setAttribute('role', 'status');
+        top.append(badge);
         card.append(top);
 
         if (draft.sentenceJa) {
@@ -1965,8 +2074,12 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           canonicalTaskKey,
           opts.fsrsProjection || deps.getFsrsProjection?.() || null,
         );
+        const laterChoice = state => {
+          const task = state?.taskStates?.[canonicalTaskKey];
+          return task?.cmdId && task.cmdId !== proj?.cmdId && ['pinned', 'skipped'].includes(task.state);
+        };
         // Per-job non-blocking confirmation actions ONLY for ready, undisposed drafts
-        if (!effectiveDisposition && genStatus === 'ready') {
+        if (!effectiveDisposition && genStatus === 'ready' && saving !== 'discard') {
           const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
           const choices = [
             ['save', 'ws-act-secondary', '保存', 'Save'],
@@ -1979,6 +2092,10 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
             btn.type = 'button';
             btn.dataset.draftDisposition = disp;
             btn.addEventListener('click', () => {
+              if (deps.readInboxActions) {
+                const state = current(btn);
+                if (!wsCurrentDraft(draft, state) || state.intentProjection?.drafts?.[draft.draftId]?.disposition) return;
+              }
               deps.onIntentAction?.({
                 type: 'draft-confirm',
                 draftId: draft.draftId,
@@ -1990,10 +2107,10 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           }
           card.append(actRow);
         } else if (
-          effectiveDisposition &&
+          effectiveDisposition && !saving &&
           effectiveDisposition !== 'discard' &&
           proj?.cmdId &&
-          !draftAdmittedInFsrs
+          !draftAdmittedInFsrs && !laterChoice(opts.intentProjection)
         ) {
           const actRow = wsEl(doc, 'div', 'ws-inbox-actions');
           const undoBtn = wsEl(doc, 'button', 'ws-act-btn ws-act-undo', wsTx(deps, '取り消す', 'Undo'));
@@ -2001,6 +2118,12 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
           undoBtn.dataset.draftUndo = 'true';
           undoBtn.dataset.undoCmdId = proj.cmdId;
           undoBtn.addEventListener('click', () => {
+            if (deps.readInboxActions) {
+              const state = current(undoBtn);
+              const live = state?.intentProjection?.drafts?.[draft.draftId];
+              if (!live || live.cmdId !== proj.cmdId || live.disposition === 'discard' ||
+                  laterChoice(state.intentProjection) || wsIsFsrsAdmitted(live.taskKey || canonicalTaskKey, state.fsrsProjection)) return;
+            }
             deps.onIntentAction?.({
               type: 'undo',
               targetCmdId: proj.cmdId,
@@ -2063,7 +2186,17 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
       reqBtn.dataset.historicalRequestSelected = 'true';
       reqBtn.addEventListener('click', () => {
         if (!selectedSet.size) return;
-        deps.onHistoricalRequest?.([...selectedSet]);
+        // A new observation can invalidate a checked row without changing
+        // its spelling. A replacement must earn its own checkmark.
+        const live = current(reqBtn)?.historicalPreview;
+        if (!live || live.dismissed) return;
+        const selected = [...selectedSet].filter(item => !item.readingHeld && live.items.some(now =>
+          !now.readingHeld && now.surface === item.surface && now.lemma === item.lemma && now.reading === item.reading &&
+          now.contextSentence === item.contextSentence && now.contextTaskKey === item.contextTaskKey &&
+          now.latestTimestamp === item.latestTimestamp && now.latestSignal === item.latestSignal &&
+          now.dictionaryHead?.surface === item.dictionaryHead?.surface));
+        if (selected.length) deps.onHistoricalRequest?.(selected.map(item => item.dictionaryHead
+          ? { ...item, ...item.dictionaryHead } : item));
       });
       const checkList = wsEl(doc, 'div', 'ws-historical-list');
       for (const item of historicalPreview.items.slice(0, 30)) {
@@ -2071,15 +2204,18 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
         const cb = wsEl(doc, 'input', 'ws-historical-check');
         cb.type = 'checkbox';
         cb.value = item.surface;
+        cb.disabled = item.readingHeld === true;
         cb.addEventListener('change', () => {
-          if (cb.checked) selectedSet.add(item);
+          if (cb.checked && !item.readingHeld) selectedSet.add(item);
           else selectedSet.delete(item);
           reqBtn.disabled = selectedSet.size === 0;
         });
         const surf = wsEl(doc, 'span', 'ws-historical-word', item.surface);
         surf.lang = 'ja';
         label.append(cb, surf);
-        if (item.reading) label.append(wsEl(doc, 'span', 'ws-inbox-reading', item.reading));
+        if (item.readingHeld) label.append(wsEl(doc, 'span', 'ws-inbox-meta', wsTx(deps, '読みは未確認です', 'Reading unconfirmed')));
+        else if (item.reading) label.append(wsEl(doc, 'span', 'ws-inbox-reading', item.dictionaryHead
+          ? '→ ' + item.dictionaryHead.surface + '（' + item.reading + '）' : item.reading));
         if (item.count > 1) label.append(wsEl(doc, 'span', 'ws-inbox-meta', `×${item.count}`));
         checkList.append(label);
       }

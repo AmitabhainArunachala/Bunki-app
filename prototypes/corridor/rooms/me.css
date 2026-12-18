@@ -678,6 +678,77 @@ html:is([data-room='me'], [data-room='progress']) main .me-review:not([hidden]) 
   border-inline-start: 2px solid var(--color-gold);
   font: 500 max(19px, var(--type-lead))/1.8 var(--font-reading);
 }
+html[data-room='me'] button.me-home-w {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+html[data-room='me'] button.me-home-w > span { grid-column: 1; }
+html[data-room='me'] button.me-home-w .me-home-r {
+  font-size: max(18px, var(--type-chrome));
+  letter-spacing: .02em;
+  color: var(--color-ink-2);
+}
+html[data-room='me'] button.me-home-w::after {
+  content: '';
+  grid-row: 1 / 3;
+  grid-column: 2;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-inline-end: 4px;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+html[data-room='me'] button.me-home-w[aria-expanded='true']::after { transform: rotate(-135deg); }
+html[data-room='me'] button.me-home-w:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+html[data-room='me'] .me-current-card { grid-column: 1 / -1; min-inline-size: 0; }
+html[data-room='me'] .me-current-card[hidden] { display: none; }
+html[data-room='me'] .me-current-card .me-review-source {
+  margin: 0;
+  color: var(--color-ink-2);
+  font: 500 var(--type-chrome)/1.5 var(--font-ui);
+}
+html[data-room='me'] .me-current-card .me-review-text {
+  margin: var(--space-1) 0;
+  font: 500 max(19px, var(--type-lead))/1.8 var(--font-reading);
+  overflow-wrap: anywhere;
+}
+.me-review .me-review-source { display: flex; flex-wrap: wrap; gap: 0 var(--space-2); align-items: baseline; }
+.me-review .me-card-context {
+  padding: 0;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: 600 var(--type-control)/1.5 var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.me-review .me-more-copy[hidden] { display: none; }
+.me-current-card mark.me-card-form, .me-review mark.me-card-form {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: .18em;
+}
+@media (forced-colors: active) {
+  .me-current-card mark.me-card-form, .me-review mark.me-card-form { text-decoration-color: Highlight; }
+}
 html[data-room='me'] .me-home-w { min-inline-size: 0; overflow-wrap: anywhere; }
 html[data-room='me'] .me-home-when { text-align: end; overflow-wrap: anywhere; }
 
@@ -685,4 +756,37 @@ html[data-room='me'] .me-home-surface { font-size: max(28px, var(--type-section)
 @media (max-width: 390px) {
   html[data-room='me'] .me-home { grid-template-columns: minmax(0, auto) minmax(36px, 1fr); row-gap: var(--space-1); }
   html[data-room='me'] .me-home-when { grid-column: 1 / -1; display: flex; gap: var(--space-3); flex-wrap: wrap; }
+}
+
+/* A line of real calendar days. A hairline is a gap, a full mark is activity. */
+.me-review .me-period-title {
+  margin: var(--space-5) 0 var(--space-2);
+  font: 600 max(18px, var(--type-lead))/1.5 var(--font-ui);
+}
+.me-review .me-review-periods { list-style: none; padding: 0; margin: 0; }
+.me-review .me-review-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: var(--space-3) 0;
+  font: 500 var(--type-chrome)/1.5 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.me-review .me-period-total { font-weight: 650; }
+.me-review .me-period-line {
+  display: grid;
+  flex: 0 0 100%;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  align-items: end;
+  height: 15px;
+  gap: min(4px, .8%);
+}
+.me-period-line > i { border-bottom: 2px solid var(--color-line); }
+.me-period-line > i.me-mark-day { border-bottom: 12px solid var(--color-accent); }
+@media (forced-colors: active) {
+  .me-period-line > i { border-color: GrayText; }
+  .me-period-line > i.me-mark-day { border-color: Highlight; }
 }

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stillIndex, presentChart } from '../../prototypes/corridor/sky/star7/chart-still.mjs';
+import { createLearningLevel } from '../../prototypes/corridor/modules/learning-level.mjs';
 
 const synthetic=()=>{
   const D={kanji:[['沸'],['湯'],['騰'],['丐']],words:[
@@ -67,26 +68,164 @@ class Element {
 }
 const all=el=>[el,...el.children.flatMap(all)];
 const many=(el,c)=>all(el).filter(e=>e.className.split(/\s+/).includes(c));
-function setup(ja=false){
+function withDocument(doc,fn) {
+  const previous=globalThis.document;
+  globalThis.document=doc;
+  try { return fn(); }
+  finally { if(previous===undefined)delete globalThis.document;else globalThis.document=previous; }
+}
+function setup(ja=false,{kana,...options}={}){
   const state={calls:[],sheet:null,owner:true,misses:0};
   const {index}=synthetic();
   const doc={createElement:tag=>new Element(tag,doc),getElementById:id=>id==='sheet'?state.sheet:null};
   const previous=globalThis.MutationObserver;
   globalThis.MutationObserver=class {constructor(fn){state.changed=fn}observe(){}disconnect(){state.gone=true}};
   const body=doc.body=doc.createElement('body'),gate=doc.createElement('button');
+  doc.addEventListener=body.addEventListener.bind(body);
+  doc.removeEventListener=body.removeEventListener.bind(body);
+  doc.querySelector=selector=>selector==='dialog[open]' && (state.foreign || all(body).find(el=>el.open)) || null;
+  doc.querySelectorAll=selector=>selector==='select.learning-level'?many(body,'learning-level'):[];
   body.append(gate);
   const host={
+    ...options,
     current:()=>state.owner,ja,gate:()=>gate,miss:()=>state.misses++,
-    open:hit=>{state.calls.push(hit);if(state.throw)throw Error('blocked');return !state.refuse}
+    open:(hit,current)=>{
+      state.calls.push(hit);
+      if(state.throw)throw Error('blocked');
+      return state.wait ? state.wait(current) : !state.refuse;
+    }
   };
-  const dispose=presentChart(doc,index,host);
+  const dispose=withDocument(doc,()=>presentChart(doc,index,host,undefined,kana));
   if(previous===undefined)delete globalThis.MutationObserver;else globalThis.MutationObserver=previous;
   const one=cls=>{const e=many(body,cls)[0];assert.ok(Boolean(e),cls);return e};
   const row=()=>one('nc-row');
   const query=one('nc-query'), dialog=one('nc-sheet'),list=one('nc-list'),nav=one('nc-regions');
   const search=s=>{query.value=s;query.fire('input')};
-  return {state,index,doc,body,gate,dispose,one,row,dialog,query,list,nav,search};
+  const chooseLevel=value=>withDocument(doc,()=>{
+    const pick=one('learning-level');
+    pick.focus();pick.value=value;pick.fire('change');
+    assert.equal(doc.activeElement,pick);
+  });
+  return {state,index,doc,body,gate,dispose,one,row,dialog,query,list,nav,search,chooseLevel};
 }
+const riverWords=[['いま','now'],['そっと','gently'],['コーヒー','coffee'],['あいつ','that person']];
+const gradeOf=text=>({'湯':'N5','沸騰':'N2','いま':'N5','そっと':'N2'})[text]||'';
+function riverSetup({kana=riverWords,ja=false}={}){
+  const control=createLearningLevel();
+  const screen=setup(ja,{kana,control,grade:gradeOf,primaryReading:w=>w==='あいつ'?'':w});
+  return {control,...screen};
+}
+test('the still chart owns a live, shared picker, even inside a family, with exact search and no focus loss',()=>{
+  const {control,chooseLevel,one,query,list,row,search,dispose,index}=riverSetup();
+  const glyphs=()=>many(list,'nc-glyph').map(el=>el.textContent);
+  chooseLevel('N5');
+  assert.equal(control.value,'N5');
+  row().click();
+  assert.deepEqual(glyphs(),['湯']);
+  control.preview('N2');
+  assert.deepEqual(glyphs(),['湯']);
+  control.cancel();
+  chooseLevel('N2');
+  assert.deepEqual(glyphs(),['沸']);
+  one('nc-family-back').click();
+  assert.doesNotMatch(list.textContent,/湯/);
+  assert.deepEqual(index.recent(),[0]);
+  search('湯');
+  const entry=row();
+  control.suggest({level:'N5'});
+  chooseLevel('auto');
+  const picker=one('learning-level');
+  assert.equal(query.value,'湯');
+  assert.equal(row(),entry);
+  assert.equal(control.value,'N5');
+  assert.equal(picker.children[0].textContent,'Auto · N5');
+  control.choose('N2');
+  assert.equal(picker.value,'N2');
+  dispose();
+  control.choose('all');
+  assert.equal(picker.value,'N2','closed chart unsubscribed');
+});
+test('one river, direct search at any stop, honest N1 empty and silent unverified rows',()=>{
+  const {one,row,chooseLevel,state,doc,index,list,query,dialog,search,control,dispose}=riverSetup();
+  const toggle=one('nc-river-toggle');
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-pressed'),'true');
+  assert.equal(many(list,'nc-kana').length,4);
+  const silent=many(list,'nc-kana')[3];
+  assert.equal(silent.tagName,'DIV');
+  assert.match(silent.textContent,/Meaning only/);
+  silent.click();
+  chooseLevel('N5');
+  assert.match(row().textContent,/いま.*N5/);
+  const stale=row();
+  chooseLevel('N2');
+  assert.equal(many(list,'nc-kana').length,1);
+  assert.match(row().textContent,/そっと.*N2/);
+  stale.click();
+  assert.equal(state.calls.length,0);
+  chooseLevel('N1');
+  assert.equal(many(list,'nc-kana').length,0);
+  assert.match(list.textContent,/N1.*No kana words/);
+  search('こーひー');
+  assert.equal(row().children[0].textContent,'コーヒー');
+  list.scrollTop=18;row().click();
+  assert.equal(dialog.open,false);
+  assert.deepEqual(state.calls,[{kind:'word',text:'コーヒー',reading:'コーヒー'}]);
+  state.sheet={dataset:{node:'word:コーヒー'}};state.changed();
+  state.sheet=null;state.changed();
+  assert.equal(query.value,'こーひー');
+  assert.equal(list.scrollTop,18);
+  assert.equal(doc.activeElement,row());
+  assert.equal(control.value,'N1');
+  assert.equal(index.count(),0);
+  search('');
+  assert.match(list.textContent,/No kana words/);
+  one('nc-mark').click();
+  assert.equal(toggle.getAttribute('aria-pressed'),'false');
+  dispose();
+});
+test('changing level retires a pending kana lookup even if the old level returns',async()=>{
+  const {control,chooseLevel,state,row,dialog,one,dispose}=riverSetup();
+  chooseLevel('N5');one('nc-river-toggle').click();
+  let resolve,valid;
+  state.wait=current=>new Promise(done=>{valid=current;resolve=done;});
+  row().click();
+  assert.ok(valid());
+  control.choose('N2');
+  assert.equal(valid(),false);
+  assert.ok(dialog.open);
+  assert.match(row().textContent,/そっと/);
+  control.choose('N5');
+  assert.equal(valid(),false);
+  resolve(false);
+  await Promise.resolve();
+  assert.equal(state.misses,0);
+  assert.match(row().textContent,/いま/);
+  dispose();
+});
+test('a late optional river preserves the active dialog and a deep return, and never revives a closed owner',async()=>{
+  let accept;
+  const deferred=new Promise(resolve=>{accept=resolve;});
+  const {list,doc,one,body,state,dispose}=riverSetup({kana:deferred,ja:true});
+  assert.equal(many(body,'nc-river-toggle').length,0);
+  const rows=Array.from({length:45},(_,i)=>['かな'+String.fromCharCode(0x3041+i),'word']);
+  accept(rows);await Promise.resolve();
+  one('nc-river-toggle').click();
+  assert.ok(many(list,'nc-kana').length<rows.length);
+  one('nc-river-more').click();
+  assert.equal(many(list,'nc-kana').length,rows.length);
+  const target=many(list,'nc-kana').at(-1);
+  list.scrollTop=925;target.click();
+  assert.equal(state.calls[0].text,rows.at(-1)[0]);
+  state.sheet={dataset:{node:'word:'+rows.at(-1)[0]}};state.changed();
+  state.sheet=null;state.changed();
+  assert.equal(list.scrollTop,925);
+  assert.equal(doc.activeElement,many(list,'nc-kana').at(-1));
+  dispose();
+  const closed=riverSetup({kana:Promise.resolve(rows)});
+  closed.dispose();await Promise.resolve();
+  assert.equal(many(closed.dialog,'nc-river-toggle').length,0);
+});
 test('A family is an actual member list. A nested page carries the same focus, membership and return',async()=>{
   const {state,index,doc,one,row,dialog,nav,list,gate}=setup(true);
   assert.equal(dialog.getAttribute('aria-label'),'星図');
@@ -140,4 +279,68 @@ test('Read-only shelf may always be dismissed, and the next scene keeps its own 
   const {state,dialog,row,gate,doc}=setup();
   const stale=row();dialog.fire('cancel');await Promise.resolve();stale.click();
   assert.equal(state.gone,true);assert.equal(state.calls.length,0);assert.ok(doc.activeElement===gate);
+});
+
+function coldVisit() {
+  const h=setup(), requests=[];
+  h.state.wait=current=>new Promise((resolve,reject)=>requests.push({current,resolve,reject}));
+  h.search('ふっとう');
+  h.list.scrollTop=43;
+  h.row().click();
+  assert.equal(h.dialog.open,false);
+  assert.equal(requests[0].current(),true);
+  return {...h,requests};
+}
+test('A cold refusal restores the exact result and focus promptly. A successful visit waits for Back',async()=>{
+  for(const rejected of [false,true]){
+    const {requests,doc,dialog,row,state,query,list,dispose}=coldVisit();
+    if(rejected) requests[0].reject(Error('offline'));else requests[0].resolve(false);
+    await Promise.resolve();
+    assert.equal(requests[0].current(),false);
+    assert.equal(dialog.open,true);assert.equal(state.misses,1);
+    assert.equal(query.value,'ふっとう');assert.equal(list.scrollTop,43);
+    assert.equal(doc.activeElement,row());
+    row().click();
+    assert.equal(requests[1].current(),true);
+    requests[1].resolve(true);await Promise.resolve();
+    assert.equal(dialog.open,false);
+    state.sheet={dataset:{node:'word:沸騰'}};state.changed();
+    assert.equal(requests[1].current(),false);
+    state.sheet=null;state.changed();
+    assert.equal(dialog.open,true);assert.equal(doc.activeElement,row());
+    assert.equal(state.misses,1);dispose();
+  }
+});
+test('A timed-out answer remains invalid after a retry or dismissal, even for the same result',async t=>{
+  const timers=[];
+  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{if(ms===3500)timers.push(fn)});
+  const {requests,state,dialog,row,one}=coldVisit();
+  assert.equal(timers.length,1);
+  timers[0]();
+  assert.equal(dialog.open,true);assert.equal(state.misses,1);
+  assert.equal(requests[0].current(),false);
+  row().click();
+  timers[0]();requests[0].resolve(false);await Promise.resolve();
+  assert.equal(requests[1].current(),true);assert.equal(requests[0].current(),false);
+  assert.equal(dialog.open,false);assert.equal(state.misses,1);
+  timers[1]();one('nc-close').click();await Promise.resolve();
+  assert.equal(requests[1].current(),false);assert.equal(state.gone,true);
+  requests[1].resolve(true);await Promise.resolve();
+  assert.equal(dialog.open,false);assert.equal(state.misses,2);
+});
+test('A newer gesture, owner or modal wins over a late reading. Escape returns without a false error',async()=>{
+  for(const action of ['pointerdown','click','keydown','Escape','owner','modal']){
+    const {requests,body,dialog,state,doc,row,dispose}=coldVisit();
+    if(action==='owner'){state.owner=false;state.changed()}
+    else if(action==='modal'){state.foreign=true;state.changed();state.foreign=false}
+    else if(action==='Escape')body.fire('keydown',{key:'Escape'});
+    else body.fire(action);
+    assert.equal(requests[0].current(),false,action);
+    requests[0].reject(Error('late'));await Promise.resolve();
+    assert.equal(state.misses,0);assert.equal(dialog.open,action==='Escape');
+    if(action==='Escape')assert.equal(doc.activeElement,row());
+    else assert.equal(state.gone,true);
+    for(const key of ['pointerdown','keydown','click'])assert.equal(body.listeners[key].length,0);
+    dispose();
+  }
 });

@@ -174,11 +174,12 @@ export function createPosterPractice({
   overlay.className = 'kp-at-overlay is-hidden';
   overlay.hidden = true;
   overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Sensei Shibui Atelier — Kanji Practice Studio');
   root.append(overlay);
 
-  let openState = false;
+  // The studio remains mounted between visits. Only an open visit owns
+  // modal input, and an abandoned load cannot take it back.
+  let openState = false, visit = 0;
   let strict10Only = false;
   let activeChar = '音';
   let activeStep = 'reading'; // 'reading' | 'strokes' | 'writing' | 'summary'
@@ -1492,19 +1493,24 @@ export function createPosterPractice({
   async function open(ch = '音', opts = {}) {
     const target = data.byChar.has(ch) ? ch : (getKanken10List()[0]?.char || '音');
     if (typeof opts.strict10Only === 'boolean') strict10Only = opts.strict10Only;
+    const owner = ++visit;
     openState = true;
     await loadStrokeAtlas();
+    if (!openState || visit !== owner) return;
     resetKanjiSession(target);
     if (opts.step) activeStep = opts.step;
+    overlay.setAttribute('aria-modal', 'true');
     overlay.hidden = false;
     overlay.classList.remove('is-hidden');
     render();
   }
 
   function close({ silent = false } = {}) {
+    ++visit;
     clearTimers();
     openState = false;
     overlay.hidden = true;
+    overlay.removeAttribute('aria-modal');
     overlay.classList.add('is-hidden');
     overlay.innerHTML = '';
     if (!silent) onPracticeMutated?.();

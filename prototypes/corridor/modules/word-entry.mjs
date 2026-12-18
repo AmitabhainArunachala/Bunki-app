@@ -1,7 +1,9 @@
+import { occurrenceSentence } from './second-encounter.mjs';
+import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
-import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
+import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, readerCaptureHeld, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
 import { dictionaryAnsweredForm, inlineWordReading, lookup, partGloss, readyTokenReading, senseNameHeldText, senseRecord, teFormRecord } from './dictionary.mjs';
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
@@ -47,6 +49,9 @@ function note(kind) {
 
 function saveReaderPosition(articleId, position) {
   if (!articleId) return Promise.resolve(false);
+  // A temporary visit to an example must leave the article bookmark where it was.
+  if (S.view === 'reader' && S.navigationReturns?.at(-1)?.skySource?.passage === articleId)
+    return Promise.resolve(true);
   return commitStorePatch((latest) => ({ readerPos: { ...latest.readerPos, [articleId]: Math.max(0, position) } }));
 }
 
@@ -305,6 +310,8 @@ function wordSaveFacts(token, { reader = false, from = null, record } = {}) {
   // (wordCaptureState) instead of saving the core's word for a reading the core does not have
   const own = !token.b || token.b === token.s ? String(token.r || '') : '';
   if (!token.seq && D.dict[token.b] && own && kataToHira(own) !== kataToHira(String(D.dict[token.b].r || ''))) node.reading = own;
+  if (from?.passage && g?.sense?.seq && (node.seq || READER_SENSE_OFFSETS[from.passage]?.includes(from.index)))
+    node.sense = { seq: String(g.sense.seq), k: g.sense.k };
   const state = held ? null : wordCaptureState(node);
   return { g, held, node, state, identityHeld: state === 'conflict' || state === 'unavailable', heldReason: special ? senseNameHeldText(special) : null };
 }
@@ -923,18 +930,8 @@ function takenContext(item, matches = null) {
       }
     }
   } else {
-    for (let k = ctx.i - 1; k >= 0; k--) {
-      if ('。！？'.includes(p.tokens[k].s)) {
-        start = k + 1;
-        break;
-      }
-    }
-    for (let k = ctx.i; k < p.tokens.length; k++) {
-      if ('。！？'.includes(p.tokens[k].s)) {
-        end = k + 1;
-        break;
-      }
-    }
+    const line = occurrenceSentence(p.tokens, ctx.i);
+    return line && { ...line, source: learnerSourceLabel(p), passage: p.id };
   }
   return { tokens: p.tokens.slice(start, end), source: learnerSourceLabel(p), passage: p.id, start, targetOffset: ctx.i - start };
 }
@@ -1011,7 +1008,7 @@ function wordDepth(node, record = S, now = Date.now()) {
     match, identity, key, days, first: met?.first ?? null, last: met?.last ?? null, said: said?.value || null, review, cap };
 }
 
-function noteSlipDepth(mini, token, kind, { arriving = true, from = null } = {}) {
+function noteSlipDepth(mini, token, kind, { arriving = true, from = null, observeLookup = null } = {}) {
   if (kind !== 'word' || !nonEmptyString(token?.b)) return;
   const node = { t: 'word', id: token.b, ...(token.seq != null && token.seq !== '' ? { seq: String(token.seq) } : {}),
     reading: String(token.r || ''), ...(from ? { from } : {}), ...(token.s ? { surface: token.s } : {}) };
@@ -1024,7 +1021,9 @@ function noteSlipDepth(mini, token, kind, { arriving = true, from = null } = {})
     const source = D.passages?.find(p => p.id === from.passage);
     if (source && !articleVocabulary(source).allows(from.index, token.readerSourceEnd)) return;
   }
-  void noteEncounter(node, { article: from?.passage && from.passage === S.passageId ? from.passage : null, from });
+  const options = { article: from?.passage && from.passage === S.passageId ? from.passage : null, from };
+  if (observeLookup) observeLookup(node, options);
+  else void noteEncounter(node, options);
 }
 
 function savedNodeRecord(node, record = S) {
@@ -1110,6 +1109,7 @@ async function replaceWordCard(node, label) {
 function wordCaptureState(node, record = S) {
   const row = (record.taken || []).some((entry) => entry.t === node.t && entry.id === node.id);
   if (node.t !== 'word') return row ? 'taken' : 'take';
+  if (!row && node.ctxScope === 'sent' && readerCaptureHeld(node)) return 'unavailable';
   const explicit = node.seq != null && node.seq !== '';
   // R · a door on a core spelling carrying a reading the core does not, and naming no entry yet, is not the core's
   // word: its answer stays unconfirmed until the entry read that way is known (readingToken), so it saves nothing

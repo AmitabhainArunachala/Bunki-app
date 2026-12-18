@@ -434,7 +434,10 @@ export function deriveWordSavedAnswerIdentity(root) {
   const label = (path) => graphSlash(relative(appRoot, path));
   const records = new Map();
   const owners = new Map();
-  const declarations = [];
+  const dependencies = new Set([
+    resolve(appRoot, 'data/share_alike/shape-tails.mjs'),
+    resolve(appRoot, 'shared-study-content.mjs'),
+  ]);
   const readModule = (path) => {
     let info, realPath, bytes;
     try {
@@ -442,7 +445,6 @@ export function deriveWordSavedAnswerIdentity(root) {
       if (!info.isFile() || info.isSymbolicLink())
         throw new Error('not a regular non-symlink file');
       realPath = realpathSync(path);
-      bytes = readFileSync(realPath);
     } catch (error) {
       throw new Error(`Missing authored corridor source ${label(path)}: ${error.message}`, {
         cause: error,
@@ -456,11 +458,12 @@ export function deriveWordSavedAnswerIdentity(root) {
         throw new Error(
           `Authored corridor source ${label(path)} resolves outside its selected root`,
         );
-    } else if (!graphInside(realModulesRoot, realPath)) {
+    } else if (!graphInside(realModulesRoot, realPath) && !dependencies.has(path)) {
       throw new Error(
         `Authored corridor source ${label(path)} resolves outside modules/: ${graphSlash(realPath)}`,
       );
     }
+    bytes = readFileSync(realPath);
     const text = bytes.toString('utf8');
     let ast;
     try {
@@ -477,6 +480,9 @@ export function deriveWordSavedAnswerIdentity(root) {
       path: label(path),
       realPath,
       declarations: new Set(),
+      renamed: new Map(),
+      bindings: new Map(),
+      mutable: new Set(),
       localExports: new Set(),
       forwardExports: [],
       imports: [],
@@ -490,18 +496,17 @@ export function deriveWordSavedAnswerIdentity(root) {
         );
       if (statement.type === 'ExportAllDeclaration')
         throw new Error(
-          `Unsupported star or namespace export ${graphName(statement.exported ?? statement.source)} in authored corridor source ${record.path}: only same-name named exports are lifted`,
+          `Unsupported star or namespace export ${graphName(statement.exported ?? statement.source)} in authored corridor source ${record.path}: only directly bound named exports are lifted`,
         );
       for (const declaration of graphStatements(statement)) {
         for (const name of graphDeclarationNames(declaration)) {
           if (!name) continue;
+          if (record.declarations.has(name)) throw new Error('Duplicate authored declaration ' + name);
           record.declarations.add(name);
-          const owner = owners.get(name);
-          if (owner)
-            throw new Error(
-              `Duplicate authored declaration ${name} in ${owner} and ${record.path}`,
-            );
-          owners.set(name, record.path);
+          if (!owners.has(name)) owners.set(name, new Set());
+          owners.get(name).add(record);
+          if (declaration.type === 'VariableDeclaration' && declaration.kind !== 'const')
+            record.mutable.add(name);
         }
       }
       if (statement.type !== 'ExportNamedDeclaration') continue;
@@ -521,11 +526,13 @@ export function deriveWordSavedAnswerIdentity(root) {
           specifier.type !== 'ExportSpecifier' ||
           !local ||
           !exported ||
-          local !== exported ||
+          (local !== exported && (statement.source || record.path !== 'modules/article-source.mjs' ||
+            new Map([['publicArticle','printable'],['articleCredit','credit'],['articlePointer','pointer'],
+              ['articleScope','identify']]).get(exported) !== local)) ||
           exported === 'default'
         )
           throw new Error(
-            `Unsupported export alias ${graphName(specifier.exported)} in authored corridor source ${record.path}: only same-name named exports are lifted`,
+            `Unsupported export alias ${graphName(specifier.exported)} in authored corridor source ${record.path}: only directly bound named exports are lifted`,
           );
         if (exports.has(exported))
           throw new Error(`Ambiguous authored export ${exported} in ${record.path}`);
@@ -536,7 +543,10 @@ export function deriveWordSavedAnswerIdentity(root) {
             source: statement.source.value,
             target: null,
           });
-        else record.localExports.add(exported);
+        else {
+          record.localExports.add(exported);
+          if (local !== exported) record.renamed.set(exported, local);
+        }
       }
     }
     return record;
@@ -554,60 +564,114 @@ export function deriveWordSavedAnswerIdentity(root) {
     }
     return pieces.join('\n\n');
   };
-  const follow = (path, specifier, from) => {
+  const follow = (path, specifier, from, dataBinding) => {
+    if (!specifier || /[%:?#\\\s]/u.test(specifier)) throw new Error('Unsupported authored import path ' + specifier);
     if (isAbsolute(specifier))
       throw new Error(
         `Authored corridor import escapes its source root: ${specifier} from ${from}`,
       );
-    if (!specifier.startsWith('.')) return null;
-    if (path === corridorPath && !specifier.startsWith('./modules/')) return null;
+    if (!specifier.startsWith('.')) {
+      if (path === corridorPath) return null;
+      throw new Error('Unbound module import ' + specifier);
+    }
     const target = resolve(dirname(path), specifier);
+    if (path === corridorPath && !specifier.startsWith('./modules/') && !dependencies.has(target)) {
+      if (graphInside(modulesRoot, target)) throw new Error('Unexpected authored path ' + specifier);
+      return null;
+    }
     if (target === corridorPath) return visit(corridorPath);
-    if (!graphInside(modulesRoot, target))
+    if (!graphInside(modulesRoot, target) && !dependencies.has(target))
       throw new Error(`Authored corridor import escapes modules/: ${specifier} from ${from}`);
     const info = lstatSync(target, { throwIfNoEntry: false });
     if (!info?.isFile() || info.isSymbolicLink())
       throw new Error(`Missing authored corridor source ${label(target)} imported by ${from}`);
-    return visit(target);
+    return visit(target, dataBinding);
   };
-  const visit = (path) => {
+  const visit = (path, dataBinding) => {
     const known = [...records.values()].find((record) => record.path === label(path));
     if (known) return known;
-    const { bytes, text, ast, realPath } = readModule(path);
+    const parsed = readModule(path);
+    const { bytes, realPath } = parsed;
+    let { text, ast } = parsed;
+    const raw = ast.body[0];
+    if (label(path) === 'modules/article-vocabulary-index.mjs' && dataBinding === 'exclusions' &&
+        raw?.type === 'ExportDefaultDeclaration' && ast.body.length === 1 &&
+        raw.declaration.type === 'ArrayExpression') {
+      const body = text.substring(raw.declaration.start, raw.declaration.end);
+      const values = JSON.parse(body);
+      const index = n => Number.isInteger(n) && n >= 0 && n < 2**32;
+      if (!values.every(row => Array.isArray(row) && row.length === 3 && typeof row[0] === 'string' &&
+          /^[a-z0-9][a-z0-9:_-]*$/u.test(row[0]) && index(row[1]) && Array.isArray(row[2]) &&
+          row[2].every((offset,i) => index(offset) && (i === 0 || offset > row[2][i-1]))) ||
+          new Set(values.map(row => row[0])).size !== values.length) throw new Error('Unsupported data export');
+      text = 'export const ' + dataBinding + ' = ' + body + ';';
+      ast = parse(text, { ecmaVersion: 'latest', sourceType: 'module' });
+    }
+    if (label(path) === 'modules/article-vocabulary-index.mjs' && ast === parsed.ast)
+      throw new Error('Unapproved article vocabulary table binding');
     if (records.has(realPath)) return records.get(realPath);
     const record = makeRecord(path, realPath, ast);
     record.hash = sha256(bytes);
     records.set(realPath, record);
-    declarations.push(declarationSource(text, ast));
+    record.dataBinding = ast === parsed.ast ? null : dataBinding;
+    record.program = declarationSource(text, ast);
+    record.programTree = ast;
     for (const statement of ast.body) {
       if (statement.type === 'ImportDeclaration') {
         const specifier = statement.source?.value;
-        if (!specifier) continue;
-        const target = follow(path, specifier, record.path);
+        const [first] = statement.specifiers;
+        const localData = statement.specifiers.length === 1 && first.type === 'ImportDefaultSpecifier'
+          ? graphIdentifier(first.local) : null;
+        const target = follow(path, specifier, record.path, localData);
+        if (target?.dataBinding) {
+          if (target.dataBinding !== localData || record.path !== 'modules/article-vocabulary-host.mjs')
+            throw new Error('Unsupported imported data binding');
+          record.imports.push({ name: localData, local: localData, target });
+          continue;
+        }
         for (const entry of statement.specifiers || []) {
           if (!target) {
-            if (entry.local?.name) record.imports.push({ name: entry.local.name, target: null });
+            const name = graphIdentifier(entry.local);
+            if (!name) throw new Error('Missing external binding');
+            if (specifier === './device-voice.mjs') {
+              const pair = graphIdentifier(entry.imported) + ':' + name;
+              if (pair !== 'REASONS:DEVICE_VOICE_REASONS' && pair !== 'createDeviceVoice:createDeviceVoice')
+                throw new Error('Unreviewed device voice binding ' + name);
+            } else if (Object.hasOwn(globalThis, name) ||
+                (entry.type === 'ImportSpecifier' && graphIdentifier(entry.imported) !== name)) {
+              throw new Error('Unsupported external import ' + name);
+            }
+            record.imports.push({ name, target: null });
             continue;
           }
           if (entry.type === 'ImportDefaultSpecifier')
             throw new Error(
-              `Unsupported default import ${entry.local?.name || ''} in authored corridor source ${record.path}: only same-name named imports are followed`,
+              `Unsupported default import ${entry.local?.name || ''} in authored corridor source ${record.path}: only directly bound named imports are followed`,
             );
           if (entry.type === 'ImportNamespaceSpecifier')
             throw new Error(
-              `Unsupported namespace import ${entry.local?.name || ''} in authored corridor source ${record.path}: only same-name named imports are followed`,
+              `Unsupported namespace import ${entry.local?.name || ''} in authored corridor source ${record.path}: only directly bound named imports are followed`,
             );
           const imported = graphIdentifier(entry.imported);
           const local = graphIdentifier(entry.local);
-          if (!imported || !local || imported !== local || imported === 'default')
+          const roots = new Map([
+            ['makeSheetOccurrence', 'modules/second-encounter.mjs:makeOccurrence'],
+            ['copySheetOriginal', 'modules/encounter-library.mjs:copyOriginal'],
+            ['printedStem', 'modules/encounter-library.mjs:provenStem'],
+            ['isSheetOriginalId', 'modules/encounter-library.mjs:isOriginalId'],
+          ]);
+          const reviewed = record.path === 'corridor.js' ? roots.get(local) === target.path + ':' + imported :
+            record.path === 'modules/further-english.mjs' && target.path === 'modules/article-source.mjs' &&
+            ['credit','pointer','identify'].includes(local) && target.renamed.get(imported) === local;
+          if (!imported || !local || imported === 'default' || (imported !== local && !reviewed))
             throw new Error(
-              `Unsupported import alias ${graphName(entry.imported)} in authored corridor source ${record.path}: only same-name named imports are followed`,
+              `Unsupported import alias ${graphName(entry.imported)} in authored corridor source ${record.path}: only directly bound named imports are followed`,
             );
-          record.imports.push({ name: local, target });
+          record.imports.push({ name: imported, local, target });
         }
       } else if (statement.type === 'ExportNamedDeclaration' && statement.source) {
         const target = follow(path, statement.source.value, record.path);
-        if (!target)
+        if (!target || target.dataBinding)
           throw new Error(
             `Unsupported external reexport in authored corridor source ${record.path}: only same-name named reexports are followed`,
           );
@@ -631,12 +695,12 @@ export function deriveWordSavedAnswerIdentity(root) {
         }
       };
       for (const name of record.localExports) {
-        if (record.declarations.has(name)) {
+        if (record.declarations.has(record.renamed.get(name) ?? name)) {
           add(name);
           continue;
         }
-        const imported = record.imports.find((entry) => entry.name === name);
-        if (imported && (!imported.target || grounded.get(imported.target)?.has(name))) add(name);
+        const imported = record.imports.find((entry) => (entry.local ?? entry.name) === name);
+        if (imported?.target && grounded.get(imported.target)?.has(imported.name)) add(name);
       }
       for (const forwarded of record.forwardExports)
         if (forwarded.target && grounded.get(forwarded.target)?.has(forwarded.name))
@@ -659,6 +723,184 @@ export function deriveWordSavedAnswerIdentity(root) {
         throw new Error(
           `Unsupported import ${imported.name} in ${record.path}: ${imported.target.path} does not export it`,
         );
+  }
+  // Rebuild the scoped source here from the reviewed tree. Never take
+  // source text, module ownership or paths from the verifier's receipt.
+  // Independently check each owner's full path and its permitted spelling.
+  // A leading plus sign marks a public declaration.
+  const overlap = new Map([
+    ['modules/article-vocabulary.mjs', ['EMPTY']],
+    ['modules/calendar-context.mjs', ['signature']],
+    ['modules/calendar-display.mjs', ['members']],
+    ['modules/calendar-readings.mjs', ['one']],
+    ['modules/cloze-annotation-guard.mjs', ['HAN']],
+    ['modules/dictionary.mjs', ['+tokenReading']],
+    ['modules/encounter-library.mjs', ['LEVELS', '+isObject']],
+    ['modules/further-english.mjs', ['own']],
+    ['modules/host.mjs', ['+owns']],
+    ['modules/kanji-context.mjs', ['HAN', 'text', 'own', 'sequence', 'hira']],
+    ['modules/learning-level.mjs', ['+LEVELS']],
+    ['modules/pinned-word-study.mjs', ['text', 'sequence']],
+    ['modules/radical-index.mjs', ['EMPTY', 'own', 'scalar']],
+    ['modules/radical-room.mjs', ['cached']],
+    ['modules/reader-english.mjs', ['signature']],
+    ['modules/second-encounter.mjs', ['LEVELS', 'HAN', 'isObject', 'tokenReading']],
+    ['modules/shape-families.mjs', ['members', 'cached', 'scalar', 'owns']],
+    ['modules/shape-labels.mjs', ['one', 'text', 'own', 'cached']],
+    ['modules/word-examples.mjs', ['hira']],
+  ]);
+  const enclosed = new Set();
+  for (const [name, modules] of owners) {
+    if (modules.size === 1) continue;
+    let publicCount = 0;
+    for (const mod of modules) {
+      if (!overlap.get(mod.path)?.includes((mod.localExports.has(name) ? '+' : '') + name))
+        throw new Error('Duplicate authored declaration ' + name);
+      if (mod.localExports.has(name)) publicCount++;
+      else enclosed.add(mod);
+    }
+    if (publicCount > 1) throw new Error('Multiple authored exports ' + name);
+  }
+  const published = new Map();
+  const pair = (record, visible, local) => {
+    if (!record.declarations.has(local) || owners.get(local)?.size !== 1)
+      throw new Error('Unsupported indirect alias ' + visible);
+    if (local === visible) return;
+    if (owners.has(visible) || (published.has(visible) &&
+        (published.get(visible) !== record || record.bindings.get(visible) !== local)))
+      throw new Error('Unsupported ambiguous authored export alias ' + visible);
+    record.bindings.set(visible, local);
+    published.set(visible, record);
+  };
+  for (const record of records.values()) {
+    for (const [visible, local] of record.renamed) pair(record, visible, local);
+    for (const { target, local, name } of record.imports)
+      if (target && local !== name) pair(target, local, target.renamed.get(name) ?? name);
+  }
+  const guarded = new Set(published.keys()), deferred = new Set(published.keys());
+  function isolated(row) {
+    if (row.bindings.size || enclosed.has(row)) return true;
+    return row.imports.some(entry => entry.target && (entry.target.dataBinding ||
+      (row.path !== 'corridor.js' && entry.name !== entry.local)));
+  }
+  for (const row of records.values()) {
+    if (row.dataBinding) continue;
+    for (const name of grounded.get(row)) {
+      guarded.add(name);
+      if (isolated(row)) deferred.add(name);
+    }
+    // Include non-exported declarations left visible in the combined text.
+    if (!isolated(row)) for (const name of row.declarations) guarded.add(name);
+  }
+  const before = {
+    'modules/radical-room.mjs':['corridor.js','createRadicalVisits'],
+    'modules/article-vocabulary.mjs':['modules/article-vocabulary-host.mjs','createArticleVocabulary'],
+    'modules/calendar-context.mjs':['modules/article-vocabulary-host.mjs','calendarPlan'],
+  };
+  const declarations = [];
+  for (const record of records.values()) {
+    if (record.dataBinding) continue;
+    let part = record.program;
+    const privateImports = [], lateReads = new Set();
+    const allowed = new Set(record.declarations);
+    for (const {name,local,target} of record.imports) {
+      if (!target && (owners.has(name) || published.has(name))) throw new Error('Conflicting external binding ' + name);
+      if (target && (target.dataBinding || local !== name) && record.localExports.has(local))
+        throw new Error('Private binding cannot be forwarded ' + local);
+      if (target) allowed.add(local);
+      if (target && deferred.has(local)) {
+        const permit = before[target.path];
+        if (!permit || local !== name || record.path !== permit[0] || name !== permit[1] ||
+            !target.programTree.body.some(stmt => graphStatements(stmt).some(
+              d => d.type === 'FunctionDeclaration' && d.id?.name === name))) lateReads.add(local);
+      }
+      if (target?.dataBinding) privateImports.push(target.program);
+      else if (target && local !== name && record.path !== 'corridor.js') privateImports.push('const '+local+' = '+name+';');
+    }
+    const importedNames = new Set(record.imports.map(entry => entry.local ?? entry.name));
+    const tracked = new Set([...importedNames,...guarded]);
+    const localCalls = new Map();
+    if (lateReads.size) for (const d of record.programTree.body.flatMap(graphStatements)) {
+      if (d.type === 'FunctionDeclaration') localCalls.set(d.id.name,d);
+      for (const item of d.declarations ?? []) if (item.id?.name && item.init?.params)
+        localCalls.set(item.id.name,item.init);
+    }
+    const scan = tracked.size ? [[record.programTree,tracked,true,false]] : [];
+    while (scan.length) {
+      let [node,unshadowed,eager,invoked] = scan.pop();
+      if (!node?.type || ['ImportDeclaration','ExportSpecifier'].includes(node.type)) continue;
+      const loop = node.type === 'ForStatement' ? node.init :
+        ['ForInStatement','ForOfStatement'].includes(node.type) ? node.left : null;
+      const lexical = loop?.type === 'VariableDeclaration' && loop.kind !== 'var';
+      if (node.type === 'BlockStatement' || node.params || lexical) {
+        const local = lexical ? graphDeclarationNames(loop) : node.params
+          ? node.params.flatMap(p => graphPatternNames(p)) : node.body.flatMap(graphDeclarationNames);
+        if (node.params && node.id) local.push(node.id.name);
+        if (local.some(k => unshadowed.has(k))) unshadowed = new Set([...unshadowed].filter(k => !local.includes(k)));
+      }
+      if (['UpdateExpression','AssignmentExpression','ForOfStatement','ForInStatement'].includes(node.type) &&
+          graphPatternNames(node.argument ?? node.left).some(key => unshadowed.has(key) && importedNames.has(key)))
+        throw new Error('Reassigned imported binding in ' + record.path);
+      if (node.type === 'Identifier' && guarded.has(node.name) && unshadowed.has(node.name) && !allowed.has(node.name))
+        throw new Error('Unbound emitted name ' + node.name + ' in ' + record.path);
+      if (eager && node.type === 'Identifier' && unshadowed.has(node.name) && lateReads.has(node.name))
+        throw new Error('Unsafe initializer in ' + record.path);
+      // Revisit each directly invoked local declaration at most once.
+      if (eager && localCalls.size && (node.callee || node.tag)) {
+        const target = node.callee || node.tag;
+        const key = ['call','apply'].includes(target.property?.name) ? target.object?.name : target.name;
+        if (localCalls.has(key)) {
+          scan.push([localCalls.get(key),tracked,true,true]);
+          localCalls.delete(key);
+        }
+      }
+      if (node.params && !invoked) eager = false;
+      for (const child of Object.values(node)) {
+        if (node.type === 'MemberExpression' && !node.computed && node.property === child) continue;
+        if (node.type === 'Property' && node.key === child && !node.shorthand && !node.computed) continue;
+        if (Array.isArray(child)) { for (const part of child) if (part?.type) scan.push([part,unshadowed,eager,false]); }
+        else if (child?.type) scan.push([child,unshadowed,eager,node.callee === child || node.tag === child || (invoked && node.object === child)]);
+      }
+    }
+    const scoped = privateImports.length || record.bindings.size || enclosed.has(record);
+    if (scoped || record.bindings.size) {
+      const outputs = new Set();
+      for (const name of record.declarations)
+        if (record.localExports.has(name)) outputs.add(name);
+      for (const value of record.bindings.values()) outputs.add(value);
+      if ([...outputs].some((name) => record.mutable.has(name)))
+        throw new Error('Mutable authored export in ' + record.path);
+      const nodes = [record.programTree];
+      while (nodes.length) {
+        const node = nodes.pop();
+        if (node?.type === 'CallExpression' && node.callee?.name === 'eval')
+          throw new Error('Dynamic binding in ' + record.path);
+        if (node?.type === 'UpdateExpression' || node?.type === 'AssignmentExpression' ||
+            node?.type === 'ForOfStatement' || node?.type === 'ForInStatement') {
+          for (const name of graphPatternNames(node.argument ?? node.left))
+            if (outputs.has(name)) throw new Error('Reassigned authored binding ' + name);
+        }
+        if (node?.type) for (const part of Object.values(node)) {
+          if (Array.isArray(part)) nodes.push(...part);
+          else if (part?.type) nodes.push(part);
+        }
+      }
+      if (scoped) {
+        const retained = [...record.declarations].filter(key => record.localExports.has(key));
+        const lines = privateImports.concat(part);
+        for (const [name,value] of record.renamed) {
+          lines.push('const '+name+' = '+value+';');
+          retained.push(name);
+        }
+        const keys = retained.join(', ');
+        part = lines.join('\n');
+        part = 'const { ' + keys + ' } = (() => {\n' + part + '\nreturn { ' + keys + ' };\n})();';
+      }
+    }
+    if (record.renamed.size || (scoped && Object.hasOwn(before,record.path))) declarations.unshift(part);
+    else declarations.push(part);
+    for (const [visible, local] of record.bindings)
+      if (!record.renamed.has(visible)) declarations.push('const ' + visible + ' = ' + local + ';');
   }
   const helperInfo = lstatSync(helperPath, { throwIfNoEntry: false });
   if (!helperInfo?.isFile() || helperInfo.isSymbolicLink())

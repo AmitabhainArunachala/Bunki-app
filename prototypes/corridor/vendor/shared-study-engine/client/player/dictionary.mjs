@@ -18,6 +18,80 @@ function compareCodepoints(a,b){
  return ia<la?1:ib<lb?-1:0;
 }
 function freezeExactDictionaryEntry(entry){return entry?Object.freeze({...entry,kind:'dictionary'}):null;}
+// A published token and a phrase part can both name an exact indexed entry.
+// Do not widen that witness to all same-spelling entries currently resident.
+function exactIndexedWord(entry,surface,reading){
+ if(!['JMdict','KANJIDIC2'].includes(entry?.source)||entry.lemma!==surface||hira(entry.reading)!==hira(reading))return null;
+ return freezeExactDictionaryEntry(entry);
+}
+
+// Study records are keyed by task and field. Several tasks can have the
+// same sentence with different token boundaries, senses or pronunciations.
+// Pick the record by the same address for both rendering and late lookup.
+// Unscoped searches, manual cards and auxiliary sheets keep text lookup.
+// A grammar back renders examples from this lesson's other tasks, too.
+// Match their immutable task addresses. A text-only lookup could fuse two
+// lessons that used the same sentence with different senses.
+function grammarSourceKeys(tasks) {
+ const address=(guid,id)=>JSON.stringify([guid,id]);
+ const examples=new Map();
+ for(const e of tasks.values()){
+  if(!e.noteGuid||!e.passageId||!e.ja)continue;
+  const k=address(e.noteGuid,e.passageId);
+  examples.set(k,examples.has(k)?null:e);
+ }
+ return (entry,context)=>{
+  if(!context?.exampleId||!entry?.noteGuid)return null;
+  const e=examples.get(address(entry.noteGuid,context.exampleId));
+  return e?.taskKey&&e.ja===context.ja?e.taskKey+'|passage':null;
+ };
+}
+
+function passageLookups(resolveFromContext,byKey,byText,exampleKey){
+ const scoped=(entry,field)=>entry?.contractId==='vocabulary.read.v1'&&!entry.manual&&field==='passage';
+ function recordFor(entry,text,field,source=null){
+  const record=byKey(`${entry?.taskKey}|${field}`);
+  if(scoped(entry,field)){
+   if(typeof entry.taskKey!=='string'||!entry.taskKey||typeof text!=='string'||entry.ja!==text)return null;
+   return record?.text===text?record:null;
+  }
+  if(entry?.contractId?.startsWith('grammar.')&&entry.grammarRecord&&!entry.manual&&
+     (field==='definition'||field==='passage')&&(!source||source.recordRevision!=null)){
+   if(!text||typeof text!=='string')return null;
+   const candidates=field==='passage'?(entry.grammarRecord.examples||[]).filter(x=>
+     x.ja===text&&(!source?.exampleId||source.exampleId===x.exampleId)):[];
+   if(candidates.length>1)return null;
+   const key=candidates.length===1?exampleKey(entry,candidates[0]):null;
+   const own=key?byKey(key):record?.text===text?record:byKey('context:'+text);
+   return own?.text===text?own:null;
+  }
+  return record&&record.text===text?record:byText(text);
+ }
+ function segments(entry,text,field,source=null){
+  return recordFor(entry,text,field,source)?.tokens??null;
+ }
+ function resolve(info,entry){
+  const text=info?.source?.context;
+  if(entry?.contractId?.startsWith('grammar.')&&info?.source?.recordRevision!=null){
+   const own=recordFor(entry,text,info.location,info.source);
+   // An evicted example is not an unindexed field. The remaining forms
+   // in memory may describe an entirely different use of this spelling.
+   if(!own&&info.source.field==='example'&&Array.isArray(entry.grammarRecord?.examples)){
+    const row=entry.grammarRecord.examples.find(ex=>ex.exampleId===info.source.exampleId);
+    if(exampleKey(entry,row))return Object.freeze({kind:'pending',lemma:info.surface,reading:null});
+   }
+   return resolveFromContext(info,own);
+  }
+  if(!scoped(entry,info?.location))return resolveFromContext(info,byText(text));
+  const record=recordFor(entry,text,info.location);
+  // A missing, evicted or stale shard must not borrow another task's
+  // evidence. The caller can still identify its own marked question.
+  if(!record||(info.source?.field!=null&&info.source.field!==info.location))
+   return Object.freeze({kind:'pending',lemma:info.surface,reading:null});
+  return resolveFromContext(info,record);
+ }
+ return {resolve,segments};
+}
 
 function buildCoreIndexes(input,catalog){
  const entries=new Map(),forms=new Map(),decks=new Map();
@@ -60,8 +134,9 @@ function buildCoreIndexes(input,catalog){
  function chooseDeck(lemma,reading){return choose(decks.get(lemma),reading);}
  // Explicit reviewed compounds bypass morphological chunks only when the bound
  // dictionary has one exact form/reading match. Ambiguous senses stay unresolved.
- function resolveExact(surface,reading){
+ function resolveExact(surface,reading,entryKey=undefined){
   if(typeof surface!=='string'||!surface||typeof reading!=='string'||!reading)return null;
+  if(entryKey!==undefined)return exactIndexedWord(entries.get(entryKey),surface,reading);
   const entry=choose(forms.get(surface)?.filter(entry=>entry.source!=='deck'),reading);
   return freezeExactDictionaryEntry(entry);
  }
@@ -347,8 +422,9 @@ async function prepareShardedDictionary(input,catalog,options={}){
   for(const [k,v] of pinnedEntries)if(matchesForm(v,surface))merged.set(k,v);
   return merged.size?[...merged.values()]:null;
  }
- function resolveExact(surface,reading){
+ function resolveExact(surface,reading,entryKey=undefined){
   if(typeof surface!=='string'||!surface||typeof reading!=='string'||!reading)return null;
+  if(entryKey!==undefined)return exactIndexedWord(getEntry(entryKey),surface,reading);
   const list=getFormEntries(surface)?.filter(entry=>entry.source!=='deck');
   const entry=choose(list,reading);
   return freezeExactDictionaryEntry(entry);
@@ -725,16 +801,30 @@ async function prepareShardedDictionary(input,catalog,options={}){
   return false;
  }
 
- function resolve(info){
-  const context=info?.source?.context?lookupByText(info.source.context):null;
-  return resolveFromContext(info,context);
+ const exampleKey=grammarSourceKeys(grammarTasks);
+ // Most taps share the card cache. A grammar page can also display a
+ // sibling exercise. Fetch that exact record only on demand, even if a
+ // matching string from another lesson is already warm.
+ function exampleAddress(entry,info){
+  const source=info?.source,record=entry?.grammarRecord;
+  if(!record||source?.field!=='example'||info.location!=='passage'||entry.manual||
+     !entry.contractId?.startsWith('grammar.')||!source.exampleId||
+     !record.contentRevision||record.contentRevision!==source.recordRevision||
+     record.guid!==entry.noteGuid||!Array.isArray(record.examples))return null;
+  const matches=record.examples.filter(ex=>ex.exampleId===source.exampleId&&ex.ja===source.context);
+  return matches.length===1?exampleKey(entry,matches[0]):null;
  }
-
- function segments(e,text,field){
-  const record=lookupPassage(`${e.taskKey}|${field}`);
-  if(record?.text===text)return record.tokens;
-  return lookupByText(text)?.tokens||null;
+ function hasLookupPassage(entry,info){
+  const key=exampleAddress(entry,info);
+  return key?lookupPassage(key)?.text===info.source.context:hasPassageByText(info?.source?.context);
  }
+ async function ensureLookupPassage(entry,info){
+  const key=exampleAddress(entry,info);
+  if(!key)return ensurePassageByText(info?.source?.context);
+  const record=await ensurePassage(key);
+  return record?.text===info.source.context?record:null;
+ }
+ const {resolve,segments}=passageLookups(resolveFromContext,lookupPassage,text=>text?lookupByText(text):null,exampleKey);
 
  function memoryStats(){
   return Object.freeze({
@@ -777,6 +867,9 @@ async function prepareShardedDictionary(input,catalog,options={}){
   ensurePassages,
   hasCardPassages,
   hasPassageByText,
+  ownsLookupPassage:(entry,info)=>!!exampleAddress(entry,info),
+  hasLookupPassage,
+  ensureLookupPassage,
   evictActiveShard,
   memoryStats,
   manifest:input.manifest,
@@ -815,10 +908,9 @@ export async function prepareOfflineDictionary(input,catalog,options={}){
  for(const e of catalog)if(e.ja&&!passages.has(`${e.taskKey}|passage`))fail(`missing passage ${e.taskKey}`);
  return Object.freeze({
   format:'nsrs-offline-dictionary/v1',
-  resolve:info=>core.resolveFromContext(info,byText.get(info?.source?.context)),
+  ...passageLookups(core.resolveFromContext,key=>passages.get(key),text=>byText.get(text),grammarSourceKeys(core.grammarTasks)),
   resolveKanji:core.resolveKanji,
   resolveExact:core.resolveExact,
-  segments:(e,text,field)=>{const record=passages.get(`${e.taskKey}|${field}`);return record?.text===text?record.tokens:byText.get(text)?.tokens||null;},
   ensureShard:async()=>null,
   ensurePassage:async key=>passages.get(key)??null,
   ensurePassageByText:async text=>byText.get(text)??null,

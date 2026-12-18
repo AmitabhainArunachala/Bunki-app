@@ -332,7 +332,7 @@ test('H05 only voiced completion of the current full article can offer', () => {
 function observedDoor(
   x,
   index,
-  { demo = false, restore = false, modality = 'pointer', visible = true } = {},
+  { demo = false, restore = false, modality = 'pointer', visible = true, revoke = false } = {},
 ) {
   const p = x.article,
     span = x.anchors.get(index),
@@ -343,8 +343,11 @@ function observedDoor(
     '\n/** A reader word the grader',
   );
   const mini = visible ? element('div') : null;
+  const session = { current: true };
+  const production = (name) => excerpt(corridor, 'function ' + name + '(', '\n}') + '\n}';
   const wire = runInNewContext(
-    thunk + '\nwireTokenGestures;',
+    ['readerTicketOwner', 'readerTicketOwns', 'readerSheetEntry', 'beginReaderLookup']
+      .map(production).join('\n') + '\n' + thunk + '\nwireTokenGestures;',
     {
       articleVocabulary,
       calendarMember,
@@ -352,7 +355,14 @@ function observedDoor(
       document: { getElementById: (id) => (id === 'mini' ? mini : x.root) },
       S: { view: 'reader', passageId: p.id, stack: [] },
       activateWordLadder: (_node, opts) => opts.openStage({ restore, demo, meaningShown: false }),
-      openReadingSlip: (_span, t, draw) => draw(t),
+      // A real owner may expire while the reader waits for the word. This
+      // fixture has no credit-bearing ladder visit or learner store.
+      recordApp: {}, recordInstallation: { assertCurrent: () => session.current },
+      recordWritable: () => session.current, recordEpoch: 1, ladderVisit: null,
+      openReadingSlip: (_span, t, draw) => {
+        if (revoke) session.current = false;
+        return draw(t);
+      },
       showMini: () => mini,
       readerEntryNode: none,
       readerSentenceRow: none,
@@ -377,6 +387,7 @@ test('H06 the actual reader token hook excludes demonstration, restoration, prog
     { restore: true },
     { modality: 'programmatic' },
     { visible: false },
+    { revoke: true },
     {},
   ]) {
     const x = fixture();

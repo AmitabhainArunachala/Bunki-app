@@ -175,6 +175,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   let relationLens = 'none'; // 'none' | 'words' | 'sound' | 'radical' | 'parts'
   let paper = PAPER_STOCKS[0];
   let colorBy = 'mono';
+  // Remix always draws on indigo, including when the chosen paper is light.
+  // Keep the paper choice intact for the instant switch back.
+  const remixInk = { ...PAPER_STOCKS.find(p => p.id === 'sumi'),
+    inkSoft: '#ded5ef', inkMid: '#f7f0ff', accentShu: '#ffafa1' };
+  const tileInk = () => colorBy === 'funky' ? remixInk : paper;
   let showStudyMarks = false; // Explicit off-by-default "My Marks (朱・金)" orthogonal overlay
   let sheetMode = 'wall'; // 'wall' | 'grouped' | 'scale'
   let scaleBy = 'freq';   // 'freq' | 'words' | 'grade' | 'srs'
@@ -313,6 +318,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   }
 
   function resize() {
+    const aim = selectedChar && wallAddress();
     const rect = stageEl.getBoundingClientRect();
     vw = Math.max(300, Math.round(rect.width || window.innerWidth));
     vh = Math.max(240, Math.round(rect.height || window.innerHeight - 120));
@@ -327,6 +333,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     }
     minimapDirty = true;
     if (elevatedMode) layoutElevatedCards();
+    const fit = sheetMode === 'wall' && activeFit();
+    if (fit) fitToScreen(false, fit.reading);
+    else if (aim && aim.char === selectedChar) moveWithTile(aim);
     scheduleDraw();
   }
 
@@ -406,7 +415,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   }
 
   // Compute exact broadsheet layout for Wall / Grouped / Dramatic Scale!
-  function setLayout({ data, groups, matchSet, colorMode, studyMarks = false, mode, scaleMetric = 'freq', paperStock, titleJa, subtitle, animate = true, autoFit = false }) {
+  function setLayout({ data, groups, matchSet, colorMode, studyMarks = false, mode, scaleMetric = 'freq', paperStock, titleJa, subtitle, animate = true, autoFit = false, reading = false }) {
+    // The Wall changes column count on rotation. Keep the selected print
+    // or the one nearest the centre in place when it changes rows.
+    const prior = !autoFit && mode === 'wall' && sheetMode === 'wall'
+      ? activeFit() || wallAddress() : null;
     animate = animate && !isReducedMotionPreferred();
     dataRef = data;
     colorBy = colorMode;
@@ -718,11 +731,79 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     if (elevatedMode) layoutElevatedCards();
     invalidateCache();
 
-    if (autoFit) fitToScreen(animate);
+    if (autoFit) fitToScreen(animate, reading);
+    else if (prior?.reading != null) fitToScreen(false, prior.reading);
+    else if (prior) moveWithTile(prior);
     scheduleDraw();
   }
 
-  function fitToScreen(smooth = true) {
+  function moveWithTile(aim) {
+    const shift = wallShift(aim, cam.tx, cam.ty, cam.tZoom);
+    if (!shift || (!shift.x && !shift.y)) return;
+    cam.x = cam.tx = clamp(cam.tx + shift.x, -140, sheet.w + 140);
+    cam.y = cam.ty = clamp(cam.ty + shift.y, -140, sheet.h + 140);
+  }
+
+  function activeFit() {
+    const f = cam.fit;
+    if (f?.reading && selectedChar) return null;
+    return f && f.x === cam.tx && f.y === cam.ty && f.z === cam.tZoom ? f : null;
+  }
+
+  function wallAddress() {
+    if (sheetMode !== 'wall' || !visibleTiles.length) return null;
+    const step = sheet.cell + sheet.gap;
+    const col = clamp(Math.floor((cam.tx - sheet.gridOffsetX) / step), 0, sheet.cols - 1);
+    const row = Math.max(0, Math.floor((cam.ty - sheet.padTop) / step));
+    const current = tileByChar.get(selectedChar);
+    const aimed = current?.ta && (Math.abs(current.tx - cam.tx) + sheet.cell / 2) * cam.tZoom <= vw / 2 &&
+      (Math.abs(current.ty - cam.ty) + sheet.cell / 2) * cam.tZoom <= vh / 2;
+    const tile = aimed ? current : visibleTiles[Math.min(row * sheet.cols + col, visibleTiles.length - 1)];
+    return { char: tile.char, x: tile.tx, y: tile.ty };
+  }
+
+  function wallShift(address, x, y, z) {
+    const tile = address && sheetMode === 'wall' && tileByChar.get(address.char);
+    if (!tile?.ta || !Number.isFinite(address.x) || !Number.isFinite(address.y)) return null;
+    const selected = tile.char === selectedChar;
+    const dx = selected && (Math.abs(x - address.x) + sheet.cell / 2) * z > vw / 2 ? x : address.x;
+    const dy = selected && (Math.abs(y - address.y) + sheet.cell / 2) * z > vh / 2 ? y : address.y;
+    return { x: tile.tx - dx, y: tile.ty - dy };
+  }
+
+  // Fit remains the original overview. Open printed pages at reading size,
+  // on a whole number of columns. Allow for Remix's 84% lettering.
+  function readingFrame(z) {
+    if (sheetMode !== 'wall' || !visibleTiles.length) return z;
+    const step = sheet.cell + sheet.gap;
+    const run = Math.min(sheet.cols, visibleTiles.length) * step - sheet.gap;
+    const pitch = colorBy !== 'funky' && run * 28 / sheet.cell <= vw - 16 ? 28 : 32;
+    z = Math.max(z, pitch / sheet.cell);
+    if (run * z <= vw - 16) {
+      cam.tx = sheet.gridOffsetX + run * 0.5;
+    } else {
+      const origin = sheet.gridOffsetX - sheet.gap * 0.5;
+      const count = Math.max(1, Math.floor(((vw - 8) / z - origin) / step));
+      z = (vw - 8) / (origin + count * step);
+      cam.tx = (vw * 0.5 - 8) / z;
+    }
+    const top = sheet.padTop - sheet.gap * 0.5;
+    const rows = Math.max(1, Math.round(((vh - 8) / z - top) / step));
+    cam.ty = Math.min(sheet.h * 0.5, top + rows * step - vh / (2 * z));
+
+    // In Highlight the matched glyph may be on the other side of the
+    // sheet. Keep its neighbours in order and bring that page into view.
+    const lead = visibleTiles[0].dim && visibleTiles.find(t => !t.dim);
+    if (lead) {
+      const dx = (vw / z - sheet.cell) * 0.5;
+      const dy = (vh / z - sheet.cell) * 0.5;
+      cam.tx = clamp(cam.tx, lead.tx - dx, lead.tx + dx);
+      cam.ty = clamp(cam.ty, lead.ty - dy, lead.ty + dy);
+    }
+    return z;
+  }
+
+  function fitToScreen(smooth = true, reading = false) {
     const isPortrait = vw < 680;
     const padW = fullscreenMode ? 8 : (isPortrait ? 14 : 58);
     // The tools now stand outside the drawing. The landscape fit no longer
@@ -740,8 +821,9 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       cam.tx = sheet.w * 0.5;
       cam.ty = sheet.h * 0.5;
     }
-    cam.tZoom = targetZoom;
     cam.minZoom = Math.min(0.32, targetZoom * 0.72);
+    cam.tZoom = reading ? readingFrame(targetZoom) : targetZoom;
+    cam.fit = { reading, x: cam.tx, y: cam.ty, z: cam.tZoom };
     if (!smooth) { cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tZoom; }
     scheduleDraw();
   }
@@ -1338,9 +1420,22 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     minimapCanvas.addEventListener('pointerup', (e) => { miniDragging = false; try { minimapCanvas.releasePointerCapture(e.pointerId); } catch {} });
   }
 
+  function sheetResolution() {
+    return Math.min(dpr * 1.4, 3840 / Math.max(sheet.w, sheet.h, 1));
+  }
+
+  // A long Wall can shrink a glyph to 3 device pixels in the overview
+  // bitmap. Paint only the rows intersecting the viewport at native scale.
+  function rowsInView(top, bottom) {
+    if (sheetMode !== 'wall' || morphing) return allRenderTiles;
+    const step = sheet.cell + sheet.gap;
+    const first = Math.max(0, Math.floor((top - sheet.padTop) / step) - 1);
+    const last = Math.max(0, Math.ceil((bottom - sheet.padTop) / step) + 1);
+    return visibleTiles.slice(first * sheet.cols, last * sheet.cols);
+  }
+
   function ensureSheetCache() {
-    const maxDim = Math.max(sheet.w, sheet.h, 1);
-    const scale = Math.min(dpr * 1.4, 3840 / maxDim);
+    const scale = sheetResolution();
     if (sheetCacheValid && Math.abs(scale - sheetCacheScale) < 0.05) return;
 
     sheetCacheScale = scale;
@@ -1424,6 +1519,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     if (!paused && (keepGoing || dirty)) rafId = requestAnimationFrame(tick);
   }
 
+  function headingRight() {
+    const edge = sheet.w - sheet.padX;
+    if (sheetMode !== 'wall' || !activeFit()?.reading) return edge;
+    const half = 0.5 * vw / cam.tZoom;
+    if (cam.tx - half > sheet.padX) return edge;
+    return Math.min(edge, cam.tx + half - 10 / cam.tZoom);
+  }
+
   function drawSheetFrame(c, zoomRef) {
     const isFunky = colorBy === 'funky';
     if (isFunky) {
@@ -1453,7 +1556,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     c.moveTo(sheet.w - 22, sheet.h - 12); c.lineTo(sheet.w - 12, sheet.h - 12); c.lineTo(sheet.w - 12, sheet.h - 22);
     c.stroke();
 
-    const innerW = Math.max(160, sheet.w - sheet.padX * 2);
+    const innerW = Math.max(160, headingRight() - sheet.padX);
     c.fillStyle = paper.inkMid;
     c.font = `600 12.5px ${MINCHO_STACK}`;
     c.textAlign = 'left';
@@ -1469,7 +1572,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       const subW = c.measureText(sheet.subtitle).width;
       if (innerW >= 620 && c.measureText(titleStr).width + subW + 24 <= innerW) {
         c.textAlign = 'right';
-        c.fillText(sheet.subtitle, sheet.w - sheet.padX, 25);
+        c.fillText(sheet.subtitle, sheet.padX + innerW, 25);
       } else {
         let subStr = sheet.subtitle;
         while (subStr.length > 10 && c.measureText(subStr).width > innerW) subStr = `${subStr.slice(0, -2)}…`;
@@ -1716,6 +1819,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
   function drawStaticTiles(c, tileList, semanticStage, visL, visR, visT, visB, applyFocus, skipHover) {
     const isFunky = colorBy === 'funky';
+    const paper = tileInk();
     const isMastery = colorBy === 'srs';
     const showMarks = isMastery || showStudyMarks;
     const colored = colorBy !== 'mono' && !isMastery;
@@ -1724,7 +1828,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const z = cam.zoom;
 
     // === ORDER REMIX (Order-Grounded Vivid Mode — zero overlap, zero random tilt, zero anaglyph blur!) ===
-    if (isFunky && semanticStage < 2) {
+    if (isFunky && (semanticStage < 2 || morphing)) {
+      // Scale mixes sizes in the same frame. Only small tiles use this
+      // compact print. Pass visible cards to the normal detail painter.
+      let cards;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       let lastFont = '';
@@ -1737,7 +1844,10 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
         const tilePx = baseSz * z;
         const tileStage = stageForTilePx(tilePx);
-        if (tileStage >= 2) continue;
+        if (tileStage >= 2) {
+          (cards ??= []).push(t);
+          continue;
+        }
 
         // Strict order-grounded scale inside cell bounds (ZERO neighbor overlap!)
         const freqScale = t.enrolled ? 0.96 : t.item.freqRank <= 250 ? 0.95 : t.item.freqRank <= 800 ? 0.90 : 0.84;
@@ -1745,20 +1855,22 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         const half = sz * 0.5;
         const x0 = t.x - half;
         const y0 = t.y - half;
-        const isSel = applyFocus && t.char === selectedChar;
+        const hit = hasSearchPrev && searchPreviewSet.has(t.char);
+        const isSel = hasSearchPrev ? t.char === searchPreviewFocus : applyFocus && t.char === selectedChar;
         const rel = hasRel ? relationMap.get(t.char) : null;
         const col = t.color || '#00e5ff';
 
         let alpha = t.a;
         if (t.dim) alpha *= 0.14;
-        else if (hasRel && !isSel && !rel) alpha *= 0.22;
+        else if (hasSearchPrev && !hit && !isSel) alpha *= 0.18;
+        else if (hasRel && !isSel && !hit && !rel) alpha *= 0.22;
 
         c.globalAlpha = alpha;
         c.fillStyle = isSel ? col : (t.item.freqRank <= 300 || t.enrolled ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)');
         roundRectPath(c, x0, y0, sz, sz, sz * 0.14);
         c.fill();
 
-        c.strokeStyle = isSel ? '#ffffff' : col;
+        c.strokeStyle = isSel || hit ? '#ffffff' : col;
         c.lineWidth = Math.max(0.75, (isSel ? 2.2 : (t.item.freqRank <= 300 || t.enrolled ? 1.25 : 0.7)) / z);
         c.stroke();
 
@@ -1771,8 +1883,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         if (tileStage === 1) {
           c.font = `600 ${Math.max(10.5 / z, sz * 0.145)}px ${SANS_STACK}`;
           c.fillStyle = isSel ? '#0b0520' : 'rgba(255,255,255,0.90)';
-          const shortGloss = t.item.meaning.length > 9 ? `${t.item.meaning.slice(0, 8)}…` : t.item.meaning;
-          c.fillText(shortGloss, t.x, y0 + sz - sz * 0.15);
+          c.fillText(fitText(t.item.meaning, sz * 0.88), t.x, y0 + sz - sz * 0.15);
           lastFont = '';
         }
 
@@ -1790,19 +1901,20 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         }
       }
       c.globalAlpha = 1;
-      return;
+      if (!cards) return;
+      tileList = cards;
     }
 
     c.textAlign = 'center';
     c.textBaseline = 'middle';
 
     // Helper for clean measured text fitting (never chops mid-word unnecessarily)
-    const fitText = (text, maxW) => {
+    function fitText(text, maxW) {
       let s = String(text || '');
       if (!s || c.measureText(s).width <= maxW) return s;
       while (s.length > 1 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
       return `${s}…`;
-    };
+    }
 
     // Pass A: Tile Backgrounds, Orthogonal 5-Channel Study Marks & Crisp Frames
     for (const t of tileList) {
@@ -1823,7 +1935,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       // Stage 3 Specimen Plates draw their own warm raised card in Pass B
       if (tileStage < 3) {
         if (isSearchTop) {
-          c.fillStyle = paper.accentShu;
+          c.fillStyle = isFunky ? '#49317d' : paper.accentShu;
           c.fillRect(x0 + 0.3, y0 + 0.3, sz - 0.6, sz - 0.6);
         } else if (isSearchHit) {
           c.fillStyle = hexToRgba(paper.accentShu, paper.dark ? 0.30 : 0.20);
@@ -1979,7 +2091,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.save();
         c.strokeStyle = isSel
           ? paper.accentShu
-          : (rel ? rel.color : (showMarks && t.enrolled ? makiGoldStyle(t.studyStatus, paper.dark).rim : paper.marginRule));
+          : (rel ? rel.color : (showMarks && t.enrolled ? makiGoldStyle(t.studyStatus, paper.dark).rim
+            : isFunky && t.color ? t.color : paper.marginRule));
         c.lineWidth = Math.max(0.6 / z, (isSel ? 2.5 : (rel ? 1.8 : 1.0)) / z);
         roundRectPath(c, x0, y0, cw, cw, sz * 0.045);
         c.stroke();
@@ -2063,7 +2176,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
       // Stages 0, 1, 2 Glyph Fill Color & Monotonic Scaling
       if (isSearchTop) c.fillStyle = '#fbf7ee';
-      else if (isSearchHit) c.fillStyle = paper.accentShu;
+      else if (isSearchHit) c.fillStyle = isFunky ? '#ffffff' : paper.accentShu;
       else if (isSel && !colored && !isMastery && !(showMarks && t.enrolled)) c.fillStyle = paper.sheet;
       else if (rel && !colored) c.fillStyle = rel.color;
       else if (colored && t.color) c.fillStyle = t.color;
@@ -2430,10 +2543,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     const semanticStage = sheetMode === 'scale' ? 0 : stageForTilePx(sheet.cell * z);
     const hasRel = relationLens !== 'none' && relationMap.size > 0;
     const hasSearchPrev = Boolean(searchPreviewSet && searchPreviewSet.size > 0);
-    const hasBeacon = Boolean(beaconChar && performance.now() < beaconUntil);
+    const hasBeacon = Boolean(beaconChar && performance.now() < beaconUntil && !isReducedMotionPreferred());
     const hasRadar = Boolean(huntRadarChar);
     // Keep sheetCache hot even when selectedChar / beacon / radar is active — overlay only active tiles!
-    const canUseCache = !morphing && colorBy !== 'funky' && elevProg < 0.01 && semanticStage === 0 && sheetMode !== 'scale' && z < 1.65 && !hasRel && !hasSearchPrev;
+    const canUseCache = !morphing && colorBy !== 'funky' && elevProg < 0.01 && semanticStage === 0 && sheetMode !== 'scale' && z < 1.65 && !hasRel && !hasSearchPrev &&
+      (sheetMode !== 'wall' || (dpr * z <= sheetResolution() && headingRight() === sheet.w - sheet.padX));
 
     ctx.save();
     ctx.shadowColor = paper.dark ? 'rgba(0,0,0,0.55)' : 'rgba(18,22,30,0.16)';
@@ -2471,7 +2585,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         ctx.restore();
       }
 
-      drawStaticTiles(ctx, allRenderTiles, semanticStage, visL, visR, visT, visB, true, true);
+      drawStaticTiles(ctx, rowsInView(visT, visB), semanticStage, visL, visR, visT, visB, true, true);
       if (elevProg < 0.15) drawRelationCallouts(ctx, z);
     }
 
@@ -2479,7 +2593,8 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     if (hasRadar) {
       const rt = tileByChar.get(huntRadarChar);
       if (rt) {
-        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.005);
+        const still = isReducedMotionPreferred();
+        const pulse = still ? 0.5 : 0.5 + 0.5 * Math.sin(performance.now() * 0.005);
         const rx = rt.x + huntRadarOffset.dx;
         const ry = rt.y + huntRadarOffset.dy;
         const rad = 115 + pulse * 14;
@@ -2493,7 +2608,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
-        scheduleDraw();
+        if (!still) scheduleDraw();
       }
     }
 
@@ -2663,7 +2778,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     relationFocusChar = null;
     recomputeRelations();
     const t = tileByChar.get(selectedChar);
-    if (t && cam.zoom > 1.2) { cam.tx = lerp(cam.tx, t.tx, 0.5); cam.ty = lerp(cam.ty, t.ty, 0.5); }
+    if (t && sheetMode === 'wall' && ((Math.abs(t.tx - cam.tx) + t.tSize / 2) * cam.tZoom > vw / 2 ||
+        (Math.abs(t.ty - cam.ty) + t.tSize / 2) * cam.tZoom > vh / 2)) {
+      cam.tx = t.tx;
+      cam.ty = t.ty;
+    } else if (t && cam.zoom > 1.2) {
+      cam.tx = lerp(cam.tx, t.tx, 0.5);
+      cam.ty = lerp(cam.ty, t.ty, 0.5);
+    }
     scheduleDraw();
     return selectedChar;
   }
@@ -2680,14 +2802,17 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       invalidateCache();
       scheduleDraw();
     },
-    getCamera: () => (elevatedMode
+    atOpening: () => activeFit()?.reading === true,
+    getCamera: (remember = false) => (elevatedMode
       ? { x: cam.tx, y: cam.ty, zoom: cam.tZoom, elevScrollY: canvas.ownerDocument ? liftList.scrollTop : elevScrollY }
-      : { x: cam.tx, y: cam.ty, zoom: cam.tZoom }),
+      : { x: cam.tx, y: cam.ty, zoom: cam.tZoom, ...(remember ? { address: wallAddress() } : {}) }),
     setCamera(nextCam, smooth = false) {
       if (!nextCam) return;
       if (Number.isFinite(nextCam.zoom)) cam.tZoom = clamp(nextCam.zoom, cam.minZoom, cam.maxZoom);
-      if (Number.isFinite(nextCam.x)) cam.tx = clamp(nextCam.x, -140, sheet.w + 140);
-      if (Number.isFinite(nextCam.y)) cam.ty = clamp(nextCam.y, -140, sheet.h + 140);
+      // Elevated lists and older snapshots already store their own absolute view.
+      const shift = nextCam.address && wallShift(nextCam.address, nextCam.x, nextCam.y, cam.tZoom);
+      if (Number.isFinite(nextCam.x)) cam.tx = clamp(nextCam.x + (shift?.x || 0), -140, sheet.w + 140);
+      if (Number.isFinite(nextCam.y)) cam.ty = clamp(nextCam.y + (shift?.y || 0), -140, sheet.h + 140);
       if (elevatedMode && Number.isFinite(nextCam.elevScrollY)) {
         elevScrollY = clamp(nextCam.elevScrollY, 0, elevMaxScrollY);
         if (canvas.ownerDocument) liftList.scrollTop = elevScrollY;

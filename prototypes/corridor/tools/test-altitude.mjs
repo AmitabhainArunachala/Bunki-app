@@ -133,8 +133,14 @@ if (mode !== 'labels') {
       relief.draw(640,1280);assert.equal(draws.length,2);assert.equal(labels.length,0);
       obj[key]=old;
     }
-    assert.match(code,/if \(c\.figN >= 3\).*figStroke/);
-    assert.match(code,/relief\.seal\(c, X, yS/);assert.match(code,/relief\.cut\(c, X, Y/);
+    assert.match(code,/if \(c\.figN >= 3 && solid < \.995 && la > \.001\).*figStroke/);
+    assert.match(code,/const lineLight = !dormant && st\.fzS < \.16 && c\.i === frontCi/);
+    // The selected character now has its own front and sides. Replacing it
+    // with a square block or a stripe through the letters is a regression.
+    assert.doesNotMatch(code,/relief\.seal\(|\bseal7\b|\bwashStroke\(/);
+    assert.match(code,/reliefType\.open\(c,D\.kanji\[k\]\[0\],sp,X,Y,cs,/);
+    assert.match(code,/if \(!leaf && \(fig \|\| sel1\)\) relief\.cut\(c, X, Y/);
+    assert.match(code,/if \(leaf && slot < nLab\) lab\[slot\*LSTR\+18\] \*= -1/);
     assert.match(code,/relief\.draw\(rw, rh\)/);
   });
 }
@@ -146,9 +152,10 @@ if (mode !== 'relief') {
     const noop=()=>{};
     const spriteFor=(id,text,kind,px)=>({id,text,px,tw:px*[...text].reduce((n,c)=>n+(/^[ -~]$/.test(c) ? .53 : 1),0)});
     const spW=(sp,size)=>sp.tw*size/sp.px;
-    const context={...e,inkUnder:noop,pushKno:noop,opt:{lang},spriteFor,spW,edgeK:()=>1,
+    const context={...e,reliefType:{frame:null,clear:()=>true},inkUnder:noop,pushKno:noop,opt:{lang},spriteFor,spW,edgeK:()=>1,
       starTitle:c=>({rd:'ジョ・おんな・ニョウ',gl:'woman',old:'',all:'see all'})};
     const f=vm.runInNewContext([
+      oneLine('    function familyCount('),oneLine('    const homeWords = '),
       between('    function nativeSpan(', '    const figC = '),
       between('    const YG = { cell:','    /* how large a star'),
       between('    const WR_ON = ','    function drawStarField('),
@@ -224,7 +231,7 @@ if (mode !== 'relief') {
     assert.match(code,/if \(al >= 0\.55\) st\.fHits\.push/);
   });
   test('commonest word follows its moving stamp and yields its entire footprint on reversal',()=>{
-    const {S,star,capGeom,starCaps,ygAdd,ygReset}=typeScene();
+    const {S,star,capGeom,starCaps,ygAdd,ygReset,context}=typeScene();
     S.frame=21;
     Object.assign(star,{cons:[{m:1,lit:{x:1},capE:1,fall:1}],selS:{x:0},homed:[[0]],ss:[42],
       rf:[1],sy:[260],sx:[150],dx:[-3],dy:[6],ca:[1],wl:[2],order:[0],layMark:[0],
@@ -235,5 +242,11 @@ if (mode !== 'relief') {
     starCaps(42);assert.equal(star.capW[0],1);
     ygReset();ygAdd(x+hw-1,y,15,15,1);S.frame++;
     starCaps(42);assert.equal(star.capW[0],-1);
+    // A real standalone face has its own hit. Do not label a second
+    // member beneath it until the reader moves past that face.
+    ygReset();S.frame++;context.reliefType.frame={door:{k:0}};
+    starCaps(42);assert.equal(star.capW[0],0);
+    ygReset();S.frame++;context.reliefType.frame={door:null};
+    starCaps(42);assert.equal(star.capW[0],1);
   });
 }

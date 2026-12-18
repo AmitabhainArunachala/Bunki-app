@@ -14,6 +14,15 @@ export const ASSESSMENT_MODULE_PATH = 'modules/assessment-core.mjs';
 export const RECORD_MODULE_PATH = 'modules/record-core.mjs';
 export const LEARNING_MODULE_PATH = 'modules/learning-core.mjs';
 
+// Authored files required alongside the compiled cores when a verifier
+// stages sentence practice without building the entire site. The question
+// receipt independently pins all of them, including their subdirectories.
+export const SENTENCE_PRACTICE_SOURCES = Object.freeze([
+  'sentence-practice.mjs',
+  'modules/article-source.mjs',
+  'modules/word-examples.mjs',
+]);
+
 function buildCoreModule(
   root,
   workspace,

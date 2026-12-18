@@ -15,6 +15,7 @@ import {speakableText,offsetOf,rangeFor} from '../audio/speech-highlight.mjs';
 import {createBandLayer,footBands,scrollClip} from '../audio/speech-bands.mjs';
 import {renderInterfacePair} from './interface-language.mjs';
 import {speakLineKind} from './card-speak-route.mjs';
+import {patternSpeech} from './card-audio.mjs';
 import {VOICE_CAUSES,VOICE_STANDING,voiceLine,earLabel} from '../audio/voice-lines.mjs';
 
 export const EAR_REST_MS=400,EAR_NOVOICE_MS=4000,EAR_LONG_PRESS_MS=500;
@@ -355,6 +356,14 @@ export function findEarUnit(target,{caret=null,mode='off',readingFor=null}={}){
  const flags={front,typed:!!closest(el,isTyped),control:!!closest(el,isPressable),button:!!closest(el,isButton)};
  const passage=closest(el,isPassage);
  if(passage)return sentenceUnit(passage,el,caret,flags);
+ // Grammar has one printed pattern even when the answer divides it into
+ // lookup buttons. Keep each button's gesture and speak the same heading as P.
+ const heading=closestWithin(el,at=>tag(at)==='H2'&&hasClass(at,'grammar-pattern'));
+ if(heading&&(hasClass(parentOf(heading),'grammar-front')||hasClass(parentOf(heading),'grammar-back'))){
+  const label=japaneseOf(heading),text=patternSpeech(label);
+  if(!text)return null;
+  return Object.freeze({kind:'element',host:heading,start:0,end:speakableText(heading).length,text,label,reading:kana(text),...flags});
+ }
  const control=closest(el,isControl);
  if(control){
   // Inside a control the nearest element that shows Japanese speaks (the brand's name, not "Nihongo Study" with it).

@@ -32,7 +32,7 @@ const makeModel = (asset = data) => family.createModel({ data: asset, kanji, wor
 const model = makeModel();
 const navigation = family.createNavigation({ model });
 const ref = (type, id, reading) => ({ type, id, ...(reading === undefined ? {} : { reading }) });
-const source = read('../corridor.js');
+const source = ['corridor.js', 'modules/worlds.mjs', 'modules/word-entry.mjs'].map(file => read('../' + file)).join('\n');
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 function declaration(name) {
   const statement = ast.statements.find(node =>
@@ -489,6 +489,7 @@ class Element {
     this._connected = false; this.scrollTop = 0;
     this.classList = { add() {}, remove() {}, contains: name => this.className.split(' ').includes(name) };
   }
+  get childElementCount() { return this.children.filter(c => c instanceof Element).length; }
   get isConnected() { return this.parentElement ? this.parentElement.isConnected : this._connected; }
   set isConnected(value) { this._connected = value; }
   append(...children) { for (const child of children) { if (child instanceof Element) child.parentElement = this; this.children.push(child); } }
@@ -526,7 +527,7 @@ const descendants = node => [node, ...node.children.filter(child => child instan
 const visibleText = node => node.hidden ? '' : node.text + node.children
   .map(child => child instanceof Element ? visibleText(child) : String(child)).join('');
 
-const surfaceNames = [...ticketNames, 'kanjiFamilyHelpRow', 'kanjiFamilyAuthorize', 'kanjiFamilyControlId',
+const surfaceNames = [...ticketNames, 'barBack', 'bi', 'kanjiFamilyHelpRow', 'kanjiFamilyAuthorize', 'kanjiFamilyControlId',
   'kanjiFamilyStatus', 'kanjiFamilyRefusal', 'kanjiFamilyHasExampleOrigin', 'sanitizeKanjiFamilyExposure',
   'activateKanjiFamily', 'kanjiFamilyCourseExpectation', 'openKanjiFamilyExample', 'renderKanjiFamilyDisclosure', 'kanjiFamilyCitations',
   'renderKanjiFamily', 'kanjiFamilyResolveExample', 'renderFamilyExampleNode'];
@@ -534,7 +535,7 @@ function surfaceHarness({ live = false, id = '識' } = {}) {
   const captures = [], opens = [];
   const visit = { unitId: 'shiki-shoku', epoch: 1, run: {}, stage: 'check', index: 0 };
   const node = { t: 'kanji', id }, runtime = { model, navigation };
-  const S = { view: 'lessons', stack: [node], kanjiCourse: live ? visit : null,
+  const S = { lang: 'bi', view: 'lessons', stack: [node], kanjiCourse: live ? visit : null,
     navigationReturns: [], navigationDepartures: 0, wordEntrySerial: 0 };
   const sheet = new Element('div', 'sheet'); sheet.id = 'sheet';
   const forbidden = name => () => { throw new Error(`family surface called forbidden ${name}`); };
@@ -562,7 +563,7 @@ function surfaceHarness({ live = false, id = '識' } = {}) {
   };
 }
 function disclosure(sheet) {
-  const button = descendants(sheet).find(row => row.tagName === 'BUTTON' && row.text === 'Source and account');
+  const button = descendants(sheet).find(row => row.tagName === 'BUTTON' && row.text === 'Show formation notes');
   assert.ok(button, 'explicit disclosure control');
   return button;
 }
@@ -675,6 +676,8 @@ function routeHarness() {
     ladderOpening: null, ladderPages: new WeakMap(), ladderVisit: null, ladderReturning: null,
     heroSource: new WeakMap(), keptPages: new WeakMap(), pageEpoch: 1,
     sampleWhere: () => '', pageCutAllowed: () => false, removeMini: noop, sampleTransition: noop,
+    radicalVisits: { depart: () => false }, wordVoice: () => 'off', voiceLayer: null, readerTicketSheetCandidate: () => null, readerTicketCommitSheet: noop, readerTicketRevoke: noop,
+    readerTicketDeparture: () => null, readerTicketReturned: noop, readerTicket: null,
     clearReaderSummons: noop, syncWalkSentinel: noop, render: noop, kanjiCourseReferenceHelp: noop,
     CSS: { escape: value => value }, $: selector => selector === '.sheet' ? h.sheet : null,
   });
@@ -846,7 +849,7 @@ test('F7/F11 actual sentence/header branches suppress only family capture, ladde
   const noop = () => {};
   h.S.taken = [];
   Object.assign(c, {
-    D: { passages: [] }, NODE_KIND: { word: true, kanji: true }, SEARCH_SVG: '',
+    gateFrame: () => false, creditSources: noop, exampleCredits: () => [], D: { passages: [] }, NODE_KIND: { word: true, kanji: true }, SEARCH_SVG: '',
     nodeTitle: node => node.id || 'sentence', scaleThread: () => null, withEn: node => node,
     personalHost: null, referenceLibrary: null, maintenanceReports: false,
     sentenceSource: () => { calls.source++; return null; }, tapLadderHint: () => 'normal ladder hint',
@@ -856,7 +859,7 @@ test('F7/F11 actual sentence/header branches suppress only family capture, ladde
     wordCaptureState: () => 'available', paintWordSave: noop,
     saveOne: () => { calls.save++; return new Element('button', 'sheet-take'); },
   });
-  vm.runInContext(['renderSentenceNode', 'composePage', 'buildPage'].map(declaration).join('\n'), c);
+  vm.runInContext(['sentenceCaptureWord', 'renderSentenceNode', 'composePage', 'buildPage'].map(declaration).join('\n'), c);
   const tokens = [{ s: '組織', b: '組織', r: 'そしき' }];
   const familyNode = { t: 'sent', id: data.examples[2].reference.id, familyExample: {
     reference: data.examples[2].reference, word: data.examples[2].word, tokenIndex: data.examples[2].tokenIndex },

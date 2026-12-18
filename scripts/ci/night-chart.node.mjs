@@ -179,7 +179,10 @@ test('one ordinary shelf visit still opens the right family after an uncounted p
     assert.equal(one(caption, 'nc-member').textContent, '水');
     assert.equal(one(caption, 'nc-reading').textContent, 'すいもく');
     assert.equal(one(caption, 'nc-example').lang, 'ja');
-    assert.equal(all(caption).filter(n => n.tagName === 'BUTTON').length, 0);
+    const action = one(caption, 'nc-preview');
+    assert.deepEqual(all(caption).filter(n => n.tagName === 'BUTTON'), [action]);
+    assert.equal(action.getAttribute('type'), 'button');
+    assert.match(action.getAttribute('aria-label'), ja ? /「水木」（すいもく）を開く/u : /Open 水木 · すいもく/u);
     const unchanged = chart.heading;
     sync();
     assert.equal(chart.heading, unchanged);
@@ -355,15 +358,19 @@ function glassFixture(ja=false) {
     addEventListener(type,fn){ listeners[type]=fn; }};
   for(const [i,p] of pins.entries()) p.setPointerCapture=id=>caps.push([id,i]);
   W.web.tap = () => calls.push('sky');
+  // Pointer samples and performance.now share one deterministic clock.
+  // A real pinch cannot move twenty pixels in zero elapsed time.
+  let timeStamp=100;
   const ctx={
     S, star, W, pt, cam, pinch, canvas, wrap, grabbed:false, vel:{}, hand:{}, zIn:{}, wh:{po:1,pp:1},
     local:e=>[e.x,e.y], setHover(){}, arriveEnd(){}, handDrop(){}, handPick:()=>null, starAnchor:()=>null,
-    wordFresh:()=>false, pick:()=>null, tgt:{ov:0}, performance:{now:()=>100},
+    wordFresh:()=>false, pick:()=>null, tgt:{ov:0}, performance:{now:()=>timeStamp},
     handPan:(x,y,dx,dy)=>calls.push(['pan',dx,dy]), handZoom:z=>calls.push(['zoom',z])
   };
   const {onDown,onMove,onUp}=runInNewContext(glassBody,ctx);
   const send=(type,target,q,pointerId=7,pointerType='touch')=>{
-    const e={type,target,x:q.x,y:q.y,pointerId,pointerType,button:0};
+    timeStamp+=16;
+    const e={type,target,x:q.x,y:q.y,pointerId,pointerType,button:0,timeStamp};
     if(type==='pointerdown'){
       let stopped=false;
       target.fire?.(type,{...e,stopPropagation(){stopped=true}});
@@ -373,12 +380,21 @@ function glassFixture(ja=false) {
     else if(type==='lostpointercapture')listeners[type](e);
     else onUp(e);
   };
-  return {...base,cam,pt,pinch,pins,sheet,canvas,caps,wrap,ctx,send,at:(a,i=4)=>frameOf(S,a).pins[i]};
+  // The mounted overview now pans horizontally. Begin on the actual
+  // rendered labels and drive the same angular excursions from there.
+  // The independent circular projection and gesture tests remain above.
+  const centre = pin => {
+    const [left,top] = pin.style.transform.split('(')[1].split(',').map(parseFloat);
+    return {x:left+parseFloat(pin.style.width)/2, y:top+parseFloat(pin.style.height)/2};
+  };
+  const initial = pins.map(centre);
+  const at = (angle,i=4) => ({x:initial[i].x-angle*S.W/Math.PI, y:initial[i].y});
+  return {...base,cam,pt,pinch,pins,sheet,canvas,caps,wrap,ctx,send,at,centre};
 }
 
 test('turn the real eye from a button. Preview is free. Native tap after lift still enters its family',()=>{
   for (const ja of [true,false]) {
-    const {cam,pt,pins,sheet,calls,star,ui,sync,send,at,ctx,caps}=glassFixture(ja);
+    const {cam,pt,pins,sheet,calls,star,ui,sync,send,at,ctx,caps,centre}=glassFixture(ja);
     const pin=pins[4];
     send('pointerdown',pin,at(0));
     assert.deepEqual(caps,[[7,4]]);
@@ -402,8 +418,9 @@ test('turn the real eye from a button. Preview is free. Native tap after lift st
     assert.equal(sheet.open,false);
     assert.equal(one(ui,'nc-tally').textContent,'0/8');
     assert.deepEqual(calls,[]);
-    send('pointerdown',pin,at(cam.a),9);
-    send('pointerup',pin,at(cam.a+.03),9);
+    const tap = centre(pin);
+    send('pointerdown',pin,tap,9);
+    send('pointerup',pin,{x:tap.x-3,y:tap.y},9);
     pin.fire('click',{detail:1,pointerType:'touch'});
     assert.ok(sheet.open);
     assert.equal(one(one(sheet,'nc-row'),'nc-glyph').textContent,'木');
@@ -459,4 +476,127 @@ test('map and unrelated buttons cannot take the rose. Blank canvas taps retain t
   send('pointerup',wrap,p);
   assert.deepEqual(calls,['sky']);
   assert.equal(cam.a,0);
+});
+
+test('the actual All screen opens all eight destinations in a short valley and clears old hits', () => {
+  for (const [width,height,foot] of [[844,390,56], [320,568,68], [390,844,68], [1440,900,72]]) {
+    const {S,W,star,chart,ui,sync,calls} = arrange();
+    Object.assign(S, {W:width,H:height,foot,px:width/2,py:(height-foot)/2});
+    W.nightPoint = (i,out) => {
+      if(W.noPin===i) return false;
+      out[0]=S.px + 82*Math.cos(i*Math.PI/4);
+      out[1]=S.py + 82*Math.sin(i*Math.PI/4);
+      return true;
+    };
+    star.far=true;
+    star.fzS=1;
+    sync();
+    assert.equal(chart.ready,true, width+' × '+height);
+    const pins=many(ui,'nc-pin');
+    assert.equal(pins.length,8);
+    assert.equal(many(ui,'nc-origin').length,0,'no central label on the land');
+    const occupied=[];
+    for (const pin of pins) {
+      const m=/translate3d\(([-\d.]+)px,([-\d.]+)px,0\)/.exec(pin.style.transform);
+      assert.ok(m);
+      const x=Number(m[1]),y=Number(m[2]), w=parseFloat(pin.style.width),h=parseFloat(pin.style.height);
+      assert.ok(w>=44 && h>=44 && x>=0 && y>=0 && x+w<=width && y+h<=height-foot);
+      for(const p of occupied) assert.ok(x>=p.x+p.w || p.x>=x+w || y>=p.y+p.h || p.y>=y+h);
+      occupied.push({x,y,w,h});
+      pin.fire('focus');
+      sync();
+      pin.fire('blur');
+    }
+    assert.deepEqual(calls, []);
+    assert.equal(one(ui,'nc-tally').textContent,'0/8');
+    W.noPin=0;
+    sync();
+    assert.equal(chart.ready,false);
+    assert.ok(one(ui,'nc-rose').hidden);
+    W.noPin=null;
+    sync();
+    assert.equal(chart.ready,true);
+    pins[4].fire('click',{detail:0});
+    assert.ok(one(ui,'nc-sheet').open);
+    assert.deepEqual(calls, []);
+    chart.destroy();
+  }
+});
+
+test('the whole chart cue shares one native action and carries the actual underlined member', () => {
+  for (const ja of [true, false]) {
+    const { star, chart, ui, W, calls, sync } = arrange(ja);
+    Object.assign(star, { far:true, fzS:1 });
+    sync();
+    const first = one(ui,'nc-preview'), pin = many(ui,'nc-pin')[4];
+    pin.fire('pointermove', {pointerType:'mouse', buttons:0});
+    sync();
+    const door = one(ui,'nc-preview');
+    pin.fire('pointerleave', {pointerType:'mouse'});
+    sync();
+    assert.equal(one(ui,'nc-preview'),door);
+    assert.equal(one(door,'nc-member').textContent,'木');
+    assert.equal(one(door,'nc-spelling').textContent,'水木');
+    assert.equal(one(door,'nc-reading').textContent,'すいもく');
+    assert.ok(door.getAttribute('aria-label').endsWith(' · 木'));
+    first.click();
+    assert.deepEqual(calls,[]);
+    W.nightBookmark = () => assert.fail('the word already owns the return');
+    W.starWordOpen = (wi,route) => { calls.push([wi,route.letter]); star.wv={wi}; return true; };
+    for (const key of ['Enter',' ']) assert.ok(chart.key({key, composedPath:()=>[door,one(ui,'nc-caption'),one(ui,'nc-chart'),ui]}));
+    const point = {pointerType:'touch', pointerId:1, clientX:88, clientY:157};
+    const tap = () => door.fire('click',{...point,detail:1});
+    for (const kind of ['pointercancel','pointerleave','lostpointercapture','drag','other']) {
+      door.fire('pointerdown',point);
+      if (kind==='drag') door.fire('pointermove',{...point,clientX:150});
+      else if (kind==='other') door.fire('pointerdown',{...point,isPrimary:false,pointerId:2});
+      else door.fire(kind,point);
+      door.fire('pointerup',point);
+      tap();
+      assert.deepEqual(calls,[],kind);
+    }
+    door.fire('pointerdown',point);
+    chart.takeRose(pin,{},90,330,6).finish(false);
+    pin.fire('pointermove',{pointerType:'mouse',buttons:0}); sync();
+    assert.equal(one(ui,'nc-preview'),door);
+    door.fire('pointerup',point); tap();
+    assert.deepEqual(calls,[]);
+    door.fire('pointerdown',point);
+    door.fire('pointerup',point);
+    door.fire('click',{...point,detail:1,pointerId:11});
+    assert.deepEqual(calls,[]);
+    // A native release may produce no click. The next real tap still works.
+    door.fire('pointerdown',point); door.fire('pointerup',point);
+    let stopped=false;
+    door.fire('pointerdown',{...point,stopPropagation:()=>{stopped=true;}});
+    assert.ok(stopped);
+    door.fire('pointerup',point);
+    door.fire('lostpointercapture',point);
+    tap(); tap();
+    assert.deepEqual(calls,[[0,4]]);
+    assert.equal(one(ui,'nc-sheet').open,false);
+    assert.equal(one(ui,'nc-tally').textContent,'0/8');
+    assert.equal(chart.bearing.ci,3);
+    chart.destroy();
+    door.click();
+    assert.equal(calls.length,1);
+  }
+});
+
+test('a stale chart word cannot cross a reading, membership, origin, visibility or shelf change', () => {
+  for (const block of [
+    s=>{s.W.rdS[0]='みずき';}, s=>{s.W.D.words[0][0]='水曜日';}, s=>{s.star.hid.add(0);},
+    s=>{s.W.starForm=()=> '別';}, s=>{s.W.D.kanji[3][0]='氷';}, s=>{s.star.words[4]=[];},
+    s=>{s.star.con[3]=4;}, s=>{s.star.con1=4;}, s=>{s.S.paused=true;},
+    s=>{s.W.studyCode='N2';}, s=>{s.W.studyBand=4;}, s=>{s.api.wall.mode=()=> 'map';},
+    s=>{s.W.web.isOpen=()=>true;}, s=>{one(s.ui,'nc-map').click();},
+    s=>{s.star.fzS=0;}, s=>{s.chart.destroy();},
+  ]) {
+    const s=arrange();
+    Object.assign(s.star,{far:true,fzS:1}); s.sync();
+    const action=one(s.ui,'nc-preview');
+    block(s); action.click();
+    assert.deepEqual(s.calls,[],String(block));
+    s.chart.destroy();
+  }
 });

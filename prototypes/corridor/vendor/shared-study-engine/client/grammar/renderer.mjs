@@ -1,7 +1,7 @@
 /** Grammar presentation only. All enrollment, timing, grades and capture effects
  * belong to the shared host/backend. Prepare once before starting an attempt. */
 import { reviewObjectHash, validateCoverageBinding } from '../content/translation-coverage.mjs';
-import { splitSourceRuby } from '../player/ruby-segments.mjs';
+import { printedPatternReading, splitSourceRuby } from '../player/ruby-segments.mjs';
 
 const MEANING = 'grammar.meaning.v1';
 const CLOZE = 'grammar.cloze.v1';
@@ -191,7 +191,11 @@ function tokenBase(document, token, targetSpan) {
 function appendTokens(document, parent, tokens, origin, onCapture, targetSpan) {
   for (const token of tokens) {
     const node = document.createDocumentFragment();
-    const split = splitSourceRuby(token.surface, token.reading || '');
+    // The pattern already prints its reading. Keep the lookup's machine
+    // field unavailable when it would contradict that source.
+    const printed = origin.field === 'pattern' && printedPatternReading(origin.context, token);
+    const machine = printed && printed !== token.reading ? null : token.reading;
+    const split = splitSourceRuby(token.surface, printed ? '' : machine || '');
     for (const part of split.segments) {
       const base = tokenBase(document, {...part, start: token.start + part.start, end: token.start + part.end}, targetSpan);
       if (part.reading) {
@@ -211,7 +215,7 @@ function appendTokens(document, parent, tokens, origin, onCapture, targetSpan) {
       button.addEventListener('click', event => {
         event.stopPropagation();
         onCapture(freeze({...origin, where: origin.field, kind: 'capture-intent', surface: token.surface,
-          reading: token.reading, readingStatus: token.reading ? 'machine-unreviewed' : 'unavailable',
+          reading: machine, readingStatus: machine ? 'machine-unreviewed' : 'unavailable',
           span: {start: token.start, end: token.end, unit: 'utf16'}}));
       });
       parent.append(button);

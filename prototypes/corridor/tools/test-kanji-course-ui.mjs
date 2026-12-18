@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { createCaller } from '../review-caller.mjs';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 import * as srsCoreModule from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
 const require = createRequire(import.meta.url);
@@ -216,6 +217,12 @@ function routeHarness() {
   const h = harness(), c = h.context;
   const noop = () => {};
   Object.assign(c, {
+    // A finder detour has no parked group, but recede still consults its owner.
+    radicalVisits: createRadicalVisits({
+      read: () => ({ stack: h.S.stack, room: h.S.view, owner: c.recordEpoch, lang: h.S.lang,
+        departures: h.S.navigationDepartures || 0, serial: h.S.wordEntrySerial || 0 }),
+      index: () => null, accepts: () => false, push: () => assert.fail('unexpected radical push'),
+    }),
     roomTransition: action => action(),
     learningSourceVisit: null, pendingReferenceCollection: null,
     referenceLibrary: { state: {}, keepScroll: noop, returnScroll: noop,

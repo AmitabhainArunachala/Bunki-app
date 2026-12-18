@@ -5,7 +5,8 @@ import {
   EXAMPLE_MANIFEST_SHA256, exampleIndexFile, exampleTarget, exampleCandidates,
   exampleReading, examplePackMatches, exampleRowMatches, readExampleManifest, readExampleIndex,
 } from './example-evidence.mjs';
-import { SHELF_MANIFEST, SHELF_POOLS, shelfArticleAllowed, shelfArticleMaterial, shelfHashShard, findShelfExamples, shelfIndexFile } from './shelf-evidence.mjs';
+import { SHELF_MANIFEST, SHELF_POOLS, shelfArticleAllowed, shelfArticleMaterial, shelfHashShard, shelfEnd, shelfWitness, findShelfExamples, shelfIndexFile } from './shelf-evidence.mjs';
+import { calendarPlan, calendarAllowsWord } from './calendar-context.mjs';
 
 const SHELF_SHA = '73903bfcafbb6064f2e055789645c6aa32612cd81c91fc12bad590c95daaafe6';
 const ROOT = 'share_alike/example-links/';
@@ -264,4 +265,235 @@ export function createExampleLibrary({
     } catch { return unavailable(); }
   }
   return Object.freeze({ resolve });
+}
+
+const text = s => typeof s === 'string' && s.trim() && !/[\uD800-\uDFFF]/u.test(s);
+const gap = s => s !== undefined && /[ \t\r\n　]/u.test(s);
+const only = (rows, id) => {
+  const r = rows.filter(a => a?.id === id);
+  return r.length === 1 ? r[0] : null;
+};
+
+// q = keep[at], BEFORE skip and study-level sorting. The caller also compares the actual painted
+// term, ruby, highlighted surface, source and sentence on each live caption check.
+function sourceMark(C, { wi, q, si, form, reading, seq = null }, skip = []) {
+  const ids = C?.wordSent?.[wi], marks = C?.wordSentAt?.[wi], m = marks?.[q];
+  const row = C?.sentences?.[si], ai = row?.[0], sentence = row?.[1], article = C?.articles?.[ai];
+  if (![wi,q,si,ai].every(canonical) || ![form,reading,sentence,article?.[0],article?.[1]].every(text) ||
+      !Array.isArray(ids) || ids[q] !== si || new Set(ids).size !== ids.length ||
+      !Array.isArray(skip) || skip.includes(si) || !Array.isArray(marks) || marks.length !== ids.length ||
+      !Array.isArray(m) || m.length !== 2 || !canonical(m[0]) || !canonical(m[1]) || !m[1] ||
+      !Array.isArray(article) || C.articles.filter(a => a?.[0] === article[0]).length !== 1) return null;
+  const chars = [...sentence]; // Python counted code points, both UI and reader use UTF-16.
+  if (m[0] + m[1] > chars.length) return null;
+  const from = chars.slice(0,m[0]).join('').length;
+  const surface = chars.slice(m[0],m[0]+m[1]).join('');
+  if (!text(surface)) return null;
+  return Object.freeze({wi,q,si,ai,form,reading,seq,passage:article[0],title:article[1],
+    sentence,from,to:from+surface.length,surface});
+}
+
+function locateSkyMark(mark,p) {
+  if (!mark || p?.id !== mark.passage || p.title !== mark.title || !text(p.text) ||
+      !Array.isArray(p.tokens)) return null;
+  const at = p.text.indexOf(mark.sentence);
+  if (at < 0 || p.text.indexOf(mark.sentence,at+1) >= 0) return null;
+  const start = at + mark.from, end = at + mark.to;
+  let offset = 0, index = -1;
+  for (let i=0;i<p.tokens.length;i++) {
+    const s = p.tokens[i]?.s;
+    if (typeof s !== 'string' || !s || /[\uD800-\uDFFF]/u.test(s)) return null;
+    if (!p.text.startsWith(s,offset)) {
+      while (gap(p.text[offset])) offset++;
+      if (!p.text.startsWith(s,offset)) return null;
+    }
+    if (offset === start && offset+s.length === end) index = i;
+    offset += s.length;
+  }
+  while (gap(p.text[offset])) offset++;
+  const t = p.tokens[index];
+  if (offset !== p.text.length || !t || t.s !== mark.surface || t.b !== mark.form || t.c !== true) return null;
+  return Object.freeze({index,start,end,sentenceStart:at,sentenceEnd:at+mark.sentence.length});
+}
+
+// Both kinds of source qualify against the same pinned publisher files.
+// Cache verified books only. An abandoned lookup never owns a later one.
+const skyBooks = new Map();
+async function skyBook(form,load,live) {
+  const file = checked(exampleIndexFile(form));
+  if (skyBooks.has(file)) return skyBooks.get(file);
+  const manifest = checked(readExampleManifest(await load(ROOT+'lex-manifest.json'),sha256));
+  if (!live()) return null;
+  const raw = checked(await load(ROOT+file));
+  if (!live()) return null;
+  const book = checked(readExampleIndex(raw,manifest,form,sameRaw(raw,await digest(raw))));
+  skyBooks.set(file,book);
+  if (skyBooks.size > 3) skyBooks.delete(skyBooks.keys().next().value);
+  return book;
+}
+function skyArticle(host,id) {
+  const p = only(host.catalogue(),id);
+  return p && shelfArticleAllowed(p,false) && !p.sourceContext && !p.sourceContextRef &&
+    p.by !== 'sensei' && host.eligible(p) === true ? p : null;
+}
+
+// Keep the actual token and article revision from placement through the
+// proof handoff. The reader checks the same witness again after navigation.
+function skyPosition(mark,p,validRow,seal) {
+  const loc = locateSkyMark(mark,p);
+  if (!loc) return null;
+  const {index} = loc, tokens = p.tokens, t = tokens[index];
+  const lemma = exampleReading(mark.reading), [observed,,,kind] = shelfWitness(t);
+  if (!lemma || lemma !== observed || kind !== 'token' ||
+      !calendarAllowsWord(calendarPlan(p),index)) return null;
+  const material = shelfArticleMaterial(p), tokenReading = t.r, printed = p.text;
+  return {index, confirm(hit) {
+    if (!hit || hit.form !== mark.form || hit.reading !== lemma || !hit.seq ||
+        hit.passage !== mark.passage || hit.index !== index || hit.tokens[hit.offset] !== t ||
+        (mark.seq != null && String(mark.seq) !== hit.seq)) return null;
+    const published = () => {
+      try {
+        return !!validRow() && p.tokens === tokens && tokens[index] === t &&
+          p.text === printed && p.title === mark.title && t.s === mark.surface && t.b === mark.form && t.r === tokenReading &&
+          (t.entrySeq == null || String(t.entrySeq) === hit.seq);
+      } catch { return false; }
+    };
+    const validOccurrence = () => {
+      try {
+        return published() && shelfArticleMaterial(p) === material && calendarAllowsWord(calendarPlan(p),index);
+      } catch { return false; }
+    };
+    if (!validOccurrence()) return null;
+    return Object.freeze({...mark,...loc,seq:hit.seq,tokenReading,revision:seal || sha256(material),published,validOccurrence});
+  }};
+}
+
+// A second passage may never replace a marked occurrence from the sky.
+export async function skySourceOccurrence(request,host) {
+  try {
+    const mark = sourceMark(request.context,request,request.skip);
+    if (!mark || mark.title !== request.title || mark.sentence !== request.sentence ||
+        mark.surface !== request.surface || mark.from !== request.from || !host.current()) return null;
+    const {passage:id,form,reading,seq} = mark;
+    const p = skyArticle(host,id);
+    const validRow = () => !!p && skyArticle(host,id) === p;
+    const live = () => host.current() === true && validRow();
+    if (!live() || await host.hydrate(p) !== p || !live()) return null;
+    const place = skyPosition(mark,p,validRow);
+    if (!place) return null;
+    const load = file => live() ? host.loadText(file) : null;
+    const book = await skyBook(form,load,live);
+    if (!book || !live()) return null;
+    const selected = shelfIndexFile(p.pool,form);
+    const [hit] = await findShelfExamples({
+      personalHost:false, book, form, query:{form,reading,seq}, purpose:'reading', fit:'exact', cap:1,
+      manifestSha256:SHELF_SHA, sha256,
+      loadShard:file => file === SHELF_MANIFEST || file === selected ? load(file) : null,
+      eligible:(key,opts) => key === id && opts.pool === p.pool && !opts.archive && live(),
+      loadArticle:key => key === id && live() ? p : null,
+      accept:hit => hit.passage === id && hit.index === place.index && live(),
+    });
+    return live() ? place.confirm(hit) : null;
+  } catch { return null; }
+}
+
+// A literal reading in a short, self-contained line. Never trim, add
+// punctuation, or infer a sentence from a substring of a longer token.
+function skyLine(p,index,form) {
+  const tokens = p.tokens;
+  if (tokens[index]?.s !== form) return null;
+  let left = index, right = index;
+  while (left && !shelfEnd(tokens[left-1])) left--;
+  while (right < tokens.length && !shelfEnd(tokens[right])) right++;
+  if (right === tokens.length) return null;
+  const sentence = tokens.slice(left,right+1).map(t=>t.s).join('');
+  const chars = [...sentence];
+  if (chars.length < 8 || chars.length > 68 || /[\r\n]|^[\s、，。]/u.test(sentence)) return null;
+  const pairs = {'「':'」','『':'』','（':'）','【':'】','〈':'〉','《':'》','(':')'};
+  const stack = [];
+  for (const c of chars) {
+    if (pairs[c]) stack.push(pairs[c]);
+    else if ('」』）】〉》)'.includes(c) && stack.pop() !== c) return null;
+  }
+  if (stack.length) return null;
+  const from = tokens.slice(left,index).reduce((n,t)=>n+t.s.length,0);
+  return {sentence,from,to:from+form.length,surface:form};
+}
+
+// Only for a deliberately opened word with no authored links whatsoever.
+// The selected band's published articles get first refusal within a single
+// four-body budget. Nothing here nominates a sense, archive or saved item.
+export async function skyShelfOccurrence(input,host) {
+  try {
+    const {context:C,wi,form,reading,seq,code=''} = input;
+    if (!canonical(wi) || !text(form) || !exampleReading(reading) || privateSource(input) ||
+        privateSource(C) || !Array.isArray(C?.articles) || !C.wordSent || !C.wordSentAt ||
+        input.skip != null || input.sense != null || input.q != null || input.si != null ||
+        (typeof code !== 'string' || code !== '' && !/^N[1-5]$/u.test(code))) return null;
+    const vacant = () => !Object.hasOwn(C.wordSent,wi) && !Object.hasOwn(C.wordSentAt,wi);
+    const live = () => host.current() === true && vacant() && input.context === C &&
+      input.wi === wi && input.form === form && input.reading === reading && input.seq === seq &&
+      (input.code ?? '') === code && input.skip == null;
+    if (!live()) return null;
+    const load = file => live() ? host.loadText(file) : null;
+    const book = await skyBook(form,load,live), query = {form,reading,seq};
+    if (!book || !live() || !exampleTarget(book,form,query)) return null;
+    const titles = new Map(), pages = new Map(), files = new Map(), seals = new Map();
+    for (const row of C.articles) if (Array.isArray(row))
+      titles.set(row[0],titles.has(row[0]) ? null : row);
+    // Use the browser's asynchronous SHA-256 for the large strings. The
+    // shelf still compares every byte with the publisher's pinned digest.
+    const seal = async value => {
+      const raw = await value;
+      if (typeof raw !== 'string' || !live()) return null;
+      seals.set(raw,await digest(raw));
+      return live() ? raw : null;
+    };
+    const loadShard = file => {
+      if (!live()) return null;
+      if (!files.has(file)) files.set(file,seal(load(file)));
+      return files.get(file);
+    };
+    for (const first of code ? [true,false] : [false]) {
+      let chosen;
+      const eligible = (id,{pool,archive}) => {
+        const row = titles.get(id);
+        if (archive || !row || !live() || first !== (code !== '' && row[3]?.replace(/\+$/u,'') === code)) return false;
+        const p = skyArticle(host,id);
+        return p?.pool === pool && p.title === row[1];
+      };
+      const [hit] = await findShelfExamples({
+        personalHost:false,book,form,query,purpose:'reading',fit:'exact',cap:1,
+        manifestSha256:SHELF_SHA,sha256:raw=>seals.get(raw),loadShard,eligible,
+        async loadArticle(id,options) {
+          if (!eligible(id,options) || pages.size >= 4) return null;
+          const p = skyArticle(host,id);
+          pages.set(id,p);
+          if (!p || await host.hydrate(p) !== p || !eligible(id,options) || skyArticle(host,id) !== p) return null;
+          return await seal(shelfArticleMaterial(p)) && skyArticle(host,id) === p ? p : null;
+        },
+        accept({passage,index}) {
+          const p = pages.get(passage), row = titles.get(passage);
+          if (!p || !live() || skyArticle(host,passage) !== p) return false;
+          const line = skyLine(p,index,form);
+          if (!line) return false;
+          const title = p.title, level = row[3], revision = seals.get(shelfArticleMaterial(p));
+          if (!revision) return false;
+          const mark = {...line,wi,form,reading,seq,passage,title,level};
+          chosen = skyPosition(mark,p,()=>skyArticle(host,passage) === p &&
+            row[0] === passage && row[1] === title && row[3] === level && C.articles.includes(row),revision);
+          return chosen?.index === index;
+        },
+      });
+      if (!live()) return null;
+      if (hit) {
+        // A mounted word keeps the single proof, never the raw lookup files.
+        const result = chosen?.confirm(hit) ?? null;
+        files.clear(); seals.clear(); pages.clear(); titles.clear();
+        return result;
+      }
+      if (pages.size >= 4) break;
+    }
+  } catch { /* Incomplete package or a retired visit. */ }
+  return null;
 }

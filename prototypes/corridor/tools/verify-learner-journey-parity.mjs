@@ -19,6 +19,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import process from 'node:process';
+import { SENTENCE_PRACTICE_SOURCES } from '../../../scripts/build-reading-module.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import ts from 'typescript';
@@ -453,7 +454,7 @@ async function loadAssessmentModules() {
     'assessment-v2-controller.mjs',
     'assessment-view.mjs',
     'teacher-context.mjs',
-    'sentence-practice.mjs',
+    ...SENTENCE_PRACTICE_SOURCES,
     'teacher-drafts.mjs',
     'sentence-drafts.mjs',
   ]) {

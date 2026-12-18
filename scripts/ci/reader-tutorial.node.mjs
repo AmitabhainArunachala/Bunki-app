@@ -11,11 +11,11 @@ function reader(opts={}){
  let root={isConnected:true,querySelector:()=>anchor,querySelectorAll:()=>[anchor]};
  const el=()=>({addEventListener(name,fn){assert.equal(name,'click');trigger=fn;},remove(){}});
  const tx=(ja,en)=>en;
- let ctx={el,tx,wordLadderDemoSeen:false,ladderVisit:null,WORD_LADDER_DEMO_KEY:'demo',readerTokenDoors:{get:()=>door},innerHeight:650,
+ let ctx={el,tx,readerGuideLine:null,recordEpoch:1,wordLadderDemoSeen:false,ladderVisit:null,WORD_LADDER_DEMO_KEY:'demo',readerTokenDoors:{get:()=>door},innerHeight:650,
  localStorage:{getItem(){},setItem(){writes++}},S:{view:'reader',passageId:'example',stack:[],scaleVisit:null},learningSourceVisit:null,
  readingVisits:3,targetedReadingVisit:-1,setTimeout:f=>timers.push(f),freshWordLadderRecord:()=>true,...opts};
  const demo=runInNewContext(fn('demonstrateWordLadder')+'\ndemonstrateWordLadder',ctx);
- demo(root,{append(){}});
+ demo(root,{dataset:{},append(){}});
  for(let f of timers)f();
  assert.deepEqual([looks,writes],[0,0],'The page must stay readable until the learner chooses the example');
  return {ctx,run(){trigger?.();return [looks,writes]}};

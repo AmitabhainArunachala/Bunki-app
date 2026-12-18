@@ -45,6 +45,8 @@ test('a roof or the returning moon must not turn a title into a lower figure str
   const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
   let minY=0;
   const line=runInNewContext([
+    take(world,'const steady7 = [','function roomAtRest7('),
+    take(world,'function familyCount(','function starTitle('),
     take(world,'function nativeSpan(','function cutPiece('),
     take(world,'function familyLine(','// The live group'),
     'familyLine'

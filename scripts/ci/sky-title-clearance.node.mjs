@@ -8,6 +8,8 @@ function part(first,last){
   assert.ok(a>0 && b>a);return s.slice(a,b);
 }
 const program=[
+  part('const steady7 = [', 'function roomAtRest7('),
+  part('function familyCount(', 'function starTitle('),
   part('function nativeSpan(', 'function cutPiece('),
   part('function familyLine(', '// The live group'), 'familyLine'
 ].join('\n');

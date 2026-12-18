@@ -10,7 +10,7 @@ function has(selector,prop){
 }
 function pixels(selector,prop){
   const values=rules.flatMap(([sel,body])=>
-    sel.includes(selector)?[...body.matchAll(new RegExp('(?:^|;)\\s*'+prop+':\\s*(\\d+)px','g'))].map(m=>Number(m[1])):[]);
+    sel.split(',').some(s=>s.trim()===selector)?[...body.matchAll(new RegExp('(?:^|;)\\s*'+prop+':\\s*(\\d+)px','g'))].map(m=>Number(m[1])):[]);
   assert.ok(values.length,selector+' needs '+prop+' in px');return values.at(-1);
 }
 test('reading hierarchy and tactile minimums in the close reading drawer',()=>{
@@ -29,14 +29,37 @@ test('reading hierarchy and tactile minimums in the close reading drawer',()=>{
   has('.kp-wf-actions',/display:\s*grid/);
 });
 test('320px fullscreen has room for two 18px glyphs with mode, clear, exit, FUNKY and key visible',()=>{
-  const left=pixels('.kp-search.has-smode','padding-left'),right=pixels('.kp-search.has-smode','padding-right');
-  const mode=pixels('.kp-smode-btn','width'),clear=pixels('.kp-search-clr','width');
-  const funky=pixels('.kp-btn-funky','width');
+  const full="#bunki-poster-root[data-fullscreen='1'] ",wrap='.kp-search-wrap';
+  const input=wrap+' .kp-search.has-smode';
+  has('#bunki-poster-root *',/box-sizing:\s*border-box/);
+  has(wrap,/display:\s*flex/);has(input,/flex:\s*1 1 0/);
+  for(const button of ['.kp-smode-btn','.kp-search-clr']){
+    has(wrap+' '+button,/position:\s*static/);
+    has(wrap+' '+button,/flex:\s*none/);
+  }
+  // The controls are fixed-width siblings. Deduct both and the input's
+  // own horizontal padding. With Clear visible :has wins over mobile
+  // padding-inline unless overridden by the more specific fullscreen ID.
+  const override=rules.some(([sel])=>sel===full+input);
+  const pad=override?full+input:input;
+  has(pad,/padding-inline:\s*\d+px\s*(?:;|$)/);
+  const inset=pixels(pad,'padding-inline');
+  const end=override?inset:pixels(wrap+':has(.kp-search-clr:not(.is-hidden)) .kp-search.has-smode','padding-right');
+  const mode=pixels('.kp-smode-btn','width'),clear=pixels(wrap+' .kp-search-clr','width');
+  const left=mode+inset,right=clear+end;
+  const funky=pixels('.kp-fs-pill .kp-btn-funky','width');
+  const exit=pixels('.kp-fs-pill .kp-btn','width'),key=pixels('.kp-rk-summary','width');
   assert.ok(mode>=44 && clear>=44 && funky>=44 && left>=mode && right>=clear);
+  assert.ok(exit>=44 && key>=44);
+  const gaps=2*pixels(full+'.kp-wing-l','gap')+pixels('.kp-fs-pill','gap');
+  const glyph=pixels(input,'font-size'),border=pixels('.kp-search','border');
+  assert.ok(glyph>=18);
+  for(const side of ['left','right'])
+    has(full+'.kp-head',new RegExp('padding-'+side+':[^;]+[+] 8px'));
   for(const w of [320,344,375,390,414,768]){
-    // 8px outer gutters, 6px gaps either side of fs-pill, 4px between its buttons.
-    const usable=w-16-12-4-44-44-funky-left-right-2;
-    assert.ok(usable>=36,'search text area '+usable+' at '+w);
+    // 8px outer gutters on a phone without a horizontal safe-area inset.
+    const usable=w-16-gaps-exit-key-funky-left-right-2*border;
+    assert.ok(usable>=36 && usable>=2*glyph,'search text area '+usable+' at '+w);
   }
   has('.kp-funky-short',/display:\s*(inline|block|flex)/);
   has('.kp-btn-funky',/var\(--kp-ink\)/);

@@ -1,7 +1,7 @@
 // Reading light: choose or revalidate one public reading occurrence. Glue only: admission,
 // access, sidecar validation and request reuse stay in this invocation; readingLeaves decides.
 import { articleOccurrences, makeOccurrence, resolveOccurrence } from './second-encounter.mjs';
-import { copyOriginal, hashLemma, hasSameMetadata, isAdmitted, isObject, stampOriginal } from './encounter-library.mjs';
+import { copyOriginal, hashLemma, hasSameMetadata, isAdmitted, isObject, stampOriginal, publicOriginal, uniqueOriginal, originalEdition } from './encounter-library.mjs';
 import { readingLeaves, resumeReadingLeaves } from './reading-leaves.mjs';
 import { automaticExampleLine } from './word-examples.mjs';
 
@@ -41,10 +41,6 @@ function bucketPositions(index, hash) {
   return positions.every((p, i) => Number.isSafeInteger(p) && p >= 0 && p < index.p.length &&
     (i === 0 || positions[i - 1] < p)) ? positions : null;
 }
-function publicOriginal(row) {
-  return isObject(row) && !row.libraryCandidate && !row.private && !row.personal && !row.userGenerated && !row.imported && !row.personalHost && row.by !== 'sensei' &&
-    !row.sourceContext && !row.sourceContextRef && isAdmitted(row);
-}
 function makeContext(options) {
   if (!isObject(options)) return null;
   const { current, allowed, getArticle, catalog, loadIndex, signal } = options;
@@ -56,9 +52,10 @@ function makeContext(options) {
   const eligible = (id) => {
     try {
       if (!isText(id) || !live() || !currentOk() || allowed(id) !== true || !live() || !currentOk()) return false;
-      const row = rows.get(id), body = accepted.get(id);
-      return publicOriginal(row) && (!body || (publicOriginal(body) &&
-        hasSameMetadata(row, body) && body.title === row.title));
+      const row = rows.get(id), admitted = accepted.get(id);
+      return !!row && uniqueOriginal(catalog, id) === row && (!admitted ||
+        (hasSameMetadata(row, admitted.body) && admitted.body.title === row.title &&
+         originalEdition(admitted.body) === admitted.ink));
     } catch { return false; }
   };
   const articles = new Map(); const load = (id) => {
@@ -67,11 +64,14 @@ function makeContext(options) {
     if (!isObject(row) || !isAdmitted(row) || !eligible(id)) return Promise.resolve(null);
     articles.set(id, (async () => {
       const snapshot = { ...row }, entry = { ...row };
+      const ink = row.tokens == null ? null : originalEdition(row);
       try {
         const result = await getArticle(entry), body = result === undefined ? entry : result;
         if (!live() || !eligible(id) || !publicOriginal(body) || body.id !== id ||
             !hasSameMetadata(body, snapshot) || body.title !== snapshot.title) return null;
-        accepted.set(id, body);
+        const verified = originalEdition(body);
+        if (!verified || (ink && ink !== verified)) return null;
+        accepted.set(id, { body, ink:verified });
         return eligible(id) ? body : null;
       } catch { return null; }
     })());

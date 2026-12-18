@@ -12,14 +12,18 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
 } else {
 const {test}=await import('node:test');
 
-// Mount the real poster and search data in isolation. No actual record, drawing surface, network, games, audio or browser.
+// Mount the real poster and search data in isolation. No actual record, drawing surface, network, audio or browser.
 const noop=()=>{};
 const camera={x:52,y:23,zoom:2.1};
 let lens='none',current='',raised=false,paused=true,spotlight=null;
 const trace=[],pauses=[];
+let drawn=[];
 globalThis.wallFixture=(stage,mini,hooks)=>({
   resize:noop,setSearchPreview:noop,setPaper:noop,setFullscreen:noop,getVisibleCount:()=>5,
-  setLayout:({autoFit})=>{if(autoFit)Object.assign(camera,{x:0,y:0,zoom:1})},
+  setLayout:({autoFit,groups})=>{
+    drawn=groups.flatMap(g=>g.items.map(it=>it.char)).sort();
+    if(autoFit)Object.assign(camera,{x:0,y:0,zoom:1});
+  },
   getZoom:()=>camera.zoom,getCamera:()=>({...camera}),setCamera:c=>Object.assign(camera,c),
   zoomToKanji:c=>trace.push(c),pulseBeacon:c=>{spotlight=c},
   setSelected:c=>{current=c},setRelationLens:l=>{lens=l},getRelationLens:()=>lens,
@@ -33,7 +37,7 @@ const inert='()=>({close(){},isOpen:()=>false})';
 const fixtures={
   './poster-canvas.mjs':'export const createPosterCanvas=globalThis.wallFixture',
   '../modules/stroke-player.mjs':'export const createStrokeBox=()=>({getState:()=>({}),setKanji:async()=>{},hasStrokes:()=>true,destroy(){}}),isReducedMotionPreferred=()=>true',
-  './poster-games.mjs':'export const createPosterGames='+inert,
+  // Use the production games port. Search and navigation consult the live Hunt state.
   './poster-practice.mjs':'export const createPosterPractice='+inert,
   '../living-world/lw-foley.mjs':'export class LwAudio{}',
 };
@@ -90,9 +94,13 @@ class El{
   get textContent(){return this._text??((this.raw??'').replace(/<[^>]+>/g,'')+this.children.map(c=>c.textContent).join(''))}
   set textContent(v){this.innerHTML='';this._text=String(v)}
   get firstElementChild(){return this.children[0]??null}
+  get lastElementChild(){return this.children.at(-1)??null}
+  get nextElementSibling(){const siblings=this.parentNode?.children;return siblings?.[siblings.indexOf(this)+1]??null}
   contains(c){return this===c||this.children.some(v=>v.contains(c))}
   matches(s){
     if(s.includes(','))return s.split(',').some(p=>this.matches(p.trim()));
+    const ancestor=s.match(/^(\.[\w-]+)\s+(\.[\w-]+)$/);
+    if(ancestor)return this.matches(ancestor[2])&&!!this.parentNode?.closest(ancestor[1]);
     if(s.startsWith('[')){const [k,v]=s.slice(1,-1).split('=');return v?this.getAttribute(k)===v.replace(/['"]/g,''):this.getAttribute(k)!=null}
     return s[0]==='.'?this.classes.has(s.slice(1)):s===this.localName;
   }
@@ -100,6 +108,7 @@ class El{
   querySelectorAll(s){return this.children.flatMap(c=>[...(c.matches(s)?[c]:[]),...c.querySelectorAll(s)])}
   querySelector(s){return this.querySelectorAll(s)[0]??null}
   getBoundingClientRect(){return {width:120,height:120,top:0,left:0}}
+  getClientRects(){return [this.getBoundingClientRect()]}
   addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}
   removeEventListener(k,fn){this.listeners[k]=(this.listeners[k]??[]).filter(f=>f!==fn)}
   fire(k,input={}){
@@ -119,14 +128,14 @@ globalThis.document=Object.assign(new El('document'),{
 });
 document.body.dataset.view='drift';document.body.classList.add('ui-bi');
 globalThis.window=Object.assign(new El('window'),{innerWidth:390,innerHeight:790});
-globalThis.localStorage={getItem:()=>null,setItem(){throw new Error('unexpected write')}};
+const writes=[];
+globalThis.localStorage={getItem:()=>null,setItem(key){writes.push(key);throw new Error('unexpected write')}};
 globalThis.MutationObserver=class {observe(){}disconnect(){}};
 globalThis.fetch=async()=>({ok:false});
 const glyph=(rad,on,parts=[])=>({rad,on:[on],m:'ink',parts,kr:1,st:6,kk:'10級'});
 const kanji={文:glyph(67,'ブン'),化:glyph(21,'カ'),紋:glyph(120,'モン',['文']),蚊:glyph(142,'カ',['文']),
   沸:glyph(85,'フツ'),騰:glyph(187,'トウ'),今:glyph(9,'コン'),日:glyph(72,'ニチ')};
 const words={文化:{w:'文化',g:'culture',r:'ぶんか'},沸騰:{w:'沸騰',g:'boiling',r:'ふっとう'},今日:{w:'今日',r:'きょう',g:'today'}};
-const writes=[];
 const host={getAllKanji:()=>kanji,getAllWords:()=>words,getRadInfo:()=>({67:{c:'文',name:'ぶん'},85:{c:'水'},120:{c:'糸'}}),
   getWordsForKanji:()=>[],lightStarInFsrs:(...args)=>writes.push(args)};
 const wall=await mountKanjiPoster(host),root=document.body.children[0];
@@ -141,6 +150,59 @@ test('fixture mounts real word and character records without persistence',async(
  await prepare();
  assert.ok(wall.data.byChar.has('文'));assert.equal(wall.data.suggestQueries('沸騰')[0].reading,'ふっとう');
  wall.showDetail('文');assert.equal(current,'文');assert.deepEqual(writes,[]);
+ // An exact lookup can cross the rail. A return restores the captured
+ // grade pair and camera even after the preference has moved elsewhere.
+ const {learningLevel}=await import('../prototypes/corridor/modules/learning-level.mjs');
+ const extra=wall.data.byChar.get('蚊'), oldGrade=extra.kk;
+ try {
+   extra.kk='4級';
+   wall.close();learningLevel.choose('N2');wall.open();await settle();
+   assert.equal(wall.state.selectedChar,null);
+   assert.equal(node('chips').querySelector('.kp-chip').textContent.includes('N2'),true);
+   search('蚊');await settle();
+   assert.equal(wall.state.selectedChar,'蚊');
+   assert.equal(wall.state.filters[0].value,'N2');
+   wall.setCamera(pose);wall.captureWallSnapshot();wall.close();
+   learningLevel.choose('N5');wall.open({restoreSnapshot:true});await settle();
+   assert.deepEqual(wall.getCamera(),pose);
+   assert.equal(wall.state.selectedChar,'蚊');
+   assert.equal(wall.state.filters[0].value,'N2');
+   assert.deepEqual(drawn,['蚊']);
+   search('文');await settle();
+   assert.equal(wall.state.selectedChar,'文');
+   // One extra exact glyph, with neither an added search filter nor a
+   // silent switch to a mixed Wall. The saved rail controls the next visit.
+   assert.deepEqual(wall.state.filters.map(f=>[f.type,f.value]),[['studyLevel','N2']]);
+   assert.deepEqual(drawn,['文','蚊']);
+   assert.equal(learningLevel.value,'N5');
+   search('蚊');await settle();
+   assert.deepEqual(drawn,['蚊']);
+   wall.clearFilters();await settle();
+   assert.equal(wall.state.filters.length,0);
+   assert.equal(learningLevel.value,'N5');
+   wall.close();wall.open();await settle();
+   assert.equal(wall.state.filters[0].value,'N5');
+   search('沸騰');await settle();
+   assert.equal(wall.state.wordFocus.word,'沸騰');
+   assert.equal(wall.state.filters[0].value,'N5');
+   node('btn-ext').click();
+   const select=node('pop-scope').querySelector('select');
+   assert.equal(select.value,'N5');
+   select.focus();select.value='N2';select.fire('change');await settle();
+   assert.equal(learningLevel.value,'N2');
+   assert.equal(wall.state.filters[0].value,'N2');
+   assert.equal(wall.state.wordFocus,null);
+   assert.equal(document.activeElement===node('btn-ext'),true);
+   wall.addFilter({type:'kanken',value:'10級',label:'10級'});
+   assert.equal(act('clear-filters').textContent,'Show N2');
+   act('clear-filters').click();await settle();
+   assert.equal(wall.state.filters.length,1);
+   assert.equal(wall.state.filters[0].value,'N2');
+   assert.ok(node('empty').classList.contains('is-hidden'));
+   assert.deepEqual(writes,[]);
+ } finally {
+   wall.close();extra.kk=oldGrade;learningLevel.choose('auto');
+ }
 });
 test('文 wins over an exact radical and two visual matches, retaining a full-size focus',async()=>{
  await prepare();assert.ok(wall.state.fullscreen);assert.equal(wall.state.selectedChar,'文');

@@ -45,6 +45,8 @@ function parseId(id) {
   const match = typeof id === 'string' ? ORIGINAL_ID.exec(id) : null;
   return match && { kind: match[1], level: `N${match[2]}` };
 }
+export const isOriginalId = id => parseId(id) !== null;
+
 
 /**
  * The allowlist for published originals, applied alike to a catalog row and to an article body.
@@ -74,6 +76,54 @@ export function isAdmitted(entry) {
  */
 export function hasSameMetadata(row, original) {
   return REQUIRED_FIELDS.every((field) => row[field] === original[field]);
+}
+
+// A room reads one public original, never the first of two claims to the
+// same ID. A private, imported or unpublished duplicate also owns its ID.
+export function uniqueOriginal(catalog, id) {
+  if (!Array.isArray(catalog) || !id) return null;
+  let entry;
+  for (const item of catalog) {
+    if (item?.id !== id) continue;
+    if (entry) return null;
+    entry = item;
+  }
+  return publicOriginal(entry) ? entry : null;
+}
+
+export function publicOriginal(entry) {
+  return isAdmitted(entry) && !entry.private && !entry.personal && !entry.imported &&
+    !entry.personalHost && !entry.userGenerated && !entry.libraryCandidate && entry.by !== 'sensei' &&
+    [undefined, null, ''].includes(entry.sourceContext) && [undefined, null, ''].includes(entry.sourceContextRef);
+}
+
+// Hold the publication and visible reading for one action. Token annotations
+// added by the running reader (e.g. transient translations) are immaterial.
+export function originalEdition(row) {
+  try {
+    if (!publicOriginal(row) || !isText(row.title)) return null;
+    const copy = copyOriginal(row);
+    return copy && JSON.stringify([row.title, copy, row.tokens.map(t => t.rs)]);
+  } catch { return null; }
+}
+
+export function originalVisit(catalog, id) {
+  const row = uniqueOriginal(catalog, id);
+  if (!row) return null;
+  const heading = () => JSON.stringify([row.title, ...METADATA_FIELDS.map(k => row[k])]);
+  const before = heading();
+  let ink = row.tokens == null ? null : originalEdition(row);
+  if (row.tokens != null && !ink) return null;
+  const current = () => uniqueOriginal(catalog, id) === row && heading() === before;
+  const valid = () => !!ink && current() && originalEdition(row) === ink;
+  return {
+    row, valid,
+    accept(body) {
+      if (body !== row || !current()) return false;
+      ink ??= originalEdition(row);
+      return valid();
+    },
+  };
 }
 
 const isSegment = (segment) =>
@@ -170,7 +220,7 @@ function levelRank(level, learnerLevel) {
 
 // The source's stamp and the ranked places worth opening, or null when the index cannot be used.
 // The source must be listed under its own word, otherwise the bucket says nothing about it.
-function planRoute(index, source, learnerLevel, only = null) {
+function planRoute(index, source, learnerLevel, only = null, prefer = null) {
   if (!isObject(index) || index.v !== 1 || !isPassageList(index.p) || !isObject(index.r)) {
     return null;
   }
@@ -179,7 +229,10 @@ function planRoute(index, source, learnerLevel, only = null) {
   if (!isBucket(bucket, index.p.length)) return null;
   const listed = bucket.map((position) => {
     const [id, stamp] = index.p[position];
-    return { id, stamp, rank: levelRank(parseId(id).level, learnerLevel) };
+    const level = parseId(id).level, rank = levelRank(level, learnerLevel);
+    // Prefer an easier selected band before the bounded reads. An
+    // ineligible original stays ineligible even if its level matches.
+    return { id, stamp, rank: rank !== null && level === prefer ? -1 : rank };
   });
   const self = listed.find(({ id }) => id === source.passage);
   if (self === undefined) return null;
@@ -192,7 +245,7 @@ function planRoute(index, source, learnerLevel, only = null) {
 
 // The Han stem of a verb or adjective when its ruby proves how the whole surface is read, or null.
 // Nothing is sliced off by guesswork: the segments must rebuild both the surface and the reading.
-function provenStem(token, { surface, word, reading }) {
+export function provenStem(token, { surface, word, reading }) {
   if (!INFLECTED_POS.includes(token.p) || isAbsent(token.f) || token.f.length === 0) return null;
   const [stem, ...endings] = token.f;
   const ending = endings.map(({ t }) => t).join('');
@@ -239,7 +292,7 @@ function findMatch(original, origin) {
  * Loaders are given an article id and the signal, and nothing about the word or the reader.
  */
 export async function findCandidates(origin, options) {
-  const { loadIndex, loadArticle, eligible, level, limit = DEFAULT_LIMIT, signal } = options ?? {};
+  const { loadIndex, loadArticle, eligible, level, preferLevel, limit = DEFAULT_LIMIT, signal } = options ?? {};
   if (![loadIndex, loadArticle, eligible].every((value) => typeof value === 'function')) return [];
   if (!Number.isSafeInteger(limit) || limit < 1) return [];
   if (!isObject(origin) || parseId(origin.passage) === null || !isText(origin.word)) return [];
@@ -278,7 +331,7 @@ export async function findCandidates(origin, options) {
   if (!mayUse(source.passage)) return [];
   let route;
   try {
-    route = planRoute(await loadIndex({ signal }), source, learnerLevel);
+    route = planRoute(await loadIndex({ signal }), source, learnerLevel, null, preferLevel);
   } catch {
     return [];
   }

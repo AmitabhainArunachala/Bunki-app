@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createLearningLevel, gradesFor, levelPicker, STOPS } from '../prototypes/corridor/modules/learning-level.mjs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
@@ -15,18 +16,25 @@ function section(text, from, to) {
   assert.ok(a >= 0 && b > a, from);
   return text.slice(a, b);
 }
+const closeAt = app.indexOf('  function close(');
+const closeEnd = app.indexOf('\n  }', closeAt);
+assert.ok(closeAt >= 0 && closeEnd > closeAt);
 const logic = new vm.Script(
   [
     section(app, 'activePool', 'toggleFullscreen'),
-    section(app, 'buildScopeMenu', 'closeAllPops'),
+    levelPicker.toString(),
+    section(app, 'buildScopeMenu', 'buildOrderMenu'),
     section(app, 'buildFilterMenu', 'syncCompatFilter'),
-    section(app, 'renderPoster', 'showDetail'),
+    section(app, 'syncCompatFilter', 'addFilter'),
+    section(app, 'setFilter', 'renderRemixKey'),
+    section(app, 'focusedLayout', 'showDetail'),
     section(app, 'open', 'close'),
+    app.slice(closeAt, closeEnd + 4),
     '({renderPoster,buildScopeMenu,buildFilterMenu,open,activePool})',
   ].join('\n'),
 );
-const matchesSingleFilter = vm.runInNewContext(
-  section(dataSrc, 'matchesSingleFilter', 'matchesFilters') + '\nmatchesSingleFilter',
+const { matchesSingleFilter, matchesFilters } = vm.runInNewContext(
+  section(dataSrc, 'matchesSingleFilter', 'suggestQueries') + '\n({matchesSingleFilter,matchesFilters})',
 );
 const wall = JSON.parse(read('sky/star7/wall.json')).wall;
 const codes = new Map(
@@ -40,6 +48,7 @@ const loaded = [...new Set([...tiers.keys(), ...Object.keys(kkld)])].map((char) 
   return {
     char,
     inWall: tiers.has(char),
+    kk: wall.levels[tiers.get(char) - 1] || '',
     isJoyo: tiers.get(char) <= 10,
     inKkld: !!kkld[char],
     kkld: kkld[char]?.ed2013,
@@ -83,6 +92,9 @@ class Box {
   }
   setAttribute(k, v) {
     this[k] = String(v);
+  }
+  removeAttribute(k) {
+    delete this[k];
   }
   focus() {
     this.focused = true;
@@ -140,10 +152,12 @@ function fixture({
   code = '1-5-5',
   alts = true,
   filters = [],
+  learningLevel = createLearningLevel(),
 } = {}) {
   const [pat = '', s1 = '', s2 = ''] = code.split('-');
   const state = {
     filters,
+    filterMode: 'isolate',
     corpusScope: scope,
     includeBeyondJoyo: scope !== 'joyo',
     skipDraft: { pat, s1, s2 },
@@ -162,10 +176,14 @@ function fixture({
   const data = {
     items,
     hasFullKanken: full,
+    byChar: new Map(items.map(it => [it.char, it])),
     matchesSingleFilter,
-    matchesFilters: () => true,
+    matchesFilters,
     syncSrs: noop,
-    groupItems: () => [],
+    groupItems: list => {
+      poster.chars = list.map(it => it.char);
+      return [];
+    },
     joyoCount: items.filter((x) => x.isJoyo).length,
     kkldCount: items.filter((x) => x.inKkld).length,
     kankenTotalCount: items.filter((x) => x.inKkld || x.inWall).length || items.length,
@@ -182,8 +200,21 @@ function fixture({
     },
   };
   const api = logic.runInNewContext({
+    STOPS,
+    learningLevel,
+    gradesFor,
+    games: { isOpen: () => false, close: noop },
+    bench: { reset: noop },
+    strokeBox: { destroy: noop },
+    practice: { close: noop },
+    acBox: new Box(),
+    stopEntryReturnWatch: noop,
+    closeAllPops: noop,
+    clearAcHits: noop,
+    radicalVisit: null,
+    onWallExit: null,
     document: page,
-    window: { innerWidth: width },
+    window: { innerWidth: width, __SKY__: { setPaused: value => { poster.skyPaused = value; } } },
     root: new Box(),
     state,
     data,
@@ -346,6 +377,79 @@ test('a filter widening the active pool remains authoritative', () => {
     assert.ok(x.el('btn-ext').textContent.includes(fmt(total)));
     assert.equal(x.offer(), undefined);
   }
+});
+
+test('fresh poster visits use the same grade pairs as the sky on every stop', () => {
+  const control = createLearningLevel();
+  const x = fixture({ learningLevel: control });
+  const cases = [
+    ['N5', 1, 240], ['N4', 3, 402], ['N3', 5, 384], ['N2', 7, 597], ['N1', 9, 513],
+  ];
+  for (const [code, first, size] of cases) {
+    control.choose(code);
+    x.state.filterMode = 'highlight';
+    x.open();
+    const target = [...tiers.keys()].filter(c => [first, first + 1].includes(tiers.get(c)));
+    assert.equal(x.poster.chars.length, size);
+    assert.deepEqual(x.poster.chars, target);
+    assert.equal(x.state.filters.length, 1);
+    assert.equal(x.state.filters[0].value, code);
+    assert.ok(x.poster.title.includes(code));
+    assert.ok(x.el('count').textContent.includes(fmt(size)));
+    x.poster.ready();
+    assert.deepEqual(x.poster.chars, target);
+  }
+  control.choose('all');
+  x.open();
+  assert.equal(x.state.filters.length, 0);
+  assert.equal(x.poster.chars.length, 2136);
+  x.buildScopeMenu();
+  const select = x.scopeMenu.all().find(b => b.tagName === 'SELECT');
+  assert.equal(select.value, 'all');
+  select.value = 'N4';
+  select.events.change();
+  assert.equal(control.value, 'N4');
+  assert.equal(x.poster.chars.length, 402);
+  assert.equal(x.el('btn-ext').focused, true);
+});
+
+test('failed first layout returns the sky and preserves the original error for retry', () => {
+  const control = createLearningLevel();
+  control.choose('N2');
+  const x = fixture({ learningLevel: control });
+  const fail = new Error('first layout failed');
+  const group = x.data.groupItems;
+  x.data.groupItems = () => { throw fail; };
+  assert.throws(() => x.open(), e => e === fail);
+  assert.equal(x.state.open, false);
+  assert.equal(x.poster.skyPaused, false);
+  assert.equal(x.page.documentElement['data-poster-open'], undefined);
+  x.data.groupItems = group;
+  x.open();
+  assert.equal(x.state.open, true);
+  assert.equal(x.poster.skyPaused, true);
+  assert.equal(x.poster.chars.length, 597);
+  assert.equal(control.value, 'N2');
+});
+
+test('local poster filters intersect a level once, and a deliberate drill wins', () => {
+  const control = createLearningLevel();
+  control.choose('N2');
+  const single = { type: 'kanken', value: '4級', label: '4級' };
+  const x = fixture({ learningLevel: control, filters: [single] });
+  control.preview('N5');
+  x.open();
+  assert.equal(x.state.filters[0], single);
+  assert.equal(x.state.filters[1].value, 'N2');
+  assert.equal(x.activePool().length, 597);
+  assert.equal(x.poster.chars.length, 313);
+  x.state.filterMode = 'highlight';
+  x.renderPoster();
+  assert.equal(x.poster.chars.length, 597);
+  x.state.filterMode = 'isolate';
+  x.open({ filter: { type: 'kanken', value: '10級', label: '10級' } });
+  assert.equal(x.poster.chars.length, 80);
+  assert.equal(control.value, 'N2');
 });
 for (const [code, alts, extra, total] of [
   ['1-5-5', true, 5, 17],

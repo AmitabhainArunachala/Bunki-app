@@ -1,3 +1,26 @@
+/* A device-wide reading level, available at the point of choosing new work. */
+#app select.learning-level {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  margin-block: var(--space-2, 8px);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-control, 8px);
+  background-color: var(--color-surface, var(--paper));
+  color: var(--color-ink, var(--ink));
+  padding-inline: 12px;
+  font: 600 max(18px, var(--type-label, 18px))/1.3 var(--font-ui, sans-serif);
+  cursor: pointer;
+}
+#app select.learning-level:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+#app :is(.learn-stage-head, .tests-head) select.learning-level:focus-visible {
+  outline-color: var(--color-lacquer-ink);
+}
+
 /* 回廊 KAIRO — the corridor prototype.
  *
  * Nihonga language carried from Drift: washi ground, ink, and exactly ONE deep
@@ -125,6 +148,7 @@ body::before {
 }
 .study-door-t { font-family: var(--serif); font-size: var(--type-lead); }
 .study-door-sub { font-size: var(--type-chrome); color: var(--ink-2); }
+.study-door[data-study-door="lessons"] .study-door-sub { font-size: max(18px, var(--type-chrome)); }
 .study-hall-note { margin: 4px 0 18px; }
 
 /* 今日の棚 — six readings that change with the date (operator, 2026-09-18) */
@@ -5913,7 +5937,8 @@ body.zen .review-example {
   position: fixed;
   top: var(--store-alert-top, calc(68px + env(safe-area-inset-top)));
   left: 50%;
-  z-index: 130;
+  /* Keep a failed save and its recovery action above practice. */
+  z-index: 160;
   width: min(calc(100% - 24px), 760px);
   box-sizing: border-box;
   transform: translateX(-50%);

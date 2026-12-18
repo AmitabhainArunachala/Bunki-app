@@ -352,6 +352,7 @@ export function assessmentReadingContrast(selected, item, explanation) {
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
+  let previousPreference;
   let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, linked = null;
   let activeAudio = null, audioKey = null, audioUrl = null, audioLoading = false;
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
@@ -627,10 +628,25 @@ export function createAssessmentView(host) {
     if (!progress.latest.size || progress.open.size) return null;
     return shown.find(entry => entry.availability.ready && !progress.latest.has(entry)) || null;
   }
+  function chooseExamLevel(value, control) {
+    if (control.isConnected === false || !owned()) return;
+    const refocus = document.activeElement === control;
+    level = value;
+    host.rememberLevel?.(value);
+    refresh();
+    if (refocus && (document.activeElement === document.body || document.activeElement === control)) {
+      document.querySelector('[data-exam-level="' + value + '"]')?.focus({ preventScroll: true });
+    }
+  }
   function renderCatalog(main) {
+    // This room can survive many returns to the sky. Re-read discovery only
+    // here, never while presenting a question, a result or a confirmation.
+    const requested = host.learningLevel?.();
+    if (requested !== previousPreference && /^N[1-5]$/u.test(requested)) level = requested;
+    previousPreference = requested;
     const heading = node('h1', 'view-title', tx('JLPT 模試・練習', 'JLPT tests & practice')); heading.lang = host.english() ? 'en' : 'ja';
     main.append(heading);
-    main.append(node('p', 'exam-intro', tx('級と長さを選んで、今できることを確かめよう。', 'Choose your level and how much time you have.')));
+    main.append(node('p', 'exam-intro', tx('級を選ぶ', 'Choose a level')));
     const levels = node('div', 'exam-levels'); levels.setAttribute('role', 'group'); levels.setAttribute('aria-label', tx('級', 'Level'));
     // each level is a card in its own colour: how many tests it holds, how many you finished, and
     // your last score there (accuracy on that test, never an official JLPT score)
@@ -638,7 +654,7 @@ export function createAssessmentView(host) {
     const trackOf = attempt => library?.forms.find(row => row.sha256 === attempt.form.sha256)?.exam.track;
     const updaters = [];
     for (const value of ['N5', 'N4', 'N3', 'N2', 'N1']) {
-      const control = button('', null, () => { level = value; host.rememberLevel?.(value); refresh(); }, 'chip exam-level-card');
+      const control = button('', null, () => chooseExamLevel(value, control), 'chip exam-level-card');
       control.setAttribute('aria-pressed', String(value === level)); control.dataset.examLevel = value; control.dataset.level = value;
       const progress = node('span', 'exam-level-progress');
       const tests = node('span', 'exam-level-tests');
@@ -662,13 +678,30 @@ export function createAssessmentView(host) {
       levels.append(control);
     }
     main.append(levels);
-    const lengths = node('div', 'exam-lengths'); lengths.setAttribute('role', 'group'); lengths.setAttribute('aria-label', tx('長さ', 'Test length'));
-    for (const value of ['short', 'medium', 'full']) {
-      const control = button(tx(...LENGTHS[value]), null, () => { length = value; refresh(); }, 'exam-length');
-      control.setAttribute('aria-pressed', String(value === length)); control.dataset.examLength = value;
-      control.append(node('span', 'exam-length-time', value === 'short' ? tx('約20分', 'About 20 min') : value === 'medium'
-        ? tx('約60分', 'About 60 min') : tx('本番と同じ時間配分', 'Full exam timing'))); lengths.append(control);
-    }
+    // Guided practice uses this anchor even when a level only has written
+    // tests. Offer a choice only when it changes the visible papers.
+    const lengths = node('div', 'exam-lengths');
+    lengths.style.display = 'none';
+    const updateLengths = () => {
+      if (!catalog) return;
+      const papers = catalog.entries.filter(e => e.level === level && !isOfficial(e));
+      const modes = Object.keys(LENGTHS).filter(value => papers.some(e => e.mode === value));
+      const ready = value => papers.some(e => e.mode === value && e.availability.ready);
+      if (modes.length && !modes.includes(length)) length = modes.find(ready) || modes[0];
+      if (modes.length < 2) return;
+      lengths.style.display = '';
+      lengths.setAttribute('role', 'group');
+      lengths.setAttribute('aria-label', tx('模試の長さ', 'Mock test length'));
+      for (const value of modes) {
+        const control = button(tx(...LENGTHS[value]), null, () => { length = value; refresh(); }, 'exam-length');
+        control.setAttribute('aria-pressed', String(value === length)); control.dataset.examLength = value;
+        const time = !ready(value) ? tx('確認中', 'In review') : value === 'short' ? tx('約20分', 'About 20 min')
+          : value === 'medium' ? tx('約60分', 'About 60 min') : tx('本番と同じ時間配分', 'Full exam timing');
+        control.append(node('span', 'exam-length-time', time)); lengths.append(control);
+      }
+    };
+    updaters.push(updateLengths);
+    updateLengths();
     main.append(lengths);
     renderCatalogBody(main, taken, updaters);
   }
@@ -709,12 +742,12 @@ export function createAssessmentView(host) {
     const group = (cls, ja, en, jaAlone, list) => {
       const sheet = node('section', cls); const body = node('div', 'exam-sheet-body');
       sheet.append(sectionHeading(ja, en, jaAlone), body);
-      for (const entry of list) { renderCard(body, entry, recordsHere); shown.push(entry); }
+      const series = cls === 'exam-written' ? { index: 0 } : null;
+      for (const entry of list) { renderCard(body, entry, recordsHere, series); shown.push(entry); }
       main.append(sheet); return sheet;
     };
     if (written.length) group('exam-written', '筆記テスト', 'Written tests', '筆記テスト', written).dataset.examWritten = level;
     if (entries.length) group('exam-length-group', `${LENGTHS[length][0]}模試`, `${LENGTHS[length][1]} mock tests`, `${LENGTHS[length][0]}模試`, entries);
-    else if (levelChecked) main.append(node('p', 'exam-status', tx('この長さの確認済みテストは、まだありません。', 'No checked test of this length yet.')));
     if (sections.length) group('exam-skill-group', '分野別の練習', 'Practice by skill', '分野別の練習', sections);
     // The older corpus-built sets stay reachable below every level's tests.
     if (!levelChecked || written.length) renderOlderSets(main, written.length > 0);
@@ -722,7 +755,10 @@ export function createAssessmentView(host) {
     const records = node('div', 'exam-sheet-body exam-records');
     const attempts = host.library()?.attempts || [];
     if (attempts.length || host.received?.().length) records.append(button(tx('これまでの結果', 'Test history'), 'exam-history', () => { historyOpen = true; refresh(); }));
-    records.append(button(tx('以前の短い練習セット（全レベル）', 'All older practice sets, every level'), 'exam-legacy', () => { legacyOpen = true; refresh(); }));
+    const requested = host.learningLevel?.();
+    const older = requested ? tx(`${requested} の短い練習セット`, `Older ${requested} practice sets`)
+      : tx('以前の短い練習セット（全レベル）', 'All older practice sets, every level');
+    records.append(button(older, 'exam-legacy', () => { legacyOpen = true; refresh(); }));
     main.append(records);
     sourcesFold(main, shown);
   }
@@ -764,23 +800,34 @@ export function createAssessmentView(host) {
     const input = node('input'); input.type = 'file'; input.multiple = true; input.id = 'exam-official-file';
     input.accept = '.kairo-private-pack,application/json,audio/mpeg,image/jpeg'; input.disabled = importing || !host.importPrivatePack;
     input.className = 'exam-official-file';
+    const generation = lifecycle;
     input.addEventListener('change', async () => {
+      if (!alive(generation) || input.isConnected === false) return;
       const files = [...(input.files || [])]; if (!files.length || importing) return;
       importing = true; importNotice = null; refresh();
       const result = await host.importPrivatePack(files);
       importing = false;
+      if (!alive(generation)) return;
       importNotice = { code: result.ok ? 'imported' : `${result.code}:${result.detail || ''}`, text: result.ok ? tx(`「${result.entry.titleJa}」を読み込みました（${result.entry.questionCount}問）。`, `Imported "${result.entry.titleEn}" (${result.entry.questionCount} questions).`)
         : result.code === 'private-pack-changed' ? tx('ファイルの中身が作成時と\u4E00致しません。Macで作り直してください。', 'The file does not match what was built. Rebuild it on your Mac.')
           : result.code === 'private-pack-quota' || result.code === 'private-pack-storage' ? tx('この端末に保存できませんでした。空き容量を確認してください。', 'Couldn’t store it on this device. Check your free space.')
             : tx('本物の試験のファイルとして読めませんでした。', 'That file isn’t a real-test pack.') };
-      if (result.ok) { catalog = null; level = result.entry.level || level; }
-      refresh();
+      // A file can finish after the learner has switched levels or begun
+      // a test. Update the catalogue without changing their choice or paper.
+      if (result.ok) { catalog = null; importNotice.packId = result.entry.packId; }
+      if (!confirmation && !historyOpen && !legacyOpen && !selection()) refresh();
     });
     label.append(input); group.append(label);
     if (importNotice) {
       const status = node('p', 'exam-status exam-official-notice', importNotice.text); status.setAttribute('role', 'status');
       if (importNotice.code) status.dataset.importCode = importNotice.code;
       group.append(status);
+      const target = importNotice.packId && catalog.entries.find(e => isOfficial(e) && e.packId === importNotice.packId);
+      if (target && target.level !== level && /^N[1-5]$/u.test(target.level)) {
+        const jump = button(tx(`${target.level}の試験を見る`, `Show ${target.level} tests`), 'exam-show-import',
+          () => chooseExamLevel(target.level, jump));
+        group.append(jump);
+      }
     }
     main.append(group);
   }
@@ -804,7 +851,7 @@ export function createAssessmentView(host) {
     main.append(card);
   }
   // one row per test: its name, one quiet line (questions, minutes, sections), and at the right what you did last
-  function renderCard(main, entry, recordsHere) {
+  function renderCard(main, entry, recordsHere, series = null) {
     const card = node('article', 'exam-form'); card.dataset.examForm = entry.id;
     const finished = recordsHere?.open.has(entry) ? null : recordsHere?.latest.get(entry);
     const score = finished ? host.selection(finished.attemptId)?.score : null;
@@ -817,7 +864,21 @@ export function createAssessmentView(host) {
     const lineText = [kind, tx(`${entry.questionCount}問`, `${entry.questionCount} questions`), tx(`約${entry.durationMinutes}分`, `${entry.durationMinutes} min`), skills].filter(Boolean).join(' · ');
     const ready = entry.availability.ready;
     const start = ready ? button('', null, () => { confirmation = { kind: 'start', entry }; refresh(); }, 'exam-row') : node('div', 'exam-row');
-    start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
+    start.append(node('span', 'exam-row-title', titleOf(entry)));
+    // One timetable for adjacent ready written papers with identical details.
+    // Every button still names its own test and points to the complete line.
+    if (series && ready && papers.length) {
+      if (series.line !== lineText) {
+        series.line = lineText;
+        const timing = node('p', 'exam-row-line exam-timing', lineText);
+        timing.id = 'exam-timing-' + (++series.index);
+        card.append(timing);
+      }
+      start.setAttribute('aria-describedby', 'exam-timing-' + series.index);
+    } else {
+      if (series) series.line = null;
+      start.append(node('span', 'exam-row-line', lineText));
+    }
     const aside = score ? `${score.correct}/${score.totalItems}`
       : recordsHere?.open.has(entry) ? tx('途中', 'In progress')
         : ready ? '' : hasListening(entry) ? tx('問題と音声を確認中', 'Question and audio review in progress')

@@ -7,9 +7,17 @@ const poster=read('poster/poster-app.mjs'),sky=read('sky/star7/sky-world.js'),wa
 function posterKey(host,context){
   const offset=poster.indexOf(host+'.addEventListener(\'keydown\', (e) => {',poster.indexOf("searchInput.addEventListener('input', runAc)"));
   assert.ok(offset>=0);
-  const listener=poster.slice(offset,poster.indexOf('\n  });',offset)+6);
+  const close=host==='window'?'\n  }, { signal });':'\n  });';
+  const end=poster.indexOf(close,offset);
+  assert.ok(end>offset);
+  const listener=poster.slice(offset,end+close.length);
+  const {signal}=new AbortController();
   let key;
-  vm.runInNewContext(listener,{...context,[host]:{...context[host],addEventListener:(_,fn)=>{key=fn;}}});
+  vm.runInNewContext(listener,{...context,signal,[host]:{...context[host],addEventListener:(name,fn,options)=>{
+    assert.equal(name,'keydown');
+    if(host==='window')assert.equal(options.signal,signal);
+    key=fn;
+  }}});
   return key;
 }
 function keyEvent(key){
@@ -44,18 +52,33 @@ function capture(source,context){
 }
 test('Both Wall views get first refusal over Enter and Escape, even at the shared shadow host',()=>{
   let mode='wall',charts=0;const calls=[];
-  const host={},wrap={getRootNode:()=>({host}),getClientRects:()=>[{}]};
+  const host={},cv={focus(options){assert.ok(options.preventScroll);}},input={};
+  const button={closest:query=>query.split(', ').includes('button') ? button : null};
+  const wrap={
+    getRootNode:()=>({host}),getClientRects:()=>[{}],contains:t=>t===cv||t===input||t===button,
+    addEventListener(name,listener){
+      assert.equal(name,'lostpointercapture');
+      assert.equal(typeof listener,'function');
+    },
+  };
+  // Wall activation now opens the selected glyph. Observe its original
+  // index so the keyboard and shadow-host expectations stay unchanged.
+  const letters=Array.from('森山川海日青');
+  const wallKey=name=>({...keyEvent(name),target:cv});
   const context={wrap,document:{activeElement:host},S:{},api:{wall:{mode:()=>mode}},
-    W:{nightChart:{key(){charts++;return true;}}},mode,picked:5,pick:i=>calls.push(['pick',i]),openPage:i=>calls.push(['open',i])};
+    W:{nightChart:{key(){charts++;return true;}}},mode,picked:5,cv,input,selected:letters[5],
+    U:{wall:{n:letters.length,list:letters}},arrows:new Map([
+      ['ArrowLeft',[-1,0]],['ArrowRight',[1,0]],['ArrowUp',[0,-1]],['ArrowDown',[0,1]]]),
+    pick:i=>calls.push(['pick',i]),openPage:ch=>calls.push(['open',letters.indexOf(ch)])};
   const behind=capture(sky,context);
   for (mode of ['wall','colour']){
     for(const name of ['Escape','Enter','ArrowLeft','0']) behind(keyEvent(name));
     assert.equal(charts,0);
     const top=capture(wall,{...context,mode});
-    const open=keyEvent('Enter');top(open);assert.ok(open.defaultPrevented&&open.stopped);
-    top({...keyEvent('Enter'),isComposing:true});
-    top({...keyEvent('Enter'),composedPath:()=>[{closest:()=>true}]});
-    const close=keyEvent('Escape');top(close);assert.ok(close.defaultPrevented&&close.stopped);
+    const open=wallKey('Enter');top(open);assert.ok(open.defaultPrevented&&open.stopped);
+    top({...wallKey('Enter'),isComposing:true});
+    top({...wallKey('Enter'),composedPath:()=>[button]});
+    const close=wallKey('Escape');top(close);assert.ok(close.defaultPrevented&&close.stopped);
   }
   assert.deepEqual(calls,[['open',5],['pick',-1],['open',5],['pick',-1]]);
   mode='';behind(keyEvent('Enter'));assert.equal(charts,1);

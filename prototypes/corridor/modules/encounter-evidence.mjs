@@ -222,6 +222,22 @@ function buildCaptureIndex(anchors) {
   return index;
 }
 
+// Verify the existing local or corridor-replica envelope without reading
+// a word or sentence. Foreign claims cannot spend the invitation's three
+// source slots. Duplicate ids are still counted before applying this gate.
+export function publicCaptureRoute(row) {
+  if (!isObject(row) || Array.isArray(row) || !hasOnlyKeys(row, CAPTURE_KEYS) ||
+      !isNonblank(row.id) || !isTimestamp(row.ts) || !CAPTURE_KINDS.has(row.kind) ||
+      !isNonblank(row.contextTaskKey)) return false;
+  const source = row.source;
+  if (!isObject(source) || Array.isArray(source)) return false;
+  if (row.install !== undefined && !isNonblank(row.install)) return false;
+  if (row.seq !== undefined && row.seq !== null && !isSafeSeq(row.seq)) return false;
+  if (row.location === undefined || row.location === null) return hasOnlyKeys(source, LOCAL_SOURCE_KEYS);
+  return row.location === 'typed' && hasOnlyKeys(source, REPLICA_SOURCE_KEYS) &&
+    source.venue === 'bunki-corridor' && source.corridorContextKey === row.contextTaskKey;
+}
+
 function captureMatch(row, captureIndex) {
   const {
     surface,
@@ -235,20 +251,6 @@ function captureMatch(row, captureIndex) {
   if (!isNonblank(contextTaskKey) || !isNonblank(contextSentence)) return null;
   const folded = foldedReading(reading);
   if (folded === null) return null;
-  if (!isObject(source) || Array.isArray(source)) return null;
-  // Replica bookkeeping may accompany a typed row, but proves nothing on its own.
-  if (row.install !== undefined && !isNonblank(row.install)) return null;
-  if (row.seq !== undefined && row.seq !== null && !isSafeSeq(row.seq)) return null;
-
-  const replica = row.location !== undefined && row.location !== null;
-  if (replica) {
-    if (row.location !== 'typed') return null;
-    if (!hasOnlyKeys(source, REPLICA_SOURCE_KEYS)) return null;
-    if (source.venue !== 'bunki-corridor') return null;
-    if (source.corridorContextKey !== contextTaskKey) return null;
-  } else if (!hasOnlyKeys(source, LOCAL_SOURCE_KEYS)) {
-    return null;
-  }
   if (source.context !== contextSentence) return null;
 
   return (
@@ -262,7 +264,7 @@ function isIgnoredTaken(row) {
   if (!isObject(row) || Array.isArray(row)) return true;
   try {
     if (row.by === 'sensei') return true;
-    if (row.private || row.personalHost) return true;
+    if (row.private || row.personalHost || row.personal || row.imported || row.libraryCandidate || row.userGenerated) return true;
     if (row.removed || row.suppressed || row.undone) return true;
     if (isPresent(row.undoneAt)) return true;
     if (isPresent(row.sourceContext)) return true;
@@ -372,6 +374,28 @@ function compareEvents(a, b) {
  * The private-host check runs before any other input field is read.
  */
 export function projectEncounterEvidence(options) {
+  return project(options, false);
+}
+
+// A tap is not an endorsement. Only the invitation may distinguish a
+// deliberate self-report from the ordinary evidence that a word was seen.
+export function projectInvitationOrigins(options) {
+  return project(options, true);
+}
+
+export function compatibleCompanion(a, b) {
+  const explicit = token => agreedSeq([
+    sequenceClaim(token.seq), sequenceClaim(token.entrySeq), sequenceClaim(token.sense?.seq),
+  ]);
+  const usable = token => token?.c === true && !token.sensePending && !token.several &&
+    !token.sense && isNonblank(token.s) && isNonblank(token.b) && isNonblank(token.r);
+  if (!usable(a) || !usable(b) || a.s !== b.s || a.b !== b.b || a.p !== b.p ||
+      foldedReading(a.r) !== foldedReading(b.r)) return false;
+  const left = explicit(a);
+  return left !== MALFORMED_SEQ && left === explicit(b);
+}
+
+function project(options, origins) {
   let personalHost;
   try {
     personalHost = options?.personalHost;
@@ -465,13 +489,14 @@ export function projectEncounterEvidence(options) {
   // and every other evidence consumer keep the full sequence.
   const known = new Map();
   const captureIndex = buildCaptureIndex(anchors);
+  const activePassages = new Set(anchors.map(entry => entry.anchor.passage));
   const captureIds = captureIdCounts(captures);
   for (const row of listOf(captures)) {
     try {
       if (!isObject(row) || Array.isArray(row)) continue;
       const id = row.id;
       if (!isNonblank(id) || captureIds.get(id) !== 1) continue;
-      if (!hasOnlyKeys(row, CAPTURE_KEYS) || !isTimestamp(row.ts)) continue;
+      if (!publicCaptureRoute(row) || !activePassages.has(row.contextTaskKey)) continue;
       const kind = CAPTURE_KINDS.get(row.kind);
       if (kind === undefined) continue;
       const entry = captureMatch(row, captureIndex);
@@ -511,6 +536,12 @@ export function projectEncounterEvidence(options) {
   }
 
   events.sort(compareEvents);
+  if (active && origins && known.size) {
+    for (const event of events) {
+      if (event.kind === 'seen' && known.get(identityKey(event.anchor)) === event.at)
+        event.recognized = true;
+    }
+  }
   // A newer explicit Know it retires older uncertainty in this very
   // occurrence. A lookup cannot undo it. A tied time is inconclusive.
   return !active || !known.size ? events : events.filter(event => event.kind !== 'confused' ||

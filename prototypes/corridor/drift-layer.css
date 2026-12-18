@@ -210,14 +210,116 @@
 #drift-layer .word.fragile .base { text-shadow: 0 0 9px var(--halo); }
 #drift-layer .word.bctr .base { text-shadow: 0 0 9px var(--bloomHalo); }
 #drift-layer .word.bsat .base { text-shadow: 0 0 6px color-mix(in srgb, var(--bloomHalo) 50%, transparent); }
-#drift-layer .word:focus-visible,
-#drift-layer #lvl:focus-visible {
+#drift-layer .word:focus-visible {
   outline: 2px solid var(--pig1);
   outline-offset: 6px;
   border-radius: var(--radius-card);
 }
 #drift-layer #lvl:focus-visible #lvlLabels,
 #drift-layer #lvl:focus-visible #lvlInfo { opacity: 1; }
+#drift-layer #lvl { height: clamp(min(264px, 66vh), 46vh, 520px); cursor: ns-resize; user-select: none; }
+#drift-layer #lvl::before { content: ""; position: absolute; inset: -20px 0; }
+/* The focus boundary follows the full hit area. The first and last
+   labels sit across the track's endpoints, so a track outline cuts them. */
+#drift-layer #lvl[role="slider"]:focus-visible {
+  opacity: 1; outline: none;
+}
+#drift-layer #lvl[role="slider"]:focus-visible::before {
+  outline: 2px solid var(--level-focus, var(--pig1)); outline-offset: -2px;
+  border-radius: .68rem;
+}
+@media (forced-colors: active) {
+  #drift-layer #lvl[role="slider"]:focus-visible::before { outline-color: Highlight; }
+}
+#drift-layer #lvlInfo {
+  left: 86px; width: max-content; max-width: calc(100vw - 100px);
+  box-sizing: border-box; white-space: normal; overflow-wrap: anywhere;
+  line-height: 1.45; color: var(--ink); letter-spacing: .02em;
+}
+#drift-layer #lvlLabels .lvlab[data-current] { color: var(--pig1); font-weight: 700; }
+#drift-layer #lvl:not(.hot):not(:focus-visible) #lvlLabels { opacity: 1; }
+#drift-layer #lvl:not(.hot):not(:focus-visible) .lvlab:not([data-current]) { visibility: hidden; }
+#drift-layer #lvl[data-fixed] { opacity: .95; }
+#drift-layer #lvl[data-fixed]:not(.hot) #lvlLabels { left: 26px; }
+#drift-layer #lvl #lvlLabels .lvlab { line-height: 1.3; }
+#drift-layer #lvl #lvlInfo { font-variant-numeric: tabular-nums; }
+/* The sky's edge. Keep the street, still pages and the learner's chosen
+   palette intact. The full 56px strip is reserved by the sky at rest too. */
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"] {
+  --rail-silver: #cfdae5;
+  --rail-pearl: #fff2d8;
+  --rail-deep: #071322;
+  --rail-rim: #889fb6;
+}
+html[data-bunki-sky="1"]:not([data-bunki-street])[data-theme="paper"] body[data-view="drift"] {
+  --rail-silver: #3d4b5c;
+  --rail-pearl: #252e3a;
+  --rail-deep: #fff5df;
+  --rail-rim: #6e5f48;
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#bunki-sky) #ginga-theme-seal.ginga-seal {
+  box-sizing: border-box; width: 44px; height: 44px; padding: 0;
+  color: var(--rail-silver); opacity: 1; background: transparent;
+  border: 0; border-radius: 0; box-shadow: none;
+  font-family: var(--display, "Shippori Mincho B1", serif);
+  font-size: max(var(--type-lead, 18px), 1.25rem); font-weight: 500;
+  text-shadow: 0 1px 2px var(--rail-deep), 0 0 9px var(--rail-deep);
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#bunki-sky) #ginga-theme-seal.ginga-seal::after { content: none; }
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#bunki-sky) #ginga-theme-seal.ginga-seal:is(:hover, :focus-visible, :active, .awake) { color: var(--rail-pearl); }
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] {
+  width: 56px; opacity: 1; color: var(--rail-silver);
+  font-variant-numeric: tabular-nums; border-radius: 0;
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlTrack {
+  left: 12px; width: 1px; background: var(--rail-rim);
+  box-shadow: 0 0 3px var(--rail-deep);
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlHandle {
+  box-sizing: border-box; left: 7px; width: 11px; height: 11px; margin-top: -5.5px;
+  border: 1px solid var(--rail-deep); background: var(--rail-pearl);
+  box-shadow: 0 0 0 1px var(--rail-rim), 0 0 7px var(--rail-deep);
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"]:is(.hot, :focus-visible) #lvlHandle {
+  left: 6px; width: 13px; height: 13px; margin-top: -6.5px;
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlLabels {
+  left: 22px; color: var(--rail-silver); font-weight: 500;
+  font-family: var(--font-ui, system-ui, sans-serif);
+  font-size: var(--type-label, 13px); line-height: 1;
+  letter-spacing: 0; text-shadow: 0 1px 2px var(--rail-deep), 0 0 6px var(--rail-deep);
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] .lvlab:not([data-current])::before {
+  content: ""; position: absolute; top: 50%; left: -12px;
+  width: 5px; height: 1px; visibility: visible; background: var(--rail-silver);
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] .lvlab[data-current] { color: var(--rail-pearl); font-weight: 700; }
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] .lvlab:is(:first-child, :last-child):not(.ui-bi *) {
+  font-size: max(var(--type-lead, 18px), 1.125rem); letter-spacing: -.045em;
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlInfo {
+  left: 62px; max-width: calc(100vw - 140px); padding: 3px 8px;
+  border: 0; border-radius: 0; opacity: 0;
+  color: var(--rail-pearl); text-shadow: 0 1px 3px var(--rail-deep);
+  background: radial-gradient(ellipse closest-side, var(--rail-deep), transparent 160%);
+  font-size: var(--type-label, 13px); font-family: var(--font-ui, system-ui, sans-serif);
+}
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"].hot #lvlInfo { opacity: 1; }
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"]:focus-visible { --level-focus: var(--rail-pearl); }
+html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#bunki-sky) #ginga-theme-seal.ginga-seal:focus-visible { outline: 2px solid var(--rail-pearl); outline-offset: -2px; }
+@media (hover: hover) {
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"]:hover .lvlab { visibility: visible; }
+}
+@media (forced-colors: active) {
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"] { --rail-silver: CanvasText; --rail-pearl: Highlight; --rail-deep: Canvas; }
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#bunki-sky) #ginga-theme-seal.ginga-seal,
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlLabels,
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlInfo { color: ButtonText; text-shadow: none; background: Canvas; }
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlTrack,
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] .lvlab:not([data-current])::before { background: CanvasText; forced-color-adjust: none; }
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#ginga-theme-seal) #drift-layer:has(> #bunki-sky) > #lvl[role="slider"] #lvlHandle { background: Highlight; border-color: Canvas; forced-color-adjust: none; }
+  html[data-bunki-sky="1"]:not([data-bunki-street]) body[data-view="drift"]:has(#bunki-sky) #ginga-theme-seal.ginga-seal:focus-visible { outline-color: Highlight; }
+}
 #drift-layer #grain { opacity: calc(var(--grainOp) * 0.45); }
 /* the explainer carries both languages and shows the interface's own (round 4 review: the
  * English setting showed Japanese buttons, and 日本語 showed English prose) */

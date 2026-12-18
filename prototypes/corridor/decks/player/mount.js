@@ -5,6 +5,7 @@
  *
  *   render(main, { deckId, storage, onLeave, openEntry, host, autoStart })
  * autoStart is an ephemeral entry request: true begins the same sitting as the home button,
+ * 'due' rechecks reviews and admits new work only at the chosen level.
  * false opens the deck home, and absent preserves the screen through host re-renders.
  *
  * openEntry({ t: 'grammar', id }) is optional: a host that can show a grammar entry passes it,
@@ -1100,14 +1101,19 @@ function frameFront() {
   window.scrollTo({ top: Math.max(0, Math.round((t.top + t.bottom) / 2 - (ceil + floor) / 2)), behavior: 'instant' });
 }
 
-function startSession() {
+function startSession(arrival) {
   const q = buildQueue(ctx.deck, ctx.state, new Date(), ctx.prefs.newPerDay, { skip: skipFor(ctx.prefs.mode), buried: buriedToday(ctx.storage, ctx.deck.id, new Date()) });
+  // A summary can expire while the deck loads. Never turn a tap on
+  // reviews into an unrelated first exposure or spend a sitting hint.
+  const due = arrival?.autoStart === 'due';
+  const other = arrival?.freshLevel && arrival.freshLevel !== ctx.deckKey.toUpperCase();
+  if ((due && !q.due.length) || (other && !due)) return go('home');
   // one more sitting of this deck: the tap and swipe hints count these (HINT_SITTINGS). Not stored
   // (storage full) only means they show a little longer.
   const prefs = { ...ctx.prefs, sittings: (Number(ctx.prefs.sittings) || 0) + 1 };
   storePrefs(prefs);
   ctx.prefs = prefs;
-  ui.queue = q.queue;
+  ui.queue = other ? q.due : q.queue;
   ui.pos = 0;
   ui.done = 0;
   ui.right = 0;
@@ -3609,7 +3615,7 @@ function ensureCss() {
   document.head.append(link);
 }
 
-export async function render(main, { deckId, storage = window.localStorage, onLeave, openEntry, host = null, english = true, autoStart, presentation = null, next = null, focusRoom = false, words = null, learner = null } = {}) {
+export async function render(main, { deckId, storage = window.localStorage, onLeave, openEntry, host = null, english = true, autoStart, freshLevel, presentation = null, next = null, focusRoom = false, words = null, learner = null } = {}) {
   if (isSharedStudyMode() && (isSharedDeck(deckId) || deckId === 'shared-grammar')) {
     ++mountRequest; ctx = null; pendingStart = null;
     return (await sharedPlayer()).render(main, {deckId,onLeave,english,autoStart});
@@ -3619,7 +3625,7 @@ export async function render(main, { deckId, storage = window.localStorage, onLe
     return (await sharedPlayer()).renderSharedFence(main,{english,onLeave});
   }
   const request = ++mountRequest;
-  if (autoStart !== undefined) pendingStart = { deckId, autoStart };
+  if (autoStart !== undefined) pendingStart = { deckId, autoStart, freshLevel };
   ensureCss();
   const root = el('div', 'kp');
   const lexicon = hostOf(host);
@@ -3630,10 +3636,11 @@ export async function render(main, { deckId, storage = window.localStorage, onLe
   main.append(root);
   const { deck, index } = await loadDeck(deckId);
   if (request !== mountRequest) return;
-  const start = pendingStart?.deckId === deckId ? pendingStart.autoStart : undefined;
+  const arrival = pendingStart?.deckId === deckId ? pendingStart : null;
+  const start = arrival?.autoStart;
   pendingStart = null;
   if (!root.isConnected) return;
-  const sameDeck = ctx?.deck?.id === deck.id;
+  const sameDeck = ctx?.deck?.id === deck.id && ctx.storage === storage;
   ctx = {
     root,
     english,
@@ -3677,7 +3684,11 @@ export async function render(main, { deckId, storage = window.localStorage, onLe
     window.addEventListener('scroll', () => ui.pop && placePop(), { passive: true });
     keyBound = true;
   }
-  if (start === true) startSession();
+  // A rerender or return to an interrupted sitting keeps the exact
+  // question and its side. The next sitting takes the new preference.
+  const standing = ui.screen === 'study' && ui.queue[ui.pos] && (start === 'due' || !!arrival?.freshLevel);
+  if (start && ctx.notice) go('home');
+  else if (!standing && (start === true || start === 'due')) startSession(arrival);
   else {
     if (ui.screen === 'study') wantTokens();
     paint();

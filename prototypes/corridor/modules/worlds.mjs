@@ -10,8 +10,9 @@ import { sentenceEnglish } from './reader-english.mjs';
 import { creditSources, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
-import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine } from './dictionary.mjs';
+import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, exampleIdentity, exampleTokenIsWord, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
+import { atLevel, learningLevel } from './learning-level.mjs';
 import { catalogChip, levelChip, readerChoiceMatch, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
@@ -1091,10 +1092,14 @@ function wwSaveTrail() {
 }
 
 function wwPush(node) {
+  wordWeb.parked = null; // a new deliberate step supersedes any unavailable walk
   const trail = wwTrail();
   const at = trail.findIndex((n) => n.type === node.type && n.key === node.key);
-  if (at >= 0) trail.splice(at + 1);
-  else trail.push({ type: node.type, key: node.key, why: node.why || null });
+  if (at >= 0) {
+    trail.splice(at + 1);
+    // Choosing the suggested centre, including by Back, makes it a real stop.
+    trail[at].why = null;
+  } else trail.push({ type: node.type, key: node.key, why: null });
   if (trail.length > WW_TRAIL_MAX) trail.splice(0, trail.length - WW_TRAIL_MAX);
   wwSaveTrail();
 }
@@ -1155,29 +1160,64 @@ function wwDueToday(w) {
   return Date.parse(rec.due) <= end.getTime();
 }
 
-function wwDefault() {
+function wwDefault(includeWord) {
   const trail = wwTrail();
   if (trail.length) return trail.at(-1);
-  const ok = (w) => w && (D.dict[w] || D.words[w]) && wwKanjiOf(w).length && !wwDueToday(w);
+  const neighbour = (w, x) => x !== w && [...x].length <= 4 && includeWord(x);
+  const linked = (w, chars) => (D.sem?.[w] || []).some(edge => neighbour(w, edge.w)) ||
+    chars.slice(0, 4).some(c => (D.kanjiWords[c] || []).some(x => neighbour(w, x)));
+  // Earlier taps and saves can suggest a starting word. At a selected
+  // level prefer a real connection to an isolated suggestion.
+  let isolated = null;
+  const personal = (w, why, reading) => {
+    if (!w || !(D.dict[w] || D.words[w]) || (includeWord && (!includeWord(w) ||
+        (reading && !includeWord(w, reading))))) return null;
+    const chars = wwKanjiOf(w);
+    if (!chars.length || wwDueToday(w)) return null;
+    const candidate = { type: 'word', key: w, why };
+    if (!includeWord || linked(w, chars)) return candidate;
+    isolated ||= candidate;
+    return null;
+  };
   const log = S.obslog || [];
   for (let i = log.length - 1; i >= 0 && i >= log.length - 400; i -= 1) {
     const row = log[i];
-    if (row[1] === 'tap' && row[3] >= 2 && typeof row[2] === 'string' && row[2].startsWith('word:') && ok(row[2].slice(5))) {
-      return { type: 'word', key: row[2].slice(5), why: 'looked' };
-    }
+    if (row?.[1] !== 'tap' || !(row[3] >= 2) || typeof row[2] !== 'string' || !row[2].startsWith('word:')) continue;
+    const pick = personal(row[2].slice(5), 'looked');
+    if (pick) return pick;
   }
   for (let i = S.taken.length - 1; i >= 0; i -= 1) {
     const row = S.taken[i];
-    if (row.t === 'word' && ok(row.id)) return { type: 'word', key: row.id, why: 'saved' };
+    if (row.t !== 'word') continue;
+    const pick = personal(row.id, 'saved', row.cueReading || S.deepWords?.[row.id]?.r);
+    if (pick) return pick;
   }
   const held = new Set(S.taken.filter((row) => row.t === 'word').map((row) => row.id));
-  const heads = Object.keys(D.sem || {}).filter((w) => !held.has(w) && wwKanjiOf(w).length >= 2 && (D.dict[w] || D.words[w])).sort();
-  if (heads.length) {
-    const now = new Date();
-    const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-    return { type: 'word', key: heads[day % heads.length], why: 'day' };
+  const now = new Date();
+  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  const example = key => ({ type: 'word', key, why: 'day' });
+  const heads = Object.keys(D.sem || {}).filter(w => {
+    if (held.has(w) || !(D.dict[w] || D.words[w]) || (includeWord && !includeWord(w))) return false;
+    const chars = wwKanjiOf(w);
+    return chars.length >= 2 && (!includeWord || linked(w, chars));
+  }).sort();
+  if (heads.length) return example(heads[day % heads.length]);
+  if (!includeWord) return null;
+  // The curated graph has no two-kanji N2 heads. Start at a stable daily
+  // offset and prefer a compound with an actual neighbour at this level.
+  let spare = null;
+  for (const table of [D.words, D.dict]) {
+    const keys = Object.keys(table);
+    for (let i = 0; i < keys.length; i += 1) {
+      const w = keys[(day * 997 + i) % keys.length];
+      if (held.has(w) || !includeWord(w) || [...w].length > 4) continue;
+      const chars = wwKanjiOf(w);
+      if (!chars.length) continue;
+      if (chars.length >= 2 && linked(w, chars)) return example(w);
+      spare ||= w;
+    }
   }
-  return null;
+  return isolated || (spare ? example(spare) : null);
 }
 
 function wwPassageIndex(p) {
@@ -1206,7 +1246,7 @@ function wwSentences(p, test, cap, out) {
     if (hit < 0 && t.c && test(t)) hit = sentence.length - 1;
     if ('。！？'.includes(t.s)) {
       if (hit >= 0 && sentence.length <= 80 && D.automaticExample?.({ tokens: sentence, targetOffset: hit }) !== false) {
-        out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b });
+        out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b, targetOffset: hit });
         if (out.length >= cap) return;
       }
       sentence = [];
@@ -1216,58 +1256,143 @@ function wwSentences(p, test, cap, out) {
   }
 }
 
-function wwPassages(w, cap = 2) {
-  if (D.exampleDesk) return D.exampleDesk.find(w, cap);
+function wwPassages(w, cap = 2, { level } = {}) {
+  const pages = level ? atLevel(D.passages || [], level, p => storyLevel(p).step) : D.passages || [];
+  // Both the live plate and its late-arrival check supply a level ('' for All).
+  // Count a row only once the offered occurrence can actually be opened.
   const out = [];
-  for (const p of D.passages || []) {
+  const offer = row => {
+    const ex = level === undefined ? row : wwBindPassage(row, w, D.exampleDesk);
+    if (ex) out.push(ex);
+  };
+  if (D.exampleDesk) {
+    if (level === undefined) return D.exampleDesk.find(w, cap);
+    // The existing public resolver admits up to six articles and six bank
+    // lines. Keep its quality order within the eligible shelf. A verified
+    // bank sentence can fill an empty slot without inviting another level.
+    let rows = D.exampleDesk.find(w, 12);
+    if (level) {
+      const ids = new Set(pages.filter(p => D.libraryDiscoverable?.(p) !== false &&
+        D.discoveryArticle?.(p) !== false).map(p => p.id));
+      const linked = rows.filter(row => !row.bank && ids.has(row.passage));
+      const bank = rows.filter(row => row.bank === true && row.passage == null);
+      rows = [...linked, ...bank];
+    }
+    for (const row of rows) {
+      if (out.length >= cap) break;
+      offer(row);
+    }
+    return out;
+  }
+  for (const p of pages) {
     if (D.libraryDiscoverable?.(p) === false || !p.tokens || !wwPassageIndex(p).bases.has(w)) continue;
-    wwSentences(p, (t) => t.b === w, cap, out);
+    const hits = [];
+    wwSentences(p, (t) => t.b === w, cap - out.length, hits);
+    hits.forEach(offer);
     if (out.length >= cap) return out;
   }
   // KT-6 · only the word's own bank lines: a kana key's homophones are not its passages
   for (const ex of bankExamplesFor(w)) {
     if (out.length >= cap) break;
-    if (D.automaticExample?.(ex) !== false) out.push({ ...ex, target: w });
+    if (D.automaticExample?.(ex) !== false) offer({ ...ex, target: w });
   }
   return out;
 }
 
-function wwKanjiPassage(c) {
+function wwKanjiPassage(c, { level } = {}) {
   const out = [];
-  for (const p of D.passages || []) {
+  const pages = level ? atLevel(D.passages || [], level, p => storyLevel(p).step) : D.passages || [];
+  for (const p of pages) {
     if (D.libraryDiscoverable?.(p) === false || !p.tokens || !wwPassageIndex(p).text.includes(c)) continue;
     wwSentences(p, (t) => String(t.s).includes(c), 1, out);
-    if (out.length) return out[0];
+    const hit = out.pop();
+    if (!hit) continue;
+    const ex = level === undefined ? hit : wwBindPassage(hit, hit.target);
+    if (ex) return ex;
   }
   return null;
 }
 
 function wwGrammarFor(w) {
   if ([...w].length < 2) return null;
-  const norm = (p) => String(p).replace(/[〜～\s（）()]/g, '');
-  const all = GRAMMARS();
-  return all.find((g) => norm(g.p).split('／').includes(w)) || all.find((g) => (g.ex || []).some((e) => String(e.ja || '').includes(w))) || null;
+  // Scope only the spontaneous invitation. Keep direct lookups and the
+  // centre of a deliberate walk available across changes of level.
+  const rows = atLevel(GRAMMARS(), learningLevel.value, g => g.lv);
+  const direct = rows.find(g => String(g.p || '').split('／').some(form =>
+    form.trim().replace(/^[〜～]+|[〜～]+$/gu, '') === w));
+  if (direct) return direct;
+  // Require a whole printed word. 晴れ inside 晴れる is insufficient.
+  // This text link makes no claim about a reading or sense.
+  let segmenter;
+  for (const g of rows) {
+    for (const example of g.ex || []) {
+      const text = example?.ja;
+      if (typeof text !== 'string' || !text.includes(w)) continue;
+      try {
+        segmenter ||= new Intl.Segmenter('ja', { granularity: 'word' });
+        for (const piece of segmenter.segment(text)) {
+          if (piece.isWordLike && piece.segment === w) return g;
+        }
+      } catch { return null; } // Without word boundaries, leave the second example in place.
+    }
+  }
+  return null;
+}
+
+// An invitation and its detailed row belong to one verified occurrence.
+// Keep the binding off the exported sentence, and drop it with its controls.
+const wwPassageVisits = new WeakMap();
+function wwBindPassage(ex, target, desk = null) {
+  if (!target || !Array.isArray(ex?.tokens) || !ex.tokens.length || (ex.target != null && ex.target !== target)) return null;
+  if (ex.bank && ex.sid != null && (!Number.isSafeInteger(ex.sid) || ex.sid < 0)) return null;
+  const page = ex.passage == null ? null : D.passages?.find(p => p.id === ex.passage);
+  if (ex.passage != null ? !page || ex.bank : ex.bank !== true) return null;
+  let at = ex.targetOffset;
+  if (!Object.hasOwn(ex, 'targetOffset') && ex.bank && !desk) {
+    // Older local banks have no offset. A single dictionary match is required.
+    const identity = exampleIdentity(target);
+    const hits = ex.tokens.flatMap((t, i) => exampleTokenIsWord(t, identity) ? [i] : []);
+    if (hits.length !== 1) return null;
+    at = hits[0];
+  } else if (!Number.isSafeInteger(at) || at < 0 || at >= ex.tokens.length ||
+      ex.tokens[at]?.b !== target || (ex.offset != null && ex.offset !== at)) return null;
+  if (page && (!Number.isSafeInteger(ex.start) || ex.start < 0 ||
+      (ex.index != null && ex.index !== ex.start + at) || !sentenceSource(ex.tokens, page.id, ex.start))) return null;
+  const row = { ...ex, targetOffset: at };
+  const proof = JSON.stringify(row), body = page?.tokens, file = page?.file;
+  wwPassageVisits.set(row, word => {
+    if (target !== word || JSON.stringify(row) !== proof || D.automaticExample?.(row) === false) return false;
+    if (page && (D.passages?.find(p => p.id === row.passage) !== page || page.tokens !== body || page.file !== file ||
+        D.libraryDiscoverable?.(page) === false || D.discoveryArticle?.(page) === false)) return false;
+    if (desk) return D.exampleDesk === desk && desk.find(word, 12).some(live => JSON.stringify(live) === proof);
+    return page ? row.tokens.every((t, i) => body[row.start + i] === t)
+      : bankExamplesFor(word).some(live => live.tokens === row.tokens);
+  });
+  return row;
 }
 
 function wwExcerpt(ex, target) {
   const text = ex.tokens.map((t) => t.s).join('');
-  const ti = ex.tokens.findIndex((t) => t.b === target || String(t.s).includes(target));
-  if (ti < 0) return { before: '', word: text.slice(0, 8), after: '' };
+  const ti = ex.targetOffset;
+  if (!Number.isSafeInteger(ti) || ti < 0 || ti >= ex.tokens.length) return { before: '', word: '', after: '' };
   const before = ex.tokens.slice(0, ti).map((t) => t.s).join('');
   const after = ex.tokens.slice(ti + 1).map((t) => t.s).join('');
   return { before: before.slice(-3), word: ex.tokens[ti].s, after: after.slice(0, 2), full: text, ti };
 }
 
 function wwOpenPassage(ex, target, invoker) {
-  const home = ex.passage && D.passages.some((p) => p.id === ex.passage) ? ex.passage : null;
-  if (home) {
+  if (invoker?.isConnected === false || !wwPassageVisits.get(ex)?.(target)) return;
+  if (ex.passage != null) {
+    const from = sentenceSource(ex.tokens, ex.passage, ex.start);
+    if (!from) return;
     keepNavigationReturn('reader', invoker);
-    const from = sentenceSource(ex.tokens, home, ex.start);
-    const ti = ex.tokens.findIndex((t) => t.b === target);
-    openPassage(home, from ? { index: from.index + Math.max(0, ti) } : null);
+    openPassage(ex.passage, { index: from.index + ex.targetOffset });
     return;
   }
-  go({ t: 'sent', tokens: ex.tokens, en: ex.en || '', source: ex.source || '', passage: null, start: ex.start, target }, { invoker });
+  go({ t: 'sent', tokens: ex.tokens, en: ex.en || '', source: ex.source || '', passage: null,
+    start: ex.start, target, targetOffset: ex.targetOffset,
+    ...(ex.bank && Number.isSafeInteger(ex.sid) ? { bank: true, sid: ex.sid } : {}),
+    ...(ex.credit ? { credit: ex.credit } : {}) }, { invoker });
 }
 
 function wwKanjiCap(c) {
@@ -1294,7 +1419,7 @@ function wwPartCap(p, mine) {
   };
 }
 
-function wwModel(centre, mine) {
+function wwModel(centre, mine, includeWord = () => true, gradeFor) {
   const nodes = [];
   const trail = wwTrail();
   const prev = trail.length > 1 ? trail.at(-2) : null;
@@ -1357,13 +1482,13 @@ function wwModel(centre, mine) {
     // ring 2: hand-written neighbours first, then words that share a kanji
     const seen = new Set([w]);
     const below = [];
-    for (const edge of D.sem[w] || []) {
+    for (const edge of D.sem?.[w] || []) {
       if (below.length >= 2) break;
-      if (seen.has(edge.w) || [...edge.w].length > 4) continue;
+      if (seen.has(edge.w) || [...edge.w].length > 4 || !includeWord(edge.w)) continue;
       seen.add(edge.w);
       below.push({ type: 'word', key: edge.w, cap: tx(...(WW_REL[edge.rel] || ['関連', 'related'])), capJa: tx(...(WW_REL[edge.rel] || ['関連', 'related'])), rel: true, hi: ks, mine: mine.words.has(edge.w) });
     }
-    const lists = ks.map((c) => (D.kanjiWords[c] || []).filter((x) => [...x].length <= 4));
+    const lists = ks.map((c) => (D.kanjiWords[c] || []).filter((x) => [...x].length <= 4 && includeWord(x)));
     const siblings = new Set();
     for (const list of lists) for (const x of list) if (x !== w) siblings.add(x);
     for (let round = 0; below.length < 5 && round < 12; round += 1) {
@@ -1377,7 +1502,7 @@ function wwModel(centre, mine) {
     }
     ring2(below, [WW_CX, WW_CY]);
     // side cards: a real passage (left) and a linked grammar point or a second passage (right)
-    const ex = wwPassages(w, 2);
+    const ex = wwPassages(w, 2, { level: learningLevel.value });
     const side = [];
     if (ex[0]) side.push({ type: 'passage', key: `${ex[0].passage || 'bank'}:${ex[0].start}`, ex: ex[0], target: w });
     const g = wwGrammarFor(w);
@@ -1395,7 +1520,8 @@ function wwModel(centre, mine) {
     const saved = S.taken.find((row) => row.t === 'word' && row.id === w);
     const marks = [];
     if (info.reading) marks.push([tx('読み', 'Reading'), info.reading, true]);
-    if (info.jlpt) marks.push(['JLPT', `N${info.jlpt}`]);
+    const level = gradeFor ? gradeFor(w, info.reading) : info.jlpt && `N${info.jlpt}`;
+    if (level) marks.push(['JLPT', level]);
     if (ks.length) marks.push([tx('漢字', 'Kanji'), String(ks.length)]);
     if (strokes) marks.push([tx('画数', 'Strokes'), String(strokes)]);
     if (hardest) marks.push([tx('漢検', 'Kanken'), bi() ? kankenGradeLabel(hardest) : hardest]);
@@ -1417,12 +1543,13 @@ function wwModel(centre, mine) {
       const cap = wwPartCap(p, mine);
       nodes.push({ type: 'part', key: p, x, y, from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, live: prevParts.has(p) || (prev?.type === 'part' && prev.key === p) });
     });
-    const words = (D.kanjiWords[c] || []).filter((x) => [...x].length <= 4 && x !== c);
+    const family = (D.kanjiWords[c] || []).filter(x => includeWord(x));
+    const words = family.filter((x) => [...x].length <= 4 && x !== c);
     const pick = [];
     if (prev?.type === 'word' && words.includes(prev.key)) pick.push(prev.key);
     for (const x of words) if (pick.length < 5 && !pick.includes(x)) pick.push(x);
     ring2(pick.map((x) => { const wi = wwWord(x); return { type: 'word', key: x, cap: wwShort(wi.senses[0]), capJa: wi.reading, hi: [c], mine: mine.words.has(x) }; }), [WW_CX, WW_CY]);
-    const ex = wwKanjiPassage(c);
+    const ex = wwKanjiPassage(c, { level: learningLevel.value });
     if (ex) {
       const [x, y] = wwP(180, 136, 0);
       nodes.push({ type: 'passage', key: `${ex.passage}:${ex.start}`, ex, target: ex.target, x, y: y - 4, from: [[WW_CX, WW_CY]], card: true });
@@ -1437,7 +1564,7 @@ function wwModel(centre, mine) {
     if (k.on?.length) marks.push([tx('音読み', 'On'), k.on.slice(0, 2).join('・'), true]);
     if (k.kun?.length) marks.push([tx('訓読み', 'Kun'), k.kun.slice(0, 2).map((r) => r.replace(/\.(.+)$/, '($1)')).join('・'), true]);
     if (rad) marks.push([tx('伝統部首（KANJIDIC2）', 'Classical radical (KANJIDIC2)'), `${rad.c} ${rad.n}`, true]);
-    if (D.kanjiWords[c]?.length) marks.push([tx('この字の語', 'Words with it'), String(D.kanjiWords[c].length)]);
+    if (family.length) marks.push([tx('この字の語', 'Words with it'), String(family.length)]);
     marks.push([tx('あなたの語', 'In your words'), String(inMine)]);
     if (D.kanjiFreq?.[c]) marks.push([tx('頻度順位', 'Frequency rank'), String(D.kanjiFreq[c])]);
     if (met) marks.push([tx('初めて', 'First met'), new Date(met.first).toLocaleDateString()]);
@@ -1549,7 +1676,9 @@ function wwRecentre(node, section, invoker) {
   if (!section?.isConnected) return;
   removeMini(); // the web moves under a slip: the slip goes with the plate it stood on
   const swap = () => {
-    wwPush(node);
+    // An old animation can finish after Back or a different corpus arrived.
+    if (!section.isConnected) return;
+    if (wwValid(node)) wwPush(node);
     const next = renderWordWeb();
     if (!next) return;
     const hadFocus = section.contains(document.activeElement);

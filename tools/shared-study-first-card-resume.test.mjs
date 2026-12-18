@@ -209,6 +209,42 @@ test('brand-new paired learner with a revealed first card resumes in one tap wit
   assert.equal(chooseCalls.length, 0);
 });
 
+test('Learn uses the same paired receipt for a first revealed vocabulary or grammar card across level changes', async () => {
+  const source = corridorDeclarations('modules/study-host.mjs', ['nextDeckSitting', 'levelSitting', 'deckSittingButton']);
+  for (const [module, id] of [['n2', 'n2'], ['grammar', 'shared-grammar']]) {
+    const { adapter, intentStorage, pregradeKey, getNow } = await createPairedHarness();
+    const entry = selected.find(e => e.module === module);
+    const saved = JSON.stringify({ v: 1, taskKey: entry.taskKey, attempt: adapter.begin(entry.taskKey),
+      revealed: true, thinkMs: 1200, practice: false, learnAhead: false, savedAt: getNow() });
+    intentStorage.setItem(pregradeKey, saved);
+    const before = JSON.stringify(adapter.backend.readProjection());
+    const rows = await Promise.all(['n2','n1','shared-grammar'].map(async key => [key,key,await adapter.summary(key)]));
+    const receipt = rows.find(row => row[0] === id)[2];
+    assert.equal(receipt.authority, 'shared-v4');
+    assert.equal(receipt.pendingAttemptAt, getNow());
+    assert.equal(receipt.lastReviewedAt, 0);
+    for (const level of ['', 'N5', 'N1']) {
+      const opened = [];
+      const ctx = {
+        sharedStudyActive: () => true, tx: (_ja, en) => en, openDeck: (key, options) => opened.push([key, options]),
+        el: (_tag, _cls, textContent) => ({ dataset: {}, textContent, append(child) { this.label = child.textContent; },
+          addEventListener(type, listener) { this[type] = listener; } }),
+      };
+      vm.runInNewContext(source, ctx);
+      const selectedRow = ctx.levelSitting(rows, level);
+      assert.equal(selectedRow[0], id);
+      const button = ctx.deckSittingButton(selectedRow, level);
+      assert.match(button.label, /Resume/u);
+      assert.equal(opened.length, 0);
+      button.click();
+      const options = { autoStart:'resume', ...(level ? { freshLevel: level } : {}) };
+      assert.deepEqual(JSON.parse(JSON.stringify(opened)), [[id, options]]);
+    }
+    assert.equal(intentStorage.getItem(pregradeKey), saved);
+    assert.equal(JSON.stringify(adapter.backend.readProjection()), before);
+  }
+});
+
 test('learner who undid their sole review still resumes a revealed card in one tap', async () => {
   const { adapter, intentStorage, pregradeKey, advanceNow, getNow } = await createPairedHarness();
   const n2Entry = selected.find((e) => e.module === 'n2');
@@ -433,8 +469,45 @@ test('shared-mount forwards resume and shared-frame guards start=resume with sha
   const mountSrc = readFileSync(new URL('decks/player/shared-mount.mjs', root), 'utf8');
   const frameSrc = readFileSync(new URL('decks/player/shared-frame.mjs', root), 'utf8');
   assert.ok(mountSrc.includes("autoStart==='resume'?'resume'"));
-  assert.ok(frameSrc.includes("['1','due','resume'].includes(params.get('start'))"));
+  assert.ok(frameSrc.includes("const startMode=fresh?.mode??params.get('start');"));
+  assert.ok(frameSrc.includes("['1','due','resume'].includes(startMode)"));
   assert.ok(frameSrc.includes('readRestorableRevealedPending('));
   assert.ok(frameSrc.includes('preferStudyAll:()=>hasRestorableRevealedPending()'));
   assert.ok(frameSrc.includes("if(mode==='resume')return hasRestorableRevealedPending()"));
+  // Run the actual decision and callbacks. A selected level takes precedence
+  // over a stale URL and must still belong to this mounted port at activation.
+  const declaration = frameSrc.match(/const startMode=[^;]+;/u)?.[0];
+  const start = frameSrc.indexOf("if(['1','due','resume'].includes(startMode))");
+  const end = frameSrc.indexOf('if(startAutoStage)', start);
+  assert.ok(declaration && start > 0 && end > start);
+  for (const [mode, url, pending, due, ready, allowed] of [
+    [null, 'resume', true, false, true, true], [null, 'resume', false, true, true, false],
+    ['resume', '1', false, false, true, false], ['resume', '1', true, false, true, true],
+    ['resume', '1', true, false, false, false], ['due', '1', false, true, true, true],
+    ['due', '1', false, false, true, false], ['1', 'resume', false, false, true, true],
+    ['invalid', 'resume', true, true, true, null],
+  ]) {
+    let request;
+    const port = {}, element = { bunkiStudyPort: port };
+    const ctx = {
+      app: {}, disposeStart: null, root: { isConnected: true }, initialModule: 'n1',
+      port, window: { frameElement: element }, params: { get: key => key === 'start' ? url : null },
+      fresh: mode == null ? null : { mode, current: () => ready }, preferences: {},
+      adapter: { dayAllowance() {}, now: () => 1 }, readRestorableRevealedPending: () => pending,
+      backend: { learner: 'fixture', installation: 'local', queue: () => [{ taskKey: 'first' }],
+        readProjection: () => ({ introductions: { first: due } }) },
+      startWhenReady: opts => { request = opts; },
+    };
+    vm.runInNewContext(declaration + frameSrc.slice(start, end), ctx);
+    assert.equal(request?.ready() ?? null, allowed);
+    if (!request) continue;
+    assert.equal(request.preferStudyAll(), pending);
+    if (mode) {
+      element.bunkiStudyPort = {};
+      assert.equal(request.ready(), false);
+      element.bunkiStudyPort = port;
+      ctx.root.isConnected = false;
+      assert.equal(request.ready(), false);
+    }
+  }
 });

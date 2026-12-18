@@ -572,9 +572,145 @@ test('a disclosed line cannot survive withdrawal, Finish, a prior lookup or a lo
     assert.equal(JSON.stringify(calls),before);
   }
 });
+test('an exact occurrence pin breaks an ordinary tie without another load or another disclosure', async () => {
+  const control = await setup([one, two, three]);
+  const initial = await control.ask();
+  const [first, second] = initial.leaves;
+  const after = await setup([one, two, three]);
+  const other = first.target.passage;
+  const pins = (id, index) => index !== 1 ? null :
+    id === other ? ['1234567', 1, 'agree'] : ['1234567', 0, 'review', 1];
+  const promoted = await after.ask({ senseAt: pins });
+  assert.deepEqual(promoted, { ...initial, leaves: [second, first] });
+  assert.deepEqual(after.calls, control.calls);
+  assert.deepEqual((await after.ask({ senseAt: id =>
+    id === other ? ['9123456', 0, 'agree'] : ['1234567', 0, 'agree'] })), promoted);
+  assert.deepEqual(await after.ask(), initial);
+  const disclosed = await after.ask({ senseAt:pins, disclosedAt:q => q === second.target.quote ? 3 : -1 });
+  assert.deepEqual(disclosed.leaves, [first]);
+  const unavailable = await after.ask({ senseAt:pins, freshTarget:id => id !== second.target.passage });
+  assert.deepEqual(unavailable.leaves, [first]);
+  const captured = await after.ask({ senseAt:pins, getCaptures:() => [cap(a, 3), cap(second.target, 2)] });
+  assert.deepEqual(captured.leaves, [first]);
+});
+test('missing or malformed pins and identical spelling alone cannot manufacture a sense', async () => {
+  const { ask } = await setup([one, two, three]);
+  const initial = await ask();
+  const [first, second] = initial.leaves;
+  const matching = ['1234567', 0, 'agree'];
+  for (const missing of [
+    null, undefined, ['name', 'review'], ['reading', 'review'], ['0123456', 0, 'agree'],
+    ['1234567', -1, 'agree'], ['1234567', '0', 'agree'], ['1234567', 0, ''],
+    ['1234567', 0, 'unverified'], ['1234567', 0, 'agree', -1], Promise.resolve(matching),
+  ]) {
+    const pins = id => id === first.target.passage ? ['1234567', 1, 'agree'] : missing;
+    assert.deepEqual(await ask({ senseAt:pins }), initial);
+    assert.deepEqual(await ask({ senseAt:id => id === a.passage ? missing : id === second.target.passage ? matching : pins(id) }), initial);
+    assert.deepEqual(await ask({ senseAt:id => id === a.passage ? matching : pins(id) }), initial);
+  }
+  assert.deepEqual(await ask({ senseAt:() => { throw Error('cold'); } }), initial);
+  const extra = { senseAt: id => id === first.target.passage ? null : matching };
+  assert.deepEqual((await ask(extra)).leaves, [second, first]);
+  let live = true, lookups = 0;
+  const senseAt = () => { lookups++; live = false; return matching; };
+  assert.equal(await ask({ mode:'attempt', senseAt }), null);
+  assert.equal(await ask({ personalHost:true, senseAt }), null);
+  assert.equal(lookups, 0);
+  assert.equal(await ask({ current:() => live, senseAt }), null);
+  assert.equal(lookups, 1);
+});
+test('a pin cannot promote a harder text or displace the active learner reason', async () => {
+  const hard = line('beyond', '雪の', moon, 'N3');
+  const { ask } = await setup([one, two, hard, four, five], [cap(a, 1, 'unsure'), cap(d, 8)]);
+  const initial = await ask();
+  assert.equal(initial.kind, 'confused');
+  assert.deepEqual(initial.leaves.map(l => l.target), [b, at(hard, 1)]);
+  assert.deepEqual(await ask({ senseAt: id => ['1234567', Number(id === b.passage), 'agree'] }), initial);
+});
 test('a chosen level protects the front from a much harder destination',async()=>{
   const hard=line('cloud','雪の',moon,'N2');
   const {ask}=await setup([one,hard]);
   assert.equal(await ask({level:'N5',disclosedAt:()=>-1}),null);
   assert.equal((await ask({level:'N3',disclosedAt:()=>-1})).leaves[0].target.passage,hard.id);
+});
+
+// The fourth book contains a still-active difficulty. Three later corrections
+// in three other books must not make the learner look like a stranger.
+function correctedHistory() {
+  const previous = [one, two, three].map((r, i) =>
+    line('prior-' + i, '丘の', term(['森', '空', '鳥'][i], ['もり', 'そら', 'とり'][i])));
+  const marks = previous.map(r => at(r, 1));
+  const newRows = marks.flatMap((t, i) => [paired(t, 30 + i, 'unsure'), paired(t, 90 + i, 'known')]);
+  return { pages: [...previous, four, five], marks, newRows };
+}
+for (const reason of ['confused', 'kept']) {
+  test('verified corrections leave a real ' + reason + ' source available for the next unmarked line', async () => {
+    const { pages, newRows } = correctedHistory();
+    const rows = reason === 'kept' ? newRows : [paired(d, 1, 'unknown'), ...newRows];
+    const taken = reason === 'kept' ? [save(d, 1)] : [];
+    const before = structuredClone({ rows, taken });
+    const { ask, calls } = await setup(pages, rows, taken);
+    const choice = await ask({ currentEvidence: () => ({ recent: rows, saved: taken }) });
+    assert.deepEqual(choice?.source, source(d));
+    assert.equal(choice.kind, reason);
+    assert.equal(choice.at, 1);
+    assert.equal(choice.leaves[0].target.passage, e.passage);
+    assert.equal(choice.leaves[0].evidence.target, null);
+    assert.equal(choice.leaves[0].evidence.origin, reason);
+    assert.equal(calls.loads.length, 5);
+    assert.equal(new Set(calls.loads).size, calls.loads.length);
+    assert.equal(calls.index, 1);
+    assert.deepEqual({ rows, taken }, before);
+  });
+}
+test('an uncertain report needs an exact later recognition before recycling its source slot', async () => {
+  for (const variant of ['same time', 'different reading', 'other sentence', 'lookup', 'duplicate', 'foreign', 'contradiction']) {
+    const { pages, newRows } = correctedHistory();
+    for (let i = 1; i < newRows.length; i += 2) {
+      const r = newRows[i];
+      if (variant === 'same time') r.ts = newRows[i-1].ts;
+      if (variant === 'different reading') r.reading = 'べつ';
+      if (variant === 'other sentence') {
+        pages[(i-1)/2].tokens.push(ink('別の'), pages[(i-1)/2].tokens[1], ink('。'));
+        r.contextSentence = r.source.context = '別の' + r.surface + '。';
+      }
+      if (variant === 'lookup') r.kind = 'lookup';
+      if (variant === 'duplicate') r.id = 'reused';
+      if (variant === 'foreign') r.source.venue = 'foreign';
+      if (variant === 'contradiction') r.source.context = '別。';
+    }
+    const { ask, calls } = await setup(pages, [paired(d, 1), ...newRows]);
+    const result = await ask();
+    assert.equal(result, null, variant);
+    assert.equal(calls.loads.includes(four.id), false, variant);
+    assert.ok(calls.loads.length <= 3, variant);
+  }
+});
+test('withdrawal while the replacement source loads never leaks the resulting front', async () => {
+  const { pages, newRows } = correctedHistory();
+  const rows = [paired(d, 1), ...newRows];
+  const { ask, options } = await setup(pages, rows);
+  let current = true;
+  const result = await ask({
+    current: () => current,
+    async getArticle(id) {
+      assert.equal(current, true);
+      if (id === four.id) current = false;
+      return options.getArticle(id);
+    },
+  });
+  assert.equal(current, false);
+  assert.equal(result, null);
+});
+
+test('a longer run of corrected books still costs only one replacement and never spends the target slots', async () => {
+  const books = Array.from({ length: 10 }, (_, i) => line('corrected-' + i, '本の' + i + 'の'));
+  const records = books.flatMap((r, i) => [paired(at(r, 1), 100 + i), paired(at(r, 1), 300 + i, 'known')]);
+  const { ask, calls } = await setup([...books, four, five], [...records, paired(d, 1)]);
+  const choice = await ask();
+  assert.equal(choice?.kind, 'confused');
+  assert.deepEqual(choice.source, source(d));
+  assert.equal(choice.leaves[0].target.passage, e.passage);
+  assert.equal(calls.loads.filter(id => id.includes('corrected-')).length, 3);
+  assert.equal(calls.loads.length, 5);
 });

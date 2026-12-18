@@ -57,30 +57,31 @@ export const nightInk = `
   display: flex;
   align-items: stretch;
   padding: 0;
-  background-color: var(--nc-surface);
-  background-image: linear-gradient(var(--nc-surface-top), var(--nc-surface));
-  border: 1px solid var(--nc-line);
-  border-radius: 2px;
-  box-shadow: inset 0 -1px 0 var(--nc-mark), 0 3px 12px var(--nc-shadow);
+  /* Keep the city visible through the instrument. */
+  background: transparent;
+  border: none;
+  text-shadow: 0 1px 3px var(--nc-veil), 0 0 8px var(--nc-veil);
   pointer-events: none;
+}
+.nc-chart[data-ground="paper"] .nc-bar {
+  text-shadow: 0 1px 4px #fff6da, 0 0 6px #fff6da;
 }
 
 .nc-map {
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  gap: .5rem;
+  gap: 7px;
   min-width: 44px;
   min-height: 44px;
   margin: 0;
-  padding: .25rem .7rem;
+  padding: 4px;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--nc-ink);
-  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: .9375rem;
-  line-height: 1.25;
+  color: var(--nc-ink-strong);
+  text-shadow: inherit;
+  font: 500 .9375rem/1.25 "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
   text-align: start;
   cursor: pointer;
   pointer-events: auto;
@@ -88,15 +89,30 @@ export const nightInk = `
 }
 
 .nc-compass {
+  position: relative;
   flex: none;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--nc-mark);
+  width: 20px;
+  height: 20px;
+  color: var(--nc-mark);
+  border: 1px solid;
+  border-block-color: transparent;
   border-radius: 50%;
-  background:
-    linear-gradient(var(--nc-mark), var(--nc-mark)) center / 6px 1px no-repeat,
-    linear-gradient(var(--nc-mark), var(--nc-mark)) center / 1px 6px no-repeat;
+  transform: rotate(26deg);
+  filter: drop-shadow(0 1px 2px var(--nc-veil));
 }
+.nc-compass::before, .nc-compass::after {
+  content: "";
+  position: absolute;
+  inset: -3px 5px;
+  background: currentColor;
+  clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+.nc-compass::after {
+  background: var(--nc-ink-strong);
+  clip-path: polygon(50% 0,50% 50%,0 50%);
+}
+.nc-chart[data-ground="paper"] .nc-compass { filter: none; }
+.nc-chart[data-valley="0"] .nc-map > .nc-tally { display: none; }
 
 .nc-map[lang="ja"] .nc-map-title { font-size: max(18px, 1rem); }
 
@@ -126,7 +142,8 @@ export const nightInk = `
   border-inline-start: 1px solid var(--nc-line-soft);
   border-radius: 0;
   background: transparent;
-  color: var(--nc-dim);
+  color: var(--nc-ink);
+  text-shadow: inherit;
   font: 1.25rem/1 system-ui, -apple-system, "Segoe UI", sans-serif;
   cursor: pointer;
   pointer-events: auto;
@@ -162,30 +179,60 @@ export const nightInk = `
   pointer-events: none;
 }
 
-/* A reading in the hub of the chart. It never owns a pointer or a keystroke. */
-.nc-origin {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 76px;
-  height: 76px;
-  display: grid;
+
+/* Each destination is a live Japanese label projected with its family.
+   Keep focus, selection and a sighted touch target on the same point. */
+.nc-chart[data-valley="1"] .nc-rose {
+  background: transparent;
+  overflow: hidden;
+}
+.nc-chart[data-valley="1"] .nc-pin {
   place-content: center;
   justify-items: center;
-  font: 600 13px/1.2 system-ui, sans-serif;
-  color: var(--nc-ink-strong);
-  text-shadow: 0 0 2px var(--nc-veil), 0 0 6px var(--nc-veil);
-  pointer-events: none;
+  gap: 4px;
+  font-weight: 500;
+  color: #d3dfec;
+  text-shadow: 0 2px 3px #060c17, 0 0 8px #081329, 0 0 15px #081329;
+  background-color: transparent;
 }
-
-.nc-origin-sign {
-  font: 600 30px/1.1 "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+.nc-chart[data-valley="1"] .nc-pin:hover { background: transparent; color: #ffda97; }
+.nc-chart[data-valley="1"] .nc-pin[aria-pressed="true"],
+.nc-chart[data-valley="1"] .nc-pin[data-preview="1"] { color: #ffe4ae; }
+.nc-chart[data-valley="1"] .nc-pin[aria-pressed="true"]::after,
+.nc-chart[data-valley="1"] .nc-pin[data-preview="1"]::after {
+  width: 14px;
+  height: 1px;
+  top: auto;
+  bottom: -3px;
+  left: calc(50% - 7px);
+  background: currentColor;
+  border: 0;
+  clip-path: none;
 }
-
-.nc-origin-name {
-  font: 600 13px/1.15 system-ui, sans-serif;
-  letter-spacing: 0;
+.nc-origin-sign { font: 500 24px/1.1 "Shippori Mincho B1", serif; }
+.nc-origin-name { font: 500 14px/1.2 system-ui, sans-serif; }
+@media (max-width: 520px) {
+  .nc-chart[data-valley="1"] .nc-tally, .nc-chart[data-valley="1"] .nc-compass { display: none; }
+  .nc-chart[data-valley="1"] .nc-map { gap: .36rem; font-size: 14px; }
+}
+.nc-summit { white-space: nowrap; line-height: 1; pointer-events: none; }
+.nc-place { pointer-events: none; white-space: nowrap; letter-spacing: .025em; font: 500 13px/1.15 system-ui,sans-serif; }
+.nc-place[lang="ja"] { font-family: inherit; font-size: 18px; line-height: 1.1; }
+.nc-pin[data-named="0"] .nc-place { display: none; }
+.nc-chart[data-valley="1"] .nc-bar {
+  background: transparent;
   color: var(--nc-ink-strong);
+  border: none;
+  box-shadow: none;
+  text-shadow: 0 1px 8px var(--nc-veil);
+}
+.nc-chart[data-valley="1"] .nc-map { padding-inline: 5px 10px; }
+.nc-chart[data-valley="1"] .nc-tally { font-size: .8rem; }
+.nc-chart[data-valley="1"] .nc-caption {
+  max-width: min(320px, calc(100% - 92px)); color: var(--nc-ink-strong);
+  background: none;
+  padding: 0 5px; box-shadow: none;
+  text-shadow: 0 1px 4px var(--nc-veil), 0 1px 8px var(--nc-veil);
 }
 .nc-chart .nc-caption {
   font-size: max(18px, .875rem);
@@ -269,7 +316,7 @@ export const nightInk = `
 }
 
 /* Leave the full 44px hit area intact. The sign is printed on the
-   continuous field, with a red stroke at the origin, a point on any
+   continuous field, with a gold accent at the origin, a point on any
    visited chapter and a double line on a different chapter in preview. */
 .nc-pin[data-seen="1"]::before {
   content: "";
@@ -296,7 +343,7 @@ export const nightInk = `
   right: 10px;
   bottom: 3px;
   height: 3px;
-  background: var(--nc-marked);
+  background: var(--nc-visit-ink);
   pointer-events: none;
 }
 .nc-pin[aria-pressed="true"]::after {
@@ -350,6 +397,49 @@ export const nightInk = `
     left: calc(60px + env(safe-area-inset-left, 0px));
     max-width: min(440px, calc(100% - 138px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   }
+}
+
+/* On a narrow phone the base chart can share a row with the family.
+   Stay above the level rail. A raised trail retains the normal inset. */
+@media (max-width: 360px) and (min-height: 540px) {
+  .ui:not(:has(.trail.on)) .nc-chart[data-valley="0"] .nc-bar {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    top: calc(58px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* The panorama is opaque. The host's navigation, keyboard focus and trail
+   must remain above it, including during the transition out of All. */
+.ui:has(.nc-chart[data-valley="1"]:not([hidden])) :is(.tools,.trail.on) { z-index: 6; }
+.ui:has(.nc-chart[data-valley="1"]:not([hidden])) .tools:not([data-views]) button:not([aria-pressed="true"]) .nm { opacity: 0; }
+.nc-chart[data-valley="1"][data-low="1"] .nc-caption {
+  position:absolute; width:1px; height:1px; overflow:hidden; white-space:nowrap; clip-path:inset(50%);
+}
+.nc-chart[data-valley="1"][data-low="1"] .nc-bar {
+  /* Share the upper row with the host's 44px menu and search controls. */
+  top: calc(14px + env(safe-area-inset-top)); left: calc(58px + env(safe-area-inset-left));
+  max-width: min(440px, calc(50% - 84px - env(safe-area-inset-left, 0px)));
+}
+.nc-chart[data-valley="1"][data-low="1"] .nc-map { padding-inline: 4px; gap: 4px; }
+@media (max-width: 455px) {
+  .nc-chart[data-valley="1"][data-low="1"] .nc-bar {
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    max-width: calc(100% - 136px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+  .ui:has(.trail.on) .nc-chart[data-valley="1"][data-low="1"] .nc-bar {
+    top: calc(98px + env(safe-area-inset-top, 0px));
+  }
+}
+.nc-chart[data-valley="1"][data-low="1"] :is(.nc-compass,.nc-tally,.nc-origin-name) { display:none; }
+.nc-chart[data-valley="1"] .nc-caption .nc-example {
+  display:inline-flex; margin:0 0 0 9px; align-items:baseline; gap:6px; vertical-align:baseline;
+  padding-inline-start:10px; border-inline-start:1px solid var(--nc-line);
+}
+@media(max-width:620px) {
+  .nc-chart[data-valley="1"] .nc-caption { top:calc(110px + env(safe-area-inset-top)); line-height:1.2; }
+  .nc-chart[data-valley="1"] .nc-caption .nc-example { margin-left:6px; }
+  .nc-chart[data-valley="1"] .nc-caption .nc-reading { font-size:13px; }
+  .ui:has(.trail.on) .nc-chart[data-valley="1"] .nc-caption { top:calc(140px + env(safe-area-inset-top)); }
 }
 
 .nc-sheet {
@@ -639,7 +729,13 @@ export const nightInk = `
     box-shadow: none;
   }
   .nc-pin::before,
-  .nc-pin::after { display: none; }
+  .nc-pin::after, .nc-compass { display: none; }
+  .nc-chart .nc-map, .nc-chart .nc-prior {
+    color: ButtonText;
+    background: ButtonFace;
+    border: 1px solid ButtonText;
+    text-shadow: none;
+  }
   .nc-chart .nc-caption[data-seated="1"], .nc-origin, .nc-pin {
     color: CanvasText;
     background: Canvas;

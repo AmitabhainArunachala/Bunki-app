@@ -43,6 +43,11 @@ for (const [name,mutate] of Object.entries({
  'wrong quote':c=>c.sentence.quote='別の引用','other token reading':c=>c.sentence.p.tokens[245].r='べつ',
  'wrong kept word':c=>c.row.id='別','unkept':c=>c.row=null
 }))test('source rejects '+name,()=>{let c=source();mutate(c);assert.ok(!fn('pinnedSourceKey')(c))});
+function confirmFront(c,entry,attempt){
+ const saved={...c.saved,taskKey:entry.taskKey,attempt,revealed:false,thinkMs:null,savedAt:c.opt.now()};
+ c.preferences.getItem=()=>JSON.stringify(saved);
+ return {entry,attempt,revealed:false,thinkMs:null};
+}
 function fixture(){
  const entry=structuredClone(original);
  const task={taskKey,contentRevision,head:null,module:'n1',card:null};
@@ -53,14 +58,26 @@ function fixture(){
  const catalog=[entry];
  const backend={learner:'mock',installation:'synth',queue:()=>queue,readProjection:()=>projection,catalogEntries:()=>catalog,
    todayAllowance:()=>({startsAt:200,endsAt:800}),restoreAttempt:a=>a};
- const pinnedStudy={taskKey,contentRevision,term,reading,module:'n1',deckId:'n1',isCurrent:()=>true};
+ const pinnedStudy={taskKey,contentRevision,term,reading,module:'n1',deckId:'n1',pinnedRequestVersion:1,isCurrent:()=>true};
  const reads=[],calls=[];
  const saved={v:1,taskKey,practice:false,learnAhead:false,revealed:true,thinkMs:40,savedAt:300,
    attempt:{id:'existing',taskKey,mode:'scored',module:'n1',contentRevision,parent:null,learnAhead:false,base:1,hesitation:{}}};
  const preferences={getItem:k=>{reads.push(k);return null}};
  let current=null;
- const app={read:()=>({screen:current?'study':'home',current}),showTask:(e,p,l,s)=>{
-    calls.push([e,p,l,s]);current={entry:e,attempt:{...saved.attempt}}}};
+ const app={read:()=>({screen:current?'study':'home',current}),showTask:(e,p,l,s,options)=>{
+    calls.push([e,p,l,s]);
+    assert.equal(options.expectedSlot.key,'nihongo.pregrade-attempt.v1:mock:synth');
+    assert.equal(options.isCurrent(),true);assert.equal(options.ownsFrame(),true);
+    if(options.pendingAt!==null){
+      assert.equal(options.pendingAt,opt.now());assert.equal(options.expectedSlot.raw,JSON.stringify(saved));
+      current={entry:e,attempt:{...saved.attempt},revealed:saved.revealed,thinkMs:saved.thinkMs};
+    }else{
+      assert.equal(options.expectedSlot.raw,'');
+      current=confirmFront({saved,preferences,opt},e,{...saved.attempt,id:'fresh'});
+    }
+    assert.equal(options.isCurrent(),true);
+ }};
+ Object.defineProperty(app,'pinnedRequestVersion',{value:1});
  const opt={pinnedStudy,backend,catalog,intent,initialModule:'n1',preferences,app,now:()=>400};
  return {opt,entry,task,projection,intent,queue,catalog,backend,pinnedStudy,reads,calls,saved,preferences,app};
 }
@@ -79,7 +96,7 @@ test('an untouched front of another card yields, its shown answer or its lookup 
   c.projection.tasks.other={...c.task,taskKey:'other'};
   c.projection.captures=[{attemptId:looked?c.saved.attempt.id:'elsewhere'}];
   c.app.read=()=>({screen:current?'study':'home',current});
-  c.app.showTask=(entry,...rest)=>{c.calls.push([entry,...rest]);current={entry,attempt:{...attempt,id:'fresh'},revealed:false}};
+  c.app.showTask=(entry,...rest)=>{c.calls.push([entry,...rest]);current=confirmFront(c,entry,{...attempt,id:'fresh'});assert.equal(rest.at(-1).isCurrent(),true)};
   c.preferences.getItem=()=>JSON.stringify(c.saved);
   assert.equal(fn('startPinnedStudy')(c.opt),starts===1);
   assert.equal(c.calls.length,starts);
@@ -88,7 +105,7 @@ test('an untouched front of another card yields, its shown answer or its lookup 
   const c=fixture();c.projection.tasks.other={...c.task,taskKey:'other'};
   Object.assign(c.saved,{taskKey:'other',revealed:false,thinkMs:null,attempt:{...c.saved.attempt,taskKey:'other'}});
   let current=null;c.app.read=()=>({screen:current?'study':'home',current});
-  c.app.showTask=entry=>{current={entry,attempt:{...fixture().saved.attempt,id:'fresh'},revealed:false}};
+  c.app.showTask=(entry,...rest)=>{current=confirmFront(c,entry,{...fixture().saved.attempt,id:'fresh'});assert.equal(rest.at(-1).isCurrent(),true)};
   c.preferences.getItem=()=>JSON.stringify(c.saved);
   assert.equal(fn('startPinnedStudy')(c.opt),true);
  }

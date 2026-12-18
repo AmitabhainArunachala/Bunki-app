@@ -6,6 +6,7 @@ const base=new URL('../',import.meta.url);
 const read=file=>readFileSync(new URL(file,base),'utf8');
 const load=file=>import(new URL('modules/'+file+'.mjs',base));
 const {calendarExcerpt}=await load('calendar-context');
+const {occurrenceSentence}=await load('second-encounter');
 const {calendarView,calendarSlots,calendarMember}=await load('calendar-display');
 const {planSafeClozePrompt}=await load('cloze-annotation-guard');
 const {READER_SENSE_OFFSETS}=await load('reader-sense-boundaries');
@@ -47,7 +48,7 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
   const D={passages:[p],dict:lexicon,exampleDesk:{}};
   const S={view:'reader',passageId:p.id,dials:{kanji:0,furigana:0},readerTake:null};
   const seen={};
-  const hooks={D,S,el,calendarExcerpt,calendarView,calendarSlots,calendarMember,planSafeClozePrompt,
+  const hooks={D,S,el,occurrenceSentence,calendarExcerpt,calendarView,calendarSlots,calendarMember,planSafeClozePrompt,
     READER_SENSE_OFFSETS:offsets,markTeFormAuxiliaries(){},learnerSourceLabel:q=>q.title,
     installProseWordRoving(){},wordRow:pairs=>el('span','ink',pairs.map(a=>a.t).join('')),
     joyoPairs:pairs=>pairs,wireReaderWordMenu:(span,door)=>span.door=door,

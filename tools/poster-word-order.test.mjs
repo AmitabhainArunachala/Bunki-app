@@ -6,17 +6,21 @@ const app=readFileSync(new URL('../prototypes/corridor/poster/poster-app.mjs',im
 const css=readFileSync(new URL('../prototypes/corridor/poster/poster.css',import.meta.url),'utf8');
 
 function focus(word,chars) {
-  const a=app.indexOf('  function setWordFocus('), b=app.indexOf('\n  function ',a+8);
-  assert.ok(a>=0 && b>a);
+  const source=['setWordFocus','needsExactLayout','activePool','effectiveScope'].map(name=>{
+    const a=app.indexOf('  function '+name+'('), b=app.indexOf('\n  }',a);
+    assert.ok(a>=0 && b>a,name);
+    return app.slice(a,b+4);
+  }).join('\n');
+  const items=[...'文化沸騰明日一今'].map(char=>({char,isJoyo:true}));
   let displayed, framed;
   const state={corpusScope:'joyo',filters:[],selectedChar:'文'},noop=()=>{};
   const env={
-    state, data:{byChar:new Map([...'文化沸騰明日一今'].map(char=>[char,{char,isJoyo:true}]))},
+    state, data:{items,byChar:new Map(items.map(it=>[it.char,it]))},
     canvasEngine:{setElevated:noop,setSelected:noop,setSearchPreview:noop,setRelationLens:noop,frameChars:list=>{framed=[...list]}},
     el:()=>({classList:{add:noop}}),buildWordFocusDom:w=>{displayed=w},
     renderRelationBar:noop,renderElevatedBar:noop,renderPoster:noop
   };
-  vm.runInNewContext(app.slice(a,b),env);
+  vm.runInNewContext(source,env);
   const reading=({文化:'ぶんか',明日:'あした',沸騰:'ふっとう',一日一日:'いちにちいちにち',文化と今:'ぶんかといま'})[word];
   const hit=Object.freeze({word,reading,meaning:'',chars:Object.freeze(chars)});
   assert.ok(env.setWordFocus(hit));

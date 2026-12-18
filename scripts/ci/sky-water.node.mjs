@@ -15,7 +15,7 @@ const near=(a,b,eps=1e-6)=>assert.ok(Math.abs(a-b)<eps,a+' differs from '+b);
 function project() {
  const district=code('townArc').replace('vec2 point = uEye.xz + ray.xz*t;','const point={x:uEye.x+ray.x*t,y:uEye.z+ray.z*t};');
  return runInNewContext('function returnHeight(y){'+code('returnHeight')+'}\n'+
-  'function townArc(uEye,ray,radius){'+district+'}\n'+
+  'function townArc(uEye,ray,radius,uStreetY=uEye.y){'+district+'}\n'+
   'function onWater(p,r,wave){'+code('onWater')+'}\n({onWater,townArc})',
   {max:Math.max,abs:Math.abs,clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),dot:(a,b)=>a[0]*b[0]+a[1]*b[1],
   sqrt:Math.sqrt,atan:Math.atan2,TAU_TOWN:TAU,WATER_Y:W,vec2});
@@ -60,7 +60,33 @@ test('current leaves direct ink and the shore fixed while its phase breaks up re
   near(onWater({x:.12,y:W-1e-7},r,w).y,W);
  }
  assert.match(code('riverLight'),/uEye\.xz\s*\+\s*d\.xz\s*\*\s*t/);
- assert.match(code('riverLight'),/\(WATER_Y-uEye\.y\)\/d\.y/);
+ assert.match(code('riverLight'),/\(WATER_Y-uStreetY\)\/d\.y/);
+ assert.match(code('townArc'),/uStreetY\s*\+\s*ray\.y\s*\*\s*t/);
+});
+test('both banks and their returns follow the physical eye on ascent and descent',()=>{
+ const {townArc,onWater}=project();
+ const setter=src.match(/gl\.uniform1f\(u\.uStreetY,([^;]+)\);/);
+ assert.ok(setter);
+ const street=runInNewContext('(v,lift,whole)=>'+setter[1]);
+ const eye=xyz(431,93,225);
+ for (const [rise,whole] of [[0,0],[.4,0],[1,0],[1,.7],[1,1],[1,.7],[1,0],[.4,0],[0,0]]) {
+  const y=street({eye:[eye.x,eye.y,eye.z]},rise,whole);
+  near(y,eye.y+1060*rise+550*whole);
+  for (const radius of [6240,7690,8120,8790,10300]) {
+   for (const target of [W+82,W-82]){
+    const x=-eye.x,z=radius-eye.z,h=target-y,n=Math.hypot(x,h,z);
+    const ray=xyz(x/n,h/n,z/n);
+    const hit=townArc(eye,ray,radius,y);
+    near(hit.y,target);
+    near(onWater(hit,radius,{x:0,y:0}).y,W+82);
+    if (target<W) {
+     const water=(W-y)/ray.y;
+     assert.ok(water>0 && water<n);
+     near(W-(n-water)*ray.y,W+82);
+    }
+   }
+  }
+ }
 });
 test('the returning quays use the same ink, light and clocks rather than invented lamps under the bank',()=>{
  for (const pass of ['p=onWater(p,8790.,wave)','p=onWater(p,radius,wave)','way=onWater(way,7690.,wave)'])assert.ok(field.includes(pass),pass);

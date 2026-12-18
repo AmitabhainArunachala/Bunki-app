@@ -109,6 +109,8 @@ function fixture(name) {
         'assessment-learning.mjs',
         'assessment-cloze.mjs',
         'sentence-practice.mjs',
+        'modules/article-source.mjs',
+        'modules/word-examples.mjs',
         'teacher-context.mjs',
         'teacher-drafts.mjs',
         'sentence-drafts.mjs',
@@ -494,6 +496,15 @@ test('question modules are pinned by the runner: a changed or unpinned module ne
       );
     }
   }
+  for (const name of ['article-source.mjs', 'word-examples.mjs']) {
+    const report = fixture('assessment-question-source');
+    const row = report.sources.find((item) => item.path.endsWith('/modules/' + name));
+    assert.ok(row);
+    row.path = '/checkout/prototypes/corridor/' + name;
+    assert.equal(validateAssessmentReport('assessment-question-source', report, context).passed, false);
+    report.sources = report.sources.filter((item) => item !== row);
+    assert.equal(validateAssessmentReport('assessment-question-source', report, context).passed, false);
+  }
   const staged = fixture('assessment-question-source');
   staged.sources[0].path = '/stage/assessment-question-source.mjs';
   assert.equal(
@@ -514,7 +525,10 @@ function admitObservedQuestion(name, change = () => {}) {
   const receipt = { ...report };
   if (name === 'assessment-question-source') {
     delete receipt.sourceNames;
-    receipt.sources = report.sourceNames.map((module) => ({
+    // Keep the observed roster intact. This synthetic checkout also needs
+    // the two authored imports added since the historical receipt.
+    const sources = [...report.sourceNames, 'modules/article-source.mjs', 'modules/word-examples.mjs'];
+    receipt.sources = sources.map((module) => ({
       path: join(root, 'prototypes/corridor', module),
       sha256: hash(`prototypes/corridor/${module}`),
     }));

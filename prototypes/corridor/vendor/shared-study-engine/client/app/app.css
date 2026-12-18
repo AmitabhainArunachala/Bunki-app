@@ -690,6 +690,9 @@ dialog.key-sheet kbd{font:500 12px/1 system-ui;border:1px solid var(--line-stron
 .practice-mode-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .practice-mode-switch button.active{border-color:var(--accent);color:var(--accent);font-weight:600}
 .practice-once-sentence{margin:12px 0 18px}
+.practice-once-target{font:inherit;color:inherit;background:transparent;background:color-mix(in srgb,var(--accent) 14%,transparent);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:.15em}
+.practice-once-title>.reading{font-size:max(18px,1em)}
+.practice-once-modal :is(.practice-once-sentence,.practice-once-answer,.practice-once-term){overflow-wrap:anywhere}
 .practice-once-answer{padding:14px 16px;margin-top:12px;border-radius:var(--r-md);background:var(--raised);border:1px solid var(--line)}
 .words-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
 .words-tabs button.active{border-color:var(--accent);color:var(--accent);font-weight:600}

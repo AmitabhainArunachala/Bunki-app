@@ -109,7 +109,19 @@ function pinnedUnavailable(root,english,onLeave) {
   root.replaceChildren(back,message);
 }
 
-export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedStudy}={}) {
+function levelArrival(levelStart,deckId,autoStart,pinnedStudy) {
+  if(levelStart===undefined)return null;
+  if(!levelStart||!Object.isFrozen(levelStart)||autoStart!==undefined||pinnedStudy!==undefined)
+    throw Error('shared-level-choice');
+  const level=Object.getOwnPropertyDescriptor(levelStart,'level')?.value;
+  const mode=Object.getOwnPropertyDescriptor(levelStart,'mode')?.value;
+  if(typeof deckId!=='string'||!deckId||typeof level!=='string'||!/^N[1-5]$/u.test(level)||!['1','due','resume'].includes(mode)||
+    (mode==='1'&&deckId!==level.toLowerCase()))throw Error('shared-level-choice');
+  return Object.freeze({version:1,deckId,level,mode});
+}
+
+export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedStudy,levelStart}={}) {
+  const arrival=levelArrival(levelStart,deckId,autoStart,pinnedStudy);
   const request=++serial,root=element('section');root.dataset.sharedStudy='loading';main.append(root);
   // a paired host that has stopped on this page does not start again here: the page says so and offers to reopen
   const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
@@ -154,24 +166,31 @@ export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedS
   root.append(back);
   let pinnedRequest;
   if(pinnedStudy!==undefined) {
-    const current=()=>{
+    const current=offered=>{
       try {
         return !cleaned&&request===serial&&root.isConnected&&root.parentNode===main&&
           paired===globalThis.bunkiSharedStudyHost&&!paired?.closed?.()&&
-          pinnedStudy.deckId===deckId&&pinnedStudy.isCurrent(adapter)===true;
+          pinnedStudy.pinnedRequestVersion===1&&pinnedStudy.deckId===deckId&&pinnedStudy.isCurrent(adapter,offered)===true;
       } catch {return false;}
     };
     if(!current()){cleanup();return pinnedUnavailable(root,english,onLeave);}
     // Do not pass the departure callback or any Reader state into the player.
     const {taskKey,contentRevision,term,reading,entrySeq,module}=pinnedStudy;
-    pinnedRequest=Object.freeze({taskKey,contentRevision,term,reading,entrySeq,module,deckId,
-      isCurrent:()=>frame?.isConnected&&frame.parentNode===root&&frame.bunkiStudyPort?.adapter===adapter&&
-        frame.bunkiStudyPort.pinnedStudy===pinnedRequest&&current()});
+    pinnedRequest=Object.freeze({taskKey,contentRevision,term,reading,entrySeq,module,deckId,pinnedRequestVersion:1,
+      isCurrent:offered=>frame?.isConnected&&frame.parentNode===root&&frame.bunkiStudyPort?.adapter===adapter&&
+        frame.bunkiStudyPort.pinnedStudy===pinnedRequest&&current(offered)});
   }
   if(adapter.identity.environment==='test-bunki-shared-preview')root.append(element('p',english?'Trial copy. Your real study record stays as it is.':'試しの写し。実際の学習記録はそのままです。'));
   frame=element('iframe');frame.title=english?'Shared study':'共通の学習';frame.dataset.sharedStudyFrame='';
   frame.allow='autoplay';
   const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('deck',deckId);url.searchParams.set('ui',english?'en':'ja');if(autoStart&&!pinnedRequest)url.searchParams.set('start',autoStart==='due'?'due':autoStart==='resume'?'resume':'1');
+  // Older frames cannot interpret this automatic choice. Let them stop
+  // at the ordinary deck home rather than start an unconstrained session.
+  if(arrival)url.searchParams.set('start','level');
+  const freshStudy=arrival&&Object.freeze({...arrival,current:()=>
+    !cleaned&&request===serial&&root.isConnected&&root.parentNode===main&&
+    frame.isConnected&&frame.parentNode===root&&frame.bunkiStudyPort?.adapter===adapter&&
+    frame.bunkiStudyPort.freshStudy===freshStudy&&paired===globalThis.bunkiSharedStudyHost&&!paired?.closed?.()});
   // The child receives the already bound backend, never credentials or a new
   // independent learner identity. This port is same-origin and frame-specific.
   // The same-origin child has a distinct JS realm. Preserve the host resource
@@ -198,7 +217,7 @@ export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedS
     disposers.add(stop);
     return ()=>{disposers.delete(stop);stop();};
   };
-  frame.bunkiStudyPort=Object.freeze({adapter,...(pinnedRequest?{pinnedStudy:pinnedRequest}:{}),binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
+  frame.bunkiStudyPort=Object.freeze({adapter,...(pinnedRequest?{pinnedStudy:pinnedRequest}:{}),...(freshStudy?{freshStudy}:{}),binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
   frame.src=url.href;root.append(frame);
   // the pairing ending under an open screen closes the screen: nothing more is answered into a copy that cannot be sent
   const unhear=paired?.onClosed?.(notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});

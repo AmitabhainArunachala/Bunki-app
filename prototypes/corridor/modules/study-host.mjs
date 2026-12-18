@@ -1,6 +1,7 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
-import { meGoal, meReviewPanel } from './learner.mjs';
+import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, render } from '../corridor.js';
+import { meReviewPanel } from './learner.mjs';
+import { gradesFor, learningLevel, levelPicker } from './learning-level.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
@@ -8,6 +9,7 @@ import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, start
 import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
 import { GRAMMARS } from './worlds.mjs';
+import { isSharedDeck } from '../shared-study-content.mjs';
 
 function sharedStudyActive() {
   return !!window.bunkiSharedStudyHost || new URLSearchParams(location.search).get('sharedStudy') === 'preview';
@@ -701,14 +703,19 @@ function renderSrsStats(main, shared = null) {
 
 function focusPool(mode) {
   if (mode === 'kanji') {
+    // A timed kanji drill is elective. Use the same grade band as the
+    // Wall and lessons, including at N3 where legacy JLPT labels are sparse.
+    const grades = gradesFor(learningLevel.value);
+    const band = c => grades.indexOf(D.kanken?.[c]?.kk);
     const seen = new Set();
     const out = [];
     for (const i of S.taken) {
-      if (i.t === 'kanji' && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
+      if (i.t === 'kanji' && (!grades.length || band(i.id) >= 0) && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
     }
     const deck = Object.values(D.kanji)
-      .filter((k) => D.kmeta?.[k.c]?.jlpt)
-      .sort((a, b) => jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt) || a.st - b.st);
+      .filter((k) => grades.length ? band(k.c) >= 0 : D.kmeta?.[k.c]?.jlpt)
+      .sort((a, b) => (grades.length ? band(a.c) - band(b.c)
+        : jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt)) || a.st - b.st);
     for (const k of deck) {
       if (!seen.has(k.c)) { seen.add(k.c); out.push(focusKanjiItem(k.c)); }
     }
@@ -730,15 +737,19 @@ function guidedCardStatus(node) {
   return { state: 'take' };
 }
 
-function guidedDoorInJlptRoom(main) {
+function guidedDoorInJlptRoom(main, offer) {
   const lengths = main.querySelector('.exam-lengths');
   if (!lengths || main.querySelector('[data-guided-door]')) return;
+  // In a mixed field the exam chooser can still hold an explicit level.
+  const selected = main.querySelector('[data-exam-level][aria-pressed="true"]');
+  const subtitle = offer(selected?.dataset.examLevel || learningLevel.value);
+  if (!subtitle) return;
   const row = el('div', 'study-hall guided-entry');
   const door = el('button', 'study-door');
   door.type = 'button';
   door.dataset.guidedDoor = 'mock';
   door.append(withEn(el('span', 'study-door-t', '案内つきの練習'), 'Guided test practice', 'en-inline'));
-  door.append(el('span', 'study-door-sub', tx('解説と語の意味つき', 'Explanations and word meanings as you go')));
+  door.append(el('span', 'study-door-sub', subtitle));
   door.addEventListener('click', () => openGuidedRoom('mock'));
   row.append(door);
   lengths.after(row);
@@ -757,21 +768,31 @@ function learnHead(n, ja, en, count) {
 // only ranks eligible sittings: due work first, then the learner's last graded deck; between decks this learner has
 // graded equally lately (a learner who has graded none), the deck of the test they are working toward (Me); then the
 // most due, then the most new.
-function nextDeckSitting(rows, goalDeck = '') {
-  return rows.filter(([, , sum]) => sum?.total > 0).sort((a, b) =>
+function nextDeckSitting(rows, goalDeck = '', shared = false) {
+  // Only one current paired receipt can identify an unfinished card. Do
+  // not convert a stale, malformed or conflicting claim into new study.
+  const claims = rows.filter(([, , sum]) => sum?.pendingAttemptAt !== undefined && sum.pendingAttemptAt !== 0);
+  if (shared && claims.length === 1) {
+    const [, , sum] = claims[0];
+    if (sum.authority === 'shared-v4' && Number.isSafeInteger(sum.pendingAttemptAt) && sum.pendingAttemptAt > 0 &&
+        Number.isSafeInteger(sum.due) && sum.due >= 0 && Number.isSafeInteger(sum.everyDue) && sum.everyDue >= sum.due)
+      return claims[0];
+  }
+  return rows.filter(([id, , sum]) => sum?.total > 0 && (sum.pendingAttemptAt === undefined || sum.pendingAttemptAt === 0) &&
+    (!goalDeck || id === goalDeck || sum.due > 0)).sort((a, b) =>
     Number(b[2].due > 0) - Number(a[2].due > 0) ||
     (b[2].lastReviewedAt || 0) - (a[2].lastReviewedAt || 0) ||
     Number(b[0] === goalDeck) - Number(a[0] === goalDeck) ||
     b[2].due - a[2].due || b[2].fresh - a[2].fresh)[0];
 }
 
-function todayDeckDoor(loadPlayer, choose, onQuiet) {
+function todayDeckDoor(loadPlayer, choose, onQuiet, level = '', ownsQueue = () => true) {
   const button = el('button', 'today-deck-door');
   button.id = 'today-study-deck';
   button.type = 'button';
   const watchesView = typeof onQuiet === 'function' && typeof S !== 'undefined';
   const ownerView = watchesView ? S.view : undefined;
-  const current = () => button.isConnected && (!watchesView || (typeof S !== 'undefined' && S.view === ownerView));
+  const current = () => button.isConnected && (!watchesView || (typeof S !== 'undefined' && S.view === ownerView)) && ownsQueue();
   const quiet = () => {
     if (typeof onQuiet !== 'function' || !current()) return;
     try { onQuiet(); } catch { /* the room's own callback must not break the door */ }
@@ -780,7 +801,7 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
   button.append(label, el('i', 'today-arrow'));
   // A late summary may promote the chooser. Keep the action and its position
   // stable for a focused button or an in-progress pointer gesture.
-  let sitting = null, offer = null, choosing = false;
+  let sitting = null, offer = null, choosing = false, autoStart;
   const publish = () => {
     if (!offer || !current() || button.matches?.(':focus,:active')) return;
     const paint = offer;
@@ -799,12 +820,13 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
     const choseDecks = choosing && event?.detail > 0;
     choosing = false;
     if (!sitting || choseDecks) { choose(); return; }
-    openDeck(sitting[0], { autoStart: sitting[2].pendingAttemptAt > 0 ? 'resume' : sitting[2].due > 0 ? 'due' : true });
+    openDeck(sitting[0], level ? { autoStart, freshLevel: level } : { autoStart });
   });
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
+  const paired = sharedStudyActive();
   let candidates = DOJO_DECKS;
-  if (!sharedStudyActive()) {
+  if (!paired) {
     try { candidates = candidates.filter(({ id }) => Object.hasOwn(localStorage, `bunki-cloze:${id}`)); }
     catch { candidates = []; }
   } else if (!candidates.some(({ id }) => id === 'shared-grammar')) {
@@ -817,6 +839,7 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
     defer(quiet);
   } else if (window.__CORRIDOR_STANDALONE__ !== true) {
     button._bunkiTodayReady = loadPlayer().then(async player => {
+      if (!current()) return;
       const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
@@ -827,20 +850,26 @@ function todayDeckDoor(loadPlayer, choose, onQuiet) {
         Number.isInteger(sum.due) && sum.due >= 0 &&
         (sum.everyDue === undefined || (Number.isInteger(sum.everyDue) && sum.everyDue >= 0)) &&
         (sum.pendingAttemptAt === undefined || (Number.isFinite(sum.pendingAttemptAt) && sum.pendingAttemptAt >= 0));
-      const allQuiet = rows.length > 0 && rows.every(([, , sum]) => valid(sum) &&
+      // A failed shared mount returns zero counts marked unbound. Only a
+      // live summary can clear a mapped deck, including the shared total.
+      const allQuiet = rows.length > 0 && rows.every(([id, , sum]) => valid(sum) &&
+        (!paired || (sum.authority === 'shared-v4' && Number.isSafeInteger(sum.everyDue)) ||
+          (sum.authority === 'unmapped' && id !== 'shared-grammar' && !isSharedDeck(id))) &&
         !(sum.pendingAttemptAt > 0 || sum.due > 0 || sum.everyDue > 0));
       const confirmed = rows.filter(([, , sum]) => valid(sum));
-      const pending = confirmed.find(([, , sum]) => sum.pendingAttemptAt > 0);
-      const candidate = pending || nextDeckSitting(confirmed.filter(([, , sum]) => sum.lastReviewedAt > 0));
+      const reviewed = confirmed.filter(([, , sum]) => sum.pendingAttemptAt > 0 || sum.lastReviewedAt > 0 || sum.due > 0);
+      const candidate = nextDeckSitting(reviewed, level.toLowerCase(), sharedStudyActive());
       offer = () => {
         sitting = candidate;
         if (!sitting) { if (allQuiet) quiet(); return; }
         const [id, title, sum] = sitting;
         button.dataset.stageDeck = id;
-        label.textContent = pending
+        autoStart = sum.pendingAttemptAt > 0 ? 'resume' : sum.due > 0 ? 'due' : true;
+        label.textContent = autoStart === 'resume'
           ? tx('途中のカードに戻る', 'Resume the unfinished card')
           : tx('デッキを続ける', 'Continue studying');
-        const name = el('span', 'today-deck-title', title);
+        // Readers and copied text need a word boundary even without the visual gap.
+        const name = el('span', 'today-deck-title', sum.due ? title + ' ' : title);
         button.insertBefore(name, button.lastChild);
         // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
         if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
@@ -862,7 +891,7 @@ function renderLearnStage(main, doors) {
   head.append(el('p', 'learn-stage-eyebrow', todayDateline()));
   const title = el('h1', 'view-title', tx(...roomName('dojo')));
   title.id = 'learn-stage-title';
-  head.append(title);
+  head.append(title, levelPicker(tx, render));
   stage.append(head);
 
   const due = doors.due;
@@ -871,18 +900,23 @@ function renderLearnStage(main, doors) {
   // and the review stays one quiet line pointing home
   const sums = LEARN_STAGE_DECKS.map(([id, ja, en]) => [id, tx(ja, en), learnDeckSummary(id)]);
   const loaded = sums.filter(([, , sum]) => sum);
-  // the deck of the test the learner is working toward (Me)
-  const goalLevel = meGoal()?.level;
-  const goalDeck = LEARN_STAGE_DECKS.find(([, , level]) => level === goalLevel)?.[0] || '';
-  const otherStudied = DOJO_DECKS.filter(deck => !LEARN_STAGE_DECKS.some(([id]) => id === deck.id)
-    && deckSummaries[deck.id]?.lastReviewedAt > 0).map(deck => [deck.id, tx(deck.ja, deck.en), deckSummaries[deck.id]]);
-  const sitting = nextDeckSitting([...loaded, ...otherStudied], goalDeck);
-  // A learner working toward a test below the levels the decks reach (N5, N4, N3), with nothing due and no deck begun,
-  // is offered the next unit of the kanji course, the app's path from the first characters, instead of N2 cards
-  const lessonUnit = !due && goalLevel && !goalDeck && !LEARN_STAGE_DECKS.some(([id]) => deckWordsBegun(id)) ? nextCourseUnit() : null;
+  const level = learningLevel.value;
+  // The very first revealed card has no prior grade. Ask for both paired
+  // collections even if the host bound after the initial deck list.
+  const shared = sharedStudyActive();
+  const decks = shared && !DOJO_DECKS.some(d => d.id === 'shared-grammar')
+    ? [...DOJO_DECKS, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }]
+    : DOJO_DECKS;
+  const otherStudied = decks.filter(d => !LEARN_STAGE_DECKS.some(([id]) => id === d.id))
+    .map(({ id, ja, en }) => [id, tx(ja, en), shared && (id === 'kotoba-master' || id === 'shared-grammar')
+      ? learnDeckSummary(id) : deckSummaries[id]])
+    .filter(([, , sum]) => sum?.lastReviewedAt > 0 || sum?.pendingAttemptAt > 0 || sum?.due > 0);
+  const sitting = levelSitting([...loaded, ...otherStudied], level);
+  const continuing = !due && !sitting && (S.lessonRun || S.kanjiCourse);
+  const lesson = !due && !sitting && !continuing ? doors.nextLesson : null;
   // Review is every card's home in the layout under test: the learner's own saved words lead when
   // they wait (the founding need: "I don't want to lose it"), else the deck with a sitting ready
-  const deckStage = !lessonUnit && (places ? !due && !!sitting : !!sitting);
+  const deckStage = !lesson && (places ? !due && !!sitting : !!sitting);
   const order = due && !deckStage ? todayQueue().order : [];
   const face = deckStage ? { item: null } : due ? learnStageFace(order) : { item: null };
   const fan = el('div', 'learn-fan');
@@ -894,15 +928,20 @@ function renderLearnStage(main, doors) {
   const card = el('div', 'learn-card');
   const meta = el('p', 'learn-card-meta');
   const text = el('p', 'learn-card-text');
-  if (lessonUnit) {
-    meta.textContent = tx('次の一課 · 字', 'next lesson · characters');
+  if (continuing) {
+    meta.textContent = tx('レッスン', 'Lesson');
+    text.classList.add('is-quiet');
+    text.textContent = tx('前の続きから', 'Pick up where you left off');
+  } else if (lesson) {
+    meta.textContent = level + ' · ' + (lesson.kind === 'word' ? tx('次の語彙', 'Next words') : tx('次の漢字', 'Next kanji'));
     text.classList.add('is-word');
     text.lang = 'ja';
     text.dataset.uiContent = 'learning';
-    text.textContent = lessonUnit.targets.map((target) => target.kanji).join('');
+    text.textContent = lesson.words.slice(0, lesson.kind === 'word' ? 1 : 3).join('');
   } else if (deckStage) {
     const deck = DOJO_DECKS.find((d) => d.id === sitting[0]);
-    meta.textContent = sitting[2].lastReviewedAt ? tx('続きのデッキ', 'Continue studying') : tx('次の一席 · デッキ', 'next sitting · deck');
+    meta.textContent = sitting[2].pendingAttemptAt ? tx('途中のカード', 'Unfinished card')
+      : sitting[2].lastReviewedAt ? tx('続きのデッキ', 'Continue studying') : tx('次の一席 · デッキ', 'next sitting · deck');
     text.classList.add('is-deck');
     text.textContent = deck ? tx(deck.ja, deck.en) : sitting[1];
   } else if (face?.parts) {
@@ -940,12 +979,12 @@ function renderLearnStage(main, doors) {
 
   // The ready deck's primary starts its sitting. Today's saved cards keep their own
   // quiet door; without a deck sitting, that review door leads the stage.
-  if (lessonUnit) {
+  if (lesson || continuing) {
     const go = el('button', 'learn-go learn-go-lesson');
     go.type = 'button';
-    go.dataset.stageUnit = lessonUnit.id;
-    go.append(el('span', 'learn-go-t', tx('この課を始める', 'Begin this lesson')));
-    go.addEventListener('click', () => startKanjiCourseUnit(lessonUnit.id));
+    if (lesson) go.dataset.stageLesson = lesson.id;
+    go.append(el('span', 'learn-go-t', continuing ? tx('途中の課に戻る', 'Resume your lesson') : tx('この課を始める', 'Begin this lesson')));
+    go.addEventListener('click', () => continuing ? doors.lessons.click() : doors.beginLesson(lesson));
     stage.append(go);
     main.append(stage);
     return;
@@ -967,14 +1006,14 @@ function renderLearnStage(main, doors) {
     review.querySelector('.study-door-sub').textContent = tx('今日のリストから始める', 'starts from today’s list');
     stage.append(review);
   } else if (places) {
-    if (sitting) stage.append(deckSittingButton(sitting));
+    if (sitting) stage.append(deckSittingButton(sitting, level));
     // no saved word waits: the door stays, quiet and closed, saying so
     review.classList.replace('learn-go', 'learn-go-quiet');
     review.disabled = true;
     if (due) stage.append(review);
   } else {
     if (sitting) {
-      stage.append(deckSittingButton(sitting));
+      stage.append(deckSittingButton(sitting, level));
       review.classList.replace('learn-go', 'learn-go-quiet');
       if (due) {
         // Today's queue keeps its one home; here it is a line that points there
@@ -988,25 +1027,39 @@ function renderLearnStage(main, doors) {
   main.append(stage);
 }
 
-/** The first unit of the kanji course that still has a lesson not done, or null (no course here, or all of it done). */
-function nextCourseUnit() {
-  const course = window.BunkiKanjiCourse;
-  if (!course) return null;
-  return course.listUnits().find((unit) => ['meaning', 'reading'].some((kind) => !S.lessonsDone?.[course.lessonId(unit.id, kind)])) || null;
+// The grade scopes new work only. A due or interrupted sitting keeps its
+// own schedule, rank and identity, even after a change to the rail.
+function levelSitting(rows, level) {
+  return nextDeckSitting(rows, level.toLowerCase(), sharedStudyActive());
 }
 
-function deckSittingButton([id, short, sum]) {
+export function nextLevelLesson(level) {
+  const lanes = [['word', level], ...gradesFor(level).map(grade => ['kanji', grade])];
+  for (const [kind, grade] of lanes) {
+    const lesson = lessonPlan(kind, grade).find(row => !S.lessonsDone?.[row.id]);
+    if (lesson) return lesson;
+  }
+  return null;
+}
+
+function deckSittingButton([id, short, sum], level = '') {
   const go = el('button', 'learn-go learn-go-deck');
   go.type = 'button';
   go.dataset.stageDeck = id;
-  const total = sum.total;
-  const label = sum.lastReviewedAt
+  // A due deck can differ from the chosen level. Never advertise its new
+  // cards as part of this review.
+  const total = level && id !== level.toLowerCase() && sum.due ? sum.due : sum.total;
+  const autoStart = sum.pendingAttemptAt > 0 ? 'resume' : sum.due > 0 ? 'due' : true;
+  const label = autoStart === 'resume' ? tx('途中のカードに戻る', 'Resume the unfinished card')
+    : sum.lastReviewedAt > 0 && sum.due === 0 && sum.fresh === total
+      ? tx(`新規 ${total} 枚を始める`, `Begin · ${total} new card${total === 1 ? '' : 's'}`)
+    : sum.lastReviewedAt
     ? tx(`${total} 枚を続ける`, `Continue · ${total} card${total === 1 ? '' : 's'}`)
     : sum.due
       ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
       : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`);
   go.append(el('span', 'learn-go-t', label));
-  go.addEventListener('click', () => openDeck(id, { autoStart: sum.due > 0 ? 'due' : true }));
+  go.addEventListener('click', () => openDeck(id, level ? { autoStart, freshLevel: level } : { autoStart }));
   return go;
 }
 

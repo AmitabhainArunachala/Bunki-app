@@ -354,11 +354,11 @@ export function admitControl({ baseline, run, control, inventory }) {
  * verify-assessment-learning.mjs, plus assessment-finalization.mjs, whose imports are all in that
  * list); children reuse the directory through D23_ASSESSMENT_STAGE. */
 export async function stageAssessmentAuthority(root, dir) {
-  const { buildCorridorModules } = await import('../../../scripts/build-reading-module.mjs');
+  const { buildCorridorModules, SENTENCE_PRACTICE_SOURCES } = await import('../../../scripts/build-reading-module.mjs');
   mkdirSync(join(dir, 'modules'), { recursive: true });
   for (const module of buildCorridorModules(root)) writeFileSync(join(dir, module.path), module.bytes);
   for (const name of ['assessment-learning.mjs', 'assessment-cloze.mjs', 'assessment-question-practice.mjs', 'assessment-v2-controller.mjs',
-    'teacher-context.mjs', 'sentence-practice.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs', 'assessment-finalization.mjs']) {
+    'teacher-context.mjs', ...SENTENCE_PRACTICE_SOURCES, 'teacher-drafts.mjs', 'sentence-drafts.mjs', 'assessment-finalization.mjs']) {
     writeFileSync(join(dir, name), readFileSync(join(root, 'prototypes/corridor', name)));
   }
   return dir;

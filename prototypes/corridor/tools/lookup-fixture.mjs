@@ -14,7 +14,7 @@ function declaration(name){
   assert.ok(end>at,'Missing closing brace for '+name);
   return source.slice(at+1,end+2);
 }
-const hostCode=['renderSearchPage','typedSearchLens','recentLookups','renderWordsDoors','invokerKey',
+const hostCode=['renderSearchPage','typedSearchLens','recentLookups','refreshWordsDiscovery','renderWordsDoors','invokerKey',
   'restoreDialogInvoker'].map(declaration).join('\n');
 
 export const life=Object.freeze({t:'word',id:'生物',w:'生物',r:'せいぶつ',reading:'せいぶつ',
@@ -72,6 +72,7 @@ class Element extends Events {
   get isConnected(){return !!this.ownerDocument.body?.contains(this)}
   get firstChild(){return this.children[0]||null}
   sibling(d){const all=this.parentElement?.children;return (all&&all[all.indexOf(this)+d])||null}
+  before(node){this.parentElement?.insertBefore(node,this)}
   get previousElementSibling(){return this.sibling(-1)}
   get nextElementSibling(){return this.sibling(1)}
   get textContent(){return this.own+this.children.map(c=>c.textContent).join('')}
@@ -163,6 +164,8 @@ export function room({ranked=null}={}){
     ensureDictionaryIndex:()=>Promise.resolve(),skipState:()=>(S.skipUi??={sessions:{}}),
     renderSkipLookup(host){const b=el('button','skip-hit');b.addEventListener('click',()=>c.skips++);host.append(b)},
     skips:0,renderSavedShelf(){},renderWordWeb:()=>null,
+    D:{},wordsLevelObserver:null,ladderVisit:null,levelPicker:()=>el('select','learning-level'),
+    learningLevel:{mode:'auto',value:'N5',subscribe:()=>()=>{}},
     foundationDoor(id,ja,en){const b=el('button');b.id=id;b.append(el('span','l-ja',en));return b}};
   const replies=new Map();
   if(ranked)delete c.searchResults; // the named declaration below owns this branch

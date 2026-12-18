@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "84d2ad08d27d042871bddc7f7ec67e689ce1be42",
+    "commit": "4cdfc5247b7a0d62de90e593a9b63454ca220906",
     "mode": "committed",
     "changedFiles": []
   },
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 74693,
-      "sha256": "3f648d36c035d7e5a285b5c708b34e0a897193fa0fdc65c9190c59934aaf679e"
+      "bytes": 75087,
+      "sha256": "3e998edebcb955f3b1623240c2b79acacf936d3cb622df5d726c21c4b1884dc1"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 397012,
-      "sha256": "0ca31c330d80c9b3c64496e75c9f33524540f781e8513d7117dbe52dea92b6b2"
+      "bytes": 419444,
+      "sha256": "94b8abc35a1f99a0dfd610a5350ce6b91ad812f7be5facd341b311122f45301a"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -138,8 +138,8 @@
     },
     {
       "path": "client/app/card-audio.mjs",
-      "bytes": 20322,
-      "sha256": "ee6bd1b483951c13a96a9c7357c592919ad3375c592ce4a8836de61c69dd92b1"
+      "bytes": 19876,
+      "sha256": "83d0fbdf7877b3423a76e28b49c3761d4693b2dc3ea0055a89e964a6f3bad569"
     },
     {
       "path": "client/app/card-speak-route.mjs",
@@ -163,8 +163,8 @@
     },
     {
       "path": "client/app/ear.mjs",
-      "bytes": 26221,
-      "sha256": "067bb8dd6eef47013620cb309fb8dffb61164f366614dbf1cad6e0b22c8e110b"
+      "bytes": 26836,
+      "sha256": "13091e82d75ad45ab1a8315c9030b679eb9d4ab3832a7095cc2899242b8edffd"
     },
     {
       "path": "client/app/factory-status.mjs",
@@ -1608,8 +1608,8 @@
     },
     {
       "path": "client/grammar/renderer.mjs",
-      "bytes": 13653,
-      "sha256": "8043c0e7e4d06188e63b8b3e149c6e3188c5aa698c9f1f860c6b9dcdebebd613"
+      "bytes": 13986,
+      "sha256": "a657e17edb4383f6b68555a52bffe1aa4e3231706bc4b8e8bbdf224dd862b41b"
     },
     {
       "path": "client/kanji/capacity.mjs",
@@ -1658,8 +1658,8 @@
     },
     {
       "path": "client/player/dictionary.mjs",
-      "bytes": 38203,
-      "sha256": "c2a1f1fd1cf40771f3d70385d28436c745231559c38bb78dcc604e5d9702b354"
+      "bytes": 43293,
+      "sha256": "b04cc45fe56d4b99c4f57b5349ec9b9fdef4c5edf7791f6ad858790ea0aa4f49"
     },
     {
       "path": "client/player/hesitation-v2.mjs",
@@ -1688,8 +1688,8 @@
     },
     {
       "path": "client/player/passage-reading-evidence.mjs",
-      "bytes": 13585,
-      "sha256": "04a928aea3e66f6bc57dd47129d56103c98dc0bc42b68d76b7325fd948bcc5e0"
+      "bytes": 40704,
+      "sha256": "2585ff422eefd227be85480d02d0d466455c3b5efc0400461bd882af5a203d27"
     },
     {
       "path": "client/player/passage-reading-rules.mjs",
@@ -1708,8 +1708,8 @@
     },
     {
       "path": "client/player/reading-encounters.mjs",
-      "bytes": 18401,
-      "sha256": "eba6e056fbf37e7835501d283899f4e8f5a2eba88d95700a8ed3c0ee6198b2e0"
+      "bytes": 27695,
+      "sha256": "6c2d28501267f0e657eceecefb0c34f946b12079b9a7c31d5ca95a0a69a5e9db"
     },
     {
       "path": "client/player/replica-backend.mjs",
@@ -1728,8 +1728,8 @@
     },
     {
       "path": "client/player/ruby-segments.mjs",
-      "bytes": 4037,
-      "sha256": "16157f6b10929788286a34d7b0e23ead8db9b6ad92c71b9eaf348b0b307a9ed2"
+      "bytes": 5799,
+      "sha256": "f0a4c7cb28a7a51c0d9c4c963c88eda8d86d1a93e852b24f9cf42f4a0f0b48f2"
     },
     {
       "path": "client/player/study-sessions.mjs",
@@ -1738,8 +1738,8 @@
     },
     {
       "path": "client/player/vocabulary.mjs",
-      "bytes": 11507,
-      "sha256": "66fd38e9143a024dbfc76728a6a4e469810a8faff26000cee886f06d2df0c71b"
+      "bytes": 13481,
+      "sha256": "5f357ca5b1f101c4c9fc30dc8f61643fe02096c9f17b63d4e3a61ca467d03775"
     },
     {
       "path": "client/replay.mjs",
@@ -1832,5 +1832,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "f2d42931769ca8a78494a33df1c575cb634e12bd89e4de223643ff1658a9aef1"
+  "closureSha256": "922615fabdd902a6ee40683f87e1b446910082d7ee1fddf65a9772fe720d68ac"
 }

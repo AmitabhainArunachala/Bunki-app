@@ -456,6 +456,8 @@ const questionSources = [
   'assessment-learning.mjs',
   'assessment-cloze.mjs',
   'sentence-practice.mjs',
+  'modules/article-source.mjs',
+  'modules/word-examples.mjs',
   'teacher-context.mjs',
   'teacher-drafts.mjs',
   'sentence-drafts.mjs',
@@ -891,6 +893,8 @@ defs['assessment-question-practice'] = make('assessment-question-practice', {
     q(digest(want) && want === r.sourceSha256, 'Question-practice source changed or unpinned');
   },
 });
+const questionModule = (path) =>
+  typeof path === 'string' && questionSources.find((name) => path.endsWith('/prototypes/corridor/' + name));
 defs['assessment-question-source'] = make('assessment-question-source', {
   paths: ['check-*/receipt.json'],
   pure: true,
@@ -899,12 +903,12 @@ defs['assessment-question-source'] = make('assessment-question-source', {
     q(
       exact(
         questionSources,
-        (r.sources || []).map((row) => row.path?.split('/').at(-1)),
+        (r.sources || []).map((row) => questionModule(row.path)),
       ),
       'Question-source module roster incomplete',
     );
     for (const row of r.sources || []) {
-      const file = `prototypes/corridor/${row.path?.split('/').at(-1)}`;
+      const file = `prototypes/corridor/${questionModule(row.path)}`;
       const want = inputAt(c, file);
       q(
         digest(row.sha256) && nonempty(row.path) && row.path.endsWith(`/${file}`),

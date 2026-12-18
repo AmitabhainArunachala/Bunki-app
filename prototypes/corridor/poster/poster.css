@@ -1929,7 +1929,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
 .kp-word-focus {
   position: absolute; left: 16px; top: 16px; z-index: 24;
   width: min(460px, calc(100% - 32px));
-  max-height: calc(100% - 96px);
+  bottom: 16px;
   pointer-events: none;
 }
 .kp-word-focus.is-hidden { display: none; }
@@ -1938,7 +1938,10 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   position: relative;
   display: flex; flex-direction: column; gap: 8px;
   padding: 14px 16px;
-  max-height: min(72dvh, calc(100vh - 120px));
+  /* The header and dock can leave much less than 72dvh at phone size. */
+  max-height: min(100%, 72dvh);
+  touch-action: pan-y;
+  overscroll-behavior: contain;
   border-radius: 10px;
   background: var(--kp-card);
   border: 1px solid var(--kp-line-strong);
@@ -2015,7 +2018,7 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   .kp-word-focus {
     left: 10px; right: 10px; top: 10px;
     width: auto; max-width: calc(100% - 20px);
-    max-height: calc(100% - 92px);
+    bottom: 10px;
   }
   .kp-wf-word { font-size: 30px; }
   .kp-sky-status { bottom: 84px; }
@@ -2130,6 +2133,19 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
 .kp-rk-name { font-size: 14px; line-height: 1.3; font-weight: 600; }
 .kp-rk-mark { font-size: 20px; line-height: 1; }
 .kp-wf-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kp-wf-actions:has(.is-hidden) { grid-template-columns: minmax(0, 1fr); }
+/* Keep the existing 44px close column. The visited glyph is underlined
+   inside the word so this way back also works in monochrome. */
+.kp-d-x.kp-word-back {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  height: auto; padding-block: 3px 5px; background: transparent; border: 0;
+  color: var(--kp-ink); line-height: 1;
+}
+.kp-word-back > span {
+  font: 600 18px/1.4 var(--kp-serif);
+  writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap;
+}
+.kp-word-back b { color: var(--kp-ai); text-decoration: underline; text-underline-offset: 2px; }
 .kp-wf-meaning { font-size: 16px; line-height: 1.45; color: var(--kp-ink); }
 .kp-wf-btn { min-width: 0; padding: 8px 10px; font-size: 18px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
 .kp-detail :focus-visible, .kp-elev-bar :focus-visible,
@@ -2147,6 +2163,10 @@ html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bun
   }
   .kp-search-wrap .kp-search.has-smode {
     padding-inline: 6px; font-size: 18px;
+  }
+  /* Allow two full-width glyphs at 320px even with Clear and the key open. */
+  #bunki-poster-root[data-fullscreen='1'] .kp-search-wrap .kp-search.has-smode {
+    padding-inline: 4px;
   }
   .kp-search-wrap .kp-kbd { display: none; }
   .kp-search-wrap .kp-search-clr { width: 44px; height: 44px; }

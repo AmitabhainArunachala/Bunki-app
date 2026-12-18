@@ -5,12 +5,13 @@ import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode, tokenReading } from './dictionary.mjs';
-import { meGoal, meLinePart, meReadUnaided, meReviewPanel, themeId } from './learner.mjs';
+import { meLinePart, meReadUnaided, meReviewPanel, themeId } from './learner.mjs';
 import { articleReadChars, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
 import { keptItemNode } from './word-entry.mjs';
-import { GRAMMARS, storyLevel, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
+import { learningLevel, levelCode } from './learning-level.mjs';
+import { GRAMMARS, storyPicture, wwMine, wwPartCap } from './worlds.mjs';
 
 function dayKey(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -202,12 +203,8 @@ function todaySecondsPerCard() {
 function todayReadPick() {
   const curated = (D.passages || []).filter((p) => D.libraryDiscoverable?.(p) !== false && !String(p.file || '').startsWith('archive/'));
   const stories = shelfStories(curated);
-  const unread = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
-  if (!unread.length) return null;
-  // a learner who has said which test they are working toward (Me) is handed readings at that level, while any are left
-  const level = meGoal()?.level;
-  const atLevel = level ? unread.filter((p) => storyLevel(p).step === level) : [];
-  const pool = atLevel.length ? atLevel : unread;
+  const pool = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
+  if (!pool.length) return null;
   const dropDays = leadingDropDays(stories);
   const order = byLeadingDrops(dropDays);
   const dropDay = dropDays.find((day) => pool.some((p) => p.addedAt === day)) || '';
@@ -374,13 +371,15 @@ export function todaySentenceAt(tokens, word, paras = [], allows = () => true, a
   return { at, from, to, cutHead, cutTail };
 }
 
-/** The day's word where it really stands: its sentence in today's reading, with the way to that place. */
+/** Show a sentence only from the named reading and only when its token agrees. */
 function todayWordInPlace(pick) {
-  const p = todayReadPick()?.passage;
+  const p = pick.from === 'shelf' ? pick.passage : todayReadPick()?.passage;
+  if (pick.from === 'shelf' && !D.passages?.includes(p)) return null;
   if (!p || !pick.reading || !articleVocabulary(p).forms.includes(pick.word)) return null;
   const slot = el('div', 'dw-place');
   const draw = () => {
-    if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false) { slot.remove(); return; }
+    if ((pick.from === 'shelf' && !D.passages?.includes(p)) ||
+        D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false) { slot.remove(); return; }
     const view = articleVocabulary(p), reading = kanaReadingKey(pick.reading);
     const seat = todaySentenceAt(p.tokens, pick.word, p.paras, i => {
       const token = p.tokens[i];
@@ -406,12 +405,28 @@ function todayWordInPlace(pick) {
   return slot;
 }
 
+export function matchesLearningWord(word, reading = '') {
+  return !learningLevel.value || (reading !== null && levelCode(learningLevel.wordLookup?.(word, reading)) === learningLevel.value);
+}
+
+// A catalogue form alone cannot disambiguate two different readings.
+// For those words require a single reading from the actual article.
+export function storyWordReading(view, word) {
+  const core = D.dict?.[word]?.r, sky = D.words?.[word]?.r;
+  if (!learningLevel.value) return '';
+  if (!core || !sky || kanaReadingKey(core) === kanaReadingKey(sky)) return core || '';
+  const readings = new Set(view.exact(word).map(token => kanaReadingKey(tokenReading(token))));
+  if (readings.size !== 1) return null;
+  return [core, sky].find(reading => readings.has(kanaReadingKey(reading))) || null;
+}
+
 /** The words of today's story worth standing under it: whole words of its title and opening lines, in reading order, then
  * the rest with the N1 and N2 words first. The catalogue keeps an article's words sorted by spelling, so its first four
  * were 一方, 一致, 世代, 世界 whatever the article said. A piece of a longer word (導体 in 半導体) is not a word of it. Pure
  * over the catalogue and the level list. */
 export function todayStoryWords(passage) {
-  const forms = articleVocabulary(passage).forms;
+  const vocabulary = articleVocabulary(passage);
+  const forms = vocabulary.forms.filter(w => matchesLearningWord(w, storyWordReading(vocabulary, w)));
   const text = `${readingTitle(passage) || ''}\n${passage?.snippet || ''}`;
   const han = (c) => /\p{Script=Han}/u.test(c || '');
   const whole = (w) => {
@@ -550,6 +565,10 @@ function todayWordWhy(pick) {
     return tx(`${day.ja}に保存した語`, `You saved this on ${day.en}.`);
   }
   if (pick.from === 'read') return tx('今日の読み物から', "From today's reading.");
+  if (pick.from === 'shelf' && readingTitle(pick.passage)) {
+    const title = readingTitle(pick.passage);
+    return tx(`『${title}』から`, `From “${readingTitle(pick.passage, true) || title}”`);
+  }
   const deck = pick.from === 'deck' ? LEARN_STAGE_DECKS.find(([id]) => id === pick.deck) : null;
   if (deck) return tx(`${deck[1]}デッキの次の語`, `Next in your ${deck[2]} deck.`);
   return '';

@@ -32,7 +32,7 @@ function shuffle(arr) {
   return out;
 }
 
-export function createPosterGames({ root, stageEl, data, audio, host, canvasEngine, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
+export function createPosterGames({ root, stageEl, data, audio, host, canvasEngine, huntLevel, setWallForHunt, restoreWallAfterHunt, onInspectKanji, onRecordMutated }) {
   // Full modal overlay (used for Launcher, Radical Forge, Compound Chain, Sound Detective, Summary)
   const modal = document.createElement('div');
   modal.className = 'kp-game-modal is-hidden';
@@ -45,16 +45,19 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
   huntHud.className = 'kp-hunt-hud is-hidden';
   stageEl.append(huntHud);
 
-  let activeMode = null; // null | 'launcher' | 'forge' | 'hunt' | 'chain' | 'sound'
+  let activeMode = null; // null | 'launcher' | 'forge' | 'hunt' | 'chain' | 'sound' | 'summary'
   let timerId = 0;
   let difficulty = 'joyo'; // 'joyo' | 'elem'
   let huntDictOrder = 'dict'; // 'dict' | 'kkld' | 'grade'
+  let visit = 0, advanceId = 0;
 
   function clearTimer() {
     if (timerId) { clearInterval(timerId); timerId = 0; }
   }
 
   function closeAll({ silent = false } = {}) {
+    visit++;
+    if (advanceId) { clearTimeout(advanceId); advanceId = 0; }
     clearTimer();
     const wasHunt = activeMode === 'hunt';
     activeMode = null;
@@ -65,14 +68,25 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
     if (wasHunt) {
       canvasEngine.setHuntHandler(null);
       canvasEngine.setHuntRadar(null);
-      if (!silent) restoreWallAfterHunt?.();
+      restoreWallAfterHunt?.({ silent });
     }
   }
 
+  // A round and its map use the same projection. A wider game is an explicit
+  // one-visit choice. It cannot write the browsing preference or the learner.
+  function huntPool(level) {
+    if (data.dictionaryState === 'loading' || data.dictionaryState === 'failed') return [];
+    return data.items.filter(x => x.isJoyo && x.inBunki && x.radNum && x.radObj &&
+      (!data.hasFullKanken || x.inWall) && (!level || data.matchesSingleFilter(x, level)) &&
+      (difficulty === 'elem' ? x.kr >= 1 && x.kr <= 6 : x.freqRank <= 1500));
+  }
+
   // === ARCADE LAUNCHER (Inspired by Kyoto Kanji Museum in Gion) ===
-  function openLauncher() {
+  function openLauncher({ wideHunt = false } = {}) {
     closeAll();
     activeMode = 'launcher';
+    const ticket = visit, level = huntLevel?.();
+    const current = () => ticket === visit && activeMode === 'launcher';
     const best = loadBest();
     const forgeCount = data.buildForgeRounds({ elementaryOnly: difficulty === 'elem' }).length;
 
@@ -92,7 +106,10 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
             <button type="button" class="kp-d-x" data-gact="close" aria-label="Close arcade">×</button>
           </div>
         </div>
-        <p class="kp-gm-sub">Four tactile practice games inspired by the Japan Kanji Museum in Gion, Kyoto. Play freely — your FSRS review schedule is never touched unless you choose to save a kanji afterward.</p>
+        ${level ? `<div class="kp-seg" role="group" aria-label="Wall Speed-Hunt levels">
+          <button type="button" class="kp-seg-btn${wideHunt ? '' : ' is-active'}" aria-pressed="${!wideHunt}" data-hunt-scope="level">Hunt · ${level.value}</button>
+          <button type="button" class="kp-seg-btn${wideHunt ? ' is-active' : ''}" aria-pressed="${wideHunt}" data-hunt-scope="all">Hunt · All levels</button>
+        </div>` : ''}
 
         <div class="kp-gm-grid">
           <button type="button" class="kp-gm-card" data-start="forge">
@@ -105,10 +122,10 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
 
           <button type="button" class="kp-gm-card" data-start="hunt">
             <div class="kp-gm-badge" lang="ja">辞書早引き</div>
-            <div class="kp-gm-visual" lang="ja"><span class="kp-gm-v-rad">情</span><span class="kp-gm-v-meta">忄#61 · 11画</span></div>
+            <div class="kp-gm-visual" lang="ja"><span class="kp-gm-v-rad" data-hunt-glyph></span><span class="kp-gm-v-meta" data-hunt-clue></span></div>
             <div class="kp-gm-cname">Wall Speed-Hunt</div>
-            <div class="kp-gm-cdesc">Live on the 2,136-kanji broadsheet! Given dictionary clues (Radical #, strokes, SKIP/KKLD #), race the stopwatch to find & tap the exact kanji on the wall!</div>
-            <div class="kp-gm-foot"><span>5-Kanji Race · Live Wall</span><span>Best: ${best.hunt ? `${best.hunt} pts` : '0'}</span></div>
+            <div class="kp-gm-cdesc" data-hunt-note aria-live="polite"></div>
+            <div class="kp-gm-foot"><span data-hunt-count></span><span>Best: ${best.hunt ? `${best.hunt} pts` : '0'}</span></div>
           </button>
 
           <button type="button" class="kp-gm-card" data-start="chain">
@@ -132,13 +149,58 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
 
     modal.querySelectorAll('[data-diff]').forEach((b) => {
       b.addEventListener('click', () => {
+        if (!current()) return;
         difficulty = b.dataset.diff;
-        openLauncher();
+        openLauncher({ wideHunt });
+      });
+    });
+    modal.querySelectorAll('[data-hunt-scope]').forEach(b => {
+      b.addEventListener('click', () => {
+        if (!current()) return;
+        openLauncher({ wideHunt: b.dataset.huntScope === 'all' });
+        modal.querySelector('[data-hunt-scope][aria-pressed="true"]')?.focus();
       });
     });
     modal.querySelector('[data-gact="close"]').addEventListener('click', closeAll);
     modal.querySelector('[data-start="forge"]').addEventListener('click', startRadicalForge);
-    modal.querySelector('[data-start="hunt"]').addEventListener('click', startWallSpeedHunt);
+    const hunt = modal.querySelector('[data-start="hunt"]');
+    function refreshHunt() {
+      if (!current()) return;
+      const filter = wideHunt ? null : level;
+      const pool = huntPool(filter), sample = pool[0];
+      const waiting = data.dictionaryState === 'loading', failed = data.dictionaryState === 'failed';
+      hunt.disabled = !sample && !failed;
+      hunt.querySelector('[data-hunt-glyph]').textContent = sample?.char || '';
+      hunt.querySelector('[data-hunt-clue]').textContent = sample ? `${sample.radObj.displayChar} · ${sample.strokes}画` : '';
+      hunt.querySelector('[data-hunt-note]').textContent = waiting ? 'Loading radical clues…'
+        : failed ? 'Radical clues unavailable. Tap to retry.'
+        : !sample ? 'No targets at this difficulty. Choose another range.'
+        : 'Use the radical and stroke count to find each kanji on the Wall.';
+      hunt.querySelector('[data-hunt-count]').textContent = (filter?.value || 'All levels') +
+        (sample ? ' · ' + Math.min(5, pool.length) + ' kanji' : '');
+    }
+    refreshHunt();
+    // First opening may still be waiting on the Wall's existing enrichment.
+    // Finishing it updates the choice only, never starts a timer.
+    if (data.dictionaryState === 'loading') {
+      data.enrichCorpora?.().then(() => {
+        if (!current()) return;
+        // A previous launcher may already be retrying a failed index.
+        // retryDictionary returns that same in-flight request in this state.
+        if (data.dictionaryState === 'loading') data.retryDictionary().then(refreshHunt, refreshHunt);
+        else refreshHunt();
+      }, refreshHunt);
+    }
+    hunt.addEventListener('click', () => {
+      if (!current() || hunt.disabled) return;
+      if (data.dictionaryState === 'failed') {
+        hunt.disabled = true;
+        hunt.querySelector('[data-hunt-note]').textContent = 'Loading radical clues…';
+        data.retryDictionary().then(refreshHunt, refreshHunt);
+        return;
+      }
+      startWallSpeedHunt({ wideHunt });
+    });
     modal.querySelector('[data-start="chain"]').addEventListener('click', startCompoundChain);
     modal.querySelector('[data-start="sound"]').addEventListener('click', startSoundDetective);
   }
@@ -419,20 +481,22 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
   // =========================================================================
   // GAME 2: 辞書早引き · WALL SPEED-HUNT (Live Dictionary Lookup Race on the Wall!)
   // =========================================================================
-  function startWallSpeedHunt() {
+  function startWallSpeedHunt({ wideHunt = false } = {}) {
+    if (activeMode === 'hunt') closeAll();
+    const level = wideHunt ? null : huntLevel?.();
+    const targets = shuffle(huntPool(level)).slice(0, 5);
+    if (!targets.length) {
+      openLauncher({ wideHunt });
+      return false;
+    }
     closeAll();
     activeMode = 'hunt';
-    modal.classList.add('is-hidden');
-
-    // Arrange the actual 2,136-kanji wall into the chosen dictionary order!
-    setWallForHunt?.(huntDictOrder);
-
-    const pool = data.items.filter((x) => {
-      if (!x.isJoyo || !x.inBunki || !x.radNum) return false;
-      if (difficulty === 'elem') return x.kr >= 1 && x.kr <= 6;
-      return x.freqRank <= 1500;
-    });
-    const targets = shuffle(pool).slice(0, 5);
+    const ticket = visit;
+    const current = () => ticket === visit && activeMode === 'hunt';
+    if (setWallForHunt?.(huntDictOrder, level) === false) {
+      closeAll({ silent: true });
+      return false;
+    }
     let idx = 0;
     let score = 0;
     let targetStartMs = performance.now();
@@ -443,7 +507,8 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
 
     function renderHud() {
       const t = targets[idx];
-      if (!t) return;
+      if (!current() || !t) return;
+      const actionable = () => current() && !advanceId && targets[idx] === t;
       const elapsed = ((performance.now() - targetStartMs) / 1000).toFixed(1);
       const r = t.radObj;
       const orderNote = huntDictOrder === 'dict'
@@ -458,7 +523,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
           <div class="kp-hunt-target-k" lang="ja">${t.char}</div>
           <div class="kp-hunt-clues">
             <div class="kp-hunt-top">
-              <span class="kp-gm-badge" lang="ja">辞書早引き · ${idx + 1}/5</span>
+              <span class="kp-gm-badge" lang="ja">辞書早引き · ${level?.value || 'All levels'} · ${idx + 1}/${targets.length}</span>
               <span class="kp-hunt-mean">${t.meaning}</span>
               <span class="kp-hunt-rd" lang="ja">${t.reading}</span>
             </div>
@@ -482,27 +547,29 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
 
       huntHud.querySelectorAll('[data-hord]').forEach((b) => {
         b.addEventListener('click', () => {
+          if (!actionable()) return;
           huntDictOrder = b.dataset.hord;
-          setWallForHunt?.(huntDictOrder);
+          setWallForHunt?.(huntDictOrder, level);
           canvasEngine.setHuntRadar(null);
           renderHud();
         });
       });
       huntHud.querySelector('[data-hact="radar"]').addEventListener('click', () => {
+        if (!actionable()) return;
         usedHint = true;
         canvasEngine.setHuntRadar(t.char);
         feedback = `◎ Radar glowing around ${t.char}’s neighborhood on the broadsheet!`;
         renderHud();
       });
       huntHud.querySelector('[data-hact="skip"]').addEventListener('click', () => {
+        if (!actionable()) return;
         canvasEngine.setHuntRadar(null);
         canvasEngine.pulseBeacon(t.char);
         foundRecords.push({ char: t.char, reading: t.reading, note: `Skipped (${t.meaning})` });
         advanceTarget();
       });
       huntHud.querySelector('[data-hact="quit"]').addEventListener('click', () => {
-        closeAll();
-        openLauncher();
+        if (current()) openLauncher();
       });
     }
 
@@ -512,16 +579,15 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
       canvasEngine.setHuntRadar(null);
       if (idx >= targets.length) {
         const avgSec = (totalMs / Math.max(1, foundRecords.length) / 1000).toFixed(1);
-        canvasEngine.setHuntHandler(null);
-        huntHud.classList.add('is-hidden');
-        restoreWallAfterHunt?.();
-        activeMode = 'launcher';
+        closeAll();
+        activeMode = 'summary';
+        const summaryVisit = visit;
         showSummary({
           gameId: 'hunt', titleJa: '辞書早引き', titleEn: 'Wall Speed-Hunt',
           score,
-          statsLine: `5 kanji located · Avg lookup ${avgSec}s per kanji (${huntDictOrder.toUpperCase()} layout)`,
+          statsLine: `${targets.length} kanji · Avg lookup ${avgSec}s per kanji (${huntDictOrder.toUpperCase()} layout)`,
           itemsSeen: foundRecords,
-          onReplay: startWallSpeedHunt,
+          onReplay: () => { if (visit === summaryVisit) startWallSpeedHunt({ wideHunt }); },
         });
         return;
       }
@@ -531,6 +597,7 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
     }
 
     canvasEngine.setHuntHandler((clickedChar) => {
+      if (!current() || advanceId) return;
       const target = targets[idx];
       if (!target) return;
       if (clickedChar === target.char) {
@@ -544,7 +611,11 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
         foundRecords.push({ char: target.char, reading: target.reading, note: `${(dt / 1000).toFixed(1)}s · ${target.meaning}` });
         feedback = `✦ FOUND ${target.char} in ${(dt / 1000).toFixed(1)}s!  +${pts} pts`;
         renderHud();
-        setTimeout(() => { if (activeMode === 'hunt') advanceTarget(); }, 650);
+        advanceId = setTimeout(() => {
+          if (!current()) return;
+          advanceId = 0;
+          advanceTarget();
+        }, 650);
       } else {
         audio?.playWoodblock?.(240, 0.05);
         const cIt = data.byChar.get(clickedChar);
@@ -575,10 +646,11 @@ export function createPosterGames({ root, stageEl, data, audio, host, canvasEngi
 
     renderHud();
     timerId = setInterval(() => {
-      if (activeMode !== 'hunt') return clearTimer();
+      if (!current()) return;
       const cEl = huntHud.querySelector('[data-h="clock"]');
       if (cEl) cEl.textContent = `${((performance.now() - targetStartMs) / 1000).toFixed(1)}s`;
     }, 120);
+    return true;
   }
 
   // =========================================================================

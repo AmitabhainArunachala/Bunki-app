@@ -1,3 +1,4 @@
+import { learningLevel, storiesForLevel } from './learning-level.mjs';
 import { presentGroup, radicalIndexFor } from './radical-room.mjs';
 import { ensureCanonicalSheetData } from '../corridor.js';
 /** library seam: split out of corridor.js (G3); now edited here directly. */
@@ -72,8 +73,10 @@ function libraryDiscoverable(row, policy) {
 }
 
 function shelfStories(curated) {
-  const standing = new Set(curated.map((p) => p.id));
-  return curated.filter((p) => !(p.adaptation?.basedOn && standing.has(p.adaptation.basedOn)));
+  return storiesForLevel(curated, learningLevel.value, storyLevel, rows => {
+    const standing = new Set(rows.map(p => p.id));
+    return rows.filter(p => !(p.adaptation?.basedOn && standing.has(p.adaptation.basedOn)));
+  });
 }
 
 function shelfTallyText(list) {
@@ -397,7 +400,7 @@ function renderReferenceNode(sheet, node) {
 }
 
 function shelfBodyToken() {
-  return `${S.query?.trim() || ''}\u0000${dictionaryQueryToken(S.query)}\u0000${JSON.stringify(S.shelfFilters || null)}\u0000${S.shelfShownDefs || 0}\u0000${shelfCurrentDay()}`;
+  return `${S.query?.trim() || ''}\u0000${dictionaryQueryToken(S.query)}\u0000${JSON.stringify([S.shelfFilters || null, learningLevel.mode, learningLevel.value])}\u0000${S.shelfShownDefs || 0}\u0000${shelfCurrentDay()}`;
 }
 
 function searchRowShownByCore(e, core) {

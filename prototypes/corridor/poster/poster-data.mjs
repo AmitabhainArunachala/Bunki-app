@@ -1099,7 +1099,7 @@ export function buildPosterData(host) {
 
   loadLocalPractice();
 
-  // Build searchable everyday word index from D.words (8,407 everyday Japanese words!) BEFORE syncSrs so word-evidence scans run in O(N_words)!
+  // Build the searchable everyday word index once, before projecting review evidence.
   const wordSearchList = [];
   for (const [keyW, rec] of Object.entries(wordsMap)) {
     const w = rec?.w || keyW;
@@ -1151,20 +1151,28 @@ export function buildPosterData(host) {
     const enrolledItems = [];
     const practiceByChar = summarizeLocalPractice();
 
-    // Inverted O(N_words) word-card exposure pass (replaces 2,576 uncached host.getWordsForKanji calls!)
+    // Study evidence belongs to a reviewed answer, never a spelling alone.
     const relatedByChar = new Map();
+    const reviewed = host.reviewedWords?.();
     for (const w of wordSearchList) {
+      const saved = reviewed?.get(w.word);
+      if (!saved?.reading || kataToHira(saved.reading) !== w.reading) continue;
       const wRec = host.getSrsRec?.('word', w.word) || null;
-      const wKept = Boolean(host.isKept?.('word', w.word));
-      if (!wKept && !wRec) continue;
-      if (!wKept && wRec) continue; // ignore archived removed words
       const days = Math.round(wRec?.scheduled_days || wRec?.stability || 0);
       const reps = Number(wRec?.reps || 0);
-      const entry = { word: w.word, reading: w.reading, meaning: w.meaning, reps, days, score: days * 4 + reps * 2 + (wKept ? 1 : 0) };
+      const entry = { word: w.word, reading: saved.reading, meaning: saved.meaning,
+        seq: saved.seq, reps, days, score: days * 4 + reps * 2 + 1 };
       for (const ch of w.kanjiChars) {
         let bucket = relatedByChar.get(ch);
-        if (!bucket) { bucket = []; relatedByChar.set(ch, bucket); }
-        if (bucket.length < 4) bucket.push(entry);
+        if (!bucket) { bucket = { studiedCount: 0, words: [] }; relatedByChar.set(ch, bucket); }
+        bucket.studiedCount++;
+        // Count every verified word. Keep the four strongest examples,
+        // with catalogue order as the tie-breaker, regardless of word level.
+        const top = bucket.words;
+        if (top.length === 4 && top[3].score >= entry.score) continue;
+        top.push(entry);
+        top.sort((a, b) => b.score - a.score);
+        if (top.length > 4) top.pop();
       }
     }
 
@@ -1181,13 +1189,8 @@ export function buildPosterData(host) {
       const canEnroll = Boolean(it.inBunki);
 
       // 2) Related Studied Words (separate Word-Evidence Exposure — NEVER inflates kanji enrollment!)
-      const relList = relatedByChar.get(it.char) || [];
-      relList.sort((a, b) => b.score - a.score);
-      const relatedWords = {
-        studiedCount: relList.length,
-        strongestWord: relList[0] || null,
-        words: relList,
-      };
+      const relatedWords = relatedByChar.get(it.char) || { studiedCount: 0, words: [] };
+      relatedWords.strongestWord = relatedWords.words[0] || null;
       it.relatedWords = relatedWords;
 
       // 3) Local Practice Evidence (Kenten triad: 読 Reading · 画 Strokes · 書 Writing)
@@ -1463,6 +1466,7 @@ export function buildPosterData(host) {
   function matchesSingleFilter(it, filter) {
     if (!filter || filter.type === 'all') return true;
     if (filter.type === 'grade') return it.gradeId === filter.value;
+    if (filter.type === 'studyLevel') return filter.grades.includes(it.kk);
     if (filter.type === 'kanken') return it.kk === filter.value;
     if (filter.type === 'jlpt') return it.jlpt === filter.value;
     if (filter.type === 'radical') return it.radNum === Number(filter.value);

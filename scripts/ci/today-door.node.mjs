@@ -11,7 +11,7 @@ const src=['nextDeckSitting','todayDeckDoor'].map(name=>{
   assert.ok(start>=0&&end>start);return code.slice(start,end+2);
 }).join('\n');
 const due={due:3,everyDue:3,fresh:0,total:3,lastReviewedAt:100,pendingAttemptAt:0};
-const resumed={...due,pendingAttemptAt:121};
+const resumed={...due,authority:'shared-v4',pendingAttemptAt:121};
 function stage(language){
   let resolve;
   const waiting=new Promise(r=>{resolve=r}),events=[],S={view:'tray'};
