@@ -1504,7 +1504,7 @@
           record.code = W.studyCode;
           v.cap = null;
         }
-        const lay = v.lay, a = (1 - smooth(0, 0.5, st.fzS)) * (W.lens === 'star' ? clamp(st.kk, 0, 1) : 0) * (cur ? smooth(0.45, 0.98, v.a) : Math.min(v.capA || 0, v.a)); if (cur) v.capA = a;   // (it goes with the word: away in the farthest view, and in another order of the sky)
+        const lay = v.lay, a = (1 - smooth(0, 0.5, st.fzS)) * (W.lens === 'star' ? clamp(st.kk, 0, 1) : 0) * (st.wv?.bridge && st.wv.a<1 ? smooth(.68,1,v.a) : cur ? smooth(0.45, 0.98, v.a) : Math.min(v.capA || 0, v.a)); if (cur) v.capA = a;   // (it goes with the word: away in the farthest view, and in another order of the sky)
         if (cur && a > .5) record.caption?.();
         const sc = lay.capS || 1, x = lay.capX ?? lay.cx;
         const height = lay.capMaxH ?? Math.max(0,S.H - (S.foot || 0) - lay.capY - 8);

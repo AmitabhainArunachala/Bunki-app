@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { buildEncounterIndex } from '../build-encounter-index.mjs';
 import { makeOccurrence as at } from '../../prototypes/corridor/modules/second-encounter.mjs';
 import { readingInvitation as invite } from '../../prototypes/corridor/modules/reading-invitation.mjs';
+import { prepareReadingLight, verifyLightAnchor } from '../../prototypes/corridor/modules/reading-light.mjs';
+import { projectEncounterEvidence } from '../../prototypes/corridor/modules/encounter-evidence.mjs';
 const ink = (s) => ({ s, c: false }),
   term = (s, r) => ({ s, b: s, r, c: true }),
   moon = term('月', 'つき'),
@@ -572,6 +574,88 @@ test('a disclosed line cannot survive withdrawal, Finish, a prior lookup or a lo
     assert.equal(JSON.stringify(calls),before);
   }
 });
+// More ordinary matches than the first four indexed destinations.
+const moonPages = () => ['里', '川', '海', '夜', '谷', '森', '冬', '春'].map(
+  (place, i) => line('place-' + i, place + 'の'));
+test('exhausted ordinary matches yield to another exact-level sentence before a reread', async () => {
+  const pages = moonPages(), first = at(pages[0], 1);
+  const rows = [paired(first, 51)], shown = [];
+  const { ask, calls, book } = await setup([...pages, line('far', '星の', moon, 'N3')], rows);
+  const options = {
+    level: 'N4', manualLevel: 'N4', includeOpening: true, disclosedAt: q => shown.indexOf(q),
+    freshTarget: id => book.get(id).authorLevel === 'N4',
+    currentEvidence: () => ({ recent: rows, saved: [] }),
+  };
+  for (const [i, page] of pages.slice(1).entries()) {
+    calls.loads.length = calls.index = 0;
+    const answer = await ask(options);
+    assert.equal(answer?.kind, 'confused');
+    assert.deepEqual(answer.source, source(first));
+    assert.equal(answer.reread, undefined);
+    assert.deepEqual(answer.leaves[0].target, at(page, 1));
+    assert.ok(answer.leaves.every(l => !shown.includes(l.target.quote) && l.target.level === 'N4'));
+    shown.push(answer.leaves[0].target.quote);
+    assert.equal(calls.index, 1);
+    assert.equal(calls.loads.length, i < 4 ? 5 : 8);
+    assert.equal(new Set(calls.loads).size, calls.loads.length);
+  }
+  const exhausted = await ask(options);
+  assert.equal(exhausted.reread, true);
+  assert.equal(exhausted.leaves[0].target.quote, shown[0]);
+  assert.equal((await ask({ ...options, disclosedAt: () => -1 })).leaves[0].target.quote, shown[0]);
+  calls.loads.length = 0;
+  const changed = q => calls.loads.includes(pages[5].id) ? -1 : shown.indexOf(q);
+  assert.equal(await ask({ ...options, disclosedAt: changed }), null, 'visit changed while loading');
+});
+
+test('a prior lookup also excludes that sentence in a later book, and Back keeps the verified pair', async () => {
+  const pages = moonPages(), first = at(pages[0], 1);
+  pages[5] = line('place-5', '川　の');
+  pages[7] = line('place-7', '春の', term('月', 'がつ'));
+  const rows = [paired(first, 51), ...pages.slice(1, 5).map((p, i) => cap(at(p, 1), i + 1))];
+  const { ask, book, index, options } = await setup(pages, rows);
+  const currentEvidence = () => ({ recent: rows, saved: [] });
+  const answer = await ask({ level: 'N4', currentEvidence });
+  assert.equal(answer?.kind, 'confused');
+  assert.deepEqual(answer.source, source(first));
+  assert.deepEqual(answer.leaves.map(l => l.target), [at(pages[6], 1)]);
+  const active = answer.leaves[0];
+  const back = {
+    ...options, level: 'N4', source: answer.source, intent: 'fresh',
+    getArticle: row => book.get(row.id), loadIndex: () => index,
+    getEvidence: input => projectEncounterEvidence({
+      ...input, personalHost: false, freshInvitation: true, captures: rows, taken: [],
+    }),
+    resume: { intent: 'fresh', choices: answer.leaves, active, revealed: true,
+      personalized: true, reason: { kind: 'confused', at: 51 } },
+    freshTarget: id => id !== active.target.passage,
+  };
+  assert.deepEqual((await prepareReadingLight(back))[0]?.target, active.target);
+  assert.deepEqual(await prepareReadingLight({ ...back, resume: { ...back.resume, revealed: false } }), []);
+  assert.equal(await verifyLightAnchor({ ...active.target, reading: 'がつ' }, back), null);
+});
+
+test('a later ordinary match cannot survive lost ownership, a withdrawn record or a new lookup', async () => {
+  const pages = moonPages().slice(0, 6), first = at(pages[0], 1);
+  const rows = [paired(first, 51), ...pages.slice(1, 5).map((p, i) => cap(at(p, 1), i + 1))];
+  const { ask, options } = await setup(pages, rows);
+  for (const change of ['owner', 'withdrawn', 'lookup', 'finish']) {
+    let later = false;
+    const answer = await ask({
+      getArticle(id) { if (id === pages[5].id) later = true; return options.getArticle(id); },
+      current: () => !(later && change === 'owner'),
+      freshTarget: id => !(later && change === 'finish' && id === pages[5].id),
+      currentEvidence: () => ({
+        recent: later && change === 'withdrawn' ? [] :
+          later && change === 'lookup' ? [...rows, cap(at(pages[5], 1), 32)] : rows,
+        saved: [],
+      }),
+    });
+    assert.equal(later, true, change);
+    assert.equal(answer, null, change);
+  }
+});
+
 test('an exact occurrence pin breaks an ordinary tie without another load or another disclosure', async () => {
   const control = await setup([one, two, three]);
   const initial = await control.ask();

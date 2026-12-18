@@ -6,6 +6,69 @@ import { runInNewContext } from 'node:vm';
 const source = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const shader = source('../sky/star6/sky.js');
 const world = source('../sky/star7/sky-world.js');
+
+test('word weather only holds while every ray and light stays the same',()=>{
+  const { stillSky,canHold }=runInNewContext(clip(shader,'function stillSky(', 'let heldSky =')+
+    '\n({stillSky,canHold})');
+  function scene() {
+    const c=()=>[.1,.2,.3],par=()=>({x:0});
+    const s={W:390,H:844,dpr:2,reduced:false,F:804,Fz:801.79597,px:195,py:422,dim:{x:0},
+      moonH:0,starK:1,parS:{x:par(),y:par()},view:{eye:[-911,572,-3829],over:0,fwd:c(),right:c(),up:c()},
+      stereo:1,zen:0,poolK:new Float32Array(2),glyphs:new Float32Array(4),moon:{dir:c(),r:.05},
+      river:c(),pal:{c:[c(),c(),c(),c()],star:c(),glow:c(),moon:c(),mistA:c(),mistB:c(),mistM:c()},look:'night'};
+    return {s,w:{lens:'star',star:{wv:{},wvK:1,moments:c()},studyCode:'N3',river:{banks:c()}}};
+  }
+  const {s,w}=scene(), stamp={light:stillSky(s,w),time:20};
+  assert.ok(stamp.light);
+  s.Fz+=1e-12;
+  assert.ok(canHold(stamp,stillSky(s,w),20.1,false,false));
+  assert.ok(!canHold(stamp,stillSky(s,w),20.55,false,false));
+  assert.ok(canHold(stamp,stillSky(s,w),20.55,false,true));
+  assert.ok(canHold(stamp,stillSky(s,w),80,true,false));
+  assert.ok(!canHold(stamp,stillSky(s,w),21.5,false,true));
+  assert.ok(!canHold(stamp,stillSky(s,w),19,false,true));
+  for (const change of [
+    s=>s.Fz+=.1,s=>s.view.eye[1]++,s=>s.view.fwd[0]+=.01,s=>s.parS.x.x++,
+    s=>s.dim.x=.03,s=>s.look='day',s=>s.pal.c[1][0]=.3,s=>s.pal.moon[0]=1,
+    s=>s.reduced=true,s=>s.dpr=1,s=>s.H--,s=>s.px++,s=>s.river[0]=.5,
+    s=>s.glyphs[2]=1,s=>s.poolK[0]=1,s=>s.skyCut={},s=>s.skyReading={},
+    s=>s.zen=.1,s=>s.stereo=.99,(_,w)=>w.studyCode='N5',(_,w)=>w.lens='sound',
+    (_,w)=>w.star.wv=null,(_,w)=>w.star.fly={},(_,w)=>w.star.wvK=.99,
+    (_,w)=>w.river.banks[0]=.77,(_,w)=>w.star.moments[1]=.68,
+  ]) {
+    const {s,w}=scene(); change(s,w);
+    assert.equal(canHold(stamp,stillSky(s,w),20.05,false,true),false,''+change);
+  }
+});
+
+test('a dense display preserves native star detail within a bounded temporary surface',()=>{
+  let frames=0,textures=0,deleted=0,complete=true;
+  const canvas={width:390,height:844}, fbo={w:390,h:844,tMist:1,mist:2};
+  const gl={createFramebuffer(){frames++;return {}},bindFramebuffer(){},framebufferTexture2D(){},
+    deleteFramebuffer(){deleted++},deleteTexture(){deleted++},FRAMEBUFFER_COMPLETE:1,
+    checkFramebufferStatus(){return +complete}};
+  const {starSurface,releaseStars}=runInNewContext(clip(shader,'let heldSky =', 'function atmosphere(')+
+    '\n({starSurface,releaseStars})',{canvas,fbo,gl,mkTex(){textures++;return {}}});
+  assert.equal(starSurface().tex,fbo.tMist);
+  assert.equal(textures,0);
+  canvas.width*=2;canvas.height*=2;
+  const target=starSurface();
+  assert.ok(target.tex && target.frame);
+  assert.equal(starSurface(),target);
+  assert.equal(textures,1);
+  releaseStars();releaseStars();
+  assert.equal(deleted,2);
+  complete=false;
+  assert.equal(starSurface(),null);
+  assert.equal(starSurface(),null);
+  assert.equal(deleted,4);
+  assert.equal(frames,2);
+  releaseStars();
+  canvas.width=3600;
+  assert.equal(starSurface(),null);
+  assert.equal(textures,2);
+});
+
 function clip(code, left, right) {
   const a = code.indexOf(left), b = code.indexOf(right, a + 1);
   assert.ok(a >= 0 && b > a, left);

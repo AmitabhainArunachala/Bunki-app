@@ -6432,6 +6432,53 @@ function restoreTodayReader(point) {
   if (mine) restoreTodayPoint(point);
 }
 
+// Continue may inherit one live departure. Neither Keep nor a pixel position
+// identifies an occurrence after a reload. Explicit synced bookmarks stay separate.
+function continueReaderPlace(row) {
+  const ticket = readerTicket, place = ticket?.continuation;
+  if (!place || place.visit !== readingVisits || !readerTicketValid(ticket) ||
+      S.passageId !== row.id || !(S.readerPos[row.id] > 300) || owns(S.readDone || {}, row.id)) return null;
+  const s = ticket.source;
+  const same = () => ticket.continuation === place && place.book.row === row && place.book.valid() &&
+    row.text === place.text && readerTicketSourceValid(ticket) && D.libraryDiscoverable?.(row) !== false;
+  if (!same()) return null;
+  const cancel = new AbortController();
+  let resize, frame, expiry;
+  const stop = () => {
+    cancel.abort();
+    resize?.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(expiry);
+  };
+  for (const type of ['keydown','pointerdown','touchstart','wheel','pagehide','visibilitychange'])
+    window.addEventListener(type, stop, { capture: true, passive: true, signal: cancel.signal });
+  expiry = setTimeout(stop, 3000);
+  return current => {
+    const reader = document.getElementById('reader'), token = readerTokenAtIndex(s.index, reader);
+    let y = window.scrollY;
+    const align = () => {
+      if (cancel.signal.aborted || !current() || readingVisits !== place.visit + 1 ||
+          !reader?.isConnected || !token?.isConnected ||
+          readerTokenAtIndex(s.index, reader) !== token || Number(token.dataset.index) !== s.index ||
+          Number(token.dataset.indexEnd || s.index) !== s.end || Math.round(window.scrollY) !== Math.round(y) || !same()) return stop();
+      const top = scaleLineTop(token);
+      if (!Number.isFinite(top) || !token.getClientRects().length) return stop();
+      const dy = top - s.viewportY * innerHeight / s.height;
+      if (Math.abs(dy) > 1) window.scrollTo({ left:0, top:Math.max(0, y+dy), behavior:'instant' });
+      y = S.readerScroll = window.scrollY;
+    };
+    if (!reader || !token || cancel.signal.aborted) return stop();
+    frame = requestAnimationFrame(align);
+    window.addEventListener('resize', align, { passive: true, signal: cancel.signal });
+    if (typeof ResizeObserver === 'function') {
+      // This Reader can reflow again while untouched. The first new input wins.
+      clearTimeout(expiry);
+      resize = new ResizeObserver(align);
+      resize.observe(reader);
+    }
+  };
+}
+
 function openPassage(id, anchor = null) {
   if (anchor?.todayDoor) {
     const button = anchor.todayDoor, row = button.todayReading?.row;
@@ -6439,7 +6486,8 @@ function openPassage(id, anchor = null) {
         (anchor.today && anchor.today.epoch !== recordEpoch) || button.todayReading.index !== anchor.index ||
         D.passages.find(p => p.id === id) !== row || row.hidden || row.published === false ||
         D.libraryDiscoverable?.(row) === false) return false;
-    if (!anchor.today) anchor = { ...anchor, today: rememberTodayReader(button) };
+    if (!anchor.today) anchor = { ...anchor, today: rememberTodayReader(button),
+      continueAt: button.todayReading.resume === true && anchor.index == null ? continueReaderPlace(row) : null };
   }
   // no id means no reading: callers show their own "source unavailable" note
   if (id == null) throw new Error('source-unavailable');
@@ -6554,6 +6602,7 @@ function openPassage(id, anchor = null) {
     }
   };
   requestAnimationFrame(restoreAnchor);
+  if (today && anchor.continueAt && !scaleReturn && !sourceAnchor) anchor.continueAt(unclaimed);
   if (p && !p.tokens) {
     ensureArticle(p)
       .then(() => {
@@ -32442,6 +32491,16 @@ function readerTicketDeparture(destination) {
   if (!ticket) return null;
   readerTicket = ticket; readerTicketArrival = null; readerTicketIntent = null;
   reviewExitUi(readerTicketRetireFeedback);
+  ticket.continuation = null;
+  if (destination === 'tray' && S.view === 'reader' && !S.stack.length && !ticket.rv &&
+      ticket.source.p.pool === 'original') {
+    const s = ticket.source, book = originalVisit(D.passages, s.p.id);
+    if (book?.row === s.p && s.p === passage() && typeof s.p.text === 'string' && s.p.text &&
+        (S.readerTake?.p !== s.p.id || S.readerTake.index === s.index) &&
+        s.anchor.isConnected && s.anchor === readerTokenAtIndex(s.index) &&
+        Math.round(window.scrollY) === Math.round(s.scroll) && s.viewportY > 0 && s.viewportY < s.height)
+      ticket.continuation = { book, text: s.p.text, visit: readingVisits };
+  }
   ticket.route = { ...readerTicketRoute(), view: destination, stack: [] };
   return ticket;
 }
@@ -36903,7 +36962,7 @@ function startProbe(min) {
   }
   S.focusEmpty = null;
   S.focus = { min, mode: 'yomi', deadline: Date.now() + min * 60000, ended: false, drawn };
-  S.probe = { pool, queue, ix: 0, revealed: false, right: 0, missed: [], minted: 0 };
+  S.probe = { pool, queue, level: learningLevel.value, ix: 0, revealed: false, right: 0, missed: [], minted: 0 };
   S.view = 'probe';
   startFocusTicker();
   render();
@@ -36978,9 +37037,14 @@ function renderProbe(main) {
   const probeMatches = (token) => Boolean(token && (probeMatcher?.(token) || token.b === it.w || token.s === it.w));
   if (probeAnswer) D.exampleDesk?.forAnswer(probeMatches, probeAnswer);
   const probeAnswers = it.r ? [it.r] : [];
-  const context = pr.revealed
-    ? findExamples(it.w, 1, null, probeMatches)[0]
-    : findExamples(it.w, 4, null, probeMatches).find((ex) => !planSafeClozePrompt(ex.tokens, probeMatches, probeAnswers, { blankTarget: false }).withhold) || null;
+  // The sitting owns its level. Evidence can arrive after the first draw,
+  // so select from the current shelf and retain the verified token offset.
+  const pages = pr.level ? new Set(atLevel(D.passages || [], pr.level, p => storyLevel(p).step).map(p => p.id)) : null;
+  // A verified desk pins the reading. In a standalone book require the
+  // token itself to match it. Hide every spelling on the question either way.
+  const samples = findExamples(it.w, 4, null, D.exampleDesk ? probeMatches : probeMatcher, null, pages);
+  const context = samples.find(ex => !planSafeClozePrompt(ex.tokens, probeMatches, probeAnswers, { blankTarget: false }).withhold)
+    || (pr.revealed ? samples[0] : null);
   if (context) {
     const line = el('p', 'probe-context');
     // full ladder on the neighbours; the probed word itself stays sealed —

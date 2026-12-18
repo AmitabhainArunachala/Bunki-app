@@ -33,6 +33,48 @@ if (process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT) {
     assert.equal(/\.kp-cousin-btn\b[^{}]*\{[^}]*min-height:\s*44px/.test(css),true);
   });
 
+  test('Remix key closes before the whole-word sheet or the fullscreen Wall',()=>{
+    start();act('quick-funky').click();
+    const input=el('search');
+    input.value='沸騰';
+    input.fire('input');input.fire('keydown',{key:'Enter'});
+    const key=el('remix-key'), summary=key.querySelector('summary');
+    const word=wall.state.wordFocus;
+    assert.equal(word.word,'沸騰');
+    key.open=true;summary.focus();
+    const pose=wall.getCamera();
+    window.fire('keydown',{key:'Escape',target:summary});
+    assert.equal(wall.state.wordFocus?.word,'沸騰');
+    assert.equal(key.open,false);
+    assert.equal(wall.state.fullscreen,true);
+    assert.ok(document.activeElement===summary);
+    assert.deepEqual(wall.getCamera(),pose);
+    key.open=true;
+    const body=key.querySelector('.kp-rk-body');
+    assert.equal(body.tabIndex,0);
+    assert.equal(body.getAttribute('aria-label'),summary.getAttribute('aria-label'));
+    body.focus();
+    let intercepted=false;
+    window.fire('keydown',{key:'ArrowDown',target:body,preventDefault(){intercepted=true;}});
+    assert.equal(intercepted,false);
+    assert.equal(wall.state.wordFocus?.word,'沸騰');
+    window.fire('keydown',{key:'Escape',target:body,isComposing:true});
+    assert.equal(key.open,true);
+    window.fire('keydown',{key:'Escape',target:body});
+    assert.ok(document.activeElement===summary);
+    window.fire('keydown',{key:'Escape',target:summary});
+    assert.equal(wall.state.wordFocus,null);
+    key.open=true;summary.focus();
+    window.fire('keydown',{key:'Escape',target:summary});
+    assert.equal(key.open,false);
+    assert.equal(wall.state.fullscreen,true);
+    key.open=true;
+    document.fire('click',{target:input});
+    assert.equal(key.open,false);
+    assert.match(css,/\.kp-rk-name\s*\{[^}]*font-size:\s*max\(.*rem\)/u);
+    assert.match(css,/\.kp-rk-body\s*>\s*\*\s*\{[^}]*flex:\s*none/u);
+  });
+
   test('Funky Remix explains the live eight hues, including speech and heart for 文',()=>{
     start();act('quick-funky').click();
     const key=el('remix-key');assert.ok(key);assert.equal(key.localName,'details');

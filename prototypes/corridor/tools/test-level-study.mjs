@@ -35,7 +35,7 @@ function tag(name, className = '', textContent = '') {
       contains: cls => node.className?.split(' ').includes(cls) },
     replaceChildren(...xs) { children.length = 0; node.append(...xs); },
     setAttribute(k,v) { attrs[k] = String(v); }, getAttribute: k => attrs[k],
-    addEventListener(k,fn) { listeners[k] = fn; }, fire: k => listeners[k]({ currentTarget: node }),
+    addEventListener(k,fn) { listeners[k] = fn; }, fire: k => listeners[k]({ currentTarget: node, stopPropagation: noop }),
     append(...xs) { for (const x of xs) if (typeof x === 'object') { x.parent = node; children.push(x); } },
     prepend(...xs) { for (const x of xs.reverse()) { x.parent = node; children.unshift(x); } },
     splice(delta, n, x) {
@@ -642,6 +642,102 @@ try {
     await settle(away, '学説');
     assert.equal(host.children.length, 2, 'no prior room');
     Object.assign(scope, local);
+  }
+  // A fresh Reading check borrows a line at the chosen level. A later
+  // preference must not retarget either face of a sitting in progress.
+  {
+    const { planSafeClozePrompt } = await import('../modules/cloze-annotation-guard.mjs');
+    const { createPublicExamples } = await import('../modules/public-examples.mjs');
+    lift('corridor.js', 'YOMI_RT_LABEL renderProbe');
+    lift('modules/dictionary.mjs', 'exampleIdentity exampleOwnRows exampleKanji reviewTokenMatcher findExamples');
+    lift('modules/worlds.mjs', 'sentenceDoor');
+    let sent;
+    Object.assign(scope, { planSafeClozePrompt, learnerSourceLabel: p => p.title, dictionaryRowsForForm: () => [],
+      go: node => { sent = node; }, renderSentenceTokens: (line, tokens, options) => { line.request = options; } });
+    D.dict = Object.fromEntries(['再会', '明日', '下手', '学校'].map(w => [w, D.dict[w]]));
+    D.discoveryArticle = discoveryArticle;
+    D.automaticExample = automaticExample;
+    const begin = (stop, word) => {
+      level.choose(stop);
+      scope.startProbe(5);
+      const it = S.probe.pool.find(it => it.w === word);
+      assert.ok(it);
+      S.probe.queue = [it]; // deterministic order within the actual eligible pool
+    };
+    const show = (revealed = false) => {
+      S.probe.revealed = revealed;
+      const line = draw(scope.renderProbe).querySelector('.probe-context');
+      if (!line) return null;
+      const { example, hideReadingAnnotations } = line.request;
+      assert.equal(hideReadingAnnotations, !revealed);
+      if (revealed) {
+        sent = null;
+        line.querySelector('.sent-door').click();
+        assert.equal(sent.passage, example.passage ?? null);
+        assert.equal(sent.start, example.start);
+        assert.equal(sent.targetOffset, example.targetOffset);
+      } else assert.equal(line.querySelector('.sent-door'), undefined);
+      return example;
+    };
+    D.passages = ['bunki-graded-n5-morning', 'bunki-essay-n1-memory', 'bunki-graded-n5-neighbour'].map(id => {
+      const p = articles.find(p => p.id === id);
+      return bindArticleBody({ ...p }, JSON.parse(read('data/articles/' + p.file)));
+    });
+    begin('N1', '再会');
+    level.choose('N5');
+    for (const revealed of [false, true]) {
+      const ex = show(revealed);
+      assert.equal(ex.passage, 'bunki-essay-n1-memory');
+      assert.equal(ex.start + ex.targetOffset, 143);
+    }
+    // The core entry here reads したて. The neighbour's sentence reads へた.
+    begin('N5', '下手');
+    assert.equal(S.probe.queue[0].r, 'したて');
+    assert.equal(show(), null);
+    assert.equal(show(true), null);
+    const pair = [{ s: '明日', b: '明日', c: true, r: 'あす' }, { s: 'も' },
+      { s: '明日', b: '明日', c: true, r: 'あした' }, { s: 'と読みます。' }];
+    D.passages = [{ id: 'pair', authorLevel: 'N5', tokens: pair }];
+    begin('N5', '明日');
+    assert.equal(show().targetOffset, 2);
+    assert.equal(show(true).targetOffset, 2);
+    D.passages[0].authorLevel = 'N1';
+    assert.equal(show(), null);
+    assert.equal(show(true), null);
+
+    // The first four hits are outside the band, the fifth ungraded.
+    // Keep direct calls unscoped and trust a neutral bank only as fallback.
+    const school = () => [{ s: '朝、' }, { s: '学校', b: '学校', r: 'がっこう', c: true }, { s: 'へ行く。' }];
+    D.passages = ['N1','N1','N1','N1','','N5+'].map((authorLevel, i) =>
+      ({ id: 'p' + i, file: i + '.json', authorLevel, tokens: school() }));
+    const row = { fit: 'exact', reading: 'がっこう', targetOffset: 1, index: 1, start: 0 };
+    const exact = D.passages.map(p => ({ ...row, passage: p.id, tokens: p.tokens }));
+    exact.push({ ...row, bank: true, sid: 17, tokens: school() });
+    let calls = 0;
+    D.exampleDesk = createPublicExamples({
+      dictionary: () => ({ r: 'がっこう' }), generation: () => 1, permitted: () => true,
+      passage: id => D.passages.find(p => p.id === id), discoverable: () => true,
+      openLibrary: async () => ({ createExampleLibrary: () => ({
+        resolve: async query => { calls++; assert.equal(query.purpose, 'reading'); return { exact, alternate: [], complete: true }; },
+      }) }),
+    });
+    const match = scope.reviewTokenMatcher('学校', { status: 'available', reading: 'がっこう', head: '学校', source: 'core' });
+    begin('N5', '学校');
+    assert.equal(show(), null);
+    level.choose('N1');
+    await D.exampleDesk.ensure('学校', null, match);
+    assert.equal(show().passage, 'p5');
+    assert.equal(show(true).passage, 'p5');
+    assert.equal(scope.findExamples('学校', 1, null, match)[0].passage, 'p0');
+    begin('all', '学校');
+    assert.equal(show().passage, 'p0');
+    scope.meSetGoal({ level: 'N5', month: 6, year: 2027 });
+    begin('auto', '学校');
+    assert.equal(show().passage, 'p5');
+    D.passages[5].authorLevel = '';
+    assert.equal(show(true).sid, 17);
+    assert.equal(sent.sid, 17);
+    assert.equal(calls, 1);
   }
   console.log('Checks passed for homographs, focus, test confirmation, due work and Auto.');
 } finally {

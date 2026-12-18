@@ -185,6 +185,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   let scaleBy = 'freq';   // 'freq' | 'words' | 'grade' | 'srs'
   let fullscreenMode = false;
   let dataRef = null;
+  let specimenExample = null;
   let paused = true;      // Starts paused until poster open() — 0 ticks & 0 cache bytes while closed!
   let strokeAtlasRequested = false;
 
@@ -415,13 +416,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
   }
 
   // Compute exact broadsheet layout for Wall / Grouped / Dramatic Scale!
-  function setLayout({ data, groups, matchSet, colorMode, studyMarks = false, mode, scaleMetric = 'freq', paperStock, titleJa, subtitle, animate = true, autoFit = false, reading = false }) {
+  function setLayout({ data, groups, matchSet, exampleFor = null, colorMode, studyMarks = false, mode, scaleMetric = 'freq', paperStock, titleJa, subtitle, animate = true, autoFit = false, reading = false }) {
     // The Wall changes column count on rotation. Keep the selected print
     // or the one nearest the centre in place when it changes rows.
     const prior = !autoFit && mode === 'wall' && sheetMode === 'wall'
       ? activeFit() || wallAddress() : null;
     animate = animate && !isReducedMotionPreferred();
     dataRef = data;
+    specimenExample = exampleFor;
     colorBy = colorMode;
     showStudyMarks = Boolean(studyMarks);
     sheetMode = mode;
@@ -2352,16 +2354,19 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
           // GROUP 4: 1 High-Contrast Hero Everyday Compound (>= 220px, >= 5.5:1 contrast!)
           if (tilePx >= 220) {
-            const topWord = dataRef?.getTopWords?.(it.char, 1)?.[0] || null;
+            // A level with no attested example stays empty. Do not borrow
+            // the unrestricted search list when that lookup returns null.
+            const topWord = specimenExample ? specimenExample(it.char) : dataRef?.getTopWords?.(it.char, 1)?.[0];
             if (topWord) {
               const compY = y0 + cw - cw * 0.075;
               const compPx = Math.max(12.2 / z, sz * 0.054);
               const wordLead = `${topWord.word} ${topWord.reading}`;
               c.font = `700 ${compPx}px ${MINCHO_STACK}`;
               c.fillStyle = inkPrimary;
-              const fittedLead = fitText(wordLead, innerW * 0.58);
-              c.fillText(fittedLead, x0 + pad, compY);
+              const fittedLead = c.measureText(wordLead).width <= innerW ? wordLead : topWord.word;
               const leadW = c.measureText(fittedLead).width;
+              if (leadW > innerW) continue;
+              c.fillText(fittedLead, x0 + pad, compY);
               const remW = innerW - leadW - cw * 0.025;
               if (remW > 36 / z && topWord.meaning) {
                 c.font = `500 ${Math.max(11.8 / z, sz * 0.051)}px ${SANS_STACK}`;

@@ -22,7 +22,10 @@ function scene(width, height, count, colorMode='mono', trace=null) {
     const front = tag==='canvas' && !canvasCount++;
     const ctx = new Proxy({
       createRadialGradient:gradient,createLinearGradient:gradient,
-      measureText:s=>({width:s.length*10}),
+      measureText(s) {
+        const em = trace?.measureFont && parseFloat(this.font?.split?.(' ')[1]);
+        return {width:s.length*(em || 10)};
+      },
       fillText(s,x,y) {
         if (front && trace) trace.push({s,x,y,alpha:this.globalAlpha,ink:this.fillStyle});
         if (front && (y===25 || y===38) && s.length>1) headings.push({s,x,align:this.textAlign});
@@ -246,4 +249,64 @@ test('Remix highlights the whole 沸騰 preview on the compact Wall and clears i
   engine.setSearchPreview(null);
   draw();
   assert.equal(alpha('文'),1);
+});
+
+test('the enlarged example follows each Wall visit and never borrows an unverified word',()=>{
+  const first=app.indexOf('    const subtitle =',app.indexOf('  function renderPoster('));
+  const end=app.indexOf('\n    });',app.indexOf('    canvasEngine.setLayout({',first));
+  assert.ok(first>0 && end>first);
+  const bind=app.slice(first,end+8);
+  const rows={文:{c:'文',kr:1,kk:'10級',st:4,on:['ブン'],m:'sentence'}};
+  const data=buildPosterData({
+    getAllKanji:()=>rows,
+    getAllWords:()=>({作文:{w:'作文',k:['作','文'],r:'さくぶん',g:'composition',jlpt:5}})
+  });
+  const all=data.getTopWords('文',1)[0];
+  assert.equal(all.word,'作文');
+  for (const colorBy of ['mono','funky']) {
+    const trace=[], {engine,draw}=scene(320,370,0,colorBy,trace);
+    trace.measureFont=true;
+    const state={filters:[],sheetMode:'wall',colorBy};
+    const seen=[];
+    const host={getWordsForKanji(ch,n,code) {
+      assert.equal(ch,'文'); assert.equal(n,1);
+      seen.push(code);
+      if (code==='N2') return [];
+      if (code==='N3') return [{...all,jlpt:'N5'}];
+      return [{word:'原文',reading:'げんぶん',meaning:'original',jlpt:'N1'}];
+    }};
+    const layout=runInNewContext('(()=>{'+bind+'})',{
+      state,host,canvasEngine:engine,data,groups:[{items:data.items}],matchSet:null,renderList:data.items,
+      paper:PAPER_STOCKS[0],modeTag:'Wall',colMeta:{label:'Ink'},titleJa:'一覧',animate:false,autoFit:true,
+    });
+    const {tileByChar}=engine.inspect();
+    const level=code=>{
+      state.filters=code ? [{type:'studyLevel',value:code}] : [];
+      layout();
+    };
+    function print(px) {
+      trace.length=0;
+      const t=tileByChar.get('文');
+      engine.setCamera({x:t.x,y:t.y,zoom:px/t.size});
+      draw();
+      return trace.map(r=>r.s).filter(s=>/作文|原文/.test(s));
+    }
+    level('N1');
+    assert.deepEqual(print(216),[]);
+    assert.deepEqual(seen,[]);
+    assert.deepEqual(print(232),['原文 げんぶん']);
+    assert.deepEqual(print(240),['原文 げんぶん']);
+    assert.deepEqual(seen,['N1']);
+    for (const code of ['N2','N3']) {
+      level(code);
+      assert.deepEqual(print(232),[]);
+      assert.deepEqual(print(240),[]);
+    }
+    level('');
+    assert.deepEqual(print(232),['作文 さくぶん']);
+    level('N1');
+    assert.deepEqual(print(232),['原文 げんぶん']);
+    assert.deepEqual(seen,['N1','N2','N3','N1']);
+    assert.equal(data.getTopWords('文',1)[0],all);
+  }
 });

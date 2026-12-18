@@ -2933,9 +2933,10 @@
       for (let q = 2; q < P.length && left > 0.01; q += 2) { const x0 = P[q - 2], y0 = P[q - 1], l = Math.hypot(P[q] - x0, P[q + 1] - y0), k = l > left ? left / l : 1; pushLine(x0, y0 + oy, x0 + (P[q] - x0) * k, y0 + (P[q + 1] - y0) * k + oy, 0, w, col, a, 1); left -= l; } }
     /** The open word (cur), or the one that was open before it while it leaves (not cur). labels 0: its fine lines; 1: everything written. */
     function wordDraw(v, A, labels, cur) {
-      const st = star, pal = S.pal, tc = pal.text, tf = pal.textFar, mk = pal.mark, d = S.dpr, ja = opt.lang === 'ja'; if (!v || v.a < 0.004 || !W.fonts) return;
+      const st = star, pal = S.pal, tc = pal.text, tf = pal.textFar, mk = pal.mark, d = S.dpr, ja = opt.lang === 'ja'; const bridge = st.wv?.a < 1 && st.wv.bridge;
+      if (!v || (!bridge && v.a < .004) || !W.fonts) return;
       const lay = v.lay, u = lay.u, G = lay.G, wy = lay.wy, n = lay.n, far = 1 - smooth(0, 0.5, st.fzS), gA = A * far * (cur ? 1 : v.a), e = cur ? ease5(v.a) : 1, partIn = cur ? smooth(0.42, 0.96, v.a) : 1, lineIn = cur ? smooth(0.62, 1, v.a) : 1 /* (a line is drawn on only when the word has all but arrived: none is ever drawn where the word is still passing) */, hov = cur && W.hoverKey ? W.hoverKey : '';
-      const capH = v.cap ? v.cap.h : 150 * u, oy = lay.nar ? lay.capY + capH + 26 * u : 0, pa = gA * partIn;
+      const capH = v.cap ? v.cap.h : 150 * u, oy = lay.nar ? lay.capY + capH + 26 * u : 0, pa = bridge ? A * far * smooth(.7,1,v.a) : gA * partIn;
       wvL[0] = lerp(tc[0], mk[0], 0.55); wvL[1] = lerp(tc[1], mk[1], 0.55); wvL[2] = lerp(tc[2], mk[2], 0.55); wvD[0] = lerp(tc[0], tf[0], 0.3); wvD[1] = lerp(tc[1], tf[1], 0.3); wvD[2] = lerp(tc[2], tf[2], 0.3);
       if (!labels) { const la = 0.56 * gA;
         for (const g of lay.groups) { if (g.line && hov==='vk:'+g.k) wordCurve(g.line,oy,1,wvL,la,lineIn);
@@ -2945,14 +2946,21 @@
       if (cur) st.vHits.length = 0;
       /* the word: it comes from where it was touched and grows to its size */
       const lamps = cur && lay.nar ? W.nightChart?.letters?.(v) : null;
-      const light = lamps?.active ?? v.letter;
-      const from = cur && e < 1 ? v.from : null, wa = Math.min(1, gA * (cur && !v.from ? smooth(0, 0.6, v.a) : 1));
+      const light = bridge?.k ?? lamps?.active ?? v.letter;
+      const from = cur && e < 1 ? v.from : null, strength = Math.min(1, gA * (cur && !v.from ? smooth(0, 0.6, v.a) : 1));
       for (let i = 0; i < n; i += 1) { const g = lay.glyphs[i], sp = spriteFor('wg' + g.ch, g.ch, 'w', Math.min(G * d, 226), null, 2500, 2); if (!sp) continue; let X = g.x, Y = wy, sz = G;
-        if (from) { X = lerp(from.x + (i - (n - 1) / 2) * from.size, X, e); Y = lerp(from.y, Y, e); sz = lerp(from.size, G, e); }
-        const hot = g.k >= 0 && (hov === 'vk:' + g.k || lamps && light === g.k), kc = (lamps ? hot : lay.own || hot) ? 1 : g.k >= 0 ? 0.62 : 0; wvC[0] = lerp(tc[0], mk[0], kc); wvC[1] = lerp(tc[1], mk[1], kc); wvC[2] = lerp(tc[2], mk[2], kc);
+        let wa = strength, tilt = 0;
+        if (bridge) {
+          const pose = wordFlightPose(bridge, st.wv.a, cur, i);
+          if (!pose) continue;
+          X = pose.x; Y = pose.y; sz = pose.size; tilt = pose.bow;
+          wa = A * far * pose.a;
+          if (wa < .001) continue;
+        } else if (from) { X = lerp(from.x + (i - (n - 1) / 2) * from.size, X, e); Y = lerp(from.y, Y, e); sz = lerp(from.size, G, e); }
+        const hot = g.k >= 0 && (hov === 'vk:' + g.k || (lamps || bridge) && light === g.k), kc = (lamps || bridge ? hot : lay.own || hot) ? 1 : g.k >= 0 ? 0.62 : 0; wvC[0] = lerp(tc[0], mk[0], kc); wvC[1] = lerp(tc[1], mk[1], kc); wvC[2] = lerp(tc[2], mk[2], kc);
         const group=st.cons[st.con[g.k]];
-        const carved=cur && group && reliefType.open(group,g.ch,sp,X,Y,sz,
-          wa*smooth(.36,.93,e),true);
+        const carved=(cur || bridge) && group && reliefType.open(group,g.ch,sp,X,Y,sz,
+          wa*(bridge ? 1 : smooth(.36,.93,e)),true,tilt);
         if (!carved) {
           pushKno(X,Y,sz,sp,null,wa);
           if (sz>=15) pushLabel(X,Y+sz*.015,sz*1.035,sp,0,pal.c[0],.66*wa*smooth(15,24,sz),mk,0,3.);
@@ -2961,7 +2969,7 @@
         pushLabel(X,Y,sz,sp,0,wvC,wa,mk,0,0);
         // A tap lights another verified branch without leaving this
         // word. The opening press, ruby, gaps and caption stay inert.
-        if (lamps && slot<nLab && !from && wa>=.85 && lamps.keys.has(g.k) &&
+        if (lamps && !bridge && slot<nLab && !from && wa>=.85 && lamps.keys.has(g.k) &&
             W.D.kanji[g.k]?.[0]===g.ch && maskAt(X,Y)>=.99) {
           const reach=Math.min(lay.pitch,Math.max(44,sz));
           st.vHits.push({t:'vv', i:v.wi, letter:g.k, x:X,y:Y,w:reach,h:reach});
@@ -2976,8 +2984,9 @@
       }   // Only the separate name below opens a kanji. Comparing never moves the camera.
       /* its reading */
       if (pa > 0.02 || cur) { const ra = pa, rs = Math.max(1, Math.round(lay.rs*d)) / d;
-        if (lay.rd.kind === 'split') { inkUnder(lay.cx, lay.rdY, n * lay.pitch, rs * 1.3, rs * 1.2, wvD, ra); for (const p of lay.rd.per) { const sr = spriteFor('wvr' + v.wi + '.' + p.i, p.text, 'w', rs * d, null, 700, true); if (sr && ra > 0.02) { const x = lay.glyphs[p.i].x; pushKno(x, lay.rdY, rs, sr, null, ra, 0, true); pushLabel(x, lay.rdY, rs, sr, 0, wvD, ra, mk, 0, 0, null, true); } } }
-        else if (lay.rd.whole) { const sr = spriteFor('wvr' + v.wi, lay.rd.whole, 'w', rs * d, null, 700, true); if (sr && ra > 0.02) { inkUnder(lay.cx, lay.rdY, spW(sr, rs), rs * 1.3, rs * 1.2, wvD, ra); pushKno(lay.cx, lay.rdY, rs, sr, null, ra, 0, true); pushLabel(lay.cx, lay.rdY, rs, sr, 0, wvD, ra, mk, 0, 0, null, true); } } }
+        if (lay.rd.kind === 'split') { inkUnder(lay.cx, lay.rdY, n * lay.pitch, rs * 1.3, rs * 1.2, wvD, ra); for (const p of lay.rd.per) { const sr = spriteFor('wvr' + v.wi + '.' + p.i, p.text, 'w', rs * d, null, 700, true); if (sr && ra > 0.02) { const x = lay.glyphs[p.i].x; pushKno(x, lay.rdY, rs, sr, null, ra, 0, true); const hero = cur && light >= 0 && lay.glyphs[p.i].k === light;
+            pushLabel(x, lay.rdY, rs, sr, 0, hero ? mk : wvD, ra, mk, 0, 0, null, true); } } }
+        else if (lay.rd.whole) { const sr = spriteFor('wvr' + v.wi, lay.rd.whole, 'w', rs * d, null, 700, true); if (sr && ra > 0.02) { inkUnder(lay.cx, lay.rdY, spW(sr, rs), rs * 1.3, rs * 1.2, wvD, ra); pushKno(lay.cx, lay.rdY, rs, sr, null, ra, 0, true); pushLabel(lay.cx, lay.rdY, rs, sr, 0, cur && n === 1 && light >= 0 && lay.glyphs[0].k === light ? mk : wvD, ra, mk, 0, 0, null, true); } } }
       /* the ground under the type that stands outside the canvas (its box is measured there: v.cap) */
       if (v.cap && pa > 0.02) inkUnder(lay.capX, lay.capY + v.cap.h / 2, v.cap.w, v.cap.h, 22 * u, tc, pa);
       /* its kanji, each with its name and the other words it makes */
@@ -3000,7 +3009,8 @@
           if (al > 0.02) { if (!away) { pushKno(wx, y, it.size, sp, null, al, 0, true); pushLabel(wx, y, it.size, sp, 0, own || hot ? mk : tc, al, mk, it.marks.length ? 1 : 0, 0); }
             if (sr2) pushLabel(wx, y - it.size * 0.62 - it.rs * 0.6, it.rs, sr2, 0, wvD, 0.92 * al, mk, 0, 0);
             if (sg2) pushLabel(g.edge + sgn * (2 + ww + 12 * u + gw / 2), y + 1, it.gs, sg2, 0, hot ? tc : wvD, 0.92 * al, mk, 0, 0); }
-          if (cur) { const w = ww + (gw ? 12 * u + gw : 0) + 12, top = it.size * 0.7 + (it.rdT ? it.rs * 1.1 : 0); st.vHits.push({ t: 'vw', i: it.wi, letter: g.k, x: g.edge + sgn * (w / 2 - 4), y: y - (top - it.size * 0.7) / 2, w, h: top + it.size * 0.7 + 2, wx, wy: y, ws: it.size }); } }
+          if (cur) { const w = ww + (gw ? 12 * u + gw : 0) + 12, top = it.size * 0.7 + (it.rdT ? it.rs * 1.1 : 0); st.vHits.push({ t: 'vw', i: it.wi, letter: g.k, x: g.edge + sgn * (w / 2 - 4), y: y - (top - it.size * 0.7) / 2, w, h: top + it.size * 0.7 + 2, wx, wy: y, ws: it.size,
+            text:it.text, at:it.marks.length===1 ? it.marks[0] : -1, span:ww }); } }
       }
       /* the word itself and its type outside the canvas are no door: a touch there does nothing (the app's page is opened by its own small door) */
       if (cur) { st.vHits.push({ t: 'vv', i: v.wi, x: lay.cx, y: (lay.rdY - lay.rs + wy + G * 0.56) / 2, w: n * lay.pitch + 24, h: wy + G * 0.56 - lay.rdY + lay.rs + 8 }); if (v.cap) st.vHits.push({ t: 'vv', i: v.wi, x: lay.capX, y: lay.capY + v.cap.h / 2, w: Math.max(v.cap.w, lay.capW || 0, 120) + 20, h: v.cap.h + 12 }); }   /* (lead, 11-14) the dead box under the word is as wide as the column its type is set in, so a click just beside a short block does not close the word */
@@ -3017,9 +3027,20 @@
       if (st.wv?.wi === wi && (o.back == null ? letter < 0 || st.wv.letter === letter
         : o.back === st.places.length - 1)) return true;
       if (W.web && W.web.isOpen()) W.web.close(); if (W.lens !== 'star') setLens('star'); if (tgt.ov > 0.5) setOver(false); if (!st.home) starHome();
-      const goal = eyeGoal(), sel0 = st.sel; let from = o.from || null;
+      const goal = eyeGoal(), sel0 = st.sel, previous = st.wv; let from = o.from || null;
       if (!from && sel0 >= 0 && st.lay) { const h = st.wHits.find((z) => z.wi === wi), it = st.lay.items.find((q) => q.wi === wi); if (h && it) from = { x: h.x, y: h.y + (it.rdT ? it.rs * 0.5 : 0), size: it.size }; }
-      if (!from && st.wv) { const h = st.vHits.find((z) => z.t === 'vw' && z.i === wi); if (h) from = { x: h.wx, y: h.wy, size: h.ws }; }
+      if (!from && st.wv) {
+        const h = st.vHits.find(z => z.t === 'vw' && z.i === wi && z.letter === letter);
+        if (h) {
+          from = { x:h.wx, y:h.wy, size:h.ws };
+          if (!S.reduced && h.at >= 0 && h.text) {
+            const n = [...h.text].length, pitch = h.span/n;
+            if (pitch > .78*h.ws && pitch < 1.28*h.ws)
+              from.print = { x:h.wx+(h.at-(n-1)*.5)*pitch, y:h.wy, pitch, at:h.at,
+                text:h.text, origin:st.wv.wi };
+          }
+        }
+      }
       if (!from) { const h = st.fHits.find((z) => z.wi === wi); if (h) from = { x: h.x, y: h.y, size: h.h / 1.3 }; }
       if (!st.places.length) st.rest = goal; else { const pl0 = st.places[st.places.length - 1]; if (pl0.w == null && pl0.k === sel0) { keepStarPage(pl0, st.lay, wi); pl0.why = st.why; pl0.view = goal; } else if (pl0.w != null && st.wv && pl0.w === st.wv.wi) pl0.view = goal; }   // remembered, as starGo remembers it: where the eye stood before the first touch, and at each place what was open there
       // The way into a word matters. 体 → 体力 → 力 → 体力 must step
@@ -3042,8 +3063,106 @@
       if (v.from) v.T = clamp(0.4 + Math.hypot(v.from.x - v.lay.cx, v.from.y - v.lay.wy) / 1100, 0.45, 0.9);   // (how long its one movement takes: under half a second from near by, up to nine tenths from the far side of the view, so it never crosses the view faster than about 1,400 px a second)
       if (o.back != null) { const vw = pl.view; v.fly = true; v.from = null; starFlyTo(vw.E, vw.a, vw.p, vw.lf, vw.fz || 0, { tr: true, touch: true, arc: true }); if (!st.fly) v.fly = false; }   // (a step back: the eye returns to where it stood when this word was open; from there it has not moved, so nothing travels)
       else if (st.fzTo > 0.5) starFar(false);
+      v.arrival = pl.arrival;
+      if (previous) {
+        // Opening another word does not dive to the city and take off
+        // again. Keep the greater of the last altitude and this ascent.
+        v.orbit = st.wvK || 0;
+        if (!S.reduced && !st.fly) {
+          const link = sharedFlight(previous, v, from?.print, o.back != null);
+          if (link) {
+            v.bridge = link;
+            v.T = .52;
+            if (link.back) v.a = 1 - previous.a;
+            else if (at < 0 && st.places.at(-2)?.w === previous.wi)
+              pl.arrival = v.arrival = link;
+            v.began = v.a;
+            st.wvOut = v.a < 1 ? previous : null;
+          }
+        }
+      }
       if (W.onStar) W.onStar(); if (W.onWordView) W.onWordView(wi); return true;
     }
+    // A turn to a related word keeps the selected ink in the air. The
+    // other letters can move through depth without ever writing that
+    // character twice. Only two unambiguous, adjacent visits take part.
+    function sharedFlight(old, now, print, back) {
+      const before = back ? now : old, after = back ? old : now;
+      if (back) {
+        const arrival = old?.arrival;
+        if (!arrival || (old.a < 1 && old.bridge !== arrival) ||
+            arrival.w !== S.W || arrival.h !== S.H || arrival.foot !== S.foot ||
+            arrival.k !== old.letter || arrival.first.id !== now.wi) return null;
+        print = arrival.print;
+      }
+      if (!print || !before?.lay || !after?.lay || before.lay.nar !== after.lay.nar ||
+          before.wi !== print.origin ||
+          before.wi === after.wi || after.lay.text !== print.text || !(print.pitch > 0) ||
+          ![print.pitch,print.x,print.y].every(Number.isFinite) || print.x <= 0 || print.x >= S.W ||
+          print.y <= 0 || print.y >= S.H - S.foot || (!back && before.a < .975)) return null;
+      const k = after.letter, ch = W.D.kanji?.[k]?.[0];
+      if (!ch || k < 0 || !star.words?.[k]?.includes(before.wi) || !star.words[k].includes(after.wi)) return null;
+      function snapshot(view) {
+        const lay = view.lay;
+        if (lay.W !== S.W || lay.H !== S.H || !(lay.G >= 28 && lay.pitch > 0) ||
+            !W.D.words[view.wi]?.[4]?.includes(k) || star.hid.has(view.wi) ||
+            lay.text !== writtenForm7(view.wi, view.letter) ||
+            lay.text.indexOf(ch) !== lay.text.lastIndexOf(ch)) return null;
+        const i = lay.glyphs.findIndex(g => g.k === k && g.ch === ch);
+        if (i < 0 || [...lay.text][i] !== ch || !Number.isFinite(lay.wy + lay.glyphs[i].x)) return null;
+        return { id:view.wi, x:lay.glyphs[i].x, y:lay.wy, size:lay.G, pitch:lay.pitch, i };
+      }
+      const first = snapshot(before), last = snapshot(after);
+      if (!first || !last || print.at !== last.i) return null;
+      return { k, first, last, print, back, w:S.W, h:S.H, foot:S.foot };
+    }
+
+    // Sample against the press. A slow GPU must not turn a half-second
+    // movement into seconds of drift. The previous frame wins on clock
+    // regressions, and reversing starts at the position actually seen.
+    function flightTime(v, now) {
+      const elapsed = (now - v.t0) / (1000 * v.T);
+      return Number.isFinite(elapsed) ? clamp(v.began + elapsed, v.a, 1) : v.a;
+    }
+
+    // A single clock for either direction. The shared letter is modelled
+    // on the near plane, the receding and arriving forms on separate ones.
+    // On reversal both use the very same projections in the other order.
+    function wordFlightPose(link, amount, current, i) {
+      const { first, last, print, back } = link;
+      const landing = current !== back;
+      const main = landing ? last : first;
+      const t = back ? 1 - amount : amount;
+      const s = ease5((t-.105)/.64);
+      const bow = 4*s*(1-s);
+      const x = lerp(first.x,last.x,s), y = lerp(first.y,last.y,s) + bow*7;
+      const size = lerp(first.size,last.size,s)*(1 + .076*bow);
+      const offset = i - main.i;
+      if (!offset) return current ? { x, y, size, a:1, active:true, bow } : null;
+      if (!landing) {
+        if (t >= .3) return null;
+        const q = ease5(t/.3);
+        const em = main.size/(1+.64*q);
+        return { x:x+offset*(main.pitch+.5*(size+em-2*main.size)),
+          y:y-.28*main.size*q, size:em, a:1-q, bow:0 };
+      }
+      if (t <= .3) return null;
+      const q = ease5((t-.3)/.7);
+      // The letters entering from a different line must clear the near
+      // face before their baselines meet, even when the two shared
+      // characters occupy opposite ends of words of different lengths.
+      // Move each side by one amount so its original order cannot invert.
+      const em = lerp(print.pitch/1.04,main.size,q);
+      const pitch = lerp(print.pitch,main.pitch,q);
+      const side = Math.sign(offset), baseline = lerp(print.y,main.y,q);
+      const cx = lerp(print.x,main.x,q);
+      const gap = (em+size)*.515;
+      const extra = Math.max(0,gap - pitch - side*(cx-x));
+      const clear = 1-smooth(gap,1.65*gap,Math.abs(y-baseline));
+      return { x:cx+offset*pitch+side*clear*extra, y:baseline,
+        size:em, a:smooth(.3,.58,t), bow:0 };
+    }
+
     /* the open word leaves: it fades where it stands (it is not cut off) */
     function wordShut() { const st = star, v = st.wv; if (!v) return; if (v.inside) v.inside.disabled = true; st.wv = null; st.wvOut = S.reduced || v.a < 0.03 ? null : v; st.vHits.length = 0; st.dim0 = st.selS.x; if (!st.ank) st.pOut = 0; }
     W.starForm = writtenForm7;
@@ -3653,7 +3772,7 @@
       // At reading distance keep the printed face on its exact baseline.
       // Back-project the same pen edges into the space behind the letter.
       // The near wall moves less than the far wall under a change of view.
-      function open(c,ch,sp,x,y,size,alpha,word=false) {
+      function open(c,ch,sp,x,y,size,alpha,word=false,turn=0) {
         if ((frame && !(word && frame.word)) ||
             !(alpha > .03 && sp?.px > 0 && size > 41 && size < 500)) return false;
         // One letter can stand in the round. A compound shares the
@@ -3696,8 +3815,8 @@
         if (word) {
           // A word shares one vanishing point. Its counters and intervals
           // stay open as the sides of the neighbouring letters come into view.
-          f.depth*=.84;
-          f.viewX=.424+(S.px-x)/f.z+clamp(LENS.bx/244,-.12,.12);
+          f.depth*=.84 + .35*turn;
+          f.viewX=.424-.62*turn+(S.px-x)/f.z+clamp(LENS.bx/244,-.12,.12);
           f.viewY=-.357+(S.py-y)/f.z+clamp(LENS.by/244,-.09,.09);
         }
         bounds(f);
@@ -5232,8 +5351,17 @@
           st.pIn = st.sel >= 0 ? pi : 0; st.pOut = po; if (po >= 1) st.ank = null;
           st.selS.x = clamp(st.dim0 + ((st.sel >= 0 || st.wv ? 1 : 0) - st.dim0) * (st.sel >= 0 ? pi : st.wv ? st.wv.a : po), 0, 1); st.selS.v = 0; st.selA = st.pIn;
           /* (star6) the word's own view on its own clock: from the touch, as long as its one movement takes (v.T, see wordOpen; on the second half of the eye's way where a step back makes the eye travel); the one that leaves takes a little over a quarter of a second */
-          { const v = st.wv, vo = st.wvOut; if (v) { if (S.reduced) v.a = 1; else if (fl && fl.tr && v.fly) v.a = Math.max(v.a, e5((fl.t - 0.5) / 0.5)); else { v.fly = false; v.a = Math.min(1, v.a + dt / (v.T || 0.45)); } }
-            if (vo) { vo.a -= dt / 0.28; if (vo.a <= 0 || S.reduced) st.wvOut = null; } st.wvK = Math.max(v ? v.a : 0, st.wvOut ? st.wvOut.a : 0); }
+          { const v = st.wv, vo = st.wvOut; if (v) { if (S.reduced) v.a = 1; else if (fl && fl.tr && v.fly) v.a = Math.max(v.a, e5((fl.t - 0.5) / 0.5)); else { v.fly = false; v.a = v.bridge && v.a < 1 ? flightTime(v, performance.now()) : Math.min(1, v.a + dt / (v.T || 0.45)); } }
+            const link = v?.bridge;
+            if (link && (S.reduced || link.w !== S.W || link.h !== S.H || link.foot !== S.foot)) {
+              v.bridge = null; v.a = 1; st.wvOut = null;
+            }
+            if (vo) {
+              vo.a = link ? 1 - v.a : vo.a - dt / .28;
+              if (vo.a <= 0 || S.reduced) st.wvOut = null;
+            }
+            st.wvK = Math.max(v?.orbit || 0, v ? v.a : 0, st.wvOut ? st.wvOut.a : 0);
+          }
           if (st.prev) { st.prev.a -= dt / 0.25; if (st.prev.a <= 0 || S.reduced) { layMarks(st.prev.lay, 2, 0); st.prev = null; } }   // the words of the star let go leave in a quarter of a second (they are not cut off)
           if (st.thread && !(fl && fl.thread)) { st.thread.a1 -= dt / 0.25; if (st.thread.a1 <= 0 || S.reduced) st.thread = null; } }   // the thread he flew along stays lit until he has arrived, then gives way to the same word in the star's own ring
         const isFar = star.fzTo > 0.5; if (isFar !== star.far) { star.far = isFar; if (W.onOver && on) W.onOver(isFar); } }

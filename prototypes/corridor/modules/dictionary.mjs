@@ -2238,7 +2238,15 @@ function reviewTokenMatcher(id, answer) {
   return D.exampleDesk?.forAnswer(matcher, answer) ?? matcher;
 }
 
-function findExamples(id, cap = 4, node = null, matches = null, locked = null) {
+function findExamples(id, cap = 4, node = null, matches = null, locked = null, pages = null) {
+  if (pages && D.exampleDesk) {
+    // The desk retains up to six article hits and six bank examples.
+    // Project those cached rows before the display limit, with bank fallback.
+    const rows = D.exampleDesk.find(id, 12, node, matches, locked);
+    const linked = rows.filter(row => !row.bank && row.passage != null && pages.has(row.passage));
+    const bank = rows.filter(row => row.bank === true && row.passage == null);
+    return [...linked, ...bank].slice(0, cap);
+  }
   if (D.exampleDesk) return D.exampleDesk.find(id, cap, node, matches, locked);
   const out = [];
   const offer = row => {
@@ -2247,6 +2255,7 @@ function findExamples(id, cap = 4, node = null, matches = null, locked = null) {
   };
   const identity = node ? exampleIdentity(id, node) : null;
   for (const p of D.passages) {
+    if (pages && !pages.has(p.id)) continue;
     if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false || !p.tokens) continue; // not yet fetched — prefetch fills these in
     let sentence = [];
     let start = 0;

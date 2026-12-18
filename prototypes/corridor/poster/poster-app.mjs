@@ -2406,6 +2406,10 @@ function createKanjiPoster(host, root, signal) {
     if (existing) existing.remove();
     const body = document.createElement('div');
     body.className = 'kp-rk-body';
+    body.lang = lang;
+    body.tabIndex = 0;
+    body.setAttribute('role', 'region');
+    body.setAttribute('aria-label', english ? 'Color key' : '色の手引き');
     const intro = document.createElement('p');
     intro.className = 'kp-rk-intro';
     intro.textContent = english
@@ -3040,10 +3044,23 @@ function createKanjiPoster(host, root, signal) {
     const modeTag = state.sheetMode === 'scale' ? `SCALE · ${ordMeta.label.toUpperCase()}` : ordMeta.label.toUpperCase();
     const subtitle = `${renderList.length.toLocaleString()} KANJI · ${modeTag} · ${colMeta.label.toUpperCase()}`;
 
+    // A restored Wall may own a different level from the global control.
+    // Resolve only the few characters enlarged to a specimen in this layout.
+    const band = state.filters.find(f => f.type === 'studyLevel')?.value;
+    const examples = new Map();
+    const exampleFor = band ? ch => {
+      if (!examples.has(ch)) {
+        const row = host.getWordsForKanji?.(ch, 1, band)?.[0];
+        examples.set(ch, row?.jlpt === band && row.word?.includes(ch) && row.reading && row.meaning ? row : null);
+      }
+      return examples.get(ch);
+    } : null;
+
     canvasEngine.setLayout({
       data,
       groups,
       matchSet,
+      exampleFor,
       colorMode: state.colorBy,
       studyMarks: state.showStudyMarks,
       mode: state.sheetMode,
@@ -4385,6 +4402,8 @@ function createKanjiPoster(host, root, signal) {
     // HARD GUARD: zero DOM / canvas overhead when Poster is closed!
     if (!state.open) return;
     const path = e.composedPath ? e.composedPath() : [];
+    const guide = el('remix-key');
+    if (guide?.open && !path.includes(guide) && !guide.contains(e.target)) guide.open = false;
     const inMenu = path.some((n) => n?.classList?.contains?.('kp-menu-wrap')) || Boolean(e.target?.closest?.('.kp-menu-wrap'));
     const inSearch = path.some((n) => n?.classList?.contains?.('kp-search-wrap')) || Boolean(e.target?.closest?.('.kp-search-wrap'));
     if (!inMenu && !inSearch) closeAllPops();
@@ -4403,6 +4422,18 @@ function createKanjiPoster(host, root, signal) {
     if (e.isComposing || e.keyCode === 229) return;
     // Let Bunki's native Quiet Writing Room (#stroke-page) handle its own two-stage Escape cleanly!
     if (e.defaultPrevented || document.getElementById('stroke-page') || document.querySelector('dialog.lw-dialog[open]')) return;
+    // The open legend is above the word, raised family and fullscreen
+    // sheet. Let the browser scroll its body without walking the grid.
+    const guide = el('remix-key');
+    if (guide?.open) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        guide.open = false;
+        guide.querySelector('summary')?.focus({ preventScroll: true });
+        return;
+      }
+      if (guide.contains(document.activeElement)) return;
+    }
     const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     if (e.key === 'Escape') {
       const openPop = root.querySelector('.kp-pop:not(.is-hidden)');

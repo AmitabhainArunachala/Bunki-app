@@ -48,6 +48,31 @@ function nearSpelling(spelling, text) {
   return changed === 1 && shared >= 2;
 }
 
+// A shared spelling is not proof of a shared pronunciation. Colour
+// part of the reading only if the engine's own division, including any
+// literal kana, puts that sound at exactly one position in this spelling.
+export function peerReadingMark(text, reading, marks, voice) {
+  if (!isText(text) || !isText(reading) || !Array.isArray(marks) || marks.length !== 1 ||
+      !Number.isSafeInteger(marks[0]) || voice?.whole !== reading) return null;
+  const chars = [...text], at = marks[0], ch = chars[at];
+  if (!ch || !/\p{Script=Han}/u.test(ch) || chars.indexOf(ch) !== chars.lastIndexOf(ch)) return null;
+  if (chars.length === 1) return voice.kind === 'none' ? null : ['',reading,''];
+  if (voice.kind !== 'split' || !Array.isArray(voice.per)) return null;
+  let i = 0, full = '', start = -1, end = -1;
+  for (let j = 0; j < chars.length; j++) {
+    const letter = chars[j];
+    if (/^[ぁ-ゖァ-ヶー～〜]$/u.test(letter)) { full += letter; continue; }
+    if (!/\p{Script=Han}/u.test(letter)) return null;
+    const part = voice.per[i++];
+    if (part?.i !== j || !isText(part.text)) return null;
+    if (j === at) start = full.length;
+    full += part.text;
+    if (j === at) end = full.length;
+  }
+  return start >= 0 && end > start && full === reading && i === voice.per.length
+    ? [full.slice(0,start), full.slice(start,end), full.slice(end)] : null;
+}
+
 // Engine order first, then the character's other postings; only words backed in both directions.
 function peersOf(index, star, ch, wi, rows) {
   const posted = new Set(star.words);
@@ -223,16 +248,32 @@ export function makeWordInlay({ S, W, ui, index, ja, browse = () => index, prese
       const sx = single && u.width > 0 ? S.W / u.width : 1;
       const sy = single && u.height > 0 ? S.H / u.height : 1;
       const size = single ? parseFloat(doc.defaultView?.getComputedStyle?.(word)?.fontSize) || 28 : WORD_PX;
+      const from = { size,
+        x: (t.left + t.width / 2 - u.left) * sx, y: (t.top + t.height / 2 - u.top) * sy };
+      // Measure the actual shared ink, before leaving() can detach it.
+      // A multi-line example or a repeated glyph cannot name one origin.
+      if (single && !S.reduced && marks.length === 1 && t.height > 0 && t.height <= 1.7*size) {
+        const hit = word.querySelector?.('.nc-branch-shared')?.getBoundingClientRect?.();
+        const count = [...text].length, pitch = t.width * sx / count;
+        if (hit?.width > 0 && hit.height > 0 && pitch > .78*size && pitch < 1.28*size) {
+          const x = (hit.left + hit.width/2 - u.left) * sx;
+          const y = (hit.top + hit.height/2 - u.top) * sy;
+          if (x > 0 && x < S.W && y > 0 && y < S.H - S.foot)
+            from.print = { x, y, pitch, at: marks[0], text, origin: made.wi };
+        }
+      }
       leaving(made, peer);
-      W.starWordOpen(id, { letter, from: { size,
-        x: (t.left + t.width / 2 - u.left) * sx, y: (t.top + t.height / 2 - u.top) * sy } });
+      W.starWordOpen(id, { letter, from });
     });
     peer.dataset.word = id;
     if (single) {
       if ([...text].length > 3) peer.dataset.long = [...text].length > 5 ? 'two' : 'one';
       if ([...reading].length > 5) peer.dataset.wide = '1';
     }
-    const sound = node('span', 'nc-branch-reading', reading);
+    const primary = W.D?.words?.[id]?.[0]?.split(';')[0]?.trim();
+    const tone = single && primary === text && peerReadingMark(text, reading, marks, W.readShown?.(id));
+    const sound = node('span', 'nc-branch-reading', tone ? '' : reading);
+    if (tone) sound.append(tone[0], node('span','nc-branch-sound',tone[1]), tone[2]);
     sound.lang = 'ja';
     if (grade) sound.append(node('span', 'nc-word-level', grade));
     peer.append(sound, word);
@@ -456,6 +497,10 @@ export function makeWordInlay({ S, W, ui, index, ja, browse = () => index, prese
       const from = !initial && held && stage.contains(held) ? held.className : '';
       const head = headOf(made, branch);
       const peer = row && peerOf(made, row, branch.k);
+      if (peer) {
+        head.dataset.open = ja ? '漢字を見る' : 'Open kanji';
+        head.dataset.short = ja ? '漢字' : 'Kanji';
+      }
       stage.setAttribute('aria-label', row ? say.branch(branch.ch) : branch.ch);
       stage.replaceChildren(head, ...(peer ? [peer] : []));
       reader.page = page;
@@ -861,6 +906,34 @@ const inlayInk = `
   font-size:14px; line-height:1.35;
 }
 .nc-inlay[data-rows="one"] .nc-word-other {padding-inline:0; letter-spacing:-.04em; white-space:nowrap}
+/* Expose the destination of the third action without printing another
+   gold copy of the same kanji. The original form and verified reading
+   remain in its full accessible name and in the native list. */
+.nc-inlay[data-presentation=encounter] .nc-branch-head[data-open] {
+  width:max-content; max-width:100%; margin:auto;
+  display:flex; flex-wrap:nowrap; column-gap:5px; line-height:1.2;
+  color:var(--nc-pale);
+}
+.nc-inlay[data-presentation=encounter] .nc-branch-head[data-open] > * {display:none}
+.nc-inlay[data-presentation=encounter] .nc-branch-head[data-open]::before {
+  content:attr(data-open); font:500 max(16px,1rem)/1.25 system-ui,sans-serif;
+  text-underline-offset:.22em;
+}
+.nc-inlay[data-presentation=encounter][data-rows] .nc-branch-head[data-open] {
+  width:44px; align-self:center;
+}
+.nc-inlay[data-presentation=encounter][data-rows] .nc-branch-head[data-open]::before {
+  content:attr(data-short); font:500 16px/1.2 system-ui,sans-serif;
+}
+.nc-inlay[data-presentation=encounter][data-rows][lang=ja] .nc-branch-head[data-open]::before {
+  font-size:18px;
+}
+.nc-inlay[data-presentation=encounter][data-rows] .nc-branch-head[data-open]::after {display:none}
+.nc-inlay[data-presentation=encounter] .nc-branch-head[data-open]:is(:focus-visible,:hover) {color:var(--nc-gold)}
+.nc-inlay[data-presentation=encounter] :is(.nc-branch-shared,.nc-branch-sound) {color:var(--nc-gold)}
+.nc-inlay[data-presentation=encounter]:not([data-rows]) .nc-branch-peer { margin-top:4px }
+.nc-inlay[data-presentation=encounter][data-fit=open] .nc-branch-word {font-size:max(31px,1.94rem)}
+.nc-inlay[data-presentation=encounter] .nc-branch-sound {font-weight:650}
 .nc-inlay[data-rows="one"] .nc-word-other[data-letter] {font-size:18px}
 .nc-inlay[data-rows="one"] .nc-word-position {letter-spacing:-.035em;}
 .nc-inlay[data-presentation=encounter][data-rows="one"] .nc-branch-peer[data-long] .nc-branch-word {

@@ -672,7 +672,7 @@ function renderTodayLine(door, read, deckDoor) {
     on.append(el('span', 'today-then-l', tx('読みかけ', 'Continue reading')),
       todayPhrases(todayLearning('span', 'today-resume-title'), readingTitle(unfinished)),
       el('span', 'today-go', tx('続きから読む', 'Go on reading')), el('i', 'today-arrow'));
-    on.todayReading = { place: 'continue', row: unfinished };
+    on.todayReading = { place: 'continue', row: unfinished, resume: true };
     on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray', todayDoor: on }));
     line.append(on);
   }
@@ -684,7 +684,7 @@ function renderTodayLine(door, read, deckDoor) {
     if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
     then.append(el('span', 'today-go', unfinished?.id === read.passage.id ? tx('続きから読む', 'Go on reading') : tx('読む', 'Start reading')), el('i', 'today-arrow'));
     // Back from the reading returns to Today, where it was opened (tighten pass 2026-11-10; it landed on the bookshelf)
-    then.todayReading = { place: 'title', row: read.passage };
+    then.todayReading = { place: 'title', row: read.passage, resume: unfinished?.id === read.passage.id };
     then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray', todayDoor: then }));
     line.append(then);
   }

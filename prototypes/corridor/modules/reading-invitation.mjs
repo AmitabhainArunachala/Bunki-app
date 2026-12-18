@@ -3,7 +3,7 @@
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hasSameMetadata, isAdmitted, stampOriginal, uniqueOriginal, originalEdition } from './encounter-library.mjs';
 import { publicCaptureRoute, compatibleCompanion, projectEncounterEvidence, projectInvitationOrigins } from './encounter-evidence.mjs';
-import { readingStarts } from './encounter-pairs.mjs';
+import { partnerHints, readingStarts } from './encounter-pairs.mjs';
 import { readingLeaves, unmarkedLines } from './reading-leaves.mjs';
 import { automaticExampleLine } from './word-examples.mjs';
 
@@ -516,28 +516,43 @@ async function chooseInvitation(options) {
       if (tried.has(key) || !automaticExampleLine(anchor.quote, '', anchor.quote.slice(anchor.offset + anchor.surface.length))) continue;
       tried.add(key);
 
-      // A fresh intent already keeps to other texts and other sentences.
-      const found = await readingLeaves({
-        origin: anchor,
-        mode: 'explore',
-        intent: 'fresh',
-        unmarked: true, freshTarget: options.freshTarget,
-        eligible,
-        loadArticle,
-        loadIndex: loadIndexOnce,
-        level,
-        signal,
-        getEvidence: evidenceFor(passage, anchor, kind, at),
-      });
+      // The library returns at most four matches before history removes
+      // familiar lines. Only an exhausted ordinary search may look farther.
+      const verify = evidenceFor(passage, anchor, kind, at);
+      let checked;
+      const search = async skip => {
+        const found = await readingLeaves({
+          origin: anchor, mode: 'explore', intent: 'fresh', unmarked: true,
+          freshTarget: skip ? id => !skip.has(id) &&
+            (options.freshTarget === undefined || options.freshTarget(id) === true)
+            : options.freshTarget,
+          eligible, loadArticle, loadIndex: loadIndexOnce, level, signal,
+          getEvidence(view) {
+            const history = verify(view);
+            if (!skip && history.length && view.candidates.length === 4) {
+              checked = { ids: new Set(view.candidates.map(a => a.passage)), history };
+            }
+            return history;
+          },
+        });
+        if (!live()) return [];
+        return found.filter(leaf => leaf.evidence.origin === kind && leaf.evidence.target === null &&
+          leaf.origin.index === anchor.index && stands(leaf.origin, leaf.sourceTitle) &&
+          stands(leaf.target, leaf.targetTitle));
+      };
+      const unseen = leaf => age(leaf.target.quote) < 0;
+      let leaves = await search(null);
       if (!live()) return null;
-      const leaves = found.filter(
-        (leaf) =>
-          leaf.evidence.origin === kind &&
-          leaf.evidence.target === null &&
-          leaf.origin.index === anchor.index &&
-          stands(leaf.origin, leaf.sourceTitle) &&
-          stands(leaf.target, leaf.targetTitle),
-      );
+      if (checked && openings.size < MAX_ARTICLES && !partnerHints(anchor, 'explore').length &&
+          !leaves.some(unseen)) {
+        if (!live()) return null;
+        const extra = await search(checked.ids);
+        // A replaced disclosure list must not merge two live menus on Back.
+        if (!live() || leaves.some(unseen) || !live()) return null;
+        // The second group cannot rediscover a recorded sentence in a
+        // different book. Keep the older choices for the honest reread.
+        leaves = unmarkedLines([...leaves, ...extra], checked.history);
+      }
       if (!live()) return null;
       if (leaves.length === 0) {
         if (missed.length < MAX_ANCHORS) missed.push({anchor, kind, at, passage});

@@ -1791,7 +1791,7 @@
     for (const pr of [P.sky, P.comp, P.tex]) { const loc = gl.getAttribLocation(pr.p, 'aP'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0); }
     gl.bindVertexArray(null);
 
-    const mkTex = (w, h, internal, format, type, filter, wrapMode) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapMode || gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapMode || gl.CLAMP_TO_EDGE); return t; };
+    const mkTex = (w, h, internal, format, type, filter, wrapMode) => { const t = gl.createTexture(); if (!t) return null; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapMode || gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrapMode || gl.CLAMP_TO_EDGE); return t; };
     const fbo = { sky: null, mist: null, tSky: null, tMist: null, w: 0, h: 0 };
     const tNone = mkTex(1, 1, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR), NOGLYPH = new Float32Array(16);   // what the sky reads until the sheet of radicals exists
     function sizeTargets(w, h) {
@@ -1827,6 +1827,7 @@
       if (first) S.maskDirty = true;
       if (W === S.W && H === S.H && dpr === S.dpr) { if (first && S.onSized) S.onSized(); return real; }
       S.maskDirty = true;
+      releaseStars();
       S.W = W; S.H = H; S.dpr = dpr; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       S.F = Math.max(W / 1.2, H * 0.95); S.px = W / 2; S.py = H * (W < 720 ? 0.56 : 0.43); S.small = W < 720;   // held upright, the sea of clouds sits lower and there is more sky
       placeMoon(); sizeTargets(W, H); if (S.onResize) S.onResize(); if (first && S.onSized) S.onSized();
@@ -1880,6 +1881,79 @@
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.radTex || tNone); gl.uniform1i(u.uRad, 0); gl.uniform4fv(u.uPl, S.pools); gl.uniform1fv(u.uPk, S.poolK); gl.uniform4fv(u.uGl, S.radTex ? S.glyphs : NOGLYPH); gl.uniform4fv(u.uGc, S.glyphC);
       gl.bindVertexArray(vaoFull); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    // At full word height the haze pass is transparent. While the camera
+    // holds, the only changing light back there is the slow weather. Reuse
+    // that colour separately from the moving ink, its relief and all picks.
+    // Every value that can change a ray or occlude the background breaks a hold.
+    function stillSky(s, world) {
+      const state = world?.star, v = s.view;
+      if (!state?.wv || state.wvK !== 1 || world.lens !== 'star' || state.fly ||
+          !v || s.stereo !== 1 || s.zen > 0 || s.skyCut || s.skyReading ||
+          s.poolK.some(Boolean) || s.glyphs.some(Boolean)) return null;
+      const c = s.pal.c;
+      return [s.W,s.H,s.dpr,s.reduced,s.F,s.Fz,s.px,s.py,s.dim.x,
+        s.moonH || 0,s.starK,s.parS.x.x*.08,s.parS.y.x*.08,v.over,...v.eye,...v.fwd,...v.right,...v.up,
+        ...s.moon.dir,s.moon.r,...s.river,...(world.river?.banks || []),...(state.moments || []),
+        ...c[0],...c[1],...c[2],...c[3],...s.pal.glow,...s.pal.star,...s.pal.moon,
+        ...s.pal.mistA,...s.pal.mistB,...s.pal.mistM,s.look,world.studyCode];
+    }
+    function canHold(slot, light, time, reduced, turning) {
+      if (!slot || !light || slot.light.length !== light.length) return false;
+      if (!reduced && (time < slot.time || time-slot.time > (turning ? 1.15 : .32))) return false;
+      // The JS eye can settle by fractions much smaller than one GPU
+      // float. Compare at the precision that reaches the shader.
+      return slot.light.every((n,i)=>n===light[i] ||
+        (typeof n === 'number' && typeof light[i] === 'number' && Math.fround(n)===Math.fround(light[i])));
+    }
+    let heldSky = null;
+    // One DPR-sized surface for pin-sharp stars. At 1x the unused mist
+    // target is already exactly the right size. Bound extra GPU memory
+    // to 8 MiB and retain the direct composite path on larger displays.
+    let full = null;
+    function releaseStars() {
+      heldSky = null;
+      if (!full) return;
+      if (full.tex) gl.deleteTexture(full.tex);
+      if (full.frame) gl.deleteFramebuffer(full.frame);
+      full = null;
+    }
+    function starSurface() {
+      const { width:w, height:h } = canvas;
+      if (w === fbo.w && h === fbo.h) return { tex:fbo.tMist, frame:fbo.mist };
+      if (w*h > 2097152) return null;
+      if (full) return full.frame ? full : null;
+      full = {};
+      const frame = gl.createFramebuffer();
+      if (!frame) return null;
+      const tex = mkTex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (tex && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+        full = {frame,tex};
+        return full;
+      }
+      gl.deleteFramebuffer(frame);
+      if (tex) gl.deleteTexture(tex);
+      return null;
+    }
+    function atmosphere(texture, paper = false) {
+      const {p,u} = P.tex;
+      gl.useProgram(p); gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texture); gl.uniform1i(u.uTex, 0);
+      gl.uniform2f(u.uScale, paper ? canvas.width/512 : 1, paper ? canvas.height/512 : 1);
+      gl.uniform1f(u.uVig, paper ? .30 : 0);
+      gl.bindVertexArray(vaoFull); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function starsTo(target) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND);
+      { const { p, u } = P.comp; gl.useProgram(p); const v = S.view || IDENT, d = S.dpr; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbo.tSky); gl.uniform1i(u.uSky, 0);
+        gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPP, S.px * d, S.py * d); gl.uniform1f(u.uF, S.F * d); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz * d); gl.uniform1f(u.uStarK, S.starK); gl.uniform1f(u.uMoonH, S.moonH || 0); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uDpr, d); gl.uniform1f(u.uOver, v.over); gl.uniform3fv(u.uStar, S.pal.star); gl.uniform2f(u.uTilt, S.parS.x.x * 0.08, S.parS.y.x * 0.08);
+        gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up);
+        gl.uniform3fv(u.uMoon, MOON.dir); gl.uniform1f(u.uMoonR, MOON.r); gl.uniform3fv(u.uMoonCol, S.pal.moon); { const c2 = S.pal.c[2], c3 = S.pal.c[3]; const m = S.pal.moon; gl.uniform3f(u.uBand, m[0] * 0.44 + c3[0] * 0.50 + c2[0] * 0.12, m[1] * 0.44 + c3[1] * 0.50 + c2[1] * 0.12, m[2] * 0.44 + c3[2] * 0.50 + c2[2] * 0.12); }
+        gl.uniform1fv(u.uN, [21, 39, 91, 11, 27, 7].map((cell) => Math.max(4, Math.round(2 * S.F / cell))));
+        gl.bindVertexArray(vaoFull); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    }
     function frame(now) {
       if (S.dead || now === S.rafT) return; S.rafT = now;   // (one chain of frames only: a second call inside the same frame ends there)
       S.raf = requestAnimationFrame(frame); S.seen = performance.now();
@@ -1902,18 +1976,25 @@
       spring(S.parS.x, S.par.x * 16, 5.5, dt); spring(S.parS.y, S.par.y * 9, 5.5, dt);
 
       S.planWorld?.(dt);
-      drawSky(0, fbo.sky); drawSky(1, fbo.mist);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND);
-      { const { p, u } = P.comp; gl.useProgram(p); const v = S.view || IDENT, d = S.dpr; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbo.tSky); gl.uniform1i(u.uSky, 0);
-        gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPP, S.px * d, S.py * d); gl.uniform1f(u.uF, S.F * d); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz * d); gl.uniform1f(u.uStarK, S.starK); gl.uniform1f(u.uMoonH, S.moonH || 0); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uDpr, d); gl.uniform1f(u.uOver, v.over); gl.uniform3fv(u.uStar, S.pal.star); gl.uniform2f(u.uTilt, S.parS.x.x * 0.08, S.parS.y.x * 0.08);
-        gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up);
-        gl.uniform3fv(u.uMoon, MOON.dir); gl.uniform1f(u.uMoonR, MOON.r); gl.uniform3fv(u.uMoonCol, S.pal.moon); { const c2 = S.pal.c[2], c3 = S.pal.c[3]; const m = S.pal.moon; gl.uniform3f(u.uBand, m[0] * 0.44 + c3[0] * 0.50 + c2[0] * 0.12, m[1] * 0.44 + c3[1] * 0.50 + c2[1] * 0.12, m[2] * 0.44 + c3[2] * 0.50 + c2[2] * 0.12); }
-        gl.uniform1fv(u.uN, [21, 39, 91, 11, 27, 7].map((cell) => Math.max(4, Math.round(2 * S.F / cell))));
-        gl.bindVertexArray(vaoFull); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      const light = stillSky(S, api.W);
+      const store = light && starSurface();
+      const turning = !!api.W?.star?.wv?.bridge && api.W.star.wv.a < 1;
+      if (!canHold(heldSky, light, S.t, S.reduced, turning)) {
+        drawSky(0, fbo.sky);
+        if (!light) drawSky(1, fbo.mist);
+        if (store) starsTo(store.frame);
+        heldSky = light && { light, time:S.t };
+      }
+      if (store) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND);
+        atmosphere(store.tex);
+      } else starsTo(null);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       if (S.drawWorld) S.drawWorld(dt);
-      { const { p, u } = P.tex; gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbo.tMist); gl.uniform1i(u.uTex, 0); gl.uniform2f(u.uScale, 1, 1); gl.uniform1f(u.uVig, 0); gl.bindVertexArray(vaoFull); gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.blendFunc(gl.DST_COLOR, gl.ZERO); gl.bindTexture(gl.TEXTURE_2D, tPaper); gl.uniform2f(u.uScale, canvas.width / 512, canvas.height / 512); gl.uniform1f(u.uVig, 0.30); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      if (!light) atmosphere(fbo.tMist);
+      gl.blendFunc(gl.DST_COLOR, gl.ZERO);
+      atmosphere(tPaper, true);
       if (S.afterFrame) S.afterFrame(dt);
       if (!S.born) { S.born = true; canvas.classList.remove('unborn'); }
     }
@@ -1925,7 +2006,7 @@
     document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
     let ro = null; try { if (window.ResizeObserver) { ro = new ResizeObserver(wake); ro.observe(wrap); } } catch (e) { ro = null; }
     const setPaused = (on) => { if (S.paused && !on) S.maskDirty = true; S.paused = !!on; };
-    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, setPaused, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; } };
+    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, setPaused, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); releaseStars(); root.innerHTML = ''; } };
     if (window.BunkiSkyWorld) window.BunkiSkyWorld(api, opt);
     resize(); S.last = performance.now(); S.raf = requestAnimationFrame(frame);
     return api;

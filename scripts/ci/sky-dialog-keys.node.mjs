@@ -13,7 +13,9 @@ function posterKey(host,context){
   const listener=poster.slice(offset,end+close.length);
   const {signal}=new AbortController();
   let key;
-  vm.runInNewContext(listener,{...context,signal,[host]:{...context[host],addEventListener:(name,fn,options)=>{
+  const find = poster.split('\n').find(s=>s.startsWith('  const el = (n) => root.querySelector('));
+  assert.ok(find?.trim().endsWith(';'));
+  vm.runInNewContext(find+'\n'+listener,{...context,signal,[host]:{...context[host],addEventListener:(name,fn,options)=>{
     assert.equal(name,'keydown');
     if(host==='window')assert.equal(options.signal,signal);
     key=fn;
@@ -43,6 +45,31 @@ test('The covered poster ignores every key until the Living World dialog leaves'
   for(const name of ['Escape','f','g','/','ArrowRight','Enter','+'])listener(keyEvent(name));
   assert.equal(context.state.fullscreen,true);
   covered=false;listener(keyEvent('Escape'));assert.equal(context.state.fullscreen,false);
+});
+test('Escape closes only the topmost of Living, the Remix legend and fullscreen',()=>{
+  let covered=true,focused=0;
+  const inside={};
+  const guide={open:true,contains:n=>n===inside,querySelector:s=>{
+    assert.equal(s,'summary');
+    return {focus:options=>{assert.equal(options.preventScroll,true);focused++;}};
+  }};
+  const context={state:{open:true,fullscreen:true},document:{activeElement:inside,getElementById:()=>null,
+    querySelector:s=>s==='dialog.lw-dialog[open]'&&covered?{}:null},
+    root:{querySelector:s=>s==='[data-el="remix-key"]'?guide:null},
+    practice:{isOpen:()=>false},games:{isOpen:()=>false},
+    toggleFullscreen:v=>{context.state.fullscreen=v;}};
+  const listener=posterKey('window',context);
+  listener(keyEvent('Escape'));assert.equal(guide.open,true);
+  covered=false;
+  for(const name of ['f','ArrowRight','PageDown','Enter']) {
+    const e=keyEvent(name); listener(e);
+    assert.equal(e.defaultPrevented,undefined);
+  }
+  const escape=keyEvent('Escape'); listener(escape);
+  assert.ok(escape.defaultPrevented);
+  assert.equal(guide.open,false);assert.equal(focused,1);
+  assert.equal(context.state.fullscreen,true);
+  listener(keyEvent('Escape'));assert.equal(context.state.fullscreen,false);
 });
 function capture(source,context){
   const begin=source.indexOf('const onKey = (e) =>');

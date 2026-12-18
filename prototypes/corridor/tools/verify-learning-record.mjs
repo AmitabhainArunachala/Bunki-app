@@ -20,6 +20,7 @@ import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.m
 // the review face's audio row says its words in the voice's one vocabulary (corridor.js imports it)
 import { VOICE_WORDS, voiceLineOf } from '../modules/voice-lines.mjs';
 import { occurrenceSentence } from '../modules/second-encounter.mjs';
+import { READER_SENSE_OFFSETS } from '../modules/reader-sense-boundaries.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const browserMode = process.argv.includes('--browser');
@@ -99,6 +100,9 @@ const names = new Set([
   // D23: the saved word answer, the shown-answer binding both grade producers check, and the capture plan
   'reviewAnswerAvailable', 'reviewCardBack', 'savedAnswerFor', 'wordSelection', 'nonBlankMeanings', 'owns',
   'wordPresentationKey', 'presentReviewAnswer', 'assertWordAnswerPresented',
+  // Exercise the real displayed-answer and capture guards in the learning
+  // harness too. Only Reader's marked-sense tests provide the full index.
+  'readerReviewSense', 'readerSavedSuffix', 'readerCaptureHeld',
   'wordCapturePlan', 'wordCardIdentity', 'sameWordIdentity', 'wordAnswerIdentity', 'wordStudied',
   'roomTransition', 'withoutRoomTransition', 'roomTransitionUpdating', 'activeRoomTransition',
 ]);
@@ -165,7 +169,7 @@ function fixture(overrides = {}, options = {}) {
     render: () => { paints += 1; },
     window: { scrollY: 0, scrollTo: () => { scrolls += 1; }, __CORRIDOR_STANDALONE__: true },
     // the review face's audio marks are drawn by the actual renderReview: a plain element for the glyph, and no voice layer (no control)
-    uiIcon: () => new Element('svg'), voiceLayer: null, VOICE_WORDS, voiceLineOf, occurrenceSentence,
+    uiIcon: () => new Element('svg'), voiceLayer: null, VOICE_WORDS, voiceLineOf, occurrenceSentence, READER_SENSE_OFFSETS,
     document: { createTextNode: (text) => new Element('text', '', text) },
     el: (tag, cls, text) => new Element(tag, cls, text),
     biLabel: (tag, cls, ja, en) => new Element(tag, cls, en),
