@@ -23,9 +23,15 @@
    must not make the browser compensate a second time on the way back. */
 #sheet:has(.page-light-compare:focus) { overflow-anchor: none; }
 
-/* On the smallest phone leave the prototype seal its own 44px in the bar. */
+/* Keep both seals beside the gate, clear of Next and the two moving lines. */
+html[data-room='page-light'] body:not(:has(#sheet)) > #bunki-look-seal {
+  top: env(safe-area-inset-top, 0px) !important;
+  right: max(calc(25% + 12px), calc(50% - 266px));
+}
 @media (max-width: 360px) {
-  html[data-room='page-light'] #app > .chrome > #bar-home { padding-inline: 1px; }
+  html[data-room='page-light'] #app > .chrome > #bar-home,
+  html[data-room='page-light'] #app > .chrome > .lang-switch button { padding-inline: 1px; }
+  html[data-room='page-light'] #app > .chrome > .lang-switch button::before { inset-inline: 0; }
 }
 
 /* Opaque Japanese pages held up to a station lamp: rules, air, one honey light. */

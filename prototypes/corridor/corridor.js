@@ -7916,6 +7916,14 @@ function pageLightAccess(current, visit) {
     const row = rowAt(id), article = await ensureArticle(row);
     return article === row && allowed(id) && rowAt(id) === row ? original(row) : null;
   };
+  // Film labels never belong in the voice request. Keep its exact source text
+  // independent of any longer expression highlighted in the comparison.
+  const displayAnchor = anchor => {
+    const row = D.passages.find(entry => entry.id === anchor.passage);
+    const film = D.filmSources?.get(row);
+    return film ? { ...anchor, quote: film.text(anchor.quote),
+      offset: film.text(anchor.quote.slice(0, anchor.offset)).length } : anchor;
+  };
   const loadIndex = async () => {
     if (!current()) return null;
     if (visit.encounterIndex) return visit.encounterIndex;
@@ -7927,7 +7935,7 @@ function pageLightAccess(current, visit) {
       return index;
     } catch { return null; }
   };
-  return { catalog, current, allowed, getArticle, original, loadIndex };
+  return { catalog, current, allowed, getArticle, original, displayAnchor, loadIndex };
 }
 
 // A redraw may replace the button while its two sentences are loading. Share only
@@ -8149,7 +8157,7 @@ function renderPageLight(main, load = async () => Object.assign({},
   const savedAnswer = (...args) =>
     (live() && typeof savedAnswerFor === 'function' ? savedAnswerFor(...args) : null);
   const access = pageLightAccess(live, visit);
-  const { allowed, getArticle: articleFor, loadIndex } = access;
+  const { allowed, getArticle: articleFor, displayAnchor, loadIndex } = access;
   const stop = () => {
     actionSerial += 1;
     if (!ownsAudio) return;
@@ -8196,17 +8204,15 @@ function renderPageLight(main, load = async () => Object.assign({},
     try {
       const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation } = await load();
       if (!live()) return;
-      const displayAnchor = (anchor, phrase) => {
-        const row = D.passages.find(entry => entry.id === anchor.passage);
-        const film = D.filmSources?.get(row);
-        const shown = film ? { ...anchor, quote: film.text(anchor.quote),
-          offset: film.text(anchor.quote.slice(0, anchor.offset)).length } : anchor;
+      const displayPhrase = (anchor, phrase) => {
+        const shown = displayAnchor(anchor);
         // Show authored phrases such as 聞かれた and 参拝客 only if the same tokens
         // supply every sound. Reading, voice and return always use the original anchor.
         if (!phrase || !shown.quote.startsWith(phrase, shown.offset)) return shown;
+        const tokens = D.passages.find(entry => entry.id === anchor.passage)?.tokens;
         let { surface, reading } = shown;
         for (let i = anchor.index + 1; surface.length < phrase.length; i++) {
-          const token = row?.tokens?.[i];
+          const token = tokens?.[i];
           if (!token?.s || !/^[ぁ-ゖー]+$/u.test(token.r)) return shown;
           surface += token.s;
           reading += token.r;
@@ -8273,7 +8279,7 @@ function renderPageLight(main, load = async () => Object.assign({},
       if (!live()) return;
       leaves = Array.isArray(leaves) ? leaves : [];
       pageLightController = mountPageLight(host, {
-        leaves, displayAnchor, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
+        leaves, displayAnchor: displayPhrase, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
         englishLine: visit.intent === 'compare' && bi() ? comparisonEnglish : null,
         focusId: visit.focusId, stop, onClose: close, recent: visit.recent,
         onChange(state, selected) {
