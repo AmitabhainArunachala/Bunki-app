@@ -6,6 +6,198 @@
  * Strict zero-import leaf: receives corridor helpers and dictionary.mjs's exampleFnv through configureWordGuideHost()
  * so word-guide.mjs introduces zero module-graph cycles. */
 
+// Reading notes belong to the passage. They do not supply an identity or an
+// answer to the quick dictionary, search, practice or the learner's cards.
+// A row is selected by exact spelling + reading, then part of speech.
+// b = Bunki readings only, * = any catalog source below. Some fragments also
+// require their immediate neighbor(s), e.g. 大理 is only explained in 大理石.
+const READING_SOURCES = new Set([
+  'ja.wikinews', 'ja.wikipedia', 'globalvoices-ja', 'jp.globalvoices.org', 'aozorabunko-clean',
+  'bunki-original', 'bunki-v11-reading-catalog', 'bunki-wp9b-reading-catalog', 'bunki-original-reading-catalog',
+  'env.go.jp', 'kantei.go.jp', 'mhlw.go.jp', 'mext.go.jp', 'mext.go.jp/sports', 'gov-online.go.jp',
+]);
+
+const ARTICLE_READING_NOTES = new Map([
+  ["％ ぱーせんと", ["名詞", "percent", "全体を百としたときの割合。", "Read ％ as パーセント. For example, 6％ means six out of every hundred.", "割合", "*"]],
+  ["神々 かみがみ", ["名詞", "gods", "多くの神。々は前の字を繰り返す印。", "The second 神 sounds like がみ. The mark 々 repeats 神.", "神", "*"]],
+  ["造化 ぞうか", ["名詞", "creation", "天地や万物が生まれること。", "In 造化三神, this names the coming into being of the world.", "創造", "b"]],
+  ["神名 しんめい", ["名詞", "a deity’s name", "神の名前。", "神 names the deity and 名 means “name.” Here the whole word is read しんめい.", "名前", "b"]],
+  ["國學 こくがく", ["名詞", "Kokugaku", "國と學は、国と学の旧字体。", "Here 國學 is part of 國學院大學, Kokugakuin University. In modern forms the first two characters are 国学.", "大学", "*", "", "院"]],
+  ["独神 ひとりがみ", ["名詞", "a solitary deity", "対にならず、一柱で現れる神。", "The text contrasts a deity who appears alone with gods who appear as a pair.", "一人", "b"]],
+  ["産霊 むすひ", ["名詞", "life-giving power", "命が生まれ、育つ力。ここでは「むすひ」と読む。", "The Ise film uses musuhi for the power that brings life into being. Notice the living things and the work of human hands.", "生命", "b"]],
+  ["編纂 へんさん", ["名詞", "compilation", "資料を集め、選び、一つの書物にまとめること。", "Compiling a book means deciding which accounts to include and how to arrange them.", "集める", "*"]],
+  ["ムスヒ ", ["名詞", "musuhi", "ものを生み出す働きを表す言葉。", "Here the sound musuhi points to the power of creation. The same element also occurs in the names of deities.", "産む", "b"]],
+  ["初発 しょはつ", ["名詞", "the very beginning", "天地初発は、天と地が初めて現れた時。", "In 天地初発, the word points to the moment heaven and earth first appeared.", "最初", "b", "天地"]],
+  ["手仕事 てしごと", ["名詞", "work done by hand", "自分の手で物を作る仕事。", "Look for what the hands are doing, such as joining, shaping or weaving.", "手", "*"]],
+  ["所作 しょさ", ["名詞", "gesture", "体の動かし方や、ふるまい。", "A gesture can be a small movement of the hands or a whole sequence of ritual movements.", "動作", "*"]],
+  ["弁才 べんざい", ["名詞", "eloquence", "ことばを巧みに使う才能。", "In the name 弁才天, 才 points to skill with words. Compare the 財 in 弁財天, which suggests wealth.", "才能", "b", "", "天"]],
+  ["エリ えり", ["名詞", "Eri", "この話に登場する人の名前。", "Eri is a character in this story. Her name marks who is speaking.", "名前", "b"]],
+  ["AI ", ["名詞", "artificial intelligence", "エーアイ。人工知能のこと。", "The abbreviation is also used in Japanese. In 生成AI, 生成 tells you the system generates things such as text or images.", "知能", "*"]],
+  ["YouTube ", ["名詞", "YouTube", "ユーチューブ。動画を公開したり見たりするサービス。", "This is the name of a video platform. Look for the title or channel next to it.", "映像", "*"]],
+  ["原初 げんしょ", ["名詞", "the earliest stage", "物事が始まったばかりのころ。", "The word takes the reader back to the very beginning, before later changes.", "始め", "*"]],
+  ["アメノミナカヌシ ", ["名詞", "Ame-no-Minakanushi", "『古事記』の初めに現れる神の名。", "The name 天之御中主神 is written here in katakana so you can follow the sound.", "神", "b"]],
+  ["IMF ", ["名詞", "IMF", "国際通貨基金の略称。", "Look for 国際通貨基金. The initials stand for the International Monetary Fund.", "国際", "*"]],
+  ["書紀 しょき", ["名詞", "Nihon Shoki", "『日本書紀』という歴史書の題名の一部。", "These two characters complete the title 日本書紀, often translated as Chronicles of Japan.", "歴史", "b", "日本"]],
+  ["祭祀 さいし", ["名詞", "religious rites", "神や祖先をまつる儀式。", "The word refers to the rites people perform, such as making offerings.", "儀式", "*"]],
+  ["思い出せる おもいだせる", ["動詞", "can recall", "「思い出す」の可能の形。", "Compare 思い出す, “to remember,” with 思い出せる, “to be able to recall.”", "思い出す", "*"]],
+  ["支え ささえ", ["名詞", "support", "倒れたり、くじけたりしないように助けるもの。", "Something that holds you up, including a person who helps you keep going.", "支える", "*"]],
+  ["ジャイナ じゃいな", ["名詞", "Jain", "ジャイナ教はインドで生まれた宗教。", "In ジャイナ教, 教 signals the name of a religion, Jainism.", "宗教", "b", "", "教"]],
+  ["ネオコグニトロン ", ["名詞", "neocognitron", "図形の特徴を見分ける仕組みの名前。", "This is the name of the model in the article. Its layers pick out features of an image.", "図形", "b"]],
+  ["菩提 ぼだい", ["名詞", "Bodhi", "ここでは、僧の名「菩提僊那」の一部。", "Here the characters begin the name of the monk Bodhisena. Read the whole name together.", "僧", "b", "", "僊那"]],
+  ["読める よめる", ["動詞", "can read", "「読む」の可能の形。", "Compare 漢字を読む, “read kanji,” with 漢字が読める, “can read kanji.”", "読む", "*"]],
+  ["開眼 かいげん", ["名詞", "eye-opening rite", "仏像に目を入れる儀式。", "In 開眼供養, read 開眼 as かいげん. The eyes of a Buddhist image are ceremonially painted in.", "儀式", "b"]],
+  ["NHK ", ["名詞", "NHK", "日本放送協会の略称。", "This is the abbreviation for Japan’s public broadcaster.", "放送", "*"]],
+  ["古く ふるく", ["名詞", "long ago", "「古くから」で、ずっと昔から。", "In 古くから, から marks how far back the practice goes.", "昔", "*", "", "から"]],
+  ["まとまり まとまり", ["名詞", "unity", "別々のものが一つにまとまること。", "The pieces hold together as a whole. A group of people can have this quality too.", "一つ", "b"]],
+  ["選べる えらべる", ["動詞", "can choose", "「選ぶ」の可能の形。", "Compare 選ぶ, “choose,” with 選べる, “have the option of choosing.”", "選ぶ", "*"]],
+  ["TOPIX ", ["名詞", "Tokyo stock index", "トピックス。東証株価指数のこと。", "TOPIX is short for Tokyo Stock Price Index. The article uses it to track changes across many stocks.", "株価", "*"]],
+  ["社殿 しゃでん", ["名詞", "shrine buildings", "神社の建物。", "Here 社 means a shrine. 社殿 can refer to the buildings of the shrine as a group.", "神社", "*"]],
+  ["ひもとく ひもとく", ["動詞", "to open and read", "本を開いて読むこと。調べて明らかにする意味にもなる。", "With a subject such as 古代史, this means exploring it by reading the sources.", "調べる", "b"]],
+  ["万物 ばんぶつ", ["名詞", "all things", "この世にある、すべてのもの。", "万 suggests a vast number. The whole word means everything that exists.", "世界", "*"]],
+  ["上巻 じょうかん", ["名詞", "first volume", "上下、または上中下に分けた本の最初の巻。", "上 marks the first volume in a set of two or three.", "本", "*"]],
+  ["下巻 げかん", ["名詞", "last volume", "上下、または上中下に分けた本の最後の巻。", "下 marks the final volume in a set of two or three.", "最後", "*"]],
+  ["中巻 ちゅうかん", ["名詞", "middle volume", "上中下の三巻に分けた本の二番目の巻。", "The volume between 上巻 and 下巻 in a three-volume work.", "真ん中", "*"]],
+  ["主神 ぬしのかみ", ["名詞", "part of a deity’s name", "「大国主神」という神名の後半。", "Read 大国主神 together as おおくにぬしのかみ. The last part of the name refers to the deity.", "神", "b", "大国"]],
+  ["余白 よはく", ["名詞", "blank space", "紙に何も書かれていない部分。", "A notebook’s margin or the space left between notes can both be 余白.", "空間", "*"]],
+  ["出陳 しゅっちん", ["名詞", "putting on display", "展覧会などに品物を出して並べること。", "Museums use 出陳される to say that an object goes on display.", "展示", "*"]],
+  ["子音 しいん", ["名詞", "consonant", "「か」の最初の音など、母音と組み合わせる音。", "In か, the k sound is the consonant and the a sound is the vowel.", "音", "*"]],
+  ["帝紀 ていき", ["名詞", "imperial genealogies", "天皇の系譜を記したもの。", "The account distinguishes records of imperial succession from stories handed down over time.", "天皇", "b"]],
+  ["異伝 いでん", ["名詞", "a different account", "同じ出来事について、別の形で伝わった話。", "The same story can survive in more than one version. 異 points to the difference.", "違い", "*"]],
+  ["縷 る", ["名詞", "thread", "ここでは、筆に結びつけた長い糸。", "In this account the participants hold a thread tied to the brush.", "糸", "b"]],
+  ["被験 ひけん", ["名詞", "taking part in a test", "被験者は、実験に参加して調べられる人。", "In 被験者, 者 is the person taking part in the experiment.", "実験", "*", "", "者"]],
+  ["誦習 しょうしゅう", ["名詞", "learning by reciting", "声に出して繰り返し、覚えること。", "The learner says the words aloud over and over until they can recite them from memory.", "覚える", "b"]],
+  ["量子 りょうし", ["名詞", "quantum", "エネルギーなどの、ひとまとまりの単位。", "A quantum is a discrete unit of a quantity such as energy. Look for the same word in 量子論, “quantum theory.”", "物理", "*"]],
+  ["阿礼 あれ", ["名詞", "Are", "稗田阿礼という人の名。", "Here あれ is part of the personal name Hieda no Are. Look for the person who recites the accounts.", "名前", "b"]],
+  ["類比 るいひ", ["名詞", "analogy", "似ている点をもとに、二つのものを比べること。", "An analogy uses something familiar to explain another idea that resembles it.", "比べる", "*"]],
+  ["おかげ おかげ", ["名詞", "thanks to", "よい結果をもたらした人やものを指す。", "For example, 友達のおかげで gives a friend credit for the result.", "感謝", "b"]],
+  ["CPU ", ["名詞", "processor", "コンピューターの中央処理装置。", "The CPU carries out the instructions in a program. The initials stand for central processing unit.", "処理", "*"]],
+  ["作れる つくれる", ["動詞", "can make", "「作る」の可能の形。", "Compare 作る, “make,” with 作れる, “can make.”", "作る", "*"]],
+  ["既知 きち", ["名詞", "already known", "すでに知っていること。", "既 means “already.” Compare 既知 with 未知, something still unknown.", "知る", "*"]],
+  ["現存 げんそん", ["名詞", "still in existence", "昔から今まで残っていること。", "現存する describes something that has survived to the present day.", "残る", "*"]],
+  ["想起 そうき", ["名詞", "recall", "覚えていたことを思い出すこと。", "This is the act of bringing something back to mind. In everyday speech you can say 思い出す.", "思い出す", "*"]],
+  ["僧正 そうじょう", ["名詞", "senior monk", "僧に与えられる高い位。", "The title marks a high rank in the Buddhist clergy.", "僧", "*"]],
+  ["開闢 かいびゃく", ["名詞", "the beginning", "天地開闢は、天と地が初めてできること。", "The phrase 天地開闢 describes the beginning of the world.", "世界", "*", "天地"]],
+  ["FEEL ", ["名詞", "Feel Jingu", "「神宮を感じる」という映像シリーズの題名の一部。", "FEEL and JINGU belong together in the title of the Ise film series.", "感じる", "b", "", "JINGU"]],
+  ["GPU ", ["名詞", "graphics processor", "画像処理などに使われる装置。", "A graphics processing unit can do many calculations in parallel. That also makes it useful for AI.", "計算", "*"]],
+  ["JINGU ", ["名詞", "Jingu", "ここでは「神宮」をローマ字で表している。", "The word in the film title is 神宮, read じんぐう. Here it refers to Ise Jingu.", "神宮", "b", "FEEL"]],
+  ["クラミドモナス くらみどもなす", ["名詞", "Chlamydomonas", "一つの細胞でできた藻の仲間。", "The article follows a tiny single-celled alga that swims toward light.", "細胞", "b"]],
+  ["ゲリュオン げりゅおん", ["名詞", "Geryon", "ギリシア神話に登場する怪物の名。", "This is the name of the figure from Greek myth that the story reimagines.", "物語", "b"]],
+  ["ベーダ べーだ", ["名詞", "Veda", "『リグ・ベーダ』という古代インドの文献名の一部。", "The characters spell out the final part of Rig Veda, the title of an ancient text.", "文献", "b"]],
+  ["仏哲 ぶってつ", ["名詞", "Buttetsu", "この文章に登場する僧の名前。", "Here the two characters form the name of a monk.", "僧", "b"]],
+  ["切り替わり きりかわり", ["名詞", "a shift", "一つの状態から別の状態に変わること。", "Look for the two things the text moves between, such as a song and prose.", "変化", "*"]],
+  ["天孫 てんそん", ["名詞", "heavenly descendant", "天の神の子孫。", "In 天孫降臨, this is the descendant who comes down from the heavens.", "子孫", "b"]],
+  ["天引き てんびき", ["名詞", "deduction at source", "給料などを受け取る前に、一定の額を引くこと。", "The money is taken out before the person receives the rest of their pay.", "給料", "*"]],
+  ["弁財 べんざい", ["名詞", "part of 弁財天", "「弁財天」の財は、財産を表す字。", "This spelling of Benzaiten uses 財, wealth. Compare the 才 for talent in 弁才天.", "財産", "b", "", "天"]],
+  ["撰 せん", ["名詞", "selection", "撰録は、資料を選んで書き記すこと。", "Here 撰 means to select and 録 means to record.", "選ぶ", "b", "", "録"]],
+  ["旧辞 きゅうじ", ["名詞", "ancient accounts", "古くから語り伝えられた話。", "Here the text is referring to old accounts passed down through generations.", "昔", "b"]],
+  ["木肌 きはだ", ["名詞", "surface of wood", "木の表面の色や手触り。", "Think of the color, grain or feel of wood that you can see in a close-up.", "表面", "*"]],
+  ["正倉 しょうそう", ["名詞", "part of 正倉院", "「正倉院」は、奈良にある宝物の収蔵庫の名。", "The word continues with 院 to form Shōsōin, the name of the treasure house in Nara.", "倉庫", "b", "", "院"]],
+  ["正倉院展 しょうそういんてん", ["名詞", "Shōsōin exhibition", "正倉院の宝物を公開する展覧会。", "The final 展 is short for 展覧会, an exhibition.", "展覧会", "b"]],
+  ["水差し みずさし", ["名詞", "water pitcher", "水を入れ、注ぐための器。", "A vessel used to hold water and pour it into another container.", "水", "*"]],
+  ["王権 おうけん", ["名詞", "royal authority", "王が国を治める権力。", "王 means ruler and 権 points to the power to govern.", "権力", "*"]],
+  ["皇統 こうとう", ["名詞", "imperial lineage", "天皇の家系。", "The line of descent that connects one generation of the imperial family to the next.", "天皇", "b"]],
+  ["神仏 しんぶつ", ["名詞", "gods and Buddhas", "神と仏を合わせていう言葉。", "The two characters bring gods and Buddhas together in a single expression.", "神", "*"]],
+  ["神格 しんかく", ["名詞", "divine character", "神としての性質や位置づけ。", "The word can describe what kind of deity a figure is and the role it plays.", "性質", "b"]],
+  ["筆録 ひつろく", ["名詞", "putting into writing", "聞いたことなどを書き記すこと。", "The speaker tells the story and someone else writes it down.", "記録", "*"]],
+  ["線形 せんけい", ["名詞", "linear", "「非線形」の非は、打ち消しを表す。", "The prefix 非 reverses the meaning. 非線形 means “nonlinear.”", "線", "b", "非"]],
+  ["編み直す あみなおす", ["動詞", "to weave anew", "すでにあるものを、もう一度組み立て直すこと。", "With 意味, the image of weaving suggests putting a meaning together again in a new way.", "編む", "b"]],
+  ["置ける おける", ["動詞", "can place", "「置く」の可能の形。", "Used of two ideas, 一緒に置ける means they can be considered side by side.", "置く", "b"]],
+  ["聞ける きける", ["動詞", "can hear or listen", "「聞く」の可能の形。", "The meaning depends on whether someone is able to hear a sound or listen to a person.", "聞く", "*"]],
+  ["記紀 きき", ["名詞", "Kojiki and Nihon Shoki", "『古事記』と『日本書紀』をまとめた呼び名。", "The abbreviation takes 記 from the first title and 紀 from the second.", "歴史", "b"]],
+  ["訳語 やくご", ["名詞", "translation of a word", "ある言葉の訳として使う、別の言語の言葉。", "A particular word chosen to express the original in another language.", "翻訳", "*"]],
+  ["語感 ごかん", ["名詞", "feel of a word", "言葉から受ける微妙な印象。", "Two words may share a translation but feel different in use.", "印象", "*"]],
+  ["読み手 よみて", ["名詞", "reader", "文章を読む人。", "Here 手 identifies the person doing the action. Compare 書き手, the writer.", "読む", "*"]],
+  ["読解 どっかい", ["名詞", "reading comprehension", "文章を読み、意味を理解すること。", "The skill of making sense of what you read.", "理解", "*"]],
+  ["諸説 しょせつ", ["名詞", "several theories", "いろいろな説。", "諸説がある tells you that people have offered several explanations.", "考え", "*"]],
+  ["鏡像 きょうぞう", ["名詞", "mirror image", "鏡に映ったように、左右が逆になった像。", "Think of the relation between a hand and its reflection in a mirror.", "鏡", "*"]],
+  ["降臨 こうりん", ["名詞", "divine descent", "神が天から地上に降りること。", "In 天孫降臨, the last two characters name the act of descending from heaven.", "降りる", "b"]],
+  ["音図 おんず", ["名詞", "sound chart", "五十音図は、かなを行と段に並べた表。", "The word completes 五十音図, the chart that arranges kana in rows and columns.", "図表", "b", "五十"]],
+  ["おおむね おおむね", ["名詞", "roughly", "細かい違いを除いて、大体のところ。", "Use this for an estimate or an overall tendency. It is common in reports.", "大体", "*"]],
+  ["知見 ちけん", ["名詞", "findings", "調査や経験から得た知識。", "A report uses 知見 for what people have learned through observation or research.", "知識", "*"]],
+  ["仏典 ぶってん", ["名詞", "Buddhist scripture", "仏教の教えを記した書物。", "The character 典 here points to an authoritative text.", "仏教", "*"]],
+  ["縁日 えんにち", ["名詞", "temple or shrine fair", "神仏と縁のある日。その日に立つ市もいう。", "The day has a special connection with a deity or Buddha. The word also names the fair held that day.", "祭り", "*"]],
+  ["GDP ", ["名詞", "gross domestic product", "国内総生産の略称。", "Look for 国内総生産, the value of goods and services produced within a country over a period.", "生産", "*"]],
+  ["ゆかり ゆかり", ["名詞", "connection", "人や場所とのつながり。", "In a phrase like 作者ゆかりの地, the place has a personal connection to the author.", "関係", "*"]],
+  ["元手 もとで", ["名詞", "starting capital", "何かを始めるために用意するお金。", "This is the money put to work at the start of a venture.", "資金", "*"]],
+  ["労苦 ろうく", ["名詞", "hard work", "心や体を使って苦労すること。", "The word draws attention to the effort and hardship behind the work.", "苦労", "*"]],
+  ["ねぎらう ねぎらう", ["動詞", "to thank for hard work", "相手の苦労に感謝し、いたわること。", "You recognize the effort someone has made and express appreciation for it.", "感謝", "*"]],
+  ["保てる たもてる", ["動詞", "can maintain", "「保つ」の可能の形。", "Use it for being able to keep something in a certain state.", "保つ", "*"]],
+  ["原著 げんちょ", ["名詞", "original work", "翻訳などのもとになった著作。", "When a translation is discussed, 原著 means the work in the language it was written in.", "翻訳", "b"]],
+  ["参詣 さんけい", ["名詞", "worship visit", "神社や寺にお参りに行くこと。", "A visit to a shrine or temple to pay respects.", "参拝", "*"]],
+  ["拮抗 きっこう", ["名詞", "evenly matched", "力がほぼ同じで、つり合っていること。", "Use 拮抗する when two sides are so close in strength that neither has a clear advantage.", "力", "*"]],
+  ["独力 どくりょく", ["名詞", "one’s own efforts", "人の助けを借りずに、自分の力ですること。", "独力で means accomplishing something on one’s own.", "自分", "*"]],
+  ["祠 ほこら", ["名詞", "small shrine", "神をまつる小さな建物。", "Think of a small structure at the roadside or in the woods where people honor a deity.", "神社", "b"]],
+  ["聞き分ける ききわける", ["動詞", "to tell sounds apart", "耳で聞いて違いを見分けること。", "聞く and 分ける come together when you distinguish sounds by ear.", "聞く", "b"]],
+  ["脚注 きゃくちゅう", ["名詞", "footnote", "ページの下に添える説明。", "Look at the foot of the page for the extra information.", "説明", "*"]],
+  ["買える かえる", ["動詞", "can buy", "「買う」の可能の形。", "切符が買える means that it is possible to buy a ticket.", "買う", "*"]],
+  ["邦題 ほうだい", ["名詞", "Japanese title", "外国の作品につけられた日本語の題名。", "A book or film may have a different title when it appears in Japanese.", "題名", "*"]],
+  ["ムスビ むすび", ["名詞", "musubi", "「ムスヒ」のヒが濁った読み方。", "The final sound changes from hi to bi. The passage is discussing two ways to pronounce the same element.", "発音", "b"]],
+  ["両書 りょうしょ", ["名詞", "both books", "前に挙げた二つの書物。", "両 refers back to the two works the author has just named.", "両方", "*"]],
+  ["並び順 ならびじゅん", ["名詞", "sequence", "物がどの順番に並んでいるか。", "The focus is on which item comes first, next or last.", "順番", "*"]],
+  ["俯瞰 ふかん", ["名詞", "bird’s-eye view", "高い所から全体を見渡すこと。", "It can mean looking down from above or stepping back to see the whole subject.", "全体", "*"]],
+  ["写本 しゃほん", ["名詞", "manuscript copy", "書物を手で書き写したもの。", "A handwritten copy of a text may preserve a different wording from another copy.", "写す", "*"]],
+  ["創世 そうせい", ["名詞", "creation of the world", "世界をつくること。", "In an account of origins, 世 refers to the world being brought into being.", "世界", "*"]],
+  ["口伝 くでん", ["名詞", "oral transmission", "人から人へ、ことばで教え伝えること。", "A teaching or skill passes directly from one person to another by word of mouth.", "伝える", "*"]],
+  ["口承 こうしょう", ["名詞", "oral tradition", "話や歌を、語ったり歌ったりして伝えること。", "A story or song lives on as people perform it for the next generation.", "物語", "*"]],
+  ["句点 くてん", ["名詞", "full stop", "文の終わりにつける「。」のこと。", "The small circle 。 marks the end of a Japanese sentence.", "文章", "*"]],
+  ["同義 どうぎ", ["名詞", "same meaning", "意味が同じであること。", "Two expressions can have the same meaning even when their wording differs.", "意味", "*"]],
+  ["含意 がんい", ["名詞", "implication", "はっきりと言わずに含ませた意味。", "The reader works out what the words suggest beyond what they say directly.", "意味", "*"]],
+  ["国譲り くにゆずり", ["名詞", "yielding the land", "神話で、国を治める権利を譲ること。", "In this story, authority over the land passes from one deity to another.", "譲る", "b"]],
+  ["学べる まなべる", ["動詞", "can learn", "「学ぶ」の可能の形。", "Use this when something gives you the opportunity to learn.", "学ぶ", "*"]],
+  ["律令 りつりょう", ["名詞", "codes of law", "古代の国の仕組みを定めた法律。", "律 deals with penalties and 令 with rules for governing.", "法律", "b"]],
+  ["捧げもの ささげもの", ["名詞", "offering", "敬意や感謝をこめて贈るもの。ここでは曲の題名の一部。", "A gift or tribute. Here 音楽の捧げもの is the title of Bach’s Musical Offering.", "贈り物", "b"]],
+  ["暗唱 あんしょう", ["名詞", "reciting from memory", "文章などを覚えて、見ずに声に出すこと。", "暗唱する means saying the words aloud from memory.", "覚える", "*"]],
+  ["書ける かける", ["動詞", "can write", "「書く」の可能の形。", "読める and 書ける distinguish being able to read something from being able to write it.", "書く", "*"]],
+  ["木の間 このま", ["名詞", "gap between trees", "木と木のあいだ。", "The reading is このま. Think of a view glimpsed between trees.", "木", "*"]],
+  ["木漏れ日 こもれび", ["名詞", "sunlight through leaves", "木の葉のすき間から差し込む日の光。", "The light filters through gaps in the leaves and makes patches of sun below.", "光", "*"]],
+  ["欠落 けつらく", ["名詞", "a missing part", "あるはずの一部が抜けていること。", "In a text, this can mean a passage or detail that is missing.", "欠ける", "*"]],
+  ["正史 せいし", ["名詞", "official history", "国などが正式にまとめた歴史書。", "An account of the past compiled under official authority.", "歴史", "*"]],
+  ["歩幅 ほはば", ["名詞", "length of a step", "一歩で進む距離。", "歩幅を合わせる can mean adjusting your steps so you can walk together.", "歩く", "*"]],
+  ["清音 せいおん", ["名詞", "unmarked kana sound", "濁点や半濁点をつけない仮名の音。", "Compare ひ with び and ぴ. The plain ひ is the 清音.", "音", "b"]],
+  ["湧き水 わきみず", ["名詞", "spring water", "地面から自然に出てくる水。", "The water rises from the ground on its own.", "水", "*"]],
+  ["無音 むおん", ["名詞", "silence", "音がまったくしないこと。", "無 means there is none of something. Here there is no sound.", "音", "*"]],
+  ["画角 がかく", ["名詞", "angle of view", "カメラに写る範囲を角度で表したもの。", "A wider angle of view fits more of the scene into the frame.", "映像", "*"]],
+  ["異同 いどう", ["名詞", "textual variations", "二つ以上のものを比べたときの違いや共通点。", "When comparing versions of a text, look at where they differ and where they agree.", "比べる", "*"]],
+  ["百分率 ひゃくぶんりつ", ["名詞", "percentage", "全体を百として表す割合。", "A percentage tells you how many parts there are in a hundred.", "割合", "*"]],
+  ["直訳 ちょくやく", ["名詞", "literal translation", "もとの文の言葉や形に沿って訳すこと。", "A literal translation stays close to the words and structure of the original.", "翻訳", "*"]],
+  ["神代 かみよ", ["名詞", "age of the gods", "神々の時代。ここでは「かみよ」と読む。", "The word refers to the age of the gods. The same spelling can also be read じんだい.", "時代", "b"]],
+  ["神代 じんだい", ["名詞", "age of the gods", "神々の時代。ここでは「じんだい」と読む。", "The word refers to the age of the gods. The same spelling can also be read かみよ.", "時代", "b"]],
+  ["筋立て すじだて", ["名詞", "plot structure", "物語の出来事の組み立て方。", "Notice how the events of the story are arranged and connected.", "物語", "*"]],
+  ["見世物 みせもの", ["名詞", "spectacle", "人に見せて楽しませるもの。", "It can also suggest that something has been put on display for other people’s curiosity.", "見せる", "*"]],
+  ["言葉遊び ことばあそび", ["名詞", "wordplay", "言葉の音や意味を使った遊び。", "A joke may depend on one sound having two different meanings.", "言葉", "*"]],
+  ["語法 ごほう", ["名詞", "word usage", "語をどのように使うかという決まり。", "Look at how a word fits with the words and particles around it.", "使い方", "*"]],
+  ["読み取る よみとる", ["動詞", "to read or extract", "文や画像などから、意味や情報をつかむこと。", "The object can be an image as well as a text. A computer can read information from a picture.", "読む", "*"]],
+  ["読み取れる よみとれる", ["動詞", "can be inferred", "読んで意味や気持ちがわかること。", "The phrasing suggests that the interpretation is supported by what is on the page.", "読む", "b"]],
+  ["読み直す よみなおす", ["動詞", "to reread", "もう一度読むこと。", "The second verb 直す adds the idea of doing the action again.", "読む", "*"]],
+  ["財宝 ざいほう", ["名詞", "treasure", "金銀や宝石など、価値の高いもの。", "The word brings together the ideas of wealth and precious objects.", "宝", "*"]],
+  ["遠景 えんけい", ["名詞", "distant view", "遠くに見える景色。", "In a photograph or film, this is the part of the scene far from the viewer.", "景色", "*"]],
+  ["邦訳 ほうやく", ["名詞", "Japanese translation", "外国語の作品を日本語に訳したもの。", "The translation is into Japanese. The title alone is called the 邦題.", "翻訳", "*"]],
+  ["黙読 もくどく", ["名詞", "silent reading", "声を出さずに読むこと。", "黙 means keeping silent. Compare 音読, reading aloud.", "読む", "*"]],
+]);
+
+export function articleWordNote(p, at) {
+  if (!p?.file || !READING_SOURCES.has(p.source) || !Array.isArray(p.tokens) ||
+      !Number.isSafeInteger(at) || at < 0 || at >= p.tokens.length) return null;
+  const t = p.tokens[at];
+  if (!t?.c || t.s !== t.b || typeof t.s !== 'string' || typeof t.r !== 'string') return null;
+  const row = ARTICLE_READING_NOTES.get(t.s + ' ' + t.r);
+  if (!row) return null;
+  const [pos, lead, ja, en, related, scope, left, right] = row;
+  if (t.p !== pos || (scope === 'b' && !(p.source.startsWith('bunki-') && p.id?.startsWith('bunki-')))) return null;
+  const matches = (text, step) => {
+    let part = '';
+    for (let i = at + step; part.length < text.length; i += step) {
+      if (i < 0 || i >= p.tokens.length || p.paras?.includes?.(Math.max(i, i - step))) return false;
+      const glyph = p.tokens[i]?.s;
+      if (!glyph) return false;
+      part = step < 0 ? glyph + part : part + glyph;
+    }
+    return step < 0 ? part.endsWith(text) : part.startsWith(text);
+  };
+  if ((left && !matches(left, -1)) || (right && !matches(right, 1))) return null;
+  return { lead, ja, en, related };
+}
+
 const GUIDE_DIR = 'data/proprietary_safe/word-guide';
 const hira = (text) => String(text || '').replace(/[ァ-ヶ]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60)).replace(/[～〜\s]/gu, '');
 const shards = new Map();

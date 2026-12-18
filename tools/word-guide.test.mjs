@@ -15,6 +15,277 @@ const realExampleFnv = new Function(
   `${corridorDeclarations('modules/dictionary.mjs', ['exampleFnv'])}; return exampleFnv;`,
 )();
 
+describe('passage notes for words missing from the bundled dictionaries', () => {
+  const data = (name) =>
+    JSON.parse(readFileSync(resolve(CORRIDOR, 'data/' + name + '.json'), 'utf8'));
+  const article = (file) => ({ ...data('articles/' + file), file: file + '.json' });
+  const notes = wordGuideModule.articleWordNote;
+  const notesByKey = new Function(
+    corridorDeclarations('modules/word-guide.mjs', ['ARTICLE_READING_NOTES']) +
+      '; return ARTICLE_READING_NOTES;',
+  )();
+  it('every note has a real reader position, an independent word link and a spelling outside both dictionaries', () => {
+    const dict = data('share_alike/dict').words,
+      old = data('share_alike/words').words;
+    const extra = new Set(
+      data('share_alike/dict-v2/index').entries.flatMap((row) => [row[1], ...row[4], ...row[5]]),
+    );
+    const witnessed = new Set(),
+      books = new Set();
+    let total = 0;
+    for (const [index, group, dir] of [
+      ['index', 'articles', ''],
+      ['library-candidates/index', 'candidateRows', 'library-candidates/'],
+      ['archive-index', 'articles', ''],
+    ]) {
+      for (const r of data('articles/' + index)[group]) {
+        const file = dir + r.file,
+          p = { ...r, ...data('articles/' + file.slice(0, -5)), file };
+        p.tokens.forEach((t, i) => {
+          if (!t.c) return;
+          const note = notes(p, i);
+          if (!note) return;
+          total++;
+          books.add(p.id);
+          const key = t.s + ' ' + t.r;
+          assert.equal(t.s, t.b);
+          assert.equal(notesByKey.get(key)?.[0], t.p);
+          if (witnessed.has(key)) return;
+          witnessed.add(key);
+          assert.equal(dict[t.b], undefined, key);
+          assert.ok(!old[t.b]?.g && !extra.has(t.b), key);
+          assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
+          assert.ok(note.lead && [...note.lead].length <= 24, key);
+          assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+          assert.match(note.en, /[a-z]/iu);
+        });
+      }
+    }
+    assert.deepEqual(witnessed, new Set(notesByKey.keys()));
+    assert.ok(witnessed.size >= 155);
+    assert.ok(total >= 774 && books.size >= 176);
+  });
+  it('the spelling, reading, adjacent words and source must agree', () => {
+    const body = article('bunki-essay-n2-feel-jingu-musubi'),
+      at = body.tokens.findIndex((t) => t.s === '産霊');
+    assert.equal(notes(body, at).lead, 'life-giving power');
+    const one = (change = {}) => ({ ...body, tokens: [{ ...body.tokens[at], ...change }] });
+    for (const delta of [
+      { p: '動詞' },
+      { r: 'むすび' },
+      { r: '' },
+      { c: false },
+      { b: '結び' },
+      { s: 'むすひ' },
+    ])
+      assert.equal(notes(one(delta), 0), null);
+    for (const delta of [
+      { file: '' },
+      { source: 'private' },
+      { source: 'ja.wikinews' },
+      { id: 'private' },
+    ])
+      assert.equal(notes({ ...one(), ...delta }, 0), null);
+    for (const bad of [-1, 1, 0.5, null, '0']) assert.equal(notes(one(), bad), null);
+    const context = article('bunki-read-n3-gojuon-sanskrit');
+    const i = context.tokens.findIndex((t) => t.s === '音図');
+    assert.equal(notes(context, i).related, '図表');
+    assert.equal(notes({ ...context, paras: [i] }, i), null);
+    assert.equal(notes({ ...context, tokens: [context.tokens[i]] }, 0), null);
+    const en = (file, w) => {
+      const p = article(file);
+      return notes(
+        p,
+        p.tokens.findIndex((t) => t.s === w),
+      )?.en;
+    };
+    assert.match(en('bunki-essay-n1-kojiki-power', '神代'), /じんだい/u);
+    assert.match(en('bunki-essay-n2-kojiki-myth-history', '神代'), /かみよ/u);
+    assert.match(en('bunki-read-n1-strange-loop', '捧げもの'), /Bach/u);
+    assert.match(en('bunki-read-n1-neocognitron', '読み取る'), /image/u);
+    assert.equal(notes(article('archive/wikinews-4493'), 216), null);
+    assert.equal(notes(article('archive/wikinews-17581'), 182), null);
+  });
+  it('the reader, a word slip, and the spoken state concur without lending the note to a saved or numbered answer', () => {
+    const p = article('bunki-graded-n3-zoka-sanjin-morning'),
+      at = p.tokens.findIndex((t) => t.s === '独神');
+    const token = p.tokens[at],
+      TOKEN_CONTEXT = new WeakMap([[token, { tokens: p.tokens, index: at, passage: p.id }]]);
+    let loaded = [];
+    const D = {
+      passages: [p],
+      words: { 独神: { r: token.r, g: '' } },
+      dict: {},
+      dictionaryIndex: { shardCount: 16 },
+      dictionaryMode: 'worker',
+      dictionaryCompleteForms: new Set(),
+    };
+    const S = {
+      view: 'reader',
+      passageId: p.id,
+      dials: { furigana: 0 },
+      glossed: new Set([at]),
+      deepWords: {},
+    };
+    const code = corridorDeclarations('modules/dictionary.mjs', [
+      'readerStudyNote',
+      'readerDoorGloss',
+      'readerDoorLead',
+      'readerWordNote',
+      'readerTokenState',
+    ]);
+    const env = {
+      D,
+      S,
+      TOKEN_CONTEXT,
+      articleWordNote: notes,
+      dictionaryRowsForForm: () => loaded,
+      readingToken: (t) => t,
+      tokenReading: (t) => t.r,
+      kataToHira: (s) => s,
+      readerQuickRecord: () => ({ r: token.r, m: [] }),
+      readerQuickRecordAsRead: () => null,
+      readerGlossMissText: () => 'unlisted',
+      readerReadingMissText: () => 'different reading',
+      boxLeadGloss: () => '',
+    };
+    const api = new Function(
+      ...Object.keys(env),
+      code +
+        ';return {readerStudyNote,readerDoorGloss,readerDoorLead,readerWordNote,readerTokenState};',
+    )(...Object.values(env));
+    const use = (door = token) => api.readerStudyNote(token, door);
+    const before = JSON.stringify([p, D, S]);
+    const lead = 'a solitary deity';
+    assert.equal(api.readerDoorLead(token), lead);
+    assert.equal(api.readerDoorGloss(token), lead);
+    assert.equal(api.readerWordNote(p, token).lead, lead);
+    assert.equal(api.readerTokenState(token, at, 'word'), lead);
+    assert.equal(JSON.stringify([p, D, S]), before);
+    for (const marker of [
+      { seq: '1' },
+      { sense: { seq: '1' } },
+      { senseName: true },
+      { r: 'ほか' },
+      { b: '別' },
+      { s: 'ほか' },
+      { noFit: true },
+      { unfit: true },
+      { kanjiOnly: true },
+      { te: [] },
+      { several: ['a', 'b'] },
+    ])
+      assert.equal(use({ ...token, ...marker }), null);
+    assert.equal(api.readerStudyNote({ ...token }), null);
+    p.wordNotes = [{ surface: token.s, note: { en: 'Editor’s note' } }];
+    assert.equal(api.readerWordNote(p, token).en, 'Editor’s note');
+    delete p.wordNotes;
+    for (const [map, answer] of [
+      [S.deepWords, { m: ['kept'] }],
+      [D.dict, { r: token.r, m: ['quick'] }],
+      [D.words, { r: token.r, g: 'text' }],
+    ]) {
+      const old = map[token.b];
+      map[token.b] = answer;
+      assert.equal(use(), null);
+      assert.equal(map[token.b], answer);
+      map[token.b] = old;
+    }
+    S.passageId = 'elsewhere';
+    assert.equal(use(), null);
+    S.passageId = p.id;
+    S.view = 'search';
+    assert.equal(use(), null);
+    S.view = 'reader';
+    D.dictionaryCompleteForms.add(token.b);
+    loaded = [['1234']];
+    assert.equal(use(), null);
+    loaded = [];
+    assert.equal(use().lead, lead);
+    D.passages = [{ ...p, tokens: p.tokens.slice() }];
+    assert.equal(use(), null);
+  });
+  it('a note can open its own related entry offline and keep the original retry without carrying article context', () => {
+    const p = article('bunki-essay-n2-feel-jingu-musubi');
+    const index = p.tokens.findIndex((t) => t.s === '産霊');
+    const source = corridorDeclarations('corridor.js', ['readerChoiceContext', 'renderWordNode']);
+    for (const state of ['none', 'unavailable', 'choose', 'moved', 'pending']) {
+      const choice = { index, passage: p.id, state };
+      const node = { id: '産霊', from: { passage: p.id, index }, readerChoice: choice };
+      const opened = [],
+        D = { dict: { 生命: { r: 'せいめい', m: ['life'] } } },
+        S = { stack: [node] };
+      const el = (tag, cls, text) => {
+        const n = new FakeElement(tag, cls, text);
+        n.prepend = (...children) => n.children.unshift(...children);
+        n.isConnected = true;
+        return n;
+      };
+      const box = el('div', 'reader-choice');
+      const retry = el('button', 'dictionary-retry');
+      if (state === 'unavailable') box.append(retry);
+      box.querySelector = () => null;
+      const sheet = { querySelector: (s) => (s === '#reader-choice' ? box : null) };
+      const credits = [];
+      const host = {
+        renderReaderChoice: () => {},
+        toSources: (target, credit) => {
+          assert.equal(target, sheet);
+          credits.push(credit);
+        },
+        document: { createTextNode: (s) => s },
+        D,
+        S,
+        el,
+        tx: (ja, en) => en,
+        teacherSentence: () => ({ p, start: 0, index, end: index + 1 }),
+        readerChoiceTokenHolds: () => true,
+        readerWordNote: () => notes(p, index),
+        readerContextEnglish: () => {},
+        go: (...args) => opened.push(args),
+      };
+      new Function(...Object.keys(host), source + ';return renderWordNode;')(
+        ...Object.values(host),
+      )(sheet, node);
+      const links = box.findAll((n) => n.id === 'reader-related-word');
+      if (!['none', 'unavailable'].includes(state)) {
+        assert.equal(links.length, 0);
+        assert.equal(credits.length, 0);
+        continue;
+      }
+      assert.equal(links.length, 1);
+      assert.equal(credits.length, 1);
+      assert.match(credits[0].textContent, /written for Bunki by AI/u);
+      assert.equal(box.findAll((n) => n.className === 'dictionary-credit').length, 0);
+      if (state === 'unavailable') assert.ok(box.children.includes(retry));
+      assert.equal(
+        box.findAll((n) => n.className === 'reader-note-meaning')[0].textContent,
+        'life-giving power',
+      );
+      const [link] = links;
+      assert.equal(link.dataset.uiContentValue, '生命|せいめい');
+      assert.equal(
+        link.children.map((n) => (typeof n === 'string' ? n : n.textContent)).join(''),
+        'Related word 生命 せいめい',
+      );
+      link.click();
+      assert.deepEqual(opened[0][0], { t: 'word', id: '生命' });
+      assert.equal(opened[0][1].inheritSourceContext, false);
+      assert.equal(opened[0][1].invoker, link);
+      assert.equal(choice.state, state);
+      choice.state = 'pending';
+      link.click();
+      choice.state = state;
+      S.stack.push({});
+      link.click();
+      S.stack.pop();
+      link.isConnected = false;
+      link.click();
+      assert.equal(opened.length, 1);
+    }
+  });
+});
+
 class FakeElement {
   constructor(tag, cls = '', text = '') {
     this.tagName = String(tag).toUpperCase();

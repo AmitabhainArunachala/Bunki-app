@@ -1,5 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
-import { learnerGlosses, sentenceWordSense, wordSenseRef } from './word-guide.mjs';
+import { articleWordNote, learnerGlosses, sentenceWordSense, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
@@ -981,9 +981,24 @@ function inlineGloss(rec) {
   return best;
 }
 
-function readerWordNote(p, token) {
+// Use a reading note only at its own position in the open article. It is
+// display text, never an answer returned by lookup or readerQuickRecord.
+function readerStudyNote(token, door = token) {
+  if (S.view !== 'reader' || !token?.c || !door || door.b !== token.b || door.s !== token.s ||
+      door.r !== token.r || door.seq || door.sense || door.senseName || door.te || door.kanjiOnly ||
+      door.unfit || door.several || door.noFit || D.dict?.[token.b] || D.words?.[token.b]?.g ||
+      S.deepWords?.[token.b]) return null;
+  const at = TOKEN_CONTEXT.get(token);
+  if (!at?.passage || at.passage !== S.passageId || at.tokens[at.index] !== token) return null;
+  const p = D.passages.find(row => row.id === at.passage);
+  if (p?.tokens !== at.tokens || (D.dictionaryIndex && (D.dictionaryMode === 'main' || D.dictionaryCompleteForms?.has(token.b)) && dictionaryRowsForForm(token.b).length)) return null;
+  return articleWordNote(p, at.index);
+}
+
+function readerWordNote(p, token, door = token) {
   const hit = (Array.isArray(p?.wordNotes) ? p.wordNotes : []).find((n) => n && n.surface === token?.s && typeof n.note?.en === 'string' && n.note.en);
-  return hit ? hit.note : null;
+  if (hit) return hit.note;
+  return p?.id === S.passageId ? readerStudyNote(token, door) : null;
 }
 
 function readerGlossMissText(form = '', reading = '', several = null) {
@@ -1763,12 +1778,14 @@ function readerDoorGloss(door) {
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
   const record = readerQuickRecordAsRead(door);
-  return record?.m?.length ? inlineGloss(record) : '';
+  return record?.m?.length ? inlineGloss(record) : readerStudyNote(door)?.lead || '';
 }
 
 function readerDoorLead(door) {
   const kanji = door.kanjiOnly ? D.kanji?.[door.b] : null;
   if (kanji) return String(kanji.m || '').toLowerCase();
+  const note = readerStudyNote(door);
+  if (note) return note.lead;
   return boxLeadGloss(readerQuickRecordAsRead(door));
 }
 
@@ -1810,7 +1827,7 @@ function readerTokenState(token, index, kind) {
     : own && !(record?.r && kataToHira(String(record.r)) === kataToHira(own)) ? own : record?.r;
   if (showing && said && said !== token.s) parts.push(said);
   if (S.glossed?.has(index)) parts.push(kanji ? String(kanji.m || '').toLowerCase() : record?.m?.length ? boxLeadGloss(record)
-    : quick && !record ? readerReadingMissText(door.b) : readerGlossMissText(door.b, door.r, door.several));
+    : readerStudyNote(token, door)?.lead || (quick && !record ? readerReadingMissText(door.b) : readerGlossMissText(door.b, door.r, door.several)));
   return parts.join(' · ');
 }
 

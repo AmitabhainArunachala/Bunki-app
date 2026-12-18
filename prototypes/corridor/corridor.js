@@ -12138,7 +12138,12 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   // R3 · a word whose sense is still to come shows no meaning until it is at hand: a reader word's door says so
   // (openReadingSlip), a lookup word's anchor waits in SENSE_LATER (wireLookupToken)
   const senseWaiting = kind === 'word' && !look?.gloss && (!!token.sensePending || SENSE_LATER.has(span)) && !readsOtherwise && !!g?.m?.[0];
-  if (look?.gloss) {
+  const passageLead = reader && !look?.gloss && !g?.m?.[0] && wordNote?.lead;
+  if (passageLead) {
+    const gloss = el('span', 'mini-gloss', passageLead);
+    gloss.lang = 'en';
+    said.append(gloss);
+  } else if (look?.gloss) {
     const gloss = el('span', 'mini-gloss', look.gloss);
     if (look.glossLang) gloss.lang = look.glossLang;
     said.append(gloss);
@@ -12188,10 +12193,17 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
   if (wordNote?.en) {
     const line = el('p', 'mini-word-note');
     line.dataset.uiContent = 'learning';
-    if (wordNote.ja) { const ja = el('span', 'mini-word-note-ja', wordNote.ja); ja.lang = 'ja'; line.append(ja, ' '); }
-    const en = el('span', 'mini-word-note-en', wordNote.en);
-    en.lang = 'en';
-    line.append(en);
+    if (wordNote.ja && (!passageLead || !bi())) {
+      const ja = el('span', 'mini-word-note-ja', wordNote.ja);
+      ja.lang = 'ja';
+      line.append(ja);
+    }
+    if (!passageLead || bi()) {
+      if (wordNote.ja && !passageLead) line.append(' ');
+      const en = el('span', 'mini-word-note-en', wordNote.en);
+      en.lang = 'en';
+      line.append(en);
+    }
     said.append(line);
   }
   head.append(said);
@@ -12252,7 +12264,8 @@ function showMini(span, token, onEntry, { focusEntry = false, from = null, reade
       // finishes that line, as it finishes the spelling's miss; a word whose own entry reads otherwise keeps D23's sentence
       const readMiss = readsOtherwise && !look?.gloss && !waiting && (token.seq == null || token.seq === '');
       const missShown = !g?.m?.[0] || readMiss;
-      const reason = el('span', 'mini-take-reason', hostHeld || heldReason || (held || readMiss ? (missShown ? tx('そのため、ここでは保存できません。', 'So it can’t be saved here.')
+      const noteReason = passageLead && tx('本文の注釈はカードに保存できません。', 'This reading note can’t be saved as a card.');
+      const reason = el('span', 'mini-take-reason', hostHeld || heldReason || noteReason || (held || readMiss ? (missShown ? tx('そのため、ここでは保存できません。', 'So it can’t be saved here.')
         : readerCaptureReasonText(token.b)) : wordCaptureHeldText(captureNode)));
       reason.id = 'mini-take-reason';
       mini.append(reason);
@@ -12818,9 +12831,44 @@ function readerChoiceContext(sheet, node) {
   const en = el('p', 'reader-context-en');
   en.hidden = true;
   context.append(ja, en);
+  // The reading note and its link are display-only. A candidate, a moved
+  // token, or another reading never borrows this occurrence's explanation.
+  const token = p.tokens[index];
+  const state = choice.state;
+  const note = token?.c && (state === 'none' || state === 'unavailable') && !choice.formRows &&
+    token.b === node.id && readerWordNote(p, token);
+  let credit = null;
+  if (note?.lead) {
+    const gloss = el('p', 'reader-note-meaning', note.lead);
+    gloss.lang = 'en';
+    const detail = el('p', 'reader-note-detail', tx(note.ja, note.en));
+    detail.lang = tx('ja', 'en');
+    context.prepend(gloss, detail);
+    credit = box.querySelector('#reader-choice-none') || el('p');
+    credit.className = 'dictionary-credit';
+    credit.textContent = tx('本文の読み方を補うBunkiの注釈（AI作成）', 'Reading note written for Bunki by AI');
+    const target = D.dict?.[note.related];
+    if (target?.r && target.m?.[0]) {
+      const link = el('button', 'reader-related-word');
+      link.id = 'reader-related-word';
+      link.type = 'button';
+      link.dataset.uiContentValue = note.related + '|' + target.r;
+      const word = el('span', '', note.related), kana = el('span', '', target.r);
+      word.lang = kana.lang = 'ja';
+      link.append(tx('関連語', 'Related word'), ' ', word);
+      if (target.r !== note.related) link.append(' ', kana);
+      link.addEventListener('click', () => {
+        if (!link.isConnected || S.stack.at(-1) !== node || node.readerChoice !== choice ||
+            choice.state !== state || !readerChoiceTokenHolds(choice)) return;
+        go({ t: 'word', id: note.related }, { invoker: link, inheritSourceContext: false });
+      });
+      context.append(link);
+    }
+  }
   box.prepend(context);
   readerContextEnglish(en, sentence, () => S.stack.at(-1) === node && node.readerChoice === choice &&
     readerChoiceTokenHolds(choice));
+  return credit;
 }
 
 /* The popup's last band in an article: one named door into the word's sentence (John #18: the floating
@@ -14266,7 +14314,7 @@ function wireTokenGestures(span, token, index, p) {
     return openReadingSlip(span, token, (door) => {
       const shown = showMini(span, door, (entryModality) => openFull(entryModality, { fromSlip: true }), {
         focusEntry: modality === 'keyboard', from, reader: !(door.seq && !D.dict[door.b]), kanji: true,
-        sentence: readerSentenceRow(sentence(), index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token),
+        sentence: readerSentenceRow(sentence(), index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token, door),
       });
       if (shown && !restore && !demo && (modality === 'pointer' || modality === 'keyboard'))
         voiceLayer?.reader?.noteLookup?.(p, token, index, span);
@@ -36352,7 +36400,8 @@ function renderWordNode(sheet, node) {
   // D11: a reader token the core lacks is matched by reading before any entry opens
   if (node.readerChoice && !node.seq) {
     renderReaderChoice(sheet, node);
-    readerChoiceContext(sheet, node);
+    const credit = readerChoiceContext(sheet, node);
+    if (credit) toSources(sheet, credit);
     return;
   }
   // G2 · a kept word's page opened cold or offline: its card's own answer, never the spelling's first row (savedNodeRecord)

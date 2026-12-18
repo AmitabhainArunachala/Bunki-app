@@ -1153,6 +1153,43 @@ body:not(.ui-bi) #mini .mini-band-label { letter-spacing: 0.08em; }
 }
 #mini .reader-context-en { padding-inline: 15px 8px; }
 #sheet .reader-choice-context { margin: 0 0 var(--space-4); }
+#sheet .reader-choice-context .reader-note-meaning {
+  margin: 0 0 var(--space-1);
+  font: 600 max(22px, var(--type-lead))/1.35 var(--font-ui);
+  color: var(--color-ink);
+}
+#sheet .reader-choice-context .reader-note-detail {
+  margin: 0 0 var(--space-4);
+  font: 400 max(18px, var(--type-body))/1.55 var(--font-ui);
+  color: var(--color-ink);
+}
+#sheet .reader-choice-context .reader-related-word {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.55em;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  appearance: none;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  font: 500 max(18px, var(--type-label))/1.5 var(--font-ui);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+#sheet .reader-related-word span:first-of-type {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  font: 600 max(20px, var(--type-body))/1.5 var(--font-reading);
+}
+#sheet .reader-related-word:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 #sheet .reader-choice-context .reader-context-ja {
   margin: 0 0 var(--space-2);
   font: 400 max(20px, var(--type-body))/1.7 var(--font-reading);
