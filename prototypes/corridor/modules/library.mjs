@@ -2,9 +2,10 @@
 import { kanjiReferenceRows, D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
-import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
+import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, partGloss, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
 import { dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
+import { groupRadicalMembers, isCoreN5ToN3, kanjiSemanticEquation, radicalConfusableTwins, radicalHeroStrokes, radicalOriginStages, radicalStrokeIndices, savedWordsByKanji } from './radical-anatomy.mjs';
 import { markStripMore } from './word-entry.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
@@ -613,11 +614,340 @@ function radicalDictionary(sheet, node, members) {
   if (state.open) { panel.open = true; mount(); }
 }
 
+const RADICAL_SVG_NS = 'http://www.w3.org/2000/svg';
+
+function radicalSvgNode(tag, attrs = {}) {
+  const svgEl = document.createElementNS(RADICAL_SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) svgEl.setAttribute(key, String(value));
+  return svgEl;
+}
+
+function buildRadicalCardSvg(c, paths, targetIndices) {
+  const svg = radicalSvgNode('svg', {
+    class: 'rad-svg',
+    viewBox: '0 0 109 109',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  const targetSet = new Set(targetIndices || []);
+  // Paint non-radical strokes first, then target radical strokes on top so
+  // vermilion radical lines stay unbroken across crossings.
+  paths.forEach((d, idx) => {
+    if (targetSet.has(idx)) return;
+    const p = radicalSvgNode('path', { d, class: 'rad-stroke rad-stroke-rest' });
+    p.dataset.strokeIndex = String(idx);
+    p.dataset.radicalStroke = 'false';
+    svg.append(p);
+  });
+  paths.forEach((d, idx) => {
+    if (!targetSet.has(idx)) return;
+    const p = radicalSvgNode('path', { d, class: 'rad-stroke rad-stroke-target' });
+    p.dataset.strokeIndex = String(idx);
+    p.dataset.radicalStroke = 'true';
+    svg.append(p);
+  });
+  svg.dataset.kanji = c;
+  svg.dataset.highlighted = String(targetSet.size);
+  return svg;
+}
+
+function appendEquationText(container, text, targetGlyph, cousinGlyph) {
+  const glyphs = [targetGlyph, cousinGlyph].filter(Boolean);
+  if (!glyphs.length) {
+    container.textContent = text;
+    return;
+  }
+  const arrowIdx = text.indexOf('→');
+  const lhs = arrowIdx >= 0 ? text.slice(0, arrowIdx) : text;
+  const rhs = arrowIdx >= 0 ? text.slice(arrowIdx) : '';
+  const appendHighlighted = (segment) => {
+    let cursor = 0;
+    for (let i = 0; i < segment.length; i++) {
+      const ch = segment[i];
+      if (ch === targetGlyph || (cousinGlyph && ch === cousinGlyph)) {
+        if (i > cursor) container.append(document.createTextNode(segment.slice(cursor, i)));
+        const mark = el('span', ch === targetGlyph ? 'rad-eq-target' : 'rad-eq-cousin', ch);
+        mark.lang = 'ja';
+        container.append(mark);
+        cursor = i + 1;
+      }
+    }
+    if (cursor < segment.length) container.append(document.createTextNode(segment.slice(cursor)));
+  };
+  appendHighlighted(lhs);
+  if (rhs) {
+    const out = el('span', 'rad-eq-result', rhs);
+    container.append(out);
+  }
+}
+
+function buildRadicalCard(c, node, rad, { cluster, savedEntry, isCore, isClassical }) {
+  const record = D.kanji[c] || kanjiReference(c);
+  const cell = el('button', 'cat-cell radical-card');
+  cell.type = 'button';
+  cell.dataset.kanji = c;
+  cell.dataset.core = String(Boolean(isCore));
+  cell.dataset.saved = String(Boolean(savedEntry));
+  if (cluster?.kind) cell.dataset.clusterKind = cluster.kind;
+
+  const paths = D.strokes?.[c] || radicalHeroStrokes(c, null, D.strokes);
+  const standsLeft = isClassical ? radicalAt(c) === true : false;
+  const atFoot = Boolean(isClassical && rad.foot && radicalInKanji(c)?.form === rad.foot.form);
+  if (Array.isArray(paths) && paths.length) {
+    const targetIndices = radicalStrokeIndices(c, paths, rad, { isClassical, standsLeft, atFoot });
+    cell.dataset.renderMode = 'svg';
+    cell.dataset.highlightedStrokes = targetIndices.join(',');
+    cell.append(buildRadicalCardSvg(c, paths, targetIndices));
+  } else {
+    cell.dataset.renderMode = 'glyph';
+    const fallback = el('span', 'cat-glyph', c);
+    fallback.lang = 'ja';
+    cell.append(fallback);
+  }
+
+  const said = [...(record?.on || []).slice(0, 1), ...(record?.kun || []).slice(0, 1)]
+    .map((r) => String(r).replace(/[.．-]/gu, ''))
+    .filter(Boolean)
+    .join('・');
+  if (said) {
+    const line = el('span', 'cat-read', said);
+    line.lang = 'ja';
+    cell.append(line);
+  }
+  const meanText = shortMeaning(c, record);
+  if (meanText) cell.append(el('span', 'cat-mean', meanText));
+
+  const eq = kanjiSemanticEquation(c, rad, {
+    kanjiMap: D.kanji,
+    mainPartsFn: mainParts,
+    partGlossFn: partGloss,
+    shortMeaningFn: shortMeaning,
+    lang: bi() ? 'en' : 'ja',
+  });
+  if (eq?.text) {
+    const anatomy = el('span', 'rad-anatomy');
+    appendEquationText(anatomy, eq.text, rad.glyph, cluster?.cousinGlyph || '');
+    cell.append(anatomy);
+  }
+
+  if (savedEntry) {
+    const primaryWord = savedEntry.words?.[0] || '';
+    const extraCount = savedEntry.words?.length > 1 ? savedEntry.words.length - 1 : 0;
+    const tagText = primaryWord
+      ? extraCount
+        ? `${primaryWord} +${extraCount}`
+        : primaryWord
+      : tx('保存済み', 'Saved');
+    const tag = el('span', 'rad-saved-tag', tagText);
+    if (primaryWord) tag.lang = 'ja';
+    tag.dataset.savedWord = primaryWord || c;
+    cell.append(tag);
+  }
+
+  const ariaParts = [c, said, meanText];
+  if (savedEntry?.words?.[0]) ariaParts.push(tx(`保存語 ${savedEntry.words[0]}`, `in saved word ${savedEntry.words[0]}`));
+  cell.setAttribute('aria-label', ariaParts.filter(Boolean).join(' · '));
+  cell.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: cell }));
+  return cell;
+}
+
+function buildRadicalHeroStage(glyphEl, namesEl, node, rad, shown, browseState) {
+  const stages = radicalOriginStages(rad.number, rad);
+  const heroPaths = radicalHeroStrokes(rad.glyph, shown, D.strokes);
+  const hasOrigin = Array.isArray(stages) && stages.length > 1;
+  const hasStroke = Array.isArray(heroPaths) && heroPaths.length > 0;
+  if (!hasOrigin && !hasStroke) return;
+
+  glyphEl.classList.add('has-micro-toggles');
+  const stageBox = el('div', 'radical-stage');
+  stageBox.lang = 'ja';
+  const stageGlyph = el('span', 'radical-stage-glyph', shown);
+  stageBox.append(stageGlyph);
+
+  // Replace raw text content of glyphEl with structured stage + micro-toggles.
+  glyphEl.textContent = '';
+  glyphEl.append(stageBox);
+
+  let originNoteEl = null;
+  if (hasOrigin) {
+    originNoteEl = el('p', 'radical-origin-note');
+    originNoteEl.hidden = true;
+    originNoteEl.setAttribute('role', 'status');
+  }
+
+  let originIndex = Number.isInteger(browseState.originIndex) ? browseState.originIndex % (stages?.length || 1) : 0;
+  let strokeTimer = null;
+  let strokeBtn = null;
+  let originBtn = null;
+
+  const stopStrokeTimer = () => {
+    if (strokeTimer) {
+      clearTimeout(strokeTimer);
+      strokeTimer = null;
+    }
+    if (strokeBtn) strokeBtn.setAttribute('aria-pressed', 'false');
+    delete glyphEl.dataset.strokeAnim;
+  };
+
+  const renderOriginStage = (idx, announce = false) => {
+    stopStrokeTimer();
+    originIndex = stages ? idx % stages.length : 0;
+    browseState.originIndex = originIndex;
+    const current = stages?.[originIndex];
+    stageBox.replaceChildren();
+    if (!current || current.id === 'modern') {
+      glyphEl.dataset.originStage = 'modern';
+      stageBox.append(el('span', 'radical-stage-glyph', shown));
+      if (originBtn) {
+        originBtn.setAttribute('aria-pressed', 'false');
+        originBtn.textContent = tx('由来', 'Origin');
+        originBtn.setAttribute('aria-label', tx('甲骨文・小篆の成り立ちを見る', 'Cycle glyph origin: Oracle Bone, Seal, Modern'));
+      }
+      if (originNoteEl) {
+        if (announce && current) {
+          originNoteEl.textContent = tx(current.noteJa, current.noteEn);
+          originNoteEl.hidden = false;
+        } else {
+          originNoteEl.hidden = true;
+        }
+      }
+      return;
+    }
+    glyphEl.dataset.originStage = current.id;
+    const svg = radicalSvgNode('svg', {
+      class: 'radical-origin-svg',
+      viewBox: current.viewBox || '0 0 100 100',
+      role: 'img',
+      'aria-label': tx(`${shown} の${current.labelJa}`, `${shown} in ${current.labelEn} script`),
+    });
+    for (const d of current.paths || []) {
+      svg.append(radicalSvgNode('path', { d, class: `radical-origin-path is-${current.id}` }));
+    }
+    stageBox.append(svg);
+    if (originBtn) {
+      originBtn.setAttribute('aria-pressed', 'true');
+      originBtn.textContent = tx(current.labelJa, current.id === 'oracle' ? 'Oracle' : 'Seal');
+      originBtn.setAttribute('aria-label', tx(`現在：${current.labelJa}。クリックして次へ`, `Showing ${current.labelEn}. Click to cycle`));
+    }
+    if (originNoteEl) {
+      originNoteEl.textContent = tx(current.noteJa, current.noteEn);
+      originNoteEl.hidden = false;
+    }
+  };
+
+  const playHeroStrokes = () => {
+    if (!hasStroke) return;
+    stopStrokeTimer();
+    originIndex = 0;
+    browseState.originIndex = 0;
+    glyphEl.dataset.originStage = 'modern';
+    if (originBtn) {
+      originBtn.setAttribute('aria-pressed', 'false');
+      originBtn.textContent = tx('由来', 'Origin');
+    }
+    if (originNoteEl) originNoteEl.hidden = true;
+
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const svg = radicalSvgNode('svg', {
+      class: 'radical-hero-svg',
+      viewBox: '0 0 109 109',
+      role: 'img',
+      'aria-label': tx(`${shown} の筆順（${heroPaths.length}画）`, `Stroke order animation for ${shown} (${heroPaths.length} strokes)`),
+    });
+    const ghost = radicalSvgNode('g', { class: 'radical-hero-ghost' });
+    const ink = radicalSvgNode('g', { class: 'radical-hero-ink' });
+    const stepMs = 360;
+    const drawMs = 400;
+    heroPaths.forEach((d, i) => {
+      ghost.append(radicalSvgNode('path', { d }));
+      const p = radicalSvgNode('path', {
+        d,
+        pathLength: '100',
+        class: reduced ? 'radical-hero-stroke is-instant' : 'radical-hero-stroke',
+      });
+      if (!reduced) {
+        p.style.animationDuration = `${drawMs}ms`;
+        p.style.animationDelay = `${i * stepMs}ms`;
+      }
+      ink.append(p);
+    });
+    svg.append(ghost, ink);
+    stageBox.replaceChildren(svg);
+    glyphEl.dataset.strokeAnim = reduced ? 'done' : 'playing';
+    if (strokeBtn) strokeBtn.setAttribute('aria-pressed', 'true');
+    if (!reduced) {
+      const totalMs = heroPaths.length * stepMs + drawMs + 120;
+      strokeTimer = setTimeout(() => {
+        strokeTimer = null;
+        if (!glyphEl.isConnected) return;
+        glyphEl.dataset.strokeAnim = 'done';
+        if (strokeBtn) strokeBtn.setAttribute('aria-pressed', 'false');
+      }, totalMs);
+    }
+  };
+
+  if (hasOrigin) {
+    originBtn = el('button', 'radical-micro-toggle radical-origin-toggle', tx('由来', 'Origin'));
+    originBtn.type = 'button';
+    originBtn.dataset.radicalToggle = 'origin';
+    originBtn.setAttribute('aria-pressed', 'false');
+    originBtn.setAttribute('aria-label', tx('甲骨文・小篆の成り立ちを見る', 'Cycle glyph origin: Oracle Bone, Seal, Modern'));
+    originBtn.addEventListener('click', () => renderOriginStage((originIndex + 1) % stages.length, true));
+    glyphEl.append(originBtn);
+  }
+  if (hasStroke) {
+    strokeBtn = el('button', 'radical-micro-toggle radical-stroke-toggle', tx('筆順', 'Stroke'));
+    strokeBtn.type = 'button';
+    strokeBtn.dataset.radicalToggle = 'stroke';
+    strokeBtn.setAttribute('aria-pressed', 'false');
+    strokeBtn.setAttribute('aria-label', tx(`${shown} の書き順を再生（${heroPaths.length}画）`, `Play ${heroPaths.length}-stroke draw animation for ${shown}`));
+    strokeBtn.addEventListener('click', () => playHeroStrokes());
+    glyphEl.append(strokeBtn);
+  }
+
+  if (hasOrigin && originIndex > 0) renderOriginStage(originIndex, false);
+  return { originNoteEl };
+}
+
+function buildRadicalTwinsRow(node, rad) {
+  const twins = radicalConfusableTwins(rad.number, D.radInfo);
+  if (!twins.length) return null;
+  const row = el('div', 'radical-twins');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', tx('まぎらわしい部首', 'Often confused with'));
+  row.append(el('span', 'radical-twins-label', tx('まぎらわしい部首', 'Often confused with')));
+  for (const twin of twins) {
+    const btn = el('button', 'radical-twin');
+    btn.type = 'button';
+    btn.dataset.twinRadical = String(twin.number);
+    btn.dataset.twinGlyph = twin.glyph;
+    const glyphSpan = el('span', 'radical-twin-glyph', twin.glyph);
+    glyphSpan.lang = 'ja';
+    const metaSpan = el('span', 'radical-twin-meta', tx(twin.hintJa, twin.hintEn));
+    btn.append(glyphSpan, metaSpan);
+    btn.setAttribute('aria-label', tx(`${twin.glyph}（${twin.hintJa}）の部首ページを開く`, `Open radical ${twin.glyph} (${twin.hintEn})`));
+    btn.addEventListener('click', () => {
+      go({ t: 'catalog', id: `classical-radical:${twin.number}`, by: 'classical-radical', value: twin.number, from: node.from }, { invoker: btn });
+    });
+    row.append(btn);
+  }
+  return row;
+}
+
 function renderRadicalPage(sheet, node) {
   const row = D.radInfo?.[node.value];
   const rad = describeRadical(row);
   if (!rad) { sheet.append(el('div', 'sem-empty', tx('この部首はこの層にない。', 'This radical is not in this layer.'))); return; }
   sheet.classList.add('radical-page');
+  const richView = typeof groupRadicalMembers === 'function' && typeof document === 'object' && typeof document.createElementNS === 'function';
+  const browseState = richView
+    ? (radicalBrowseState.get(node) || { open: !!node.dictionary, query: '', lens: 'all', showAnatomy: false, originIndex: 0, collapsed: {} })
+    : null;
+  if (browseState) {
+    browseState.lens ||= 'all';
+    browseState.collapsed ||= {};
+    radicalBrowseState.set(node, browseState);
+  }
   const hero = el('div', 'radical-hero');
   const atFoot = rad.foot && node.form === rad.foot.form;
   const shown = atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
@@ -647,6 +977,10 @@ function renderRadicalPage(sheet, node) {
   if (rad.foot) {
     names.append(el('p', 'radical-place', tx(`字の下では${rad.foot.form}と書き、${rad.foot.name}という。`, `Along the bottom it is written ${rad.foot.form} and called ${rad.foot.name}.`)));
   }
+  const heroStage = richView ? buildRadicalHeroStage(glyph, names, node, rad, shown, browseState) : null;
+  if (heroStage?.originNoteEl) names.append(heroStage.originNoteEl);
+  const twinsRow = richView ? buildRadicalTwinsRow(node, rad) : null;
+  if (twinsRow) names.append(twinsRow);
   if (D.kanji[rad.glyph]) {
     const self = el('button', 'chip radical-self', tx(`「${rad.glyph}」の字を見る ›`, `${rad.glyph} as a kanji of its own ›`));
     self.type = 'button';
@@ -674,30 +1008,171 @@ function renderRadicalPage(sheet, node) {
   const level = (c) => D.kmeta?.[c]?.jlpt || '';
   const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
     (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
-  const section = (ja, en, list, id) => {
-    if (!list.length) return;
-    const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
-    head.dataset.sec = id;
-    const grid = el('div', 'cat-grid radical-grid');
-    for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
-    sheet.append(head, grid);
-  };
   const everyday = chars.filter((c) => rank[level(c)] !== undefined && D.kanji[c]);
   const rest = chars.filter((c) => !everyday.includes(c));
   // へん is the name of a part standing on the left; the same part under 堂 or inside 圧 is called by its plain name
   const left = everyday.filter((c) => radicalAt(c) === true);
   const foot = rad.foot ? everyday.filter((c) => radicalInKanji(c)?.form === rad.foot.form) : [];
   const elsewhere = everyday.filter((c) => !left.includes(c) && !foot.includes(c));
-  if (rad.base && left.length && elsewhere.length) {
-    section(`${rad.name}（左がわ）— ${left.length}字`, `${rad.name} · on the left · ${left.length}`, left, 'radical-everyday');
-    if (foot.length) section(`${rad.foot.name}（下）— ${foot.length}字`, `${rad.foot.form} ${rad.foot.name} · along the bottom · ${foot.length}`, foot, 'radical-foot');
-    section(`${rad.base}（ほかの場所）— ${elsewhere.length}字`, `${rad.base} · anywhere else · ${elsewhere.length}`, elsewhere, 'radical-elsewhere');
-  } else section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
-  section(`ほかの${rad.name}の漢字 — ${rest.length}字`, `Less common · ${rest.length}`, rest, 'radical-rest');
   const filed = new Set([...chars, rad.glyph, rad.form]);
   const inside = [...new Set([rad.glyph, rad.form].flatMap((part) => D.radicals?.[part]?.kanji || []))]
     .filter((c) => !filed.has(c) && D.kanji[c]);
-  section(`${rad.glyph}が中にある漢字 — ${inside.length}字`, `${rad.glyph} inside other kanji · ${inside.length}`, inside, 'radical-inside');
+
+  if (!richView) {
+    const section = (ja, en, list, id) => {
+      if (!list.length) return;
+      const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
+      head.dataset.sec = id;
+      const grid = el('div', 'cat-grid radical-grid');
+      for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
+      sheet.append(head, grid);
+    };
+    if (rad.base && left.length && elsewhere.length) {
+      section(`${rad.name}（左がわ）— ${left.length}字`, `${rad.name} · on the left · ${left.length}`, left, 'radical-everyday');
+      if (foot.length) section(`${rad.foot.name}（下）— ${foot.length}字`, `${rad.foot.form} ${rad.foot.name} · along the bottom · ${foot.length}`, foot, 'radical-foot');
+      section(`${rad.base}（ほかの場所）— ${elsewhere.length}字`, `${rad.base} · anywhere else · ${elsewhere.length}`, elsewhere, 'radical-elsewhere');
+    } else section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
+    section(`ほかの${rad.name}の漢字 — ${rest.length}字`, `Less common · ${rest.length}`, rest, 'radical-rest');
+    section(`${rad.glyph}が中にある漢字 — ${inside.length}字`, `${rad.glyph} inside other kanji · ${inside.length}`, inside, 'radical-inside');
+    return;
+  }
+
+  const classicalMap = kanjiReferenceRows()?.classical || null;
+  const clusters = groupRadicalMembers({
+    rad, chars, everyday, rest, inside, left, foot, elsewhere,
+    kanjiMap: D.kanji || {}, classicalMap,
+  });
+  const savedMap = typeof S === 'object' && S ? savedWordsByKanji(S) : new Map();
+  const classicalSet = new Set(chars);
+
+  const allCards = [];
+  const clusterViews = [];
+  let totalCount = 0;
+  let coreCount = 0;
+  let savedCount = 0;
+
+  for (const cluster of clusters) {
+    const sorted = [...cluster.chars].sort(order);
+    if (!sorted.length) continue;
+    const panel = el('details', 'radical-cluster');
+    panel.dataset.clusterId = cluster.id;
+    panel.dataset.clusterKind = cluster.kind;
+    panel.open = browseState.collapsed[cluster.id] !== true && cluster.defaultOpen !== false;
+    panel.addEventListener('toggle', () => {
+      browseState.collapsed[cluster.id] = !panel.open;
+    });
+
+    const summary = el('summary', 'radical-cluster-head');
+    summary.dataset.sec = cluster.id;
+    const labelSpan = el('span', 'radical-cluster-title', tx(cluster.titleJa, cluster.titleEn));
+    const countSpan = el('span', 'radical-cluster-count', String(sorted.length));
+    summary.append(labelSpan, countSpan);
+    panel.append(summary);
+
+    if (cluster.noteEn || cluster.noteJa) {
+      panel.append(el('p', 'radical-cluster-note', tx(cluster.noteJa || '', cluster.noteEn || '')));
+    }
+
+    const grid = el('div', 'cat-grid radical-grid');
+    const cards = [];
+    for (const c of sorted) {
+      const isCore = isCoreN5ToN3(c, D);
+      const savedEntry = savedMap.get(c) || null;
+      totalCount++;
+      if (isCore) coreCount++;
+      if (savedEntry) savedCount++;
+      const card = buildRadicalCard(c, node, rad, {
+        cluster,
+        savedEntry,
+        isCore,
+        isClassical: classicalSet.has(c),
+      });
+      grid.append(card);
+      cards.push({ card, isCore, hasSaved: Boolean(savedEntry) });
+      allCards.push(card);
+    }
+    panel.append(grid);
+    clusterViews.push({ panel, countSpan, total: sorted.length, cards });
+  }
+
+  // Learner Lens Filter Bar + Progressive Meaning Breakdown Toggle
+  const toolbar = el('div', 'radical-toolbar');
+  const lensBar = el('div', 'radical-lens-bar');
+  lensBar.setAttribute('role', 'group');
+  lensBar.setAttribute('aria-label', tx('表示する漢字を絞り込む', 'Filter kanji'));
+  const lensDefs = [
+    { id: 'all', ja: 'すべて', en: 'All', count: totalCount },
+    { id: 'core', ja: 'N5–N3 基礎', en: 'N5–N3 Core', count: coreCount },
+    { id: 'saved', ja: '保存した語', en: 'My Saved Words', count: savedCount },
+  ];
+  const lensButtons = new Map();
+  const emptyNote = el('div', 'radical-lens-empty');
+  emptyNote.hidden = true;
+  const emptyText = el('p', 'radical-lens-empty-text');
+  const resetLens = el('button', 'chip radical-lens-reset', tx('すべて表示', 'Show all'));
+  resetLens.type = 'button';
+  emptyNote.append(emptyText, resetLens);
+
+  const applyLens = (lens) => {
+    browseState.lens = lens;
+    sheet.dataset.radicalLens = lens;
+    for (const [id, btn] of lensButtons) {
+      const active = id === lens;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.classList.toggle('is-active', active);
+    }
+    let visibleTotal = 0;
+    for (const cv of clusterViews) {
+      let visibleInCluster = 0;
+      for (const item of cv.cards) {
+        const show = lens === 'all' || (lens === 'core' ? item.isCore : item.hasSaved);
+        item.card.hidden = !show;
+        if (show) visibleInCluster++;
+      }
+      cv.panel.hidden = visibleInCluster === 0;
+      cv.countSpan.textContent = lens === 'all' ? String(cv.total) : `${visibleInCluster} / ${cv.total}`;
+      visibleTotal += visibleInCluster;
+    }
+    emptyNote.hidden = visibleTotal > 0;
+    if (visibleTotal === 0) {
+      emptyText.textContent = lens === 'saved'
+        ? tx(`「${rad.glyph}」を含む保存済みの語はまだありません。読み物や辞書で保存した語がここに並びます。`,
+          `No saved words use ${rad.glyph} yet. Words you save while reading or looking up appear here.`)
+        : tx(`「${rad.glyph}」に該当する N5–N3 の基本漢字はありません。`,
+          `No N5–N3 core kanji appear under ${rad.glyph}.`);
+    }
+  };
+
+  for (const def of lensDefs) {
+    const btn = el('button', 'radical-lens-pill');
+    btn.type = 'button';
+    btn.dataset.radicalLens = def.id;
+    btn.append(el('span', 'radical-lens-label', tx(def.ja, def.en)), el('span', 'radical-lens-count', String(def.count)));
+    btn.addEventListener('click', () => applyLens(def.id));
+    lensButtons.set(def.id, btn);
+    lensBar.append(btn);
+  }
+  resetLens.addEventListener('click', () => applyLens('all'));
+
+  const anatomyToggle = el('button', 'radical-anatomy-toggle');
+  anatomyToggle.type = 'button';
+  anatomyToggle.dataset.radicalAnatomyToggle = '';
+  anatomyToggle.textContent = tx('成り立ちを表示', 'Show Meaning Breakdown');
+  const applyAnatomy = (on) => {
+    browseState.showAnatomy = Boolean(on);
+    sheet.dataset.showAnatomy = String(browseState.showAnatomy);
+    anatomyToggle.setAttribute('aria-pressed', String(browseState.showAnatomy));
+    anatomyToggle.classList.toggle('is-active', browseState.showAnatomy);
+  };
+  anatomyToggle.addEventListener('click', () => applyAnatomy(!browseState.showAnatomy));
+  toolbar.append(lensBar, anatomyToggle);
+
+  if (allCards.length) sheet.append(toolbar);
+  for (const cv of clusterViews) sheet.append(cv.panel);
+  sheet.append(emptyNote);
+
+  applyAnatomy(browseState.showAnatomy);
+  applyLens(browseState.lens);
 }
 
 function articleFingerprint(p) {

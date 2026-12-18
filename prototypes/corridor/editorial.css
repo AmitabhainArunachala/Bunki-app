@@ -5705,9 +5705,10 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
 /* ONE RADICAL, ONE PAGE (John, 2026-12-17): the part large, its name as a learner says it, then every kanji that has it */
 .radical-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; margin: 8px 0 28px; }
 .radical-glyph {
+  position: relative;
   display: grid;
   place-items: center;
-  width: clamp(112px, 16vw, 176px);
+  width: clamp(128px, 17vw, 182px);
   aspect-ratio: 1;
   border: 1px solid var(--ed-rule);
   border-radius: var(--radius-card);
@@ -5715,29 +5716,369 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
   color: var(--red);
   font: 600 clamp(72px, 11vw, 120px)/1 var(--serif);
 }
+.radical-glyph.has-micro-toggles { padding: 10px 10px 30px; }
+.radical-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.radical-stage-glyph {
+  color: var(--red);
+  font: 600 clamp(68px, 10vw, 110px)/1 var(--serif);
+}
+.radical-origin-svg,
+.radical-hero-svg {
+  width: 78%;
+  height: 78%;
+  display: block;
+  overflow: visible;
+}
+.radical-origin-path {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.radical-origin-path.is-oracle { stroke-width: 4.1; }
+.radical-origin-path.is-seal { stroke-width: 4.8; }
+.radical-hero-ghost path {
+  fill: none;
+  stroke: var(--ed-ink, var(--ink));
+  opacity: 0.16;
+  stroke-width: 4.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.radical-hero-stroke {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 5.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation-name: radical-stroke-draw;
+  animation-fill-mode: forwards;
+  animation-timing-function: cubic-bezier(0.22, 0.8, 0.36, 1);
+}
+.radical-hero-stroke.is-instant { stroke-dashoffset: 0; animation: none; }
+@keyframes radical-stroke-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.radical-micro-toggle {
+  position: absolute;
+  bottom: 7px;
+  min-height: 22px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ed-ink, var(--ink)) 18%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ground-0, transparent) 78%, transparent);
+  color: var(--ed-ink-2, var(--ink-2));
+  font: 500 11px/1.2 var(--sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+.radical-origin-toggle { left: 7px; }
+.radical-stroke-toggle { right: 7px; }
+.radical-micro-toggle:hover {
+  color: var(--ed-ink, var(--ink));
+  border-color: color-mix(in srgb, var(--ed-ink, var(--ink)) 40%, transparent);
+}
+.radical-micro-toggle[aria-pressed='true'] {
+  color: var(--red);
+  border-color: color-mix(in srgb, var(--red) 62%, transparent);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+}
+.radical-micro-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.radical-origin-note {
+  margin: 10px 0 2px;
+  padding: 6px 10px;
+  border-inline-start: 2px solid var(--red);
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--red) 6%, transparent);
+  color: var(--ed-ink, var(--ink));
+  font: 400 var(--type-control)/1.45 var(--sans);
+}
+.radical-origin-note[hidden] { display: none; }
+.radical-twins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 12px 0 2px;
+}
+.radical-twins-label {
+  font: 500 12px/1.4 var(--sans);
+  letter-spacing: 0.04em;
+  color: var(--ed-ink-2, var(--ink-2));
+  margin-inline-end: 2px;
+}
+.radical-twin {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--ed-rule, var(--line));
+  border-radius: var(--radius-card, 6px);
+  background: transparent;
+  color: var(--ed-ink, var(--ink));
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.radical-twin:hover,
+.radical-twin:focus-visible {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--ed-rule, var(--line)));
+  background: color-mix(in srgb, var(--ed-ink, var(--ink)) 6%, transparent);
+}
+.radical-twin:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.radical-twin-glyph {
+  font: 600 22px/1 var(--serif);
+  color: var(--ed-ink, var(--ink));
+}
+.radical-twin-meta {
+  font: 400 12.5px/1.35 var(--sans);
+  color: var(--ed-ink-2, var(--ink-2));
+}
 .sheet .radical-name { margin: 0; font-size: var(--type-headword); line-height: 1.25; }
 .radical-written { margin: 2px 0 10px; color: var(--ed-ink-2, var(--ink-2)); font: 500 var(--type-reading)/1.4 var(--serif); letter-spacing: 0.08em; }
 .radical-meaning { margin: 0; color: var(--ed-ink); font-size: var(--type-lead); font-weight: 600; }
 .radical-place { margin: 2px 0 0; color: var(--ed-ink-2, var(--ink-2)); font-size: var(--type-control); line-height: 1.6; }
 .radical-self { margin-top: 12px; }
-.cat-grid.radical-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.cat-grid.radical-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); margin: 12px 0 6px; }
+.radical-page[data-show-anatomy='true'] .cat-grid.radical-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
 .radical-grid .cat-glyph { font-size: 38px; }
+.radical-card {
+  position: relative;
+  padding: 14px 8px 12px;
+  gap: 5px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.radical-card[hidden] { display: none; }
+.radical-card:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--red) 45%, var(--ed-rule, var(--line)));
+  background: color-mix(in srgb, var(--ed-ink, var(--ink)) 4%, var(--ground-0, transparent));
+}
+.radical-card:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.radical-card .rad-svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+.radical-card .rad-stroke {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 180ms ease;
+}
+.radical-card .rad-stroke-rest {
+  stroke: var(--ed-ink, var(--ink));
+  opacity: 0.92;
+}
+.radical-card .rad-stroke-target {
+  stroke: var(--red);
+  opacity: 1;
+}
+.radical-card:is(:hover, :focus-visible) .rad-stroke-rest { opacity: 0.4; }
+.radical-card:is(:hover, :focus-visible) .rad-stroke-target { opacity: 1; }
+.radical-card .rad-anatomy {
+  display: none;
+  margin-top: 4px;
+  padding-top: 6px;
+  width: 100%;
+  border-top: 1px solid color-mix(in srgb, var(--ed-rule, var(--line)) 70%, transparent);
+  font: 400 11.5px/1.42 var(--sans);
+  color: var(--ed-ink-2, var(--ink-2));
+  text-align: center;
+  text-wrap: balance;
+}
+.radical-page[data-show-anatomy='true'] .radical-card .rad-anatomy { display: block; }
+.rad-eq-target { color: var(--red); font-family: var(--serif); font-weight: 600; }
+.rad-eq-cousin { color: var(--ed-ink, var(--ink)); font-family: var(--serif); font-weight: 600; }
+.rad-eq-result { color: var(--ed-ink, var(--ink)); }
+.radical-card .rad-saved-tag {
+  display: none;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--red) 38%, var(--ed-rule, var(--line)));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--red) 9%, transparent);
+  color: var(--ed-ink, var(--ink));
+  font: 500 11.5px/1.35 var(--serif);
+  letter-spacing: 0.03em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radical-page[data-radical-lens='saved'] .radical-card[data-saved='true'] {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--ed-rule, var(--line)));
+  background: color-mix(in srgb, var(--red) 6%, var(--ground-0, transparent));
+}
+.radical-page[data-radical-lens='saved'] .radical-card[data-saved='true'] .rad-saved-tag {
+  display: inline-block;
+}
+/* Learner lens filter bar & progressive anatomy toggle */
+.radical-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin: 14px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ed-rule, var(--line));
+}
+.radical-lens-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.radical-lens-pill,
+.radical-anatomy-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid var(--ed-rule, var(--line));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ed-ink-2, var(--ink-2));
+  font: 500 13px/1.2 var(--sans);
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+.radical-lens-pill:hover,
+.radical-anatomy-toggle:hover {
+  color: var(--ed-ink, var(--ink));
+  border-color: color-mix(in srgb, var(--ed-ink, var(--ink)) 38%, transparent);
+}
+.radical-lens-pill.is-active,
+.radical-anatomy-toggle.is-active {
+  color: var(--ed-ink, var(--ink));
+  border-color: color-mix(in srgb, var(--red) 65%, transparent);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.radical-lens-pill:focus-visible,
+.radical-anatomy-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.radical-lens-count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+/* Collapsible structural clusters */
+.radical-cluster { margin: 0 0 22px; }
+.radical-cluster[hidden] { display: none; }
+.radical-cluster[data-cluster-kind='cousins'] {
+  margin-top: 28px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--ed-rule, var(--line)) 85%, transparent);
+}
+.radical-cluster-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 6px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  color: var(--ed-ink-2, var(--ink-2));
+  font: 600 12px/1.4 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid color-mix(in srgb, var(--ed-rule, var(--line)) 65%, transparent);
+}
+.radical-cluster-head::-webkit-details-marker { display: none; }
+.radical-cluster-head::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 2px;
+  border-block-end: 1.6px solid currentColor;
+  border-inline-end: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+  flex: none;
+}
+.radical-cluster[open] > .radical-cluster-head::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.radical-cluster-head:hover { color: var(--ed-ink, var(--ink)); }
+.radical-cluster-head:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.radical-cluster-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+.radical-cluster-count::before { content: '· '; opacity: 0.7; }
+.radical-cluster-note {
+  margin: 8px 0 4px;
+  color: var(--ed-ink-2, var(--ink-2));
+  font: 400 13px/1.5 var(--sans);
+}
+.radical-lens-empty {
+  margin: 18px 0 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--ed-rule, var(--line));
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.radical-lens-empty[hidden] { display: none; }
+.radical-lens-empty-text {
+  margin: 0;
+  color: var(--ed-ink-2, var(--ink-2));
+  font: 400 var(--type-control)/1.55 var(--sans);
+}
 @media (max-width: 540px) {
   .sheet .radical-hero {
-    grid-template-columns: clamp(80px, 23vw, 100px) minmax(0, 1fr);
+    grid-template-columns: clamp(106px, 30vw, 124px) minmax(0, 1fr);
     gap: 4px 16px; align-items: start; margin-block: 10px 22px;
   }
   .radical-hero .radical-glyph {
     grid-column: 1; grid-row: 1 / span 3; width: 100%; align-self: center;
-    font-size: clamp(56px, 16vw, 74px);
+    font-size: clamp(54px, 15vw, 72px);
   }
+  .radical-hero .radical-glyph.has-micro-toggles { padding: 8px 6px 28px; }
+  .radical-stage-glyph { font-size: clamp(50px, 14vw, 66px); }
+  .radical-micro-toggle { bottom: 5px; padding: 2px 5px; font-size: 10px; }
+  .radical-origin-toggle { left: 5px; }
+  .radical-stroke-toggle { right: 5px; }
   .radical-hero .radical-names { display: contents; }
   .radical-hero :is(.radical-name, .radical-written, .radical-meaning) { grid-column: 2; }
   .sheet .radical-hero .radical-name { font-size: clamp(28px, 8vw, 36px); }
   .radical-hero .radical-written { margin: 0; }
-  .radical-hero .radical-place, .radical-hero .radical-self { grid-column: 1 / -1; }
+  .radical-hero :is(.radical-place, .radical-origin-note, .radical-twins, .radical-self) { grid-column: 1 / -1; }
   .radical-hero .radical-place { margin-top: 8px; }
   .radical-hero .radical-self { margin-top: 4px; justify-self: start; }
+  .radical-card .rad-svg { width: 38px; height: 38px; }
+  .radical-page[data-show-anatomy='true'] .cat-grid.radical-grid {
+    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radical-hero-stroke { stroke-dashoffset: 0; animation: none; }
+  .radical-card,
+  .radical-card .rad-stroke,
+  .radical-micro-toggle,
+  .radical-twin,
+  .radical-lens-pill,
+  .radical-anatomy-toggle,
+  .radical-cluster-head::before { transition: none; }
 }
 /* Keep the chosen radical and the full dictionary within reach above its results. */
 html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-radical-row .kdx-chip {
@@ -5775,7 +6116,7 @@ html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) bo
   transform: rotate(-45deg);
 }
 .radical-dictionary[open] summary::before { transform: rotate(45deg) translate(-2px, -2px); }
-.radical-page .radical-dictionary[open] ~ :is([data-sec^="radical-"], .radical-grid) { display: none; }
+.radical-page .radical-dictionary[open] ~ :is(.radical-toolbar, .radical-cluster, .radical-lens-empty, [data-sec^="radical-"], .radical-grid) { display: none; }
 .radical-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 14px 0; }
 .radical-filter input {
   min-width: 0; flex: 1 1 14em; height: 46px; padding: 0 10px;

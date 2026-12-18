@@ -108,6 +108,7 @@ const SHELL = [
   'modules/kanji-in-word.mjs',
   'modules/kanji-example-words.mjs',
   'modules/word-guide.mjs',
+  'modules/radical-anatomy.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
