@@ -432,7 +432,8 @@ def encode(tokens, ja, kana, known):
         # Scoop rice into a bowl: neither よす (stop) nor 予想 (prediction).
         if t["s"] == "よそう":
             return None
-        if t["b"] == "つく" and not (
+        # Only a phrase-specific note may explain つく without a dictionary link.
+        if t["b"] == "つく" and not (t.get("note") and not t["c"]) and not (
             0 < i < len(tokens) - 1 and tokens[i - 1]["s"] == "に"
             and t["s"] == "つい" and tokens[i + 1]["s"] == "て"
         ):

@@ -518,8 +518,8 @@ describe('short phrases retain one reading for each printed part', () => {
       }
       annotated++;
     }
-    assert.equal(annotated, 932);
-    assert.equal(explanations, 1007);
+    assert.equal(annotated, 990);
+    assert.equal(explanations, 1065);
     const row = rows.find(({ phrase }) => phrase[0] === '市場のせり');
     const testNote = (value) => {
       const copy = structuredClone(row.phrase);
@@ -636,6 +636,38 @@ describe('short phrases retain one reading for each printed part', () => {
       const t = tokensFor(word, line).find((token) => token.guideNote);
       assert.deepEqual([t.s, t.r, t.b, t.c], [written, spoken, '', false]);
       assert.ok(t.guideNote[0].includes(contrast));
+    }
+  });
+
+  it('explains the printed sound in compounds without losing the independent dictionary reading', () => {
+    for (const [word, line, part, read, comparison] of [
+      ['不足', '睡眠不足', '不足', 'ぶそく', '寝不足'],
+      ['不足', '資金不足', '不足', 'ぶそく', 'ふそく'],
+      ['鉄道', '鉄道会社', '会社', 'がいしゃ', 'かいしゃ'],
+      ['登山', '登山靴を履く', '靴', 'ぐつ', 'くつ'],
+      ['ビニール', 'ビニール袋に入れる', '袋', 'ぶくろ', 'ふくろ'],
+    ]) {
+      const t = tokensFor(word, line).find((token) => token.guideNote);
+      assert.deepEqual([t.s, t.r, t.c, t.b], [part, read, false, ''], line);
+      assert.ok(t.guideNote[0].includes(comparison), line);
+    }
+    assert.equal(rows.find(({ word }) => word === '不足').sound, 'ふそく');
+  });
+
+  it('ties つく to its own phrase, including a change of polarity, with no guessed verb link', () => {
+    for (const [word, phrase, form, hint] of [
+      ['嘘', '嘘をつく', 'つく', 'tell a lie'],
+      ['餅', '餅をつく', 'つく', 'pound steamed rice'],
+      ['鐘', '鐘をつく', 'つく', 'strike the bell'],
+      ['ため息', 'ため息をつく', 'つく', 'let out a sigh'],
+      ['都合', '都合がつかない', 'つかない', 'その日は都合がつきません'],
+      ['区別', '区別がつかない', 'つかない', 'tell them apart'],
+    ]) {
+      const tokens = tokensFor(word, phrase);
+      const t = tokens.at(-1);
+      assert.deepEqual([t.s, t.r, t.b, t.p, t.c], [form, form, '', '表現', false], phrase);
+      assert.ok(t.guideNote[1].toLowerCase().includes(hint), phrase);
+      assert.equal(tokens.filter((token) => token.guideNote).length, 1, phrase);
     }
   });
 
