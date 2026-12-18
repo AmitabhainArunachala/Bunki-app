@@ -1,5 +1,5 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
-import { articleWordNote, learnerGlosses, sentenceWordSense, wordSenseRef } from './word-guide.mjs';
+import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
 import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
@@ -1388,6 +1388,20 @@ function senseChoice(token, door) {
     if (hit) {
       const chosen = result(hit, [`sidecar:${side.source}`]);
       return Number.isInteger(side.lead) ? { ...chosen, glosses: senseLed(chosen.glosses, side.lead), lead: side.lead } : chosen;
+    }
+  }
+  // For untagged examples only, a short construction can be stronger than the
+  // predicted part of speech. Never attach an absent or re-numbered sense.
+  if (!side && near && !near.passage && form === reading && form === token.s &&
+      !door.seq && !door.sense && !door.several && !door.unfit) {
+    const use = sentenceKanaSense(token, near);
+    if (use) {
+      const hit = pairs.find((pair) => pair.seq === use.seq && pair.k === use.k);
+      const node = { id: form, seq: use.seq, sense: use };
+      if (hit && wordSenseLead(node, form, reading, [D.dictionaryDetails.get(use.seq)]) === use.gloss) {
+        const chosen = result(hit, ['phrase']);
+        return use.lead ? { ...chosen, glosses: senseLed(chosen.glosses, use.lead), lead: use.lead } : chosen;
+      }
     }
   }
   // the rules, each a test a sense passes or fails; the shown sense stays while it passes them all

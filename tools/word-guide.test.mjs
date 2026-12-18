@@ -1,3 +1,4 @@
+/* global structuredClone */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -36,6 +37,203 @@ describe('short phrases retain one reading for each printed part', () => {
     assert.ok(tokens, ja);
     return tokens;
   };
+
+  const senseTools = () => {
+    const forms = ['うち', 'いくら', 'いかが', 'いけません'];
+    const data = (name) =>
+      JSON.parse(readFileSync(resolve(CORRIDOR, 'data/share_alike', name + '.json'), 'utf8'));
+    const index = data('dict-v2/index');
+    const D = {
+      dict: data('dict').words,
+      dictionaryIndex: { shardCount: index.shardCount },
+      dictionaryDetails: new Map(),
+      dictionaryByForm: new Map(
+        forms.map((f) => [f, index.entries.filter((r) => r[5].includes(f))]),
+      ),
+      dictionaryCompleteForms: new Set(),
+      senseSidecar: {},
+    };
+    const env = { D, TOKEN_CONTEXT: new WeakMap(), ...wordGuideModule };
+    const defs =
+      corridorDeclarations('corridor.js', [
+        'markSenseContext',
+        'senseLed',
+        'senseGlosses',
+        'senseWeekdayBracket',
+        'SENSE_CLASS',
+        'READER_KANA',
+        'LOOKUP_HELPER_POS',
+        'SENSE_LATE',
+        'SENSE_WEEKDAY',
+        'SENSE_NUMBER',
+        'SENSE_NUMBER_WORD',
+        'SENSE_MUST_NOT',
+        'SENSE_MUST_END',
+        'readerReadingFits',
+        'KATA_TO_HIRA_OFFSET',
+        'kataToHira',
+      ]) +
+      corridorDeclarations('modules/dictionary.mjs', [
+        'senseNeighbours',
+        'sidecarSense',
+        'senseNegation',
+        'senseChoice',
+        'senseDoor',
+        'senseIsQuick',
+        'tokenReading',
+        'senseExpression',
+        'senseMustRun',
+        'senseSpelledReading',
+        'dictionaryRowsForForm',
+        'dictionaryRowsReadAs',
+        'dictionaryAnsweredForm',
+        'dictionaryShardId',
+        'dictionaryShardNumber',
+      ]);
+    const api = new Function(
+      ...Object.keys(env),
+      defs + ';return {senseChoice,senseDoor,markSenseContext}',
+    )(...Object.values(env));
+    const loaded = new Set();
+    const identify = (tokens, form, passage = null) => {
+      const t = tokens.find((x) => x.b === form);
+      assert.ok(t, form);
+      api.markSenseContext(tokens, passage);
+      return t;
+    };
+    const read = (tokens, form, passage = null) => {
+      const t = identify(tokens, form, passage);
+      const ask = () => api.senseChoice(t, t)?.need;
+      const need = ask();
+      if (need?.forms.length) {
+        assert.deepEqual(need.forms, [form]);
+        D.dictionaryCompleteForms.add(form);
+      }
+      for (const shard of ask()?.shards || []) {
+        assert(!loaded.has(shard));
+        loaded.add(shard);
+        for (const entry of data('dict-v2/' + shard).entries)
+          D.dictionaryDetails.set(String(entry[0]), entry);
+      }
+      assert.equal(ask(), undefined);
+      return api.senseDoor(t, t);
+    };
+    return { read, D };
+  };
+
+  it('distinguishes home, time, groups, offers, and sympathetic replies using real examples and dictionary entries', () => {
+    const { read, D } = senseTools();
+    const cases = [
+      [
+        '召し上がる',
+        '温かいうちに召し上がる',
+        'うち',
+        '1457730',
+        1,
+        0,
+        'while (e.g. one is young)',
+      ],
+      ['そうして', 'そうしているうちに', 'うち', '1457730', 1, 0, 'while (e.g. one is young)'],
+      ['冷める', '冷めないうちに', 'うち', '1457730', 1, 0, 'while (e.g. one is young)'],
+      ['内', '今日のうちに', 'うち', '1457730', 1, 2, 'within (e.g. a day)'],
+      ['内', '五人のうち三人', 'うち', '1457730', 2, 0, 'among'],
+      ['そのうち', 'そのうちの一人', 'うち', '1457730', 2, 0, 'among'],
+      ['うち', 'うちに帰る', 'うち', '1191740', 0, 0, "one's house"],
+      ['うち', 'うちの子', 'うち', '1191740', 0, 2, "one's family"],
+      ['社長', 'うちの社長', 'うち', '1457730', 5, 1, 'our company'],
+      ['いくら', 'いくら待っても', 'いくら', '1219980', 2, 1, 'no matter how'],
+      ['いくら', '全部でいくら', 'いくら', '1219980', 0, 0, 'how much'],
+      ['いかが', 'お茶はいかがですか', 'いかが', '2845606', 0, 2, 'how about'],
+      ['いかが', 'お味はいかがですか', 'いかが', '2845606', 0, 0, 'how'],
+      ['いかが', 'ご都合はいかがですか', 'いかが', '2845606', 0, 0, 'how'],
+      ...rows
+        .filter((r) => r.word === 'それはいけませんね (かん)')
+        .map((r) => [r.word, r.phrase[0], 'いけません', '1612750', 0, 1, 'not good']),
+    ];
+    assert.equal(cases.length, 17);
+    for (const [head, text, form, seq, k, lead, en] of cases) {
+      const ts = tokensFor(head, text);
+      const before = structuredClone(ts);
+      const door = read(ts, form);
+      const sense = wordGuideModule.wordSenseRef(door.sense);
+      assert.deepEqual(sense, { seq, k, ...(lead ? { lead } : {}) }, text);
+      assert.equal(door.sense.glosses[0], en, text);
+      assert.equal(door.b, form);
+      const node = { id: form, seq: door.seq, sense };
+      assert.equal(
+        wordGuideModule.wordSenseLead(node, form, door.r, [D.dictionaryDetails.get(seq)]),
+        en,
+        text,
+      );
+      if (seq === '1457730') assert.equal(door.seq, seq);
+      assert.deepEqual(ts, before);
+    }
+    for (const [id, gloss] of [
+      [9665, 'how'],
+      [30309, 'how about'],
+      [30389, 'how about'],
+    ]) {
+      const file = 's-' + String(Math.floor(id / 2000)).padStart(2, '0') + '.json';
+      const raw = JSON.parse(
+        readFileSync(resolve(CORRIDOR, 'data/proprietary_safe/examples', file), 'utf8'),
+      )[id % 2000][0];
+      const ts = raw.map(([s, b, r, c, p, , seq]) => ({ s, b, r, c, p, seq }));
+      assert.equal(read(ts, 'いかが').sense.glosses[0], gloss);
+    }
+    const employer = () => tokensFor('社長', 'うちの社長');
+    const real = D.dictionaryDetails.get('1457730');
+    for (const mutate of [
+      (detail) => {
+        detail[3][5][7] = [];
+      },
+      (detail) => {
+        detail[3][5][1] = ['他'];
+      },
+      (detail) => {
+        detail[2][0][3] = ['家'];
+      },
+      (detail) => {
+        detail[2][0][3] = [];
+      },
+      (detail) => {
+        detail[3][5][2] = ['ない'];
+      },
+    ]) {
+      const changed = structuredClone(real);
+      mutate(changed);
+      D.dictionaryDetails.set('1457730', changed);
+      const decision = read(employer(), 'うち');
+      assert.notEqual(decision.sense.seq, '1457730');
+    }
+    D.dictionaryDetails.set('1457730', real);
+    const sense = { seq: '1457730', k: 5, lead: 1 };
+    const show = (label, seq) =>
+      wordGuideModule.wordSenseLead({ id: label, seq, sense }, label, 'うち', [real]);
+    assert.equal(show('うち', sense.seq), 'our company');
+    assert.equal(show('内', sense.seq), 'our company');
+    assert.equal(show('うち', null), '');
+    assert.equal(show('家', sense.seq), '');
+    const warm = () => tokensFor('召し上がる', '温かいうちに召し上がる');
+    for (const marked of [
+      { seq: '1191740' },
+      { sense: { seq: '1191740', k: 0 } },
+      { senseName: true },
+      { c: false },
+      { r: 'いえ' },
+    ]) {
+      const ts = warm();
+      Object.assign(ts[1], marked);
+      assert.notEqual(read(ts, 'うち').sense?.seq, '1457730');
+    }
+    assert.equal(read(warm(), 'うち', 'article').sense.seq, '1191740');
+    D.senseSidecar.article = { 1: ['1191740', 1, 'checked'] };
+    assert.equal(read(warm(), 'うち', 'article').sense.glosses[0], 'house');
+    // A future dictionary revision must not authorize an unrelated gloss at an old offset.
+    const row = structuredClone(D.dictionaryDetails.get('1457730'));
+    row[3][1][10][0][0] = 'something else';
+    D.dictionaryDetails.set('1457730', row);
+    assert.notEqual(read(warm(), 'うち').sense.seq, '1457730');
+  });
 
   it('opens only aligned lines, using the phrase’s own tokens, language, and return button', () => {
     for (const lang of ['ja', 'en']) {

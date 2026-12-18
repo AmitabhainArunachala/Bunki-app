@@ -1071,6 +1071,60 @@ const VERB_USES = new Map([
   ]],
 ]);
 
+// A bare kana spelling can hide a different word (家 or 内), or a tagger can
+// give a question like お茶はいかがですか the adjective "questionable".
+// Name a candidate only; the dictionary must still verify the reading and gloss.
+export function sentenceKanaSense(token, near) {
+  if (!near || near.passage || !token?.c || token.seq || token.sense || token.senseName ||
+      token.b !== token.s || !token.r || hira(token.r) !== token.s) return null;
+  const { prev, prev2, next, next2 } = near;
+  const pick = (seq, k, gloss, lead = 0) => ({ seq, k, gloss, lead });
+  const particle = (t, text) => t?.p === '助詞' && t.s === text;
+  if (token.b === 'いけません' && token.p === '表現' && prev2?.s === 'それ' && particle(prev, 'は') && particle(next, 'ね')) {
+    return pick('1612750', 0, 'not good', 1);
+  }
+  if (token.b === 'いかが' && token.p === '形状詞') {
+    const question = (next?.p === '助動詞' && next.b === 'です' && particle(next2, 'か')) ||
+      particle(next, 'か') || ['?', '？', '。'].includes(next?.s);
+    if (!question) return null;
+    const offer = ['一杯', '少し', '何か'].includes(prev?.s) || particle(prev, 'を') ||
+      (particle(prev, 'か') && prev2?.s === '何' && particle(near.at(-3), 'か')) ||
+      (particle(prev, 'は') && ['茶', 'サラダ', '飲物', '飲み物', 'ミルク', '葉巻', 'ソーセージ',
+        '見物', 'ドライブ', '代わり', 'て'].includes(prev2?.s));
+    return offer ? pick('2845606', 0, 'how about', 2) : pick('2845606', 0, 'how');
+  }
+  if (token.b === 'いくら' && token.p === '副詞') {
+    // いくら待っても. A price or an amount alone stays "how much".
+    for (let offset = 1; offset <= 7; offset++) {
+      const part = near.at(offset);
+      if (!part || !['名詞', '助詞', '動詞', '形容詞'].includes(part.p)) break;
+      if (['動詞', '形容詞'].includes(part.p)) {
+        return ['て', 'で'].some((s) => particle(near.at(offset + 1), s)) && particle(near.at(offset + 2), 'も')
+          ? pick('1219980', 2, 'no matter how', 1) : null;
+      }
+    }
+  }
+  if (token.b !== 'うち' || token.p !== '名詞') return null;
+  if (particle(next, 'に') || particle(next, 'は')) {
+    if (prev?.s === '近い' && prev.p === '形容詞') return pick('1457730', 1, 'within (e.g. a day)', 2);
+    if (['形容詞', '動詞'].includes(prev?.p) || (prev?.p === '助動詞' && ['ない', 'ぬ'].includes(prev.b))) {
+      return pick('1457730', 1, 'while (e.g. one is young)');
+    }
+    if (particle(prev, 'の') && ['今日', '夜', '宵'].includes(prev2?.s)) return pick('1457730', 1, 'within (e.g. a day)', 2);
+  }
+  // 五人のうち三人 and そのうちの一人 count members of a group.
+  const subset = particle(next, 'の') ? next2 : next;
+  const counting = /^(?:[0-9０-９〇一二三四五六七八九十百千万億兆]+(?:人|つ)?|何人|半分|一部|多く)$/u.test(subset?.s || '');
+  if (counting && (particle(prev, 'の') || ['その', 'この'].includes(prev?.s))) return pick('1457730', 2, 'among');
+  if (particle(next, 'の') && next2?.p === '名詞') {
+    if (['社長', '会社', '部署', '課長'].includes(next2.s)) return pick('1457730', 5, 'our company', 1);
+    if (['子', '子供', '娘', '息子', '末っ子', '母', '弟', 'パパ', '主人', '女房', '旦那', '嫁', '亭主', '家族', '者'].includes(next2.s)) {
+      return pick('1191740', 0, "one's family", 2);
+    }
+  }
+  return null;
+}
+
 export function sentenceWordSense(tokens, at, door, dict) {
   const verb = tokens?.[at];
   const uses = verb && VERB_USES.get(verb.b);
@@ -1115,9 +1169,17 @@ export function wordSenseLead(node, label, reading, details) {
   const [, spellings, readings, senses] = detail;
   const use = senses?.[pick.k];
   const permits = (scope, item) => Array.isArray(scope) && (scope[0] === '*' || scope.includes(item));
-  if (!use || !readings?.some(([r, , , forms]) => r === reading &&
-      (label === r || (spellings?.some(([w]) => w === label) && permits(forms, label)))) ||
-      !permits(use[1], label) || !permits(use[2], reading)) return '';
+  if (!use || !permits(use[2], reading)) return '';
+  const matches = readings?.some(([r, , , forms]) => {
+    if (r !== reading) return false;
+    if (label !== r) return permits(use[1], label) && permits(forms, label) && spellings?.some(([w]) => w === label);
+    if (permits(use[1], label)) return true;
+    // The named sense may be usually written in kana (うちの社長), yet
+    // limited to 内 in kanji. The same written spelling must fit both scopes.
+    return !!node.seq && use[7]?.includes('uk') &&
+      spellings?.some(([w]) => permits(use[1], w) && permits(forms, w));
+  });
+  if (!matches) return '';
   const values = use[10]?.map((gloss) => gloss?.[0]).filter((gloss) => typeof gloss === 'string' && gloss.trim()) || [];
   return (Number.isSafeInteger(pick.lead) && values[pick.lead]) || values[0] || '';
 }
