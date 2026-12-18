@@ -153,7 +153,8 @@ function scaleInTarget() {
   if (scale === 'shelf') return scalePassage(visit) ? 'article' : null;
   if (scale === 'article') return passage()?.tokens?.length ? 'sentence' : null;
   if (scale === 'sentence' && scaleNodeBelongs(node)) {
-    const source = scaleSource(visit), word = visit.word || readerEntryNode(source.token, visit.index, source.p);
+    const source = scaleSource(visit), view = node.readerView || visit.sentence?.readerView;
+    const word = visit.word || (view ? view.entry : readerEntryNode(source.token, visit.index, source.p));
     return word?.t === 'word' ? 'word' : null;
   }
   // Hfix-1A (round 1, H-hakuu-09, H-nami-08: a trailing "kanji ›" on 総理's page, a level he had not entered): a word's

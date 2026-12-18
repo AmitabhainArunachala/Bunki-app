@@ -74,6 +74,7 @@ function draw(
     door,
     target,
     targetOffset,
+    readerView,
     entries = [],
   } = {},
 ) {
@@ -160,12 +161,323 @@ function draw(
       start: 12,
       target,
       targetOffset,
+      readerView,
     },
     focus,
   );
   const rows = withClass(root, 'sent-words')[0]?.children || [];
   return { rows, clicked, root, focus };
 }
+
+test('tapping the line and the breakdown gives the same local meaning without turning notes into a card', () => {
+  const lift = corridorDeclarations('corridor.js', ['renderSentenceTokens']);
+  const token = word('読め', '読める', 'よめ', '動詞');
+  const p = { id: 'market', tokens: [quote, token] };
+  const note = { lead: 'can’t read', related: '読む' };
+  for (const mode of ['reader', 'copied', 'different', 'generic', 'review']) {
+    const surface = el('p', mode === 'review' ? 'review-cloze' : 'sent-reader');
+    surface.classList = { contains: (s) => surface.className === s };
+    let slip, opened, menu;
+    const renderLine = vm.runInNewContext(lift + ';renderSentenceTokens', {
+      el,
+      S: { view: 'reader', passageId: mode === 'different' ? 'other' : p.id, dials: {} },
+      D: { dict: {}, passages: [p] },
+      passage: () => p,
+      markTeFormAuxiliaries() {},
+      markSenseContext() {},
+      sentenceSource: () => ({ passage: p.id, index: 1 }),
+      phoneticAnnotationIndices: () => new Set(),
+      wordRow: () => el('span'),
+      displayPairs: (t) => [{ t: t.s }],
+      readingToken: (t) => t,
+      tokenReading: (t) => t.r,
+      wireReaderWordMenu: (span, door) => {
+        menu = door;
+      },
+      installProseWordRoving() {},
+      diveFromMini: () => false,
+      swallowClickUntil: 0,
+      activateWordLadder: (span, hooks) => hooks.openStage({}),
+      obsLog() {},
+      srsKey() {},
+      slipHeadword() {},
+      openReadingSlip: (span, t, show) => show(t),
+      showMini: (span, t, open, options) => {
+        slip = options;
+        open();
+      },
+      readerEntryNode: (t, i, a) => ({
+        t: 'word',
+        id: t.b,
+        readerChoice: { passage: a.id, index: i },
+      }),
+      readerWordNote: (a, t) => (a === p && t === token ? note : null),
+      wordSaveFacts: (t, opts) => ({ t, opts }),
+      go: (n) => {
+        opened = n;
+      },
+    });
+    const displayed = mode === 'copied' ? { ...token } : token;
+    renderLine(surface, [displayed], {
+      contextId: p.id,
+      start: 1,
+      targetLive: true,
+      ...(mode === 'generic' ? {} : { readerGroups: new Map() }),
+    });
+    const span = withClass(surface, 'sentence-tok')[0];
+    assert.equal(span.id, mode === 'review' ? undefined : 'sent-token-0');
+    span.click({ detail: 0, stopPropagation() {} });
+    assert.equal(!!slip.reader, mode === 'reader');
+    assert.equal(slip.wordNote, mode === 'reader' ? note : undefined);
+    assert.equal(slip.entryNode.readerChoice?.index, mode === 'reader' ? 1 : undefined);
+    assert.equal(opened.readerChoice?.passage, mode === 'reader' ? p.id : undefined);
+    assert.equal(opened.from?.index ?? opened.readerChoice?.index, 1);
+    const saving = menu.save();
+    assert.equal(saving.t, displayed);
+    assert.equal(saving.t === token, mode !== 'copied');
+    assert.equal(!!saving.opts.reader, mode === 'reader');
+    assert.equal(saving.opts.from.index, 1);
+    assert.ok(!JSON.stringify([opened, saving]).includes(note.lead));
+  }
+});
+
+const navigationFixture = () => {
+  const raw = { s: 'を', b: 'を', p: '助詞', c: false };
+  const source = { id: 'book', tokens: [raw] };
+  const sentence = { t: 'sent', start: 0, passage: 'book', targetOffset: 0, tokens: [raw] };
+  const reader = { sentenceGroups: new Map() };
+  const visit = { index: 0, sentence, word: null };
+  const S = { stack: [sentence], scaleVisit: visit };
+  const c = {
+    S,
+    scaleName: () => 'sentence',
+    scaleNavigationAllowed: () => true,
+    scaleNodeBelongs: () => true,
+    scaleSource: () => ({ token: raw, p: source }),
+    document: { activeElement: null },
+    keyboardActivated: () => true,
+    readerEntryNode: () => ({ t: 'word', id: raw.b, readerChoice: { state: 'pending' } }),
+    retireScaleTransients() {},
+  };
+  const opened = [];
+  c.go = (n) => opened.push(n);
+  const f = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['projectReaderSentence', 'scaleIn']) +
+      '\n' +
+      corridorDeclarations('modules/return.mjs', ['scaleInTarget']) +
+      ';({projectReaderSentence,scaleIn,scaleInTarget})',
+    c,
+  );
+  return { raw, source, reader, sentence, visit, S, opened, ...f };
+};
+
+test('the sentence keeps the exact entry chosen from an ungraded reader word', () => {
+  const f = navigationFixture();
+  Object.assign(f.raw, { s: '家', b: '家', r: 'うち', p: '名詞' });
+  const word = {
+    t: 'word',
+    id: '家',
+    seq: '1191740',
+    reading: 'うち',
+    sense: { seq: '1191740', k: 0 },
+    from: { passage: 'book', index: 0 },
+  };
+  f.projectReaderSentence(f.sentence, f.source, f.reader, word);
+  assert.equal(f.sentence.target, word.id);
+  assert.equal(f.sentence.readerView.entry, word);
+  assert.equal(f.scaleInTarget(), 'word');
+  assert(f.scaleIn());
+  assert.equal(f.opened[0], word);
+});
+
+test('a particle or joined name offers no invented word on the sentence scale', () => {
+  for (const name of [false, true]) {
+    const f = navigationFixture();
+    if (name) {
+      Object.assign(f.raw, { s: 'モン', b: 'モン', p: '名詞' });
+      f.source.tokens.push({ s: 'ブラン', b: 'ブラン', p: '名詞', c: false });
+      f.sentence.tokens = f.source.tokens.slice();
+      f.reader.sentenceGroups.set(0, {
+        s: 'モンブラン',
+        b: 'モンブラン',
+        p: '名詞',
+        c: false,
+        readerSourceEnd: 1,
+      });
+    }
+    f.projectReaderSentence(f.sentence, f.source, f.reader);
+    assert.equal(f.sentence.readerView.entry, null);
+    assert.equal(f.scaleInTarget(), null);
+    assert.equal(f.scaleIn(), false);
+    assert.equal(f.opened.length, 0);
+    f.S.stack = [{ t: 'sent', passage: 'book' }];
+    assert.equal(f.scaleInTarget(), null);
+    assert.equal(f.scaleIn(), false);
+    const later = (f.visit.word = { t: 'word', id: '別' });
+    assert.equal(f.scaleInTarget(), 'word');
+    assert(f.scaleIn());
+    assert.equal(f.opened[0], later);
+  }
+});
+
+test('a legacy sentence without a reader view keeps its original word route', () => {
+  const f = navigationFixture();
+  Object.assign(f.raw, { s: '市', b: '市', c: true, p: '名詞' });
+  assert.equal(f.scaleInTarget(), 'word');
+  assert(f.scaleIn());
+  assert.equal(f.opened[0].id, '市');
+});
+
+const bindReaderSentence = vm.runInNewContext(
+  corridorDeclarations('corridor.js', ['projectReaderSentence']) + '; projectReaderSentence',
+  { readerEntryNode: (t, i, p) => ({ t: 'word', id: t.b, from: { passage: p.id, index: i } }) },
+);
+
+test('the reader keeps joined words together on the sentence page without moving later words', () => {
+  const tokens = [
+    noun('免許', 'めんきょ'),
+    word('証', '証', 'しょう', '接尾辞', false),
+    particle('を'),
+    noun('拝見', 'はいけん'),
+    ...shimasu,
+    quote,
+  ].map((t) => Object.freeze({ ...t }));
+  const p = { id: 'a', tokens: [...Array(12), ...tokens, ...tokens] };
+  const first = { ...noun('免許証', 'めんきょしょう'), readerSourceEnd: 13 };
+  const reader = {
+    sentenceGroups: new Map([
+      [12, first],
+      [19, { ...first, readerSourceEnd: 20 }],
+    ]),
+  };
+  const before = JSON.stringify(p);
+  for (const offset of [0, 1, 3]) {
+    const node = {
+      t: 'sent',
+      passage: p.id,
+      start: 12,
+      tokens: tokens.slice(),
+      targetOffset: offset,
+    };
+    bindReaderSentence(node, p, reader);
+    assert.equal(node.readerView.groups.size, 1);
+    assert.equal(node.readerView.groups.get(0), first);
+    assert.equal(node.readerView.entry.from.index, offset === 3 ? 15 : 12);
+    assert.equal(node.target, offset === 3 ? '拝見' : '免許証');
+    assert.equal(Object.keys(node).includes('readerView'), false);
+    assert.deepEqual(node.tokens, tokens);
+    const { rows, clicked, focus } = draw(tokens, {
+      article: true,
+      readerView: node.readerView,
+      target: node.target,
+      targetOffset: node.targetOffset,
+    });
+    assert.deepEqual(rows.map(surface), ['免許証', 'を', '拝見', 'します']);
+    assert.equal(text(rows[0], 'sent-word-read'), 'めんきょしょう');
+    assert.equal(text(focus, 'sent-focus-word'), node.target);
+    assert.equal(rows[2].id, 'sent-part-3');
+    rows[0].click();
+    rows[2].click();
+    assert.deepEqual(
+      clicked.map(({ n }) => [n.id, n.from.passage, n.from.index]),
+      [
+        ['免許証', 'a', 12],
+        ['拝見', 'a', 15],
+      ],
+    );
+  }
+  const part = { start: 12, tokens: tokens.slice(0, 1), targetOffset: 0 };
+  bindReaderSentence(part, p, reader);
+  assert.equal(part.readerView.groups.size, 0);
+  const particleOnly = { start: 12, tokens, targetOffset: 2 };
+  bindReaderSentence(particleOnly, p, reader);
+  assert.equal(particleOnly.readerView.entry, null);
+  assert.equal(particleOnly.target, null);
+  assert.equal(JSON.stringify(p), before);
+  assert.deepEqual(draw(tokens, { article: true }).rows.map(surface).slice(0, 2), ['免許', '証']);
+});
+
+test('word by word uses only the visible, original reader selection, including when writes are held', () => {
+  const anchor = { isConnected: true, dataset: { index: '1', indexEnd: '2' } },
+    card = {};
+  const pane = { hidden: false, closest: (q) => (q === '#mini' ? card : null) };
+  const p = {
+    id: 'text',
+    file: 'source',
+    tokens: [quote, noun('半', 'はん'), noun('導体', 'どうたい'), quote],
+  };
+  const node = { t: 'word', id: '半導体', from: { passage: p.id, index: 1 } };
+  const sentence = { p, index: 1, start: 1, end: 4, quote: '半導体。' };
+  const opened = [];
+  let current = sentence;
+  const S = { view: 'reader', stack: [], passageId: p.id };
+  const scope = {
+    el,
+    tx: (ja, en) => en,
+    S,
+    miniAnchor: anchor,
+    recordWritable: () => false,
+    document: { getElementById: () => card },
+    readerTokenAtIndex: () => anchor,
+    passage: () => p,
+    scaleNavigationAllowed: () => true,
+    teacherSentence: () => current,
+    captureScaleVisit: (index) => ({ sentence: { t: 'sent', id: p.id, index } }),
+    retireScaleTransients: () => opened.push('retire'),
+    go: (n, opts) => opened.push([n, opts]),
+    keyboardActivated: () => true,
+  };
+  const mount = vm.runInNewContext(
+    corridorDeclarations('corridor.js', ['readerSentenceBreakdown']) + ';readerSentenceBreakdown',
+    scope,
+  );
+  const button = mount(pane, sentence, node, 1, 2);
+  assert.equal(button.id, 'reader-sentence-words');
+  assert.equal(button.textContent, 'Word by word');
+  const press = () => button.click({ stopPropagation() {} });
+  pane.hidden = true;
+  press();
+  pane.hidden = false;
+  scope.miniAnchor = null;
+  press();
+  scope.miniAnchor = anchor;
+  const tokens = p.tokens;
+  p.tokens = tokens.slice();
+  press();
+  p.tokens = tokens;
+  p.file = 'replacement';
+  press();
+  p.file = 'source';
+  S.passageId = 'another';
+  press();
+  S.passageId = p.id;
+  S.stack.push(node);
+  press();
+  S.stack.pop();
+  anchor.dataset.indexEnd = '1';
+  press();
+  anchor.dataset.indexEnd = '2';
+  for (const wrong of [
+    { index: 2 },
+    { start: 0 },
+    { end: 3 },
+    { quote: '半。' },
+    { p: { ...p } },
+  ]) {
+    current = { ...sentence, ...wrong };
+    press();
+  }
+  current = sentence;
+  assert.equal(opened.length, 0);
+  press();
+  assert.equal(opened[0], 'retire');
+  assert.equal(opened[1][0].index, 1);
+  assert.equal(opened[1][1].invoker, anchor);
+  assert.equal(opened[1][1].inheritSourceContext, false);
+  button.isConnected = false;
+  press();
+  assert.equal(opened.length, 2);
+});
 
 const phraseSource = corridorDeclarations('modules/worlds.mjs', [
   'sentenceEnding',

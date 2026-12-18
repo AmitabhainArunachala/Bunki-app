@@ -5263,6 +5263,31 @@ function scalePassage(visit = S.scaleVisit) {
   }
   return visit.passageId ? D.passages.find(item => item.id === visit.passageId) || null : null;
 }
+// Keep the reader's verified compound cuts for display only. The original token array
+// and offsets still own English, audio, notes, bookmarks and the trip back to the text.
+function projectReaderSentence(sentence, p, reader, word = null) {
+  const { tokens, start } = sentence;
+  const groups = new Map();
+  for (let at = 0; at < tokens.length; at++) {
+    const whole = reader.sentenceGroups.get(start + at);
+    if (!whole) continue;
+    const last = whole.readerSourceEnd - start;
+    if (last <= at || last >= tokens.length) continue;
+    groups.set(at, whole);
+    at = last;
+  }
+  let offset = sentence.targetOffset;
+  for (const [at, whole] of groups) {
+    if (at <= offset && start + offset <= whole.readerSourceEnd) offset = at;
+  }
+  const selected = groups.get(offset) || tokens[offset];
+  // A lookup can resolve a name, reading or sense even on an ungraded token.
+  const entry = word?.t === 'word' ? word : selected?.c ? readerEntryNode(selected, start + offset, p) : null;
+  sentence.targetOffset = offset;
+  sentence.target = entry?.t === 'word' ? entry.id : null;
+  Object.defineProperty(sentence, 'readerView', { value: { groups, entry } });
+}
+
 /** The source line's place: its word's glyphs, never a reading raised over them. F's one ruby sets a reading as the
  * word's own native rt, which grows the word's box upward, so a line left with its reading up (the stage's) and
  * returned to bare would otherwise come back a reading's height lower (F × G6, the merge). */
@@ -5276,6 +5301,11 @@ function captureScaleVisit(index, word = null) {
   const sentence = { t: 'sent', id: `${p.id}:${source.start}`, passage: p.id,
     start: source.start, tokens: p.tokens.slice(source.start, source.end),
     source: learnerSourceLabel(p), target: word?.id || token.b || null, targetOffset: index - source.start };
+  const reader = anchor.closest?.('#reader');
+  if (reader?.sentenceGroups) {
+    projectReaderSentence(sentence, p, reader, word);
+    if (!word && sentence.readerView.entry) word = sentence.readerView.entry;
+  }
   const visit = { origin: 'reader', recordEpoch, passageId: p.id, index,
     indexEnd: Number(anchor.dataset.indexEnd || index), fingerprint: scaleTokenFingerprint(token),
     viewportY: scaleLineTop(anchor), scroll: window.scrollY,
@@ -5294,6 +5324,7 @@ function rememberScaleEntry(node) {
     S.scaleVisit.word = node;
     S.scaleVisit.sentence.target = node.id;
     S.scaleVisit.sentence.targetOffset = from.index - S.scaleVisit.sentence.start;
+    if (S.scaleVisit.sentence.readerView) S.scaleVisit.sentence.readerView.entry = node;
   }
 }
 function retireScaleReturn() {
@@ -5476,7 +5507,9 @@ function scaleOut() {
     replaceScalePages(index >= 0 ? S.stack.slice(0, index + 1) : [S.scaleVisit.sentence]);
   } else if (scale === 'sentence') {
     replaceScalePages([]);
-    requestScaleReturn(S.scaleVisit);
+    // The scale return owns focus. Don't leave the first dialog's anchor
+    // for the next word opened from this or another article.
+    if (requestScaleReturn(S.scaleVisit)) S.dialogInvoker = null;
     // The original reader stayed mounted beneath the page; no re-render or
     // deferred article opening can revive a different occurrence.
     const reader = document.getElementById('reader');
@@ -5547,7 +5580,8 @@ function scaleIn(target = {}) {
   let next = null;
   if (scale === 'sentence' && scaleNodeBelongs(node)) {
     const source = scaleSource(visit);
-    next = visit.word || readerEntryNode(source.token, visit.index, source.p);
+    const view = node.readerView || visit.sentence?.readerView;
+    next = visit.word || (view ? view.entry : readerEntryNode(source.token, visit.index, source.p));
     if (next?.t !== 'word') return false;
     visit.word = next;
   } else if (scale === 'word') {
@@ -5610,6 +5644,7 @@ function returnToScaleBead(bead) {
     retireScaleTransients();
     replaceScalePages([]);
     if (sourceVisit && requestScaleReturn(sourceVisit)) {
+      S.dialogInvoker = null;
       const reader = document.getElementById('reader');
       if (reader) settleScaleReturn(reader);
     } else restoreDialogInvoker();
@@ -12951,6 +12986,33 @@ function readerChoiceContext(sheet, node) {
  * quiet "Save the sentence" (keep it on the tutor page), the word menu's action of the same name. Each
  * view of the card has one Save: the word's, or here the sentence's. "‹ Back to the word" returns. Each
  * carries exactly the sentence the bar did. */
+// A sentence opened from the word's own panel belongs to that occurrence, even
+// when the reader has a different return point from an earlier visit.
+function readerSentenceBreakdown(pane, sentence, node, index, sourceEnd) {
+  const button = el('button', 'mini-sentence-words', tx('語ごとに見る', 'Word by word'));
+  button.id = 'reader-sentence-words';
+  button.type = 'button';
+  const { p, start, end, quote } = sentence;
+  const { file, tokens } = p;
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    const anchor = miniAnchor;
+    const card = pane.closest('#mini');
+    if (!card || pane.hidden || !button.isConnected || card !== document.getElementById('mini') ||
+        !anchor?.isConnected || S.stack.length || S.view !== 'reader' || S.passageId !== p.id ||
+        passage() !== p || p.file !== file || p.tokens !== tokens || !scaleNavigationAllowed() ||
+        readerTokenAtIndex(index) !== anchor || Number(anchor.dataset.index) !== index ||
+        Number(anchor.dataset.indexEnd ?? index) !== sourceEnd || sourceEnd < index || sourceEnd >= end) return;
+    const check = teacherSentence(node);
+    if (check?.p !== p || check.index !== index || check.start !== start || check.end !== end || check.quote !== quote) return;
+    const visit = captureScaleVisit(index);
+    if (!visit) return;
+    retireScaleTransients();
+    go(visit.sentence, { invoker: anchor, instant: keyboardActivated(), inheritSourceContext: false });
+  });
+  return button;
+}
+
 function readerSentenceRow(node, index, sourceEnd = index) {
   const wrap = el('div', 'mini-sentence-wrap');
   const sentence = teacherSentence(node);
@@ -13000,6 +13062,7 @@ function readerSentenceRow(node, index, sourceEnd = index) {
     });
     pane.append(full);
     pane.append(english);
+    if (readerTicketOrdinary()) pane.append(readerSentenceBreakdown(pane, sentence, node, index, sourceEnd));
   }
   const note = el('p', 'mini-status');
   note.id = 'reader-context-note';
@@ -14386,7 +14449,7 @@ function wireTokenGestures(span, token, index, p) {
     return openReadingSlip(span, token, (door) => {
       const shown = showMini(span, door, (entryModality) => openFull(entryModality, { fromSlip: true }), {
         focusEntry: modality === 'keyboard', from, reader: !(door.seq && !D.dict[door.b]), kanji: true,
-        sentence: readerSentenceRow(sentence(), index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token, door),
+        sentence: readerSentenceRow(sentence(), index, token.readerSourceEnd ?? index), entryNode: readerEntryNode(token, index, p), wordNote: readerWordNote(p, token, door),
       });
       if (shown && !restore && !demo && (modality === 'pointer' || modality === 'keyboard'))
         voiceLayer?.reader?.noteLookup?.(p, token, index, span);
@@ -15677,6 +15740,7 @@ function renderReader(main) {
   markSenseContext(p.tokens, p.id);
   const crossRefs = glossaryCrossRefPlan(p);
   let group = null;
+  reader.sentenceGroups = new Map();
   // set when the token just placed reaches FORWARD for what completes it — a numeral for its
   // counter, a 接頭辞 for its stem
   let groupHolds = false;
@@ -15732,6 +15796,7 @@ function renderReader(main) {
     span.dataset.index = String(index);
     if (readingAnnotations.has(index)) span.dataset.readerAnnotation = 'true';
     if (token.readerSourceEnd !== undefined) {
+      reader.sentenceGroups.set(index, token);
       span.dataset.indexEnd = String(token.readerSourceEnd);
       span.dataset.targetKind = 'word';
     }
@@ -34996,9 +35061,20 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     if (container?.dataset) container.dataset.clozeWithheld = '1';
     return false;
   }
+  // A reader sentence has two routes to the same word, the line and its
+  // breakdown. Only the mounted article's original token objects qualify.
+  const article = opts.readerGroups && opts.targetLive && !isReviewCloze && !useClozeGuard && !opts.hideTarget &&
+    source && S.view === 'reader' && S.passageId === source.passage ? passage() : null;
+  const inReader = article?.id === source?.passage && !!article?.tokens &&
+    tokens.every((part, at) => part === article.tokens[source.index + at]);
   let prevWasGuardGap = false;
-  tokens.forEach((token, index) => {
-    const isTarget = opts.matches ? opts.matches(token) : target && token.b === target;
+  let joinedThrough = -1;
+  tokens.forEach((original, index) => {
+    if (index <= joinedThrough) return;
+    const joined = inReader && opts.readerGroups.get(index);
+    const token = joined || original;
+    if (joined) joinedThrough = joined.readerSourceEnd - source.index;
+    const isTarget = opts.matches ? opts.matches(original) : target && token.b === target;
     if (clozeGuard) {
       const cell = clozeGuard.cells[index];
       if (!cell.length) return;
@@ -35066,6 +35142,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     const span = el('span', 'tok content sentence-tok' + (isTarget ? ' example-hit' : ''));
     span.lang = 'ja';
     span.dataset.proseLabel = token.s;
+    if (container.classList?.contains?.('sent-reader')) span.id = 'sent-token-' + index;
     span.append(wordRow(displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
     // The reading rises in place, the next activation opens the stage, and its
     // page retains this sentence as provenance.
@@ -35074,6 +35151,7 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     // full dictionary answers, a core spelling carries the reading and its sheet resolves it
     // R2 · the page is the door's (an inflected word's dictionary form, a sound change's entry, a lone kanji)
     const entryNodeFor = (door) => {
+      if (inReader) return readerEntryNode(token, from.index, article);
       if (door.kanjiOnly) return { t: 'kanji', id: door.b, ...(from ? { from } : {}) };
       const own = tokenReading(door);
       return { t: 'word', id: door.b, ...(door.seq ? { seq: door.seq, reading: door.r || own }
@@ -35096,7 +35174,9 @@ function renderSentenceTokens(container, tokens, opts = {}) {
         openStage: ({ restore, meaningShown }) => {
           if (!restore && !meaningShown) obsLog('tap', srsKey('word', token.b), 2, contextId);
           return openReadingSlip(span, token, (door) => showMini(span, door, (mode) => openEntry(door, mode), {
-            focusEntry: modality === 'keyboard', from, entryNode: entryNodeFor(door) }));
+            focusEntry: modality === 'keyboard', from, entryNode: entryNodeFor(door),
+            ...(inReader ? { reader: !(door.seq && !D.dict[door.b]), wordNote: readerWordNote(article, token, door) } : {}),
+          }));
         } });
     };
     span.addEventListener('click', (ev) => {
@@ -35108,7 +35188,10 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     wireReaderWordMenu(span, { target: { kind: 'word', id: token.b || token.s }, label: token.b || token.s,
       copyText: token.s, entryAvailable: !!token.c,
       quickLook, openEntry: mode => openEntry(readingToken(token), mode),
-      save: () => wordSaveFacts(readingToken(token), { from }),
+      save: () => {
+        const door = readingToken(token);
+        return wordSaveFacts(door, { from, reader: inReader && !(door.seq && !D.dict[door.b]) });
+      },
       reopen: () => quickLook('programmatic') });
     container.append(span);
   });
@@ -40307,6 +40390,9 @@ function composePage(node, path) {
     : node.tokens.findIndex((token) => token.b === node.target)) : -1;
   const capNode = NODE_KIND[node.t]
     ? node
+    : node.t === 'sent' && node.readerView
+      ? (sentenceFrom && node.readerView.entry?.t === 'word' && !node.readerView.entry.readerChoice
+        ? node.readerView.entry : null)
     : node.t === 'sent' && !node.familyExample && node.target
       ? { t: 'word', id: node.target, ...(sentenceFrom && sentenceTarget >= 0 ? {
         from: { passage: sentenceFrom.passage, index: sentenceFrom.index + sentenceTarget }, ctxScope: 'sent',
@@ -40602,7 +40688,7 @@ function mountPageEffects(sheet, node) {
       findSheetActionFocus() ||
       findSheetDoor(sheet, returnFocus) ||
       sheet.querySelector('#sheet-back');
-    if (target?.matches('.example .sentence-tok')) focusProseWord(target, { preventScroll: true });
+    if (target?.matches('.example .sentence-tok, .sent-reader .sentence-tok')) focusProseWord(target, { preventScroll: true });
     else target?.focus({ preventScroll: true });
   });
 }
