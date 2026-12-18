@@ -3,9 +3,11 @@
 Run with the corpus grading extras, then run scripts/build-data-manifest.mjs.
 Each optional fourth phrase field describes cuts, not a second copy of the text.
 Each cut holds code-point lengths (printed, kana), signed POS (positive for
-content), and a lemma only when inflected. Keep in sync with guidePhraseTokens.
-Unresolved rows keep exactly the old three fields. No dictionary glosses,
-entry identifiers, extra examples, or review answers are written here.
+content), and a lemma only when inflected. The exceptional fourth cut field is
+a reviewed note, [Japanese, English], carried only by -16 (表現) cuts. Keep in
+sync with guidePhraseTokens. Unresolved rows keep exactly the old three fields.
+No dictionary glosses, entry identifiers, extra examples, or review answers are
+written here.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import unicodedata
 
 APP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(APP.parents[1] / "corpus/src"))
@@ -166,6 +169,58 @@ RECOVER = {
 RECOVERY_ROLE = {w: pos for pos, words in RECOVER.items() for w in words.split()}
 DIGITS = re.compile("[〇一二三四五六七八九十百千万億兆０-９0-9]")
 
+# A reviewed compound may voice its first kana only through one of these
+# explicit routes, and only when the dictionary confirms the unvoiced form.
+VERIFIED_VOICED = {
+    "不足": ("ぶそく", "ふそく"), "汁": ("じる", "しる"), "傘": ("がさ", "かさ"),
+    "話": ("ばなし", "はなし"), "菓子": ("がし", "かし"),
+}
+REVIEWED_PARTS = {"名詞", "動詞", "形状詞", "接続詞", "助詞", "表現"}
+SPAN = re.compile(r"([^【】]*)【([^【】]+)】([^【】]*)")
+
+
+def note_text(value):
+    # Match the defensive limits in guidePhraseTokens.
+    return (value.strip() and len(value.encode("utf-16-le")) <= 128
+            and all(c not in "<>" and unicodedata.category(c) not in {"Cc", "Cf", "Zl", "Zp"}
+                    for c in value))
+
+
+@lru_cache(maxsize=1)
+def reviewed_spans():
+    """The brackets identify one occurrence, even on a line with repeated text."""
+    rows = defaultdict(dict)
+    for kind in ("notes", "parts"):
+        path = Path(__file__).with_name(f"guide_phrase_{kind}.tsv")
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line or line.startswith("#"):
+                continue
+            where = f"{path.name}:{number}"
+            cols = line.split("\t")
+            match = SPAN.fullmatch(cols[0])
+            if not match or len(cols) not in (3, 4) or not KANA.fullmatch(cols[1]):
+                raise ValueError(f"{where}: expected a marked span and kana reading")
+            before, span, after = match.groups()
+            start = len(before)
+            spans = rows[before + span + after]
+            if any(start < at + len(t["s"]) and at < start + len(span) for at, t in spans.items()):
+                raise ValueError(f"{where}: overlapping or duplicate span")
+            if kind == "notes":
+                if len(cols) != 4 or not all(note_text(value) for value in cols[2:]):
+                    raise ValueError(f"{where}: expected two short explanations")
+                token = dict(s=span, b=span, r=cols[1], p="表現", c=False, note=cols[2:])
+            else:
+                part = cols[2]
+                base = cols[3] if len(cols) == 4 else span
+                if part not in REVIEWED_PARTS or not base or (
+                    base != span and part not in {"動詞", "助動詞"}
+                ):
+                    raise ValueError(f"{where}: unsupported part of speech or lemma")
+                token = dict(s=span, b=base, r=cols[1], p=part,
+                             c=part not in {"助詞", "助動詞"}, reviewed=True)
+            spans[start] = token
+    return dict(rows)
+
 
 def head_part(key, before, after):
     record = core_words().get(key)
@@ -265,7 +320,7 @@ def readings():
 def aligned_lengths(tokens, spoken, known):
     """A single placement must account for the whole reading, including the end."""
     options = []
-    for t in tokens:
+    for i, t in enumerate(tokens):
         base, printed, tag = t["b"], t["s"], t["p"]
         if tag not in CODES or not printed:
             return None
@@ -284,6 +339,16 @@ def aligned_lengths(tokens, spoken, known):
                 choices = verb_readings(printed, base, sound, forms)
             else:
                 return None
+            if t.get("reviewed"):
+                # A reviewed boundary supplies a pronunciation, never evidence
+                # for an entry. Check inflected stems and rendaku independently.
+                if printed != base:
+                    choices = {r[:-1] + printed[len(base) - 1:] for r in forms
+                               if printed.startswith(base[:-1]) and KANA.fullmatch(r)}
+                voiced, plain = VERIFIED_VOICED.get(printed, (None, None))
+                if plain in choices and i and tokens[i - 1]["p"] in NOMINAL | {"表現"}:
+                    choices.add(voiced)
+                choices &= {sound}
         elif tag == "接尾辞" and printed in {"沿い", "付", "中"}:
             choices = {sound, {"沿い": "ぞい", "付": "づけ", "中": "じゅう"}[printed]}
         elif KANA.fullmatch(sound):
@@ -310,6 +375,44 @@ def aligned_lengths(tokens, spoken, known):
     return solutions[0] if len(solutions) == 1 else None
 
 
+def recover_editorial(units, ja, kana, known):
+    """Overlay reviewed spans only after both existing segmentations failed."""
+    edits = reviewed_spans().get(ja, {})
+    if not any(token.get("note") for token in edits.values()):
+        return None
+    pieces = {}
+    offset = 0
+    for token in units:
+        while offset < len(ja) and ja[offset] in " 　":
+            space = ja[offset]
+            pieces[offset] = dict(s=space, b=space, r="", p="補助記号", c=False)
+            offset += 1
+        s, part = token["s"], token["p"]
+        if not s or not ja.startswith(s, offset):
+            return None
+        # MeCab treats the country as a non-content proper name. Let the
+        # dictionary and supplied pronunciation decide whether 日本 fits.
+        if s == "日本" and part == "名詞":
+            token = dict(token, c=True)
+        elif s == "御" and part == "接頭辞":
+            token = dict(token, r="おん")
+        elif s == "付" and part == "接尾辞":
+            token = dict(token, r="つき")
+        pieces[offset] = token
+        offset += len(s)
+    if offset != len(ja):
+        return None
+    result = []
+    offset = 0
+    while offset < len(ja):
+        token = edits.get(offset) or pieces.get(offset)
+        if not token or any(offset < at < offset + len(token["s"]) for at in edits):
+            return None
+        result.append(token)
+        offset += len(token["s"])
+    return encode(result, ja, kana, known)
+
+
 def cuts_for(ja, kana, known, tagger, key):
     if not (ja and kana and len(ja) <= 80):
         return None
@@ -319,8 +422,8 @@ def cuts_for(ja, kana, known, tagger, key):
     if len(units) < len(tokens):
         # The pre-existing cuts stay usable if the proposed reading is
         # ambiguous, or if the whole phrase would become a single word.
-        return encode(units, ja, kana, known) or original
-    return original
+        original = encode(units, ja, kana, known) or original
+    return original or recover_editorial(units, ja, kana, known)
 
 
 def encode(tokens, ja, kana, known):
@@ -345,7 +448,9 @@ def encode(tokens, ja, kana, known):
     for t, n in zip(tokens, lengths, strict=True):
         code = CODES[t["p"]]
         cut = [len(t["s"]), n, code if t["c"] else -code]
-        if t["b"] != t["s"]:
+        if t.get("note"):
+            cut.append(t["note"])
+        elif t["b"] != t["s"]:
             cut.append(t["b"])
         cuts.append(cut)
     return cuts

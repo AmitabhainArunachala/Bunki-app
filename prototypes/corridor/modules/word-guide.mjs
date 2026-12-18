@@ -1675,7 +1675,9 @@ const GUIDE_PARTS = [
   '助詞', '助動詞', '接頭辞', '接尾辞', '補助記号', '記号', '表現',
 ];
 
-function guideRuby(s, r) {
+function guideRuby(s, r, annotated) {
+  // A pronunciation like えーてぃーえむ belongs to the whole written group.
+  if (annotated && r && /[A-Za-zＡ-Ｚａ-ｚ0-9０-９%％]/u.test(s)) return [{ t: s, r }];
   if (!r || !/[\p{Script=Han}々]/u.test(s)) return [{ t: s }];
   // Leave okurigana on the line. A compound reading belongs to the whole
   // compound when its individual sounds cannot be established.
@@ -1700,6 +1702,7 @@ export function guidePhraseTokens(phrase) {
   if (ja.length > 160 || kana.length > 320 || !/^[ぁ-ゖァ-ヶーゝゞ、。？！「」『』・…!?.,\s]+$/u.test(kana)) return null;
   const text = [...ja], reading = hira(kana).replace(/[、。？！「」『』・…!?.,]/gu, '');
   if (text.length > 80 || !/^[ぁ-ゖーゝゞ]+$/u.test(reading)) return null;
+  const annotated = cuts.some(cut => cut?.[2] === -16);
   const tokens = [];
   let printed = 0, spoken = 0;
   for (const cut of cuts) {
@@ -1707,18 +1710,26 @@ export function guidePhraseTokens(phrase) {
     const [letters, sounds, code] = cut;
     if (![letters, sounds, code].every(Number.isSafeInteger) || letters < 1 || sounds < 0 ||
         printed + letters > text.length || spoken + sounds > reading.length) return null;
-    const p = GUIDE_PARTS[Math.abs(code)], c = code > 0;
-    if (!p || (c && code > 9 && p !== '表現') || (!c && p === '表現')) return null;
+    const p = GUIDE_PARTS[Math.abs(code)], c = code > 0, noteCut = code === -16;
+    if (!p || (c && code > 9 && p !== '表現') || (noteCut && cut.length !== 4)) return null;
     const s = text.slice(printed, printed + letters).join('');
     const r = reading.slice(spoken, spoken + sounds);
-    const b = cut.length === 4 ? cut[3] : s;
+    let b = cut.length === 4 ? cut[3] : s, guideNote;
     const punctuation = p === '記号' || p === '補助記号';
-    if (punctuation !== !r || (punctuation && !/^[、。？！「」『』・…!?.,]+$/u.test(s))) return null;
-    if (!punctuation && !/^[\p{Script=Han}々ぁ-ゖァ-ヶーＡ-Ｚａ-ｚA-Za-z０-９0-9×]+$/u.test(s)) return null;
+    if (punctuation !== !r || (punctuation && !/^[、。？！「」『』・…!?., \u3000]+$/u.test(s))) return null;
+    if (!punctuation && !/^[\p{Script=Han}々ぁ-ゖァ-ヶーＡ-Ｚａ-ｚA-Za-z０-９0-9×]+$/u.test(s) &&
+        !(noteCut && /^(?:[0-9０-９]+[%％]|[A-Za-z]+-[A-Za-z]+)$/u.test(s))) return null;
+    if (noteCut) {
+      if (!Array.isArray(b) || b.length !== 2 || ![b[0], b[1]].every((line) =>
+        typeof line === 'string' && line.trim() && line.length <= 64 &&
+        !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>]/u.test(line))) return null;
+      guideNote = b.slice();
+      b = '';
+    } else if (typeof b !== 'string' || !b || b.length > 80 ||
+        (b !== s && !/^[\p{Script=Han}々ぁ-ゖァ-ヶー]+$/u.test(b))) return null;
     if (/^[ぁ-ゖァ-ヶー]+$/u.test(s) && hira(s) !== r) return null;
-    if (cut.length === 4 && ![3, 4, -11, -13].includes(code)) return null;
-    if (typeof b !== 'string' || !b || b.length > 80 || (b !== s && !/^[\p{Script=Han}々ぁ-ゖァ-ヶー]+$/u.test(b))) return null;
-    tokens.push({ s, r, b, p, c, f: guideRuby(s, r) });
+    if (cut.length === 4 && ![3, 4, -11, -13, -16].includes(code)) return null;
+    tokens.push({ s, r, b, p, c, f: guideRuby(s, r, annotated), ...(guideNote ? { guideNote } : {}) });
     printed += letters;
     spoken += sounds;
   }
@@ -1726,8 +1737,62 @@ export function guidePhraseTokens(phrase) {
     tokens.filter((t) => t.r).length > 1 && tokens.some((t) => t.c) ? tokens : null;
 }
 
+// In a partly explained phrase, only the marked expression opens. The other
+// words keep their place on the line, without claiming a dictionary sense.
+const openPhraseNotes = new WeakMap();
+function explainInPlace(sheet, visit, row, line, phrase, tokens, index) {
+  const { el, tx } = requireWordGuideHost();
+  let open = openPhraseNotes.get(visit);
+  if (!open) openPhraseNotes.set(visit, open = new WeakMap());
+  const notes = [];
+  function show(at) {
+    if (at == null) open.delete(phrase);
+    else open.set(phrase, at);
+    for (const { key, button, note } of notes) {
+      button.setAttribute('aria-expanded', String(key === at));
+      note.hidden = key !== at;
+    }
+  }
+  for (const [key, token] of tokens.entries()) {
+    if (!token.guideNote) { line.append(token.s); continue; }
+    const [ja, en] = token.guideNote;
+    const button = el('button', 'use-expression', token.s);
+    button.id = `use-expression-${index}-${key}`;
+    button.type = 'button';
+    const note = el('div', 'use-explanation');
+    note.lang = 'ja';
+    note.setAttribute('role', 'status');
+    note.dataset.japaneseLookup = 'off';
+    note.id = button.id + '-note';
+    button.setAttribute('aria-controls', note.id);
+    button.setAttribute('aria-label', tx(token.s + 'の意味', 'Meaning of ' + token.s));
+    if (hira(token.s) !== token.r) note.append(el('span', 'use-sound', token.r));
+    const english = tx('', en);
+    if (english) {
+      const meaning = el('span', 'use-meaning', english);
+      meaning.lang = 'en';
+      note.append(meaning);
+    }
+    note.append(el('p', 'use-detail', ja));
+    notes.push({ key, button, note });
+    button.addEventListener('click', () => {
+      if (!button.isConnected || button.closest('#sheet') !== sheet) return;
+      button.focus({ preventScroll: true });
+      show(note.hidden ? key : null);
+      if (note.hidden) return;
+      const footer = sheet.querySelector(':scope > .ws-sticky-footer');
+      const bottom = footer?.getBoundingClientRect().top ?? sheet.getBoundingClientRect().bottom;
+      const clipped = note.getBoundingClientRect().bottom + 12 - bottom;
+      if (clipped > 0) sheet.scrollTop += clipped;
+    });
+    line.append(button);
+    row.append(note);
+  }
+  show(open.get(phrase));
+}
+
 /** How it is used: the note, then the phrases with their English. */
-export function renderWordUse(sheet, guide, drawSentence = null) {
+export function renderWordUse(sheet, guide, drawSentence = null, visit = sheet) {
   const { el, go, tx } = requireWordGuideHost();
   const [, use, phrases] = guide;
   const box = el('section', 'word-use');
@@ -1743,10 +1808,9 @@ export function renderWordUse(sheet, guide, drawSentence = null) {
     const line = el('p', 'use-ja', tokens ? '' : ja);
     line.lang = 'ja';
     line.dataset.kana = kana;
-    if (tokens) {
-      line.dataset.japaneseLookup = 'off';
-      drawSentence(line, tokens, { contextId: 'guide', guideIndex: index });
-    }
+    const explained = tokens?.some(token => token.guideNote);
+    if (tokens) line.dataset.japaneseLookup = 'off';
+    if (tokens && !explained) drawSentence(line, tokens, { contextId: 'guide', guideIndex: index });
     row.append(line);
     // the reading is visible under the phrase when it says something the written
     // form does not; the line keeps data-kana so its sound still opens from the same place
@@ -1756,8 +1820,11 @@ export function renderWordUse(sheet, guide, drawSentence = null) {
       reading.lang = 'ja';
       row.append(reading);
     }
-    row.append(el('p', 'use-en', en));
-    if (tokens) {
+    const gloss = el('p', 'use-en', en);
+    gloss.lang = 'en';
+    row.append(gloss);
+    if (explained) explainInPlace(sheet, visit, row, line, phrase, tokens, index);
+    else if (tokens) {
       const action = tx('語ごとに見る', 'Word by word');
       const door = el('button', 'guide-phrase-open', action + ' ›');
       door.id = 'guide-phrase-' + index;
@@ -1769,7 +1836,7 @@ export function renderWordUse(sheet, guide, drawSentence = null) {
         if (!door.isConnected || door.closest('#sheet') !== sheet) return;
         // The new page owns its token context. A phrase is independent of the article the word came from.
         const fresh = guidePhraseTokens(phrase);
-        if (!fresh) return;
+        if (!fresh || fresh.some(token => token.guideNote)) return;
         go({ t: 'sent', id: ja, tokens: fresh, en, guidePhrase: true },
           { invoker: door, inheritSourceContext: false });
       });

@@ -36944,7 +36944,7 @@ function renderWordNode(sheet, node) {
     loadWordGuide(label).then(() => { if (wordGuide(label, shownReading)) refreshWordSheet(node); }, () => { node.guideMissed = true; });
   }
   const guide = unresolved ? null : wordGuide(label, shownReading);
-  if (guide && renderWordUse(sheet, guide, renderSentenceTokens)) toSources(sheet, wordGuideCredit());
+  if (guide && renderWordUse(sheet, guide, renderSentenceTokens, node)) toSources(sheet, wordGuideCredit());
 
   // EXAMPLES — real sentences, shelf first, the bank behind them; every
   // token carries the reader's ladder (ふりがな → gloss → full entry)

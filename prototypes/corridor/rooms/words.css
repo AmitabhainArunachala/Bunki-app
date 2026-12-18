@@ -1615,6 +1615,53 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase >
   outline: 2px solid currentColor; outline-offset: 2px;
 }
 
+/* A gloss stays with its printed expression, reading and whole translation. */
+#sheet .use-phrase .use-expression {
+  appearance: none;
+  display: inline;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  vertical-align: baseline;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: max(20px, 1em);
+  letter-spacing: inherit;
+  line-height: 1.5;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  cursor: pointer;
+  scroll-margin-block: 104px 155px;
+  text-decoration: underline solid var(--color-accent, currentColor) 1.5px;
+  text-underline-offset: 0.24em;
+}
+#sheet .use-phrase .use-expression:is(:hover, [aria-expanded='true']) {
+  color: var(--color-accent, currentColor);
+  text-decoration-thickness: 2px;
+}
+#sheet .use-phrase .guide-phrase-open { scroll-margin-block: 104px 155px; }
+#sheet .use-expression:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#sheet .use-explanation {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1em 0.75em;
+  margin: 0.5em 0 0.25em;
+  padding-inline-start: 0.8em;
+  border-inline-start: 2px solid var(--color-accent, currentColor);
+  font: 400 max(18px, 1.125rem)/1.6 var(--serif, serif);
+  color: var(--color-ink, currentColor);
+}
+#sheet .use-explanation[hidden] { display: none; }
+#sheet .use-explanation .use-detail { width: 100%; margin: 0; font: inherit; }
+#sheet .use-explanation .use-sound { color: var(--color-accent, currentColor); }
+#sheet .use-explanation .use-meaning { font: 500 max(16px, 1rem)/1.5 var(--font-ui, sans-serif); }
+
 /* the example's own page is a compact accent action under its English, never the sentence's sound */
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .example > .example-open {
   display: inline-flex; align-items: center; justify-content: center;
