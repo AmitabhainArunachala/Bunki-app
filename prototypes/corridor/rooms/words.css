@@ -1987,3 +1987,17 @@ html #sheet:has(> p.sent-reader) > :is(p.sent-reader, p.sent-reader-en, div.sent
     text-decoration: underline;
   }
 }
+
+/* An English distinction can contain the very kanji the learner is comparing. */
+#sheet .mix-how,
+#sheet .built-word {
+  font-size: max(18px, var(--type-body, 18px));
+}
+#sheet .built-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+#sheet .built-gloss {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
