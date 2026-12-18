@@ -381,6 +381,107 @@
   white-space: nowrap !important;
   border: 0 !important;
 }
+/* Two complete passages share a line of sight. Keep the Japanese and its reading
+   together under the light, and the translation beside its own sentence. */
+.page-light[data-comparison] {
+  --pl-vermilion: color-mix(in srgb, var(--red, #9d3b2d) 80%, var(--pl-ink));
+  padding-block-start: clamp(10px, 2.5vw, 24px);
+}
+.page-light[data-comparison] .pl-head {
+  align-items: center;
+  gap: 2px 1em;
+  padding-block-end: 0;
+  border: 0;
+}
+.page-light[data-comparison] .pl-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.42em;
+  font-size: max(32px, 2rem);
+}
+.page-light .pl-title .pl-reading {
+  font: 400 max(18px, 1.125rem)/1.5 var(--serif, serif);
+  letter-spacing: 0.06em;
+  color: var(--pl-ink-soft);
+}
+.page-light .pl-turn {
+  display: flex;
+  gap: 0.72em;
+  align-items: center;
+  color: var(--pl-vermilion);
+  margin-inline-start: auto;
+  padding-inline: 0;
+  font-weight: 600;
+}
+.page-light .pl-turn:hover { text-decoration: underline; text-underline-offset: 0.24em; }
+.page-light .pl-number {
+  color: var(--pl-ink-soft);
+  font: 400 0.9em/1.3 var(--serif, serif);
+  font-variant-numeric: tabular-nums;
+}
+.page-light[data-comparison] .pl-device {
+  margin: 0.5em 0 0;
+  padding: 0.42em 0;
+  border-radius: 0.38rem;
+}
+.page-light[data-comparison] .pl-field {
+  padding: 0.26em 0;
+  gap: 0.62em;
+}
+.page-light[data-comparison] .pl-strip {
+  grid-template-columns: minmax(0, 1fr) fit-content(80%) minmax(0, 1fr);
+  padding: 0;
+  align-items: baseline;
+  gap: 0.12em;
+}
+.page-light[data-comparison] .pl-glyph { font-size: max(28px, 1.75rem); }
+.page-light .pl-kana {
+  display: block;
+  margin-block-start: 0.08em;
+  font: 400 max(16px, 1rem)/1.25 var(--serif, serif);
+  letter-spacing: 0.08em;
+  color: #f7dca0;
+}
+.page-light[data-comparison] .pl-tools { gap: 0; margin: 0; padding: 0; border: 0; }
+.page-light[data-comparison] .pl-station { padding: 0.18em 0; }
+.page-light[data-comparison] .pl-pair-title {
+  margin-block-start: 0.8em;
+  font-size: max(22px, 1.375rem);
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+}
+.page-light[data-comparison] .pl-note {
+  padding: 0;
+  margin-block-start: 0.32em;
+  border: 0;
+  color: var(--pl-ink);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.page-light .pl-spread {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0 clamp(1.25rem, 4vw, 2.5rem);
+}
+.page-light .pl-spread .pl-leaf {
+  grid-template-rows: auto auto 1fr;
+  border-block-start: 1px solid color-mix(in srgb, var(--pl-rule) 60%, transparent);
+  padding-block-start: 0.9em;
+  align-content: start;
+}
+.page-light .pl-spread .pl-cite {
+  color: var(--pl-vermilion);
+  letter-spacing: 0.025em;
+}
+.page-light .pl-spread .pl-sentence { line-height: 1.68; }
+.page-light .pl-spread .pl-english {
+  font: 400 max(17px, 1.0625rem)/1.6 var(--sans, sans-serif);
+  color: var(--pl-ink-soft);
+  text-wrap: pretty;
+}
+.page-light .pl-english[hidden] { display: none; }
+.page-light[data-comparison] .pl-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* The fresh invitation: one inky line on the page, not a card. A small lamp, the sentence in
    the house's serif and the room's own forward arrow; it wraps only when the line is narrow. */
 .page-light-fresh {
@@ -466,6 +567,7 @@
   .page-light {
     padding-inline: 10px;
   }
+  .page-light .pl-title .pl-reading { display: none; }
   .page-light .pl-head {
     padding-block-end: 0.55rem;
   }

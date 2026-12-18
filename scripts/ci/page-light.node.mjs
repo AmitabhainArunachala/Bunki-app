@@ -205,3 +205,21 @@ test('only an opening and explicit turns advance the current app’s comparisons
  assert.ok(plain.host.textContent.includes(to.quote));
  assert.ok(!plain.host.textContent.includes(from.quote));
 });
+
+test('Japanese leads a comparison and the translation hook receives only its two displayed lines',()=>{
+ const seen=[];
+ const englishLine=(_,anchor)=>seen.push(anchor);
+ const opts={englishLine,leaves:[{...first,phrases:['町へ','街だった']},second],
+   displayAnchor:(a,phrase)=>phrase?{...a,surface:phrase}:a};
+ const {host,events}=start({...opts,intent:'compare'});
+ assert.deepEqual(seen.map(a=>a.surface),['町へ','街だった']);
+ assert.ok(node(host,'title').textContent.startsWith('町'));
+ assert.ok(node(host,'next').textContent.includes('1 / 2'));
+ assert.equal(document.activeElement,node(host,'title'));
+ node(host,'read-target').click();assert.equal(events.at(-1)[1],to);
+ node(host,'next').click();assert.deepEqual(seen.slice(2),[from,third]);
+ start({...opts,intent:'compare',language:'ja'});
+ const plain=start(opts);
+ node(plain.host,'show').click();
+ assert.equal(seen.length,4);
+});

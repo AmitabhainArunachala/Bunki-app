@@ -155,11 +155,11 @@ function fixture(view = 'reader') {
     back() {
       api.returnFromNavigation();
     },
-    targetedReadingVisit: -1, AbortController, studySurfaceReady:()=>true, getCorridorStudyBridge:()=>({readCaptures:()=>[]}),savedAnswerFor:noop,
+    targetedReadingVisit: -1, AbortController, queueMicrotask, studySurfaceReady:()=>true, getCorridorStudyBridge:()=>({readCaptures:()=>[]}),savedAnswerFor:noop,
     fetch:async()=>({ok:false}),voiceLayer:{stop:noop},cancelExcerptPlayback:noop,playNarratedExcerpt:(q,b,id)=>heard.push([q,id]),
     load: async () => ({ prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, mountPageLight(host,opt){mount=opt;const target=el('button');target.id='page-light-read-target';host.append(target);if(opt.focusId===target.id)target.focus();return {destroy:noop}} }),
   };
-  const block=['leavePaperQuestForTab','enterTab','pageLightSource','pageLightDoor','pageLightAccess','renderPageLight',
+  const block=['readerContextEnglish','articleEnglish','leavePaperQuestForTab','enterTab','pageLightSource','pageLightDoor','pageLightAccess','renderPageLight',
    'keepNavigationReturn','returnFromNavigation','learningSourceBackLabel','learningSourceCaller','resumeLearningSource',
    'restoreLearningSourceCaller','openPassage'].map(functionText).join('\n');
   api=runInNewContext('let pageLightController=null,learningSourceVisit=null;\n'+block+
@@ -231,4 +231,40 @@ test('the open app remembers at most 32 shown comparisons per owner and record g
  ctx.recordEpoch++;
  open();await settle();
  assert.equal(options().recent.length,0);
+});
+
+test('comparison English follows the complete quote, never just the attribution after a question mark',async()=>{
+ const {open,ctx,options,main}=fixture();
+ const p=JSON.parse(read('data/articles/bunki-graded-n3-gratitude-week.json'));
+ const lines=JSON.parse(read('data/articles/en/'+p.file)).rows;
+ ctx.D.passages=[...ctx.D.passages,p];
+ open();await settle();
+ const view=options();
+ const anchor={index:396,passage:p.id,quote:'友達に「信じているの？」と聞かれた。',offset:13,surface:'聞か',reading:'きか'};
+ assert.equal(anchor.quote.indexOf('聞か'),anchor.offset);
+ const visible=view.displayAnchor(anchor,'聞かれた');
+ assert.equal(visible.surface,'聞かれた');
+ assert.equal(visible.reading,'きかれた');
+ assert.equal(anchor.surface,'聞か');
+ assert.equal(view.displayAnchor(anchor,'別の文'),anchor);
+ const draw=async (rows,copy=visible)=>{
+   p.english=rows;
+   const line=ctx.el('p');line.hidden=true;main.append(line);
+   view.englishLine(line,copy);await settle();
+   return line;
+ };
+ const line=await draw(lines);
+ assert.equal(line.textContent,'“Do you believe in it?” a friend asked me.');
+ assert.equal(line.lang,'en');assert.equal(line.hidden,false);
+ assert.ok((await draw(lines.filter(row=>row[0]!==386))).hidden);
+ assert.ok((await draw(lines.filter(row=>row[0]!==395))).hidden);
+ assert.ok((await draw(lines,{...visible,offset:1})).hidden);
+ assert.ok((await draw(lines,{...visible,quote:visible.quote.replace('友達','友人')})).hidden);
+ assert.ok((await draw([])).hidden);
+ const before=ctx.el('p');main.append(before);delete p.english;
+ const delayed=Promise.withResolvers();
+ ctx.ensureArticleEnglish=async book=>{await delayed.promise;book.english=lines};
+ view.englishLine(before,visible);await settle();
+ view.onClose();delayed.resolve();await settle();
+ assert.equal(before.textContent,'');
 });

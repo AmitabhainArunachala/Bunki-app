@@ -4904,11 +4904,13 @@ async function ensureArticleEnglish(p) {
   return p._english;
 }
 /** The English of the sentence that stands on tokens start…end of an article; '' until its file is here. */
-function articleEnglish(p, start, count = 1) {
+function articleEnglish(p, start, count = 1, whole = false) {
   if (!Array.isArray(p?.english) || !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count)) return '';
   const end = start + Math.max(1, count);
   const lines = [];
-  let last = 0;
+  const hasWords = (a, b) => a < b && Array.isArray(p.tokens) &&
+    p.tokens.slice(a, b).some(t => /[^\s\p{P}]/u.test(t?.s || ''));
+  let last = 0, through = start;
   for (const row of p.english) {
     if (!Array.isArray(row)) return '';
     const [first, after, text] = row;
@@ -4918,11 +4920,13 @@ function articleEnglish(p, start, count = 1) {
     if (first >= end || after <= start) continue;
     // Sentence cuts can leave …, 」 or 。 on the neighboring line. A shared
     // punctuation mark alone never brings the other sentence's English.
-    if ((first < start || after > end) && Array.isArray(p.tokens) &&
-        !p.tokens.slice(Math.max(start, first), Math.min(end, after)).some(t => /[^\s\p{P}]/u.test(t?.s || ''))) continue;
+    if ((first < start || after > end) && !hasWords(Math.max(start, first), Math.min(end, after))) continue;
+    // A comparison promises the whole quoted line, including any dialogue inside it.
+    if (whole && (hasWords(through, first) || hasWords(first, start) || hasWords(end, after))) return '';
     lines.push(text);
+    through = after;
   }
-  return lines.join(' ');
+  return whole && hasWords(through, end) ? '' : lines.join(' ');
 }
 
 /** A dropped article translation can be retried where the learner is reading it.
@@ -8179,10 +8183,37 @@ function renderPageLight(main, load = async () => Object.assign({},
     try {
       const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation } = await load();
       if (!live()) return;
-      const displayAnchor = anchor => {
-        const film = D.filmSources?.get(D.passages.find(row => row.id === anchor.passage));
-        if (!film) return anchor;
-        return { ...anchor, quote: film.text(anchor.quote), offset: film.text(anchor.quote.slice(0, anchor.offset)).length };
+      const displayAnchor = (anchor, phrase) => {
+        const row = D.passages.find(entry => entry.id === anchor.passage);
+        const film = D.filmSources?.get(row);
+        const shown = film ? { ...anchor, quote: film.text(anchor.quote),
+          offset: film.text(anchor.quote.slice(0, anchor.offset)).length } : anchor;
+        // Show authored phrases such as 聞かれた and 参拝客 only if the same tokens
+        // supply every sound. Reading, voice and return always use the original anchor.
+        if (!phrase || !shown.quote.startsWith(phrase, shown.offset)) return shown;
+        let { surface, reading } = shown;
+        for (let i = anchor.index + 1; surface.length < phrase.length; i++) {
+          const token = row?.tokens?.[i];
+          if (!token?.s || !/^[ぁ-ゖー]+$/u.test(token.r)) return shown;
+          surface += token.s;
+          reading += token.r;
+        }
+        return surface === phrase ? { ...shown, surface, reading } : shown;
+      };
+      const comparisonEnglish = (line, anchor) => {
+        if (!live() || !allowed(anchor.passage)) return;
+        const p = D.passages.find(row => row.id === anchor.passage);
+        const { index, quote, offset } = anchor;
+        // 「…？」と聞かれた can occupy two English rows. Walk this exact quote from
+        // its known token, including repeated words and the reader's hidden film labels.
+        let start = index, before = offset;
+        while (start > 0 && before > 0) before -= p.tokens[--start].s.length;
+        if (before !== 0) return;
+        let end = index, after = quote.length - offset;
+        while (end < p.tokens.length && after > 0) after -= p.tokens[end++].s.length;
+        if (after !== 0) return;
+        readerContextEnglish(line, { p, start, end, index, quote },
+          () => live() && allowed(p.id) && !!access.original(p, index), undefined, 'compare');
       };
       const getEvidence = input => {
         if (!live()) return [];
@@ -8230,6 +8261,7 @@ function renderPageLight(main, load = async () => Object.assign({},
       leaves = Array.isArray(leaves) ? leaves : [];
       pageLightController = mountPageLight(host, {
         leaves, displayAnchor, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
+        englishLine: visit.intent === 'compare' && bi() ? comparisonEnglish : null,
         focusId: visit.focusId, stop, onClose: close, recent: visit.recent,
         onChange(state, selected) {
           if (!live()) return;
@@ -12900,13 +12932,16 @@ function revealFloatingFocus(card) {
 // A sentence is deliberately opened on a reader card, or needed to choose
 // among entries. Its translation belongs to that occurrence, never to the
 // word's definition, saved answer, recording, or practice prompt.
-function readerContextEnglish(line, sentence, current, resize = () => {}) {
+function readerContextEnglish(line, sentence, current, resize = () => {}, room = 'reader') {
   const { p, start, end, index, quote } = sentence;
   const tokens = p?.tokens, file = p?.file;
   if (!file || !Array.isArray(tokens) || !Number.isInteger(index) || !Number.isInteger(start) ||
       !Number.isInteger(end) || start < 0 || start > index || index >= end || end > tokens.length ||
       window.__CORRIDOR_STANDALONE__ === true) return;
-  const valid = () => line.isConnected && current() && S.view === 'reader' && S.passageId === p.id &&
+  const here = () => room === 'compare'
+    ? S.view === 'page-light' && S.navigationReturns.at(-1)?.pageLight?.intent === 'compare'
+    : S.view === 'reader' && S.passageId === p.id;
+  const valid = () => line.isConnected && current() && here() &&
     p.file === file && p.tokens === tokens && D.passages.find(row => row.id === p.id) === p &&
     tokens.slice(start, end).map(t => t.s).join('') === quote;
   // A deeper page can temporarily detach this one. Keep the outcome for the
@@ -12930,7 +12965,7 @@ function readerContextEnglish(line, sentence, current, resize = () => {}) {
     const covers = Array.isArray(p.english) && p.english.some(row => Array.isArray(row) && Number.isInteger(row[0]) &&
       Number.isInteger(row[1]) && row[0] <= index && row[1] > index && row[0] >= 0 &&
       row[1] <= tokens.length && typeof row[2] === 'string' && row[2].trim());
-    const english = covers ? articleEnglish(p, start, end - start) : '';
+    const english = covers ? articleEnglish(p, start, end - start, room === 'compare') : '';
     if (english) {
       line.lang = 'en';
       line.textContent = english;

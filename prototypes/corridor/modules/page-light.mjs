@@ -70,10 +70,11 @@ export function mountPageLight(host, options = {}) {
   const english = language === 'en';
   const text = COPY[english ? 'en' : 'ja'];
   const intent = INTENTS.has(rawIntent) ? rawIntent : 'fresh';
+  const comparing = intent === 'compare';
   const offered = Array.isArray(rawLeaves) ? rawLeaves.filter(validLeaf) : [];
   const restored = restoredState(state, intent, offered);
   const leaves = state != null && !restored ? [] : offered;
-  let index = restored?.index ?? (intent === 'compare' ? nextComparison(leaves, options.recent) : 0);
+  let index = restored?.index ?? (comparing ? nextComparison(leaves, options.recent) : 0);
   let align = restored?.align ?? 50;
   let revealed = intent !== 'fresh' || !!restored?.revealed;
   let alive = true, generation = 0, unbinders = [], root = null, headingNode = null, range = null;
@@ -130,8 +131,18 @@ export function mountPageLight(host, options = {}) {
   };
   const leafBlock = (anchor, title) => {
     const block = make('section', 'pl-leaf');
-    block.appendChild(make('p', 'pl-cite', title));
-    block.appendChild(sentence(anchor));
+    const cite = make('p', 'pl-cite', title);
+    cite.setAttribute('lang', 'ja');
+    block.append(cite, sentence(anchor));
+    if (comparing) {
+      if (english && options.englishLine) {
+        const line = make('p', 'pl-english');
+        line.hidden = true;
+        block.appendChild(line);
+        safe(options.englishLine, line, anchor);
+      }
+      return block;
+    }
     const gloss = make('p', 'pl-gloss'); gloss.setAttribute('lang', 'ja');
     gloss.append(make('span', 'pl-word', anchor.surface), make('span', 'pl-reading', `（${anchor.reading}）`));
     block.appendChild(gloss);
@@ -152,9 +163,11 @@ export function mountPageLight(host, options = {}) {
     field.setAttribute('lang', 'ja');
     for (const [anchor, side] of [[leaf.origin, 'origin'], [leaf.target, 'target']]) {
       const strip = make('div', `pl-strip pl-strip-${side}`);
+      const glyph = make('span', 'pl-glyph', anchor.surface);
+      if (comparing) glyph.appendChild(make('span', 'pl-kana', anchor.reading));
       strip.append(
         make('span', 'pl-pre', anchor.quote.slice(0, anchor.offset)),
-        make('span', 'pl-glyph', anchor.surface),
+        glyph,
         make('span', 'pl-post', anchor.quote.slice(anchor.offset + anchor.surface.length)),
       );
       field.appendChild(strip);
@@ -222,6 +235,13 @@ export function mountPageLight(host, options = {}) {
     box.append(label, range, notice, group);
     return box;
   };
+  const turn = () => {
+    safe(stop); if (!alive) return;
+    index = (index + 1) % leaves.length;
+    align = 50;
+    revealed = intent !== 'fresh';
+    render(true); emit(true);
+  };
   const actions = (leaf) => {
     const row = make('div', 'pl-actions');
     actionRow = row;
@@ -249,14 +269,8 @@ export function mountPageLight(host, options = {}) {
         listenSlots.push({ anchor, id, label, playable, node: null, unbind: null });
       }
     }
-    if (leaves.length > 1) {
-      nextButton = button('page-light-next', text.next, () => {
-        safe(stop); if (!alive) return;
-        index = (index + 1) % leaves.length;
-        align = 50;
-        revealed = intent !== 'fresh';
-        render(true); emit(true);
-      });
+    if (!comparing && leaves.length > 1) {
+      nextButton = button('page-light-next', text.next, turn);
       row.appendChild(nextButton);
     }
     syncListen();
@@ -274,15 +288,28 @@ export function mountPageLight(host, options = {}) {
     section.setAttribute('lang', english ? 'en' : 'ja');
     section.setAttribute('aria-labelledby', 'page-light-title');
     section.style.setProperty('--pl-light', `${align}%`);
-    const heading = make('h1', 'pl-title', text.title);
+    const pair = comparing && leaves[index];
+    const heading = make('h1', 'pl-title', pair ? pair.origin.surface : text.title);
+    if (pair) {
+      section.setAttribute('data-comparison', '');
+      heading.setAttribute('lang', 'ja');
+      if (pair.origin.surface !== pair.origin.reading)
+        heading.appendChild(make('span', 'pl-reading', pair.origin.reading));
+    }
     heading.setAttribute('id', 'page-light-title');
     heading.setAttribute('tabindex', '-1');
     headingNode = heading;
     const head = make('div', 'pl-head');
     head.appendChild(heading);
-    head.appendChild(button('page-light-back', text.back, () => {
+    const back = button('page-light-back', text.back, () => {
       safe(stop); if (alive) safe(onClose);
-    }, 'pl-back'));
+    }, 'pl-back');
+    if (pair && leaves.length > 1) {
+      const next = button('page-light-next', '', turn, 'pl-turn');
+      next.append(make('span', 'pl-number', `${index + 1} / ${leaves.length}`),
+        make('span', '', english ? 'Next →' : '次へ →'));
+      head.appendChild(next);
+    } else head.appendChild(back);
     section.appendChild(head);
     if (leaves.length === 0) {
       section.appendChild(make('p', 'pl-unavailable', text.unavailable));
@@ -290,7 +317,8 @@ export function mountPageLight(host, options = {}) {
       // Only the shown quote and highlight change. State and actions keep the verified anchors.
       const original = leaves[index];
       const leaf = typeof options.displayAnchor === 'function' ? {
-        ...original, origin: options.displayAnchor(original.origin), target: options.displayAnchor(original.target),
+        ...original, origin: options.displayAnchor(original.origin, original.phrases?.[0]),
+        target: options.displayAnchor(original.target, original.phrases?.[1]),
       } : original;
       if (!revealed) {
         const first = make('p', 'pl-first');
@@ -303,16 +331,20 @@ export function mountPageLight(host, options = {}) {
         );
       } else {
         const pairTitle = pickPair(leaf.title, english);
-        if (pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
         const relation = text.relation[leaf.relation];
-        if (typeof relation === 'string') section.appendChild(make('p', 'pl-relation', relation));
-        section.appendChild(device(leaf));
-        section.appendChild(tools());
+        if (!comparing) {
+          if (pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
+          if (typeof relation === 'string') section.appendChild(make('p', 'pl-relation', relation));
+        }
+        section.append(device(leaf), tools());
+        if (comparing && pairTitle) section.appendChild(make('p', 'pl-pair-title', pairTitle));
         const note = pickPair(leaf.note, english);
         if (note) section.appendChild(make('p', 'pl-note', note));
-        section.appendChild(leafBlock(leaf.origin, leaf.sourceTitle));
-        section.appendChild(leafBlock(leaf.target, leaf.targetTitle));
+        const spread = comparing ? make('div', 'pl-spread') : section;
+        spread.append(leafBlock(leaf.origin, leaf.sourceTitle), leafBlock(leaf.target, leaf.targetTitle));
+        if (comparing) section.appendChild(spread);
         section.appendChild(actions(original));
+        if (comparing && leaves.length > 1) section.appendChild(back);
         paint();
       }
     }
@@ -320,7 +352,7 @@ export function mountPageLight(host, options = {}) {
     if (moved) {
       heading.focus({ preventScroll: true });
       doc.defaultView?.scrollTo({ top: 0, behavior: 'instant' });
-    } else if (focusId && !focused) {
+    } else if ((focusId || comparing) && !focused) {
       focused = true;
       (focusables.get(focusId) ?? heading).focus({ preventScroll: true });
     }
@@ -383,7 +415,7 @@ export function mountPageLight(host, options = {}) {
     }
   }
   render();
-  if (intent === 'compare') emit(!restored);
+  if (comparing) emit(!restored);
   return {
     syncListen,
     destroy() {
