@@ -254,6 +254,7 @@ function draw(
     guidePhrase = false,
     waitForSense,
     warmSense,
+    pattern,
     entries = [],
   } = {},
 ) {
@@ -351,6 +352,7 @@ function draw(
       guidePhrase,
     },
     focus,
+    pattern,
   );
   const rows = withClass(root, 'sent-words')[0]?.children || [];
   return { rows, clicked, root, focus };
@@ -916,6 +918,97 @@ test('a direct request explains the whole ending and still opens the auxiliary e
 });
 
 const phraseShards = new Map();
+test('past passive on an event keeps its action and dictionary entry together', () => {
+  for (const [id, phrase, english] of [
+    [6194, '延期された', 'postponed'],
+    [10127, '延期された', 'postponed'],
+    [19551, '延期された', 'postponed'],
+    [6030, '改正された', 'revised'],
+    [10397, '実施された', 'carried out'],
+    [10503, '変更された', 'changed'],
+    [11222, '中断された', 'interrupted'],
+    [15020, '発表された', 'announced'],
+    [15337, '開催された', 'held'],
+    [17570, '延期された', 'postponed'],
+    [23168, '中止された', 'called off'],
+  ]) {
+    const tokens = bankLine(id);
+    const tip = readEnding(tokens);
+    assert.equal(tip?.phrase, phrase, String(id));
+    assert.equal(tip.grammar, 'rareru');
+    assert.equal(tokens[tip.passiveAt].s, 'さ');
+    assert.match(tip.ja, /受け身/);
+    assert.match(tip.en, /passive/i);
+    assert.ok(tip.en.includes(english));
+    assert.equal(readEnding(tokens, false, false), null);
+    for (const ja of [false, true]) {
+      const sheet = el('div');
+      const go = [];
+      const show = vm.runInNewContext(phraseSource + ';renderSentenceEnding', {
+        el,
+        tx: (a, b) => (ja ? a : b),
+        GRAMMARS: () => [{ id: 'rareru' }],
+        go: (page, opts) => go.push({ page, opts }),
+      });
+      const pattern = show(sheet, tokens);
+      const [button, explanation] = sheet.children[0].children;
+      assert.equal(button.dataset.uiContentValue, phrase);
+      assert.equal(explanation.textContent, ja ? tip.ja : tip.en);
+      button.click();
+      assert.equal(go[0].page.id, 'rareru');
+      assert.equal(go[0].opts.invoker, button);
+      const { rows, focus, clicked } = draw(tokens, {
+        pattern,
+        ja,
+        dict: { する: { r: 'する', m: ['to do'] } },
+        target: 'する',
+      });
+      const row = rows.at(-1);
+      const meaning = withClass(focus, 'sent-focus-meaning')[0];
+      assert.equal(text(row, 'sent-word-ja'), 'された');
+      assert.equal(meaning.textContent, ja ? '受け身の過去形' : 'past passive');
+      assert.equal(meaning.lang, ja ? 'ja' : 'en');
+      assert.equal(withClass(row, 'sent-word-en')[0].lang, meaning.lang);
+      assert.equal(text(row, 'sent-word-lemma'), 'する');
+      assert.ok(text(row, 'sent-word-en').startsWith(meaning.textContent));
+      row.click();
+      assert.equal(clicked[0].n.id, 'する');
+      assert.equal(clicked[0].opts.invoker, row);
+    }
+  }
+});
+
+test('past passive needs an event, the right auxiliary chain, and an unmarked example', () => {
+  const tokens = bankLine(6194);
+  for (const [index, patch] of [
+    [0, { s: '先生', b: '先生', r: 'せんせい' }],
+    [1, { s: 'を', b: 'を' }],
+    [2, { p: '形容詞' }],
+    [2, { senseName: 'explicit' }],
+    [2, { s: '研究', b: '研究' }],
+    [3, { b: 'さす' }],
+    [3, { c: false }],
+    [3, { r: 'し' }],
+    [3, { seq: '12' }],
+    [4, { sense: { k: 1 } }],
+    [4, { b: 'られる' }],
+    [4, { c: true }],
+    [5, { b: 'たい' }],
+    [6, { s: '？' }],
+  ]) {
+    assert.equal(readEnding(tokens.map((t, i) => (i === index ? { ...t, ...patch } : t))), null);
+  }
+  assert.equal(readEnding(tokens.slice(0, -1)), null);
+  assert.equal(readEnding(bankLine(45335)), null); // 皇后が式典に出席された。 (honorific)
+  assert.equal(readEnding(bankLine(2783)), null); // 蚊に刺された。 (different verb)
+  const { rows } = draw(tokens, {
+    article: true,
+    pattern: readEnding(tokens),
+    dict: { する: { r: 'する', m: ['to do'] } },
+  });
+  assert.doesNotMatch(text(rows.at(-1), 'sent-word-en'), /passive/);
+});
+
 function bankLine(id) {
   const shard = String(Math.floor(id / 2000)).padStart(2, '0');
   if (!phraseShards.has(shard)) {

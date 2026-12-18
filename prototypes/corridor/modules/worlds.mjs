@@ -1659,7 +1659,7 @@ function renderGrammarNode(sheet, node) {
 // Explain the construction on the opened sentence only. Offsets count tokens back
 // from the end, skipping final punctuation. A substring alone is not evidence:
 // つないでください contains the letters ないで but asks for a connection.
-function sentenceEnding(tokens, barePhrase = false, allowRequest = true) {
+function sentenceEnding(tokens, barePhrase = false, allowContext = true) {
   if (!Array.isArray(tokens)) return null;
   // The guide supplies the whole phrase, often without a full stop. A
   // sentence taken from an article or the bank still needs a real ending.
@@ -1736,7 +1736,35 @@ function sentenceEnding(tokens, barePhrase = false, allowRequest = true) {
       '拝見 is humble language for looking at something. Staff can use it to ask to see a ticket or pass.');
   }
 
-  if (allowRequest && verb(1, 'くれ', 'くれる')) {
+  // された can also express respect. Require an event or other non-human
+  // subject, an attested action and the full する + れる + た chain.
+  if (allowContext && punctuated && verb(3, 'さ', 'する') && aux(2, 'れ', 'れる') && aux(1, 'た') &&
+      at(3).c && !at(2).c && !at(1).c && [1, 2, 3].every(n => at(n).r === at(n).s) &&
+      at(4)?.c && noun(4, at(4).s) && !tokens.some(t => t.seq || t.sense || t.senseName)) {
+    const marker = part(5, 'まで') && noun(6, '明日') ? 7 :
+      ['一時', '先月', '昨日', 'しばらく', '直ちに'].includes(at(5)?.s) && ['名詞', '副詞'].includes(at(5).p) ? 6 : 5;
+    const subject = at(marker + 1);
+    const event = subject && ((subject.p === '名詞' && /^(決定|式|大会|計画|試合|会談|法律|対策|調査|探索|結果|政策|会議|日程|授業|公演|場所|発表会|行事|試験|収録|会合)$/u.test(subject.s)) ||
+      (subject.p === '接尾辞' && ((subject.s === '祭' && noun(marker + 2, '文化')) ||
+        (subject.s === '戦' && noun(marker + 2, '決勝')))));
+    if (event && (part(marker, 'は') || part(marker, 'が'))) {
+      const action = at(4).s;
+      const forms = {
+        延期: ['えんき', 'postpone', 'postponed'], 中止: ['ちゅうし', 'call off', 'called off'],
+        開催: ['かいさい', 'hold', 'held'], 中断: ['ちゅうだん', 'interrupt', 'interrupted'],
+        実施: ['じっし', 'carry out', 'carried out'], 変更: ['へんこう', 'change', 'changed'],
+        発表: ['はっぴょう', 'announce', 'announced'], 改正: ['かいせい', 'revise', 'revised'],
+      };
+      const [sound, active, passive] = Object.hasOwn(forms, action) ? forms[action] : [];
+      if (sound && sound === at(4).r) {
+        return { ...note(4, '「' + action + 'する」の受け身は「' + action + 'される」。最後に「た」を付けて、すでに起きたことを伝えている。',
+          action + 'する means “to ' + active + '.” The passive ' + action + 'される becomes ' + action +
+          'された in the past, “was ' + passive + '.”', 'rareru'), passiveAt: end - 3 };
+      }
+    }
+  }
+
+  if (allowContext && verb(1, 'くれ', 'くれる')) {
     const request = directKureRequest(at(1), offset => at(1 - offset));
     if (request) {
       const start = 1 + request.distance;
@@ -1934,6 +1962,7 @@ function renderSentenceEnding(sheet, tokens, guide = false, fromArticle = false)
   explanation.lang = tx('ja', 'en');
   strip.append(title, explanation);
   sheet.append(strip);
+  return tip;
 }
 
 function renderSentenceNode(sheet, node) {
@@ -1982,7 +2011,7 @@ function renderSentenceNode(sheet, node) {
   english.hidden = !english.textContent;
   sheet.append(english);
   if (!english.textContent && home0) completeExampleEnglish(english, node);
-  renderSentenceEnding(sheet, node.tokens, node.guidePhrase === true, !!node.passage);
+  const pattern = renderSentenceEnding(sheet, node.tokens, node.guidePhrase === true, !!node.passage);
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted
@@ -2014,11 +2043,11 @@ function renderSentenceNode(sheet, node) {
   const hint = el('p', 'sent-hint', tx('タップで読みと意味。長押しで保存。', 'Tap for reading and meaning. Hold to save.'));
   hint.dataset.japaneseLookup = 'off';
   sheet.append(hint);
-  renderSentenceWords(sheet, node, focus);
+  renderSentenceWords(sheet, node, focus, pattern);
 }
 
 /** The surface and its pronunciation stay in sentence order. Only a verified entry gets a link. */
-function renderSentenceWords(sheet, node, focus = null) {
+function renderSentenceWords(sheet, node, focus = null, pattern = null) {
   const tokens = node.tokens || [];
   const source = sentenceSource(tokens, node.passage, node.start);
   const p = source && D.passages.find((entry) => entry.id === source.passage);
@@ -2198,6 +2227,7 @@ function renderSentenceWords(sheet, node, focus = null) {
     // must not briefly teach the main verb “give” or open that entry.
     const request = !p && !node.passage && t.s === 'くれ' && directKureRequest(t, offset => tokens[index + offset]);
     const requestLabel = request && tx('強い頼み方', 'direct request');
+    const passive = !p && !node.passage && pattern?.passiveAt === index && t.b === 'する';
     const particle = !link && t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
     let identity = t;
     let polite = false;
@@ -2262,7 +2292,7 @@ function renderSentenceWords(sheet, node, focus = null) {
         notes.append(sound);
       }
       const meaning = el('span', 'sent-focus-meaning', lead);
-      meaning.lang = open && !particle && !link && !request ? 'en' : bi() ? 'en' : 'ja';
+      meaning.lang = open && !particle && !link && !request && !passive ? 'en' : bi() ? 'en' : 'ja';
       notes.append(meaning);
       entry.append(word, notes);
       if (open) {
@@ -2294,6 +2324,7 @@ function renderSentenceWords(sheet, node, focus = null) {
       focus.hidden = false;
     };
     const makeRow = (lead, lemma, open) => {
+      if (passive) lead = tx('受け身の過去形', 'past passive');
       if (featured && group.includes(featured)) showFocus(lead, lemma, open);
       const row = el(open ? 'button' : 'div', open ? 'entry-row sent-word' : 'entry-row sent-word-info');
       const word = el('span', 'sent-word-ja', surface);
@@ -2301,7 +2332,7 @@ function renderSentenceWords(sheet, node, focus = null) {
       const read = el('span', 'sent-word-read', reading && reading !== surface ? reading : '');
       word.lang = read.lang = 'ja';
       const gloss = el('span', 'sent-word-en', lead);
-      if (!open || particle || link || request) gloss.lang = bi() ? 'en' : 'ja';
+      if (!open || particle || link || request || passive) gloss.lang = bi() ? 'en' : 'ja';
       if (open && lemma !== surface) {
         const form = el('span', 'sent-word-lemma', lemma + (inflection ? ' · ' + inflection : ''));
         gloss.append(form);
