@@ -5854,7 +5854,13 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
 .radical-page[data-show-anatomy='true'] .cat-grid.radical-grid {
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
 }
-.radical-grid .cat-glyph { font-size: 38px; }
+.radical-grid .cat-glyph {
+  font: 300 40px/1 var(--serif);
+  height: 44px;
+  display: grid;
+  place-items: center;
+  opacity: 0.9;
+}
 .radical-card {
   position: relative;
   padding: 14px 8px 12px;
@@ -5897,24 +5903,24 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
   padding-top: 6px;
   width: 100%;
   border-top: 1px solid color-mix(in srgb, var(--ed-rule, var(--line)) 70%, transparent);
-  font: 400 11.5px/1.42 var(--sans);
+  font: 400 12.5px/1.45 var(--sans);
   color: var(--ed-ink-2, var(--ink-2));
   text-align: center;
   text-wrap: balance;
 }
 .radical-page[data-show-anatomy='true'] .radical-card .rad-anatomy { display: block; }
-.rad-eq-target { color: var(--red); font-family: var(--serif); font-weight: 600; }
-.rad-eq-cousin { color: var(--ed-ink, var(--ink)); font-family: var(--serif); font-weight: 600; }
+.rad-eq-target { color: var(--red); font-family: var(--serif); font-size: 13px; font-weight: 600; }
+.rad-eq-cousin { color: var(--ed-ink, var(--ink)); font-family: var(--serif); font-size: 13px; font-weight: 600; }
 .rad-eq-result { color: var(--ed-ink, var(--ink)); }
 .radical-card .rad-saved-tag {
   display: none;
-  margin-top: 3px;
-  padding: 1px 7px;
-  border: 1px solid color-mix(in srgb, var(--red) 38%, var(--ed-rule, var(--line)));
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--red) 42%, var(--ed-rule, var(--line)));
   border-radius: 3px;
-  background: color-mix(in srgb, var(--red) 9%, transparent);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
   color: var(--ed-ink, var(--ink));
-  font: 500 11.5px/1.35 var(--serif);
+  font: 500 13px/1.35 var(--serif);
   letter-spacing: 0.03em;
   max-width: 100%;
   overflow: hidden;
@@ -5968,15 +5974,17 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
 .radical-lens-pill.is-active,
 .radical-anatomy-toggle.is-active {
   color: var(--ed-ink, var(--ink));
-  border-color: color-mix(in srgb, var(--red) 65%, transparent);
-  background: color-mix(in srgb, var(--red) 12%, transparent);
+  border-color: color-mix(in srgb, var(--red) 68%, transparent);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
 }
+.radical-anatomy-toggle.is-active { color: var(--red); }
+.radical-anatomy-toggle.is-active::before { content: '✓'; font-size: 11px; line-height: 1; }
 .radical-lens-pill:focus-visible,
 .radical-anatomy-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
 .radical-lens-count {
-  font-size: 11.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  opacity: 0.72;
+  opacity: 0.88;
 }
 /* Collapsible structural clusters */
 .radical-cluster { margin: 0 0 22px; }
@@ -6046,18 +6054,18 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
 }
 @media (max-width: 540px) {
   .sheet .radical-hero {
-    grid-template-columns: clamp(106px, 30vw, 124px) minmax(0, 1fr);
-    gap: 4px 16px; align-items: start; margin-block: 10px 22px;
+    grid-template-columns: clamp(124px, 34vw, 140px) minmax(0, 1fr);
+    gap: 4px 16px; align-items: start; margin-block: 10px 18px;
   }
   .radical-hero .radical-glyph {
     grid-column: 1; grid-row: 1 / span 3; width: 100%; align-self: center;
     font-size: clamp(54px, 15vw, 72px);
   }
-  .radical-hero .radical-glyph.has-micro-toggles { padding: 8px 6px 28px; }
+  .radical-hero .radical-glyph.has-micro-toggles { padding: 8px 8px 38px; }
   .radical-stage-glyph { font-size: clamp(50px, 14vw, 66px); }
-  .radical-micro-toggle { bottom: 5px; padding: 2px 5px; font-size: 10px; }
-  .radical-origin-toggle { left: 5px; }
-  .radical-stroke-toggle { right: 5px; }
+  .radical-micro-toggle { bottom: 6px; min-height: 28px; padding: 3px 8px; font-size: 11px; }
+  .radical-origin-toggle { left: 6px; }
+  .radical-stroke-toggle { right: 6px; }
   .radical-hero .radical-names { display: contents; }
   .radical-hero :is(.radical-name, .radical-written, .radical-meaning) { grid-column: 2; }
   .sheet .radical-hero .radical-name { font-size: clamp(28px, 8vw, 36px); }
@@ -6066,6 +6074,7 @@ body .ww .ww-reading-choices > .note { color: var(--color-ink); }
   .radical-hero .radical-place { margin-top: 8px; }
   .radical-hero .radical-self { margin-top: 4px; justify-self: start; }
   .radical-card .rad-svg { width: 38px; height: 38px; }
+  .radical-grid .cat-glyph { font-size: 36px; height: 38px; }
   .radical-page[data-show-anatomy='true'] .cat-grid.radical-grid {
     grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
   }
@@ -6103,7 +6112,8 @@ html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) bo
 #kdx-radical-results .kdx-dictionary:is(:hover,:active) { background: color-mix(in srgb, currentColor 8%, transparent); }
 /* The open dictionary replaces just the level groups. The radical's name and
    explanation stay on the page in both views. */
-.radical-page .radical-dictionary { margin: -8px 0 14px; color: var(--ed-ink, var(--ink)); }
+.radical-page .radical-dictionary { margin: 22px 0 14px; color: var(--ed-ink, var(--ink)); }
+.radical-page:has(> .radical-dictionary[open]) > .radical-dictionary { margin-top: -4px; }
 .radical-dictionary summary {
   display: flex; align-items: center; gap: 12px; min-height: 48px;
   border-block: 1px solid var(--line); cursor: pointer; list-style: none;
@@ -6116,7 +6126,7 @@ html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) bo
   transform: rotate(-45deg);
 }
 .radical-dictionary[open] summary::before { transform: rotate(45deg) translate(-2px, -2px); }
-.radical-page .radical-dictionary[open] ~ :is(.radical-toolbar, .radical-cluster, .radical-lens-empty, [data-sec^="radical-"], .radical-grid) { display: none; }
+.radical-page:has(> .radical-dictionary[open]) > :is(.radical-toolbar, .radical-cluster, .radical-lens-empty, [data-sec^="radical-"], .radical-grid) { display: none; }
 .radical-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 14px 0; }
 .radical-filter input {
   min-width: 0; flex: 1 1 14em; height: 46px; padding: 0 10px;

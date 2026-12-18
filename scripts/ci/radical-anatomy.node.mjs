@@ -69,6 +69,19 @@ test('Upgrade 1: KanjiVG stroke highlighting hits 100% of 厂, 广, and 尸 kanj
   // Visual cousin 店: on 厂 page, strokes [1, 2] glow while top dot [0] stays distinct; on 广 page all 3 [0, 1, 2] glow
   assert.deepEqual(radicalStrokeIndices('店', strokes['店'], rad27, { isClassical: false }), [1, 2]);
   assert.deepEqual(radicalStrokeIndices('店', strokes['店'], rad53, { isClassical: true }), [0, 1, 2]);
+
+  // Verbatim non-Joyo true-radical members (庄, 庇, 廛 on 广; 尹, 屎 on 尸) also highlight cleanly
+  const rad44 = describeRadical(radInfo[44]);
+  for (const ch of ['庄', '庇', '廛']) {
+    const p = radicalHeroStrokes(ch, null, strokes);
+    assert(p && p.length >= 6, `verbatim KanjiVG paths for ${ch}`);
+    assert.deepEqual(radicalStrokeIndices(ch, p, rad53, { isClassical: true }), [0, 1, 2], `${ch} highlights all 3 广 strokes`);
+  }
+  for (const ch of ['尹', '屎']) {
+    const p = radicalHeroStrokes(ch, null, strokes);
+    assert(p && p.length >= 4, `verbatim KanjiVG paths for ${ch}`);
+    assert(radicalStrokeIndices(ch, p, rad44, { isClassical: true }).length >= 3, `${ch} highlights 尸 strokes`);
+  }
 });
 
 test('Upgrade 2: Hero stroke paths, origin stages, and confusable twins for 厂, 广, and 尸', () => {

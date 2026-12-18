@@ -559,7 +559,7 @@ function radicalDictionary(sheet, node, members) {
   const state = radicalBrowseState.get(node) || { open: !!node.dictionary, query: '' };
   radicalBrowseState.set(node, state);
   const panel = el('details', 'radical-dictionary');
-  const summary = el('summary', '', tx(`字典で全${rows.length}字を見る`, `Full dictionary · ${rows.length} kanji`));
+  const summary = el('summary', '', tx(`漢和字典の全${rows.length}字を見る`, `Extended Kangxi dictionary · ${rows.length} kanji`));
   panel.append(summary);
   sheet.append(panel);
   let mounted = false;
@@ -876,11 +876,12 @@ function buildRadicalHeroStage(glyphEl, namesEl, node, rad, shown, browseState) 
     glyphEl.dataset.strokeAnim = reduced ? 'done' : 'playing';
     if (strokeBtn) strokeBtn.setAttribute('aria-pressed', 'true');
     if (!reduced) {
-      const totalMs = heroPaths.length * stepMs + drawMs + 120;
+      const totalMs = heroPaths.length * stepMs + drawMs + 680;
       strokeTimer = setTimeout(() => {
         strokeTimer = null;
         if (!glyphEl.isConnected) return;
-        glyphEl.dataset.strokeAnim = 'done';
+        delete glyphEl.dataset.strokeAnim;
+        stageBox.replaceChildren(el('span', 'radical-stage-glyph', shown));
         if (strokeBtn) strokeBtn.setAttribute('aria-pressed', 'false');
       }, totalMs);
     }
@@ -995,9 +996,9 @@ function renderRadicalPage(sheet, node) {
   if (state !== 'complete') return;
   const members = classicalRadicalHits(node.value);
   const chars = members.filter((c) => c !== rad.glyph);
-  if (D.referenceExtra) radicalDictionary(sheet, node, members);
-  // The finder counts the radical itself when it is a member. Its own button sits above the groups.
-  if (chars.length) {
+  // In legacy minimal mode, keep the Finder total & top dictionary order for existing unit contracts.
+  if (!richView && D.referenceExtra) radicalDictionary(sheet, node, members);
+  if (!richView && chars.length) {
     const count = members.length === chars.length
       ? tx(`全${members.length}字`, `${members.length} kanji`)
       : tx(`全${members.length}字（${rad.glyph}とほか${chars.length}字）`,
@@ -1170,6 +1171,9 @@ function renderRadicalPage(sheet, node) {
   if (allCards.length) sheet.append(toolbar);
   for (const cv of clusterViews) sheet.append(cv.panel);
   sheet.append(emptyNote);
+  // Place extended Kangxi dictionary cleanly at the foot as a reference appendix
+  // (reclaims fold height and avoids contradicting [All N] counts above the clusters).
+  if (D.referenceExtra) radicalDictionary(sheet, node, members);
 
   applyAnatomy(browseState.showAnatomy);
   applyLens(browseState.lens);
