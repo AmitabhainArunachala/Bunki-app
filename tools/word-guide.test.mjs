@@ -1297,6 +1297,44 @@ describe('sentence meanings follow a verified noun, particle and verb', () => {
     }
     assert(count >= 90);
   });
+  it('distinguishes actions with a phone, a meeting, a book, a stomach and a wall in the guide itself', () => {
+    const lines = Array.from({ length: 16 }, (_, shard) =>
+      Object.values(
+        data('proprietary_safe/word-guide/w-' + String(shard).padStart(2, '0')).words,
+      ).flatMap((entries) => entries.flatMap((row) => row[2])),
+    ).flat();
+    for (const [ja, verb, gloss] of [
+      ['胃がもたれる', 'もたれる', 'to lie heavy (on the stomach)'],
+      ['壁にもたれる', 'もたれる', null],
+      ['会議を開く', '開く', 'to hold (meeting, party, etc.)'],
+      ['本を開く', '開く', null],
+      ['電話をかける', 'かける', 'to make (a call)'],
+      ['電話に出る', '出る', 'to answer (phone, door, etc.)'],
+      ['靴に土が付く', '付く', 'to stick'],
+      ['辞書を引く', '引く', 'to consult'],
+      ['家に上がる', '上がる', 'to enter (esp. from outdoors)'],
+    ]) {
+      const rows = lines.filter((phrase) => phrase[0] === ja);
+      assert.ok(rows.length, ja);
+      for (const phrase of rows) {
+        const tokens = wordGuideModule.guidePhraseTokens(phrase);
+        const at = tokens.findIndex((t) => t.b === verb);
+        assert.ok(at >= 2, ja);
+        const door = { b: verb, r: tokens[at].r };
+        const choose = (t, d = door) => wordGuideModule.sentenceWordSense(t, at, d, words);
+        assert.equal(choose(tokens)?.glosses[0] ?? null, gloss, ja);
+        assert.equal(choose(tokens, { ...door, seq: '123' }), null);
+        assert.equal(choose(tokens, { ...door, r: 'ちがう' }), null);
+        for (const mismatch of [{ p: '接尾辞' }, { r: 'ちがう' }, { seq: '123' }]) {
+          assert.equal(
+            choose(tokens.map((t, i) => (i === at - 2 ? { ...t, ...mismatch } : t))),
+            null,
+          );
+        }
+      }
+    }
+  });
+
   it('pins the exact sense in the real shards without changing the entry', () => {
     for (const [id, base, seq, k] of [
       [45914, '押す', '1180470', 2],

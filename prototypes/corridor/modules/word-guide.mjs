@@ -987,6 +987,45 @@ export function resultGloss(hit, dict) {
 // Rows name the existing JMdict sense, never a new card or a different reading.
 // The data test verifies each sense, written form and gloss against the shipped shards.
 const VERB_USES = new Map([
+  ['もたれる', [
+    ['が', '胃', '1564380', 1, 'to lie heavy (on the stomach)'],
+  ]],
+  ['開く', [
+    ['を', '会合 会議 宴会 パーティー 送別会 コンサート 展覧会 催し', '1202440', 4, 'to hold (meeting, party, etc.)'],
+  ]],
+  ['上がる', [
+    ['に', '家 座敷', '1352290', 1, 'to enter (esp. from outdoors)'],
+    ['が', '物価 給料 月給 値段', '1352290', 5, 'to increase'],
+    ['が', '成績', '1352290', 6, 'to improve'],
+    ['が', '雨', '1352290', 12, 'to stop (of rain)'],
+  ]],
+  ['かける', [
+    ['を', '布団 カバー 毛布', '1207610', 1, 'to put on (e.g. a blanket)'],
+    ['を', '眼鏡', '1207610', 2, 'to put on (glasses, etc.)'],
+    ['を', '電話', '1207610', 3, 'to make (a call)'],
+    ['を', '時間 お金 費用', '1207610', 4, 'to spend (time, money)'],
+    ['を', 'ドレッシング 醤油', '1207610', 5, 'to pour (liquid) onto'],
+    ['を', 'エンジン', '1207610', 6, 'to turn on (an engine, radio, etc.)'],
+    ['を', '目覚まし', '1207610', 6, 'to set (a dial, alarm clock, etc.)', 1],
+    ['を', 'レコード 音楽', '1207610', 6, 'to put on (a DVD, song, etc.)', 2],
+    ['を', '心配 迷惑 面倒 苦労', '1207610', 7, 'to cause (someone inconvenience, trouble, etc.)'],
+    ['を', '鍵', '1207610', 9, 'to secure (e.g. lock)'],
+    ['を', '声', '1207610', 24, 'to address (someone)'],
+    ['を', '掃除機', '1207610', 6, 'to use (a device, implement, etc.)', 3],
+  ]],
+  ['立てる', [
+    ['を', '音 物音', '1551530', 2, 'to make (a noise)'],
+    ['を', '計画 予算 予定 目標 献立 作戦', '1551530', 3, 'to make'],
+  ]],
+  ['呼ぶ', [
+    ['を', 'タクシー 救急車 医者 医師 警察 ウエートレス ボーイ', '1266440', 1, 'to summon (a doctor, etc.)'],
+  ]],
+  ['よる', [
+    ['に', '場合', '1168660', 1, 'to depend on'],
+  ]],
+  ['付く', [
+    ['が', '土 泥 汚れ', '1495740', 0, 'to stick', 3],
+  ]],
   ['押す', [
     ['を', '印鑑 判 はんこ', '1180470', 2, "to stamp (e.g. one's name)"],
     ['を', 'ボタン キー シャッター スイッチ ブザー ペダル', '1180470', 1, 'to press (down)'],
@@ -1012,10 +1051,14 @@ const VERB_USES = new Map([
     ['を', '電気 明かり ライト 照明 電灯', '1495770', 12, 'to turn on (a light)'],
   ]],
   ['引く', [
+    ['を', '字引 辞書 辞典', '1169250', 7, 'to consult', 1],
+    ['を', '目 注意 興味', '1169250', 1, 'to attract (e.g. interest)', 1],
     ['を', '風邪', '1169250', 5, 'to catch (a cold)'],
     ['を', '線 直線', '1169250', 4, 'to draw (a line, plan, etc.)'],
   ]],
   ['出る', [
+    ['に', '電話', '1338240', 15, 'to answer (phone, door, etc.)'],
+    ['が', '涙', '1338240', 18, 'to flow (e.g. tears)'],
     ['に', '大会 試合', '1338240', 6, 'to participate', 1],
     ['に', '会議 授業 パーティー 式典', '1338240', 6, 'to attend'],
     ['が', '症状 エラー 効果 結果 反応', '1338240', 4, 'to appear'],
