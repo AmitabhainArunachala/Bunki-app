@@ -5,6 +5,19 @@ import {makeOccurrence,resolveOccurrence} from '../../prototypes/corridor/module
 import {partnerHints,readPair} from '../../prototypes/corridor/modules/encounter-pairs.mjs';
 const read=id=>JSON.parse(readFileSync(new URL('../../prototypes/corridor/data/articles/'+id+'.json',import.meta.url)));
 const pairs=[["street",["bunki-graded-n3-town",63],["bunki-read-n2-kobe-jain",375]],["kitano",["bunki-read-n2-kobe-jain",375],["bunki-read-n2-kobe-jain",6]],["townname",["bunki-graded-n3-town",63],["bunki-read-n2-kobe-jain",402]],["bridge",["bunki-graded-n3-river",97],["bunki-essay-n2-creator-god",691]],["station",["bunki-graded-n5-station",4],["bunki-graded-n4-bookshop",0]],["hear",["bunki-graded-n3-nakaima-diary",296],["bunki-graded-n3-kojiki-book",411]],["write",["bunki-graded-n3-river",115],["bunki-graded-n3-nakaima-diary",723]],["rain",["bunki-graded-n4-bookshop",31],["bunki-graded-n3-nakaima-diary",546]],["operate",["bunki-read-n2-japan-us-chip-fab",165],["bunki-read-n2-japan-us-chip-fab",245]]];
+pairs.push(
+  ["listen-while",["bunki-graded-n4-market",121],["bunki-graded-n5-morning",100]],
+  ["asked",["bunki-graded-n4-market",121],["bunki-graded-n3-gratitude-week",396]],
+  ["ask",["bunki-graded-n4-market",121],["bunki-graded-n3-kojiki-book",411]],
+  ["shrine-visitors",["bunki-essay-n2-feel-jingu-musubi",523],["bunki-read-n2-benzaiten",55]],
+  ["offer",["bunki-essay-n2-feel-jingu-musubi",523],["bunki-read-n2-shoten-ganesha",510]],
+  ["kigasuru",["bunki-graded-n4-letter",158],["bunki-graded-n3-nakaima-diary",34]],
+  ["kininatta",["bunki-graded-n4-letter",158],["bunki-graded-n3-kojiki-book",374]],
+  ["search-place",["bunki-graded-n5-morning",177],["bunki-graded-n4-bicycle",31]],
+  ["different",["bunki-graded-n4-bookshop",206],["bunki-graded-n3-musubi-visual",569]],
+  ["clock-photo",["bunki-graded-n5-station",14],["bunki-graded-n4-market",154]],
+  ["teach-tell",["bunki-graded-n3-musubi-visual",419],["bunki-essay-n2-mountain",233]],
+);
 test('both directions, independent of token number, with source-specific bilingual language',async()=>{
  for(const [key,a,b] of pairs)for(const [[id,i],[id2,i2]] of [[a,b],[b,a]]){
    const book=read(id);const original=makeOccurrence(book,i);const sourceCopy=structuredClone(original);

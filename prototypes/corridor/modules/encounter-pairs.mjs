@@ -308,6 +308,380 @@ const NOTES = [
       "reading": "うんえい",
       "level": "N2"
     }
+  },
+  {
+    "key": "listen-while",
+    "relation": "usage",
+    "title": [
+      "聞きながら、何をする？",
+      "What else are you doing?"
+    ],
+    "note": [
+      "「聞く」の「く」を「き」に変えて「ながら」をつけます。音楽を聞きながら歩きます。",
+      "To do two things at once, change 聞く to 聞きながら. 音楽を聞きながら歩きます means “I walk while listening to music.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "「今朝」という言葉は知っていましたが、話し言葉で聞くのは初めてでした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "聞く",
+      "word": "聞く",
+      "reading": "きく",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "鳥の声を聞きながら、今日したいことをノートに書きました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 4,
+      "surface": "聞き",
+      "word": "聞く",
+      "reading": "きき",
+      "level": "N5"
+    }
+  },
+  {
+    "key": "asked",
+    "relation": "usage",
+    "title": [
+      "誰が質問した？",
+      "Who asked the question?"
+    ],
+    "note": [
+      "「話し言葉で聞く」のは自分です。「友達に『大丈夫？』と聞かれた」なら、質問したのは友達です。",
+      "話し言葉で聞く means hearing it in conversation. In 友達に「大丈夫？」と聞かれた, a friend asked me “Are you OK?”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "「今朝」という言葉は知っていましたが、話し言葉で聞くのは初めてでした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "聞く",
+      "word": "聞く",
+      "reading": "きく",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-gratitude-week",
+      "quote": "友達に「信じているの？」と聞かれた。",
+      "nth": 0,
+      "count": 1,
+      "offset": 13,
+      "surface": "聞か",
+      "word": "聞く",
+      "reading": "きか",
+      "level": "N3"
+    }
+  },
+  {
+    "key": "ask",
+    "relation": "usage",
+    "title": [
+      "聞こえた言葉と、自分の質問",
+      "Hearing a word and asking a question"
+    ],
+    "note": [
+      "「話し言葉で聞く」ときは耳を使います。質問をそのまま伝えるなら、「何時ですか」と聞きました。",
+      "You hear a word in 話し言葉で聞く. To report a question, put と after it. 「何時ですか」と聞きました means “I asked what time it was.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "「今朝」という言葉は知っていましたが、話し言葉で聞くのは初めてでした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "聞く",
+      "word": "聞く",
+      "reading": "きく",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-kojiki-book",
+      "quote": "「では、書いてあることは本当に起きたのですか」と生徒が聞いた。",
+      "nth": 0,
+      "count": 1,
+      "offset": 27,
+      "surface": "聞い",
+      "word": "聞く",
+      "reading": "きい",
+      "level": "N3"
+    }
+  },
+  {
+    "key": "shrine-visitors",
+    "relation": "usage",
+    "title": [
+      "参拝者と参拝客",
+      "Two names for a worshipper"
+    ],
+    "note": [
+      "参拝者（さんぱいしゃ）も参拝客（さんぱいきゃく）も、お参りをする人です。「客」には、そこを訪れる人という響きがあります。",
+      "Both 参拝者（さんぱいしゃ）and 参拝客（さんぱいきゃく）mean people who come to pray. 客 brings out their role as visitors."
+    ],
+    "left": {
+      "passage": "bunki-essay-n2-feel-jingu-musubi",
+      "quote": "参拝者の雑談、維持管理の現実、撮影機材、編集作業などは、完成した静かな像の外に置かれやすい。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "参拝",
+      "word": "参拝",
+      "reading": "さんぱい",
+      "level": "N2"
+    },
+    "right": {
+      "passage": "bunki-read-n2-benzaiten",
+      "quote": "この水で洗ったお金は何倍にもなって戻ってくるといわれ、とりわけ巳の日には、商売繁盛などを願う参拝客が多く訪れる。",
+      "nth": 0,
+      "count": 1,
+      "offset": 46,
+      "surface": "参拝",
+      "word": "参拝",
+      "reading": "さんぱい",
+      "level": "N2"
+    }
+  },
+  {
+    "key": "offer",
+    "relation": "usage",
+    "title": [
+      "話している人、受け取る人",
+      "Who talks? Who receives?"
+    ],
+    "note": [
+      "「参拝者の雑談」では参拝者が話しています。「参拝者にふるまう」では、参拝者が大根をいただきます。",
+      "In 参拝者の雑談 the visitors are chatting. In 参拝者にふるまう the に tells you who gets the food."
+    ],
+    "left": {
+      "passage": "bunki-essay-n2-feel-jingu-musubi",
+      "quote": "参拝者の雑談、維持管理の現実、撮影機材、編集作業などは、完成した静かな像の外に置かれやすい。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "参拝",
+      "word": "参拝",
+      "reading": "さんぱい",
+      "level": "N2"
+    },
+    "right": {
+      "passage": "bunki-read-n2-shoten-ganesha",
+      "quote": "元日から供えられた大根をふろふきにして、御神酒と一緒に参拝者にふるまうのだ。",
+      "nth": 0,
+      "count": 1,
+      "offset": 27,
+      "surface": "参拝",
+      "word": "参拝",
+      "reading": "さんぱい",
+      "level": "N2"
+    }
+  },
+  {
+    "key": "kigasuru",
+    "relation": "usage",
+    "title": [
+      "気がする、気になる",
+      "A feeling or a worry?"
+    ],
+    "note": [
+      "「見えるような気がする」は、そう感じること。「試験が気になる」は、試験のことが頭から離れないことです。",
+      "見えるような気がする means “I feel as if I can see it.” Try 試験が気になる when an exam is on your mind."
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-letter",
+      "quote": "それでも、その三行を読むと、知らない人の春が見えるような気がしました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 28,
+      "surface": "気",
+      "word": "気",
+      "reading": "き",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-nakaima-diary",
+      "quote": "来週の試験も気になる。",
+      "nth": 0,
+      "count": 1,
+      "offset": 6,
+      "surface": "気",
+      "word": "気",
+      "reading": "き",
+      "level": "N3"
+    }
+  },
+  {
+    "key": "kininatta",
+    "relation": "usage",
+    "title": [
+      "どこが気になった？",
+      "What caught your attention?"
+    ],
+    "note": [
+      "「気がした」は自分の感じを伝えます。気になったところを相手に尋ねるなら、「どこが気になりましたか」。",
+      "気がした describes an impression you had. To ask which part caught someone’s attention, say どこが気になりましたか。"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-letter",
+      "quote": "それでも、その三行を読むと、知らない人の春が見えるような気がしました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 28,
+      "surface": "気",
+      "word": "気",
+      "reading": "き",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-kojiki-book",
+      "quote": "気になった点は、本文や研究資料に戻って確かめたい。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "気",
+      "word": "気",
+      "reading": "き",
+      "level": "N3"
+    }
+  },
+  {
+    "key": "search-place",
+    "relation": "usage",
+    "title": [
+      "場所で？　場所を？",
+      "Where did you look?"
+    ],
+    "note": [
+      "「場所で」は何かが起きた所です。「同じ場所を三回探した」では、なくした物を探して、その場所を三回調べました。",
+      "場所で sets the scene. In 同じ場所を三回探した, を marks the place you searched three times for something you lost."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "知っている場所で言葉に再会すると、少し自分の言葉になったように感じました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 5,
+      "surface": "場所",
+      "word": "場所",
+      "reading": "ばしょ",
+      "level": "N5"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-bicycle",
+      "quote": "私は同じ場所を三回探しました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 4,
+      "surface": "場所",
+      "word": "場所",
+      "reading": "ばしょ",
+      "level": "N4"
+    }
+  },
+  {
+    "key": "different",
+    "relation": "usage",
+    "title": [
+      "違う場所、場所が違う",
+      "Where does 違う go?"
+    ],
+    "note": [
+      "「違う場所」は、別の場所のこと。待ち合わせの場所を間違えたときは、「あれ、場所が違う！」",
+      "違う場所 means “a different place.” When you arrive at the wrong meeting spot, try あれ、場所が違う！"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-bookshop",
+      "quote": "しかし、違う場所で何度も会うと、その言葉は少しずつ道になります。",
+      "nth": 0,
+      "count": 1,
+      "offset": 4,
+      "surface": "違う",
+      "word": "違う",
+      "reading": "ちがう",
+      "level": "N4"
+    },
+    "right": {
+      "passage": "bunki-graded-n3-musubi-visual",
+      "quote": "使える問いが違うのである。",
+      "nth": 0,
+      "count": 1,
+      "offset": 6,
+      "surface": "違う",
+      "word": "違う",
+      "reading": "ちがう",
+      "level": "N3"
+    }
+  },
+  {
+    "key": "clock-photo",
+    "relation": "usage",
+    "title": [
+      "見たらわかった？　見ながら調べた？",
+      "At a glance or side by side?"
+    ],
+    "note": [
+      "時計を見ると、時刻がわかりました。写真を見ながら調べるときは、写真を見ることと調べることを同時にしています。",
+      "時計を見ると introduces what you found out when you looked. 写真を見ながら means you kept looking at the photo as you searched."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-station",
+      "quote": "時計を見ると、七時五十分でした。",
+      "nth": 0,
+      "count": 1,
+      "offset": 3,
+      "surface": "見る",
+      "word": "見る",
+      "reading": "みる",
+      "level": "N5"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "家に帰ってから、撮った写真を見ながら言葉を調べました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 14,
+      "surface": "見",
+      "word": "見る",
+      "reading": "み",
+      "level": "N4"
+    }
+  },
+  {
+    "key": "teach-tell",
+    "relation": "usage",
+    "title": [
+      "教えるのは人だけ？",
+      "Can a small detail teach you?"
+    ],
+    "note": [
+      "「技術を教える」のは先生や教材です。「観察が教えてくれる」なら、よく見たおかげで、次に何を読めばいいかがわかります。",
+      "技術を教える means to teach a skill. In 観察が教えてくれる, looking closely gives you a clue about what to read next."
+    ],
+    "left": {
+      "passage": "bunki-graded-n3-musubi-visual",
+      "quote": "作業する手や素材が映っても、一つの技術を最初から最後まで教える教材ではない。",
+      "nth": 0,
+      "count": 1,
+      "offset": 28,
+      "surface": "教える",
+      "word": "教える",
+      "reading": "おしえる",
+      "level": "N3"
+    },
+    "right": {
+      "passage": "bunki-essay-n2-mountain",
+      "quote": "そうした小さな観察が、次に読むべきものを教えてくれる。",
+      "nth": 0,
+      "count": 1,
+      "offset": 20,
+      "surface": "教え",
+      "word": "教える",
+      "reading": "おしえ",
+      "level": "N2"
+    }
   }
 ];
 
