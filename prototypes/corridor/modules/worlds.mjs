@@ -1922,6 +1922,7 @@ function renderSentenceNode(sheet, node) {
     ...(Number.isInteger(node.targetOffset) ? { matches: token => token === node.tokens[node.targetOffset] } : {}),
     targetLive: true,
     contextId: node.passage || 'bank',
+    readerGroups: node.readerView?.groups,
     start: node.start,
   });
   // The renderer already keeps punctuation with its last token. Keep a short final
@@ -1966,7 +1967,9 @@ function renderSentenceNode(sheet, node) {
   const home = node.passage && D.passages.some((p) => p.id === node.passage) ? node.passage : null;
   if (home) {
     const doorRow = el('div', 'sent-home-row');
-    const door = biLabel('button', 'chip sent-home', 'この記事を読む', 'Read the source article');
+    const door = node.readerView
+      ? biLabel('button', 'chip sent-home', '本文に戻る', 'Back to the article')
+      : biLabel('button', 'chip sent-home', 'この記事を読む', 'Read the source article');
     door.type = 'button';
     door.id = 'sent-home';
     door.addEventListener('click', () => {
@@ -2151,14 +2154,17 @@ function renderSentenceWords(sheet, node, focus = null) {
   };
   for (let i = 0; i < tokens.length; i++) {
     const index = i;
-    const t = tokens[i];
+    const joined = p && node.readerView?.groups.get(index);
+    const t = joined || tokens[i];
     if (!lexical(t)) continue;
     const next = tokens[i + 1];
     const link = teLink(index);
     const particle = !link && t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
     let identity = t;
     let polite = false;
-    if (link?.grammar) {
+    if (joined) {
+      i = joined.readerSourceEnd - source.index;
+    } else if (link?.grammar) {
       i = link.end;
     } else if (t.p === '助動詞' && !t.c && (t.b === 'だ' || t.b === 'です') &&
         (t.s === 'だっ' || t.s === 'でし') && next?.p === '助動詞' && !next.c && next.s === 'た' && next.b === 'た') {

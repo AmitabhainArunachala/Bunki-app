@@ -57,6 +57,8 @@ function app() {
     learningSourceVisit: null,
     pendingReferenceCollection: null,
     retainedRetryView: null,
+    paperQuestController: null,
+    pageLightController: null,
     activeTokenAlternatives: null,
     readerPosTimer: null,
     sheetActionVisit: null,
@@ -142,6 +144,19 @@ function app() {
   );
   return { context, positions };
 }
+
+test('a render retires the open reading activities once before returning to the article', () => {
+  const { context: c } = app();
+  const retired = [];
+  c.paperQuestController = { destroy: () => retired.push('quest') };
+  c.pageLightController = { destroy: () => retired.push('comparison') };
+  c.render();
+  assert.equal(c.paperQuestController, null);
+  assert.equal(c.pageLightController, null);
+  c.render();
+  assert.deepEqual(retired, ['quest', 'comparison']);
+  assert.equal(c.pageEpoch, 2);
+});
 
 test('nested article and search detours restore the exact live review caller and selected token', () => {
   const { context: c, positions } = app();
