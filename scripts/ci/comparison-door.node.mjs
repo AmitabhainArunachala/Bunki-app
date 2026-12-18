@@ -183,3 +183,50 @@ test('the exact article occurrence works, a changed or hidden source cannot be u
     assert.ok(b.door.hidden && b.door.disabled);
   }
 });
+
+test('the light keeps a printed verb ending or two contrasting particles with the original word', async () => {
+  const see = async (word, reading) => {
+    const { ctx, D } = fixture(word, reading);
+    const access = ctx.pageLightAccess(() => true, {});
+    const pairs = await light.prepareReadingLight({
+      ...access,
+      mode: 'explore',
+      intent: 'compare',
+      source: { word, reading },
+    });
+    for (const pair of pairs) {
+      if (!pair.phrases) continue;
+      for (const [i, a] of [pair.origin, pair.target].entries()) {
+        const phrase = pair.phrases[i];
+        if (!phrase) continue;
+        const article = D.passages.find((p) => p.id === a.passage);
+        assert.ok(a.quote.startsWith(phrase, a.offset));
+        assert.equal(article.tokens[a.index].s, a.surface);
+        assert.equal((await light.verifyLightAnchor(a, access)).index, a.index);
+      }
+    }
+    return pairs;
+  };
+  const books = await see('本', 'ほん');
+  assert.deepEqual(books[0].phrases, ['本を', '本の']);
+  assert.equal(books[0].note, null);
+  assert.equal(books[0].origin.reading, 'ほん');
+  assert.equal((await see('山', 'やま'))[0].phrases, undefined);
+  const readBook = await see('読む', 'よむ');
+  const readForms = readBook.map((p) => p.phrases?.[1]);
+  assert.ok(readForms.includes('読んでいます'));
+  assert.ok(readForms.includes('読みました'));
+  assert.ok(
+    (await see('聞く', 'きく')).some(
+      (p) => p.target.surface === '聞い' && p.phrases?.[1] === '聞いて',
+    ),
+  );
+  const hand = await see('渡す', 'わたす');
+  assert.equal(hand.find((p) => p.target.quote.includes('渡したでは')).phrases[1], '渡した');
+  assert.ok(
+    (await see('行く', 'いく')).some(
+      (p) => p.target.surface === '行き' && p.phrases?.[1] === '行きたい',
+    ),
+  );
+  assert.ok((await see('参拝', 'さんぱい')).some((p) => p.phrases?.includes('参拝客')));
+});

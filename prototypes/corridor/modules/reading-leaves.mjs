@@ -30,6 +30,32 @@ const identityKey = (anchor) => JSON.stringify(IDENTITY.map((field) => anchor?.[
 const sameForm = (a, b) =>
   a.surface === b.surface && a.word === b.word && a.reading === b.reading;
 
+// Keep the printed ending in the highlight. Only the exact quote can supply
+// extra characters. Its occurrence, dictionary reading and voice never change.
+function printedPhrase(article, anchor) {
+  const { index, word, surface, quote, offset } = anchor;
+  const { tokens } = article;
+  const part = tokens[index].p;
+  const next = tokens[index + 1];
+  if (part === '名詞' && surface === word) {
+    if (next?.p !== '助詞' || next.s !== next.r || tokens[index + 2]?.p === '助詞' ||
+        !/^(?:を|に|で|が|の|は|へ|から|まで)$/u.test(next.s)) return null;
+    return quote.startsWith(surface + next.s, offset) ? surface + next.s : null;
+  }
+  if (surface === word || (part !== '動詞' && part !== '形容詞')) return null;
+  let phrase = surface;
+  // Four tokens suffice even for 読ん・で・い・まし・た.
+  for (const t of tokens.slice(index + 1, index + 5)) {
+    if (!t?.s || t.s !== t.r || !/^[ぁ-ゖ]+$/u.test(t.s)) break;
+    if ((t.p === '助動詞' && t.s !== 'で') ||
+        (t.p === '助詞' && /^(?:て|で|ば|ながら|たり|だり)$/u.test(t.s)) ||
+        (t.p === '動詞' && t.b === 'いる' && /[てで]$/u.test(phrase)) ||
+        (t.p === '形容詞' && t.s === 'ない' && phrase.endsWith('く'))) phrase += t.s;
+    else break;
+  }
+  return phrase !== surface && quote.startsWith(phrase, offset) ? phrase : null;
+}
+
 // Only shape that leaves this call. Private fields on a caller's article are never copied.
 function copyAnchor(anchor) {
   const { passage, quote, nth, count, offset, surface, word, reading, index } = anchor;
@@ -314,6 +340,13 @@ export async function readingLeaves(options) {
       const sourceTitle = isText(source.title) ? source.title : null;
       const targetTitle = isText(target.title) ? target.title : null;
       if (sourceTitle === null || targetTitle === null) continue;
+      let phrases = choice.phrases;
+      if (intent === 'compare' && !choice.authored) {
+        const left = printedPhrase(source, originAnchor);
+        const right = printedPhrase(target, targetAnchor);
+        // Only pair particles when both are present and different, as in 本を and 本の.
+        if (left !== right && (choice.relation === 'inflection' || (left && right))) phrases = [left, right];
+      }
       leaves.push({
         origin: originAnchor,
         target: targetAnchor,
@@ -321,7 +354,7 @@ export async function readingLeaves(options) {
         targetTitle,
         key: choice.authored ? choice.key : null,
         relation: choice.relation,
-        ...(intent === 'compare' && choice.phrases ? { phrases: choice.phrases } : {}),
+        ...(intent === 'compare' && phrases ? { phrases } : {}),
         title: choice.authored ? choice.title : null,
         note: choice.authored ? choice.note : null,
         evidence: {
