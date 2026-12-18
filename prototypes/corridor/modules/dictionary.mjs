@@ -1903,7 +1903,7 @@ function readerHelp() {
   return help;
 }
 
-function glossaryCrossRefPlan(p) {
+function glossaryCrossRefPlan(p, comparisonToken) {
   if (!p.tokens) return null;
   const skip = new Set();
   const doors = new Map();
@@ -1924,7 +1924,7 @@ function glossaryCrossRefPlan(p) {
   const protectedSpan = (start, end) => {
     const surface = toks.slice(start, end + 1).map((token) => token.s || '').join('');
     for (let at = start; at <= end; at += 1) {
-      if (marked.has(at)) return true;
+      if (marked.has(at) || toks[at] === comparisonToken) return true;
       const expression = senseExpression(toks[at], senseNeighbours(toks[at]));
       if (expression && expression.b !== surface) return true;
     }

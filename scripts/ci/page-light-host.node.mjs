@@ -211,7 +211,7 @@ function fixture(view = 'reader') {
   api = runInNewContext(
     'let pageLightController=null,learningSourceVisit=null;\n' +
       block +
-      '\n({enterTab,pageLightSource,pageLightDoor,renderPageLight,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,dispose(){pageLightController?.destroy();pageLightController=null;}})',
+      '\n({enterTab,pageLightSource,pageLightDoor,renderPageLight,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,comparisonToken:()=>learningSourceVisit?.comparisonToken,dispose(){pageLightController?.destroy();pageLightController=null;}})',
     ctx,
   );
   const node = {
@@ -269,11 +269,16 @@ test('ordinary source to a comparison then bridge essay and exact return, no aud
   assert.equal(S.view, 'reader');
   assert.deepEqual(hits, [691]);
   assert.equal(S.passageId, row.target.passage);
+  assert.equal(
+    api.comparisonToken(),
+    stories.find((story) => story.id === S.passageId).tokens[691],
+  );
   assert.match(api.learningSourceBackLabel(), /light/i);
   assert.equal(api.resumeLearningSource(), true);
   await settle();
   assert.equal(S.view, 'page-light');
   const after = options();
+  assert.equal(api.comparisonToken(), undefined);
   assert.equal(after.state.align, 87);
   assert.equal(after.focusId, 'page-light-read-target');
   assert.equal(window.scrollY, 328);

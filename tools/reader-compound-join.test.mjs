@@ -13,13 +13,24 @@ const json = (path) => JSON.parse(read(path));
 const declarations = corridorDeclarations;
 
 const dict = json('data/share_alike/dict.json').words;
-const reader = vm.createContext({ D: { dict } });
+const reader = vm.createContext({
+  D: { dict },
+  READER_SENSE_OFFSETS: {},
+  senseExpression: () => null,
+  senseNeighbours: () => null,
+});
 vm.runInContext(
   [
     declarations('corridor.js', ['KATA_TO_HIRA_OFFSET', 'kataToHira']),
     declarations(
       'modules/dictionary.mjs',
-      ['READER_COMPOUND_POS', 'readerCompoundEnd', 'readerJoinedToken', 'readerRenderedTokens'],
+      [
+        'READER_COMPOUND_POS',
+        'readerCompoundEnd',
+        'readerJoinedToken',
+        'readerRenderedTokens',
+        'glossaryCrossRefPlan',
+      ],
       ['READER_COMPOUND_POS', 'readerCompoundEnd', 'readerJoinedToken'],
     ),
   ].join('\n'),
@@ -64,6 +75,22 @@ describe('the reader joins a word the tokenizer cut', () => {
     expect(words).toContain('半導体');
     expect(words).not.toContain('自動');
     expect(words).not.toContain('導体');
+  });
+
+  test('a comparison keeps just the selected occurrence openable, then ordinary joins resume', () => {
+    const plan = vm.runInContext('glossaryCrossRefPlan', reader);
+    const render = vm.runInContext('readerRenderedTokens', reader);
+    const tokens = ['精神', '科', 'と', '精神', '科'].map((s, i) =>
+      piece(s, i === 2 ? '助詞' : '名詞', ['せいしん', 'か', 'と', 'せいしん', 'か'][i]),
+    );
+    const page = { tokens };
+    const ordinary = ['精神科', 'と', '精神科'];
+    const words = (selected) => render(page, plan(page, selected)).map(({ token }) => token.s);
+    expect(words()).toEqual(ordinary);
+    expect(words(tokens[4])).toEqual(['精神科', 'と', '精神', '科']);
+    expect(words(tokens[0])).toEqual(['精神', '科', 'と', '精神科']);
+    expect(words({ ...tokens[4] })).toEqual(ordinary);
+    expect(words()).toEqual(ordinary);
   });
 
   test('a particle never joins: 今日 + は stays two, in a made-up line and in every article', () => {

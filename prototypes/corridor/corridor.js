@@ -8319,6 +8319,10 @@ function renderPageLight(main, load = async () => Object.assign({},
             roomTransition(() => {
               if (serial !== actionSerial || !live()) return;
               const caller = learningSourceCaller(focusId);
+              // Keep this one token openable even inside a longer dictionary word (科 in 精神科).
+              if (visit.intent === 'compare') {
+                caller.comparisonToken = D.passages.find(row => row.id === actual.passage)?.tokens?.[actual.index];
+              }
               visit.sourceY = caller.scroll; visit.focusId = focusId;
               visit.sourceTop = document.getElementById(focusId)?.offsetTop;
               openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false, markPlace: true });
@@ -15898,7 +15902,7 @@ function renderReader(main) {
   // every word's place in it (markSenseContext)
   markTeFormAuxiliaries(p.tokens);
   markSenseContext(p.tokens, p.id);
-  const crossRefs = glossaryCrossRefPlan(p);
+  const crossRefs = glossaryCrossRefPlan(p, learningSourceVisit?.comparisonToken);
   let group = null;
   reader.sentenceGroups = new Map();
   // set when the token just placed reaches FORWARD for what completes it — a numeral for its
