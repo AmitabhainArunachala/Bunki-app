@@ -7843,9 +7843,10 @@ function paperQuestWord(label, reading) {
 function pageLightSource(node, shownReading) {
   if (!node || node.t !== 'word' || typeof node.id !== 'string' || !node.id ||
     !['search', 'shelf', 'reader'].includes(S.view) || personalHost || learningSourceVisit || S.focus ||
-    node.by === 'sensei' || node.sourceContext || node.sourceContextRef) return null;
+    S.aiQuiz || S.review?.pending || node.private || node.personal || node.personalHost || node.userGenerated ||
+    node.imported || node.libraryCandidate || node.by === 'sensei' || node.sourceContext || node.sourceContextRef) return null;
   if (S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
-    frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
+    frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided', 'dojo',
       'sentence-practice', 'contextdeck'].includes(frame.view))) return null;
   const from = node.from;
   if (from == null) {
@@ -7886,9 +7887,90 @@ function paperQuestDoor(from) {
   return door;
 }
 
+// A probe and the reading it opens use the same public shelf, original film text and index.
+// Only the opened reading supplies evidence. Keep the index with the visit, never in a record.
+function pageLightAccess(current, visit) {
+  const catalog = D.passages;
+  const rowAt = id => catalog.find(row => row.id === id);
+  const allowed = id => {
+    if (!current() || D.passages !== catalog) return false;
+    const row = rowAt(id);
+    return !!row && !row.private && !row.personal && !row.imported && !row.userGenerated && !row.personalHost &&
+      !row.libraryCandidate && !row.hidden && row.published !== false && row.by !== 'sensei' &&
+      !row.sourceContext && !row.sourceContextRef && !String(row.file || '').startsWith('archive/') &&
+      D.libraryDiscoverable?.(row) !== false;
+  };
+  const original = (row, index) => {
+    const film = D.filmSources?.get(row);
+    return film ? film.original(index) : row;
+  };
+  const getArticle = async entry => {
+    const id = typeof entry === 'string' ? entry : entry?.id;
+    if (!allowed(id)) return null;
+    const row = rowAt(id), article = await ensureArticle(row);
+    return article === row && allowed(id) && rowAt(id) === row ? original(row) : null;
+  };
+  const loadIndex = async () => {
+    if (!current()) return null;
+    if (visit.encounterIndex) return visit.encounterIndex;
+    try {
+      const response = await fetch('data/encounter-index.json');
+      const index = response.ok ? await response.json() : null;
+      if (!current()) return null;
+      visit.encounterIndex = index;
+      return index;
+    } catch { return null; }
+  };
+  return { catalog, current, allowed, getArticle, original, loadIndex };
+}
+
+// A redraw may replace the button while its two sentences are loading. Share only
+// this visit's work. Back can restore a proven button before it restores focus.
+const comparisonOffers = new WeakMap();
+function bindComparisonDoor(sheet, door, node, source, reading,
+    load = () => import('./modules/reading-light.mjs')) {
+  const epoch = recordEpoch, view = S.view, catalog = D.passages;
+  const identity = () => JSON.stringify([node.seq, node.reading, node.sense?.seq, node.sense?.k, node.matchedGloss]);
+  const entry = identity();
+  const same = other => other?.word === source.word && other.reading === source.reading &&
+    other.passage === source.passage && other.index === source.index;
+  const owns = () => recordReady(epoch) && S.view === view && D.passages === catalog &&
+    S.stack.at(-1) === node && identity() === entry && same(pageLightSource(node, reading));
+  const mounted = () => sheet.isConnected && door.isConnected && sheet.contains(door);
+  const show = ready => { door.hidden = door.disabled = !ready; };
+  show(false);
+  let offer;
+  door.available = () => {
+    if (!door.hidden && !door.disabled && mounted() && owns() && comparisonOffers.get(node) === offer && offer?.valid?.()) return true;
+    show(false);
+    return false;
+  };
+  sheet.offerComparison = () => {
+    if (!mounted() || !owns()) return show(false);
+    offer = comparisonOffers.get(node);
+    if (!offer || offer.epoch !== epoch || offer.view !== view || offer.catalog !== catalog ||
+        offer.entry !== entry || !same(offer.source) || (offer.valid && !offer.valid())) {
+      offer = { epoch, view, catalog, entry, source };
+      comparisonOffers.set(node, offer);
+      const access = pageLightAccess(owns, offer);
+      offer.pending = load().then(({ confirmComparison }) => owns() && confirmComparison(access, source))
+        .catch(() => null);
+    }
+    if (offer.valid) return show(true);
+    const request = offer;
+    return request.pending.then(valid => {
+      if (comparisonOffers.get(node) !== request) return;
+      if (!valid || !owns() || !valid()) { comparisonOffers.delete(node); return; }
+      request.valid = valid;
+      if (mounted()) show(true);
+    });
+  };
+  door.indexForVisit = () => offer?.encounterIndex;
+}
+
 function pageLightDoor(source, intent) {
   const fresh = intent === 'fresh';
-  const door = el('button', fresh ? 'page-light-fresh' : 'grammar-link'), epoch = recordEpoch;
+  const door = el('button', fresh ? 'page-light-fresh' : 'page-light-compare'), epoch = recordEpoch;
   door.type = 'button';
   if (fresh) {
     // One unboxed line, a lamp and the room's own forward arrow — never the word it will lead to.
@@ -7914,12 +7996,12 @@ function pageLightDoor(source, intent) {
   };
   if (fresh && !freshAllowed(false)) return null;
   door.addEventListener('click', () => {
-    if (fresh && !freshAllowed(true)) return;
+    const permitted = () => fresh ? freshAllowed(true) : !door.available || door.available();
+    if (!permitted()) return;
     roomTransition(() => {
-      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light') return;
-      if (fresh && !freshAllowed(true)) return;
+      if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light' || !permitted()) return;
       keepNavigationReturn('page-light', door);
-      S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent,
+      S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent, encounterIndex: door.indexForVisit?.(),
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
     });
@@ -8044,12 +8126,8 @@ function renderPageLight(main, load = async () => Object.assign({},
   const readTaken = () => (live() ? S.taken : []);
   const savedAnswer = (...args) =>
     (live() && typeof savedAnswerFor === 'function' ? savedAnswerFor(...args) : null);
-  const allowed = id => {
-    if (!live()) return false;
-    const row = D.passages?.find(article => article.id === id);
-    return !!row && !row.libraryCandidate && D.libraryDiscoverable?.(row) !== false &&
-      !String(row.file || '').startsWith('archive/');
-  };
+  const access = pageLightAccess(live, visit);
+  const { allowed, getArticle: articleFor, loadIndex } = access;
   const stop = () => {
     actionSerial += 1;
     if (!ownsAudio) return;
@@ -8085,26 +8163,10 @@ function renderPageLight(main, load = async () => Object.assign({},
     try {
       const { mountPageLight, prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, readingInvitation } = await load();
       if (!live()) return;
-      const articleFor = async entry => {
-        if (!live()) return null;
-        const id = typeof entry === 'string' ? entry : entry?.id;
-        const article = await ensureArticle(D.passages.find(row => row.id === id));
-        if (!live()) return null;
-        const film = D.filmSources?.get(article);
-        return film ? film.original() : article;
-      };
       const displayAnchor = anchor => {
         const film = D.filmSources?.get(D.passages.find(row => row.id === anchor.passage));
         if (!film) return anchor;
         return { ...anchor, quote: film.text(anchor.quote), offset: film.text(anchor.quote.slice(0, anchor.offset)).length };
-      };
-      const loadIndex = async () => {
-        if (!live()) return null;
-        try {
-          const response = await fetch('data/encounter-index.json');
-          const index = response.ok ? await response.json() : null;
-          return live() ? index : null;
-        } catch { return null; }
       };
       const getEvidence = input => {
         if (!live()) return [];
@@ -8115,11 +8177,7 @@ function renderPageLight(main, load = async () => Object.assign({},
         return live() ? events : [];
       };
       const options = () => ({
-        mode: 'explore', intent: visit.intent, source: visit.source, catalog: D.passages,
-        getArticle: articleFor,
-        allowed, current: live,
-        loadIndex,
-        getEvidence,
+        ...access, mode: 'explore', intent: visit.intent, source: visit.source, getEvidence,
       });
       let leaves;
       if (visit.intent === 'fresh') {
@@ -36915,9 +36973,18 @@ function renderWordNode(sheet, node) {
   }
   if (!personalHost) renderAiExamples(sheet, node, own);
 
-  // Hold to the light stands under the sentences, never over Keep or the answer.
+  // Share the section heading's line so a late result cannot move the text under a finger.
   const lightSource = !unresolved && pageLightSource(node, shownReading);
-  if (lightSource) sheet.append(pageLightDoor(lightSource, 'compare'));
+  if (lightSource) {
+    const heading = sheet.querySelector('[data-sec="examples"]') || sheet.querySelector('[data-sec="use"]') ||
+      sheet.querySelector('[data-sec="meaning"]');
+    if (heading) {
+      const compare = pageLightDoor(lightSource, 'compare');
+      compare.lang = bi() ? 'en' : 'ja';
+      bindComparisonDoor(sheet, compare, node, lightSource, shownReading);
+      heading.append(compare);
+    }
+  }
 
   // the semantic neighbourhood — the single most important surface here.
   // When nothing is written yet the section says NOTHING: the old empty
@@ -40653,6 +40720,7 @@ function mountPageEffects(sheet, node) {
   else if (thread) sheet.querySelector(':scope > .sheet-bar')?.after(thread);
   else oldThread?.remove();
   if (thread) revealMountedScaleCurrent(thread);
+  sheet.offerComparison?.();
   activatePendingLookupReadings(sheet);
   activateKanjiStructure(sheet);
   activateKanjiFamily(sheet);
@@ -40735,6 +40803,10 @@ function mountPageEffects(sheet, node) {
       findSheetActionFocus() ||
       findSheetDoor(sheet, returnFocus) ||
       sheet.querySelector('#sheet-back');
+    if (target?.id === 'page-light-word' && !target.available?.()) {
+      sheet.querySelector('#sheet-back')?.focus({ preventScroll: true });
+      return;
+    }
     if (target?.matches('.example .sentence-tok, .sent-reader .sentence-tok, .use-ja .sentence-tok')) focusProseWord(target, { preventScroll: true });
     else target?.focus({ preventScroll: true });
   });

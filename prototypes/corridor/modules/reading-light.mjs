@@ -157,3 +157,26 @@ export async function verifyLightAnchor(anchor, options) {
     return null;
   }
 }
+
+/** Resolve first, then recheck both public occurrences synchronously at the moment of use.
+ * An authored contrast or a proven inflection can sound different from the selected word. */
+export async function confirmComparison(access, source) {
+  const [pair] = await prepareReadingLight({ ...access, mode: 'explore', intent: 'compare', source });
+  if (!pair || !access.current()) return null;
+  const witness = (anchor, title) => {
+    const row = access.catalog.find(entry => entry.id === anchor.passage);
+    const token = row?.tokens?.[anchor.index];
+    return () => {
+      if (!token || !access.allowed(anchor.passage) || !access.catalog.includes(row) ||
+          !isAdmitted(row) || row.id !== anchor.passage || row.title !== title ||
+          row.tokens?.[anchor.index] !== token) return false;
+      const article = access.original(row, anchor.index);
+      return article && resolveOccurrence(article, anchor) === anchor.index;
+    };
+  };
+  const first = witness(pair.origin, pair.sourceTitle);
+  const second = witness(pair.target, pair.targetTitle);
+  return () => {
+    try { return !!(first() && second()); } catch { return false; }
+  };
+}

@@ -154,6 +154,7 @@ const filmReader = [
     'updateReaderPlaceSave',
     'updateReadingPlaces',
     'renderReadingPlaces',
+    'pageLightAccess',
     'renderPageLight',
   ]),
   corridorDeclarations('modules/library.mjs', ['catalogFilmDisplay', 'resolveReadingPlace']),

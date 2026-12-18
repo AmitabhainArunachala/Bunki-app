@@ -159,7 +159,7 @@ function fixture(view = 'reader') {
     fetch:async()=>({ok:false}),voiceLayer:{stop:noop},cancelExcerptPlayback:noop,playNarratedExcerpt:(q,b,id)=>heard.push([q,id]),
     load: async () => ({ prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, mountPageLight(host,opt){mount=opt;const target=el('button');target.id='page-light-read-target';host.append(target);if(opt.focusId===target.id)target.focus();return {destroy:noop}} }),
   };
-  const block=['leavePaperQuestForTab','enterTab','pageLightSource','pageLightDoor','renderPageLight',
+  const block=['leavePaperQuestForTab','enterTab','pageLightSource','pageLightDoor','pageLightAccess','renderPageLight',
    'keepNavigationReturn','returnFromNavigation','learningSourceBackLabel','learningSourceCaller','resumeLearningSource',
    'restoreLearningSourceCaller','openPassage'].map(functionText).join('\n');
   api=runInNewContext('let pageLightController=null,learningSourceVisit=null;\n'+block+

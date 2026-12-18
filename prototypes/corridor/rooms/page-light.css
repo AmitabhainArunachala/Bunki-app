@@ -1,3 +1,28 @@
+/* The Examples heading already owns a full line. Keep its height even while checking. */
+#sheet .page-light-compare {
+  align-self: center;
+  margin-block: -16px;
+  margin-inline-start: auto;
+  min-block-size: 44px;
+  padding: 0 2px;
+  color: var(--color-ink, var(--ink));
+  background: none;
+  border: 0;
+  font: 600 18px/1.3 var(--font-ui, system-ui);
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent, currentColor);
+  text-underline-offset: 0.24em;
+  cursor: pointer;
+}
+#sheet .page-light-compare[hidden] { display: none; }
+#sheet .page-light-compare:lang(en) { font-size: 16px; }
+
+/* The page already restores its own scroll position. A late recording caption
+   must not make the browser compensate a second time on the way back. */
+#sheet:has(.page-light-compare:focus) { overflow-anchor: none; }
+
 /* Opaque Japanese pages held up to a station lamp: rules, air, one honey light. */
 .page-light {
   --pl-paper: var(--ground-0, #f7f0e1);
