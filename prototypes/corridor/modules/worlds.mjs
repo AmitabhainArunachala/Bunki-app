@@ -2,7 +2,7 @@
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
-import { learnerGlosses, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
+import { guidePhrasePattern, learnerGlosses, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -1656,9 +1656,13 @@ function renderGrammarNode(sheet, node) {
 // Explain the construction on the opened sentence only. Offsets count tokens back
 // from the end, skipping final punctuation. A substring alone is not evidence:
 // つないでください contains the letters ないで but asks for a connection.
-function sentenceEnding(tokens) {
-  if (!Array.isArray(tokens) || !/^[。！？!?]$/u.test(tokens.at(-1)?.s)) return null;
-  const end = tokens.length - 1;
+function sentenceEnding(tokens, barePhrase = false) {
+  if (!Array.isArray(tokens)) return null;
+  // The guide supplies the whole phrase, often without a full stop. A
+  // sentence taken from an article or the bank still needs a real ending.
+  const punctuated = /^[。！？!?]$/u.test(tokens.at(-1)?.s);
+  if (!punctuated && !barePhrase) return null;
+  const end = tokens.length - (punctuated ? 1 : 0);
   if (end < 2 || tokens.slice(0, end).some(t => !t?.s || /[。！？!?]/u.test(t.s))) return null;
   const at = n => tokens[end - n];
   const is = (n, pos, surface, lemma = surface) => {
@@ -1883,8 +1887,10 @@ function sentenceEnding(tokens) {
   return null;
 }
 
-function renderSentenceEnding(sheet, tokens) {
-  const tip = sentenceEnding(tokens);
+function renderSentenceEnding(sheet, tokens, guide = false) {
+  const bare = guide === true && Array.isArray(tokens) &&
+    tokens.every(t => t?.s && t.b && t.p && !t.seq && !t.sense && !t.senseName);
+  const tip = sentenceEnding(tokens) || (bare && (guidePhrasePattern(tokens) || sentenceEnding(tokens, true)));
   if (!tip) return;
   const grammar = tip.grammar && GRAMMARS().find(row => row.id === tip.grammar);
   const strip = el('div', 'sent-pattern');
@@ -1953,7 +1959,7 @@ function renderSentenceNode(sheet, node) {
   english.hidden = !english.textContent;
   sheet.append(english);
   if (!english.textContent && home0) completeExampleEnglish(english, node);
-  renderSentenceEnding(sheet, node.tokens);
+  renderSentenceEnding(sheet, node.tokens, node.guidePhrase === true);
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted

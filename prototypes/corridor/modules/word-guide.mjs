@@ -1220,6 +1220,196 @@ export function sentenceTeSense(token, near) {
   return null;
 }
 
+// The usage guide contains both short utterances and fragments. Explain
+// a proven construction in the learner's own wording, never a loose substring.
+// Nothing here supplies a dictionary answer or a practice cue.
+export function guidePhrasePattern(tokens) {
+  if (!Array.isArray(tokens) || tokens.length < 2 || tokens.length > 80 ||
+      tokens.some(t => !t?.s || !t.b || !t.p || t.seq || t.sense || t.senseName)) return null;
+  const note = (start, end, ja, en, grammar) => ({
+    phrase: tokens.slice(start, end).map(t => t.s).join(''), ja, en, grammar,
+  });
+  const part = (t, s) => t?.p === '助詞' && t.s === s;
+  for (let i = 0; i < tokens.length; i++) {
+    const at = offset => tokens[i + offset];
+    const word = at(0), prev = at(-1), prev2 = at(-2), next = at(1), next2 = at(2);
+    const near = { prev, prev2, next, next2, at };
+
+    // In 困ったことがある, 困った modifies こと. Do not teach the
+    // past-experience reading of 聞いたことがある for this example.
+    if (word.p === '名詞' && word.s === 'こと' && prev?.s === 'た' && prev.p === '助動詞' &&
+        prev2?.b === '困る' && part(next, 'が') && next2?.b === 'ある') {
+      return note(i - 2, i + 3, '「困った」が「こと」を説明している。今、困っている問題があるという意味。',
+        '困った describes こと. The speaker has a problem now and may need help.');
+    }
+    if (word.p === '助動詞' && word.s === 'たい' && prev?.b === '掛かる' && part(prev2, 'に') &&
+        at(-3)?.s === '目' && at(-4)?.s === 'お') {
+      return note(i - 4, i + 1, '「お目に掛かる」は「会う」の謙譲語。「たい」で、会いたいという気持ちを伝える。',
+        'お目に掛かる is a humble way to say “meet.” Adding たい makes it “I’d like to meet you.”', 'tai');
+    }
+
+    if (word.b === 'なさる' && word.p === '動詞' && prev?.s === 'お大事に' && part(next, 'て') && next2?.s === 'ください') {
+      return note(i - 1, i + 3, '「なさる」は「する」の尊敬語。「お大事に」に「なさってください」を添えて、体をいたわるよう丁寧に伝える。',
+        'なさる is the respectful form of する. This is a polite way to wish someone well when they’re ill.', 'tekudasai');
+    }
+    if (word.p === '表現' && word.s === 'かもしれない' && prev) {
+      return note(0, i + 1, '「かもしれない」は、そうなる可能性があるときに使う。まだ確かではない。',
+        'かもしれない leaves room for doubt. Read what comes before it as something that might be true.', 'kamoshirenai');
+    }
+    if (word.p === '名詞' && word.s === 'つもり' && prev?.p === '動詞' && prev.s === prev.b) {
+      if (part(next, 'は') && next2?.s === 'ない') {
+        return note(i - 1, i + 3, '「つもりはない」で、そうする気はないとはっきり伝える。',
+          'つもり means an intention. With はない, the speaker says “I have no plans to …”', 'tsumori');
+      }
+      if (!next) return note(i - 1, i + 1, '動詞の辞書形に「つもり」をつけて、自分で決めている予定を表す。',
+        'A verb in its dictionary form before つもり tells you what someone plans to do.', 'tsumori');
+    }
+    if (word.s === '前' && word.p === '名詞' && part(next, 'に') && prev?.p === '動詞' && prev.b === prev.s) {
+      const start = prev.b === 'なる' && ['形容詞', '副詞'].includes(prev2?.p) ? i - 2 : i - 1;
+      return note(start, i + 2, '「前に」の前の動詞は辞書形。その動作や変化よりも先に、何かをする。',
+        'The verb before 前に names the later event. 寝る前に means “before going to bed.”', 'maeni');
+    }
+    if (part(word, 'から') && part(prev, 'て') && prev2?.p === '動詞') {
+      const start = prev2.b === 'する' && ['名詞', '副詞'].includes(at(-3)?.p) ? i - 3 : i - 2;
+      return note(start, i + 1, '「てから」の前にあることが先に起こる。そのあとに次のことが続く。',
+        'The action before てから happens first. What follows takes place after it.', 'tekara');
+    }
+    if (part(word, 'ながら') && prev?.p === '動詞' && next?.p === '動詞') {
+      return note(0, i + 2, '「ながら」は二つのことを同時にする形。後ろの動詞が主な動作になる。',
+        'ながら means “while.” One person does both things at once. The last verb gives the main action.', 'nagara');
+    }
+    if (word.p === '接尾辞' && ['やすい', 'にくい'].includes(word.s) && prev?.p === '動詞') {
+      if (word.s === 'にくい') return note(i - 1, i + 1, '動詞のます形から「ます」を取って「にくい」をつける。その動作が難しいことを表す。',
+        'にくい after a verb stem means “hard to do.” Compare 読みにくい with 読みやすい, “easy to read.”', 'yasui-nikui');
+      if (['壊れる', '渇く', '錆びる', '溶ける'].includes(prev.b)) {
+        return note(i - 1, i + 1, 'ここでは「やすい」は、ある変化が起こりやすいという意味。',
+          'Here やすい marks a tendency. The change is likely to happen.', 'yasui-nikui');
+      }
+      return note(i - 1, i + 1, '動詞のます形から「ます」を取って「やすい」をつける。無理なくできるという意味。',
+        'やすい after a verb stem means “easy to do.” 読みやすい, for example, means “easy to read.”', 'yasui-nikui');
+    }
+    if (word.p === '動詞' && word.b === 'すぎる' && ['動詞', '形容詞', '形状詞'].includes(prev?.p)) {
+      const start = prev.b === 'する' && prev2?.p === '名詞' ? i - 2 : i - 1;
+      if (part(next, 'て') && next2?.p === '動詞') {
+        return note(start, i + 2, '「すぎる」が「すぎて」に変わり、やりすぎたことが原因でどうなるかが後ろに続く。',
+          'すぎる becomes すぎて to join two actions. The rest tells you what happens because someone overdoes it.', 'sugiru');
+      }
+      const end = next?.s === 'た' && next.p === '助動詞' ? i + 2 : i + 1;
+      if (prev.p === '形容詞') return note(start, end, 'い形容詞の最後の「い」を取って「すぎる」をつける。ちょうどよい程度を超えている。',
+        'Drop the final い of the adjective and add すぎる to mean “too …” 高い becomes 高すぎる.', 'sugiru');
+      return note(start, end, '「すぎる」は、何かをしすぎたり、程度が強すぎたりすることを表す。',
+        'すぎる means going too far or doing too much. With た, it becomes すぎた.', 'sugiru');
+    }
+
+    // Reuse the phrase reading behind the word slip. In particular, うち
+    // can name a group, a period of time, a family or a literal home.
+    const sense = sentenceKanaSense(word, near);
+    if (sense && word.b === 'うち') {
+      if (sense.k === 1 && part(next, 'に')) {
+        if (sense.lead === 2) {
+          if (prev.s === '近い') return note(i - 1, i + 2, '「近いうちに」は、今からあまり時間がたたないうちに、つまり「もうすぐ」という意味。',
+            '近いうちに means “soon.” The time is near, but the speaker has left the date open.');
+          return note(i - 2, i + 2, '「うちに」の前に期間を置くと、その期間が終わるまでにという意味になる。',
+            'のうちに sets a time limit. 今日のうちに means “before today is over.”');
+        }
+        if (prev.b === 'ない') return note(0, i + 2, '「ないうちに」は、その変化が起こる前にという意味。「冷めないうちに」なら、まだ温かい間に。',
+          'ないうちに means “before it happens.” 冷めないうちに means “while it’s still warm.”', 'uchini');
+        return note(0, i + 2, '「うちに」の前の状態が続いている間に、何かをしたり、変化が起きたりする。',
+          'うちに means “while.” Something happens before the state described just before うちに changes.', 'uchini');
+      }
+      if (sense.k === 2) return note(0, tokens.length, 'ここでの「うち」は、ある集まりの中を指す。後ろの数は、その中から何人を取り上げるかを示す。',
+        'うち picks out part of a group. Look after it to see how many people are being counted.');
+      if (sense.k === 5) return note(i, i + 3, '職場の話で「うちの」と言うと、自分の会社や部署のことを指す。',
+        'At work, うちの can mean “our.” The speaker is talking about someone at their own company.');
+      if (sense.seq === '1191740' && next2.s === '者') return note(i, i + 3,
+        '「うちの者」は、家族や、職場などで自分と同じ側の人を、外の人に話すときの言い方。',
+        'うちの者 is how you refer to someone from your family or organization when speaking to an outsider.');
+      if (sense.seq === '1191740') return note(i, i + 3, '家族の話で「うちの」を人の呼び方の前に置くと、自分の家族の一員だと分かる。',
+        'うちの means “my” or “our” when introducing a member of the speaker’s family.');
+    }
+    if (sense && word.b === 'いかが' && next?.s === 'です' && part(next2, 'か')) {
+      if (sense.lead === 2) return note(0, i + 3, '「いかがですか」で相手の気持ちを尋ねながら、丁寧に勧めている。',
+        'いかがですか turns the question into a polite offer. Here it means “Would you like some?”');
+      return note(0, i + 3, '「いかがですか」は「どうですか」の丁寧な言い方。相手の感想や都合を尋ねる。',
+        'いかがですか is a polite way to ask “How is it?” Look before は to see what the question is about.');
+    }
+    if (sense && word.b === 'いくら' && next?.p === '動詞' && part(next2, 'て') && part(at(3), 'も')) {
+      if (next.b === '待つ') return note(i, i + 4, '「いくら待っても」は、どんなに長い時間待っても結果が変わらないという意味。',
+        'いくら and ても go together. With 待つ, they mean “no matter how long I wait.”');
+      return note(i, i + 4, '「いくら」と「ても」で、どれほどその動作をしても、結果は変わらないと伝える。',
+        'Read いくら and ても together as “no matter how much.” Even doing more makes no difference.');
+    }
+    if (sense && word.b === 'いけません') {
+      if (tokens.some(t => t.b === '借りる')) return note(i - 2, i + 2,
+        '相手がしたことを「それ」で受けて、よくないとやわらかく注意している。',
+        'それ points back to what happened. Here いけませんね gently tells someone they shouldn’t have done it.');
+      return note(i - 2, i + 2, '体調の話を聞いて「それはいけませんね」と言うと、相手を心配する気持ちが伝わる。',
+        'When someone mentions their health, それはいけませんね shows concern. “Oh dear, that’s worrying.”');
+    }
+
+    const aux = sentenceTeSense(word, near);
+    if (!aux) continue;
+    let start = i - 2;
+    if (prev2.b === 'する') {
+      if (['名詞', '副詞'].includes(at(-3)?.p)) start--;
+      else if (part(at(-3), 'に') && at(-4)?.s === 'そのまま') start -= 2;
+    }
+    const end = i + (part(next, 'て') || (next?.p === '助動詞' && ['た', 'ます'].includes(next.b)) ? 2 : 1);
+    const link = (ja, en, grammar) => note(start, end, ja, en, grammar);
+    switch (word.b) {
+      case 'くる':
+        if (aux.k === 1 && aux.lead === 1) return link('出かける人のあいさつ。「行ってきます」には、行ってここへ帰ってくるという気持ちがある。',
+          '行ってきます is what you say as you leave. The きます part adds the idea of coming back.');
+        if (aux.k !== 2) break;
+        if (aux.lead === 2) return link('「慣れてくる」は、少しずつ慣れるということ。「慣れてきた」なら、もう変化が始まっている。',
+          '慣れてくる means “to start getting used to something.” With た, you can tell the change has already begun.');
+        if (aux.lead === 4) return link('「てきた」は、過去から今まで動作を続けてきたことを表す。',
+          'てきた looks back over a stretch of time. The action has continued up to now.');
+        return link('「てきた」は、変化が始まり、その様子が今分かることを表す。',
+          'てきた draws attention to a change you can now notice. Something has started to happen.');
+      case 'いく':
+        if (aux.lead === 3) return link('「ていく」で、これからも少しずつ変化が進む様子を表す。',
+          'ていく follows a change forward in time. It happens little by little.');
+        if (prev2.b === '食う' && part(at(-3), 'で') && at(-4)?.s === '絵') {
+          return note(i - 4, end, '「食っていく」は、生活に必要なお金を稼ぐというくだけた言い方。「で」の前にその手段が来る。',
+            '食っていく is an informal way to say “make a living.” 絵で tells you how the person earns it, by making art.');
+        }
+        return link('「ていく」は、この先もその暮らしや活動を続けるという意味。',
+          'ていく looks ahead. It tells you how someone will carry on living or working.');
+      case 'おく':
+        if (aux.k === 9) return link('「ておく」は、そうしたあとで、その状態を変えずにそのままにするという意味。',
+          'Here ておく means to leave something as it is after an action.', 'teoku');
+        return link('「ておく」は、あとで必要になることを前もってしておくという意味。',
+          'ておく means to do something in advance so you’re ready for what comes next.', 'teoku');
+      case 'しまう':
+        if (aux.k === 3) return link('「てしまう」で、途中でやめずに全部やり終えることを表す。',
+          'Here てしまう means to finish something completely.', 'teshimau');
+        if (!aux.lead) return link('「てしまう」は、そうするつもりがなかったのに、うっかりしたことを表す。',
+          'Here てしまう signals that something happens by accident. The speaker may regret it.', 'teshimau');
+        break;
+      case 'みる':
+        if (aux.k === 4 && next?.b !== 'たい') return link('「てみる」は、どうなるかを知るために実際に試すという意味。',
+          'てみる means to try doing something and see how it turns out.', 'temiru');
+        break;
+      case 'あげる':
+        return link('「てあげる」は、相手のために何かをするときに使う。その動作をする人から見た言い方。',
+          'てあげる means doing something for someone. You see the action from the giver’s side.', 'age-kure-morau');
+      case 'くれる':
+        if (['?', '？'].includes(next?.s)) return note(start, end + 1, '「てくれる？」と語尾を上げると、自分のために何かをしてほしいと気軽に頼める。',
+          'With a rising tone, てくれる？ is a casual way to ask “Could you do this for me?”', 'age-kure-morau');
+        return link('「てくれる」は、だれかが自分や身近な人のためにしてくれることを表す。',
+          'てくれる tells you someone does a favor for the speaker or someone close to them.', 'age-kure-morau');
+      case 'もらう':
+        return link('「てもらう」は、何かをしてもらう人の立場からの言い方。動作をする人は「に」で示せる。',
+          'てもらう takes the receiver’s point of view. に can mark the person who does the favor.', 'age-kure-morau');
+      case 'いただく':
+        return link('「ていただく」は「てもらう」の謙譲語。自分のために動いてくれる相手に敬意を表す。',
+          'ていただく is the humble form of てもらう. It shows respect for the person doing you a favor.');
+    }
+  }
+  return null;
+}
+
 export function sentenceWordSense(tokens, at, door, dict) {
   const verb = tokens?.[at];
   const uses = verb && VERB_USES.get(verb.b);

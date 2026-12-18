@@ -5,7 +5,12 @@ import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
-import { sharedWordRegister, wordSenseRef } from '../prototypes/corridor/modules/word-guide.mjs';
+import {
+  guidePhrasePattern,
+  guidePhraseTokens,
+  sharedWordRegister,
+  wordSenseRef,
+} from '../prototypes/corridor/modules/word-guide.mjs';
 
 const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
@@ -549,6 +554,126 @@ const phraseSource = corridorDeclarations('modules/worlds.mjs', [
   'sentenceEnding',
   'renderSentenceEnding',
 ]);
+test('Word by word explains the printed guide phrase without changing ordinary sentence endings', () => {
+  const cases = [
+    ['免許証を拝見できますか', '拝見できますか', '', 'permission', '丁寧'],
+    ['お写真を拝見しました', '拝見しました', '', 'humble', '謙譲語'],
+    ['前もって調べておく', '調べておく', 'teoku', 'advance', '前'],
+    ['ここに置いておく', '置いておく', 'teoku', 'leave', 'まま'],
+    ['試しに使ってみる', '使ってみる', 'temiru', 'try', '試'],
+    ['仕事に慣れてきた', '慣れてきた', '', 'getting used', '慣れ'],
+    ['子どもに歌ってあげる', '歌ってあげる', 'age-kure-morau', 'for someone', '相手'],
+    ['温かいうちに召し上がる', '温かいうちに', 'uchini', 'while', '間'],
+    ['そのうちの一人', 'そのうちの一人', '', 'group', '中'],
+    ['うっかり忘れてしまう', '忘れてしまう', 'teshimau', 'accident', 'つもり'],
+    ['全部食べてしまう', '食べてしまう', 'teshimau', 'completely', '全部'],
+    ['困ったことがある', '困ったことがある', '', 'problem', '問題'],
+    ['どこかで会ったことがある', '会ったことがある', 'takotogaaru', 'before', '経験'],
+    ['またお目に掛かりたい', 'お目に掛かりたい', 'tai', 'meet', '会う'],
+    ['行ってきます', '行ってきます', '', 'back', '帰'],
+    ['上司には言いにくい', '言いにくい', 'yasui-nikui', 'hard', '難'],
+    ['いいと思う', 'と思う', '', 'think', '思'],
+    ['にこにこしながら話す', 'にこにこしながら話す', 'nagara', 'while', '同時'],
+    ['水にぬれると錆びやすい', '錆びやすい', 'yasui-nikui', 'likely', '起こり'],
+    ['値段が高すぎる', '高すぎる', 'sugiru', 'too', 'すぎ'],
+    ['雨が降るかもしれない', '雨が降るかもしれない', 'kamoshirenai', 'might', 'かもしれない'],
+    ['暗くなる前に', '暗くなる前に', 'maeni', 'later', '辞書形'],
+    ['ああなる前に', 'ああなる前に', 'maeni', 'later', '辞書形'],
+    ['お大事になさってください', 'お大事になさってください', 'tekudasai', 'respectful', '尊敬語'],
+    ['絵で食っていく', '絵で食っていく', '', 'living', '稼ぐ'],
+    ['いくら待っても', 'いくら待っても', '', 'long', '時間'],
+    ['張り切りすぎて疲れる', '張り切りすぎて', 'sugiru', 'because', '原因'],
+    ['うちの者', 'うちの者', '', 'organization', '職場'],
+    ['ちょっと待ってくれる？', '待ってくれる？', 'age-kure-morau', 'ask', '頼める'],
+  ];
+  const negatives = [
+    '昔ながらの喫茶店',
+    '箱ごと棚にしまった。',
+    'うちに帰る',
+    '全部でいくら',
+    'はんこを持ってくる',
+    'お帰りなさい',
+    'お休みなさい',
+  ];
+  const original = '伯母さんが花を届けてくれた。';
+  const wanted = new Set([...cases.map(([ja]) => ja), ...negatives, original]);
+  const lines = new Map();
+  for (let i = 0; i < 16; i++) {
+    const shard = String(i).padStart(2, '0');
+    const path = '../prototypes/corridor/data/proprietary_safe/word-guide/w-' + shard + '.json';
+    for (const guides of Object.values(
+      JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')).words,
+    )) {
+      for (const [, , phrases] of guides) {
+        for (const row of phrases) {
+          if (wanted.has(row[0]))
+            lines.set(row[0], Object.freeze(guidePhraseTokens(row).map(Object.freeze)));
+        }
+      }
+    }
+  }
+  assert.equal(lines.size, wanted.size);
+  for (const lang of ['ja', 'en']) {
+    const doors = [];
+    let available = grammar;
+    const show = vm.runInNewContext(phraseSource + ';renderSentenceEnding', {
+      el,
+      guidePhrasePattern,
+      tx: (ja, en) => (lang === 'ja' ? ja : en),
+      GRAMMARS: () => available,
+      go: (node, flags) => doors.push({ node, flags }),
+    });
+    function strip(text, guide) {
+      const sheet = el('div');
+      show(sheet, lines.get(text), guide);
+      assert.ok(sheet.children.length <= 1);
+      return sheet.children[0];
+    }
+    for (const [text, phrase, lesson, en, ja] of cases) {
+      assert.equal(strip(text, false), undefined, text);
+      const result = strip(text, true);
+      assert.ok(result, text);
+      assert.equal(result.dataset.japaneseLookup, 'off');
+      const [heading, explanation] = result.children;
+      assert.equal(heading.textContent, phrase, text);
+      assert.ok(text.includes(heading.textContent));
+      assert.equal(heading.children[0].lang, 'ja');
+      assert.equal(explanation.lang, lang);
+      assert.ok(
+        explanation.textContent.toLowerCase().includes(lang === 'ja' ? ja : en),
+        explanation.textContent,
+      );
+      if (lang === 'ja') assert.doesNotMatch(explanation.textContent, /[a-z]/i);
+      assert.equal(heading.tag, lesson ? 'button' : 'strong', text);
+      if (!lesson) continue;
+      assert.equal(heading.dataset.uiContentValue, phrase);
+      heading.click();
+      const { node, flags } = doors.pop();
+      assert.equal(node.t, 'grammar');
+      assert.equal(node.id, lesson, text);
+      assert.equal(flags.invoker, heading);
+    }
+    for (const text of negatives) assert.equal(strip(text, true), undefined, text);
+    const marked = lines.get('どこかで会ったことがある');
+    const holder = el('div');
+    show(holder, [{ ...marked[0], seq: 'held' }, ...marked.slice(1)], true);
+    assert.equal(holder.children.length, 0);
+    assert.equal(strip(original, true).textContent, strip(original, false).textContent);
+    available = [];
+    const [title, detail] = strip('前もって調べておく', true).children;
+    assert.equal(title.tag, 'strong');
+    assert.equal(title.textContent, '調べておく');
+    assert.equal(detail.lang, lang);
+  }
+  const tokens = lines.get('前もって調べておく');
+  for (const key of ['sense', 'seq', 'senseName']) {
+    assert.equal(
+      guidePhrasePattern([...tokens.slice(0, -1), { ...tokens.at(-1), [key]: 'held' }]),
+      null,
+    );
+  }
+});
+
 const readEnding = vm.runInNewContext(phraseSource + ';sentenceEnding');
 const inflateForEnding = vm.runInNewContext(
   corridorDeclarations('corridor.js', ['inflateExampleToken']) + ';inflateExampleToken',
