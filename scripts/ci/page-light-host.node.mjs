@@ -206,3 +206,29 @@ test('runtime imports, ordinary resolved sheet entry and both layouts are connec
  assert.doesNotMatch(render,/localStorage|submitCommand|setReaderTake|gradeReview|saveRecord|projectReadingEncounters/);
  assert.ok(app.includes("pageLightController.destroy()"));assert.ok((app.match(/'source-reader', 'paper-quest', 'page-light'/g)||[]).length>=2);
 });
+
+test('the open app remembers at most 32 shown comparisons per owner and record generation',async()=>{
+ const {open,ctx,options}=fixture();
+ open();await settle(); const room=options();
+ assert.equal(room.recent.length,0);
+ for(let i=0;i<40;i++)room.onChange({identity:{n:i}},true);
+ room.onChange({identity:{n:99}},false);
+ assert.equal(room.recent.length,32);
+ assert.equal(room.recent[0].n,8);
+ assert.equal(room.recent.at(-1).n,39);
+ room.onClose();
+ open();await settle();
+ assert.equal(options().recent,room.recent);
+ const old=options();
+ ctx.bunkiSharedStudyHost={};
+ old.onChange({identity:{n:50}},true);
+ assert.equal(room.recent.at(-1).n,39);
+ old.onClose();
+ open();await settle();
+ assert.equal(options().recent.length,0);
+ options().onChange({identity:{n:51}},true);
+ options().onClose();
+ ctx.recordEpoch++;
+ open();await settle();
+ assert.equal(options().recent.length,0);
+});

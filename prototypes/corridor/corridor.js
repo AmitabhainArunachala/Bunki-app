@@ -7998,11 +7998,27 @@ function pageLightDoor(source, intent) {
   door.addEventListener('click', () => {
     const permitted = () => fresh ? freshAllowed(true) : !door.available || door.available();
     if (!permitted()) return;
+    if (!fresh && door.ownerDocument?.activeElement !== door) door.focus?.({ preventScroll: true });
     roomTransition(() => {
       if (!door.isConnected || !recordReady(epoch) || personalHost || S.view === 'page-light' || !permitted()) return;
       keepNavigationReturn('page-light', door);
-      S.navigationReturns.at(-1).pageLight = { epoch, source: fresh ? null : source, intent, encounterIndex: door.indexForVisit?.(),
+      const visit = { epoch, source: fresh ? null : source, intent, encounterIndex: door.indexForVisit?.(),
         tabRoot: S.tabRoot, readerReturn: S.readerReturn };
+      if (!fresh) {
+        // Just the public pairs actually shown in this open app. Never part of study history.
+        const owner = () => globalThis.__BUNKI_SHARED_INTENT_BRIDGE__ || globalThis.bunkiSharedStudyHost || S;
+        const scope = owner(), paired = globalThis.bunkiSharedStudyHost;
+        const slots = pageLightDoor.comparisons ||= new WeakMap();
+        if (slots.get(scope)?.epoch !== epoch || slots.get(scope)?.paired !== paired) {
+          slots.set(scope, { epoch, paired, recent: [] });
+        }
+        const slot = slots.get(scope);
+        visit.current = () => owner() === scope && slots.get(scope) === slot &&
+          globalThis.bunkiSharedStudyHost === paired &&
+          (!paired || typeof isSharedHostClosed !== 'function' || !isSharedHostClosed(paired));
+        visit.recent = slot.recent;
+      }
+      S.navigationReturns.at(-1).pageLight = visit;
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
     });
   });
@@ -8112,7 +8128,7 @@ function renderPageLight(main, load = async () => Object.assign({},
   };
   // One live predicate for every read and deferred action. Base transport validity and the
   // fresh-only restriction stay separate: a comparison page keeps its ordinary transport.
-  const live = () => current() && (visit?.intent !== 'fresh' || freshRoom());
+  const live = () => current() && (!visit.current || visit.current()) && (visit.intent !== 'fresh' || freshRoom());
   const captures = () => {
     try {
       // This frame's scoped journal is read independently of Study engine readiness: a cold
@@ -8214,8 +8230,15 @@ function renderPageLight(main, load = async () => Object.assign({},
       leaves = Array.isArray(leaves) ? leaves : [];
       pageLightController = mountPageLight(host, {
         leaves, displayAnchor, language: bi() ? 'en' : 'ja', intent: visit.intent, state: visit.state,
-        focusId: visit.focusId, stop, onClose: close,
-        onChange(state) { if (live()) visit.state = state; },
+        focusId: visit.focusId, stop, onClose: close, recent: visit.recent,
+        onChange(state, selected) {
+          if (!live()) return;
+          visit.state = state;
+          if (selected && visit.recent) {
+            visit.recent.push(state.identity);
+            if (visit.recent.length > 32) visit.recent.shift();
+          }
+        },
         canListen: anchor => {
           if (typeof voiceLayer?.canSayExcerpt === 'function') {
             return voiceLayer.canSayExcerpt({

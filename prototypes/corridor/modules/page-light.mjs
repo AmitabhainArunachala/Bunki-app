@@ -43,13 +43,23 @@ const validLeaf = (leaf) => isObject(leaf) && validAnchor(leaf.origin) &&
 const copyAnchor = (a) => Object.fromEntries(FIELDS.map((key) => [key, a[key] ?? null]));
 const sameAnchor = (a, b) => isObject(a) && isObject(b) &&
   FIELDS.every((key) => (a[key] ?? null) === (b[key] ?? null));
-const identityOf = (intent, leaf) => ({ intent, origin: copyAnchor(leaf.origin), target: copyAnchor(leaf.target) });
-// A state is restored only when it names this very intent and both current anchors.
+const identityOf = (intent, leaf) => ({ intent, key: leaf.key ?? null, relation: leaf.relation ?? null,
+  origin: copyAnchor(leaf.origin), target: copyAnchor(leaf.target) });
+const matches = (id, intent, leaf) => id?.intent === intent && id.key === (leaf.key ?? null) &&
+  id.relation === (leaf.relation ?? null) && sameAnchor(id.origin, leaf.origin) && sameAnchor(id.target, leaf.target);
+
+// A detour can change the order of the choices. Only one exact match can inherit a reveal.
 function restoredState(state, intent, leaves) {
-  if (!isObject(state) || !isObject(state.identity) || (state.identity.intent ?? state.intent) !== intent ||
-    !Number.isSafeInteger(state.index) || state.index < 0 || state.index >= leaves.length) return null;
-  const expected = identityOf(intent, leaves[state.index]);
-  return sameAnchor(state.identity.origin, expected.origin) && sameAnchor(state.identity.target, expected.target) ? state : null;
+  const index = leaves.findIndex(leaf => matches(state?.identity, intent, leaf));
+  if (index < 0 || leaves.slice(index + 1).some(leaf => matches(state.identity, intent, leaf))) return null;
+  return { index, align: clampAlign(state.align), revealed: state.revealed === true };
+}
+
+// Prefer the first unseen pair in the resolver's order, then the least recently read.
+function nextComparison(leaves, recent) {
+  if (!leaves.length || !recent?.length) return 0;
+  const ages = leaves.map(leaf => recent.findLastIndex(id => matches(id, 'compare', leaf)));
+  return ages.indexOf(Math.min(...ages));
 }
 /** Mount the private reading page. Every callback is optional. */
 export function mountPageLight(host, options = {}) {
@@ -60,18 +70,19 @@ export function mountPageLight(host, options = {}) {
   const english = language === 'en';
   const text = COPY[english ? 'en' : 'ja'];
   const intent = INTENTS.has(rawIntent) ? rawIntent : 'fresh';
-  const leaves = Array.isArray(rawLeaves) ? rawLeaves.filter(validLeaf) : [];
-  const restored = restoredState(state, intent, leaves);
-  let index = restored ? state.index : 0;
-  let align = restored ? clampAlign(state.align) : 50;
-  let revealed = restored ? (intent === 'fresh' ? state.revealed === true : true) : intent !== 'fresh';
+  const offered = Array.isArray(rawLeaves) ? rawLeaves.filter(validLeaf) : [];
+  const restored = restoredState(state, intent, offered);
+  const leaves = state != null && !restored ? [] : offered;
+  let index = restored?.index ?? (intent === 'compare' ? nextComparison(leaves, options.recent) : 0);
+  let align = restored?.align ?? 50;
+  let revealed = intent !== 'fresh' || !!restored?.revealed;
   let alive = true, generation = 0, unbinders = [], root = null, headingNode = null, range = null;
   let notice = null, stations = [], focused = false, focusables = new Map();
   let actionRow = null, nextButton = null, staticBefore = [], listenSlots = [];
   let pointerId = null, activeField = null;
   const safe = (fn, ...args) => { if (typeof fn !== 'function') return; try { fn(...args); } catch { /* A caller callback must not break the page. */ } };
-  const emit = () => {
-    if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, identity: identityOf(intent, leaves[index]) });
+  const emit = (selected = false) => {
+    if (alive && leaves.length > 0) safe(onChange, { index, align, revealed, identity: identityOf(intent, leaves[index]) }, selected);
   };
   const bind = (node, type, handler) => {
     const mark = generation;
@@ -244,14 +255,14 @@ export function mountPageLight(host, options = {}) {
         index = (index + 1) % leaves.length;
         align = 50;
         revealed = intent !== 'fresh';
-        render(); emit();
+        render(true); emit(true);
       });
       row.appendChild(nextButton);
     }
     syncListen();
     return row;
   };
-  function render() {
+  function render(moved = false) {
     generation += 1;
     endPointer();
     for (const unbind of unbinders) unbind();
@@ -288,7 +299,7 @@ export function mountPageLight(host, options = {}) {
         section.append(
           first,
           make('p', 'pl-invite', text.invite),
-          button('page-light-show', text.show, () => { revealed = true; render(); emit(); }, 'pl-show'),
+          button('page-light-show', text.show, () => { revealed = true; render(true); emit(); }, 'pl-show'),
         );
       } else {
         const pairTitle = pickPair(leaf.title, english);
@@ -306,9 +317,12 @@ export function mountPageLight(host, options = {}) {
       }
     }
     host.replaceChildren(section);
-    if (focusId && !focused) {
+    if (moved) {
+      heading.focus({ preventScroll: true });
+      doc.defaultView?.scrollTo({ top: 0, behavior: 'instant' });
+    } else if (focusId && !focused) {
       focused = true;
-      (focusables.get(focusId) ?? heading).focus();
+      (focusables.get(focusId) ?? heading).focus({ preventScroll: true });
     }
   }
   function syncListen() {
@@ -369,6 +383,7 @@ export function mountPageLight(host, options = {}) {
     }
   }
   render();
+  if (intent === 'compare') emit(!restored);
   return {
     syncListen,
     destroy() {

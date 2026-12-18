@@ -159,3 +159,49 @@ test('syncListen starts fail-closed, reveals verified originals with displayAnch
  control.destroy();
  assert.doesNotThrow(()=>control.syncListen());
 });
+
+test('a return follows both anchors through a reordered list and refuses an ambiguous or changed pair',()=>{
+ const reading=start({intent:'compare'});
+ node(reading.host,'next').click();
+ const slider=node(reading.host,'align'); slider.value='74'; slider.fire('input');
+ const state=reading.states.at(-1);
+ const back=start({intent:'compare', leaves:[{...second,target:{...third,index:118}},first],state,focusId:'page-light-read-target'});
+ assert.ok(back.host.textContent.includes(third.quote));
+ assert.equal(node(back.host,'align').value,'74');
+ assert.equal(document.activeElement,node(back.host,'read-target'));
+ assert.equal(back.states.at(-1).index,0);
+ for (const leaves of [[first], [second,second], [{...second,key:'other'}], [{...second,relation:'usage'}],
+   [{...second,origin:{...from,offset:0}}], [{...second,target:{...third,reading:'がい'}}]]) {
+   const stale=start({intent:'compare',state,leaves});
+   assert.equal(node(stale.host,'read-target'),undefined);
+   assert.ok(node(stale.host,'back'));
+   assert.equal(stale.states.length,0);
+ }
+});
+
+test('only an opening and explicit turns advance the current app’s comparisons',()=>{
+ const recent=[], shown=[];
+ const enter=opts=>start({intent:'compare',recent,onChange(state,selected){
+   if(selected) recent.push(state.identity);
+   shown.push(state);
+ },...opts});
+ let page=enter();
+ assert.equal(recent.length,1);
+ assert.ok(page.host.textContent.includes(to.quote));
+ const slider=node(page.host,'align'); slider.value='99';slider.fire('input');
+ const same=enter({state:shown.at(-1)});
+ assert.ok(same.host.textContent.includes(to.quote));
+ assert.equal(node(same.host,'align').value,'99');
+ assert.equal(recent.length,1);
+ page=enter();assert.ok(page.host.textContent.includes(third.quote));
+ assert.equal(node(page.host,'align').value,'50');
+ node(page.host,'next').click();
+ assert.equal(document.activeElement,node(page.host,'title'));
+ assert.equal(recent.length,3);
+ assert.ok(page.host.textContent.includes(to.quote));
+ assert.ok(enter().host.textContent.includes(third.quote));
+ assert.ok(enter({recent:[]}).host.textContent.includes(to.quote));
+ const plain=enter({intent:'fresh'});
+ assert.ok(plain.host.textContent.includes(to.quote));
+ assert.ok(!plain.host.textContent.includes(from.quote));
+});
