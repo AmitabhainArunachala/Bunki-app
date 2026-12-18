@@ -271,6 +271,7 @@ export function mountPageLight(host, options = {}) {
     bind(fold, 'toggle', () => {
       if (fold.open === explained) return;
       explained = fold.open;
+      if (explained) fold.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
       emit();
     });
     return fold;

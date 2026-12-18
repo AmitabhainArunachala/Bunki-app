@@ -197,6 +197,8 @@
   mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
   touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
   cursor: ew-resize;
 }
 .page-light .pl-strip {
@@ -491,7 +493,7 @@
 }
 .page-light .pl-question[open] .pl-explain::after { transform: translateY(3px) rotate(225deg); }
 .page-light .pl-question:not([open]) + .pl-spread .pl-english { display: none; }
-.page-light[data-comparison] :is(button, summary, input) { scroll-margin-block: 64px 92px; }
+.page-light[data-comparison] :is(button, summary, input, .pl-question) { scroll-margin-block: 64px 92px; }
 .page-light[data-comparison] .pl-note {
   padding: 0;
   margin-block-start: 0.32em;
@@ -517,7 +519,7 @@
 }
 .page-light .pl-spread .pl-sentence { line-height: 1.68; }
 .page-light .pl-spread .pl-english {
-  font: 400 max(17px, 1.0625rem)/1.6 var(--sans, sans-serif);
+  font: 400 max(17px, 1.0625rem)/max(28px, 1.75rem) var(--sans, sans-serif);
   color: var(--pl-ink-soft);
   text-wrap: pretty;
 }

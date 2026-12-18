@@ -106,6 +106,7 @@ function fixture(view = 'reader') {
   const all = (e) => [e, ...e.children.filter((n) => typeof n !== 'string').flatMap(all)];
   const find = (k) =>
     all(main).find((n) => n.dataset.pq === k || n.id === k || n.textContent === k);
+  doc.getElementById = find;
   const hits = [];
   const noop = () => {};
   let api;
@@ -181,6 +182,7 @@ function fixture(view = 'reader') {
         mount = opt;
         const target = el('button');
         target.id = 'page-light-read-target';
+        target.offsetTop = 620;
         host.append(target);
         if (opt.focusId === target.id) target.focus();
         return { destroy: noop };
@@ -440,4 +442,62 @@ test('comparison English follows the complete quote, never just the attribution 
   delayed.resolve();
   await settle();
   assert.equal(before.textContent, '');
+});
+
+test('an English reply belongs to the exact request, even when the same file is reused', async () => {
+  const { ctx } = fixture();
+  const reply = Promise.withResolvers();
+  ctx.fetch = () => reply.promise;
+  const load = runInNewContext('(async ' + functionText('ensureArticleEnglish') + ')', ctx);
+  const p = { id: 'first', file: 'one.json' };
+  const stale = load(p);
+  p.id = 'second';
+  const response = (id) => ({ ok: true, json: async () => ({ id, rows: [[0, 1, id]] }) });
+  reply.resolve(response('first'));
+  await stale;
+  assert.equal(p.english, undefined);
+  assert.equal(p.englishMissed, undefined);
+  await load(p);
+  assert.equal(p.english, undefined);
+  assert.equal(p.englishMissed, true);
+  ctx.fetch = async () => response('second');
+  assert.deepEqual(await load(p), [[0, 1, 'second']]);
+  assert.equal(p.englishMissed, false);
+});
+
+test('a late translation keeps the returned reader control in place until the learner moves', async () => {
+  const { api, ctx, doc, find, main, open, options, window } = fixture();
+  const p = JSON.parse(read('data/articles/bunki-graded-n3-gratitude-week.json'));
+  p.english = JSON.parse(read('data/articles/en/' + p.file)).rows;
+  ctx.D.passages = [...ctx.D.passages, p];
+  open();
+  await settle();
+  window.scrollY = 310;
+  const id = 'page-light-read-target';
+  find(id).offsetTop = 610;
+  options().openOccurrence(options().leaves[0].target, id);
+  await settle();
+  api.resumeLearningSource();
+  await settle();
+  assert.equal(doc.activeElement.id, id);
+  assert.equal(window.scrollY, 320);
+  const paint = async () => {
+    const line = ctx.el('p');
+    main.append(line);
+    options().englishLine(line, {
+      passage: p.id,
+      index: 396,
+      quote: '友達に「信じているの？」と聞かれた。',
+      offset: 13,
+    });
+    await settle();
+    assert.match(line.textContent, /a friend asked me/);
+  };
+  find(id).offsetTop += 56;
+  await paint();
+  assert.equal(window.scrollY, 376);
+  window.scrollY = 190;
+  find(id).offsetTop += 84;
+  await paint();
+  assert.equal(window.scrollY, 190);
 });

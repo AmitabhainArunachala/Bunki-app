@@ -4882,11 +4882,13 @@ async function ensureArticleEnglish(p) {
   if (!p || p.english) return p?.english || [];
   if (p._english) return p._english;
   if (!p.file || window.__CORRIDOR_STANDALONE__ === true) { p.english = []; return p.english; }
-  const file = p.file;
+  const { file, id } = p;
+  const current = () => p.file === file && p.id === id;
   p._english = fetch(`data/articles/en/${file}`)
     .then((res) => { if (!res.ok) throw Object.assign(new Error(String(res.status)), { status: res.status }); return res.json(); })
     .then((body) => {
-      if (p.file !== file) return [];
+      if (!current()) return [];
+      if (body?.id != null && body.id !== id) throw new Error('Mismatched article');
       p.english = Array.isArray(body?.rows) ? body.rows : [];
       p.englishMissed = false;
       p.englishAbsent = false;
@@ -4894,7 +4896,7 @@ async function ensureArticleEnglish(p) {
     })
     // a line that dropped once is asked for again at the next press, never remembered as "this article has none"
     .catch((error) => {
-      if (p.file === file) {
+      if (current()) {
         p.englishMissed = true;
         p.englishAbsent = error?.status === 404 || error?.status === 410;
       }
@@ -8171,12 +8173,23 @@ function renderPageLight(main, load = async () => Object.assign({},
     host.prepend(el('p', '', tx('この読みを開けませんでした。', 'This reading couldn’t open.')));
     return;
   }
-  host.addEventListener('focusin', event => {
-    if (!live() || !visit || event.target.id !== visit.focusId || visit.sourceY == null) return;
-    const y = visit.sourceY; delete visit.sourceY;
-    requestAnimationFrame(() => {
-      if (live() && document.activeElement === event.target) window.scrollTo(0, y);
-    });
+  // Translate above the returning reader control without displacing it. Once the
+  // learner scrolls or moves focus, their position takes precedence.
+  let placeReturn;
+  host.addEventListener('focusin', ({ target }) => {
+    if (!live() || !visit || target.id !== visit.focusId || visit.sourceY == null) return;
+    const { sourceY, sourceTop } = visit;
+    delete visit.sourceY; delete visit.sourceTop;
+    let resting;
+    placeReturn = () => {
+      if (!live() || document.activeElement !== target || (resting != null && window.scrollY !== resting)) {
+        placeReturn = null;
+        return;
+      }
+      window.scrollTo(0, sourceY + (sourceTop == null ? 0 : target.offsetTop - sourceTop));
+      resting = window.scrollY;
+    };
+    requestAnimationFrame(placeReturn);
   });
   const start = async () => {
     host.replaceChildren(el('p', 'loading', tx('透かし読みをひらいています。', 'Opening the light.')), leave);
@@ -8213,7 +8226,7 @@ function renderPageLight(main, load = async () => Object.assign({},
         while (end < p.tokens.length && after > 0) after -= p.tokens[end++].s.length;
         if (after !== 0) return;
         readerContextEnglish(line, { p, start, end, index, quote },
-          () => live() && allowed(p.id) && !!access.original(p, index), undefined, 'compare');
+          () => live() && allowed(p.id) && !!access.original(p, index), () => placeReturn?.(), 'compare');
       };
       const getEvidence = input => {
         if (!live()) return [];
@@ -8301,6 +8314,7 @@ function renderPageLight(main, load = async () => Object.assign({},
               if (serial !== actionSerial || !live()) return;
               const caller = learningSourceCaller(focusId);
               visit.sourceY = caller.scroll; visit.focusId = focusId;
+              visit.sourceTop = document.getElementById(focusId)?.offsetTop;
               openPassage(actual.passage, { index: actual.index, visit: caller, selectTarget: false, markPlace: true });
             });
           })();
@@ -12934,7 +12948,7 @@ function revealFloatingFocus(card) {
 // word's definition, saved answer, recording, or practice prompt.
 function readerContextEnglish(line, sentence, current, resize = () => {}, room = 'reader') {
   const { p, start, end, index, quote } = sentence;
-  const tokens = p?.tokens, file = p?.file;
+  const tokens = p?.tokens, file = p?.file, id = p?.id;
   if (!file || !Array.isArray(tokens) || !Number.isInteger(index) || !Number.isInteger(start) ||
       !Number.isInteger(end) || start < 0 || start > index || index >= end || end > tokens.length ||
       window.__CORRIDOR_STANDALONE__ === true) return;
@@ -12942,7 +12956,7 @@ function readerContextEnglish(line, sentence, current, resize = () => {}, room =
     ? S.view === 'page-light' && S.navigationReturns.at(-1)?.pageLight?.intent === 'compare'
     : S.view === 'reader' && S.passageId === p.id;
   const valid = () => line.isConnected && current() && here() &&
-    p.file === file && p.tokens === tokens && D.passages.find(row => row.id === p.id) === p &&
+    p.id === id && p.file === file && p.tokens === tokens && D.passages.find(row => row.id === id) === p &&
     tokens.slice(start, end).map(t => t.s).join('') === quote;
   // A deeper page can temporarily detach this one. Keep the outcome for the
   // same mounted occurrence, without running another request when Back returns.
