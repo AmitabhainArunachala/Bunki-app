@@ -15,6 +15,139 @@ const realExampleFnv = new Function(
   `${corridorDeclarations('modules/dictionary.mjs', ['exampleFnv'])}; return exampleFnv;`,
 )();
 
+describe('short phrases retain one reading for each printed part', () => {
+  const rows = Array.from({ length: 16 }, (_, i) => {
+    const file = resolve(
+      CORRIDOR,
+      'data/proprietary_safe/word-guide/w-' + String(i).padStart(2, '0') + '.json',
+    );
+    return Object.entries(JSON.parse(readFileSync(file, 'utf8')).words).flatMap(([word, entries]) =>
+      entries.flatMap(([sound, , phrases]) => phrases.map((phrase) => ({ word, sound, phrase }))),
+    );
+  }).flat();
+  const normalize = (r) =>
+    r
+      .replace(/[ァ-ヶ]/gu, (ch) => String.fromCodePoint(ch.codePointAt(0) - 96))
+      .replace(/[、。？！「」『』・…!?.,\s]/gu, '');
+  const tokensFor = (key, ja) => {
+    const row = rows.find(({ word, phrase }) => word === key && phrase[0] === ja);
+    assert.ok(row, ja);
+    const tokens = wordGuideModule.guidePhraseTokens(row.phrase);
+    assert.ok(tokens, ja);
+    return tokens;
+  };
+
+  it('accounts for the full text, kana and ruby of each annotated guide phrase', () => {
+    let aligned = 0;
+    for (const { phrase } of rows) {
+      const [ja, kana, en, cuts] = phrase;
+      const tokens = wordGuideModule.guidePhraseTokens(phrase);
+      if (!cuts) {
+        assert.equal(tokens, null);
+        continue;
+      }
+      aligned++;
+      assert.ok(en.trim());
+      assert.ok(tokens?.length > 1 && tokens.some((t) => t.c && t.b), ja);
+      assert.equal(tokens.map((t) => t.s).join(''), ja);
+      assert.equal(tokens.map((t) => t.r).join(''), normalize(kana), ja);
+      for (const t of tokens) {
+        assert.equal(t.f.map((pair) => pair.t).join(''), t.s);
+        if (t.r && !/[Ａ-Ｚ０-９×]/u.test(t.s)) {
+          assert.equal(normalize(t.f.map((pair) => pair.r || pair.t).join('')), t.r, ja);
+        }
+      }
+    }
+    assert.ok(rows.length >= 16098);
+    assert.ok(aligned >= 14500);
+  });
+
+  it('keeps 免許証 whole, including when 運転免許 could have taken the same pieces', () => {
+    const license = rows.filter(({ word }) => word === '免許証');
+    assert.equal(license.length, 3);
+    for (const { word, phrase } of license) {
+      const tokens = tokensFor(word, phrase[0]);
+      assert.ok(
+        tokens.some((t) => t.c && t.s === '免許証' && t.b === t.s && t.r === 'めんきょしょう'),
+      );
+      assert.ok(!tokens.some((t) => t.s === '証' || t.s === '運転免許'));
+    }
+    const photo = tokensFor('拝見', 'お写真を拝見しました');
+    assert.deepEqual(
+      photo.slice(-3).map((t) => [t.s, t.b, t.p]),
+      [
+        ['し', 'する', '動詞'],
+        ['まし', 'ます', '助動詞'],
+        ['た', 'た', '助動詞'],
+      ],
+    );
+    assert.deepEqual(tokensFor('開く', '目が開かない').find((t) => t.b === '開く')?.f, [
+      { t: '開', r: 'あ' },
+      { t: 'か' },
+    ]);
+  });
+
+  it('follows the selected reading, including dates, markets and kana suffixes', () => {
+    const days = rows.filter(({ word }) => word === '一日');
+    assert.equal(days.length, 6);
+    for (const { word, sound, phrase } of days) {
+      assert.equal(tokensFor(word, phrase[0]).find((t) => t.s === word)?.r, sound);
+    }
+    for (const [key, ja, written, kana] of [
+      ['市場', '市場で魚を買う', '市場', 'いちば'],
+      ['市場', '株式市場の動向', '市場', 'しじょう'],
+      ['土', '土に種をまく', '種', 'たね'],
+      ['辛い', '辛いカレー', '辛い', 'からい'],
+      ['運河', '運河沿いの倉庫', '沿い', 'ぞい'],
+      ['参拝', '初詣の参拝客', '客', 'きゃく'],
+    ]) {
+      assert.equal(tokensFor(key, ja).find((t) => t.s === written)?.r, kana, ja);
+    }
+  });
+
+  it('leaves old lines and malformed or incomplete cuts unlinked and never mutates a stored phrase', () => {
+    const read = wordGuideModule.guidePhraseTokens;
+    const line = ['花が咲く', 'はながさく', 'flowers bloom'];
+    const cuts = [
+      [1, 2, 1],
+      [1, 1, -10],
+      [2, 2, 3],
+    ];
+    const stored = Object.freeze([...line, Object.freeze(cuts.map((c) => Object.freeze(c)))]);
+    const first = read(stored);
+    first[0].f[0].r = 'ほか';
+    assert.equal(read(stored)[0].f[0].r, 'はな');
+    for (const bad of [
+      null,
+      'text',
+      [],
+      line,
+      [...line, []],
+      [...line, cuts.slice(1)],
+      [line[0], 'はながさ', line[2], cuts],
+      [line[0], 'はながさくよ', line[2], cuts],
+      [line[0], 'はなをさく', line[2], cuts],
+      [line[0], line[1], '', cuts],
+      ...[
+        null,
+        [1],
+        [1, 2, 0],
+        [1, 2, 100],
+        [1, 2, 10],
+        [1, 0, 1],
+        [1, -1, 1],
+        [1.5, 2, 1],
+        [NaN, 2, 1],
+        [1, 2, 1, {}],
+        [1, 2, 1, '別の語'],
+        [1, 2, -14],
+      ].map((cut) => [...line, [cut, ...cuts.slice(1)]]),
+    ]) {
+      assert.equal(read(bad), null);
+    }
+  });
+});
+
 describe('passage notes for words missing from the bundled dictionaries', () => {
   const data = (name) =>
     JSON.parse(readFileSync(resolve(CORRIDOR, 'data/' + name + '.json'), 'utf8'));

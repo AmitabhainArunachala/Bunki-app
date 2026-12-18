@@ -1223,10 +1223,11 @@ function guideRuby(s, r) {
 
 /** No guessed link on a legacy, damaged or incompletely aligned line. */
 export function guidePhraseTokens(phrase) {
-  if (!Array.isArray(phrase)) return null;
+  if (!Array.isArray(phrase) || phrase.length !== 4) return null;
   const [ja, kana, en, cuts] = phrase;
   if (![ja, kana, en].every((s) => typeof s === 'string' && s.trim()) ||
       !Array.isArray(cuts) || cuts.length < 2 || cuts.length > 80) return null;
+  if (ja.length > 160 || kana.length > 320 || !/^[ぁ-ゖァ-ヶーゝゞ、。？！「」『』・…!?.,\s]+$/u.test(kana)) return null;
   const text = [...ja], reading = hira(kana).replace(/[、。？！「」『』・…!?.,]/gu, '');
   if (text.length > 80 || !/^[ぁ-ゖーゝゞ]+$/u.test(reading)) return null;
   const tokens = [];
@@ -1243,12 +1244,16 @@ export function guidePhraseTokens(phrase) {
     const b = cut.length === 4 ? cut[3] : s;
     const punctuation = p === '記号' || p === '補助記号';
     if (punctuation !== !r || (punctuation && !/^[、。？！「」『』・…!?.,]+$/u.test(s))) return null;
-    if (typeof b !== 'string' || !b || (b !== s && !/^[\p{Script=Han}々ぁ-ゖァ-ヶー]+$/u.test(b))) return null;
+    if (!punctuation && !/^[\p{Script=Han}々ぁ-ゖァ-ヶーＡ-Ｚａ-ｚA-Za-z０-９0-9×]+$/u.test(s)) return null;
+    if (/^[ぁ-ゖァ-ヶー]+$/u.test(s) && hira(s) !== r) return null;
+    if (cut.length === 4 && ![3, 4, -11, -13].includes(code)) return null;
+    if (typeof b !== 'string' || !b || b.length > 80 || (b !== s && !/^[\p{Script=Han}々ぁ-ゖァ-ヶー]+$/u.test(b))) return null;
     tokens.push({ s, r, b, p, c, f: guideRuby(s, r) });
     printed += letters;
     spoken += sounds;
   }
-  return printed === text.length && spoken === reading.length && tokens.some((t) => t.c) ? tokens : null;
+  return printed === text.length && spoken === reading.length &&
+    tokens.filter((t) => t.r).length > 1 && tokens.some((t) => t.c) ? tokens : null;
 }
 
 /** How it is used: the note, then the phrases with their English. */
