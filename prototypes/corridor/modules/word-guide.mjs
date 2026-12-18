@@ -1300,8 +1300,8 @@ export function guidePhraseTokens(phrase) {
 }
 
 /** How it is used: the note, then the phrases with their English. */
-export function renderWordUse(sheet, guide) {
-  const { el } = requireWordGuideHost();
+export function renderWordUse(sheet, guide, drawSentence = null) {
+  const { el, go, tx } = requireWordGuideHost();
   const [, use, phrases] = guide;
   const box = el('section', 'word-use');
   if (use) {
@@ -1309,11 +1309,17 @@ export function renderWordUse(sheet, guide) {
     note.lang = 'en';
     box.append(note);
   }
-  for (const [ja, kana, en] of phrases || []) {
+  for (const [index, phrase] of (phrases || []).entries()) {
+    const [ja, kana, en] = phrase;
+    const tokens = drawSentence && guidePhraseTokens(phrase);
     const row = el('div', 'use-phrase');
-    const line = el('p', 'use-ja', ja);
+    const line = el('p', 'use-ja', tokens ? '' : ja);
     line.lang = 'ja';
     line.dataset.kana = kana;
+    if (tokens) {
+      line.dataset.japaneseLookup = 'off';
+      drawSentence(line, tokens, { contextId: 'guide', guideIndex: index });
+    }
     row.append(line);
     // the reading is visible under the phrase when it says something the written
     // form does not; the line keeps data-kana so its sound still opens from the same place
@@ -1324,6 +1330,24 @@ export function renderWordUse(sheet, guide) {
       row.append(reading);
     }
     row.append(el('p', 'use-en', en));
+    if (tokens) {
+      const action = tx('語ごとに見る', 'Word by word');
+      const door = el('button', 'guide-phrase-open', action + ' ›');
+      door.id = 'guide-phrase-' + index;
+      door.type = 'button';
+      door.dataset.japaneseLookup = 'off';
+      door.dataset.uiContentValue = ja;
+      door.setAttribute('aria-label', action + ' — ' + ja);
+      door.addEventListener('click', () => {
+        if (!door.isConnected || door.closest('#sheet') !== sheet) return;
+        // The new page owns its token context. A phrase is independent of the article the word came from.
+        const fresh = guidePhraseTokens(phrase);
+        if (!fresh) return;
+        go({ t: 'sent', id: ja, tokens: fresh, en, guidePhrase: true },
+          { invoker: door, inheritSourceContext: false });
+      });
+      row.append(door);
+    }
     box.append(row);
   }
   if (!box.childElementCount) return false;

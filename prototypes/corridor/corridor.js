@@ -10223,7 +10223,8 @@ async function openJapaneseLookup(anchor, text, context = {}) {
     // An unresolved spelling must not reopen lookup(text)'s rejected first row.
     if (!entryNode) return;
     // the slip's headword is the cut's source; the slip itself leaves inside the cut (enterWord)
-    go(entryNode, { invoker: anchor, from: slipHeadword(), instant: modality === 'keyboard' });
+    go(entryNode, { invoker: anchor, from: slipHeadword(), instant: modality === 'keyboard',
+      inheritSourceContext: context.inheritSourceContext !== false });
   }, { record, entryAvailable: !!record || hasKanjiEntry, from: context.from || null, sentence: context.sentence?.() || null,
     focusEntry: !!context.focusPopup, entryNode, wordNote: context.wordNote || null });
   // G1 · a page opened while the lookup was answering keeps a word below it from floating a card over it
@@ -27622,7 +27623,7 @@ function nodeTitle(node, display = '') {
   if (node.t === 'reference') return node.referenceEntry?.text || node.id;
   // the crumb idiom for a content-shaped node: 日本語 first, english beside
   // it — never a stray lowercase 'sentence' standing alone mid-crumb
-  if (node.t === 'sent') return tx('文', 'sentence');
+  if (node.t === 'sent') return node.guidePhrase ? tx('表現', 'phrase') : tx('文', 'sentence');
   return '';
 }
 
@@ -35049,7 +35050,8 @@ function renderSentenceTokens(container, tokens, opts = {}) {
   markSenseContext(tokens);
   const target = opts.targetId || null;
   const contextId = opts.contextId || 'sentence';
-  const source = sentenceSource(tokens, contextId, opts.start);
+  const guideLine = Number.isSafeInteger(opts.guideIndex);
+  const source = contextId === 'guide' ? null : sentenceSource(tokens, contextId, opts.start);
   const annotations = phoneticAnnotationIndices(tokens);
   const isReviewCloze = Boolean(
     container?.classList?.contains?.('review-cloze') ||
@@ -35150,7 +35152,10 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     span.lang = 'ja';
     span.dataset.proseLabel = token.s;
     if (container.classList?.contains?.('sent-reader')) span.id = 'sent-token-' + index;
-    span.append(wordRow(displayPairs(token), { furigana: S.dials.furigana, revealed: S.dials.furigana === 2 }));
+    else if (guideLine) span.id = 'guide-token-' + opts.guideIndex + '-' + index;
+    // Guide lines already print the whole reading below the phrase.
+    const furigana = guideLine ? 0 : S.dials.furigana;
+    span.append(wordRow(displayPairs(token), { furigana, revealed: furigana === 2 }));
     // The reading rises in place, the next activation opens the stage, and its
     // page retains this sentence as provenance.
     const from = source ? { passage: source.passage, index: source.index + index } : null;
@@ -35168,11 +35173,12 @@ function renderSentenceTokens(container, tokens, opts = {}) {
     const openEntry = (door = readingToken(token), modality = 'pointer') => {
       obsLog('tap', srsKey('word', token.b), 3, contextId);
       // G1 · the page arrives from the slip's headword; the slip leaves inside the cut
-      go(entryNodeFor(door), { invoker: span, from: slipHeadword() || span, instant: modality === 'keyboard' });
+      go(entryNodeFor(door), { invoker: span, from: slipHeadword() || span, instant: modality === 'keyboard',
+        inheritSourceContext: contextId !== 'guide' });
     };
     const quickLook = (modality = 'pointer') => {
       if (!token.c) return openJapaneseLookup(span, token.b || token.s, { surface: token.s, reading: token.r, from,
-        focusPopup: modality === 'keyboard' });
+        inheritSourceContext: contextId !== 'guide', focusPopup: modality === 'keyboard' });
       return activateWordLadder(span, { surface: displayPairs(token).map(pair => pair.t).join(''), reading: token.r, modality,
         onReveal: () => obsLog('tap', srsKey('word', token.b), 1, contextId),
         // Ladder · the English under the word, then the stage; the meaning's depth 2 is logged once, where it first shows
@@ -36791,7 +36797,7 @@ function renderWordNode(sheet, node) {
     loadWordGuide(label).then(() => { if (wordGuide(label, shownReading)) refreshWordSheet(node); }, () => { node.guideMissed = true; });
   }
   const guide = unresolved ? null : wordGuide(label, shownReading);
-  if (guide && renderWordUse(sheet, guide)) toSources(sheet, wordGuideCredit());
+  if (guide && renderWordUse(sheet, guide, renderSentenceTokens)) toSources(sheet, wordGuideCredit());
 
   // EXAMPLES — real sentences, shelf first, the bank behind them; every
   // token carries the reader's ladder (ふりがな → gloss → full entry)
@@ -40503,7 +40509,10 @@ function composePage(node, path) {
   else if (node.t === 'grammar') renderGrammarNode(sheet, node);
   else if (node.t === 'particle') renderParticleNode(sheet, node);
   else if (node.t === 'catalog') renderCatalogNode(sheet, node);
-  else if (node.t === 'sent') renderSentenceNode(sheet, node);
+  else if (node.t === 'sent') {
+    renderSentenceNode(sheet, node);
+    if (node.guidePhrase) toSources(sheet, wordGuideCredit());
+  }
   else if (node.t === 'reference') renderReferenceNode(sheet, node);
   if (personalHost && ['grammar', 'particle'].includes(node.t)) {
     // No additional host action is needed for these two sheet kinds.
@@ -40695,7 +40704,7 @@ function mountPageEffects(sheet, node) {
       findSheetActionFocus() ||
       findSheetDoor(sheet, returnFocus) ||
       sheet.querySelector('#sheet-back');
-    if (target?.matches('.example .sentence-tok, .sent-reader .sentence-tok')) focusProseWord(target, { preventScroll: true });
+    if (target?.matches('.example .sentence-tok, .sent-reader .sentence-tok, .use-ja .sentence-tok')) focusProseWord(target, { preventScroll: true });
     else target?.focus({ preventScroll: true });
   });
 }

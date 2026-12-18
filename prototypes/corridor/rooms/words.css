@@ -1599,6 +1599,22 @@ html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .kin-word {
   html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase:has(> .use-kana) > .voice-say { grid-row: 1 / span 3; }
 }
 
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase > .guide-phrase-open {
+  grid-column: 1 / -1; justify-self: start;
+  display: inline-flex; align-items: center; min-width: 44px; min-height: 44px;
+  appearance: none; border: 0; background: transparent; box-shadow: none; padding: 0 2px; margin: 0;
+  font-family: var(--font-ui, var(--font-sans, sans-serif)); font-size: 18px; font-weight: 600; line-height: 1.4;
+  color: var(--color-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-thickness: 1px; text-decoration-color: var(--color-accent, currentColor);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) body.ui-bi #sheet:has(> h2.headword) .use-phrase > .guide-phrase-open { font-size: 16px; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase > .guide-phrase-open:is(:hover, :active, :focus-visible) {
+  text-decoration-thickness: 2px; text-decoration-color: currentColor;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .use-phrase > .guide-phrase-open:focus-visible {
+  outline: 2px solid currentColor; outline-offset: 2px;
+}
+
 /* the example's own page is a compact accent action under its English, never the sentence's sound */
 html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) .example > .example-open {
   display: inline-flex; align-items: center; justify-content: center;

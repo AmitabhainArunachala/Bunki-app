@@ -37,6 +37,58 @@ describe('short phrases retain one reading for each printed part', () => {
     return tokens;
   };
 
+  it('opens only aligned lines, using the phrase’s own tokens, language, and return button', () => {
+    for (const lang of ['ja', 'en']) {
+      const go = [];
+      wordGuideModule.configureWordGuideHost(makeFakeHost({ lang, go: (...a) => go.push(a) }));
+      const sheet = new FakeElement('section', 'sheet');
+      const phrases = rows.filter((x) => x.word === '免許証').map((x) => x.phrase);
+      assert.equal(phrases.length, 3);
+      const [ja, kana, en] = phrases[0];
+      const shown = [...phrases, [ja, kana, en], [ja, kana, en, []]];
+      const old = JSON.stringify(shown);
+      const draw = [];
+      wordGuideModule.renderWordUse(sheet, ['めんきょしょう', '', shown], (line, tokens, opts) =>
+        draw.push({ line, tokens, opts }),
+      );
+      const all = (cls) => sheet.findAll((e) => e.className === cls);
+      assert.equal(all('use-en').length, 5);
+      assert.equal(all('use-kana').length, 5);
+      assert.equal(all('use-ja')[3].textContent, ja);
+      assert.equal(all('use-ja')[4].textContent, ja);
+      const doors = all('guide-phrase-open');
+      assert.equal(doors.length, 3);
+      assert.equal(draw.length, 3);
+      for (const [index, door] of doors.entries()) {
+        const [text, sound, translation] = phrases[index];
+        const { line, tokens, opts } = draw[index];
+        assert.equal(line.dataset.kana, sound);
+        assert.equal(line.dataset.japaneseLookup, 'off');
+        assert.equal(opts.guideIndex, index);
+        assert.equal(opts.contextId, 'guide');
+        assert.ok(tokens.some((t) => t.s === '免許証' && t.r === 'めんきょしょう'));
+        assert.equal(door.id, 'guide-phrase-' + index);
+        assert.equal(door.dataset.uiContentValue, text);
+        assert.equal(
+          door['aria-label'],
+          (lang === 'ja' ? '語ごとに見る' : 'Word by word') + ' — ' + text,
+        );
+        door.isConnected = true;
+        door.closest = (selector) => (selector === '#sheet' ? sheet : null);
+        door.click();
+        const [page, visit] = go[index];
+        assert.deepEqual(page, { t: 'sent', id: text, en: translation, tokens, guidePhrase: true });
+        assert.notEqual(page.tokens[0], tokens[0]);
+        assert.equal(visit.invoker, door);
+        assert.equal(visit.inheritSourceContext, false);
+        door.isConnected = false;
+        door.click();
+        assert.equal(go.length, index + 1);
+      }
+      assert.equal(JSON.stringify(shown), old);
+    }
+  });
+
   it('accounts for the full text, kana and ruby of each annotated guide phrase', () => {
     let aligned = 0;
     for (const { phrase } of rows) {
@@ -850,6 +902,10 @@ class FakeElement {
     this.listeners = new Map();
     this.type = '';
     this.lang = '';
+  }
+
+  setAttribute(name, value) {
+    this[name] = String(value);
   }
 
   get childElementCount() {

@@ -4,7 +4,7 @@ import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish,
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { learnerGlosses, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
-import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, tokenReading } from './dictionary.mjs';
+import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
@@ -1921,7 +1921,7 @@ function renderSentenceNode(sheet, node) {
     targetId: node.target || null,
     ...(Number.isInteger(node.targetOffset) ? { matches: token => token === node.tokens[node.targetOffset] } : {}),
     targetLive: true,
-    contextId: node.passage || 'bank',
+    contextId: node.guidePhrase ? 'guide' : node.passage || 'bank',
     readerGroups: node.readerView?.groups,
     start: node.start,
   });
@@ -2150,6 +2150,12 @@ function renderSentenceWords(sheet, node, focus = null) {
     if (t.p === '動詞') return tx('動詞', 'verb');
     if (t.p === '形容詞') return tx('形容詞', 'adjective');
     if (t.p === '副詞') return tx('副詞', 'adverb');
+    if (t.p === '形状詞') return tx('形容動詞', 'na-adjective');
+    if (t.p === '代名詞') return tx('代名詞', 'pronoun');
+    if (t.p === '連体詞') return tx('連体詞', 'modifies a noun');
+    if (t.p === '接続詞') return tx('接続詞', 'conjunction');
+    if (t.p === '感動詞') return tx('感動詞', 'interjection');
+    if (t.p === '表現') return tx('表現', 'expression');
     return '';
   };
   for (let i = 0; i < tokens.length; i++) {
@@ -2305,6 +2311,26 @@ function renderSentenceWords(sheet, node, focus = null) {
       return lead && door.b && !door.senseName && !(door.unfit && !door.seq)
         ? makeRow(lead, door.b, open) : null;
     };
+    // A kana noun can have a particle as its first quick result (辛いもの). Show its role
+    // until the reading and sense agree. Back may restore this exact row from a kept page.
+    if (node.guidePhrase) {
+      const readingReady = readyTokenReading(identity);
+      const checkSense = () => senseChoice(identity, readingTokenEntry(identity))?.need;
+      const kana = /^[ぁ-ゖー]+$/u.test(identity.b);
+      if (readingReady || (kana && checkSense())) {
+        const pending = makeRow(help(t, index, surface));
+        const at = rows.children.length;
+        rows.append(pending);
+        void Promise.resolve(readingReady).then(() => {
+          if (kana && checkSense()) return ensureSense(identity, readingTokenEntry(identity));
+        }).then(() => {
+          if (rows.children[at] !== pending || (kana && checkSense())) return;
+          const resolved = entry();
+          if (resolved) pending.replaceWith(resolved);
+        }).catch(() => {});
+        continue;
+      }
+    }
     const known = entry();
     const row = known || makeRow(help(t, index, surface));
     rows.append(row);

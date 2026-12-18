@@ -75,6 +75,9 @@ function draw(
     target,
     targetOffset,
     readerView,
+    guidePhrase = false,
+    waitForSense,
+    warmSense,
     entries = [],
   } = {},
 ) {
@@ -150,6 +153,10 @@ function draw(
     readerTokenLead: (t) => lead?.(t) ?? known[t.b]?.m[0] ?? '',
     lookup: (b) => known[b] || null,
     ensureDictionaryRowsForForm: pending || (() => Promise.resolve([])),
+    readyTokenReading: () => null,
+    readingTokenEntry: (t) => t,
+    senseChoice: (t) => (waitForSense?.(t) ? { need: {} } : null),
+    ensureSense: warmSense,
     go: (n, opts) => clicked.push({ n, opts }),
   };
   vm.runInNewContext(render + '; renderSentenceWords', environment)(
@@ -162,6 +169,7 @@ function draw(
       target,
       targetOffset,
       readerView,
+      guidePhrase,
     },
     focus,
   );
@@ -238,6 +246,64 @@ test('tapping the line and the breakdown gives the same local meaning without tu
     assert.equal(!!saving.opts.reader, mode === 'reader');
     assert.equal(saving.opts.from.index, 1);
     assert.ok(!JSON.stringify([opened, saving]).includes(note.lead));
+  }
+});
+
+test('opening a guide prefix or numeral leaves the earlier reading behind', async () => {
+  const source = corridorDeclarations('corridor.js', [
+    'renderSentenceTokens',
+    'openJapaneseLookup',
+  ]);
+  for (const contextId of ['guide', 'article']) {
+    for (const isKanji of [true, false]) {
+      const line = el('p', 'use-ja');
+      let opened, quickLook;
+      const token = word(
+        isKanji ? '五' : 'お',
+        isKanji ? '五' : 'お',
+        isKanji ? 'ご' : 'お',
+        isKanji ? '名詞' : '接頭辞',
+        false,
+      );
+      const record = isKanji ? null : { head: token.b, r: 'お', m: ['prefix'] };
+      const passage = { passage: 'article', index: 27 };
+      const renderer = vm.runInNewContext(source + ';renderSentenceTokens', {
+        el: (...args) => Object.assign(el(...args), { classList: { contains: () => false } }),
+        S: { dials: { furigana: 2 } },
+        D: { dict: {}, kanji: { 五: { m: 'five' } } },
+        document: { activeElement: null },
+        markTeFormAuxiliaries() {},
+        markSenseContext() {},
+        sentenceSource: () => passage,
+        phoneticAnnotationIndices: () => new Set(),
+        wordRow: () => el('span'),
+        displayPairs: (t) => [{ t: t.s }],
+        wireReaderWordMenu: (span, menu) => {
+          quickLook = menu.quickLook;
+        },
+        installProseWordRoving() {},
+        ensureDictionaryRowsForForm: async () => [],
+        japaneseLookupRecord: () => record,
+        boxLeadGloss: () => 'prefix',
+        activateWordLadder: (_, options) => options.openStage(),
+        showMini: (_, t, open, options) => {
+          assert.equal(t.b, token.b);
+          assert.equal(options.from?.passage, contextId === 'guide' ? undefined : 'article');
+          open('keyboard');
+        },
+        slipHeadword: () => null,
+        go: (node, options) => {
+          opened = { node, options };
+        },
+      });
+      renderer(line, [token], { contextId, ...(contextId === 'guide' ? { guideIndex: 2 } : {}) });
+      await quickLook('keyboard');
+      assert.equal(opened.node.t, isKanji ? 'kanji' : 'word');
+      assert.equal(opened.node.id, token.b);
+      assert.equal(opened.options.inheritSourceContext !== false, contextId !== 'guide');
+      assert.equal(opened.options.instant, true);
+      assert.equal(opened.options.invoker, line.children[0]);
+    }
   }
 });
 
@@ -1202,6 +1268,39 @@ test('a name without a verified meaning stays legible and no false particle is l
   assert.equal(text(rows[1], 'sent-word-read'), 'わ');
   assert.match(rows[2].textContent, /丁寧/u);
   assert.doesNotMatch(rows[2].textContent, /polite/iu);
+});
+
+test('a guide noun waits for its sense instead of offering the homophone’s particle meaning', async () => {
+  for (const mode of ['settled', 'refused', 'still pending', 'replaced', 'kept']) {
+    const token = noun('もの', 'もの');
+    let refined = false;
+    const { rows, clicked } = draw([token, particle('が')], {
+      guidePhrase: true,
+      lead: () => (refined ? 'thing' : 'indicates reason or excuse'),
+      door: (t) => (refined ? { ...t, seq: 'correct' } : t),
+      waitForSense: () => !refined,
+      warmSense: async (t) => {
+        assert.equal(t, token);
+        if (mode === 'refused') throw Error('offline');
+        refined = mode !== 'still pending';
+      },
+    });
+    const [initial, neighbour] = rows;
+    assert.equal(initial.tag, 'div');
+    assert.equal(text(initial, 'sent-word-en'), 'noun');
+    assert.doesNotMatch(initial.textContent, /indicates reason/u);
+    if (mode === 'kept') initial.isConnected = false;
+    if (mode === 'replaced') initial.replaceWith(el('span', 'other', 'other'));
+    await tick();
+    assert.equal(rows[1], neighbour);
+    if (mode === 'settled' || mode === 'kept') {
+      assert.equal(text(rows[0], 'sent-word-en'), 'thing');
+      rows[0].click();
+      assert.equal(clicked[0].n.seq, 'correct');
+      assert.equal(clicked[0].n.from, undefined);
+    } else if (mode === 'replaced') assert.equal(rows[0].textContent, 'other');
+    else assert.equal(rows[0], initial);
+  }
 });
 
 test('after a late dictionary answer a bank link follows that exact reading and sequence', async () => {
