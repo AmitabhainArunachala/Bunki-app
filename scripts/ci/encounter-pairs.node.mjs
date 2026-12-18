@@ -24,6 +24,10 @@ const pairs = [
   ['operate', ['bunki-read-n2-japan-us-chip-fab', 165], ['bunki-read-n2-japan-us-chip-fab', 245]],
 ];
 pairs.push(
+  ['water-sound', ['bunki-graded-n5-kitchen', 42], ['bunki-graded-n5-morning', 28]],
+  ['want-to-go', ['bunki-graded-n4-bicycle', 170], ['bunki-graded-n4-bookshop', 83]],
+  ['tomorrow', ['bunki-graded-n4-bicycle', 170], ['bunki-graded-n4-market', 11]],
+  ['save-time', ['bunki-read-n2-forgetting-curve', 94], ['bunki-read-n1-zazen-brainwaves', 435]],
   ['listen-while', ['bunki-graded-n4-market', 121], ['bunki-graded-n5-morning', 100]],
   ['asked', ['bunki-graded-n4-market', 121], ['bunki-graded-n3-gratitude-week', 396]],
   ['ask', ['bunki-graded-n4-market', 121], ['bunki-graded-n3-kojiki-book', 411]],
@@ -196,7 +200,7 @@ test('authored units such as 聞かれた start at the selected token and have a
       checked++;
     }
   }
-  assert.equal(checked, 29);
+  assert.equal(checked, 37);
 });
 
 test('the clue identifies both speakers in the actual question, then switches their roles', async () => {

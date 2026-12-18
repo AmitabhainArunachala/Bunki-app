@@ -306,9 +306,9 @@ function appUnder(box, controlSelector) {
   }
   return null;
 }
-/** On Today, keep 試 off the sentence by using a free stretch of the pinned bar's control row. */
-function placeInTodayBar(controlSelector, size) {
-  if (document.documentElement.dataset.room !== 'tray' || root.parentElement !== document.body ||
+/** Keep 試 off the sentence and comparison slider by using free space in the pinned bar. */
+function placeInPinnedBar(controlSelector, size) {
+  if (!['tray', 'page-light'].includes(document.documentElement.dataset.room) || root.parentElement !== document.body ||
       document.querySelector('dialog[open], #gate-menu, #sheet')) return false;
   const bar = document.querySelector('#app > .chrome');
   if (!bar || bar.inert) return false;
@@ -378,7 +378,7 @@ function place() {
       rail.style.setProperty('--pl-right', `${right}px`);
       return;
     }
-  } else if (placeInTodayBar(controlSelector, size)) return;
+  } else if (placeInPinnedBar(controlSelector, size)) return;
   delete rail.dataset.plAt;
   const low = bug && bug.height && bug.top >= innerHeight / 2;
   const base = low ? Math.max(8, innerHeight - bug.top + 6) : 64;

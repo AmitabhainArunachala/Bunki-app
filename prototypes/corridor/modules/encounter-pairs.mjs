@@ -711,6 +711,150 @@ const NOTES = [
       "level": "N2",
       "phrase": "教えてくれる"
     }
+  },
+  {
+    "key": "water-sound",
+    "relation": "usage",
+    "title": [
+      "「雨」と「音」をどうつなぐ？",
+      "How do you say “the sound of rain”?"
+    ],
+    "note": [
+      "「雨の音」です。「水の音」と同じように、二つの名詞を「の」でつなぎます。飲むものには「を」。水を飲む、お茶を飲む。",
+      "雨の音. Use の to join two nouns, as in 水の音. Use を for what you drink. 水を飲む means “drink water.” Try お茶を飲む for tea."
+    ],
+    "left": {
+      "passage": "bunki-graded-n5-kitchen",
+      "quote": "水の音も聞こえます。",
+      "nth": 0,
+      "count": 1,
+      "offset": 0,
+      "surface": "水",
+      "word": "水",
+      "reading": "みず",
+      "level": "N5",
+      "phrase": "水の音"
+    },
+    "right": {
+      "passage": "bunki-graded-n5-morning",
+      "quote": "私は水を飲んで、近くのパン屋へ歩きました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 2,
+      "surface": "水",
+      "word": "水",
+      "reading": "みず",
+      "level": "N5",
+      "phrase": "水を飲んで"
+    }
+  },
+  {
+    "key": "want-to-go",
+    "relation": "usage",
+    "title": [
+      "「また行きたい」を丁寧に言うと？",
+      "How would you say “I want to go back” politely?"
+    ],
+    "note": [
+      "「また行きたいです」。「行きます」の「ます」を「たいです」に変えます。「聞きます」なら「聞きたいです」。",
+      "また行きたいです. Replace ます in 行きます with たいです. Try it with 聞きます. 聞きたいです means “I want to listen.”"
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-bicycle",
+      "quote": "取りに行く道で、私は「盗む」という言葉をもう一度確かめました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 3,
+      "surface": "行く",
+      "word": "行く",
+      "reading": "いく",
+      "level": "N4",
+      "phrase": "行く"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-bookshop",
+      "quote": "「ここへもう一度行きたい」「この景色は朝がいい」。",
+      "nth": 0,
+      "count": 1,
+      "offset": 8,
+      "surface": "行き",
+      "word": "行く",
+      "reading": "いき",
+      "level": "N4",
+      "phrase": "行きたい"
+    }
+  },
+  {
+    "key": "tomorrow",
+    "relation": "usage",
+    "title": [
+      "市場へ行くのが明日なら？",
+      "How would you say you’ll go tomorrow?"
+    ],
+    "note": [
+      "「明日、市場へ行きます」。もう行った話なら「昨日、市場へ行きました」。",
+      "明日、市場へ行きます means “I’ll go to the market tomorrow.” For a trip you already made, say 昨日、市場へ行きました."
+    ],
+    "left": {
+      "passage": "bunki-graded-n4-bicycle",
+      "quote": "取りに行く道で、私は「盗む」という言葉をもう一度確かめました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 3,
+      "surface": "行く",
+      "word": "行く",
+      "reading": "いく",
+      "level": "N4",
+      "phrase": "行く"
+    },
+    "right": {
+      "passage": "bunki-graded-n4-market",
+      "quote": "日曜日の朝、私は近くの市場へ行きました。",
+      "nth": 0,
+      "count": 1,
+      "offset": 14,
+      "surface": "行き",
+      "word": "行く",
+      "reading": "いき",
+      "level": "N4",
+      "phrase": "行きました"
+    }
+  },
+  {
+    "key": "save-time",
+    "relation": "usage",
+    "title": [
+      "節約できるのは、お金だけ？",
+      "What can you save besides money?"
+    ],
+    "note": [
+      "覚え直すのにかかる時間や、何かに向ける注意も節約できます。日常の言い方なら「時間を節約するために、前の晩に準備します」。",
+      "Here 節約 applies to time spent relearning and to attention. Try 時間を節約するために、前の晩に準備します. “I get ready the night before to save time.”"
+    ],
+    "left": {
+      "passage": "bunki-read-n2-forgetting-curve",
+      "quote": "彼が測定したのは「節約率」、すなわち一度覚えた内容を完全に覚え直す際に、最初の学習と比べて時間がどれだけ省けたかを表す値です。",
+      "nth": 0,
+      "count": 1,
+      "offset": 9,
+      "surface": "節約",
+      "word": "節約",
+      "reading": "せつやく",
+      "level": "N2",
+      "phrase": "節約率"
+    },
+    "right": {
+      "passage": "bunki-read-n1-zazen-brainwaves",
+      "quote": "慣れとは、脳が「もう知っている」と判断して注意を節約する働きでもあり、同じ音をそのつど初めての音として聞くのは、言うほどたやすいことではない。",
+      "nth": 0,
+      "count": 1,
+      "offset": 24,
+      "surface": "節約",
+      "word": "節約",
+      "reading": "せつやく",
+      "level": "N1",
+      "phrase": "節約する"
+    }
   }
 ];
 

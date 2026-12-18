@@ -23,6 +23,11 @@
    must not make the browser compensate a second time on the way back. */
 #sheet:has(.page-light-compare:focus) { overflow-anchor: none; }
 
+/* On the smallest phone leave the prototype seal its own 44px in the bar. */
+@media (max-width: 360px) {
+  html[data-room='page-light'] #app > .chrome > #bar-home { padding-inline: 1px; }
+}
+
 /* Opaque Japanese pages held up to a station lamp: rules, air, one honey light. */
 .page-light {
   --pl-paper: var(--ground-0, #f7f0e1);
@@ -447,7 +452,8 @@
   color: #f7dca0;
 }
 .page-light[data-comparison] .pl-tools { gap: 0; margin: 0; padding: 0; border: 0; }
-.page-light[data-comparison] .pl-station { padding: 0.18em 0; }
+.page-light[data-comparison] .pl-stations { display: flex; flex-wrap: wrap; }
+.page-light[data-comparison] .pl-station { flex: 1 0 0; min-inline-size: max-content; padding: 0.18em 0; }
 .page-light[data-comparison] .pl-pair-title {
   margin-block-start: 0.8em;
   font-size: max(22px, 1.375rem);
@@ -518,6 +524,8 @@
   letter-spacing: 0.025em;
 }
 .page-light .pl-spread .pl-sentence { line-height: 1.68; }
+/* Keep 本の on one line when it fits. A longer form can wrap at large text sizes. */
+.page-light .pl-spread .pl-mark { display: inline-block; max-inline-size: 100%; }
 .page-light .pl-spread .pl-english {
   font: 400 max(17px, 1.0625rem)/max(28px, 1.75rem) var(--sans, sans-serif);
   color: var(--pl-ink-soft);
