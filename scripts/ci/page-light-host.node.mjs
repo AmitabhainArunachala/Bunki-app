@@ -155,7 +155,7 @@ function fixture(view = 'reader') {
     back() {
       api.returnFromNavigation();
     },
-    targetedReadingVisit: -1, AbortController, queueMicrotask, studySurfaceReady:()=>true, getCorridorStudyBridge:()=>({readCaptures:()=>[]}),savedAnswerFor:noop,
+    targetedReadingVisit: -1, AbortController, queueMicrotask: globalThis.queueMicrotask, studySurfaceReady:()=>true, getCorridorStudyBridge:()=>({readCaptures:()=>[]}),savedAnswerFor:noop,
     fetch:async()=>({ok:false}),voiceLayer:{stop:noop},cancelExcerptPlayback:noop,playNarratedExcerpt:(q,b,id)=>heard.push([q,id]),
     load: async () => ({ prepareReadingLight, verifyLightAnchor, projectEncounterEvidence, mountPageLight(host,opt){mount=opt;const target=el('button');target.id='page-light-read-target';host.append(target);if(opt.focusId===target.id)target.focus();return {destroy:noop}} }),
   };
