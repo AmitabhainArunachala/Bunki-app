@@ -67,3 +67,29 @@ test('the same sign, place, street and exact operation are not collapsed',async(
  const ops='bunki-read-n2-japan-us-chip-fab';
  assert.equal((await readPair('operate',{origin:makeOccurrence(read(ops),245),loadArticle:read,eligible:()=>true,mode:'explore'})).target.index,165);
 });
+
+test('authored units such as 聞かれた start at the selected token and have an exact reading in either direction',async()=>{
+ let checked=0;
+ for (const [key,a,b] of pairs) {
+   const get=([id,index])=>readPair(key,{origin:makeOccurrence(read(id),index),mode:'explore',eligible:()=>true,loadArticle:read});
+   const forward=await get(a), reverse=await get(b);
+   assert.deepEqual(reverse.phrases,[...forward.phrases].reverse());
+   for (const [side,anchor] of [forward.origin,forward.target].entries()) {
+     const phrase=forward.phrases[side];
+     if (!phrase) continue;
+     assert.ok(phrase.startsWith(anchor.surface) && anchor.quote.startsWith(phrase,anchor.offset),key);
+     const {tokens}=read(anchor.passage);
+     let spelling='',kana='';
+     for (let i=anchor.index;spelling.length<phrase.length;i++) {
+       spelling+=tokens[i].s;
+       assert.match(tokens[i].r,/^[ぁ-ゖー]+$/u,key);
+       kana+=tokens[i].r;
+     }
+     assert.equal(spelling,phrase);
+     if (phrase==='聞かれた') assert.equal(kana,'きかれた');
+     if (phrase==='参拝客') assert.equal(kana,'さんぱいきゃく');
+     checked++;
+   }
+ }
+ assert.equal(checked,29);
+});

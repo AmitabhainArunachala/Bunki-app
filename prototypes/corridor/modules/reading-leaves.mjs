@@ -194,6 +194,7 @@ export async function readingLeaves(options) {
         authored: true,
         key: pair.key,
         relation: pair.relation,
+        phrases: pair.phrases,
         title: Array.isArray(pair.title) ? [...pair.title] : null,
         note: Array.isArray(pair.note) ? [...pair.note] : null,
       });
@@ -320,6 +321,7 @@ export async function readingLeaves(options) {
         targetTitle,
         key: choice.authored ? choice.key : null,
         relation: choice.relation,
+        ...(intent === 'compare' && choice.phrases ? { phrases: choice.phrases } : {}),
         title: choice.authored ? choice.title : null,
         note: choice.authored ? choice.note : null,
         evidence: {

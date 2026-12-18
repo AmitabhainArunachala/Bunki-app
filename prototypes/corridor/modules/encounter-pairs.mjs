@@ -125,7 +125,8 @@ const NOTES = [
       "surface": "橋",
       "word": "橋",
       "reading": "はし",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "橋の下に"
     },
     "right": {
       "passage": "bunki-essay-n2-creator-god",
@@ -136,7 +137,8 @@ const NOTES = [
       "surface": "橋",
       "word": "橋",
       "reading": "はし",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "橋を架ける"
     }
   },
   {
@@ -159,7 +161,8 @@ const NOTES = [
       "surface": "駅",
       "word": "駅",
       "reading": "えき",
-      "level": "N5"
+      "level": "N5",
+      "phrase": "駅で"
     },
     "right": {
       "passage": "bunki-graded-n4-bookshop",
@@ -170,7 +173,8 @@ const NOTES = [
       "surface": "駅",
       "word": "駅",
       "reading": "えき",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "駅の近くに"
     }
   },
   {
@@ -193,7 +197,8 @@ const NOTES = [
       "surface": "聞い",
       "word": "聞く",
       "reading": "きい",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "聞いた"
     },
     "right": {
       "passage": "bunki-graded-n3-kojiki-book",
@@ -204,7 +209,8 @@ const NOTES = [
       "surface": "聞い",
       "word": "聞く",
       "reading": "きい",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "聞いた"
     }
   },
   {
@@ -227,7 +233,8 @@ const NOTES = [
       "surface": "書い",
       "word": "書く",
       "reading": "かい",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "書いてある"
     },
     "right": {
       "passage": "bunki-graded-n3-nakaima-diary",
@@ -238,7 +245,8 @@ const NOTES = [
       "surface": "書い",
       "word": "書く",
       "reading": "かい",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "書いて"
     }
   },
   {
@@ -261,7 +269,8 @@ const NOTES = [
       "surface": "雨",
       "word": "雨",
       "reading": "あめ",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "雨の日"
     },
     "right": {
       "passage": "bunki-graded-n3-nakaima-diary",
@@ -272,7 +281,8 @@ const NOTES = [
       "surface": "雨",
       "word": "雨",
       "reading": "あめ",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "雨が降り出した"
     }
   },
   {
@@ -295,7 +305,8 @@ const NOTES = [
       "surface": "運営",
       "word": "運営",
       "reading": "うんえい",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "運営する"
     },
     "right": {
       "passage": "bunki-read-n2-japan-us-chip-fab",
@@ -306,7 +317,8 @@ const NOTES = [
       "surface": "運営",
       "word": "運営",
       "reading": "うんえい",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "運営を担う"
     }
   },
   {
@@ -340,7 +352,8 @@ const NOTES = [
       "surface": "聞き",
       "word": "聞く",
       "reading": "きき",
-      "level": "N5"
+      "level": "N5",
+      "phrase": "聞きながら"
     }
   },
   {
@@ -374,7 +387,8 @@ const NOTES = [
       "surface": "聞か",
       "word": "聞く",
       "reading": "きか",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "聞かれた"
     }
   },
   {
@@ -408,7 +422,8 @@ const NOTES = [
       "surface": "聞い",
       "word": "聞く",
       "reading": "きい",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "聞いた"
     }
   },
   {
@@ -431,7 +446,8 @@ const NOTES = [
       "surface": "参拝",
       "word": "参拝",
       "reading": "さんぱい",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "参拝者"
     },
     "right": {
       "passage": "bunki-read-n2-benzaiten",
@@ -442,7 +458,8 @@ const NOTES = [
       "surface": "参拝",
       "word": "参拝",
       "reading": "さんぱい",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "参拝客"
     }
   },
   {
@@ -465,7 +482,8 @@ const NOTES = [
       "surface": "参拝",
       "word": "参拝",
       "reading": "さんぱい",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "参拝者の"
     },
     "right": {
       "passage": "bunki-read-n2-shoten-ganesha",
@@ -476,7 +494,8 @@ const NOTES = [
       "surface": "参拝",
       "word": "参拝",
       "reading": "さんぱい",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "参拝者に"
     }
   },
   {
@@ -499,7 +518,8 @@ const NOTES = [
       "surface": "気",
       "word": "気",
       "reading": "き",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "気がしました"
     },
     "right": {
       "passage": "bunki-graded-n3-nakaima-diary",
@@ -510,7 +530,8 @@ const NOTES = [
       "surface": "気",
       "word": "気",
       "reading": "き",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "気になる"
     }
   },
   {
@@ -533,7 +554,8 @@ const NOTES = [
       "surface": "気",
       "word": "気",
       "reading": "き",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "気がしました"
     },
     "right": {
       "passage": "bunki-graded-n3-kojiki-book",
@@ -544,7 +566,8 @@ const NOTES = [
       "surface": "気",
       "word": "気",
       "reading": "き",
-      "level": "N3"
+      "level": "N3",
+      "phrase": "気になった"
     }
   },
   {
@@ -567,7 +590,8 @@ const NOTES = [
       "surface": "場所",
       "word": "場所",
       "reading": "ばしょ",
-      "level": "N5"
+      "level": "N5",
+      "phrase": "場所で"
     },
     "right": {
       "passage": "bunki-graded-n4-bicycle",
@@ -578,7 +602,8 @@ const NOTES = [
       "surface": "場所",
       "word": "場所",
       "reading": "ばしょ",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "場所を"
     }
   },
   {
@@ -601,7 +626,8 @@ const NOTES = [
       "surface": "違う",
       "word": "違う",
       "reading": "ちがう",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "違う場所"
     },
     "right": {
       "passage": "bunki-graded-n3-musubi-visual",
@@ -635,7 +661,8 @@ const NOTES = [
       "surface": "見る",
       "word": "見る",
       "reading": "みる",
-      "level": "N5"
+      "level": "N5",
+      "phrase": "見ると"
     },
     "right": {
       "passage": "bunki-graded-n4-market",
@@ -646,7 +673,8 @@ const NOTES = [
       "surface": "見",
       "word": "見る",
       "reading": "み",
-      "level": "N4"
+      "level": "N4",
+      "phrase": "見ながら"
     }
   },
   {
@@ -680,7 +708,8 @@ const NOTES = [
       "surface": "教え",
       "word": "教える",
       "reading": "おしえ",
-      "level": "N2"
+      "level": "N2",
+      "phrase": "教えてくれる"
     }
   }
 ];
@@ -798,6 +827,7 @@ export async function readPair(key, options) {
       relation: note.relation,
       origin: originOccurrence,
       target: targetOccurrence,
+      phrases: [source.phrase, target.phrase],
       title: [...note.title],
       note: [...note.note],
     };
