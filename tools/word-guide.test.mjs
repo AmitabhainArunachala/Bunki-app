@@ -518,8 +518,8 @@ describe('short phrases retain one reading for each printed part', () => {
       }
       annotated++;
     }
-    assert.equal(annotated, 920);
-    assert.equal(explanations, 995);
+    assert.equal(annotated, 932);
+    assert.equal(explanations, 1007);
     const row = rows.find(({ phrase }) => phrase[0] === '市場のせり');
     const testNote = (value) => {
       const copy = structuredClone(row.phrase);
@@ -614,6 +614,28 @@ describe('short phrases retain one reading for each printed part', () => {
       terms[0].isConnected = false;
       terms[0].click();
       assert.ok(panels[0].hidden);
+    }
+  });
+
+  it('offers a usable example for every guide reading, with compound and address notes in place', () => {
+    const entries = new Set(),
+      covered = new Set();
+    for (const { word, sound, phrase } of rows) {
+      const entry = word + ' ' + sound;
+      entries.add(entry);
+      if (wordGuideModule.guidePhraseTokens(phrase)) covered.add(entry);
+    }
+    assert.equal(entries.size, 5366);
+    assert.deepEqual(covered, entries);
+    for (const [word, line, written, spoken, contrast] of [
+      ['小屋', '山小屋に泊まる', '山小屋', 'やまごや', 'ごや'],
+      ['付', '朝食付プラン', '朝食付', 'ちょうしょくつき', '朝食付き'],
+      ['～付', '家具付物件', '家具付', 'かぐつき', '家具なし'],
+      ['御中', '人事部 御中', '御中', 'おんちゅう', '人事部 田中様'],
+    ]) {
+      const t = tokensFor(word, line).find((token) => token.guideNote);
+      assert.deepEqual([t.s, t.r, t.b, t.c], [written, spoken, '', false]);
+      assert.ok(t.guideNote[0].includes(contrast));
     }
   });
 
