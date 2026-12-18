@@ -5161,6 +5161,14 @@ function invokerKey(node) {
       targetKind: node.dataset.targetKind || 'word',
     };
   }
+  if (node.matches?.('.sent-door, .sentence-tok')) {
+    const line = node.closest?.('.review-cloze, .review-example');
+    if (line?.reviewSentenceKey) {
+      const door = node.matches('.sent-door');
+      const index = door ? 0 : [...line.querySelectorAll('.sentence-tok')].indexOf(node);
+      if (index >= 0) return { kind: 'review-sentence', cue: line.reviewSentenceKey, door, index };
+    }
+  }
   // a 銀河 search row has no id and dies with the bar; its index survives so
   // the restored results can hand focus back to the row that was left
   if (node.matches?.('.nav-search-row')) return { kind: 'nav-row', ix: node.dataset.ix || '0' };
@@ -5189,6 +5197,14 @@ function restoreDialogInvoker() {
         const joined = readerTokenAtIndex(key.index);
         if (joined?.dataset.indexEnd && joined.dataset.targetKind === key.targetKind) target = joined;
       }
+    } else if (key.kind === 'review-sentence') {
+      if (view !== 'review' || !S.review?.revealed || top) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      const lines = [...document.querySelectorAll('.review-face .review-cloze, .review-face .review-example')]
+        .filter((line) => line.reviewSentenceKey === key.cue);
+      if (lines.length !== 1) return;
+      target = lines[0].querySelectorAll(key.door ? '.sent-door' : '.sentence-tok')[key.index];
     } else if (key.kind === 'nav-row') {
       // Focus can return to the field between Back and this frame. Moving it
       // again would send the first keystroke of the next query to an old hit.
@@ -31854,6 +31870,15 @@ function renderReviewNext(main) {
   }
   main.append(box);
 }
+// Back rebuilds the card. If focus falls to the body, another Enter grades it Good.
+// Keep the revealed sentence's identity in memory only. Its position among the
+// examples can change as articles arrive, and a sentence can repeat in an article.
+function appendReviewSentence(line, example, item, offset, ix) {
+  line.reviewSentenceKey = JSON.stringify([ix, item.t, item.id, example.passage, example.start, offset,
+    example.tokens.map((token) => [token.s, token.b, token.r, token.seq])]);
+  line.append(sentenceDoor(example, item.id, offset));
+}
+
 function renderReview(main) {
   if (sharedStudyActive()) { sharedStudyFence(main); return; }
   // A reused main leaves its completion material when a new card is drawn.
@@ -32266,7 +32291,7 @@ function renderReview(main) {
       face.append(front);
     } else {
       if (!rv.revealed) clozeShownOnFront = true;
-      if (rv.revealed) line.append(sentenceDoor(cloze, item.id, cloze.targetOffset ?? cloze.tokens.findIndex(matches)));
+      if (rv.revealed) appendReviewSentence(line, cloze, item, cloze.targetOffset ?? cloze.tokens.findIndex(matches), rv.ix);
       face.append(line);
       if (rv.revealed) {
         const front = el('div', 'review-front reveal r-0', item.label);
@@ -32378,7 +32403,7 @@ function renderReview(main) {
         for (const ex of exs) {
           const line = el('p', 'review-example');
           renderSentenceTokens(line, ex.tokens, { targetId: item.id, matches, contextId: ex.passage || 'bank', start: ex.start });
-          line.append(sentenceDoor(ex, item.id, ex.tokens.findIndex(matches)));
+          appendReviewSentence(line, ex, item, ex.tokens.findIndex(matches), rv.ix);
           more.append(line);
         }
         for (const s of senses.slice(3)) more.append(el('div', 'review-sense review-sense-late', s));

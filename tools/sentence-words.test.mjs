@@ -16,6 +16,175 @@ import {
 const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
 
+// A sentence is a detour, never an answer. Exercise real dialog keys, Back
+// resolution and grade shortcuts across a complete replacement of the card.
+const reviewReturnFns =
+  corridorDeclarations('corridor.js', [
+    'invokerKey',
+    'restoreDialogInvoker',
+    'reviewKeys',
+    'appendReviewSentence',
+  ]) +
+  '\n' +
+  corridorDeclarations('modules/worlds.mjs', ['sentenceDoor']);
+function reviewWalk() {
+  const body = {},
+    frames = [],
+    grades = [],
+    visits = [],
+    S = { view: 'review', stack: [], review: { ix: 0, revealed: true } };
+  const document = {
+    body,
+    activeElement: body,
+    querySelectorAll: () => document.lines,
+    querySelector: (s) => (s.includes('grade-row') ? { click: () => grades.push(s) } : null),
+  };
+  const ctx = {
+    document,
+    S,
+    worldPickerEls: null,
+    tx: (ja, en) => en,
+    go: (node, opts) => visits.push({ node, opts }),
+    requestAnimationFrame: (f) => frames.push(f),
+    focusProseWord: (b) => b?.focus(),
+    el: () => ({
+      className: 'sent-door',
+      setAttribute() {},
+      addEventListener(k, f) {
+        if (k === 'click') this.click = () => f({ stopPropagation() {} });
+      },
+    }),
+  };
+  vm.runInNewContext(reviewReturnFns, ctx);
+  function paint({
+    extra = '約束を守る。',
+    card = '守る',
+    order = false,
+    ix = 0,
+    origin = 44,
+  } = {}) {
+    const lines = [];
+    function build(text, role, start) {
+      const parts = [],
+        line = {
+          role,
+          parts,
+          append(b) {
+            parts.push(b);
+          },
+          querySelectorAll: (s) => parts.filter((b) => s.includes('.' + b.className)),
+          querySelector: (s) => line.querySelectorAll(s)[0],
+        };
+      const ex = { tokens: [...text].map((s) => ({ s, b: s })), start, passage: 'test' };
+      line.append({ className: 'sentence-tok' });
+      line.append({ className: 'sentence-tok' });
+      ctx.appendReviewSentence(line, ex, { t: 'word', id: card }, 1, ix);
+      for (const part of parts)
+        Object.assign(part, {
+          focus() {
+            document.activeElement = part;
+          },
+          matches: (s) => s.includes('.' + part.className),
+          closest: (s) =>
+            /review-(cloze|example)/.test(s) ? line : s.includes('button') ? part : null,
+        });
+      return line;
+    }
+    const main = build('約束は守る。', 'review-cloze', origin),
+      first = build('体を守る。', 'review-example', 3),
+      last = build(extra, 'review-example', 91);
+    lines.push(main, ...(order ? [last, first] : [first, last]));
+    document.lines = lines;
+    return { main, first, last };
+  }
+  function back(old) {
+    S.dialogInvoker = ctx.invokerKey(old);
+    document.activeElement = body;
+    ctx.restoreDialogInvoker();
+    return () => {
+      while (frames.length) frames.shift()();
+      return document.activeElement;
+    };
+  }
+  function key(k) {
+    ctx.reviewKeys({ key: k, target: document.activeElement, preventDefault() {} });
+  }
+  return { body, document, grades, visits, S, paint, back, key };
+}
+
+test('Back from the revealed cloze cannot turn a second Enter into Good', () => {
+  const a = reviewWalk(),
+    old = a.paint().main.parts[2],
+    next = a.paint().main.parts[2];
+  assert(a.back(old)() === next);
+  a.key('Enter');
+  assert.equal(a.grades.length, 0);
+});
+test('Explicit click invoker even when native click leaves focus on body', () => {
+  const a = reviewWalk(),
+    door = a.paint().main.parts[2];
+  door.click();
+  assert.equal(a.visits[0].node.start, 44);
+  assert.equal(a.visits[0].node.targetOffset, 1);
+  assert(a.visits[0].opts?.invoker === door);
+});
+test('Return to the extra sentence by identity after reorder', () => {
+  const a = reviewWalk(),
+    old = a.paint().last.parts[2],
+    newer = a.paint({ order: true }).last.parts[2];
+  assert(a.back(old)() === newer);
+  a.key(' ');
+  assert.equal(a.grades.length, 0);
+});
+test('Return to the second token on that line', () => {
+  const a = reviewWalk(),
+    old = a.paint().first.parts[1],
+    next = a.paint({ order: true }).first.parts[1];
+  assert(a.back(old)() === next);
+});
+test('Ignore changed sentence, article offset, queue position or card', () => {
+  for (const [part, change] of [
+    ['last', { extra: '海を守る。' }],
+    ['main', { origin: 45 }],
+    ['main', { ix: 1 }],
+    ['first', { card: '助ける' }],
+  ]) {
+    const a = reviewWalk(),
+      old = a.paint()[part].parts[2];
+    a.paint(change);
+    assert(a.back(old)() === a.body);
+  }
+});
+test('Do not steal deliberate focus or override a changed room', () => {
+  const a = reviewWalk(),
+    old = a.paint().main.parts[2],
+    next = a.paint();
+  const frame = a.back(old);
+  next.first.parts[2].focus();
+  assert(frame() === next.first.parts[2]);
+  const again = a.back(old);
+  a.S.view = 'search';
+  assert(again() === a.body);
+});
+test('Keep the ordinary grade shortcut on the card body', () => {
+  const a = reviewWalk();
+  a.key('Enter');
+  assert.equal(a.grades.length, 1);
+  assert.match(a.grades[0], /g-good/);
+});
+
+test('Do not target a hidden answer, a nested sheet or an ambiguous duplicate', () => {
+  for (const change of ['hidden', 'sheet', 'duplicate']) {
+    const a = reviewWalk(),
+      old = a.paint().last.parts[2],
+      next = a.paint();
+    if (change === 'hidden') a.S.review.revealed = false;
+    if (change === 'sheet') a.S.stack.push({ t: 'sent' });
+    if (change === 'duplicate') a.document.lines.push({ ...next.last });
+    assert(a.back(old)() === a.body);
+  }
+});
+
 const parents = new WeakMap();
 function el(tag, className = '', text = '') {
   const children = [];

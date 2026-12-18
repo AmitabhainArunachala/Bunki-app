@@ -2392,7 +2392,7 @@ function sentenceDoor(ex, target, targetOffset = null) {
       start: ex.start,
       target: target || null,
       ...(Number.isInteger(targetOffset) && targetOffset >= 0 ? { targetOffset } : {}),
-    });
+    }, { invoker: door });
   });
   return door;
 }
