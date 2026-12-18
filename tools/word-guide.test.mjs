@@ -283,6 +283,19 @@ describe('short phrases retain one reading for each printed part', () => {
       const [tokens] = JSON.parse(readFileSync(file, 'utf8'))[id % 2000];
       return tokens.map(([s, b, r, c, p]) => ({ s, b, r, c, p }));
     };
+    for (const id of [3435, 10455, 11910, 14875, 23647]) {
+      const tokens = bank(id);
+      const before = JSON.stringify(tokens);
+      const { door, rec } = readTe(tokens, 'くれる');
+      assert.deepEqual(wordGuideModule.wordSenseRef(door.sense), { seq: '1269130', k: 2 });
+      assert.equal(rec.m[0], 'to do for one');
+      assert.equal(breakdownLead(door), 'to do for one');
+      assert.equal(JSON.stringify(tokens), before);
+      assert.equal(
+        readTe(bank(id), 'くれる', 'article').door.sense?.why?.includes('phrase') === true,
+        false,
+      );
+    }
     for (const [id, form] of [
       [20038, 'ある'],
       [21764, 'みる'],

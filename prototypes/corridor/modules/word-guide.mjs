@@ -1129,11 +1129,36 @@ export function sentenceKanaSense(token, near) {
   return null;
 }
 
+// Sentence-final くれ can ask for an action or for an object. Require a
+// verbal て/で or ないで, including the causative in 聞かせてくれ.
+export function directKureRequest(token, at) {
+  if (!token?.c || token.s !== 'くれ' || token.b !== 'くれる' || token.r !== token.s || token.p !== '動詞' ||
+      token.seq || token.sense || token.senseName || token.te || typeof at !== 'function') return null;
+  if (at(2) || !/^[。！!]$/u.test(at(1)?.s)) return null;
+  const link = at(-1);
+  if (link?.p !== '助詞' || link.c || link.s !== link.b || !['て', 'で'].includes(link.s)) return null;
+  const aux = at(-2);
+  const negative = aux?.p === '助動詞' && aux.b === 'ない' && aux.s === 'ない' && !aux.c;
+  if (negative && link.s !== 'で') return null;
+  let distance = negative ? 3 : 2;
+  const stem = at(-distance);
+  if (stem?.p === '助動詞' && !stem.c && ((stem.s === 'せ' && stem.b === 'せる') ||
+      (stem.s === 'させ' && stem.b === 'させる'))) {
+    if (!negative && link.s !== 'て') return null;
+    distance++;
+  }
+  const action = at(-distance);
+  if (action?.p !== '動詞' || !action.b || !action.s || action.s === action.b) return null;
+  if (!negative && link.s === 'で' && !/[んい]$/u.test(action.s)) return null;
+  return { negative, distance };
+}
+
 // Match the construction before promoting an auxiliary meaning. The verb
 // before て matters: 置いておく keeps a state, 調べておく prepares for later.
 export function sentenceTeSense(token, near) {
   if (!near || near.passage || !token?.c || token.seq || token.sense || token.senseName ||
       token.te || token.p !== '動詞' || !token.r || token.r !== token.s) return null;
+  if (directKureRequest(token, near.at)) return { seq: '1269130', k: 2, lead: 0, gloss: 'to do for one' };
   const { prev, prev2: verb, next, next2 } = near;
   if (prev?.p !== '助詞' || !['て', 'で'].includes(prev.s) || verb?.p !== '動詞') return null;
   const stem = verb.b;

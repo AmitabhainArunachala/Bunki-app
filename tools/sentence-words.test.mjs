@@ -6,6 +6,7 @@ import { URL } from 'node:url';
 import { test } from 'vitest';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import {
+  directKureRequest,
   guidePhrasePattern,
   guidePhraseTokens,
   sentenceParticleUse,
@@ -275,6 +276,7 @@ function draw(
   const environment = {
     el,
     withEn: (n) => n,
+    directKureRequest,
     sentenceParticleUse,
     sharedWordRegister,
     wordSenseRef,
@@ -846,10 +848,73 @@ test('Word by word explains the printed guide phrase without changing ordinary s
   }
 });
 
-const readEnding = vm.runInNewContext(phraseSource + ';sentenceEnding');
+const readEnding = vm.runInNewContext(phraseSource + ';sentenceEnding', { directKureRequest });
 const inflateForEnding = vm.runInNewContext(
   corridorDeclarations('corridor.js', ['inflateExampleToken']) + ';inflateExampleToken',
 );
+test('a direct request explains the whole ending and still opens the auxiliary entry', () => {
+  for (const [id, phrase, negative] of [
+    [3435, '誤解しないでくれ', true],
+    [11910, '聞かせてくれ', false],
+    [14875, '落胆させないでくれ', true],
+    [23647, '置き去りにしていかないでくれ', true],
+  ]) {
+    const tip = readEnding(bankLine(id));
+    assert.equal(tip?.phrase, phrase);
+    assert.match(tip.en, /direct|blunt/iu);
+    assert.equal(/don['’]t/u.test(tip.en), negative);
+    assert.match(tip.ja, negative ? /ないでください/u : /てください/u);
+    assert.equal(readEnding(bankLine(id), false, false), null);
+  }
+  const tokens = bankLine(3435);
+  const dict = { くれる: { r: 'くれる', m: ['to give'] } };
+  const door = (t) =>
+    t.b === 'くれる'
+      ? { ...t, seq: '1269130', sense: { seq: '1269130', k: 2, why: ['phrase'] } }
+      : null;
+  for (const ja of [false, true]) {
+    const { rows, clicked } = draw(tokens, { ja, dict, door });
+    assert.deepEqual(
+      Array.from(rows, (r) => text(r, 'sent-word-ja')),
+      ['誤解', 'しない', 'で', 'くれ'],
+    );
+    assert.equal(text(rows[2], 'sent-word-en'), ja ? '否定をつなぐ' : 'links a negative verb');
+    assert.match(text(rows[3], 'sent-word-en'), ja ? /頼み/ : /direct request/);
+    assert.doesNotMatch(text(rows[3], 'sent-word-en'), /to give/);
+    rows[3].click();
+    assert.equal(clicked[0].n.id, 'くれる');
+    assert.equal(clicked[0].n.sense.seq, '1269130');
+    assert.equal(clicked[0].n.sense.k, 2);
+    assert.equal(clicked[0].opts.invoker, rows[3]);
+  }
+  for (const id of [273, 319, 332, 380, 387]) {
+    for (const ja of [true, false]) {
+      const { focus, rows } = draw(bankLine(id), { ja, dict, door, target: 'くれる' });
+      const meaning = withClass(focus, 'sent-focus-meaning')[0];
+      assert.equal(meaning.textContent, ja ? '強い頼み方' : 'direct request');
+      assert.equal(meaning.lang, ja ? 'ja' : 'en');
+      assert.equal(withClass(rows.at(-1), 'sent-word-en')[0].lang, meaning.lang);
+    }
+  }
+  const cold = draw(tokens, { dict }).rows.at(-1);
+  assert.equal(cold.tag, 'div');
+  assert.equal(text(cold, 'sent-word-en'), 'direct request');
+  const literal = [noun('本', 'ほん'), particle('を'), ...tokens.slice(-2)];
+  assert.equal(readEnding(literal), null);
+  assert.match(text(draw(literal, { dict }).rows.at(-1), 'sent-word-en'), /to give/);
+  for (const impostor of [
+    { r: 'くれる' },
+    { seq: '123' },
+    { sense: { k: 0 } },
+    { p: '名詞' },
+    { c: false },
+  ]) {
+    const altered = tokens.map((t, i) => (i === 4 ? { ...t, ...impostor } : t));
+    assert.equal(readEnding(altered), null);
+  }
+  assert.equal(draw(tokens, { article: true, dict, door }).rows.at(-1).dataset.word, 'くれる');
+});
+
 const phraseShards = new Map();
 function bankLine(id) {
   const shard = String(Math.floor(id / 2000)).padStart(2, '0');

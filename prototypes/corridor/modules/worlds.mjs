@@ -2,7 +2,7 @@
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
 import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
-import { guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
+import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
@@ -1659,7 +1659,7 @@ function renderGrammarNode(sheet, node) {
 // Explain the construction on the opened sentence only. Offsets count tokens back
 // from the end, skipping final punctuation. A substring alone is not evidence:
 // つないでください contains the letters ないで but asks for a connection.
-function sentenceEnding(tokens, barePhrase = false) {
+function sentenceEnding(tokens, barePhrase = false, allowRequest = true) {
   if (!Array.isArray(tokens)) return null;
   // The guide supplies the whole phrase, often without a full stop. A
   // sentence taken from an article or the bank still needs a real ending.
@@ -1702,6 +1702,10 @@ function sentenceEnding(tokens, barePhrase = false) {
           ((/^[ァ-ヶー]+$/u.test(first.s) && /^[ァ-ヶー]+$/u.test(lastNoun)) ||
            (lastNoun === '等分' && /^[0-9０-９一二三四五六七八九十百]+$/u.test(first.s)) ||
            ['煮沸消毒', '署名押印', '定期購読', '確定申告'].includes(first.s + lastNoun))) n++;
+    } else if (verb(1, 'くれ', 'くれる') && at(n).b === 'する' &&
+        ((part(n + 1, 'に') && noun(n + 2, '置き去り')) ||
+         (aux(n + 1, 'に', 'だ') && at(n + 2)?.p === '形状詞'))) {
+      n += 2;
     } else if (verb(n, 'き', 'くる') && is(n + 1, '副詞', 'ほっと')) n++;
     if (at(n + 1)?.p === '接頭辞' && ['お', 'ご', '御', '相'].includes(at(n + 1).s)) n++;
     return n;
@@ -1732,6 +1736,18 @@ function sentenceEnding(tokens, barePhrase = false) {
       '拝見 is humble language for looking at something. Staff can use it to ask to see a ticket or pass.');
   }
 
+  if (allowRequest && verb(1, 'くれ', 'くれる')) {
+    const request = directKureRequest(at(1), offset => at(1 - offset));
+    if (request) {
+      const start = 1 + request.distance;
+      if (request.negative) return note(start,
+        '「ないでくれ」は、相手にその動作をしないよう強く頼む言い方。丁寧に頼むなら「ないでください」。',
+        'ないでくれ means “please don’t …”. This direct request can sound blunt. ないでください is more polite.');
+      return note(start,
+        '「てくれ」「でくれ」は、相手に何かをしてほしいと強く頼む言い方。丁寧に頼むなら「てください」「でください」。',
+        'With てくれ or でくれ, the speaker directly asks someone to do something. It can sound blunt. てください or でください is more polite.');
+    }
+  }
   const kudasai = n => verb(n, 'ください', 'くださる') || verb(n, '下さい', '下さる') ||
     verb(n, 'ください') || verb(n, '下さい');
   if (kudasai(1)) {
@@ -1890,10 +1906,10 @@ function sentenceEnding(tokens, barePhrase = false) {
   return null;
 }
 
-function renderSentenceEnding(sheet, tokens, guide = false) {
+function renderSentenceEnding(sheet, tokens, guide = false, fromArticle = false) {
   const bare = guide === true && Array.isArray(tokens) &&
     tokens.every(t => t?.s && t.b && t.p && !t.seq && !t.sense && !t.senseName);
-  const tip = sentenceEnding(tokens) || (bare && (guidePhrasePattern(tokens) || sentenceEnding(tokens, true)));
+  const tip = sentenceEnding(tokens, false, !fromArticle) || (bare && (guidePhrasePattern(tokens) || sentenceEnding(tokens, true, !fromArticle)));
   if (!tip) return;
   const grammar = tip.grammar && GRAMMARS().find(row => row.id === tip.grammar);
   const strip = el('div', 'sent-pattern');
@@ -1966,7 +1982,7 @@ function renderSentenceNode(sheet, node) {
   english.hidden = !english.textContent;
   sheet.append(english);
   if (!english.textContent && home0) completeExampleEnglish(english, node);
-  renderSentenceEnding(sheet, node.tokens, node.guidePhrase === true);
+  renderSentenceEnding(sheet, node.tokens, node.guidePhrase === true, !!node.passage);
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted
@@ -2178,6 +2194,10 @@ function renderSentenceWords(sheet, node, focus = null) {
     if (!lexical(t)) continue;
     const next = tokens[i + 1];
     const link = teLink(index);
+    // Identify the role independently of the dictionary cache. A cold lookup
+    // must not briefly teach the main verb “give” or open that entry.
+    const request = !p && !node.passage && t.s === 'くれ' && directKureRequest(t, offset => tokens[index + offset]);
+    const requestLabel = request && tx('強い頼み方', 'direct request');
     const particle = !link && t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
     let identity = t;
     let polite = false;
@@ -2242,7 +2262,7 @@ function renderSentenceWords(sheet, node, focus = null) {
         notes.append(sound);
       }
       const meaning = el('span', 'sent-focus-meaning', lead);
-      meaning.lang = open && !particle && !link ? 'en' : bi() ? 'en' : 'ja';
+      meaning.lang = open && !particle && !link && !request ? 'en' : bi() ? 'en' : 'ja';
       notes.append(meaning);
       entry.append(word, notes);
       if (open) {
@@ -2281,7 +2301,7 @@ function renderSentenceWords(sheet, node, focus = null) {
       const read = el('span', 'sent-word-read', reading && reading !== surface ? reading : '');
       word.lang = read.lang = 'ja';
       const gloss = el('span', 'sent-word-en', lead);
-      if (!open || particle || link) gloss.lang = bi() ? 'en' : 'ja';
+      if (!open || particle || link || request) gloss.lang = bi() ? 'en' : 'ja';
       if (open && lemma !== surface) {
         const form = el('span', 'sent-word-lemma', lemma + (inflection ? ' · ' + inflection : ''));
         gloss.append(form);
@@ -2331,17 +2351,21 @@ function renderSentenceWords(sheet, node, focus = null) {
     const entry = () => {
       const lead = readerTokenLead(identity);
       const door = readingToken(identity);
+      if (request) {
+        const verified = door.sense?.seq === '1269130' && door.sense.k === 2 && door.sense.why?.includes('phrase');
+        return verified ? makeRow(requestLabel, door.b, open) : makeRow(requestLabel);
+      }
       return lead && door.b && !door.senseName && !(door.unfit && !door.seq)
         ? makeRow(lead, door.b, open) : null;
     };
     // A kana noun can have a particle as its first quick result (辛いもの). Show its role
     // until the reading and sense agree. Back may restore this exact row from a kept page.
-    if (node.guidePhrase) {
+    if (node.guidePhrase || request) {
       const readingReady = readyTokenReading(identity);
       const checkSense = () => senseChoice(identity, readingTokenEntry(identity))?.need;
       const kana = /^[ぁ-ゖー]+$/u.test(identity.b);
       if (readingReady || (kana && checkSense())) {
-        const pending = makeRow(help(t, index, surface));
+        const pending = makeRow(requestLabel || help(t, index, surface));
         const at = rows.children.length;
         rows.append(pending);
         void Promise.resolve(readingReady).then(() => {
