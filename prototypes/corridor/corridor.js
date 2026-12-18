@@ -4905,12 +4905,24 @@ async function ensureArticleEnglish(p) {
 }
 /** The English of the sentence that stands on tokens start…end of an article; '' until its file is here. */
 function articleEnglish(p, start, count = 1) {
-  if (!p?.english?.length || !Number.isInteger(start)) return '';
-  let from = start;
+  if (!Array.isArray(p?.english) || !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(count)) return '';
   const end = start + Math.max(1, count);
-  // a sentence cut at 。 can open on the bracket that closed the one before it
-  while (from < end - 1 && /^[」』）】〉》”’\s]+$/u.test(p.tokens?.[from]?.s || '')) from += 1;
-  return p.english.filter((row) => row[0] < end && row[1] > from).map((row) => row[2]).join(' ');
+  const lines = [];
+  let last = 0;
+  for (const row of p.english) {
+    if (!Array.isArray(row)) return '';
+    const [first, after, text] = row;
+    if (!Number.isSafeInteger(first) || !Number.isSafeInteger(after) || first < last || after <= first ||
+        after > p.tokens?.length || typeof text !== 'string' || !text.trim()) return '';
+    last = after;
+    if (first >= end || after <= start) continue;
+    // Sentence cuts can leave …, 」 or 。 on the neighboring line. A shared
+    // punctuation mark alone never brings the other sentence's English.
+    if ((first < start || after > end) && Array.isArray(p.tokens) &&
+        !p.tokens.slice(Math.max(start, first), Math.min(end, after)).some(t => /[^\s\p{P}]/u.test(t?.s || ''))) continue;
+    lines.push(text);
+  }
+  return lines.join(' ');
 }
 
 /** A dropped article translation can be retried where the learner is reading it.
@@ -12732,6 +12744,85 @@ function revealFloatingFocus(card) {
   else if (focus.top < box.top + 8) card.scrollTop -= box.top + 8 - focus.top;
 }
 
+// A sentence is deliberately opened on a reader card, or needed to choose
+// among entries. Its translation belongs to that occurrence, never to the
+// word's definition, saved answer, recording, or practice prompt.
+function readerContextEnglish(line, sentence, current, resize = () => {}) {
+  const { p, start, end, index, quote } = sentence;
+  const tokens = p?.tokens, file = p?.file;
+  if (!file || !Array.isArray(tokens) || !Number.isInteger(index) || !Number.isInteger(start) ||
+      !Number.isInteger(end) || start < 0 || start > index || index >= end || end > tokens.length ||
+      window.__CORRIDOR_STANDALONE__ === true) return;
+  const valid = () => line.isConnected && current() && S.view === 'reader' && S.passageId === p.id &&
+    p.file === file && p.tokens === tokens && D.passages.find(row => row.id === p.id) === p &&
+    tokens.slice(start, end).map(t => t.s).join('') === quote;
+  const paint = async (again = null) => {
+    if (!valid() || again?.getAttribute('aria-disabled') === 'true') return;
+    if (again) {
+      again.setAttribute('aria-disabled', 'true');
+      again.textContent = tx('英訳を読み込み中…', 'Loading English…');
+    }
+    if (!p.english && !p.englishAbsent) await ensureArticleEnglish(p);
+    if (!valid() || (again && !again.isConnected)) return;
+    const focused = again && document.activeElement === again;
+    const covers = Array.isArray(p.english) && p.english.some(row => Array.isArray(row) && Number.isInteger(row[0]) &&
+      Number.isInteger(row[1]) && row[0] <= index && row[1] > index && row[0] >= 0 &&
+      row[1] <= tokens.length && typeof row[2] === 'string' && row[2].trim());
+    const english = covers ? articleEnglish(p, start, end - start) : '';
+    if (english) {
+      line.lang = 'en';
+      line.textContent = english;
+      line.hidden = false;
+    } else if (!p.english && p.englishMissed && !p.englishAbsent) {
+      const retry = again || el('button', 'reader-context-retry');
+      retry.type = 'button';
+      retry.removeAttribute('aria-disabled');
+      retry.textContent = tx('英訳をもう一度読み込む', 'Retry English');
+      if (!again) {
+        retry.addEventListener('click', (event) => { event.stopPropagation(); void paint(retry); });
+        line.append(retry);
+      }
+      line.hidden = false;
+    } else if (again) {
+      line.textContent = tx('この文には英訳がありません。', 'No English is available for this sentence.');
+      line.hidden = false;
+    } else {
+      line.textContent = '';
+      line.hidden = true;
+    }
+    if (focused && !line.hidden && !again.isConnected) {
+      line.tabIndex = -1;
+      line.focus({ preventScroll: true });
+    }
+    resize();
+  };
+  // Jumping to an entry can build its sheet just before insertion.
+  queueMicrotask(() => { void paint(); });
+}
+
+function readerChoiceContext(sheet, node) {
+  const choice = node.readerChoice;
+  if (!['choose', 'none', 'unavailable'].includes(choice?.state) || node.from?.passage !== choice.passage ||
+      node.from?.index !== choice.index || !readerChoiceTokenHolds(choice)) return;
+  const sentence = teacherSentence(node);
+  const box = sheet.querySelector('#reader-choice');
+  if (!sentence || !box) return;
+  const { p, start, end, index } = sentence;
+  const context = el('div', 'reader-choice-context');
+  context.dataset.uiContent = 'learning';
+  const ja = el('p', 'reader-context-ja');
+  ja.lang = 'ja';
+  const text = (a, b) => p.tokens.slice(a, b).map(t => t.s).join('');
+  ja.append(document.createTextNode(text(start, index)), el('mark', '', p.tokens[index].s),
+    document.createTextNode(text(index + 1, end)));
+  const en = el('p', 'reader-context-en');
+  en.hidden = true;
+  context.append(ja, en);
+  box.prepend(context);
+  readerContextEnglish(en, sentence, () => S.stack.at(-1) === node && node.readerChoice === choice &&
+    readerChoiceTokenHolds(choice));
+}
+
 /* The popup's last band in an article: one named door into the word's sentence (John #18: the floating
  * sentence bar "what is the purpose??"; round 4, T5: "this sentice, save astk the tutor, practice. very very
  * confusing"). "Study this sentence ›" shows the sentence's own first words. It opens the sentence inside
@@ -12772,6 +12863,9 @@ function readerSentenceRow(node, index, sourceEnd = index) {
   title.id = 'mini-sentence-title';
   pane.setAttribute('aria-labelledby', title.id);
   pane.append(back, title);
+  const english = el('p', 'reader-context-en');
+  english.hidden = true;
+  english.dataset.uiContent = 'learning';
   if (sentence) {
     // the sentence as it stands in the article, the chosen word marked in it
     const full = el('p', 'mini-sentence-full');
@@ -12785,6 +12879,7 @@ function readerSentenceRow(node, index, sourceEnd = index) {
       else if (at < sentence.index || at > markedEnd) full.append(document.createTextNode(token.s));
     });
     pane.append(full);
+    pane.append(english);
   }
   const note = el('p', 'mini-status');
   note.id = 'reader-context-note';
@@ -12885,6 +12980,16 @@ function readerSentenceRow(node, index, sourceEnd = index) {
     door.hidden = open;
     door.setAttribute('aria-expanded', String(open));
     card?.classList.toggle('is-sentence', open);
+    english.hidden = true;
+    english.textContent = '';
+    if (card && open && sentence) {
+      const opened = visit, anchor = miniAnchor;
+      readerContextEnglish(english, sentence, () => visit === opened && !pane.hidden &&
+        wrap.closest('#mini') === card && anchor?.isConnected && miniAnchor === anchor, () => {
+        placeFloating(card, anchorBox(anchor));
+        revealFloatingFocus(card);
+      });
+    }
     if (card && miniAnchor?.isConnected) placeFloating(card, anchorBox(miniAnchor));
     if (focus) (open ? back : door).focus({ preventScroll: true });
     if (card) revealFloatingFocus(card);
@@ -36247,6 +36352,7 @@ function renderWordNode(sheet, node) {
   // D11: a reader token the core lacks is matched by reading before any entry opens
   if (node.readerChoice && !node.seq) {
     renderReaderChoice(sheet, node);
+    readerChoiceContext(sheet, node);
     return;
   }
   // G2 · a kept word's page opened cold or offline: its card's own answer, never the spelling's first row (savedNodeRecord)

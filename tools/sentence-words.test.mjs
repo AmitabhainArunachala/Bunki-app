@@ -187,6 +187,284 @@ function bankLine(id) {
   );
 }
 
+test('retry for a sentence inherits the reading surface on light and dark paper', () => {
+  const css = readFileSync(
+    new URL('../prototypes/corridor/rooms/read.css', import.meta.url),
+    'utf8',
+  );
+  const rule = /:is\(#sheet, #mini\) \.reader-context-retry\s*\{([^{}]*)\}/u.exec(css)?.[1];
+  assert.ok(rule);
+  for (const declaration of [
+    'min-height: 44px',
+    'appearance: none',
+    'border: 0',
+    'padding: 0',
+    'background: transparent',
+    'box-shadow: none',
+    'cursor: pointer',
+    'text-align: start',
+    'text-decoration: underline',
+    'color: var(--color-ink)',
+  ]) {
+    assert.ok(rule.includes(declaration + ';'), declaration);
+  }
+  assert.match(
+    css,
+    /\.reader-context-retry:focus-visible\s*\{[^{}]*outline:\s*2px solid currentColor/u,
+  );
+});
+
+const contextEnglishSource = corridorDeclarations('corridor.js', [
+  'readerContextEnglish',
+  'articleEnglish',
+]);
+test('article translations at a sentence edge require more than shared punctuation', () => {
+  const read = vm.runInNewContext(contextEnglishSource + ';articleEnglish');
+  const entry = (lead, tail) => ({
+    tokens: ['前', '。', lead, '本', 'だ', tail, '次'].map((s) => ({ s })),
+    english: [
+      [0, 3, 'Earlier.'],
+      [3, 5, 'Yours.'],
+      [5, 7, 'Later.'],
+    ],
+  });
+  for (const mark of ['…', '」', '〕', '―', '　']) {
+    assert.equal(read(entry(mark, '。'), 2, 4), 'Yours.');
+  }
+  assert.equal(read(entry('×', '月'), 2, 4), 'Earlier. Yours. Later.');
+  assert.equal(read(entry('木', '。'), 2, 4), 'Earlier. Yours.');
+  assert.equal(read(entry('木', '。'), 0, 3), 'Earlier.');
+});
+
+function passageTranslationFixture({ loaded = false } = {}) {
+  const tokens = ['前', '。', '耳', 'と', '耳', '。', '次', '。'].map((s) => ({ s }));
+  const p = { id: 'read', file: 'story.json', tokens };
+  const sentence = { p, start: 2, end: 6, index: 4, quote: '耳と耳。' };
+  const rows = [
+    [0, 2, 'Before.'],
+    [2, 6, 'One ear and the other.'],
+    [6, 8, 'After.'],
+  ];
+  if (loaded) p.english = rows;
+  const D = { passages: [p] },
+    S = { view: 'reader', passageId: p.id },
+    document = { activeElement: null };
+  const line = el('p', 'reader-context-en');
+  line.hidden = true;
+  line.focus = () => {
+    document.activeElement = line;
+  };
+  const requests = [];
+  let alive = true,
+    paints = 0;
+  function ensureArticleEnglish() {
+    return new Promise((done) =>
+      requests.push((status = 200) => {
+        if (status === 200) p.english = rows;
+        else {
+          p.englishMissed = true;
+          p.englishAbsent = status === 404 || status === 410;
+        }
+        done(p.english || []);
+      }),
+    );
+  }
+  const button = (...args) => {
+    const b = el(...args);
+    b.getAttribute = (name) => b.attributes[name];
+    b.removeAttribute = (name) => {
+      delete b.attributes[name];
+    };
+    Object.defineProperty(b, 'isConnected', { get: () => line.children.includes(b) });
+    return b;
+  };
+  const context = {
+    D,
+    S,
+    document,
+    queueMicrotask: globalThis.queueMicrotask,
+    ensureArticleEnglish,
+    el: button,
+    tx: (_ja, en) => en,
+    window: {},
+  };
+  const display = vm.runInNewContext(contextEnglishSource + ';readerContextEnglish', context);
+  return {
+    p,
+    sentence,
+    requests,
+    line,
+    D,
+    S,
+    document,
+    rows,
+    run: () =>
+      display(
+        line,
+        sentence,
+        () => alive,
+        () => paints++,
+      ),
+    close: () => {
+      alive = false;
+    },
+    paints: () => paints,
+  };
+}
+
+test('a reader sentence shows only its own English, and only when the aligned range covers the word', async () => {
+  const f = passageTranslationFixture({ loaded: true });
+  f.run();
+  await tick();
+  assert.equal(f.requests.length, 0);
+  assert.equal(f.line.hidden, false);
+  assert.equal(f.line.lang, 'en');
+  assert.equal(f.line.textContent, 'One ear and the other.');
+  for (const mutate of [
+    (g) => {
+      g.p.english = [
+        [2, 4, 'Wrong ear.'],
+        [6, 8, 'After.'],
+      ];
+    },
+    (g) => {
+      g.p.english = [[0, 99, 'Wrong span.']];
+    },
+    (g) => {
+      g.p.english = [null, [2, 6, 'Wrong source.']];
+    },
+    (g) => {
+      g.p.english = [
+        [2, 4, 'Earlier.'],
+        [3, 6, 'Ambiguous alignment.'],
+      ];
+    },
+    (g) => {
+      g.p.english = [
+        [2, 5, 'Wrong type.'],
+        [5, 6, {}],
+      ];
+    },
+    (g) => {
+      g.sentence.quote = '耳';
+    },
+    (g) => {
+      g.sentence.index = 6;
+    },
+    (g) => {
+      g.p.english = [];
+    },
+    (g) => {
+      g.p.file = '';
+    },
+  ]) {
+    const g = passageTranslationFixture({ loaded: true });
+    mutate(g);
+    g.run();
+    await tick();
+    assert.equal(g.line.textContent, '');
+    assert.equal(g.line.hidden, true);
+  }
+});
+
+test('a slow translation cannot follow the reader or paint into a replacement or closed card', async () => {
+  for (const change of [
+    (f) => f.close(),
+    (f) => {
+      f.S.view = 'shelf';
+    },
+    (f) => {
+      f.S.passageId = 'other';
+    },
+    (f) => {
+      f.p.file = 'different.json';
+    },
+    (f) => {
+      f.p.tokens = [...f.p.tokens];
+    },
+    (f) => {
+      f.p.tokens[4].s = '口';
+    },
+    (f) => {
+      f.D.passages = [{ ...f.p }];
+    },
+    (f) => {
+      f.line.isConnected = false;
+    },
+  ]) {
+    const f = passageTranslationFixture();
+    f.run();
+    await tick();
+    assert.equal(f.requests.length, 1);
+    change(f);
+    f.requests[0]();
+    await tick();
+    assert.equal(f.line.textContent, '');
+    assert.equal(f.paints(), 0);
+  }
+});
+
+test('a transient English miss has one retry, repeated taps do not multiply requests and focus returns to the text', async () => {
+  const f = passageTranslationFixture();
+  f.run();
+  await tick();
+  f.requests[0](503);
+  await tick();
+  const retry = f.line.children[0];
+  assert.equal(retry.textContent, 'Retry English');
+  f.document.activeElement = retry;
+  const tap = () => retry.click({ stopPropagation() {} });
+  tap();
+  tap();
+  await tick();
+  assert.equal(f.requests.length, 2);
+  assert.equal(retry.getAttribute('aria-disabled'), 'true');
+  f.requests[1](503);
+  await tick();
+  assert.deepEqual(f.line.children, [retry]);
+  assert.equal(retry.getAttribute('aria-disabled'), undefined);
+  tap();
+  f.requests[2]();
+  await tick();
+  assert.equal(f.line.textContent, 'One ear and the other.');
+  assert.equal(f.document.activeElement, f.line);
+  for (const status of [404, 410]) {
+    const g = passageTranslationFixture();
+    g.run();
+    await tick();
+    g.requests[0](status);
+    await tick();
+    assert.equal(g.line.textContent, '');
+    assert.equal(g.line.hidden, true);
+    assert.equal(g.line.children.length, 0);
+    const h = passageTranslationFixture();
+    h.run();
+    await tick();
+    h.requests[0](503);
+    await tick();
+    const press = h.line.children[0];
+    h.document.activeElement = press;
+    press.click({ stopPropagation() {} });
+    h.requests[1](status);
+    await tick();
+    assert.equal(h.line.children.length, 0);
+    assert.equal(h.line.textContent, 'No English is available for this sentence.');
+    assert.equal(h.document.activeElement, h.line);
+    assert.equal(h.line.hidden, false);
+  }
+});
+
+test('reader entry capture copy stays truthful on the open full entry', () => {
+  const text = vm.runInNewContext(
+    corridorDeclarations('modules/capture.mjs', ['readerCaptureReason']) + ';readerCaptureReason',
+    { el, tx: (_ja, en) => en },
+  );
+  const reason = text({ id: '産霊', readerChoice: { state: 'none' } });
+  assert.equal(reason.id, 'reader-choice-capture');
+  assert.match(reason.textContent, /can't be saved|can’t be saved/u);
+  assert.doesNotMatch(reason.textContent, /Full entry looks it up/u);
+});
+
 test('the humble request on an opened example differs from a report of what the speaker saw', () => {
   for (const id of [9486, 12093]) {
     const note = readEnding(bankLine(id));
