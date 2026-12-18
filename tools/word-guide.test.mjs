@@ -501,7 +501,8 @@ describe('short phrases retain one reading for each printed part', () => {
   });
 
   it('keeps annotated expressions local to the exact phrase, without a dictionary or practice answer', () => {
-    let explanations = 0, annotated = 0;
+    let explanations = 0,
+      annotated = 0;
     for (const { phrase } of rows) {
       if (!phrase[3]?.some((cut) => cut[2] === -16)) continue;
       const tokens = wordGuideModule.guidePhraseTokens(phrase);
@@ -525,13 +526,25 @@ describe('short phrases retain one reading for each printed part', () => {
       copy[3].find((cut) => cut[2] === -16)[3] = value;
       return wordGuideModule.guidePhraseTokens(copy);
     };
-    for (const bad of [null, ['a'], ['a', 'b', 'c'], ['a', 2], ['a', ''], ['a', '<b>'], ['a', 'a\n'],
-      ['a', '\u200d'], ['a', 'b'.repeat(65)]]) {
+    for (const bad of [
+      null,
+      ['a'],
+      ['a', 'b', 'c'],
+      ['a', 2],
+      ['a', ''],
+      ['a', '<b>'],
+      ['a', 'a\n'],
+      ['a', '\u200d'],
+      ['a', 'b'.repeat(65)],
+    ]) {
       assert.equal(testNote(bad), null);
     }
     const t = tokensFor('市場', '市場のせり').find((t) => t.guideNote);
     t.guideNote[0] = 'x';
-    assert.equal(tokensFor('市場', '市場のせり').at(-1).guideNote[0], '一番高い値をつけた人が買う売り方');
+    assert.equal(
+      tokensFor('市場', '市場のせり').at(-1).guideNote[0],
+      '一番高い値をつけた人が買う売り方',
+    );
   });
 
   it('one tap shows a reading and meaning in place, follows Back, and clears on a new visit', () => {
@@ -539,19 +552,32 @@ describe('short phrases retain one reading for each printed part', () => {
       const visit = {};
       const fail = () => assert.fail('local explanation opened a different page');
       wordGuideModule.configureWordGuideHost(makeFakeHost({ lang, go: fail }));
-      const guide = ['いちば', '', ['市場のせり', '早めに返信するよう努める'].map((text) =>
-        rows.find(({ phrase }) => phrase[0] === text).phrase)];
+      const guide = [
+        'いちば',
+        '',
+        ['市場のせり', '早めに返信するよう努める'].map(
+          (text) => rows.find(({ phrase }) => phrase[0] === text).phrase,
+        ),
+      ];
       function open(owner) {
         const sheet = new FakeElement('section');
         sheet.scrollTop = 24;
-        sheet.querySelector = (s) => s === ':scope > .ws-sticky-footer' ?
-          { getBoundingClientRect: () => ({ top: 500 }) } : null;
+        sheet.querySelector = (s) =>
+          s === ':scope > .ws-sticky-footer'
+            ? { getBoundingClientRect: () => ({ top: 500 }) }
+            : null;
         wordGuideModule.renderWordUse(sheet, guide, fail, owner);
         const terms = sheet.findAll((n) => n.className === 'use-expression');
         const panels = sheet.findAll((n) => n.className === 'use-explanation');
-        assert.deepEqual(terms.map((b) => b.textContent), ['せり', '早めに', 'よう']);
+        assert.deepEqual(
+          terms.map((b) => b.textContent),
+          ['せり', '早めに', 'よう'],
+        );
         assert.equal(sheet.findAll((n) => n.className === 'guide-phrase-open').length, 0);
-        assert.equal(sheet.findAll((n) => n.className === 'use-ja')[0].dataset.kana, 'いちばのせり');
+        assert.equal(
+          sheet.findAll((n) => n.className === 'use-ja')[0].dataset.kana,
+          'いちばのせり',
+        );
         for (const [i, button] of terms.entries()) {
           assert.equal(button['aria-controls'], panels[i].id);
           button.isConnected = true;
@@ -568,11 +594,20 @@ describe('short phrases retain one reading for each printed part', () => {
       assert.equal(panels[0].hidden, false);
       assert.equal(sheet.scrollTop, 76);
       assert.equal(panels[0].children.at(-1).textContent, '一番高い値をつけた人が買う売り方');
-      assert.equal(panels[0].children.some((p) => p.textContent === 'auction'), lang === 'en');
+      assert.equal(
+        panels[0].children.some((p) => p.textContent === 'auction'),
+        lang === 'en',
+      );
       terms[2].click();
       terms[1].click();
-      assert.deepEqual(panels.map((p) => p.hidden), [false, false, true]);
-      assert.deepEqual(open(visit).panels.map((p) => p.hidden), [false, false, true]);
+      assert.deepEqual(
+        panels.map((p) => p.hidden),
+        [false, false, true],
+      );
+      assert.deepEqual(
+        open(visit).panels.map((p) => p.hidden),
+        [false, false, true],
+      );
       assert.ok(open({}).panels.every((p) => p.hidden));
       terms[0].click();
       assert.ok(panels[0].hidden);
