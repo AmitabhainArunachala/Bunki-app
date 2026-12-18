@@ -1197,6 +1197,60 @@ export function wordDoor(cls, item, node, ...parts) {
   return door;
 }
 
+// Short phrases carry only the cut lengths, part of speech and (for an
+// inflection) the lemma. The printed line and its own kana stay authoritative.
+// build_guide_phrases.py uses the same order, with negative values for helpers.
+const GUIDE_PARTS = [
+  '', '名詞', '代名詞', '動詞', '形容詞', '形状詞', '副詞', '連体詞', '接続詞', '感動詞',
+  '助詞', '助動詞', '接頭辞', '接尾辞', '補助記号', '記号',
+];
+
+function guideRuby(s, r) {
+  if (!r || !/[\p{Script=Han}々]/u.test(s)) return [{ t: s }];
+  // Leave okurigana on the line. A compound reading belongs to the whole
+  // compound when its individual sounds cannot be established.
+  const prefix = s.match(/^[ぁ-ゖァ-ヶー]+/u)?.[0] || '';
+  const suffix = s.match(/[ぁ-ゖァ-ヶー]+$/u)?.[0] || '';
+  const left = r.startsWith(hira(prefix)) ? prefix.length : 0;
+  const right = r.endsWith(hira(suffix)) ? suffix.length : 0;
+  if (left + right >= r.length) return [{ t: s, r }];
+  const pairs = [];
+  if (left) pairs.push({ t: prefix });
+  pairs.push({ t: s.slice(left, s.length - right), r: r.slice(left, r.length - right) });
+  if (right) pairs.push({ t: suffix });
+  return pairs;
+}
+
+/** No guessed link on a legacy, damaged or incompletely aligned line. */
+export function guidePhraseTokens(phrase) {
+  if (!Array.isArray(phrase)) return null;
+  const [ja, kana, en, cuts] = phrase;
+  if (![ja, kana, en].every((s) => typeof s === 'string' && s.trim()) ||
+      !Array.isArray(cuts) || cuts.length < 2 || cuts.length > 80) return null;
+  const text = [...ja], reading = hira(kana).replace(/[、。？！「」『』・…!?.,]/gu, '');
+  if (text.length > 80 || !/^[ぁ-ゖーゝゞ]+$/u.test(reading)) return null;
+  const tokens = [];
+  let printed = 0, spoken = 0;
+  for (const cut of cuts) {
+    if (!Array.isArray(cut) || (cut.length !== 3 && cut.length !== 4)) return null;
+    const [letters, sounds, code] = cut;
+    if (![letters, sounds, code].every(Number.isSafeInteger) || letters < 1 || sounds < 0 ||
+        printed + letters > text.length || spoken + sounds > reading.length) return null;
+    const p = GUIDE_PARTS[Math.abs(code)], c = code > 0;
+    if (!p || (c && code > 9)) return null;
+    const s = text.slice(printed, printed + letters).join('');
+    const r = reading.slice(spoken, spoken + sounds);
+    const b = cut.length === 4 ? cut[3] : s;
+    const punctuation = p === '記号' || p === '補助記号';
+    if (punctuation !== !r || (punctuation && !/^[、。？！「」『』・…!?.,]+$/u.test(s))) return null;
+    if (typeof b !== 'string' || !b || (b !== s && !/^[\p{Script=Han}々ぁ-ゖァ-ヶー]+$/u.test(b))) return null;
+    tokens.push({ s, r, b, p, c, f: guideRuby(s, r) });
+    printed += letters;
+    spoken += sounds;
+  }
+  return printed === text.length && spoken === reading.length && tokens.some((t) => t.c) ? tokens : null;
+}
+
 /** How it is used: the note, then the phrases with their English. */
 export function renderWordUse(sheet, guide) {
   const { el } = requireWordGuideHost();
