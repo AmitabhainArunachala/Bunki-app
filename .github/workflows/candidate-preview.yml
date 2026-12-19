@@ -85,9 +85,11 @@ jobs:
           put --exclude '*' --include '*.json' --content-type application/json --cache-control no-cache
           put --exclude '*' --include '*.webmanifest' --content-type application/manifest+json --cache-control no-cache
           put --exclude '*' --include '*.gz' --content-type application/gzip
-          put --exclude '*' --include '*.m4a' --content-type audio/mp4
-          put --exclude '*' --include '*.woff2' --content-type font/woff2
-          put --exclude '*' --include '*.webp' --content-type image/webp
+          # Audio, fonts and pictures do not change between builds. Comparing sizes only
+          # skips the ~19,000 files already in the bucket instead of sending them again.
+          put --exclude '*' --include '*.m4a' --content-type audio/mp4 --size-only
+          put --exclude '*' --include '*.woff2' --content-type font/woff2 --size-only
+          put --exclude '*' --include '*.webp' --content-type image/webp --size-only
           put --exclude '*.html' --exclude '*.js' --exclude '*.mjs' --exclude '*.css' --exclude '*.json' \
               --exclude '*.webmanifest' --exclude '*.gz' --exclude '*.m4a' --exclude '*.woff2' --exclude '*.webp'
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
