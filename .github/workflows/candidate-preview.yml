@@ -62,6 +62,21 @@ jobs:
             echo "Built $GITHUB_REF_NAME at $GITHUB_SHA. Upload skipped: the R2 secrets are not set yet." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          # A secret pasted on a phone can carry spaces or line breaks, or the whole endpoint address.
+          clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+          R2_ACCOUNT_ID=$(clean "$R2_ACCOUNT_ID")
+          R2_ACCOUNT_ID=${R2_ACCOUNT_ID#https://}
+          R2_ACCOUNT_ID=${R2_ACCOUNT_ID%%.r2.cloudflarestorage.com*}
+          AWS_ACCESS_KEY_ID=$(clean "$AWS_ACCESS_KEY_ID")
+          AWS_SECRET_ACCESS_KEY=$(clean "$AWS_SECRET_ACCESS_KEY")
+          echo "::add-mask::$R2_ACCOUNT_ID"
+          echo "::add-mask::$AWS_ACCESS_KEY_ID"
+          echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          if ! [[ "$R2_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::R2_ACCOUNT_ID should be the 32-character account ID; it is ${#R2_ACCOUNT_ID} characters after cleaning."
+            exit 1
+          fi
           put() { aws s3 sync "$SITE" "s3://$BUCKET" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --delete --no-progress --only-show-errors "$@"; }
           # Each type is named, as GitHub Pages names it, so modules, fonts and audio load in every browser.
           put --exclude '*' --include '*.html' --content-type 'text/html; charset=utf-8' --cache-control no-cache
