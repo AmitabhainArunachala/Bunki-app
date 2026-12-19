@@ -23,7 +23,9 @@
  *             reading, then the sentence); a tap during the control's own turn stops it. Review card and deck card.
  *  unsettled  F4 · words saved with their sentence, a fresh load with the article held 6 s: no question-side control
  *             while the face is not settled, a tap where it would stand sends nothing, and the settled face is blanked.
- *  deck-wait  F7 · 穴埋め (blanked) and 4択 (choices): no question-side control, counted after the reading's wait.
+ *  deck-wait  F7 · 穴埋め (blanked) and 4択 (choices): one question-side control after the reading's wait, nothing asked
+ *             without a tap; its press reads the front as printed, the gap a pause: every request is printed text
+ *             beside the gap, never what the gap hides (2026-12-20, the whole front: the owner, 2026-11-15 and 12-16).
  *
  * Exit code 0 when every case passes, 1 otherwise. One JSON line per case on stdout. */
 import { createReadStream, mkdirSync, statSync } from 'node:fs';
@@ -576,16 +578,27 @@ try {
       const n = speaks().length;
       await startDeck(p);
       await p.sleep(3000); // the stored reading's fetch has long answered
-      const g = await page.evaluate(() => { const c = document.querySelector('#kp-card'); return { blank: !!c?.querySelector('.kp-blank'), choices: !!c?.querySelector('.kp-choices'),
-        controls: [...document.querySelectorAll('#kp-card .card-voice, #kp-card .voice-say, #kp-card #kp-listen-front, #kp-card #kp-listen-word')].filter((b) => b.getBoundingClientRect().width > 0).length,
-        lines: document.querySelectorAll('#kp-card .say-note').length }; });
+      const g = await page.evaluate(() => { const c = document.querySelector('#kp-card'); const q = c?.querySelector('.kp-sentence')?.cloneNode(true);
+        q?.querySelectorAll('.kp-blank, rt, rp').forEach((b) => b.remove());
+        return { blank: !!c?.querySelector('.kp-blank'), choices: !!c?.querySelector('.kp-choices'), printed: (q?.textContent || '').replace(/\s+/g, ''),
+          controls: [...document.querySelectorAll('#kp-card .card-voice, #kp-card .voice-say, #kp-card #kp-listen-front, #kp-card #kp-listen-word')].filter((b) => b.getBoundingClientRect().width > 0).length,
+          lines: document.querySelectorAll('#kp-card .say-note').length }; });
       if (mode === 'self' && !g.blank) problems.push('穴埋め: the face has no blank');
       if (mode === 'choice' && !g.choices) problems.push('4択: the face has no choices');
-      if (g.controls) problems.push(`${mode}: ${g.controls} control(s) after the wait`);
+      if (g.controls !== 1) problems.push(`${mode}: ${g.controls} control(s) after the wait, not one`);
       if (g.lines) problems.push(`${mode}: ${g.lines} line(s)`);
       if (speaks().length !== n) problems.push(`${mode}: a request without a tap`);
+      if (g.controls === 1) {
+        await p.press('#kp-card #kp-listen-front');
+        await p.sleep(2500);
+        const asked = speaks().slice(n);
+        if (!asked.length) problems.push(`${mode}: the front's press asked for nothing`);
+        const flat = (t) => String(t).replace(/[\s、。「」]/g, '');
+        for (const text of asked) if (!flat(g.printed).includes(flat(text))) problems.push(`${mode}: asked for 「${text.slice(0, 20)}」, which the face does not print beside its gap`);
+        await p.press('#kp-card #kp-listen-front').catch(() => {});
+      }
     }
-    report('F7 deck 穴埋め and 4択: no question-side control after the reading’s wait, no line, nothing requested', problems, null);
+    report('F7 deck 穴埋め and 4択: one question-side control, nothing asked without a tap, its press asks only what the face prints', problems, null);
     return p;
   });
 } catch (error) {
