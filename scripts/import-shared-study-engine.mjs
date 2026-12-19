@@ -20,6 +20,7 @@
  *
  * After a refresh: build the site and run the browser verifiers (docs/srs/SHARED_STUDY_ENGINE.md).
  */
+import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -33,6 +34,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertAdditiveRegistry } from './shared-study-binding.mjs';
 import {
   PIN_FORMAT,
   RELEASE_FORMAT,
@@ -187,12 +189,26 @@ function refresh({ source, commit, show }, { date = today(), content }) {
     verifySharedStudyRelease({ vendor: staged, release });
     if (sha256(readFileSync(join(staged, VERIFIER))) !== sha256(verifier))
       throw Error('The exported verifier differs from the committed one');
-    // The content this tree is bound to must be the content the release schedules.
+    // The content this tree is bound to must be the content the release schedules: its frozen
+    // identity registry, or that registry with factory-generated personal cards added on top
+    // (a factory delivery; the Study app ships its content that way).
     const registry = show(REGISTRY),
       bound = content ? join(resolve(content), 'registry.json') : join(repo, BOUND_REGISTRY);
-    if (!registry || sha256(registry) !== sha256(readFileSync(bound)))
+    let differs = registry ? '' : 'missing';
+    if (registry && sha256(registry) !== sha256(readFileSync(bound))) {
+      try {
+        assertAdditiveRegistry(
+          JSON.parse(Buffer.from(registry).toString('utf8')),
+          JSON.parse(readFileSync(bound, 'utf8')),
+        );
+      } catch (error) {
+        differs = error.message;
+      }
+    }
+    if (differs)
       throw Error(
-        `The release's frozen identity registry (${REGISTRY}) is not ${bound}. ` +
+        `The release's frozen identity registry (${REGISTRY}) is not the base of ${bound} ` +
+          `(${differs}). ` +
           (content
             ? 'That content directory belongs to another release.'
             : 'Pass --content <reviewed content directory> to re-sync the content binding.'),

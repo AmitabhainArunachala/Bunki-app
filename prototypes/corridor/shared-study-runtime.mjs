@@ -1,6 +1,7 @@
 import {createBunkiStudyAdapter} from './study-engine-adapter.mjs';
 import {attachSharedStudyAudioPreparation} from './shared-study-audio-preparation.mjs';
 import {loadSharedContent} from './shared-study-content.mjs';
+import {createContentHistory} from './shared-study-content-history.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
 import {dayBounds,payloadHash} from './vendor/shared-study-engine/client/engine.mjs';
 
@@ -13,6 +14,15 @@ function isHostClosed(host) {
   if (typeof host.closed==='function' && Boolean(host.closed())) return true;
   const st=typeof host.status==='function'?host.status():null;
   return Boolean(st && (st.ended===true || st.closed));
+}
+
+/** Open a record against what this device last admitted: a factory delivery adds cards, and the engine asks for that history. */
+async function openAdapter(options) {
+  let history=null;
+  try { history=createContentHistory({content:options.content,identity:options.identity,storage:globalThis.localStorage}); } catch { /* the adapter names a faulty binding itself */ }
+  const adapter=await createBunkiStudyAdapter({...options,readPreviousRegistry:options.readPreviousRegistry??history?.readPreviousRegistry??null});
+  history?.record();
+  return adapter;
 }
 
 /** Only expose the content pins used to build this particular adapter. */
@@ -62,13 +72,13 @@ export function sharedStudyRuntime({local=false}={}) {
       let adapter;
       if (typeof host.withAdapter==='function') {
         let prepared;
-        adapter=await host.withAdapter(async hostBinding=>{ prepared=await prepare(await createBunkiStudyAdapter({...hostBinding,content})); return prepared; });
+        adapter=await host.withAdapter(async hostBinding=>{ prepared=await prepare(await openAdapter({...hostBinding,content})); return prepared; });
         if (prepared && adapter!==prepared) {
           if (adapter?.catalog!==prepared.catalog || adapter.store!==prepared.store) throw Error('shared-host-frame-binding-required');
           presentationBindings.set(adapter,pins);
         }
       } else {
-        adapter=await prepare(await createBunkiStudyAdapter({...host,content}));
+        adapter=await prepare(await openAdapter({...host,content}));
       }
       if (globalThis.bunkiSharedStudyHost!==host || isHostClosed(host)) throw Error('shared-host-superseded');
       if (typeof host.onReady==='function') await host.onReady(adapter);
@@ -82,7 +92,7 @@ export function sharedStudyRuntime({local=false}={}) {
       const identity={learner:'test-bunki-shared-preview',environment:'test-bunki-shared-preview',installation,mode:existing?'open':'fresh'};
       const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
       const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
-      const adapter=await createBunkiStudyAdapter({content,storage,identity,presentation,initialize:async({store})=>{
+      const adapter=await openAdapter({content,storage,identity,presentation,initialize:async({store})=>{
         if (existing) return;
         if (store.scope.learner!=='test-bunki-shared-preview'||store.scope.environment!=='test-bunki-shared-preview'||!store.scope.installation.startsWith('test-bunki-')) throw Error('preview-scope-required');
         const ts=Date.now(),event={v:4,id:'@server:1',learner:store.scope.learner,install:'@server',dseq:1,base:0,ts,epoch:0,policy:'nsrs-policy-v1',type:'permit-grant',

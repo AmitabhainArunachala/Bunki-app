@@ -1,7 +1,7 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
 import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
-import {isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
+import {GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
@@ -151,8 +151,8 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const liveCatalog = () => backend.catalogEntries();
   const liveEntry = key => entries.get(key) ?? liveCatalog().find(entry => entry.taskKey === key);
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar'
-    : entry.player?.deckId ? entry.player.deckId === deckId
-    : Boolean(entry.manual && entry.module === 'kotoba' && deckId === 'kotoba-master');
+    : entry.player?.deckId && entry.player.deckId !== GENERATED_DECK ? entry.player.deckId === deckId
+    : Boolean((entry.manual || entry.factoryGenerated) && entry.module === 'kotoba' && deckId === 'kotoba-master');
   const readPending = (projection, at) => readRestorableRevealedPending({
     storage: resolvedIntentStorage,
     key: `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`,

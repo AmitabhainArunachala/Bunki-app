@@ -1,6 +1,9 @@
 /** Bunki presentation content bound to the standalone's frozen task identities. */
 export const SHARED_DECKS = Object.freeze(['n2', 'n1', 'senmon', 'kotoba-master']);
 export const isSharedDeck = id => SHARED_DECKS.includes(id);
+/** Nihongo Study's card factory adds personal cards to the frozen release under this deck name.
+ * No Bunki pack holds them: the binding carries their text, and they study with わたしの言葉. */
+export const GENERATED_DECK = 'kotoba-generated';
 export function moduleForSharedDeck(id) {
   if (id === 'shared-grammar') return 'grammar';
   if (!isSharedDeck(id)) throw Error('unmapped-shared-contract');
@@ -18,6 +21,14 @@ export function decodeSharedContent(binding, decks, pin) {
     if (!deck || deck.id !== id) throw Error('shared-pack-missing');
     for (const word of deck.words) for (const card of word.cards) {
       const key = JSON.stringify([id,card.id]);
+      if (cards.has(key)) throw Error('shared-pack-duplicate');
+      cards.set(key,{word,card});
+    }
+  }
+  if (binding.generated !== undefined) {
+    if (binding.generated?.id !== GENERATED_DECK || !Array.isArray(binding.generated.words)) throw Error('shared-generated-pack');
+    for (const word of binding.generated.words) for (const card of word.cards) {
+      const key = JSON.stringify([GENERATED_DECK,card.id]);
       if (cards.has(key)) throw Error('shared-pack-duplicate');
       cards.set(key,{word,card});
     }
@@ -41,6 +52,8 @@ export function decodeSharedContent(binding, decks, pin) {
       if (!hit || hit.word.id !== wordId || passageId !== cardId) throw Error('shared-card-identity');
       const {word,card} = hit;
       fields = {...binding.presentation[vocabularyIndex++],term:word.term,reading:word.reading,form:card.form,ja:card.ja,en:card.en,rubySegments:card.ruby};
+      // a generated card is a personal card and says so; nothing else may claim to be one
+      if ((deckId === GENERATED_DECK) !== (fields.factoryGenerated === true) || (deckId === GENERATED_DECK && module !== 'kotoba')) throw Error('shared-generated-card');
     } else {
       fields = grammar.get(taskKey);
       if (!fields || player || !['grammar.meaning.v1','grammar.cloze.v1'].includes(contractId)) throw Error('shared-contract-unmapped');
@@ -50,6 +63,15 @@ export function decodeSharedContent(binding, decks, pin) {
   }
   if (catalog.length !== binding.counts.tasks || catalog.filter(e=>e.player).length !== cards.size) throw Error('shared-inventory-mismatch');
   return {registry,catalog,pin};
+}
+
+/** The release's frozen identities inside decoded content: what a study record held before any factory delivery. */
+export function frozenRegistry({registry,catalog}) {
+  const added = new Set(catalog.filter(entry=>entry.factoryGenerated===true).map(entry=>entry.taskKey));
+  if (!added.size) return registry;
+  const tasks = registry.tasks.filter(task=>!added.has(task.taskKey));
+  const notes = new Set(tasks.map(task=>task.noteGuid)), passages = new Set(tasks.map(task=>task.passageId));
+  return {tasks,notes:registry.notes.filter(note=>notes.has(note.noteGuid)),passages:registry.passages.filter(passage=>passages.has(passage.passageId))};
 }
 
 export async function loadSharedContent({fetcher=globalThis.fetch}={}) {
@@ -102,7 +124,8 @@ export function sharedDictionaryBuild(binding,build) {
         build.dictionaryCoreJSONBytes!==d.coreJsonBytes||
         build.dictionaryShardCount!==d.shardCount||
         build.dictionaryMaxShardJSONBytes!==d.maxShardJsonBytes||
-        build.dictionaryTotalGzipBytes!==d.totalGzipBytes||
+        // Nihongo Study's build record no longer states the gzip total; the manifest it pins by digest does.
+        (build.dictionaryTotalGzipBytes!==undefined&&build.dictionaryTotalGzipBytes!==d.totalGzipBytes)||
         build.dictionaryJSONBytes!==d.totalJsonBytes)
       throw Error('shared-dictionary-build-mismatch');
     return build;
