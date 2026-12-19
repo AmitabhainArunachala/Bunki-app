@@ -86,6 +86,7 @@ function voiceCauseOf(code) {
 /** The line for a code, as [ja, en]. `time`: when today's limit resets (C8); without it C8's first sentence stands
  * alone. A C17 code a tap cannot help (VOICE_NO_TAP) is C17's first sentence alone. */
 function voiceLineOf(code, { time = null } = {}) {
+  if (code === 'recording-missing') return ['この部分の録音はありません。', 'No recording for this text.'];
   const cause = voiceCauseOf(code);
   const { ja, en } = VOICE_CAUSES[cause];
   if (cause === 'day-limit') {
@@ -96,7 +97,10 @@ function voiceLineOf(code, { time = null } = {}) {
 }
 /** The short form for a code, as [ja, en]: for the play bar, the ear's label and Settings' last tap. The two Bunki-only
  * causes have none (they are never on those surfaces); C17's stands in. */
-function voiceShortOf(code) { return [...(VOICE_CAUSES[voiceCauseOf(code)].short || VOICE_CAUSES.failed.short)]; }
+function voiceShortOf(code) {
+  if (code === 'recording-missing') return ['録音なし', 'No recording'];
+  return [...(VOICE_CAUSES[voiceCauseOf(code)].short || VOICE_CAUSES.failed.short)];
+}
 
 /** The state words on every label, tooltip and aria-label of a voice control. A speaker at rest is "Listen" wherever it
  * stands; only the play bar names its state in its label (Pause, Resume): every other control shows that it speaks by

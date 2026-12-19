@@ -8,7 +8,19 @@ export const CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS = Object.freeze([
   'data/share_alike/parts-graph/bricks.json',
   'data/share_alike/parts-graph/component-selection.json',
 ]);
-const EXCLUDED_RUNTIME_ASSETS = new Set(CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS);
+
+// Files under a packaged folder that only the build's own checks read. The module-graph checker and its ratchet
+// baseline live beside the modules they check (tools/verify-seam-leaves.test.mjs runs them from source); no page
+// loads either, so they stay in source and are never packaged. Kept apart from the list above, which
+// data/manifest.json records as excludedFromPackagedRuntime.
+export const CORRIDOR_SOURCE_ONLY_ASSETS = Object.freeze([
+  'modules/seams-cycle-ratchet.json',
+  'modules/verify-seams.mjs',
+]);
+const EXCLUDED_RUNTIME_ASSETS = new Set([
+  ...CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS,
+  ...CORRIDOR_SOURCE_ONLY_ASSETS,
+]);
 
 export const CORRIDOR_REQUIRED_ROOTS = [
   'index.html',
@@ -36,6 +48,9 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'rooms/motion.css',
   'rooms/me.css',
   'rooms/cards.css',
+  // the second encounter's paper and cross-text surfaces, linked by index.html
+  'rooms/paper-quest.css',
+  'rooms/page-light.css',
   'tighten.css',
   'depth.css',
   // the print look, folded from the design layer by scripts/fold-print-look.mjs: its plates and its page reader
@@ -100,8 +115,9 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'kanji-world-encounter.mjs',
   'kanji-world-encounter.css',
   'kanji-world',
-  // the lens: a character seen from close (the carved block, and the painted plates where they exist)
-  'lens',
+  // the lens (lens/: the carved block, and the three painted plates with their depth maps) is kept in source and is
+  // not packaged: no page loads it, and "Step inside" opens the Living World below. The plates are the only tracked
+  // copies of that art, so the folder stays; tools/sw-shell.test.mjs holds both halves of this.
   // unified 3-tier Living World (Day Woodblock / Night Lacquer 3D craft, Shin-Hanga scenes, zero-spoiler build + real FSRS)
   'living-world',
   // Interactive Kanji Poster (表 — monochrome Joyo poster, logical remixes, grades/Kanken/radicals & live FSRS confidence)
@@ -115,6 +131,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'shared-study-content.mjs',
   'shared-study-storage.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-content-history.mjs',
   'shared-study-audio-preparation.mjs',
   'shared-study-audio-packs.mjs',
   'shared-study-presentation.mjs',

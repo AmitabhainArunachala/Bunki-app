@@ -24,22 +24,54 @@
    "url": "https://ja.wikinews.org/",
    "labelJa": "ウィキニュース",
    "labelEn": "wikinews"
+  },
+  {
+   "name": "ja.wikinews+bunki-en",
+   "licence": "CC BY 2.5",
+   "attribution": "ja.wikinews contributors, CC BY 2.5; English by Bunki (AI)",
+   "url": "https://ja.wikinews.org/",
+   "labelJa": "ウィキニュース",
+   "labelEn": "wikinews"
+  },
+  {
+   "name": "bunki-learning-originals",
+   "licence": "",
+   "attribution": "Bunki original examples",
+   "url": "",
+   "labelJa": "文例",
+   "labelEn": "Bunki example"
   }
  ],
  "sharding": {
   "id": "fnv1a32-utf8-mask15",
   "indexShards": 16,
   "sentsPerShard": 2000,
-  "sentenceShards": 23
+  "sentenceShards": 24
  },
  "coverage": {
   "targets": 22934,
-  "with_4_plus": 10915,
-  "with_1_to_3": 4364,
-  "with_0": 7655,
-  "indexed_forms": 40082,
+  "with_4_plus": 10940,
+  "with_1_to_3": 4820,
+  "with_0": 7174,
+  "indexed_forms": 40563,
   "matchable_forms": 113421,
-  "sentences": 45276,
+  "sentences": 46403,
   "note": "core-dictionary denominators; the index also carries deep-tier and variant forms — shelf sentences add runtime coverage on top; absence stays honest"
+ },
+ "joinedExamples": {
+  "望遠鏡": [
+   32065
+  ],
+  "管制塔": [
+   27833,
+   28157
+  ],
+  "蛍光灯": [
+   32771
+  ],
+  "顕微鏡": [
+   13299,
+   23035
+  ]
  }
 }

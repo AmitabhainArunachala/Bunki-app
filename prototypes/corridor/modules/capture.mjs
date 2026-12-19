@@ -361,7 +361,10 @@ function readerCaptureReasonText(spelling) {
 }
 
 function readerCaptureReason(node) {
-  const reason = el('p', 'reader-choice-capture', readerCaptureReasonText(node.id));
+  const reason = el('p', 'reader-choice-capture', tx(
+    'この語は簡易辞書にないため、ここでは保存できません。',
+    'This word isn’t in the quick dictionary, so it can’t be saved here.',
+  ));
   reason.id = 'reader-choice-capture';
   return reason;
 }

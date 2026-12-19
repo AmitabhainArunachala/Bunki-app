@@ -1,5 +1,6 @@
 /** Selected publisher-original contracts and actual UI journeys. Fixtures are
  * synthetic; a full wrapper is never promoted to editorial approval. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
@@ -1190,7 +1191,7 @@ async function ui() {
         await readArticle(page);
         await backToSavedArticles(page);
         const saved = await record(page);
-        await page.locator('#tray').click();
+        await visitRecord(page);
         const pending = page.waitForEvent('download');
         await page.locator('#export-store').click();
         const chunks = [];
@@ -1203,7 +1204,7 @@ async function ui() {
         writeFileSync(resolve(out, 'synthetic-publisher-backup.json'), bytes);
         const restored = await fresh({ native: false });
         try {
-          await restored.page.locator('#tray').click();
+          await visitRecord(restored.page);
           await restored.page.evaluate(() => {
             window.publisherBeforeImport = true;
           });

@@ -4,6 +4,7 @@
  * the configured fake HTTPS endpoint is fulfilled and every other external
  * request is aborted. These checks do not establish live teaching acceptance.
  */
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfDoor, openShelfTools } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -765,7 +766,7 @@ try {
     assert.deepEqual(memorized.record.revlog, [], 'Memorization alone creates no grade');
     await page.locator(await entryCloseSelector(page)).click();
     await page.locator('#sheet').waitFor({ state: 'detached' });
-    await page.locator('#tray').click();
+    await visitToday(page);
     await page.locator('#review-start:not([disabled])').click();
     await page.locator('.review-cloze').waitFor();
     const cloze = await page.locator('.review-cloze').evaluate((node) => {
@@ -1010,7 +1011,7 @@ try {
     await frontDoor(fixture);
     const source = await openReading(page);
     const context = await saveDiscuss(fixture, source, 9, '窓');
-    await page.locator('#tray').click();
+    await visitRecord(page);
     const downloading = page.waitForEvent('download', { timeout: 15_000 });
     await page.locator('#export-store').click();
     const download = await downloading;

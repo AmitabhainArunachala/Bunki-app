@@ -7,6 +7,7 @@
  * adapter is null, and they show furigana only.
  *
  *   const host = createHost(deps);
+ *   host.prepareLookup(token) → Promise | null  fetch a missing reading on activation only
  *   host.lookup(token)        → entry | null    a decoded card token (engine cardTokens)
  *   host.open(entry)          → void            the corridor's own entry sheet
  *   host.isTaken(entry)       → boolean         already in 覚えるの札
@@ -25,12 +26,15 @@
  * open() also takes a bare node { t, id, label? } (the back's 文法 links pass one).
  *
  * deps, all from the corridor:
- *   word(id, reading)     its lookup(): the boot core, the opened deep tier, the 覚える snapshots
+ *   readingFor?(token)    reading of the dictionary form, derived by the reader
+ *   prepareWord?(token)   the reader's index request when the quick dictionary disagrees
+ *   word(id, reading, token?)  its lookup(): the boot core, the opened deep tier, the 覚える snapshots
  *   kanji(glyph)          a kanji.json record
  *   component?(glyph)    an available existing radical node, else kanji node, else null
  *   grammar(id, pattern)  a grammar entry by id, else by pattern
  *   open(node)            push an entry sheet
  *   taken()               the 覚えるの札 rows
+ *   captureState?(node)    whether a particular reading is saved or conflicts with a prior one
  *   capture(node, label)  the corridor's one-tap save (toggleWordSave, bound to the dictionary
  *                         visit and the shared review pool); resolves true when the row is written
  *   addToList(node, label, invoker, options)  open the corridor's list popover (or Save ▾ menu) for a saved item
@@ -43,26 +47,36 @@ const KANA_ONLY = /^[぀-ヿー]+$/;
 const kataToHira = (s) => String(s || '').replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
 function wordEntry(deps, token) {
-  // R · reading truth: the reading this card's text gives the word for its dictionary form (an uninflected token's
-  // own; an inflected surface's says nothing about it). The host's lookup answers with the entry read that way
-  const own = !token.b || token.b === token.s ? token.r || '' : '';
-  // the build's ref is a boot-core head; the lemma and the surface are the reader's own keys
-  for (const id of [...new Set([token.ref, token.b, token.s].filter(Boolean))]) {
+  const annotated = token.k === '語' && token.r && typeof deps.readingFor === 'function';
+  const own = annotated ? deps.readingFor(token) : (!token.b || token.b === token.s ? token.r || '' : '');
+  // A stem like 入り in 入ります cannot fall through to a second word, the noun 入り.
+  // If the reader cannot establish the lemma, keep the passage reading alone.
+  const authored = annotated && token.ref === token.s && token.b && token.b !== token.s;
+  const keys = new Set();
+  if (annotated) {
+    if (authored) keys.add(token.s);
+    if (own) keys.add(token.b || token.s);
+  } else {
+    for (const id of [token.ref, token.b, token.s]) if (id) keys.add(id);
+  }
+  for (const id of keys) {
     if (token.k !== '語' && id === token.s && KANA_ONLY.test(id)) continue; // a bare particle is not a word entry
-    const rec = deps.word(id, own);
+    const wanted = authored && id === token.s ? token.r : own;
+    const rec = deps.word(id, wanted, annotated ? { ...token, b: id } : undefined);
     if (rec) {
       // an entry read otherwise (none read the text's way is at hand yet) lends the card neither its reading, its
       // English nor its number: the card shows the text's reading, and the corridor holds Save until it is known
-      const readsAsText = !own || kataToHira(rec.r) === kataToHira(own);
+      const readsAsText = !wanted || kataToHira(rec.r) === kataToHira(wanted);
       return {
         t: 'word',
         id,
         label: rec.head || id,
-        reading: readsAsText ? rec.r || '' : own,
+        reading: readsAsText ? rec.r || '' : wanted,
         gloss: readsAsText ? rec.m?.[0] || '' : '',
         ja: '',
         en: readsAsText ? (rec.m || []).slice(0, 3).join('; ') : '',
-        ...(rec.jlpt ? { level: `N${String(rec.jlpt).replace(/^N/i, '')}` } : {}),
+        ...(rec.tokenGloss === false ? { tokenGloss: false } : {}),
+        ...(readsAsText && rec.tokenGloss !== false && rec.jlpt ? { level: `N${String(rec.jlpt).replace(/^N/i, '')}` } : {}),
         ...(readsAsText && rec.seq ? { seq: rec.seq } : {}),
         token,
       };
@@ -100,10 +114,18 @@ function nodeOf(entry, deps) {
 }
 
 export function createHost(deps) {
-  const taken = (entry) => (deps.taken() || []).some((row) => row.t === entry?.t && row.id === entry?.id);
+  const stateOf = (entry) => {
+    if (entry?.t === 'word' && deps.captureState) return deps.captureState(nodeOf(entry, deps));
+    return (deps.taken() || []).some((row) => row.t === entry?.t && row.id === entry?.id) ? 'taken' : 'take';
+  };
+  const taken = (entry) => stateOf(entry) === 'taken';
   let closedAs = null; // why the corridor last closed a slip this host opened: 'dive' | 'dismiss' | 'entry'
   return {
     name: 'corridor',
+    readingFor: deps.readingFor,
+    prepareLookup(token) {
+      return token?.k === '語' && token.r && !token.personContext ? deps.prepareWord?.(token) || null : null;
+    },
     installProseWords(block, selector) { deps.installProseWords?.(block, selector); },
     lookup(token) {
       if (!token?.s) return null;
@@ -113,7 +135,10 @@ export function createHost(deps) {
       }
       if (token.k === '文法') return grammarEntry(deps, token) || wordEntry(deps, token);
       if (token.k === '字') return kanjiEntry(deps, token);
-      if (token.k === '語') return wordEntry(deps, token) || (token.s.length === 1 ? kanjiEntry(deps, { ...token, ref: token.s }) : null);
+      if (token.k === '語') {
+        const bare = token.s.length === 1 && !(token.r && token.b && token.b !== token.s);
+        return wordEntry(deps, token) || (bare ? kanjiEntry(deps, { ...token, ref: token.s }) : null);
+      }
       // G3: particles and endings are Japanese doors too. A dictionary miss keeps the
       // player's contextual frame; punctuation and non-Japanese text remain plain.
       if (token.k === 'other' && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token.s)) {
@@ -128,7 +153,8 @@ export function createHost(deps) {
     isTaken: taken,
     async take(entry) {
       if (!entry?.t || !entry.id) return false;
-      if (taken(entry)) return true;
+      const state = stateOf(entry);
+      if (state !== 'take') return state === 'taken';
       return !!(await deps.capture(nodeOf(entry, deps), entry.label || entry.id));
     },
     addToList(entry, invoker, options = {}) {

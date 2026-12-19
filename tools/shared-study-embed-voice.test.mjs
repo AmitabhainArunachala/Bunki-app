@@ -619,10 +619,12 @@ test(
         true,
         'The voice bridge must expose window.nihongoSpeak with speak/prefetch/has inside the embedded frame',
       );
+      // the pinned engine (257ea24bd) prepares no day of clips inside Bunki: day preparation and the rolling
+      // look-ahead could each buy clips on a cache miss, so the embedded Today screen has no preload control
       assert.equal(
         await frame.locator('[data-audio-preload-row]').count(),
-        1,
-        'The embedded Today screen must expose the day audio preload control',
+        0,
+        'The embedded Today screen in Bunki has no day audio preload control',
       );
 
       await frame.locator('[data-start]:not(:disabled)').click();

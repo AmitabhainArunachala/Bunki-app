@@ -8,9 +8,11 @@ import { createSourcePracticePlan, parseSourcePracticePlan, sourcePracticeContra
   masteryView, DEPTH_ORDER, DEPTH_RECALL_R, DEPTH_RECALLED_S, DEPTH_OWNED_S, DEPTH_NAMES,
   sha256Hex, parseEvent } from './modules/learning-core.mjs';
 import { parseTeacherContext, teacherContextCanonicalText } from './teacher-context.mjs';
+import { publicArticle } from './modules/article-source.mjs';
 import { parseTeacherDrafts, TEACHER_DRAFT_TEXT_LIMIT } from './teacher-drafts.mjs';
 import { parseSentenceDrafts, parseSentenceDraftIdentity, sameSentenceDraftIdentity,
   consumeSentenceDraft } from './sentence-drafts.mjs';
+import { automaticExampleLine } from './modules/word-examples.mjs';
 
 export { checkSourceCloze, checkSourceKanjiReading, SOURCE_PRODUCTION_RUBRIC, SOURCE_LISTENING_RUBRIC,
   masteryView, DEPTH_ORDER, DEPTH_RECALL_R, DEPTH_RECALLED_S, DEPTH_OWNED_S, DEPTH_NAMES };
@@ -408,7 +410,9 @@ export function recommendSentenceReadings(record, passages, { startingLevel = nu
       const usedQuotes = new Set(group.entries.map(entry => normalized(entry.context.quote)));
       const candidates = [];
       for (const p of passages) {
-        if (eligible && !eligible.has(p.id)) continue;
+        if ((eligible && !eligible.has(p.id)) || !publicArticle(p) || p.libraryCandidate ||
+            p.by === 'sensei' || p.sourceContext || p.sourceContextRef ||
+            String(p.file || '').startsWith('library-candidates/')) continue;
         const level = levels.indexOf(p.authorLevel);
         if (!Array.isArray(p.tokens) || level < 0 || level > maximum || usedSources.has(p.id) ||
             Object.hasOwn(record.readDone || {}, p.id) || String(p.file || '').startsWith('archive/')) continue;
@@ -420,7 +424,7 @@ export function recommendSentenceReadings(record, passages, { startingLevel = nu
           while (start > 0 && !['。', '！', '？'].includes(p.tokens[start - 1].s)) start--;
           while (end < p.tokens.length && !['。', '！', '？'].includes(p.tokens[end - 1].s)) end++;
           const quote = p.tokens.slice(start, end).map(token => token.s).join('');
-          if (usedQuotes.has(normalized(quote))) continue;
+          if (usedQuotes.has(normalized(quote)) || !automaticExampleLine(quote, '', p.tokens.slice(index + 1, end).map(t => t.s).join(''))) continue;
           try {
             const value = { version: 1, id: `teacher-context:${'0'.repeat(64)}`, sourceKind: 'bundled-passage', sourceId: p.id,
               sourceDigest: digest, unit: 'token-index', start, end, index, quote, title: p.title,

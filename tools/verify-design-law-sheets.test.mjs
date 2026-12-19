@@ -491,6 +491,44 @@ describe('DESIGN-LAW §4 — live Kanji and Word sheets', () => {
         await walk(async (page) => {
           await openWordFromEncounters(page);
           await checkSheet(page, '会う');
+          if (viewport.width === 390 && theme === 'hokusai') {
+            const sheet = page.locator('#sheet');
+            const category = sheet
+              .locator('p.entry-facts button.pool-tag.cat-chip:visible')
+              .first();
+            const lens = sheet.locator('.lens-door:visible').first();
+            await category.waitFor();
+            await lens.waitFor();
+            const measure = (locator) =>
+              locator.evaluate((control) => {
+                const rect = control.getBoundingClientRect();
+                const after = getComputedStyle(control, '::after');
+                const top = Number.parseFloat(after.top);
+                const bottom = Number.parseFloat(after.bottom);
+                const expanded =
+                  after.content !== 'none' &&
+                  after.position === 'absolute' &&
+                  Number.isFinite(top) &&
+                  Number.isFinite(bottom)
+                    ? rect.height - top - bottom
+                    : 0;
+                return { face: rect.height, target: Math.max(rect.height, expanded) };
+              });
+            const categorySize = await measure(category);
+            const lensSize = await measure(lens);
+            expect
+              .soft(
+                categorySize.target,
+                `Word category chip touch height (face ${categorySize.face}px)`,
+              )
+              .toBeGreaterThanOrEqual(44);
+            expect
+              .soft(
+                lensSize.target,
+                `Living World lens door touch height (face ${lensSize.face}px)`,
+              )
+              .toBeGreaterThanOrEqual(44);
+          }
         });
       }, 180000);
     }

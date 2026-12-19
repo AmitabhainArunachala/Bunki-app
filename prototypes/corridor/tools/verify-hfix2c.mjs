@@ -3,6 +3,7 @@
  * a timeout is a harness failure, never a caught control. KT fixtures stay explicit; real
  * Kanji-trust data must complete and repaint without a learner-record write.
  */
+import { visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -382,7 +383,7 @@ async function kanjiRepaintRow() {
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     const before = roots(await readAppRecord(page));
     assert(before.taken.some(item => item.t === 'kanji' && item.id === '生'), 'Real repaint fixture imported');
-    await page.locator('#tray').click(); await page.locator('#review-start').click(); await page.locator('#reveal').click();
+    await visitToday(page); await page.locator('#review-start').click(); await page.locator('#reveal').click();
     // Show answer commits through roomTransition. Observe the public answer row
     // before sampling pending; the real reference response is still held here.
     await page.locator('.review-reading-row').waitFor({ state: 'visible', timeout: 4000 });
@@ -427,7 +428,7 @@ async function kanjiRows() {
       await page.evaluate(seed => localStorage.setItem('kairo-corridor-v1', JSON.stringify(seed)), seed);
       await page.goto(host.origin + '/index.html?entry=shelf&ui=bi'); await page.waitForFunction(() => document.body.dataset.ready === '1');
       const before = await readAppRecord(page); assert(before.taken.some(t => t.id === id && t.t === 'kanji'), 'fixture imported');
-      await page.locator('#tray').click(); await page.locator('#review-start').click(); await page.locator('#reveal').click();
+      await visitToday(page); await page.locator('#review-start').click(); await page.locator('#reveal').click();
       if (!fixture && mode === 'branch') await page.locator('[data-kanji-readings="complete"]').waitFor();
       await resting(page);
       const observed = await page.evaluate(() => ({ lines: [...document.querySelectorAll('.review-kanji-readings')].map(n => ({label:n.querySelector('.sense-pos')?.textContent, readings:[...n.querySelectorAll('.review-kanji-reading')].map(r=>r.dataset.reading)})), text: document.querySelector('.review-reading-row')?.textContent, state: document.querySelector('[data-kanji-readings]')?.dataset.kanjiReadings, readings: [...document.querySelectorAll('.review-kanji-reading')].map(n => ({ reading: n.dataset.reading, text: n.textContent, lesson: n.dataset.lessonSelection === 'true' })), overflow: document.documentElement.scrollWidth - innerWidth }));

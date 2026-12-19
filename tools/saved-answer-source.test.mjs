@@ -90,7 +90,70 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // 22 since PR-5a (2026-12-08): corridor.js reads modules/srs-ui-copy.mjs (extracted UI copy helper);
     // 25 since PR-6.5 (2026-12-09): corridor.js reads zero-import leaves modules/{host,kanji-parts,lexical-relations}.mjs;
     // 28 since PR-7 (2026-12-09): corridor.js reads canonical modules/{kanji-sheet,word-sheet,stroke-player}.mjs
-    assert.equal(Object.keys(report.pins.before).length, 28);
+    // Dictionary now imports the generated sense offsets. Retain each prior path, not only the count.
+    // 30 since 2026-12-17: corridor.js reads modules/pinned-word-study.mjs (a pinned word's Study action)
+    // 31 since 2026-12-17: corridor.js reads modules/cloze-annotation-guard.mjs (Q10 cloze annotation guard)
+    // 34 since 2026-12-17: corridor.js reads modules/{kanji-example-words,kanji-in-word,word-guide}.mjs
+    // 52 since the join with the second encounter (2026-12-19): corridor.js reads its reading modules
+    // (a4b8e64b6 article-source, further-english; fdbd6a050, 1ffe42374 article-vocabulary*; 8dfa1940b, a77870038
+    // calendar-*; 596c3c918 kanji-context; 0f4b95491 lookup-rows; c0fedb83c public-examples; c52b04dc8 word-examples;
+    // af97ce8ea reader-english; 656ac7520 radical-room with radical-index; 70fec0c3a, fe02a2f9d shape-labels,
+    // shape-families and the generated data/share_alike/shape-tails.mjs)
+    assert.equal(Object.keys(report.pins.before).length, 52);
+    assert.deepEqual(Object.keys(report.pins.before).sort(), [
+      'authored-corridor-source.mjs',
+      'corridor.js',
+      'data/share_alike/shape-tails.mjs',
+      'dict-v2/index.json',
+      'dict.json',
+      'modules/article-source.mjs',
+      'modules/article-vocabulary-host.mjs',
+      'modules/article-vocabulary-index.mjs',
+      'modules/article-vocabulary.mjs',
+      'modules/calendar-context.mjs',
+      'modules/calendar-display.mjs',
+      'modules/calendar-readings.mjs',
+      'modules/capture.mjs',
+      'modules/cloze-annotation-guard.mjs',
+      'modules/dictionary.mjs',
+      'modules/drift.mjs',
+      'modules/further-english.mjs',
+      'modules/host.mjs',
+      'modules/kanji-context.mjs',
+      'modules/kanji-example-words.mjs',
+      'modules/kanji-in-word.mjs',
+      'modules/kanji-parts.mjs',
+      'modules/kanji-sheet.mjs',
+      'modules/learner.mjs',
+      'modules/lexical-relations.mjs',
+      'modules/library.mjs',
+      'modules/lookup-rows.mjs',
+      'modules/pinned-word-study.mjs',
+      'modules/public-examples.mjs',
+      'modules/radical-index.mjs',
+      'modules/radical-room.mjs',
+      'modules/reader-english.mjs',
+      'modules/reader-sense-boundaries.mjs',
+      'modules/return.mjs',
+      'modules/save-places.mjs',
+      'modules/shape-families.mjs',
+      'modules/shape-labels.mjs',
+      'modules/srs-ui-copy.mjs',
+      'modules/stroke-player.mjs',
+      'modules/study-host.mjs',
+      'modules/teacher.mjs',
+      'modules/voice-lines.mjs',
+      'modules/voice.mjs',
+      'modules/word-entry.mjs',
+      'modules/word-examples.mjs',
+      'modules/word-guide.mjs',
+      'modules/word-sheet.mjs',
+      'modules/worlds.mjs',
+      'test-word-saved-answer.mjs',
+      'verify-learning-record.mjs',
+      'word-saved-answer-controls.mjs',
+      'words.json',
+    ]);
     assert.equal(report.pins.stable, true);
     assert.equal(report.pass, true);
     const admission = retainedReportContracts['word-saved-answer-mutation-controls'].validate(

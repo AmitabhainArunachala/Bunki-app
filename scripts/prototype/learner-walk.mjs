@@ -323,9 +323,21 @@ async function openFirstArticle(session) {
   await press('#tab-read');
   await page.locator('.shelf-open').first().waitFor();
 }
-// A fresh record gets the app's own one-time demonstration: the first word's box opens by itself after 650 ms.
-async function settleReader(page) {
+// A fresh record is offered the app's own one-time demonstration: the first word's box. It opened by itself after
+// 650 ms until 39742711 (2026-12-17, "Let readers open the first example when ready"); since then the page stays the
+// reader's and the article's head offers it as a button (#reader-show-word, "Try a lookup"), which opens the box on
+// request and brings that word into view when the cover fills the window. The walk takes the offer, as a new learner
+// who presses it. A visit with no offer (the demonstration already seen) waits as before and opens nothing.
+async function settleReader(page, press) {
   await page.locator('.reader .tok.content').first().waitFor();
+  const offer = page.locator('#reader-show-word');
+  if (
+    await offer.waitFor({ timeout: 1000 }).then(
+      () => true,
+      () => false,
+    )
+  )
+    await press(offer);
   const demo = await page
     .locator('#mini')
     .waitFor({ timeout: 2500 })
@@ -368,7 +380,7 @@ async function mainWalk(browser, device) {
       .replace(/\s+/g, ' ')
       .slice(0, 60);
     await press(page.locator('.shelf-open').first());
-    const demo = await settleReader(page);
+    const demo = await settleReader(page, press);
     if (demo) {
       await sleep(page, 900);
       row.shots.push(await shot(page, `article-first-open-${device}`));
@@ -380,7 +392,7 @@ async function mainWalk(browser, device) {
     if (tokens < 20) throw new Error(`only ${tokens} words in the article`);
     reached.article = true;
     notes[`article-${device}`] = { shelfItems: count, firstUseDemonstration: demo };
-    return `${count} articles on the shelf; opened "${title}…" (${tokens} tappable words)${demo ? "; the first word's box opened by itself (the app's one-time demonstration for a new learner)" : ''}`;
+    return `${count} articles on the shelf; opened "${title}…" (${tokens} tappable words)${demo ? "; the app's one-time demonstration for a new learner opened the first word's box" : ''}`;
   });
 
   await check(session, 'lookup', 'tapping a word opens its lookup', async (row) => {
@@ -602,7 +614,7 @@ async function backupWalk(browser) {
     const { page, press } = a;
     await openFirstArticle(a);
     await press(page.locator('.shelf-open').first());
-    await settleReader(page);
+    await settleReader(page, press);
     await page.locator('#mini-take').waitFor();
     // Save asks where the word goes (SAVE, 2026-11-11): Review, the study queue, is picked
     await press('#mini-take');
@@ -766,7 +778,7 @@ async function soundWalk(browser) {
       .map(([id]) => id);
     await openFirstArticle(session);
     await press(page.locator('.shelf-open').first());
-    await settleReader(page);
+    await settleReader(page, press);
     await page.keyboard.press('Escape');
     await sleep(page, 600);
     const ordinary = await page
@@ -784,7 +796,7 @@ async function soundWalk(browser) {
       const item = page.locator('.shelf-open').filter({ hasText: title }).first();
       await intoView(page, item);
       await press(item);
-      await settleReader(page);
+      await settleReader(page, press);
       await page.keyboard.press('Escape');
       await sleep(page, 1200);
       const open = page.locator('#listen-open');
@@ -857,6 +869,8 @@ async function soundWalk(browser) {
     row.shots.push(await shot(page, 'sound-card-phone'));
     sound.reviewCard = { noteOnReveal: before, noteAfterPressingAudio: after };
     await collect('review card');
+    await press('#zen-exit');
+    await page.locator('#zen-exit').waitFor({ state: 'hidden' });
     return `saved-word review card: the 音 button is there; on reveal it says "${before}", after pressing it "${after}"`;
   });
 

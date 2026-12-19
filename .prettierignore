@@ -99,3 +99,13 @@ docs/operator/VOICE_LOCK.md
 # Exact immutable historical sky test inputs; byte hashes are acceptance obligations.
 tools/fixtures/sky-reference-original/sky-data.json
 tools/fixtures/sky-reference-original/sky-context.json
+
+# Voice contract fixtures whose bytes other tests pin by SHA-256 (voice-bundled-quote, voice-context,
+# voice-reader-boundaries, voice-reader-order): reformatting them is editing them.
+scripts/ci/voice-passage.node.mjs
+scripts/ci/voice-reader-order.node.mjs
+
+# Test files whose source text other tests copy and edit by exact match (sky-reading, sky-destination and
+# sky-handoff slice night-chart; sky-reading slices star-words): reformatting them breaks those tests.
+scripts/ci/night-chart.node.mjs
+scripts/ci/star-words.node.mjs

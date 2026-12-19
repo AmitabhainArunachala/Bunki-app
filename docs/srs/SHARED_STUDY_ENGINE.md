@@ -97,7 +97,7 @@ snapshot; the host must retain that source snapshot through a content update.
 The canonical gate admits only its existing factory vocabulary delivery contract,
 preserving the complete event ledger and existing task state. Missing snapshots,
 changed frozen rows and other additions fail closed. The isolated preview has no
-content-history adapter and remains fixed to its installed 8,508-task inventory;
+content-history adapter and remains fixed to its installed 8,512-task inventory;
 it refuses future growth instead of deriving historical rows from learner state.
 
 `bindStudyPresentation` in `shared-study-presentation.mjs` resolves selected task
@@ -257,9 +257,12 @@ performs a production cutover.
 
 ## Content and provenance
 
-`data/shared-study-content.json` binds all 8,508 frozen task identities, including
-7,930 vocabulary cards and 578 grammar tasks. N2 (2,079), N1 (3,586), senmon
-(1,964) and kotoba-master (301) map by frozen card IDs. Source Japanese, English,
+`data/shared-study-content.json` binds 8,512 task identities: all 8,508 frozen
+task identities of Study's release (7,930 vocabulary cards and 578 grammar tasks)
+plus the 4 vocabulary cards Study's card factory generated (deck
+`kotoba-generated`), checked by `assertAdditiveRegistry` to leave every frozen row
+unchanged. N2 (2,079), N1 (3,586), senmon (1,964) and kotoba-master (301) map by
+frozen card IDs. Source Japanese, English,
 target, headword, reading and passage ruby are checked for exact equality.
 Canonical usage notes, word classes, provenance, collocations and kanji details
 are retained as presentation metadata. No headword matching allocates identity.
@@ -378,7 +381,7 @@ exercises the same content generator in CI without depending on an external path
 This six-entry excerpt is an input fixture for the pure builder test, not a full
 `--source` directory for the synchronization CLI. Run it with
 `./node_modules/.bin/vitest run tools/shared-study.test.mjs -t 'rebuilds a compact reviewed source excerpt'`.
-Full 8,508-task reproduction still requires the reviewed source directory above.
+Full 8,512-task reproduction still requires the reviewed source directory above.
 The stamped service worker verifies shared modules and content on first bound
 use. Shared fonts load lazily through its verified cache/reuse path; ordinary
 installation does not require the shared corpus or fonts. After an online bound

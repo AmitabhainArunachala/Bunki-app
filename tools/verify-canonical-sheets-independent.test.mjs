@@ -738,7 +738,21 @@ describe('source contracts', () => {
 
   it.each(['boot', 'pairing', 'paired-host'])('restores shared-study-%s byte for byte', (part) => {
     const path = 'prototypes/corridor/shared-study-' + part + '.mjs';
-    expect(readFileSync(new URL(path, root)).equals(git(['show', base + ':' + path]))).toBe(true);
+    const original = git(['show', base + ':' + path]);
+    const historical = git(['show', '7ab20f51ee1fa29f4f02da397b3ef39df187d5ee:' + path]);
+    expect(historical.equals(original)).toBe(true);
+    const current = readFileSync(new URL(path, root));
+    if (part === 'boot') {
+      expect(current.equals(original)).toBe(true);
+      return;
+    }
+    // Independent byte locks for the device-read change and manual Sync now. The pairing block
+    // also says whether its credential store answered (67fd99897), as the active approval records.
+    const accepted = {
+      pairing: '10ce828619bb80a2ffc795736917db6f5c0fa7441979cb3868666f9c0004fed8',
+      'paired-host': '9fc548d6bcf4f8a5abb82b136a8857fe061de00ee66831fc8e45aec26fd901dd',
+    };
+    expect(createHash('sha256').update(current).digest('hex')).toBe(accepted[part]);
   });
 });
 

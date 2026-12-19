@@ -826,7 +826,12 @@ function installActualRender(f) {
     renderReview:main=>{const row=el('div');c.appendReviewVoice(row,{text:'でんしゃ',word:'電車'});main.append(row);},
   });
   Object.assign(c.S,{ready:true,variants:{nav:'tabs'},taken:[],dials:{furigana:0},lang:'en'});
-  Object.assign(c.document,{body,activeElement:body,documentElement:el('html'),createTextNode:text=>el('span',null,text)});
+  Object.assign(c.document,{body,activeElement:body,documentElement:el('html'),createTextNode:text=>el('span',null,text),
+    querySelectorAll(selector) {
+      assert.equal(selector, '#sheet');
+      return root.querySelectorAll(selector);
+    },
+  });
   vm.runInContext(render.getText(sf),c);
   return c;
 }

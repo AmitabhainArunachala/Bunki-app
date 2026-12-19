@@ -41,7 +41,8 @@ export function silentWav(seconds = 0.6, rate = 8000) {
   return buffer;
 }
 
-export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 2500, dayCents = 300, missesPerMinute = 20,
+// The Speak verifier mounts the same contract on its existing loopback partner.
+export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipFor = null, capCents = 2500, dayCents = 300, missesPerMinute = 20,
   centsPer1k = 8, clipSeconds = (text) => Math.min(1.6, 0.35 + [...text].length * 0.04), now = () => Date.now(),
   // a clip that arrives late: `holdMs(text, n)` (n counts speak requests from 1) is how long its good answer is held back
   holdMs = () => 0, open = false } = {}) {
@@ -128,6 +129,7 @@ export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 
       row.sentAuthorization = !!req.headers.authorization;
       row.text = body?.segments?.[0]?.text ?? null;
       row.nth = ++speakCount;
+      onSpeak(row, body);
       if (!open && !bearer(req)) return done(401, { error: 'authentication-required' });
       if (scripted.length) {
         // a scripted answer: held back first (`holdMs`: past the client's deadline it is a timeout); the connection
@@ -163,24 +165,20 @@ export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 
         if (misses.length >= missesPerMinute) return done(429, { error: 'request-rate-limit' }, { 'Retry-After': '60' });
         misses.push(now());
         spentCents += cost; daySpent += cost;
+        row.chargedCents = cost;
         cache.add(key);
       }
       row.voice = voice;
       const late = Number(holdMs(text, row.nth)) || 0;
       if (late > 0) { row.heldMs = late; await new Promise((resolve) => setTimeout(resolve, late)); }
-      return done(200, silentWav(clipSeconds(text)), { 'X-NSRS-Audio-Voice-Id': voice });
+      return done(200, clipFor ? clipFor(row) : silentWav(clipSeconds(text)), { 'X-NSRS-Audio-Voice-Id': voice });
     }
     // every other route refuses a speak-only token, sync included
     return done(bearer(req) ? 401 : 404, { error: bearer(req) ? 'authentication-required' : 'not-found' });
   }
 
-  const server = createServer((req, res) => { handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* closed */ } }); });
-  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
   return {
-    origin, log,
-    /** Answers one request on another server (with `open`, the page's own origin). */
-    handle: (req, res) => handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* closed */ } }),
+    handle, log,
     /** A one-time pairing code for a fresh Bunki installation, as release would issue it. */
     issue({ learner = 'test-learner', installation = `bunki-${hex(16)}` } = {}) {
       const code = hex(6).toUpperCase();
@@ -202,6 +200,19 @@ export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 
     speaks: () => log.filter((row) => row.path === '/v1/audio/speak' && row.method === 'POST'),
     /** What the stand-in has charged so far, in cents. */
     money: () => ({ spentCents, daySpent }),
+  };
+}
+
+export async function startFakeVoiceServer({ port = 0, ...options } = {}) {
+  const { handle, ...fixture } = createFakeVoiceHandler(options);
+  const answer = (req, res) => handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* closed */ } });
+  const server = createServer((req, res) => { void answer(req, res); });
+  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  return {
+    origin, ...fixture,
+    /** Answers one request on another server (with `open`, the page's own origin). */
+    handle: answer,
     close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(() => resolve()); }),
   };
 }

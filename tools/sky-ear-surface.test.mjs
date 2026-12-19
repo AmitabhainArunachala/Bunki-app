@@ -251,7 +251,17 @@ describe("what the ear on the sky leans on in the sky's engine", () => {
   });
   it("mount.mjs reads no part of the engine's world that this test does not pin", () => {
     const mount = noComments(read('mount.mjs'));
-    const hook = noComments(hookOf(read('mount.mjs')));
+    const all = noComments(hookOf(read('mount.mjs')));
+    // the Kyoto street draws its own words and answers itself what stands under a point (textAt); the mount asks it
+    // in one branch, pinned here by itself, and what is read of a star sky stays pinned as it was
+    const street =
+      / {2}if \(sky && typeof sky\.textAt === 'function'\) \{[\s\S]*?\n {2}\}\n/u.exec(all)?.[0] ??
+      '';
+    expect(names(street, 'sky')).toEqual(['S', 'textAt']);
+    expect(names(street, 'S')).toEqual(['ready']);
+    expect(names(street, 'h')).toEqual(['kind', 'reading', 'text']);
+    expect(read('kyoto/kyoto.mjs')).toMatch(/\btextAt\b/u);
+    const hook = all.replace(street, '');
     expect(hook.length).toBeGreaterThan(1000);
     // the world, the web, the view and the data, read only as pinned above, and only by the ear's part of the mount
     expect(names(mount, 'W')).toEqual([
@@ -265,7 +275,7 @@ describe("what the ear on the sky leans on in the sky's engine", () => {
       'vis',
       'web',
     ]);
-    expect(names(mount.replace(hook, ''), 'W')).toEqual([]);
+    expect(names(mount.replace(all, ''), 'W')).toEqual([]);
     expect(names(hook, 'web')).toEqual(['isOpen', 'pick', 'tap']);
     expect(names(hook, 'sky')).toEqual(['S', 'W', 'ui', 'wrap']);
     // the captions: by these classes, and nothing else of the ui

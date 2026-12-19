@@ -219,7 +219,8 @@ try {
           assert.equal(await page.evaluate(() => window.__keepSpy.persistCalls), 1, 'asked once per boot, not per gesture');
           const line = page.locator('#record-kept');
           await line.waitFor({ state: 'visible' });
-          const expected = answer ? 'Saved on this device.' : 'Saved on this device only. Export keeps a copy.';
+          const expected = answer ? 'The browser protects this data from automatic cleanup.'
+            : 'The browser may clear local data. Export a backup.';
           assert.equal((await line.textContent()).trim(), expected);
           assert.equal(await line.getAttribute('data-kept'), answer ? 'yes' : 'no');
           assert.equal((await safety(page)).keep.persisted, answer);
@@ -302,7 +303,11 @@ try {
           await openSettings(page);
           const line = page.locator('#record-kept');
           await line.waitFor({ state: 'visible' });
-          assert.match(await line.textContent(), new RegExp(`^Saved on this device( only[.] Export keeps a copy[.]|[.]) · ${percent} % full$`));
+          const protection = (await safety(page)).keep.persisted;
+          const prefix = protection === null ? 'Storage protection is unknown. Export a backup.'
+            : protection ? 'The browser protects this data from automatic cleanup.'
+            : 'The browser may clear local data. Export a backup.';
+          assert.equal(await line.textContent(), `${prefix} · ${percent}% of the backup limit`);
           await line.evaluate((node) => node.scrollIntoView({ block: 'center' }));
           await page.screenshot({ path: resolve(directory, 'me-line-share.png') });
           await room(page, 'today', 'tray');

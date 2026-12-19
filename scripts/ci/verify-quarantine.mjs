@@ -28,7 +28,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../..');
 
 export const RETIRED_VERIFIER_SHA256 =
-  '17c7057e0605dbec6fa99b4b698f4fe141f24d0239985590a70bb575ca737950';
+  '5965b75f8cc37f4548c6c4c1b300bd4ffb50b6c880b42db13d916dc5c8e1b304';
 
 export const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-01-unstarted-capture-rests-retained-schedule',

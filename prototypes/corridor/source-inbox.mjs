@@ -436,6 +436,60 @@ export function selectFileTextRange(raw, id, selection) {
   const file = selectFileCapture(raw, id);
   return file?.document ? fileTextSourceRange(file.document, selection) : null;
 }
+// A file import is an alternative to the current draft. Validate before
+// replacing it. Page identity belongs to the original bytes and page number.
+export function correctedFilePages(input) {
+  return input?.observation ? input.reviewedPages.filter((page, i) =>
+    page.text !== input.observation.pages[i].text) : [];
+}
+export function reextractFileDraft(input, raw) {
+  const observation = parseFileTextObservation(raw);
+  if (!sameFileBytes(input.file, observation.file)) fail('file-mismatch');
+  const edits = new Map(correctedFilePages(input).map(p => [p.page, p.text]));
+  const reviewedPages = observation.pages.map(({ page, text }) => {
+    if (edits.has(page)) { text = edits.get(page); edits.delete(page); }
+    return { page, text };
+  });
+  if (edits.size) fail('file-edits-outside-range');
+  return parseFileDraft({ ...input, file: observation.file, observation, reviewedPages });
+}
+export function fitsSourcePaste(field, incoming, reserved = 0) {
+  const { value, selectionStart, selectionEnd, maxLength } = field;
+  if (maxLength < 0) return true;
+  if (!Number.isSafeInteger(reserved) || reserved < 0 || reserved > maxLength) return false;
+  return value.length - (selectionEnd - selectionStart) + incoming.replace(/\r\n?/gu, '\n').length <= maxLength - reserved;
+}
+
+// Offsets here are native textarea UTF-16 units. A repeated phrase is never
+// disambiguated by searching. Timed subtitle markup is not a body offset.
+export function sourceDraftMark(draft, point, captured, fileDocument = null) {
+  const body = captured?.candidate?.article?.body;
+  if (!draft || !body || !point || captured.id !== draft.revision || point.revision !== draft.revision) return null;
+  if (!Number.isSafeInteger(point.start) || !Number.isSafeInteger(point.end) ||
+      point.start < 0 || point.end <= point.start || point.end - point.start > 200) return null;
+  let text, offset = 0;
+  if (point.field === 'source-capture-text' || point.field === 'listening-excerpt-text') {
+    text = draft.input.text;
+    if (body.text !== text) return null;
+  } else {
+    const page = fileDocument?.pages.find(p => point.field === 'file-page-text-' + p.page);
+    if (!page || fileDocument.body !== body.text || fileDocument.bodySha256 !== body.contentSha256) return null;
+    text = draft.input.reviewedPages?.find(p => p.page === page.page)?.text;
+    if (body.text.slice(page.start, page.end) !== text) return null;
+    offset = page.start;
+  }
+  if (typeof text !== 'string' || point.end > text.length || text.includes('\r')) return null;
+  const quote = text.slice(point.start, point.end);
+  if (!quote.trim() || !quote.isWellFormed()) return null;
+  if (typeof Intl.Segmenter === 'function') {
+    const segments = new Intl.Segmenter('ja', {granularity:'grapheme'}).segment(text);
+    if (segments.containing(point.start)?.index !== point.start ||
+        point.end < text.length && segments.containing(point.end)?.index !== point.end) return null;
+  }
+  return { sourceId: captured.id, sourceDigest: body.contentSha256,
+    start: offset + point.start, end: offset + point.end, quote };
+}
+
 function parseFileDraft(raw) {
   bounded(raw); fields(raw, ['title', 'sourceId', 'file', 'observation', 'reviewedPages']);
   const title = text(raw.title, 500), sourceId = raw.sourceId === null ? null : uuid(raw.sourceId), file = parseFileReference(raw.file);
@@ -471,8 +525,10 @@ function createInputRecovery({ storage, installationText, assertCurrent, key, pa
     return freeze({ version: 1, installation: installationText, revision: uuid(value.revision), editedAt: value.editedAt, input: parseInput(value.input) });
   };
   return Object.freeze({ read,
-    edit(input, revision, editedAt) {
-      read(); // Malformed/foreign bytes remain intact, including on first edit.
+    edit(input, revision, editedAt, expectedRevision = undefined) {
+      const previous = read(); // Preserve malformed or foreign contents.
+      if (expectedRevision !== undefined && (previous?.revision ?? null) !== expectedRevision)
+        fail('draft-changed');
       if (typeof editedAt !== 'string' || !Number.isFinite(Date.parse(editedAt)) || new Date(editedAt).toISOString() !== editedAt) fail('invalid-capture-time');
       const value = { version: 1, installation: installationText, revision: uuid(revision), editedAt, input: parseInput(input) };
       const serialized = JSON.stringify(value);
@@ -603,4 +659,66 @@ export function resolveSourceAnchor(raw, id) {
   if ((capture ? captureTextSha256(capture) : null) !== anchor.textSha256)
     return freeze({ status: 'invalid', reason: 'text-changed', sourceId: anchor.sourceId, textSha256: anchor.textSha256, token: null });
   return freeze({ status: 'exact', sourceId: anchor.sourceId, textSha256: anchor.textSha256, token: anchor.token });
+}
+
+/** The moving viewport is a device preference. Reuse the exact source
+ * identity and token shape without appending an immutable anchor per scroll.
+ * Index and length count UTF-16 units, matching DOM Range and reviewed pages. */
+export function sourceLineToken(text, offset) {
+  if (typeof text !== 'string' || !Number.isSafeInteger(offset) || offset < 0 || offset >= text.length ||
+      typeof Intl.Segmenter !== 'function') return null;
+  const part = new Intl.Segmenter('ja', { granularity: 'grapheme' }).segment(text).containing(offset);
+  return part?.segment.trim() && part.segment.isWellFormed()
+    ? { index: part.index, length: part.segment.length } : null;
+}
+
+export function sourceReadingPlace({ storage, databaseName, assertCurrent }, capture) {
+  const body = capture?.candidate?.article?.body;
+  if (!body || !UUID.test(capture.id) || !SHA256.test(body.contentSha256) ||
+      typeof databaseName !== 'string' || !databaseName) return null;
+  const sourceId = capture.id, textSha256 = captureTextSha256(capture);
+  const key = 'kairo-source-line-v1:' + databaseName + ':' + sourceId;
+  const check = () => { if (assertCurrent() !== true) fail('capture-owner-changed'); };
+  const usable = ({ token, band }) => {
+    const exact = sourceLineToken(body.text, token?.index);
+    return exact && exact.index === token.index && exact.length === token.length &&
+      Number.isSafeInteger(band) && band >= 100 && band <= 850;
+  };
+  const existing = () => {
+    check();
+    const raw = storage.getItem(key);
+    check();
+    if (raw === null) return null;
+    if (typeof raw !== 'string' || raw.length > 768) fail('invalid-reading-position');
+    const row = JSON.parse(raw);
+    fields(row, ['v','databaseName','sourceId','textSha256','y','band','token']);
+    if (row.v !== 1 || row.databaseName !== databaseName || row.sourceId !== sourceId ||
+        row.textSha256 !== textSha256 || !Number.isSafeInteger(row.y) || row.y <= 0)
+      fail('invalid-reading-position');
+    const point = { token: parseToken(row.token), band: row.band };
+    if (!usable(point)) fail('invalid-reading-position');
+    return { y: row.y, point };
+  };
+  return Object.freeze({
+    read(y) {
+      try { const row = existing(); return row?.y === y ? row?.point ?? null : null; }
+      catch { return null; }
+    },
+    // Only after the record's numeric bookmark has been acknowledged.
+    save(y, point) {
+      try {
+        if (!Number.isSafeInteger(y) || y < 0) return false;
+        const old = existing();
+        if (point === null || y === 0) {
+          if (old) { check(); storage.removeItem(key); }
+          return true;
+        }
+        const token = parseToken(point.token), band = point.band;
+        if (!usable({ token, band })) return false;
+        const next = JSON.stringify({ v: 1, databaseName, sourceId, textSha256, y, band, token });
+        if (next.length > 768) return false;
+        check(); storage.setItem(key, next); return true;
+      } catch { return false; } // Unavailable or foreign storage never blocks reading.
+    },
+  });
 }

@@ -5,6 +5,7 @@
  * --require-skip / EXPERIENCE_REQUIRE_SKIP=1 makes combined SKIP coverage required.
  * Evaluation is READ ONLY: storage/DOM observations, never application interaction.
  */
+import { todayControl, visitRecord } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfTools } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -134,7 +135,7 @@ try{
   await closeSheet();await page.mouse.wheel(0,350);await sleep(950);await shot('reader-resumed','Reader context and learner mark remain after entry close');await click('#back');await sleep(350);
  });
  await segment('E07-study-review',async()=>{
-  await click('#tray');
+  await click(todayControl);
   await check('E07-study-visible','Today shows the saved word with a separate start action',async()=>{assert.ok((await text()).includes(captured.taken[0].id));assert.equal(await page.locator('#review-start').isEnabled(),false);});
   await page.getByRole('button',{name:`start learning ${captured.taken[0].label}`,exact:true}).click();
   await page.locator('#review-start:not([disabled])').waitFor();
@@ -176,7 +177,7 @@ try{
   });
   await shot('review-summary','Explicit review produces visible completion summary on correctly restored paper');
   afterReview=await state();await check('E07-review-record','Every explicit grade produces a durable outcome; only the chosen item is scheduled',()=>{assert.equal(afterReview.revlog.length,gradeActions);assert.equal(Object.keys(afterReview.srs).length,1);return `${gradeActions} deliberate grades, including short-learning repeats, on one explicitly enrolled word`;});
-  await role(/back to lists|リストへ|Back to Today|今日へ/);await check('E07-review-trace','Return to study displays review trace',async()=>{assert.ok(await visible('.srs-trace'));return await page.locator('.srs-trace').innerText();});
+  await role(/back to lists|リストへ|Back to Today|今日へ/);await visitRecord(page);await check('E07-review-trace','Return to study displays review trace',async()=>{assert.ok(await visible('.srs-trace'));return await page.locator('.srs-trace').innerText();});
   const dlPromise=page.waitForEvent('download');await click('#export-store');const dl=await dlPromise;const path=resolve(OUT,'learner-export.json');await dl.saveAs(path);const exported=JSON.parse(readFileSync(path,'utf8'));result.export={filename:dl.suggestedFilename(),file:'learner-export.json',keys:Object.keys(exported)};
   await check('E15-export','Export downloads parseable real learner envelope',()=>{assert.ok(exported&&Object.keys(exported).length);return JSON.stringify(result.export);});
   await shot('study-export-trace','Study after real export: durable trace and export control');await click('#back');
@@ -283,7 +284,7 @@ try{
   await click('#theme-seal');await shot('world-picker','Exactly eleven public worlds, day row then night row');await page.locator('.world-picker .world-stone',{hasText:'金'}).click();await sleep(450);await shot('shelf-dark','Dark world changes the whole shelf with legible controls');
   await role('日本語');await shot('shelf-japanese','Japanese-only chrome is deliberate and reversible');await role('EN');await check('E16-language-cycle','EN → 日本語 → EN preserves usable shelf',async()=>{assert.equal(await page.locator('.shelf-mast-title .view-title').innerText(),'Bookshelf');assert.equal(await page.getByRole('button',{name:'EN',exact:true}).getAttribute('aria-pressed'),'true');});
   await page.keyboard.press('Tab');await shot('keyboard-focus-dark','Keyboard focus remains perceivable in dark palette');await page.setViewportSize({width:1280,height:900});await shot('shelf-desktop-dark','Desktop dark shelf has coherent hierarchy');await noOverflow('E19-shelf-desktop');await page.setViewportSize({width:390,height:844});
-  await page.reload({waitUntil:'load'});await sleep(1200);await check('E18-palette-reload','Chosen dark world survives reload',async()=>assert.equal(await page.locator('html').getAttribute('data-theme'),'yoru'));await recoverShelf();await click('#tray');await shot('study-reloaded','Personal evidence and cards survive normal reload');
+  await page.reload({waitUntil:'load'});await sleep(1200);await check('E18-palette-reload','Chosen dark world survives reload',async()=>assert.equal(await page.locator('html').getAttribute('data-theme'),'yoru'));await recoverShelf();await click(todayControl);await shot('study-reloaded','Personal evidence and cards survive normal reload');
   await check('E18-state-reload','Review, lesson, exact submitted practice attempt and chosen card persist',async()=>{const s=await state();assert.equal(s.taken.length,1);assert.equal(s.revlog.length,afterReview.revlog.length);assert.ok(Object.keys(s.lessonsDone).length);assert.ok(savedMockAttempt);assert.deepEqual(submittedAttempts(s).find(attempt=>attempt.attemptId===savedMockAttempt.attemptId),savedMockAttempt);return `1 chosen item, ${s.revlog.length} review, ${Object.keys(s.lessonsDone).length} lesson, ${submittedAttempts(s).length} exact submitted practice attempt`;});await click('#back');
  });
  await segment('E17-tutor-offline',async()=>{

@@ -178,6 +178,7 @@ uniform float uProbeEmpty;    // 1.0 = ZERO-SPOILER empty carved mortise slot!
 uniform float uWrongFlash;
 uniform float uSealed;
 uniform float uDynamicMode;   // 0 = Tier 2 Blender 3D maps, 1 = Tier 1 Dynamic EDT Relief!
+uniform vec3 uInk;            // what the strokes are made of: the page's gold, or the room's own blue lacquer
 uniform vec3 uPigment;
 
 uniform sampler2D uSpineAlbedo;
@@ -275,7 +276,7 @@ void main() {
       if (shSample.b > 0.25) sh = 0.0;
     }
 
-    vec3 spineAlb = vec3(0.055, 0.165, 0.275);
+    vec3 spineAlb = uInk;
     vec3 radAlb = mix(uPigment, vec3(1.0, 0.94, 0.86), 0.14);
     vec3 col = relightPBR(mix(spineAlb, radAlb, isRad), rawN, h, gUv, isRad > 0.5);
 
@@ -430,7 +431,9 @@ function buildDynamicKanjiTexture(ch, strokes = [], radStrokeCount = 3, radPos =
   }
 
   const radMask = new Uint8Array(S * S);
-  if (hasStrokes && strokes.length > radStrokeCount && radStrokeCount > 0) {
+  if (radStrokeCount === null) {
+    // The source has ordered strokes but no proof of the boundary. Keep the entire relief in one material.
+  } else if (hasStrokes && strokes.length > radStrokeCount && radStrokeCount > 0) {
     const rcv = document.createElement('canvas');
     rcv.width = S; rcv.height = S;
     const rcx = rcv.getContext('2d', { willReadFrequently: true });
@@ -582,7 +585,7 @@ export class LwReliefGL {
     this.prog = link(gl, QUAD_VS, RELIEF_FS);
     this.vao = gl.createVertexArray();
     this.u = {};
-    ['uTime', 'uPointer', 'uRadOffset', 'uPull', 'uRadPos', 'uWoodblock', 'uProbeEmpty', 'uWrongFlash', 'uSealed', 'uDynamicMode', 'uPigment',
+    ['uTime', 'uPointer', 'uRadOffset', 'uPull', 'uRadPos', 'uWoodblock', 'uProbeEmpty', 'uWrongFlash', 'uSealed', 'uDynamicMode', 'uPigment', 'uInk',
       'uSpineAlbedo', 'uSpineNormal', 'uSpineDepth', 'uRadAlbedo', 'uRadNormal', 'uRadDepth', 'uDynTex']
       .forEach((n) => { this.u[n] = gl.getUniformLocation(this.prog, n); });
     this.packs = new Map();
@@ -617,7 +620,8 @@ export class LwReliefGL {
   setDynamicKanji(ch, strokes = [], radChar = '', radPos = 'left') {
     if (!this.ok) return;
     this.dynamicMode = true;
-    const count = RAD_STROKE_COUNTS[radChar] || 3;
+    // a number is a counted fact: that many first strokes are the radical (radicalStandsLeft)
+    const count = radChar === null ? null : typeof radChar === 'number' ? radChar : (RAD_STROKE_COUNTS[radChar] || 3);
     const g = buildDynamicKanjiTexture(ch, strokes, count, radPos);
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE6);
@@ -651,6 +655,7 @@ export class LwReliefGL {
     gl.uniform1f(this.u.uWrongFlash, st.wrongFlash || 0);
     gl.uniform1f(this.u.uSealed, st.sealed || 0);
     gl.uniform1f(this.u.uDynamicMode, this.dynamicMode ? 1.0 : 0.0);
+    gl.uniform3fv(this.u.uInk, st.ink || [0.055, 0.165, 0.275]);
     gl.uniform3fv(this.u.uPigment, st.pigment);
 
     if (this.dynamicMode) {

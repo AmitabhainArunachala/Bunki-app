@@ -33,17 +33,28 @@ const WIDE = { viewport: { width: 1728, height: 1050 }, deviceScaleFactor: 1 };
 const SIZES = [['1728', WIDE, 'bi'], ['390', PHONE, 'bi'], ['1440', DESK, 'bi'], ['1728ja', WIDE, 'ja']];
 const withLang = (address, lang) => (lang === 'bi' ? address : `${address}${address ? '&' : '?'}ui=ja`);
 const ARTICLE = 'wikinews:1403';
-// [name, address, the bar's visible controls in order]
+// [name, address, the bar's visible controls in order]. Home stands beside Back on every bar (John, 2026-12-17).
 const SCREENS = [
-  ['today', '?room=tray', ['back', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
-  ['read', '?room=shelf', ['back', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
-  ['article', `?read=${ARTICLE}`, ['back', 'bar-gate', 'ear-spot', 'chrome-search', 'lang', 'chrome-keep']],
-  ['learn', '?room=dojo', ['back', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
-  ['words', '?room=search', ['back', 'bar-gate', 'ear-spot', 'lang']],
-  ['me', '?room=me', ['back', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
-  ['word', `?read=${ARTICLE}&word=開催`, ['sheet-back', 'sheet-gate', 'ear-spot', 'sheet-search', 'sheet-take']],
-  ['kanji', '?room=shelf&kanji=産', ['sheet-back', 'sheet-gate', 'ear-spot', 'sheet-search', 'sheet-take']],
+  ['today', '?room=tray', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
+  ['read', '?room=shelf', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
+  ['article', `?read=${ARTICLE}`, ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search', 'lang', 'chrome-keep']],
+  ['learn', '?room=dojo', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
+  ['words', '?room=search', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'lang']],
+  ['me', '?room=me', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search', 'lang']],
+  ['word', `?read=${ARTICLE}&word=開催`, ['sheet-back', 'sheet-home', 'sheet-gate', 'ear-spot', 'sheet-search', 'sheet-take']],
+  ['kanji', '?room=shelf&kanji=産', ['sheet-back', 'sheet-home', 'sheet-gate', 'ear-spot', 'sheet-search', 'sheet-take']],
 ];
+// A phone's page bar (760 px and narrower) holds seven doors one after another, none centred over its neighbour
+// (2026-12-17): there the gate follows Home. Every other bar keeps the gate at the first screen's x.
+function assertGatePlace(bar, skyX, where) {
+  if (bar.which === 'sheet' && bar.width <= 760) {
+    const home = bar.items.find((item) => item.id === 'sheet-home');
+    assert.ok(home && Math.abs(bar.gate.l - home.r) <= 1, `${where}: the page bar's gate follows Home (${bar.gate.l} vs ${home?.r})`);
+    return;
+  }
+  const x = (bar.gate.l + bar.gate.r) / 2;
+  assert.ok(Math.abs(x - skyX) <= 1, `${where}: gate x ${x} vs first screen ${skyX}`);
+}
 
 let server, base, browser;
 const contexts = [];
@@ -165,8 +176,7 @@ test('every bar carries the gate at the first screen\'s x, named as the first sc
     assert.equal(bar.gate.tag, 'BUTTON', `${name}@${device}: the gate is a real button`);
     assert.equal(bar.gate.label, skyGateX[device].label, `${name}@${device}: the same name as the first screen's gate`);
     assert.equal(bar.gate.expanded, 'false', `${name}@${device}: aria-expanded`);
-    const x = (bar.gate.l + bar.gate.r) / 2;
-    assert.ok(Math.abs(x - skyGateX[device].x) <= 1, `${name}@${device}: gate x ${x} vs first screen ${skyGateX[device].x}`);
+    assertGatePlace(bar, skyGateX[device].x, `${name}@${device}`);
     assert.ok(bar.gate.t >= bar.bar.t - 0.5 && bar.gate.b <= bar.bar.b + 0.5, `${name}@${device}: the gate sits inside its bar`);
   }
   for (const [device] of SIZES) assert.deepEqual(seen[`errors@${device}`], [], `${device}: no page errors`);
@@ -179,7 +189,7 @@ test('the bar holds Back, the gate, search and the language (and Save in an arti
     assert.deepEqual(bar.items.map((item) => item.id), controls, `${name}@${device}: the bar's controls, in order`);
     for (const item of bar.items) {
       assert.ok(item.l >= -0.5 && item.r <= bar.width + 0.5, `${name}@${device}: ${item.id} stays on the screen`);
-      if (item.id === controls[1]) continue;
+      if (item.id === controls[2]) continue;
       assert.ok(item.r <= bar.gate.l || item.l >= bar.gate.r, `${name}@${device}: ${item.id} [${item.l}, ${item.r}] clears the gate [${bar.gate.l}, ${bar.gate.r}]`);
     }
   }
@@ -274,8 +284,12 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
     const box = await page.evaluate(() => {
       const panel = document.querySelector('#gate-menu .gate-panel').getBoundingClientRect();
       const gate = document.getElementById('bar-gate').getBoundingClientRect();
-      const bar = document.querySelector('#app > .chrome').getBoundingClientRect();
-      return { l: panel.left, r: panel.right, t: panel.top, b: panel.bottom, gx: (gate.left + gate.right) / 2, barB: bar.bottom, h: innerHeight,
+      const chrome = document.querySelector('#app > .chrome');
+      // the bar's row of controls: the prototype layer may reserve a second row under it for its own tools
+      // (data-pl-extra, as padding); it takes them out while the menu stands, and the panel covers that row
+      const bar = chrome.getBoundingClientRect();
+      const barB = bar.bottom - (parseFloat(getComputedStyle(chrome).paddingBottom) || 0);
+      return { l: panel.left, r: panel.right, t: panel.top, b: panel.bottom, gx: (gate.left + gate.right) / 2, barB, h: innerHeight,
         current: document.querySelector('#gate-menu .nav-station[aria-current="page"]')?.id };
     });
     assert.equal(box.current, undefined, `${device}: over Me the tabs mark the place; the menu names no place`);
@@ -293,15 +307,30 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
     await page.keyboard.press('Escape');
     await page.locator('#gate-menu').waitFor({ state: 'detached' });
   }
-  // the first screen's gate opens the same panel, and the same keys close it
+  // the first screen's gate opens the same panel, and the same keys close it.
+  // Because the sky hides the footer tabs while the gate menu stands open (N1 / KEEP row 43),
+  // the six named rooms (the SRS Study Room among them since 2026-12-19) stand in the sky panel alongside the four
+  // doors; over-room panels above keep four rows.
   const { page } = await open(PHONE, '');
   await page.locator('#ginga-symbol').tap();
   await page.locator('.gate-panel').waitFor();
   const sky = await page.evaluate(() => ({
-    rows: document.querySelectorAll('.gate-panel .nav-station').length, loose: document.querySelectorAll('#app .corner-bubble').length,
-    shelf: !!document.querySelector('.gate-panel .bubble-shelf'),
+    rows: [...document.querySelectorAll('.gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')),
+    visibleControls: ['#nav-search-door', '#nav-today', '#nav-study-room', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look']
+      .filter((sel) => document.querySelector(sel)?.getClientRects().length),
+    loose: document.querySelectorAll('#app .corner-bubble').length,
+    shelf: !!document.querySelector('.gate-panel #nav-read.bubble-shelf'),
+    langRow: document.querySelectorAll('.gate-panel #nav-lang').length,
+    current: document.querySelector('.gate-panel .nav-station[aria-current="page"]')?.id,
   }));
-  assert.deepEqual(sky, { rows: 4, loose: 0, shelf: false });
+  assert.deepEqual(sky, {
+    rows: ['nav-today', 'nav-study-room', 'nav-read', 'nav-learn', 'nav-words', 'nav-me', 'nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look'],
+    visibleControls: ['#nav-search-door', '#nav-today', '#nav-study-room', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look'],
+    loose: 0,
+    shelf: true,
+    langRow: 0,
+    current: undefined,
+  });
   await page.keyboard.press('Escape');
   await page.locator('.gate-panel').waitFor({ state: 'detached' });
   assert.equal(await page.locator('#ginga-symbol').getAttribute('aria-expanded'), 'false');
@@ -437,10 +466,10 @@ test('Back says Back in every bar, and the trail row waits for a second step', a
 // (its name stays on a wide screen, short of the gate); the panel lists its own five places and, since Review is one of
 // them, does not say Review twice.
 const PLACES_SCREENS = [
-  ['review', '?room=dojo', ['back', 'bar-gate', 'ear-spot', 'chrome-search']],
-  ['bookshelf', '?room=shelf', ['back', 'bar-gate', 'ear-spot', 'chrome-search']],
-  ['article', `?read=${ARTICLE}`, ['back', 'bar-gate', 'ear-spot', 'chrome-search', 'chrome-keep']],
-  ['kanji', '?room=shelf&kanji=産', ['sheet-back', 'sheet-gate', 'ear-spot', 'sheet-search', 'sheet-take']],
+  ['review', '?room=dojo', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search']],
+  ['bookshelf', '?room=shelf', ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search']],
+  ['article', `?read=${ARTICLE}`, ['back', 'bar-home', 'bar-gate', 'ear-spot', 'chrome-search', 'chrome-keep']],
+  ['kanji', '?room=shelf&kanji=産', ['sheet-back', 'sheet-home', 'sheet-gate', 'ear-spot', 'sheet-search', 'sheet-take']],
 ];
 test('the layout under test: the gate on every bar, the same panel with its own places, the place kept', async () => {
   for (const [device, size] of [['1728', WIDE], ['390', PHONE]]) {
@@ -452,7 +481,8 @@ test('the layout under test: the gate on every bar, the same panel with its own 
     await page.locator('#ginga-symbol').click();
     await page.locator('.gate-panel').waitFor();
     const rows = await page.evaluate(() => [...document.querySelectorAll('.gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')));
-    assert.deepEqual(rows, ['nav-review', 'nav-bookshelf', 'nav-dictionary', 'nav-tests', 'nav-progress',
+    // the SRS Study Room is a place of its own after Review (John, 2026-12-19)
+    assert.deepEqual(rows, ['nav-review', 'nav-study-room', 'nav-bookshelf', 'nav-dictionary', 'nav-tests', 'nav-progress',
       'nav-dojo', 'bubble-sensei', 'nav-look'], `${device}: the places, then the doors that are not places`);
     assert.equal(await page.locator('#app .corner-bubble').count(), 0, `${device}: nothing loose in the corners`);
     await page.keyboard.press('Escape');
@@ -462,7 +492,7 @@ test('the layout under test: the gate on every bar, the same panel with its own 
       const bar = await page.evaluate(readBar);
       const ids = bar.items.map((item) => item.id).filter((id) => !/crumb|chrome-level/.test(id));
       assert.deepEqual(ids, controls, `${name}@${device}: the bar's controls`);
-      assert.ok(Math.abs((bar.gate.l + bar.gate.r) / 2 - skyX) <= 1, `${name}@${device}: the gate at the first screen's x`);
+      assertGatePlace(bar, skyX, `${name}@${device}`);
       for (const item of bar.items) if (!/gate/.test(item.id)) {
         assert.ok(item.r <= bar.gate.l || item.l >= bar.gate.r, `${name}@${device}: ${item.id} [${item.l}, ${item.r}] clears the gate`);
       }

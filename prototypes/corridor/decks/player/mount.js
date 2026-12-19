@@ -135,6 +135,7 @@ const HINT_SITTINGS = 3;
 const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
 let ctx = null; // { root, deck, deckKey, index, storage, onLeave, openEntry, host, tokenFile, gloss, state, ledgerText, scheduler, prefs, notice }
 let mountRequest = 0;
+let revealTok = 0;
 let pendingStart = null;
 
 /** Transient reading state belongs to one face, never to the learner ledger. */
@@ -219,19 +220,23 @@ function backFits() {
     const row = node.getBoundingClientRect();
     return row.bottom - lift <= bottom + 0.5 || row.top - lift >= dockTop - 0.5;
   });
-  return clearToggle && clearTarget && def.getBoundingClientRect().bottom - lift <= bottom + 1 && clearFolds;
+  const cand = answerSaid(def);
+  const said = cand && cand.getClientRects().length ? cand : def;
+  const saidBottom = said.getBoundingClientRect().bottom - lift;
+  return clearToggle && clearTarget && saidBottom <= bottom + 1 && clearFolds;
 }
 
 /** World fonts can reflow in place. Refit only when reading controls that fitted no longer do;
  * the learner's own Full/Focus choice rebuilds the passage, so it always refits. */
 function refitBack(saved, always = false) {
   if (!ui.revealed || externalSheet()) return;
+  fitBar();
   if ((!always && saved.fitted !== true) || backFits() !== false) return;
   windowPassage(saved.inner, window.scrollY);
   settleBack();
 }
 export async function refitPresentation(always = false) {
-  const saved = capturePresentation(), owner = ctx, request = mountRequest;
+  const saved = capturePresentation(), owner = ctx, request = mountRequest, tok = revealTok;
   if (!saved || externalSheet()) return;
   let touched = false;
   const touch = () => { touched = true; };
@@ -243,7 +248,7 @@ export async function refitPresentation(always = false) {
   } finally {
     for (const type of inputs) window.removeEventListener(type, touch, { capture: true });
   }
-  if (touched || ctx !== owner || request !== mountRequest || !presentationMatches(saved) || externalSheet()) return;
+  if (touched || ctx !== owner || request !== mountRequest || tok !== revealTok || !presentationMatches(saved) || externalSheet()) return;
   refitBack(saved, always);
 }
 
@@ -1759,15 +1764,40 @@ function coverOf(n, units) {
 }
 
 const termMaps = new WeakMap();
-/** the word of this deck a token stands for: its lemma, its ref or its surface is a deck term
- * (build.py gloss_map follows the same rule) */
+// An annotated token belongs to this deck only if the headword AND reading match.
+// Keep all readings of duplicate terms, with the former last-row default for unannotated text.
 function deckWordOf(t) {
   let map = termMaps.get(ctx.deck);
   if (!map) {
-    map = new Map(ctx.deck.words.map((w) => [w.term, w]));
+    map = new Map();
+    for (const word of ctx.deck.words) {
+      if (!map.has(word.term)) map.set(word.term, []);
+      map.get(word.term).push(word);
+    }
     termMaps.set(ctx.deck, map);
   }
-  for (const key of [t?.b, t?.ref, t?.s]) if (key && map.has(key)) return map.get(key);
+  if (t?.k === '語' && t.r) {
+    const kana = (s) => String(s || '').replace(/[ァ-ヶ]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    const asRead = (words, reading) => {
+      const candidates = words?.filter((word) => kana(word.reading) === kana(reading));
+      return candidates?.length === 1 ? candidates[0] : null;
+    };
+    if (t.b && t.b !== t.s && t.ref === t.s) {
+      const exact = asRead(map.get(t.s), t.r);
+      if (exact) return exact;
+    }
+    const words = map.get(t.b || t.s);
+    if (!words) {
+      // Some decks teach a fixed expression (明くる, 由々しき) as written. Keep that
+      // exact lesson only if neither a reference nor a known lemma competes with it.
+      if (t.ref || !t.b || t.b === t.s) return null;
+      const exact = asRead(map.get(t.s), t.r);
+      return exact && safely(() => ctx.host?.readingFor?.(t) === '', false) ? exact : null;
+    }
+    const reading = t.b && t.b !== t.s ? safely(() => ctx.host?.readingFor?.(t), '') : t.r;
+    return (reading && asRead(words, reading)) || null;
+  }
+  for (const key of [t?.b, t?.ref, t?.s]) if (key && map.has(key)) return map.get(key).at(-1);
   return null;
 }
 
@@ -1855,6 +1885,25 @@ function onDown(e) {
   if (ui.pop && !e.target.closest?.('.kp-pop')) closePop();
 }
 
+// Words in running text have overlapping 44px touch targets. Open and save the
+// same printed word, even when the next target receives the pointer event.
+function nearestPrintedWord(node, e) {
+  if (!node || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return node;
+  const prose = node.closest('.kp-sentence, .kp-def');
+  let chosen = node, best = Infinity;
+  for (const candidate of prose?.querySelectorAll('.kp-tok') || []) {
+    for (const box of candidate.getClientRects()) {
+      if (!box.width || !box.height) continue;
+      const dx = Math.max(box.left - e.clientX, 0, e.clientX - box.right);
+      const dy = Math.max(box.top - e.clientY, 0, e.clientY - box.bottom);
+      const distance = dx * dx + dy * dy;
+      if (!distance) return candidate;
+      if (distance < best) { best = distance; chosen = candidate; }
+    }
+  }
+  return chosen;
+}
+
 /** Hosted prose uses the shared paragraph controller; standalone keeps its native keyboard fallback. */
 function tapNode(node, unit, onTap) {
   node.classList.add('kp-tok');
@@ -1875,24 +1924,9 @@ function tapNode(node, unit, onTap) {
   node.addEventListener('click', (e) => {
     e.stopPropagation();
     if (dragged(e)) return;
-    // the release of a hold is never a tap (G5)
-    if (e.detail !== 0 && node.kpHeldAt && Date.now() - node.kpHeldAt < 700) return;
-    // Transparent 44px reaches can overlap in prose. A pointer still chooses the printed
-    // word nearest its point, rather than whichever neighbouring reach paints last.
-    let chosen = node;
-    if (e.detail && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
-      const prose = node.closest('.kp-sentence, .kp-def');
-      let best = Infinity;
-      for (const candidate of prose?.querySelectorAll('.kp-tok') || []) {
-        for (const box of candidate.getClientRects()) {
-          if (!box.width || !box.height) continue;
-          const dx = Math.max(box.left - e.clientX, 0, e.clientX - box.right);
-          const dy = Math.max(box.top - e.clientY, 0, e.clientY - box.bottom);
-          const distance = dx * dx + dy * dy;
-          if (distance < best) { best = distance; chosen = candidate; }
-        }
-      }
-    }
+    const chosen = e.detail ? nearestPrintedWord(node, e) : node;
+    // A hold and its release can both land on the next word's expanded touch area.
+    if (e.detail && Date.now() - Math.max(node.kpHeldAt || 0, chosen.kpHeldAt || 0) < 700) return;
     chosen.kpTap();
   });
   node.addEventListener('keydown', (e) => {
@@ -1930,15 +1964,16 @@ function wireDeckHold(root) {
     h.done = true;
     clearTimeout(h.timer);
     clearTimeout(h.ringTimer);
-    h.node.kpHeldAt = Date.now();
+    h.target.kpHeldAt = h.node.kpHeldAt = Date.now();
     void held(h.node.kpHoldUnit, h.node, { ring: h.ring });
   };
   root.addEventListener('pointerdown', (e) => {
     clear();
     if (e.pointerType === 'mouse' || e.isPrimary === false || !ctx?.host?.take) return;
-    const node = holdWord(root, e.target);
+    const target = holdWord(root, e.target);
+    const node = nearestPrintedWord(target, e);
     if (!node) return;
-    const h = { node, x: e.clientX, y: e.clientY, id: e.pointerId, ring: null, done: false };
+    const h = { node, target, x: e.clientX, y: e.clientY, id: e.pointerId, ring: null, done: false };
     h.ringTimer = setTimeout(() => {
       if (hold === h && !h.done) h.ring = safely(() => globalThis.__KAIRO_HOLD_RING__?.(h.x, h.y) || null, null);
     }, HOLD_RING_MS);
@@ -1950,23 +1985,42 @@ function wireDeckHold(root) {
   });
   root.addEventListener('pointerup', (e) => {
     if (!hold || e.pointerId !== hold.id) return;
-    if (hold.done) hold.node.kpHeldAt = Date.now();
+    if (hold.done) hold.target.kpHeldAt = hold.node.kpHeldAt = Date.now();
     clear();
   });
   root.addEventListener('pointercancel', (e) => { if (hold && e.pointerId === hold.id) clear(); });
   root.addEventListener('contextmenu', (e) => {
-    const node = holdWord(root, e.target);
+    const target = holdWord(root, e.target);
+    const keyboard = !e.clientX && !e.clientY;
+    const node = keyboard ? target : nearestPrintedWord(target, e);
     if (!node || !ctx?.host?.take) return;
     e.preventDefault();
     // a touch hold some engines also report as a contextmenu is the same hold: one seal, never two
-    if (hold && !hold.done && hold.node === node) { commit(hold); return; }
+    if (hold && (hold.node === node || hold.target === target)) { commit(hold); return; }
     if (node.kpHeldAt && Date.now() - node.kpHeldAt < 1200) return;
-    void held(node.kpHoldUnit, node, { keyboard: !e.clientX && !e.clientY });
+    void held(node.kpHoldUnit, node, { keyboard });
   });
 }
+// Only the most recent activation may use a late dictionary answer. A held word
+// can save, so recheck the mounted card and face before it can act.
+let lookupTurn = 0;
+function prepareDeckLookup(unit, node) {
+  const turn = ++lookupTurn;
+  const owner = ctx, card = ui.queue[ui.pos], screen = ui.screen;
+  const pending = safely(() => owner.host?.prepareLookup?.(unit.tok), null);
+  if (!pending) return null;
+  const current = () => turn === lookupTurn && owner === ctx && node.isConnected &&
+    owner.root.contains(node) && ui.screen === screen && ui.queue[ui.pos] === card &&
+    (screen !== 'study' || ui.revealed);
+  return Promise.resolve(pending).then(current, () => false);
+}
+
 async function held(unit, node, { keyboard = false, ring = null } = {}) {
   // a late or synthetic hold never turns a sealed front into a door
   if (ui.screen === 'study' && !ui.revealed) { ring?.cancel(); return; }
+  const pending = prepareDeckLookup(unit, node);
+  if (pending && !(await pending)) { ring?.cancel(); return; }
+  const turn = lookupTurn;
   const host = ctx?.host;
   const frame = frameOf(unit);
   const entry = frame.entry || (frame.word
@@ -1976,7 +2030,8 @@ async function held(unit, node, { keyboard = false, ring = null } = {}) {
   let kept = was;
   if (!was) { try { kept = !!(await host.take(entry)); } catch { kept = false; } }
   ring?.settle(kept);
-  if (!kept || !node.isConnected) return;
+  if (!kept || turn !== lookupTurn || !node.isConnected || ctx?.host !== host ||
+    (ui.screen === 'study' && !ui.revealed)) return;
   safely(() => host.addToList(entry, node, { seal: true, created: !was, keyboard }));
 }
 
@@ -2082,12 +2137,18 @@ function frameOf(unit) {
   // No dictionary identity is asserted for this named person: use the existing missing-entry
   // frame with the passage reading, rather than the unrelated "small village" entry.
   if (tok?.personContext === 'komura-jutaro') return { label: tok.s, reading: tok.r, ja: '', en: '', key: '', kind: '', level: '', surface: tok.s };
-  const word = unit.word || (tok ? deckWordOf(tok) : null);
+  // Re-evaluate annotated tokens after a cold dictionary request. Other spans keep their own word.
+  const word = tok?.k === '語' && tok.r ? deckWordOf(tok) : unit.word || (tok ? deckWordOf(tok) : null);
   if (word) return { word, label: word.term, reading: word.reading, ja: word.defJa || '', en: word.meaning || '', key: `deck:${word.id}`, kind: '語', level: word.level || '', surface: tok?.s || word.term };
   const entry = safely(() => ctx.host?.lookup(tok) || null, null);
   // the host lexicon is English-only: a word that is not the deck's own takes its Japanese sense
   // from the deck's tokens file (build.py, source/gloss_ja.json), keyed as the build keyed it
-  const ja = (entry?.ja || '') || lemmaSense(tok);
+  const ja = entry?.ja || (entry?.tokenGloss === false ? '' : lemmaSense(tok, entry));
+  if (!entry && tok?.k === '語' && tok.r && tok.b && tok.b !== tok.s) {
+    // An authored passage definition can exist even when the dictionary has no entry.
+    const reading = safely(() => ctx.host?.readingFor?.(tok), '');
+    return { label: reading ? tok.b : tok.s, reading: reading || tok.r, ja, en: '', key: '', kind: ja ? '語' : '', level: '', surface: tok.s };
+  }
   if (entry) return { entry, label: entry.label || entry.id, reading: entry.reading || '', ja, en: entry.en || entry.gloss || '', key: `${entry.t}:${entry.id}`, kind: ENTRY_KIND[entry.t] || '', level: entry.level || '', surface: tok.s };
   return { label: tok?.b || tok?.s || '', reading: tok?.r || '', ja, en: '', key: '', kind: ja ? '語' : '', level: '', surface: tok?.s || '' };
 }
@@ -2095,11 +2156,12 @@ function frameOf(unit) {
 /** a 語 token's Japanese sense from the tokens file's defs, tried by ref, lemma, then surface (the
  * order build.py gloss_keys() keys them); deck word ids share that table and are never matched
  * here, since a deck word never reaches this point. '' when the table has no row. */
-function lemmaSense(tok) {
+function lemmaSense(tok, entry) {
   const defs = ctx.tokenFile?.defs;
   if (!tok || tok.k !== '語' || !defs || typeof defs !== 'object') return '';
   const ids = deckIds();
-  for (const key of [tok.ref, tok.b, tok.s]) {
+  const keys = tok.r && tok.b && tok.b !== tok.s ? [entry?.id || tok.b] : [tok.ref, tok.b, tok.s];
+  for (const key of keys) {
     if (!key || ids.has(key) || !Object.hasOwn(defs, key)) continue;
     const rows = defs[key];
     if (!Array.isArray(rows)) return '';
@@ -2131,9 +2193,11 @@ function lightWord(node) {
   for (const lit of ctx.root.querySelectorAll('.kp-tok.kp-lit')) if (lit !== node) lit.classList.remove('kp-lit');
   node?.classList.add('kp-lit');
 }
-function tapped(unit, node, { card, where, depth }) {
+async function tapped(unit, node, { card, where, depth }) {
   // A late or synthetic activation must not turn a sealed front into a lookup door.
   if (ui.screen === 'study' && !ui.revealed) return;
+  const pending = prepareDeckLookup(unit, node);
+  if (pending && !(await pending)) return;
   const frame = frameOf(unit);
   if (!ctx.host) {
     lightWord(node);
@@ -2450,14 +2514,29 @@ function gradeBar(id) {
 function reveal() {
   if (ui.revealed) return;
   ui.revealed = true;
+  const tok = ++revealTok, owner = ctx, request = mountRequest, card = ui.queue[ui.pos];
   // read before any grade of this sitting: was this card answered on an earlier pass?
-  ui.seen = !!ctx.state.cards[ui.queue[ui.pos]];
+  ui.seen = !!ctx.state.cards[card];
   const from = window.scrollY;
   const held = holdStudy(ctx.root.querySelector('.kp-study'));
   if (!revealInPlace()) paint();
   windowPassage(from);
   settleBack();
   showHeldStudy(held);
+  if (document.fonts?.ready) {
+    const stale = () => tok !== revealTok || ctx !== owner || request !== mountRequest || !ui.revealed || ui.queue[ui.pos] !== card;
+    const settledY = window.scrollY;
+    requestAnimationFrame(() => {
+      if (stale() || Math.abs(window.scrollY - settledY) > 2) return;
+      if (document.fonts.status === 'loaded' && backFits() !== false) return;
+      document.fonts.ready
+        .then(() => {
+          if (stale() || Math.abs(window.scrollY - settledY) > 2) return;
+          return refitPresentation(true);
+        })
+        .catch(() => {});
+    });
+  }
 }
 
 /** Outgoing frames are paint only. Remove every delegated identity from their root and descendants. */
@@ -2608,7 +2687,7 @@ function windowPassage(from, page = from) {
   if (said !== def && box.height - overFor(said) >= WINDOW_LINES * line) over = Math.max(over, overFor(said));
   for (const s of face.querySelectorAll(FOLD_ROWS)) {
     const r = s.getBoundingClientRect();
-    const [top, bottom] = [r.top - lift - over, r.bottom - lift - over];
+    const [top, bottom] = [r.top - lift - seat - over, r.bottom - lift - seat - over];
     if (!(top < barTop && bottom > barTop)) continue;
     over += bottom - barTop + 1;
     break;

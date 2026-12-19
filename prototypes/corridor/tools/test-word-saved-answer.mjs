@@ -90,7 +90,8 @@ function defineRows() {
   const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const NAMES = ['personalHost', 'plainRecord', 'owns', 'nonEmptyString', 'safeJsonValue', 'finiteNumber', 'srsKey', 'NODE_KIND',
     'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD', 'dayKey',
-    'lookup', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
+    'WORD_CAPTIONS', 'wordCaption', 'resultCaption', 'QUICK_ENGLISH', 'learnerGlosses', 'resultGloss', 'slipWordDisplay', 'wordSenseRef',
+    'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'searchSpellingHit', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
     'dictionarySummaryFor', 'validDictionaryRow', 'cacheDictionaryRow', 'cacheDictionaryFormRows', 'dictionaryRowBySeq',
     'dictionaryRowsForForm', 'readerReadingFits', 'readerSummaryFor', 'readerQuickRecord', 'readerGlossMissText', 'readerCaptureReasonText',
     // the inflection search seam (modules/dictionary.mjs): its candidates and the rows/rules/godan table it reads
@@ -151,8 +152,8 @@ function defineRows() {
     'learningEnrollHeldText', 'heldEnrollRoute', 'renderLessons', 'renderMockResult', 'mockSubjectKey',
     'hiraToKata', 'ROMAJI', 'JLPT_RANK', 'jlptRank', 'searchIndex', 'buildSearchIndex', 'dictionarySearchContext', 'searchResults',
     'searchRowShownByCore', 'renderSearchResults', 'dictionaryQueryKey', 'activeDictionaryQuery', 'clearDictionarySearchTimer',
-    'requestDictionarySearch', 'dispatchQueuedDictionarySearch', 'DICTIONARY_SEARCH_SETTLE_MS', 'dictionarySearchGeneration',
-    'dictionarySearchInFlight', 'dictionarySearchQueued', 'dictionarySearchTimer',
+    'requestDictionarySearch', 'dispatchQueuedDictionarySearch', 'DICTIONARY_SEARCH_SETTLE_MS', 'DICTIONARY_SEARCH_PREFIX_SETTLE_MS', 'dictionarySearchGeneration',
+    'dictionarySearchInFlight', 'dictionarySearchQueued', 'dictionarySearchTimer', 'dictionaryComposing',
     'dictionaryHomographChoices', 'renderDictionaryHomographs', 'dictionaryRowsFor', 'dictionaryDetailRowsFor',
     // G1 (2026-10-16): one line per gloss — the homograph doors are drawn from homographLines
     'homographLines',
@@ -168,7 +169,10 @@ function defineRows() {
     // cut says so (markCardMore); placeFloating calls both, so both are the actual functions here
     'rowCut', 'markCardMore',
     // PR-7 (learner_journey_20261121): explicit review start & exact undo helpers referenced by captureStorePatch / renderLessons / renderMockResult
-    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson'];
+    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson',
+    // the mini asks whether its word belongs to a verified calendar reading (modules/calendar-display.mjs); no fixture
+    // word does, so the actual check answers no
+    'members', 'calendarMember'];
   /** The authored top-level statements declaring `names`, each exactly once. */
   const liftFrom = (tree, names) => {
     const found = tree.statements.filter((statement) => {
@@ -331,6 +335,9 @@ function defineRows() {
       document: { documentElement: { clientWidth: 400, clientHeight: 800 }, querySelectorAll: () => [], body: { append: (node) => { context.dialogs.push(node); } }, getElementById: () => null,
         createTextNode: (text) => new FakeElement('#text', '', text) },
       window: { innerWidth: 400 }, removeMini: () => {}, activeTokenAlternatives: null,
+      // the kanji band's teaching context (wordKanjiContext over modules/kanji-in-word.mjs) is not under test: without
+      // one, miniKanjiWeb draws the band from the word's own letters, as it did before the context existed
+      wordKanjiContext: () => null,
       // G1's frame sampler and the page built at idle are the browser's (frames, idle callbacks), not the slip's logic
       sampleTransition: () => {}, sampleWhere: () => '', schedulePagePrebuild: () => {},
       sealSyncs: 0, syncReaderTakeSeal: () => { context.sealSyncs += 1; },
@@ -446,7 +453,7 @@ function defineRows() {
     Object.assign(worker.S, { view: 'shelf', query });
     const immediate = ids(pageRows(worker, query));
     const timer = worker.timers.at(-1);
-    assert.equal(timer?.ms, 320, `${query}: the one request waits out the settle window`);
+    assert.equal(timer?.ms, 80, `${query}: the one request waits out the shorter settle window`);
     worker.clock += timer.ms;
     timer.run();
     for (let turn = 0; turn < 20 && !worker.D.dictionarySearchCache.has(query); turn += 1) await new Promise((done) => setImmediate(done));

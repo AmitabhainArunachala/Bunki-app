@@ -68,8 +68,9 @@ export const REFERENCE_DATA_PINS = Object.freeze({
   // FULL-R1 (A): followed FIXR's sidecar regeneration over the repaired drift-words (b10aa853;
   // was the pre-FIXR bytes, 8a5c953e…)
   // R2 E3: adds full Jōyō on/kun projections; E2 words audit and KANJI-NEXT facts remain exact.
+  // Full typed Japanese dictionary readings from this same pinned edition.
   'data/share_alike/reference-extra.json':
-    'afc5a15205f129813ce183d5e3ef81c46ffe83d265bb8c075d02e3c27b2f889e',
+    '03d69e2444e8ba2e23cee9f270d736707c01a9d5bf229e9e7d3b6891c0cf7489',
 });
 export const SKIP_BROWSER_NAMES = Object.freeze([
   'dictionary tool includes its label in the accessible name',

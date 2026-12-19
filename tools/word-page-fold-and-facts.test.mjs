@@ -64,7 +64,10 @@ describe('“Study progress” is the fold row of Today and of More examples', (
     }, 60000);
   }
   test('More examples carries the same caret in its summary', () => {
-    expect(word).toMatch(/fold-name[^\n]*More examples[^\n]*\n?[^\n]*today-detail-caret/u);
+    // Since 73aa852c4 the fold's name is chosen first (More examples, or the sensitive group's name), then drawn.
+    expect(word).toMatch(
+      /More examples \(\$\{rows\.length\}\)`\);\n\s*more\.append\(el\('span', 'fold-name', title\), el\('i', 'today-detail-caret'\)\)/u,
+    );
   });
 });
 
@@ -74,7 +77,8 @@ describe('a word page has one facts line under its reading', () => {
     expect(head).toMatch(/el\('p', 'entry-facts'\)/u);
     expect(head).toMatch(/referenceCollectionChip\(`JLPT \$\{level\}`, `jlpt:\$\{level\}`\)/u);
     expect(head).toMatch(/WORD_FACT_POS/u);
-    expect(head).toMatch(/rowChars\.length/u);
+    // the kanji count reads the rows the word's kanji section draws (fae5875a8)
+    expect(head).toMatch(/`\$\{wordRows\.length\} kanji`/u);
     // the standalone level line under the dictionary box is gone
     expect(word).not.toMatch(/shelf-meta entry-facts/u);
   });

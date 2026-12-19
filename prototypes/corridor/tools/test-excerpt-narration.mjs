@@ -277,6 +277,27 @@ test('Successful excerpt playback uses only its matching approved fixture clips 
   assert.equal(f.context.sessionVoicePref, null);
 });
 
+test('comparison controls recover their own names on completion, cancellation and handoff', async () => {
+  const f = fixture({ quotes: 2 });
+  const [first, second] = f.buttons;
+  first.dataset.excerptIdle = 'Hear the first passage';
+  second.dataset.excerptIdle = 'Hear the second passage';
+  await f.context.playNarratedExcerpt(quoteText, first);
+  assert.equal(first.textContent, first.dataset.excerptIdle);
+  let release;
+  f.context.playRecClip = () => new Promise((resolve) => { release = resolve; });
+  f.context.stopRecAudio = () => release?.(null);
+  const playing = f.context.playNarratedExcerpt(quoteText, first);
+  await settle();
+  const next = f.context.playNarratedExcerpt(quoteText, second);
+  await settle();
+  assert.equal(first.textContent, first.dataset.excerptIdle);
+  f.context.cancelExcerptPlayback();
+  await Promise.all([playing, next]);
+  assert.equal(second.textContent, second.dataset.excerptIdle);
+  assert.deepEqual(f.writes, []);
+});
+
 test('A failed clip stops the excerpt with an enabled retry control; retry can complete', async () => {
   const f = fixture({ results: [true, false] });
   await f.context.playNarratedExcerpt(quoteText, f.button);

@@ -32,7 +32,8 @@ export function cardSpeakFailureRoute({bridge,code,allowlisted,auto=false}){
 export function autoSpeechStops(code){return AUTO_STOP_CODES.has(code);}
 
 /** The kind of line a failure shows: its cause in the one vocabulary (N7: a 401 is "pair again", not "not paired"). */
-export function speakLineKind(code){return voiceCause(code);}
+/* The local missing-recording status has its own existing localized line outside service failures. */
+export function speakLineKind(code){return code==='recording-missing'?code:voiceCause(code);}
 
 /** N7: a reply proves the pairing works only when it came over the network; a clip kept on the device (cache 'local', on
  * the web bridge and the Mac alike) plays unpaired too. */

@@ -90,13 +90,15 @@ const FAULTS = {
   'key-in-url': { file: 'speak.js', witness: { S13: /absent from every URL/u },
     from: '        res = await fetch(`${tp.endpoint}${path}`, {', to: '        res = await fetch(`${tp.endpoint}${path}?key=${tp.key}`, {' },
   'no-gate': { file: 'corridor.js', witness: { S4: /none invented|gates agree/u },
-    from: 'function speakGateEvidence(found, xid, now = Date.now()) {\n  const subjectKey = (raw, type) => {',
-    to: 'function speakGateEvidence(found, xid, now = Date.now()) {\n  const subjectKey = (raw, type) => (String(raw || \'\').trim() ? `${type || \'word\'}:${String(raw).trim()}` : null);\n  const subjectKeyGated = (raw, type) => {' },
+    from: '      const evidence = xid ? speakGateEvidence(found, xid) : [];',
+    to: "      const evidence = found.map((f) => [Date.now(), 'sensei', f.subjectType + ':' + f.subject, f.polarity, f.code, xid]);" },
   // Codex at acb125d2, the six groups: each fix with its own witness
   'late-opening-voice': { file: 'speak.js', witness: { S17: /Back while the opening waits/u },
-    from: '      if (epoch !== st.epoch || s !== st.session || s.ended) return;\n      voiceLine(line);', to: '      voiceLine(line);' },
+    from: '      if (epoch !== st.epoch || s !== st.session || s.ended) return;\n      voiceLine(line);', to: "      if (s !== st.session) void host.sayLine({ sentences: voiceLine(line), conversation: s.id });" },
   'queued-voice': { file: 'speak.js', witness: { S17: /sentence two/u },
-    from: '        if (gen !== st.voiceGen) { line.aborted = true; return null; }', to: '        void gen;' },
+    // End lets the queued second sentence escape after stopping the first.
+    from: '    abortRequests();\n    s.ended = true;',
+    to: '    abortRequests();\n    s.ended = true; void host.sayLine({ sentences: voiceLine(s.lines.at(-1)).slice(1), conversation: s.id });' },
   'pending-mic': { file: 'speak.js', witness: { S18: /hidden while the microphone was pending/u },
     from: "    const wanted = () => capture === st.captureGen && epoch === st.epoch && st.phase === 'listening' && !document.hidden;",
     to: '    const wanted = () => true;' },
@@ -121,7 +123,20 @@ const FAULTS = {
   'token-dropped': { file: 'corridor.js', witness: { S5: /whole token he touched/u },
     from: '    renderSentenceTokens(container, [{ s, b, r, c: true, f }], { contextId });', to: "    renderSentenceTokens(container, [{ s: b, b, r: '', c: true, f }], { contextId });" },
   'blob-kept': { file: 'speak.js', witness: { S12: /plays on, not only starts/u },
-    from: "  const keptUrl = (wav) => `data:audio/wav;base64,${core.bytesToBase64(wav)}`;", to: "  const keptUrl = (wav) => URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));" },
+    // Keep the binding checks and shared player. Change only the URL of the saved media it receives.
+    from: "    const saved = line.kind === 'saved' ? line.savedAudio ?? null : undefined;",
+    to: `    const saved = line.kind === 'saved' ? line.savedAudio ?? null : undefined;
+    if (saved) {
+      const media = document.querySelector('audio[data-speak-audio]');
+      const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
+      Object.defineProperty(media, 'src', { configurable: true, get: src.get, set(value) {
+        if (value.startsWith('data:audio/')) {
+          const [header, body] = value.split(',');
+          value = URL.createObjectURL(new Blob([core.base64ToBytes(body)], { type: header.slice(5).split(';')[0] }));
+        }
+        src.set.call(this, value);
+      } });
+    }` },
   'ended-no-shadow': { file: 'speak.js', witness: { S23: /after End/u },
     from: "    const open = () => !s.ended || mode === 'shadow';", to: '    const open = () => !s.ended;' },
   overlap: { file: 'speak.js', witness: { S22: /never overlap/u },
@@ -310,9 +325,17 @@ const BRIDGE = `
     lang: (id) => { S.lang = id; render(); },
     reader: async (id) => { const p = D.passages.find((x) => x.id === id); await ensureArticle(p); openPassage(id); },
     back: () => back(),
-    owned: () => !!recAudioEl,
+    voiceReady: () => !!voiceLayer,
+    owned: () => !!recAudioEl || !!voiceLayer?.ownsLine(),
     // while her voice is actually sounding, is it the app's one playback owner? null between sentences (nothing sounds)
-    ownedNow: () => { const s = speakRoom?.snapshot(); return s && s.phase === 'speaking' && !s.audioPaused ? !!recAudioEl : null; },
+    ownedNow: () => {
+      const s = speakRoom?.snapshot();
+      const el = document.querySelector('audio[data-speak-audio]');
+      if (s?.phase !== 'speaking') return null;
+      if (el && !el.paused && !el.ended && el.currentTime > 0)
+        return voiceLayer.ownsLine() && !recAudioEl && s.audioPaused;
+      return !s.audioPaused ? !!recAudioEl && !voiceLayer?.speaking() : null;
+    },
     otherSound: (uri) => { void playRecClip(uri, null); },
     keepWord: () => document.getElementById('speak-keep')?.dataset.saveWord || '',
     keepToken: () => (slipToken ? { ...slipToken } : null),
@@ -346,23 +369,27 @@ const BRIDGE = `
 `;
 
 /** The record a learner brings: words missed, marked not yet, looked up twice, one due; the sky's own order. */
-function seedRecord() {
+function seedRecord(plant) {
   const t = Date.now();
   const day = 86400000;
   return {
     v: 1,
-    taken: [{ t: 'word', id: '内閣', label: '内閣', ts: t - 3 * day, started: t - 3 * day }],
+    // Today's newest unstudied save is excluded from the sky. Keep 内閣 in the sky
+    // by giving Today a different headword and an explicit recent miss for 内閣.
+    taken: [{ t: 'word', id: '内閣', label: '内閣', ts: t - 3 * day, started: t - 3 * day },
+      ...(plant ? [{ t: 'word', id: '日本語', label: '日本語', ts: t - 2 * day }] : [])],
     srs: {}, revlog: [],
     obslog: [
       [t - 2 * day, 'lesson', 'word:加工', 1, 'N2-1'],
       [t - 1 * day, 'reveal', 'word:大正', 0],
       [t - 5 * 3600000, 'tap', 'word:寺院', 2, 'seed'],
+      ...(plant ? [[t - 4 * 3600000, 'lesson', 'word:内閣', 1, 'N2-1']] : []),
       [t - 2 * 3600000, 'tap', 'word:寺院', 2, 'seed'],
     ],
   };
 }
 
-async function newRoom(browser, { key = true, cap = 10, usd = 0, reducedMotion = 'no-preference', deny = false, video = null, theme = null, mirror = null } = {}) {
+async function newRoom(browser, { paired = false, plant = false, key = true, cap = 10, usd = 0, reducedMotion = 'no-preference', deny = false, video = null, theme = null, mirror = null } = {}) {
   // the runner's own control (SPEAK_NEGATIVES_BREAK_SETUP=1): a case whose setup fails must count as not run, never a kill
   if (process.env.SPEAK_BREAK_SETUP === '1') throw new Error('the room could not be set up (the runner\'s control)');
   const context = await browser.newContext({ ...PHONE, reducedMotion, ...(video ? { recordVideo: { dir: video, size: { width: 390, height: 844 } } } : {}) });
@@ -519,7 +546,7 @@ async function newRoom(browser, { key = true, cap = 10, usd = 0, reducedMotion =
       const now = new Date();
       localStorage.setItem('kairo-speak-spend-v1', JSON.stringify({ v: 1, month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`, usd, cap }));
     }
-  }, { seed: seedRecord(), key: key ? KEY : null, cap, usd, endpoint: engines.mock.endpoint, origin: engines.mock.origin, deny, theme });
+  }, { seed: seedRecord(plant), key: key ? KEY : null, cap, usd, endpoint: engines.mock.endpoint, origin: engines.mock.origin, deny, theme });
   const page = await context.newPage();
   f.page = page;
   engines.last = f;
@@ -528,6 +555,17 @@ async function newRoom(browser, { key = true, cap = 10, usd = 0, reducedMotion =
   page.on('request', (request) => f.requests.push(request.url()));
   await page.goto(`${base}/index.html`);
   await page.waitForFunction(() => window.__SPEAK_TEST__?.ready(), null, { timeout: 30000 });
+  if (paired) {
+    // Pair the real client in this disposable context. The conversation key alone grants no voice.
+    await page.waitForFunction(() => window.__SPEAK_TEST__.voiceReady());
+    const ok = await page.evaluate(async ({ code, origin }) => {
+      const { activeVoiceLayer } = await import(new URL(window.__KAIRO_VOICE_LAYER_URL__ || './modules/voice-layer.mjs', document.baseURI).href);
+      const { client } = activeVoiceLayer();
+      const result = await client.pair({ learner: 'speak-fixture', code: code + ' server: ' + origin });
+      return result.ok && client.paired() && client.origin() === origin;
+    }, { code: engines.mock.voiceCode(), origin: engines.mock.origin });
+    assert.equal(ok, true, 'synthetic voice pairing succeeded');
+  }
   return f;
 }
 const T = (page) => ({
@@ -705,7 +743,7 @@ const CASES = {
       check('with no key, the ensō is drawn open', (await ring(f.page).getAttribute('data-phase')) === 'open');
       await f.context.close();
     }
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page } = f;
     try {
       const n = engines.mock.requests.length;
@@ -742,7 +780,9 @@ const CASES = {
       await settled(page);
       const after = await T(page).spy();
       // the first play is the 50 ms silence that unlocks the one element (iOS); her line is the play after it
-      check('his first tap unlocks the voice and plays her opening', after.plays.length >= 2 && after.plays.slice(1).some((p) => p.src.startsWith('blob:')), JSON.stringify(after.plays.slice(0, 3)));
+      const asked = mockSince(n).filter((r) => r.kind === 'voice');
+      check('his first tap unlocks the voice and plays her opening', asked.length === openingSentences &&
+        asked.every((r) => r.authorized && r.inputKeyMatches && r.status === 200) && after.plays.length >= 2 && after.plays.slice(1).some((p) => p.src.startsWith('blob:')), JSON.stringify(after.plays.slice(0, 3)));
       check('still no device voice after a line was spoken', after.speech === 0, `speech ${after.speech}`);
     } finally { await f.context.close(); }
   },
@@ -789,7 +829,7 @@ const CASES = {
   },
 
   async S4(browser) {
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true, plant: true });
     const { page } = f;
     try {
       await enter(page);
@@ -832,7 +872,8 @@ const CASES = {
       check('the evidence is gated sensei rows of that exchange (≤ 4, codes valid, none invented)',
         sensei.length >= 1 && sensei.length <= 4 && sensei.every((row) => row[5] === xid && core.SENSEI_CODES.includes(row[4]) && [1, 3].includes(row[3])) &&
         !sensei.some((row) => String(row[2]).includes('ないかくゑ')) && added.every((row) => row[1] === 'sensei'), JSON.stringify(added));
-      check('a planted word said unaided is prod-gap 3', sensei.some((row) => row[2] === 'word:内閣' && row[3] === 3 && row[4] === 'prod-gap'), JSON.stringify(sensei));
+      check('a planted word said unaided is prod-gap 3', s.session.plants.includes('内閣') &&
+        brain?.body.systemInstruction.parts.some((p) => p.text.includes('"word":"内閣"')) && sensei.some((row) => row[2] === 'word:内閣' && row[3] === 3 && row[4] === 'prod-gap'), JSON.stringify(sensei));
       check('S.srs and revlog are byte-identical before and after', JSON.stringify(before.srs) === JSON.stringify(after.srs) && JSON.stringify(before.revlog) === JSON.stringify(after.revlog));
       const archive = await page.evaluate(() => window.__SPEAK_TEST__.archive('speak'));
       check('the archive holds the turn under its session', archive.filter((r) => r.xid === xid).length === 3 && archive.every((r) => r.contextRef?.startsWith('speak:')));
@@ -949,7 +990,7 @@ const CASES = {
   },
 
   async S6(browser) {
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page } = f;
     try {
       await enter(page);
@@ -960,7 +1001,8 @@ const CASES = {
       await page.evaluate((uri) => window.__SPEAK_TEST__.otherSound(uri), SILENT_WAV);
       await until(page, "s.phase !== 'speaking'", 5000);
       const s = await T(page).snap();
-      check('another sound stops Kore: one sound at a time', s.audioPaused && s.phase === 'rest', JSON.stringify({ paused: s.audioPaused, phase: s.phase }));
+      const sharedPaused = await page.evaluate(() => document.querySelector('audio[data-speak-audio]')?.paused && !window.__SPEAK_TEST__.owned());
+      check('another sound stops Kore: one sound at a time', sharedPaused && s.audioPaused && s.phase === 'rest', JSON.stringify({ sharedPaused, paused: s.audioPaused, phase: s.phase }));
       await talk(page, '002', 1000, { expectReply: true });
       await until(page, "s.phase === 'speaking'", 10000);
       await page.evaluate(() => window.__SPEAK_TEST__.back());
@@ -973,7 +1015,7 @@ const CASES = {
   },
 
   async S7(browser) {
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page } = f;
     try {
       await enter(page);
@@ -995,7 +1037,8 @@ const CASES = {
       await page.waitForTimeout(900);
       await ring(page).click();
       await until(page, "s.session.bridgeTries === 1", 15000);
-      await until(page, "s.playing && s.playing.rate", 10000).catch(() => {});
+      await waitPage(page, () => window.__SPEAK_SPY__.plays.some((p) => Math.abs(p.rate - 0.85) < 1e-6),
+        null, 10000, 'S7 the slower replay reaches the player').catch(() => {});
       const plays = (await T(page).spy()).plays;
       check('a mismatch: Kore says it once more at 0.85×', plays.some((p) => Math.abs(p.rate - 0.85) < 1e-6) && (await T(page).snap()).mode === 'sayit',
         JSON.stringify(plays.map((p) => p.rate)));
@@ -1044,7 +1087,7 @@ const CASES = {
   },
 
   async S9(browser) {
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page } = f;
     try {
       const n = engines.mock.requests.length;
@@ -1065,7 +1108,7 @@ const CASES = {
     const mirror = { model: other, voices: { [SITE_LOCK.mainVoice.id]: SITE_LOCK.mainVoice.prebuilt, [SITE_LOCK.secondaryVoice.id]: SITE_LOCK.secondaryVoice.prebuilt },
       main: SITE_LOCK.mainVoice.id, second: SITE_LOCK.secondaryVoice.id,
       roles: { narrator: SITE_LOCK.mainVoice.id, word: SITE_LOCK.mainVoice.id, example: SITE_LOCK.mainVoice.id, 'speaker-b': SITE_LOCK.secondaryVoice.id } };
-    const m = await newRoom(browser, { mirror });
+    const m = await newRoom(browser, { paired: true, mirror });
     try {
       const n = engines.mock.requests.length;
       await enter(m.page);
@@ -1077,7 +1120,7 @@ const CASES = {
         [...new Set(voices.map((r) => `${r.model}/${r.voiceName}`))].join(','));
     } finally { await m.context.close(); }
     // the two-person scene: Charon only as the second character
-    const g = await newRoom(browser);
+    const g = await newRoom(browser, { paired: true });
     try {
       const n = engines.mock.requests.length;
       await enter(g.page, { id: 'two-shelf' });
@@ -1091,10 +1134,12 @@ const CASES = {
         charon.every((r) => r.text.includes('棚')) && voices.filter((r) => r.voiceName === SITE_LOCK.mainVoice.prebuilt).length >= 1, voices.map((r) => `${r.voiceName}:${r.text}`).join(' | '));
     } finally { await g.context.close(); }
     // a failed voice: the line is visibly silent — never Charon, never the device
-    const h = await newRoom(browser);
+    const h = await newRoom(browser, { paired: true });
     try {
       await enter(h.page);
       await opened(h.page);
+      await ring(h.page).click();
+      await until(h.page, "s.phase === 'listening' && s.take", 20000);
       engines.mock.set({ fault: 'voice-fail' });
       const n = engines.mock.requests.length;
       await talk(h.page, '002', 1000);
@@ -1107,8 +1152,9 @@ const CASES = {
       // the model gone (Nov 17): one plain line, and the voice stops
       engines.mock.set({ fault: 'voice-gone' });
       await talk(h.page, '005', 900);
-      await until(h.page, 's.voiceRetired', 15000);
-      check('model not found: "Kore\'s voice is being replaced", and the voice stops', (await T(h.page).snap()).status === 'voice-replaced');
+      const retired = await until(h.page, 's.voiceRetired', 15000).then(() => true, () => false);
+      check('model not found: "Kore\'s voice is being replaced", and the voice stops', retired && (await T(h.page).snap()).status === 'voice-replaced',
+        JSON.stringify({ retired, status: (await T(h.page).snap()).status }));
       engines.mock.set({ fault: null });
       const m = engines.mock.requests.length;
       await talk(h.page, '000', 900);
@@ -1176,7 +1222,7 @@ const CASES = {
   },
 
   async S12(browser) {
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page, context } = f;
     try {
       await enter(page);
@@ -1338,7 +1384,7 @@ const CASES = {
 
   async S15(browser, name) {
     // contrast in all eleven worlds (both engines measure; WebKit's frames gate motion)
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page } = f;
     const sheet = [];
     try {
@@ -1408,7 +1454,7 @@ const CASES = {
       } catch (error) { console.log(`  (contact sheet not assembled: ${String(error.message).slice(0, 120)})`); }
     }
     // reduced motion: the ring stands still; a change is a fade ≤ 120 ms
-    const g = await newRoom(browser, { reducedMotion: 'reduce' });
+    const g = await newRoom(browser, { paired: true, reducedMotion: 'reduce' });
     try {
       await enter(g.page);
       await opened(g.page);
@@ -1481,7 +1527,7 @@ const CASES = {
   async S17(browser) {
     // Back while the opening's record write is still unanswered: when the record answers, no voice is asked
     {
-      const f = await newRoom(browser);
+      const f = await newRoom(browser, { paired: true });
       const { page } = f;
       try {
         await page.evaluate(() => window.__SPEAK_TEST__.hold(true));
@@ -1499,7 +1545,7 @@ const CASES = {
     }
     // End while sentence one is still being made: sentence two is never asked
     {
-      const f = await newRoom(browser);
+      const f = await newRoom(browser, { paired: true });
       const { page } = f;
       try {
         await enter(page);
@@ -1508,7 +1554,7 @@ const CASES = {
         engines.mock.set({ voiceDelayMs: 2600 });
         await talk(page, '003', 1200);
         await mockSaw((r) => r.kind === 'voice' && r.text.startsWith('名前に'));
-        const n = engines.mock.requests.length;
+        const n = engines.mock.requests.findIndex((r) => r.kind === 'voice' && r.text.startsWith('名前に')) + 1;
         await page.locator('[data-foot="end"]').click();
         await until(page, "s.layer === 'lookback'", 10000);
         await page.waitForTimeout(3200);
@@ -1518,7 +1564,7 @@ const CASES = {
     }
     // a new scene while the old opening waits on the record: only the new scene's line is voiced
     {
-      const f = await newRoom(browser);
+      const f = await newRoom(browser, { paired: true });
       const { page } = f;
       try {
         await page.evaluate(() => window.__SPEAK_TEST__.hold(true));
@@ -1531,6 +1577,8 @@ const CASES = {
         await page.locator('.speak-scene', { hasText: /shelf|棚/u }).first().click();
         await mockSaw((r, i) => engines.mock.requests.indexOf(r) >= n && r.kind === 'brain' && r.mode === 'open');
         await page.evaluate(() => window.__SPEAK_TEST__.hold(false));
+        await opened(page);
+        await ring(page).click();
         await page.waitForTimeout(1800);
         const voices = mockSince(n).filter((r) => r.kind === 'voice');
         const old = voices.filter((r) => r.text.includes('話をしましょう') || r.text.includes('はなしをしましょう'));
@@ -1570,13 +1618,16 @@ const CASES = {
 
   // ---- group 3: accounting fails closed; settings say Saved only for what the device holds
   async S19(browser) {
-    const f = await newRoom(browser, { cap: 1, usd: 0.99 });
+    const f = await newRoom(browser, { paired: true, cap: 1, usd: 0.99 });
     const { page } = f;
     try {
       await enter(page);
       await opened(page);
-      // the opening's voice is made ahead: arm the fault only once its cost is written, so only the turn's costs meet it
-      await mockSaw((r) => r.kind === 'voice' && r.usage);
+      // The paired voice starts on the first tap. Wait for both the voice charge and the
+      // opening's separate conversation meter before refusing writes for the next turn.
+      await ring(page).click();
+      await mockSaw((r) => r.kind === 'voice' && r.usage && r.status === 200 && r.chargedCents > 0);
+      await until(page, "s.phase === 'listening' && s.take", 20000);
       await waitPage(page, () => (JSON.parse(localStorage.getItem('kairo-speak-spend-v1'))?.usd || 0) > 0.9901, null, 8000, 'S19 the opening\'s cost written');
       await page.evaluate(() => { window.__SPEAK_SPY__.failSpend = true; });
       engines.mock.set({ usageBoost: 40 });
@@ -1715,7 +1766,7 @@ const CASES = {
   // after End, and a saved line from the saved list each give the three honest things — the kana heard with what was
   // missing, his pitch line over hers, both times — and never a score
   async S23(browser) {
-    const f = await newRoom(browser);
+    const f = await newRoom(browser, { paired: true });
     const { page } = f;
     const shadowOnce = async (label) => {
       await until(page, "s.layer === 'shadow' && s.phase === 'rest' && s.mode === 'shadow'", 10000);
@@ -1758,8 +1809,8 @@ const CASES = {
       const lineSave = '.speak-shadow .speak-keep-line button.save-one[data-save-one]';
       await page.waitForSelector(lineSave, { timeout: 8000 });
       await page.locator(lineSave).click();
+      await page.locator('#save-chooser-home').click();
       await waitPage(page, (sel) => document.querySelector(sel)?.getAttribute('aria-pressed') === 'true', lineSave, 15000, 'S23 keep the corrected line');
-      await page.keyboard.press('Escape');
       await page.locator('.speak-saved .speak-row button', { hasText: /^(Shadow|影)$/u }).first().click();
       const c = await shadowOnce('a saved line');
       check('a saved line, shadowed from the saved list: the same three things, her line from the kept audio', honest(c), JSON.stringify(c));
@@ -1892,11 +1943,11 @@ try {
   const { startStaticHost } = require('../../bunki-desktop/lib/static-host.cjs');
   host = await startStaticHost({ site: SITE, port: 0 });
   engines.origin = host.origin;
-  engines.mock = await startMockPartner({ corridorDir: SITE });
+  engines.mock = await startMockPartner({ corridorDir: SITE, siteOrigin: host.origin });
   engines.ffmpeg = [process.env.FFMPEG, '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find((p) => p && existsSync(p)) || null;
   receipt.mock = engines.mock.endpoint;
   // the instruments themselves, by digest, so a receipt names the verifier and the mock that judged it
-  receipt.instruments = Object.fromEntries(['verify-speak.mjs', 'speak-mock-partner.mjs'].map((f) => [f, createHash('sha256').update(readFileSync(join(HERE, f))).digest('hex')]));
+  receipt.instruments = Object.fromEntries(['verify-speak.mjs', 'speak-mock-partner.mjs', 'fake-voice-server.mjs'].map((f) => [f, createHash('sha256').update(readFileSync(join(HERE, f))).digest('hex')]));
   const identity = JSON.parse(readFileSync(join(SITE, 'build-identity.json'), 'utf8'));
   receipt.artifact = receipt.artifactSha256 = identity.artifactSha256; receipt.sourceSha = identity.gitSha;
   const names = requestedEngines;

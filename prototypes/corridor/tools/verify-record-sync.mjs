@@ -217,6 +217,8 @@ const assessmentReceivedModule={};
 const plainRecord=v=>!!v&&typeof v==='object'&&!Array.isArray(v),tx=(_,en)=>en;
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;}
 const biLabel=(tag,cls,_,en)=>el(tag,cls,en),recordWritable=(epoch=recordEpoch)=>f.owned&&epoch===recordEpoch;
+let recordPortBusy=false;
+const recordExportable=recordWritable;
 const dayKey=()=> '2026-09-10',buildExportRecord=async()=>({text:'{"synthetic":true}'});
 const commitStorePatch=async fn=>{f.patches.push(fn({stats:{}}));return true;};
 const recordFailure=()=>{f.owned=false;closeRecordSync();};

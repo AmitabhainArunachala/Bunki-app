@@ -58,3 +58,19 @@ test('bad source anchors and overlong questions are refused instead of silently 
   assert.throws(()=>speak.inquiryScene({...context,index:context.end},{question:'何？'}));
   assert.throws(()=>speak.inquiryScene(context,{question:'長'.repeat(4001)}));
 });
+
+test('The reader sends only a checked quote and never attaches a teacher question or a source identifier', () => {
+  const scene=speak.readerSentenceScene(context);
+  assert.equal(scene.fromReader,true);
+  assert.equal(scene.kind,'inquiry');
+  assert.equal(scene.question,null);
+  assert.deepEqual(scene.history,[]);
+  assert.ok(Object.isFrozen(scene));
+  assert.deepEqual(scene.source,context);
+  const body=speak.buildSystemInstruction({scene});
+  const field=body.split('\n').find(line=>line.startsWith('SOURCE ('));
+  assert.ok(field);
+  assert.deepEqual(JSON.parse(field.slice(field.indexOf('{'))),{quote});
+  for(const text of [context.id,context.sourceId,context.sourceDigest,context.title,'QUESTION (','NOTEBOOK (','WEAVE (','AVOID (']) assert.equal(body.includes(text),false,text);
+  assert.throws(()=>speak.readerSentenceScene({...context,unit:'utf16',sourceKind:'personal-reading'}));
+});

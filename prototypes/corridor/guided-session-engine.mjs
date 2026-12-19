@@ -63,6 +63,7 @@ const cleanIds = (ids) =>
     ? [...new Set(ids.filter((id) => typeof id === 'string' && id.length > 0))]
     : [];
 const cardKey = (value) => typeof value === 'string' && /^[a-z]+:.+/u.test(value);
+const validReceipt = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 
 export function createGuidedState(setId, questionIds) {
   const answers = {};
@@ -230,8 +231,16 @@ export function reduceGuidedState(state, event) {
     case 'CARD_RESULT': {
       const row = next.learn.find((entry) => entry.id === event.id);
       const card = row?.cards.find((entry) => entry.key === event.card);
-      if (card && CARD_STATUS.has(event.status) && card.status !== event.status) {
+      if (!card || !CARD_STATUS.has(event.status)) break;
+      // A save retried after an independent removal can be 'added' twice.
+      // Keep the new receipt only. Older sessions remain valid without one.
+      const receipt = event.status === 'removed' && card.status === 'added'
+        ? card.receipt
+        : event.status === 'added' ? event.receipt : undefined;
+      if (card.status !== event.status || card.receipt !== receipt) {
         card.status = event.status;
+        if (validReceipt(receipt)) card.receipt = receipt;
+        else delete card.receipt;
         changed = true;
       }
       break;
@@ -344,7 +353,9 @@ const validAttempt = (attempt) =>
   plain(attempt) &&
   (attempt.choice === null || Number.isInteger(attempt.choice)) &&
   typeof attempt.revealed === 'boolean';
-const validCard = (card) => plain(card) && cardKey(card.key) && CARD_STATUS.has(card.status);
+const validCard = (card) =>
+  plain(card) && cardKey(card.key) && CARD_STATUS.has(card.status) &&
+  (card.receipt === undefined || validReceipt(card.receipt));
 const validRow = (row) =>
   plain(row) &&
   typeof row.id === 'string' &&

@@ -367,7 +367,7 @@ test('a clip of the narration provider the lock lists plays; an unlisted voice, 
   assert.equal(created.length, 1, 'one Audio in all: the listed clip');
 });
 
-test('speak on reveal is on unless he turned it off, and an Off stored tonight stays Off (John, 2026-11-10)', () => {
+test('speak on reveal is on unless he turned it off, and an Off stored tonight stays Off (John, 2026-11-10; M16)', () => {
   const source = readFileSync(
       new URL('../prototypes/corridor/corridor.js', import.meta.url),
       'utf8',
