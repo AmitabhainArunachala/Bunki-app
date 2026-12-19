@@ -1,4 +1,4 @@
-/* global URL */
+/* global URL, document, getComputedStyle */
 /** "examples corpus" stood under every example sentence on a word page, and under the sentence on its own page: a
  * dataset's name on the learner's page (owed-2 repair 2, 2026-11-10). The origin of an example now stands once in the
  * page's one Sources disclosure, its attribution complete (exampleCredits, creditSources). The sentence page is run
@@ -15,15 +15,21 @@ const tanaka = manifest.sources.find((src) => src.name === 'tanaka-corpus');
 const code = [
   corridorDeclarations(
     'corridor.js',
-    ['toSources', 'exampleCredits', 'creditSources'],
+    ['toSources', 'exampleCredits', 'creditSources', 'articleEnglish'],
     ['exampleCredits', 'creditSources'],
   ),
-  corridorDeclarations('modules/worlds.mjs', ['renderSentenceNode']),
+  corridorDeclarations('modules/worlds.mjs', [
+    'sentenceSource',
+    'renderSentenceWords',
+    'sentenceEnding',
+    'renderSentenceEnding',
+    'renderSentenceNode',
+  ]),
 ].join('\n');
 
 const sentencePage = (node) => `(() => {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  const tx = (ja, en) => en, withEn = (node) => node, biLabel = (tag, cls, ja, en) => el(tag, cls, en);
+  const bi = () => true, tx = (ja, en) => en, withEn = (node) => node, biLabel = (tag, cls, ja, en) => el(tag, cls, en);
   const learnerSourceLabel = (p) => p.sourceLabel || '';
   const renderSentenceTokens = (line, tokens) => line.append(tokens.map((t) => t.s).join(''));
   const D = { passages: [], exampleManifest: ${JSON.stringify(manifest)} };
@@ -55,7 +61,11 @@ test('a bank sentence on its own page names no dataset in its body; Sources carr
       en: 'The field differs.',
       source: 'examples corpus',
       target: '分野',
-      credit: { attribution: tanaka.attribution, licence: tanaka.licence, url: tanaka.url },
+      credit: {
+        attribution: tanaka.attribution,
+        licence: tanaka.licence,
+        url: tanaka.url,
+      },
     }),
   );
   expect(seen.body).not.toMatch(/examples corpus|corpus/u);
@@ -64,7 +74,13 @@ test('a bank sentence on its own page names no dataset in its body; Sources carr
 
 test('a sentence kept before its record named the corpus lists every corpus its label names, complete', async () => {
   const seen = await host.page.evaluate(
-    sentencePage({ t: 'sent', tokens, en: '', source: 'examples corpus', target: '分野' }),
+    sentencePage({
+      t: 'sent',
+      tokens,
+      en: '',
+      source: 'examples corpus',
+      target: '分野',
+    }),
   );
   expect(seen.body).not.toMatch(/examples corpus/u);
   const named = manifest.sources.filter((src) => src.labelEn === 'examples corpus');
@@ -78,8 +94,56 @@ test('the word page puts no source label under its example sentences, and sends 
     word.indexOf('const exampleLine'),
     word.indexOf('return line;', word.indexOf('const exampleLine')),
   );
+  expect(line).toContain('const exampleLine');
   expect(line).not.toMatch(/example-src/u);
+  // The opt-in section has the same attribution duty as the two ordinary sections.
   expect(word).toMatch(
-    /creditSources\(sheet, \[\.\.\.leadExamples, \.\.\.moreExamples\]\.flatMap\(exampleCredits\)\)/u,
+    /creditSources\(sheet, \[\.\.\.leadExamples, \.\.\.moreExamples, \.\.\.sensitive\]\.flatMap\(exampleCredits\)\)/u,
   );
 });
+
+test('the sentence leads on a narrow and a wide sheet, with both readings still legible', async () => {
+  const view = await openCorridorSourcePage({ stylesheets: ['editorial.css', 'rooms/words.css'] });
+  try {
+    await view.page.addStyleTag({
+      content: `
+      html { --type-control: 14px; --type-lead: 18px; --type-reading: 23px; --serif: serif; --sans: sans-serif;
+        --ground: #131a30; --color-surface: #1d2645; --text: #f4ecd9; --accent: #ef8079; --color-accent: #d9b25f; }
+      body { margin: 0; }
+      * { box-sizing: border-box; }
+    `,
+    });
+    await view.page.evaluate(
+      sentencePage({
+        t: 'sent',
+        target: '分野',
+        en: 'The field differs.',
+        tokens: [{ s: '分野', b: '分野', p: '名詞', r: 'ぶんや' }, ...tokens.slice(1)],
+      }),
+    );
+    for (const width of [320, 390, 1728]) {
+      await view.page.setViewportSize({ width, height: 844 });
+      const seen = await view.page.locator('#sheet').evaluate((root) => {
+        const take = (selector) => root.querySelector(selector);
+        const size = (selector) => Number.parseFloat(getComputedStyle(take(selector)).fontSize);
+        const headline = take('.sent-focus-word');
+        return {
+          face: size('.sent-reader'),
+          title: size('.sent-focus-word'),
+          lines:
+            headline.getBoundingClientRect().height /
+            Number.parseFloat(getComputedStyle(headline).lineHeight),
+          sounds: [size('.sent-focus-reading'), size('.sent-word-read')],
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      expect(seen.face).toBeGreaterThanOrEqual(width === 1728 ? 38 : 28);
+      expect(seen.title).toBeGreaterThan(seen.face);
+      expect(seen.lines).toBeLessThan(1.1);
+      expect(Math.min(...seen.sounds)).toBeGreaterThanOrEqual(18);
+      expect(seen.overflow).toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await view.close();
+  }
+}, 60000);

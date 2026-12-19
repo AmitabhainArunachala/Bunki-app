@@ -88,6 +88,8 @@
     <link rel="stylesheet" href="rooms/motion.css" />
     <link rel="stylesheet" href="rooms/me.css" />
     <link rel="stylesheet" href="rooms/cards.css" />
+    <link rel="stylesheet" href="rooms/paper-quest.css" />
+    <link rel="stylesheet" href="rooms/page-light.css" />
     <link rel="stylesheet" href="tighten.css" />
     <link rel="stylesheet" href="depth.css" />
   </head>
@@ -117,10 +119,18 @@
          reads it; a browser that holds none gets nothing and the app is as it was (shared-study-boot.mjs) -->
     <script type="module" src="shared-study-boot.mjs"></script>
     <script type="module" src="corridor.js"></script>
-    <!-- the https guard is deliberate: the verification suites drive the app
-         over http://127.0.0.1 and must never inherit a worker's cache -->
+    <!-- HTTPS always registers; the http guard is deliberate for the secure
+         loopback /next/ preview only: verification at http://127.0.0.1 must
+         never inherit a worker's cache -->
     <script>
-      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      if (
+        'serviceWorker' in navigator &&
+        (location.protocol === 'https:' ||
+          (isSecureContext &&
+            location.protocol === 'http:' &&
+            location.hostname === '127.0.0.1' &&
+            (location.pathname === '/next/' || location.pathname === '/next/index.html')))
+      ) {
         addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
       }
     </script>

@@ -168,8 +168,9 @@ async function tutorDoors(engine, browserType, tutor) {
   const ask = tutor ? 1 : 0;
   check(`T · ${label} · the reading room ${tutor ? 'offers' : 'draws no'} "ask the tutor to write one"${tutor ? '' : ', only its door to set one up'}`,
     got.room && got.room.make === ask && (tutor || got.room.connect === 1), got.room || 'not reached');
-  check(`T · ${label} · the sentence card ${tutor ? 'offers' : 'draws no'} Ask the tutor; Practice it stays`,
-    Array.isArray(got.card) && JSON.stringify(got.card) === JSON.stringify(tutor ? ['reader-teacher', 'reader-sentence-practice'] : ['reader-sentence-practice']), got.card || 'not reached');
+  check(`T · ${label} · the sentence card ${tutor ? 'offers' : 'draws no'} Ask the tutor; Practice it and the sentence preview stay`,
+    Array.isArray(got.card) && JSON.stringify(got.card) === JSON.stringify([...(tutor ? ['reader-teacher'] : []),
+      'reader-sentence-practice', 'reader-speak-sentence']), got.card || 'not reached');
   check(`T · ${label} · the hold strip's acts are ${tutor ? 'remove, entry, sentence, copy and ask-tutor' : 'remove, entry, sentence and copy'}`,
     Array.isArray(got.strip) && got.strip.join(',') === (tutor ? 'remove,entry,sentence,copy,ask-tutor' : 'remove,entry,sentence,copy'), got.strip || 'not reached');
   check(`T · ${label} · the word page ${tutor ? 'offers' : 'draws no'} Ask the tutor; Save this sentence stays`,

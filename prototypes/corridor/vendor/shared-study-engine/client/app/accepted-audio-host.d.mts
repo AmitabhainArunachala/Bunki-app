@@ -10,5 +10,5 @@ export function startAcceptedAudioHost(options:{
  grammarRecords:readonly Readonly<Record<string,unknown>>[];sourceRevision:string;
  native?:boolean;nativeCapability?:NativeAudioDemandCapability|null;indexedDB?:IDBFactory;
  getAssignments?:()=>AudioAssignments;unsupportedSources?:()=>readonly UnsupportedAudioSource[];
- observerOptions?:{retryMs?:number;debounceMs?:number};
+ observerOptions?:{retryMs?:number;debounceMs?:number;yieldMs?:number};
 }):Readonly<AcceptedAudioHandle & AcceptedAudioExportHandle>;

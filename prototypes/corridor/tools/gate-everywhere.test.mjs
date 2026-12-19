@@ -293,15 +293,29 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
     await page.keyboard.press('Escape');
     await page.locator('#gate-menu').waitFor({ state: 'detached' });
   }
-  // the first screen's gate opens the same panel, and the same keys close it
+  // the first screen's gate opens the same panel, and the same keys close it.
+  // Because the sky hides the footer tabs while the gate menu stands open (N1 / KEEP row 43),
+  // the five named rooms stand in the sky panel alongside the four doors; over-room panels above keep four rows.
   const { page } = await open(PHONE, '');
   await page.locator('#ginga-symbol').tap();
   await page.locator('.gate-panel').waitFor();
   const sky = await page.evaluate(() => ({
-    rows: document.querySelectorAll('.gate-panel .nav-station').length, loose: document.querySelectorAll('#app .corner-bubble').length,
-    shelf: !!document.querySelector('.gate-panel .bubble-shelf'),
+    rows: [...document.querySelectorAll('.gate-panel .nav-station')].map((row) => row.id || row.className.replace('nav-station ', '')),
+    visibleControls: ['#nav-search-door', '#nav-today', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look']
+      .filter((sel) => document.querySelector(sel)?.getClientRects().length),
+    loose: document.querySelectorAll('#app .corner-bubble').length,
+    shelf: !!document.querySelector('.gate-panel #nav-read.bubble-shelf'),
+    langRow: document.querySelectorAll('.gate-panel #nav-lang').length,
+    current: document.querySelector('.gate-panel .nav-station[aria-current="page"]')?.id,
   }));
-  assert.deepEqual(sky, { rows: 4, loose: 0, shelf: false });
+  assert.deepEqual(sky, {
+    rows: ['nav-today', 'nav-read', 'nav-learn', 'nav-words', 'nav-me', 'nav-review', 'nav-dojo', 'bubble-sensei', 'nav-look'],
+    visibleControls: ['#nav-search-door', '#nav-today', '#nav-read', '#nav-learn', '#nav-words', '#nav-me', '#nav-review', '.gate-panel .nav-dojo', '.gate-panel .bubble-sensei', '#nav-look'],
+    loose: 0,
+    shelf: true,
+    langRow: 0,
+    current: undefined,
+  });
   await page.keyboard.press('Escape');
   await page.locator('.gate-panel').waitFor({ state: 'detached' });
   assert.equal(await page.locator('#ginga-symbol').getAttribute('aria-expanded'), 'false');

@@ -52,9 +52,34 @@ function button(cls, text, onClick) {
 }
 
 /** the new things, in a learner's words; `go` is an address of this same build, or a call. Empty: nothing is listed for this build. */
-/* New in this build: first what changed on the night of 2026-11-23, then the trials that were listed before it. Every
- * line is something that can be opened and seen; "Go" opens it. */
+/* New in this build: first what changed by 2026-12-17, then the night of 2026-11-23, then the trials that were listed before
+ * it. Every line is something that can be opened and seen; "Go" opens it. */
 const NEW = [
+  { id: 'voice-1217', ja: '記事を声で聞く', en: 'An article read aloud',
+    lineJa: '題の下の「聞く」を押し、次に再生を押します。声が一文ずつ続けて読み、読んでいる文に色がつきます。はじめてのときはことばのカードが開いています。紙を押すと閉じます。',
+    lineEn: 'Press Listen under the title, then Play. The voice reads on, sentence by sentence, and the one being read is lit. The first time, a word’s card is open; tap the paper to close it.',
+    go: './?read=bunki-read-n2-japan-us-chip-fab' },
+  { id: 'today-1217', ja: '今日', en: 'Today',
+    lineJa: '今日の記事とことばの下に、つぎに学ぶものが出ます。待っているカードがないときは、そう書いてあります。',
+    lineEn: 'Below today’s article and its word, Today says what to study next. When no card is due, it says so.',
+    go: './?room=tray' },
+  { id: 'practice-1217', ja: '1回だけ練習', en: 'Practice once',
+    lineJa: 'ことばのページで「1回だけ練習」を押します。予定は変わりません。録音がある文は、答えを見たあとに聞けます。',
+    lineEn: 'On a word’s page, press Practice once. Your schedule does not change. If there’s a recording, you can listen after you show the answer.',
+    go: './?read=bunki-read-n2-japan-us-chip-fab&word=%E9%81%8B%E5%96%B6' },
+  { id: 'kyoto-1217', ja: '京都の通り', en: 'A street in Kyoto',
+    lineJa: '夜の通りです。看板を押すとことばが開きます。「星の空へ」でいつもの空に戻ります。',
+    lineEn: 'A street at night. Press a sign to open its word. Star sky brings back the sky you know.',
+    go: './?skydir=kyoto' },
+  { id: 'brush-1217', ja: '字を書く筆', en: 'The brush',
+    lineJa: '字のページで▶を押すと、筆が書き順どおりに書きます。',
+    lineEn: 'On a character’s page, press ▶ and the brush writes it in stroke order.',
+    go: './?room=search&kanji=%E5%82%BE' },
+  { id: 'me-1217', ja: '二つのアプリの記録', en: 'One record for both apps',
+    lineJa: 'Nihongo Study とつなぐと、そこで学んだカードも「私」に数えます。',
+    lineEn: 'Once Bunki is connected to Nihongo Study, the cards you study there count on Me too.',
+    go: './?room=me' },
+  { rule: ['11月23日の夜に変わったもの', 'Changed on the night of 23 November'] },
   { id: 'universe7', ja: '手で動かす宇宙', en: 'The sky under the hand',
     lineJa: '開くと、空のほうから近づいてきます。二本の指で空を運び、つまむと指を開いたぶんだけ近づきます。勢いよく離すと、そのまま少し滑って止まります。字に近づくと読みと意味とことばが並び、さらに開くとその字のページに入ります。Option と二本指で、つかんだ所を軸に空が回ります。空を運んで手を離すと、いま真ん中にある部首の家族が手前に出てきて、両わきの家族も並びます。部首の家族はそれぞれの奥行きにあり、ゆっくり漂います。右の印「壁」「彩」は 5,477 字の壁です。',
     lineEn: 'The sky comes to meet you when you open it. Two fingers carry it, and a pinch comes nearer by exactly what your fingers spread; let go at speed and it glides on a little and settles. Near a kanji its reading, meaning and words gather round it; spread on and you enter its page. Option and two fingers swing the sky about what you hold. Wherever you carry the sky and let go, the family now in the middle steps forward to meet you, with a family on either side. Each family of kanji stands at its own depth and drifts slowly. The seals 壁 and 彩 are the wall of 5,477 kanji, plain and in colour.',
@@ -136,7 +161,7 @@ const NOT_YET = [
   ['試験の目標：この端末にだけ保存され、まだバックアップには入りません。', 'Your test goal: kept on this device only, and not in the backup file yet.'],
   ['八つの契約モジュール：テストはありますが、アプリにつながっていません。', 'Eight contract modules: tested, and connected to nothing in the app.'],
   ['本棚を57に絞る案：あなたの決定の記録が必要です。', 'Showing 57 of the 156 shelf articles: it needs your recorded decision.'],
-  ['新しい学習画面のカード音声と二台の同期：この版には入っていません。', 'Card audio and two-device sync for the new study screen: not in this build.'],
+  ['Nihongo Study との同期：この版はまだつながっていません。つなぐまで、記録はここだけに残ります。', 'Sync with Nihongo Study: this build is not connected yet. Until it is, its record stays here only.'],
   ['聴解つきの N2 テスト：問題と録音がこの版にありません。', 'N2 tests with listening: the questions and recordings are not in this build.'],
 ];
 const STATUS = {
@@ -211,9 +236,19 @@ function elementAt(x, y) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ the rail
+const practiceOnceOpen = () => Boolean(document.querySelector('[data-practice-once-modal="true"]'));
 /** Native modals make everything outside them inert, so the button moves into the open one, as the report entry does. */
 function keepReachable() {
   if (!root || sheet.open || pointing) return;
+  if (placeTimer) { clearTimeout(placeTimer); placeTimer = null; }
+  if (practiceOnceOpen()) {
+    if (rail.hasAttribute('popover') && rail.matches(':popover-open')) {
+      try { rail.hidePopover(); } catch { /* already closed */ }
+    }
+    rail.hidden = true;
+    return;
+  }
+  rail.hidden = false;
   const dialogs = hostDialogs();
   const focused = document.activeElement?.closest?.('dialog[open]');
   const destination = (dialogs.includes(focused) ? focused : dialogs.at(-1)) || document.querySelector('#stroke-page:not([inert])') || document.body;
@@ -222,86 +257,194 @@ function keepReachable() {
     try { rail.showPopover(); } catch { rail.removeAttribute('popover'); }
   }
   document.documentElement.dataset.plLang = lang();
-  place();
+  // Hiding the line shrinks the rail without a mutation the page observer watches.
+  const raisedForIntro = place();
+  if (raisedForIntro) introEvents.signal.addEventListener('abort', schedule, { once: true });
 }
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
-function fixedChrome(node) {
-  for (let n = node; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === 'fixed') return true;
-  return false;
+function fixedChrome(node, frame) {
+  const style = getComputedStyle(node);
+  return style.position === 'fixed' || (style.position === 'sticky' && frame.top === parseFloat(style.top));
 }
-/** What of the app this button would cover in `box`: the app's topmost element at a few points across the button's
- * face, when it is a control or carries its own text there. Its box (the control's, or the text's element's), or null. */
-function appUnder(box) {
-  for (const fy of [0.3, 0.5, 0.7]) {
-    for (const fx of [0.25, 0.5, 0.75]) {
-      const x = box.left + box.width * fx, y = box.top + box.height * fy;
+/** Probe the corners, edges and middle. Only the frontmost app element can take the tap. */
+function appUnder(box, controlSelector) {
+  const right = box.left + box.width, bottom = box.top + box.height;
+  const overlaps = (r) => r.width && r.height && r.right > box.left && r.left < right && r.bottom > box.top && r.top < bottom;
+  // The frontmost app node, looking through accessible shadow roots to the real control or text under the tap.
+  const probe = (x, y) => {
+    let node = (document.elementsFromPoint(x, y) || []).find((n) => n && !root.contains(n));
+    for (let depth = 0; node && depth < 8; depth += 1) {
+      const shadow = node.shadowRoot;
+      if (!shadow || typeof shadow.elementFromPoint !== 'function') break;
+      let inner = null;
+      try { inner = shadow.elementFromPoint(x, y); } catch { break; }
+      if (!inner || inner === node) break;
+      if (root.contains(inner)) return null; // the seal itself, not the page under it
+      node = inner;
+    }
+    return node;
+  };
+  for (const y of [box.top, box.top + box.height / 2, bottom - 0.01]) {
+    for (const x of [box.left, box.left + box.width / 2, right - 0.01]) {
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
-      const top = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
+      const top = probe(x, y);
       if (!top || top === document.body || top === document.documentElement) continue;
-      const control = top.closest('button, a[href], [role="button"], input, select, textarea, summary');
-      if (control && control !== document.body) return control.getBoundingClientRect();
-      const range = document.createRange();
-      for (const t of top.childNodes) {
+      const control = top.closest?.(controlSelector);
+      if (control && control !== document.body) {
+        const rect = control.getBoundingClientRect();
+        if (overlaps(rect)) return rect;
+        continue;
+      }
+      for (const t of top.childNodes || []) {
         if (t.nodeType !== Node.TEXT_NODE || !t.data.trim()) continue;
+        const range = document.createRange();
         range.selectNodeContents(t);
         const r = range.getBoundingClientRect();
-        if (r.width && r.right > box.left && r.left < box.left + box.width && r.bottom > box.top && r.top < box.top + box.height) return top.getBoundingClientRect();
+        if (overlaps(r)) return r;
       }
     }
   }
   return null;
 }
-/** above the report bug, wherever that stands now; one step further up while a floating control of the app is under the spot */
+/** On Today, keep 試 off the sentence by using a free stretch of the pinned bar's control row. */
+function placeInTodayBar(controlSelector, size) {
+  if (document.documentElement.dataset.room !== 'tray' || root.parentElement !== document.body ||
+      document.querySelector('dialog[open], #gate-menu, #sheet')) return false;
+  const bar = document.querySelector('#app > .chrome');
+  if (!bar || bar.inert) return false;
+  const frame = bar.getBoundingClientRect();
+  if (!fixedChrome(bar, frame)) return false;
+
+  const rects = [...bar.querySelectorAll(controlSelector)]
+    .filter((node) => getComputedStyle(node).visibility !== 'hidden')
+    .map((node) => node.getBoundingClientRect())
+    .filter((r) => r.width && r.height && r.bottom > frame.top && r.top < frame.bottom)
+    .sort((a, b) => a.left - b.left);
+  if (!rects.length) return false;
+  // The safe area can be inside the bar, above its buttons.
+  const top = Math.max(0, frame.top, Math.min(...rects.map((r) => r.top)));
+  if (top + size > Math.min(frame.bottom, innerHeight)) return false;
+
+  let left = Math.max(0, frame.left);
+  const end = Math.min(innerWidth, frame.right), gaps = [];
+  for (const rect of [...rects, { left: end, right: end }]) {
+    const width = Math.min(rect.left, end) - left;
+    if (width >= size) gaps.push({ left: left + (width - size) / 2, width });
+    left = Math.max(left, rect.right);
+  }
+  for (const gap of gaps.sort((a, b) => b.width - a.width || b.left - a.left)) {
+    if (appUnder({ left: gap.left, top, width: size, height: size }, controlSelector)) continue;
+    rail.dataset.plAt = 'top';
+    rail.style.setProperty('--pl-top', `${top}px`);
+    rail.style.setProperty('--pl-right', `${innerWidth - gap.left - size}px`);
+    return true;
+  }
+  return false;
+}
+/** Stand beside the upper report entry or above the lower one, clear of the app's controls and text. */
 function place() {
+  const controlSelector = 'button, a[href], [role="button"], [role="link"], input, select, textarea, summary';
+  const size = Math.max(44, opener.getBoundingClientRect().width);
   const bug = document.querySelector('#bunki-reports-root .br-rail')?.getBoundingClientRect();
-  // where a screen keeps the report entry at its top (the writing room, the study card) this button stands
-  // to its left; where that spot covers the app's own text or a control (the study card's count, 試 over "1/15"), it
-  // steps left past it, its left edge less a small gap, at most three times. Where the third step still covers the app
-  // (an open chooser fills the top: the writing room's palette, where 試 stood on a stone and its first-open note's OK on
-  // another), it stands at the foot instead, until the top is clear again.
-  if (bug && bug.height && bug.top < innerHeight / 2) {
-    const size = opener.getBoundingClientRect().width || 44;
-    const spot = (right) => ({ left: innerWidth - right - size, top: Math.max(0, bug.top), width: size, height: size });
-    let right = Math.max(4, innerWidth - bug.left + 4);
-    let hit = appUnder(spot(right));
-    for (let step = 0; step < 3 && hit; step += 1) {
-      right = Math.min(innerWidth - size - 4, Math.max(right + 1, innerWidth - hit.left + 4));
-      hit = appUnder(spot(right));
-    }
-    if (!hit) {
-      rail.dataset.plAt = 'top';
-      rail.style.setProperty('--pl-top', `${Math.round(Math.max(0, bug.top))}px`);
-      rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
+  // On the drift sky, a free top-left corner keeps the seal off the tools and the captions. The native landing has
+  // no #bunki-sky; its visible #ginga-symbol marks it.
+  const driftSky = document.querySelector('#bunki-sky');
+  const skyOn = driftSky && !driftSky.hidden;
+  const nativeMark = skyOn ? null : document.querySelector('#ginga-symbol');
+  if (document.body?.dataset?.view === 'drift' && (skyOn || (nativeMark && !nativeMark.hidden)) &&
+      root.parentElement === document.body &&
+      !document.querySelector('dialog[open], #gate-menu, #sheet') &&
+      !(bug && bug.height && bug.top < innerHeight / 2)) {
+    const left = 8, top = 12;
+    if (!appUnder({ left, top, width: size, height: size }, controlSelector)) {
+      rail.dataset.plAt = 'sky';
+      rail.style.setProperty('--pl-top', `${top}px`);
+      rail.style.setProperty('--pl-right', `${innerWidth - left - size}px`);
       return;
     }
   }
+  // Step left past the study count. If the chooser still fills the row after three moves, use the foot.
+  if (bug && bug.height && bug.top < innerHeight / 2) {
+    const top = Math.max(0, Math.min(bug.top, innerHeight - size));
+    let right = Math.max(4, innerWidth - bug.left + 4);
+    for (let step = 0; step <= 3 && right + size <= innerWidth; step += 1) {
+      const hit = appUnder({ left: innerWidth - right - size, top, width: size, height: size }, controlSelector);
+      if (hit) {
+        right = Math.ceil(innerWidth - hit.left + 4);
+        continue;
+      }
+      rail.dataset.plAt = 'top';
+      rail.style.setProperty('--pl-top', `${top}px`);
+      rail.style.setProperty('--pl-right', `${right}px`);
+      return;
+    }
+  } else if (placeInTodayBar(controlSelector, size)) return;
   delete rail.dataset.plAt;
   const low = bug && bug.height && bug.top >= innerHeight / 2;
   const base = low ? Math.max(8, innerHeight - bug.top + 6) : 64;
-  const right = low ? Math.max(4, innerWidth - bug.right) : 14;
-  let bottom = base;
-  for (let step = 0; step < 4; step += 1) {
-    const x = innerWidth - right - 22, y = innerHeight - bottom - 22;
-    const under = document.elementsFromPoint(x, y).find((n) => !root.contains(n));
-    const control = under?.closest?.('button, a[href], [role="button"]');
-    if (!control || !fixedChrome(control)) break;
-    bottom += 52;
+  let right = Math.min(innerWidth - size, low ? Math.max(4, innerWidth - bug.right) : 14);
+  rail.style.setProperty('--pl-right', `${right}px`);
+
+  // The sky switch marks the whole street row, including the lanes beside it.
+  const noticeHeight = typeof intro !== 'undefined' && !intro.hidden ? intro.offsetHeight : 0;
+  const sky = document.querySelector('#bunki-sky-switch');
+  const style = sky && noticeHeight && !sky.hidden && getComputedStyle(sky);
+  const sw = style && style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0'
+    ? sky.getBoundingClientRect() : null;
+  const rowInset = sw?.width && sw.height && sw.right > 0 && sw.left < innerWidth &&
+    sw.top >= innerHeight / 2 && sw.top < innerHeight
+    ? Math.ceil(innerHeight - sw.top + 8) : 0;
+  const height = Math.max(size, noticeHeight), width = noticeHeight && rail.offsetWidth || size;
+  const start = Math.min(innerHeight - height, Math.max(base, rowInset));
+  let bottom = start;
+  // A scrolling list can put another row immediately above the one we just cleared.
+  for (let step = 0; step < 16; step += 1) {
+    const hit = appUnder({ left: innerWidth - right - width, top: innerHeight - bottom - height, width, height }, controlSelector);
+    if (!hit) break;
+    const above = Math.ceil(innerHeight - hit.top + 8);
+    if (above + height <= innerHeight) {
+      bottom = above;
+      continue;
+    }
+    // If a tall control reaches the top, try the foot beside it.
+    if (noticeHeight || hit.left < width + 8) break;
+    right = Math.ceil(innerWidth - hit.left + 8);
+    rail.style.setProperty('--pl-right', `${right}px`);
+    bottom = start;
   }
-  rail.style.setProperty('--pl-bottom', `${Math.round(bottom)}px`);
-  rail.style.setProperty('--pl-right', `${Math.round(right)}px`);
+  rail.style.setProperty('--pl-bottom', `${bottom}px`);
+  return !!noticeHeight && bottom > base;
 }
 function schedule() {
   if (placeTimer) return;
   placeTimer = setTimeout(() => { placeTimer = null; keepReachable(); }, 120);
 }
 
-// ----------------------------------------------------------------------------------------------------------- the sheet
-/** the one line of the first open, gone for good once the sheet has been opened or OK pressed */
-function dismissIntro() {
-  if (intro.hidden) return;
+// ------------------------------------------------------------------------------------------------------------ the line
+/** Leaving the landing hides the hint for this visit. Only OK and the sheet remember the choice. */
+const introEvents = new AbortController();
+function hideIntro() {
   intro.hidden = true;
-  write(INTRO_KEY, '1');
+  introEvents.abort();
 }
+function watchIntro() {
+  intro.hidden = read(INTRO_KEY) === '1' || !!(location.search || location.hash);
+  if (intro.hidden) return;
+  const options = { capture: true, passive: true, signal: introEvents.signal };
+  const interact = (event) => {
+    if (root.contains(event.target) || ['Tab', 'Shift', 'Alt', 'Control', 'Meta'].includes(event.key)) return;
+    hideIntro();
+  };
+  for (const type of ['pointerdown', 'click', 'keydown', 'wheel']) document.addEventListener(type, interact, options);
+  for (const type of ['popstate', 'hashchange']) window.addEventListener(type, hideIntro, options);
+}
+function dismissIntro() {
+  if (intro.contains(document.activeElement)) opener.focus({ preventScroll: true });
+  hideIntro();
+  if (read(INTRO_KEY) !== '1') write(INTRO_KEY, '1');
+}
+
+// ----------------------------------------------------------------------------------------------------------- the sheet
 function openSheet(tab = active) {
   dismissIntro();
   if (sheet.open) return;
@@ -556,8 +699,6 @@ function stopPointing(picked) {
   context = kept; // the note is still about the screen it was started on
   renderNoteForm();
 }
-
-// ------------------------------------------------------------------------------------------------------------ the line
 
 // ----------------------------------------------------------------------------------------------------------- arrivals
 /** a Go that lands on a long page: bring the new thing into view (the candidates stand after the shelf's own 150) */
@@ -1025,9 +1166,10 @@ function build() {
   rail = h('div', 'pl-rail');
   if (typeof rail.showPopover === 'function') rail.setAttribute('popover', 'manual');
   intro = h('div', 'pl-intro');
-  intro.setAttribute('role', 'status');
-  intro.hidden = read(INTRO_KEY) === '1';
-  intro.append(h('p', 'pl-intro-text'), button('pl-intro-ok', '', dismissIntro));
+  const label = h('p', 'pl-intro-text');
+  label.setAttribute('aria-hidden', 'true'); // the seal already names both actions
+  intro.append(label, button('pl-intro-ok', '', dismissIntro));
+  watchIntro();
   opener = button('pl-open', '試', () => openSheet());
   opener.id = 'prototype-open';
   rail.append(intro, opener);
@@ -1067,10 +1209,10 @@ function build() {
 }
 /** the words that follow the interface language outside the sheet */
 function paintWords() {
-  intro.querySelector('.pl-intro-text').textContent = t(
-    'これは試作版です。新しいものには「新」の印があります。このボタンで一覧を見て、気になるところを書けます。',
-    'This is the prototype. New things carry the mark “new”. This button lists them and takes your notes.');
-  intro.querySelector('.pl-intro-ok').textContent = t('わかった', 'OK');
+  intro.querySelector('.pl-intro-text').textContent = t('試作版・新着とメモ', 'Prototype · New & notes');
+  const ok = intro.querySelector('.pl-intro-ok');
+  ok.textContent = t('わかった', 'OK');
+  ok.setAttribute('aria-label', t('わかった、案内を閉じる', 'OK, dismiss hint'));
   opener.setAttribute('aria-label', t('試作版：新しいものの一覧と、気になるところのメモ', 'Prototype: what is new, and your notes'));
   opener.title = t('試作版', 'Prototype');
 }
@@ -1087,7 +1229,8 @@ export function installPrototypeLayer(options) {
   let spoken = lang();
   new MutationObserver((records) => {
     if (lang() !== spoken) { spoken = lang(); paintWords(); if (sheet.open) render(); }
-    schedule();
+    if (practiceOnceOpen() || rail.hidden) keepReachable();
+    else schedule();
     syncIto(false, records);
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'inert', 'data-view', 'data-lang'] });
   window.addEventListener('resize', schedule);

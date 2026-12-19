@@ -1499,7 +1499,7 @@ patch("  if(hostChrome(e.target)) return;\n  const dx=e.clientX-px, dy=e.clientY
 patch("  e.stopPropagation();\n  // tapping the card's own paper (not a row or button) closes it",
   "  e.stopPropagation();\n  if(earTakes(e)) return;\n  // tapping the card's own paper (not a row or button) closes it", "the ear's tap on the card is the ear's alone");
 patch("// ---- interaction ----\nfunction tapNode(n){",
-  "// ---- interaction ----\n/** The ear (modules/ear.mjs) is asked as the finger lifts: true when this tap is the ear's to speak. */\nfunction earTakes(e){ try{ return !!(window.__BUNKI_EAR&&window.__BUNKI_EAR.takes(e)); }catch(_){ return false; } }\nfunction tapNode(n){",
+  "// ---- interaction ----\n/** The ear (modules/ear.mjs) is asked as the finger lifts: true when this tap is the ear's to speak. */\nfunction earTakes(e){ try{ return !!(window.__BUNKI_EAR&&window.__BUNKI_EAR.takes(e)); }catch{ return false; } }\nfunction tapNode(n){",
   "the sky asks the ear");
 
 js += `

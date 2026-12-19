@@ -1,12 +1,12 @@
 // BUNKI Interactive Kanji Wall — High-DPI Spatial Broadsheet Engine
 // • 3 Coherent, Order-Respecting Architectural Layouts:
 //     1. Wall (Uniform museum broadsheet — calm, crisp monochrome default)
-//     2. Grouped (Swiss exhibition catalog — 3/4-column masonry for Radicals & Verified Sound Families)
+//     2. Grouped (Swiss exhibition catalog — 3/4-column masonry for Radicals & Shared-Reading Families)
 //     3. Scale (Ordered Proportional Strata — respects active Order! Foundational kanji monumental, rare finer — ZERO Unicode confetti!)
 // • ZERO Mystery Cobwebs! Resting clicks select cleanly; explicit 1-at-a-time Connection Lenses:
 //     - 'none' (Clean calm resting wall — default!)
 //     - 'words' (Highlights compound word partners WITH crisp inline Japanese+English word pills like 「文化 culture」 right on the wall!)
-//     - 'sound' (Highlights ONLY verified Keisei sound cousins with shared reading pills + delicate arcs!)
+//     - 'sound' (Highlights ONLY exact shared-reading peers with per-peer reading pills + delicate arcs!)
 //     - 'radical' (Highlights ONLY official Kangxi radical family siblings in calm Indigo!)
 //     - 'parts' (Highlights constituent parts inside & kanji built using this visual shape!)
 // • 120fps Offscreen Broadsheet Cache + 3-Stage Semantic Zoom + Direct Trackpad/Safari/Touch Hand!
@@ -228,26 +228,19 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         });
       }
     } else if (relationLens === 'sound') {
-      const coreKey = it.phoneticCore || (dataRef.phoneticSeriesMap.has(it.char) ? it.char : null);
-      if (coreKey) {
-        const series = dataRef.phoneticSeriesMap.get(coreKey);
-        if (series) {
-          const stemSet = new Set(series.stems || []);
-          const toStem = (h) => {
-            const mp = { が:'か',ぎ:'き',ぐ:'く',げ:'け',ご:'こ',ざ:'さ',じ:'し',ず:'す',ぜ:'せ',ぞ:'そ',だ:'た',ぢ:'ち',づ:'つ',で:'て',ど:'と',ば:'は',び:'ひ',ぶ:'ふ',べ:'へ',ぼ:'ほ',ぱ:'は',ぴ:'ひ',ぷ:'ふ',ぺ:'へ',ぽ:'ほ' };
-            let r = ''; for (const ch of String(h || '')) r += mp[ch] || ch; return r;
-          };
-          for (const m of series.members) {
-            if (m.char === focus) continue;
-            const sharedOn = m.on.find((o) => stemSet.has(toStem(o))) || m.on[0] || m.reading || series.sound;
-            relationMap.set(m.char, {
-              kind: 'sound',
-              label: sharedOn,
-              reading: m.char,
-              sub: m.meaning || '',
-              color: vividColor('sound'),
-            });
-          }
+      const family = dataRef.readingFamily(focus);
+      if (family) {
+        for (const m of family.members) {
+          if (m.char === focus) continue;
+          const shared = family.readingsByChar.get(m.char);
+          if (!shared || !shared.length) continue;
+          relationMap.set(m.char, {
+            kind: 'sound',
+            label: shared.join('・'),
+            reading: m.char,
+            sub: m.meaning || '',
+            color: vividColor('sound'),
+          });
         }
       }
     } else if (relationLens === 'radical') {
@@ -801,7 +794,11 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
   function hitTestElevated(sx, sy) {
     if (elevProg < 0.25 || !elevCards.length) return null;
-    for (let i = elevCards.length - 1; i >= 0; i--) {
+    // The hero anchor is painted last, so it owns any overlap it visibly covers.
+    const anchor = elevCards[0];
+    const anchorY = anchor.isAnchor && elevMaxScrollY > 0 ? anchor.y : anchor.y - elevScrollY;
+    if (Math.abs(sx - anchor.x) <= anchor.w * 0.5 && Math.abs(sy - anchorY) <= anchor.h * 0.5) return anchor;
+    for (let i = elevCards.length - 1; i >= 1; i--) {
       const c = elevCards[i];
       const cy = c.isAnchor && elevMaxScrollY > 0 ? c.y : c.y - elevScrollY;
       if (Math.abs(sx - c.x) <= c.w * 0.5 && Math.abs(sy - cy) <= c.h * 0.5) return c;
@@ -898,6 +895,29 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     mouseSy = sy;
 
     if (elevatedMode && elevProg > 0.3) {
+      if (ptrs.has(e.pointerId)) {
+        ptrs.set(e.pointerId, [sx, sy]);
+        if (ptrs.size > 1) {
+          drag = null;
+        } else if (drag) {
+          drag.moved = Math.max(drag.moved, Math.hypot(sx - drag.x0, sy - drag.y0));
+          const tapSlop = e.pointerType === 'touch' ? 10 : 4;
+          const dy = sy - drag.y;
+          const vertical = Math.abs(sy - drag.y0) >= Math.abs(sx - drag.x0);
+          if (drag.moved > tapSlop && vertical) {
+            if (!drag.elevScrolling) {
+              drag.elevScrolling = true;
+              elevScrollY = clamp(elevScrollY - (sy - drag.y0), 0, elevMaxScrollY);
+              scheduleDraw();
+            } else if (dy) {
+              elevScrollY = clamp(elevScrollY - dy, 0, elevMaxScrollY);
+              scheduleDraw();
+            }
+          }
+          drag.x = sx;
+          drag.y = sy;
+        }
+      }
       const eh = hitTestElevated(sx, sy);
       const nextEh = eh ? eh.char : null;
       canvas.style.cursor = eh ? 'pointer' : 'zoom-out';
@@ -2106,6 +2126,12 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
 
     // 3) Draw Levitated Floating Museum Cards (Anchor last so it floats cleanly on top!)
     const drawOrder = [...elevCards.slice(1), elevCards[0]].filter(Boolean);
+    const fitElev = (txt, maxW) => {
+      let s = String(txt || '');
+      if (!s || c.measureText(s).width <= maxW) return s;
+      while (s.length > 1 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+      return `${s}…`;
+    };
     for (const card of drawOrder) {
       const targetY = card.isAnchor && elevMaxScrollY > 0 ? card.y : card.y - elevScrollY;
       const isHov = elevHoverChar === card.char;
@@ -2155,20 +2181,28 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
         c.fillText(it.char, x0 + 20, curY + 2);
 
         const tx = x0 + 88;
+        const textW = Math.max(24, x0 + w - tx - 14);
+        const soundFamily = relationLens === 'sound' ? dataRef?.readingFamily?.(it.char) : null;
         c.font = `700 11px ${SANS_STACK}`;
         c.fillStyle = accent;
-        const headLbl = relationLens === 'radical' ? `RADICAL ${it.radObj.displayChar} (${it.radObj.jaName || it.radObj.en}) FAMILY · ${relationMap.size + 1} KANJI`
+        const headLbl = relationLens === 'radical' ? `RADICAL ${it.radObj.displayChar} (${it.radObj.jaName || it.radObj.en}) FAMILY · ${elevCards.length} KANJI`
           : relationLens === 'parts' ? `VISUAL COMPONENTS & DERIVATIVES OF 「${it.char}」`
+          : relationLens === 'sound' && soundFamily ? `音 ${soundFamily.core} · ${soundFamily.sound}`
           : `RISEN CONSTELLATION · ${it.char}`;
-        c.fillText(headLbl, tx, y0 + 26);
+        c.fillText(fitElev(headLbl, textW), tx, y0 + 22);
 
         c.font = `700 18px ${MINCHO_STACK}`;
         c.fillStyle = isDark ? '#f7f2e7' : '#151c27';
-        c.fillText(`${it.meaning}  ${[...new Set([it.on[0], it.kun[0]].filter(Boolean))].join('・')}`, tx, y0 + 54);
+        const bannerReadings = soundFamily?.sound || [...new Set([it.on[0], it.kun[0]].filter(Boolean))].join('・');
+        c.fillText(fitElev(`${it.meaning}  ${bannerReadings}`, textW), tx, y0 + 50);
 
         c.font = `500 11.5px ${SANS_STACK}`;
         c.fillStyle = isDark ? 'rgba(243,237,224,0.68)' : 'rgba(23,30,41,0.60)';
-        c.fillText(`${it.gradeMeta.label} (${it.gradeMeta.ja}) · ${it.strokes}画${it.kkld ? ` · KKLD #${it.kkld}` : ''} · Click any card below to pivot`, tx, y0 + 80);
+        c.fillText(fitElev(`${it.gradeMeta.label} (${it.gradeMeta.ja}) · ${it.strokes}画${it.kkld ? ` · KKLD #${it.kkld}` : ''}`, textW), tx, y0 + 74);
+
+        c.font = `500 10.5px ${SANS_STACK}`;
+        c.fillStyle = isDark ? 'rgba(243,237,224,0.54)' : 'rgba(23,30,41,0.48)';
+        c.fillText(fitElev('Swipe to scroll · tap a card', textW), tx, y0 + 93);
       } else {
         // Sculptural Vertical Floating Card (Anchor OR Orbital Member!)
         c.textAlign = 'center';
@@ -2194,27 +2228,37 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           topStr = it.reading || it.gradeMeta.ja;
         }
 
-        const fitElev = (txt, maxW) => {
-          let s = String(txt || '');
-          if (!s || c.measureText(s).width <= maxW) return s;
-          while (s.length > 1 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
-          return `${s}…`;
-        };
-
-        c.font = `700 ${card.isAnchor ? 10.5 : (topSub ? 13 : 12.5)}px ${card.isAnchor ? SANS_STACK : MINCHO_STACK}`;
-        c.fillStyle = accent;
-        c.fillText(fitElev(topSub ? `${topStr} ${topSub}` : topStr, w - 16), curX, y0 + 21);
+        const pillW = w - 16;
+        let wordSplit = false;
+        if (topSub) {
+          c.font = `700 13px ${MINCHO_STACK}`;
+          if (c.measureText(`${topStr} ${topSub}`).width <= pillW) {
+            c.fillStyle = accent;
+            c.fillText(`${topStr} ${topSub}`, curX, y0 + 21);
+          } else {
+            wordSplit = true;
+            c.fillStyle = accent;
+            c.fillText(fitElev(topStr, pillW), curX, y0 + 19);
+            c.font = `600 11px ${MINCHO_STACK}`;
+            c.fillStyle = isDark ? 'rgba(243,237,224,0.82)' : 'rgba(23,30,41,0.72)';
+            c.fillText(fitElev(topSub, pillW), curX, y0 + 34);
+          }
+        } else {
+          c.font = `700 ${card.isAnchor ? 10.5 : 12.5}px ${card.isAnchor ? SANS_STACK : MINCHO_STACK}`;
+          c.fillStyle = accent;
+          c.fillText(fitElev(topStr, pillW), curX, y0 + 21);
+        }
 
         // Huge Sculptural Mincho Kanji Glyph!
         c.font = `700 ${card.isAnchor ? 74 : 58}px ${MINCHO_STACK}`;
         c.fillStyle = isDark ? '#f9f4e8' : '#141b26';
-        c.fillText(it.char, curX, curY - (card.isAnchor ? 4 : 5));
+        c.fillText(it.char, curX, curY - (card.isAnchor ? 4 : 5) + (wordSplit ? 6 : 0));
 
         // Clear English meaning (full compound meaning for Words, kanji meaning for Sound/Radical!)
         const meanStr = (!card.isAnchor && card.rel?.kind === 'word' && card.rel?.sub) ? card.rel.sub : it.meaning;
         c.font = `600 ${card.isAnchor ? 13.5 : 12.2}px ${SANS_STACK}`;
         c.fillStyle = isDark ? '#f3ede0' : '#171e29';
-        c.fillText(fitElev(meanStr, w - 16), curX, y0 + h - (card.isAnchor ? 37 : 31));
+        c.fillText(fitElev(meanStr, pillW), curX, y0 + h - (card.isAnchor ? 37 : 31));
 
         // Compact dictionary footer (Grade · Radical · Strokes / Reading — measureText fitted, zero premature slice!)
         const rawFoot = card.isAnchor
@@ -2222,7 +2266,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
           : `${it.gradeMeta.ja} · ${it.radObj.displayChar} ${it.radObj.en || ''} · ${it.strokes}画`;
         c.font = `500 10.5px ${SANS_STACK}`;
         c.fillStyle = isDark ? 'rgba(243,237,224,0.64)' : 'rgba(23,30,41,0.58)';
-        c.fillText(fitElev(rawFoot, w - 16), curX, y0 + h - 14);
+        c.fillText(fitElev(rawFoot, pillW), curX, y0 + h - 14);
       }
       c.globalAlpha = 1;
     }
@@ -2284,7 +2328,7 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
     } else {
       drawSheetFrame(ctx, z);
 
-      // Whisper-thin arcs ONLY when user explicitly selects the small verified Sound Family lens (<= 14 true cousins)!
+      // Whisper-thin arcs ONLY when the user selects the small exact shared-reading lens (<= 14 members)!
       const anchorTile = selectedChar ? tileByChar.get(selectedChar) : null;
       if (anchorTile && relationLens === 'sound' && relationMap.size > 0 && relationMap.size <= 14 && !morphing) {
         ctx.save();
@@ -2507,12 +2551,15 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       invalidateCache();
       scheduleDraw();
     },
-    getCamera: () => ({ x: cam.tx, y: cam.ty, zoom: cam.tZoom }),
+    getCamera: () => (elevatedMode
+      ? { x: cam.tx, y: cam.ty, zoom: cam.tZoom, elevScrollY }
+      : { x: cam.tx, y: cam.ty, zoom: cam.tZoom }),
     setCamera(nextCam, smooth = false) {
       if (!nextCam) return;
       if (Number.isFinite(nextCam.zoom)) cam.tZoom = clamp(nextCam.zoom, cam.minZoom, cam.maxZoom);
       if (Number.isFinite(nextCam.x)) cam.tx = clamp(nextCam.x, -140, sheet.w + 140);
       if (Number.isFinite(nextCam.y)) cam.ty = clamp(nextCam.y, -140, sheet.h + 140);
+      if (elevatedMode && Number.isFinite(nextCam.elevScrollY)) elevScrollY = clamp(nextCam.elevScrollY, 0, elevMaxScrollY);
       if (!smooth) { cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tZoom; }
       scheduleDraw();
     },
@@ -2564,14 +2611,14 @@ export function createPosterCanvas(stageEl, minimapCanvas, callbacks = {}) {
       else if (elevatedMode) layoutElevatedCards();
       scheduleDraw();
     },
-    setSearchPreview(chars, focusChar = null) {
+    setSearchPreview(chars, focusChar = chars?.[0] ?? null) {
       if (!chars || !chars.length) {
         if (!searchPreviewSet && !searchPreviewFocus) return;
         searchPreviewSet = null;
         searchPreviewFocus = null;
       } else {
         searchPreviewSet = new Set(chars);
-        searchPreviewFocus = focusChar || chars[0];
+        searchPreviewFocus = focusChar;
       }
       scheduleDraw();
     },

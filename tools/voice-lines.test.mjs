@@ -496,6 +496,16 @@ const OLD = [
   '音声サーバーの返事が遅すぎました。もう一度。',
 ];
 
+describe('the player on an article', () => {
+  it('says where the read is, never which machine speaks', () => {
+    const layer = readFileSync('prototypes/corridor/modules/voice-layer.mjs', 'utf8');
+    const bar = layer.slice(layer.indexOf('const readerApi = {'), layer.indexOf('toggle(p) {'));
+    expect(bar).toContain('${reader.index + 1} / ${plan.length}');
+    expect(bar).toContain('全${plan.length}文');
+    expect(bar).not.toContain('VOICE_SOURCES.server');
+  });
+});
+
 describe('one place: no other source file holds a voice line', () => {
   const module = new URL('modules/voice-lines.mjs', CORRIDOR).pathname;
   const sources = appSources().map((path) => [path, readFileSync(path, 'utf8')]);

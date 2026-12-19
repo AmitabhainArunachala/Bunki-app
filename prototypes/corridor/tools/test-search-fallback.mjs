@@ -38,15 +38,19 @@ const inputs = inputPaths.map((path) => {
   assert.equal(sha(bytes), expected?.sha256, `Changed candidate input ${path}`);
   return { path, bytes: bytes.length, sha256: expected.sha256 };
 });
-const functions = new Set(['GRAMMARS', 'mergeGrammar', 'buildSearchIndex', 'searchResults', 'dictionarySearchContext', 'requestDictionarySearch',
+const functions = new Set(['wordCaption', 'GRAMMARS', 'mergeGrammar', 'buildSearchIndex', 'searchResults', 'dictionarySearchContext', 'requestDictionarySearch',
   'kataToHira', 'hiraToKata', 'normalizeGloss', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary', 'dictionaryReadingSupportsForm',
-  'dictionaryInflectionCandidates',
+  'dictionaryInflectionCandidates', 'writtenGlosses', 'searchSpellingHit',
   // D23: search folds an identical numbered row into the core row only while the core sheet offers its door
   'searchRowShownByCore', 'dictionaryHomographChoices', 'dictionaryRowsForForm']);
 // introduced by that D23 change: required of the candidate, absent from an older --baseline-site source
 const sinceD23 = new Set(['searchRowShownByCore', 'dictionaryHomographChoices']);
-const variables = new Set(['GRAMMAR', 'PARTICLES', 'searchIndex', 'KATA_TO_HIRA_OFFSET', 'ROMAJI', 'GLOSS_MESSY', 'GLOSS_LEAD', 'JLPT_RANK', 'jlptRank',
-  'GODAN_ROW', 'INFLECTION_ROWS', 'INFLECTION_RULES']);
+// The speed pass's scheduler reads composition state even before choosing its search lane.
+const sinceBackendPerformance = new Set(['dictionaryComposing']);
+const sinceSpellingGloss = new Set(['WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'searchSpellingHit']);
+const sinceCaptions = new Set(['WORD_CAPTIONS', 'wordCaption']);
+const variables = new Set(['WORD_CAPTIONS', 'WRITTEN_GLOSS_INDEX', 'GRAMMAR', 'PARTICLES', 'searchIndex', 'KATA_TO_HIRA_OFFSET', 'ROMAJI', 'GLOSS_MESSY', 'GLOSS_LEAD', 'JLPT_RANK', 'jlptRank',
+  'GODAN_ROW', 'INFLECTION_ROWS', 'INFLECTION_RULES', 'dictionaryComposing']);
 function extract(source, baseline = false) {
   const ast = parse(source, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
   const selected = [], found = new Set();
@@ -59,7 +63,7 @@ function extract(source, baseline = false) {
       }
     }
   }
-  for (const name of [...functions, ...variables]) assert.ok(found.has(name) || (baseline && sinceD23.has(name)), `Missing actual source binding ${name}`);
+  for (const name of [...functions, ...variables]) assert.ok(found.has(name) || (baseline && (sinceD23.has(name) || sinceBackendPerformance.has(name) || sinceSpellingGloss.has(name) || sinceCaptions.has(name))), `Missing actual source binding ${name}`);
   return selected;
 }
 const words = readJson(site, 'data/share_alike/words.json').words, dict = readJson(site, 'data/share_alike/dict.json').words;

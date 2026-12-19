@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx } from '../corridor.js';
+import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -101,7 +101,7 @@ function scaleWordKanji(node) {
 function scaleKanjiParts(node) {
   if (node?.t !== 'kanji') return [];
   const parts = mainParts(node.id).filter(ch => D.radicals[ch]);
-  const rad = D.radInfo?.[D.kanji[node.id]?.rad]?.c;
+  const rad = D.radInfo?.[kanjiReferenceRows()?.classical?.get(node.id)]?.c;
   if (rad && D.radicals[rad] && !parts.includes(rad)) parts.push(rad);
   return parts;
 }
@@ -153,7 +153,8 @@ function scaleInTarget() {
   if (scale === 'shelf') return scalePassage(visit) ? 'article' : null;
   if (scale === 'article') return passage()?.tokens?.length ? 'sentence' : null;
   if (scale === 'sentence' && scaleNodeBelongs(node)) {
-    const source = scaleSource(visit), word = visit.word || readerEntryNode(source.token, visit.index, source.p);
+    const source = scaleSource(visit), view = node.readerView || visit.sentence?.readerView;
+    const word = visit.word || (view ? view.entry : readerEntryNode(source.token, visit.index, source.p));
     return word?.t === 'word' ? 'word' : null;
   }
   // Hfix-1A (round 1, H-hakuu-09, H-nami-08: a trailing "kanji ›" on 総理's page, a level he had not entered): a word's
@@ -212,18 +213,14 @@ function scaleThread() {
       if (bead.node.seq != null) button.dataset.seq = String(bead.node.seq);
     }
     if (bead.out) {
-      const outside = scaleOutTarget();
-      button.dataset.scaleOut = ''; button.dataset.scaleTarget = outside || '';
-      const shortcut = !adjacentScaleOutTarget() && scaleFallbackOut();
-      if (shortcut) button.dataset.scaleShortcut = 'caller';
-      button.disabled = !outside || !scaleNavigationAllowed();
-      button.setAttribute('aria-label', shortcut ? tx('この項目をひらいた場所へ戻る', 'Return to the place that opened this entry')
-        : outside ? tx(`ひとつ外へ · ${scaleLabel(outside)}`, `One scale out · ${scaleLabel(outside)}`)
-        : scale === 'sky' ? tx('宙 · いちばん外側', 'Sky · outermost scale')
-          : tx('この訪問の外側の出典はありません', 'No enclosing source in this visit'));
+      // 宙 is home: one press from any depth, never one step at a time (Back takes the steps)
+      const away = S.view !== 'drift' || S.stack.length > 0 || S.driftDepth > 0;
+      button.dataset.scaleOut = ''; button.dataset.scaleTarget = away ? 'sky' : '';
+      button.disabled = !away || !scaleNavigationAllowed();
+      button.setAttribute('aria-label', away ? tx('宙へ戻る', 'Home, the universe') : tx('宙 · いちばん外側', 'Sky · outermost scale'));
       button.addEventListener('click', event => {
         event.stopPropagation();
-        if (button.isConnected && S.view === view && S.stack.at(-1) === top) scaleOut();
+        if (button.isConnected && S.view === view && S.stack.at(-1) === top) goUniverse();
       });
     } else {
       if (!current) button.disabled = !scaleNavigationAllowed();
@@ -279,11 +276,21 @@ function threadRest(thread, target = thread.scrollLeft) {
   return Math.max(0, Math.ceil(rests.filter((x) => x >= target - 0.5).sort((a, b) => a - b)[0] ?? furthest ?? target));
 }
 
-function revealMountedScaleCurrent(thread) {
+// One window listener for all visits. It holds no references to replaced sheets.
+// Mobile address bars and keyboards change height without changing the available trail.
+function refitSheetThread() {
+  const thread = document.querySelector('#sheet > .scale-thread[data-thread-width]');
+  if (!thread?.clientWidth || thread.clientWidth === Number(thread.dataset.threadWidth) || thread.matches(':active')) return;
+  revealMountedScaleCurrent(thread, true);
+}
+
+function revealMountedScaleCurrent(thread, refit = false) {
   const parent = thread?.parentElement;
   const current = thread?.querySelector(':scope > [aria-current="step"]');
   const outside = thread?.querySelector(':scope > [data-scale-out]');
   if (!parent || !current || current === outside) return;
+  const track = parent.id === 'sheet' && ['kanji', 'part'].includes(thread.dataset.scale);
+  if (track && !refit) window.addEventListener('resize', refitSheetThread, { passive: true });
   const initialLeft = thread.scrollLeft;
   let cancelled = false;
   const events = ['pointerdown', 'wheel', 'keydown'];
@@ -297,12 +304,21 @@ function revealMountedScaleCurrent(thread) {
     // Hfix-1A · the rail's rests are set whoever moves it next (this reveal, or a finger); a finger's move is judged on
     // the offset before they are set (setting them may re-snap the rail)
     const left0 = thread.scrollLeft;
+    const untouched = !cancelled && thread.isConnected && thread.parentElement === parent &&
+      current.parentElement === thread && current.getAttribute('aria-current') === 'step' &&
+      left0 === initialLeft && !thread.closest('[inert], [hidden], [aria-hidden="true"]');
+    if (refit) {
+      if (!untouched || !thread.clientWidth || thread.matches(':active') || thread.clientWidth === Number(thread.dataset.threadWidth)) return;
+      // Discard the previous width's extra room. The sheet can also have a new CSS gutter.
+      thread.style.paddingInlineEnd = '';
+      delete thread.dataset.threadPad;
+    }
+    if (track) thread.dataset.threadWidth = String(thread.clientWidth);
     if (thread.isConnected) threadRest(thread, thread.scrollLeft);
-    if (cancelled || !thread.isConnected || thread.parentElement !== parent ||
-        current.parentElement !== thread || current.getAttribute('aria-current') !== 'step' ||
-        left0 !== initialLeft || thread.closest('[inert], [hidden], [aria-hidden="true"]') ||
-        (thread.contains(document.activeElement) && document.activeElement !== outside && document.activeElement !== current)) return;
-    const rect = thread.getBoundingClientRect(), bead = current.getBoundingClientRect();
+    const focus = document.activeElement;
+    const other = thread.contains(focus) && focus !== outside && focus !== current;
+    if (!untouched || (other && !refit)) return;
+    const rect = thread.getBoundingClientRect(), bead = (other ? focus : current).getBoundingClientRect();
     if (!rect.width || !rect.height || !bead.width || !bead.height || thread.scrollWidth <= thread.clientWidth) return;
     let left = Math.max(0, rect.left + thread.clientLeft);
     let right = Math.min(document.documentElement.clientWidth, rect.left + thread.clientLeft + thread.clientWidth);
@@ -314,6 +330,12 @@ function revealMountedScaleCurrent(thread) {
       else right = Math.min(right, out.left);
     }
     if (bead.width > right - left) return;
+    // Browsers clamp scrollLeft to the old end as a rail widens. Even a fully visible
+    // current bead can then leave the preceding label halfway under 宙.
+    if (refit) {
+      thread.scrollLeft = threadRest(thread, Math.max(0, thread.scrollLeft + bead.right - right));
+      return;
+    }
     const delta = bead.right > right ? Math.ceil(bead.right - right)
       : bead.left < left ? Math.floor(bead.left - left) : 0;
     // Hfix-1A · the least move that shows the current bead, carried on to the next rest: no bead left half under 宙

@@ -1,0 +1,475 @@
+/* Opaque Japanese pages held up to a station lamp: rules, air, one honey light. */
+.page-light {
+  --pl-paper: var(--ground-0, #f7f0e1);
+  --pl-wash: color-mix(in srgb, var(--gold, #b7893f) 10%, transparent);
+  --pl-rule: color-mix(in srgb, var(--line, #c8bca0) 74%, var(--ink, #24201a));
+  --pl-honey: color-mix(in srgb, var(--gold, #b7893f) 72%, var(--ground-0, #f7f0e1));
+  --pl-ink: var(--ink, #24201a);
+  --pl-ink-soft: color-mix(in srgb, var(--ink, #24201a) 74%, var(--ground-0, #f7f0e1));
+  --pl-night: #06142a;
+  --pl-silver: #c7d4e0;
+  --pl-cream: #fff0c2;
+  box-sizing: border-box;
+  inline-size: min(100%, 56rem);
+  margin-inline: auto;
+  padding: clamp(16px, 5vw, 58px) clamp(12px, 5vw, 52px) clamp(24px, 7vw, 68px);
+  color: var(--pl-ink);
+  background:
+    radial-gradient(120% 68% at 50% -12%, var(--pl-wash), transparent 64%),
+    var(--pl-paper);
+  font: 400 max(18px, 1.125rem)/1.7 var(--sans, system-ui, sans-serif);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-align: start;
+  isolation: isolate;
+}
+.page-light,
+.page-light *,
+.page-light *::before,
+.page-light *::after {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+.page-light :is(h1, p, figure, blockquote) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  letter-spacing: normal;
+}
+.page-light .pl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--pl-rule) 70%, transparent);
+}
+.page-light .pl-title {
+  font: 500 max(28px, 1.75rem)/1.3 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.08em;
+}
+.page-light button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: 0.45em 0.35em;
+  appearance: none;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: 500 max(18px, 1.125rem)/1.45 var(--sans, system-ui, sans-serif);
+  letter-spacing: normal;
+  white-space: normal;
+  text-align: start;
+}
+.page-light :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--red, #9d3b2d) 72%, var(--ink, #24201a));
+  outline-offset: 3px;
+}
+.page-light .pl-back {
+  border-block-end: 1px solid transparent;
+}
+.page-light .pl-back:hover {
+  border-block-end-color: var(--pl-rule);
+}
+.page-light .pl-first,
+.page-light .pl-sentence {
+  max-inline-size: 34em;
+  font: 500 max(28px, 1.75rem)/1.82 var(--serif, 'Hiragino Mincho ProN', serif);
+  line-break: strict;
+  text-wrap: pretty;
+}
+.page-light .pl-first {
+  margin-block: clamp(2.2rem, 10vw, 7rem) 1.4rem;
+}
+.page-light .pl-invite {
+  max-inline-size: 30em;
+  color: var(--pl-ink-soft);
+  font-style: italic;
+}
+.page-light .pl-show {
+  margin-block-start: 1.8rem;
+  padding-inline: 0.5em;
+  border-block: 1px solid var(--pl-rule);
+  font-family: var(--serif, 'Hiragino Mincho ProN', serif);
+  font-style: normal;
+}
+.page-light .pl-pair-title {
+  margin-block-start: clamp(0.9rem, 3.2vw, 1.8rem);
+  font: 500 max(20px, 1.25rem)/1.45 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.06em;
+}
+.page-light .pl-relation {
+  margin-block-start: 0.12rem;
+  color: var(--pl-ink-soft);
+  font-size: max(18px, 1.125rem);
+}
+.page-light .pl-leaf {
+  display: grid;
+  gap: 0.45rem;
+  margin-block-start: clamp(1rem, 3.5vw, 1.8rem);
+}
+.page-light .pl-cite {
+  color: var(--pl-ink-soft);
+  font: 500 max(18px, 1.125rem)/1.4 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.08em;
+}
+.page-light .pl-mark {
+  color: inherit;
+  background-color: transparent;
+  background-image: linear-gradient(92deg, transparent 0, var(--pl-honey) 1.5%, var(--pl-honey) 98.5%, transparent 100%);
+  background-repeat: no-repeat;
+  background-position: 0.5% 100%;
+  background-size: 99% 2px;
+  padding-block-end: 0.08em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.page-light .pl-gloss {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 0.55em;
+  align-items: baseline;
+  color: var(--pl-ink-soft);
+  font-size: max(18px, 1.125rem);
+}
+.page-light .pl-word {
+  color: var(--pl-ink);
+  font-family: var(--serif, 'Hiragino Mincho ProN', serif);
+}
+.page-light .pl-note {
+  max-inline-size: 38em;
+  margin-block-start: 1rem;
+  padding-inline-start: 0.9em;
+  border-inline-start: 1px solid color-mix(in srgb, var(--gold, #b7893f) 58%, transparent);
+  color: var(--pl-ink-soft);
+}
+/* Two silk ribbons under one station lamp: the panel is a room, the light is a line. */
+.page-light .pl-device {
+  position: relative;
+  margin-block: clamp(0.75rem, 3vw, 1.4rem) clamp(1rem, 4vw, 1.8rem);
+  padding: clamp(0.55rem, 2.4vw, 0.9rem) clamp(0.5rem, 3.2vw, 1.15rem);
+  border: 1px solid color-mix(in srgb, var(--gold, #b7893f) 62%, #06142a);
+  border-radius: 0.65rem;
+  background: linear-gradient(90deg, #06142a 0%, color-mix(in srgb, #06142a 82%, var(--gold, #b7893f)) 50%, #06142a 100%);
+  box-shadow:
+    inset 14px 0 20px -16px #000,
+    inset -14px 0 20px -16px #000,
+    inset 0 0 0 1px color-mix(in srgb, var(--gold, #b7893f) 16%, transparent),
+    0 1px 0 color-mix(in srgb, var(--gold, #b7893f) 20%, transparent);
+  overflow: hidden;
+}
+.page-light .pl-field {
+  position: relative;
+  display: grid;
+  gap: clamp(0.4rem, 1.8vw, 0.75rem);
+  overflow: hidden;
+  padding: 0.35rem clamp(0.4rem, 2.6vw, 0.9rem);
+  border-radius: 0.35rem;
+  mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  touch-action: pan-y pinch-zoom;
+  cursor: ew-resize;
+}
+.page-light .pl-strip {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(58%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.35em;
+  min-width: 0;
+  padding-block: 0.18em;
+  overflow: visible;
+  transform: translateX(calc((50% - var(--pl-light, 50%)) * .30));
+}
+.page-light .pl-pre,
+.page-light .pl-post {
+  min-width: 0;
+  inline-size: max-content;
+  overflow: visible;
+  color: var(--pl-silver);
+  font: 400 max(18px, 1.125rem)/1.75 var(--serif, 'Hiragino Mincho ProN', serif);
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-wrap: nowrap;
+  text-shadow: 0 0 10px color-mix(in srgb, #06142a 68%, transparent);
+}
+.page-light .pl-pre {
+  justify-self: end;
+  text-align: end;
+}
+.page-light .pl-post {
+  justify-self: start;
+}
+.page-light .pl-glyph {
+  grid-column: 2;
+  min-width: 0;
+  max-inline-size: 100%;
+  color: var(--pl-cream);
+  font: 600 max(32px, 2rem)/1.2 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  background: radial-gradient(58% 118% at 50% 54%, color-mix(in srgb, #ffd77a 16%, transparent), transparent 72%);
+  text-shadow:
+    0 0 8px color-mix(in srgb, var(--gold, #d8a94f) 62%, transparent),
+    0 0 22px color-mix(in srgb, var(--gold, #d8a94f) 30%, transparent);
+}
+.page-light[data-light-region='before'] .pl-pre,
+.page-light[data-light-region='after'] .pl-post {
+  color: color-mix(in srgb, var(--pl-cream) 54%, var(--pl-silver));
+  text-shadow:
+    0 0 8px color-mix(in srgb, var(--gold, #d8a94f) 46%, transparent),
+    0 0 18px color-mix(in srgb, var(--gold, #d8a94f) 24%, transparent);
+}
+.page-light[data-light-region='word'] .pl-glyph {
+  color: var(--pl-cream);
+  text-shadow:
+    0 0 8px color-mix(in srgb, var(--gold, #d8a94f) 74%, transparent),
+    0 0 20px color-mix(in srgb, var(--gold, #d8a94f) 44%, transparent);
+}
+.page-light .pl-aperture {
+  position: absolute;
+  inset-block: 0.1rem;
+  left: var(--pl-light, 50%);
+  inline-size: clamp(3rem, 16vw, 6.5rem);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(50% 58% at 50% 50%, color-mix(in srgb, #ffd77a 22%, transparent), transparent 74%);
+  filter: blur(2px);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 0;
+}
+.page-light .pl-aperture::before {
+  content: '';
+  position: absolute;
+  inset-block: 6%;
+  left: 50%;
+  inline-size: 34%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, transparent 0, color-mix(in srgb, #ffe7a1 28%, transparent) 24%, color-mix(in srgb, #fff3c8 36%, transparent) 50%, color-mix(in srgb, #ffe7a1 28%, transparent) 76%, transparent 100%);
+  filter: blur(3px);
+  pointer-events: none;
+}
+.page-light .pl-tools {
+  display: grid;
+  gap: 0.3rem;
+  margin-block-start: clamp(0.8rem, 3vw, 1.4rem);
+  padding-block-start: 0.65rem;
+  border-block-start: 1px solid color-mix(in srgb, var(--pl-rule) 65%, transparent);
+}
+.page-light .pl-label {
+  color: var(--pl-ink-soft);
+  font-size: max(18px, 1.125rem);
+  letter-spacing: 0.04em;
+}
+.page-light .pl-range {
+  inline-size: 100%;
+  min-block-size: 44px;
+  margin: 0;
+  accent-color: var(--pl-honey);
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.page-light .pl-range::-webkit-slider-runnable-track {
+  block-size: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pl-rule) 65%, transparent) 0, var(--pl-honey) var(--pl-light, 50%), color-mix(in srgb, var(--pl-rule) 65%, transparent) 100%);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--pl-honey) 36%, transparent);
+}
+.page-light .pl-range::-moz-range-track {
+  block-size: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pl-rule) 65%, transparent) 0, var(--pl-honey) var(--pl-light, 50%), color-mix(in srgb, var(--pl-rule) 65%, transparent) 100%);
+}
+.page-light .pl-range::-webkit-slider-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: -8px;
+  appearance: none;
+  border: 1px solid color-mix(in srgb, var(--gold, #b7893f) 76%, #fff);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff5cf, var(--pl-honey) 62%, color-mix(in srgb, var(--gold, #b7893f) 72%, #5e3e12));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pl-honey) 16%, transparent);
+}
+.page-light .pl-range::-moz-range-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  border: 1px solid color-mix(in srgb, var(--gold, #b7893f) 76%, #fff);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #fff5cf, var(--pl-honey) 62%, color-mix(in srgb, var(--gold, #b7893f) 72%, #5e3e12));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pl-honey) 16%, transparent);
+}
+.page-light .pl-notice {
+  color: var(--pl-ink-soft);
+  font: 500 max(18px, 1.125rem)/1.5 var(--serif, 'Hiragino Mincho ProN', serif);
+}
+.page-light .pl-stations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.page-light .pl-station {
+  padding-inline: 0.15em;
+  border-block-end: 1px solid color-mix(in srgb, var(--pl-rule) 80%, transparent);
+  font-size: max(18px, 1.125rem);
+  text-align: center;
+}
+.page-light .pl-station[aria-pressed='true'] {
+  border-block-end: 3px solid var(--pl-honey);
+  color: color-mix(in srgb, var(--pl-ink) 88%, var(--gold, #b7893f));
+  font-weight: 700;
+}
+.page-light .pl-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 1rem;
+  margin-block-start: 1.2rem;
+}
+.page-light .pl-action {
+  border-block-start: 1px solid color-mix(in srgb, var(--pl-rule) 70%, transparent);
+}
+.page-light .pl-unavailable {
+  margin-block: clamp(2.2rem, 9vw, 6rem);
+  max-inline-size: 28em;
+  font: 500 max(20px, 1.25rem)/1.7 var(--serif, 'Hiragino Mincho ProN', serif);
+}
+/* The label and the zone notice stay in the accessible tree; the stations and the native
+   slider already carry the visible state for everyone else. */
+.page-light .pl-visually-hidden {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+/* The fresh invitation: one inky line on the page, not a card. A small lamp, the sentence in
+   the house's serif and the room's own forward arrow; it wraps only when the line is narrow. */
+.page-light-fresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.5em;
+  inline-size: 100%;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  margin-block: 0.4rem 0.8rem;
+  padding: 0.5em 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink, #24201a);
+  font: 500 max(17px, 1.0625rem)/1.5 var(--serif, 'Hiragino Mincho ProN', serif);
+  letter-spacing: 0.04em;
+  text-align: start;
+  text-wrap: pretty;
+  cursor: pointer;
+  appearance: none;
+}
+.page-light-fresh-mark {
+  inline-size: 0.58em;
+  block-size: 0.58em;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  box-shadow: 0 0 0 0.22em color-mix(in srgb, currentColor 12%, transparent);
+  flex: none;
+  transform: translateY(-0.08em);
+}
+.page-light-fresh-label {
+  min-inline-size: 0;
+}
+.page-light-fresh-arrow {
+  margin-inline-start: auto;
+  font-style: normal;
+  letter-spacing: 0;
+}
+.page-light-fresh:hover .page-light-fresh-arrow {
+  transform: translateX(0.15em);
+}
+.page-light-fresh:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 22rem) {
+  .page-light-fresh {
+    flex-wrap: wrap;
+  }
+  .page-light-fresh-arrow {
+    margin-inline-start: 0;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .page-light-fresh {
+    color: var(--ink, #eee6d6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-light-fresh:hover .page-light-fresh-arrow {
+    transform: none;
+  }
+}
+.page-light .pl-action:active,
+.page-light .pl-show:active,
+.page-light .pl-station:active {
+  transform: translateY(1px);
+}
+@media (prefers-color-scheme: dark) {
+  .page-light {
+    --pl-paper: var(--ground-0, #1b1916);
+    --pl-wash: color-mix(in srgb, var(--gold, #c59a52) 14%, transparent);
+    --pl-rule: color-mix(in srgb, var(--line, #665e50) 72%, var(--ink, #eee6d6));
+    --pl-honey: color-mix(in srgb, var(--gold, #c59a52) 70%, var(--ground-0, #1b1916));
+    --pl-ink: var(--ink, #eee6d6);
+    --pl-ink-soft: color-mix(in srgb, var(--ink, #eee6d6) 74%, var(--ground-0, #1b1916));
+    --pl-silver: #c3cfda;
+  }
+}
+@media (max-width: 22rem) {
+  .page-light {
+    padding-inline: 10px;
+  }
+  .page-light .pl-head {
+    padding-block-end: 0.55rem;
+  }
+  .page-light .pl-pair-title {
+    margin-block-start: 0.85rem;
+  }
+  .page-light .pl-relation {
+    margin-block-start: 0.05rem;
+  }
+  .page-light .pl-device {
+    margin-block: 0.6rem 0.9rem;
+    padding: 0.45rem 0.35rem;
+  }
+  .page-light .pl-field {
+    gap: 0.3rem;
+    padding-inline: 0.2rem;
+  }
+  .page-light .pl-stations {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.2rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-light .pl-strip {
+    transform: none;
+  }
+  .page-light .pl-action:active,
+  .page-light .pl-show:active,
+  .page-light .pl-station:active {
+    transform: none;
+  }
+}

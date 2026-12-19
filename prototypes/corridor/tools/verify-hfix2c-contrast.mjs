@@ -34,7 +34,7 @@ STEPS.page = async (page) => {
   await page.goto(origin + '/__hfix-seed');
   await page.evaluate(() => localStorage.setItem('kairo-corridor-v1', JSON.stringify({v:1,taken:[{t:'kanji',id:'生',label:'生',ts:1,started:1}],srs:{},srsPrefs:{newPerDay:20}})));
   await page.goto(origin + '/index.html?entry=shelf&ui=bi'); await ready(page);
-  await page.locator('#tray').click(); await page.locator('#review-start').click(); await page.locator('#reveal').click();
+  await page.locator('#tab-today:visible, #tray:visible').click(); await page.locator('body[data-view="tray"]').waitFor(); await page.locator('#review-start').click(); await page.locator('#reveal').click();
   await page.locator('[data-kanji-readings="complete"]').waitFor(); await settle(page,700);
 };
 STEPS['deck-front'] = async (page) => {

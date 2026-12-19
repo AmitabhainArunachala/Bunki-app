@@ -1,4 +1,4 @@
-/* global process, console, URL, document, window, navigator, getComputedStyle, localStorage, requestAnimationFrame, HTMLMediaElement, HTMLCanvasElement */
+/* global process, console, URL, document, window, navigator, getComputedStyle, localStorage, requestAnimationFrame, HTMLMediaElement, HTMLCanvasElement, innerWidth, innerHeight */
 /** The new first screen, 宙 (the sky), is part of the app (John, 2026-11-11 14:58: "lock it in, merge it if it is
  * ready").
  *
@@ -883,22 +883,32 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
             '#ginga-theme-seal',
             '#live-depth-switch',
             '#prototype-open',
+            '[data-ear-own]',
           ];
           const host = document.getElementById('bunki-sky').getBoundingClientRect();
-          const over = sels
-            .map((sel) => document.querySelector(sel))
-            .filter((e) => e && e.getClientRects().length)
-            .map((e) => e.getBoundingClientRect())
+          const named = sels
+            .map((sel) => [sel, document.querySelector(sel)])
+            .filter(([, e]) => e && e.getClientRects().length)
+            .map(([sel, e]) => [sel, e.getBoundingClientRect()])
             .filter(
-              (q) => q.width > 0 && q.width < 120 && q.bottom > host.top && q.top < host.bottom,
-            )
-            .map((q) => [q.left - host.left, q.top - host.top, q.width, q.height]);
+              ([, q]) => q.width > 0 && q.width < 120 && q.bottom > host.top && q.top < host.bottom,
+            );
+          const over = named.map(([, q]) => [
+            q.left - host.left,
+            q.top - host.top,
+            q.width,
+            q.height,
+          ]);
           return {
             boxes: window.__SKY__.opt.clear(),
             over,
+            named: named.map(([sel]) => sel),
             present: sels.filter((sel) => document.querySelector(sel)),
           };
         });
+        // the ear (耳) stands over the sky too; the way to the street is not drawn for this older version (see the star
+        // sky's own case below, which asks for it by name)
+        expect(given.named).toContain('[data-ear-own]');
         expect(given.boxes).toEqual(given.over);
         // the sky masks each box it is given: S.mask carries every box of the app's own buttons (half sizes, a 30 px edge)
         await page.waitForTimeout(800);
@@ -906,7 +916,7 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
           const { S } = window.__SKY__;
           const want = window.__SKY__.opt
             .clear()
-            .slice(0, 5)
+            .slice(0, 7)
             .map((q) => [q[0] + q[2] / 2, q[1] + q[3] / 2, q[2] / 2, q[3] / 2, 30, 1]);
           const close = (a, b) =>
             a.length === b.length && a.every((v, k) => Math.abs(v - b[k]) < 0.5);
@@ -1097,8 +1107,20 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
       };
     };
 
-    if (draws)
-      test('control: a browser that is not driven gets the sky without asking', async () => {
+    // Q03 decision (17 Dec 2026): the star sky ('star7') is the default first screen for a person; the Kyoto street is
+    // one tap away (#bunki-sky-switch) and falls back to the star sky whenever the street cannot come up.
+    const first = () => ({
+      state: window.__bunkiSkyApp.state,
+      engine: window.__bunkiSkyApp.engine,
+      kyoto: window.__bunkiSkyApp.kyoto || '',
+      marked: document.documentElement.dataset.bunkiSky,
+      streets: document.querySelectorAll('#bunki-sky .bunki-kyoto-wrap').length,
+      way: document.getElementById('bunki-sky-switch')?.getAttribute('aria-label') || '',
+    });
+    const standsAs = (engineName) =>
+      `window.__bunkiSkyApp?.state === 'mounted' && window.__bunkiSkyApp.engine === '${engineName}'`;
+    if (draws) {
+      test('a person gets the star sky; the Kyoto street is one tap away, a touched sign opens its page, Back gives the same view, and the star sky is one tap back', async () => {
         const { context, page, errors } = await open({
           before: [[hideDriver]],
           until: ['mounted'],
@@ -1108,12 +1130,134 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
           const seen = await page.evaluate(() => ({
             marked: document.documentElement.dataset.bunkiSky,
             engine: window.__bunkiSkyApp.engine,
+            streets: document.querySelectorAll('#bunki-sky .bunki-kyoto-wrap').length,
             lens: window.__SKY__.W.lens,
             starOk: !!window.__SKY__.W.star?.ok,
             labels: window.__SKY__.W.stats?.labels || 0,
+            way: (() => {
+              const host = document.getElementById('bunki-sky').getBoundingClientRect();
+              const q = document.getElementById('bunki-sky-switch').getBoundingClientRect();
+              return [q.left - host.left, q.top - host.top, q.width, q.height];
+            })(),
+            boxes: window.__SKY__.opt.clear(),
           }));
-          expect(seen).toMatchObject({ marked: '1', engine: 'star7', lens: 'star', starOk: true });
+          expect(seen).toMatchObject({
+            marked: '1',
+            engine: 'star7',
+            streets: 0,
+            lens: 'star',
+            starOk: true,
+          });
+          expect(seen.way[2], 'the button “Kyoto street” is on the glass').toBeGreaterThan(0);
+          expect(seen.boxes, 'no word prints under “Kyoto street”').toContainEqual(seen.way);
           expect(seen.labels).toBeGreaterThanOrEqual(100);
+          // (page.click waits for a button that is seen: a star sky's shadow root once hid this one)
+          await page.click('#bunki-sky-switch');
+          await page.waitForFunction(standsAs('kyoto'), null, { timeout: 30000 });
+          expect(await page.evaluate(first)).toMatchObject({
+            engine: 'kyoto',
+            marked: '1',
+            streets: 1,
+          });
+          const eye = () =>
+            page.evaluate(() => {
+              const { camera, camCtrl } = window.__SKY_LAB__;
+              const { yaw, pitch, dist } = camCtrl.state;
+              return [...camera.position.toArray(), yaw, pitch, dist]
+                .map((value) => value.toFixed(4))
+                .join();
+            });
+          const sign = await page.evaluate(() => {
+            const { city, camera, pickTargetAt } = window.__SKY_LAB__;
+            for (const target of city.signTargets) {
+              const at = target.pos.clone().project(camera);
+              const x = (at.x * 0.5 + 0.5) * innerWidth;
+              const y = (-at.y * 0.5 + 0.5) * innerHeight;
+              if (document.elementFromPoint(x, y)?.id !== 'gl-canvas') continue;
+              if (pickTargetAt(x, y)?.sign?.text !== target.text) continue;
+              if (window.__BUNKI_OPEN_ENTRY.has('word', target.text))
+                return { text: target.text, x, y };
+            }
+            return null;
+          });
+          expect(sign).toBeTruthy();
+          const before = await eye();
+          await page.mouse.click(sign.x, sign.y);
+          await page.waitForFunction(
+            (text) => document.getElementById('sheet')?.innerText.includes(text),
+            sign.text,
+            { timeout: 10000 },
+          );
+          await page.evaluate(() => document.getElementById('sheet-back').click());
+          await page.waitForFunction(
+            () => !document.getElementById('sheet')?.getClientRects().length,
+            null,
+            { timeout: 10000 },
+          );
+          await page.waitForTimeout(600);
+          expect(await eye()).toBe(before);
+          await page.click('#bunki-sky-switch');
+          await page.waitForFunction(standsAs('star7'), null, { timeout: 30000 });
+          expect(await page.evaluate(first)).toMatchObject({ engine: 'star7', streets: 0 });
+          expect(errors).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      }, 150000);
+
+      for (const refuse of ['sky/kyoto/kyoto.mjs', 'sky/kyoto/kyoto.css'])
+        test(`${refuse} refused: the star sky stands in, and the reason is kept`, async () => {
+          const { context, page } = await open({
+            query: '?skydir=kyoto',
+            before: [[hideDriver]],
+            refuse,
+            until: ['mounted'],
+          });
+          try {
+            const seen = await page.evaluate(first);
+            expect(seen).toMatchObject({ engine: 'star7', marked: '1', streets: 0 });
+            // (each browser words it in its own way: Chromium names the file, WebKit says a module script failed)
+            expect(seen.kyoto).toBeTruthy();
+          } finally {
+            await context.close();
+          }
+        }, 90000);
+
+      test('the street loses its graphics context: the star sky stands in', async () => {
+        const { context, page } = await open({
+          query: '?skydir=kyoto',
+          before: [[hideDriver]],
+          until: ['mounted'],
+        });
+        try {
+          await page.evaluate(() =>
+            document
+              .getElementById('gl-canvas')
+              .getContext('webgl2')
+              .getExtension('WEBGL_lose_context')
+              .loseContext(),
+          );
+          await page.waitForFunction(standsAs('star7'), null, { timeout: 20000 });
+          expect(await page.evaluate(first)).toMatchObject({ engine: 'star7', streets: 0 });
+        } finally {
+          await context.close();
+        }
+      }, 90000);
+    }
+
+    if (draws)
+      test('control: a browser that is not driven gets the Kyoto street when it asks for it by name', async () => {
+        const { context, page, errors } = await open({
+          query: '?skydir=kyoto',
+          before: [[hideDriver]],
+          until: ['mounted'],
+        });
+        try {
+          expect(await page.evaluate(first)).toMatchObject({
+            marked: '1',
+            engine: 'kyoto',
+            streets: 1,
+          });
           expect(errors).toEqual([]);
         } finally {
           await context.close();

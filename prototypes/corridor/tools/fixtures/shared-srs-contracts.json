@@ -60,7 +60,8 @@
       "term": "木陰",
       "reading": "こかげ",
       "meaning": "shade beneath trees",
-      "sentence": "木陰で休む。"
+      "sentence": "木陰で休む。",
+      "ja": "木陰で休む。"
     },
     {
       "id": "vocab-odayaka",
@@ -75,7 +76,8 @@
       "term": "穏やか",
       "reading": "おだやか",
       "meaning": "calm; gentle",
-      "sentence": "穏やかな朝です。"
+      "sentence": "穏やかな朝です。",
+      "ja": "穏やかな朝です。"
     },
     {
       "id": "grammar-bakari",

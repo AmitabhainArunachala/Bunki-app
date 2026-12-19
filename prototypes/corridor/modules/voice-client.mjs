@@ -28,8 +28,8 @@ export const isVoiceServer = (value) => typeof value === 'string' && value.lengt
 
 const PAIR_CODES = new Set(['invalid-pairing', 'authentication-required', 'installation-exists', 'authentication-rate-limit', 'pairing-unavailable']);
 const SPEAK_CODES = new Set(['speech-input-invalid', 'speech-input-not-normal', 'japanese-only', 'profile-not-approved',
-  'authentication-required', 'budget-exhausted', 'not-in-release', 'speech-input-too-large', 'day-budget', 'request-rate-limit',
-  'voice-unavailable', 'server-failed', 'upgrade-required']);
+  'authentication-required', 'budget-exhausted', 'not-in-release', 'audio-cache-miss', 'speech-input-too-large', 'day-budget',
+  'request-rate-limit', 'voice-unavailable', 'server-failed', 'upgrade-required']);
 /** The code an answer carries when its body names none the contract knows: a 401 ends the pairing, a 426 asks for a newer
  * app (its line says to update, not to tap again), anything else is the server's failure. */
 const STATUS_CODES = new Map([[401, 'authentication-required'], [426, 'upgrade-required']]);
@@ -231,20 +231,40 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
     try { await (keeps ? store.end({ ended: true, at: Date.now() }) : store.clear()); } catch { /* this page knows */ }
   };
 
-  /** One request with the client's own deadline; a caller's stop is an AbortError, never an error code. */
-  async function ask(origin, path, init, signal) {
+  const readJson = async (response) => {
+    try { return await response.json(); } catch { return null; }
+  };
+  const readSpeech = async (response) => {
+    if (response.status !== 200) return readJson(response);
+    try { return new Uint8Array(await response.arrayBuffer()); } catch { throw new VoiceError('network-failed'); }
+  };
+  const readBudget = (response) => response.status === 200 ? readJson(response) : null;
+  /** One deadline through the body read. Only the caller of ask may act on the completed response. */
+  async function ask(origin, path, init, signal, read = readJson) {
     if (!isVoiceServer(origin) || typeof fetchFn !== 'function') throw new VoiceError('server-missing');
     const controller = new AbortController();
-    const stop = () => controller.abort();
-    if (signal?.aborted) controller.abort();
+    let rejectStop;
+    const stopped = new Promise((_, reject) => { rejectStop = reject; });
+    const interrupt = (error) => {
+      if (controller.signal.aborted) return;
+      rejectStop(error);  // keep the first cause even if abort immediately rejects the fetch or body read
+      controller.abort();
+    };
+    const stop = () => interrupt(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    if (signal?.aborted) stop();
     else signal?.addEventListener('abort', stop, { once: true });
-    let late = false;
-    const cancel = after(timeoutMs, () => { late = true; controller.abort(); });
+    const cancel = after(timeoutMs, () => interrupt(new VoiceError('voice-timeout')));
+    async function receive() {
+      if (controller.signal.aborted) return;
+      let response;
+      try {
+        response = await fetchFn(`${origin}${path}`, { ...init, signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      } catch { throw new VoiceError('network-failed'); }
+      if (controller.signal.aborted) return;
+      return { status: response.status, headers: response.headers, body: await read(response) };
+    }
     try {
-      return await fetchFn(`${origin}${path}`, { ...init, signal: controller.signal, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
-    } catch (error) {
-      if (signal?.aborted && !late) { const aborted = new Error('aborted'); aborted.name = 'AbortError'; throw aborted; }
-      throw new VoiceError(late ? 'voice-timeout' : 'network-failed');
+      return await Promise.race([stopped, receive()]);
     } finally {
       cancel();
       signal?.removeEventListener('abort', stop);
@@ -252,15 +272,12 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
   }
   /** A refusal's code, and any ceiling it names in whole cents (`figures`: dayCapCents, capCents). The Worker sends no
    * figure with a refusal today; one that does is taken as it says, and nothing is ever made up. */
-  const refusal = async (response, known, fallback) => {
-    let body = null;
-    try { body = await response.json(); } catch { /* not JSON */ }
+  const refusal = (body, known, fallback) => {
     const code = typeof body?.error === 'string' && known.has(body.error) ? body.error : fallback;
     const figures = {};
     for (const name of ['dayCapCents', 'capCents']) if (Number.isSafeInteger(body?.[name]) && body[name] >= 0) figures[name] = body[name];
     return { code, figures };
   };
-  const errorCode = async (response, known, fallback) => (await refusal(response, known, fallback)).code;
   /** The checks that send nothing: the input's form and, for a voice link, this device. A link is refused on a device
    * that is paired already (a new pairing would replace this one and never revoke its install), and when it names
    * another server than the one this device is set up for: its own voice server, else `known` (the study server it
@@ -309,9 +326,8 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
         response = await ask(target, '/v1/pair/redeem-speak', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ code: parsed.code, environment: 'prod', learner: parsed.learner }) });
       } catch (error) { return { ok: false, code: error instanceof VoiceError ? error.code : 'network-failed' }; }
-      if (response.status !== 200) return { ok: false, code: await errorCode(response, PAIR_CODES, 'pairing-failed') };
-      let body;
-      try { body = await response.json(); } catch { return { ok: false, code: 'invalid-response' }; }
+      if (response.status !== 200) return { ok: false, code: refusal(response.body, PAIR_CODES, 'pairing-failed').code };
+      const body = response.body;
       const scope = body?.scope;
       if (typeof body?.token !== 'string' || !TOKEN.test(body.token) || scope?.environment !== 'prod' ||
           typeof scope.learner !== 'string' || !INSTALLATION.test(scope.installation || '')) return { ok: false, code: 'invalid-response' };
@@ -322,8 +338,10 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
       return { ok: true, installation: scope.installation };
     },
 
-    /** One sentence. Resolves { bytes, contentType, voiceId, inputKey }; rejects with a VoiceError code or an AbortError. */
-    async speak({ text, voiceKey, signal } = {}) {
+    /** One sentence. Resolves { bytes, contentType, voiceId, inputKey }; rejects with a VoiceError code or an AbortError.
+     * `cacheOnly` asks the server's read-only lookup and never becomes a synthesis: a miss is the distinct
+     * 'audio-cache-miss', and this request is not retried as a regular one. */
+    async speak({ text, voiceKey, signal, cacheOnly = false } = {}) {
       await ready();
       if (!pairing) throw new VoiceError('not-paired');
       let normal = null;
@@ -331,20 +349,16 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
       if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
         throw new VoiceError('not-speakable');
       const input = createSpeechInput({ segments: [{ language: 'ja', text: normal, pronunciationDirectives: [] }], profile: SPEAK_PROFILE });
-      const response = await ask(server, '/v1/audio/speak', { method: 'POST',
+      const response = await ask(server, cacheOnly ? '/v1/audio/speak?cache=only' : '/v1/audio/speak', { method: 'POST',
         headers: { Authorization: `Bearer ${pairing.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ format: input.format, version: input.version, inputKey: input.inputKey, segments: input.segments, profile: input.profile, voiceKey }) }, signal);
+        body: JSON.stringify({ format: input.format, version: input.version, inputKey: input.inputKey, segments: input.segments, profile: input.profile, voiceKey }) }, signal, readSpeech);
       if (response.status !== 200) {
-        const { code, figures } = await refusal(response, SPEAK_CODES, STATUS_CODES.get(response.status) || 'speak-failed');
+        const { code, figures } = refusal(response.body, SPEAK_CODES, STATUS_CODES.get(response.status) || 'speak-failed');
         if (response.status === 401) await endedByServer();
         throw Object.assign(new VoiceError(code, response.status), { figures });
       }
       const contentType = response.headers.get('Content-Type') || '';
-      let bytes;
-      try { bytes = new Uint8Array(await response.arrayBuffer()); } catch {
-        if (signal?.aborted) { const aborted = new Error('aborted'); aborted.name = 'AbortError'; throw aborted; }
-        throw new VoiceError('network-failed');
-      }
+      const bytes = response.body;
       if (!/^audio\//i.test(contentType) || !bytes.length) throw new VoiceError('invalid-response', 200);
       return { bytes, contentType, voiceId: response.headers.get('X-NSRS-Audio-Voice-Id') || null, inputKey: input.inputKey };
     },
@@ -354,13 +368,12 @@ export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(glob
     async budget({ signal } = {}) {
       await ready();
       if (!pairing) throw new VoiceError('not-paired');
-      const response = await ask(server, '/v1/audio/budget', { method: 'GET', headers: { Authorization: `Bearer ${pairing.token}` } }, signal);
+      const response = await ask(server, '/v1/audio/budget', { method: 'GET', headers: { Authorization: `Bearer ${pairing.token}` } }, signal, readBudget);
       if (response.status !== 200) {
         if (response.status === 401) await endedByServer();
         throw new VoiceError(response.status === 401 ? 'authentication-required' : 'budget-unavailable', response.status);
       }
-      let body;
-      try { body = await response.json(); } catch { throw new VoiceError('invalid-response', 200); }
+      const body = response.body;
       const fields = ['capCents', 'spentCents', 'reservedCents', 'remainingCents'];
       if (!fields.every((name) => Number.isSafeInteger(body?.[name]))) throw new VoiceError('invalid-response', 200);
       const budget = Object.fromEntries(fields.map((name) => [name, body[name]]));

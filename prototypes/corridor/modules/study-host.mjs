@@ -160,9 +160,13 @@ function lessonChoices(run) {
   const right = lessonGloss(run.kind, word);
   const pool = lessonLaneIds(run.kind, run.lvl).filter((w) => w !== word);
   const wrong = new Set();
-  while (wrong.size < 3 && wrong.size < pool.length) {
-    const cand = lessonGloss(run.kind, pool[Math.floor(Math.random() * pool.length)]);
-    if (cand && cand !== right) wrong.add(cand);
+  // Each draw shrinks the local pool, even for blank or duplicate meanings.
+  while (wrong.size < 3 && pool.length > 0) {
+    const i = Math.floor(Math.random() * pool.length);
+    const cand = lessonGloss(run.kind, pool[i]);
+    pool[i] = pool[pool.length - 1];
+    pool.pop();
+    if (typeof cand === 'string' && cand.trim() && cand !== right) wrong.add(cand);
   }
   const opts = [right, ...wrong];
   for (let i = opts.length - 1; i > 0; i--) {
@@ -716,36 +720,63 @@ function nextDeckSitting(rows, goalDeck = '') {
     b[2].due - a[2].due || b[2].fresh - a[2].fresh)[0];
 }
 
-function todayDeckDoor(loadPlayer, choose) {
+function todayDeckDoor(loadPlayer, choose, onQuiet) {
   const button = el('button', 'today-deck-door');
   button.id = 'today-study-deck';
   button.type = 'button';
+  const watchesView = typeof onQuiet === 'function' && typeof S !== 'undefined';
+  const ownerView = watchesView ? S.view : undefined;
+  const quiet = () => {
+    if (typeof onQuiet !== 'function' || !button.isConnected) return;
+    if (watchesView && (typeof S === 'undefined' || S.view !== ownerView)) return;
+    try { onQuiet(); } catch { /* the room's own callback must not break the door */ }
+  };
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
   let sitting = null;
-  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: true }) : choose());
+  button.addEventListener('click', () => sitting
+    ? openDeck(sitting[0], { autoStart: sitting[2].pendingAttemptAt > 0 ? 'resume' : sitting[2].due > 0 ? 'due' : true })
+    : choose());
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
   let candidates = DOJO_DECKS;
   if (!sharedStudyActive()) {
     try { candidates = candidates.filter(({ id }) => Object.hasOwn(localStorage, `bunki-cloze:${id}`)); }
     catch { candidates = []; }
+  } else if (!candidates.some(({ id }) => id === 'shared-grammar')) {
+    // The deck list is built once, when the page starts. A host bound later still owns the grammar deck.
+    candidates = [...candidates, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }];
   }
-  if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
+  if (!candidates.length) {
+    // There is no summary to wait for; offer the quiet line only once the button is attached.
+    const defer = typeof queueMicrotask === 'function' ? queueMicrotask : (fn) => Promise.resolve().then(fn);
+    defer(quiet);
+  } else if (window.__CORRIDOR_STANDALONE__ !== true) {
     void loadPlayer().then(async player => {
       const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
       if (!button.isConnected) return;
-      sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
-      if (!sitting) return;
+      const allQuiet = rows.length > 0 && rows.every(([, , sum]) =>
+        !!sum && typeof sum === 'object' && !Array.isArray(sum) &&
+        Number.isInteger(sum.due) && sum.due >= 0 &&
+        (sum.everyDue === undefined || (Number.isInteger(sum.everyDue) && sum.everyDue >= 0)) &&
+        (sum.pendingAttemptAt === undefined || (Number.isFinite(sum.pendingAttemptAt) && sum.pendingAttemptAt >= 0)) &&
+        !(sum.pendingAttemptAt > 0 || sum.due > 0 || sum.everyDue > 0));
+      const pending = rows.find(([, , sum]) => sum?.pendingAttemptAt > 0);
+      sitting = pending || nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
+      if (!sitting) { if (allQuiet) quiet(); return; }
       const [id, title, sum] = sitting;
       button.dataset.stageDeck = id;
       label.textContent = tx('デッキを続ける', 'Continue studying');
       const name = el('span', 'today-deck-title', title);
       button.insertBefore(name, button.lastChild);
-      if (sum.due) name.append(el('small', 'today-deck-due', tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+      // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
+      if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
+        ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+      else if (sum.pendingAttemptAt > 0) name.append(el('small', 'today-deck-due', tx('途中の一枚', '1 unfinished')));
+      if (allQuiet) quiet();
     }).catch(() => {});
   }
   return button;
@@ -904,7 +935,7 @@ function deckSittingButton([id, short, sum]) {
       ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
       : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`);
   go.append(el('span', 'learn-go-t', label));
-  go.addEventListener('click', () => openDeck(id, { autoStart: true }));
+  go.addEventListener('click', () => openDeck(id, { autoStart: sum.due > 0 ? 'due' : true }));
   return go;
 }
 

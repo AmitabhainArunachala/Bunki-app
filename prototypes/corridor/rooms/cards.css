@@ -52,6 +52,7 @@ html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open
   top: var(--deck-controls-top);
   right: var(--deck-report-inset);
 }
+html[data-room='deckplay'] body:has(#bunki-look-seal):has(#bunki-reports-root .br-rail) #app:has(.kp-study) .kp-top-study[data-bar='deck'],
 html[data-room='deckplay'] body:has(#app .kp-study) #app .kp-top-study[data-bar='deck'] {
   padding-right: calc(152px + env(safe-area-inset-right, 0px));
 }

@@ -866,6 +866,9 @@ async function itemDemoArrival(browser, engine) {
       const door = page.locator(`[data-passage="${STORY}"]:not([data-recommendation]) .shelf-open`).first();
       if (await door.count()) { await door.scrollIntoViewIfNeeded(); await door.click(); }
       else await page.evaluate((id) => window.__H1A__.open(id), STORY);
+      await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+      if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+      await page.locator('#reader-show-word').click();
       await page.locator('#mini[data-demo="true"] .mini-word').waitFor({ timeout: 15_000 });
       await page.waitForFunction(() => { const m = document.querySelector('#mini[data-demo="true"]');
         return !!m && m.getAttribute('aria-busy') !== 'true' && !m.querySelector('[data-sense-wait], .mini-wait') && window.__demoMounts.every(({ row }) => row.finished || row.superseded); },

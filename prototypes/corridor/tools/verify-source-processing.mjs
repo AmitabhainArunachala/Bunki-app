@@ -1,6 +1,7 @@
 /** Source approval through ordinary controls in fresh persistent profiles.
  * Provider replies and separate native-storage/lifecycle failures are synthetic.
  * No actual provider endpoint is contacted and no learner record is seeded. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -162,7 +163,7 @@ async function assertSourceReadable(page) {
   return rendered;
 }
 async function openLists(page) {
-  await shelf(page); await page.locator('#tray').click();
+  await shelf(page); await visitRecord(page);
 }
 async function selectWord(page) {
   const body = page.locator('#source-reader-body'); await page.evaluate(() => document.fonts.ready); await body.scrollIntoViewIfNeeded();

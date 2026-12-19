@@ -17,7 +17,7 @@ const DEFAULT_EQUIVALENCE_URL = new URL('../data/original/animcjk-equivalence.js
 const STROKE_SVG_NS = 'http://www.w3.org/2000/svg';
 const STROKE_STYLE_ATTR = 'data-bunki-stroke-player-css';
 
-export const MISSING_KANJIVG_MESSAGE = 'KanjiVG 未収録：書き順アニメーションなし';
+export const MISSING_KANJIVG_MESSAGE = 'この字の書き順はまだありません。';
 export const STROKE_VIEWBOX_SIZE = 109;
 export const STROKE_PLAYER_SPEEDS = Object.freeze({
   slow: 0.55,
@@ -671,7 +671,9 @@ function defaultWashiGround(size) {
   return c;
 }
 
-function defaultInkSpec(strokes, customSpec) {
+function defaultInkSpec(strokes, customSpec, INK) {
+  // A function is asked at paint time, so the ink follows the look the page wears now.
+  const custom = typeof customSpec === 'function' ? customSpec(INK, strokes) : customSpec;
   const base = {
     pal: {
       mode: 0,
@@ -685,7 +687,7 @@ function defaultInkSpec(strokes, customSpec) {
     gpuN: 1024,
     gl2Sim: 800,
   };
-  return { ...base, ...(customSpec || {}), strokes };
+  return { ...base, ...(custom || {}), strokes };
 }
 
 /**
@@ -749,6 +751,7 @@ export function mountStrokePlayer(container, opts = {}) {
   // Tier 1 LBM state
   let lbmHandle = null;
   let lbmCanvas = null;
+  let settledCanvas = null; // the character at rest, over the brush's last frame once the writing is over
   let lbmPrepared = null; // { ch, paths, strokes, glyphSource, INK, token }
   let lbmState = 'idle'; // 'idle' | 'starting' | 'playing' | 'paused' | 'done'
   let lbmWantPlaying = false;
@@ -840,7 +843,23 @@ export function mountStrokePlayer(container, opts = {}) {
     isPlaying = false;
   }
 
+  function dropSettled() {
+    settledCanvas?.remove();
+    settledCanvas = null;
+  }
+
+  /** The writing is over: the page ends as it opened. A step or another kanji takes the still away too, so this player
+   * settles its own sheet (startInk's `settles`). */
+  function settle(prep, inkCanvas) {
+    dropSettled();
+    settledCanvas = prep.INK.settleInk?.(inkCanvas, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK), {
+      paint: prep.INK.paintStillFor,
+      atOnce: reducedNow(),
+    });
+  }
+
   function stopLbm({ clearPrepared = false } = {}) {
+    dropSettled();
     lbmEngineEpoch += 1;
     lbmStartInFlight = false;
     lbmWantPlaying = false;
@@ -1095,7 +1114,7 @@ export function mountStrokePlayer(container, opts = {}) {
           canvas.setAttribute('aria-hidden', 'true');
           stageEl.prepend(canvas);
           lbmCanvas = canvas;
-          prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec));
+          prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK));
           activeTier = 'lbm-still';
           glyphSource = prep.glyphSource;
         } else {
@@ -1218,7 +1237,7 @@ export function mountStrokePlayer(container, opts = {}) {
     canvas.setAttribute('aria-hidden', 'true');
     stageEl.prepend(canvas);
     lbmCanvas = canvas;
-    prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec));
+    prep.INK.paintStillFor(canvas, defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK));
     strokeState = 'ready';
     glyphSource = prep.glyphSource;
     activeTier = 'lbm-still';
@@ -1256,8 +1275,9 @@ export function mountStrokePlayer(container, opts = {}) {
     currentStroke = 0;
     syncAttributes();
 
-    const spec = defaultInkSpec(prep.strokes, opts.inkSpec);
+    const spec = defaultInkSpec(prep.strokes, opts.inkSpec, prep.INK);
     spec.first = { speed: speedState.value };
+    spec.settles = false;
     spec.freshCanvas = () => {
       if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) {
         throw new Error('stale-stroke-mount');
@@ -1277,6 +1297,7 @@ export function mountStrokePlayer(container, opts = {}) {
     spec.onPhase = (phase) => {
       if (destroyed || token !== loadToken || engineEpoch !== lbmEngineEpoch) return;
       if (phase === 'writing') {
+        dropSettled();
         if (lbmState === 'paused') return;
         lbmState = 'playing';
         isPlaying = true;
@@ -1298,6 +1319,7 @@ export function mountStrokePlayer(container, opts = {}) {
         isPlaying = false;
         currentStroke = prep.paths.length;
         syncAttributes();
+        settle(prep, mountCanvas);
       }
     };
 
@@ -1578,6 +1600,11 @@ export function mountStrokePlayer(container, opts = {}) {
           return;
         }
         void startLbmEngine(lbmPrepared);
+        return;
+      }
+      // Stepping shows the plain diagram; writing it again from the start brings the brush back.
+      if (tier !== 'svg') {
+        void setKanji(activeChar, true);
         return;
       }
       renderSvgPaths(activeChar, activePaths, true);

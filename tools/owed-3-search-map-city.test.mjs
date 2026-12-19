@@ -4,8 +4,8 @@
  *     A query typed into the search field now leaves a finder lens for Words; a number typed under the Kodansha lens
  *     stays a Kodansha number (typedSearchLens, wired into the search field's input).
  * 2 · The map's top row of glyphs was cut under the map's head: its seek now lands on a whole row (renderKkldMap).
- * 3 · Today's city ran through the lines under the day's word and its "Kanji with 貝 →" link: the hero's foot now holds
- *     the city, under the whole word block (rooms/today.css), drawn here with every stylesheet the app loads. */
+ * 3 · Today's city ran through the lines under the day's word and its "Kanji with 貝 →" link. Since 2026-12-17 the
+ *     picture of the day's reading stands there instead, and the same holds for it: it never runs behind the word. */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -96,13 +96,8 @@ for (const { width, height } of [
   });
 }
 
-const cityCode = corridorDeclarations('modules/drift.mjs', [
-  'todayRng',
-  'todayCity',
-  'todayLearning',
-  'renderTodayWord',
-]);
-const cityScene = (theme) => `(async () => {
+const wordCode = corridorDeclarations('modules/drift.mjs', ['todayLearning', 'renderTodayWord']);
+const pictureScene = (theme) => `(async () => {
   const root = document.documentElement;
   root.dataset.room = 'tray';
   root.dataset.liveDepth = '1';
@@ -114,15 +109,20 @@ const cityScene = (theme) => `(async () => {
   const todayHook = () => ({ part: '貝', shared: false, host: '購', kanji: ['購'], meaning: 'shellfish', family: 80 });
   const todayRadicalName = () => 'かいへん';
   const todayWordWhy = () => 'From today’s reading.';
-  ${cityCode}
+  ${wordCode}
   const hero = el('section', 'today-hero');
-  hero.append(todayCity());
+  // since 2026-12-17 Today shows the picture of the day's reading, as drift.mjs todayScene builds it, where the skyline stood
+  const scene = el('button', 'today-scene');
+  const print = el('span', 'today-print');
+  print.append(el('span', 'story-img'));
+  scene.append(print);
+  hero.append(scene);
   const head = el('header', 'today-head');
   head.append(el('p', 'eyebrow today-date', 'Tuesday · 10 Nov 2026'), el('h1', 'view-title', 'Today'));
   hero.append(head, renderTodayWord({ word: '購入', reading: 'こうにゅう', from: 'read' }));
   document.querySelector('main').append(hero);
   await document.fonts.ready;
-  const city = hero.querySelector('.today-city').getBoundingClientRect();
+  const picture = scene.getBoundingClientRect();
   const word = hero.querySelector('.today-dayword');
   const boxes = [];
   const walker = document.createTreeWalker(word, NodeFilter.SHOW_TEXT);
@@ -133,15 +133,15 @@ const cityScene = (theme) => `(async () => {
     for (const r of range.getClientRects()) boxes.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, text: t.data.trim().slice(0, 12) });
   }
   for (const n of word.querySelectorAll('button, a')) { const r = n.getBoundingClientRect(); boxes.push({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, text: n.className }); }
-  const through = boxes.filter((r) => r.bottom > city.top && r.top < city.bottom && r.right > city.left && r.left < city.right).map((r) => r.text);
-  return { city: { top: city.top, height: city.height }, lowest: Math.max(...boxes.map((r) => r.bottom)), lines: boxes.length, through };
+  const through = boxes.filter((r) => r.bottom > picture.top && r.top < picture.bottom && r.right > picture.left && r.left < picture.right).map((r) => r.text);
+  return { picture: { top: picture.top, height: picture.height }, lines: boxes.length, through };
 })()`;
 
 for (const { width, height } of [
   { width: 1728, height: 1050 },
   { width: 390, height: 844 },
 ]) {
-  describe(`3 · Today's city at ${width} px`, () => {
+  describe(`3 · Today's picture at ${width} px`, () => {
     let host;
     beforeAll(async () => {
       host = await openCorridorSourcePage({ stylesheets, viewport: { width, height } });
@@ -150,13 +150,51 @@ for (const { width, height } of [
       await host?.close();
     });
     for (const theme of ['yoru', 'nami', null]) {
-      test(`the city stands under the whole word block (${theme || 'the default day look'})`, async () => {
-        const seen = await host.page.evaluate(cityScene(theme));
+      test(`the picture never runs behind the day's word (${theme || 'the default day look'})`, async () => {
+        const seen = await host.page.evaluate(pictureScene(theme));
         expect(seen.lines).toBeGreaterThan(5);
-        expect(seen.city.height).toBeGreaterThan(40);
+        expect(seen.picture.height).toBeGreaterThan(100);
         expect(seen.through).toEqual([]);
-        expect(seen.city.top).toBeGreaterThanOrEqual(seen.lowest);
       }, 60000);
     }
   });
 }
+
+test('returning to a search result respects a new search started before the next paint', () => {
+  const src = corridorDeclarations('corridor.js', ['restoreDialogInvoker']);
+  for (const action of ['none', 'input', 'row', 'other', 'departed', 'lost']) {
+    let paint;
+    const body = {};
+    const field = { id: 'nav-search-input' },
+      row = { dataset: { ix: '2' } },
+      sibling = { dataset: { ix: '1' } };
+    const document = {
+      activeElement: body,
+      body,
+      querySelector: (sel) => (sel.includes('data-ix="2"') && action !== 'lost' ? row : null),
+      getElementById: (id) => (id === 'nav-search-input' ? field : null),
+    };
+    const S = { view: 'search', stack: [], dialogInvoker: { kind: 'nav-row', ix: '2' } };
+    const fn = vm.runInNewContext(src + ';restoreDialogInvoker', {
+      requestAnimationFrame: (f) => {
+        paint = f;
+      },
+      S,
+      document,
+      focusProseWord: (t) => {
+        document.activeElement = t;
+      },
+    });
+    fn();
+    if (action === 'input') document.activeElement = field;
+    if (action === 'row') document.activeElement = sibling;
+    if (action === 'other') document.activeElement = { id: 'lens' };
+    if (action === 'departed') S.view = 'reader';
+    const before = document.activeElement;
+    paint();
+    expect(document.activeElement, action).toBe(
+      action === 'none' ? row : action === 'lost' ? field : before,
+    );
+    expect(S.dialogInvoker).toBeNull();
+  }
+});

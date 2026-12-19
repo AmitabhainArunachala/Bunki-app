@@ -1,16 +1,19 @@
 /** Actual lookup/mini/prose functions over the bundled dictionary, lifted by the repository's
  * existing TypeScript-AST seam. The small DOM below supplies events/tree walking only; no browser,
  * record persistence, network, audio, or grading is simulated. A resolved save is observed at the
- * one-tap save boundary (toggleWordSave), including its exact word/sequence/reading. */
+ * chooser's keep callback, including its exact word/sequence/reading. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
-const source = readFileSync(new URL('../corridor.js', import.meta.url), 'utf8');
+const source = readAuthoredCorridor(fileURLToPath(new URL('../', import.meta.url))).source;
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const names = ['lookup', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary',
+const names = ['QUICK_ENGLISH', 'learnerGlosses', 'slipWordDisplay', 'wordSenseRef',
+  'lookup', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'dictionaryGlossSummary',
   'dictionaryReadingSupportsForm', 'dictionarySummaryFor', 'dictionaryRowsForForm', 'dictionaryRowBySeq',
   'kataToHira', 'KATA_TO_HIRA_OFFSET', 'normalizeGloss', 'GLOSS_MESSY', 'GLOSS_LEAD',
   'LOOKUP_HELPER_POS', 'japaneseLookupRecord', 'openJapaneseLookup', 'appendJapaneseLookup',
@@ -52,7 +55,7 @@ const names = ['lookup', 'dictionaryCoreMatch', 'dictionaryReadingSummaries', 'd
   // Ladder R2 (2026-10-20): the English row is seated and set by one hand each (seatGlossRow, setGlossLine)
   'seatGlossRow', 'setGlossLine',
   // Ladder R4 (2026-10-20): a lookup word's English is the gloss its box leads with (boxLeadGloss)
-  'boxLeadGloss'];
+  'boxLeadGloss', 'noteBoxOpened', 'paintPlaceLine'];
 const declarations = new Map();
 for (const statement of ast.statements) {
   const declared = ts.isFunctionDeclaration(statement) ? [statement.name?.text]
@@ -127,7 +130,7 @@ const find = (node, className) => node.querySelector('.' + className);
 const text = value => new Element('#text', '', value);
 
 function app({ withIndex = true, withKanji = false } = {}) {
-  const body = new Element('body'), opened = [], chosen = [], menus = [];
+  const body = new Element('body'), opened = [], chosen = [], menus = [], choices = [];
   const D = { dict, words, kanji: withKanji ? copy(kanjiTable) : {}, dictionaryIndex: withIndex ? index : null,
     dictionaryByForm: new Map(), dictionaryCompleteForms: new Set(), dictionaryBySeq: new Map() };
   const document = { documentElement: { clientWidth: 400, clientHeight: 800 }, body, querySelectorAll: selector => body.querySelectorAll(selector),
@@ -171,10 +174,15 @@ function app({ withIndex = true, withKanji = false } = {}) {
     readerCaptureReasonText: () => 'No confirmed meaning to save', readerGlossMissText: () => 'No confirmed meaning',
     // G5 · the slip's Save is the one keep (saveWord, add-only); Save ▾'s Review row still toggles (toggleWordSave): either
     // is the save boundary, and receives the exact node
+    // This fixture observes save requests and does not persist visit counters.
+    recordWritable: () => true, saveMemoryWritable: () => false,
     saveWord: node => chosen.push(copy(node)),
     toggleWordSave: node => chosen.push(copy(node)), go: node => opened.push(copy(node)),
-    // Save ▾ opens its menu once the word is saved (1.3.0): the menu is observed at its boundary
-    openVocabularyListPopover: (node, label, invoker, options) => menus.push({ node: copy(node), label, invoker: invoker?.id, menu: !!options?.menu }),
+    // Capture the real Save menu's keep callback. A tap opens it but does not save anything.
+    openVocabularyListPopover: (node, label, invoker, options) => {
+      menus.push({ node: copy(node), label, invoker: invoker?.id, menu: !!options?.menu });
+      choices.push(options.keep);
+    },
     excerptListenLabel: () => { throw new Error('This lookup suite must not enter audio controls'); } });
   vm.runInContext(program, context);
   // Ladder · the stage is the word's last rung before its page: each activation climbs one rung, and the next is taken only
@@ -190,7 +198,14 @@ function app({ withIndex = true, withKanji = false } = {}) {
     return { mini: body.querySelector('#mini'), rungs, shown, anchor };
   };
   const open = async (surface, details = {}) => (await climb(surface, details)).mini;
-  return { context, body, document, opened, chosen, menus, open, climb };
+  async function chooseSave() {
+    assert.equal(chosen.length, 0, 'opening the chooser does not write the word');
+    assert.equal(choices.length, 1, 'a single chooser was offered');
+    const keep = choices.shift();
+    assert.equal(typeof keep, 'function');
+    await keep();
+  }
+  return { context, body, document, opened, chosen, menus, open, climb, chooseSave };
 }
 
 test('Ladder: a lookup word climbs its reading, then its English under it, then its stage; a kana word starts at its English', async () => {
@@ -229,6 +244,7 @@ test('Auxiliary ます never borrows 升; its unresolved full-entry door cannot 
   assert.equal(find(mini, 'mini-take').disabled, true);
   await find(mini, 'mini-take').click();
   assert.deepEqual(f.chosen, []);
+  assert.deepEqual(f.menus, []);
   // the word is the door into its full entry (1.3.0); an unresolved spelling's word is plain text, no door
   assert.equal(find(mini, 'mini-word').tag, 'span', 'No unresolved spelling-only route may reopen 升');
   assert.equal(mini.querySelectorAll('button').filter((b) => b.dataset.action === 'entry.open').length, 0);
@@ -245,8 +261,9 @@ test('A plain kana segment しま stays on its exact dictionary spelling, never 
   assert.equal(find(mini, 'mini-word').textContent, 'しま');
   assert.equal(find(mini, 'mini-gloss').textContent, 'will do');
   await find(mini, 'mini-take').click();
+  await f.chooseSave();
   assert.deepEqual(f.chosen, [{ t: 'word', id: 'しま', seq: '2861315', reading: 'しま' }]);
-  // Save ▾: the save is followed by its menu, for the same word
+  // The chooser and the committed callback must name the same word.
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(f.menus, [{ node: { t: 'word', id: 'しま', seq: '2861315', reading: 'しま' }, label: 'しま', invoker: 'mini-take', menu: true }]);
   assert.equal(find(mini, 'mini-word').dataset.action, 'entry.open');
@@ -264,7 +281,7 @@ test('The supplied reading selects a same-spelled entry and survives popup, save
     assert.equal(find(mini, 'mini-word').textContent, fixture.word);
     assert.equal(find(mini, 'mini-reading').textContent, fixture.reading);
     assert.equal(find(mini, 'mini-gloss').textContent, fixture.gloss);
-    await find(mini, 'mini-take').click(); await find(mini, 'mini-word').click();
+    await find(mini, 'mini-take').click(); await f.chooseSave(); await find(mini, 'mini-word').click();
     const expected = { t: 'word', id: fixture.word, seq: fixture.seq, reading: fixture.reading };
     assert.deepEqual(f.chosen, [expected]); assert.deepEqual(f.opened, [expected]);
   }
@@ -290,7 +307,7 @@ test('Known kana and kanji core words keep their existing save route; unresolved
     const f = app(), mini = await f.open(word);
     assert.equal(find(mini, 'mini-gloss').textContent, dict[word].m[0]);
     assert.equal(find(mini, 'mini-take').disabled, false);
-    await find(mini, 'mini-take').click(); assert.deepEqual(f.chosen, [{ t: 'word', id: word }]);
+    await find(mini, 'mini-take').click(); await f.chooseSave(); assert.deepEqual(f.chosen, [{ t: 'word', id: word }]);
   }
   const f = app(); f.context.D.kanji['産'] = {};
   const mini = await f.open('産', { reading: 'さん' });

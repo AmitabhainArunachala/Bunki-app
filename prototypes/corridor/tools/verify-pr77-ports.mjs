@@ -826,8 +826,7 @@ PROBES['sheet-summary-tab'] = async () => {
 /* chip-focus-fallback-crosses-rooms — 680aa4de's last-resort focus (class and place) also ran
  * when a press changed rooms: Enter on the review summary's リストへ put the keyboard on the
  * tray's 復習する, so a second Enter started a new review. Five cards due now and two learning
- * cards ripening in ten minutes: the sitting serves the five, and after the summary Anki's
- * learn-ahead (20 minutes, card-system slice 1) still offers the two on the tray. */
+ * cards ripening in ten minutes: the sitting serves the five; eleven minutes on, the tray offers the two. */
 PROBES['chip-focus-rooms'] = async () => {
   const seed = envelope({ words: ['学校', '電話', '先生', '時間', '天気', '友達', '映画'] });
   for (const word of ['友達', '映画']) {
@@ -837,6 +836,7 @@ PROBES['chip-focus-rooms'] = async () => {
   const { context, page } = await learner({ seed });
   await open(page);
   await reachSummary(page);
+  await page.clock.setFixedTime(new Date(Date.now() + 11 * 60000));
   await page.locator('.close-doors .take').first().focus();
   await page.keyboard.press('Enter');
   await settle(page, 400);

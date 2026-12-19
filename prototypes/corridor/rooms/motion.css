@@ -72,6 +72,12 @@ rt.hidden-rt { display: none; }
    change with no direction along the Line (a door, a page of the same tab)
    keeps the plain hand-over. The car and the room share one beat: --motion-room. */
 :root, #app > main { view-transition-name: none; }
+/* A long reader or shelf captures just the departing viewport. The live
+   navigation stays above the old image, including during a sideways fade. */
+html[data-room-viewport='capture'] { view-transition-name: kairo-room; }
+html[data-room-viewport]::view-transition-group(kairo-room) {
+  clip-path: inset(var(--room-hero-top, 0px) 0 var(--room-hero-bottom, 0px) 0);
+}
 /* The arriving room is translated 24 px for a beat; clipped here, it never widens the page, which
    Chrome would read as a viewport change and drop the old frame's capture (its fixed chrome and
    docks are not clipped: their containing block is the viewport). */

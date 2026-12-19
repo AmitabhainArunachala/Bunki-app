@@ -507,7 +507,7 @@ class RecordHost {
       const proof = value.learningEnrichment;
       insist(Array.isArray(proof.followupIds) && proof.followupIds.length > 0 && proof.followupIds.length <= 20 &&
         proof.followupIds.every(id) && new Set(proof.followupIds).size === proof.followupIds.length &&
-        Number.isSafeInteger(proof.remaining) && proof.remaining >= 0 && proof.remaining <= 1000 &&
+        Number.isSafeInteger(proof.remaining) && proof.remaining >= 0 &&
         /^[a-f0-9]{64}$/u.test(proof.intentsSha256) && Array.isArray(proof.operations) && proof.operations.length === proof.followupIds.length,
       'unsupported-command-receipt');
       noteRefs(proof.operations);
@@ -983,6 +983,13 @@ class RecordHost {
     // Pure reducer failures happen before any commit; do not turn invalid input
     // into a queued partial write or silently truncate a capacity overflow.
     const next = prior ? null : noteIntents ? { record: state.record, archive: state.archive } : this.#reduce(value, state);
+    // #read already checked the immutable current projection. Check a new one
+    // before submitting any replacement, archive change or command receipt.
+    if (next?.record.assessmentReceived != null && next.record.assessmentReceived !== state.record.assessmentReceived) {
+      const { assertAssessmentReceivedOwner } = await import('./assessment-received.mjs');
+      this.#guard(captured);
+      assertAssessmentReceivedOwner(next.record.assessmentReceived, this.#binding);
+    }
     if (!prior) insist(Number.isSafeInteger(state.snapshot.revision + 1), 'revision-exhausted');
     const row = prior || { format: 'kairo-local-command-receipt', version: 1, changeId: value.changeId, type: value.type,
       occurredAt: value.occurredAt, scope: scopeOf(this.#binding), commandSha256: fingerprint,

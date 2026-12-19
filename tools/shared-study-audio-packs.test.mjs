@@ -421,6 +421,10 @@ test('complete runtime only attaches configured parent capability and preserves 
       attachSharedStudyAudioPreparation: ({ adapter }) => adapter,
     },
     './shared-study-content.mjs': { loadSharedContent: async () => ({ content, binding: bound }) },
+    // A bound host with no earlier registry on this device: the adapter opens with no history.
+    './shared-study-content-history.mjs': {
+      createContentHistory: () => ({ readPreviousRegistry: null, record() {} }),
+    },
     './shared-study-storage.mjs': {
       createSharedStudyStorage() {
         throw Error('bound host cannot invent store');
@@ -709,6 +713,14 @@ test('complete frame returns child-realm source assignments and preserves exact 
     },
     '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs': {
       loadOfflineDictionary: async () => ({}),
+    },
+    '../../vendor/shared-study-engine/client/app/interface-language.mjs': {
+      renderInterfacePair() {
+        throw Error('only the SRS Study Room draws its interface lines');
+      },
+      translateInterfaceText() {
+        throw Error('only the SRS Study Room draws its interface lines');
+      },
     },
     '../../vendor/shared-study-engine/client/player/dictionary.mjs': {
       prepareOfflineDictionary: async (d) => d,

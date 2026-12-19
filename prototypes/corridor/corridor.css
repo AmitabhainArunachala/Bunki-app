@@ -288,6 +288,7 @@ h1.view-title {
   padding: 0;
   cursor: pointer;
   font: inherit;
+  font-size: max(18px, var(--type-control));
   color: inherit;
 }
 
@@ -444,7 +445,7 @@ body.ginga #drift-layer #hint.first-cue {
   justify-content: center;
   padding: 0;
   font-family: var(--serif);
-  font-size: var(--type-lead);
+  font-size: max(18px, var(--type-lead));
   line-height: 1;
   color: var(--ink);
   background: transparent;
@@ -769,6 +770,7 @@ body.ginga #drift-layer #hint.first-cue {
   width: 100%;
   padding: 9px 11px;
   text-align: left;
+  font-size: max(18px, var(--type-control));
   background: transparent;
   border: none;
   border-bottom: 1px solid var(--line-soft, #ece5d5);
@@ -1758,6 +1760,18 @@ button.pool-tag.cat-chip {
   font-size: var(--type-reading);
 }
 
+/* Long prompts get the full line on phones. Keep the type, schedule and
+ * Start or pause control together below the text, inside the saved row. */
+@media (max-width: 520px) {
+  .tray-line:is([data-kept-key^='sentence:'], [data-kept-key^='question:']) {
+    flex-wrap: wrap;
+  }
+  .tray-line:is([data-kept-key^='sentence:'], [data-kept-key^='question:']) > .w {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}
+
 .tray-line .when {
   margin-left: auto;
   font-size: var(--type-caption);
@@ -2178,7 +2192,7 @@ button.pool-tag.cat-chip {
   /* a fine ring in the panel's own ink, so a dark stone (漆 殻 浪) stays drawn on the night panel */
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
   font-family: var(--serif);
-  font-size: var(--type-lead);
+  font-size: max(18px, var(--type-lead));
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -3570,9 +3584,8 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
  * card itself gave way to the whole screen (没入, 2026-08-24). No dress on
  * the sheet: no radius, no shadow, no mask — paper to every edge. */
 
-.stroke-page[data-minimal='on'][data-chrome='sleeping'] .stroke-nums {
-  display: none !important;
-}
+/* Stroke-order numbers answer to their own data-numbers toggle, never to the
+ * chrome: a toggled-on order stays painted while the controls sleep. */
 
 .stroke-missing-stage {
   display: grid;
@@ -5702,6 +5715,7 @@ body.zen .review-example {
   color: var(--ai);
   text-align: left;
   font: inherit;
+  font-size: max(18px, var(--type-control));
   cursor: pointer;
 }
 .dictionary-homograph:last-child {
@@ -5829,7 +5843,7 @@ body.zen .review-example {
   position: fixed;
   top: var(--store-alert-top, calc(68px + env(safe-area-inset-top)));
   left: 50%;
-  z-index: 130;
+  z-index: 160;
   width: min(calc(100% - 24px), 760px);
   box-sizing: border-box;
   transform: translateX(-50%);
@@ -5845,6 +5859,10 @@ body.zen .review-example {
 }
 .store-warning-live[hidden] {
   display: none;
+}
+.store-warning-live #record-reload {
+  --type-control: max(18px, var(--type-lead, 18px));
+  font-size: var(--type-control);
 }
 @media (forced-colors: active) {
   .store-warning-live {
@@ -7606,12 +7624,18 @@ body[data-view='drift'] .sky-edge { display: block; }
   --sky-foot: calc(var(--sky-edge) + env(safe-area-inset-bottom, 0px));
   -webkit-mask-image:
     linear-gradient(to right, transparent, #000 var(--sky-edge), #000 calc(100% - var(--sky-edge)), transparent),
-    linear-gradient(to bottom, transparent, #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
+    linear-gradient(to bottom, transparent var(--sky-header, 0px), #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
   -webkit-mask-composite: source-in;
   mask-image:
     linear-gradient(to right, transparent, #000 var(--sky-edge), #000 calc(100% - var(--sky-edge)), transparent),
-    linear-gradient(to bottom, transparent, #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
+    linear-gradient(to bottom, transparent var(--sky-header, 0px), #000 var(--sky-top), #000 calc(100% - var(--sky-foot)), transparent);
   mask-composite: intersect;
+}
+
+body.ginga[data-view='drift'] #drift-layer #sky {
+  --sky-header: calc(60px + env(safe-area-inset-top, 0px));
+  clip-path: inset(var(--sky-header) 0 0);
+  --sky-top: calc(var(--sky-header) + var(--sky-edge));
 }
 
 /* the writing room's one quiet tool row: the stroke-number toggle and the ink pace carry no box */
@@ -8077,20 +8101,62 @@ body[data-view='drift'] .sky-edge { display: block; }
   }
 }
 
+.article-break-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0 0 12px;
+  color: var(--color-ink, var(--ink));
+}
+.article-break-word {
+  flex: 0 0 100%;
+  min-width: 0;
+  font-family: var(--font-display, var(--serif));
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.article-break-row > .chip {
+  flex: 0 0 auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-rule, var(--line));
+  border-radius: var(--radius-control, 6px);
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
 /* --- Voluntary Ungraded `Practice once` Overlay --- */
 .ws-practice-once-overlay {
   position: fixed;
   inset: 0;
-  z-index: 125;
-  background: rgba(15, 20, 28, 0.62);
+  z-index: 150;
+  /* Fully opaque backdrop so the underlying word sheet's reading and gloss never bleed through before reveal. */
+  background: var(--color-zen-ground, var(--zen-stage, #111927));
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
 }
+@media (forced-colors: active) {
+  .ws-practice-once-overlay {
+    background: Canvas;
+  }
+}
 .ws-practice-once-card {
   width: 100%;
   max-width: 520px;
+  max-height: 100%;
+  min-width: 0;
   padding: 20px;
   border-radius: var(--radius-card, 10px);
   border: 1px solid var(--color-rule, var(--line));
@@ -8099,6 +8165,8 @@ body[data-view='drift'] .sky-edge { display: block; }
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
 }
 .ws-practice-once-head {
@@ -8113,18 +8181,22 @@ body[data-view='drift'] .sky-edge { display: block; }
   color: var(--color-accent, var(--red));
 }
 .ws-practice-once-close {
-  min-height: 36px;
+  flex: none;
+  min-height: 44px;
   padding: 4px 10px;
   border: 1px solid var(--color-rule, var(--line));
   border-radius: var(--radius-control, 6px);
   background: transparent;
   color: var(--color-ink, var(--ink));
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: normal;
   cursor: pointer;
 }
 .ws-practice-once-sentence {
   margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.7;
+  font-size: 28px;
+  line-height: 1.5;
   font-family: var(--font-display, var(--serif));
 }
 .ws-practice-once-target {
@@ -8132,6 +8204,27 @@ body[data-view='drift'] .sky-edge { display: block; }
   color: inherit;
   padding: 0 3px;
   border-radius: 4px;
+  font-size: inherit;
+}
+.ws-practice-once-audio {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -6px;
+}
+.ws-practice-once-audio[hidden] {
+  display: none;
+}
+.ws-practice-once-audio > .voice-say {
+  flex: none;
+  margin: 0;
+}
+.ws-practice-once-audio > .voice-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--color-muted, var(--ink-2));
 }
 .ws-practice-once-answer {
   padding: 12px;
@@ -8141,8 +8234,9 @@ body[data-view='drift'] .sky-edge { display: block; }
 }
 .ws-practice-once-word {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 28px;
   font-weight: 600;
+  line-height: 1.4;
 }
 .ws-practice-once-gloss,
 .ws-practice-once-en {
@@ -8154,6 +8248,14 @@ body[data-view='drift'] .sky-edge { display: block; }
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.ws-practice-once-actions .ws-btn {
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 18px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ws-btn {
   min-height: 44px;
@@ -8364,6 +8466,9 @@ body.v-depth-layered #sheet.sheet:has(.ws-sticky-footer) {
   body:has(#sheet .ws-sticky-footer) #bunki-prototype-root .pl-rail {
     inset: calc(50px + env(safe-area-inset-top, 0px)) 54px auto auto;
   }
+  /* Covered study cards remain mounted. The entry's own slot must outrank
+     the study toolbar's slot so the report button cannot cover Save. */
+  body:has(#app .kp-study):has(#sheet .ws-sticky-footer) #bunki-reports-root .br-rail,
   body:has(#sheet .ws-sticky-footer) #bunki-reports-root .br-rail {
     top: calc(50px + env(safe-area-inset-top, 0px));
     right: 98px;
@@ -8401,9 +8506,24 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
   line-height: 1;
 }
 
-/* --- Write: the stroke player's controls are one row of six full tap targets under the stage --- */
+/* --- Write: the writing room's own sheet (its ink, its paper), with one quiet row of six full tap targets under it --- */
 .canonical-kanji-sheet .kj-stroke-player-mount {
-  max-width: 288px;
+  max-width: 420px;
+  --kp-paper: transparent;
+  --kp-line-strong: var(--color-rule, var(--line));
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-stage {
+  border: 1px solid color-mix(in srgb, var(--kp-ink, currentColor) 18%, transparent);
+  border-radius: 3px;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .kp-stroke-guide {
+  display: none;
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .kp-stroke-nums text {
+  fill: var(--color-ink, var(--ink));
+  stroke: var(--color-surface, var(--ground-2));
+  font-size: 6px;
+  font-weight: 600;
 }
 .canonical-kanji-sheet .kj-stroke-player-mount .sp-ctrls {
   display: grid;
@@ -8417,6 +8537,17 @@ html:not(#\#):not(#\#):not(#\#) #sheet .lens-door.lens-door-kanji {
   min-height: 44px;
   padding: 0;
   font-size: 18px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted, var(--ink-2));
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn:hover,
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn[aria-pressed='true'] {
+  border-color: transparent;
+  color: var(--color-ink, var(--ink));
+}
+.canonical-kanji-sheet .kj-stroke-player-mount .sp-btn:disabled {
+  opacity: 0.35;
 }
 /* the counter stands on the sheet, not on the player's paper: it takes the look's own quiet ink */
 .canonical-kanji-sheet .kj-stroke-player-mount .sp-counter {
@@ -8714,4 +8845,31 @@ html #sheet .kj-book details.official-iji-dokun-fold[data-official-iji-dokun='ka
 /* --- Sources: a source whose whole name is written in kanji is still a link a hand must be able to read --- */
 #sheet .entry-sources a.credit-link-kanji {
   font-size: max(18px, 1em);
+}
+
+/* Unscoped shelf section header/action fallback so renderShelf keeps its title and action separate outside [data-room='shelf']. */
+.shelf-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.shelf-sec-act {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+:is(.shelf-sec-head, .shelf-sec-act)[hidden] {
+  display: none;
+}
+
+/* G12 (comb-0): at phone widths (<= 520 px) the gated tabbed reader chrome has 0 gap and 2 px padding-inline
+   (editorial.css:4758), and the English language switch ("EN") is 44 px (vs Japanese's 52 px cap): 22 (half gate)
+   + 44 (search) + 44 (EN) + 2 (right padding) = 112 px. Giving #chrome-keep 50% - 114px (81 px at 390 px, vs 69 px
+   from editorial.css's 50% - 126px) lets Chromium render "Save 総理" whole on one line while preserving >= 2 px
+   clearance from #bar-gate at every phone width (320-520 px) and leaving COMB_NEGATIVE=save (!important)
+   authoritative. */
+@media (max-width: 520px) {
+  body.ui-bi.has-primary-tabs[data-view='reader']:not(.zen) #app > .chrome:has(> .bar-gate) > button.save-one.chrome-keep {
+    flex: 0 0 min(calc(50% - 114px), 140px);
+  }
 }

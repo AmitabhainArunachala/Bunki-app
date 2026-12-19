@@ -25,12 +25,14 @@ import {
   SHARED_DECKS,
   moduleForSharedDeck,
 } from '../prototypes/corridor/shared-study-content.mjs';
+import { createContentHistory } from '../prototypes/corridor/shared-study-content-history.mjs';
 import {
   createBunkiStudyAdapter,
   createBunkiAttempt,
 } from '../prototypes/corridor/study-engine-adapter.mjs';
 import { attachSharedStudyAudioPreparation } from '../prototypes/corridor/shared-study-audio-preparation.mjs';
 import { createSharedStudyStorage } from '../prototypes/corridor/shared-study-storage.mjs';
+import { createContentHistory } from '../prototypes/corridor/shared-study-content-history.mjs';
 import { emptyState, normalizeState } from '../prototypes/corridor/decks/player/engine.js';
 import {
   createStudyEngine,
@@ -343,6 +345,7 @@ describe('Bunki canonical shared study consumer', () => {
           },
         },
         './shared-study-audio-preparation.mjs': { attachSharedStudyAudioPreparation: attach },
+        './shared-study-content-history.mjs': { createContentHistory },
         './vendor/shared-study-engine/client/engine.mjs': { dayBounds, payloadHash },
       };
       const context = productModule('shared-study-runtime.mjs', imports, {
@@ -907,8 +910,8 @@ describe('Bunki canonical shared study consumer', () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).tasks).toEqual({
-      tasks: 8508,
-      vocabulary: 7930,
+      tasks: 8512,
+      vocabulary: 7934,
       grammar: 578,
     });
   });
@@ -945,9 +948,11 @@ describe('Bunki canonical shared study consumer', () => {
       rmSync(fixture, { recursive: true, force: true });
     }
   });
-  it('maps all 8508 frozen tasks with exact pack IDs and canonical projection identity', () => {
-    expect(content.catalog).toHaveLength(8508);
-    expect(content.catalog.filter((e) => e.player)).toHaveLength(7930);
+  it('maps all 8,512 tasks (the 8,508 frozen and 4 generated) with exact pack IDs and canonical projection identity', () => {
+    expect(content.catalog).toHaveLength(8512);
+    expect(content.catalog.filter((e) => e.player)).toHaveLength(7934);
+    // The release's frozen inventory is unchanged; the 4 added cards are the factory's.
+    expect(content.catalog.filter((e) => e.player?.deckId === 'kotoba-generated')).toHaveLength(4);
     const canonical = read('data/shared-study/registry.json');
     const a = createStudyEngine({ content, learner: 'test-full' }).replay([]);
     const b = createStudyEngine({
@@ -1228,6 +1233,119 @@ describe('Bunki canonical shared study consumer', () => {
     expect(adapter.backend.readProjection().tasks[task.taskKey].card).toBe(null);
     expect(await adapter.summary('n2')).toMatchObject({ due: 1, fresh: 0, total: 1, begun: 1 });
   });
+  it('counts every due review once, the same from each deck, whatever another deck answers', async () => {
+    const { adapter } = await fixture();
+    const sums = async (...ids) => Promise.all(ids.map((id) => adapter.summary(id)));
+    const undone = async (entry) => {
+      const attempt = createBunkiAttempt(adapter, entry.taskKey);
+      attempt.reveal(1000);
+      const { eventId } = await attempt.grade(3);
+      const task = adapter.backend.readProjection().tasks[entry.taskKey];
+      await adapter.submit(
+        adapter.backend.command('undo', {
+          taskKey: task.taskKey,
+          parent: task.head,
+          target: eventId,
+        }),
+      );
+    };
+    await undone(selected[3]);
+    expect(await sums('shared-grammar', 'n1')).toMatchObject([
+      { due: 1, everyDue: 1 },
+      { due: 0, everyDue: 1 },
+    ]);
+    await undone(selected[2]);
+    expect(await sums('shared-grammar', 'n1', 'n2')).toMatchObject([
+      { due: 1, everyDue: 2 },
+      { due: 1, everyDue: 2 },
+      { due: 0, everyDue: 2 },
+    ]);
+  });
+  it('the door on Today opens one deck and names the count of the whole queue, never a guessed one', async () => {
+    const day = (due, everyDue, lastReviewedAt = 1) => ({
+      due,
+      everyDue,
+      fresh: 0,
+      total: due,
+      lastReviewedAt,
+    });
+    const door = async (sums, list = ['n2', 'n1', 'shared-grammar', 'kotoba-mine']) => {
+      const opened = [];
+      const el = (tag, cls, text) => {
+        const node = { tag, cls, text: text ?? '', kids: [], dataset: {}, isConnected: true };
+        node.append = (...k) => node.kids.push(...k);
+        node.insertBefore = (k) => node.kids.push(k);
+        node.addEventListener = (_, fn) => (node.press = fn);
+        return node;
+      };
+      const asked = [];
+      const { todayDeckDoor } = productContext(
+        'corridor.js',
+        ['nextDeckSitting', 'todayDeckDoor'],
+        {
+          el,
+          tx: (ja, en) => en,
+          window: {},
+          DOJO_DECKS: list.map((id) => ({ id, en: id })),
+          sharedStudyActive: () => true,
+          openDeck: (...args) => opened.push(args),
+        },
+      );
+      const button = todayDeckDoor(
+        async () => ({
+          summary: async (id) => {
+            asked.push(id);
+            if (!sums[id]) throw Error('not now');
+            return sums[id];
+          },
+        }),
+        () => opened.push('choose'),
+      );
+      for (let turn = 0; turn < 20; turn += 1) await null;
+      button.press();
+      expect(asked.toSorted()).toEqual(['kotoba-mine', 'n1', 'n2', 'shared-grammar']);
+      const name = button.kids.find((k) => k.cls === 'today-deck-title');
+      return [name?.kids[0]?.text, JSON.parse(JSON.stringify(opened[0]))];
+    };
+    const none = day(0, 1, 0);
+    expect(
+      await door({ n2: none, n1: none, 'shared-grammar': day(1, 1), 'kotoba-mine': none }),
+    ).toEqual(['1 due', ['shared-grammar', { autoStart: 'due' }]]);
+    expect(
+      await door({
+        n2: none,
+        n1: day(2, 3, 9),
+        'shared-grammar': day(1, 3),
+        'kotoba-mine': none,
+      }),
+    ).toEqual(['2 due · 3 in all decks', ['n1', { autoStart: 'due' }]]);
+    // two decks give no answer: the count is still the engine's, not the sum of those that did
+    expect(await door({ n1: day(2, 3, 9) })).toEqual([
+      '2 due · 3 in all decks',
+      ['n1', { autoStart: 'due' }],
+    ]);
+    expect(await door({})).toEqual([undefined, 'choose']);
+    // a host bound after the page built its deck list
+    expect(await door({ 'shared-grammar': day(1, 1) }, ['n2', 'n1', 'kotoba-mine'])).toEqual([
+      '1 due',
+      ['shared-grammar', { autoStart: 'due' }],
+    ]);
+  });
+  it('a front left without a trace is worth nothing: the same card opens again from the same place', async () => {
+    const { adapter } = await fixture();
+    const [left, asked] = [selected[0], selected[2]];
+    const before = canonicalStringify(adapter.backend.readProjection());
+    const front = adapter.begin(left.taskKey);
+    expect(canonicalStringify(adapter.backend.readProjection())).toBe(before);
+    const other = createBunkiAttempt(adapter, asked.taskKey);
+    other.reveal(1000);
+    await other.grade(3);
+    expect(adapter.backend.queue().some((e) => e.taskKey === left.taskKey)).toBe(true);
+    const again = adapter.begin(left.taskKey);
+    expect([again.parent, again.contentRevision]).toEqual([front.parent, front.contentRevision]);
+    expect(again.id).not.toBe(front.id);
+    expect(adapter.backend.readProjection().captures).toEqual([]);
+  });
   it('never includes another installation permits in a deck new-card count', async () => {
     const { adapter } = await fixture('test-bunki', memory(), [
       grant('test-bunki', 1, 1),
@@ -1402,5 +1520,81 @@ describe('Bunki canonical shared study consumer', () => {
       expect(after.projection.tasks[key]).toEqual(task);
     expect(after.projection.tasks[task.taskKey].card).toBe(null);
     expect((await reopened.store.status()).pendingUpload).toBe(1);
+  });
+  it('admits a later factory delivery when the content history is lost, blocked, unreadable or ahead of the record', async () => {
+    const grow = (base, n) => {
+      const next = structuredClone(base),
+        noteGuid = `test-factory-note-${n}`,
+        passageId = `test-factory-passage-${n}`,
+        task = {
+          ...next.registry.tasks[0],
+          noteGuid,
+          passageId,
+          lexemeId: `test-factory-lexeme-${n}`,
+          player: {
+            deckId: 'kotoba-generated',
+            wordId: `test-factory-word-${n}`,
+            cardId: passageId,
+          },
+          taskKey: JSON.stringify([noteGuid, 'vocabulary.read.v1', passageId]),
+        };
+      next.registry.tasks.push(task);
+      next.registry.notes.push({ noteGuid, module: 'kotoba' });
+      next.registry.passages.push({ passageId, sourceJaSha256: 'f'.repeat(64) });
+      next.catalog.push({
+        ...next.catalog[0],
+        ...task,
+        module: 'kotoba',
+        contentRevision: 'f'.repeat(64),
+        factoryGenerated: true,
+      });
+      return next;
+    };
+    const one = grow(small, 1),
+      two = grow(one, 2),
+      who = { learner: 'test-shared', environment: 'test-shared', installation: 'test-bunki' },
+      notes = () => {
+        const kept = new Map();
+        return {
+          kept,
+          getItem: (key) => kept.get(key) ?? null,
+          setItem: (key, value) => kept.set(key, value),
+          removeItem: (key) => kept.delete(key),
+        };
+      },
+      open = async (storage, content, note) => {
+        const history = createContentHistory({ content, identity: who, storage: note }),
+          adapter = await createBunkiStudyAdapter({
+            content,
+            storage,
+            identity: { ...who, mode: 'open' },
+            now: () => NOW,
+            readPreviousRegistry: history.readPreviousRegistry,
+          });
+        history.record();
+        return Object.keys((await adapter.store.readState()).projection.tasks).sort();
+      },
+      held = (content) => content.registry.tasks.map((task) => task.taskKey).sort();
+    // lost: the first delivery was noted, then the note was cleared before the second
+    const lost = notes(),
+      a = (await fixture()).storage;
+    expect(await open(a, one, lost)).toEqual(held(one));
+    expect(lost.kept.size).toBe(1);
+    lost.kept.clear();
+    expect(await open(a, two, lost)).toEqual(held(two));
+    // blocked: no storage for notes at all, across two deliveries
+    const b = (await fixture()).storage;
+    expect(await open(b, one, null)).toEqual(held(one));
+    expect(await open(b, two, null)).toEqual(held(two));
+    // unreadable: a note in another format
+    const c = (await fixture()).storage;
+    expect(await open(c, one, null)).toEqual(held(one));
+    expect(
+      await open(c, two, { getItem: () => '{"format":"other"}', setItem() {}, removeItem() {} }),
+    ).toEqual(held(two));
+    // ahead: the note names a card this record does not hold (another record noted it under the same key)
+    const ahead = notes();
+    await open((await fixture()).storage, one, ahead);
+    expect(await open((await fixture()).storage, two, ahead)).toEqual(held(two));
   });
 });

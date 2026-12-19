@@ -6,11 +6,11 @@
 const FAILED=Object.freeze({ok:false,error:'speak-failed'});
 const asReply=value=>value!==null&&typeof value==='object'?value:FAILED;
 
-export function createRevealSpeak({speak,play,fail=()=>{},enabled=()=>true,canSpeak=()=>true,prime=()=>{},stops=()=>false}){
+export function createRevealSpeak({speak,prepare=speak,play,fail=()=>{},enabled=()=>true,canSpeak=()=>true,prime=()=>{},stops=()=>false}){
  let held=null,muted=false;
- function start(card){
+ function start(card,ask=speak){
   let pending;
-  try{pending=speak(card);}catch{pending=FAILED;}
+  try{pending=ask(card);}catch{pending=FAILED;}
   const entry={card,settled:false,reply:null,revealed:false,auto:false};
   entry.promise=Promise.resolve(pending).then(asReply,()=>FAILED).then(reply=>{
    entry.settled=true;entry.reply=reply;
@@ -27,7 +27,7 @@ export function createRevealSpeak({speak,play,fail=()=>{},enabled=()=>true,canSp
   /** The front is on screen: ask for its clip once. A front that will not ask lets go of the previous card's clip. */
   prefetch(card){
    if(!wanted(card)||muted){release(card);return false;}
-   if(held?.card!==card)start(card);
+   if(held?.card!==card)start(card,prepare);
    return true;
   },
   /** The answer is on screen: play the held clip once, waiting for it if it is still in flight. A held failure (also the
@@ -36,7 +36,7 @@ export function createRevealSpeak({speak,play,fail=()=>{},enabled=()=>true,canSp
    if(!wanted(card)){release(card);return false;}
    if(held?.card!==card&&muted){release(card);return false;}
    try{prime(card);}catch{}
-   const entry=held?.card===card?held:start(card);
+   const entry=held?.card===card?held:start(card,prepare);
    if(entry.revealed)return false;
    entry.revealed=true;entry.auto=true;
    entry.promise.then(reply=>{

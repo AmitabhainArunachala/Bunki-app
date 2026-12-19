@@ -31,6 +31,12 @@ export const READER_TICKET_NAMES = [
 
 /** Transient exit closure shared by grade and renderer lifts. */
 export const REVIEW_EXIT_NAMES = [
+  'PENDING_REVIEW_KEY', 'PENDING_REVIEW_ITEM_TYPES', 'mintReviewAttemptId', 'pendingReviewFingerprint',
+  'pendingReviewText', 'pendingReviewKey', 'pendingReviewDay', 'reviewSrsSignature',
+  'cloneClozeSnapshot', 'PENDING_REVIEW_WARM_MS', 'pendingReviewArticleSig', 'pendingReviewClozeRecord',
+  'readPendingReviewCloze', 'pendingReviewClozeMatches', 'pendingReviewClozeCandidates', 'derivePendingCloze',
+  'pendingReviewWarm', 'pendingReviewAnswerSig', 'pendingReviewResponse', 'pendingReviewResponseState',
+  'persistPendingReview', 'clearPendingReview', 'readPendingReview', 'pendingReviewSavedScope', 'resumePendingReview',
   ...READER_TICKET_NAMES,
   'reviewExitStates', 'reviewExitAdmissions', 'reviewExitGeneration', 'reviewExitNotice', 'reviewExitIntent', 'REVIEW_EXIT_COPY',
   'reviewExitState', 'reviewExitActivity', 'reviewExitUi', 'reviewExitOwner', 'reviewExitOwns', 'reviewExitPhase',
@@ -357,7 +363,7 @@ export function readerTicketFixture(source, options) {
     sampleWhere: () => null, pageCutAllowed: () => false, removeMini() {}, sampleTransition() {},
     kanjiCourseReferenceHelp: () => null, scaleNodeBelongs: () => false, returnScroll() {},
     clearReaderSummons() {}, syncWalkSentinel() {}, clearWordLadder(visit) { if (c.ladderVisit === visit) c.ladderVisit = null; },
-    todayQueue: (_now, scope) => ({ order: c.emptyQueue ? [] : scope || f.rv.queue, held: 0 }),
+    todayQueue: (_now, scope) => ({ order: c.emptyQueue ? [] : scope || f.rv.queue, ahead: [], held: 0 }),
     roomTransition: change => f.transitions.push(change),
   });
   c.D.passages = [p];

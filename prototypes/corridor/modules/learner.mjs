@@ -1,5 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
-import { wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_MONTHS_EN, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -188,6 +188,60 @@ function meDeckLedger(id) {
   }
 }
 
+/** Under shared study the decks' record is the one both apps keep; a deck with no shared contract keeps its own ledger.
+ * `shared` is the app's word on that: which decks the shared record holds, or null when it is not in charge.
+ * `waiting`: the record is there and not read yet, so nothing is claimed about the deck until it is. */
+const ME_REREAD_MS = 10_000;
+let meFailure = null;
+let meReading = null;
+let meBook = null;
+const meHost = () => window.bunkiSharedStudyHost || null;
+const meUnread = () => meFailure?.host === meHost() && Date.now() - meFailure.at < ME_REREAD_MS;
+const meUnreadLine = () => tx('学習の記録をいま読めない。あとでもう一度。', 'Your study record can’t be read right now. Try again later.');
+function meDecks(shared) {
+  const collect = (adapter) => ME_DECKS.map(({ id }) => {
+    if (!shared?.(id)) return { id, ledger: meDeckLedger(id), index: undefined };
+    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meUnread(), index: undefined };
+  });
+  if (!shared || meUnread()) return collect(null);
+  try { return collect(window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.()); }
+  catch {
+    meFailure = { host: meHost(), at: Date.now() };
+    return collect(null);
+  }
+}
+
+/** Opens the shared record for this page, or catches up one that is open; the page is drawn again when it has changed.
+ * One read at a time; one that would not open is asked for again on a later visit, not in a loop. */
+async function meReadShared(book, shared) {
+  meBook = shared ? book : null;
+  const host = meHost();
+  if (!shared || meReading?.host === host || meUnread()) return;
+  const flight = meReading = { host };
+  const bridge = window.__BUNKI_STUDY_BRIDGE__;
+  const current = () => meReading === flight && host === meHost();
+  let changed = false;
+  try {
+    const open = bridge?.getAdapter?.();
+    const before = open?.backend.readProjection();
+    const adapter = open ?? (await bridge.loadAdapter());
+    await adapter.backend.refresh();
+    if (!current()) return;
+    const after = adapter.backend.readProjection();
+    // A local answer or undo can change the pending events at the very same server sequence.
+    changed = !before || before.appliedSeq !== after.appliedSeq || before.pending.length !== after.pending.length ||
+      after.pending.some((id, i) => id !== before.pending[i]);
+    meFailure = null;
+  } catch {
+    if (!current()) return;
+    meFailure = { host, at: Date.now() };
+    changed = true;
+  } finally {
+    try { if (changed && current() && meBook?.isConnected) render(); }
+    finally { if (meReading === flight) meReading = null; }
+  }
+}
+
 function meDeckWords(id, onReady) {
   const have = meDeckIndex.get(id);
   if (have === null || (have && !(have instanceof Promise))) return have;
@@ -247,10 +301,10 @@ function meDays(decks) {
   for (const row of S.obslog || []) {
     if (!Array.isArray(row)) continue;
     if (row[1] === 'tap') mark(row[0], 'read');
-    else if (['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) mark(row[0], 'cards');
+    else if (['probe', 'dojo', 'lesson', 'mock'].includes(row[1])) mark(row[0], 'practice');
   }
   for (const t of Object.values(S.readDone || {})) mark(t, 'read');
-  for (const r of S.sentencePractice?.responses || []) mark(Date.parse(r.at), 'cards');
+  for (const r of S.sentencePractice?.responses || []) mark(Date.parse(r.at), r.mode === 'production' ? 'writing' : 'practice');
   for (const d of decks) for (const row of d.ledger?.log || []) if (Array.isArray(row)) mark(Date.parse(row[2]), 'cards');
   return { days, first: Number.isFinite(first) ? new Date(first) : null };
 }
@@ -285,29 +339,56 @@ function meHorizons(decks) {
   const wordOf = (d, cardId) => d.index?.cards.get(cardId)?.word || cardId.slice(0, cardId.lastIndexOf('-'));
   // words held by recall in a deck's ledger, optionally only the cards a test keeps
   const heldIn = (d, keep) => {
+    if (!d?.ledger || !d.index) return 0;
     const held = new Set();
-    for (const [cardId, rec] of Object.entries(d?.ledger?.cards || {})) {
-      const card = d.index?.cards.get(cardId);
+    for (const [cardId, rec] of Object.entries(d.ledger.cards || {})) {
+      const card = d.index.cards.get(cardId);
       if (keep && !(card && keep(card))) continue;
       if (rec && rec.state === 2 && !owns(d.ledger.suspended || {}, cardId)) held.add(wordOf(d, cardId));
     }
     return held.size;
   };
   const byRecall = tx('想起で保持', 'held by recall');
+  const n1Deck = decks.find((x) => x.id === 'n1');
+  const n1Meta = ME_DECKS.find((m) => m.id === 'n1') || {};
+  const n1Counting = !!n1Deck?.waiting || (!!n1Deck?.ledger && !n1Deck.index);
+  rows.push({
+    id: 'n1', deck: true, level: 'N1',
+    ja: n1Meta.ja || 'N1の語彙', en: n1Meta.en || 'N1 vocabulary',
+    counting: n1Counting, n: n1Counting ? 0 : heldIn(n1Deck), of: n1Deck?.index?.total ?? null,
+    begun: !!(n1Deck?.ledger || n1Deck?.waiting), unread: !!n1Deck?.unread,
+    measure: n1Meta.measureJa ? tx(n1Meta.measureJa, n1Meta.measureEn) : byRecall,
+  });
+  const fieldsDeck = decks.find((x) => x.id === 'senmon');
+  const fieldsMeta = ME_DECKS.find((m) => m.id === 'senmon') || {};
+  const fieldsMeasure = fieldsMeta.measureJa ? tx(fieldsMeta.measureJa, fieldsMeta.measureEn) : byRecall;
+  const knownFieldIds = new Set(ME_FIELDS.map((f) => f.id));
+  for (const f of ME_FIELDS) {
+    // a begun deck is split by field only once its words have arrived: until then it says so
+    const counting = !!fieldsDeck?.waiting || (!!fieldsDeck?.ledger && !fieldsDeck.index);
+    rows.push({
+      id: `field-${f.id}`, field: f, ja: f.ja, en: f.en, counting,
+      n: counting ? 0 : heldIn(fieldsDeck, (card) => card.group === f.id),
+      of: fieldsDeck?.index?.groups?.[f.id] ?? null, begun: !!(fieldsDeck?.ledger || fieldsDeck?.waiting), unread: !!fieldsDeck?.unread,
+      measure: fieldsMeasure,
+    });
+  }
+  if (fieldsDeck?.ledger && fieldsDeck.index) {
+    const extraGroups = fieldsDeck.index.groupList.filter((g) =>
+      !knownFieldIds.has(g.id) &&
+      Object.keys(fieldsDeck.ledger.cards).some((cardId) => fieldsDeck.index.cards.get(cardId)?.group === g.id));
+    for (const g of extraGroups) {
+      rows.push({
+        id: `field-${g.id}`, field: g, ja: g.ja, en: g.en,
+        n: heldIn(fieldsDeck, (card) => card.group === g.id),
+        of: fieldsDeck.index.groups[g.id] ?? null, begun: true, measure: fieldsMeasure,
+      });
+    }
+  }
   for (const d of decks) {
-    if (!d.ledger) continue;                         // a deck is on the page once its own record exists
+    if (d.id === 'n1' || d.id === 'senmon' || !d.ledger) continue;
     const meta = ME_DECKS.find((m) => m.id === d.id) || {};
     const counting = !d.index;
-    const groups = meta.fields && d.index ? d.index.groupList.filter((g) =>
-      Object.keys(d.ledger.cards).some((cardId) => d.index.cards.get(cardId)?.group === g.id)) : [];
-    if (groups.length) {
-      // a fields deck is shown by the fields this learner has met in it, each named as the deck's own data names it
-      for (const g of groups) {
-        rows.push({ id: `field-${g.id}`, field: true, ja: g.ja, en: g.en, n: heldIn(d, (card) => card.group === g.id),
-          of: d.index.groups[g.id] ?? null, begun: true, measure: byRecall });
-      }
-      continue;
-    }
     rows.push({ id: d.id, deck: true, level: meta.level || null, ja: meta.ja || d.index?.ja || '…', en: meta.en || d.index?.en || '…',
       counting, n: counting ? 0 : heldIn(d), of: d.index?.total ?? null, begun: true, measure: byRecall });
   }
@@ -389,9 +470,12 @@ function meCopiedLine() {
   const entries = new Map((sp.entries || []).map((e) => [e.plan?.id, e]));
   const wrote = (sp.responses || []).filter((r) => r.mode === 'production' && typeof r.text === 'string' && r.text.trim())
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  if (wrote) return { text: wrote.text.trim(), title: entries.get(wrote.entryId)?.context?.title || '', at: Date.parse(wrote.at), hand: true };
+  if (wrote) {
+    const context = entries.get(wrote.entryId)?.context;
+    return { text: wrote.text.trim(), title: context?.title || '', context, at: Date.parse(wrote.at), own: true };
+  }
   const kept = (sp.entries || []).at(-1);
-  if (kept?.context?.quote) return { text: kept.context.quote, title: kept.context.title || '', at: Date.parse(kept.plan?.capture?.occurredAt), hand: false };
+  if (kept?.context?.quote) return { text: kept.context.quote, title: kept.context.title || '', context: kept.context, at: Date.parse(kept.plan?.capture?.occurredAt), own: false };
   return null;
 }
 
@@ -454,6 +538,7 @@ function meHorizonRow(h, { quiet = false } = {}) {
   if (h.of && shown) figure.append(el('span', 'me-hz-of', ` / ${meNum(h.of)}`));
   top.append(figure);
   row.append(top);
+  if (h.field && (h.field.noteJa || h.field.noteEn)) row.append(meBreakable('p', 'me-hz-note', tx(h.field.noteJa ?? h.field.noteEn, h.field.noteEn ?? h.field.noteJa)));
   const rule = el('div', 'me-hz-rule');
   rule.setAttribute('aria-hidden', 'true');
   if (h.of && h.met) {
@@ -464,11 +549,13 @@ function meHorizonRow(h, { quiet = false } = {}) {
   const fill = el('i', 'me-hz-fill');
   fill.style.setProperty('--f', h.of && shown ? Math.min(1, h.n / h.of).toFixed(4) : '0');
   rule.append(fill);
-  const sub = el('p', `me-hz-sub${h.begun ? '' : ' is-sentence'}`);
+  const sub = el('p', `me-hz-sub${h.begun && !h.unread ? '' : ' is-sentence'}`);
   if (!h.begun) flowText(sub, {
     saved: tx('まだ札がない。読みながら言葉を保存する。', 'No cards yet. Save words as you read.'),
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
-  }[h.id] || '');
+    n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
+  }[h.id] || fieldsDeckHome());
+  else if (h.unread) sub.textContent = meUnreadLine();
   else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
@@ -567,19 +654,31 @@ function meGoalAsk(goal, redraw) {
 function meHorizonsPart(decks, redraw = () => {}) {
   const sec = meSection('horizons', '目標', 'Your goals');
   const rows = meHorizons(decks);
-  const goal = meGoal();
-  const asking = meGoalEditing || !goal;
+  const storedGoal = meGoal();
+  const goal = storedGoal || { level: 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
+  const asking = meGoalEditing;
   // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
   const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
-  if (asking) sec.append(meGoalAsk(goal, redraw));
+  if (asking) sec.append(meGoalAsk(storedGoal || goal, redraw));
   else if (!goal.none) sec.append(meGoalPlate(goal, levelRow, redraw));
-  const group = (ja, en, list) => {
+  const group = (ja, en, list, { quiet = false, note = null } = {}) => {
     if (!list.length) return;
     sec.append(el('h3', 'me-hz-group', tx(ja, en)));
-    for (const h of list) sec.append(meHorizonRow(h));
+    if (note) {
+      const line = el('p', 'me-hz-sub me-hz-group-note is-sentence');
+      flowText(line, note);
+      sec.append(line);
+    }
+    for (const h of list) sec.append(meHorizonRow(h, { quiet }));
   };
   group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
-  group('あなたの分野', 'Your fields', rows.filter((h) => h.field));
+  const fields = rows.filter((h) => h.field);
+  const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
+  const fieldsUnread = fields.length > 0 && fields.every((h) => h.unread);
+  group('あなたの分野', 'Your fields', fields, {
+    quiet: fieldsUnbegun || fieldsUnread,
+    note: fieldsUnbegun ? fieldsDeckHome() : fieldsUnread ? meUnreadLine() : null,
+  });
   group('あなたの言葉', 'Your words', rows.filter((h) => h.id === 'kanken' || h.id === 'saved'));
   if (!asking && goal.none) {
     const line = el('p', 'me-goal-foot');
@@ -633,7 +732,7 @@ function meCameHomePart(decks, active) {
 function meLinePart() {
   const line = meCopiedLine();
   if (!line) return null;
-  const sec = meSection('line', line.hand ? '書き写した一文' : '書き留めた一文', line.hand ? 'A line you wrote by hand' : 'A line you kept');
+  const sec = meSection('line', line.own ? '自分で書いた一文' : '書き留めた一文', line.own ? 'A sentence you wrote' : 'A line you kept');
   const text = el('p', 'me-hand', line.text);
   text.lang = 'ja';
   text.dataset.uiContent = 'learning';
@@ -642,15 +741,16 @@ function meLinePart() {
     const t = el('span', 'me-line-title', line.title);
     t.lang = 'ja';
     t.dataset.uiContent = 'learning';
-    src.append(el('span', '', tx('出典 ', 'from ')), t);
+    src.append(el('span', '', line.own ? tx('練習のもとになった文章　', 'Practised with ') : tx('出典 ', 'from ')), t);
   }
   if (Number.isFinite(line.at)) src.append(el('b', '', `${line.title ? ' · ' : ''}${meDate(line.at)}`));
   sec.append(text, src);
+  attachMeSource(sec, line.context);
   return sec;
 }
 
-function renderMe(main) {
-  const decks = ME_DECKS.map((d) => ({ id: d.id, ledger: meDeckLedger(d.id), index: undefined }));
+function renderMe(main, shared) {
+  const decks = meDecks(shared);
   for (const d of decks) {
     const known = meDeckIndex.get(d.id);
     if (d.ledger && known && !(known instanceof Promise)) d.index = known;
@@ -723,6 +823,7 @@ function renderMe(main) {
   contents.append(doors);
   book.append(contents);
   main.append(book);
+  void meReadShared(book, shared);
   // a deck the learner has opened brings its words: the horizon's whole, its kanji, its mended words
   for (const d of decks) {
     if (!d.ledger || d.index) continue;
@@ -847,22 +948,23 @@ function renderWritingChoice() {
     line.append(text, choices);
     return line;
   };
+  const voiceServer = voiceSettingsBlock();
   body.append(
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),
-    // on unless he turns it off (John, 2026-11-10: "on reveal"): an answer shown and an opened word say themselves once
-    // (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for Bunki, where it covers both
-    row('settings-voice', ...VOICE_WORDS.speakOnReveal, '答えを見たとき、語を開いたとき', 'When you reveal an answer or open a word',
+    // off unless he turns it on (a fresh device is silent): an answer shown and an opened word play once by themselves
+    // only from a recording already available, and automatic reveal makes no new synthesis (corridor.js, WORD_VOICE);
+    // the row is named in the one vocabulary's words for Bunki, where it covers both
+    ...(voiceServer?.dataset?.voiceMode === 'manual' ? [] : [row('settings-voice', ...VOICE_WORDS.speakOnReveal, '録音があるときだけ、自動で読みます', 'Only when a recording is available',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
-      wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value)),
+      wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value))]),
     // on unless he turns it off (John, 2026-11-11: "the option to have no highlighting at all"): nothing is drawn over a
     // sentence being read, anywhere; the reading goes on as it was and the page still follows it
     row('settings-highlight', '読んでいる文をハイライト', 'Highlight what is being read', '読み上げ中の文に印をつける', 'Mark the sentence as it is read aloud',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordHighlight(), (value) => setReadHighlight(value)));
   // Voice: one row, connected or not; the pairing form (Connect) or the status and budget (Details) stand behind it
-  const voiceServer = voiceSettingsBlock();
   if (voiceServer) body.append(voiceServer);
   return section;
 }
