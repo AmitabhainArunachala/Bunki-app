@@ -29,6 +29,7 @@ const QA_MODULES = [
   'corridor.js',
   'study-engine-adapter.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-content-history.mjs',
   'shared-study-presentation.mjs',
   'shared-study-audio-preparation.mjs',
   'shared-study-audio-packs.mjs',
