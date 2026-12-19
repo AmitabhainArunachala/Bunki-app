@@ -1020,7 +1020,7 @@
     web.pan = (dx, dy) => { if (!web.cur || !fam.on) return false; fz.at = S.t; const rx = fzBound(0), ry = fzBound(1); fzMove(1, 0, 0, dx * (rx && Math.sign(dx) !== Math.sign(rx) ? 0.35 : 1), dy * (ry && Math.sign(dy) !== Math.sign(ry) ? 0.35 : 1)); return true; };
     web.famZoom = () => ({ k: fz.k, ox: fz.ox, oy: fz.oy });
     function fzStep(dt) {   // once a frame while a family is open: the rest of a wheel's notch, and the way back from past either end once the hand has rested
-      if (fz.q) { let st = fz.q * (1 - Math.exp(-dt / 0.07)); if (Math.abs(fz.q) < 2e-3) st = fz.q; fz.q -= st; fzMove(fzSoft(Math.exp(st)), fz.qx, fz.qy, 0, 0); }
+      if (fz.q) { let st = fz.q * (1 - Math.exp(-dt / 0.06)); if (Math.abs(fz.q) < 3e-3) st = fz.q; fz.q -= st; fzMove(fzSoft(Math.exp(st)), fz.qx, fz.qy, 0, 0); }
       if (S.t - fz.at < 0.16 || S.pointer.down) return; const e = S.reduced ? 1 : 1 - Math.exp(-dt * 11);
       if (fz.k < 1) fzMove(Math.exp(-Math.log(fz.k) * e), S.W / 2, S.H * 0.5, 0, 0); else if (fz.k > FZ_MAX) fzMove(Math.exp(-Math.log(fz.k / FZ_MAX) * e), fz.qx || S.W / 2, fz.qy || S.H / 2, 0, 0);
       const bx = fzBound(0), by = fzBound(1); if (bx || by) fzMove(1, 0, 0, Math.abs(bx) < 0.3 ? bx : bx * e, Math.abs(by) < 0.3 ? by : by * e); }
