@@ -13,6 +13,16 @@ import {
   sharedWordRegister,
   wordSenseRef,
 } from '../prototypes/corridor/modules/word-guide.mjs';
+import { calendarExcerpt } from '../prototypes/corridor/modules/calendar-context.mjs';
+import {
+  calendarMember,
+  calendarPress,
+  calendarSlots,
+  calendarView,
+} from '../prototypes/corridor/modules/calendar-display.mjs';
+
+// The joined sentence renderer plans the reader's calendar hints (calendarPlanForSentence, from the second encounter).
+const calendar = { calendarExcerpt, calendarMember, calendarPress, calendarSlots, calendarView };
 
 const render = corridorDeclarations('modules/worlds.mjs', ['renderSentenceWords']);
 const grammar = vm.runInNewContext(corridorDeclarations('corridor.js', ['GRAMMAR']) + ';GRAMMAR');
@@ -359,7 +369,10 @@ function draw(
 }
 
 test('tapping the line and the breakdown gives the same local meaning without turning notes into a card', () => {
-  const lift = corridorDeclarations('corridor.js', ['renderSentenceTokens']);
+  const lift = corridorDeclarations('corridor.js', [
+    'calendarPlanForSentence',
+    'renderSentenceTokens',
+  ]);
   const token = word('読め', '読める', 'よめ', '動詞');
   const p = { id: 'market', tokens: [quote, token] };
   const note = { lead: 'can’t read', related: '読む' };
@@ -368,6 +381,7 @@ test('tapping the line and the breakdown gives the same local meaning without tu
     surface.classList = { contains: (s) => surface.className === s };
     let slip, opened, menu;
     const renderLine = vm.runInNewContext(lift + ';renderSentenceTokens', {
+      ...calendar,
       el,
       S: { view: 'reader', passageId: mode === 'different' ? 'other' : p.id, dials: {} },
       D: { dict: {}, passages: [p] },
@@ -432,6 +446,7 @@ test('tapping the line and the breakdown gives the same local meaning without tu
 
 test('opening a guide prefix or numeral leaves the earlier reading behind', async () => {
   const source = corridorDeclarations('corridor.js', [
+    'calendarPlanForSentence',
     'renderSentenceTokens',
     'openJapaneseLookup',
   ]);
@@ -449,9 +464,10 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
       const record = isKanji ? null : { head: token.b, r: 'お', m: ['prefix'] };
       const passage = { passage: 'article', index: 27 };
       const renderer = vm.runInNewContext(source + ';renderSentenceTokens', {
+        ...calendar,
         el: (...args) => Object.assign(el(...args), { classList: { contains: () => false } }),
         S: { dials: { furigana: 2 } },
-        D: { dict: {}, kanji: { 五: { m: 'five' } } },
+        D: { dict: {}, kanji: { 五: { m: 'five' } }, passages: [] },
         document: { activeElement: null },
         markTeFormAuxiliaries() {},
         markSenseContext() {},
