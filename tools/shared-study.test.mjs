@@ -25,6 +25,7 @@ import {
   SHARED_DECKS,
   moduleForSharedDeck,
 } from '../prototypes/corridor/shared-study-content.mjs';
+import { createContentHistory } from '../prototypes/corridor/shared-study-content-history.mjs';
 import {
   createBunkiStudyAdapter,
   createBunkiAttempt,
@@ -343,6 +344,7 @@ describe('Bunki canonical shared study consumer', () => {
           },
         },
         './shared-study-audio-preparation.mjs': { attachSharedStudyAudioPreparation: attach },
+        './shared-study-content-history.mjs': { createContentHistory },
         './vendor/shared-study-engine/client/engine.mjs': { dayBounds, payloadHash },
       };
       const context = productModule('shared-study-runtime.mjs', imports, {
@@ -907,8 +909,8 @@ describe('Bunki canonical shared study consumer', () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).tasks).toEqual({
-      tasks: 8508,
-      vocabulary: 7930,
+      tasks: 8512,
+      vocabulary: 7934,
       grammar: 578,
     });
   });
@@ -945,9 +947,11 @@ describe('Bunki canonical shared study consumer', () => {
       rmSync(fixture, { recursive: true, force: true });
     }
   });
-  it('maps all 8508 frozen tasks with exact pack IDs and canonical projection identity', () => {
-    expect(content.catalog).toHaveLength(8508);
-    expect(content.catalog.filter((e) => e.player)).toHaveLength(7930);
+  it('maps all 8,512 tasks (the 8,508 frozen and 4 generated) with exact pack IDs and canonical projection identity', () => {
+    expect(content.catalog).toHaveLength(8512);
+    expect(content.catalog.filter((e) => e.player)).toHaveLength(7934);
+    // The release's frozen inventory is unchanged; the 4 added cards are the factory's.
+    expect(content.catalog.filter((e) => e.player?.deckId === 'kotoba-generated')).toHaveLength(4);
     const canonical = read('data/shared-study/registry.json');
     const a = createStudyEngine({ content, learner: 'test-full' }).replay([]);
     const b = createStudyEngine({

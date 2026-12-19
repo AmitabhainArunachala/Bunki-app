@@ -356,6 +356,15 @@ if (!vm.SourceTextModule) {
           };
         },
       },
+      // The frame links these by name; only the SRS Study Room (?room=1) draws Study's own lines with them.
+      'interface-language.mjs': {
+        renderInterfacePair() {
+          throw Error("a deck frame must not draw the room's interface lines");
+        },
+        translateInterfaceText() {
+          throw Error("a deck frame must not draw the room's interface lines");
+        },
+      },
       'shared-study-content.mjs': {
         moduleForSharedDeck: () => 'n2',
         sharedDictionaryBuild: (_binding, value) => value,

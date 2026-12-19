@@ -78,7 +78,7 @@ const PINNED_LEGACY_G5_FIXTURES = Object.freeze({
 //     by prototypes/corridor/tools/verify-library-prototype-shelf.mjs + verify-feed.mjs.
 // ZERO exemptions exist inside any of the 5 licence pools or any PR-4 file.
 const PINNED_SHARED_STUDY_REGISTRY_SHA256 =
-  '5b0f4a7685cb5abc8f2c26a0fb0c672e38554a6f23a456798750fe1608129013';
+  '7f85b0b587f88a0279311e52779ccaf70b84654555d0dda0316217147a8b5ad1';
 const PINNED_LIBRARY_CANDIDATES_INDEX_SHA256 =
   'f85df648220176015518dbb2d6171c8e5d9353af5034913f1ada2d376969ba8f';
 const BINARY_PACKAGED_EXT_RE = /\.(?:m4a|png|webp|woff2|jpg|jpeg|gz|ico|icns)$/iu;

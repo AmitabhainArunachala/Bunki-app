@@ -619,7 +619,7 @@ try {
   }
   let frame = await shared('n2');
   const before = await legacy();
-  assert.equal(await frame.evaluate(() => bunkiSharedStudy.catalog.length), 8508);
+  assert.equal(await frame.evaluate(() => bunkiSharedStudy.catalog.length), 8512);
   assert.equal(await frame.evaluate(() => bunkiSharedStudy.app.read().module), 'n2');
   assert.equal(await frame.locator('.today-actions .primary').count(), 1);
   assert.match(await frame.locator('[data-today-counts]').innerText(), /20 new cards/);
@@ -639,7 +639,7 @@ try {
   assert.deepEqual(await legacy(), before);
   receipt.checks.push(
     'explicit-preview-route-mounts-canonical-ui',
-    'full-8508-catalog',
+    'full-8512-catalog',
     'grade-durable-with-no-legacy-write',
   );
   const due = await frame.evaluate(() => {

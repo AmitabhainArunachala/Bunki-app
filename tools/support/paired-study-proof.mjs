@@ -21,7 +21,7 @@ import {
   SHARED_DECKS,
 } from '../../prototypes/corridor/shared-study-content.mjs';
 
-/** The whole bound content (8,508 tasks) of a corridor folder: the source tree's or a built site's. */
+/** The whole bound content (8,512 tasks) of a corridor folder: the source tree's or a built site's. */
 export function loadStudyContent(corridor) {
   const read = (path) => JSON.parse(readFileSync(join(corridor, path), 'utf8'));
   return decodeSharedContent(

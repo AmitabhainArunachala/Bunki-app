@@ -430,3 +430,65 @@ test('the import of the joined builds names every file it replaced, and the voic
   }
   assert.throws(() => check(raw(voice.changes), raw(voice.changes)), /index differs/);
 });
+
+test('the SRS Study Room import names every file it replaced or added, and the joined import no longer passes', () => {
+  const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
+  const active = read('shared-study-room-20261219.json');
+  assert.equal(digest(active), '581d526d544a9ef4f84e2cca146009b76be27d6febe88ad5b8bc494fa37d0269');
+  const joined = JSON.parse(read('shared-study-joined-20261217.json'));
+  const room = JSON.parse(active);
+  assert.equal(room.anchor, joined.anchor);
+  assert.equal(room.sourceCommit, '84d2ad08d27d042871bddc7f7ec67e689ce1be42');
+  const prior = new Map(joined.changes.map((row) => [row.path, row]));
+  // Every path the joined import replaced is still named, from the same historical bytes.
+  for (const row of joined.changes)
+    assert.equal(room.changes.find((r) => r.path === row.path)?.before, row.before, row.path);
+  assert.deepEqual(
+    room.changes.filter((row) => !prior.has(row.path)).map((row) => row.path),
+    [
+      'prototypes/corridor/data/shared-study-content.json',
+      'prototypes/corridor/vendor/shared-study-engine/client/player/content-ready.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/player/passage-reading-evidence.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/player/passage-reading-rules.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/player/vocabulary.mjs',
+    ],
+  );
+  const changed = room.changes.filter(
+    (row) => prior.has(row.path) && prior.get(row.path).after !== row.after,
+  );
+  assert.deepEqual(
+    changed.map((row) => row.path),
+    [
+      'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+      'prototypes/corridor/shared-study-pairing.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/client/audio/speak-join.mjs',
+      'prototypes/corridor/vendor/shared-study-engine/engine-manifest.json',
+      'scripts/shared-study-pin.json',
+      'scripts/shared-study-release.json',
+    ],
+  );
+  const raw = (rows) =>
+    rows
+      .map((row) => ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n')
+      .join('');
+  const good = raw(room.changes);
+  const tree = room.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: room.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  for (const row of changed) {
+    const old = raw(room.changes.map((r) => (r.path === row.path ? prior.get(r.path) : r)));
+    assert.throws(() => check(good, old), /index differs/);
+    assert.throws(() => check(old, good), /working tree differs/);
+  }
+  assert.throws(() => check(raw(joined.changes), raw(joined.changes)), /index differs/);
+});
