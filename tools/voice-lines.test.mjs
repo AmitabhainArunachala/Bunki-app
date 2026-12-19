@@ -25,17 +25,18 @@ const en = (_ja, en_) => en_;
 
 /** The ruling's table (VOICE-VOCABULARY-RULED.md, with its 16:32 amendments), typed out here on purpose. */
 const RULED = {
+  // VOICE.NOPAIR (2026-12-19): the voice is the app's own, so C1 and C2 name no pairing
   'not-paired': [
-    'No voice yet. Pair this device in Settings.',
-    '声はまだ使えません。設定でこの端末をペアリングしてください。',
-    'not paired',
-    '未ペアリング',
+    'No voice server answers this copy of Bunki.',
+    'このBunkiに応える音声サーバーがありません。',
+    'no server',
+    'サーバーなし',
   ],
   'pair-again': [
-    'The voice pairing has ended. Pair this device again in Settings.',
-    'ペアリングが切れました。設定でもう一度ペアリングしてください。',
-    'pair again',
-    '再ペアリング',
+    'The voice server refused. Try again in a moment.',
+    '音声サーバーに断られました。少し待って、もう一度お試しください。',
+    'refused',
+    '拒否',
   ],
   'no-connection': [
     'No connection. Check your network, then tap again.',
@@ -158,16 +159,13 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
       'Ear: off. Tap: reads the next Japanese you tap. Hold: keeps the ear on.',
     ]);
   });
-  it('Settings’ last tap names an ended pairing "pair again", and a device never paired "not paired"', () => {
+  it('Settings’ last tap names a refusal "refused", and a page with no server "no server"', () => {
     expect(
       lines.VOICE_SETTINGS.lastTap(lines.voiceShortOf('authentication-required'), '10:12'),
-    ).toEqual([
-      '最後のタップ：声なし（再ペアリング、10:12）',
-      'Last tap: no voice (pair again), at 10:12.',
-    ]);
+    ).toEqual(['最後のタップ：声なし（拒否、10:12）', 'Last tap: no voice (refused), at 10:12.']);
     expect(lines.VOICE_SETTINGS.lastTap(lines.voiceShortOf('not-paired'), '10:12')).toEqual([
-      '最後のタップ：声なし（未ペアリング、10:12）',
-      'Last tap: no voice (not paired), at 10:12.',
+      '最後のタップ：声なし（サーバーなし、10:12）',
+      'Last tap: no voice (no server), at 10:12.',
     ]);
   });
   it('the ear: its five labels, the short form of the cause inside its no-voice label', () => {
@@ -179,8 +177,8 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
     expect(lines.voiceEarLabel('held')).toEqual(['耳：オン', 'Ear: on']);
     expect(lines.voiceEarLabel('speaking')).toEqual(['耳：読み上げ中', 'Ear: speaking']);
     expect(lines.voiceEarLabel('novoice', 'authentication-required')).toEqual([
-      '耳：声なし（再ペアリング）',
-      'Ear: no voice (pair again)',
+      '耳：声なし（拒否）',
+      'Ear: no voice (refused)',
     ]);
     expect(lines.voiceEarLabel('novoice', 'ear-too-slow')).toEqual([
       '耳：声なし（時間切れ）',
@@ -228,26 +226,23 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
       lines.voiceLineOf('not-in-release'),
     );
   });
-  it('rule 5: 接続 is in no line or word; ペアリング is the pairing, 通信 and ネットワーク the network', () => {
+  it('rule 5: 接続 is in no line or word, 通信 and ネットワーク are the network; no line names a pairing', () => {
     const strings = [
       ...Object.values(lines.VOICE_CAUSES).flatMap((cause) => [cause.ja, ...(cause.short || [])]),
       ...Object.values(lines.VOICE_WORDS).flat(),
       ...lines.VOICE_EAR_HELP,
       ...lines.VOICE_SETTINGS.heading,
-      ...lines.VOICE_SETTINGS.paired('1234'),
-      ...lines.VOICE_SETTINGS.notKept,
+      ...lines.VOICE_SETTINGS.note,
+      ...lines.VOICE_SETTINGS.on,
+      ...lines.VOICE_SETTINGS.off,
       ...lines.VOICE_SETTINGS.lastTap(['通信なし', 'no connection'], '09:00'),
       ...lines.VOICE_SETTINGS.nothingYet,
       ...lines.VOICE_SETTINGS.lastSentence(lines.VOICE_SOURCES.server, '09:00'),
-      ...Object.values(lines.VOICE_PAIRING)
-        .filter((value) => Array.isArray(value))
-        .flat(),
-      ...Object.values(lines.VOICE_PAIRING.errors).flat(),
       ...Object.values(lines.VOICE_NOTES).flat(),
     ];
-    expect(strings.length).toBeGreaterThan(70);
+    expect(strings.length).toBeGreaterThan(50);
     expect(strings.filter((text) => text.includes('接続'))).toEqual([]);
-    expect(strings.filter((text) => text.includes('ペアリング')).length).toBeGreaterThan(8);
+    expect(strings.filter((text) => /ペアリング|pair/i.test(text))).toEqual([]);
   });
 });
 
@@ -367,15 +362,15 @@ describe('the codes reach their true cause', () => {
 
 describe('the ear names the cause in its label as in its line', () => {
   const plain = { line: (reason) => en(...lines.voiceLineOf(reason, { time: '09:00' })) };
-  it('a pairing the server ended (401) reads "pair again" on the label as on the line', () => {
+  it('a refusal (401) reads "refused" on the label as on the line', () => {
     expect(ear.earLabel('novoice', 'authentication-required', en, plain)).toBe(
-      'Ear: no voice (pair again)',
+      'Ear: no voice (refused)',
     );
     expect(ear.noVoiceLine('authentication-required', en, plain)).toBe(
-      'The voice pairing has ended. Pair this device again in Settings.',
+      'The voice server refused. Try again in a moment.',
     );
     expect(ear.earLabel('novoice', 'authentication-required', ja, plain)).toBe(
-      '耳：声なし（再ペアリング）',
+      '耳：声なし（拒否）',
     );
   });
   it('its own time limit is C5, in the line and in the label', () => {
@@ -494,6 +489,12 @@ const OLD = [
   'いま音声サーバーはつなげません',
   '音声サーバーに届きませんでした。接続を確かめてください。',
   '音声サーバーの返事が遅すぎました。もう一度。',
+  // VOICE.NOPAIR (2026-12-19): the voice needs no pairing, so no line asks for one
+  'No voice yet. Pair this device in Settings.',
+  '声はまだ使えません。設定でこの端末をペアリングしてください。',
+  'The voice pairing has ended. Pair this device again in Settings.',
+  'ペアリングが切れました。設定でもう一度ペアリングしてください。',
+  'A natural voice from a paired voice server',
 ];
 
 describe('one place: no other source file holds a voice line', () => {
@@ -520,7 +521,7 @@ describe('one place: no other source file holds a voice line', () => {
       for (const line of OLD) if (text.includes(line)) found.push(`${path}: ${line}`);
     expect(found).toEqual([]);
   });
-  it('the voice files name the pairing ペアリング and the network 通信 or ネットワーク, never 接続', () => {
+  it('the voice files name the network 通信 or ネットワーク, never 接続', () => {
     for (const name of [
       'modules/voice-layer.mjs',
       'modules/ear.mjs',

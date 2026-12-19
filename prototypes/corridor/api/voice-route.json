@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "voice": false,
+  "note": "Served as a file: this host has no voice. A server with the voice route (services/voice/) answers this address itself."
+}

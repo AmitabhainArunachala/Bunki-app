@@ -1,17 +1,19 @@
 /** Study voice bridge (ENGINE-ONE.6): connects Nihongo Study's canonical speech hooks
- * (`window.nihongoSpeak` inside the embedded study frame) to Bunki's paired voice client
- * (`bunki-voice`) and shared device clip store (voice-clip-store.mjs).
+ * (`window.nihongoSpeak` inside the embedded study frame) to Bunki's voice and shared device
+ * clip store (voice-clip-store.mjs).
  *
- * Unpaired: `openBunkiStudyVoice()` resolves `null` without creating a database or touching
- * the network. The embedded study screen stays 100% silent with `audioOrigin: 'about:blank'`
- * and never falls back to device `speechSynthesis`.
+ * VOICE.NOPAIR (2026-12-19): `openBunkiStudyVoice()` asks the app's own origin
+ * (voice-client.mjs, appVoiceEndpoint), with no pairing and no token. Card speakers,
+ * speak-on-reveal and the ear mark call `POST <own origin>/v1/audio/speak`, sharing the
+ * offline clip cache and stopping any parent Bunki playback before study speaks (single-voice
+ * arbitration). Every in-flight request aborts cleanly on card change, leave, or frame unload.
+ * A page with no http(s) origin, or a host that serves files only, has no voice: it resolves
+ * `null` and the study screen stays silent, never falling back to device `speechSynthesis`.
  *
- * Paired: card speakers, speak-on-reveal, and the ear mark call `POST <server>/v1/audio/speak`
- * with Bunki's speak-only bearer token (`bunki-<32 hex>`), sharing the offline clip cache and
- * stopping any parent Bunki playback before study speaks (single-voice arbitration). Every
- * in-flight request aborts cleanly on card change, leave, or frame unload. */
+ * `createStudyVoiceBridge` still takes the older bearer credential (`credentialRequired`, a
+ * pairing's speak-only token) for a server that wants one. */
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
-import { createDeviceTokenStore, isVoiceServer } from './voice-client.mjs';
+import { appVoiceEndpoint, isVoiceServer } from './voice-client.mjs';
 import { isVoiceKey } from './nihongo-speech/audio/speech-text.mjs';
 import { activeVoiceLayer } from './voice-layer.mjs';
 
@@ -21,6 +23,9 @@ const VOICE_TOKEN = /^nsrs_(dev|prod)_([A-Za-z0-9_-]{4,512})\.([a-f0-9]{64})$/;
 const VOICE_INSTALLATION = /^bunki-[a-f0-9]{32}$/;
 const CARD_GUID = /^nsrs-[a-z]-[0-9a-f]{12}$/;
 const NO_ANSWER = Symbol('no-answer');
+const HTTP_ORIGIN = /^https?:\/\/[^/\s]+$/u;
+// a host with no voice route after all: the study screen names it as "no new sentences"
+const NO_ROUTE = new Set([404, 405, 501]);
 
 const failure = (error) => ({ ok: false, error });
 const withRawBytes = (reply, bytes) => {
@@ -29,23 +34,6 @@ const withRawBytes = (reply, bytes) => {
   }
   return reply;
 };
-function preconnectOrigin(env, origin) {
-  try {
-    const doc = env?.document;
-    if (!doc?.head || !origin) return;
-    const target = new URL(origin).origin;
-    if (target === env.location?.origin) return;
-    if (doc.head.querySelector(`link[rel="preconnect"][href="${target}"]`)) return;
-    const link = doc.createElement('link');
-    link.rel = 'preconnect';
-    link.href = target;
-    link.crossOrigin = 'anonymous';
-    doc.head.append(link);
-  } catch {
-    /* preconnect is advisory */
-  }
-}
-
 function base64Bytes(bytes) {
   let binary = '';
   for (let at = 0; at < bytes.length; at += 32768) {
@@ -174,7 +162,8 @@ function pageWakes(win) {
 /** Build the `window.nihongoSpeak`-compatible bridge for an embedded study frame. */
 export function createStudyVoiceBridge({
   origin,
-  getCredential,
+  getCredential = null,
+  credentialRequired = true,
   fetch: request = globalThis.fetch?.bind(globalThis),
   clips = null,
   online = () => globalThis.navigator?.onLine !== false,
@@ -210,7 +199,9 @@ export function createStudyVoiceBridge({
 
   async function ask(target, speechInput, key, credential, { signal, over, needBase64 = true }) {
     if (disposed) return failure('aborted');
-    if (!isVoiceServer(origin) || typeof request !== 'function') return failure('server-missing');
+    // a bearer credential goes only to a voice server's own address; the app's own origin needs none
+    const allowed = credentialRequired ? isVoiceServer(origin) : HTTP_ORIGIN.test(origin || '');
+    if (!allowed || typeof request !== 'function') return failure('server-missing');
     const lost = () => failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'network-failed');
     let response;
     try {
@@ -222,7 +213,7 @@ export function createStudyVoiceBridge({
         referrerPolicy: 'no-referrer',
         signal,
         headers: {
-          Authorization: `Bearer ${credential}`,
+          ...(credential ? { Authorization: credentialRequired ? `Bearer ${credential}` : credential } : {}),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -268,6 +259,9 @@ export function createStudyVoiceBridge({
       );
     }
     if (response.status === 426) return failure('update-required');
+    if (!credentialRequired && NO_ROUTE.has(response.status)) return failure('not-in-release');
+    // no pairing exists to end: a refusal of the app's own server is its refusal, never "pair again"
+    if (!credentialRequired && (response.status === 401 || response.status === 403)) return failure('speak-failed');
     if (response.status === 401) {
       try {
         await onAuthEnded?.();
@@ -433,13 +427,17 @@ export function createStudyVoiceBridge({
       const produce = async () => {
         let credential = null;
         try {
-          credential = await getCredential();
+          credential = typeof getCredential === 'function' ? await getCredential() : null;
         } catch {
-          return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
+          if (credentialRequired) return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
+          credential = null;
         }
         if (disposed || externalSignal?.aborted) return failure('aborted');
         if (over()) return failure('voice-timeout');
-        if (typeof credential !== 'string' || !credential) return failure('not-paired');
+        if (typeof credential !== 'string' || !credential) {
+          if (credentialRequired) return failure('not-paired');
+          credential = null;
+        }
         return ask(target, speechInput, key, credential, {
           signal: controller.signal,
           over,
@@ -519,54 +517,23 @@ export function createStudyVoiceBridge({
   });
 }
 
-/** Resolve an active study voice bridge when Bunki's voice client is paired on this device.
- * Returns `null` when unpaired so the embedded study frame stays completely silent and makes
- * zero network requests. */
+/** The study voice bridge on the app's own origin (VOICE.NOPAIR): no pairing, no token. Returns
+ * `null` where there is no voice to ask: a page with no http(s) origin (a file), or a host that
+ * serves files only (its api/voice-route.json says `voice: false`); the study screen stays silent. */
 export async function openBunkiStudyVoice({ env = globalThis } = {}) {
-  const store = createDeviceTokenStore(env);
-  let kept;
-  try {
-    kept = await store.read();
-  } catch {
-    return null;
-  }
-  const server = isVoiceServer(kept?.server) ? kept.server : null;
-  if (!server || !isValidVoiceCredential(kept?.token, kept?.scope)) return null;
-  // Hold verified token in memory to avoid repeating IndexedDB open/close + AES-GCM decrypt on every clip.
-  let cachedToken = kept.token;
-  preconnectOrigin(env, server);
+  const endpoint = appVoiceEndpoint(env);
+  if (!endpoint || !(await endpoint.available())) return null;
   const active = activeVoiceLayer();
   const clips = active?.clips ?? createClipStore({ storage: createIndexedDbClipStorage(env) });
   void clips.ready();
   return createStudyVoiceBridge({
-    origin: server,
+    origin: endpoint.origin,
+    credentialRequired: false,
+    getCredential: () => endpoint.credential(),
     clips,
     fetch: env.fetch?.bind(env),
     online: () => env.navigator?.onLine !== false,
     onWake: pageWakes(env),
     onBeforeSpeak: () => activeVoiceLayer()?.stopAll?.(),
-    async getCredential() {
-      if (cachedToken) return cachedToken;
-      const current = await store.read();
-      if (current?.server !== server || !isValidVoiceCredential(current?.token, current?.scope)) {
-        cachedToken = null;
-        return null;
-      }
-      cachedToken = current.token;
-      return cachedToken;
-    },
-    async onAuthEnded() {
-      cachedToken = null;
-      try {
-        if (store.durable !== false && typeof store.end === 'function') {
-          await store.end({ ended: true, at: Date.now() });
-        } else {
-          await store.clear();
-        }
-      } catch {
-        /* best effort */
-      }
-      activeVoiceLayer()?.authEnded?.();
-    },
   });
 }
