@@ -948,7 +948,7 @@ function meReviewView(book, state, kind) {
       status.textContent = tx('共通の復習記録を開いています…', 'Opening shared reviews…');
     } else {
       status.textContent = meOffline()
-        ? tx('共通の復習記録は、接続が戻るともう一度開きます。', 'We’ll try shared reviews again when you reconnect.')
+        ? tx('共通の復習記録は、通信が戻るともう一度開きます。', 'We’ll try shared reviews again when you reconnect.')
         : tx('共通の復習記録を開けませんでした。', 'Couldn’t open shared reviews.');
       const retry = el('button', 'me-retry', tx('もう一度試す', 'Try again'));
       retry.type = 'button';
