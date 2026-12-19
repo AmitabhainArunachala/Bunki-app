@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { calendarPlan, calendarExcerpt, calendarAllowsWord } from '../modules/calendar-context.mjs';
 import { calendarSlots, calendarView, calendarMember, calendarPress } from '../modules/calendar-display.mjs';
 import { articleVocabulary } from '../modules/article-vocabulary-host.mjs';
-import rows from '../modules/article-vocabulary-index.mjs';
+import { articleVocabularyIndex as rows } from '../modules/article-vocabulary-index.mjs';
 
 const t = (s,r='',extra={}) => ({ s,b:s,r,p:'名詞', c:true, f:[r?{t:s,r}:{t:s}], ...extra });
 const clock = () => [t('七','しち',{c:false}),t('時','じ'),t('五十','ごじゅう',{c:false}),t('分','ふん')];
@@ -152,7 +152,7 @@ test('the cold catalog matches the public edition and both offline entry lists',
   assert.equal(new Set(rows.map(row => row[0])).size, rows.length);
   assert.equal(rows.reduce((n,row) => n+row[2].length,0),236);
   assert.equal(createHash('sha256').update(read('../modules/article-vocabulary-index.mjs')).digest('hex'),
-    '7c49ac41cc6b55c4d799df2bf76ce67b04c371f1bdc14469b84355700313ff34');
+    '9552f24d7b66baf0b8b3a0ebb4e04f0a13e910acce394e105c33320432e163a3');
   for (const host of [read('../sw.js'),read('../../../scripts/build-corridor-site.mjs')])
     for (const file of ['article-vocabulary','article-vocabulary-index','article-vocabulary-host'])
       assert.equal(host.split("'modules/"+file+".mjs'").length,2);
@@ -199,6 +199,6 @@ test('every exclusion is a unique, sorted facet position and the regenerated wir
   }
   assert.equal(omitted,236);
   const raw=read('../modules/article-vocabulary-index.mjs');
-  assert.equal(raw,'export default '+JSON.stringify(rows)+';\n');
+  assert.equal(raw,'export const articleVocabularyIndex = '+JSON.stringify(rows)+';\n');
   console.log(JSON.stringify({rows:rows.length,omitted,sha256:createHash('sha256').update(raw).digest('hex')}));
 });

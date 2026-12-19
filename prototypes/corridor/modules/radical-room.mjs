@@ -2,14 +2,14 @@
 // computed membership or journey state to a saved word, review or lesson.
 import { createRadicalIndex } from './radical-index.mjs';
 
-let cached;
+let roomCached;
 export function radicalIndexFor(data) {
   const keys = ['kanji','radInfo','kanjiIndexes','referenceExtra','radicals','partsGraph'].map(k => data?.[k]);
-  if (!cached || keys.some((v,i) => v !== cached.keys[i])) {
+  if (!roomCached || keys.some((v,i) => v !== roomCached.keys[i])) {
     const index = createRadicalIndex(data || {});
-    cached = { keys, index };
+    roomCached = { keys, index };
   }
-  return cached.index;
+  return roomCached.index;
 }
 
 export function radicalDestination(number, from, example) {

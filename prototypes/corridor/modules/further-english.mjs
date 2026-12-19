@@ -3,7 +3,7 @@
  * texts. A store or a filename alone can never make an article eligible.
  * The address comes from a trusted catalogue, never from the reader.
  */
-import { articleCredit as credit, articlePointer as pointer, articleScope as identify } from './article-source.mjs';
+import { articleCredit, articlePointer, articleScope } from './article-source.mjs';
 
 const roots = Object.freeze({
   "archive": "023405f13eb969f2cdfcf5c4ad40a9d3c4a4969f5e25b7f3a7e8d4d1b0173bca",
@@ -18,18 +18,18 @@ const digest = async data => Array.from(new Uint8Array(await crypto.subtle.diges
   x => x.toString(16).padStart(2,'0')).join('');
 const stamp = data => digest(bytes.encode(JSON.stringify(data)));
 const format = p => [p.id,p.title,p.text,p.tokens.map(t=>[t.s,t.b||'']),p.paras||[]];
-const own = (row,key) => row && Object.hasOwn(row,key);
+const englishOwn = (row,key) => row && Object.hasOwn(row,key);
 const issued = new WeakMap(), cache = new Map();
 
 export function registerFurtherEditions(articles, group) {
   for(const p of articles || []) {
-    const scope=identify(p,group);
-    if (scope && !issued.has(p)) issued.set(p, { scope, group, identity:pointer(p) });
+    const scope=articleScope(p,group);
+    if (scope && !issued.has(p)) issued.set(p, { scope, group, identity:articlePointer(p) });
   }
 }
 export function furtherEdition(p) {
   const ticket=issued.get(p);
-  return ticket && ticket.scope===identify(p,ticket.group) && ticket.identity===pointer(p) ? ticket.scope : null;
+  return ticket && ticket.scope===articleScope(p,ticket.group) && ticket.identity===articlePointer(p) ? ticket.scope : null;
 }
 function get(name, hash, len) {
   let job=cache.get(name);
@@ -51,16 +51,16 @@ function get(name, hash, len) {
   return job;
 }
 async function item(scope, id) {
-  if (!own(roots,scope)) return null;
+  if (!englishOwn(roots,scope)) return null;
   const root=await get(scope,roots[scope]);
   if(root?.v!==1 || root.scope!==scope) return null;
   const index=scope==='examples'
     ? (root.per===2000 ? String(Math.floor(id/root.per)).padStart(2,'0') : null)
-    : (own(root.index,id) ? root.index[id] : null);
-  if(!index || !/^[0-9]{2,3}$/u.test(index) || !own(root.shards,index)) return null;
+    : (englishOwn(root.index,id) ? root.index[id] : null);
+  if(!index || !/^[0-9]{2,3}$/u.test(index) || !englishOwn(root.shards,index)) return null;
   const [hash,len,count]=root.shards[index];
   const page=await get(scope+'-'+index,hash,len);
-  if(page?.v!==1 || page.scope!==scope || page.key!==index || !own(page.rows,id) ||
+  if(page?.v!==1 || page.scope!==scope || page.key!==index || !englishOwn(page.rows,id) ||
     Object.keys(page.rows).length!==count) return null;
   return page.rows[id];
 }
@@ -84,7 +84,7 @@ export async function loadFurtherEnglish(p) {
   const captured=format(p), source=JSON.stringify(captured);
   const record=await item(scope,p.id);
   if(!record || record.id!==p.id || record.file!==p.file ||
-      JSON.stringify(record.origin)!==JSON.stringify(credit(p)) || !Array.isArray(record.lines) ||
+      JSON.stringify(record.origin)!==JSON.stringify(articleCredit(p)) || !Array.isArray(record.lines) ||
       !record.lines.length || record.seal!==await stamp(captured)) return null;
   if (scope!=='archive' && await digest(bytes.encode(p.text))!==p.libraryCandidate?.admittedTextSha256) return null;
   if (tokens!==p.tokens || furtherEdition(p)!==scope || JSON.stringify(format(p))!==source) return null;

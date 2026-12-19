@@ -4,12 +4,12 @@ const previewScopes = new Map([
   ['aozorabunko-clean', 'preview-aozora'], ['bunki-original', 'preview-original'],
   ['globalvoices-ja', 'preview-globalvoices'], ['ja.wikipedia', 'preview-share-alike'],
 ]);
-const printable = p => !!p && !p.private && !p.personal && !p.personalHost && !p.imported &&
+export const publicArticle = p => !!p && !p.private && !p.personal && !p.personalHost && !p.imported &&
   !p.userGenerated && !p.hidden && p.published !== false;
-const credit = p => [p.source,p.pool,p.licence,p.attribution,p.url];
-const pointer = p => JSON.stringify([p.id,p.file,p.title,credit(p),p.libraryCandidate?.admittedTextSha256]);
-function identify(p, group) {
-  if (!printable(p) || !p.id || !p.file) return null;
+export const articleCredit = p => [p.source,p.pool,p.licence,p.attribution,p.url];
+export const articlePointer = p => JSON.stringify([p.id,p.file,p.title,articleCredit(p),p.libraryCandidate?.admittedTextSha256]);
+export function articleScope(p, group) {
+  if (!publicArticle(p) || !p.id || !p.file) return null;
   if (group === 'archive') {
     return !p.libraryCandidate && p.source === 'ja.wikinews' && p.pool === 'proprietary_safe' &&
       /^archive\/[a-z0-9_-]+\.json$/u.test(p.file) ? 'archive' : null;
@@ -28,7 +28,7 @@ export function bindArticleBody(article, body) {
       !body.tokens.length || typeof body.text !== 'string') throw new Error('Missing article');
   const preview = article.libraryCandidate;
   if (!preview && !body?.libraryCandidate && !String(article?.file).startsWith('library-candidates/')) {
-    if (pointer(article) !== pointer(body) || printable(article) !== printable(body)) {
+    if (articlePointer(article) !== articlePointer(body) || publicArticle(article) !== publicArticle(body)) {
       throw new Error('Article identity changed');
     }
     return Object.assign(article, body);
@@ -36,9 +36,7 @@ export function bindArticleBody(article, body) {
   const self = body?.libraryCandidate;
   if (!self || !preview || !/^[a-z0-9_-]+\.json$/u.test(body.file) ||
       'library-candidates/' + body.file !== article.file || article.id !== body.id ||
-      !identify(article, 'preview') || !identify({ ...body, file: article.file }, 'preview') ||
-      pointer({ ...body, file: article.file }) !== pointer(article)) throw new Error('Preview identity changed');
+      !articleScope(article, 'preview') || !articleScope({ ...body, file: article.file }, 'preview') ||
+      articlePointer({ ...body, file: article.file }) !== articlePointer(article)) throw new Error('Preview identity changed');
   return Object.assign(article, body, { file: article.file });
 }
-
-export { printable as publicArticle, credit as articleCredit, pointer as articlePointer, identify as articleScope };

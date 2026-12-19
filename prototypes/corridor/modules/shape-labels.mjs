@@ -19,16 +19,16 @@ const wheelSlots = Object.freeze({
   '氷': 5, '束': 7, '莫': 10, '亡': 3, '飠': 8,
 });
 
-const own = (table, key) => table != null && Object.hasOwn(table, key) ? table[key] : null;
+const labelOwn = (table, key) => table != null && Object.hasOwn(table, key) ? table[key] : null;
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : null;
-const text = s => typeof s === 'string' ? s.trim() : '';
+const labelText = s => typeof s === 'string' ? s.trim() : '';
 const kana = s => s.replace(/[ァ-ヶ]/gu, c => String.fromCodePoint(c.codePointAt(0) - 96));
 const unique = values => [...new Set(values.filter(Boolean))];
-const one = values => values.length === 1 ? values[0] : '';
+const labelOne = values => values.length === 1 ? values[0] : '';
 const firstSense = row => {
   // The old core meanings are clipped at 36 characters. Only complete,
   // short first senses are useful in a narrow shape finder.
-  const sense = text(row?.m).split(/[;(,]/u)[0].replace(/\bradical\b.*$/iu, '').trim().toLowerCase();
+  const sense = labelText(row?.m).split(/[;(,]/u)[0].replace(/\bradical\b.*$/iu, '').trim().toLowerCase();
   return /^[a-z][a-z '-]{0,24}$/u.test(sense) ? sense : '';
 };
 
@@ -42,16 +42,16 @@ export function createShapeLabels({ radicals, kanji, radInfo }, {
     byForm.get(row.form).push(row);
   }
   for (const row of Object.values(radInfo || {})) {
-    if (!text(row?.name)) continue;
+    if (!labelText(row?.name)) continue;
     const table = row.var ? byVariant : byRole;
     const key = row.var || row.c;
     if (!table.has(key)) table.set(key, []);
-    table.get(key).push(text(row.name));
+    table.get(key).push(labelText(row.name));
   }
   const rows = new Map();
   for (const [c, r] of Object.entries(radicals || {})) {
     if (r?.c !== c || [...c].length !== 1 || /[\ud800-\udfff\p{Variation_Selector}]/u.test(c)) continue;
-    const k = own(kanji, c)?.c === c ? kanji[c] : null;
+    const k = labelOwn(kanji, c)?.c === c ? kanji[c] : null;
     const exact = byForm.get(c) || [];
     const counts = unique(exact.map(v => count(v.visualStrokes)));
     const fixed = exact.length && exact.every(v => count(v.visualStrokes) &&
@@ -59,8 +59,8 @@ export function createShapeLabels({ radicals, kanji, radInfo }, {
     // A reference number is never evidence for the ring's stroke ticks.
     const visual = fixed && counts.length === 1 ? counts[0] : null;
     const index = count(r.st);
-    const wheel = index || count(own(slots, c));
-    const entry = count(own(headwords, c)) || count(k?.st);
+    const wheel = index || count(labelOwn(slots, c));
+    const entry = count(labelOwn(headwords, c)) || count(k?.st);
     const useForm = !index && visual && (!wheel || wheel === visual);
     const useSlot = index || (wheel && (exact.length || !k));
     const kind = useForm ? 'form' : useSlot ? 'index' : entry ? 'entry' : wheel ? 'index' : 'shape';
@@ -68,41 +68,41 @@ export function createShapeLabels({ radicals, kanji, radInfo }, {
 
     // A variant can have two identities (阝). Never pick the last one in a
     // reverse lookup. A role like さんずい belongs to 氵, not to 水.
-    const formNames = unique(exact.flatMap(v => text(v.name).split('（')[0].split('・')));
+    const formNames = unique(exact.flatMap(v => labelText(v.name).split('（')[0].split('・')));
     const roles = formNames.length ? formNames : unique(byVariant.get(c) || []);
-    const name = text(r.name) || roles.join('・');
+    const name = labelText(r.name) || roles.join('・');
     const readings = [...(Array.isArray(k?.kun) ? k.kun : []), ...(Array.isArray(k?.on) ? k.on : [])]
       .filter(s => typeof s === 'string' && /^[ぁ-ゖァ-ヶー]+$/u.test(s));
     const reading = readings.find(s => /^[ぁ-ゖー]+$/u.test(s)) || '';
-    const parent = one(unique(exact.map(v => v.radicalGlyph)));
-    const parentRow = own(kanji, parent);
+    const parent = labelOne(unique(exact.map(v => v.radicalGlyph)));
+    const parentRow = labelOwn(kanji, parent);
     const related = parentRow?.c === parent ? firstSense(parentRow) : '';
     const gloss = firstSense(k);
     // きへん finds 木 and ごんべん finds 言 without labelling every use
     // as a left-side radical. A named variant keeps its own exact door.
-    const terms = unique([text(r.name), ...roles, ...(byRole.get(c) || []), ...readings].map(kana));
+    const terms = unique([labelText(r.name), ...roles, ...(byRole.get(c) || []), ...readings].map(kana));
     rows.set(c, {
       c, st, kind, wheel, entry, name, reading, gloss, terms,
       // A parent gloss helps find an attested variant, without relabelling it.
       senses: unique([gloss, related]),
       ticks: kind === 'form' ? visual : 0,
-      ambiguous: !text(r.name) && roles.length > 1,
+      ambiguous: !labelText(r.name) && roles.length > 1,
     });
   }
   return rows;
 }
 
-let cached;
+let labelCached;
 export function shapeLabelsFor(data) {
   const { radicals, kanji, radInfo } = data;
-  if (!cached || cached.radicals !== radicals || cached.kanji !== kanji || cached.radInfo !== radInfo) {
-    cached = { radicals, kanji, radInfo, labels: createShapeLabels(data) };
+  if (!labelCached || labelCached.radicals !== radicals || labelCached.kanji !== kanji || labelCached.radInfo !== radInfo) {
+    labelCached = { radicals, kanji, radInfo, labels: createShapeLabels(data) };
   }
-  return cached.labels;
+  return labelCached.labels;
 }
 
 export function shapeSearch(labels, raw) {
-  const q = text(raw);
+  const q = labelText(raw);
   // Exact glyphs always win, including kana used in the part table. No
   // Unicode compatibility folding of glyphs and no substitution of aliases.
   if (labels.has(q)) return new Map([[q, labels.get(q)]]);

@@ -2,7 +2,7 @@ import {readFileSync as read} from 'node:fs';
 import {webcrypto} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {articleEnglish,sentenceEnglish,registerEnglishEditions} from '../modules/reader-english.mjs';
+import {articleEnglishControl as articleEnglish,sentenceEnglish,registerEnglishEditions} from '../modules/reader-english.mjs';
 if (!globalThis.crypto) globalThis.crypto=webcrypto;
 const file=n=>read(new URL('../'+n,import.meta.url),'utf8');
 class E{

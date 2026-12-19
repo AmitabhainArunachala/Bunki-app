@@ -4,15 +4,15 @@
  * Offsets are UTF-16 half-open intervals in the supplied word and reading.
  * Only an explicit entry or a complete candidate set can establish identity.
  */
-const HAN = /\p{Unified_Ideograph}/u;
+const CONTEXT_HAN = /\p{Unified_Ideograph}/u;
 const FORM = /^[\p{Unified_Ideograph}ぁ-ゖァ-ヶー]+$/u;
 const SELECTOR = /\p{Variation_Selector}/u;
 const KANA = /^[ぁ-ゖァ-ヶー]+$/u;
-const text = s => typeof s === 'string' && s.length > 0;
-const own = (map, key) => map && Object.hasOwn(map, key) ? map[key] : null;
-const sequence = n => Number.isSafeInteger(n) && n > 0 ? String(n)
+const contextText = s => typeof s === 'string' && s.length > 0;
+const contextOwn = (map, key) => map && Object.hasOwn(map, key) ? map[key] : null;
+const contextSequence = n => Number.isSafeInteger(n) && n > 0 ? String(n)
   : typeof n === 'string' && /^[1-9][0-9]*$/u.test(n) ? n : '';
-const hira = s => text(s) && KANA.test(s) ? s.replace(/[ァ-ヶ]/gu, c =>
+const contextHira = s => contextText(s) && KANA.test(s) ? s.replace(/[ァ-ヶ]/gu, c =>
   String.fromCharCode(c.charCodeAt(0) - 96)) : '';
 const kata = s => s.replace(/[ぁ-ゖ]/gu, c => String.fromCharCode(c.charCodeAt(0) + 96));
 const empty = value => Array.isArray(value) && value.length === 0;
@@ -22,7 +22,7 @@ function literalRows(word) {
   let start = 0;
   for (const c of word) {
     const end = start + c.length;
-    if (HAN.test(c)) {
+    if (CONTEXT_HAN.test(c)) {
       rows.push({ char:c, start, end, sound:null, keyword:null, also:null });
     } else if (SELECTOR.test(c) && rows.at(-1)?.end === start) {
       const row = rows.at(-1);
@@ -38,7 +38,7 @@ function literalRows(word) {
 // A wildcard is valid only as the sole item. Preserve the source kana in
 // sense restrictions, even though the UI may print that reading in katakana.
 function allows(list, spelling) {
-  return Array.isArray(list) && list.length > 0 && list.every(text) &&
+  return Array.isArray(list) && list.length > 0 && list.every(contextText) &&
     (list.includes('*') ? list.length === 1 : list.includes(spelling));
 }
 
@@ -46,10 +46,10 @@ function selection(q, data, yomi) {
   const { details } = data;
   if (!Array.isArray(details) || !details.length || details.length > 64) return null;
   const { sense, word } = q;
-  const id = sequence(q.seq);
+  const id = contextSequence(q.seq);
   if (q.seq != null && !id) return null;
   const selected = sense != null;
-  const sid = selected ? sequence(sense.seq) : '';
+  const sid = selected ? contextSequence(sense.seq) : '';
   if (selected && (Array.isArray(sense) || !sid || (id && id !== sid) ||
       !Number.isSafeInteger(sense.k) || sense.k < 0 ||
       (sense.senseBase !== undefined && sense.senseBase !== 0))) return null;
@@ -60,16 +60,16 @@ function selection(q, data, yomi) {
   for (const detail of details) {
     if (!Array.isArray(detail)) return null;
     const [raw, spellings, readings, senses] = detail;
-    const seq = sequence(raw);
+    const seq = contextSequence(raw);
     if (!seq || ids.has(seq)) return null;
     ids.add(seq);
     if (expected && seq !== expected) continue;
     if (![spellings,readings,senses].every(Array.isArray) ||
         !spellings.every(Array.isArray) || !readings.every(Array.isArray)) return null;
-    if (spellings.some(f => !text(f[0]) || !Array.isArray(f[2])) ||
-        readings.some(r => !text(r[0]) || !Array.isArray(r[2]) || !Array.isArray(r[3]))) return null;
+    if (spellings.some(f => !contextText(f[0]) || !Array.isArray(f[2])) ||
+        readings.some(r => !contextText(r[0]) || !Array.isArray(r[2]) || !Array.isArray(r[3]))) return null;
     const forms = spellings.filter(f => f[0] === word);
-    const sounds = readings.filter(r => hira(r[0]) === yomi && allows(r[3], word));
+    const sounds = readings.filter(r => contextHira(r[0]) === yomi && allows(r[3], word));
     if (!forms.length || !sounds.length) continue;
     if (forms.length !== 1 || sounds.length !== 1 ||
         !empty(forms[0][2]) || !empty(sounds[0][2])) return null;
@@ -117,15 +117,15 @@ function soundsFor(record, tail, followed, pairSide) {
       if (semi) options.push({ sound:semi + sound.slice(1), on, semi:true });
     }
   }
-  for (const item of record.on) base(hira(item), true);
+  for (const item of record.on) base(contextHira(item), true);
   for (const item of record.kun) {
-    if (!text(item)) continue;
+    if (!contextText(item)) continue;
     const parts = item.split('.');
-    const stem = hira(parts[0]);
+    const stem = contextHira(parts[0]);
     if (!stem) continue;
     if (parts.length === 1) base(stem, false);
     else if (parts.length === 2) {
-      const suffix = hira(parts[1]);
+      const suffix = contextHira(parts[1]);
       // Only a complete stem followed by another kanji can lose the
       // ichidan ending. A partial match can silently give its remainder
       // to the next character, even when the whole reading matches.
@@ -139,12 +139,12 @@ function soundsFor(record, tail, followed, pairSide) {
 }
 
 function align(word, reading, yomi, rows, kanji) {
-  const prefix = hira(word.slice(0,rows[0].start));
+  const prefix = contextHira(word.slice(0,rows[0].start));
   if (!yomi.startsWith(prefix)) return null;
   const pair = rows.length === 2 && word === rows[0].char + rows[1].char;
   const choices = rows.map((row,i) => {
-    const tail = hira(word.slice(row.end, rows[i+1]?.start ?? word.length));
-    const options = soundsFor(own(kanji,row.char),tail,i+1 < rows.length,pair ? i+1 : 0);
+    const tail = contextHira(word.slice(row.end, rows[i+1]?.start ?? word.length));
+    const options = soundsFor(contextOwn(kanji,row.char),tail,i+1 < rows.length,pair ? i+1 : 0);
     return { tail, options };
   });
   const memo = new Map();
@@ -189,7 +189,7 @@ function term(s) {
 // purpose must be an infinitive we can also corroborate in this gloss set.
 const PLACES = new Set('school elementary-school kindergarten shrine temple church mosque synagogue station port airport park market university museum hospital office library theatre restaurant bank hotel'.split(' '));
 function headTerms(s, glosses) {
-  if (!text(s) || s.length > 180 || NEGATIVE.test(s)) return [];
+  if (!contextText(s) || s.length > 180 || NEGATIVE.test(s)) return [];
   let head = s.trim().toLowerCase();
   const note = / \((?:to|at) (?:a|an|the) ([a-z ]+?)\)$/u.exec(head);
   if (note) {
@@ -257,12 +257,12 @@ function keywords(rows, glosses, meanings) {
   if (typeof meanings !== 'function' || rows.length < 2 ||
       new Set(rows.map(r => r.char)).size !== rows.length || glosses.length > 32) return;
   // Incomplete reference coverage cannot establish exclusive ownership.
-  if (glosses.some(g => !Array.isArray(g) || !text(g[0]) || NEGATIVE.test(g[0]))) return;
+  if (glosses.some(g => !Array.isArray(g) || !contextText(g[0]) || NEGATIVE.test(g[0]))) return;
   const lists = [];
   for (const row of rows) {
     let list;
     try { list = meanings(row.char); } catch { return; }
-    if (!Array.isArray(list) || list.length === 0 || list.length > 128 || !list.every(v => text(v) && v.trim())) return;
+    if (!Array.isArray(list) || list.length === 0 || list.length > 128 || !list.every(v => contextText(v) && v.trim())) return;
     lists.push(list.filter(w => term(w.toLowerCase())));
   }
   const candidates = rows.map(() => new Map());
@@ -286,7 +286,7 @@ function keywords(rows, glosses, meanings) {
   }
   for (let index=0; index<glosses.length; index++) {
     const triple = glosses[index];
-    if (!Array.isArray(triple) || triple.length !== 3 || !text(triple[0]) ||
+    if (!Array.isArray(triple) || triple.length !== 3 || !contextText(triple[0]) ||
         triple[1] !== null || triple[2] !== null || NEGATIVE.test(triple[0])) continue;
     const gloss = triple[0];
     const terms = headTerms(gloss,glosses);
@@ -319,17 +319,17 @@ function otherWords(rows, q, hit, data) {
   const excluded = new Set([q.word,...(q.aliases || []), ...hit.spellings.map(item => item[0])]);
   for (const row of rows) {
     if (row.keyword) continue;
-    const list = own(data.related,row.char);
+    const list = contextOwn(data.related,row.char);
     if (!Array.isArray(list)) continue;
     for (const word of list.slice(0,24)) {
-      if (!text(word) || !FORM.test(word) || !word.includes(row.char) || excluded.has(word) ||
+      if (!contextText(word) || !FORM.test(word) || !word.includes(row.char) || excluded.has(word) ||
           Array.from(word).length < 2 || Array.from(word).length > 5) continue;
-      const rec = own(data.dict,word);
+      const rec = contextOwn(data.dict,word);
       if (!rec || (rec.head != null && rec.head !== word) || excluded.has(rec.alt) ||
-          !hira(rec.r) || rec.r.length > 12) continue;
+          !contextHira(rec.r) || rec.r.length > 12) continue;
       row.also = { word,reading:rec.r };
       excluded.add(word);
-      if (text(rec.alt)) excluded.add(rec.alt);
+      if (contextText(rec.alt)) excluded.add(rec.alt);
       break;
     }
   }
@@ -344,21 +344,21 @@ function otherWords(rows, q, hit, data) {
  * the returned rows as-is, including nulls. Never fall back to k.m here.
  */
 export function resolveKanjiContext(q, data = {}) {
-  const word = text(q?.word) ? q.word : '';
-  const reading = text(q?.reading) ? q.reading : '';
+  const word = contextText(q?.word) ? q.word : '';
+  const reading = contextText(q?.reading) ? q.reading : '';
   const rows = literalRows(word);
   const view = { word,reading,rows,selected:null,status:'literal' };
   if (!rows.length || q.kept || q.unresolved || word.length > 40 ||
       rows.length > 12 || reading.length > 64 || !FORM.test(word)) return view;
   if (q.span != null) {
     const { text:surface,start,end } = q.span;
-    if (!text(surface) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+    if (!contextText(surface) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
         start < 0 || end <= start || end > surface.length || surface.slice(start,end) !== word ||
         SELECTOR.test(String.fromCodePoint(surface.codePointAt(end) ?? 0))) return view;
   }
   if (rows.length === 1 && rows[0].char === word) return null;
   if (!data) return view;
-  const yomi = hira(reading);
+  const yomi = contextHira(reading);
   if (!yomi) return view;
   const hit = selection(q,data,yomi);
   if (!hit) return view;
