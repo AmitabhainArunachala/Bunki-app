@@ -94,7 +94,11 @@ for (const viewport of [
       expect(seen.nameLines).toBe(1);
       expect(Math.min(...seen.target)).toBeGreaterThanOrEqual(44);
       expect(seen.opened).toEqual({
-        t: 'catalog', id: 'classical-radical:149', by: 'classical-radical', value: 149, form: '言',
+        t: 'catalog',
+        id: 'classical-radical:149',
+        by: 'classical-radical',
+        value: 149,
+        form: '言',
       });
       // the radical sits on the line of the word "radical", after it: it never opens a line
       const middle = (box) => (box.top + box.bottom) / 2;
@@ -109,7 +113,11 @@ for (const viewport of [
       expect(seen.nameLines).toBe(1);
       expect(Math.min(...seen.target)).toBeGreaterThanOrEqual(44);
       expect(seen.opened).toEqual({
-        t: 'catalog', id: 'classical-radical:85', by: 'classical-radical', value: 85, form: '氵',
+        t: 'catalog',
+        id: 'classical-radical:85',
+        by: 'classical-radical',
+        value: 85,
+        form: '氵',
       });
       const middle = (box) => (box.top + box.bottom) / 2;
       expect(Math.abs(middle(seen.radical) - middle(seen.lead))).toBeLessThan(seen.lineHeight / 2);

@@ -6,7 +6,10 @@ import vm from 'node:vm';
 import { chromium } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { plainReadingPrompt, resolveLivingEntry } from '../prototypes/corridor/living-world/lw-data.mjs';
+import {
+  plainReadingPrompt,
+  resolveLivingEntry,
+} from '../prototypes/corridor/living-world/lw-data.mjs';
 import { normalizeReadingAnswer } from '../prototypes/corridor/modules/romaji-kana.mjs';
 import { corridorDeclarations } from './corridor-declarations.mjs';
 import { dueDecision } from './support/living-world-due.mjs';
@@ -28,7 +31,10 @@ function answers(entry) {
 describe('Living World example sentences', () => {
   const dictionarySource = corridorDeclarations('modules/dictionary.mjs', ['findExamples']);
   const hostSource = corridorDeclarations('corridor.js', [
-    'inflateExampleToken', 'sentenceRuby', 'practiceExampleRows', 'livingWorldHost',
+    'inflateExampleToken',
+    'sentenceRuby',
+    'practiceExampleRows',
+    'livingWorldHost',
   ]);
   const target = { b: '学校', s: '学校', r: 'がっこう', c: true };
   const readerPassage = {
@@ -37,14 +43,9 @@ describe('Living World example sentences', () => {
   };
   const bankRow = {
     en: 'I played at school yesterday.',
-    late: 0, bank: true,
-    tokens: [
-      { s: 'きのう' },
-      target,
-      { s: 'で' },
-      { b: '遊ぶ', s: '遊んだ' },
-      { s: '。' },
-    ],
+    late: 0,
+    bank: true,
+    tokens: [{ s: 'きのう' }, target, { s: 'で' }, { b: '遊ぶ', s: '遊んだ' }, { s: '。' }],
   };
   const D = { passages: [readerPassage], dict: { 学校: { r: 'がっこう', m: 'school' } } };
 
@@ -66,7 +67,10 @@ describe('Living World example sentences', () => {
 
   const dictionary = dictionaryWith();
   const go = {
-    ...readerPassage, bank: true, late: 0, en: 'I go to school.',
+    ...readerPassage,
+    bank: true,
+    late: 0,
+    en: 'I go to school.',
     tokens: [target, ...readerPassage.tokens.slice(1)],
   };
 
@@ -74,7 +78,11 @@ describe('Living World example sentences', () => {
     const first = hostWith([readerPassage, bankRow, go]);
     expect(first.findExamples('学校')).toEqual([
       // A complete 9–26 character sentence ranks ahead of a shorter one.
-      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.', ruby: 'きのう{TARGET}で遊んだ。' },
+      {
+        ja: 'きのう学校で遊んだ。',
+        en: 'I played at school yesterday.',
+        ruby: 'きのう{TARGET}で遊んだ。',
+      },
       { ja: '学校へ行く。', en: 'I go to school.', ruby: '{TARGET}へ行く。' },
     ]);
     const { wordSpec } = resolveLivingEntry('学校', first);
@@ -85,7 +93,11 @@ describe('Living World example sentences', () => {
       coldEnglish: 'I go to school.',
     });
     expect(hostWith([readerPassage, bankRow]).findExamples('学校')).toEqual([
-      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.', ruby: 'きのう{TARGET}で遊んだ。' },
+      {
+        ja: 'きのう学校で遊んだ。',
+        en: 'I played at school yesterday.',
+        ruby: 'きのう{TARGET}で遊んだ。',
+      },
     ]);
   });
 
@@ -119,7 +131,11 @@ describe('Living World example sentences', () => {
     ]);
     expect(attested.findExamples('学校')).toEqual([
       { ja: '学校へ行く。', en: 'I go to school.', ruby: '{TARGET}へ行く。' },
-      { ja: '学校で遊んだ。', en: 'I played at school.', ruby: '{TARGET}で<ruby>遊<rt>あそ</rt></ruby>んだ。' },
+      {
+        ja: '学校で遊んだ。',
+        en: 'I played at school.',
+        ruby: '{TARGET}で<ruby>遊<rt>あそ</rt></ruby>んだ。',
+      },
     ]);
   });
 
@@ -128,24 +144,39 @@ describe('Living World example sentences', () => {
     const ja46 = '学校' + 'あ'.repeat(43) + '。';
     const ja47 = '学校' + 'い'.repeat(44) + '。';
     const row = (ja, en) => ({ ...go, tokens: [target, { s: ja.slice(2) }], en });
-    const usable = hostWith([row(ja46, 'forty-six'), row(ja47, 'forty-seven'), row(short, 'short')]);
+    const usable = hostWith([
+      row(ja46, 'forty-six'),
+      row(ja47, 'forty-seven'),
+      row(short, 'short'),
+    ]);
     const first = { ja: short, en: 'short', ruby: '{TARGET}へ行く。' };
     expect(usable.findExamples('学校', 3)).toEqual([
-      first, { ja: ja46, en: 'forty-six', ruby: '{TARGET}' + ja46.slice(2) },
+      first,
+      { ja: ja46, en: 'forty-six', ruby: '{TARGET}' + ja46.slice(2) },
     ]);
     expect(usable.findExamples('学校', 1)).toEqual([first]);
   });
 
   it('refuses wrong words, wrong readings, missing translations, news and screened material before any cap', () => {
     const rejected = [
-      { ...go, bank: false }, { ...go, en: '' }, { ...go, late: 1 }, { ...go, late: 2 },
-      { ...go, late: 4 }, { ...go, grim: true },
-      ...[{r: 'がくこう'}, {s: 'がっこう'}, {b: '学校外'}, {c: false}].map(change =>
-        ({...go, tokens: [{...target, ...change}, ...go.tokens.slice(1)]})),
+      { ...go, bank: false },
+      { ...go, en: '' },
+      { ...go, late: 1 },
+      { ...go, late: 2 },
+      { ...go, late: 4 },
+      { ...go, grim: true },
+      ...[{ r: 'がくこう' }, { s: 'がっこう' }, { b: '学校外' }, { c: false }].map((change) => ({
+        ...go,
+        tokens: [{ ...target, ...change }, ...go.tokens.slice(1)],
+      })),
     ];
     for (const row of rejected) expect(hostWith([row]).findExamples('学校')).toEqual([]);
     expect(hostWith([...rejected, bankRow]).findExamples('学校', 1)).toEqual([
-      { ja: 'きのう学校で遊んだ。', en: 'I played at school yesterday.', ruby: 'きのう{TARGET}で遊んだ。' },
+      {
+        ja: 'きのう学校で遊んだ。',
+        en: 'I played at school yesterday.',
+        ruby: 'きのう{TARGET}で遊んだ。',
+      },
     ]);
   });
 });
@@ -306,8 +337,14 @@ describe('Living World plain recall', () => {
           contentType: 'text/html',
           body: '<!doctype html><meta charset="utf-8"><body></body>',
         });
-      const speech = /^\/modules\/nihongo-speech\/(?:audio\/(?:speech-queue|speech-text)|schema\/event)\.mjs$/.test(url.pathname);
-      if (!speech && !/^\/(?:living-world|modules)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname))
+      const speech =
+        /^\/modules\/nihongo-speech\/(?:audio\/(?:speech-queue|speech-text)|schema\/event)\.mjs$/.test(
+          url.pathname,
+        );
+      if (
+        !speech &&
+        !/^\/(?:living-world|modules)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(?:mjs|css)$/.test(url.pathname)
+      )
         return route.abort();
       const file = fileURLToPath(new URL(url.pathname.slice(1), root));
       return route.fulfill({
@@ -340,9 +377,17 @@ describe('Living World plain recall', () => {
             getKanji: (ch) => (ch === '学' ? kanji : null),
             getWord: (term) => (term === '学校' ? word : null),
             findReadingDistractors: () => ['がくゆう', 'いっこう', 'がくどう'],
-            readingLines: (entry) => entry.term === '学校'
-              ? [{text: '学校へ行く。', english: 'I go to school.', proof: {}},
-                 {text: 'きのう学校で遊んだ。', english: 'I played at school yesterday.', proof: {}}] : [],
+            readingLines: (entry) =>
+              entry.term === '学校'
+                ? [
+                    { text: '学校へ行く。', english: 'I go to school.', proof: {} },
+                    {
+                      text: 'きのう学校で遊んだ。',
+                      english: 'I played at school yesterday.',
+                      proof: {},
+                    },
+                  ]
+                : [],
           },
         });
       },
@@ -404,22 +449,51 @@ describe('Living World plain recall', () => {
           return { write: false, reason: 'no-schedule' };
         },
       };
-      const choice = { id: '空', term: '空', seq: '31', reading: 'から', meaning: 'emptiness', epoch: 8,
-        identity: { kind: 'seq', seq: '31', reading: 'から' } };
-      const records = {
-        空: { c: '空', rad: 116, radChar: '穴', on: ['クウ'], kun: ['そら'], m: 'Sky', parts: ['穴','工'] },
-        究: { c: '究', rad: 116, radChar: '穴', on: ['キュウ'], kun: ['きわ.める'], m: 'Research', parts: ['穴','九'] },
+      const choice = {
+        id: '空',
+        term: '空',
+        seq: '31',
+        reading: 'から',
+        meaning: 'emptiness',
+        epoch: 8,
+        identity: { kind: 'seq', seq: '31', reading: 'から' },
       };
-      await window.openWorld({ text: '空', word: choice, host: {
-        getKanji: (c) => records[c] || null,
-        getWord: () => ({ reading: 'そら', meaning: 'sky' }),
-        findRadicalSiblings: (_r, c) => [{ char: c === '空' ? '究' : '空' }],
-        enrollItem: async (...args) => {
-          window.enrollments.push(args);
-          if (!defer) return true;
-          return new Promise((resolve) => { window.completeSheetKeep = resolve; });
+      const records = {
+        空: {
+          c: '空',
+          rad: 116,
+          radChar: '穴',
+          on: ['クウ'],
+          kun: ['そら'],
+          m: 'Sky',
+          parts: ['穴', '工'],
         },
-      } });
+        究: {
+          c: '究',
+          rad: 116,
+          radChar: '穴',
+          on: ['キュウ'],
+          kun: ['きわ.める'],
+          m: 'Research',
+          parts: ['穴', '九'],
+        },
+      };
+      await window.openWorld({
+        text: '空',
+        word: choice,
+        host: {
+          getKanji: (c) => records[c] || null,
+          getWord: () => ({ reading: 'そら', meaning: 'sky' }),
+          findRadicalSiblings: (_r, c) => [{ char: c === '空' ? '究' : '空' }],
+          enrollItem: async (...args) => {
+            window.enrollments.push(args);
+            if (!defer) return true;
+            return new Promise((resolve) => {
+              window.completeSheetKeep = resolve;
+            });
+          },
+        },
+      });
     }, pending);
   }
   async function openPlain() {
@@ -436,7 +510,9 @@ describe('Living World plain recall', () => {
     await openPlain();
     expect(await room.locator('[data-el="s3-word"]').innerText()).toBe('空');
     expect(await room.locator('[data-el="s3-pass"]').innerText()).toBe('空');
-    expect(await room.locator('[data-spanel="3"]').innerText()).not.toMatch(/emptiness|から|そら|sky/i);
+    expect(await room.locator('[data-spanel="3"]').innerText()).not.toMatch(
+      /emptiness|から|そら|sky/i,
+    );
     expect(await room.locator('[data-el="s3-chips"] button').count()).toBe(0);
     await typeAnswer('そら');
     expect(await attempts()).toEqual([]);
@@ -444,32 +520,39 @@ describe('Living World plain recall', () => {
     expect(await room.locator('[data-el="s4-example"]').isVisible()).toBe(false);
     await action('enroll-srs').click();
     await page.waitForFunction(() => window.attempts.length === 2);
-    const expected = { kind:'word', term:'空', reading:'から', seq:'31' };
+    const expected = { kind: 'word', term: '空', reading: 'から', seq: '31' };
     expect((await attempts()).map((e) => e.item)).toEqual([expected, expected]);
-    const log = await page.evaluate(() => ({ bindings:window.bindings, adds:window.enrollments }));
+    const log = await page.evaluate(() => ({
+      bindings: window.bindings,
+      adds: window.enrollments,
+    }));
     expect(log.adds).toHaveLength(1);
-    expect(log.adds[0].slice(0,4)).toEqual(['word','空','空','から']);
-    expect(log.adds[0][4]).toMatchObject({id:'空', seq:'31', reading:'から'});
-    for (const b of log.bindings) expect(b).toMatchObject({epoch:8,livingWord:{id:'空',seq:'31'}});
+    expect(log.adds[0].slice(0, 4)).toEqual(['word', '空', '空', 'から']);
+    expect(log.adds[0][4]).toMatchObject({ id: '空', seq: '31', reading: 'から' });
+    for (const b of log.bindings)
+      expect(b).toMatchObject({ epoch: 8, livingWord: { id: '空', seq: '31' } });
   }, 30000);
-  it('an Add finishing after a different character was answered cannot submit that new answer again',async () => {
-    await openSheetChoice({pending:true});
+  it('an Add finishing after a different character was answered cannot submit that new answer again', async () => {
+    await openSheetChoice({ pending: true });
     await openPlain();
     await typeAnswer('から');
     await action('enroll-srs').click();
     await page.waitForFunction(() => typeof window.completeSheetKeep === 'function');
     const room = page.locator('dialog.lw-dialog[open]');
     await room.locator('button.lw-tab[data-view="craft"]').click();
-    await room.locator('.lw-fam-btn').filter({hasText:'究'}).click();
+    await room.locator('.lw-fam-btn').filter({ hasText: '究' }).click();
     await openPlain();
     await typeAnswer('きゅう');
-    await room.locator('[data-el="s4-summary"]').filter({hasText:'究'}).waitFor();
+    await room.locator('[data-el="s4-summary"]').filter({ hasText: '究' }).waitFor();
     await page.evaluate(async () => {
       window.completeSheetKeep(true);
-      await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      await new Promise((resolve) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
+      );
     });
     expect((await attempts()).map((e) => e.item)).toEqual([
-      {kind:'word',term:'空',reading:'から',seq:'31'}, {kind:'kanji',literal:'究'}
+      { kind: 'word', term: '空', reading: 'から', seq: '31' },
+      { kind: 'kanji', literal: '究' },
     ]);
     expect(await action('enroll-srs').innerText()).toContain('究');
   }, 30000);
@@ -497,7 +580,9 @@ describe('Living World plain recall', () => {
     const answer = page.locator('[data-el="s4-example"]');
     const question = await page.locator('[data-el="s3-pass"]').innerText();
     await typeAnswer('がく');
-    expect(await page.locator('dialog.lw-dialog').textContent()).not.toContain('I played at school yesterday.');
+    expect(await page.locator('dialog.lw-dialog').textContent()).not.toContain(
+      'I played at school yesterday.',
+    );
     expect(await attempts()).toEqual([]);
     await typeAnswer('がっこう');
     expect(await answer.isVisible()).toBe(true);

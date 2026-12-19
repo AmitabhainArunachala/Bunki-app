@@ -152,7 +152,11 @@ test(
     );
     assert.equal(captures[0].kind, 'known');
     assert.equal(captures[0].surface, '学校');
-    assert.deepEqual(saidToo, [['学校', 'known']], 'one press is said once to the depth record too');
+    assert.deepEqual(
+      saidToo,
+      [['学校', 'known']],
+      'one press is said once to the depth record too',
+    );
     const pressed = knownButton()?.attributes['aria-pressed'];
     const said = messages.some((message) => String(message).trim());
     assert(

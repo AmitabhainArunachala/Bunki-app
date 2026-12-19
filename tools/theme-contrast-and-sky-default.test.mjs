@@ -140,13 +140,21 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
   test('switchTo(kyoto) from star7 under switch-time GPU refusal preserves/restores a live star API and clears stale kyoto choice', async () => {
     const startIdx = mountSrc.indexOf('async function mountStreet()');
     const endIdx = mountSrc.indexOf('async function mountStars(');
-    assert.ok(startIdx > 0 && endIdx > startIdx, 'mountStreet..switchTo slice must exist in sky/mount.mjs');
+    assert.ok(
+      startIdx > 0 && endIdx > startIdx,
+      'mountStreet..switchTo slice must exist in sky/mount.mjs',
+    );
     const slice = mountSrc.slice(startIdx, endIdx);
 
     const runScenario = async ({ refuseNow = true, failAfterTeardown = false } = {}) => {
       const store = new Map();
       let destroyed = 0;
-      const initialApi = { kind: 'star7-live', destroy() { destroyed += 1; } };
+      const initialApi = {
+        kind: 'star7-live',
+        destroy() {
+          destroyed += 1;
+        },
+      };
       let drawingRefusedCalls = 0;
       const factory = Function(
         'env',
@@ -198,7 +206,13 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
         joined: {},
         still: null,
         host: { parentNode: { appendChild() {} } },
-        switchEl: { disabled: false, parentNode: null, addEventListener() {}, setAttribute() {}, innerHTML: '' },
+        switchEl: {
+          disabled: false,
+          parentNode: null,
+          addEventListener() {},
+          setAttribute() {},
+          innerHTML: '',
+        },
         window: { __SKY__: initialApi },
         document: { documentElement: { removeAttribute() {} } },
         store,
@@ -214,7 +228,13 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
       };
       const harness = factory(env);
       await harness.switchTo('kyoto');
-      return { ...harness.read(), destroyed, remounts: env.remounts, cleared: env.cleared, drawingRefusedCalls };
+      return {
+        ...harness.read(),
+        destroyed,
+        remounts: env.remounts,
+        cleared: env.cleared,
+        drawingRefusedCalls,
+      };
     };
 
     // Case 1: switch-time GPU refusal (drawingRefused() returns 'no webgl2') from live star7
@@ -227,9 +247,17 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
 
     // Case 2: teardown happens, then Kyoto load throws -> toStars must recover star7 and clear stale kyoto choice
     const failed = await runScenario({ refuseNow: false, failAfterTeardown: true });
-    assert.equal(failed.standing, 'star7', 'standing must recover to star7 after Kyoto load failure');
+    assert.equal(
+      failed.standing,
+      'star7',
+      'standing must recover to star7 after Kyoto load failure',
+    );
     assert.ok(failed.api && failed.sky, 'star7 API must be restored after Kyoto load failure');
-    assert.notEqual(failed.stored, 'kyoto', 'stale kyoto visit choice must be cleared on Kyoto load failure');
+    assert.notEqual(
+      failed.stored,
+      'kyoto',
+      'stale kyoto visit choice must be cleared on Kyoto load failure',
+    );
     assert.equal(failed.remounts, 1, 'star7 must remount cleanly after failed teardown');
   });
 });

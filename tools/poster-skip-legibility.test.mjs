@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
 );
-const read = (name) => readFileSync(new URL('../prototypes/corridor/poster/' + name, import.meta.url), 'utf8');
+const read = (name) =>
+  readFileSync(new URL('../prototypes/corridor/poster/' + name, import.meta.url), 'utf8');
 const source = read('poster-app.mjs');
 const css = read('poster.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const a = source.indexOf("} else if (state.filterTab === 'skip') {");
@@ -16,12 +17,20 @@ const skip = source.slice(a, b);
 const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]+)\}/g), ([, selectors, decl]) => ({
   selectors: selectors.trim().replace(/['"]/g, ''),
   props: Object.fromEntries(
-    decl.split(';').map((pair) => pair.trim().split(/\s*:\s*/, 2)).filter(([k, v]) => k && v),
+    decl
+      .split(';')
+      .map((pair) => pair.trim().split(/\s*:\s*/, 2))
+      .filter(([k, v]) => k && v),
   ),
 }));
 const property = (q, key, needed) => {
-  const values = rules.filter((r) => q.test(r.selectors) && r.props[key]).map((r) => r.props[key].replace(/\s*!important$/, ''));
-  assert.ok(values.some(needed), String(q) + ' ' + key + ' required, observed ' + JSON.stringify(values));
+  const values = rules
+    .filter((r) => q.test(r.selectors) && r.props[key])
+    .map((r) => r.props[key].replace(/\s*!important$/, ''));
+  assert.ok(
+    values.some(needed),
+    String(q) + ' ' + key + ' required, observed ' + JSON.stringify(values),
+  );
 };
 const atLeast = (n) => (v) => /^\d+(?:\.\d+)?px$/.test(v) && parseFloat(v) >= n;
 const sized = (q) => {
@@ -50,7 +59,8 @@ test('language-sensitive SKIP actions do not retain tiny inline text or height o
   assert.match(skip, /more\.dataset\.skMore/);
 });
 test('scope opener and options have Japanese type and fingertip floors', () => {
-  sized(control); sized(item);
+  sized(control);
+  sized(item);
 });
 test('scope explanation wraps to expose both corpus counts and unmapped numbers', () => {
   property(description, 'white-space', (v) => v === 'normal');
@@ -70,7 +80,8 @@ test('explicit extra mapped matches button wraps and remains a native control', 
   assert.match(skip, /querySelector\('\[data-sk-sc="kkld"\]'\)\?\.focus/);
 });
 test('interactive standard and cross-reference kanji respect the secondary kaisho floor', () => {
-  sized(jumps); property(jumps, 'min-width', atLeast(44));
+  sized(jumps);
+  property(jumps, 'min-width', atLeast(44));
   assert.equal((skip.match(/data-sk-jump="/g) || []).length, 2);
 });
 test('the apply action is a wrapping touch target after the additional offer', () => {
@@ -78,15 +89,22 @@ test('the apply action is a wrapping touch target after the additional offer', (
   property(/\[data-sk-apply\]/, 'white-space', (v) => v === 'normal');
 });
 test('small screens do not leave an oversized popover anchored to an offset opener', () => {
-  for (const q of [scope,filter]) {
+  for (const q of [scope, filter]) {
     property(q, 'max-height', (v) => /(?:d|s)?vh/.test(v));
     property(q, 'max-width', (v) => /(?:%|vw)/.test(v));
     const popup = rules.some((r) => q.test(r.selectors) && r.props.position === 'fixed');
-    const wrapper = rules.some((r) => /\.kp-menu-wrap/.test(r.selectors) &&
-      (q.test(r.selectors) || /\[data-pop=(?:scope|filter)\]/.test(r.selectors)) &&
-      r.props.position === 'static');
+    const wrapper = rules.some(
+      (r) =>
+        /\.kp-menu-wrap/.test(r.selectors) &&
+        (q.test(r.selectors) || /\[data-pop=(?:scope|filter)\]/.test(r.selectors)) &&
+        r.props.position === 'static',
+    );
     assert.ok(popup || wrapper, 'move ' + q + ' off the trigger offset at narrow widths');
   }
-  assert.ok(rules.some((r) => /\.kp-pop-body\b/.test(r.selectors) && r.props['overflow-y'] === 'auto'));
-  assert.ok(rules.some((r) => /\.kp-pop-scroll\b/.test(r.selectors) && r.props['overflow-y'] === 'auto'));
+  assert.ok(
+    rules.some((r) => /\.kp-pop-body\b/.test(r.selectors) && r.props['overflow-y'] === 'auto'),
+  );
+  assert.ok(
+    rules.some((r) => /\.kp-pop-scroll\b/.test(r.selectors) && r.props['overflow-y'] === 'auto'),
+  );
 });

@@ -5,18 +5,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-const moduleAt = name => import(pathToFileURL(resolve('prototypes/corridor/modules', name + '.mjs')).href);
+const moduleAt = (name) =>
+  import(pathToFileURL(resolve('prototypes/corridor/modules', name + '.mjs')).href);
 const { createVoiceSeam } = await moduleAt('voice-seam');
 const { createMemoryClipStorage, createClipStore } = await moduleAt('voice-clip-store');
 
 const article = 'article:test-continuity';
-const sentence = n => ({ text: 'きょうは第' + n + '文を読みます。' });
-const key = n => article + '|' + sentence(n).text;
+const sentence = (n) => ({ text: 'きょうは第' + n + '文を読みます。' });
+const key = (n) => article + '|' + sentence(n).text;
 const numbers = Array.from({ length: 26 }, (_, i) => i + 1);
-const turn = () => new Promise(done => setImmediate(done));
+const turn = () => new Promise((done) => setImmediate(done));
 function gate() {
   let open;
-  const until = new Promise(resolve => { open = resolve; });
+  const until = new Promise((resolve) => {
+    open = resolve;
+  });
   return { until, open };
 }
 function clock() {
@@ -27,7 +30,7 @@ function clock() {
     timers.add(ticket);
     return () => timers.delete(ticket);
   };
-  const wait = ms => new Promise(done => after(ms, done));
+  const wait = (ms) => new Promise((done) => after(ms, done));
   async function advance(ms) {
     const until = at + ms;
     await turn();
@@ -45,14 +48,33 @@ function clock() {
   return { now: () => at, after, wait, advance, pending: () => timers.size };
 }
 
-async function rig({ hold = new Map(), missing = new Set(), indexDelay = 0, duration = 900, warm = true } = {}) {
+async function rig({
+  hold = new Map(),
+  missing = new Set(),
+  indexDelay = 0,
+  duration = 900,
+  warm = true,
+} = {}) {
   const time = clock();
   const memory = createMemoryClipStorage();
-  const asked = [], played = [], reads = [], states = [], gaps = [];
-  const ids = new Map(numbers.map(n => [key(n), n]));
+  const asked = [],
+    played = [],
+    reads = [],
+    states = [],
+    gaps = [];
+  const ids = new Map(numbers.map((n) => [key(n), n]));
   for (const n of numbers) {
-    await memory.write({ key: key(n), contentType: 'audio/mpeg', voice: 'fixture', size: 1,
-      savedAt: 0, lastPlayedAt: 0 }, Uint8Array.of(n));
+    await memory.write(
+      {
+        key: key(n),
+        contentType: 'audio/mpeg',
+        voice: 'fixture',
+        size: 1,
+        savedAt: 0,
+        lastPlayedAt: 0,
+      },
+      Uint8Array.of(n),
+    );
   }
   const storage = {
     ...memory,
@@ -74,10 +96,18 @@ async function rig({ hold = new Map(), missing = new Set(), indexDelay = 0, dura
   if (warm) assert.equal(await store.ready(), true);
   const net = { online: true };
   const seam = createVoiceSeam({
-    store, online: () => net.online, now: time.now, after: time.after,
-    gapSleep(ms) { gaps.push(ms); return time.wait(ms); },
+    store,
+    online: () => net.online,
+    now: time.now,
+    after: time.after,
+    gapSleep(ms) {
+      gaps.push(ms);
+      return time.wait(ms);
+    },
     client: {
-      configured: () => true, paired: () => true, scope: () => null,
+      configured: () => true,
+      paired: () => true,
+      scope: () => null,
       async speak({ text, cacheOnly }) {
         asked.push({ text, lookup: cacheOnly === true });
         return { bytes: Uint8Array.of(99), contentType: 'audio/mpeg', voiceId: 'fixture' };
@@ -89,18 +119,37 @@ async function rig({ hold = new Map(), missing = new Set(), indexDelay = 0, dura
         await time.wait(duration);
         return 'ended';
       },
-      stop() {}, pause() {}, resume() {}, setRate() {},
+      stop() {},
+      pause() {},
+      resume() {},
+      setRate() {},
     },
   });
-  const read = (ids, options = {}) => seam.read({
-    sentences: ids.map(sentence), voiceKey: article, press: true,
-    onState: (state, code) => states.push([state, code]), ...options,
-  });
-  return { time, store, seam, net, read, reads, states, asked, played, gaps, ids: () => played.map(p => p.id) };
+  const read = (ids, options = {}) =>
+    seam.read({
+      sentences: ids.map(sentence),
+      voiceKey: article,
+      press: true,
+      onState: (state, code) => states.push([state, code]),
+      ...options,
+    });
+  return {
+    time,
+    store,
+    seam,
+    net,
+    read,
+    reads,
+    states,
+    asked,
+    played,
+    gaps,
+    ids: () => played.map((p) => p.id),
+  };
 }
 
 test('cold index and 26 late local clips survive disconnect and reconnect with zero speech calls', async () => {
-  const hold = new Map(numbers.map(n => [n, n === 1 ? 520 : 630]));
+  const hold = new Map(numbers.map((n) => [n, n === 1 ? 520 : 630]));
   const f = await rig({ hold, indexDelay: 360, warm: false });
   const r = f.read(numbers);
   await f.time.advance(300);
@@ -108,7 +157,11 @@ test('cold index and 26 late local clips survive disconnect and reconnect with z
   await f.time.advance(579);
   assert.deepEqual(f.played, []);
   await f.time.advance(1);
-  assert.deepEqual(f.played, [{ id: 1, at: 880 }], 'first valid bytes handed to player, not an acoustic claim');
+  assert.deepEqual(
+    f.played,
+    [{ id: 1, at: 880 }],
+    'first valid bytes handed to player, not an acoustic claim',
+  );
   await f.time.advance(9400);
   assert.ok(f.played.length > 1 && f.played.length < 26);
   f.net.online = true;
@@ -165,8 +218,15 @@ test('indexed deadline stays local, completion stays silent, next deliberate att
 });
 
 test('two overdue lookups must both finish before new storage work starts, hot clips remain usable', async () => {
-  const a = gate(), b = gate();
-  const f = await rig({ hold: new Map([[2, a], [3, b]]), duration: 1900 });
+  const a = gate(),
+    b = gate();
+  const f = await rig({
+    hold: new Map([
+      [2, a],
+      [3, b],
+    ]),
+    duration: 1900,
+  });
   const old = f.read([1, 2, 3]);
   await f.time.advance(1700);
   assert.deepEqual(f.reads, [1, 2, 3]);

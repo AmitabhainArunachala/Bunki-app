@@ -262,8 +262,9 @@ describe('sw.js shell', () => {
 
   it('precaches the full static eager boot closure of index.html scripts (cold offline launch)', async () => {
     const html = readFileSync(resolve(CORRIDOR, 'index.html'), 'utf8');
-    const scriptRoots = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gu)]
-      .map((match) => match[1].replace(/^\.\//u, ''));
+    const scriptRoots = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gu)].map((match) =>
+      match[1].replace(/^\.\//u, ''),
+    );
     expect(scriptRoots).toContain('corridor.js');
     const closure = await eagerBootClosure(CORRIDOR, scriptRoots);
     const precached = new Set([...shell, ...listPaths(SW, 'BOOT_DATA')]);
@@ -1758,7 +1759,8 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
           this.headers = new Headers(
             init.headers ?? (typeof url === 'string' ? undefined : url.headers),
           );
-          this.cache = init.cache ?? (typeof url === 'string' ? 'default' : (url.cache ?? 'default'));
+          this.cache =
+            init.cache ?? (typeof url === 'string' ? 'default' : (url.cache ?? 'default'));
         }
       },
       caches: {
@@ -1825,8 +1827,16 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     const tab1Events = [];
     const tab2Events = [];
     const foreignEvents = [];
-    const tab1 = { id: 'tab-1', url: `${SCOPE}?entry=shelf`, postMessage: (m) => tab1Events.push(m) };
-    const tab2 = { id: 'tab-2', url: `${SCOPE}?kanji=%E5%82%BE`, postMessage: (m) => tab2Events.push(m) };
+    const tab1 = {
+      id: 'tab-1',
+      url: `${SCOPE}?entry=shelf`,
+      postMessage: (m) => tab1Events.push(m),
+    };
+    const tab2 = {
+      id: 'tab-2',
+      url: `${SCOPE}?kanji=%E5%82%BE`,
+      postMessage: (m) => tab2Events.push(m),
+    };
     const foreignTab = {
       id: 'tab-other',
       url: 'https://example.test/other/index.html',
@@ -1868,7 +1878,9 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     expect(foreignEvents).toEqual([]);
 
     // Active worker A continues serving Gen A coherently while Gen B waits.
-    const idWhileWaiting = JSON.parse(await (await workerA.fetchPath('build-identity.json')).text());
+    const idWhileWaiting = JSON.parse(
+      await (await workerA.fetchPath('build-identity.json')).text(),
+    );
     expect(idWhileWaiting.sourceAssetSha256).toBe(genA.version);
     expect(await (await workerA.fetchPath('corridor.js')).text()).toBe('export const GEN = "A";');
 
@@ -1960,25 +1972,34 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
       ),
     ).toBe(true);
     online = false;
-    const idAfterHandoff = JSON.parse(await (await workerB.fetchPath('build-identity.json')).text());
+    const idAfterHandoff = JSON.parse(
+      await (await workerB.fetchPath('build-identity.json')).text(),
+    );
     expect(idAfterHandoff.sourceAssetSha256).toBe(genB.version);
     expect(await (await workerB.fetchPath('corridor.js')).text()).toBe('export const GEN = "B";');
   });
 
   it('refuses returning-tab handoff when the waiting cache was evicted or tampered while idle in memory', async () => {
-    const genB = buildCustomRelease([], { 'index.html': '<!doctype html><meta name="gen" content="B">' });
+    const genB = buildCustomRelease([], {
+      'index.html': '<!doctype html><meta name="gen" content="B">',
+    });
     const tab1 = { id: 'tab-1', url: `${SCOPE}`, postMessage: () => {} };
     const workerB = loadHandoffWorker({
       source: genB.source,
       network: (path) =>
-        genB.bodies.has(path) ? new Response(genB.bodies.get(path)) : new Response('', { status: 404 }),
+        genB.bodies.has(path)
+          ? new Response(genB.bodies.get(path))
+          : new Response('', { status: 404 }),
       getClients: () => [tab1],
     });
     await workerB.run('install');
 
     // Evict index.html from the waiting cache while installedRelease is still warm in memory.
     workerB.stores.get(genB.cacheName).delete(`${SCOPE}index.html`);
-    const evictedStatus = await workerB.send({ type: 'kairo-sw/update/v1', action: 'STATUS' }, tab1);
+    const evictedStatus = await workerB.send(
+      { type: 'kairo-sw/update/v1', action: 'STATUS' },
+      tab1,
+    );
     expect(evictedStatus.ok).toBe(true);
     expect(evictedStatus.cacheReady).toBe(false);
     expect(evictedStatus.missing).toContain('index.html');
@@ -2054,7 +2075,9 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     });
     await workerA.run('install');
     await workerA.run('activate');
-    await until(() => [FONT_A, FONT_B].every((f) => workerA.stores.get(genA.cacheName).has(SCOPE + f)));
+    await until(() =>
+      [FONT_A, FONT_B].every((f) => workerA.stores.get(genA.cacheName).has(SCOPE + f)),
+    );
 
     // Cache articles + audio online under Gen A, and also inject a poisoned library-candidate into Gen A cache.
     expect((await workerA.fetchPath(SAME_ARTICLE)).status).toBe(200);
@@ -2089,7 +2112,9 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     });
     expect(offAudio206.status).toBe(206);
     expect(offAudio206.headers.get('content-range')).toBe(`bytes 0-3/${sameAudioBytes.byteLength}`);
-    expect(Buffer.from(await offAudio206.arrayBuffer()).equals(sameAudioBytes.subarray(0, 4))).toBe(true);
+    expect(Buffer.from(await offAudio206.arrayBuffer()).equals(sameAudioBytes.subarray(0, 4))).toBe(
+      true,
+    );
 
     const offAudioStaleIfRange = await workerB.fetchPath(SAME_AUDIO, {
       range: 'bytes=0-3',
@@ -2130,7 +2155,9 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     });
     await worker.run('install');
     await worker.run('activate');
-    await until(() => [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)));
+    await until(() =>
+      [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)),
+    );
 
     // Neither install nor background fill may fetch or precache sky/kyoto/**.
     expect(worker.record.fetched.filter((p) => p.startsWith('sky/kyoto/'))).toEqual([]);
@@ -2221,7 +2248,9 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     });
     await worker.run('install');
     await worker.run('activate');
-    await until(() => [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)));
+    await until(() =>
+      [FONT_A, FONT_B].every((f) => worker.stores.get(release.cacheName).has(SCOPE + f)),
+    );
 
     // Before shared-frame entry, lazy shared-study runtime and data (including 9.2MB data/shared-study-content.json) are never fetched or cached.
     expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_CONTENT_BINDING)).toBe(false);
@@ -2244,7 +2273,9 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
 
     // Wait for waitUntil warmSharedStudyRuntime() to finish populating CACHE_NAME.
     const warmedPaths = [SHARED_MODULE, SHARED_DATA, ...extraShared];
-    await until(() => warmedPaths.every((p) => worker.stores.get(release.cacheName).has(SCOPE + p)));
+    await until(() =>
+      warmedPaths.every((p) => worker.stores.get(release.cacheName).has(SCOPE + p)),
+    );
 
     // Server stops completely: every parent mount + shared-study-content.json + shared-frame runtime asset serves 200 offline!
     online = false;

@@ -200,7 +200,10 @@ export function kanjiTrustProjection({
     });
   if (archiveCharacters) {
     const unique = (values) => [...new Set(values)];
-    for (const { literal: glyph, readings: { on, kun } } of skip.entries) {
+    for (const {
+      literal: glyph,
+      readings: { on, kun },
+    } of skip.entries) {
       const groups = archiveCharacters.get(glyph)?.readingMeaning?.groups || [];
       const raw = groups.flatMap((group) => group.readings || []);
       assert.deepEqual(
@@ -661,7 +664,12 @@ export function buildReferenceData({ archive, prior } = {}) {
       .map((row) => [row.char, 'jlpt-kanji', row.jlpt, 'kotobako', row.id]),
     wordLinks,
     kanjiReadings: trust.kanjiReadings,
-    ...dictionaryReadingComplement({ skip, kanjiFacts, kanjiReadings: trust.kanjiReadings, kanjiMetadata }),
+    ...dictionaryReadingComplement({
+      skip,
+      kanjiFacts,
+      kanjiReadings: trust.kanjiReadings,
+      kanjiMetadata,
+    }),
     joyoKun: trust.joyoKun,
     joyoOn: trust.joyoOn,
     kanjiRecords: trust.kanjiRecords,

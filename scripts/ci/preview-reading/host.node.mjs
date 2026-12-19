@@ -409,7 +409,10 @@ function playback(x, manualPassage = null) {
       clearSpeaking: none,
       barChanged: none,
       voiceKeyOf: () => '',
-      articleSentences: () => [{ text: 'one', recorded: true }, { text: 'two', recorded: true }],
+      articleSentences: () => [
+        { text: 'one', recorded: true },
+        { text: 'two', recorded: true },
+      ],
       seam: {
         read: (cfg) => {
           runs.push(cfg);
@@ -425,29 +428,30 @@ function playback(x, manualPassage = null) {
   };
 }
 test('H07 the actual reader owner callback gates completion before resetting the index', () => {
-  for (const manual of [false, true]) for (const run of [
-    'done',
-    'stale',
-    'changed',
-    'stopped',
-    'error',
-    'partial',
-    'silent',
-    'resume',
-  ]) {
-    const x = fixture();
-    x.observe();
-    const begin = playback(x, manual),
-      owner = begin(run === 'resume' ? 1 : 0);
-    if (run !== 'silent') owner.onSource('recorded');
-    owner.onSentence(0);
-    if (run !== 'partial') owner.onSentence(1);
-    owner.onSentence(-1);
-    if (run === 'stale') begin();
-    if (run === 'changed') x.change({ ...x.view(), readingId: 'read-2' });
-    owner.onState(['stopped', 'error'].includes(run) ? run : 'done');
-    assert.equal(!!x.offer(), run === 'done', run);
-  }
+  for (const manual of [false, true])
+    for (const run of [
+      'done',
+      'stale',
+      'changed',
+      'stopped',
+      'error',
+      'partial',
+      'silent',
+      'resume',
+    ]) {
+      const x = fixture();
+      x.observe();
+      const begin = playback(x, manual),
+        owner = begin(run === 'resume' ? 1 : 0);
+      if (run !== 'silent') owner.onSource('recorded');
+      owner.onSentence(0);
+      if (run !== 'partial') owner.onSentence(1);
+      owner.onSentence(-1);
+      if (run === 'stale') begin();
+      if (run === 'changed') x.change({ ...x.view(), readingId: 'read-2' });
+      owner.onState(['stopped', 'error'].includes(run) ? run : 'done');
+      assert.equal(!!x.offer(), run === 'done', run);
+    }
 });
 test('H08 the real layer installs the reader host and uses the fixed article policy', () => {
   const install = excerpt(
@@ -478,15 +482,15 @@ test('H08 the real layer installs the reader host and uses the fixed article pol
 test('Practice once accepts a normal bank recording and refuses a sensitive one even if directly requested', () => {
   const method = excerpt(corridor, '      approvePracticeOnce({', '      refreshListenRow:');
   const entries = [
-    { tokens: [{s:'山林'}] },
-    { tokens: [{s:'first held'}], grim:true },
-    { tokens: [{s:'second held'}], late:5 },
+    { tokens: [{ s: '山林' }] },
+    { tokens: [{ s: 'first held' }], grim: true },
+    { tokens: [{ s: 'second held' }], late: 5 },
   ];
   const D = { exampleBank: new Map([['山林', entries]]) };
   const accept = runInNewContext('({' + method + '}).approvePracticeOnce', { D });
-  const plan = {sourceKind:'bundled-example', word:'山林'};
-  assert.equal(accept({...plan, text:'山林'}).ok, true);
+  const plan = { sourceKind: 'bundled-example', word: '山林' };
+  assert.equal(accept({ ...plan, text: '山林' }).ok, true);
   for (const text of ['first held', 'second held', 'other']) {
-    assert.equal(accept({...plan, text}).ok, false);
+    assert.equal(accept({ ...plan, text }).ok, false);
   }
 });

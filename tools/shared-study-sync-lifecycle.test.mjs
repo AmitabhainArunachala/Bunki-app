@@ -748,9 +748,19 @@ test('Row 119 (M30): focus or pageshow during an unresolved 15-minute POST fires
         epoch: 0,
         policy: 'nsrs-policy-v1',
         type: 'permit-grant',
-        data: { install: scope.installation, permitIds: ['m30-permit-1'], ...dayBounds(ts, 'Asia/Tokyo') },
+        data: {
+          install: scope.installation,
+          permitIds: ['m30-permit-1'],
+          ...dayBounds(ts, 'Asia/Tokyo'),
+        },
       };
-      rows.push({ seq: 1, rt: ts, authority: 'server', event: permitEvent, bodyHash: payloadHash(permitEvent) });
+      rows.push({
+        seq: 1,
+        rt: ts,
+        authority: 'server',
+        event: permitEvent,
+        bodyHash: payloadHash(permitEvent),
+      });
       assert.equal((await sync.synchronize()).state, 'up-to-date');
 
       const attempt = adapter.backend.snapshotAttempt(catalog[0].taskKey);
@@ -772,7 +782,11 @@ test('Row 119 (M30): focus or pageshow during an unresolved 15-minute POST fires
       assert.equal((await adapter.store.status()).pending, 0);
       mock.timers.tick(25);
       await sync.drain();
-      assert.equal(requests.length, afterPost, `${eventName} during unresolved POST must not trigger extra GETs`);
+      assert.equal(
+        requests.length,
+        afterPost,
+        `${eventName} during unresolved POST must not trigger extra GETs`,
+      );
     } finally {
       d?.sync.dispose();
       d?.adapter.backend.dispose();
@@ -968,9 +982,19 @@ test('Row 119 (M33): a second local write landing during a due 15-minute POST ro
       epoch: 0,
       policy: 'nsrs-policy-v1',
       type: 'permit-grant',
-      data: { install: scope.installation, permitIds: ['m33-p1', 'm33-p2'], ...dayBounds(ts, 'Asia/Tokyo') },
+      data: {
+        install: scope.installation,
+        permitIds: ['m33-p1', 'm33-p2'],
+        ...dayBounds(ts, 'Asia/Tokyo'),
+      },
     };
-    rows.push({ seq: 1, rt: ts, authority: 'server', event: permitEvent, bodyHash: payloadHash(permitEvent) });
+    rows.push({
+      seq: 1,
+      rt: ts,
+      authority: 'server',
+      event: permitEvent,
+      bodyHash: payloadHash(permitEvent),
+    });
     assert.equal((await sync.synchronize()).state, 'up-to-date');
 
     const grade = async (idx, rating) => {
@@ -979,7 +1003,10 @@ test('Row 119 (M33): a second local write landing during a due 15-minute POST ro
       assert.equal((await adapter.backend.submitCommand(preview.intents[rating])).kind, 'durable');
     };
 
-    const postHook = (pendingPost = { stored: Promise.withResolvers(), resume: Promise.withResolvers() });
+    const postHook = (pendingPost = {
+      stored: Promise.withResolvers(),
+      resume: Promise.withResolvers(),
+    });
     await grade(0, 3);
     mock.timers.tick(period);
     mock.timers.tick(25);
@@ -995,7 +1022,11 @@ test('Row 119 (M33): a second local write landing during a due 15-minute POST ro
     mock.timers.tick(1);
     mock.timers.tick(25);
     await sync.drain();
-    assert.equal(requests.length, seen, 'second grade must stay local until next 15-min cadence or explicit sync');
+    assert.equal(
+      requests.length,
+      seen,
+      'second grade must stay local until next 15-min cadence or explicit sync',
+    );
     assert.equal(bodies.length, 1);
     assert.equal((await adapter.store.status()).pending, 1);
 

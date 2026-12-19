@@ -17,7 +17,10 @@ function extractOpenMineOrSaved() {
   const end = source.indexOf('if (placesLayout()) {', start);
   assert(end > start, 'openMineOrSaved precedes placesLayout branch');
   const tail = source.slice(end, end + 650);
-  assert(tail.includes("row('mine',") && tail.includes('openMineOrSaved'), 'both places and default mine rows bind openMineOrSaved');
+  assert(
+    tail.includes("row('mine',") && tail.includes('openMineOrSaved'),
+    'both places and default mine rows bind openMineOrSaved',
+  );
   return source.slice(start, end) + '\nopenMineOrSaved;';
 }
 
@@ -48,7 +51,11 @@ function makeHarness({ places = false, reviewTransitions = false, initialListOpe
 
 test('Q05 #11: Saved words row resumes/starts review when due or pending review exists', () => {
   for (const places of [false, true]) {
-    const { fn, S, calls } = makeHarness({ places, reviewTransitions: true, initialListOpen: true });
+    const { fn, S, calls } = makeHarness({
+      places,
+      reviewTransitions: true,
+      initialListOpen: true,
+    });
     fn({ currentTarget: { id: 'dojo-mine' } });
     assert.equal(S.view, 'review');
     assert.equal(S.listOpen, true, 'must not alter listOpen when review starts');
@@ -57,7 +64,11 @@ test('Q05 #11: Saved words row resumes/starts review when due or pending review 
 });
 
 test('Q05 #11: Saved words row falls back to search (listOpen=false) preserving Back in default layout when no review starts', () => {
-  const { fn, S, calls } = makeHarness({ places: false, reviewTransitions: false, initialListOpen: true });
+  const { fn, S, calls } = makeHarness({
+    places: false,
+    reviewTransitions: false,
+    initialListOpen: true,
+  });
   fn({ currentTarget: { id: 'dojo-mine' } });
   assert.equal(S.view, 'search');
   assert.equal(S.listOpen, false);
@@ -71,7 +82,11 @@ test('Q05 #11: Saved words row falls back to search (listOpen=false) preserving 
 });
 
 test('Q05 #11: Saved words row falls back to saved view preserving Back in places layout when no review starts', () => {
-  const { fn, S, calls } = makeHarness({ places: true, reviewTransitions: false, initialListOpen: true });
+  const { fn, S, calls } = makeHarness({
+    places: true,
+    reviewTransitions: false,
+    initialListOpen: true,
+  });
   fn({ currentTarget: { id: 'dojo-mine' } });
   assert.equal(S.view, 'saved');
   assert.equal(S.listOpen, true, 'places layout keeps listOpen untouched');

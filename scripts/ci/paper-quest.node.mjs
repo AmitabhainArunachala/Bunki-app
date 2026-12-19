@@ -572,8 +572,9 @@ test('Play again clears the sticky toolbar, preserving the new reading focus and
   await turn();
   const head = h.button('close').parentNode;
   const calls = [];
-  head.scrollIntoView = (options) => calls.push([options?.block,options?.behavior,h.root.ownerDocument.activeElement]);
-  for (const i of [1,0,2]) {
+  head.scrollIntoView = (options) =>
+    calls.push([options?.block, options?.behavior, h.root.ownerDocument.activeElement]);
+  for (const i of [1, 0, 2]) {
     h.click('tab-' + i);
     h.click(good[i]);
   }
@@ -581,7 +582,7 @@ test('Play again clears the sticky toolbar, preserving the new reading focus and
   assert.equal(calls.length, 0);
   again.click();
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].slice(0,2), ['center','instant']);
+  assert.deepEqual(calls[0].slice(0, 2), ['center', 'instant']);
   const focus = h.root.ownerDocument.activeElement;
   assert.equal(calls[0][2], focus);
   assert.ok(h.root.contains(focus));

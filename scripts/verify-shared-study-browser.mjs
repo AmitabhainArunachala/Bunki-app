@@ -944,12 +944,16 @@ try {
     'client/vendor/srs-core.mjs',
     'client/app/prod-native-sync.mjs',
     'client/player/passage-reading-evidence.mjs',
-  ]) assert(initialStudy.includes('vendor/shared-study-engine/' + name), name);
+  ])
+    assert(initialStudy.includes('vendor/shared-study-engine/' + name), name);
   assert(!initialStudy.some((name) => /\/(?:app\/app\.mjs|fonts\/)|\.woff2$/u.test(name)));
   const expectedEntries = identity.files
     .filter((row) => initialStudy.includes(row.path))
     .sort((a, b) => (a.path < b.path ? -1 : a.path === b.path ? 0 : 1));
-  assert.deepEqual(expectedEntries.map((row) => row.path), initialStudy);
+  assert.deepEqual(
+    expectedEntries.map((row) => row.path),
+    initialStudy,
+  );
   const observed = await offlinePage.evaluate(async (stamp) => {
     const registration = await navigator.serviceWorker.ready;
     if (registration.scope !== location.origin + '/') throw new Error('Unexpected install scope');
@@ -964,7 +968,8 @@ try {
         if (
           !url.pathname.includes('/vendor/shared-study-engine/') &&
           !url.pathname.includes('/data/shared-study')
-        ) continue;
+        )
+          continue;
         if (name !== live || url.origin !== location.origin || url.search)
           throw new Error('Unexpected Study cache, origin or variant');
         const response = await cache.match(request);
@@ -986,8 +991,10 @@ try {
         throw new Error('Uncontrolled page or still online');
       const pair = await import(new URL(roots[0], location.origin + '/').href);
       const runtime = await import(new URL(roots[1], location.origin + '/').href);
-      return typeof pair.openPairedStudyHost === 'function' &&
-        typeof runtime.sharedStudyRuntime === 'function';
+      return (
+        typeof pair.openPairedStudyHost === 'function' &&
+        typeof runtime.sharedStudyRuntime === 'function'
+      );
     }, parentRoots);
     assert.equal(loaded, true);
     receipt.checks.push('normal-install-offline-parent-before-frame');

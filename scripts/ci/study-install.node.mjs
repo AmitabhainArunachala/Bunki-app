@@ -11,9 +11,12 @@ const vendor = 'vendor/shared-study-engine/';
 const client = vendor + 'client/';
 const pin = client + 'vendor/fsrs-pin.json';
 const boundaries = [
-  'shared-study-paired-host.mjs', 'shared-study-runtime.mjs', 'decks/player/shared-mount.mjs',
+  'shared-study-paired-host.mjs',
+  'shared-study-runtime.mjs',
+  'decks/player/shared-mount.mjs',
   // Explicit parent audio entry points. The Study UI stays lazy.
-  client + 'app/browser-audio-pack-host.mjs', client + 'app/accepted-audio-host.mjs',
+  client + 'app/browser-audio-pack-host.mjs',
+  client + 'app/accepted-audio-host.mjs',
 ];
 const required = new Set(boundaries);
 for (const path of required) {
@@ -21,7 +24,7 @@ for (const path of required) {
   // browser graph. Keep this fast check on parent Study code and its vendor.
   if (path.startsWith('modules/')) continue;
   const source = new vm.SourceTextModule(read(path), { identifier: path });
-  for (const spec of source.dependencySpecifiers ?? source.moduleRequests.map(r => r.specifier)) {
+  for (const spec of source.dependencySpecifiers ?? source.moduleRequests.map((r) => r.specifier)) {
     assert.match(spec, /^\.{1,2}\/[a-zA-Z0-9_./-]+$/u, path);
     const name = posix.join(posix.dirname(path), spec);
     assert(!name.startsWith('../'), name);
@@ -30,9 +33,11 @@ for (const path of required) {
 }
 required.add(pin);
 const entries = (kind) => {
-  const section = read('sw.js').split('const ' + kind + ' = [')[1]?.split('\n];')[0];
+  const section = read('sw.js')
+    .split('const ' + kind + ' = [')[1]
+    ?.split('\n];')[0];
   assert.ok(section, kind);
-  return [...section.matchAll(/^\s*['"]([^'"]+)['"],?\s*(?:\/\/.*)?$/gmu)].map(m => m[1]);
+  return [...section.matchAll(/^\s*['"]([^'"]+)['"],?\s*(?:\/\/.*)?$/gmu)].map((m) => m[1]);
 };
 const listed = new Set([...entries('SHELL'), ...entries('BOOT_DATA')]);
 function exact(paths) {
@@ -43,7 +48,10 @@ function exact(paths) {
     }
   }
 }
-const missing = [client + 'app/prod-native-sync.mjs', client + 'player/passage-reading-evidence.mjs'];
+const missing = [
+  client + 'app/prod-native-sync.mjs',
+  client + 'player/passage-reading-evidence.mjs',
+];
 
 test('the parent Study static imports ship before any frame warmup', () => {
   for (const name of missing) assert.ok(required.has(name), name);
@@ -57,7 +65,11 @@ test('a missing module, the whole UI, a corpus file or a font violates initial-i
     paths.delete(name);
     assert.throws(() => exact(paths), { message: 'missing ' + name });
   }
-  for (const name of [client + 'app/app.mjs', 'data/shared-study-content.json', client + 'app/fonts/test.woff2']) {
+  for (const name of [
+    client + 'app/app.mjs',
+    'data/shared-study-content.json',
+    client + 'app/fonts/test.woff2',
+  ]) {
     assert.throws(() => exact(new Set([...required, name])), { message: 'unexpected ' + name });
   }
 });

@@ -3,35 +3,58 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { buildPosterData, ORDER_MODES } from '../prototypes/corridor/poster/poster-data.mjs';
-const { test } = await import(process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test');
+const { test } = await import(
+  process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
+);
 
 // Deliberately limited dictionaries. 情 is restricted to one of its listed on-readings
 // to catch silent loss of voicing. None of these fixtures is a learner record.
 function fixture() {
   const rec = (c, rad, part, ...on) => ({ c, rad, m: c, st: 12, kr: 5, on, parts: [...part] });
   const records = [
-    rec('戠',62,'','ショク','シキ','シ'), rec('職',128,'耳戠','ショク','ソク'),
-    rec('織',120,'糸戠','ショク','シキ'), rec('識',149,'言戠','シキ'),
-    rec('組',120,'糸且','ソ'), rec('且',1,'','ショ','ソ','ショウ'), rec('祖',113,'且','ソ'), rec('租',115,'禾且','ソ'),
-    rec('青',174,'','セイ','ショウ'), rec('清',85,'青','セイ','ショウ','シン'),
-    rec('晴',72,'日青','セイ'), rec('精',119,'米青','セイ','ショウ'), rec('情',61,'青','ジョウ'),
-    rec('請',149,'言青','セイ','シン','ショウ'), rec('生',100,'','セイ','ショウ'),
-    rec('文',67,'','ブン','モン'), rec('蚊',142,'虫文','ブン'), rec('紋',120,'糸文','モン')
+    rec('戠', 62, '', 'ショク', 'シキ', 'シ'),
+    rec('職', 128, '耳戠', 'ショク', 'ソク'),
+    rec('織', 120, '糸戠', 'ショク', 'シキ'),
+    rec('識', 149, '言戠', 'シキ'),
+    rec('組', 120, '糸且', 'ソ'),
+    rec('且', 1, '', 'ショ', 'ソ', 'ショウ'),
+    rec('祖', 113, '且', 'ソ'),
+    rec('租', 115, '禾且', 'ソ'),
+    rec('青', 174, '', 'セイ', 'ショウ'),
+    rec('清', 85, '青', 'セイ', 'ショウ', 'シン'),
+    rec('晴', 72, '日青', 'セイ'),
+    rec('精', 119, '米青', 'セイ', 'ショウ'),
+    rec('情', 61, '青', 'ジョウ'),
+    rec('請', 149, '言青', 'セイ', 'シン', 'ショウ'),
+    rec('生', 100, '', 'セイ', 'ショウ'),
+    rec('文', 67, '', 'ブン', 'モン'),
+    rec('蚊', 142, '虫文', 'ブン'),
+    rec('紋', 120, '糸文', 'モン'),
   ];
   return buildPosterData({
-    getAllKanji: () => Object.fromEntries(records.map(r => [r.c, r])),
-    getKanjiStanding: ch => ({ kept: ch === '職', started: ch === '職' })
+    getAllKanji: () => Object.fromEntries(records.map((r) => [r.c, r])),
+    getKanjiStanding: (ch) => ({ kept: ch === '職', started: ch === '職' }),
   });
 }
 
 function lines(dataRef, selectedChar, relationLens = 'sound') {
-  const src = readFileSync(new URL('../prototypes/corridor/poster/poster-canvas.mjs', import.meta.url), 'utf8');
-  const a = src.indexOf('  function recomputeRelations('), b = src.indexOf('\n  function ', a + 8);
+  const src = readFileSync(
+    new URL('../prototypes/corridor/poster/poster-canvas.mjs', import.meta.url),
+    'utf8',
+  );
+  const a = src.indexOf('  function recomputeRelations('),
+    b = src.indexOf('\n  function ', a + 8);
   assert.ok(a >= 0 && b > a);
   const relationMap = new Map();
   vm.runInNewContext(src.slice(a, b) + '\nrecomputeRelations()', {
-    selectedChar, relationLens, dataRef, relationMap, relationFocusChar: null,
-    relationFocusLens: null, vividColor: () => '', visibleTiles: []
+    selectedChar,
+    relationLens,
+    dataRef,
+    relationMap,
+    relationFocusChar: null,
+    relationFocusLens: null,
+    vividColor: () => '',
+    visibleTiles: [],
   });
   return relationMap;
 }
@@ -53,7 +76,7 @@ test('a connective glyph with two readings is not a transitive sound relation', 
   const d = fixture();
   const family = d.readingFamily('職');
   assert.equal(family.core, '戠');
-  assert.deepEqual(family.members.map(m => m.char).sort(), [...'職織戠'].sort());
+  assert.deepEqual(family.members.map((m) => m.char).sort(), [...'職織戠'].sort());
   assert.equal(family.sound, 'しょく');
   assert.equal(d.byChar.get('職').phoneticSound, 'しょく');
   assert.equal(d.byChar.get('識').phoneticSound, 'しき');
@@ -75,17 +98,21 @@ test('keep dakuten and exact per-edge readings, with an attested written part', 
   assert.equal(d.byChar.get('情').phoneticCore, null);
   assert.equal(d.readingFamily('情'), null);
   assert.equal(lines(d, '晴').get('請').label, 'せい');
-  assert.deepEqual(lines(d, '清').get('請').label.split('・').sort(), ['せい','しょう'].sort());
-  for (const it of d.items) for (const [ch, edge] of lines(d, it.char)) {
-    assert.notEqual(ch, it.char);
-    const family = d.readingFamily(it.char), match = d.byChar.get(ch);
-    const shared = family.readingsByChar.get(ch);
-    assert.ok(shared.length && edge.label === shared.join('・'));
-    for (const reading of shared) {
-      for (const glyph of [it, match, d.byChar.get(family.core)]) assert.ok(glyph.on.includes(reading));
+  assert.deepEqual(lines(d, '清').get('請').label.split('・').sort(), ['せい', 'しょう'].sort());
+  for (const it of d.items)
+    for (const [ch, edge] of lines(d, it.char)) {
+      assert.notEqual(ch, it.char);
+      const family = d.readingFamily(it.char),
+        match = d.byChar.get(ch);
+      const shared = family.readingsByChar.get(ch);
+      assert.ok(shared.length && edge.label === shared.join('・'));
+      for (const reading of shared) {
+        for (const glyph of [it, match, d.byChar.get(family.core)])
+          assert.ok(glyph.on.includes(reading));
+      }
+      for (const glyph of [it, match])
+        assert.ok(glyph.char === family.core || glyph.parts.includes(family.core));
     }
-    for (const glyph of [it, match]) assert.ok(glyph.char === family.core || glyph.parts.includes(family.core));
-  }
 });
 
 test('frontier only cites a shared reading, without promoting anyone into review', () => {
@@ -96,5 +123,8 @@ test('frontier only cites a shared reading, without promoting anyone into review
   assert.doesNotMatch(d.byChar.get('織').frontierReason, /しき|verified|keisei/i);
   assert.equal(d.byChar.get('織').kanjiStudy.enrolled, false);
   assert.equal(d.srsCounts.enrolled, 1);
-  assert.doesNotMatch(JSON.stringify(ORDER_MODES.find(x=>x.id==='phonetic')), /音符|verified|keisei/i);
+  assert.doesNotMatch(
+    JSON.stringify(ORDER_MODES.find((x) => x.id === 'phonetic')),
+    /音符|verified|keisei/i,
+  );
 });

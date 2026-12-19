@@ -304,18 +304,30 @@ for (const engine of [chromium, webkit]) {
       LwAudio.prototype.speak = async (text, options) => {
         window.spoken.push([text, options.press, options.cardKey]);
         if (window.playbackMode === 'reject') throw Error('Unavailable');
-        if (window.playbackMode === 'late') return new Promise(resolve => { window.finishSound = resolve; });
+        if (window.playbackMode === 'late')
+          return new Promise((resolve) => {
+            window.finishSound = resolve;
+          });
         return window.playbackMode === 'heard';
       };
     });
     for (const mode of ['unpaired', 'stored', 'fail', 'reject', 'late', 'heard']) {
-      await page.evaluate(value => { window.playbackMode = value; window.spoken = []; }, mode);
+      await page.evaluate((value) => {
+        window.playbackMode = value;
+        window.spoken = [];
+      }, mode);
       await start();
       const disabled = mode === 'stored' || mode === 'unpaired';
       if (disabled) {
-        const controls = room.locator('[data-act=voice],[data-act=voice-kanji],[data-act=s2-hear],[data-act=s3-ear]');
+        const controls = room.locator(
+          '[data-act=voice],[data-act=voice-kanji],[data-act=s2-hear],[data-act=s3-ear]',
+        );
         assert.equal(await controls.count(), 4);
-        assert.ok(await controls.evaluateAll(nodes => nodes.every(n => n.disabled && !n.getClientRects().length)));
+        assert.ok(
+          await controls.evaluateAll((nodes) =>
+            nodes.every((n) => n.disabled && !n.getClientRects().length),
+          ),
+        );
         assert.equal(await show.isEnabled(), true);
       } else {
         await input.fill('が');
@@ -334,21 +346,33 @@ for (const engine of [chromium, webkit]) {
       }
       const plays = await page.evaluate(() => window.spoken);
       assert.equal(plays.length, disabled ? 0 : mode === 'heard' ? 2 : 1, mode);
-      assert.ok(plays.every(([text, press, key]) => text === '学校' && press === true && key === '学校'));
+      assert.ok(
+        plays.every(([text, press, key]) => text === '学校' && press === true && key === '学校'),
+      );
       await type('がっこう');
       await page.waitForFunction(() => window.reports.length === 1);
       if (mode === 'late') {
-        await page.evaluate(async () => { window.finishSound(true); await Promise.resolve(); });
+        await page.evaluate(async () => {
+          window.finishSound(true);
+          await Promise.resolve();
+        });
         assert.equal(await status.textContent(), '');
       }
       const rows = await reports();
       assert.equal(rows.length, 1);
-      const [{event, binding}] = rows;
-      assert.equal(event.help.filter(h => h.what === 'audio-reading').length, mode === 'heard' ? 1 : 0, mode);
+      const [{ event, binding }] = rows;
+      assert.equal(
+        event.help.filter((h) => h.what === 'audio-reading').length,
+        mode === 'heard' ? 1 : 0,
+        mode,
+      );
       assert.equal(binding.typedFirst, mode !== 'heard', mode);
       assert.equal(dueDecision(event).rating === 1, mode === 'heard', mode);
     }
-    console.log(engine.name(), 'PASS, six playback outcomes, draft, first typing and review decision');
+    console.log(
+      engine.name(),
+      'PASS, six playback outcomes, draft, first typing and review decision',
+    );
     assert.deepEqual(await page.evaluate(() => window.errors), []);
     assert.deepEqual(errors, []);
     console.log(engine.name(), browser.version(), 'PASS, closed visit, no unhandled error');

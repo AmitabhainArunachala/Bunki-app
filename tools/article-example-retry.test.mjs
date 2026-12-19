@@ -4,20 +4,41 @@ import { openCorridorSourcePage } from './corridor-source-page.mjs';
 
 // Exercise the actual word example loading pass, row renderer and sentence page.
 // Hold the response at the fetch boundary so Back and a second tap are deterministic.
-const source = corridorDeclarations('corridor.js',
-  ['ensureArticleEnglish', 'articleEnglish', 'completeExampleEnglish'], ['completeExampleEnglish']);
-const worlds = corridorDeclarations('modules/worlds.mjs', ['sentenceSource', 'sentenceEnding', 'renderSentenceEnding', 'renderSentenceNode', 'sentenceDoor']);
+const source = corridorDeclarations(
+  'corridor.js',
+  ['ensureArticleEnglish', 'articleEnglish', 'completeExampleEnglish'],
+  ['completeExampleEnglish'],
+);
+const worlds = corridorDeclarations('modules/worlds.mjs', [
+  'sentenceSource',
+  'sentenceEnding',
+  'renderSentenceEnding',
+  'renderSentenceNode',
+  'sentenceDoor',
+]);
 const word = corridorDeclarations('corridor.js', ['renderWordNode']);
-const load = word.slice(word.indexOf('const untranslated ='), word.indexOf('if (leadExamples.length || moreExamples.length || sensitive.length || alternateExamples.length)'));
-const line = word.slice(word.indexOf('const exampleLine ='), word.indexOf('for (const ex of leadExamples) sheet.append'));
-if (!load.includes('ensureArticleEnglish') || !line.includes('return line;')) throw new Error('Word examples missing');
+const load = word.slice(
+  word.indexOf('const untranslated ='),
+  word.indexOf(
+    'if (leadExamples.length || moreExamples.length || sensitive.length || alternateExamples.length)',
+  ),
+);
+const line = word.slice(
+  word.indexOf('const exampleLine ='),
+  word.indexOf('for (const ex of leadExamples) sheet.append'),
+);
+if (!load.includes('ensureArticleEnglish') || !line.includes('return line;'))
+  throw new Error('Word examples missing');
 let host;
 beforeAll(async () => {
   host = await openCorridorSourcePage({ viewport: { width: 320, height: 844 } });
 }, 60000);
-afterAll(async () => { await host?.close(); });
+afterAll(async () => {
+  await host?.close();
+});
 
-const run = (scenario) => host.page.evaluate(`(async () => {
+const run = (scenario) =>
+  host.page.evaluate(`(async () => {
   const p = { id: 'test', file: 'archive/test.json', tokens: [{s:'前'},{s:'。'},{s:'参拝',b:'参拝'},{s:'。'}] };
   const D = { passages: [p] }, S = { stack: [] }, entry = { t:'word', id:'参拝' };
   const example = { passage:p.id, start:2, tokens:p.tokens.slice(2) };
@@ -75,9 +96,12 @@ test('a failed word example has one retry, a repeat miss stays actionable, and s
     return {first,second,calls,word,sentence:english(),retry:!!retry()};
   `);
   expect(result).toEqual({
-    first: 'Retry English', second: 'English didn’t load. Try again',
+    first: 'Retry English',
+    second: 'English didn’t load. Try again',
     calls: Array(3).fill('data/articles/en/archive/test.json'),
-    word: 'A shrine visit.', sentence: 'A shrine visit.', retry: false,
+    word: 'A shrine visit.',
+    sentence: 'A shrine visit.',
+    retry: false,
   });
 });
 
@@ -106,7 +130,12 @@ test('Back while retrying joins the pending request and the departed sentence ca
 });
 
 test('an old owner or changed source cannot receive a late retry, even with the same mounted element', async () => {
-  for (const change of ['S.stack=[{...S.stack[0]}]', "p.file='replaced.json'", 'D.passages=[{...p}]', 'S.stack[0].start=0']) {
+  for (const change of [
+    'S.stack=[{...S.stack[0]}]',
+    "p.file='replaced.json'",
+    'D.passages=[{...p}]',
+    'S.stack[0].start=0',
+  ]) {
     const result = await run(`
       go({t:'sent',...example}); await reply(503); retry()?.click();
       ${change};
@@ -119,8 +148,11 @@ test('an old owner or changed source cannot receive a late retry, even with the 
 
 test('standalone, missing assets, empty translations and independent bank items never advertise a retry', async () => {
   for (const [setup, status, requests] of [
-    ['window.__CORRIDOR_STANDALONE__=true', 503, 0], ["p.file=''", 503, 0],
-    ['', 404, 1], ['', 410, 1], ['', 200, 1],
+    ['window.__CORRIDOR_STANDALONE__=true', 503, 0],
+    ["p.file=''", 503, 0],
+    ['', 404, 1],
+    ['', 410, 1],
+    ['', 200, 1],
   ]) {
     const result = await run(`
       ${setup};
@@ -145,7 +177,7 @@ test('Reader shares one failure notice across English toggles and ignores depart
     let on=true;
     S.passageId=p.id;
     const readerEnglishOn=()=>on;
-    ${corridorDeclarations('corridor.js',['paintReaderEnglish'])}
+    ${corridorDeclarations('corridor.js', ['paintReaderEnglish'])}
     const first=render();
     const retryCount = root => root.querySelectorAll('.para-en-missed button').length;
     const toggle = value => { on=value; paintReaderEnglish(p); };
@@ -163,7 +195,12 @@ test('Reader shares one failure notice across English toggles and ignores depart
       text:[...reader.querySelectorAll('.para-en-s')].map(line=>line.textContent)};
   `);
   expect(result).toEqual({
-    count: 1, stale: 0, active: 1, off: 0, retries: 0, requests: 3,
+    count: 1,
+    stale: 0,
+    active: 1,
+    off: 0,
+    retries: 0,
+    requests: 3,
     text: ['Previous.', 'A shrine visit.'],
   });
 });

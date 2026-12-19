@@ -5,10 +5,7 @@ import { setTimeout } from 'node:timers';
 import { URL } from 'node:url';
 import vm from 'node:vm';
 
-import {
-  decodeSharedContent,
-  SHARED_DECKS,
-} from '../prototypes/corridor/shared-study-content.mjs';
+import { decodeSharedContent, SHARED_DECKS } from '../prototypes/corridor/shared-study-content.mjs';
 import {
   createBunkiStudyAdapter,
   createBunkiAttempt,
@@ -89,7 +86,12 @@ async function createPairedHarness(initialNow = Date.parse('2026-12-17T03:00:00Z
   let seq = 0;
   const now = () => currentNow;
   const uuid = () => `uuid-${++seq}`;
-  const identity = { environment: 'test-first-card', learner: 'test-learner-1', installation: 'test-install-a', mode: 'fresh' };
+  const identity = {
+    environment: 'test-first-card',
+    learner: 'test-learner-1',
+    installation: 'test-install-a',
+    mode: 'fresh',
+  };
   const storage = createMemoryAdapter();
   const intentStorage = makeStorage();
   const events = [permitGrant(identity.learner, identity.installation, initialNow, 5, 1)];
@@ -150,7 +152,10 @@ function makeFakeTodayButton(rowsByDeck, openCalls, chooseCalls) {
       this.listeners.get('click')?.();
     }
   }
-  const source = corridorDeclarations('modules/study-host.mjs', ['nextDeckSitting', 'todayDeckDoor']);
+  const source = corridorDeclarations('modules/study-host.mjs', [
+    'nextDeckSitting',
+    'todayDeckDoor',
+  ]);
   const ctx = {
     DOJO_DECKS: [
       { id: 'n2', ja: 'N2', en: 'N2' },
@@ -205,7 +210,10 @@ test('brand-new paired learner with a revealed first card resumes in one tap wit
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(button.dataset.stageDeck, 'n2');
   button.click();
-  assert.equal(JSON.stringify(openCalls), JSON.stringify([{ id: 'n2', opts: { autoStart: 'resume' } }]));
+  assert.equal(
+    JSON.stringify(openCalls),
+    JSON.stringify([{ id: 'n2', opts: { autoStart: 'resume' } }]),
+  );
   assert.equal(chooseCalls.length, 0);
 });
 
@@ -219,7 +227,13 @@ test('learner who undid their sole review still resumes a revealed card in one t
   const task = proj.tasks[n2Entry.taskKey];
   const effect = proj.effects[task.head];
   advanceNow(1000);
-  await adapter.submit(adapter.backend.command('undo', { taskKey: task.taskKey, parent: task.head, target: effect.root }));
+  await adapter.submit(
+    adapter.backend.command('undo', {
+      taskKey: task.taskKey,
+      parent: task.head,
+      target: effect.root,
+    }),
+  );
   assert.equal((await adapter.summary('n2')).lastReviewedAt, 0);
 
   advanceNow(1000);
@@ -280,7 +294,10 @@ test('a revealed pending card in another deck takes priority over ordinary due w
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(button.dataset.stageDeck, 'n2');
   button.click();
-  assert.equal(JSON.stringify(openCalls), JSON.stringify([{ id: 'n2', opts: { autoStart: 'resume' } }]));
+  assert.equal(
+    JSON.stringify(openCalls),
+    JSON.stringify([{ id: 'n2', opts: { autoStart: 'resume' } }]),
+  );
 });
 
 test('unrevealed, practice, future-timestamp, or impossible-base pending slots are rejected', async () => {
@@ -315,7 +332,8 @@ test('unrevealed, practice, future-timestamp, or impossible-base pending slots a
 test('midnight rollover rejects first-ever unintroduced card at 00:01 while preserving due card <=5m with valid reviewContext', async () => {
   // 2026-12-17 23:59:00 Asia/Tokyo = 2026-12-17T14:59:00.000Z
   const beforeMidnight = Date.parse('2026-12-17T14:59:00.000Z');
-  const { adapter, intentStorage, pregradeKey, advanceNow, getNow } = await createPairedHarness(beforeMidnight);
+  const { adapter, intentStorage, pregradeKey, advanceNow, getNow } =
+    await createPairedHarness(beforeMidnight);
   const n2Entry = selected.find((e) => e.module === 'n2');
   const firstEverAttempt = adapter.begin(n2Entry.taskKey);
   const prevDay = adapter.dayAllowance(getNow());
@@ -383,7 +401,10 @@ test('midnight rollover rejects first-ever unintroduced card at 00:01 while pres
   // Wrong reviewContext.day -> REJECTED!
   dueHarness.intentStorage.setItem(
     dueHarness.pregradeKey,
-    JSON.stringify({ ...dueRecord, reviewContext: { ...dueRecord.reviewContext, day: '2026-01-01' } }),
+    JSON.stringify({
+      ...dueRecord,
+      reviewContext: { ...dueRecord.reviewContext, day: '2026-01-01' },
+    }),
   );
   assert.equal((await dueHarness.adapter.summary('n2')).pendingAttemptAt, 0);
   // Restore valid reviewContext, advance past 300s bridge (total 301s after 23:59) -> REJECTED!
@@ -407,7 +428,12 @@ test('backlog day (51+ due cards): startWhenReady prefers [data-study-all] when 
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    const doc = { visibilityState: 'visible', defaultView: win, addEventListener: () => {}, removeEventListener: () => {} };
+    const doc = {
+      visibilityState: 'visible',
+      defaultView: win,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
     return {
       isConnected: true,
       ownerDocument: doc,
@@ -418,14 +444,40 @@ test('backlog day (51+ due cards): startWhenReady prefers [data-study-all] when 
       },
     };
   };
-  const app = { read: () => ({ screen: 'today', current: null, pendingIntent: null, practiceOnceOpen: false, module: 'n2' }) };
+  const app = {
+    read: () => ({
+      screen: 'today',
+      current: null,
+      pendingIntent: null,
+      practiceOnceOpen: false,
+      module: 'n2',
+    }),
+  };
 
   // With backlog ([data-study-all] present) + revealed pending attempt -> clicks [data-study-all] (beginToday(null))
-  startWhenReady({ app, root: makeRoot({ hasStudyAll: true }), module: 'n2', ready: () => true, preferStudyAll: () => true });
+  startWhenReady({
+    app,
+    root: makeRoot({ hasStudyAll: true }),
+    module: 'n2',
+    ready: () => true,
+    preferStudyAll: () => true,
+  });
   // With backlog + NO pending attempt -> clicks [data-start] (ordinary 50-card backlog offer)
-  startWhenReady({ app, root: makeRoot({ hasStudyAll: true }), module: 'n2', ready: () => true, preferStudyAll: () => false });
+  startWhenReady({
+    app,
+    root: makeRoot({ hasStudyAll: true }),
+    module: 'n2',
+    ready: () => true,
+    preferStudyAll: () => false,
+  });
   // Without backlog + revealed pending attempt -> falls back to [data-start]
-  startWhenReady({ app, root: makeRoot({ hasStudyAll: false }), module: 'n2', ready: () => true, preferStudyAll: () => true });
+  startWhenReady({
+    app,
+    root: makeRoot({ hasStudyAll: false }),
+    module: 'n2',
+    ready: () => true,
+    preferStudyAll: () => true,
+  });
   assert.deepEqual(clicks, ['study-all', 'start', 'start']);
 });
 

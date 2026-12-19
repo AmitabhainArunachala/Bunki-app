@@ -105,7 +105,9 @@ try {
     stdio: 'pipe',
   });
   // No package may ship the right count with the wrong shape members.
-  execFileSync(process.execPath, [join(source, 'tools/build-shape-tails.mjs'), '--check'], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(source, 'tools/build-shape-tails.mjs'), '--check'], {
+    stdio: 'pipe',
+  });
   for (const path of [
     'corridor.js',
     'device-voice.mjs',
