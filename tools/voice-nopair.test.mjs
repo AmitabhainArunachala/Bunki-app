@@ -1,4 +1,4 @@
-/* global process, URL, Request, Response, Headers, Buffer, window, document, HTMLMediaElement, fetch, setTimeout, ReadableStream */
+/* global process, URL, Request, Response, Headers, Buffer, window, document, HTMLMediaElement, fetch, setTimeout, ReadableStream, structuredClone, console */
 /**
  * VOICE.NOPAIR (2026-12-19). John: "NONE of them play any voice at all!!!!" and "this should not be a
  * requirement at all... it should just play no matter what or where".
@@ -43,6 +43,11 @@ import worker, {
 } from '../services/voice/speak.mjs';
 import { createNodeVoice, voiceFromEnvironment } from '../services/voice/node.mjs';
 import { silentMp3, stubSynthesize } from '../services/voice/test-support.mjs';
+import {
+  RATE_BINDING,
+  clientLimit,
+  voiceRateEntrypoint,
+} from '../services/voice/rate-worker/limit.mjs';
 import {
   VoiceError,
   appVoiceEndpoint,
@@ -521,6 +526,188 @@ test("the Worker's own cache keeps clips when no bucket is bound", async () => {
   const back = await store.get('a'.repeat(64));
   assert.deepEqual(Buffer.from(back.bytes), Buffer.from(silentMp3(100)));
   assert.equal(await store.get('b'.repeat(64)), null);
+});
+
+/* ------------------------------------------------------------------ the per-client lock (VOICE.RATE) */
+
+// wrangler.jsonc as wrangler reads it: line comments and trailing commas allowed
+const rateConfig = () =>
+  JSON.parse(
+    readFileSync(new URL('../services/voice/rate-worker/wrangler.jsonc', import.meta.url), 'utf8')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/,(\s*[}\]])/g, '$1'),
+  );
+
+/** A stand-in for the platform's Rate Limiting binding: at most `limit` yeses per key in any `period` seconds, on the
+ * clock Date.now() reads. */
+function rateBinding({ limit, period }) {
+  const seen = new Map();
+  const asked = [];
+  return {
+    asked,
+    async limit({ key }) {
+      asked.push(key);
+      const at = Date.now();
+      const recent = (seen.get(key) || []).filter((t) => t > at - period * 1000);
+      const success = recent.length < limit;
+      if (success) recent.push(at);
+      seen.set(key, recent);
+      return { success };
+    },
+  };
+}
+
+/** The service binding as the phone copy's Worker sees it: arguments and answers cross by structured clone. */
+const rpcTo = (entry) => ({
+  limit: async (options) => structuredClone(await entry.limit(structuredClone(options))),
+});
+
+class StandInEntrypoint {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+}
+const VoiceRate = voiceRateEntrypoint(StandInEntrypoint);
+
+test('the per-client lock: one count per client from its own binding, and it fails closed', async () => {
+  const binding = rateBinding({ limit: 2, period: 60 });
+  const entry = new VoiceRate({}, { [RATE_BINDING]: binding });
+  assert.deepEqual(await entry.limit({ key: '203.0.113.7' }), { success: true });
+  assert.deepEqual(await entry.limit({ key: '203.0.113.7' }), { success: true });
+  assert.deepEqual(await entry.limit({ key: '203.0.113.7' }), { success: false });
+  assert.deepEqual(await entry.limit({ key: '198.51.100.2' }), { success: true });
+  // a missing or odd key is one shared client, never a free pass; a long one is cut
+  await entry.limit({});
+  await entry.limit({ key: 42 });
+  await entry.limit({ key: 'x'.repeat(1000) });
+  assert.deepEqual(binding.asked.slice(4), ['anyone', 'anyone', 'x'.repeat(256)]);
+  // no binding, a binding that throws, an answer that is not a plain yes: no
+  assert.deepEqual(await clientLimit({}, { key: 'a' }), { success: false });
+  const throws = {
+    limit: async () => {
+      throw new Error('down');
+    },
+  };
+  assert.deepEqual(await clientLimit({ [RATE_BINDING]: throws }, { key: 'a' }), { success: false });
+  const vague = { limit: async () => ({ success: 'yes' }) };
+  assert.deepEqual(await clientLimit({ [RATE_BINDING]: vague }, { key: 'a' }), { success: false });
+  // only the answer crosses back
+  const chatty = { limit: async () => ({ success: true, detail: 'x' }) };
+  assert.deepEqual(await clientLimit({ [RATE_BINDING]: chatty }, { key: 'a' }), { success: true });
+  // no public address answers anything
+  assert.equal((await entry.fetch(new Request(`${APP}/`))).status, 404);
+});
+
+test('the lock Worker: a WorkerEntrypoint over limit.mjs, its numbers in wrangler.jsonc, no public address', () => {
+  const source = readFileSync(
+    new URL('../services/voice/rate-worker/worker.mjs', import.meta.url),
+    'utf8',
+  );
+  assert.deepEqual(source.trim().split('\n').filter(Boolean), [
+    "import { WorkerEntrypoint } from 'cloudflare:workers';",
+    "import { voiceRateEntrypoint } from './limit.mjs';",
+    'export default voiceRateEntrypoint(WorkerEntrypoint);',
+  ]);
+  const config = rateConfig();
+  assert.equal(config.main, 'worker.mjs');
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  assert.equal(config.ratelimits.length, 1);
+  const [rate] = config.ratelimits;
+  assert.equal(rate.name, RATE_BINDING);
+  assert.match(rate.namespace_id, /^[1-9][0-9]*$/);
+  assert.ok([10, 60].includes(rate.simple.period), 'the binding takes 10 or 60 seconds');
+  const perMinute = (rate.simple.limit * 60) / rate.simple.period;
+  // the fastest minute measured on 2026-12-20: 26 new clips (an article read aloud with the stand-in voice, whose
+  // clips are shorter than real speech)
+  assert.ok(perMinute >= 1.5 * 26, `a learner's fastest minute fits with room: ${perMinute}`);
+  assert.ok(perMinute <= 60, `one address is held well under the loop guard: ${perMinute}`);
+});
+
+test("the phone Worker with VOICE_RATE: a learner's pace speaks, a burst from one client is refused before it is paid, others still speak; without the binding nothing refuses it", async () => {
+  const { simple } = rateConfig().ratelimits[0];
+  const ASSETS = { fetch: async () => new Response('') };
+  const ctx = { waitUntil: () => {} };
+  const realFetch = globalThis.fetch;
+  const realNow = Date.now;
+  // the Worker's one log row per new clip (characters, cost, time; never the text or the key), kept here
+  const realLog = console.log;
+  const rows = [];
+  console.log = (line) => rows.push(JSON.parse(line));
+  // a clock of its own, clear of the loop guard's earlier starts (the guard is one per isolate)
+  let clock = realNow() + 2 * 3600 * 1000;
+  Date.now = () => clock;
+  let paid = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).startsWith('https://fal.run/')) {
+      paid += 1;
+      return new Response(JSON.stringify({ audio: { url: 'https://fal.media/files/y.mp3' } }));
+    }
+    return new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
+  };
+  let n = 0;
+  const say = (env, client, text) =>
+    worker.fetch(speak(text, { headers: { 'cf-connecting-ip': client } }), env, ctx);
+  const ask = (env, client) => say(env, client, `練習文${(n += 1)}`);
+  const burst = async (env, client, count) => {
+    const before = paid;
+    const statuses = [];
+    for (let i = 0; i < count; i += 1) statuses.push((await ask(env, client)).status);
+    return {
+      ok: statuses.filter((s) => s === 200).length,
+      refused: statuses.filter((s) => s === 429).length,
+      paid: paid - before,
+    };
+  };
+  try {
+    const binding = rateBinding(simple);
+    const rate = rpcTo(new VoiceRate({}, { [RATE_BINDING]: binding }));
+    const locked = { FAL_KEY: STAND_IN_KEY, ASSETS, VOICE_CLIPS: memoryBucket(), VOICE_RATE: rate };
+
+    // a learner studying hard: a new clip every 2 s for three minutes (1,800 an hour), every one spoken
+    const learner = [];
+    for (let i = 0; i < 90; i += 1) {
+      learner.push((await ask(locked, '203.0.113.10')).status);
+      clock += 2000;
+    }
+    assert.deepEqual([...new Set(learner)], [200]);
+    assert.ok(
+      binding.asked.every((key) => key === '203.0.113.10'),
+      'the client is its address',
+    );
+
+    // one client's burst: the configured number speaks, the rest is refused before anything is paid
+    clock += 61000;
+    const hit = await burst(locked, '198.51.100.20', simple.limit + 5);
+    assert.deepEqual(hit, { ok: simple.limit, refused: 5, paid: simple.limit });
+    const refusal = await ask(locked, '198.51.100.20');
+    assert.equal(refusal.status, 429);
+    assert.deepEqual(await refusal.json(), { error: 'request-rate-limit' });
+    assert.equal(refusal.headers.get('retry-after'), '60');
+    // a kept clip is never counted: it plays for the refused client
+    const kept = await say(locked, '198.51.100.20', '練習文1');
+    assert.equal(kept.status, 200);
+    assert.equal(kept.headers.get('x-nsrs-audio-cache'), 'hit');
+    // another client speaks during the burst; the burst's client speaks again a period later
+    assert.equal((await ask(locked, '192.0.2.30')).status, 200);
+    clock += simple.period * 1000 + 1000;
+    assert.equal((await ask(locked, '198.51.100.20')).status, 200);
+
+    // the negative control: the same burst against the Worker with no VOICE_RATE binding is never refused, so the
+    // lock check above fails there
+    clock += 61000;
+    const unlocked = { FAL_KEY: STAND_IN_KEY, ASSETS, VOICE_CLIPS: memoryBucket() };
+    const open = await burst(unlocked, '198.51.100.40', simple.limit + 5);
+    assert.deepEqual(open, { ok: simple.limit + 5, refused: 0, paid: simple.limit + 5 });
+    // one row for every clip paid for, none for a refusal
+    assert.equal(rows.filter((row) => row.voice === 'new-clip' && row.ok).length, paid);
+    assert.equal(rows.length, paid);
+  } finally {
+    globalThis.fetch = realFetch;
+    Date.now = realNow;
+    console.log = realLog;
+  }
 });
 
 /* ------------------------------------------------------------------ the Node half, on the static host */
