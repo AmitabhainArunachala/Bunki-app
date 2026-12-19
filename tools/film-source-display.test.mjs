@@ -9,6 +9,7 @@ import {
   prepareReadingLight,
   verifyLightAnchor,
 } from '../prototypes/corridor/modules/reading-light.mjs';
+import { readingTitle } from '../prototypes/corridor/modules/reader-english.mjs';
 const read = (name) => JSON.parse(readFileSync(new URL('data/articles/' + name, CORRIDOR), 'utf8'));
 const source = () =>
   vm.runInNewContext(
@@ -174,6 +175,9 @@ function readerFixture() {
     settleShownFrontVoice: noop,
     ensureReadingPositionModule: async () => positions,
     tx: (_ja, en) => en,
+    // the joined reader names places by the edition heading and keeps a learning-source visit out of Page Light
+    readingTitle,
+    learningSourceVisit: null,
   };
   return {
     id,
