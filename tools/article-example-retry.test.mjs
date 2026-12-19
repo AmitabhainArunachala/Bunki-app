@@ -8,7 +8,7 @@ const source = corridorDeclarations('corridor.js',
   ['ensureArticleEnglish', 'articleEnglish', 'completeExampleEnglish'], ['completeExampleEnglish']);
 const worlds = corridorDeclarations('modules/worlds.mjs', ['sentenceSource', 'sentenceEnding', 'renderSentenceEnding', 'renderSentenceNode', 'sentenceDoor']);
 const word = corridorDeclarations('corridor.js', ['renderWordNode']);
-const load = word.slice(word.indexOf('const untranslated ='), word.indexOf('if (leadExamples.length || moreExamples.length || sensitive.length)'));
+const load = word.slice(word.indexOf('const untranslated ='), word.indexOf('if (leadExamples.length || moreExamples.length || sensitive.length || alternateExamples.length)'));
 const line = word.slice(word.indexOf('const exampleLine ='), word.indexOf('for (const ex of leadExamples) sheet.append'));
 if (!load.includes('ensureArticleEnglish') || !line.includes('return line;')) throw new Error('Word examples missing');
 let host;
@@ -49,6 +49,8 @@ const run = (scenario) => host.page.evaluate(`(async () => {
     if (node.t === 'sent') { renderSentenceNode(sheet,node); return; }
     const leadExamples=[{...example,en:articleEnglish(p,example.start,example.tokens.length)}];
     const moreExamples=[];
+    // the joined word page also loads English for the example desk's alternates; this page has none
+    const alternateExamples=[];
     ${load}
     ${line}
     sheet.append(exampleLine(leadExamples[0]));

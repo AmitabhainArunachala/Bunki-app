@@ -38828,7 +38828,6 @@ function renderWordNode(sheet, node, owner = sheet) {
       const text = el('p', 'example-ja');
       renderSentenceTokens(text, ex.tokens, {
         example: ex,
-        ...(Number.isInteger(ex.targetOffset) ? { matches: token => token === ex.tokens[ex.targetOffset] } : {}),
         targetId: node.id,
         ...(Number.isInteger(ex.targetOffset) && ex.targetOffset >= 0 ? { matches: token => token === ex.tokens[ex.targetOffset] } : {}),
         contextId: ex.passage || 'bank',
