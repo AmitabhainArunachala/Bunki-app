@@ -3497,15 +3497,25 @@ export function wordKanjiContext(word, reading, {
   return context;
 }
 
-function appendWordKanjiRows(sheet, node, rows, word, reading) {
+// extra(char, nth) may give a row what the verified context lacks: the sound this word gives it (shown only where no
+// sound was verified), its sense in this word, and a line of kin words placed after the row.
+function appendWordKanjiRows(sheet, node, rows, word, reading, extra = null) {
   const box = el('div', 'entry-rows');
+  const nthOf = new Map();
   for (const { char: ch, start, sound, keyword, isolated } of rows) {
+    const nth = nthOf.get(ch) || 0;
+    nthOf.set(ch, nth + 1);
+    const more = extra ? extra(ch, nth) : null;
     const glyph = el('span', 'row-glyph', ch);
     glyph.lang = 'ja'; glyph.dataset.uiContent = 'learning';
     const main = el('span', 'row-main word-kanji-detail', isolated || '');
     if (sound) {
       const line = el('span', 'word-kanji-sound', sound.label);
       line.lang = 'ja'; line.dataset.uiContent = 'learning';
+      main.append(line);
+    } else if (more?.sound) {
+      const line = el('span', 'row-sound', more.sound);
+      line.lang = 'ja';
       main.append(line);
     }
     if (keyword && bi()) {
@@ -3514,6 +3524,7 @@ function appendWordKanjiRows(sheet, node, rows, word, reading) {
       key.append(el('span', 'word-kanji-label', 'Dictionary keyword '), el('strong', '', keyword.text));
       main.append(key);
     }
+    if (more?.sense && more.sense !== isolated && more.sense !== keyword?.text) main.append(el('span', 'row-sense', more.sense));
     if (D.kanji[ch] || D.wallChars?.has?.(ch)) {
       const row = entryRow('entry-row', invoker => go({ t: 'kanji', id: ch, from: node.from }, { invoker, from: glyph }),
         glyph, main);
@@ -3527,6 +3538,7 @@ function appendWordKanjiRows(sheet, node, rows, word, reading) {
       row.append(glyph, main);
       box.append(row);
     }
+    if (more?.kin) box.append(more.kin);
   }
   if (box.childElementCount) sheet.append(box);
 }
