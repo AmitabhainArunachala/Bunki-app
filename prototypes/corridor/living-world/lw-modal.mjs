@@ -10,7 +10,7 @@ import { LwBackdropGL, LwReliefGL } from './lw-gl.mjs';
 import { strokeReader, strokePaths, wordImpression } from './lw-strokes.mjs';
 import { LwAudio } from './lw-foley.mjs';
 import { LwTensionOverlay } from './lw-particles.mjs';
-import { carrySkyWord, currentFamily, inspectLetter, indexComparison, plainReadingPrompt, practisedInWord, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
+import { carrySkyWord, currentFamily, inspectLetter, plainReadingPrompt, practisedInWord, resolveLivingEntry, resolveSheetWord, acceptedReadings, cardIdentity, FLAGSHIP_KANJI, radicalMeta } from './lw-data.mjs';
 import { romajiToHiragana, normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
 const HERE = new URL('.', import.meta.url);
@@ -42,90 +42,6 @@ function escapeHtml(s) {
 
 function wrapJaHtml(s) {
   return escapeHtml(s).replace(/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]+/g, (m) => `<span class="lw-ja" lang="ja">${m}</span>`);
-}
-
-// An unsegmented glyph stays intact. The numbered dictionary index is
-// evidence for a comparison, never evidence for a split or an etymology.
-function indexShapeHint(entry, host, tx) {
-  const shape = host.describePart?.(entry.primaryKanji)?.form || host.getKanji?.(entry.primaryKanji)?.radChar || entry.radical.char;
-  return shape ? tx(`「${shape}」の形を、三つの字の中でさがしましょう。`,
-    `Look for the shape ${shape} inside the three kanji.`) : tx('同じ形を探しましょう。', 'Look for the same shape.');
-}
-
-function renderIndexCheck(el, entry, exercise, tx, current, partOf = null) {
-  const char = entry.primaryKanji;
-  const choices = el('s1-choices');
-  const line = el('s1-fb');
-  const next = el('btn-s1-next');
-  const hint = el('btn-s1-hint');
-  const title = el('s1-mean');
-  el('s1-frame').textContent = char;
-  choices.replaceChildren();
-  next.classList.toggle('lw-hidden', !!exercise);
-  hint.classList.toggle('lw-hidden', !exercise);
-  line.textContent = '';
-  if (!exercise) {
-    const filed = partOf?.(char);
-    title.textContent = filed
-      ? tx(`「${char}」の部首は「${filed.form}」（${filed.name}）です。`, `A kanji dictionary lists ${char} under ${filed.form} (${filed.name}).`)
-      : tx('この字の形を見てみましょう。', 'Look at its shape, then read it in a sentence.');
-    return;
-  }
-
-  // a part is asked for by the name a learner will meet (つちへん), with its shape beside it
-  const own = partOf?.(char);
-  const called = (part) => `${part.form || part.glyph} ${part.name}`;
-  title.textContent = own?.name
-    ? tx(`「${char}」の部首は「${called(own)}」。同じ部首の字はどれですか？`, `${char} has ${called(own)} in it. Which of these has ${own.form} too?`)
-    : tx('辞書で同じ部首を引くと、どの字が見つかりますか？', 'Which character is listed under the same radical?');
-  let solved = false;
-  const buttons = [];
-  for (const option of exercise.choices) {
-    const button = choices.ownerDocument.createElement('button');
-    button.type = 'button';
-    button.lang = 'ja';
-    button.className = 'lw-cbtn lw-index-option';
-    button.textContent = option.char;
-    button.addEventListener('click', () => {
-      if (solved || !current() || button.parentNode !== choices) return;
-      if (option.char === exercise.answer) {
-        solved = true;
-        button.classList.add('is-correct');
-        button.lang = tx('ja', 'en');
-        button.setAttribute('aria-label', tx(`${option.char}、正解。部首は${exercise.radical}。`,
-          `${option.char}, correct. Indexed under ${exercise.radical}.`));
-        for (const item of buttons) item.setAttribute('aria-disabled', 'true');
-        hint.classList.add('lw-hidden');
-        next.classList.remove('lw-hidden');
-        line.textContent = own?.name
-          // 堂 has 土 as 場 does, but not つちへん: the name is shared only where the place is
-          ? partOf?.(option.char)?.name === own.name
-            ? tx(`そうです。「${char}」も「${option.char}」も${own.name}（${exercise.radical}）の字です。`,
-              `Yes. ${char} and ${option.char} both have ${own.name} (${exercise.radical}, ${own.english.toLowerCase()}).`)
-            : tx(`そうです。「${char}」も「${option.char}」も部首は「${exercise.radical}」です。`,
-              `Yes. ${char} and ${option.char} both have ${exercise.radical} (${own.english.toLowerCase()}).`)
-          : tx(
-            `「${char}」も「${option.char}」も、部首は「${exercise.radical}」です。`,
-            `${char} and ${option.char} are both indexed under ${exercise.radical}.`,
-          );
-      } else {
-        button.classList.add('is-wrong');
-        button.lang = tx('ja', 'en');
-        button.setAttribute('aria-label', tx(`${option.char}、部首は${option.radical}。`,
-          `${option.char}, indexed under ${option.radical}.`));
-        const other = partOf?.(option.char);
-        line.textContent = own?.name && other?.name
-          ? tx(`「${option.char}」の部首は${other.name}（${option.radical}）。もう一度選んでみましょう。`,
-            `${option.char} has ${other.name} (${option.radical}, ${other.english.toLowerCase()}) instead. Try another.`)
-          : tx(
-            `「${option.char}」の部首は「${option.radical}」。もう一度選んでみましょう。`,
-            `${option.char} is indexed under ${option.radical}. Try another character.`,
-          );
-      }
-    });
-    buttons.push(button);
-    choices.append(button);
-  }
 }
 
 let activeModal = null;
@@ -207,40 +123,6 @@ function readingChoices(entry, pool) {
 // Match the 10% border around the 109-unit drawing in buildDynamicKanjiTexture.
 // Keep both impressions aligned even as the real light moves underneath.
 const PRINT_BOX = '-13.625 -13.625 136.25 136.25';
-
-function lightStrokes(mount, paths, cursor, select) {
-  const node = (tag, attrs) => {
-    const el = mount.ownerDocument.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
-    return el;
-  };
-  const field = node('svg', { viewBox: PRINT_BOX, focusable: 'false' });
-  const near = node('g', { class: 'lw-near' });
-  const ink = node('g', { class: 'lw-inlay' });
-  // Stack all wide hit areas BELOW all the actual lines. A near miss can
-  // select a neighbour, but it can never steal a hit on the actual mark.
-  for (const [i, d] of paths.entries()) {
-    const attrs = { d, 'data-stroke': i + 1 };
-    near.append(node('path', attrs));
-    ink.append(node('path', attrs));
-  }
-  field.append(near, ink);
-  mount.replaceChildren(field);
-  const progress = Math.max(0, Math.min(cursor || 0, paths.length));
-  const n = Math.ceil(progress) || 1;
-  const selected = ink.children[n - 1];
-  selected.classList.add('is-lit');
-  try {
-    const at = progress ? selected.getTotalLength() * (progress - n + 1) : 0;
-    const p = selected.getPointAtLength(at);
-    field.append(node('circle', { class: 'lw-first-light', cx: p.x, cy: p.y, r: 2.5 }));
-  } catch { /* A path without point metrics can still be selected. */ }
-  // The native Stroke order button and range are the keyboard equivalent.
-  field.addEventListener('click', event => {
-    const line = Number(event.target.getAttribute('data-stroke'));
-    if (field.parentNode === mount && line > 0 && line <= paths.length) select(line);
-  });
-}
 
 // On some devices context creation succeeds and shader compilation fails.
 // No optional surface should leave a modal with all of its panes hidden.
@@ -384,7 +266,6 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
               <div class="lw-in-use" data-el="in-use"></div>
               <div class="lw-vessel-bar">
                 <button type="button" class="lw-pill" data-act="hold-open" data-el="btn-hold">${tx('分ける', 'Pull Apart')}</button>
-                <button type="button" class="lw-pill lw-hidden" data-el="ink-toggle">Stroke order</button>
                 <button type="button" class="lw-pill" data-act="toggle-wood"><span data-el="wood-lbl"></span></button>
                 <span class="lw-vessel-hint" data-el="vessel-hint">Move light across the grain</span>
               </div>
@@ -411,7 +292,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
               <p class="lw-card-story" data-el="card-story"></p>
               <div class="lw-card-acts">
                 <button type="button" class="lw-cta" data-act="to-master"><span data-el="to-master-lbl">${tx('練習する →', 'Practice this kanji →')}</span></button>
-                <span class="lw-cta-note">${tx('短い問題が三つ', 'Three short questions')}</span>
+                <span class="lw-cta-note" data-el="to-master-note">${tx('短い問題が三つ', 'Three short questions')}</span>
               </div>
             </aside>
           </div>
@@ -969,10 +850,8 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   // A private, per-visit mark. The stroke playhead never touches a review or the learner record.
   const inkPositions = new Map();
   const inkMount = el('ink-study');
-  const changeInk = el('ink-toggle');
   let hands = null, shown = '', inkOnly = !craftGL.ok;
   let inInk = inkOnly;
-  const paperChosen = new Set();
 
   // One whole reading over the word. A letter changes the lens in place,
   // never the word or the Back stack. Repeated instances light together.
@@ -1074,15 +953,11 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     shown = k.char;
     const paths = strokePaths(k.strokes?.length ? k.strokes : host.getStrokes?.(k.char));
     const ordinary = !cur.hasBlender3D;
-    const glaze = el('glaze');
-    glaze.replaceChildren();
+    el('glaze').replaceChildren();
     el('vessel').classList.toggle('is-intact', ordinary);
-    inInk = inkOnly || (paperChosen.has(shown) && !!paths.length) || (ordinary && !paths.length);
-    changeInk.classList.toggle('lw-hidden', inkOnly || !paths.length);
-    changeInk.textContent = inInk ? tx('立体に戻す', 'Relief') : tx('書き順', 'Stroke order');
-    changeInk.setAttribute('aria-label', inInk
-      ? tx(`${shown}を立体に戻す`, `Relief · ${shown}`)
-      : tx(`${shown}の書き順`, `Stroke order · ${shown}`));
+    // Parts has no stroke-order mode (John, 2026-12-19: the lesson's stroke order is not needed). The drawn ink stands
+    // in only where the relief cannot be carved: no WebGL, or no strokes for the glyph.
+    inInk = inkOnly || (ordinary && !paths.length);
     el('vessel').classList.toggle('is-paper', inInk);
     craftCanvas.classList.toggle('lw-hidden', inInk);
     inkMount.classList.toggle('lw-hidden', !inInk);
@@ -1115,30 +990,10 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
         craftSurface();
         return;
       }
-      const last = inkPositions.get(shown) || 0;
-      paintLetter?.(last || 1);
-      lightStrokes(glaze, paths, last, n => {
-        if (!alive || view !== 'craft' || shown !== k.char || inInk) return;
-        inkPositions.set(shown, n);
-        paperChosen.add(shown);
-        craftSurface();
-        const slider = inkMount.querySelector('input[type="range"]');
-        slider?.focus({ preventScroll: true });
-        slider?.scrollIntoView({ block: 'nearest' });
-      });
-      hint.textContent = last
-        ? tx(`${Math.ceil(last)}画目。別の線にも触れてみましょう。`,
-          `Stroke ${Math.ceil(last)} of ${paths.length}. Touch another line.`)
-        : tx('光る線が一画目です。好きな線に触れてみましょう。',
-          'The first stroke is lit. Touch any line.');
+      paintLetter?.(0);
+      hint.textContent = tx('指で光を動かす', 'Move the light across the strokes');
     }
   }
-  changeInk.addEventListener('click', () => {
-    if (inkOnly || view !== 'craft') return;
-    if (inInk) paperChosen.delete(shown);
-    else paperChosen.add(shown);
-    craftSurface();
-  });
   craftCanvas.addEventListener('webglcontextlost', () => {
     if (!alive) return;
     inkOnly = inInk = true;
@@ -1241,6 +1096,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     // the line about one word says again what the words above say
     el('card-story').innerHTML = words.length && cur.tier === 1 ? '' : wrapJaHtml(k.story);
     el('to-master-lbl').innerHTML = wrapJaHtml(tx(`「${cur.term}」を練習する →`, `Practice ${cur.term} →`));
+    el('to-master-note').textContent = rootEntry().hasBlender3D ? tx('短い問題が三つ', 'Three short questions') : tx('短い問題が二つ', 'Two short questions');
   }
 
   // Where the app keeps its sentences in files, they are fetched for this entry and it is read again with them.
@@ -1294,6 +1150,10 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     audio.stopVoice();
     // NEVER allow jumping to Step 4 (Settled/FSRS write) without genuinely answering Step 3!
     if (s === 4 && !s3Solved) s = 3;
+    // A kanji without a built scene has no first step: its radical question is gone (John, 2026-12-19, "don't need
+    // it"), so its practice opens on the sentence and counts two steps.
+    const built = !!rootEntry().hasBlender3D;
+    if (s === 1 && !built) s = 2;
     step = Math.max(1, Math.min(4, s));
     cur = step === 1 ? rootEntry() : practisedInWord(cur, host);
     if (step !== 4) {
@@ -1316,22 +1176,18 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     const w = cur.wordSpec;
     const r = cur.radical;
     const radPos = k.radPos || 'left';
-    const indexStep = !cur.hasBlender3D;
-    dialog.querySelector('.lw-sbtn[data-step="1"]').textContent = indexStep
-      ? tx('1 · 部首', '1 · Its part') : tx('1 · 組み立て', '1 · Build it');
-    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = isJudged() ? tx('3 · 読み', '3 · Your turn') : tx('3 · 見る', '3 · Look');
+    const firstStep = dialog.querySelector('.lw-sbtn[data-step="1"]');
+    firstStep.classList.toggle('lw-hidden', !built);
+    firstStep.nextElementSibling?.classList.toggle('lw-hidden', !built);
+    firstStep.textContent = tx('1 · 組み立て', '1 · Build it');
+    const numbered = (at) => (built ? at : at - 1) + ' · ';
+    const sentenceStep = dialog.querySelector('.lw-sbtn[data-step="2"]');
+    sentenceStep.textContent = sentenceStep.textContent.replace(/^\d · /u, numbered(2));
+    dialog.querySelector('.lw-sbtn[data-step="3"]').textContent = numbered(3) + (isJudged() ? tx('読み', 'Your turn') : tx('見る', 'Look'));
 
     if (step === 1) {
       s1Solved = false; s1PreviewSlug = null; s1WrongFlash = 0;
-      el('s1-box').classList.toggle('lw-hidden', indexStep || inkOnly);
-      el('s1-frame').classList.toggle('lw-intact', indexStep);
-      if (indexStep) {
-        const here = cur;
-        renderIndexCheck(el, here, indexComparison(here, host), tx,
-          () => alive && cur === here && view === 'master' && step === 1, host.describePart);
-        syncTargets(); resizeAll(); landInPractice();
-        return;
-      }
+      el('s1-box').classList.toggle('lw-hidden', inkOnly);
       const bgl = inkOnly ? null : ensureBuildGL();
       el('s1-box').classList.toggle('lw-hidden', !bgl);
       if (k.slug) bgl?.setBlenderPair(k.slug, k.slug);
@@ -1433,7 +1289,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       const pEl = el('s2-pass');
       pEl.innerHTML = renderPassageHtml(shown.word, w.warmRuby, w.warmPassage, targetHtml);
       const alone = w.warmPassage === shown.word;
-      dialog.querySelector('.lw-sbtn[data-step="2"]').textContent = alone ? tx('2 · 語', '2 · In a word') : tx('2 · 文', '2 · In a sentence');
+      sentenceStep.textContent = numbered(2) + (alone ? tx('語', 'In a word') : tx('文', 'In a sentence'));
       el('s2-ask').innerHTML = wrapJaHtml(alone && shown.word === cur.term
         ? tx(`「${shown.word}」の読みと意味です。`, `${shown.word}, its reading and its meaning.`)
         : cur.fromKanji
@@ -1774,9 +1630,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       anim.pullTarget = anim.pullLocked ? 0.94 : 0;
       el('btn-hold').textContent = anim.pullLocked ? tx('戻す', 'Snap Together') : tx('分ける', 'Pull Apart');
     } else if (act === 's1-hint') {
-      el('s1-fb').innerHTML = wrapJaHtml(cur.hasBlender3D
-        ? tx(`「${cur.radical.char}」に注目しましょう。`, cur.radical.hint || `Look for ${cur.radical.char}.`)
-        : indexShapeHint(cur, host, tx));
+      el('s1-fb').innerHTML = wrapJaHtml(tx(`「${cur.radical.char}」に注目しましょう。`, cur.radical.hint || `Look for ${cur.radical.char}.`));
     } else if (act === 's1-next') {
       enterStep(2);
     } else if (act === 'toggle-furi') {
