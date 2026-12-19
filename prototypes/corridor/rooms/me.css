@@ -338,7 +338,26 @@ html[data-room='me'] .me-seals.turned-on .me-cal { animation: me-turn-on var(--m
 @keyframes me-turn-on { from { opacity: 0.01; transform: perspective(900px) rotateY(-50deg); } }
 html[data-room='me'] .me-seals:is(.turned-back, .turned-on) .me-seal { animation-delay: min(240ms, calc(80ms + var(--i, 0) * 14ms)); }
 
-/* a line you wrote by hand */
+/* The source stays reachable on both pages, including on narrow phones. */
+:is(.me-book, #main, .main) .me-line .me-origin {
+  min-height: 44px; text-align: start; padding: 6px 0;
+  font-size: max(18px, var(--type-body)); text-decoration: underline;
+  text-underline-offset: .24em; text-decoration-thickness: 1px;
+}
+.me-line .me-source-note:empty { display: none; }
+.me-line .me-source-note { overflow-wrap: anywhere; }
+html[data-room='kagami'] .me-line {
+  border-block: 1px solid var(--color-rule); padding-block: 16px; margin-block: 16px;
+}
+html[data-room='kagami'] .me-line .me-hand {
+  margin-block: .5em; font: 400 var(--type-reading)/1.8 var(--font-reading);
+  line-break: strict; overflow-wrap: anywhere;
+}
+html[data-room='kagami'] .me-line-src {
+  margin: 0; color: var(--color-ink-2); font-size: var(--type-caption);
+}
+html[data-room='kagami'] .me-line-title { font-family: var(--font-reading); }
+
 html[data-room='me'] .me-hand {
   margin: var(--space-1) 0 var(--space-2);
   font: 400 var(--type-reading)/1.8 var(--font-brush);

@@ -1,6 +1,7 @@
 /** Actual note UI over the installed native record database. Synthetic peer
  * scopes/source admissions are fixture premises, never authentication claims.
  * No application reducer, writer capability, or record localStorage is faked. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -60,7 +61,7 @@ async function ready(page) {
   await page.waitForFunction(() => document.body.dataset.ready === '1');
 }
 async function tray(page) {
-  if (!await page.locator('#import-file').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   await page.locator('#note-input').waitFor();
 }
 async function sourceOperation(page, actor, payload, occurredAt = '2026-09-10T01:00:00.000Z') {
@@ -553,7 +554,7 @@ try {
           && window.__noteQuizNodes.options === document.querySelector('.lesson-options')
           && window.__noteQuizNodes.text === document.querySelector('.aiq-q').textContent), true);
         assert.deepEqual((await native(page)).raw.record.aiQuiz, quiz);
-        await page.locator('#tray').click(); await tray(page);
+        await tray(page);
         state = await admit(page, evidence, 'received-with-quiz-open', [original, next, inOtherRoom]);
         await assertRendered(page, state);
         assert.equal(await page.locator('#note-input').inputValue(), surface.values['note-input']);

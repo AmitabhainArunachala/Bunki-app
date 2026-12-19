@@ -366,6 +366,23 @@ async function fit(page, label) {
     `${label} must fit 320px: ${JSON.stringify(dimensions)}`,
   );
 }
+async function startSavedQuestion(page, card) {
+  const control = page.locator(`[data-srs-start=${JSON.stringify(`question:${card.id}`)}]`);
+  // The incoming room slides horizontally. Check its resting layout before
+  // Playwright can scroll sideways to reach an otherwise clipped Start.
+  await page.locator('html[data-room-transition]').waitFor({ state: 'detached' });
+  await fit(page, 'Today saved questions');
+  const bounds = await control.evaluate((button) => {
+    const rect = button.getBoundingClientRect();
+    const row = button.closest('.tray-line').getBoundingClientRect();
+    return { left: rect.left, right: rect.right, min: Math.max(row.left, 0), max: Math.min(row.right, innerWidth) };
+  });
+  assert(bounds.left >= bounds.min && bounds.right <= bounds.max,
+    `Start must fit inside its visible saved row: ${JSON.stringify(bounds)}`);
+  await control.click();
+  await pollRecord(page, (record) => record.taken.some((row) =>
+    row.t === 'question' && row.id === card.id && Number.isFinite(row.started)));
+}
 /** The room lists one level at a time; press this section's level only if it is not current. */
 async function openAssessmentDoor(page) {
   // the JLPT door sits in the shelf's 学習ツール panel; the shared helper opens it, then the door
@@ -420,7 +437,11 @@ async function assertWrittenConfirmation(page, entry) {
 async function assertPendingPaper(page, pending) {
   const id = JSON.stringify(pending.id);
   const card = page.locator(`[data-exam-form=${id}]`);
-  assert.equal(await card.locator('div.exam-row > .exam-row-aside:visible').innerText(), 'In review');
+  assert(Number(pending.skillCounts?.listening) > 0, 'The pending paper includes listening.');
+  assert.equal(
+    await card.locator('div.exam-row > .exam-row-aside:visible').innerText(),
+    'Question and audio review in progress',
+  );
   assert.match(await card.locator('.exam-row-line:visible').textContent(), / · Listening$/u);
   assert.equal(await card.locator('button, a[href], [role="button"], [data-exam-start]').count(), 0);
   assert.equal(await page.locator(`[data-exam-start=${id}], [data-exam-next=${id}]`).count(), 0);
@@ -1350,7 +1371,7 @@ async function assistedWhyCase(page, section, log) {
     assert.equal(o.item, byQ.q10.id);
     await page.locator('#tab-today').click();
     await page.locator('.tray-line').first().waitFor();
-    await page.locator(`[data-srs-start=${JSON.stringify(`question:${card.id}`)}]`).click();
+    await startSavedQuestion(page, card);
     await page.getByRole('button', { name: `${card.label} — full entry`, exact: true }).click();
     await page.locator('#assessment-question-check').waitFor();
     o.before = await page.locator('.review-face .assessment-review-assisted').count();
@@ -2083,7 +2104,7 @@ try {
       const startControl = page.locator(`[data-srs-start=${JSON.stringify(`question:${question.id}`)}]`);
       await startControl.locator('..').locator('.w').click();
       assert.equal((await disk(page)).taken.find((row) => row.id === question.id).started, undefined);
-      await startControl.click();
+      await startSavedQuestion(page, question);
       await page
         .getByRole('button', { name: `${question.label} — full entry`, exact: true })
         .click();

@@ -260,12 +260,12 @@ export function officialSectionResults(facts, form, scoreItems) {
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
-  let selectedId = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null;
+  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, linked = null;
   let activeAudio = null, audioKey = null, audioUrl = null, audioLoading = false;
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
   let resumeOnEntry = false, entryResumePending = false;
   // why-sheet: which item's sheet is open (view-only), and where focus goes after the next render
-  let whyOpenItemId = null, focusAfterRender = null;
+  let whyOpenItemId = null, focusAfterRender = null, questionMapOpenAttemptId = null;
   const deliveryFailures = new Set();
   const imageUrls = new Map();
   let confirmation = null;
@@ -387,12 +387,23 @@ export function createAssessmentView(host) {
     return asset.bytes;
   }
 
+  // A background response must leave the pressed or focused control in place.
+  let pendingCatalog = null;
   async function loadCatalog() {
     if (loading || catalog) return;
     loading = true; failed = false;
     try { catalog = await host.catalog(); }
-    catch { failed = true; }
-    finally { loading = false; refresh(); }
+    catch {
+      failed = true;
+      // Let a synchronous failure show Retry after the initial catalog has mounted.
+      await null;
+    }
+    finally {
+      loading = false;
+      const settle = pendingCatalog;
+      pendingCatalog = null;
+      settle?.();
+    }
   }
   function stopAudio() {
     if (activeAudio) { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); }
@@ -418,7 +429,10 @@ export function createAssessmentView(host) {
     if (action.kind === 'close-block' && selection()?.attempt.mode === 'timed' && nextUnit(selection())) return false;
     const generation = lifecycle;
     notice = null;
-    if (action.kind === 'visit') whyOpenItemId = null;
+    if (action.kind === 'visit') {
+      whyOpenItemId = null;
+      questionMapOpenAttemptId = null;
+    }
     if (!internal && ['answer', 'visit', 'flag', 'assistance', 'dictionary-lookup'].includes(action.kind) && !await resumeAttempt(generation)) { refresh(); return false; }
     if (['close-block', 'abandon', 'submit', 'interruption'].includes(action.kind)) {
       cancelPendingPlayback(); await suspendAudio();
@@ -455,22 +469,6 @@ export function createAssessmentView(host) {
     activeAudio.pause();
     if (media) await audioFact(current.attempt.attemptId, media.id, 'pause', position);
   }
-  function sourceDetails(container, entry, form = null) {
-    const details = node('details', 'exam-sources');
-    details.append(node('summary', '', tx('出典', 'Sources')));
-    details.append(node('p', '', entry?.sourceClass === 'original-ai'
-      ? tx('JLPTの出題形式に沿って作成したオリジナル問題です。', 'Original questions written to follow the JLPT format.')
-      : tx('出典と利用条件を以下に示します。', 'Sources and usage details are listed below.')));
-    details.append(node('p', '', tx('JLPT公式問題ではありません。', 'Not an official JLPT paper.')));
-    for (const sourceId of entry?.sourceIds || []) {
-      const source = (catalog?.sources || []).find(row => row.id === sourceId);
-      if (!source?.url || !/^https:\/\//u.test(source.url)) continue;
-      const link = node('a', '', source.title || sourceId); link.href = source.url;
-      link.target = '_blank'; link.rel = 'noopener noreferrer'; details.append(link);
-    }
-    if (form) details.append(node('p', 'exam-version', `${tx('問題番号', 'Form')} ${form.id}`));
-    container.append(details);
-  }
   // A level with no test is not a dead end: its older sets are named here. Whether their answers were checked stays in
   // their data (set.approved), never on the page.
   function renderOlderSets(main, hasTests = false) {
@@ -478,7 +476,18 @@ export function createAssessmentView(host) {
     const sets = older.sets;
     const block = node('section', 'exam-older'); block.dataset.examOlder = level; block.dataset.olderState = older.state;
     block.append(sectionHeading('以前の練習セット', 'Older practice sets'));
-    if (older.state === 'loading') { block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…'))); main.append(block); return; }
+    if (older.state === 'loading') {
+      block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…')));
+      main.append(block);
+      const generation = lifecycle, requested = level;
+      older.settled?.then(() => {
+        if (!alive(generation) || level !== requested || !block.isConnected) return;
+        const fragment = document.createDocumentFragment();
+        renderOlderSets(fragment, hasTests);
+        block.replaceWith(fragment);
+      });
+      return;
+    }
     if (older.state === 'failed') {
       block.append(node('p', 'exam-status', hasTests
         ? tx('以前の練習セットを読み込めませんでした。', 'The older practice sets couldn’t load.')
@@ -515,22 +524,28 @@ export function createAssessmentView(host) {
     // your last score there (accuracy on that test, never an official JLPT score)
     const library = host.library(), taken = library?.attempts || [];
     const trackOf = attempt => library?.forms.find(row => row.sha256 === attempt.form.sha256)?.exam.track;
+    const updaters = [];
     for (const value of ['N5', 'N4', 'N3', 'N2', 'N1']) {
       const control = button('', null, () => { level = value; host.rememberLevel?.(value); refresh(); }, 'chip exam-level-card');
       control.setAttribute('aria-pressed', String(value === level)); control.dataset.examLevel = value; control.dataset.level = value;
-      const tests = catalog ? catalog.entries.filter(entry => entry.level === value && entry.availability.ready).length : null;
-      const mine = taken.filter(attempt => trackOf(attempt) === value);
-      const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
-      const last = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
-      control.dataset.last = last ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
       const progress = node('span', 'exam-level-progress');
-      progress.style.setProperty('--done', String(tests ? Math.min(1, new Set(finished.map(row => row.form.sha256)).size / tests) : 0));
-      control.append(node('span', 'exam-level-name', value),
-        node('span', 'exam-level-tests', tests === null ? '' : tx(`テスト ${tests} 本`, `${tests} ${tests === 1 ? 'test' : 'tests'}`)),
-        node('span', 'exam-level-last', last ? tx(`前回 ${last.correct}/${last.totalItems}`, `last ${last.correct}/${last.totalItems}`)
-          : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet')),
-        progress);
-      control.setAttribute('aria-label', [value, control.querySelector('.exam-level-tests').textContent, control.querySelector('.exam-level-last').textContent].filter(Boolean).join(' · '));
+      const tests = node('span', 'exam-level-tests');
+      const last = node('span', 'exam-level-last');
+      control.append(node('span', 'exam-level-name', value), tests, last, progress);
+      const update = () => {
+        const count = catalog ? catalog.entries.filter(entry => entry.level === value && entry.availability.ready).length : null;
+        const mine = taken.filter(attempt => trackOf(attempt) === value);
+        const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
+        const score = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
+        control.dataset.last = score ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
+        progress.style.setProperty('--done', String(count ? Math.min(1, new Set(finished.map(row => row.form.sha256)).size / count) : 0));
+        tests.textContent = count === null ? '' : tx(`テスト ${count} 本`, `${count} ${count === 1 ? 'test' : 'tests'}`);
+        last.textContent = score ? tx(`前回 ${score.correct}/${score.totalItems}`, `last ${score.correct}/${score.totalItems}`)
+          : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet');
+        control.setAttribute('aria-label', [value, tests.textContent, last.textContent].filter(Boolean).join(' · '));
+      };
+      updaters.push(update);
+      update();
       levels.append(control);
     }
     main.append(levels);
@@ -542,10 +557,28 @@ export function createAssessmentView(host) {
         ? tx('約60分', 'About 60 min') : tx('本番と同じ時間配分', 'Full exam timing'))); lengths.append(control);
     }
     main.append(lengths);
+    renderCatalogBody(main, taken, trackOf, updaters);
+  }
+  function renderCatalogBody(main, taken, trackOf, updaters) {
+    const generation = lifecycle;
     if (!catalog) {
-      main.append(node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…')));
-      if (failed) main.append(button(tx('再試行', 'Try again'), 'exam-retry', loadCatalog));
-      else if (!loading) void loadCatalog();
+      const status = node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…'));
+      main.append(status);
+      let retry = null;
+      if (failed) {
+        retry = button(tx('再試行', 'Try again'), 'exam-retry', loadCatalog);
+        main.append(retry);
+      }
+      pendingCatalog = () => {
+        if (!alive(generation) || status.isConnected === false) return;
+        if (typeof status.replaceWith !== 'function') { refresh(); return; }
+        for (const update of updaters) update();
+        if (retry) retry.remove();
+        const fragment = document.createDocumentFragment();
+        renderCatalogBody(fragment, taken, trackOf, updaters);
+        status.replaceWith(fragment);
+      };
+      if (!failed && !loading) void loadCatalog();
       return;
     }
     const written = catalog.entries.filter(entry => entry.level === level && entry.mode === 'written' && !isOfficial(entry));
@@ -676,7 +709,8 @@ export function createAssessmentView(host) {
     start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
     const aside = score ? `${score.correct}/${score.totalItems}`
       : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中', 'In progress')
-        : ready ? '' : tx('確認中', 'In review');
+        : ready ? '' : hasListening(entry) ? tx('問題と音声を確認中', 'Question and audio review in progress')
+          : tx('問題を確認中', 'Question review in progress');
     if (aside) start.append(node('span', 'exam-row-aside', aside));
     if (ready) { start.dataset.examStart = entry.id; start.disabled = host.pending(); }
     card.append(start); main.append(card);
@@ -696,7 +730,7 @@ export function createAssessmentView(host) {
       section.append(button(tx('本番モードで始める', 'Start exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }, 'take'));
     } else if (value.kind === 'remove') {
       section.prepend(officialBadge(value.entry));
@@ -757,12 +791,12 @@ export function createAssessmentView(host) {
       section.append(button(tx('学習モードで始める', 'Start study mode'), 'exam-practice-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'practice'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }, 'take'));
       section.append(button(tx('本番形式・時間制限あり', 'Start timed exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }));
     } else if (value.kind === 'stop') {
       section.firstChild.textContent = tx('この模試を中止しますか？', 'Stop this test?');
@@ -784,7 +818,10 @@ export function createAssessmentView(host) {
         else refresh();
       }, 'take'));
     }
-    section.append(button(tx('戻る', 'Back'), 'exam-confirm-back', () => { confirmation = null; refresh(); }));
+    section.append(button(tx('戻る', 'Back'), 'exam-confirm-back', () => {
+      if (value.kind === 'start') host.clearStartNotice?.();
+      confirmation = null; refresh();
+    }));
     for (const control of section.querySelectorAll('button')) control.disabled = host.pending();
     main.append(section);
   }
@@ -938,8 +975,13 @@ export function createAssessmentView(host) {
   function renderLeaveControls(main) {
     const controls = node('div', 'exam-leave-controls');
     controls.append(button(tx('中断して保存', 'Save and leave'), 'exam-leave', async () => {
+      const visit = host.leaveVisit?.();
+      if (host.leaveVisit && visit === undefined) return;
       await suspendAudio();
-      if (await command({ kind: 'interruption', reason: 'user-pause' })) { stopAudio(); resumeOnEntry = true; host.leave(); }
+      if (visit !== host.leaveVisit?.()) return;
+      if (await command({ kind: 'interruption', reason: 'user-pause' }) && visit === host.leaveVisit?.()) {
+        stopAudio(); resumeOnEntry = true; host.leave(visit);
+      }
     }));
     controls.append(button(tx('ここで終了', 'Stop here'), 'exam-stop', () => { confirmation = { kind: 'stop' }; refresh(); }));
     main.append(controls);
@@ -1264,7 +1306,12 @@ export function createAssessmentView(host) {
     for (const control of nav.querySelectorAll('button')) control.disabled = host.pending() || advancingAudio ||
       (!!control.dataset.examVisit && !canVisit(selected, control.dataset.examVisit)) ||
       (control.id === 'exam-finish-block' && attempt.mode === 'timed' && !!nextUnit(selected)); main.append(nav);
-    const map = node('details', 'exam-question-map'); map.append(node('summary', '', tx('解答\u4E00覧・見直し', 'All questions and your bookmarks')));
+    const map = node('details', 'exam-question-map');
+    map.open = questionMapOpenAttemptId === selected.attempt.attemptId;
+    map.addEventListener('toggle', () => {
+      questionMapOpenAttemptId = map.open ? selected.attempt.attemptId : null;
+    });
+    map.append(node('summary', '', tx('解答\u4E00覧・見直し', 'All questions and your bookmarks')));
     const grid = node('div', 'exam-question-grid');
     ids.forEach((id, i) => {
       const saved = attempt.answers.find(row => row.item.id === id);
@@ -1363,8 +1410,9 @@ export function createAssessmentView(host) {
         if (followup.status === 'pending-mapping') main.append(node('p', '', tx('\u4E00部の復習カードを準備中です。結果は保存済みです。', 'Some review cards still need preparation. Your results are safely saved.')));
         if (removableCount) main.append(button(tx('自動追加を取り消す', 'Undo automatic additions'), 'exam-undo-additions', async () => {
           if (!owned() || host.pending()) return; const generation = lifecycle;
-          const ok = await host.undo(followup.id); if (!alive(generation)) return;
-          notice = ok ? currentCount > removableCount
+          const token = ++undoToken;
+          const ok = await host.undo(followup.id); if (!alive(generation) || token !== undoToken) return;
+          notice = undoNotice = ok ? currentCount > removableCount
             ? tx('未学習の自動追加を取り消しました。学習済みの項目は残しています。', 'Automatic additions removed. Items you’ve already studied are kept.')
             : tx('自動追加を取り消しました。結果は保存されています。', 'Automatic additions removed. Your results are still saved.')
             : tx('取り消しを保存できませんでした。もう\u4E00度お試しください。', 'Couldn’t save the removal. Please try again.'); refresh();
@@ -1378,10 +1426,19 @@ export function createAssessmentView(host) {
       const question = form.items.find(row => row.id === result.itemId);
       const details = node('details', `exam-answer ${result.result}`);
       details.dataset.examItem = result.itemId;
-      if (result.itemId === focusItemId) {
+      const isLinked = linked && linked.attemptId === attempt.attemptId && linked.itemId === result.itemId;
+      if (isLinked && linked.details.open) {
+        details.open = true;
+        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
+      } else if (isLinked) {
+        linked = null;
+      } else if (result.itemId === focusItemId && attempt.attemptId === selectedId) {
         // arrived from "return to this sentence": this question, open and in view, once
         details.open = true; focusItemId = null;
+        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
         requestAnimationFrame(() => details.scrollIntoView({ block: 'center' }));
+      } else if (linked && linked.attemptId !== attempt.attemptId) {
+        linked = null;
       }
       const helped = assistedItem(result.itemId);
       if (helped) details.dataset.examAssisted = 'true';
@@ -1411,7 +1468,7 @@ export function createAssessmentView(host) {
         () => host.sensei(attempt.attemptId, question.id)));
     }
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-done', async () => {
-      selectedId = null; await host.dismiss(attempt.attemptId); refresh();
+      selectedId = null; linked = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
     }, 'take'));
   }
   // A window that cannot write the record still owes the learner a room that
@@ -1437,7 +1494,7 @@ export function createAssessmentView(host) {
         const target = focusAfterRender; focusAfterRender = null;
         requestAnimationFrame(() => document.querySelector(target)?.focus());
       }
-      if (!owned()) { stopAudio(); renderUnowned(main); return true; }
+      if (!owned()) { linked = null; stopAudio(); renderUnowned(main); return true; }
       if (legacyOpen) {
         main.append(button(tx('模試に戻る', 'Back to mock tests'), 'exam-close-legacy', () => { legacyOpen = false; refresh(); }));
         return false;
@@ -1465,7 +1522,9 @@ export function createAssessmentView(host) {
       return true;
     },
     open(attemptId, itemId) {
-      selectedId = attemptId; focusItemId = itemId || null; whyOpenItemId = null;
+      if (confirmation?.kind === 'start') host.clearStartNotice?.();
+      undoToken += 1; if (owned() && notice === undoNotice) notice = null;
+      selectedId = attemptId; linked = null; focusItemId = itemId || null; whyOpenItemId = null;
       historyOpen = false; legacyOpen = false; confirmation = null;
       if (!selection()) { selectedId = null; focusItemId = null; notice = tx('その問題はもう表示できません。', 'That question is no longer available.'); }
     },
@@ -1479,7 +1538,7 @@ export function createAssessmentView(host) {
         void command({ kind: 'tick' });
     },
     async interrupt() { cancelPendingPlayback(); await suspendAudio(); if (!owned()) return false; return host.action({ kind: 'interruption', reason: 'background' }); },
-    async suspend() { cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
-    dispose() { lifecycle += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
+    async suspend() { linked = null; cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
+    dispose() { lifecycle += 1; linked = null; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
   };
 }

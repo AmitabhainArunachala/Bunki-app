@@ -6,7 +6,56 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
-import { sharedDictionaryBuild } from '../prototypes/corridor/shared-study-content.mjs';
+import {
+  GENERATED_DECK,
+  sharedDictionaryBuild,
+} from '../prototypes/corridor/shared-study-content.mjs';
+
+/** The Study release's frozen inventory. A factory delivery adds personal cards on top of it and
+ * never changes it (Nihongo Study, client/app/corpus-inventory.mjs). */
+const FROZEN = { tasks: 8508, vocabulary: 7930 };
+
+/** Is `content` the release's frozen identity registry plus factory-generated personal cards only?
+ * Every frozen row stands unchanged and in place; each added task is a generated personal card,
+ * and each added note, passage and lexeme belongs to one of them. */
+export function assertAdditiveRegistry(frozen, content) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const lists = Object.keys(frozen).filter((key) => Array.isArray(frozen[key]));
+  for (const key of new Set([...Object.keys(frozen), ...Object.keys(content)])) {
+    if (key === 'counts' || lists.includes(key)) continue;
+    if (!same(frozen[key], content[key]))
+      throw Error(`Registry field differs from the release: ${key}`);
+  }
+  const added = {};
+  for (const key of lists) {
+    const rows = content[key];
+    if (!Array.isArray(rows) || rows.length < frozen[key].length)
+      throw Error(`Registry rows missing from the release: ${key}`);
+    frozen[key].forEach((row, at) => {
+      if (!same(row, rows[at])) throw Error(`Frozen registry row changed: ${key}[${at}]`);
+    });
+    added[key] = rows.slice(frozen[key].length);
+  }
+  const tasks = added.tasks ?? [];
+  if (
+    tasks.some(
+      (task) => task.contractId !== 'vocabulary.read.v1' || task.player?.deckId !== GENERATED_DECK,
+    )
+  )
+    throw Error('Unknown added task identity');
+  const owned = {
+    notes: new Set(tasks.map((task) => task.noteGuid)),
+    passages: new Set(tasks.map((task) => task.passageId)),
+    lexemes: new Set(tasks.map((task) => task.lexemeId)),
+  };
+  const id = { notes: 'noteGuid', passages: 'passageId', lexemes: 'lexemeId' };
+  for (const key of lists) {
+    if (key === 'tasks') continue;
+    if (!owned[key] ? added[key].length : added[key].some((row) => !owned[key].has(row[id[key]])))
+      throw Error(`Unbound added registry row: ${key}`);
+  }
+  return { added: tasks.length };
+}
 
 export function buildSharedStudyBinding({
   registry,
@@ -16,10 +65,42 @@ export function buildSharedStudyBinding({
   grammarAssets,
   dictionary,
   dictionaryBuild,
-  expected = { tasks: 8508, vocabulary: 7930 },
+  expected,
 }) {
+  // Factory delivery: personal cards the Study card factory made after the frozen release. No Bunki
+  // pack holds them, so the binding carries their text itself, shaped as one more pack.
+  const generated = { id: GENERATED_DECK, words: [] };
+  const factory = catalog.filter((entry) => entry.factoryGenerated === true);
+  if (Object.hasOwn(packs, GENERATED_DECK)) throw Error('Generated cards are not a file pack');
+  for (const entry of factory) {
+    if (
+      entry.contractId !== 'vocabulary.read.v1' ||
+      entry.module !== 'kotoba' ||
+      entry.player?.deckId !== GENERATED_DECK
+    )
+      throw Error('Unknown generated card');
+    let word = generated.words.find((row) => row.id === entry.player.wordId);
+    if (!word) {
+      word = { id: entry.player.wordId, term: entry.term, reading: entry.reading, cards: [] };
+      generated.words.push(word);
+    }
+    word.cards.push({
+      id: entry.player.cardId,
+      ja: entry.ja,
+      form: entry.form,
+      en: entry.en,
+      ruby: entry.rubySegments,
+    });
+  }
+  expected ??= {
+    tasks: FROZEN.tasks + factory.length,
+    vocabulary: FROZEN.vocabulary + factory.length,
+  };
   const cards = new Map();
-  for (const [id, pack] of Object.entries(packs))
+  for (const [id, pack] of [
+    ...Object.entries(packs),
+    ...(factory.length ? [[GENERATED_DECK, { deck: generated }]] : []),
+  ])
     for (const word of pack.deck.words)
       for (const card of word.cards) {
         const key = JSON.stringify([id, card.id]);
@@ -60,6 +141,8 @@ export function buildSharedStudyBinding({
         hit = cards.get(key);
       if (!hit || bound.has(key) || hit.word.id !== binding.wordId)
         throw Error('Missing or duplicate frozen pack card');
+      if ((binding.deckId === GENERATED_DECK) !== (entry.factoryGenerated === true))
+        throw Error('Unknown generated card');
       for (const [field, value] of Object.entries({
         ja: hit.card.ja,
         en: hit.card.en,
@@ -87,6 +170,8 @@ export function buildSharedStudyBinding({
               'collocations',
               'theme',
               'kanji',
+              'factoryGenerated',
+              'factoryProvenance',
             ].includes(key),
           ),
         ),
@@ -147,6 +232,7 @@ export function buildSharedStudyBinding({
     grammar,
     presentation,
   };
+  if (factory.length) manifest.generated = generated;
   manifest.grammarAssets = grammarAssets;
   if (dictionary !== undefined) {
     manifest.dictionary = structuredClone(dictionary);

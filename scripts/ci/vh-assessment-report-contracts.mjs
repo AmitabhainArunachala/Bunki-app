@@ -221,6 +221,8 @@ export const ASSESSMENT_CASES = Object.freeze({
     'webkit: answer/flag/visit and same-session return resume dwell timing without resetting wall deadline or removing interruption evidence',
   ],
   'assessment-app': [
+    'start-followup-capacity-1000',
+    'start-followup-capacity-999',
     'question-card-response-grade-skip-undo-reload',
     'question-card-give-up-keeps-null-response-and-forces-again',
     'question-card-offline-exact-source-and-review',
@@ -565,6 +567,7 @@ const CORE_BUILD = [
   'packages/ai/package.json',
   'packages/domain/package.json',
   'scripts/build-reading-module.mjs',
+  'scripts/corridor-zod-jitless.ts',
 ];
 const DOMAIN_SHARED = [
   'packages/domain/src/events/shared.ts',

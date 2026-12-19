@@ -421,7 +421,7 @@ html[data-room='tests'] body:not([data-view='drift']) #app > main > .tests-head 
   padding: var(--space-5) var(--space-4);
   border-radius: var(--radius-card);
   color: var(--color-lacquer-ink);
-  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  background: /* bokashi: urushi — tests room header — depth */ linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
 }
 @media (max-width: 520px) {
   html[data-room='tests'] body:not(.zen):not([data-view='drift']) #app > main > .tests-head { margin: -24px -18px var(--space-5); padding: var(--space-5) var(--space-4) var(--space-5); border-radius: 0; }
@@ -719,7 +719,7 @@ html[data-room='lessons'] body:not([data-view='drift']) #app > main:has(> #kanji
   gap: var(--space-1);
   border: 0;
   border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  background: /* bokashi: urushi — lesson card head — depth */ linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
   color: var(--color-lacquer-ink);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--color-seal) 70%, #000), 0 3px 0 var(--color-lacquer);
 }
@@ -836,6 +836,12 @@ html[data-room='jlpt'] body #app main.assessment-room .exam-older-meta {
   grid-column: 2; grid-row: 1 / span 2; font: 500 var(--type-chrome)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--color-muted); white-space: nowrap;
 }
 html[data-room='jlpt'] body #app main.assessment-room div.exam-row { padding-right: 0; color: var(--color-muted); }
+/* Let a pending paper explain the review without squeezing its name and skills. */
+@media (max-width: 520px) {
+  html[data-room='jlpt'] body #app main.assessment-room div.exam-row > .exam-row-aside {
+    grid-column: 1 / -1; grid-row: auto; white-space: normal; overflow-wrap: anywhere;
+  }
+}
 html[data-room='jlpt'] body #app main.assessment-room :is(.exam-row, .exam-older-set):disabled { opacity: 0.55; }
 html[data-room='jlpt'] body #app main.assessment-room .exam-older-set { grid-template-columns: minmax(0, 1fr) auto; }
 html[data-room='jlpt'] body #app main.assessment-room .exam-older-set .exam-older-meta { grid-row: 1; }
@@ -1112,29 +1118,39 @@ html[data-room='tutor'] main :is(button.tutor-row, details.tutor-row > summary):
   transform: translateY(-50%) rotate(45deg);
 }
 html[data-room='tutor'] main details.tutor-row[open] > summary::after { transform: translateY(-70%) rotate(135deg); }
-html[data-room='tutor'] main details.tutor-row { padding: 0; }
-html[data-room='tutor'] main details.tutor-row > :not(summary) { margin-left: 0; margin-right: 0; }
-html[data-room='tutor'] main details.tutor-row > :last-child { margin-bottom: var(--space-4); }
-html[data-room='tutor'] main details.tutor-row .gloss { margin: 0 0 var(--space-3); font: 400 var(--type-label)/1.55 var(--font-ui); color: var(--color-ink-2); }
-html[data-room='tutor'] main details.tutor-row .key-head {
+html[data-room='tutor'] body:not([data-view='drift']) main div.tutor-row > .tutor-setup-head {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  margin: 0;
+  padding: var(--space-2) 0;
+  font: 500 var(--type-control)/1.35 var(--font-ui);
+  color: var(--color-ink);
+}
+html[data-room='tutor'] main :is(details, div).tutor-row { padding: 0; }
+html[data-room='tutor'] main div.tutor-row { display: flow-root; }
+html[data-room='tutor'] main :is(details, div).tutor-row > :not(summary, .tutor-setup-head) { margin-left: 0; margin-right: 0; }
+html[data-room='tutor'] main :is(details, div).tutor-row > :last-child { margin-bottom: var(--space-4); }
+html[data-room='tutor'] main :is(details, div).tutor-row .gloss { margin: 0 0 var(--space-3); font: 400 var(--type-label)/1.55 var(--font-ui); color: var(--color-ink-2); }
+html[data-room='tutor'] main :is(details, div).tutor-row .key-head {
   display: block;
   margin: var(--space-3) 0 var(--space-1);
   font: 600 var(--type-caption)/1.2 var(--font-ui);
   letter-spacing: 0.1em;
   color: var(--color-muted);
 }
-html[data-room='tutor'] main details.tutor-row .search-field { width: 100%; margin: 0; }
-html[data-room='tutor'] main details.tutor-row .take {
+html[data-room='tutor'] main :is(details, div).tutor-row .search-field { width: 100%; margin: 0; }
+html[data-room='tutor'] main :is(details, div).tutor-row .take {
   min-height: 48px;
   margin: var(--space-3) 0 0;
   border-radius: var(--radius-control);
 }
-html[data-room='tutor'] main details.tutor-row .take.taken { background: transparent; color: var(--color-ink-2); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
-html[data-room='tutor'] main details.tutor-row .ai-connection { margin-top: var(--space-3); }
-html[data-room='tutor'] main details.tutor-row .ai-connection > summary { min-height: 44px; display: flex; align-items: center; color: var(--color-ink-2); font: 500 var(--type-chrome)/1.3 var(--font-ui); }
+html[data-room='tutor'] main :is(details, div).tutor-row .take.taken { background: transparent; color: var(--color-ink-2); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line); }
+html[data-room='tutor'] main :is(details, div).tutor-row .ai-connection { margin-top: var(--space-3); }
+html[data-room='tutor'] main :is(details, div).tutor-row .ai-connection > summary { min-height: 44px; display: flex; align-items: center; color: var(--color-ink-2); font: 500 var(--type-chrome)/1.3 var(--font-ui); }
 html[data-room='tutor'] main .tutor-sheet-body > .airead-note { margin: 0; padding: 0 0 var(--space-3); font: 400 var(--type-label)/1.5 var(--font-ui); color: var(--color-ink-2); }
 html[data-room='tutor'] main .tutor-sheet-body > .airead-note:empty { display: none; }
-html[data-room='tutor'] body:not([data-view='drift']) main details.tutor-row .search-field:not(:focus) {
+html[data-room='tutor'] body:not([data-view='drift']) main :is(details, div).tutor-row .search-field:not(:focus) {
   min-height: 48px;
   border: 0;
   border-radius: var(--radius-control);

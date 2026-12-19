@@ -1,4 +1,4 @@
-// BUNKI Interactive Kanji Wall (漢字一覧表) — Full 5,477 Kanji Kentei, Verified Keisei Phonetics,
+// BUNKI Interactive Kanji Wall (漢字一覧表) — Full 5,477 Kanji Kentei, Shared Parts & Listed On-Readings,
 // Compounding Unlock Frontier & Multi-Filter Engine.
 // 100% real linguistic signals from D.kanji, D.radInfo, D.words, S.srs, star7/wall.json, skip.json & idioms.json.
 
@@ -157,7 +157,7 @@ export const ORDER_MODES = [
   { id: 'kanken',   label: 'Kanken Level',     ja: '10級–1級', desc: 'All 12 official Kanji Kentei tiers' },
   { id: 'radical',  label: 'Radical Realms',   ja: '八界部首',  desc: '214 Kangxi radicals grouped by semantic realm' },
   { id: 'freq',     label: 'Real Frequency',   ja: '出現頻度', desc: 'Most-read everyday kanji first' },
-  { id: 'phonetic', label: 'Sound Families',   ja: '形声音符', desc: 'Verified Keisei sound-core families' },
+  { id: 'phonetic', label: 'Shared Readings',  ja: '共通音',   desc: 'Kanji sharing a written part and listed on-readings' },
   { id: 'shape',    label: 'Structural Shape', ja: 'SKIP 形',  desc: 'Left–Right, Top–Bottom, Enclosure, Solid' },
   { id: 'jlpt',     label: 'JLPT Level',       ja: 'N5–N1',    desc: 'JLPT proficiency bands' },
   { id: 'strokes',  label: 'Stroke Count',     ja: '画数順',   desc: 'From 1 stroke to 30+ strokes' },
@@ -287,16 +287,8 @@ function hiraToRomaji(str) {
 }
 
 function onStem(hira) {
-  const map = {
-    が:'か', ぎ:'き', ぐ:'く', げ:'け', ご:'こ',
-    ざ:'さ', じ:'し', ず:'す', ぜ:'せ', ぞ:'そ',
-    だ:'た', ぢ:'ち', づ:'つ', で:'て', ど:'と',
-    ば:'は', び:'ひ', ぶ:'ふ', べ:'へ', ぼ:'ほ',
-    ぱ:'は', ぴ:'ひ', ぷ:'ふ', ぺ:'へ', ぽ:'ほ',
-  };
-  let s = '';
-  for (const ch of String(hira || '')) s += map[ch] || ch;
-  return s;
+  // Exact hiragana reading: voicing is meaningful (しょう is not じょう).
+  return String(hira || '');
 }
 
 function normalizeKanken(kk) {
@@ -486,7 +478,7 @@ export function buildPosterData(host) {
       topWord: null,
       shapeId: shapeMeta.id,
       shapeMeta,
-      // Verified Keisei phonetic sound family (ONLY populated when core itself shares the On'yomi!)
+      // Shared written-part family, limited to exact listed on-readings.
       phoneticCore: null,
       phoneticSound: '',
       phoneticReliability: 0,
@@ -534,12 +526,12 @@ export function buildPosterData(host) {
     it.freqBand = freqBandFor(it.freqRank);
   });
 
-  // === AIRTIGHT VERIFIED KEISEI PHONETIC SERIES (形声・音符) ===
-  // STRICT LINGUISTIC RULES (eliminates 100% of false visual accidents like 文 -> 斉/済/剤 or 六 -> 譲/醸!):
-  // 1. Core kanji `partChar` MUST exist and MUST carry the series' own On'yomi reading itself.
+  // === SHARED WRITTEN-PART SERIES WITH EXACT LISTED ON-READINGS ===
+  // Relationship evidence is a shared written part AND a shared exact listed on-reading — never etymology.
+  // 1. Core kanji `partChar` MUST exist and MUST carry its own listed on-reading itself.
   // 2. Tiny visual stroke primitives (一, 丨, 六, 亠, 乂, etc.) are excluded.
-  // 3. Every member in `series.members` MUST actually share one of the core kanji's verified On'yomi stems.
-  // 4. Highest-stroke (most specific) verified core wins first so 斉 owns 斎・済・剤 and 青 owns 晴・清・静・情・精・請.
+  // 3. Every member MUST share an exact unvoiced/voiced-distinct on-reading with the core.
+  // 4. Highest-stroke (most specific) core wins first so 斉 owns 斎・済・剤 and 青 owns 晴・清・静・精・請.
   const phoneticSeriesMap = new Map();
   const candidates = [];
 
@@ -588,10 +580,10 @@ export function buildPosterData(host) {
     });
   }
 
-  // Assign most-specific (highest stroke count, then largest Jōyō count) verified anchor first!
+  // Assign most-specific (highest stroke count, then largest Jōyō count) anchor first!
   candidates.sort((a, b) => b.strokes - a.strokes || b.joyoCount - a.joyoCount || b.members.length - a.members.length);
   for (const s of candidates) {
-    // Keep only members that haven't already been claimed by a MORE specific phonetic anchor (e.g. 斉 claims 済 before anything smaller!)
+    // Keep only members that haven't already been claimed by a MORE specific anchor (e.g. 斉 claims 済 before anything smaller!)
     const ownMembers = s.members.filter((m) => {
       if (m.char === s.core) return !m.phoneticCore;
       if (m.phoneticCore) return false;
@@ -599,16 +591,30 @@ export function buildPosterData(host) {
       return true;
     });
     if (ownMembers.length < 3) continue;
+    if (!ownMembers.some((m) => m.char === s.core)) continue;
+
+    // List only exact core on-readings that another owned member still carries.
+    const coreKanji = byChar.get(s.core);
+    const ownedPeers = ownMembers.filter((m) => m.char !== s.core);
+    const supportedReadings = [];
+    for (const reading of (coreKanji?.on || [])) {
+      if (supportedReadings.includes(reading)) continue;
+      if (ownedPeers.some((m) => m.on.includes(reading))) supportedReadings.push(reading);
+    }
+    if (!supportedReadings.length) continue;
 
     const finalSeries = {
       ...s,
       members: ownMembers,
+      stems: supportedReadings,
+      sound: supportedReadings.join('・'),
       joyoCount: ownMembers.filter((x) => x.isJoyo).length,
     };
     phoneticSeriesMap.set(s.core, finalSeries);
     for (const m of ownMembers) {
+      const memberOn = new Set(m.on);
       m.phoneticCore = s.core;
-      m.phoneticSound = s.sound;
+      m.phoneticSound = supportedReadings.filter((reading) => memberOn.has(reading)).join('・');
       m.phoneticReliability = s.reliability;
     }
   }
@@ -623,6 +629,34 @@ export function buildPosterData(host) {
       .sort((a, b) => b.joyoCount - a.joyoCount || b.members.length - a.members.length || b.reliability - a.reliability || a.core.codePointAt(0) - b.core.codePointAt(0));
   }
   rebuildTopPhonetics();
+
+  // Exact shared-reading family for an owned member. No stem collapsing, no transitive claims:
+  // a peer joins only when the core, the focused member and the peer all list the same reading.
+  function readingFamily(char) {
+    const item = byChar.get(char);
+    if (!item || !item.phoneticCore) return null;
+    const series = phoneticSeriesMap.get(item.phoneticCore);
+    if (!series || !series.members.some((m) => m.char === char)) return null;
+    const coreItem = byChar.get(series.core);
+    if (!coreItem) return null;
+    const coreReadings = series.stems || [];
+    const focusOn = new Set(item.on || []);
+    const focusShared = coreReadings.filter((reading) => focusOn.has(reading));
+    if (!focusShared.length) return null;
+    const focusSet = new Set(focusShared);
+    const members = [];
+    const readingsByChar = new Map();
+    for (const m of series.members) {
+      if (m.char !== series.core && !(m.parts || []).includes(series.core)) continue;
+      const onSet = new Set(m.on || []);
+      const shared = coreReadings.filter((reading) => focusSet.has(reading) && onSet.has(reading));
+      if (!shared.length) continue;
+      members.push(m);
+      readingsByChar.set(m.char, shared);
+    }
+    if (!members.some((m) => m.char === char)) return null;
+    return { ...series, members, sound: focusShared.join('・'), readingsByChar };
+  }
 
   const partnerCache = new Map();
   let wordsByCharIndex = null;
@@ -675,6 +709,7 @@ export function buildPosterData(host) {
     radicalsByNum,
     get radicalList() { return radicalList; },
     phoneticSeriesMap,
+    readingFamily,
     get topPhoneticList() { return topPhoneticList; },
     wordsMap,
     srsCounts: null,
@@ -1189,13 +1224,14 @@ export function buildPosterData(host) {
     // 4) Compute Compounding 1-Step Frontier Suggestions (NEVER counted as Enrolled / Known, ALWAYS 0% fill!)
     if (enrolledItems.length > 0) {
       for (const kIt of enrolledItems) {
-        if (kIt.phoneticCore && phoneticSeriesMap.has(kIt.phoneticCore)) {
-          const s = phoneticSeriesMap.get(kIt.phoneticCore);
-          for (const m of s.members) {
-            if (!m.kanjiStudy.enrolled && !m.isFrontier) {
-              m.isFrontier = true;
-              m.frontierReason = `Same verified sound 「${s.sound}」 as ${kIt.char}`;
-            }
+        const family = readingFamily(kIt.char);
+        if (family) {
+          for (const m of family.members) {
+            if (m.char === kIt.char || m.kanjiStudy.enrolled || m.isFrontier) continue;
+            const shared = family.readingsByChar.get(m.char);
+            if (!shared || !shared.length) continue;
+            m.isFrontier = true;
+            m.frontierReason = `Also read 「${shared.join('・')}」 like ${kIt.char}`;
           }
         }
         const partners = getCompoundPartners(kIt.char);
@@ -1227,7 +1263,7 @@ export function buildPosterData(host) {
       for (const st of starters) {
         st.isFrontier = true;
         st.frontierReason = st.phoneticCore
-          ? `Grade 1 anchor · unlocks 「${st.phoneticSound}」 sound family & ${st.wordCount} words`
+          ? `Grade 1 anchor · shares listed on-reading 「${st.phoneticSound}」 with its written family & ${st.wordCount} words`
           : `Grade 1 anchor · appears in ${st.wordCount} everyday words`;
       }
     }
@@ -1330,7 +1366,7 @@ export function buildPosterData(host) {
         if (it.phoneticCore && phoneticSeriesMap.has(it.phoneticCore)) {
           const s = phoneticSeriesMap.get(it.phoneticCore);
           const idx = rankMap.has(s.core) ? rankMap.get(s.core) : 500 + s.core.codePointAt(0);
-          push(`ph:${s.core}`, `音符 「${s.core}」 · ${s.sound}`, s.core, `${s.meaning ? `${s.meaning} · ` : ''}verified sound family`, it, idx, { type: 'phonetic', value: s.core, label: `Sound 「${s.core}」 (${s.sound})` });
+          push(`ph:${s.core}`, `Written part 「${s.core}」 · on ${s.sound}`, s.core, `${s.meaning ? `${s.meaning} · ` : ''}shared part & listed on-readings`, it, idx, { type: 'phonetic', value: s.core, label: `Part 「${s.core}」 · on ${s.sound}` });
         } else {
           push('ph:_other', 'Standalone & Pictographic Kanji', '象', 'Independent origin or unique reading', it, 999999, null);
         }
@@ -1755,12 +1791,12 @@ export function buildPosterData(host) {
       }
     }
 
-    // 8) Verified Keisei Sound Core
+    // 8) Shared written part with listed on-readings
     const soundMatch = /^(?:sound|phonetic|on|keisei|音符?)[:\s]+(.)$/.exec(q);
     const soundChar = soundMatch ? soundMatch[1] : ([...q].length === 1 && phoneticSeriesMap.has(q) ? q : '');
     if (soundChar && phoneticSeriesMap.has(soundChar)) {
       const s = phoneticSeriesMap.get(soundChar);
-      add(`phonetic:${s.core}`, { kind: 'filter', type: 'phonetic', value: s.core, title: `Sound Core 「${s.core}」 · ${s.sound}`, badge: 'Sound', count: s.members.length });
+      add(`phonetic:${s.core}`, { kind: 'filter', type: 'phonetic', value: s.core, title: `Written part 「${s.core}」 · on ${s.sound}`, badge: 'Sound', count: s.members.length });
     }
 
     // 9) EXACT Radical matches first ("tehen", "sanzui", "ninben", "扌", "hand", "water") — partial matches come AFTER exact kanji & words!

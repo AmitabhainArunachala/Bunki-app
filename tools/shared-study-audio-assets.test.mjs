@@ -205,6 +205,7 @@ test('real QA builder copies and authenticates helper bytes while preserving sou
         'corridor.js',
         'study-engine-adapter.mjs',
         'shared-study-runtime.mjs',
+        'shared-study-content-history.mjs',
         'shared-study-presentation.mjs',
         helper,
         packHelper,

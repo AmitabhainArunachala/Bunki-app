@@ -78,7 +78,7 @@ const PINNED_LEGACY_G5_FIXTURES = Object.freeze({
 //     by prototypes/corridor/tools/verify-library-prototype-shelf.mjs + verify-feed.mjs.
 // ZERO exemptions exist inside any of the 5 licence pools or any PR-4 file.
 const PINNED_SHARED_STUDY_REGISTRY_SHA256 =
-  '5b0f4a7685cb5abc8f2c26a0fb0c672e38554a6f23a456798750fe1608129013';
+  '7f85b0b587f88a0279311e52779ccaf70b84654555d0dda0316217147a8b5ad1';
 const PINNED_LIBRARY_CANDIDATES_INDEX_SHA256 =
   'f85df648220176015518dbb2d6171c8e5d9353af5034913f1ada2d376969ba8f';
 const BINARY_PACKAGED_EXT_RE = /\.(?:m4a|png|webp|woff2|jpg|jpeg|gz|ico|icns)$/iu;
@@ -357,6 +357,93 @@ describe('1. Source tree — zero-circular data/manifest.json, declared pool own
     expect(manifest.pools.share_alike).toContain('radicals214.json');
     const radicals = readJson(join(DATA, 'share_alike/radicals214.json'));
     expect(Object.keys(radicals)).toHaveLength(214);
+  });
+
+  test('proprietary_safe/word-guide/ carries all 16 verified shards with pool metadata, manifest digests, and distribution parity', () => {
+    const manifest = readJson(join(DATA, 'manifest.json'));
+    const expectedShards = Array.from(
+      { length: 16 },
+      (_, idx) => `word-guide/w-${String(idx).padStart(2, '0')}.json`,
+    );
+    const actualShards = manifest.pools.proprietary_safe.filter((rel) =>
+      rel.startsWith('word-guide/'),
+    );
+    expect(actualShards).toEqual(expectedShards);
+
+    // Distribution metadata for proprietary_safe stays intact and non-empty
+    const meta = manifest.poolMetadata.proprietary_safe;
+    expect(meta.licence).toBe('CC0-1.0 / CC BY 4.0 / proprietary-safe curated');
+    expect(meta.licenceUrl).toBe('https://creativecommons.org/publicdomain/zero/1.0/');
+    expect(meta.description).toMatch(/proprietary-safe/u);
+
+    const excludedSet = new Set(CORRIDOR_BUILD_ONLY_EXCLUDED_ASSETS);
+    const sourceAssets = new Set(
+      corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)),
+    );
+    let totalGuideWords = 0;
+    for (const rel of expectedShards) {
+      const abs = join(DATA, 'proprietary_safe', rel);
+      expect(existsSync(abs), `missing data/proprietary_safe/${rel}`).toBe(true);
+      const bytes = readFileSync(abs);
+      expect(manifest.poolFileDigests.proprietary_safe[rel]).toEqual({
+        bytes: bytes.length,
+        sha256: sha256(bytes),
+      });
+      validatePoolFileOwnership('proprietary_safe', rel, bytes);
+      const text = bytes.toString('utf8');
+      expect(text, `private machine path in data/proprietary_safe/${rel}`).not.toMatch(
+        /\/Users\/|\/home\//u,
+      );
+      const doc = JSON.parse(text);
+      expect(doc.v).toBe(1);
+      expect(doc.pool).toBe('proprietary_safe');
+      expect(doc.words && typeof doc.words === 'object' && !Array.isArray(doc.words)).toBe(true);
+      const wordCount = Object.keys(doc.words).length;
+      expect(wordCount, `empty shard ${rel}`).toBeGreaterThan(0);
+      totalGuideWords += wordCount;
+
+      const siteRel = `data/proprietary_safe/${rel}`;
+      expect(excludedSet.has(siteRel), `${siteRel} must not be excluded from distribution`).toBe(
+        false,
+      );
+      expect(sourceAssets.has(siteRel), `corridorAssetFiles missing ${siteRel}`).toBe(true);
+    }
+    expect(totalGuideWords).toBeGreaterThan(0);
+
+    // 108 earlier files + 16 guides + the next example shard. The two pins travel alongside.
+    const exampleFiles = manifest.pools.proprietary_safe.filter((rel) =>
+      rel.startsWith('examples/s-'),
+    );
+    const expectedExamples = Array.from(
+      { length: 24 },
+      (_, n) => 'examples/s-' + String(n).padStart(2, '0') + '.json',
+    );
+    expect(exampleFiles).toEqual(expectedExamples);
+    const exampleMetadata = readJson(join(DATA, 'proprietary_safe/examples/manifest.json'));
+    expect(exampleMetadata.sharding.sentenceShards).toBe(expectedExamples.length);
+    let sentenceCount = 0;
+    for (const rel of expectedExamples) {
+      const file = readFileSync(join(DATA, 'proprietary_safe', rel));
+      expect(manifest.poolFileDigests.proprietary_safe[rel]).toEqual({
+        bytes: file.length,
+        sha256: sha256(file),
+      });
+      expect(sourceAssets.has('data/proprietary_safe/' + rel)).toBe(true);
+      expect(excludedSet.has('data/proprietary_safe/' + rel)).toBe(false);
+      const rows = JSON.parse(file.toString('utf8'));
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.length).toBeLessThanOrEqual(2000);
+      if (rel !== expectedExamples.at(-1)) expect(rows).toHaveLength(2000);
+      sentenceCount += rows.length;
+    }
+    expect(exampleMetadata.coverage.sentences).toBe(sentenceCount);
+    const distributedPoolFiles = POOL_ORDER.reduce(
+      (sum, pool) =>
+        sum + manifest.pools[pool].filter((rel) => !excludedSet.has(`data/${pool}/${rel}`)).length,
+      0,
+    );
+    expect(distributedPoolFiles).toBe(125);
+    expect(distributedPoolFiles + 2).toBe(127);
   });
 });
 
@@ -1167,9 +1254,9 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         expectedDistributed.set(siteRel, manifest.poolFileDigests[pool][rel].sha256);
       }
     }
-    expect(expectedDistributed.size).toBe(110); // 108 distributed pool files + data/manifest.json + data/jmdict-pin.json
+    expect(expectedDistributed.size).toBe(127); // 125 distributed pool files (108 prior + 16 guide shards + examples/s-23) + data/manifest.json + data/jmdict-pin.json
 
-    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 110 distributed files
+    // Source corridorAssetFiles excludes the 2 build-only G5 provenance fixtures and includes all 127 distributed files
     const sourceAssets = new Set(
       corridorAssetFiles(CORRIDOR).map((p) => p.slice(CORRIDOR.length + 1)),
     );
@@ -1395,7 +1482,7 @@ describe('7. Complete packaged outputs — full-digest parity across PWA, real i
         filter: ['**/*'],
       });
       const poolSummary = verifyPackagedLicencePools(stagedSite.directory);
-      expect(poolSummary.verifiedDistributedFiles).toBe(110);
+      expect(poolSummary.verifiedDistributedFiles).toBe(127);
       assertCompletePackagedSite(stagedSite.directory, 'Desktop-staged');
 
       // Negative fail-closed proofs on Bunki.app/Contents/Resources/site/corridor:

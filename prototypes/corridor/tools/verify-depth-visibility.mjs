@@ -902,7 +902,11 @@ async function rooms(page, out) {
     }
     return found;
   });
-  row(out, 'today.native-breath-reached', out.todayAnimation.length > 0 && out.todayAnimation.every((a) => {
+  // Since 2026-12-17 the words on Today stand still (no drift, no breath): then the faintest a word ever gets is its rest,
+  // which must be full ink. Should motion return, the old measurement of its faintest moment applies again.
+  out.todayStill = await page.locator('.today-star.due:not([hidden])').evaluateAll((stars) => stars.map((star) => ({ text: star.textContent, animations: star.getAnimations().length, opacity: Number(getComputedStyle(star).opacity) })));
+  const still = out.todayAnimation.length === 0 && out.todayStill.length > 0 && out.todayStill.every((star) => star.animations === 0 && star.opacity === 1);
+  row(out, 'today.native-breath-reached', still || out.todayAnimation.length > 0 && out.todayAnimation.every((a) => {
     const endpoint = a.frames.find((f) => f.computedOffset === 1);
     return a.playState === 'paused' && a.currentTime === Number(a.timing.delay || 0) + Number(a.timing.duration) && Number(endpoint?.opacity) === 0.66 && Math.abs(a.opacity - 0.66) < 0.000001;
   }), out.todayAnimation);
@@ -910,7 +914,7 @@ async function rooms(page, out) {
   const dueFacts = await facts(page, '.today-star.due:not([hidden])');
   out.todayFloatRest = await page.locator('.today-star.due:not([hidden])').evaluateAll((stars, { dots, measured }) => stars.map((star) => {
     const d = dots.find((dot) => dot.probeId === star.dataset.dotsNode), raster = measured.find((dot) => dot.probeId === star.dataset.dotsNode);
-    const style = getComputedStyle(star), lane = star.closest('.today-sky-lane'), laneStyle = lane && getComputedStyle(lane), box = lane?.getBoundingClientRect();
+    const style = getComputedStyle(star), lane = star.closest('.today-sky-lane, .today-sky'), laneStyle = lane && getComputedStyle(lane), box = lane?.getBoundingClientRect();
     const mask = laneStyle?.maskImage && laneStyle.maskImage !== 'none' ? laneStyle.maskImage : laneStyle?.webkitMaskImage || 'none';
     const fade = mask === 'none' ? 0 : Number(/rgb\(0, 0, 0\) ([\d.]+)px/.exec(mask)?.[1]);
     const opaque = box ? { left: box.left + scrollX + fade, right: box.right + scrollX - fade } : null;

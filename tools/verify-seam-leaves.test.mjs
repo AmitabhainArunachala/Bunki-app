@@ -44,6 +44,7 @@
  *      and real production `build-standalone.mjs` `file://` boot with all 3 leaves bundled and
  *      exercised with 0 console/page errors.
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -2755,3 +2756,56 @@ describe('6. Real Playwright-WebKit ESM, pre-boot DOJO_DECKS & production standa
     }
   }, 120_000);
 });
+
+test('complete piped seam report matches the file on a dense failing graph', async () => {
+  const { openSync, closeSync } = await import('node:fs');
+  const fileName = (i) => `synthetic-report-module-${i}.mjs`;
+  const files = { 'corridor.js': `import './modules/${fileName(0)}';\n` };
+  for (let i = 0; i < 25; i += 1) {
+    files[`modules/${fileName(i)}`] = `export const edge_${i} = ${i};\n`;
+  }
+  withTempCorridor(files, (dir) => {
+    const ratchet = join(dir, 'ratchet.json');
+    expect(
+      runVerifySeams(['--corridor', dir, '--ratchet', ratchet, '--write-ratchet', '--init']).status,
+    ).toBe(0);
+    for (let i = 0; i < 25; i += 1) {
+      const imports = [];
+      const refs = [];
+      for (let j = 0; j < 25; j += 1) {
+        if (i === j) continue;
+        imports.push(`import { edge_${j} } from './${fileName(j)}';`);
+        refs.push(`edge_${j}`);
+      }
+      writeFileSync(
+        join(dir, `modules/${fileName(i)}`),
+        `${imports.join('\n')}\nexport const edge_${i} = [${refs.join(', ')}];\n`,
+      );
+    }
+    const args = ['--corridor', dir, '--ratchet', ratchet, '--json'];
+    const reportPath = join(dir, 'report.json');
+    const fd = openSync(reportPath, 'wx');
+    let fileStatus;
+    try {
+      const fileRun = spawnSync(process.execPath, [VERIFY_SEAMS, ...args], {
+        cwd: REPO,
+        stdio: ['ignore', fd, 'pipe'],
+        timeout: 30_000,
+      });
+      fileStatus = fileRun.status;
+      expect(fileRun.error).toBeUndefined();
+    } finally {
+      closeSync(fd);
+    }
+    const fileStdout = readFileSync(reportPath, 'utf8');
+    expect(Buffer.byteLength(fileStdout, 'utf8')).toBeGreaterThan(65_536);
+    expect(Buffer.byteLength(fileStdout, 'utf8')).toBeLessThan(900_000);
+    const piped = runVerifySeams(args);
+    expect(fileStatus).toBe(2);
+    expect(piped.status).toBe(2);
+    expect(piped.stdout.length).toBe(fileStdout.length);
+    expect(piped.stdout).toBe(fileStdout);
+    const parsed = JSON.parse(piped.stdout);
+    expect(parsed.offendingCycleEdges).toHaveLength(600);
+  });
+}, 30_000);

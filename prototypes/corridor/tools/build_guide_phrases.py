@@ -1,0 +1,396 @@
+"""Align short word-guide phrases with their supplied readings, entirely offline.
+
+Run with the corpus grading extras, then run scripts/build-data-manifest.mjs.
+Each optional fourth phrase field describes cuts, not a second copy of the text.
+Each cut holds code-point lengths (printed, kana), signed POS (positive for
+content), and a lemma only when inflected. Keep in sync with guidePhraseTokens.
+Unresolved rows keep exactly the old three fields. No dictionary glosses,
+entry identifiers, extra examples, or review answers are written here.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from functools import lru_cache
+import json
+from pathlib import Path
+import re
+import sys
+
+APP = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(APP.parents[1] / "corpus/src"))
+from corpus.grading._mecab import get_tagger
+from build_corridor import kata_to_hira, tokenise
+
+DATA = APP / "data"
+GUIDES = DATA / "proprietary_safe/word-guide"
+PARTS = (
+    "名詞", "代名詞", "動詞", "形容詞", "形状詞", "副詞", "連体詞", "接続詞", "感動詞",
+    "助詞", "助動詞", "接頭辞", "接尾辞", "補助記号", "記号", "表現",
+)
+CODES = {part: i + 1 for i, part in enumerate(PARTS)}
+KANA = re.compile("[ぁ-ゖーゝゞ]+")
+BREAKS = re.compile("[、。？！「」『』・…!?., 　]")
+
+
+def syllables(text):
+    return BREAKS.sub("", kata_to_hira(text))
+
+
+# Only coalesce whole MeCab pieces. A suffix may finish a compound (免許証);
+# a particle cannot. The few fixed expressions below need their own entries
+# (すみません is not a negative example of 住む). Never infer a gloss here.
+NOMINAL = {"名詞", "接頭辞", "接尾辞", "形状詞"}
+FIXED = {
+    "しょうがない": "形容詞", "仕方ない": "形容詞", "おかげさまで": "副詞",
+    "すみません": "感動詞", "ありがとうございます": "感動詞",
+    "ごめんなさい": "感動詞", "かしこまりました": "感動詞",
+    "たまらない": "形容詞", "すまない": "形容詞", "つまらない": "形容詞",
+    "くだらない": "形容詞", "はじめまして": "感動詞", "どういたしまして": "感動詞",
+    "ごちそうさま": "感動詞", "ごめんください": "感動詞", "もたれる": "動詞",
+    "いつの間にか": "副詞", "前もって": "副詞", "もしかしたら": "副詞",
+    "もしかすると": "副詞", "なんとか": "副詞", "かもしれない": "表現",
+    "ことによると": "副詞", "ええと": "感動詞", "おいでになる": "動詞",
+}
+KANJI = re.compile("[一-鿿々ヶ]+")
+NUMBER = re.compile("[〇一二三四五六七八九十百千万億兆]+")
+
+
+@lru_cache(maxsize=1)
+def core_words():
+    return json.loads((DATA / "share_alike/dict.json").read_bytes())["words"]
+
+
+def phrase_tokens(ja, tagger):
+    # Respect a lexical boundary even if the tokenizer makes one piece of the
+    # end of a fixed expression and the beginning of the following clause.
+    for prefix in ("いつの間にか", "今晩"):
+        if ja.startswith(prefix) and len(ja) > len(prefix):
+            return tokenise(prefix, tagger) + tokenise(ja[len(prefix):], tagger)
+    return tokenise(ja, tagger)
+
+
+def joined(tokens, key):
+    """Prioritise the guide's headword over overlapping compounds."""
+    result = []
+    start = 0
+    while start < len(tokens):
+        for end in range(min(start + 6, len(tokens)), start + 1, -1):
+            group = tokens[start:end]
+            text = "".join(t["s"] for t in group)
+            rec = core_words().get(text)
+            if not rec or not rec.get("m") or not rec.get("r"):
+                continue
+            part = FIXED.get(text)
+            if not part:
+                if not KANJI.fullmatch(text) or len(group) > 4:
+                    continue
+                if not all(t["p"] in NOMINAL and t["s"] == t["b"] for t in group):
+                    continue
+                # Leave numerals and counters separate. 一日 can be いちにち
+                # or ついたち, both confirmed by the whole-line alignment.
+                if text != "一日":
+                    if any(NUMBER.fullmatch(t["s"]) for t in group):
+                        continue
+                    if "noun" not in str(rec.get("p", "")).split(" · "):
+                        continue
+                    if text != key and syllables(rec["r"]) != "".join(t["r"] for t in group):
+                        continue
+                part = "名詞"
+            if text != key and key in text:
+                continue
+            # 運転|免許|証 has two plausible joins. Keep the named 免許証.
+            if key != text and any(
+                "".join(t["s"] for t in tokens[i:]).startswith(key)
+                for i in range(start + 1, end)
+            ):
+                continue
+            result.append({"s": text, "b": text, "r": rec["r"], "p": part, "c": True})
+            start = end
+            break
+        else:
+            result.append(tokens[start])
+            start += 1
+    for pos, t in enumerate(result[:-1]):
+        if key == "否" and t["s"] == "否" and t["p"] == "感動詞":
+            t["p"] = "名詞"  # A vote, not the interjection いな.
+        if t["s"] == "あの" and result[pos + 1]["p"] == "名詞":
+            t["p"] = "連体詞"
+    return result
+
+
+# A guide key is evidence for a lexical boundary in its own examples.
+# It isn't a general licence to merge the same letters anywhere: なんで
+# does not belong in なんでも and ところで can follow a past-tense verb.
+HEAD_PARTS = {
+    "noun": "名詞", "numeric": "名詞", "pronoun": "代名詞", "adverb": "副詞",
+    "conjunction": "接続詞", "interjection": "感動詞", "expression": "表現",
+    "i-adjective": "形容詞", "na-adjective": "形状詞",
+    "godan verb": "動詞", "ichidan verb": "動詞",
+}
+# Records with no part of speech, and expressions whose role is more precise
+# in these examples. Include neither bound counters nor productive endings.
+HEAD_ROLES = {
+    "名詞": "お互い お子さん お皿 お祭り お見舞い お酒 テープレコーダー 伯父さん 叔父さん "
+            "小母さん 小父さん 形容動詞 先々月 先々週 加速度 洋品店 無沙汰 男の人 女の人 久しぶり",
+    "副詞": "あんなに うんと こうして できれば もうすぐ やたらに ゆっくりと 一段と 勝手に",
+    "感動詞": "バイバイ",
+    "接続詞": "そのため それと それなのに",
+    "形容詞": "おめでたい 面倒臭い 申し訳ない",
+    "動詞": "お目に掛かる びっくりする コピーする チェックする 役に立つ 気に入る 気をつける",
+    "表現": "おかけください お世話になりました お元気で お待ちください お気の毒に こちらこそ "
+            "どうぞよろしく 構いません 行っていらっしゃい",
+}
+HEAD_ROLE = {w: pos for pos, words in HEAD_ROLES.items() for w in words.split()}
+
+# With these verbs いく and くる express direction, not gradual change.
+MOTION = {"持っていく", "持ってくる", "連れていく", "連れてくる"}
+
+# Outside the named entry, try only reviewed compounds on lines where a
+# component alone would not have an attested reading or dictionary form.
+RECOVER = {
+    "名詞": "お参り お母さん お父さん お誕生日 "
+            "一冊 一周 一品 一戸建て 一歩 一軒 一通 "
+            "一週間 一階 九九 二重 四畳半 人差し指 人気者 停留所 定休日 御社 改札口 "
+            "日本一 日本人 日本史 日本式 日本酒 和菓子 日本製 日焼け止め 洗濯物 社会人 第一線 腕時計 "
+            "誕生日 通行止め 電池切れ 寝不足 最年少 おなじみ １０００円 月曜日 金曜日 日曜日 "
+            "九時 ７時 ８時 "
+            "１分 ３分 ５分 １０分 三十分",
+    "形状詞": "画期的",
+    "形容詞": "興味深い",
+    "連体詞": "見知らぬ",
+    "動詞": "欲しがる 報われる 気がつく 目を通す",
+    "副詞": "まるごと",
+}
+RECOVERY_ROLE = {w: pos for pos, words in RECOVER.items() for w in words.split()}
+DIGITS = re.compile("[〇一二三四五六七八九十百千万億兆０-９0-9]")
+
+
+def head_part(key, before, after):
+    record = core_words().get(key)
+    if not record or not record.get("r") or not record.get("m"):
+        return None
+    label = (record.get("p") or "").split(" · ")[0]
+    pos = HEAD_ROLE.get(key, HEAD_PARTS.get(label))
+    if pos == "接続詞" and before and key != "または" and key != "それとも":
+        return None
+    if key in {"その上", "そのため"} and not after.startswith("、"):
+        return None
+    # The first gloss of ３日 is the calendar date. Do not teach it
+    # as the duration in ３日で終わる or the ordinal in ３日目.
+    if re.fullmatch("[０-９]+日", key) and after and not after.startswith(("に", "まで", "から", "の")):
+        return None
+    if key in {"そうして", "なんで", "どうも"}:
+        return None
+    if (key == "そのうち" and after.startswith("の") or
+            key in {"お休み", "お帰り"} and after.startswith("なさい") or
+            key == "ございます" and before.endswith("で") or
+            key == "仕方がない" and before.endswith("て")):
+        return None
+    return pos
+
+
+def lexical_units(tokens, key, known, recover):
+    """Do not absorb a literal guide key. A stem can belong to 持っていく."""
+    result = []
+    start = 0
+    line = "".join(t["s"] for t in tokens)
+    cursor = 0
+    while start < len(tokens):
+        item = tokens[start]
+        for end in range(min(start + 7, len(tokens)), start + 1, -1):
+            text = "".join(t["s"] for t in tokens[start:end])
+            if text not in known:
+                continue
+            before, after = line[:cursor], line[cursor + len(text):]
+            if text == key:
+                pos = head_part(key, before, after)
+            elif key in text or any(line.startswith(key, j) for j in range(cursor + 1, cursor + len(text))):
+                continue
+            elif text == "いけません" and before.endswith("それは") and after.startswith("ね"):
+                # A response meaning "that's not good", not a form of 行ける.
+                pos = "表現"
+            elif text in MOTION:
+                pos = "動詞"
+            elif recover:
+                pos = RECOVERY_ROLE.get(text)
+            else:
+                continue
+            if not pos or (DIGITS.match(text) and DIGITS.match(before[-1:])):
+                continue
+            item = {"s": text, "b": text, "p": pos, "c": True, "r": text}
+            start = end - 1
+            break
+        result.append(item)
+        cursor += len(item["s"])
+        start += 1
+    return result
+
+
+def verb_readings(printed, base, original, forms):
+    """Accept another indexed stem only when the written stem agrees exactly."""
+    choices = {original}
+    stem = re.match(r"^([一-鿿々]+)[ぁ-ゖ]+$", base)
+    if stem and printed.startswith(stem[1]) and printed != stem[1]:
+        tail = base[len(stem[1]):]
+        ending = printed[len(stem[1]):]
+        if KANA.fullmatch(ending) and original.endswith(ending):
+            choices |= {r[:-len(tail)] + ending for r in forms
+                        if r.endswith(tail) and len(r) > len(tail) and KANA.fullmatch(r)}
+    return choices
+
+
+def readings():
+    """The two existing dictionaries can confirm a cut, never supply the phrase."""
+    known = defaultdict(set)
+    core = core_words()
+    for word, record in core.items():
+        if record.get("r") and record.get("m"):
+            known[word].add(kata_to_hira(record["r"]))
+    index = json.loads((DATA / "share_alike/dict-v2/index.json").read_bytes())
+    for row in index["entries"]:
+        written, sounds, scopes = row[4], row[5], row[11]
+        for sound, scope in zip(sounds, scopes, strict=True):
+            kana = kata_to_hira(sound)
+            known[sound].add(kana)
+            if scope == 1:
+                continue
+            for i, word in enumerate(written):
+                if scope == 0 or i in scope:
+                    known[word].add(kana)
+    return known
+
+
+def aligned_lengths(tokens, spoken, known):
+    """A single placement must account for the whole reading, including the end."""
+    options = []
+    for t in tokens:
+        base, printed, tag = t["b"], t["s"], t["p"]
+        if tag not in CODES or not printed:
+            return None
+        sound = syllables(t["r"])
+        if tag in {"記号", "補助記号"}:
+            if not BREAKS.fullmatch(printed):
+                return None
+            choices = {""}
+        elif t["c"]:
+            forms = known.get(base)
+            if not forms:
+                return None
+            if printed == base:
+                choices = {r for r in forms if KANA.fullmatch(r)}
+            elif tag in {"動詞", "形容詞"} and KANA.fullmatch(sound):
+                choices = verb_readings(printed, base, sound, forms)
+            else:
+                return None
+        elif tag == "接尾辞" and printed in {"沿い", "付", "中"}:
+            choices = {sound, {"沿い": "ぞい", "付": "づけ", "中": "じゅう"}[printed]}
+        elif KANA.fullmatch(sound):
+            choices = {sound}
+        else:
+            return None
+        options.append(choices)
+
+    @lru_cache(maxsize=None)
+    def fit(at, offset):
+        if at == len(tokens):
+            return [()] if offset == len(spoken) else []
+        results = []
+        for sound in options[at]:
+            if not spoken.startswith(sound, offset):
+                continue
+            for rest in fit(at + 1, offset + len(sound)):
+                results.append((len(sound), *rest))
+                if len(results) > 1:
+                    return results
+        return results
+
+    solutions = fit(0, 0)
+    return solutions[0] if len(solutions) == 1 else None
+
+
+def cuts_for(ja, kana, known, tagger, key):
+    if not (ja and kana and len(ja) <= 80):
+        return None
+    tokens = joined(phrase_tokens(ja, tagger), key)
+    original = encode(tokens, ja, kana, known)
+    units = lexical_units(tokens, key, known, recover=not original)
+    if len(units) < len(tokens):
+        # The pre-existing cuts stay usable if the proposed reading is
+        # ambiguous, or if the whole phrase would become a single word.
+        return encode(units, ja, kana, known) or original
+    return original
+
+
+def encode(tokens, ja, kana, known):
+    # These readings are not evidence for a homophone's meaning.
+    for i, t in enumerate(tokens):
+        # Scoop rice into a bowl: neither よす (stop) nor 予想 (prediction).
+        if t["s"] == "よそう":
+            return None
+        if t["b"] == "つく" and not (
+            0 < i < len(tokens) - 1 and tokens[i - 1]["s"] == "に"
+            and t["s"] == "つい" and tokens[i + 1]["s"] == "て"
+        ):
+            return None
+    if "".join(t["s"] for t in tokens) != ja or not any(t["c"] for t in tokens):
+        return None
+    if sum(t["p"] not in {"記号", "補助記号"} for t in tokens) < 2:
+        return None
+    lengths = aligned_lengths(tokens, syllables(kana), known)
+    if not lengths:
+        return None
+    cuts = []
+    for t, n in zip(tokens, lengths, strict=True):
+        code = CODES[t["p"]]
+        cut = [len(t["s"]), n, code if t["c"] else -code]
+        if t["b"] != t["s"]:
+            cut.append(t["b"])
+        cuts.append(cut)
+    return cuts
+
+
+def enrich(shard, known, tagger, stats):
+    for key, guides in shard["words"].items():
+        for _, _, phrases, *_ in guides:
+            for phrase in phrases:
+                if len(phrase) not in (3, 4):
+                    raise ValueError("unknown phrase schema")
+                ja, kana, en = phrase[:3]
+                cuts = cuts_for(ja, kana, known, tagger, key)
+                stats["phrases"] += 1
+                if cuts and en:
+                    phrase[3:] = [cuts]
+                    stats["aligned"] += 1
+                else:
+                    phrase[3:] = []
+                    stats["unchanged_form"] += 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="update only the 16 word-guide shards")
+    args = parser.parse_args()
+    known, tagger, stats = readings(), get_tagger(), Counter()
+    changes = {}
+    for i in range(16):
+        path = GUIDES / f"w-{i:02}.json"
+        original = path.read_bytes()
+        shard = json.loads(original)
+        if shard.get("v") != 1 or shard.get("pool") != "proprietary_safe":
+            raise ValueError("unknown word guide")
+        enrich(shard, known, tagger, stats)
+        encoded = json.dumps(shard, ensure_ascii=False, separators=(",", ":")).encode()
+        if encoded != original:
+            changes[path] = encoded
+    print(json.dumps(dict(stats, changed_shards=len(changes))))
+    if args.write:
+        for path, encoded in changes.items():
+            path.write_bytes(encoded)
+    elif changes:
+        raise SystemExit("Rebuild word-guide cuts with --write, then refresh the data manifest.")
+
+
+if __name__ == "__main__":
+    main()

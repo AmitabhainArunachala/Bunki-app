@@ -1,6 +1,9 @@
 /** Bunki presentation content bound to the standalone's frozen task identities. */
 export const SHARED_DECKS = Object.freeze(['n2', 'n1', 'senmon', 'kotoba-master']);
 export const isSharedDeck = id => SHARED_DECKS.includes(id);
+/** Nihongo Study's card factory adds personal cards to the frozen release under this deck name.
+ * No Bunki pack holds them: the binding carries their text, and they study with わたしの言葉. */
+export const GENERATED_DECK = 'kotoba-generated';
 export function moduleForSharedDeck(id) {
   if (id === 'shared-grammar') return 'grammar';
   if (!isSharedDeck(id)) throw Error('unmapped-shared-contract');
@@ -18,6 +21,14 @@ export function decodeSharedContent(binding, decks, pin) {
     if (!deck || deck.id !== id) throw Error('shared-pack-missing');
     for (const word of deck.words) for (const card of word.cards) {
       const key = JSON.stringify([id,card.id]);
+      if (cards.has(key)) throw Error('shared-pack-duplicate');
+      cards.set(key,{word,card});
+    }
+  }
+  if (binding.generated !== undefined) {
+    if (binding.generated?.id !== GENERATED_DECK || !Array.isArray(binding.generated.words)) throw Error('shared-generated-pack');
+    for (const word of binding.generated.words) for (const card of word.cards) {
+      const key = JSON.stringify([GENERATED_DECK,card.id]);
       if (cards.has(key)) throw Error('shared-pack-duplicate');
       cards.set(key,{word,card});
     }
@@ -41,6 +52,8 @@ export function decodeSharedContent(binding, decks, pin) {
       if (!hit || hit.word.id !== wordId || passageId !== cardId) throw Error('shared-card-identity');
       const {word,card} = hit;
       fields = {...binding.presentation[vocabularyIndex++],term:word.term,reading:word.reading,form:card.form,ja:card.ja,en:card.en,rubySegments:card.ruby};
+      // a generated card is a personal card and says so; nothing else may claim to be one
+      if ((deckId === GENERATED_DECK) !== (fields.factoryGenerated === true) || (deckId === GENERATED_DECK && module !== 'kotoba')) throw Error('shared-generated-card');
     } else {
       fields = grammar.get(taskKey);
       if (!fields || player || !['grammar.meaning.v1','grammar.cloze.v1'].includes(contractId)) throw Error('shared-contract-unmapped');
@@ -50,6 +63,15 @@ export function decodeSharedContent(binding, decks, pin) {
   }
   if (catalog.length !== binding.counts.tasks || catalog.filter(e=>e.player).length !== cards.size) throw Error('shared-inventory-mismatch');
   return {registry,catalog,pin};
+}
+
+/** The release's frozen identities inside decoded content: what a study record held before any factory delivery. */
+export function frozenRegistry({registry,catalog}) {
+  const added = new Set(catalog.filter(entry=>entry.factoryGenerated===true).map(entry=>entry.taskKey));
+  if (!added.size) return registry;
+  const tasks = registry.tasks.filter(task=>!added.has(task.taskKey));
+  const notes = new Set(tasks.map(task=>task.noteGuid)), passages = new Set(tasks.map(task=>task.passageId));
+  return {tasks,notes:registry.notes.filter(note=>notes.has(note.noteGuid)),passages:registry.passages.filter(passage=>passages.has(passage.passageId))};
 }
 
 export async function loadSharedContent({fetcher=globalThis.fetch}={}) {
@@ -102,7 +124,8 @@ export function sharedDictionaryBuild(binding,build) {
         build.dictionaryCoreJSONBytes!==d.coreJsonBytes||
         build.dictionaryShardCount!==d.shardCount||
         build.dictionaryMaxShardJSONBytes!==d.maxShardJsonBytes||
-        build.dictionaryTotalGzipBytes!==d.totalGzipBytes||
+        // Nihongo Study's build record no longer states the gzip total; the manifest it pins by digest does.
+        (build.dictionaryTotalGzipBytes!==undefined&&build.dictionaryTotalGzipBytes!==d.totalGzipBytes)||
         build.dictionaryJSONBytes!==d.totalJsonBytes)
       throw Error('shared-dictionary-build-mismatch');
     return build;
@@ -117,4 +140,42 @@ export function sharedDictionaryBuild(binding,build) {
       build.dictionaryJSONSha256!==d.jsonSha256||build.dictionaryJSONBytes!==d.jsonBytes)
     throw Error('shared-dictionary-build-mismatch');
   return build;
+}
+
+/** Validate a stored pre-grade revealed scored attempt using the exact learner-day and
+ *  midnight-rollover rules of Study app.mjs (validPendingAttempt L1283-1312). */
+export function readRestorableRevealedPending({ storage, key, backend, projection, learner, installation, at, dayAllowance }) {
+  if (!storage?.getItem || !key || !backend || typeof backend.restoreAttempt !== 'function' || typeof dayAllowance !== 'function') return null;
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    const saved = JSON.parse(raw), a = saved?.attempt, task = projection?.tasks?.[saved?.taskKey];
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.v !== 1 ||
+        saved.revealed !== true || saved.practice !== false || saved.learnAhead !== false ||
+        (saved.thinkMs !== null && (!Number.isFinite(saved.thinkMs) || saved.thinkMs < 0)) ||
+        !Number.isSafeInteger(saved.savedAt) || saved.savedAt > at || !a || !task ||
+        typeof a !== 'object' || Array.isArray(a) || typeof a.id !== 'string' || !a.id.trim() ||
+        a.taskKey !== saved.taskKey || a.mode !== 'scored' || a.module !== task.module ||
+        a.contentRevision !== task.contentRevision || a.parent !== task.head ||
+        a.learnAhead !== false || saved.session != null || a.session != null ||
+        !Number.isSafeInteger(a.base) || a.base < 0 || a.base > projection.appliedSeq ||
+        !a.hesitation || typeof a.hesitation !== 'object' || Array.isArray(a.hesitation)) return null;
+    const today = dayAllowance(at);
+    if (!today || !Number.isFinite(today.startsAt) || !Number.isFinite(today.endsAt) || saved.savedAt >= today.endsAt) return null;
+    if (saved.savedAt < today.startsAt) {
+      // Exact parity with Study app.mjs:1302-1310: only a revealed review already due at save
+      // can bridge <= 5 min across learner midnight (never a brand-new unintroduced card).
+      if (at - saved.savedAt > 300000) return null;
+      const ctx = saved.reviewContext;
+      if (!ctx?.learner || ctx.learner !== learner || !ctx.installation || ctx.installation !== installation) return null;
+      if (!ctx.timezone || ctx.timezone !== today.timezone) return null;
+      const prev = dayAllowance(saved.savedAt);
+      if (!prev || prev.endsAt !== today.startsAt || prev.day !== ctx.day) return null;
+      const card = task.card, due = Date.parse(card?.due);
+      if (!projection.introductions?.[saved.taskKey] || !card || card.state === 0 || !Number.isFinite(due) || due > saved.savedAt) return null;
+    }
+    if (!backend.queue().some((entry) => entry.taskKey === saved.taskKey)) return null;
+    const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: saved.taskKey, session: null });
+    return restored && restored.id === a.id && restored.base === a.base ? saved : null;
+  } catch { return null; }
 }

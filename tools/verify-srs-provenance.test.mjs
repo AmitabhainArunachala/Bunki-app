@@ -411,10 +411,14 @@ describe('2. Pin / release / manifest provenance agreement & independent closure
     expect(preloaderSrc).toContain('refusalCodeOf');
     const abortAllBody = preloaderSrc.match(/function abortAll\(\)\s*\{[\s\S]*?\n {2}\}/u)?.[0];
     const abortDayBody = preloaderSrc.match(
-      /function abortDayInFlight\(\)\s*\{[\s\S]*?\n {2}\}/u,
+      /function abortDayInFlight\(foregroundKey\)\s*\{[\s\S]*?\n {2}\}/u,
     )?.[0];
     expect(abortAllBody).toBeTruthy();
     expect(abortDayBody).toBeTruthy();
+    expect(abortDayBody).toContain("active.tier !== 'day' || key === foregroundKey");
+    expect(abortDayBody).toContain('active.abortedLocally = true');
+    expect(abortDayBody).toContain('active.controller.abort()');
+    expect(preloaderSrc).toContain('abortDayInFlight(key)');
     expect(abortAllBody).not.toContain('inFlight.clear(');
     expect(abortAllBody).not.toContain('inFlight.delete(');
     expect(abortDayBody).not.toContain('inFlight.delete(');

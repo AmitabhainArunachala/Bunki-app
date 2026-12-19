@@ -1,5 +1,6 @@
 /** Hfix-2a: immutable build, one engine, exact positive contracts and routed
  * negative controls. Base/control runs require each intended assertion red. */
+import { setLanguage, visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -85,7 +86,7 @@ async function slip(page, word) {
 }
 async function closeSlip(page) { await page.keyboard.press('Escape'); await page.locator('#mini').waitFor({ state: 'detached' }); }
 async function tray(page) {
-  if (!await page.locator('#import-file').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   await page.locator('#import-file').waitFor({ state: 'attached' }); await ready(page);
 }
 async function syntheticJournal(page) {
@@ -235,13 +236,27 @@ try {
     await openShelfDoor(page, '#yoji-link'); await page.locator('[data-yoji]').first().waitFor();
     const data = await page.evaluate(async () => (await (await fetch('./data/share_alike/idioms.json')).json()));
     const idioms = data.idioms.filter((i) => i.yoji).sort((a, b) => a.r < b.r ? -1 : a.r > b.r ? 1 : 0);
-    assert(idioms.length > 80, 'KT2: full pinned population'); assert.equal(await page.locator('[data-yoji]').count(), 80);
-    await shot(page, 'KT2-before-expand'); assert.equal(await page.locator('#yoji-show-all').count(), 1, 'KT2: continuation exists');
-    await page.locator('#yoji-show-all').click();
+    assert.equal(idioms.length, 900, 'KT2: full pinned population');
+    // The reader now pages through twenty rows at a time. Check every
+    // continuation, including the visible prefix and keyboard landing row.
+    const expand = async (expected) => {
+      const rows = page.locator('[data-yoji]'), more = page.locator('#yoji-show-all');
+      for (let shown = 20; shown < expected.length; shown += 20) {
+        assert.equal(await rows.count(), shown);
+        assert.equal(await more.count(), 1, 'KT2: continuation exists');
+        await more.click();
+        const next = Math.min(shown + 20, expected.length);
+        assert.deepEqual(await rows.evaluateAll(nodes => nodes.map(n => n.dataset.yoji)), expected.slice(0, next).map(i => i.w));
+        assert.equal(await page.evaluate(() => document.activeElement?.dataset.yoji), expected[shown].w, 'KT2: focus reaches the first new row');
+      }
+      assert.equal(await more.count(), 0);
+    };
+    await shot(page, 'KT2-before-expand');
+    await expand(idioms);
     assert.deepEqual(await page.locator('[data-yoji]').evaluateAll((nodes) => nodes.map((n) => n.dataset.yoji)), idioms.map((i) => i.w), 'KT2: every counted idiom in order');
-    for (const index of [80, idioms.length - 1]) {
+    for (const index of [20, 80, idioms.length - 1]) {
       const word = idioms[index].w; const target = page.locator(`[data-yoji='${word}']`);
-      await target.scrollIntoViewIfNeeded(); const y = await page.evaluate(() => scrollY);
+      await target.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' })); const y = await page.evaluate(() => scrollY);
       await target.click(); await page.locator('#sheet').waitFor(); assert((await page.locator('#sheet').textContent()).includes(word));
       await page.locator('#sheet-back').click(); await page.locator('#sheet').waitFor({ state: 'detached' });
       await page.waitForFunction((word) => document.activeElement?.dataset.yoji === word, word);
@@ -251,13 +266,13 @@ try {
     }
     await shot(page, 'KT2-all-last');
     await page.locator('#yoji-filter').fill('一');
-    await page.locator('#yoji-show-all').waitFor(); await page.locator('#yoji-show-all').click();
+    await page.locator('#yoji-show-all').waitFor();
     const filtered = idioms.filter((i) => i.w.includes('一') || i.r.includes('一'));
-    assert(filtered.length > 80); assert.equal(await page.locator('[data-yoji]').count(), filtered.length);
-    await page.locator('[data-lang="ja"]').click(); await ready(page);
+    assert(filtered.length > 80); await expand(filtered); assert.equal(await page.locator('[data-yoji]').count(), filtered.length);
+    await setLanguage(page, 'ja'); await ready(page);
     assert.equal(await page.locator('#yoji-filter').inputValue(), '一', 'KT2: query survives room rerender');
     assert.equal(await page.locator('[data-yoji]').count(), filtered.length, 'KT2: expansion survives room rerender');
-    const last = page.locator('[data-yoji]').last(); await last.scrollIntoViewIfNeeded(); const y = await page.evaluate(() => scrollY);
+    const last = page.locator('[data-yoji]').last(); await last.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' })); const y = await page.evaluate(() => scrollY);
     await last.click(); await page.locator('#sheet').waitFor(); await page.locator('#sheet-back').click();
     await page.waitForFunction((word) => document.activeElement?.dataset.yoji === word, filtered.at(-1).w);
     assert(Math.abs(await page.evaluate(() => scrollY) - y) < 3, 'KT2: Back restores filtered scroll');

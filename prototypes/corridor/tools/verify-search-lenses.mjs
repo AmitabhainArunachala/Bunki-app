@@ -105,6 +105,44 @@ if (names.length) {
     receipt.radicalHits = g.length;
     if (!g.some((x) => x.c === '一')) failures.push('部首 1: 一 missing from hits');
     await shot('radical');
+    // Change the radical without hunting past the 214-button picker. The
+    // compact Finder and full dictionary must both remain reachable here.
+    await page.locator('#kdx-change-radical').click();
+    await page.locator('[data-kdx-rad="32"]').click();
+    const all = page.locator('#kdx-radical-results .kdx-dictionary');
+    await all.waitFor({ timeout: 12000 });
+    const box = await all.boundingBox();
+    if (!box || box.y < 0 || box.y + box.height > page.viewportSize().height) failures.push('土 dictionary link below first screen');
+    if ((await glyphs()).length !== 60) failures.push('土 compact group must still contain 60 characters');
+    await all.click();
+    const filter = page.locator('#sheet .radical-dictionary input');
+    await filter.waitFor();
+    const visible = page.locator('#sheet .radical-character:visible');
+    const entries = JSON.parse(readFileSync(join(CORRIDOR, 'data/share_alike/kanji-indexes.json'), 'utf8')).entries;
+    const earth = Object.keys(entries).filter(c => entries[c].radicals.classical === 32).sort();
+    const displayed = await visible.allTextContents();
+    if (displayed.sort().join('') !== earth.join('')) failures.push('土 full dictionary differs from its classical index');
+    receipt.earthDictionary = displayed.length;
+    await filter.fill('mushroom');
+    const mushroom = page.locator('#sheet .radical-character[data-kanji="圥"]');
+    await mushroom.click();
+    await page.waitForFunction(() => document.querySelector('#sheet .kj-readings')?.textContent.includes('ロク'), null, { timeout: 15000 });
+    if (!await page.locator('#sheet [data-classical-radical="32"]').count()) failures.push('圥 does not lead back to 土');
+    await page.locator('#sheet-back:visible').first().click();
+    await mushroom.waitFor();
+    await page.waitForFunction(() => document.activeElement?.dataset.kanji === '圥', null, { timeout: 5000 });
+    if (await filter.inputValue() !== 'mushroom') failures.push('Back lost the radical filter');
+    await page.locator('#sheet-back:visible').first().click();
+    await all.waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'kdx-dictionary-32', null, { timeout: 5000 });
+    await page.locator('#kdx-radical-results [data-kdx-hit="地"]').click();
+    await page.locator('#sheet .kj-hero').waitFor();
+    await page.locator('#sheet-back:visible').first().click();
+    await page.waitForFunction(() => document.activeElement?.dataset.kdxHit === '地', null, { timeout: 5000 });
+    await page.locator('#kdx-change-radical').click();
+    await page.locator('[data-kdx-rad="214"]').click();
+    await page.locator('#kdx-radical-results .kdx-dictionary').waitFor();
+    if (await page.locator('#kdx-radical-results .sem-empty').count()) failures.push('龠 has dictionary entries despite an empty Finder');
   }
   // Kodansha — number → kanji, kanji → numbers
   await lens('kkld');
@@ -124,14 +162,21 @@ if (names.length) {
     receipt.kkldKanji = { expect: n, text: text.slice(0, 120) };
     if (!n || !text.includes(`#${n}`)) failures.push(`Kodansha 遺: expected #${n} in "${text.slice(0, 80)}"`);
     await shot('kkld');
-    // the kanji sheet names its entry in the paper dictionary
-    const hit = await page.$('#search-finder .kdx-glyph');
-    if (hit) {
+    // The map keeps neighbours in the DOM. Verify the highlighted lookup,
+    // not the first cell in the current scroll window.
+    const hit = page.locator('#search-finder .kdx-kkld-cell[aria-current="true"]');
+    if (await hit.count() !== 1 || await hit.getAttribute('data-kdx-hit') !== '遺' ||
+        await hit.getAttribute('data-kkld') !== String(n) || await hit.getAttribute('data-kkld-ed') !== 'ed2013') {
+      failures.push(`Kodansha: the map did not select 遺 #${n}`);
+    } else {
       await hit.click();
       await page.waitForSelector('#sheet', { timeout: 10000 }).catch(() => {});
       await page.waitForTimeout(400);
       const sheetText = await page.evaluate(`document.querySelector('#sheet')?.textContent || ''`);
-      receipt.sheetChip = sheetText.match(/Kodansha[^·]{0,40}#\\d+/)?.[0] || null;
+      const book = page.locator('#sheet .kj-books-kkld');
+      receipt.sheetChip = (await book.count()) === 1 ? (await book.textContent()).slice(0, 120) : null;
+      if (!receipt.sheetChip?.includes('Kodansha') || !new RegExp(`2013 ed\\. #${n}\\b`).test(receipt.sheetChip))
+        failures.push(`Kodansha: missing 2013 number for 遺 #${n} in Books & dictionaries`);
       if (!/Kodansha/.test(sheetText) || !new RegExp(`#${n}\\b`).test(sheetText)) failures.push(`kanji sheet for 遺 does not name Kodansha #${n}`);
       await shot('sheet');
       await page.keyboard.press('Escape');

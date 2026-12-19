@@ -1,7 +1,7 @@
 /** Reader doors, G3, re-specified by the Ladder (John, 10-19, checklist thread cecde60f: "one tap should just be the
  * furigana, two taps should be the furigana plus the english word underneath, three taps should reveal the box").
  * Literal article/reading fixtures are retained from the prior verifier.
- * D0 pins clean source/artifact identity; D1 real coordinate hits test shelf doors.
+ * D0 pins clean source/artifact identity; D1 real coordinate hits test shelf doors, with a second touch walk at 390.
  * D2 tests tap/Enter/Space: on touch and off alike, reading only → English under the word → stage → Escape bare (off
  * shows the touched word's reading: "that is what tapping is for"). Spoken reading is checked on the selected word.
  * D3 always-on and kana-converted words start at their English, then their stage, through native inline span doors.
@@ -54,7 +54,14 @@ const check = (name, pass, detail = '', extra = {}) => {
 };
 // D2 and D4 report through a recorder: the candidate's rows are verdicts, a control's are evidence
 const record = (id, name, pass, detail = '', observed) => check(name, pass, detail, observed === undefined ? { id } : { id, observed });
-const ready = (page) => page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30_000 });
+async function ready(page) {
+  await page.waitForFunction('document.body.dataset.ready === "1"', null, { timeout: 30_000 });
+  const intro = page.locator('button.pl-intro-ok');
+  if (await intro.isVisible()) {
+    await intro.click();
+    await intro.waitFor({ state: 'hidden' });
+  }
+}
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 /** Sorted-key JSON, so a fixture comparison does not depend on property order. */
 const canonical = (value) => (Array.isArray(value) ? `[${value.map(canonical).join(',')}]`
@@ -118,13 +125,15 @@ const EDITS = Object.freeze({
   // INT-VH (merge 2): Hfix-1A (item 19) keeps a slip that is about to be drawn again in place, so the removal reads
   // `if (slip !== keep) slip?.remove();`; the control still deletes the removal itself, the same fault
   keepPopup: { file: 'corridor.js', from: '  if (slip !== keep) slip?.remove();\n  miniAnchor = null;', to: '  // VH control: leave the mounted popup\n  miniAnchor = null;' },
-  contentEnglish: { file: 'corridor.js', from: 'function tokenGlossLine(token, painted = null) {\n',
-    to: 'function tokenGlossLine(token, painted = null) {\n  if (token.s === "これ") return inlineGlossLine("VH_INLINE_ENGLISH"); // control: wrong meaning for the literal content word\n' },
+  // c99586be4 moved tokenGlossLine to modules/dictionary.mjs. Both the ready and
+  // asynchronous branches still read this one lead from the measured corridor.js.
+  contentEnglish: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token), token);',
+    to: 'const readerTokenLead = (token) => token.s === "これ" ? "VH_INLINE_ENGLISH" : readerDoorLead(readingToken(token), token);' },
   namedEnglish: { file: 'corridor.js', from: "  span.classList.toggle('lit', shown);\n  nameReaderToken(span, token, index, 'named');",
     to: "  span.classList.toggle('lit', shown);\n  if (shown && index === 1 && !span.querySelector('.tok-en')) { span.append(el('span', 'tok-en', 'VH_INLINE_ENGLISH')); span.classList.add('has-en'); }\n  nameReaderToken(span, token, index, 'named');" },
   // Ladder: with ふりがな なし a tap shows the touched word's reading; the control puts back the old dial gate, so off shows none
   // Ladder R4: a reader word's English rung settles with no English (its gloss missing)
-  englishEmpty: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token));',
+  englishEmpty: { file: 'corridor.js', from: 'const readerTokenLead = (token) => readerDoorLead(readingToken(token), token);',
     to: "const readerTokenLead = (token) => ''; // control: the English rung settles with no English" },
   offHidden: { file: 'corridor.js', from: '  if (S.dials.furigana === 2) return;\n  const before = S.revealed ? [...S.revealed] : [];',
     to: '  if (S.dials.furigana !== 1) return; // control: off never shows the touched word\'s reading\n  const before = S.revealed ? [...S.revealed] : [];' },
@@ -184,7 +193,7 @@ const CONTROLS = Object.freeze([
 ]);
 
 async function openPage(viewport, query, mutation = null, { shelfDay = null, restore = null } = {}) {
-  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', deviceScaleFactor: viewport.width > 1000 ? 2 : 3,
+  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', hasTouch: viewport.width === 390, deviceScaleFactor: viewport.width > 1000 ? 2 : 3,
     ...(mutation || restore ? { serviceWorkers: 'block' } : {}) });
   const sink = mutation ? mutation.control.pageErrors : pageErrors;
   context.on('page', (page) => page.on('pageerror', (error) => {
@@ -339,11 +348,30 @@ async function readDials(page) {
   })));
 }
 const shelfDoor = (id) => `[data-passage="${id}"]:not([data-recommendation]) .shelf-open`;
+// A fully intersecting row can still lie under the fixed tab bar. Put the row
+// in the reading area once, then test the actual centre without correcting a miss.
+async function centreShelfDoor(door) {
+  return door.evaluate(async (node) => {
+    await document.fonts.ready;
+    node.scrollIntoView({ block: 'center', behavior: 'instant' });
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const box = node.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    const card = node.closest('[data-passage]');
+    return { x, y, own: !!hit && hit.closest('.shelf-open') === node, hit: hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')}` : null,
+      passage: card?.dataset.passage || null, strip: Math.round(document.querySelector('#shelf-today')?.getBoundingClientRect().width || 0) };
+  });
+}
+const openedPick = (page, passage) => page.waitForFunction((id) => document.body.dataset.view === 'reader'
+  && document.querySelector('.listen-row')?.dataset.passage === id, passage, { timeout: 5_000 }).then(() => true, () => false);
 // the learner's way in: a shelf door, in whatever document is already open
 async function openFromShelf(page, id) {
   await page.waitForFunction(() => document.body.dataset.view === 'shelf', null, { timeout: 10_000 });
   const door = page.locator(shelfDoor(id));
   if ((await door.count()) < 1) throw new Error(`fixture passage ${id} has no door on the shelf`);
+  const probe = await centreShelfDoor(door.first());
+  if (!probe.own || probe.passage !== id) throw new Error(`Covered or wrong shelf door: ${JSON.stringify(probe)}`);
   await door.first().click();
   await page.waitForFunction((pid) => document.body.dataset.view === 'reader'
     && document.querySelector('.listen-row')?.dataset.passage === pid && document.querySelector('#reader .tok'), id, { timeout: 10_000 });
@@ -590,14 +618,16 @@ async function d5Detour(page, rec) {
     await page.keyboard.press('Control+Enter');
     step = `the ${D5.word.token.b} sheet`;
     await page.locator(`#sheet[data-node="word:${D5.word.token.b}"]`).waitFor({ timeout: 10_000 });
-    detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent ?? ''));
+    detour.examples = await page.evaluate(() => [...document.querySelectorAll('#sheet .example')].map((line) => line.querySelector('.example-src')?.textContent || line.dataset.exampleSource || ''));
+    detour.sourcesText = await page.evaluate(() => document.querySelector('#sheet > .entry-sources')?.textContent ?? '');
     // G1 (Codex gap 17): the tapped word's own sentence from its article leads the examples; the rest wait, folded,
     // under "More examples" — a reader opens the fold to reach them, and so does this walk
     detour.ownFirst = await page.evaluate(() => document.querySelector('#sheet .example')?.hasAttribute('data-own') ?? false);
     const at = detour.examples.indexOf(D5.awaySource);
     if (at < 0) throw new Error(`no example from ${D5.awaySource}: ${JSON.stringify(detour.examples)}`);
+    if (!detour.sourcesText.includes('新美南吉')) throw new Error(`Sources disclosure missing attribution for ${D5.away}: ${detour.sourcesText}`);
     // found by its source, not its place: examples that arrive later (the bank's) take their own places in the list
-    const away = page.locator('#sheet .example', { has: page.locator('.example-src', { hasText: D5.awaySource }) }).first();
+    const away = page.locator(`#sheet .example[data-example-source="${D5.awaySource}"]`).first();
     if (await away.evaluate((line) => !!line.closest('details:not([open])'))) {
       step = 'More examples';
       await page.locator('#sheet details.more-examples > summary').click();
@@ -926,20 +956,21 @@ try {
     for (let i = 0; i < count; i++) {
       await page.goto(`${origin}/index.html?entry=shelf`); await ready(page);
       const door = page.locator('#shelf-today .shelf-open').nth(i);
-      await door.scrollIntoViewIfNeeded();
-      const probe = await door.evaluate((node) => {
-        const box = node.getBoundingClientRect();
-        const x = box.left + box.width / 2, y = box.top + box.height / 2;
-        const hit = document.elementFromPoint(x, y);
-        const card = node.closest('[data-passage]');
-        return { x, y, own: !!hit && hit.closest('.shelf-open') === node, hit: hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')}` : null,
-          passage: card?.dataset.passage || null, strip: Math.round(document.querySelector('#shelf-today')?.getBoundingClientRect().width || 0) };
-      });
+      const probe = await centreShelfDoor(door);
       check(`D1 ${label} pick ${i + 1}: its centre is the door itself`, probe.own, JSON.stringify({ hit: probe.hit, strip: probe.strip }));
       await page.mouse.click(probe.x, probe.y);
-      const opened = await page.waitForFunction((id) => document.body.dataset.view === 'reader'
-        && document.querySelector('.listen-row')?.dataset.passage === id, probe.passage, { timeout: 5_000 }).then(() => true, () => false);
-      check(`D1 ${label} pick ${i + 1}: a click at that point opens that same article`, opened && !!probe.passage, probe.passage || '');
+      const opened = await openedPick(page, probe.passage);
+      let touch = null;
+      if (viewport.width === 390 && opened) {
+        await page.locator('#back').click();
+        await door.waitFor({ state: 'visible' });
+        const next = await centreShelfDoor(door);
+        await page.touchscreen.tap(next.x, next.y);
+        touch = { ...next, opened: await openedPick(page, probe.passage) };
+      }
+      check(`D1 ${label} pick ${i + 1}: a click at that point opens that same article`,
+        opened && !!probe.passage && (viewport.width !== 390 || (touch?.own && touch.passage === probe.passage && touch.opened)),
+        probe.passage || '', { observed: { mouse: { ...probe, opened }, touch } });
     }
     await context.close();
   }

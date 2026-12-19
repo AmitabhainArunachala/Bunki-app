@@ -1363,6 +1363,9 @@ async function freshDemo(browser, world, report) {
       window.__contrastCalibrationWindow = window;
     });
     await STEPS.reader(page);
+    await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+    if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+    await page.locator('#reader-show-word').click();
     await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
     await page.waitForFunction(() => {
       const mini = document.querySelector('#mini[data-demo="true"]');

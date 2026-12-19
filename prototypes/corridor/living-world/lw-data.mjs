@@ -1,10 +1,9 @@
 // BUNKI Living World — Unified 3-Tier Data & Beginner-Friendly Corpus Resolver
 // Harmonizes Claude Fable 5.2's 15 canonical radical pigments with BOTH:
 //   - Tier 2 Flagship Families: 青 (清・晴・情・精・静 -> 清水・晴天・感情・精神・静か)
-//                               and 戠/組織 (織・職・識・組 -> 組織・職業・意識・知識)
-//   - Tier 1 Universal Engine: dynamically synthesizes position-aware (left/right/top/bottom)
-//     Woodblock/Lacquer 3D craft, beginner-sorted radical siblings, zero-spoiler build probes,
-//     and beginner-friendly sentences & pure-hiragana recall for ANY of Bunki's 2,136+ kanji!
+//                               and 戠 (織・職・識) + 組 (且 -> 組織・職業・意識・知識)
+//   - Tier 1 uses the numbered dictionary radical and actual stroke data.
+//     Unsegmented characters never inherit a guessed split or sound family.
 
 import { normalizeReadingAnswer } from '../modules/romaji-kana.mjs';
 
@@ -151,7 +150,7 @@ export const FLAGSHIP_KANJI = {
     wrongVerb: 'knowing and speech',
   },
   組: {
-    char: '組', slug: 'kumi', familyId: 'shiki', familyLabel: '戠 sound family (shoku / shiki)',
+    char: '組', slug: 'kumi', familyId: 'so', familyLabel: '且 sound family (so)',
     onyomi: 'そ', kunyomi: 'くむ', romajiOn: 'so', meaning: 'group, put together',
     radical: '糸', radPos: 'left', spine: '且', spineHint: 'stacked pieces', effect: 'heart', primaryWord: '組織',
     anchorYs: [0.26, 0.44, 0.62, 0.78],
@@ -162,7 +161,8 @@ export const FLAGSHIP_KANJI = {
 
 export const FAMILY_MEMBERS = {
   ao: ['清', '晴', '情', '精', '静'],
-  shiki: ['職', '識', '織', '組'],
+  shiki: ['職', '識', '織'],
+  so: ['組'],
 };
 
 // Every flagship carries short, natural, beginner-friendly sentences WITH ruby furigana on non-target kanji!
@@ -313,31 +313,21 @@ export const FLAGSHIP_WORDS = {
   },
 };
 
-const RAD_VARIANT_HINTS = { 水: '氵', 心: '忄', 手: '扌', 人: '亻', 艸: '艹', 辵: '辶' };
-const BOTTOM_RADICALS = new Set(['心', '灬', '皿', '貝', '水', '寸']);
-const TOP_RADICALS = new Set(['艹', '雨', '竹', '宀', '穴']);
-const RIGHT_RADICALS = new Set(['争', '刂', '力', '欠', '頁', '攵']);
-const DISTRACTOR_POOL = ['氵', '日', '忄', '木', '糸', '言', '耳', '火', '金', '手', '人', '口', '土', '米', '門', '心', '艹', '雨'];
+const DISTRACTOR_POOL = ['水', '日', '心', '木', '糸', '言', '耳', '火', '金', '手', '人', '口', '土', '米', '門', '雨'];
 
-function pickBestRadical(ch, kRec) {
-  const parts = Array.isArray(kRec?.parts) ? kRec.parts : [];
-  const rad = kRec?.radChar || (typeof kRec?.rad === 'string' ? kRec.rad : '');
-  if (rad) {
-    if (RAD_VARIANT_HINTS[rad] && parts.includes(RAD_VARIANT_HINTS[rad])) return RAD_VARIANT_HINTS[rad];
-    if (RADICAL_INFO[rad]) return rad;
-    if (RAD_VARIANT_HINTS[rad]) return RAD_VARIANT_HINTS[rad];
+// The same written shape can index two different families. Recheck a host
+// suggestion against its canonical number before lighting a connection.
+function indexedFamily(host, char, record) {
+  const indexed = Number.isInteger(record?.rad) && record.rad > 0 && record.radChar;
+  if (!indexed) return [char];
+  const family = new Set([char]);
+  for (const item of host.findRadicalSiblings?.(record.radChar, char, 5) || []) {
+    const other = item?.char && host.getKanji?.(item.char);
+    if (other?.rad !== record.rad || other.radChar !== record.radChar) continue;
+    family.add(item.char);
+    if (family.size === 5) break;
   }
-  for (const p of parts) {
-    if (RADICAL_INFO[p]) return p;
-  }
-  return rad || parts[0] || '日';
-}
-
-function inferRadPos(radChar) {
-  if (BOTTOM_RADICALS.has(radChar)) return 'bottom';
-  if (TOP_RADICALS.has(radChar)) return 'top';
-  if (RIGHT_RADICALS.has(radChar)) return 'right';
-  return 'left';
+  return [...family];
 }
 
 /**
@@ -351,6 +341,25 @@ export function acceptedReadings(entry) {
 }
 
 /**
+ * A lone kanji is practised in the word it was just met in: step 2 teaches 会場 かいじょう, so the question is 会場, never
+ * a reading of 場 by itself that the lesson did not show. The answer is the word's and goes to the word's card.
+ */
+export function practisedInWord(entry, host) {
+  const word = entry?.beginnerWord;
+  if (entry?.fromKanji || entry?.kind !== 'kanji' || entry.term !== entry.primaryKanji || !word?.reading) return entry;
+  const record = host?.getWord?.(word.word);
+  const at = word.word.indexOf(entry.primaryKanji);
+  return {
+    ...entry, fromKanji: entry, kind: 'word', term: word.word, reading: kataToHira(word.reading), meaning: word.meaning,
+    altReadings: (Array.isArray(record?.altReadings) ? record.altReadings : []).map((r) => kataToHira(r).trim()).filter(Boolean),
+    beginnerWord: null,
+    wordSpec: { ...entry.wordSpec, word: word.word, reading: kataToHira(word.reading), meaning: word.meaning,
+      slotBefore: word.word.slice(0, Math.max(at, 0)), slotAfter: at < 0 ? '' : word.word.slice(at + 1),
+      distractors: [] },
+  };
+}
+
+/**
  * The card an answer is credited to: the term the prompt SHOWS, the same term whose readings judged the answer
  * (acceptedReadings). A flagship kanji whose prompt shows its word (清 shows 清水) is credited to that word's card,
  * exactly as when the word is entered directly; a single kanji shown as itself is credited to the kanji's card.
@@ -358,6 +367,7 @@ export function acceptedReadings(entry) {
  * the card. Returns { kind: 'word' | 'kanji', id }.
  */
 export function cardIdentity(entry) {
+  if (entry.sheetWord) return { kind: 'word', id: entry.sheetWord.id };
   return entry.kind === 'kanji' && entry.term === entry.primaryKanji
     ? { kind: 'kanji', id: entry.primaryKanji }
     : { kind: 'word', id: entry.term };
@@ -405,6 +415,102 @@ function printsRecallAnswer(example, answers) {
     || printsTypedAnswer(ja, answers) || printsTypedAnswer(en, answers);
 }
 
+// In ordinary Parts, practise sorting full, intact characters. A shared
+// written component is never promoted into a reading or a semantic claim.
+export function currentFamily(entry, host) {
+  // Refresh an unresolved family without rebuilding a selected word, its
+  // example or its pending reading attempt. Authored sound families stay put.
+  if (entry.tier !== 1 || entry.familyId !== null) return entry.familyChars;
+  const char = entry.primaryKanji;
+  return indexedFamily(host, char, host.getKanji?.(char));
+}
+
+export function indexComparison(entry, host) {
+  if (entry?.tier !== 1) return null;
+  const char = entry.primaryKanji;
+  const base = host.getKanji?.(char);
+  if (!Number.isInteger(base?.rad) || base.rad < 1 || !base.radChar) return null;
+  const option = glyph => {
+    const rec = glyph && glyph !== char && host.getKanji?.(glyph);
+    if (!Number.isInteger(rec?.rad) || rec.rad < 1 || !rec.radChar) return null;
+    return { char: glyph, number: rec.rad, radical: rec.radChar };
+  };
+  // asked only of a part the learner can see, and answered only by a kanji that shows it in the same shape (灬, not 火)
+  const own = host.describePart ? host.describePart(char) : undefined;
+  if (own !== undefined && !own?.visible) return null;
+  const shows = glyph => {
+    if (!own) return true;
+    const part = host.describePart(glyph);
+    return Boolean(part?.visible && part.form === own.form);
+  };
+  const peer = currentFamily(entry, host).filter(shows).map(option).find(opt => opt?.number === base.rad && opt.radical === base.radChar);
+  if (!peer) return null;
+  const others = [];
+  const used = new Set([base.rad]);
+  for (const glyph of host.findIndexContrasts?.(char) || []) {
+    const opt = option(glyph);
+    if (!opt || used.has(opt.number) || opt.radical === base.radChar) continue;
+    used.add(opt.number);
+    others.push(opt);
+    if (others.length === 2) break;
+  }
+  if (others.length < 2) return null;
+  const choices = [...others];
+  choices.splice((char.codePointAt(0) + (base.st || 0) + base.rad) % 3, 0, peer);
+  return { char, radical: base.radChar, choices, answer: peer.char };
+}
+
+// The plain step never derives a challenge from a spelling-only example.
+// Keep a real sentence separate from bare-word rehearsal and from its ruby.
+export function plainReadingPrompt(entry, host) {
+  const { term, reading } = entry;
+  const answers = acceptedReadings(entry).map(normalizeReadingAnswer).filter(Boolean);
+  const fallback = { text: term, proof: null };
+  if (!reading || !answers.length || !term || !/\p{Script=Han}/u.test(term)) return fallback;
+  const lines = host.readingLines?.(entry) || [];
+  // Prefer a second sentence. Never re-use the one just read in this visit.
+  for (const line of [...lines.slice(1), lines[0]]) {
+    if (line?.proof && typeof line.text === 'string' && line.text !== entry.wordSpec?.warmPassage &&
+        line.text.split(term).length === 2 && !printsRecallAnswer({ ja: line.text }, answers)) return line;
+  }
+  return fallback;
+}
+
+// Native sheet entry only. Reuse the character art, preserve the selected lexical answer.
+export function resolveSheetWord(text, word, host) {
+  if (!word?.id || !word.term || text !== word.term) return null;
+  const { term, reading, meaning } = word;
+  const base = resolveLivingEntry(term, {
+    ...host, getWord: () => word, findBeginnerWord: () => null,
+    // A spelling-only example search cannot bind an explicit dictionary choice.
+    ...(word.identity.kind !== 'core' ? { findExamples: () => [] } : {}),
+  });
+  if (!base) return null;
+  const scene = base.hasScene && base.term === term && base.kind === 'word' &&
+    word.identity.kind === 'core' && !!reading && kataToHira(base.reading) === kataToHira(reading);
+  const at = term.indexOf(base.primaryKanji);
+  const slot = {
+    slotBefore: at < 0 ? '' : term.slice(0, at),
+    slotAfter: at < 0 ? '' : term.slice(at + base.primaryKanji.length),
+  };
+  const lexical = base.kind === 'word' && !base.hasScene && word.identity.kind === 'core' && reading;
+  const passage = scene || lexical ? base.wordSpec : {
+    warmRuby: '「{TARGET}」', warmPassage: term, warmEnglish: meaning,
+    coldRuby: '「{TARGET}」', coldPassage: term, coldEnglish: '',
+    distractors: [],
+  };
+  const example = reading ? `${term}（${reading}）` : term;
+  const story = meaning && term !== base.primaryKanji
+    ? (host.tx || ((_ja, en) => en))(example, `${example} · ${meaning}`) : example;
+  return {
+    ...base, kind: 'word', term, reading, altReadings: [], meaning, sheetWord: word,
+    hasScene: scene, beginnerWord: null,
+    kanjiSpec: { ...base.kanjiSpec, story,
+      ...(term === base.primaryKanji ? { meaning: meaning || term } : {}) },
+    wordSpec: { ...passage, ...slot, primaryKanji: base.primaryKanji, word: term, reading, meaning, altReadings: [] },
+  };
+}
+
 export function resolveLivingEntry(text, host) {
   const clean = String(text || '').trim();
   if (!clean) return null;
@@ -447,21 +553,19 @@ export function resolveLivingEntry(text, host) {
   const primaryChar = kanjiChars[0] || chars[0];
   const kRec = host.getKanji?.(primaryChar) || null;
   const wRec = !isSingleKanji ? host.getWord?.(clean) : null;
-  const beginnerWord = isSingleKanji ? host.findBeginnerWord?.(primaryChar) : null;
-
-  const radChar = pickBestRadical(primaryChar, kRec);
-  const rad = radicalMeta(radChar);
-  const radPos = inferRadPos(radChar);
+  const candidate = isSingleKanji ? host.findBeginnerWord?.(primaryChar) : null;
+  const beginnerWord = candidate?.word?.includes(primaryChar) && candidate.reading && candidate.meaning ? candidate : null;
+  const tx = host.tx || ((ja, en) => en);
+  const radChar = Number.isInteger(kRec?.rad) && kRec.rad > 0 ? (kRec.radChar || '') : '';
+  const rad = { ...radicalMeta(radChar), char: radChar };
   const strokes = host.getStrokes?.(primaryChar) || [];
-
-  const siblings = host.findRadicalSiblings?.(radChar, primaryChar, 5) || [];
-  const familyChars = [primaryChar, ...siblings.map((s) => s.char)].slice(0, 5);
+  const familyChars = indexedFamily(host, primaryChar, kRec);
 
   const onArr = (Array.isArray(kRec?.on) ? kRec.on : (kRec?.on ? [kRec.on] : [])).map(kataToHira);
   const kunArr = (Array.isArray(kRec?.kun) ? kRec.kun : (kRec?.kun ? [kRec.kun] : [])).map((x) => String(x).replace(/\./g, ''));
   const onStr = onArr.slice(0, 2).join('・') || '—';
   const kunStr = kunArr.slice(0, 2).join('・') || '—';
-  const kMean = kRec?.m ? String(kRec.m).split(/[;,]/)[0].trim() : '';
+  const kMean = String((Array.isArray(kRec?.m) ? kRec.m[0] : kRec?.m) || '').split(';')[0].trim();
 
   // For single kanji, prefer pure hiragana reading!
   const rawKanjiRead = kataToHira(kRec?.kun?.[0] || kRec?.on?.[0] || '').replace(/\..*$/, '');
@@ -471,7 +575,7 @@ export function resolveLivingEntry(text, host) {
   const wordAltReadings = !isSingleKanji && wordReading && Array.isArray(wRec?.altReadings)
     ? wRec.altReadings.map((x) => kataToHira(x).trim())
     : [];
-  const wordMeaning = wRec?.meaning || kMean || clean;
+  const wordMeaning = (isSingleKanji ? kMean : wRec?.meaning) || '';
   // The first kanji's on and kun readings answer a single-kanji prompt only; a word takes the alternates its own
   // record lists and nothing else.
   const altReadings = isSingleKanji
@@ -489,33 +593,25 @@ export function resolveLivingEntry(text, host) {
     .filter(Boolean);
   const coldEx = [...examples.slice(1), examples[0]].find((ex) => ex && !printsRecallAnswer(ex, answers)) || null;
 
-  // Pick a genuine companion part if available (NEVER invent fake "形"!)
-  const partList = (kRec?.parts || []).filter((p) => p && p !== primaryChar && p !== rad.char);
-  const otherPart = partList[0] || '';
-
   const slotIdx = clean.indexOf(primaryChar);
   const slotBefore = slotIdx > 0 ? clean.slice(0, slotIdx) : '';
   const slotAfter = slotIdx >= 0 ? clean.slice(slotIdx + 1) : '';
 
-  const distractorReadings = wordReading
-    ? host.findReadingDistractors?.(wordReading, 3, isSingleKanji) || ['かん', 'しん', 'せい']
-    : [];
-
   // Clean beginner sentence fallback using a real everyday word when no short example exists!
-  const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : clean;
-  const warmJa = warmEx?.ja || (beginnerWord
-    ? `「${beginnerWord.word}」のなかに ${primaryChar} が入っている。`
-    : `きょうは「${clean}」をゆっくりおぼえよう。`);
+  const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : '';
+  const story = beginnerWord
+    ? tx(`${exWord}の「${primaryChar}」。`, `${primaryChar} in ${exWord} · ${beginnerWord.meaning}`)
+    : radChar
+      ? tx(`辞書では「${primaryChar}」を部首「${radChar}」で引けます。`, `Look up ${primaryChar} under ${radChar} in a kanji dictionary.`)
+      : tx(`「${primaryChar}」の形を見てみましょう。`, `Trace the shape of ${primaryChar}.`);
+  // no real sentence: the word stands by itself with what it means. A sentence about the word is not one that uses it.
+  const warmJa = warmEx?.ja || beginnerWord?.word || clean;
   const warmEn = warmEx?.en || (beginnerWord
-    ? `You see ${primaryChar} (${kMean || wordMeaning}) inside the everyday word ${beginnerWord.word} (${beginnerWord.reading} · ${beginnerWord.meaning}).`
-    : wordReading
+    ? `${beginnerWord.word}: ${beginnerWord.meaning}`
+    : wordReading && wordMeaning
       ? `${clean} (${wordReading}) means "${wordMeaning}".`
-      : `Bunki has no confirmed reading for ${clean} yet.`);
-  const coldJa = coldEx?.ja || (beginnerWord
-    ? `「${beginnerWord.word}」は「${beginnerWord.meaning}」という意味です。`
-    : wordReading
-      ? `「${clean}」のよみかたをこたえてみよう。`
-      : `「${clean}」をそのまま見てみよう。`);
+      : wordReading ? `${clean}（${wordReading}）` : `Look at ${clean} in plain ink.`);
+  const coldJa = coldEx?.ja || beginnerWord?.word || clean;
   const coldEn = coldEx?.en || (beginnerWord
     ? `${beginnerWord.word} means "${beginnerWord.meaning}".`
     : wordReading
@@ -527,23 +623,19 @@ export function resolveLivingEntry(text, host) {
     reading: wordReading, altReadings,
     meaning: wordMeaning, beginnerWord,
     hasScene: false, hasBlender3D: false,
-    radical: rad, familyId: `rad:${rad.char}`, familyChars,
+    radical: rad, familyId: radChar ? `rad:${kRec.rad}` : null, familyChars,
     kanjiSpec: {
       char: primaryChar, slug: null, onyomi: onStr, kunyomi: kunStr,
-      meaning: kMean || wordMeaning, radical: rad.char, radPos,
-      spine: otherPart, spineHint: otherPart ? 'companion shape' : '',
-      effect: 'still',
-      story: beginnerWord
-        ? `${rad.name} (${rad.char}) gives ${primaryChar} its core meaning ("${kMean || wordMeaning}"). You’ll meet it right away in everyday words like ${exWord} — "${beginnerWord.meaning}".`
-        : `${rad.name} (${rad.char}) anchors the meaning inside ${primaryChar} (${kMean || wordMeaning}) and keeps this same color across Bunki.`,
+      meaning: kMean, radical: rad.char, radPos: null,
+      spine: '', spineHint: '', effect: 'still', story,
       strokes, distractorRads,
     },
     wordSpec: {
       word: clean, reading: wordReading, meaning: wordMeaning,
       primaryKanji: primaryChar, radical: rad.char, slotBefore, slotAfter,
-      warmPassage: warmJa, warmRuby: null, warmEnglish: warmEn,
+      warmPassage: warmJa, warmRuby: warmEx?.ruby || null, warmEnglish: warmEn,
       coldPassage: coldJa, coldRuby: null, coldEnglish: coldEn,
-      distractors: distractorReadings,
+      distractors: [],
     },
   };
 }

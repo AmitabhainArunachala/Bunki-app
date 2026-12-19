@@ -5,6 +5,9 @@
  */
 
 const MEDIA_ERR_DECODE = 3, MEDIA_ERR_SRC_NOT_SUPPORTED = 4, HAVE_FUTURE_DATA = 3;
+/** How long an explicitly offline source error may wait for its Blob's own read to say whether the media transport, not the
+ * recording, is at fault. A Blob read that neither finishes nor fails by then is an unavailable transport, not bad audio. */
+const BLOB_CHECK_MS = 500;
 const SILENT_WAV = new Uint8Array(44 + 320);
 // A PCM WAV header followed by 20 ms of zero samples at 8 kHz, 16-bit mono.
 SILENT_WAV.set([
@@ -28,6 +31,53 @@ export function clipBroken(error) {
   if (!error || typeof error !== 'object') return false;
   if (error.name === 'NotSupportedError' || error.name === 'EncodingError') return true;
   return error.name === 'MediaError' && (error.mediaCode === MEDIA_ERR_DECODE || error.mediaCode === MEDIA_ERR_SRC_NOT_SUPPORTED);
+}
+
+const LIVE_TYPE = 'audio/mpeg';
+/** The media source this engine can feed an MP3 piece by piece, or null: iPhone Safari has only the managed one. */
+function liveSource(win) {
+  for (const Source of [win.MediaSource, win.ManagedMediaSource]) {
+    try { if (typeof Source === 'function' && Source.isTypeSupported(LIVE_TYPE)) return Source; } catch { /* not this one */ }
+  }
+  return null;
+}
+/** A recording that is still arriving, as a source for the audio element. Its stream ends cleanly only when the whole
+ * recording is known to be good, so the element can reach 'ended' only then. A stream that breaks is told to onFail
+ * as an interruption ('network-failed'), never as a bad clip. */
+function openLive(win, Source, stream, onFail) {
+  const source = new Source(), url = win.URL.createObjectURL(source), reader = stream.getReader();
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; reader.cancel().catch(() => {}); };
+  const broken = error => {
+    if (closed) return;
+    close();
+    onFail(error?.name === 'MediaError' ? error
+      : Object.assign(new Error('network-failed'), {name: 'NetworkError', code: 'network-failed', interrupted: true}));
+  };
+  source.addEventListener('sourceopen', async () => {
+    try {
+      const buffer = source.addSourceBuffer(LIVE_TYPE);
+      const settled = () => new Promise((resolve, reject) => {
+        const done = event => {
+          buffer.removeEventListener('updateend', done); buffer.removeEventListener('error', done);
+          if (event.type === 'error') reject(Object.assign(new Error('audio-error'), {name: 'MediaError', mediaCode: MEDIA_ERR_DECODE}));
+          else resolve();
+        };
+        buffer.addEventListener('updateend', done); buffer.addEventListener('error', done);
+      });
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (closed) return;
+        if (source.readyState !== 'open') throw new Error('source-closed');
+        if (done) { source.endOfStream(); return; }
+        const appended = settled();
+        buffer.appendBuffer(value);
+        await appended;
+        if (closed) return;
+      }
+    } catch (error) { broken(error); }
+  }, {once: true});
+  return {url, close};
 }
 
 /** onOutsideStart (N7 fix 3): told after the player paused a start that came from outside, so the page can put the media
@@ -104,6 +154,7 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
   };
 
   const cleanup = handle => {
+    handle.live?.close();
     if (handle.url) {
       try { win.URL.revokeObjectURL(handle.url); } catch { /* already revoked */ }
       handle.url = null;
@@ -123,16 +174,54 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
     cleanup(prime);
   };
 
-  const finish = (outcome, error) => {
-    const handle = current;
-    if (!handle) return;
-    current = null;wanted = false;unwatch();
+  const settle = (handle, outcome, error) => {
+    if (!handle || handle.settled) return;
+    handle.settled = true;
+    if (handle.deadline != null) { try { clearTimer(handle.deadline); } catch { /* gone */ } handle.deadline = null; }
+    if (current === handle) { current = null;wanted = false;unwatch(); }
     cleanup(handle);
     if (error) handle.reject(error);
     else handle.resolve(outcome);
   };
 
+  const finish = (outcome, error) => {
+    const handle = current;
+    if (!handle) return;
+    settle(handle, outcome, error);
+  };
+
   const call = (handle, name, ...args) => { try { handle.hooks?.[name]?.(...args); } catch { /* the caller's hook */ } };
+  // WebKit 26.6 automation, disconnected, can refuse every Blob read, valid MP3s too, and report the element's source as
+  // unsupported. That is the transport, not the recording: before a source error (4) or NotSupportedError forgets a saved
+  // clip, only when explicitly offline, ask this handle's very Blob whether it can be read at all. A readable Blob keeps
+  // the original outcome (its encoding, decode or code 3/EncodingError is still the clip's fault); an unreadable, refused
+  // or stalled read is a playback failure the app must not call a bad clip (NotReadableError).
+  const blobUnavailable = () => Object.assign(new Error('audio-blob-unreadable'), {name: 'NotReadableError'});
+  const offline = () => { try { return win.navigator?.onLine === false; } catch { return false; } };
+  const ambiguousSourceError = error => error?.name === 'NotSupportedError'
+    || (error?.name === 'MediaError' && error.mediaCode === MEDIA_ERR_SRC_NOT_SUPPORTED);
+  const fail = (handle, error) => {
+    if (!handle || handle.settled || handle.failing) return;
+    if (!offline() || !ambiguousSourceError(error) || typeof handle.blob?.arrayBuffer !== 'function') {
+      settle(handle, 'error', error);
+      return;
+    }
+    handle.failing = true;
+    if (current === handle) { wanted = false;unwatch(); }
+    let done = false;
+    const conclude = unreadable => {
+      if (done) return;
+      done = true;
+      if (handle.deadline != null) { try { clearTimer(handle.deadline); } catch { /* gone */ } handle.deadline = null; }
+      settle(handle, 'error', unreadable ? blobUnavailable() : error);
+    };
+    handle.deadline = setTimer(() => conclude(true), BLOB_CHECK_MS);
+    try {
+      Promise.resolve(handle.blob.arrayBuffer()).then(() => conclude(false), () => conclude(true));
+    } catch {
+      conclude(true);
+    }
+  };
   // N7 fix 1 (F3): a start of the element (a clip's first play(), or a resume) that did not sound. An AbortError after a
   // pause of ours is that pause. A start the browser refused (NotAllowedError, C11) neither ends the clip nor is swallowed:
   // the clip is held where it is and the caller is told why (hooks.held('start-refused')); the next resume tries again
@@ -146,9 +235,10 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
       return;
     }
     if (error?.name === 'NotAllowedError') { if (ownPauses === pausesAtStart) hold(handle, 'start-refused'); return; }
-    finish('error', error);
+    fail(handle, error);
   };
   const begin = handle => {
+    if (!handle || handle.settled || handle.failing) return;
     const pausesAtStart = ownPauses, start = {};
     latestStart = start;
     wanted = true;
@@ -159,7 +249,7 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
       if (current === handle && latestStart === start) startFailed(handle, error, pausesAtStart);
       return;
     }
-    const ours = () => current === handle && latestStart === start;
+    const ours = () => current === handle && latestStart === start && !handle.failing;
     Promise.resolve(pending).then(
       () => { if (ours()) { unlocked = true; if (wanted) watch(handle); call(handle, 'started'); } },
       error => { if (ours()) startFailed(handle, error, pausesAtStart); },
@@ -168,7 +258,7 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
 
   // The player's four listeners on the element, kept so dispose() removes exactly these (fix 4).
   const listeners = [
-    ['ended', () => finish('ended')],
+    ['ended', () => { if (!current?.failing) finish('ended'); }],
     // N7 fix 2 (the lead; the same rule as in his other app): a start from outside (the lock screen, earphones), while the
     // clip is paused, his pause or an outside one, or with nothing in flight, is paused again at once: nothing sounds for
     // more than an instant and nothing starts by itself. His own press resumes (begin, a start of its own).
@@ -180,25 +270,39 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
       try { onOutsideStart?.(); } catch { /* the page's own */ }
     }],
     // The element's own error carries its code (3 decode, 4 source not supported), so clipBroken can tell a bad clip.
-    ['error', () => finish('error', Object.assign(new Error('audio-error'), {name: 'MediaError', mediaCode: audio.error?.code ?? null}))],
+    ['error', () => fail(current, Object.assign(new Error('audio-error'), {name: 'MediaError', mediaCode: audio.error?.code ?? null}))],
     // The natural end fires 'pause' before 'ended' (audio.ended); a stale 'pause' of ours after a resume finds it playing.
     ['pause', () => {
-      if (current && !heldByUs && !audio.ended && audio.paused) hold(current, null);
+      if (current && !current.failing && !heldByUs && !audio.ended && audio.paused) hold(current, null);
     }],
   ];
   for (const [type, listener] of listeners) audio.addEventListener(type, listener);
 
+  const LiveSource = liveSource(win);
   return {
+    /** Whether this engine can start a recording that is still arriving: play({stream}) instead of play({bytes}). */
+    live: LiveSource !== null,
     // hooks (optional): started() when the clip sounds; held(reason) when it is held where it is without an end.
-    play({ bytes, contentType } = {}, rate = 1, hooks = null) {
+    play({ bytes, contentType, stream = null } = {}, rate = 1, hooks = null) {
       if (disposed) return Promise.resolve('stopped');
-      if (!(bytes instanceof Uint8Array)) {
+      if (stream ? !LiveSource : !(bytes instanceof Uint8Array)) {
         return Promise.reject(new TypeError('bytes must be a Uint8Array'));
       }
       if (current) finish('stopped');
-      let url;
+      let blob, url, live = null, handle = null;
       try {
-        url = win.URL.createObjectURL(new win.Blob([bytes], { type: contentType || 'audio/mpeg' }));
+        if (stream) {
+          live = openLive(win, LiveSource, stream, error => {
+            if (!handle || handle.settled) return;
+            if (current === handle) { ownPauses++; heldByUs = true; audio.pause(); }
+            settle(handle, 'error', error);
+          });
+          url = live.url;
+          if (!win.MediaSource) audio.disableRemotePlayback = true;
+        } else {
+          blob = new win.Blob([bytes], { type: contentType || 'audio/mpeg' });
+          url = win.URL.createObjectURL(blob);
+        }
       } catch (error) {
         return Promise.reject(error);
       }
@@ -214,7 +318,7 @@ export function createAudioPlayer(document, {onOutsideStart = null} = {}) {
       // (N6 fix round 1, C1); the clip still ends its turn on 'ended' after a resume, or on stop(). An AbortError with no
       // pause of ours since is a pause from outside (fix 1): the clip is held, as for any outside pause.
       return new Promise((resolve, reject) => {
-        const handle = { url, resolve, reject, hooks };
+        handle = { url, blob, live, resolve, reject, hooks };
         current = handle;
         begin(handle);
       });

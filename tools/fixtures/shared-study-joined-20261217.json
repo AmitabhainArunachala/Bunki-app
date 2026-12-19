@@ -1,0 +1,109 @@
+{
+  "anchor": "7ab20f51ee1fa29f4f02da397b3ef39df187d5ee",
+  "sourceCommit": "6876017574450749182629cd84a77254e10fe418",
+  "closureSha256": "a83db20e4bc3739fc82a2e26c6838fda3970bfb6e5c29b7a70d0af7cc924b891",
+  "changes": [
+    {
+      "path": "prototypes/corridor/contracts/learner-state/w4-engine-shape.json",
+      "before": "6ffa6ccdd2e7b3f2152a4dd733d5ef9452e02aed",
+      "after": "b406eb392d06725cbed2fd8f6eb9135432b2baf2",
+      "sha256": "548b81a542bb605b0bce3f220e46a1f2ede4473533de80f83ae8714d577a38d3"
+    },
+    {
+      "path": "prototypes/corridor/shared-study-paired-host.mjs",
+      "before": "5fecf783f9b4912596f344d33c955a5a1086cd7c",
+      "after": "a631cda9f71928b07a26badba7d9430dccd5830c",
+      "sha256": "9fc548d6bcf4f8a5abb82b136a8857fe061de00ee66831fc8e45aec26fd901dd"
+    },
+    {
+      "path": "prototypes/corridor/shared-study-pairing.mjs",
+      "before": "af7117cba59e715c1b66a79b804eb11239154321",
+      "after": "6c2811de98752d6d6eed6c5ae7ca12aad1809d56",
+      "sha256": "c1f95f3f96a511dc609fcdb4931f57087f6dc194d4bb46d14dd9ad7cae5c1dcf"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/accepted-audio-host.d.mts",
+      "before": "fac9eb8cb315304d39c897a294f340bac765a63b",
+      "after": "c1f33b7a01d30a87416ffc0fdc2daf87055c06ec",
+      "sha256": "0b1cb285c3aef8f82d2534d64006ab452d0bcb2697578335a6b4efaeca708da8"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/app.css",
+      "before": "e6a2501476b587df0893d9827bb933a825be905f",
+      "after": "3d73e637fdecd7848bb95dbd8c045986812ae510",
+      "sha256": "3f648d36c035d7e5a285b5c708b34e0a897193fa0fdc65c9190c59934aaf679e"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs",
+      "before": "43db28b32126eccf42240bcd208e898b95ae056d",
+      "after": "11a75b7cd8cb4ac96574feb0c65bc6a6472da56c",
+      "sha256": "87ea371bf9bbc790b93f3d91b9be7771e50391b22754fa1e074941634d2dd67b"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/card-audio.mjs",
+      "before": "b573784082d189bebf6c2fe80b26f258a303c1ec",
+      "after": "df179dbefd7d18a65672c214bf4719919995beac",
+      "sha256": "ee6bd1b483951c13a96a9c7357c592919ad3375c592ce4a8836de61c69dd92b1"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/prod-native-sync.mjs",
+      "before": "5c207d2691a81862fea97802cffec7b049ab7c7b",
+      "after": "841d4f71a72b0a72e812a190a5ebca374fe85278",
+      "sha256": "de2917ecc97d6893d8e9cc487a975562c61ddf730aafb6e24cb48d18ba5b213a"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/accepted-demand.d.mts",
+      "before": "66e22f8cb193719266876f50d24f79140927b5ca",
+      "after": "bea6817ba6763cbc25fcb4ee13f59b3a7de03c64",
+      "sha256": "c6dfba64ecd417914f25ffd08ee8e01cc6ff9163fd34675aca6eef64292f92f4"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/accepted-demand.mjs",
+      "before": "e968ae40b439749de15a319bb0c657bf809fb7a5",
+      "after": "43a5ae04112d1ca02967439bdcf8465a1bbe3e45",
+      "sha256": "e85cc51dcb7fd7f677aa4722adfb8c09d6cbc41ae15415a1970dab88b6a81291"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/speak-join.mjs",
+      "before": "5f049cde20f5e10713ead420de0876e2ca133d70",
+      "after": "e587333655d4bec7fb4b36e23ab4ccea6c06c04a",
+      "sha256": "c11f6217f1f388248080a8e3febf1ab5352ab9dfa401ceec72a890a7f130b543"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/speech-player.mjs",
+      "before": "f63b773df2ed83ac3de75d5abce9f05eaf0012aa",
+      "after": "4fd234aa734486814e819ddacd01e96bba159188",
+      "sha256": "424c8407c5ca9840d25556692592ac46ebc50915e53fdc9a63466213ae50d3c5"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/speech-queue.mjs",
+      "before": "ba9304b300d2aad2254982949e7878b2fef007f7",
+      "after": "25a255374477c582917687000858b44965fd1dc5",
+      "sha256": "bf936edc441d7bfaf143d560d089cac95c8931937ebeb8af4630150ed93cf3f1"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/player/replica-backend.mjs",
+      "before": "9a8e09f5b288ed69a1b59eec9f8770c1ba729942",
+      "after": "d271a5cb276874cb910c18077064789338713f1d",
+      "sha256": "c2d8b51f7c58e3d9ab3e4494310ba68760671a2626deb9cf85b87c134b0c09d3"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/engine-manifest.json",
+      "before": "9e89ab0bf7144b1f34de3824741b26f701175ee7",
+      "after": "626a9a87ee246473fc3658f5361ca26607e37591",
+      "sha256": "f7e5cc556d3d0d989adef48236445d03b1d4a06b7d30f9ca46fe93f11169bb8e"
+    },
+    {
+      "path": "scripts/shared-study-pin.json",
+      "before": "9522a7a217e19bb24dec8199c937506e5a965276",
+      "after": "493d7d493266d948264cb95712f3796a691785a8",
+      "sha256": "d3e467094987447a0250ef4086102fea80170bf070348109c5943e78504a6877"
+    },
+    {
+      "path": "scripts/shared-study-release.json",
+      "before": "13564396200dedf5849367f14d5e5079cf80b3f7",
+      "after": "1046fbfac40c2328b17087d53d35112d9eb37c4c",
+      "sha256": "d3e5bf131ef8301ec2dee7a7f12136c3e83679ca258791566f33606ccc2da5a5"
+    }
+  ]
+}

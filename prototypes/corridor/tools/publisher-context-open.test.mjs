@@ -110,6 +110,12 @@ function harness({ personal = false, code = renderer, language = 'en', text = '�
   };
   const selectSource = rootValue => { if (parserThrows) throw Error('invalid-source-record'); return rootValue?.entry || null; };
   const context = {
+    ladderVisit: null,
+    clearWordLadder(visit) {
+      assert.equal(visit, context.ladderVisit);
+      visits.push('clear-word-ladder');
+      context.ladderVisit = null;
+    },
     publisherSelectionSurface: null, recordEpoch: 7, pageEpoch: 1, teacherContextSelectionSerial: 0, writable: true,
     S: { view: personal ? 'source-reader' : 'publisher', publisherReceipt: saved.receiptSha256, sourceCaptureId: saved.id,
       publisherLibrary: { get entry() { return clone(live); } }, sourceInbox: { get entry() { return clone(live); } },
@@ -186,6 +192,22 @@ for (const personal of [false, true]) {
     assert.equal(s.patches[0].teacherContexts.activeRef, 'previous');
     assert.equal(s.surface.state.pending, null); assert.equal(s.find('context-open').disabled, false);
     assert.equal(s.find('context-save').options.saved(), true);
+  });
+
+  test(`${personal ? 'personal' : 'publisher'}: Save clears only its own reading overlay before saving the selected text`, async () => {
+    for (const inside of [true, false]) {
+      const h = harness({ personal });
+      h.select(0, 3);
+      const visit = { anchor: inside ? h.body : h.root };
+      h.context.ladderVisit = visit;
+      assert.equal(await h.save(), true);
+      assert.equal(h.context.ladderVisit, inside ? null : visit);
+      assert.equal(h.visits.filter(name => name === 'clear-word-ladder').length, Number(inside));
+      if (inside) assert(h.visits.indexOf('clear-word-ladder') < h.visits.indexOf('digest'));
+      assert.equal(h.created[0].quote, '町で雨');
+      assert.equal(h.counts().writes, 1);
+      assert.equal(h.counts().navigation, 0);
+    }
   });
 }
 

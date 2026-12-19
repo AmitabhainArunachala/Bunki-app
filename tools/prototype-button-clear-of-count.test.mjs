@@ -131,3 +131,92 @@ describe('the 試 button beside an open chooser that fills the top (the writing 
     expect(seen.pl.bottom).toBeLessThanOrEqual(seen.height);
   }, 60000);
 });
+
+test('On phones the kanji and radical controls leave the right edge of every row free', async () => {
+  const host = await openCorridorSourcePage({
+    stylesheets: [
+      'fonts.css',
+      'corridor.css',
+      'editorial.css',
+      'rooms/words.css',
+      'tighten.css',
+      'depth.css',
+      'maintenance/report-client.css',
+      'prototype-layer.css',
+    ],
+  });
+  try {
+    for (const width of [320, 375, 390, 430, 599]) {
+      await host.page.setViewportSize({ width, height: 844 });
+      for (const radical of [false, true]) {
+        const layout = await host.page.evaluate(`(() => {
+          document.documentElement.dataset.prototype='everything-on';
+          const radical=${radical};
+          document.body.innerHTML='<section id="sheet" class="sheet '+(radical?'radical-page':'')+'">'+
+            '<nav class="scale-thread" style="position:fixed;box-sizing:border-box;left:0;top:45px;width:100vw;margin:0">'+
+            '<button data-scale-out>宙</button><button class="scale-bead">地</button><span class="scale-current" aria-current="step">土 つちへん</span></nav>'+
+            (radical?'<button class="cat-cell">場</button>':'<div class="kj-hero">地</div>')+'</section>'+
+            '<button id="bunki-look-seal" style="position:fixed;right:12px;width:44px;height:44px;top:'+(radical?0:51)+'px">金</button>'+
+            '<div id="bunki-reports-root"><div class="br-rail"><button class="br-bug" id="bunki-report-bug"></button></div></div>'+
+            '<div id="bunki-prototype-root"><div class="pl-rail"><button class="pl-open" id="prototype-open">試</button></div></div>';
+          const nav=document.querySelector('#sheet > .scale-thread');
+          const bounds=['#bunki-report-bug','#prototype-open','#bunki-look-seal'].map(s=>{
+            const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];
+          });
+          return {end: nav.clientWidth, current:nav.querySelector('.scale-current').getBoundingClientRect().right,bounds};
+        })()`);
+        expect(layout.end).toBe(width - 148);
+        expect(layout.current).toBeLessThanOrEqual(layout.end + 0.5);
+        expect(layout.bounds).toEqual([
+          [width - 146, 45, width - 102, 89],
+          [width - 100, 45, width - 56, 89],
+          [width - 56, 45, width - 12, 89],
+        ]);
+      }
+    }
+  } finally {
+    await host.close();
+  }
+}, 60000);
+
+test('the theme seal clears the Save button on the first frame after narrowing the reader', async () => {
+  const host = await openCorridorSourcePage({
+    viewport: { width: 1400, height: 900 },
+    html: `<div id="app"><header class="chrome" style="position:fixed;inset:0 0 auto;height:46px">
+      <button id="reader-take" style="position:absolute;right:max(8px, 50vw - 540px);width:120px;height:44px">Save 時間</button>
+    </header></div>`,
+  });
+  try {
+    const { page } = host;
+    await page.evaluate(
+      `Object.assign(document.body.dataset, { ready: '1', view: 'reader' }) && true`,
+    );
+    await page.addScriptTag({ url: '/look-seal.js' });
+    await page.locator('#bunki-look-seal').waitFor({ state: 'visible' });
+    // Let the initial app mount settle. Observe the first resized frame, before any polling fallback.
+    await page.waitForTimeout(220);
+    for (const width of [1024, 1400, 1024]) {
+      await page.evaluate(`void (window.firstFrame = new Promise(resolve => {
+        window.addEventListener('resize', () => requestAnimationFrame(() => {
+          const save = document.getElementById('reader-take').getBoundingClientRect();
+          const seal = document.getElementById('bunki-look-seal').getBoundingClientRect();
+          resolve({
+            width: innerWidth,
+            target: document.elementFromPoint(save.x + save.width * .91, save.y + save.height / 2)?.id,
+            clear: seal.x >= save.right || seal.y >= save.bottom,
+            below: seal.y >= save.bottom,
+          });
+        }), { once: true });
+      }))`);
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate('window.firstFrame')).toEqual({
+        width,
+        target: 'reader-take',
+        clear: true,
+        below: width === 1024,
+      });
+    }
+  } finally {
+    await host.close();
+  }
+}, 60000);

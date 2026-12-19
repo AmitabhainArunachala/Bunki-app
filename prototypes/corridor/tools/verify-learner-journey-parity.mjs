@@ -1421,6 +1421,8 @@ const CASES = [
         ensureBankExamples: async () => [],
         probeWordReading: (it) => it.r,
         probeWordGloss: (it) => it.m,
+        // no example sentence stands on this face (findExamples above), so nothing is ever matched
+        reviewTokenMatcher: () => () => false,
         kanjiProbeItems: () => [],
       });
 

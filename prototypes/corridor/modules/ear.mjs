@@ -924,7 +924,7 @@ export const EAR_CSS = `
 .ear-mark::before { content: ''; position: absolute; inset: 7px; z-index: -1; border-radius: 3px;
   border: 1px solid var(--vt-line, color-mix(in oklab, var(--ear-ink) 30%, transparent)); background: var(--vt-fill, transparent);
   transition: background-color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out, border-radius 120ms ease-out; }
-.ear-mark .ear-glyph { font: 500 16px/1 "Hiragino Mincho ProN", "Noto Serif JP", var(--serif, serif); color: var(--vt-ink, color-mix(in oklab, var(--ear-ink) 58%, transparent)); transition: color 120ms ease-out; pointer-events: none; }
+.ear-mark .ear-glyph { font: 500 18px/1 "Hiragino Mincho ProN", "Noto Serif JP", var(--serif, serif); color: var(--vt-ink, color-mix(in oklab, var(--ear-ink) 58%, transparent)); transition: color 120ms ease-out; pointer-events: none; }
 .ear-mark:focus-visible { outline: 2px solid var(--ai, var(--ear-ink)); outline-offset: -4px; }
 .ear-mark .ear-rings { position: absolute; left: calc(100% - 7px); top: 50%; width: 26px; height: 30px; transform: translate(2px, -50%); overflow: visible; display: none; pointer-events: none; }
 .ear-mark .ear-rings path { fill: none; stroke: var(--ear-seal); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 40; stroke-dashoffset: 0; }
