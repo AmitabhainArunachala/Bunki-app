@@ -3078,7 +3078,8 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
         expect(saved.taken).toEqual([
           expect.objectContaining({ t: 'word', id: term, label: term }),
         ]);
-        expect(saved.taken[0].started).toBeUndefined();
+        // M6: the keep is a card at once (started), with no schedule written by the keep itself
+        expect(Number.isFinite(saved.taken[0].started)).toBe(true);
         expect(saved.srs).toEqual({});
         expect(saved.revlog).toEqual([]);
 

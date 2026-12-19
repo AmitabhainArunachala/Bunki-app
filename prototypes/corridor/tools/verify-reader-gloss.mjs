@@ -800,9 +800,10 @@ async function captureRun(open, rec) {
       const changed = LEARNING_ROOTS.filter((root) => root !== 'taken' && !isDeepStrictEqual(before[root] ?? null, after[root] ?? null));
       const row = added[0];
       const { ts, started, ...identity } = row || {};
-      once(`G7.${door}.captured`, `G7 ${name} captures ${CORE.token.b} with its source without auto-starting review, nothing else in the learning roots, no deepWords snapshot`,
+      // M6: the capture is a card at once (started), with no schedule written and nothing else in the learning roots
+      once(`G7.${door}.captured`, `G7 ${name} captures ${CORE.token.b} with its source as a card at once, nothing else in the learning roots, no deepWords snapshot`,
         met && added.length === 1 && after.taken.length === before.taken.length + 1 && canonical(identity) === canonical(CAPTURED_ROW)
-          && Number.isFinite(ts) && started === undefined && changed.length === 0 && !Object.hasOwn(after.deepWords || {}, CORE.token.b),
+          && Number.isFinite(ts) && Number.isFinite(started) && changed.length === 0 && !Object.hasOwn(after.deepWords || {}, CORE.token.b),
         JSON.stringify({ added, changed }), { added, changed });
     });
   }

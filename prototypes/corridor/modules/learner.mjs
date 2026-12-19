@@ -172,6 +172,28 @@ function meSetGoal(goal) {
   } catch { /* no storage: the choice lasts for this page only */ }
 }
 
+/* ---- the learner's level: one setting for the whole app (M10: "The level slider changes the content of the whole app:
+ * the universe, the Wall, the articles, the tests"). The first screen's slider and the tests' level cards write it; the
+ * sky, the article shelf, today's reading and the tests read it. The key is the one the tests' room already kept its
+ * choice under, so a level chosen there before still counts. Before any choice, the test he is working toward (Me). */
+const LEVEL_KEY = 'kairo-exam-level-v1';
+let levelHere = null; // no storage: the choice lasts for this page only
+
+function learnerLevel() {
+  try {
+    const value = localStorage.getItem(LEVEL_KEY);
+    if (ME_LEVELS.includes(value)) return value;
+  } catch { /* no storage: the page's own choice, else the goal */ }
+  return levelHere || meGoal()?.level || null;
+}
+
+function setLearnerLevel(level) {
+  if (!ME_LEVELS.includes(level)) return false;
+  levelHere = level;
+  try { localStorage.setItem(LEVEL_KEY, level); } catch { /* kept for this page only */ }
+  return true;
+}
+
 /** Whole days from today to a date: 0 on the day, negative once it has passed. */
 function meDaysTo(date, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1277,4 +1299,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
