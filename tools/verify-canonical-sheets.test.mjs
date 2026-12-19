@@ -2147,16 +2147,24 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     );
     expect(JSON.parse(voiceBytes).anchor).toBe(historical);
 
-    // The import both builds share once joined (2026-12-17) is the active approval.
+    // The import both builds share once joined (2026-12-17) stays on record.
     const joinedBytes = readFileSync(
       join(REPO, 'tools/fixtures/shared-study-joined-20261217.json'),
     );
     expect(createHash('sha256').update(joinedBytes).digest('hex')).toBe(
       'd30613aea98f2b58344e94b9d087822f0ab32338b66fd5bc0f4df80f08399872',
     );
-    const review = JSON.parse(joinedBytes);
+    expect(JSON.parse(joinedBytes).anchor).toBe(historical);
+
+    // The SRS Study Room import (Study 84d2ad0 with its 8,512-card content, 2026-12-19) is the
+    // active approval.
+    const roomBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-room-20261219.json'));
+    expect(createHash('sha256').update(roomBytes).digest('hex')).toBe(
+      '581d526d544a9ef4f84e2cca146009b76be27d6febe88ad5b8bc494fa37d0269',
+    );
+    const review = JSON.parse(roomBytes);
     expect(review.anchor).toBe(historical);
-    expect(review.changes).toHaveLength(17);
+    expect(review.changes).toHaveLength(22);
     const currentPin = JSON.parse(
       readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
     );
