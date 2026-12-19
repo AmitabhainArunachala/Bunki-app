@@ -1742,6 +1742,7 @@ void main(){
      * the places that printed the whole), else the table's. null where the file has no table: each place then prints what it printed before. */
     function kanjiSay(k) { const ln = W.kLine && W.kLine[k], kj = W.D.kanji[k]; if (!ln || !kj) return null; return { rd: ln[0] || ln[1] || '', gl: ln[2], gl1: ln[2] === cutT(kj[1]) ? kj[1] || '' : ln[2] }; }
     W.kanjiSay = kanjiSay;
+    W.wordGloss = (wi, size, room) => wordGloss(wi, size, room); W.spW = (sp, size) => spW(sp, size); W.pushKno = (x, y, size, sp, a) => pushKno(x, y, size, sp, null, a, 0, true);   /* (20 Dec) for the page layer's word view: the same cut of a meaning, the same measure of type, the same ground under small type */
     /** How the open word is read, over which of its characters: a copy of readShown (wordLayout may give up the cut where the kana would be too small to read). */
     function wordRead(wi) { const r = readShown(wi); return { kind: r.kind, whole: r.whole, per: r.per }; }
     /* a meaning cut to the room it has: whole senses first, then the first sense cut short */
@@ -1872,7 +1873,11 @@ void main(){
     }
     /* the open word leaves: it fades where it stands (it is not cut off) */
     function wordShut() { const st = star, v = st.wv; if (!v) return; if (v.inside) v.inside.disabled = true; st.wv = null; st.wvOut = S.reduced || v.a < 0.03 ? null : v; st.vHits.length = 0; st.dim0 = st.selS.x; if (!st.ank) st.pOut = 0; }
-    W.starWordOpen = wordOpen;
+    /* (20 Dec, John: "for a user it seems random") ONE VIEW OF A WORD from every way in. A word opened from a star's ring, from where it floats, from beside another word, from the trail, the
+     * search, the inlay or the chart used to open this column view; the same word opened from another order, a map or the street opened the page layer's map. Every way in now asks the page
+     * layer for its one word view (sky-web.js web.word: the map, with this view's type set into it), with the same letter and the same place it was touched. The column view stays here, unasked. */
+    W.starWordView = wordOpen; W.starWordShut = wordShut;
+    W.starWordOpen = (wi, o) => (W.web && W.web.word ? W.web.word(wi, o || {}) : wordOpen(wi, o));
     W.starWordKanji = (k) => { const v = star.wv; if (!v || !(star.con[k] >= 0)) return false; return starGo(k, { via: v.wi, keep: true, quiet: true, fwd: star.places.find((p) => p.w == null && p.k === k) || true }); };   // one of the open word's kanji touched: the eye goes to that kanji, and the word he came from stands first on its ring. (truth round) Both names go forward: the word stays on the way he came (宙 > 火 > 花火 > 火) and Escape comes back to it. The kanji he came from is arrived at as before, with its ring and its steps as he left them and the eye where it stood there (o.fwd: that place, copied)
     /** (builder 4) A family's title, read from the file and the kanji table: its radical's readings (the radical as a kanji: 人 ひと・ジン・ニン; where the radical is no kanji of the table, its Japanese name),
      * its meaning, what the red line is and how many kanji carry it, and the door to all of them. */
@@ -2438,7 +2443,7 @@ void main(){
         /* and the sea of clouds: from its top down nothing is written (type on white cloud is neither read nor gone); what stands there is a point of light until the eye lifts it clear */
         if (st.fzS < 0.3) { const a = cam.a + cam.yaw.x, E = view.eye, el = -0.225; stc[0] = E[0] + 20000 * Math.sin(a) * Math.cos(el); stc[1] = E[1] + 20000 * Math.sin(el); stc[2] = E[2] + 20000 * Math.cos(a) * Math.cos(el); st.seaY = sproj(stc, 0, sp4) ? sp4[1] : Hd; if (st.seaY < Hd) ygAdd(Wd / 2, (st.seaY + Hd) / 2 + 8, Wd / 2, (Hd - st.seaY) / 2, 1 - st.fzS / 0.3); } else st.seaY = Hd;   // (builder 4: also while a star is touched. Its ring of words keeps clear of the sea by its own layout, and no dimmed kanji is left standing on the cloud)
         const eg = sm ? 12 : 26; ygAdd(eg / 2, Hd / 2, eg / 2, Hd / 2, 1); ygAdd(Wd - eg / 2, Hd / 2, eg / 2, Hd / 2, 1); ygAdd(Wd / 2, (sm ? 40 : 30) / 2, Wd / 2, (sm ? 40 : 30) / 2, 1); }
-      const unit = st.unit, far = 1 - smooth(8.5, 12, unit), near = smooth(42, 70, unit), sel = st.sel, selK = st.selS.x, selC = sel >= 0 ? st.con[sel] : st.con1, dimA = 1 - 0.7 * S.dim.x, LK = LENS.K, tf = pal.textFar;
+      const unit = st.unit, far = 1 - smooth(8.5, 12, unit), near = smooth(42, 70, unit), sel = st.sel, selK = st.selS.x, selC = sel >= 0 ? st.con[sel] : st.con1, dimA = 1 - (W.web && W.web.wordOpen && W.web.wordOpen() ? 0.88 : 0.7) * S.dim.x /* (20 Dec) behind an open word the stars' writing steps further back, as it did behind the column view: no writing of the sky under the word's */, LK = LENS.K, tf = pal.textFar;
       /* the constellations in view: the one the eye faces (the one nearest the middle of the view: it leads), their figures, their names */
       st.nHits.length = 0; st.aHits.length = 0; let face = -1, fb = -2; const lim = visLim();   // (the families at the edge are drawn in toward the middle: the eye takes in a wider ring than the frame alone would hold)
       for (const c of st.cons) { c.vis = c.ok && visCos(c) > lim; if (c.vis && c.n > fb) { fb = c.n; face = c.i; } }
@@ -2514,7 +2519,7 @@ void main(){
         if (c.figN >= 3) { if (lit > 0.3) for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, true); for (let fq = 0; fq < c.fig.length; fq += 1) figStroke(c, fq, figC, la, lit, lw, fnow, stepA, false, carried); c.sAt = fnow; }   // (a family with fewer than three stars on its figure has no figure to draw: its bare joints would be stray strokes.) Each stroke of the radical is written, not ruled: see figStroke
         // At the chart scale its live seals carry the names. Before the
         // chart is available use the native signs, still at reading size.
-        if (W.nightChart?.fanned || !W.fonts || flyHide || st.wv || st.wvOut || !sproj(c.NF, 0, sp3)) continue;
+        if (W.nightChart?.fanned || !W.fonts || flyHide || st.wv || st.wvOut || (W.web && W.web.wordOpen && W.web.wordOpen()) || !sproj(c.NF, 0, sp3)) continue;   /* (20 Dec) nor while a word is open in the page layer's word view */
         lpt(c, sp3, 1);
         let x = sp3[0] + c.fx + swX(c, 1), y = sp3[1] + 6 + c.fy + swY(c, 1);
         const zf = Math.max(st.fzS, far);
@@ -3585,7 +3590,7 @@ void main(){
     /** Nearer (dz > 0) or farther, about the place (x, y), whatever is open. dz is a logarithm: 0.69 is twice as near. */
     function handZoom(dz, x, y, held) {
       if (!dz || deaf7()) return; arriveEnd(); star.zoomed7 = true;
-      if (W.web && W.web.isOpen()) { if (W.web.zoom && W.web.zoom(dz, x, y, zIn.p ? 'pinch' : held ? 'touch' : 'mouse')) return; /* (19 Dec: a whole family zooms about the hand, see sky-web.js fz) */ if (W.web.fly) W.web.fly(dz * 520); return; }
+      if (W.web && W.web.isOpen()) { const kind = zIn.p ? 'pinch' : held ? 'touch' : 'mouse'; if (W.web.wordZoom && W.web.wordZoom(dz, x, y, kind)) return; /* (20 Dec: an open word zooms about the hand, see sky-web.js wz) */ if (W.web.zoom && W.web.zoom(dz, x, y, kind)) return; /* (19 Dec: a whole family zooms about the hand, see sky-web.js fz) */ if (W.web.fly) W.web.fly(dz * 520); return; }
       if (W.lens === 'star' && star.ok) { starZoom(dz, x, y, held); return; }
       if (tgt.ov > 0.5) { pullBack += dz * 540; if (pullBack > 160) setOver(false); return; }   // above the ring: coming nearer comes down
       if (dz < 0 && tgt.offZ <= -239 && Math.abs(cam.yaw.x) < 0.5) { pullBack -= dz * 540; if (pullBack > 420) { setOver(true); return; } } else pullBack = 0;   // drawn back as far as the ring allows, and on: the eye rises above it
@@ -3747,7 +3752,7 @@ void main(){
         (control?.closest?.('.tools, .nc-inlay') && wrap.contains(control)) ||
         (e.key === 'Enter' && control?.closest?.('.ui button') && wrap.contains(control))
       )) return;
-      if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { if (W.web.back) W.web.back(); else W.web.close(); e.stopPropagation(); }   /* (19 Dec: one layer per step, see sky-web.js back) */ else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
+      if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { if (W.web.wordBack && W.web.wordBack()) { /* (20 Dec: a nearer word goes back to the whole word first) */ } else if (W.web.back) W.web.back(); else W.web.close(); e.stopPropagation(); }   /* (19 Dec: one layer per step, see sky-web.js back) */ else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
         if (/^Arrow/.test(e.key) || (opt.standalone && /^[adws]$/.test(e.key))) star.panned7 = true;   // (star7: the keys carry the sky too: what they come to stands forward)
