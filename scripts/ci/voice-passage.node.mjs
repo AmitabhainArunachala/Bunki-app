@@ -11,7 +11,7 @@ const code = path => readFileSync(base + path, 'utf8');
 const load = path => import(pathToFileURL(resolve(base + path)));
 const layer = await load('modules/voice-layer.mjs');
 const speech = await load('modules/nihongo-speech/audio/speech-text.mjs');
-const { voiceKeyOf } = await load('modules/voice-seam.mjs');
+const { voiceKeyOf, unspokenRanges } = await load('modules/voice-seam.mjs');
 const { answerReads } = await load('modules/card-audio.mjs');
 const voice = code('modules/voice-layer.mjs'), modal = code('living-world/lw-modal.mjs');
 function area(source, start, end) {
@@ -55,7 +55,7 @@ function deck(blank=false) {
   return {card,brow,root,word,sentence};
 }
 const tx=(ja,en)=>en||ja;
-const env={manualPassage:false,previewClient:null,...layer,...speech,voiceKeyOf,answerReads,tx,host:{bySelf:()=>false},doc:{},SKIP:new Set(['RT','RP','BUTTON','SCRIPT','STYLE','SVG','INPUT','TEXTAREA','SELECT'])};
+const env={manualPassage:false,previewClient:null,...layer,...speech,voiceKeyOf,unspokenRanges,answerReads,tx,host:{bySelf:()=>false},doc:{},SKIP:new Set(['RT','RP','BUTTON','SCRIPT','STYLE','SVG','INPUT','TEXTAREA','SELECT'])};
 function rules(){
   return runInNewContext(area(voice,'const RULES = [','function makeMark(')+'\nRULES',{...env});
 }

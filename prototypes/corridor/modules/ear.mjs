@@ -22,7 +22,7 @@
 import { isJapaneseEnough } from './nihongo-speech/audio/speech-text.mjs';
 import { createBands, rangeBoxes } from './voice-bands.mjs';
 import { VOICE_EAR_HELP, VOICE_LINE_STANDS_MS, VOICE_WORDS, voiceEarLabel, voiceLineOf } from './voice-lines.mjs';
-import { sentencesOf, voiceKeyOf } from './voice-seam.mjs';
+import { spokenSentences, voiceKeyOf } from './voice-seam.mjs';
 import { splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 
 export const REST_MS = 400;
@@ -188,7 +188,6 @@ const READING_CLASS = /(?:^|[\s_-])(?:yomi|read|reading|kana|furigana)(?:$|[\s_-
 const KANA_ONLY = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・･·、，,\s]+$/u;
 const JAPANESE_LETTER = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const JAPANESE_LETTERS = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu;
-const JAPANESE_RUN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々〆ヶ、。・「」『』（）！？〜～…0-9０-９]+/gu;
 const BARE_RUN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々〆ヶ]+/gu;
 
 const tagOf = (node) => String(node?.tagName || '').toUpperCase();
@@ -275,8 +274,9 @@ export function selectionClosed(range, context = {}) {
   return false;
 }
 
-/** Japanese a voice can say: whole sentences when the text is Japanese through and through; from mixed text only its
- * Japanese runs; and a lone character ("門 Products") when that is all the Japanese there is. */
+/** Japanese a voice can say: each sentence by the seam's one rule (voice-seam.mjs, spokenText: whole when it is Japanese
+ * through and through, its English left out when mixed); and a lone character ("門 Products") when that is all the
+ * Japanese there is. */
 const JA_MARK = '[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ー々〆ヶ、。・「」『』（）！？〜～…]';
 const AROUND_JAPANESE = new RegExp(`\\s+(?=${JA_MARK})|(?<=${JA_MARK})\\s+`, 'gu');
 /** Spaces the page sets between Japanese words (word spans, line joins) are not read. */
@@ -287,11 +287,8 @@ export function speakable(text) {
 function speakableRaw(text) {
   const raw = String(text ?? '');
   if (!hasJapanese(raw)) return [];
-  const whole = sentencesOf(raw);
-  if (whole.length && whole.every((sentence) => isJapaneseEnough(sentence.text))) return whole;
-  const runs = (raw.match(JAPANESE_RUN) || []).filter((run) => (run.match(JAPANESE_LETTERS) || []).length >= 2)
-    .flatMap((run) => sentencesOf(run)).filter((sentence) => isJapaneseEnough(sentence.text));
-  if (runs.length) return runs;
+  const spoken = spokenSentences(raw);
+  if (spoken.length) return spoken;
   const bare = (raw.match(BARE_RUN) || []).join('、');
   return bare && isJapaneseEnough(bare) ? [{ text: bare }] : [];
 }

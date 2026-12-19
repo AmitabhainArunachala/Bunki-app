@@ -120,6 +120,9 @@
     // where a bar runs along the top (every room, every page) the seal stands on the bar's own line, as the app's
     // gate does in the middle of the same bar (editorial.css 5185: the first screen's mark, at the bar's top)
     '#' + ID + '[data-on-bar]{top:env(safe-area-inset-top, 0px)}' +
+    // (M13, 2026-12-20) the English under the tile, in the English interface only: inside the seal's own 44 px
+    '#' + ID + ' > .seal-en{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);font:600 9px/9px var(--font-ui,system-ui,sans-serif);' +
+    'letter-spacing:.02em;white-space:nowrap;pointer-events:none;text-shadow:0 0 2px var(--ground-0,#f6f1e6),0 0 2px var(--ground-0,#f6f1e6)}' +
     '#' + ID + ':focus{outline:none}' +
     '#' + ID + ':focus-visible{outline:2px solid var(--bar-ink,var(--ai,currentColor));outline-offset:2px}' +
     '#' + ID + '[data-on-bar]:focus-visible{outline-offset:-6px}' +
@@ -156,7 +159,7 @@
     if (openers.length > 6) openers.length = 6;
     // what the app prints on its seal for this look is the character this seal prints too
     var s = document.querySelector('button#ginga-theme-seal, #app > .chrome > button#theme-seal, #nav-look #theme-seal');
-    var t = s && (s.textContent || '').trim();
+    var t = s && ((s.firstChild && s.firstChild.nodeType === 3 ? s.firstChild.nodeValue : s.textContent) || '').trim();
     if (t && t.length <= 2) learned[lookKey()] = t;
   }
   /* is one of the app's own look controls in front of the learner now? */
@@ -179,7 +182,12 @@
       if (on) {
         if (!seal) seal = makeSeal();
         var g = glyph();
-        if (seal.textContent !== g) seal.textContent = g;
+        // (M13, 2026-12-20) in the English interface the seal shows its English under its tile: a phone has no hover title
+        var en = document.body.classList.contains('ui-bi') ? 'Look' : '';
+        if (seal.textContent !== g + en) {
+          seal.textContent = g;
+          if (en) { var cap = document.createElement('span'); cap.className = 'seal-en'; cap.textContent = en; seal.appendChild(cap); }
+        }
         var label = document.body.classList.contains('ui-bi') ? 'Colour theme' : '配色を選ぶ';
         if (seal.getAttribute('aria-label') !== label) seal.setAttribute('aria-label', label);
         // is a bar of the app's under this corner?

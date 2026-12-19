@@ -1,5 +1,7 @@
 import { TextDecoder, TextEncoder } from 'node:util';
 /** Reviewed migration of the 92b524 coordinator policy, not a new reading-strip rule.
+ * Since M3/M14 (2026-12-20) a mixed line is one sentence: its Japanese, both displayed readings in place, its English
+ * left out (voice-seam.mjs, spokenText), where it used to be cut into Japanese runs.
  * Test-only mock clip payloads trace actual queue/player calls; no acoustic/native audio claim. */
 import { describe, expect, it } from 'vitest';
 import { japaneseSentences } from '../prototypes/corridor/modules/voice-layer.mjs';
@@ -7,8 +9,8 @@ import { createVoiceSeam } from '../prototypes/corridor/modules/voice-seam.mjs';
 const { structuredClone } = globalThis;
 const MIXED_REPLY = 'The word 機械 (きかい) means machine. 例：工場の機械 (きかい) を使う。';
 // Independently authored from retained policy/rules, never computed from candidate output.
-const EXPECTED_PLAYS = ['機械', 'きかい', '工場の機械', 'きかい', 'を使う。'];
-const EXPECTED_REQUESTS = ['機械', 'きかい', '工場の機械', 'を使う。'];
+const EXPECTED_PLAYS = ['機械 (きかい)例：工場の機械 (きかい) を使う。'];
+const EXPECTED_REQUESTS = ['機械 (きかい)例：工場の機械 (きかい) を使う。'];
 const ASIDE_REPLY = '明日は雪（たぶん）。';
 
 async function readTraceFor(reply, { wrongTypeClient = false } = {}) {
@@ -86,14 +88,14 @@ function requireSpecificOriginalNegative(sent) {
     'Original negative fails by assertion, not a fixture/transport type error',
   ).toBe('AssertionError');
   expect(originalFailure?.expected).toEqual([]);
-  expect(originalFailure?.actual).toEqual(['きかい']);
+  expect(originalFailure?.actual).toEqual(EXPECTED_REQUESTS);
 }
 function requireMixedPolicyTrace(trace) {
   expect(trace.terminal, 'Actual successful seam read completes').toBe('done');
   expect(trace.sentences, 'Complete actual Japanese-only sentence order').toEqual(EXPECTED_PLAYS);
   expect(
     trace.played,
-    'Complete actual mock-player calls, including the cached repeated reading',
+    'Complete actual mock-player calls, both displayed readings in place',
   ).toEqual(EXPECTED_PLAYS);
   expect(
     [...trace.requested].sort(),
@@ -124,21 +126,21 @@ describe('coordinator policy: displayed tutor readings and kana asides are sent 
 
   const faults = [
     [
-      'deduplicate the played reading',
+      'say the English inside the sentence',
       (t) => {
-        t.played = [...new Set(t.played)];
+        t.played = ['The word ' + t.played[0]];
       },
     ],
     [
       'drop the first displayed reading',
       (t) => {
-        t.played.splice(1, 1);
+        t.played = [t.played[0].replace(' (きかい)', '')];
       },
     ],
     [
       'drop both displayed readings',
       (t) => {
-        t.played = t.played.filter((s) => s !== 'きかい');
+        t.played = [t.played[0].replaceAll(' (きかい)', '')];
       },
     ],
     [
@@ -150,7 +152,7 @@ describe('coordinator policy: displayed tutor readings and kana asides are sent 
     [
       'reorder Japanese playback',
       (t) => {
-        [t.played[0], t.played[2]] = [t.played[2], t.played[0]];
+        t.played = [t.played[0].split('例：').reverse().join('例：')];
       },
     ],
     [
@@ -160,9 +162,9 @@ describe('coordinator policy: displayed tutor readings and kana asides are sent 
       },
     ],
     [
-      'ask again for the cached reading',
+      'ask again for the same sentence',
       (t) => {
-        t.requested.push('きかい');
+        t.requested.push(t.requested[0]);
       },
     ],
     [
