@@ -14,7 +14,9 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const root = process.env.BUNKI_VISUAL_SOURCE_ROOT || fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(resolve(root, path), 'utf8');
-const source = read('corridor.js');
+import { shapeLabelsFor, shapeHeading } from '../modules/shape-labels.mjs';
+import {radicalIndexFor, radicalDestination} from '../modules/radical-room.mjs';
+const source = read('corridor.js') + '\n' + read('modules/worlds.mjs');
 const data = JSON.parse(read('data/share_alike/kanji.json'));
 const official = JSON.parse(read('data/share_alike/radicals214.json'));
 const radByGlyph = {};
@@ -50,7 +52,8 @@ function family(glyph, english, renderSource = declaration('renderRadicalNode'))
   const sheet = el('section'); const groups = []; const hops = [];
   const tx = (ja, en) => english ? en : ja;
   const ctx = vm.createContext({
-    D: { radicals: data.radicals, kanji: data.kanji, radByGlyph, kanken: {} },
+    D: { radicals: data.radicals, kanji: data.kanji, radInfo: official, radByGlyph, kanken: {} }, radicalIndexFor, radicalDestination,
+    shapeLabelsFor, shapeHeading,
     el, tx, withEn: (node, en) => { if (english) node.textContent = en; return node; },
     partGloss: () => 'fire', kankenGradeLabel: x => x, renderStudyFold() {},
     chipsFor: (items, callback) => { const group = el('div', 'chips'); group.items = items; group.callback = callback; groups.push(group); return group; },
@@ -117,7 +120,7 @@ function reviewFixture() {
   const rv = { queue: [], ix: 0, history: [], done: { again: 1, hard: 0, good: 0, easy: 0 }, t0: Date.now() - 2000 };
   const state = { review: rv, focus: null }; const exits = [];
   const ctx = vm.createContext({
-    S: state, scheduler: {}, fsrsApi: {}, srsCore, formatCorridorPauseWords, Date, el,
+    S: state, sharedStudyActive: () => false, scheduler: {}, fsrsApi: {}, srsCore, formatCorridorPauseWords, Date, el,
     tx: (ja) => ja, bi: () => false, biLabel: (tag, cls, ja) => el(tag, cls, ja), withEn: x => x,
     TODAY_JA_WORD: /[一-龯ぁ-んァ-ヶ]/u, todayLearning: el,
     renderReaderTicket() {}, renderAiCoach() {}, renderReviewNext() {}, renderReviewUndo() {},

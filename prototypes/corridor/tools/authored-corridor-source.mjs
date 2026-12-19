@@ -14,6 +14,8 @@ import { parse } from 'acorn';
 
 const MODULES = 'modules';
 const CORRIDOR = 'corridor.js';
+// Generated data modules (named exports only) that a module imports, such as data/share_alike/shape-tails.mjs.
+const DATA = 'data';
 
 const slash = (value) => value.split(sep).join('/');
 const inside = (root, target) => {
@@ -50,6 +52,9 @@ export function readAuthoredCorridor(directory) {
   }
   const realCorridorPath = resolve(realRoot, CORRIDOR);
   const realModulesRoot = resolve(realRoot, MODULES);
+  const dataRoot = resolve(root, DATA);
+  const realDataRoot = resolve(realRoot, DATA);
+  const dataModule = (base, path) => inside(base, path) && path.endsWith('.mjs');
   const visited = new Set();
   const records = new Map();
   const files = [];
@@ -131,7 +136,7 @@ export function readAuthoredCorridor(directory) {
     if (path === corridorPath && !specifier.startsWith(`./${MODULES}/`)) return null;
     const target = resolve(dirname(path), specifier);
     if (target === corridorPath) return visit(corridorPath);
-    if (!inside(modulesRoot, target)) throw new Error(`Authored corridor import escapes ${MODULES}/: ${specifier} from ${relativePath}`);
+    if (!inside(modulesRoot, target) && !dataModule(dataRoot, target)) throw new Error(`Authored corridor import escapes ${MODULES}/: ${specifier} from ${relativePath}`);
     const stat = statSync(target, { throwIfNoEntry: false });
     if (!stat?.isFile()) throw new Error(`Missing authored corridor source ${slash(relative(root, target))} imported by ${relativePath}`);
     return visit(target);
@@ -144,7 +149,7 @@ export function readAuthoredCorridor(directory) {
     if (path === corridorPath) {
       if (!inside(realRoot, realPath) || realPath !== realCorridorPath)
         throw new Error(`Authored corridor source ${label(path)} resolves outside its selected root: ${slash(realPath)}`);
-    } else if (!inside(realModulesRoot, realPath)) {
+    } else if (!inside(realModulesRoot, realPath) && !dataModule(realDataRoot, realPath)) {
       throw new Error(`Authored corridor source ${label(path)} resolves outside ${MODULES}/: ${slash(realPath)}`);
     }
     if (visited.has(realPath)) return records.get(realPath) || null;

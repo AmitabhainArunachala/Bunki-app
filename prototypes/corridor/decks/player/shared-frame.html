@@ -11,6 +11,7 @@
 :root[data-embedded="1"] .screen-head{background:color-mix(in srgb,var(--surface) 94%,transparent);padding:14px 20px;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
 :root[data-embedded="1"] .daily-intro.sheet{margin-top:0}
 :root[data-embedded="1"] #app:has([data-focus]),:root[data-embedded="1"] #app:has([data-finish]){height:var(--nsrs-embedded-height,100dvh);min-height:0;background:transparent}
+:root[data-embedded="1"] #app>.notice:not(:empty){max-width:calc(100% - 24px);margin:4px auto 0;padding:4px 12px;border-radius:8px;background:var(--surface);color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
 :root[data-embedded="1"] #app [data-focus] .study-heading{background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:10px}
 @media(max-width:640px){
   :root[data-embedded="1"] .shared-status{width:auto;margin:4px 12px 0;padding:6px 12px}
@@ -27,7 +28,9 @@
 }
 :root[data-embedded="1"] #app [data-focus] [data-passage="passage"] {
   font-size: calc(var(--study-passage-size) * var(--reading-multiplier, 1));
-  line-height: 2.3;
+  /* One full kana lane and six pixels of air at the default 20px.
+     Both faces share the learner's type scale. Long text can always scroll. */
+  line-height: 1.9;
 }
 :root[data-embedded="1"] #app [data-focus] .study-card .definition .passage {
   font-size: calc(var(--study-definition-size) * var(--reading-multiplier, 1));
@@ -52,9 +55,9 @@
   }
   :root[data-embedded="1"] #app [data-focus] [data-passage="passage"] { line-height: 1.8; }
 }
-/* Keep the original reading and its reference entry together on the back.
-   The canonical card remains the scroll container and owns all interactions. */
-@media (min-width: 38em) and (orientation: landscape) {
+/* Split only in compact landscape. On desktop the passage gets the full
+   reading column with the explanation below it. */
+@media (min-width: 38em) and (max-width: 899px) and (orientation: landscape) {
   :root[data-embedded="1"] #app [data-vocabulary-back] {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -73,6 +76,37 @@
     overflow-wrap: anywhere;
   }
   :root[data-embedded="1"] #app [data-vocabulary-back] .term-block { margin-top: 0; }
+}
+@media (max-width: 480px) {
+  /* A reveal fills the ruby lane. Keep the first line and column fixed
+     when the entry and the grade tray appear underneath the passage. */
+  :root[data-embedded="1"] #app [data-focus][data-study="back"] .study-card:has(> [data-vocabulary-back]),
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card {
+    padding-inline: 10px;
+    padding-top: 12px;
+  }
+  :root[data-embedded="1"] #app [data-focus][data-study="back"] [data-vocabulary-back] > [data-passage="passage"],
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] [data-passage="passage"] {
+    max-width: 18em;
+  }
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card:has(>.first-card-hint) {
+    row-gap: 10px;
+    padding-bottom: 10px;
+  }
+  :root[data-embedded="1"] #app [data-focus][data-study="front"] .study-card:has(>.first-card-hint) > .first-card-hint {
+    padding-top: 0;
+  }
+}
+/* The grade tray takes its own row, so the card needs only its usual padding. */
+:root[data-embedded="1"] #app [data-focus] .decision-panel {
+  position: static;
+  flex: none;
+  margin-inline: -12px;
+}
+:root[data-embedded="1"] #app [data-focus][data-study="back"] .study-card { padding-bottom: 24px; }
+@media (min-width: 900px) {
+  :root[data-embedded="1"] #app [data-focus] .decision-panel { margin-inline: 0; }
+  :root[data-embedded="1"] #app [data-focus][data-study="back"] .study-card { padding-bottom: 32px; }
 }
 </style>
 </head><body><main id="app"><p role="status">学習を開いています…</p></main><script type="module" src="./shared-frame.mjs"></script></body></html>

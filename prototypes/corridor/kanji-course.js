@@ -1687,7 +1687,7 @@
       reason: 'Requires exact source revalidation and qualified editorial review.' },
     explanations: { enabled: false, status: 'withheld-pending-qualified-editor' },
     sources: {
-      words: { path: 'data/share_alike/words.json', sha256: 'd21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b' },
+      words: { path: 'data/share_alike/words.json', sha256: 'ed485e7caf2956ef6d7aac03352b32feabbb04224898acc41f2deaaaa6b12aed' },
       kanji: { path: 'data/share_alike/kanji.json', sha256: '8ce7ad0151a2bf487bda72c384460eca908fc1bdc2a4073042b9e3db7342d2ce' },
       family: { path: 'data/share_alike/kanji-family.json', sha256: 'd164ec7b2fe39c5920d7fc05f4731c79db535815c5495aea7c2904b59532499b' },
     },
@@ -1713,6 +1713,19 @@
     insist(KINDS.includes(kind), 'course-target-unknown');
     return `${COURSE_ID}:r${unit.revision}:${unitId}:${kind}`;
   }
+  // These prompts give the written word alone. Accept attested variants here
+  // without rewriting the course source, the selected keyword or family tasks.
+  // JMdict in dict-v2: 1465580 / 1465590, 1255840, 1299740 and 1307040.
+  const otherReadings = freeze({ 入る: 'いる', 月末: 'つきずえ', 三つ: 'みつ', 四つ: 'よつ' });
+
+  // The prompt is also the fixed historical teaching record. Extend only
+  // the answer comparison and the feedback printed after an attempt.
+  function acceptedForCheck(prompt) {
+    const answers = prompt.acceptedAnswers;
+    const extra = prompt.scope === 'whole-word-reading' && otherReadings[prompt.wordKey];
+    return extra && !answers.includes(extra) ? [...answers, extra] : answers;
+  }
+
   function promptFor(unit, target, kind) {
     const index = unit.targets.indexOf(target);
     const choices = kind === 'meaning'
@@ -1810,7 +1823,7 @@
   function outcome(prompt, response) {
     if (response.action !== 'answer') return response.action === 'skip' ? 'skipped' : 'revealed';
     const correct = prompt.kind === 'meaning' ? response.value === prompt.answerId
-      : prompt.acceptedAnswers.some(value => normalizeKana(value) === normalizeKana(response.value));
+      : acceptedForCheck(prompt).some(value => normalizeKana(value) === normalizeKana(response.value));
     return correct ? 'correct' : 'wrong';
   }
   function summary(run) {
@@ -1826,7 +1839,9 @@
       if (['wrong', 'revealed'].includes(status)) missedPromptIds.push(prompt.id);
       if (status === 'skipped') skippedPromptIds.push(prompt.id);
       return { promptId: prompt.id, targetId: prompt.targetId, kind: prompt.kind, status,
-        response: response.value, correctAnswer: prompt.correctAnswer,
+        response: response.value,
+        correctAnswer: run.schemaVersion === 1 && prompt.kind === 'reading'
+          ? acceptedForCheck(prompt).join(' / ') : prompt.correctAnswer,
         ...(run.schemaVersion === 2 ? familyResult(run, prompt.id) : {}) };
     });
     for (const counts of Object.values(targets)) counts.pending = counts.total - counts.answered - counts.revealed - counts.skipped;
@@ -1843,6 +1858,18 @@
       result.missedPromptIds, [], result.missedPromptIds.map(id => { const attempt = run.attempts.find(value => value.promptId === id);
         return mergeHelp(attempt.help, attempt.exposure); }));
     return makeRun(run.unitId, 'repair', run.targets, result.missedPromptIds);
+  }
+  // A retained practice mark names a prompt, never the learner's answer.
+  // Start fresh practice without manufacturing an original run or outcome.
+  // The family unit requires session-specific help history and stays separate.
+  function retryRecorded(unitId, ids) {
+    if (unitId === FAMILY_UNIT || !Array.isArray(ids) || !ids.length) return null;
+    const candidates = prompts(unitId, KINDS);
+    const selected = new Set(ids);
+    const subset = candidates.filter(prompt => selected.has(prompt.id));
+    if (subset.length !== ids.length || selected.size !== ids.length) return null;
+    const kinds = KINDS.filter(kind => subset.some(prompt => prompt.kind === kind));
+    return makeRun(unitId, 'repair', kinds, subset.map(prompt => prompt.id));
   }
   /** Deltas only: caller merges into latest obslog/lessonsDone through its existing
    * acknowledged write boundary. No response is manufactured for reveal or skip.
@@ -2103,6 +2130,6 @@
     return freeze({ obslog, lessonsDone });
   }
   return freeze({ catalog, counts, unitForCharacter, listUnits, getUnit, lessonId, createRun, currentPrompt, asPractice,
-    answer, reveal, skip, summary, retry, toLessonEvidence, normalizeKana,
+    answer, reveal, skip, summary, retry, retryRecorded, toLessonEvidence, normalizeKana,
     unitForTask, taskTarget, taskForReference, currentAttempt, plainPrompt, recordHelp, showFeedback, selfCheck, hookCandidate });
 });

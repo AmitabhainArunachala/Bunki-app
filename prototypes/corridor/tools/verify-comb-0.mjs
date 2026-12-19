@@ -79,9 +79,8 @@ const ROOMS_JA = ['tray', 'saved', 'list', 'dojo', 'probe', 'lessons', 'feed', '
 
 // the doors this check walks through, appended to the module's own source (changes nothing it does not name)
 const BRIDGE = `
-import { mainParts } from './modules/worlds.mjs';
-import { partGloss } from './modules/dictionary.mjs';
-import { todayHook } from './modules/drift.mjs';
+// mainParts and partGloss are already imported by the entry module.
+import { todayHook, todaySharedPart } from './modules/drift.mjs';
 window.__COMB__ = {
   open: async (id) => { try { removeMini(); } catch {} S.stack = []; const p = D.passages.find((x) => x.id === id); if (!p) return false; await ensureArticle(p); openPassage(p.id); window.scrollTo(0, 0); return true; },
   visit: (v) => { try { removeMini(); } catch {} S.stack = []; S.strokes = null; S.view = v; render(); window.scrollTo(0, 0); return S.view; },
@@ -628,11 +627,20 @@ try {
           await settle(page, 900);
           const hook = await run(page, `(() => {
             const pool = Object.keys(D.words || {}).filter((w) => TODAY_JA_WORD.test(w) && todaySharedPart(todayKanji(w)));
-            const radicalOf = (part, c) => { const row = D.radByGlyph?.[part] || D.radByGlyph?.[({ 氵: '水', 忄: '心', 扌: '手', 亻: '人', 犭: '犬', 礻: '示', 衤: '衣', 艹: '艸', 阝: '邑', 刂: '刀', 攵: '攴', 罒: '网', 灬: '火', 氺: '水' })[part]]; return !!row && row.n === D.kanji[c].rad; };
-            const untrue = pool.map((w) => [w, todayHook(w)]).filter(([w, h]) => h && (!todayKanji(w).filter((c) => h.shared || c === h.host).every((c) => radicalOf(h.part, c)) || /radical|variant|\\(no/i.test(h.meaning))).map(([w, h]) => w + ':' + h.part + ' ' + h.meaning);
+            const facts = new Map((D.referenceExtra?.kanjiFacts || []).map(([ch,,number]) => [ch,number]));
+            const radicalOf = (part, c) => {
+              const row = D.radInfo?.[facts.get(c)];
+              const base = ({ 氵:'水', 忄:'心', 扌:'手', 亻:'人', 犭:'犬', 礻:'示', 衤:'衣', 艹:'艸', 刂:'刀', 攵:'攴', 罒:'网', 灬:'火', 氺:'水', '⺍':'小', 纟:'糸', 讠:'言', 饣:'食' })[part];
+              return !!row && (part === row.c || part === row.var || (!D.radByGlyph?.[part] && base === row.c));
+            };
+            const untrue = pool.map((w) => [w, todayHook(w)]).filter(([w, h]) => h && (!todayKanji(w).filter((c) => h.shared || c === h.host).every((c) => facts.get(c) === h.number && radicalOf(h.part, c)) || /radical|variant|\\(no/i.test(h.meaning))).map(([w, h]) => w + ':' + h.part + ' ' + h.meaning);
             const shown = document.querySelector('.dw-word')?.dataset.uiContentValue?.split('|')[1] || '';
             const part = document.querySelector('.dw-hook .dw-pk')?.textContent || '';
-            const shownTrue = !part || todayKanji(shown).filter((c) => (D.kanji[c].parts || []).includes(part)).every((c) => radicalOf(part, c));
+            const opened = Number(document.querySelector('.dw-hook button[data-classical-radical]')?.dataset.classicalRadical);
+            const h = shown && todayHook(shown);
+            const shownTrue = facts.size === 10384 && (!part ? !h : !!h && opened === h.number &&
+              (h.shared ? h.kanji : [h.host]).every(c => facts.get(c) === opened && radicalOf(h.part, c)) &&
+              todayKanji(shown).filter((c) => (D.kanji[c].parts || []).includes(part)).every((c) => radicalOf(part, c)));
             return { pool: pool.length, untrue, shown, part, shownTrue };
           })()`);
           check(`G5 · ${tag} · every hook Today can show names a part that is each kanji's radical (today: ${hook.shown} ${hook.part})`,

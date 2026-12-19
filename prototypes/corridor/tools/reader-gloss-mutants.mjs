@@ -154,16 +154,18 @@ export function inputReader(dir = CORRIDOR) {
   return at;
 }
 
-/** readerChoiceMatch as corridor.js defines it, and rowsForForm as the dictionary worker defines it. */
+/** Match the reader's actual spelling and reading using the dictionary worker's own rows. */
 export function liftReaderMatcher(dir = CORRIDOR, at = inputReader(dir)) {
   const app = at('corridor.js').toString('utf8');
   const worker = at('dictionary-worker.js').toString('utf8');
   const index = JSON.parse(at('data/share_alike/dict-v2/index.json').toString('utf8'));
   const core = JSON.parse(at('data/share_alike/dict.json').toString('utf8')).words;
   const fromApp = lifter(app), fromWorker = lifter(worker);
+  const fromLibrary = lifter(at('modules/library.mjs').toString('utf8'));
   const { readerChoiceMatch } = new Function([
-    ...['KATA_TO_HIRA_OFFSET', 'READER_KANJI', 'READER_KANA'].map((name) => constant(app, name)),
-    ...['kataToHira', 'dictionaryReadingSummaries', 'readerReadingFits', 'readerSummaryFor', 'readerChoiceMatch'].map(fromApp),
+    ...['KATA_TO_HIRA_OFFSET', 'READER_KANJI', 'READER_KANA', 'WRITTEN_GLOSS_INDEX'].map((name) => constant(app, name)),
+    ...['kataToHira', 'dictionaryReadingSummaries', 'readerReadingFits', 'writtenGlosses', 'readerSummaryFor'].map(fromApp),
+    fromLibrary('readerChoiceMatch'),
     'return { readerChoiceMatch };'].join('\n'))();
   const { rowsForForm } = new Function('entries', 'core', [
     ...['GLOSS_MESSY', 'GLOSS_LEAD'].map((name) => constant(worker, name)),

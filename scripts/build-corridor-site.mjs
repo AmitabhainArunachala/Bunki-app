@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,6 +14,7 @@ import {
   rmSync,
   writeFileSync,
   statfsSync,
+  statSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
@@ -59,12 +61,23 @@ const sourceInputs = (files, modules) =>
     ...modules.map((module) => ({ path: module.path, sha256: digest(module.bytes) })),
   ].sort(inputOrder);
 
-let staging;
+let staging, parentAtStart, stagingAtStart;
+/** Whether `path` is still the very folder it was: a disk unmounted or swapped meanwhile leaves another one, or none. */
+const sameFolder = (path, then) => {
+  const now = then && lstatSync(path, { throwIfNoEntry: false });
+  return Boolean(now?.isDirectory() && now.dev === then.dev && now.ino === then.ino);
+};
 try {
-  const space = statfsSync(repo);
-  if (!process.env.CI && space.bavail * space.bsize < 8 * 1024 ** 3)
-    throw new Error('Disk guard: local builds require at least 8 GiB available.');
   const destination = canonicalDestination(output);
+  // The disk that counts is the one the build is written to.
+  let disk = destination;
+  while (!existsSync(disk)) disk = dirname(disk);
+  const diskDevice = statSync(disk).dev;
+  const space = statfsSync(disk);
+  if (!process.env.CI && space.bavail * space.bsize < 8 * 1024 ** 3)
+    throw new Error(
+      'Disk guard: local builds require at least 8 GiB available on the disk they write to.',
+    );
   if (inside(realpathSync(repo), destination)) {
     throw new Error(
       'Build output must be outside the checkout; use ~/.dharma/ locally or RUNNER_TEMP in CI.',
@@ -72,6 +85,17 @@ try {
   }
   const allowedRoots = [join(homedir(), '.dharma')];
   if (process.env.CI && process.env.RUNNER_TEMP) allowedRoots.push(process.env.RUNNER_TEMP);
+  // Locally one more place counts: the folder `bunki-builds` at the top of a separately mounted disk, made by hand
+  // beforehand and owned by whoever builds (John, 2026-12-17: use the external drive). Anywhere else there is refused.
+  const shelf = /^\/Volumes\/[^/]+\/bunki-builds(?=\/.)/u.exec(destination)?.[0];
+  const made = shelf && lstatSync(shelf, { throwIfNoEntry: false });
+  if (
+    !process.env.CI &&
+    made?.isDirectory() &&
+    made.uid === process.getuid() &&
+    made.dev !== statSync('/').dev
+  )
+    allowedRoots.push(shelf);
   if (!allowedRoots.some((path) => inside(canonicalDestination(path), destination))) {
     throw new Error('Build output must be under ~/.dharma or CI RUNNER_TEMP.');
   }
@@ -80,15 +104,39 @@ try {
   execFileSync(process.execPath, [join(repo, 'scripts/verify-shared-study.mjs')], {
     stdio: 'pipe',
   });
+  // No package may ship the right count with the wrong shape members.
+  execFileSync(process.execPath, [join(source, 'tools/build-shape-tails.mjs'), '--check'], { stdio: 'pipe' });
   for (const path of [
     'corridor.js',
     'device-voice.mjs',
     'modules/dictionary.mjs',
+    'modules/reader-sense-boundaries.mjs',
     'modules/word-entry.mjs',
     'modules/capture.mjs',
     'modules/study-host.mjs',
     'modules/return.mjs',
     'modules/worlds.mjs',
+    'modules/shape-families.mjs',
+    'modules/shape-labels.mjs',
+    'data/share_alike/shape-tails.mjs',
+    'modules/radical-index.mjs',
+    'modules/radical-room.mjs',
+    'modules/reader-english.mjs',
+    'modules/calendar-readings.mjs',
+    'modules/calendar-context.mjs',
+    'modules/calendar-display.mjs',
+    'modules/article-source.mjs',
+    'modules/article-vocabulary.mjs',
+    'modules/article-vocabulary-index.mjs',
+    'modules/article-vocabulary-host.mjs',
+    'modules/further-english.mjs',
+    'modules/kanji-context.mjs',
+    'modules/lookup-rows.mjs',
+    'modules/example-library.mjs',
+    'modules/word-examples.mjs',
+    'modules/public-examples.mjs',
+    'modules/shelf-evidence.mjs',
+    'modules/example-evidence.mjs',
     'modules/voice.mjs',
     'modules/voice-layer.mjs',
     'modules/ear.mjs',
@@ -114,6 +162,10 @@ try {
     'modules/lexical-relations.mjs',
     'modules/kanji-sheet.mjs',
     'modules/word-sheet.mjs',
+    'modules/word-guide.mjs',
+    'modules/kanji-in-word.mjs',
+    'modules/kanji-example-words.mjs',
+    'modules/example-compounds.mjs',
     'reading-controller.mjs',
     'teacher-context.mjs',
     'teacher-drafts.mjs',
@@ -165,6 +217,7 @@ try {
     'sky/star6/sky-web.js',
     'sky/star7/sky-world.js',
     'sky/star7/wall.js',
+    'sky/kyoto/kyoto.mjs',
     'shared-study-boot.mjs',
     'shared-study-pairing.mjs',
     'shared-study-paired-host.mjs',
@@ -190,7 +243,11 @@ try {
   if (new Set(inputs.map((file) => file.path)).size !== inputs.length)
     throw new Error('Duplicate runtime asset path');
   mkdirSync(dirname(output), { recursive: true });
+  parentAtStart = lstatSync(realpathSync(dirname(output)));
+  if (parentAtStart.dev !== diskDevice)
+    throw new Error('The disk for the build output changed before assembly. Nothing was written.');
   staging = mkdtempSync(join(dirname(output), '.kairo-stage-'));
+  stagingAtStart = lstatSync(staging);
   for (const file of inputs) {
     const destination = join(staging, file.path);
     mkdirSync(dirname(destination), { recursive: true });
@@ -252,6 +309,13 @@ try {
   writeFileSync(join(staging, 'build-identity.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   if (existsSync(output))
     throw new Error('Output appeared during assembly; refusing to replace it.');
+  if (
+    !sameFolder(realpathSync(dirname(output)), parentAtStart) ||
+    !sameFolder(staging, stagingAtStart)
+  )
+    throw new Error(
+      'The disk for the build output changed during assembly; nothing was put in place.',
+    );
   renameSync(staging, output);
   staging = undefined;
   console.log(
@@ -272,5 +336,7 @@ try {
   console.error(error.message);
   process.exitCode = 1;
 } finally {
-  if (staging) rmSync(staging, { recursive: true, force: true });
+  // Only the folder this run made is ever removed.
+  if (staging && sameFolder(staging, stagingAtStart))
+    rmSync(staging, { recursive: true, force: true });
 }

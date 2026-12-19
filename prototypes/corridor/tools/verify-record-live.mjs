@@ -1,3 +1,4 @@
+import { savedWordCount, visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { selectBackupFile } from './record-fixture-support.mjs';
 /** Actual staged app journeys over its installation's native IndexedDB store.
  * Setup seeds an isolated origin before the app starts. Every action thereafter
@@ -20,6 +21,22 @@ import {
 } from '../../../scripts/resolve-corridor-site.mjs';
 import { verifyBundledArtifact } from '../../bunki-desktop/lib/artifact.cjs';
 import { fullPageScreenshot } from './screenshot-support.mjs';
+
+async function assertVisibleSavedWords(page, expected) {
+  // A backup may span several days. Require all visible month counts as
+  // well as the total in Today's accessible name, independent of cards due.
+  const months = page.locator('[data-kept-section="month"] .list-open');
+  await months.first().waitFor({ state: 'visible' });
+  const totals = [];
+  for (const row of await months.all()) {
+    assert(await row.isVisible(), 'Saved-word count is visible');
+    const text = await row.innerText();
+    assert.match(text, / — \d+\s*›$/u);
+    totals.push(Number(text.match(/ — (\d+)/u)[1]));
+  }
+  assert.equal(totals.reduce((sum, n) => sum + n, 0), expected);
+  assert.equal(await page.evaluate(savedWordCount), expected);
+}
 
 const OUT = resolveCorridorEvidence();
 const verifierSha256 = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');
@@ -536,7 +553,7 @@ try {
 
       await test('list-edits-and-note-append-commit-without-losing-own-keys', async ({ page, details }) => {
         await boot(page);
-        await page.locator('#tray').click();
+        await visitRecord(page);
         await page.locator('#list-maker-field').fill('__proto__');
         await page.locator('#list-maker-make').click();
         await page.getByRole('button', { name: 'rename __proto__', exact: true }).waitFor();
@@ -593,7 +610,7 @@ try {
         const examples = await holdLocalResponse(page, '/data/proprietary_safe/examples/s-01.json');
         const dictionary = await holdLocalResponse(page, '/data/share_alike/dict-v2/0f.json');
         try {
-          await page.locator('#tray').click();
+          await visitToday(page);
           await page.locator('.tray-line').filter({ has: page.locator('.w', { hasText: '犬' }) }).first().click();
           await Promise.all([examples.seen, dictionary.seen]);
           const beforeExamples = await page.locator('#sheet .example').allTextContents();
@@ -633,7 +650,7 @@ try {
         const examples = await holdLocalResponse(page, '/data/proprietary_safe/examples/s-01.json');
         const dictionary = await holdLocalResponse(page, '/data/share_alike/dict-v2/0f.json');
         try {
-          await page.locator('#tray').click();
+          await visitToday(page);
           await page.locator('.tray-line').filter({ has: page.locator('.w', { hasText: '犬' }) }).first().click();
           await Promise.all([examples.seen, dictionary.seen]);
           await pressPageSave(page);
@@ -664,7 +681,7 @@ try {
 
       await test('native-quota-abort-retains-note-input-and-session-draft', async ({ page, details }) => {
         await boot(page);
-        await page.locator('#tray').click();
+        await visitRecord(page);
         const note = 'Synthetic note held after quota failure';
         await page.locator('#note-input').fill(note);
         const before = await disk(page);
@@ -681,13 +698,13 @@ try {
         assert.deepEqual(after.record.obslog, before.record.obslog);
         assert.equal(hostCommands(after).length, hostCommands(before).length);
         await reload(page);
-        await page.locator('#tray').click();
+        await visitRecord(page);
         assert.equal(await page.locator('#note-input').inputValue(), note, 'Reload restores the uncommitted draft');
       });
 
       await test('list-membership-survives-render-during-native-commit', async ({ page, details }) => {
         await boot(page);
-        await page.locator('#tray').click();
+        await visitToday(page);
         await page.locator('#list-maker-field').fill('Concurrent list');
         await page.locator('#list-maker-make').click();
         await page.getByRole('button', { name: 'rename Concurrent list', exact: true }).waitFor();
@@ -724,7 +741,7 @@ try {
 
       await test('note-receipt-repaints-current-tray-and-preserves-unrelated-list-draft', async ({ page, details }) => {
         await boot(page);
-        await page.locator('#tray').click();
+        await visitRecord(page);
         const note = 'Synthetic note acknowledged after a tray render';
         await page.locator('#note-input').fill(note);
         await page.locator('#list-maker-field').fill('Unsent tray list');
@@ -752,7 +769,7 @@ try {
         await page.locator('#vocabulary-list-popover.is-drawer #mini-review').click();
         await page.waitForFunction(() => document.querySelector('#sheet #sheet-take')?.getAttribute('aria-pressed') === 'true');
         await page.locator(await entryCloseSelector(page)).click();
-        await page.locator('#tray').click();
+        await visitRecord(page);
         const downloaded = page.waitForEvent('download');
         await page.locator('#export-store').click();
         const download = await downloaded;
@@ -773,7 +790,7 @@ try {
         const fresh = await boot(destination, { fresh: true });
         assert.notEqual(fresh.installationText, initial.installationText);
         assert.notEqual(fresh.installation.databaseName, initial.installation.databaseName);
-        await destination.locator('#tray').click();
+        await visitRecord(destination);
         const tampered = JSON.parse(exportedText);
         tampered.record.futureRoot = { overwritten: true };
         await destination.locator('#import-file').setInputFiles({
@@ -796,11 +813,8 @@ try {
         const reloaded = await reload(destination);
         assert.deepEqual(reloaded.record, backup.record);
         assert.deepEqual(reloaded.archive, backup.archive);
-        await destination.locator('#tray').click();
-        await destination.locator('#tray .tray-count').waitFor({ state: 'visible' });
-        assert.equal(await destination.locator('#tray .tray-count').isVisible(), true, 'Restored saved-word count is visible');
-        assert.equal(await destination.locator('#tray .tray-count').textContent(), '2');
-        assert.match(await destination.locator('#tray').getAttribute('aria-label'), /^(?:今日 · 保存した語 2|Today · 2 saved words)$/u);
+        await visitToday(destination);
+        await assertVisibleSavedWords(destination, 2);
         await fullPageScreenshot(destination, resolve(caseOut, 'restored.png'));
         details.download = 'synthetic-record.json';
         details.sourceDatabaseName = initial.installation.databaseName;
@@ -854,12 +868,8 @@ try {
               await openReading(page, id);
               assert.equal(await page.locator('#read-fin').evaluate((node) => node.classList.contains('finished')), mode === 'uncertain');
             } else {
-              await page.locator('#tray').click();
-              await page.locator('#tray .tray-count').waitFor({ state: 'visible' });
-              assert.equal(await page.locator('#tray .tray-count').isVisible(), true, 'Fault-result saved-word count is visible');
-              assert.equal(await page.locator('#tray .tray-count').textContent(), mode === 'uncertain' ? '2' : '1');
-              assert.match(await page.locator('#tray').getAttribute('aria-label'),
-                mode === 'uncertain' ? /^(?:今日 · 保存した語 2|Today · 2 saved words)$/u : /^(?:今日 · 保存した語 1|Today · 1 saved word)$/u);
+              await visitToday(page);
+              await assertVisibleSavedWords(page, mode === 'uncertain' ? 2 : 1);
             }
             details.fault = fault;
             details.id = id;

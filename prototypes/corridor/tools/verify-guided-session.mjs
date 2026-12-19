@@ -25,7 +25,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit } from 'playwright-core';
@@ -45,7 +44,7 @@ const SITE = resolveCorridorSite();
 const EVIDENCE = resolveCorridorEvidence();
 const SHOTS =
   process.env.GUIDED_SHOTS_DIR ||
-  join(homedir(), '.dharma/bunki_review/2026-09-28/living-thread/shots');
+  join(EVIDENCE, 'shots');
 const PORT = Number(process.env.GUIDED_PORT || 57091);
 const WHICH = process.env.KAIRO_BROWSER || 'all';
 // GUIDED_MOMENTS=0 verifies a build without guided-moments.mjs: the journey and the deck only
@@ -60,8 +59,8 @@ const FAULTS = {
   // the bridge claims a card it never wrote: the session says 'added', the deck stays empty
   'deck-lies': {
     file: 'corridor.js',
-    from: "const saved = await commitCapture(node, label, Date.now(), { promote: shouldPromote });\n        syncTrayCount();\n        return saved && guidedTaken(node) ? 'added' : 'failed';",
-    to: "return 'added';",
+    from: "if (status.state !== 'take') return 'held';",
+    to: "if (status.state !== 'take') return 'held'; return 'added';",
   },
   // progress is never written: a reload must lose it
   'no-save': {
@@ -126,6 +125,14 @@ const origin = host.origin;
 const room = (page) => page.locator('.guided-room');
 const act = (page, action, extra = '') =>
   page.locator(`.guided-room [data-action="${action}"]${extra}`).first();
+/** Settings contains both the session actions and its motion controls.
+ * A view change or a restarted session can close the disclosure. */
+async function openSettings(page) {
+  const settings = room(page).locator('details.gs-settings');
+  await settings.waitFor({ state: 'visible' });
+  if (!(await settings.evaluate((node) => node.open))) await settings.locator(':scope > summary').click();
+  await room(page).locator('details.gs-settings[open]').waitFor({ state: 'visible' });
+}
 const stored = (page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key) || 'null'), KEY);
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -243,6 +250,11 @@ async function waitNoPending(page) {
 /** axe-core over the room alone (the app's chrome has its own suites): no violation of any impact. */
 async function axeClean(page, stage) {
   const result = await new AxeBuilder({ page }).include('.guided-room').analyze();
+  for (const { id, nodes } of result.violations) {
+    for (const { target, failureSummary } of nodes) {
+      console.error(JSON.stringify({ stage, id, target, failureSummary }));
+    }
+  }
   const found = result.violations.map((v) => `${v.id}(${v.impact})×${v.nodes.length}`);
   check(`A11y ${stage}: axe finds no violation in the room`, found.length === 0, found.join(' '));
 }
@@ -526,12 +538,50 @@ async function journey(browser, browserName, viewport) {
       (await dueKeys(page)).includes('word:専門家'),
     );
     if (MOMENTS) await page.locator('.bunki-moment').waitFor({ state: 'detached', timeout: 5_000 });
+    // An explicit Remove on a word slip is the same action as in Reader.
+    // This is deliberately different from undoing an automatic follow-up.
+    const originalWord = (await readAppRecord(page)).taken.find((row) => row.id === '専門家');
+    await page.locator('#mini #mini-place-remove').click({ timeout: 5_000 });
+    const undoSave = page.locator('#saved-news-action, #reader-toast-action');
+    const offered = await undoSave.waitFor({ timeout: 3_000 }).then(() => true, () => false);
+    const noWord = !(await readAppRecord(page)).taken.some((row) => row.id === '専門家');
+    check(
+      'S4a slip Remove explicitly removes the started word and offers Undo',
+      noWord && offered && (await undoSave.innerText()).trim() === 'Undo' &&
+        (await undoSave.locator('..').innerText()).includes('専門家'),
+    );
+    check(
+      'S4d after Remove the slip offers a fresh save and no second Remove',
+      (await page.locator('#mini #mini-take').getAttribute('aria-pressed')) === 'false' &&
+        (await page.locator('#mini #mini-place-remove').count()) === 0,
+    );
+    if (offered) await undoSave.click();
+    const restoredSlip = await waitForAppRecord(page, (record) =>
+      record.taken.some((row) => row.id === '専門家'),
+    );
+    check(
+      'S4b slip Undo restores the exact started record, with a single Guided link',
+      noWord && isDeepStrictEqual(restoredSlip.taken.filter((row) => row.id === '専門家'), [originalWord]) &&
+        isDeepStrictEqual((await stored(page)).savedWords, afterSave.savedWords),
+    );
+    // A tap on the app bar's Undo is outside the slip, so it can close
+    // the slip. Reopen the very same occurrence and check its restored state.
+    if (!(await page.locator('#mini').count())) {
+      await doors.nth(occurrence).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      await teachingStage(page, doors.nth(occurrence));
+    }
+    await page.locator('#mini #mini-take[aria-pressed="true"]').waitFor({ timeout: 5_000 });
     // Escape steps out one layer at a time: the menu first, back to Save; then the slip. SAVE (2026-11-11): the pick closed
     // the chooser, so a press on the saved word's Save opens it again (to move the word) before Escape folds it
     // (a press within a breath, SAVE_PRESS_MS, of the last press on the same Save is the same press: it waits that out)
     await page.waitForTimeout(650);
     await page.locator('#mini #mini-take').click();
     await page.locator('#mini #vocabulary-list-popover.is-chooser[data-chooser="move"]').waitFor({ timeout: 5_000 });
+    check(
+      'S4c the word box carries the only Remove control and the move chooser does not duplicate it',
+      (await page.locator('#mini #mini-place-remove').count()) === 1 &&
+        (await page.locator('#mini #save-chooser-remove').count()) === 0,
+    );
     await page.keyboard.press('Escape');
     await page.locator('#vocabulary-list-popover').waitFor({ state: 'detached', timeout: 5_000 });
     check('M11b Escape on the menu folds it and gives the keyboard back to Save', await page.evaluate(() => document.activeElement?.id === 'mini-take'), await activeAction(page));
@@ -1013,6 +1063,49 @@ async function journey(browser, browserName, viewport) {
     await room(page).waitFor({ state: 'visible', timeout: 20_000 });
     check('S15 戻る from the lists page returns to the guided room', await room(page).isVisible());
 
+    // An unreviewed card can already be in active learning. Undo the
+    // Learn row after reload and explicit Start, protecting that decision.
+    const beforeUndo = await readAppRecord(page);
+    const started = (record, id) => record.taken.find((card) => card.t === 'word' && card.id === id);
+    await act(page, 'undo', `[data-id="${Q[4]}"]`).click();
+    await page.waitForFunction(({ key, id }) =>
+      JSON.parse(localStorage.getItem(key))?.learn.find((row) => row.id === id)?.removed,
+    { key: KEY, id: Q[4] });
+    const afterUndo = await readAppRecord(page);
+    await page.waitForFunction(() =>
+      document.getElementById('guided-announcement')?.textContent.includes('Removed from this list.'),
+    );
+    check(
+      'S16a the announcement distinguishes the removed row from the retained card',
+      (await page.locator('#guided-announcement').textContent()).includes('受付 stays in your deck') &&
+        (await page.locator('.guided-room .gs-notice').first().textContent()).includes('受付 stays in your deck'),
+    );
+    check(
+      'S16 Undo protects the started 受付 and removes only the unchanged 済ませる',
+      Number.isFinite(started(beforeUndo, '受付')?.started) &&
+        isDeepStrictEqual(started(afterUndo, '受付'), started(beforeUndo, '受付')) &&
+        !started(afterUndo, '済ませる') &&
+        isDeepStrictEqual(afterUndo.srs, beforeUndo.srs) &&
+        isDeepStrictEqual(afterUndo.revlog, beforeUndo.revlog),
+    );
+    await act(page, 'remove-word', '[data-word="word_62"]').click();
+    await page.waitForFunction((key) =>
+      !JSON.parse(localStorage.getItem(key))?.savedWords.some((row) => row.wordId === 'word_62'), KEY);
+    const afterWord = await readAppRecord(page);
+    await page.waitForFunction(() =>
+      document.getElementById('guided-announcement')?.textContent.includes('Word removed from this list.'),
+    );
+    check(
+      'S17a the announcement confirms that the word card stays in the deck',
+      (await page.locator('#guided-announcement').textContent()).includes('stays in your deck'),
+    );
+    check(
+      'S17 removing a word from Learn leaves an explicitly started review in the deck',
+      isDeepStrictEqual(afterWord.taken, afterUndo.taken) &&
+        isDeepStrictEqual(afterWord.srs, afterUndo.srs) &&
+        isDeepStrictEqual(afterWord.revlog, afterUndo.revlog),
+    );
+
     check('X1 no horizontal overflow at any stage', overflowAt.length === 0, overflowAt.join(' '));
     check(
       'X2 unrelated storage is untouched',
@@ -1050,7 +1143,9 @@ async function switches(browser, browserName) {
     await page.goto(`${origin}/index.html?entry=shelf&ui=bi`);
     await ready(page);
     await openRoomFromHall(page);
+    await openSettings(page);
     await page.locator('.guided-room [data-moment-mode]').selectOption('dramatic');
+    await openSettings(page);
     await act(page, 'samurai-demo').click();
     await page.locator('.samurai-effect').waitFor();
     check(
@@ -1066,6 +1161,7 @@ async function switches(browser, browserName) {
     await page.screenshot({ path: join(dir, '30-dramatic.png') });
     await page.locator('[data-moment-skip]').click();
     check('M22 Skip dismisses', (await page.locator('.samurai-effect').count()) === 0);
+    await openSettings(page);
     await page.locator('.guided-room [data-moment-mode]').selectOption('quiet');
     await act(page, 'setup').click();
     await act(page, 'start').click();
@@ -1085,7 +1181,9 @@ async function switches(browser, browserName) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(dir, '31-quiet-replay.png') });
     await page.locator('.samurai-effect').waitFor({ state: 'detached', timeout: 3_000 });
+    await openSettings(page);
     await page.locator('.guided-room [data-moment-mode]').selectOption('playful');
+    await openSettings(page);
     await act(page, 'moments-toggle').click();
     await page.reload();
     await ready(page);
@@ -1101,6 +1199,7 @@ async function switches(browser, browserName) {
       'M26 with moments off, a miss plays nothing',
       (await page.locator('.samurai-effect').count()) === 0,
     );
+    await openSettings(page);
     await act(page, 'moments-toggle').click();
     const sprite = await page.evaluate(async () => {
       const probe = document.createElement('div');
@@ -1129,6 +1228,7 @@ async function switches(browser, browserName) {
           '4073e2511a9b7379f3736355e9cda52fd878a7b1b778e24e79bfdf9cccc67848',
         ),
     );
+    await openSettings(page);
     await act(page, 'samurai-demo').click();
     await page.locator('.samurai-effect').waitFor();
     await page.locator('[data-moment-report]').click();
@@ -1291,6 +1391,7 @@ async function restart(browser, browserName) {
     const state = () => stored(page);
     check('R1 a completed session is reproduced', (await state()).finished === true);
     if (MOMENTS) {
+      await openSettings(page);
       await act(page, 'samurai-demo').click();
       await page.locator('.samurai-effect').waitFor();
       check(
@@ -1303,6 +1404,7 @@ async function restart(browser, browserName) {
       'R3 watching (or opening) never regrades',
       JSON.stringify(await state()) === JSON.stringify(original),
     );
+    await openSettings(page);
     await act(page, 'restart').click();
     let s = await state();
     check(
@@ -1357,13 +1459,16 @@ async function restart(browser, browserName) {
       JSON.stringify(await state()) === JSON.stringify(s) &&
         (await page.locator('.samurai-effect').count()) === 0,
     );
+    await openSettings(page);
     await act(page, 'restore-session').click();
     check(
       'R9 restore brings back results, Learn and draft exactly',
       JSON.stringify(await state()) === JSON.stringify(original),
     );
+    await openSettings(page);
     await act(page, 'restart').click();
     await page.locator('.guided-room [name="answer"][value="1"]').check();
+    await openSettings(page);
     await act(page, 'restart').click();
     check(
       'R10 restart also clears a tentative selection',
@@ -1404,13 +1509,13 @@ async function restart(browser, browserName) {
 const HELD_PAGE = `${origin}/__guided-held.html`;
 /** Mount the real room (guided-session.mjs from the built site) over a stub host whose deck
  * writes wait until the script releases them. `status` rewrites one question's source status. */
-async function mountHeld(page, { seedBytes = null, status = null } = {}) {
+async function mountHeld(page, { seedBytes = null, status = null, cards = [] } = {}) {
   await page.goto(HELD_PAGE);
   await page.evaluate(
-    async ({ key, seedBytes, status }) => {
+    async ({ key, seedBytes, status, cards }) => {
       if (seedBytes !== null) localStorage.setItem(key, seedBytes);
       const { createGuidedSession } = await import('/guided-session.mjs');
-      const deck = new Map();
+      const deck = new Map(cards);
       const probe = { hold: true, pending: [], deck, writes: [] };
       const nodeKey = (node) => `${node.t}:${node.id}`;
       let room;
@@ -1441,19 +1546,23 @@ async function mountHeld(page, { seedBytes = null, status = null } = {}) {
                 : { taken: false, ready: false, studied: false, kind: null, when: '' },
             ),
           title: (node) => node.id,
-          add: (node) =>
+          add: (node, label, { onAdded } = {}) =>
             new Promise((resolve) => {
               const finish = () => {
                 const id = nodeKey(node);
                 probe.writes.push(`add ${id}`);
                 if (deck.has(id)) return resolve('existing');
-                deck.set(id, true);
+                const receipt = crypto.randomUUID().replaceAll('-', '').repeat(2);
+                deck.set(id, receipt);
+                onAdded?.(receipt);
                 return resolve('added');
               };
               if (probe.hold) probe.pending.push(finish);
               else finish();
             }),
-          remove: async (node) => {
+          remove: async (node, receipt) => {
+            if (!receipt || deck.get(nodeKey(node)) !== receipt) return 'kept';
+            if (nodeKey(node) === probe.failRemove) return false;
             probe.writes.push(`remove ${nodeKey(node)}`);
             deck.delete(nodeKey(node));
             return true;
@@ -1468,7 +1577,7 @@ async function mountHeld(page, { seedBytes = null, status = null } = {}) {
       room = createGuidedSession(host);
       host.render();
     },
-    { key: KEY, seedBytes, status },
+    { key: KEY, seedBytes, status, cards },
   );
   await page.waitForSelector('.guided-room .gs-main', { timeout: 20_000 });
 }
@@ -1526,6 +1635,18 @@ async function held(browser, browserName) {
     const q09 = Q[4];
     const removeDoor = page.locator(`.guided-room [data-action="undo"][data-id="${q09}"]`);
     check('H1 外す is not offered while the room is still writing its cards', await removeDoor.isDisabled());
+    check('H1a Restart waits for the pending card writes', await act(page, 'restart').isDisabled());
+    await page.evaluate(() => {
+      const button = document.querySelector('.guided-room [data-action="restart"]');
+      button.disabled = false;
+      button.click();
+    });
+    const stillSaving = await stored(page);
+    check(
+      'H1b a stale Restart button cannot move a pending save into a different session',
+      stillSaving.finished && stillSaving.learn.some((entry) =>
+        entry.cards.some((card) => card.status === 'pending')),
+    );
     await page.evaluate((id) => document.querySelector(`.guided-room [data-action="undo"][data-id="${id}"]`)?.click(), q09);
     // a later FINISH while the first write is still out: flag q10, walk to the summary, gather again
     await act(page, 'source', '[data-index="4"]').click();
@@ -1537,6 +1658,7 @@ async function held(browser, browserName) {
     const settled = await page.evaluate(() => window.__heldProbe.snapshot());
     const row = (id) => settled.learn.find((entry) => entry.id === id);
     const deckNow = await heldDeck(page);
+    const originalCards = await page.evaluate(() => [...window.__heldProbe.deck]);
     check(
       'H2 a row the learner tried to remove mid-write is not left removed with its cards in the deck',
       !(row(q09)?.removed && ['word:受付', 'word:済ませる'].some((key) => deckNow.includes(key))),
@@ -1569,6 +1691,107 @@ async function held(browser, browserName) {
         !deckAfter.includes('word:済ませる') &&
         ['word:点検', 'word:支障', 'word:限り'].every((key) => deckAfter.includes(key)),
       JSON.stringify(deckAfter),
+    );
+
+    // A pre-receipt session is still useful. Removing its Learn row must
+    // never remove a card with the same spelling from another visit.
+    const legacy = structuredClone(settled);
+    const ownRow = (s) => s.learn.find((entry) => entry.id === q09);
+    for (const card of ownRow(legacy).cards) delete card.receipt;
+    await mountHeld(page, { seedBytes: JSON.stringify(legacy), cards: originalCards });
+    await removeDoor.click();
+    await releaseAll(page);
+    check(
+      'H5a a legacy Remove hides the Learn row and leaves its cards in the deck',
+      ownRow(await stored(page))?.removed && isDeepStrictEqual(await heldDeck(page), deckNow) &&
+        (await page.evaluate(() => window.__heldProbe.writes.length)) === 0,
+    );
+
+    // Refuse the second write only. The first success is visible and
+    // recoverable after reload even before trying the entire row again.
+    await mountHeld(page, { seedBytes: JSON.stringify(settled), cards: originalCards });
+    const [firstCard, secondCard] = ownRow(settled).cards;
+    await page.evaluate((key) => { window.__heldProbe.failRemove = key; }, secondCard.key);
+    await removeDoor.click();
+    await releaseAll(page);
+    const interrupted = await stored(page);
+    const partial = await page.evaluate(() => [...window.__heldProbe.deck]);
+    const retry = page.locator(`.guided-room [data-action="retry-card"][data-id="${q09}"][data-card="${firstCard.key}"]`);
+    check(
+      'H5d a failed second removal names the partial result and offers to save the first card again',
+      !ownRow(interrupted).removed && ownRow(interrupted).cards[0].status === 'removed' &&
+        ownRow(interrupted).cards[1].status === 'added' && (await retry.isVisible()) &&
+        /save .*again/iu.test(await page.locator('.guided-room .gs-notice').innerText()),
+    );
+    await mountHeld(page, { seedBytes: JSON.stringify(interrupted), cards: partial });
+    if (await retry.isVisible()) {
+      await retry.click();
+      await releaseAll(page);
+    }
+    const repaired = ownRow(await stored(page));
+    check(
+      'H5e a partial removal can be repaired after reload without duplicating its other card',
+      repaired.cards[0].status === 'added' && repaired.cards[0].receipt !== firstCard.receipt &&
+        repaired.cards[1].receipt === secondCard.receipt && isDeepStrictEqual(await heldDeck(page), deckNow),
+    );
+
+    // Reopen the same session. An independent save replaced one of
+    // the two equal-looking cards while this page was closed.
+    const withReplacement = originalCards.map(([key, receipt]) =>
+      [key, key === 'word:受付' ? '0'.repeat(64) : receipt],
+    );
+    const owned = ownRow(settled).cards.map((card) => card.receipt);
+    check(
+      'H5b each actual save has a distinct receipt and local storage preserves both',
+      owned.length === 2 && new Set(owned).size === 2 &&
+        owned.every((proof) => typeof proof === 'string' && /^[a-f0-9]{64}$/u.test(proof)),
+    );
+    await mountHeld(page, { seedBytes: JSON.stringify(settled), cards: withReplacement });
+    await removeDoor.click();
+    await releaseAll(page);
+    const resumed = await stored(page);
+    const remaining = await heldDeck(page);
+    check(
+      'H5c a resumed run keeps a replacement and removes only its own unchanged card',
+      ownRow(resumed)?.removed && remaining.includes('word:受付') && !remaining.includes('word:済ませる') &&
+        isDeepStrictEqual(await page.evaluate(() => window.__heldProbe.writes), ['remove word:済ませる']),
+      JSON.stringify(remaining),
+    );
+    const removedWithoutReceipt = structuredClone(resumed);
+    for (const card of ownRow(removedWithoutReceipt).cards) delete card.receipt;
+    await mountHeld(page, {
+      seedBytes: JSON.stringify(removedWithoutReceipt),
+      cards: withReplacement.filter(([key]) => remaining.includes(key)),
+    });
+    await removeDoor.click();
+    await releaseAll(page);
+    check(
+      'H5c2 a row restores without reviving a card whose removal cannot be verified',
+      !ownRow(await stored(page)).removed && isDeepStrictEqual(remaining, await heldDeck(page)) &&
+        (await page.evaluate(() => window.__heldProbe.writes.length)) === 0,
+    );
+    const swapped = structuredClone(settled);
+    ownRow(swapped).cards.forEach((card, index) => { card.receipt = owned[1 - index]; });
+    await mountHeld(page, { seedBytes: JSON.stringify(swapped), cards: originalCards });
+    await removeDoor.click();
+    await releaseAll(page);
+    await removeDoor.click();
+    await releaseAll(page);
+    check(
+      'H5c3 a foreign receipt cannot remove or recreate a card when a row is toggled',
+      !ownRow(await stored(page)).removed && isDeepStrictEqual(await heldDeck(page), deckNow) &&
+        (await page.evaluate(() => window.__heldProbe.writes.length)) === 0,
+    );
+
+    const damaged = structuredClone(settled);
+    ownRow(damaged).cards[0].receipt = 'bad';
+    const damagedBytes = JSON.stringify(damaged);
+    await mountHeld(page, { seedBytes: damagedBytes, cards: originalCards });
+    check(
+      'H5f a corrupt receipt is preserved for recovery with the deck untouched',
+      (await page.evaluate((key) => localStorage.getItem(key + ':unreadable'), KEY)) === damagedBytes &&
+        isDeepStrictEqual(await heldDeck(page), deckNow) &&
+        (await page.evaluate(() => window.__heldProbe.writes.length)) === 0,
     );
 
     // saved bytes that are not JSON: kept aside, never overwritten, and saving still works

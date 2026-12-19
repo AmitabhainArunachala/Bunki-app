@@ -67,6 +67,9 @@ try {
       await page.goto(`${host.origin}/index.html`, { waitUntil: 'load' });
       await page.locator('#ginga-symbol').click();
       await page.locator('.nav-dojo').click();
+      await page.locator('.dojo-decks').waitFor();
+      const moreSummary = page.locator('.dojo-more:not([open]) > summary');
+      if (await moreSummary.count()) await moreSummary.first().click();
       await page.locator(`[data-deck="${id}"]`).waitFor();
       const rows = await page.locator('.dojo-deck').evaluateAll((nodes) => nodes.map((n) => n.dataset.deck));
       assert.deepEqual(rows, ['personal', ...ids, 'kotoba-mcd', 'kotoba-mine', 'context', 'mine']);

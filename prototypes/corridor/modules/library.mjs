@@ -1,10 +1,12 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
 import { dayAge, dayKey } from './drift.mjs';
+import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
-import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, renderKanjiClassifications, storyLevel } from './worlds.mjs';
+import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
 function levelPhrase(grading) {
   const band = grading.signals.jreadability.band || '';
@@ -296,8 +298,16 @@ async function resolveReadingPlace(anchor) {
   if (!p) return null;
   if (!p.tokens) await ensureArticle(p);
   const module = await ensureReadingPositionModule();
-  const resolved = await module.resolveBundledReadingAnchor(p, anchor);
-  return resolved ? { p, ...resolved } : null;
+  const film = D.filmSources?.get(p);
+  const original = film ? film.original() : p;
+  const resolved = await module.resolveBundledReadingAnchor(original, anchor);
+  if (!resolved) return null;
+  if (!film) return { p, ...resolved };
+  if (film.original(resolved.index) !== original) return null;
+  const start = film.text(original.text.slice(0, resolved.start)).length;
+  const surface = original.tokens[resolved.index].s;
+  if (!p.text.startsWith(surface, start)) return null;
+  return { p, index: resolved.index, start, end: start + surface.length };
 }
 
 function refreshReadingPlacesSurface() {
@@ -406,7 +416,7 @@ function searchRowShownByCore(e, core) {
 }
 
 function catalogLabel(by, value) {
-  if (by === 'classical-radical') return tx(`伝統部首 ${value}・${D.radInfo?.[value]?.c || ''}`, `Classical radical ${value} · ${D.radInfo?.[value]?.c || ''}`);
+  if (by === 'classical-radical') return `${D.radInfo?.[value]?.c || value} ${D.radInfo?.[value]?.name || ''}`.trim();
   if (by === 'strokes') return tx(`${value} 画`, `${value} strokes`);
   if (by === 'kanken') return tx(`漢検 ${value}`, `Kanji Kentei ${kankenGradeLabel(value)}`);
   if (by === 'jlpt') return `JLPT ${value}`;
@@ -456,13 +466,9 @@ function catalogChip(ja, en, by, value, from) {
 
 function renderCatalogNode(sheet, node) {
   const { by, value } = node;
+  if (by === 'classical-radical') { renderRadicalPage(sheet, node); return; }
   const chars = catalogMatch(by, value);
   sheet.append(withEn(el('h1', 'view-title', catalogLabel(by, value)), catalogEn(by, value), 'en-inline'));
-  if (by === 'classical-radical') {
-    kanjiFactsStatus(sheet, kanjiFactsState(), 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
-    if (kanjiFactsState() !== 'complete') return;
-    sheet.append(el('p', 'fine', tx('字引に収録した字の分類。部品の形や語源の説明ではありません。', 'Classification of characters in this finder. This does not describe their visible parts or origins.')));
-  }
   sheet.append(
     el('p', 'gloss', tx(`このくくりの漢字 — 全 ${chars.length} 字`, `every kanji in this group — all ${chars.length}`)),
   );
@@ -471,15 +477,227 @@ function renderCatalogNode(sheet, node) {
     return;
   }
   const grid = el('div', 'cat-grid');
-  for (const c of chars) {
-    const cell = el('button', 'cat-cell');
-    cell.type = 'button';
-    cell.append(el('span', 'cat-glyph', c));
-    cell.append(el('span', 'cat-mean', kanjiReferenceView(c, D.kanji[c] || kanjiReference(c)).meanings.join('; ')));
-    cell.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: cell }));
-    grid.append(cell);
-  }
+  for (const c of chars) grid.append(kanjiTile(c, node));
   sheet.append(grid);
+}
+
+/** One kanji in a list of kanji: the character, how it is read, what it means. */
+function kanjiTile(c, node, { reading = false } = {}) {
+  const record = D.kanji[c] || kanjiReference(c);
+  const cell = el('button', 'cat-cell');
+  cell.type = 'button';
+  cell.dataset.kanji = c;
+  cell.append(el('span', 'cat-glyph', c));
+  if (reading) {
+    const said = [...(record?.on || []).slice(0, 1), ...(record?.kun || []).slice(0, 1)]
+      .map((r) => String(r).replace(/[.．-]/gu, '')).filter(Boolean).join('・');
+    if (said) { const line = el('span', 'cat-read', said); line.lang = 'ja'; cell.append(line); }
+  }
+  cell.append(el('span', 'cat-mean', reading ? shortMeaning(c, record) : kanjiReferenceView(c, record).meanings.join('; ')));
+  cell.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: cell }));
+  return cell;
+}
+
+function shortMeaning(c, record) {
+  return String(kanjiReferenceView(c, record).meanings[0] || '').split(/[;,]/u)[0].replace(/\s*\(.*$/u, '').trim();
+}
+
+/** The one page of a radical: every 土 in the app opens it. Its name as a learner says it (つちへん, 土偏), what it
+ * means, where it stands; then every kanji filed under it, the everyday ones first, then the other kanji it is a part of. */
+/** Whether this kanji's own radical stands on its left; null when its strokes cannot say. */
+function radicalAt(c) {
+  const number = kanjiReferenceRows()?.classical?.get(c);
+  return radicalStandsLeft(D.radInfo?.[number], D.strokes?.[c], mainParts(c)[0] || '');
+}
+
+/** Every part a kanji is written with, and the parts of those parts. */
+function kanjiPartsDeep(c) {
+  const all = new Set();
+  const walk = (ch) => {
+    for (const part of [...(D.kanji?.[ch]?.parts || []), ...mainParts(ch)]) if (!all.has(part) && part !== c) { all.add(part); walk(part); }
+  };
+  walk(c);
+  return all;
+}
+
+/** How a kanji's radical is called where it stands in that kanji: { number, glyph, form, name, english, count }. */
+function radicalInKanji(c) {
+  const row = D.radInfo?.[kanjiReferenceRows()?.classical?.get(c)];
+  const rad = describeRadical(row);
+  if (!rad || rad.glyph === c) return null;
+  const written = kanjiPartsDeep(c);
+  const left = radicalAt(c) === true;
+  const atFoot = !!rad.foot && !left && written.has(rad.foot.form);
+  const form = atFoot ? rad.foot.form : rad.form && (written.has(rad.form) || left) ? rad.form : rad.glyph;
+  const plain = rad.form ? form === rad.glyph : radicalAt(c) === false;
+  // A dictionary classification need not be a separate visible shape. Ask only about a part that shows.
+  const visible = left || written.has(form) || written.has(rad.glyph);
+  return { ...rad, form, name: atFoot ? rad.foot.name : plain && rad.base ? rad.base : rad.name, left, visible,
+    // Match Finder and the family page. The separate button for the radical is still one member.
+    count: classicalRadicalHits(rad.number).length };
+}
+
+// Keep a search with its open sheet, including a trip into a kanji and Back.
+// No search text, scroll position or view choice goes into a learner record.
+const radicalBrowseState = new WeakMap();
+
+function radicalDictionaryEntries(number) {
+  const classical = kanjiReferenceRows()?.classical;
+  if (!classical) return [];
+  return D.referenceExtra.kanjiFacts.filter(([c]) => classical.get(c) === number);
+}
+
+function radicalEntryMatches([c, meanings], query) {
+  const key = query.trim().toLowerCase();
+  return !key || c === key || meanings.some((m) => m.toLowerCase().includes(key));
+}
+
+function radicalDictionary(sheet, node, members) {
+  const rows = radicalDictionaryEntries(node.value);
+  if (!rows.length) return;
+  const state = radicalBrowseState.get(node) || { open: !!node.dictionary, query: '' };
+  radicalBrowseState.set(node, state);
+  const panel = el('details', 'radical-dictionary');
+  const summary = el('summary', '', tx(`字典で全${rows.length}字を見る`, `Full dictionary · ${rows.length} kanji`));
+  panel.append(summary);
+  sheet.append(panel);
+  let mounted = false;
+  const mount = () => {
+    if (mounted) return;
+    mounted = true;
+    // Lead with the same characters as Finder, then the rest of the dictionary.
+    const first = new Map(members.map((c, i) => [c, i]));
+    rows.sort(([a], [b]) => (first.get(a) ?? first.size) - (first.get(b) ?? first.size));
+    const tools = el('div', 'radical-filter');
+    const input = el('input');
+    input.type = 'search';
+    input.autocomplete = 'off';
+    input.placeholder = tx('漢字か英語の意味を入力', 'Kanji or English meaning');
+    input.setAttribute('aria-label', tx('部首内で漢字か英語の意味を検索', 'Filter this radical by kanji or English meaning'));
+    input.value = state.query;
+    const count = el('span', 'radical-matches');
+    count.setAttribute('role', 'status');
+    tools.append(input, count);
+    const grid = el('div', 'radical-characters');
+    const buttons = rows.map(([c, meanings]) => {
+      const button = el('button', 'radical-character', c);
+      button.type = 'button';
+      button.id = 'radical-entry-' + c.codePointAt(0);
+      button.dataset.kanji = c;
+      button.title = meanings.join('; ');
+      button.setAttribute('aria-label', c + ' · ' + button.title);
+      button.addEventListener('click', () => go({ t: 'kanji', id: c, from: node.from }, { invoker: button }));
+      grid.append(button);
+      return button;
+    });
+    const filter = () => {
+      state.query = input.value;
+      let found = 0;
+      for (const [i, row] of rows.entries()) {
+        buttons[i].hidden = !radicalEntryMatches(row, state.query);
+        if (!buttons[i].hidden) found++;
+      }
+      count.textContent = found
+        ? tx(`${found}字`, found === 1 ? '1 match' : `${found} matches`)
+        : tx('該当なし', 'No matches');
+    };
+    input.addEventListener('input', filter);
+    filter();
+    panel.append(tools, grid);
+  };
+  panel.addEventListener('toggle', () => {
+    state.open = panel.open;
+    if (panel.open) mount();
+  });
+  // Back restores scroll and the initiating character before the next toggle event.
+  if (state.open) { panel.open = true; mount(); }
+}
+
+function renderRadicalPage(sheet, node) {
+  const row = D.radInfo?.[node.value];
+  const rad = describeRadical(row);
+  if (!rad) { sheet.append(el('div', 'sem-empty', tx('この部首はこの層にない。', 'This radical is not in this layer.'))); return; }
+  sheet.classList.add('radical-page');
+  const hero = el('div', 'radical-hero');
+  const atFoot = rad.foot && node.form === rad.foot.form;
+  const shown = atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
+  const glyph = el('div', 'radical-glyph', shown);
+  glyph.lang = 'ja';
+  const names = el('div', 'radical-names');
+  const title = el('h1', 'view-title radical-name', atFoot ? rad.foot.name : rad.name);
+  title.lang = 'ja';
+  title.dataset.uiContent = 'learning';
+  names.append(title);
+  const writtenName = atFoot ? rad.foot.written : rad.written;
+  if (writtenName) { const written = el('p', 'radical-written', writtenName); written.lang = 'ja'; written.dataset.uiContent = 'learning'; names.append(written); }
+  const english = rad.english ? `${rad.english[0].toUpperCase()}${rad.english.slice(1)}` : '';
+  const explainLeft = row.posEn === 'left' && rad.base && !atFoot;
+  let place = rad.placeEn ? tx(`漢字の${rad.placeJa}部首。`, `The part that ${rad.placeEn} of a kanji.`) : '';
+  if (explainLeft) {
+    const base = `${rad.glyph}（${rad.base}）`;
+    place = rad.form
+      ? tx(`${base}は左側では「${rad.form}」と書き、「${rad.name}」と呼ぶ。`, `On the left, ${base} is written ${rad.form} and called ${rad.name}.`)
+      : tx(`${base}は左側では「${rad.name}」と呼ばれる。`, `On the left, ${base} is called ${rad.name}.`);
+  }
+  names.append(el('p', 'radical-meaning', bi() ? `${english} radical` : tx(english, english)));
+  if (place && !atFoot) names.append(el('p', 'radical-place', place));
+  if (!explainLeft && rad.form && rad.form !== rad.glyph) {
+    names.append(el('p', 'radical-place', tx(`もとの形は${rad.glyph}。部首では${rad.form}と書く。`, `A form of ${rad.glyph}, written ${rad.form} as a part.`)));
+  }
+  if (rad.foot) {
+    names.append(el('p', 'radical-place', tx(`字の下では${rad.foot.form}と書き、${rad.foot.name}という。`, `Along the bottom it is written ${rad.foot.form} and called ${rad.foot.name}.`)));
+  }
+  if (D.kanji[rad.glyph]) {
+    const self = el('button', 'chip radical-self', tx(`「${rad.glyph}」の字を見る ›`, `${rad.glyph} as a kanji of its own ›`));
+    self.type = 'button';
+    self.addEventListener('click', () => go({ t: 'kanji', id: rad.glyph, from: node.from }, { invoker: self }));
+    names.append(self);
+  }
+  hero.append(glyph, names);
+  sheet.append(hero);
+
+  const state = kanjiFactsState();
+  kanjiFactsStatus(sheet, state, 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
+  if (state !== 'complete') return;
+  const members = classicalRadicalHits(node.value);
+  const chars = members.filter((c) => c !== rad.glyph);
+  if (D.referenceExtra) radicalDictionary(sheet, node, members);
+  // The finder counts the radical itself when it is a member. Its own button sits above the groups.
+  if (chars.length) {
+    const count = members.length === chars.length
+      ? tx(`全${members.length}字`, `${members.length} kanji`)
+      : tx(`全${members.length}字（${rad.glyph}とほか${chars.length}字）`,
+        `${members.length} kanji · ${rad.glyph} and ${chars.length} ${chars.length === 1 ? 'other' : 'others'}`);
+    names.append(el('p', 'radical-place radical-total', tx('字引 · ', 'Finder · ') + count));
+  }
+  const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
+  const level = (c) => D.kmeta?.[c]?.jlpt || '';
+  const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
+    (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
+  const section = (ja, en, list, id) => {
+    if (!list.length) return;
+    const head = withEn(el('p', 'eyebrow', ja), en, 'en-inline');
+    head.dataset.sec = id;
+    const grid = el('div', 'cat-grid radical-grid');
+    for (const c of [...list].sort(order)) grid.append(kanjiTile(c, node, { reading: true }));
+    sheet.append(head, grid);
+  };
+  const everyday = chars.filter((c) => rank[level(c)] !== undefined && D.kanji[c]);
+  const rest = chars.filter((c) => !everyday.includes(c));
+  // へん is the name of a part standing on the left; the same part under 堂 or inside 圧 is called by its plain name
+  const left = everyday.filter((c) => radicalAt(c) === true);
+  const foot = rad.foot ? everyday.filter((c) => radicalInKanji(c)?.form === rad.foot.form) : [];
+  const elsewhere = everyday.filter((c) => !left.includes(c) && !foot.includes(c));
+  if (rad.base && left.length && elsewhere.length) {
+    section(`${rad.name}（左がわ）— ${left.length}字`, `${rad.name} · on the left · ${left.length}`, left, 'radical-everyday');
+    if (foot.length) section(`${rad.foot.name}（下）— ${foot.length}字`, `${rad.foot.form} ${rad.foot.name} · along the bottom · ${foot.length}`, foot, 'radical-foot');
+    section(`${rad.base}（ほかの場所）— ${elsewhere.length}字`, `${rad.base} · anywhere else · ${elsewhere.length}`, elsewhere, 'radical-elsewhere');
+  } else section(`${rad.name}の漢字 — ${everyday.length}字`, `Kanji with ${rad.name} · ${everyday.length}`, everyday, 'radical-everyday');
+  section(`ほかの${rad.name}の漢字 — ${rest.length}字`, `Less common · ${rest.length}`, rest, 'radical-rest');
+  const filed = new Set([...chars, rad.glyph, rad.form]);
+  const inside = [...new Set([rad.glyph, rad.form].flatMap((part) => D.radicals?.[part]?.kanji || []))]
+    .filter((c) => !filed.has(c) && D.kanji[c]);
+  section(`${rad.glyph}が中にある漢字 — ${inside.length}字`, `${rad.glyph} inside other kanji · ${inside.length}`, inside, 'radical-inside');
 }
 
 function articleFingerprint(p) {
@@ -516,7 +734,7 @@ function readerChoiceMatch(choice, rows) {
       // a kana match is shown under a spelling its own reading permits (垂れ for だれ,
       // not the entry's kana head たれ), or as itself when it is kana only (ダレ)
       const head = spelled ? base : row[4].find((form) => readerReadingFits(row, k, form)) || row[5][k];
-      found.push({ seq: String(row[0]), head, reading: row[5][k], gloss: readerSummaryFor(row, k)[2] });
+      found.push({ seq: String(row[0]), head, reading: row[5][k], gloss: readerSummaryFor(row, k, head)[2] });
     }
     return found;
   };
@@ -545,7 +763,7 @@ function readerEntryNode(token, index, p) {
   if (door.kanjiOnly) return { t: 'kanji', id: door.b, from: { passage: p.id, index } };
   // R3 · the page marks the sense its text uses (senseDoor)
   const node = { t: 'word', id: door.b, from: { passage: p.id, index }, ctxScope: 'sent',
-    ...(door.sense?.seq ? { sense: { seq: door.sense.seq, k: door.sense.k } } : {}) };
+    ...(door.sense?.seq ? { sense: wordSenseRef(door.sense) } : {}) };
   const own = tokenReading(door);
   if (door.seq) return { ...node, seq: door.seq, reading: door.r || own };
   // R2 · an unfit door (a verb read like the quick dictionary's noun) never opens that noun's page: it is matched like a
@@ -689,4 +907,84 @@ function renderReaderChoiceNote(sheet, node) {
   sheet.append(note);
 }
 
-export { levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote };
+/** Keep the catalogue's film references readable without moving any saved token positions. */
+function catalogFilmDisplay(p) {
+  if (p?.source !== 'bunki-original-reading-catalog' || !/^bunki-essay-n[12]-/u.test(p.id)) return p;
+  const changes = {};
+  const embedded = (left = '', right = '') => /[\p{Script=Latin}\d_]$/u.test(left) || /^[\p{Script=Latin}\d_]/u.test(right);
+  for (const field of ['text', 'snippet']) {
+    if (typeof p[field] !== 'string') continue;
+    const line = p[field].replace(/(動画|映像)（V[1-5]）/gu, '$1').replace(/V[1-5]/gu, (code, i, text) => {
+      if (embedded(text[i - 1], text[i + 2])) return code;
+      if (text.slice(i - 2, i) === '動画') return '';
+      return text[i - 1] === 'の' ? '動画' : 'この映像';
+    });
+    if (line !== p[field]) changes[field] = line;
+  }
+
+  const empty = () => ({ s: '', b: '', f: [], p: '補助記号', r: '', c: false });
+  const noun = (s, r) => ({ s, b: s, f: [{ t: s, r }], p: '名詞', r, c: false });
+  const tokens = p.tokens || [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (tokens[i].s !== 'V' || !/^[1-5]$/u.test(tokens[i + 1]?.s)) continue;
+    const before = tokens[i - 1]?.s, after = tokens[i + 2]?.s;
+    if (embedded(before, after)) continue;
+    const next = changes.tokens ??= tokens.slice();
+    if (before === '（' && after === '）' && ['動画', '映像'].includes(tokens[i - 2]?.s)) {
+      for (let at = i - 1; at <= i + 2; at += 1) next[at] = empty();
+    } else if (before === '動画' || before === 'の') {
+      next[i] = before === 'の' ? noun('動画', 'どうが') : empty();
+      next[i + 1] = empty();
+    } else {
+      next[i] = { s: 'この', b: 'この', f: [{ t: 'この' }], p: '連体詞', r: 'この', c: false };
+      next[i + 1] = noun('映像', 'えいぞう');
+    }
+  }
+  return Object.keys(changes).length ? { ...p, ...changes } : p;
+}
+
+/* These six readings discuss the same short film. Keep the editorial source code off the page. */
+function jinguFilm(id) {
+  const url = 'https://www.youtube.com/watch?v=IprA5aUY9oI';
+  switch (id) {
+    case 'bunki-graded-n3-feel-jingu-forest':
+      return {
+        url, titleEn: 'A Walk Through the Forest of Ise Jingu',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に映る森を歩くつもりで、木々の間の光や水の音に注目してみよう。',
+        en: 'Follow the light between the trees and listen for water in Ise Jingu’s short film “Musuhi Digest”.',
+      };
+    case 'bunki-graded-n3-musubi-visual':
+      return {
+        url, titleEn: 'Sky, Earth and Prayer at Ise Jingu',
+        ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」では、木々の間の空、流れる水、祈る人の手がどうつながるだろう。',
+        en: 'What connects the sky between the trees, flowing water and hands at prayer in Ise Jingu’s short film “Musuhi Digest”?',
+      };
+    case 'bunki-essay-n2-feel-jingu-musubi':
+      return {
+        url, titleEn: 'Musuhi in Ise Jingu’s Film of Forest, Water and Prayer',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」は、水の流れや人の手の動きで、命が生まれる力をどう表すのだろう。',
+        en: 'How can flowing water and hands at work suggest the power to bring life into being? Look for both in Ise Jingu’s short film “Musuhi Digest”.',
+      };
+    case 'bunki-essay-n2-prayer-on-screen':
+      return {
+        url, titleEn: 'How Ise Jingu Films a Prayer',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」で、人がお辞儀をする場面を見てみよう。そのしぐさから、祈る人の心はどこまで伝わるだろう。',
+        en: 'Watch the bows and pauses in Ise Jingu’s short film “Musuhi Digest”. How much can a camera tell us about a person at prayer?',
+      };
+    case 'bunki-essay-n1-sacred-media':
+      return {
+        url, titleEn: 'How Ise Jingu Makes a Place Feel Sacred on Film',
+        ja: '伊勢神宮の映像「産霊（むすひ）ダイジェスト」で、水面の光や木の揺れをカメラが追う時間に注目したい。何がその場を神聖に感じさせるのか。',
+        en: 'How long does the camera linger on light reflected in water? This essay explores how Ise Jingu’s film “Musuhi Digest” creates a sense of the sacred.',
+      };
+    case 'bunki-essay-n1-ise-time':
+      return {
+        url, titleEn: 'The Rhythm of Time at Ise Jingu',
+        ja: '伊勢神宮の短編映像「産霊（むすひ）ダイジェスト」に何度も現れる水の流れや手の動きから、神宮に流れる時間を考える。',
+        en: 'Look for the recurring images of flowing water and hands at work in Ise Jingu’s film “Musuhi Digest”. How do they change your sense of time?',
+      };
+    default: return null;
+  }
+}
+
+export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };

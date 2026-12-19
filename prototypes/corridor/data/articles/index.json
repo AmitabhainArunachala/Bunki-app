@@ -7900,6 +7900,13 @@
   },
   {
    "id": "bunki-graded-n3-musubi-visual",
+   "editorialHeading": {
+    "id": "bunki-graded-n3-musubi-visual",
+    "title": "天・地・祈りをつなぐ「むすひ」",
+    "titleEn": "Musuhi, Which Connects Heaven, Earth and Prayer",
+    "ja": "天と地をつなぐ「むすひ」と伊勢神宮の映像",
+    "en": "Sky, Earth and Musuhi in Ise Shrine’s Film"
+   },
    "title": "天・地・祈りをつなぐ「むすひ」",
    "titleEn": "Musuhi, Which Connects Heaven, Earth and Prayer",
    "titleEnSource": "translation, cross-checked",
@@ -10449,6 +10456,13 @@
   },
   {
    "id": "bunki-essay-n2-feel-jingu-musubi",
+   "editorialHeading": {
+    "id": "bunki-essay-n2-feel-jingu-musubi",
+    "title": "映像が伝える「むすひ」",
+    "titleEn": "Musuhi as the Video Conveys It",
+    "ja": "伊勢神宮の映像が描く「むすひ」",
+    "en": "How Ise Shrine’s Film Evokes Musuhi"
+   },
    "title": "映像が伝える「むすひ」",
    "titleEn": "Musuhi as the Video Conveys It",
    "titleEnSource": "translation, cross-checked",
@@ -10760,6 +10774,13 @@
   },
   {
    "id": "bunki-essay-n2-prayer-on-screen",
+   "editorialHeading": {
+    "id": "bunki-essay-n2-prayer-on-screen",
+    "title": "映像の中で祈りはどう見えるか",
+    "titleEn": "How Prayer Looks on Screen",
+    "ja": "伊勢神宮の映像に見る祈りのしぐさ",
+    "en": "Gestures of Prayer in Ise Shrine’s Film"
+   },
    "title": "映像の中で祈りはどう見えるか",
    "titleEn": "How Prayer Looks on Screen",
    "titleEnSource": "translation, cross-checked",
@@ -11355,6 +11376,13 @@
   },
   {
    "id": "bunki-essay-n2-testimony-literacy",
+   "editorialHeading": {
+    "id": "bunki-essay-n2-testimony-literacy",
+    "title": "体験談をどう受け取るか",
+    "titleEn": "How Should We Take a Personal Testimony?",
+    "ja": "言葉を唱えて人生が変わったという話をどう聞くか",
+    "en": "When People Say a Phrase Changed Their Lives"
+   },
    "title": "体験談をどう受け取るか",
    "titleEn": "How Should We Take a Personal Testimony?",
    "titleEnSource": "translation, cross-checked",
@@ -13709,6 +13737,13 @@
   },
   {
    "id": "bunki-essay-n1-sacred-media",
+   "editorialHeading": {
+    "id": "bunki-essay-n1-sacred-media",
+    "title": "「感じる」映像は神聖さをどう構成するか",
+    "titleEn": "How Video Meant to Be 'Felt' Constructs the Sacred",
+    "ja": "伊勢神宮の映像は神聖さをどう構成するか",
+    "en": "How Ise Shrine’s Film Creates a Sense of the Sacred"
+   },
    "title": "「感じる」映像は神聖さをどう構成するか",
    "titleEn": "How Video Meant to Be 'Felt' Constructs the Sacred",
    "titleEnSource": "translation, cross-checked",

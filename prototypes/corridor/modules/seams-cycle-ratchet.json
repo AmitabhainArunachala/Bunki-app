@@ -167,6 +167,7 @@
     "modules/srs-ui-copy.mjs",
     "modules/voice-bands.mjs",
     "modules/voice-clip-store.mjs",
-    "modules/voice-lines.mjs"
+    "modules/voice-lines.mjs",
+    "modules/word-guide.mjs"
   ]
 }

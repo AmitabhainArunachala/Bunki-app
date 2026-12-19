@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 
 const require = createRequire(import.meta.url);
@@ -32,7 +34,7 @@ const makeModel = (asset = data) => family.createModel({ data: asset, kanji, wor
 const model = makeModel();
 const navigation = family.createNavigation({ model });
 const ref = (type, id, reading) => ({ type, id, ...(reading === undefined ? {} : { reading }) });
-const source = read('../corridor.js');
+const source = readAuthoredCorridor(fileURLToPath(new URL('..', import.meta.url))).source;
 const ast = ts.createSourceFile('corridor.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
 function declaration(name) {
   const statement = ast.statements.find(node =>
@@ -489,6 +491,7 @@ class Element {
     this._connected = false; this.scrollTop = 0;
     this.classList = { add() {}, remove() {}, contains: name => this.className.split(' ').includes(name) };
   }
+  get childElementCount() { return this.children.filter(row => row instanceof Element).length; }
   get isConnected() { return this.parentElement ? this.parentElement.isConnected : this._connected; }
   set isConnected(value) { this._connected = value; }
   append(...children) { for (const child of children) { if (child instanceof Element) child.parentElement = this; this.children.push(child); } }
@@ -545,7 +548,7 @@ function surfaceHarness({ live = false, id = '識' } = {}) {
     kanjiFamilyExamples: new WeakMap(), kanjiFamilyViews: new WeakMap(),
     recordReady: epoch => epoch === context.recordEpoch,
     el: (tag, cls, text) => new Element(tag, cls, text),
-    biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en), tx: (_ja, en) => en,
+    biLabel: (tag, cls, _ja, en) => new Element(tag, cls, en), tx: (_ja, en) => en, bi: () => true,
     document: { createTextNode: text => text, getElementById: id => descendants(sheet).find(row => row.id === id) || null },
     loadKanjiFamily: async () => context.kanjiFamilyRuntime,
     kanjiCourseRememberHelp: (_visit, rows) => { captures.push(clone(rows)); return { status: 'kept' }; },
@@ -562,7 +565,7 @@ function surfaceHarness({ live = false, id = '識' } = {}) {
   };
 }
 function disclosure(sheet) {
-  const button = descendants(sheet).find(row => row.tagName === 'BUTTON' && row.text === 'Source and account');
+  const button = descendants(sheet).find(row => row.tagName === 'BUTTON' && row.text === 'Show formation notes');
   assert.ok(button, 'explicit disclosure control');
   return button;
 }
@@ -629,7 +632,15 @@ test('F10 actual panel hides answer text until capture, preserves acknowledged r
   for (const id of ['識', '糸']) {
     const h = surfaceHarness({ live: true, id }); h.render(); h.mount();
     const expected = navigation.view(ref('kanji', id));
-    const concealed = id === '識' ? ['知識', 'ちしき'] : [expected.semantic[0].account];
+    // The panel now paraphrases the attribution. Guard the actual visible explanation
+    // during capture and keep the citation itself tied to the same semantic edge.
+    const thread = 'Combines 糸 (thread) for meaning with 戠 for sound — weaving threads into cloth, and by extension structuring a whole.';
+    const concealed = id === '識' ? ['知識', 'ちしき'] : [thread];
+    if (id === '糸') {
+      assert.equal(expected.semantic[0].to.id, '織');
+      assert.match(expected.semantic[0].account, /thread component.+weaving cloth/u);
+      assert.ok(!h.sheet.textContent.includes(expected.semantic[0].account));
+    }
     concealed.forEach(text => assert.equal(visibleText(h.sheet).includes(text), false));
     assert.equal(h.captures.length, 0);
     const pending = deferred();
@@ -639,6 +650,7 @@ test('F10 actual panel hides answer text until capture, preserves acknowledged r
     assert.equal(h.captures.length, 1);
     pending.resolve({ status: 'kept' }); await opening;
     concealed.forEach(text => assert.equal(visibleText(h.sheet).includes(text), true));
+    if (id === '糸') assert.equal(h.sheet.querySelector('.kanji-formation-story').textContent, thread);
     const exact = h.captures[0].find(row => id === '識' ? row.about.term === '知識' : row.about.literal === '織');
     assert.ok(exact); assert.ok(exact.reveals.includes(id === '識' ? 'reading' : 'meaning'));
     h.context.activateKanjiFamily(h.sheet); await flush();
@@ -665,11 +677,15 @@ function routeHarness() {
   vm.runInContext(read('../kanji-course.js'), c);
   h.sheet.isConnected = true;
   Object.assign(c, {
+    queueMicrotask,
     window: { BunkiKanjiCourse: c.BunkiKanjiCourse, scrollY: 73, scrollTo(_x, y) { this.scrollY = y; } },
     personalHost: null, referenceLibrary: { state: {}, entry: (type, id) => ({ type, id }) },
     learningSourceVisit: null, pendingReferenceCollection: null, recordReady: epoch => epoch === c.recordEpoch,
     preserveVisibleDrafts: () => true, retireScaleReturn: noop, rememberScaleEntry: noop,
     keepScroll: noop, returnScroll: noop, restoreDialogInvoker: noop, stopReadAloud: noop,
+    readerTicket: null, readerTicketArrival: null, readerTicketOrdinary: () => false, readerTicketRevoke: noop,
+    readerTicketDeparture: () => null,
+    wordVoice: () => 'off',
     keyboardActivated: () => true, invokerKey: invoker => invoker?.id || null,
     finishPageTransition: noop, layerPathFor: () => false, scaleNodeBelongs: () => false,
     ladderOpening: null, ladderPages: new WeakMap(), ladderVisit: null, ladderReturning: null,
@@ -678,7 +694,8 @@ function routeHarness() {
     clearReaderSummons: noop, syncWalkSentinel: noop, render: noop, kanjiCourseReferenceHelp: noop,
     CSS: { escape: value => value }, $: selector => selector === '.sheet' ? h.sheet : null,
   });
-  vm.runInContext(['sheetDoorKey', 'findSheetDoor', 'rememberSheet', 'go', 'enterWord', 'recede',
+  vm.runInContext(['readerTicketSheetCandidate', 'readerTicketCommitSheet', 'readerTicketReturned',
+    'sheetDoorKey', 'findSheetDoor', 'rememberSheet', 'go', 'enterWord', 'recede',
     'keepNavigationReturn', 'returnFromNavigation', 'kanjiCourseNodeUnit', 'openKanjiCourseUnit',
     'kanjiCourseEntryNode'].map(declaration).join('\n'), c);
   return h;
@@ -742,7 +759,7 @@ test('F9 same-course example capsule preserves the attempt/draft and exact sourc
 
 test('F7/F11 every actual family edge/word/other-host route opts out of adversarial context; same-host and ordinary paths retain theirs', async () => {
   const foreign = { sourceKind: 'imported', sourceId: 'unrelated-search', index: 17, sense: 'not-this-occurrence' };
-  for (const id of ['戠', '織', '糸', '識']) {
+  for (const id of ['戠', '織', '糸', '識', '職', '言', '耳']) {
     const view = navigation.view(ref('kanji', id));
     for (const row of [...view.phonetic, ...view.semantic, ...view.occurrences]) {
       const h = routeHarness();
@@ -752,11 +769,28 @@ test('F7/F11 every actual family edge/word/other-host route opts out of adversar
       assert.ok(door, row.edgeId);
       const destination = navigation.destination(row.edgeId, view.reference);
       const before = h.S.stack.length;
+      const drawing = new Element('details', 'kj-inside');
+      const caption = new Element('p', 'gloss');
+      if (destination.kind === 'geometry') {
+        assert.equal(door.dataset.formationRole, 'strokes');
+        assert.equal(door.dataset.uiContentValue, row.component.id + '|' + row.host.id);
+        assert.equal(door.textContent, row.component.id + ' in ' + row.host.id);
+        assert.equal(door.getAttribute('aria-label'), 'Highlight ' + door.textContent);
+        caption.id = 'kanji-structure-selection-' + row.host.id;
+        drawing.append(caption);
+        h.sheet.append(drawing);
+      }
       await door.fire();
       if (destination.kind === 'geometry' && destination.sameHost) {
         assert.equal(h.S.stack.length, before);
         assert.equal(h.node.kanjiOccurrenceId, destination.node.kanjiOccurrenceId);
         assert.strictEqual(h.node.sourceContext, foreign);
+        assert.equal(drawing.open, true);
+        assert.equal(caption.focused, true);
+        drawing.open = false;
+        await door.fire();
+        assert.equal(drawing.open, true, 're-open even when the selection is unchanged');
+        assert.equal(h.S.stack.length, before);
       } else {
         assert.equal(h.S.stack.length, before + 1);
         const opened = h.S.stack.at(-1);
@@ -842,7 +876,7 @@ test('F11 pre-attachment fence removes revoked answer DOM; same-visit repaint an
 
 test('F7/F11 actual sentence/header branches suppress only family capture, ladder, encounter and prose paths', () => {
   const h = surfaceHarness(), c = h.context;
-  const calls = { ladder: 0, source: 0, save: 0, prose: 0, encounter: 0, teacher: 0 };
+  const calls = { words: 0, ladder: 0, source: 0, save: 0, prose: 0, encounter: 0, teacher: 0 };
   const noop = () => {};
   h.S.taken = [];
   Object.assign(c, {
@@ -850,13 +884,15 @@ test('F7/F11 actual sentence/header branches suppress only family capture, ladde
     nodeTitle: node => node.id || 'sentence', scaleThread: () => null, withEn: node => node,
     personalHost: null, referenceLibrary: null, maintenanceReports: false,
     sentenceSource: () => { calls.source++; return null; }, tapLadderHint: () => 'normal ladder hint',
-    renderSentenceTokens: () => { calls.ladder++; },
+    renderSentenceTokens: () => { calls.ladder++; }, gateFrame: () => false,
+    renderSentenceWords: (_sheet, node) => { assert.equal(node.familyExample, undefined); calls.words++; },
     enhanceJapaneseProse: () => { calls.prose++; }, renderEncounterTrail: () => { calls.encounter++; },
     renderTeacherDoor: () => { calls.teacher++; }, renderLearningSource: noop,
     wordCaptureState: () => 'available', paintWordSave: noop,
     saveOne: () => { calls.save++; return new Element('button', 'sheet-take'); },
   });
-  vm.runInContext(['renderSentenceNode', 'composePage', 'buildPage'].map(declaration).join('\n'), c);
+  vm.runInContext(['barBack', 'articleEnglish', 'exampleCredits', 'creditSources',
+    'sentenceEnding', 'renderSentenceEnding', 'renderSentenceNode', 'composePage', 'buildPage'].map(declaration).join('\n'), c);
   const tokens = [{ s: '組織', b: '組織', r: 'そしき' }];
   const familyNode = { t: 'sent', id: data.examples[2].reference.id, familyExample: {
     reference: data.examples[2].reference, word: data.examples[2].word, tokenIndex: data.examples[2].tokenIndex },
@@ -864,10 +900,10 @@ test('F7/F11 actual sentence/header branches suppress only family capture, ladde
   h.S.stack = [familyNode];
   const page = c.buildPage(familyNode);
   assert.ok(page.querySelector('#sheet-back'));
-  assert.deepEqual(calls, { ladder: 0, source: 0, save: 0, prose: 0, encounter: 0, teacher: 0 });
+  assert.deepEqual(calls, { words: 0, ladder: 0, source: 0, save: 0, prose: 0, encounter: 0, teacher: 0 });
   const ordinary = { t: 'sent', tokens, target: '組織', passage: null };
   h.S.stack = [ordinary]; c.buildPage(ordinary);
-  assert.equal(calls.ladder, 1); assert.equal(calls.source, 1); assert.equal(calls.save, 1);
+  assert.equal(calls.words, 1); assert.equal(calls.ladder, 1); assert.equal(calls.source, 1); assert.equal(calls.save, 1);
   assert.equal(calls.prose, 1); assert.equal(calls.encounter, 1);
 });
 

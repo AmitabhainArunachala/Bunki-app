@@ -11,6 +11,7 @@
    allAssessmentEvidence, assessmentReviewContext, startReview, render, captureRetryRoute, assessmentV2Pending */
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import { openToday } from './navigation-runtime-support.mjs';
+import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -320,6 +321,71 @@ async function start(page) {
     return startAssessmentRoom(catalog.entries[0], 'timed');
   });
 }
+// The app validates each follow-up against a real terminal revision. Build one sitting at
+// a time, then seed once, without rewriting the growing history for every fixture row.
+function seedStartHistory({ count, form, editorialAtStart }) {
+  const scope = recordApp.current().snapshot.identity;
+  const empty = assessmentV2Module.createAssessmentLibraryV2({ scope });
+  const assessmentLearning = assessmentLearningModule.createAssessmentLearning(scope);
+  const attempts = [];
+  for (let index = 0; index < count; index++) {
+    const attemptId = `capacity:past-${index}`, now = 1_700_000_000_000 + index * 2000;
+    const clockSessionId = 'capacity:clock';
+    const started = assessmentV2Module.startAssessmentV2(empty, form, {
+      scope, attemptId, mode: 'timed', now, clockSessionId, monotonicMs: 0, editorialAtStart,
+    });
+    const [attempt] = assessmentV2Module.commandAssessmentV2(started, {
+      scope, attemptId, expectedRevisionId: started.attempts[0].revisionId, now: now + 1000,
+      clockSessionId, monotonicMs: 1000, action: { kind: 'abandon' },
+    }).attempts;
+    attempts.push(attempt);
+    assessmentLearning.followups.push(assessmentLearningModule.planAssessmentLearning({ scope, form, attempt, outcomes: [] }));
+  }
+  return commitStorePatch(() => ({ v: 2, assessmentLibraryV2: { ...empty, forms: [form], attempts }, assessmentLearning }));
+}
+async function checkStartCapacity(page, count) {
+  assert.equal(await page.evaluate(seedStartHistory, { count, form, editorialAtStart: entry.editorialAtStart }), true);
+  await openShelfDoor(page, '#mock-link');
+  await page.locator('[data-exam-level="N2"]').click();
+  await page.locator(`[data-exam-start="${entry.id}"]`).click();
+  await page.waitForFunction(() => !assessmentV2Pending && !recordApp.pending);
+  const before = await readAppRecordSnapshot(page);
+  assert(Number.isSafeInteger(before.revision));
+  assert.equal(before.record.assessmentLearning.followups.length, count);
+  assert.equal(before.record.assessmentLibraryV2.attempts.length, count);
+  assert(before.record.assessmentLibraryV2.attempts.every(attempt => attempt.status === 'abandoned'));
+  assert.equal(before.record.assessmentLibraryV2.activeAttemptId, null);
+  assert.equal(await page.evaluate(() => S.storeError), null);
+  assert.equal(await page.locator('#store-alert:visible').count(), 0);
+  const notice = page.locator('main .exam-notice[role="alert"]');
+  assert.equal(await notice.count(), 0);
+  await page.locator('#exam-confirm-start').click();
+  // Wait for the result of this press, not the idle state before the producer runs.
+  await (count === 1000 ? notice : page.locator('#exam-flag')).waitFor({ state: 'visible', timeout: 60_000 });
+  await page.waitForFunction(() => !assessmentV2Pending && !recordApp.pending);
+  const after = await readAppRecordSnapshot(page);
+  const library = after.record.assessmentLibraryV2;
+  assert.deepEqual(after.record.assessmentLearning, before.record.assessmentLearning);
+  assert.equal(await page.evaluate(() => S.storeError), null);
+  assert.equal(await page.locator('#store-alert:visible').count(), 0);
+  assert(await page.evaluate(() => recordWritable()));
+  if (count === 1000) {
+    assert.equal(await notice.count(), 1);
+    assert.equal(await notice.innerText(), 'This record already holds the results of 1,000 tests, the most it can keep. A new test can’t be started.');
+    assert.equal(after.revision, before.revision);
+    assert.deepEqual(after.record, before.record);
+    assert.equal(await page.evaluate(() => currentAssessmentV2()), null);
+    assert(await page.locator('#exam-confirm-start').isEnabled());
+  } else {
+    assert.equal(await notice.count(), 0);
+    assert.equal(after.revision, before.revision + 1);
+    assert.equal(library.attempts.length, count + 1);
+    assert.deepEqual(library.attempts.slice(0, count), before.record.assessmentLibraryV2.attempts);
+    assert.equal(library.activeAttemptId, library.attempts.at(-1).attemptId);
+    assert.equal(library.attempts.at(-1).status, 'in-progress');
+    assert.equal(library.attempts.at(-1).form.sha256, form.sha256);
+  }
+}
 async function finish(page) {
   return page.evaluate(async () => {
     const selected = currentAssessmentV2();
@@ -400,6 +466,7 @@ async function run(engine, name, body, { assessmentRetry = false } = {}) {
     name, status: 'running', pages: [], steps: [], snapshots: [] } : null;
   if (proof) assessmentRetryEvidence.push(proof);
   try {
+    if (name.startsWith('start-followup-capacity-')) await silenceBrowserAudio(context);
     if (proof) await trackAssessmentRetry(page, proof, 'A');
     await boot(page); if (proof) await waitRetryBoot(page);
     pageStage(page, 'boot-complete');
@@ -481,6 +548,8 @@ async function checkQuestionAnswer(page, option = 'a') {
 }
 try {
   for (const engine of engines) {
+      for (const count of [1000, 999])
+        await run(engine, `start-followup-capacity-${count}`, page => checkStartCapacity(page, count));
       await run(engine, 'question-card-response-grade-skip-undo-reload', async page => {
         await page.setViewportSize({ width: 320, height: 844 });
         const initial = await finishQuestionFixture(page);

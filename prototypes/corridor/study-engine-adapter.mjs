@@ -1,7 +1,7 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
 import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
-import {isSharedDeck,moduleForSharedDeck} from './shared-study-content.mjs';
+import {GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
@@ -33,16 +33,8 @@ function createLearnerScopedStorageProxy(rawStorage, storageKey, learner) {
     if (status === 'corrupt') throw new Error('intent-journal-storage-corrupt');
   };
   const proxy = {
-    getItem(k) {
-      const raw = rawStorage.getItem(k);
-      if (k === storageKey && classifyStoredEnvelope(raw, learner) === 'foreign') throw new Error('intent-journal-learner-mismatch');
-      return raw;
-    },
-    setItem(k, val) {
-      assertWritable(k);
-      if (k === storageKey && !isStoredEnvelopeMatchingLearner(val, learner)) throw new Error('intent-journal-learner-mismatch');
-      return rawStorage.setItem(k, val);
-    },
+    getItem(k) { const raw = rawStorage.getItem(k); if (k === storageKey && classifyStoredEnvelope(raw, learner) === 'foreign') throw new Error('intent-journal-learner-mismatch'); return raw; },
+    setItem(k, val) { assertWritable(k); if (k === storageKey && !isStoredEnvelopeMatchingLearner(val, learner)) throw new Error('intent-journal-learner-mismatch'); return rawStorage.setItem(k, val); },
   };
   if (typeof rawStorage.removeItem === 'function') proxy.removeItem = k => { assertWritable(k); return rawStorage.removeItem(k); };
   if (typeof rawStorage.flush === 'function') proxy.flush = (...args) => rawStorage.flush(...args);
@@ -130,7 +122,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const store = mode === 'fresh'
     ? await engine.createFreshStore({adapter:storage,environment,newInstallationId:()=>installation,now})
     : await engine.openStore({adapter:storage,scope:{learner,environment,installation},now});
-  await engine.refreshCorpus(store,{readPreviousRegistry,allowQAExpansion:false});
+  await engine.refreshCorpus(store,{readPreviousRegistry:readPreviousRegistry&&(()=>readPreviousRegistry(store)),allowQAExpansion:false});
   if (initialize) await initialize({store,engine});
   let backendRef=null;
   const resolvedIntentStorage=(()=>{if(intentStorage!==undefined)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();
@@ -159,10 +151,17 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const liveCatalog = () => backend.catalogEntries();
   const liveEntry = key => entries.get(key) ?? liveCatalog().find(entry => entry.taskKey === key);
   const inDeck = (entry,deckId) => deckId === 'shared-grammar' ? entry.module === 'grammar'
-    : entry.player?.deckId ? entry.player.deckId === deckId
-    : Boolean(entry.manual && entry.module === 'kotoba' && deckId === 'kotoba-master');
+    : entry.player?.deckId && entry.player.deckId !== GENERATED_DECK ? entry.player.deckId === deckId
+    : Boolean((entry.manual || entry.factoryGenerated) && entry.module === 'kotoba' && deckId === 'kotoba-master');
+  const readPending = (projection, at) => readRestorableRevealedPending({
+    storage: resolvedIntentStorage,
+    key: `bunki-shared-study:appearance:nihongo.pregrade-attempt.v1:${learner}:${installation}`,
+    backend, projection, learner, installation, at,
+    dayAllowance: (ms) => studyDayAllowance(projection, ms),
+  });
   function supported(deckId) { if (!isSharedDeck(deckId) && deckId !== 'shared-grammar') throw Error('unmapped-shared-contract'); }
   return Object.freeze({engine,store,backend,intentJournal:activeIntentJournal,catalog:content.catalog,identity:Object.freeze({...identity}),platform,now,
+    dayAllowance: (ms = now()) => studyDayAllowance(backend.readProjection(), ms),
     entry:key=>liveEntry(key),
     entries(deckId) { supported(deckId); return liveCatalog().filter(entry=>inDeck(entry,deckId)); },
     sitting(deckId,options={}) { supported(deckId); return backend.sitting({module:moduleForSharedDeck(deckId),...options}); },
@@ -180,12 +179,19 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
       const spent=permits.filter(p=>p.usedBy&&p.startsAt<day.endsAt&&p.endsAt>day.startsAt).length;
       const fresh=Math.min(unseen,held,Math.max(0,day.limit-spent));
       let lastReviewedAt = 0;
-      for (const review of projection.reviews) {
-        const entry = liveEntry(review.taskKey);
-        if (entry && !review.undoneAt && inDeck(entry, deckId)) lastReviewedAt = Math.max(lastReviewedAt, review.at);
-      }
-      return {lastReviewedAt,due,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
+      for (const rv of projection.reviews) { const e = liveEntry(rv.taskKey); if (e && !rv.undoneAt && inDeck(e, deckId)) lastReviewedAt = Math.max(lastReviewedAt, rv.at); }
+      const everyDue = backend.queue().filter(e => projection.introductions[e.taskKey]).length;
+      const pending = readPending(projection, at), pe = pending ? liveEntry(pending.taskKey) : null;
+      const pendingAttemptAt = pe && inDeck(pe, deckId) ? pending.savedAt : 0;
+      return {lastReviewedAt,pendingAttemptAt,due,everyDue,fresh,total:due+fresh,words:new Set(all.map(e=>e.noteGuid)).size,
         begun:new Set(all.filter(e=>projection.introductions[e.taskKey]).map(e=>e.noteGuid)).size,authority:'shared-v4'};
+    },
+    /** A deck's begun cards and its answers, in the shape the deck's own older record had; null before the first. */
+    record(deckId) {
+      supported(deckId); const p=backend.readProjection(),cards={},suspended={},id=new Map();
+      for (const e of liveCatalog()) { const t=p.tasks[e.taskKey]; if (!t?.card || !e.player || !inDeck(e,deckId)) continue;
+        id.set(e.taskKey,e.player.cardId); cards[e.player.cardId]=t.card; if (t.suspended||t.known) suspended[e.player.cardId]=true; }
+      return id.size ? {cards,suspended,log:p.reviews.filter(r=>!r.undoneAt&&id.has(r.taskKey)).map(r=>[id.get(r.taskKey),r.effectiveRating,new Date(r.at).toISOString()])} : null;
     },
     async missedTerms(deckId,since=0) {
       supported(deckId); await backend.refresh(); const latest=new Map();
@@ -209,11 +215,9 @@ export function createBunkiAttempt(adapter,taskKey,options) {
     grade(rating) {
       if (!preview || !preview.intents[rating]) return Promise.reject(Error('answer-not-revealed'));
       if (choice!==null && choice!==rating) return Promise.reject(Error('retry-original-rating'));
-      choice=rating;
-      if (pending) return pending;
-      const execute=submitted?adapter.resume:adapter.submit;submitted=true;
-      pending=Promise.resolve().then(()=>execute(preview.intents[rating])).finally(()=>{pending=null;});
-      return pending;
+      choice=rating; if (pending) return pending;
+      const execute=submitted?adapter.resume:adapter.submit; submitted=true;
+      pending=Promise.resolve().then(()=>execute(preview.intents[rating])).finally(()=>{pending=null;}); return pending;
     },
   });
 }

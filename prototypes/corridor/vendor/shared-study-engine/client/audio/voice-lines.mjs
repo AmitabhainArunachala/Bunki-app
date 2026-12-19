@@ -17,6 +17,11 @@ export const VOICE_CAUSES = Object.freeze({
   'offline': cause('C4', 'オフラインのため、まだ保存されていない音声は再生できません。', "Offline. This one isn't saved on this device yet.", 'オフライン', 'offline'),
   'too-slow': cause('C5', '音声の準備に時間がかかりすぎました。少し待って、もう一度お試しください。', 'The voice took too long. Try again in a moment.', '時間切れ', 'too slow'),
   'busy': cause('C6', '音声サーバーが混み合っています。少し待って、もう一度お試しください。', 'The voice is busy. Try again in a moment.', '混雑中', 'busy'),
+  'voice-access': cause('C6a', '音声サービスの利用設定や残高を確認してください。', 'Check voice service access and credit.', '利用設定', 'voice access'),
+  'voice-media': cause('C6b', '音声ファイルを取得できませんでした。', 'The recording could not be downloaded.', '取得エラー', 'download failed'),
+  'voice-service': cause('C6c', '音声サービスが新しい音声を作成できませんでした。', 'The voice service could not create new audio.', '作成エラー', 'voice unavailable'),
+  'voice-storage': cause('C6d', '音声の保存先を利用できません。', 'Voice storage or verification is unavailable.', '保存エラー', 'voice storage'),
+  'voice-setup': cause('C6e', '音声サービスの設定を確認してください。', 'Check the voice service configuration.', '設定エラー', 'voice setup'),
   'wait-a-minute': cause('C7', '1分間に新しい文が多すぎます。1分ほど待って、もう一度タップしてください。', 'Too many new sentences in one minute. Wait a minute, then tap again.', '1分待ち', 'wait a minute'),
   'day-limit': cause('C8', '今日の音声の上限に達しました。', "Today's voice limit is reached.", '今日の上限', "today's limit"),
   'limit': cause('C9', '音声の上限に達しました。この端末で一度聞いた音声は再生できます。', 'The voice limit is reached. Voices you have already heard here still play.', '上限到達', 'limit reached'),
@@ -32,7 +37,7 @@ export const VOICE_CAUSES = Object.freeze({
  * over the network: 'served' (any reply with a clip proves the pairing and the version) or 'made' (a reply that made a new
  * clip; the server still serves clips it already has under the limits and while not taking new sentences, so only a new
  * one disproves them). Causes in neither list (C4, C14) follow a press, never a reveal. */
-export const VOICE_PASSING = Object.freeze(['no-connection', 'too-slow', 'busy', 'wait-a-minute', 'could-not-play', 'failed']);
+export const VOICE_PASSING = Object.freeze(['no-connection', 'too-slow', 'busy', 'voice-access', 'voice-media', 'voice-service', 'voice-storage', 'voice-setup', 'wait-a-minute', 'could-not-play', 'failed']);
 export const VOICE_STANDING = Object.freeze({'not-paired': 'served', 'pair-again': 'served', 'update': 'served', 'day-limit': 'made', 'limit': 'made', 'no-new-sentences': 'made'});
 
 /** Codes from the speak bridges (native and web), the Worker and the client's own players, by the cause they name. */
@@ -60,10 +65,27 @@ export function voiceCause(code) {
   if (Object.hasOwn(VOICE_CAUSES, code)) return code;
   return Object.hasOwn(CODE_CAUSE, code) ? CODE_CAUSE[code] : 'failed';
 }
+
+// Coverage of the local preview is separate from the service's failure causes.
+export const RECORDING_SUMMARY = Object.freeze({
+  excerpt: pair('抜粋のみ', 'Excerpt only'),
+  'word-excerpt': pair('単語＋抜粋', 'Word + excerpt'),
+  word: pair('単語のみ', 'Word only'),
+  missing: pair('録音なし', 'No recording'),
+});
+const RECORDING_MISSING = pair('この部分の録音はありません。', 'No recording for this text.');
+
 /** The line for a code or cause, as [ja, en]. */
-export function voiceLine(code) {const {ja, en} = VOICE_CAUSES[voiceCause(code)]; return [ja, en];}
+export function voiceLine(code) {
+  if (code === 'recording-missing') return [...RECORDING_MISSING];
+  const {ja, en} = VOICE_CAUSES[voiceCause(code)];
+  return [ja, en];
+}
 /** The short form for a code or cause, as [ja, en]. */
-export function voiceShort(code) {return [...VOICE_CAUSES[voiceCause(code)].short];}
+export function voiceShort(code) {
+  if (code === 'recording-missing') return [...RECORDING_SUMMARY.missing];
+  return [...VOICE_CAUSES[voiceCause(code)].short];
+}
 
 /** N7 fix 1: the words while a voice is being made ready (the Mac's audio-pack mount). */
 export const VOICE_LOADING = pair('音声を読み込み中…', 'Loading the voice…');
@@ -130,6 +152,8 @@ export function earLabel(state, code = null) {
 /** Every line and word as a [ja, en] pair for the interface translator (labels set in Japanese and localised later). */
 export const voiceCopies = Object.freeze([
   ...Object.values(VOICE_CAUSES).map(({ja, en}) => pair(ja, en)),
+  RECORDING_MISSING,
+  ...Object.values(RECORDING_SUMMARY),
   ...Object.values(VOICE_WORDS),
   ...['listen', 'pause', 'resume', 'stop'].map(word => pair(...withKey(VOICE_WORDS[word]))),
   VOICE_LOADING,

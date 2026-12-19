@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx } from '../corridor.js';
+import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -101,7 +101,7 @@ function scaleWordKanji(node) {
 function scaleKanjiParts(node) {
   if (node?.t !== 'kanji') return [];
   const parts = mainParts(node.id).filter(ch => D.radicals[ch]);
-  const rad = D.radInfo?.[D.kanji[node.id]?.rad]?.c;
+  const rad = D.radInfo?.[kanjiReferenceRows()?.classical?.get(node.id)]?.c;
   if (rad && D.radicals[rad] && !parts.includes(rad)) parts.push(rad);
   return parts;
 }
@@ -153,7 +153,8 @@ function scaleInTarget() {
   if (scale === 'shelf') return scalePassage(visit) ? 'article' : null;
   if (scale === 'article') return passage()?.tokens?.length ? 'sentence' : null;
   if (scale === 'sentence' && scaleNodeBelongs(node)) {
-    const source = scaleSource(visit), word = visit.word || readerEntryNode(source.token, visit.index, source.p);
+    const source = scaleSource(visit), view = node.readerView || visit.sentence?.readerView;
+    const word = visit.word || (view ? view.entry : readerEntryNode(source.token, visit.index, source.p));
     return word?.t === 'word' ? 'word' : null;
   }
   // Hfix-1A (round 1, H-hakuu-09, H-nami-08: a trailing "kanji ›" on 総理's page, a level he had not entered): a word's
@@ -212,18 +213,14 @@ function scaleThread() {
       if (bead.node.seq != null) button.dataset.seq = String(bead.node.seq);
     }
     if (bead.out) {
-      const outside = scaleOutTarget();
-      button.dataset.scaleOut = ''; button.dataset.scaleTarget = outside || '';
-      const shortcut = !adjacentScaleOutTarget() && scaleFallbackOut();
-      if (shortcut) button.dataset.scaleShortcut = 'caller';
-      button.disabled = !outside || !scaleNavigationAllowed();
-      button.setAttribute('aria-label', shortcut ? tx('この項目をひらいた場所へ戻る', 'Return to the place that opened this entry')
-        : outside ? tx(`ひとつ外へ · ${scaleLabel(outside)}`, `One scale out · ${scaleLabel(outside)}`)
-        : scale === 'sky' ? tx('宙 · いちばん外側', 'Sky · outermost scale')
-          : tx('この訪問の外側の出典はありません', 'No enclosing source in this visit'));
+      // 宙 is home: one press from any depth, never one step at a time (Back takes the steps)
+      const away = S.view !== 'drift' || S.stack.length > 0 || S.driftDepth > 0;
+      button.dataset.scaleOut = ''; button.dataset.scaleTarget = away ? 'sky' : '';
+      button.disabled = !away || !scaleNavigationAllowed();
+      button.setAttribute('aria-label', away ? tx('宙へ戻る', 'Home, the universe') : tx('宙 · いちばん外側', 'Sky · outermost scale'));
       button.addEventListener('click', event => {
         event.stopPropagation();
-        if (button.isConnected && S.view === view && S.stack.at(-1) === top) scaleOut();
+        if (button.isConnected && S.view === view && S.stack.at(-1) === top) goUniverse();
       });
     } else {
       if (!current) button.disabled = !scaleNavigationAllowed();
@@ -236,6 +233,20 @@ function scaleThread() {
       });
     }
     thread.append(button);
+    if (bead.out && scale !== 'sky' && scale !== 'shelf') {
+      const home = skyHomeForVisit();
+      if (!home) continue;
+      const door = el('button', 'scale-home', tx('空へ', 'Home'));
+      door.dataset.scaleHome = '';
+      door.type = 'button';
+      door.lang = tx('ja', 'en');
+      door.setAttribute('aria-label', tx('空へ戻る', 'Home · return to the sky'));
+      door.addEventListener('click', event => {
+        event.stopPropagation();
+        if (door.isConnected && !door.closest('[inert], [hidden], [aria-hidden="true"]')) home({ keyboard: event.detail === 0 });
+      });
+      thread.append(door);
+    }
   }
   const inside = scaleInTarget();
   if (inside) {
@@ -258,14 +269,14 @@ function threadRest(thread, target = thread.scrollLeft) {
   if (!outside || !thread.isConnected) return target;
   const port = thread.getBoundingClientRect().left + thread.clientLeft;
   const gap = parseFloat(getComputedStyle(thread).columnGap) || 0;
-  // 宙 sticks at the scroller's start, so its right edge is the same at rest and while the rail is scrolled
-  const reserve = Math.round(outside.getBoundingClientRect().right - port + gap);
+  const home = thread.querySelector(':scope > [data-scale-home]');
+  const reserve = Math.round((home || outside).getBoundingClientRect().right - port + gap);
   if (thread.style.getPropertyValue('--thread-reserve') !== `${reserve}px`) thread.style.setProperty('--thread-reserve', `${reserve}px`);
   // the rail's own end padding, read once before any room is added to it
   thread.dataset.threadPad ??= String(parseFloat(getComputedStyle(thread).paddingInlineEnd) || 0);
   const pad = Number(thread.dataset.threadPad), added = Math.max(0, (parseFloat(getComputedStyle(thread).paddingInlineEnd) || 0) - pad);
   if (thread.scrollWidth <= thread.clientWidth + 1) return 0;
-  const beads = [...thread.children].filter((node) => node !== outside && node.getClientRects().length);
+  const beads = [...thread.children].filter((node) => node !== outside && node !== home && node.getClientRects().length);
   const rests = beads.map((node) => node.getBoundingClientRect().left - port + thread.scrollLeft - reserve).filter((x) => x >= -0.5);
   const end = thread.scrollWidth - thread.clientWidth - added;
   const furthest = rests.filter((x) => x >= end - 0.5).sort((a, b) => a - b)[0];
@@ -279,60 +290,131 @@ function threadRest(thread, target = thread.scrollLeft) {
   return Math.max(0, Math.ceil(rests.filter((x) => x >= target - 0.5).sort((a, b) => a - b)[0] ?? furthest ?? target));
 }
 
-function revealMountedScaleCurrent(thread) {
+// One window listener for all visits. It holds no references to replaced sheets.
+// Mobile address bars and keyboards change height without changing the available trail.
+function refitSheetThread() {
+  const thread = document.querySelector('#sheet > .scale-thread[data-thread-width]');
+  if (!thread?.clientWidth || thread.clientWidth === Number(thread.dataset.threadWidth) || thread.matches(':active')) return;
+  revealMountedScaleCurrent(thread, true);
+}
+
+function revealMountedScaleCurrent(thread, refit = false) {
   const parent = thread?.parentElement;
   const current = thread?.querySelector(':scope > [aria-current="step"]');
   const outside = thread?.querySelector(':scope > [data-scale-out]');
   if (!parent || !current || current === outside) return;
-  const initialLeft = thread.scrollLeft;
-  let cancelled = false;
+  const track = parent.id === 'sheet' && ['kanji', 'part'].includes(thread.dataset.scale);
+  if (track && !refit) window.addEventListener('resize', refitSheetThread, { passive: true });
+  // the offset this code last left the rail at: any other move is the learner's, and the rail is then theirs
+  let initialLeft = thread.scrollLeft;
+  let cancelled = false, observer = null, queued = false;
+  // Give the reader control as soon as a finger, wheel or key takes the rail.
+  // Late fonts, chrome reservations and width changes may otherwise finish
+  // after first paint. Observe a room's rail alone until the learner takes over;
+  // a sheet's kanji and part rails refit on a resize instead (refitSheetThread).
   const events = ['pointerdown', 'wheel', 'keydown'];
   const cleanup = () => {
+    observer?.disconnect();
     for (const type of events) thread.removeEventListener(type, cancel, true);
   };
   const cancel = () => { cancelled = true; cleanup(); };
   for (const type of events) thread.addEventListener(type, cancel, { capture: true, passive: true });
   const reveal = () => {
-    cleanup();
+    queued = false;
+    if (!observer) cleanup();
     // Hfix-1A · the rail's rests are set whoever moves it next (this reveal, or a finger); a finger's move is judged on
     // the offset before they are set (setting them may re-snap the rail)
     const left0 = thread.scrollLeft;
-    if (thread.isConnected) threadRest(thread, thread.scrollLeft);
-    if (cancelled || !thread.isConnected || thread.parentElement !== parent ||
-        current.parentElement !== thread || current.getAttribute('aria-current') !== 'step' ||
-        left0 !== initialLeft || thread.closest('[inert], [hidden], [aria-hidden="true"]') ||
-        (thread.contains(document.activeElement) && document.activeElement !== outside && document.activeElement !== current)) return;
-    const rect = thread.getBoundingClientRect(), bead = current.getBoundingClientRect();
+    const attached = thread.isConnected && thread.parentElement === parent && current.parentElement === thread &&
+      current.getAttribute('aria-current') === 'step';
+    const untouched = !cancelled && attached && left0 === initialLeft && !thread.closest('[inert], [hidden], [aria-hidden="true"]');
+    if (observer && !untouched) {
+      // A hidden rail may show again; a moved or replaced one is no longer this mount's to place.
+      if (!cancelled && (!attached || left0 !== initialLeft)) cancel();
+      return;
+    }
+    if (refit) {
+      if (!untouched || !thread.clientWidth || thread.matches(':active') || thread.clientWidth === Number(thread.dataset.threadWidth)) return;
+      // Discard the previous width's extra room. The sheet can also have a new CSS gutter.
+      thread.style.paddingInlineEnd = '';
+      delete thread.dataset.threadPad;
+    }
+    // The scrollport can shrink after a late-arriving tool claims its cell.
+    if (untouched && getComputedStyle(thread).flexDirection === 'column') {
+      if (thread.dataset.threadPad != null) {
+        thread.style.paddingInlineEnd = '';
+        delete thread.dataset.threadPad;
+      }
+      return;
+    }
+    if (track) thread.dataset.threadWidth = String(thread.clientWidth);
+    const rest = thread.isConnected ? threadRest(thread, thread.scrollLeft) : thread.scrollLeft;
+    initialLeft = thread.scrollLeft;
+    const focus = document.activeElement;
+    const other = thread.contains(focus) && focus !== outside && focus !== current;
+    if (!untouched || (other && !refit)) return;
+    const rect = thread.getBoundingClientRect(), bead = (other ? focus : current).getBoundingClientRect();
     if (!rect.width || !rect.height || !bead.width || !bead.height || thread.scrollWidth <= thread.clientWidth) return;
     let left = Math.max(0, rect.left + thread.clientLeft);
     let right = Math.min(document.documentElement.clientWidth, rect.left + thread.clientLeft + thread.clientWidth);
     // Reserve the sticky control's actual occupied edge, without assuming a
     // positive scrollLeft or a particular inline direction.
-    const out = outside?.getBoundingClientRect();
+    const inner = thread.querySelector(':scope > [data-scale-home]') || outside;
+    const out = inner?.getBoundingClientRect();
     if (out?.width && out.right > left && out.left < right) {
-      if (out.left + out.width / 2 <= (left + right) / 2) left = Math.max(left, out.right);
-      else right = Math.min(right, out.left);
+      // The centre of the second button can be beyond half of a 320px
+      // phone's available space. The first button tells us which side.
+      const first = outside?.getBoundingClientRect() || out;
+      // Match the same measured stop used by threadRest. Stopping at the
+      // button's edge alone asks for a point inside the gap and snaps the
+      // active label behind both sticky controls on the reverse journey.
+      const gap = parseFloat(getComputedStyle(thread).columnGap) || 0;
+      if (first.left + first.width / 2 <= (left + right) / 2) left = Math.max(left, out.right + gap);
+      else right = Math.min(right, out.left - gap);
     }
     if (bead.width > right - left) return;
+    // Browsers clamp scrollLeft to the old end as a rail widens. Even a fully visible
+    // current bead can then leave the preceding label halfway under 宙.
+    if (refit) {
+      thread.scrollLeft = threadRest(thread, Math.max(0, thread.scrollLeft + bead.right - right));
+      initialLeft = thread.scrollLeft;
+      return;
+    }
     const delta = bead.right > right ? Math.ceil(bead.right - right)
       : bead.left < left ? Math.floor(bead.left - left) : 0;
     // Hfix-1A · the least move that shows the current bead, carried on to the next rest: no bead left half under 宙
     if (delta) thread.scrollLeft = threadRest(thread, thread.scrollLeft + delta);
+    else if (rest > thread.scrollLeft + 1 && bead.left - (rest - thread.scrollLeft) >= left - 1)
+      thread.scrollLeft = rest;
+    initialLeft = thread.scrollLeft;
+  };
+  const schedule = () => {
+    if (queued || cancelled) return;
+    queued = true;
+    requestAnimationFrame(reveal);
   };
   // The actual sheet is untransformed; only its separate cut-word animates.
   // Read this mount's layout once, after layer law and before any later use.
-  requestAnimationFrame(reveal);
+  schedule();
+  if (!track && !refit && typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(schedule);
+    observer.observe(thread);
+    // Preceding label widths can move the current one without changing its size.
+    for (const bead of thread.children) observer.observe(bead);
+  }
 }
 
 function paintRoomScaleThread(root) {
   const old = root.querySelector(':scope > .scale-thread');
-  // at the sky itself there is no trail to show (John, 2026-11-10): the first screen goes without the row; the shelf is
-  // the Read tab's. Every other screen, a dive into the sky included, keeps it.
-  const atSky = S.view === 'drift' && !S.stack.length && !(S.driftDepth > 0);
-  const thread = atSky ? null : scaleThread();
-  // its first step alone ("宙 · shelf") says what Back and the Read tab say: the row shows once there is a second step
-  // (frame, 2026-11-10)
-  if (!thread || (thread.dataset.scale === 'shelf' && gateFrame() && !placesLayout())) { old?.remove(); return; }
+  // Only the uncovered room determines whether this row takes up space.
+  // A fixed sheet has its own path. Inserting a duplicate in a room without
+  // one displaces the opener, then scroll anchoring moves it again on Back.
+  // Where a room does have a path, keep repainting its inert counterpart.
+  const room = scaleName(null);
+  const bareSky = room === 'sky' && !(S.driftDepth > 0);
+  const bareShelf = room === 'shelf' && gateFrame() && !placesLayout();
+  const thread = room && !bareSky && !bareShelf ? scaleThread() : null;
+  if (!thread) { old?.remove(); return; }
   thread.dataset.scaleRoom = '';
   if (old) old.replaceWith(thread);
   else {

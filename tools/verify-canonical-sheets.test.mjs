@@ -6,13 +6,22 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium } from 'playwright-core';
+import { assertStudySuccessor } from './support/shared-study-successor.mjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
@@ -1381,6 +1390,16 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       await page.waitForSelector('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]', {
         timeout: 10000,
       });
+      // The page itself writes with the brush: the plain line diagram is only a fallback and a stepping aid.
+      await page.waitForFunction(
+        () =>
+          document.querySelector('#sheet .kj-stroke-player-mount')?.dataset.tierActive ===
+            'lbm-still' &&
+          !!document.querySelector('#sheet .kj-stroke-player-mount canvas.sp-ink-canvas') &&
+          !document.querySelector('#sheet .kj-stroke-player-mount .sp-stroke-num'),
+        null,
+        { timeout: 10000 },
+      );
       const playBtn = page.locator('#sheet .kj-stroke-player-mount [data-sp-act="toggle-play"]');
       const beforePlay = await playBtn.textContent();
       await playBtn.click();
@@ -2042,11 +2061,34 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(hits).toEqual([]);
     expect(clijFiles).toEqual(['prototypes/corridor/study-engine-adapter.mjs']);
 
+    // The 2026-12-16 approval remains mandatory on its original import and all three hosts.
+    const historical = '7ab20f51ee1fa29f4f02da397b3ef39df187d5ee';
+    // The named study import changes exactly 11 modules and its generated manifest.
+    // Compare every changed path, Git mode and full blob ID. Any additional edit fails.
+    const importBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-import-20261216.json'),
+    );
+    expect(createHash('sha256').update(importBytes).digest('hex')).toBe(
+      'dba19fa51a16a154019f53f7128f85d0cf46e5bfc9151598905a15c74310b3c9',
+    );
+    const approved = JSON.parse(importBytes);
+    const gitText = (...args) =>
+      execFileSync('git', ['--no-replace-objects', ...args], { cwd: REPO, encoding: 'utf8' });
+    const pin = JSON.parse(gitText('show', historical + ':scripts/shared-study-pin.json'));
+    expect(pin.sourceCommit).toBe(approved.sourceCommit);
+    expect(pin.closureSha256).toBe(approved.closureSha256);
     const baseDiff = execFileSync(
       'git',
       [
         'diff',
+        '--raw',
+        '--no-abbrev',
+        '--no-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
         '4d93469f6b077d50bbe550063a36b9bb0c6b2bb3',
+        historical,
         '--',
         'release.json',
         'prototypes/corridor/vendor/',
@@ -2056,7 +2098,119 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       ],
       { cwd: REPO, encoding: 'utf8' },
     );
-    expect(baseDiff).toBe('');
+    const expected = Object.entries(approved.files).map(([name, blob]) => {
+      const path = `prototypes/corridor/vendor/shared-study-engine/${name}`;
+      const before = execFileSync(
+        'git',
+        ['rev-parse', `4d93469f6b077d50bbe550063a36b9bb0c6b2bb3:${path}`],
+        {
+          cwd: REPO,
+          encoding: 'utf8',
+        },
+      ).trim();
+      return `:100644 100644 ${before} ${blob} M\t${path}`;
+    });
+    expect(expected).toHaveLength(12);
+    expect(baseDiff).toBe(expected.join('\n') + '\n');
+
+    // Require the separately reviewed successor as a complete change, including both
+    // device-read hosts, manual sync and the reviewed Study distribution. No mixed pairs.
+    const successorBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-successor-20261217.json'),
+    );
+    expect(createHash('sha256').update(successorBytes).digest('hex')).toBe(
+      '6b954b4c502b830825b095188dfc8bb12e05e6b22f5fd668f5f75c53cdc9f065',
+    );
+    const prior = JSON.parse(successorBytes);
+    expect(prior.anchor).toBe(historical);
+    expect(prior.changes).toHaveLength(12);
+
+    // Keep the CSS approval immutable. The PWA approval stays on record too.
+    const cssBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-css-20261217.json'));
+    expect(createHash('sha256').update(cssBytes).digest('hex')).toBe(
+      'd956d8671c7b9e61242dc2de7fc3d8d75e8213e7eff3b367be886c5cbcabaa21',
+    );
+    const css = JSON.parse(cssBytes);
+    expect(css.anchor).toBe(historical);
+    expect(css.changes).toHaveLength(13);
+
+    const pwaBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-pwa-20261217.json'));
+    expect(createHash('sha256').update(pwaBytes).digest('hex')).toBe(
+      'b3ba6d3fb08552c70ee9fbefdb8019c47c63dff07d16d468972a528116a1d40a',
+    );
+    expect(JSON.parse(pwaBytes).anchor).toBe(historical);
+
+    // The voice and Mac sync import (one export, 2026-12-17) stays on record.
+    const voiceBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-voice-20261217.json'));
+    expect(createHash('sha256').update(voiceBytes).digest('hex')).toBe(
+      '61b9f9244ee7862a3f5b0d06b50110e0c35e3c9d67c4f549b40022186f99b32b',
+    );
+    expect(JSON.parse(voiceBytes).anchor).toBe(historical);
+
+    // The import both builds share once joined (2026-12-17) stays on record.
+    const joinedBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-joined-20261217.json'),
+    );
+    expect(createHash('sha256').update(joinedBytes).digest('hex')).toBe(
+      'd30613aea98f2b58344e94b9d087822f0ab32338b66fd5bc0f4df80f08399872',
+    );
+    expect(JSON.parse(joinedBytes).anchor).toBe(historical);
+
+    // The SRS Study Room import (Study 84d2ad0 with its 8,512-card content, 2026-12-19) is the
+    // active approval.
+    const roomBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-room-20261219.json'));
+    expect(createHash('sha256').update(roomBytes).digest('hex')).toBe(
+      '581d526d544a9ef4f84e2cca146009b76be27d6febe88ad5b8bc494fa37d0269',
+    );
+    const review = JSON.parse(roomBytes);
+    expect(review.anchor).toBe(historical);
+    expect(review.changes).toHaveLength(22);
+    const currentPin = JSON.parse(
+      readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
+    );
+    expect(currentPin.sourceCommit).toBe(review.sourceCommit);
+    expect(currentPin.closureSha256).toBe(review.closureSha256);
+    const scope = [
+      'release.json',
+      'prototypes/corridor/vendor/',
+      'prototypes/corridor/shared-study-boot.mjs',
+      'prototypes/corridor/shared-study-pairing.mjs',
+      'prototypes/corridor/shared-study-paired-host.mjs',
+      'scripts/shared-study-pin.json',
+      'scripts/shared-study-release.json',
+      'prototypes/corridor/contracts/learner-state/w4-engine-shape.json',
+      'prototypes/corridor/data/shared-study-content.json',
+      'tools/fixtures/shared-study-import-20261216.json',
+    ];
+    const diff = (...flags) =>
+      gitText(
+        'diff',
+        ...flags,
+        '--raw',
+        '--no-abbrev',
+        '--no-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
+        historical,
+        '--',
+        ...scope,
+      );
+    const tree = gitText('ls-tree', '-rz', historical, '--', ...scope);
+    expect(tree.split('\0')).toHaveLength(369); // 368 blobs and the final delimiter
+    assertStudySuccessor({
+      changes: review.changes,
+      tree,
+      work: diff(),
+      index: diff('--cached'),
+      others: gitText('ls-files', '--others', '-z', '--', ...scope),
+      read(path) {
+        const file = join(REPO, path);
+        const info = lstatSync(file);
+        if (!info.isFile() || info.mode & 0o111) throw new Error('Unexpected mode: ' + path);
+        return readFileSync(file);
+      },
+    });
 
     const runtimeLines = readFileSync(join(CORRIDOR, 'shared-study-runtime.mjs'), 'utf8')
       .trimEnd()

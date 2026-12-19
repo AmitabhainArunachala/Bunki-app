@@ -338,7 +338,26 @@ html[data-room='me'] .me-seals.turned-on .me-cal { animation: me-turn-on var(--m
 @keyframes me-turn-on { from { opacity: 0.01; transform: perspective(900px) rotateY(-50deg); } }
 html[data-room='me'] .me-seals:is(.turned-back, .turned-on) .me-seal { animation-delay: min(240ms, calc(80ms + var(--i, 0) * 14ms)); }
 
-/* a line you wrote by hand */
+/* The source stays reachable on both pages, including on narrow phones. */
+:is(.me-book, #main, .main) .me-line .me-origin {
+  min-height: 44px; text-align: start; padding: 6px 0;
+  font-size: max(18px, var(--type-body)); text-decoration: underline;
+  text-underline-offset: .24em; text-decoration-thickness: 1px;
+}
+.me-line .me-source-note:empty { display: none; }
+.me-line .me-source-note { overflow-wrap: anywhere; }
+html[data-room='kagami'] .me-line {
+  border-block: 1px solid var(--color-rule); padding-block: 16px; margin-block: 16px;
+}
+html[data-room='kagami'] .me-line .me-hand {
+  margin-block: .5em; font: 400 var(--type-reading)/1.8 var(--font-reading);
+  line-break: strict; overflow-wrap: anywhere;
+}
+html[data-room='kagami'] .me-line-src {
+  margin: 0; color: var(--color-ink-2); font-size: var(--type-caption);
+}
+html[data-room='kagami'] .me-line-title { font-family: var(--font-reading); }
+
 html[data-room='me'] .me-hand {
   margin: var(--space-1) 0 var(--space-2);
   font: 400 var(--type-reading)/1.8 var(--font-brush);
@@ -446,6 +465,15 @@ html[data-room='settings']:not(#\#):not(#\#) main :is(.settings-language, .setti
 }
 html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) { display: flex; }
 html[data-room='settings'] main .settings-row.is-stack :is(.settings-layout-choice, .srs-pace-choice) button { flex: 1 1 0; min-width: 0; }
+/* Keep each label inside its own tap area, including an enlarged first meeting. */
+html[data-room='settings'] #app main .settings-row.is-stack #settings-brush {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+html[data-room='settings'] #app main .settings-row.is-stack #settings-brush button {
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.25;
+  min-height: 44px; height: auto; padding: 5px 4px;
+}
 html[data-room='settings'] main .settings-pace-slot { display: block; }
 
 /* a door with its value (Look, Tutor): the name and its line at the left, what it is now, a chevron */
@@ -480,8 +508,20 @@ html[data-room='settings'] body:not(#\#):not(#\#):not(#\#) main :is(.settings-ba
   font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); text-decoration: none;
 }
 html[data-room='settings'] body:not(#\#):not(#\#):not(#\#) main :is(.settings-backup .port-row, .settings-voice-row) .chip:disabled { color: var(--color-muted); }
-html[data-room='settings'] main .settings-backup .port-row > .airead-note { flex: 1 0 100%; margin: 0 0 var(--space-2); }
-html[data-room='settings'] main .settings-backup .port-row > .airead-note:empty { display: none; }
+/* Both backup surfaces put the status after the controls. Leave it in the accessibility tree. */
+.port-row + #record-portability-status {
+  margin: 0; color: var(--color-ink); overflow-wrap: anywhere;
+  font: 500 var(--type-control)/1.45 var(--font-ui);
+}
+.port-row + #record-portability-status:empty {
+  display: block; position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%);
+}
+html[data-room='tray'] #today-record #settings-import-guide {
+  margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--color-line);
+  font: 400 var(--type-label)/1.45 var(--font-ui); color: var(--color-ink-2); overflow-wrap: anywhere;
+}
+html[data-room='tray'] #today-record #settings-import-guide + .port-row { margin: 0; padding: 0; border: 0; }
 html[data-room='settings'] main .settings-row.settings-backup { padding-bottom: 0; }
 html[data-room='settings'] main .record-sync { padding: var(--space-3) 0; }
 
@@ -592,3 +632,57 @@ html body:not(#\#):not(#\#) .saved-shelf-place:focus-visible { outline: 2px soli
 html body:not(#\#):not(#\#) .saved-shelf-note { margin: var(--space-3) 0 0; font: 400 var(--type-chrome)/1.5 var(--font-ui); color: var(--color-ink-2); }
 /* a plate with no deck row under its date closes with its own margin */
 html[data-room='me'] .me-n1:not(:has(.me-hz)):not(.me-goal-ask) { padding-bottom: 14px; }
+
+/* Shared review history belongs to the book, including its single recovery line. */
+html:is([data-room='me'], [data-room='progress']) main .me-review:not([hidden]) {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) 0;
+  border-block-start: var(--stroke-hairline) solid var(--color-line);
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+.me-review .me-review-count, .me-review .me-review-date, .me-review .me-review-pending {
+  margin: 0;
+  font: 500 var(--type-chrome)/1.55 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.me-review .me-review-pending, .me-review .me-review-source { color: var(--color-ink-2); }
+.me-review .me-retry {
+  margin-block-start: var(--space-1);
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: var(--space-2);
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+  color: var(--color-ink);
+  border: 0;
+  background: transparent;
+  font: 600 var(--type-chrome)/1.4 var(--font-ui);
+}
+.me-review .me-review-word {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 800 max(32px, var(--type-hero))/1.3 var(--font-headword);
+}
+.me-review-word .me-review-reading {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  font: 500 max(18px, var(--type-lead))/1.5 var(--font-reading);
+}
+.me-review .me-review-source {
+  margin: var(--space-3) 0 0;
+  font: 500 var(--type-label)/1.5 var(--font-ui);
+}
+.me-review .me-review-text {
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--color-gold);
+  font: 500 max(19px, var(--type-lead))/1.8 var(--font-reading);
+}
+html[data-room='me'] .me-home-w { min-inline-size: 0; overflow-wrap: anywhere; }
+html[data-room='me'] .me-home-when { text-align: end; overflow-wrap: anywhere; }
+
+html[data-room='me'] .me-home-surface { font-size: max(28px, var(--type-section)); }
+@media (max-width: 390px) {
+  html[data-room='me'] .me-home { grid-template-columns: minmax(0, auto) minmax(36px, 1fr); row-gap: var(--space-1); }
+  html[data-room='me'] .me-home-when { grid-column: 1 / -1; display: flex; gap: var(--space-3); flex-wrap: wrap; }
+}

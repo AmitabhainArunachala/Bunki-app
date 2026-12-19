@@ -1,9 +1,9 @@
 {
   "format": "bunki-shared-study-release/v1",
   "repository": "nihongo-srs",
-  "commit": "53b620eb814e2bdbf14a8977e66193e329cd3192",
+  "commit": "84d2ad08d27d042871bddc7f7ec67e689ce1be42",
   "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-  "closureSha256": "31c1d8aa3bec078a60ad11f17e42c2df092d42606560311792a29994bd5257e8",
-  "date": "2026-12-09",
+  "closureSha256": "f2d42931769ca8a78494a33df1c575cb634e12bd89e4de223643ff1658a9aef1",
+  "date": "2026-12-19",
   "note": "Names the Nihongo Study release that the engine copy in this tree must equal. It stands in for the release pointer the Nihongo Study side will publish; when that pointer exists, this file is taken from it."
 }

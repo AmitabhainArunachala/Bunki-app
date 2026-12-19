@@ -96,6 +96,7 @@ function ensurePreparation(entry, options) {
         grammarRecords: request.grammarRecords,
         sourceRevision,
         native: false,
+        observerOptions: { debounceMs: 1500, yieldMs: 16 },
       });
       if (entry.disposed) {
         try { helper?.dispose?.(); } catch {}

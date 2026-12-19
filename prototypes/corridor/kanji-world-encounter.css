@@ -4,7 +4,7 @@
   --kw-muted: color-mix(in srgb, var(--color-lacquer-ink) 76%, transparent);
   --kw-accent: var(--color-lacquer-ink);
   color: var(--kw-ink);
-  background: linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
+  background: /* bokashi: urushi — encounter lacquer ground — depth */ linear-gradient(180deg, var(--color-lacquer-2), var(--color-lacquer));
   border-radius: var(--radius-card);
   min-height: min(780px, 88svh);
   overflow: hidden;

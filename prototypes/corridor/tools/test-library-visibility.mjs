@@ -7,7 +7,9 @@ import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-const source = readFileSync(new URL('../corridor.js', import.meta.url), 'utf8');
+import { fixtureSource } from './corridor-fixture-source.mjs';
+import { fileURLToPath } from 'node:url';
+const source = fixtureSource(fileURLToPath(new URL('..', import.meta.url)));
 const selection = JSON.parse(readFileSync(new URL('../../../docs/content/library-20261003-selection.json', import.meta.url)));
 const index = JSON.parse(readFileSync(new URL('../data/articles/index.json', import.meta.url)));
 const clone = value => JSON.parse(JSON.stringify(value));

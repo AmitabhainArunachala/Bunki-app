@@ -3,6 +3,7 @@
  * Crash boundaries instrument browser APIs only; no app source override, public
  * fixture seeding, or localStorage projection substitutes for the active record.
  */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
@@ -124,7 +125,7 @@ async function fresh({ record = seed, extra = {}, turns = [], beforeBoot, init, 
     return { context, page, errors };
   } catch (error) { await context.close(); throw error; }
 }
-async function tray(page) { if (!(await page.locator('#note-input').count())) await page.click('#tray'); }
+async function tray(page) { await visitRecord(page); }
 async function state(page) {
   const local = await page.evaluate(() => ({ legacyRaw: localStorage.getItem('kairo-corridor-v1'), driftRaw: localStorage.getItem('bunki-drift-v1'), installed: localStorage.getItem('kairo-local-record-binding-v1'), alert: document.querySelector('#store-alert')?.textContent || '' }));
   let target = null;

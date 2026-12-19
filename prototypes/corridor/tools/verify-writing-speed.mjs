@@ -234,7 +234,26 @@ function decodePng(buffer) {
 }
 const luminance = rgb => rgb.map(value => { const c = value / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
 const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+/** Where the brush has strokes for the character, its stage is the page's large character and stands over the printed one
+ * (2026-12-16: each character drawn once). What a reader sees there is the brush's ink on its own paper, so that is what
+ * is measured: the stage's commonest tone is the paper, and the character must stand clear of it in ink enough to read. */
+async function brushPageContrast(page, label) {
+  const stage = page.locator('#sheet .kj-hero.has-brush .sp-stage').first();
+  await stage.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => /^(\d+)\s*\/\s*\1$/u.test(document.querySelector('#sheet .sp-counter')?.textContent.trim() || ''));
+  const shown = decodePng(await stage.screenshot({ path: resolve(evidence, `${label}-kanji-page.png`) }));
+  const tones = new Map(), at = (i) => [...shown.pixels.slice(i, i + 3)];
+  for (let i = 0; i < shown.pixels.length; i += 3) { const key = at(i).map((v) => v >> 3).join(); tones.set(key, (tones.get(key) || 0) + 1); }
+  const paper = [...tones].sort((a, b) => b[1] - a[1])[0][0].split(',').map((v) => Number(v) * 8 + 4);
+  let strongest = 1, inked = 0;
+  for (let i = 0; i < shown.pixels.length; i += 3) { const ratio = contrast(at(i), paper); if (ratio >= 3) inked++; strongest = Math.max(strongest, ratio); }
+  const share = inked / (shown.pixels.length / 3), text = await page.locator('#sheet .hero-glyph').first().textContent();
+  const result = { text: text.trim(), paper, strongest, share, brush: true };
+  check(`${label}/kanji-page-glyph-contrast`, result.text === '海' && strongest >= 3 && share >= .03, result);
+  return result;
+}
 async function kanjiPageContrast(page, label) {
+  if (await page.locator('#sheet .kj-hero.has-brush').count()) return brushPageContrast(page, label);
   // Same text-run basis as the contrast sweep: actual text Range rectangles,
   // ancestor opacity, rendered text fill and screenshot pixels of its ground.
   await page.locator('#sheet .hero-glyph').first().waitFor({ state: 'visible' });

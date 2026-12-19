@@ -1,4 +1,5 @@
 /** Item A: device-local activity refuses cross-learner adoption, with exact bytes retained. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -30,7 +31,7 @@ async function open(mutant=false){
  await page.goto(host.origin+'/index.html?entry=shelf&ui=bi');await ready(page);
  return {context,page};
 }
-async function tray(page){await page.locator('#tray').click();await page.locator('#import-file').waitFor({state:'attached'});}
+async function tray(page){await visitRecord(page);await page.locator('#import-file').waitFor({state:'attached'});}
 async function seed(page,kind){
  const collection=kind==='personal'?await fixture():null;
  return page.evaluate(async({kind,collection})=>{

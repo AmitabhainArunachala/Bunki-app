@@ -738,7 +738,20 @@ describe('source contracts', () => {
 
   it.each(['boot', 'pairing', 'paired-host'])('restores shared-study-%s byte for byte', (part) => {
     const path = 'prototypes/corridor/shared-study-' + part + '.mjs';
-    expect(readFileSync(new URL(path, root)).equals(git(['show', base + ':' + path]))).toBe(true);
+    const original = git(['show', base + ':' + path]);
+    const historical = git(['show', '7ab20f51ee1fa29f4f02da397b3ef39df187d5ee:' + path]);
+    expect(historical.equals(original)).toBe(true);
+    const current = readFileSync(new URL(path, root));
+    if (part === 'boot') {
+      expect(current.equals(original)).toBe(true);
+      return;
+    }
+    // Independent byte locks for the device-read change and manual Sync now.
+    const accepted = {
+      pairing: 'c1f95f3f96a511dc609fcdb4931f57087f6dc194d4bb46d14dd9ad7cae5c1dcf',
+      'paired-host': '9fc548d6bcf4f8a5abb82b136a8857fe061de00ee66831fc8e45aec26fd901dd',
+    };
+    expect(createHash('sha256').update(current).digest('hex')).toBe(accepted[part]);
   });
 });
 

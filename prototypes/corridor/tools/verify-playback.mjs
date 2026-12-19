@@ -24,6 +24,7 @@
  *   playing grade / leave      → delete `if (!readAloud.on) stopRecAudio();` in retireCardAudioOnFaceChange
  *   late page error            → throw an uncaught error from the page during the final observation:
  *                                the receipt must carry a '· late page errors' row and exit nonzero */
+import { visitToday } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -211,7 +212,7 @@ async function fixture(mode) {
     await page.goto(`${base}/index.html?entry=shelf&ui=bi`);
     await page.waitForFunction(() => document.body.dataset.ready === '1');
     if (spec.words) {
-      await page.locator('#tray').click();
+      await visitToday(page);
       await page.locator('#review-start').click();
       // the sealed front (V): before the answer is revealed there is no voice door and nothing has
       // played — 声 can only ever speak a revealed card
@@ -824,7 +825,7 @@ try {
     assert.equal(after.clips.length, 0, 'leaving retires the request');
     assert.equal(after.utterances, 0);
     // positive control: back in review, a fresh tap plays exactly once
-    await page.locator('#tray').click();
+    await visitToday(page);
     await page.locator('#review-start').click();
     await page.locator('#reveal').click();
     await page.waitForSelector('#card-say');

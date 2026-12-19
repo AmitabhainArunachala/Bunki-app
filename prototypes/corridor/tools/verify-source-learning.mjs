@@ -1,6 +1,7 @@
 /** Ordinary source intake in fresh persistent browser profiles. All saved
  * records arise through visible controls. Native records are read as output;
  * the separate storage-failure phase is explicitly synthetic. */
+import { todayControl, visitRecord } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
@@ -122,10 +123,10 @@ async function assertSourceReadable(page) {
   return rendered;
 }
 async function openLists(page) {
-  if (!await page.locator('#tray').count()) {
+  if (!await page.locator(todayControl).count()) {
     await page.locator('#tab-read').click();
   }
-  await page.locator('#tray').click();
+  await visitRecord(page);
 }
 // A click or tap on a reader word walks the tap ladder and opens the word (the accepted product); a desktop learner
 // selects text with a mouse drag (lead's ruling 10-20). Press just before 町, drag across it, release just after it.

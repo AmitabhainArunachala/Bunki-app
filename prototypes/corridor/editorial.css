@@ -1507,6 +1507,10 @@ body.v-depth-layered .listen-row.play-bar, .listen-row.play-bar {
   transition: none;
 }
 .play-voice { font: 600 var(--type-caption)/1 var(--sans); letter-spacing: 0.04em; color: var(--text-2); }
+/* A private recorded-only preview's quiet missing-recording line. It is text, not a control: no overlay, no dead mark. */
+.preview-voice-note { display: block; margin: var(--s1) 0 0; font: 500 var(--type-label)/1.4 var(--sans); color: var(--text-2); }
+body .sheet .entry-facts .preview-voice-note { flex: 1 0 100%; margin: 0; color: inherit; font-size: max(14px, var(--type-label)); }
+.listen-row .preview-voice-note { margin: 0; font: 600 var(--type-caption)/1.3 var(--sans); letter-spacing: 0.02em; }
 .play-rate {
   min-width: 52px;
   height: 44px;
@@ -1924,11 +1928,10 @@ body .sheet .entry-facts { display: flex; flex-wrap: wrap; align-items: center; 
 html[data-live-depth='1'] body #sheet.sheet .hero .entry-facts { row-gap: 12px; }
 /* a fact that goes somewhere reads as linked text (a dotted rule under it); its 32px line keeps a 44px target */
 body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact) {
-  position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; border-radius: 0;
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%; padding: 0; border: 0; border-radius: 0;
   background: none; box-shadow: none; color: var(--text); font: inherit; letter-spacing: 0; white-space: nowrap; cursor: pointer;
   text-decoration: underline dotted 1px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.32em;
 }
-body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact)::before { content: ''; position: absolute; inset: -6px -3px; }
 body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact):hover { background: none; color: var(--ai); text-decoration-color: currentColor; }
 /* with the radical row folded into the facts line, the readings' rule is the one rule above the next section */
 body .sheet .kv + .eyebrow { margin-top: 0; border-top: 0; }
@@ -2646,14 +2649,14 @@ body { --nav-clearance: 0px; }
 body.has-primary-tabs { --nav-clearance: var(--primary-tabs-height, calc(60px + env(safe-area-inset-bottom, 0px))); }
 body.has-primary-tabs #app { padding-bottom: var(--nav-clearance); }
 .primary-tabs {
-  /* the Line (concept D graft, skinned C+A): five stations on one hairline track */
+  /* the Line (concept D graft, skinned C+A): the stations on one hairline track; the bar says how many (--stations) */
   --tabs-pad: max(8px, env(safe-area-inset-left, 0px));
   --line-y: 17px;
   position: fixed;
   z-index: 70;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stations, 5), minmax(0, 1fr));
   gap: 0;
   box-sizing: border-box;
   min-height: calc(60px + env(safe-area-inset-bottom, 0px));
@@ -2699,7 +2702,7 @@ body:not(.ui-bi) .primary-tabs .primary-tab { font: 800 var(--type-label)/1 var(
   pointer-events: none;
 }
 .primary-tabs .primary-tab:first-child::before { left: 50%; }
-.primary-tabs .primary-tab:nth-child(5)::before { right: 50%; }
+.primary-tabs .primary-tab:last-of-type::before { right: 50%; }
 .primary-tabs .primary-tab::after { content: none; }
 .primary-tabs .station-node {
   position: absolute;
@@ -2740,7 +2743,7 @@ body:not(.ui-bi) .primary-tabs .primary-tab { font: 800 var(--type-label)/1 var(
   position: absolute;
   top: calc(var(--line-y) - 6px);
   left: var(--tabs-pad);
-  width: calc((100% - 2 * var(--tabs-pad)) / 5);
+  width: calc((100% - 2 * var(--tabs-pad)) / var(--stations, 5));
   height: 12px;
   pointer-events: none;
   transform: translateX(calc(var(--ix, 0) * 100%));
@@ -3786,8 +3789,20 @@ body:not([data-view='drift']) { color: var(--color-ink); }
 
 /* ---- the page frame: on a phone the room sits ON the washi, not in a white card ---- */
 @media (max-width: 520px) {
+  /* The print behind a page is fixed. Give ordinary type the same paper it has
+     on a desk, edge to edge. Leave the ground visible around composed scenes.
+     A loading or error line gets paper until the scene itself has mounted. */
+  html[data-live-depth='1'] body[data-view]:not(.zen, [data-view='drift'], [data-view='entry'],
+    [data-view='reader'], [data-view='personaldeck']) #app > main:where(:not(.review-complete, :has(
+    > #shelf-body, > .me-book, > .kp, > [data-shared-study], > .cd-room,
+    > #paper-quest-host .paper-quest, > #page-light-host .page-light
+  ))) {
+    --phone-page: var(--ed-paper, var(--ground-0));
+  }
+  /* The session close carries card ink in every look, including at night. */
+  html[data-live-depth='1'] #app > main.review-complete { --phone-page: var(--color-card-ground); }
   body:not(.zen):not([data-view='entry']):not([data-view='drift']):not([data-view='reader']) #app > main {
-    background: transparent;
+    background: var(--phone-page, transparent);
     border-radius: 0;
   }
 }
@@ -4071,7 +4086,7 @@ body.has-primary-tabs .primary-tabs {
   --tabs-end: max(var(--tabs-pad), calc(54px + env(safe-area-inset-right, 0px)));
   padding-right: var(--tabs-end);
 }
-body.has-primary-tabs .primary-tabs .line-car { width: calc((100% - var(--tabs-pad) - var(--tabs-end)) / 5); }
+body.has-primary-tabs .primary-tabs .line-car { width: calc((100% - var(--tabs-pad) - var(--tabs-end)) / var(--stations, 5)); }
 body.has-primary-tabs #bunki-reports-root .br-rail {
   right: calc(4px + env(safe-area-inset-right, 0px));
   bottom: calc(8px + env(safe-area-inset-bottom, 0px));
@@ -4145,7 +4160,7 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal {
   border-radius: var(--radius-seal);
   opacity: 1;
   color: var(--red, #b23a2a);
-  font: 800 var(--type-label)/1 var(--display);
+  font: 800 18px/1 var(--display);
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4551,21 +4566,104 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
   border: var(--stroke-hairline) solid color-mix(in srgb, currentColor 46%, transparent);
   border-radius: var(--radius-seal);
 }
-.bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: rotate var(--motion-sheet) var(--ease-standard); }
-.bar-gate[aria-expanded='true'] svg { rotate: 90deg; }
+.bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: transform var(--motion-sheet) var(--ease-standard); }
+.bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
-body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: 4px; }
+/* HOME (John, 2026-12-17): 宙 beside Back on every bar, one press from any depth to the universe */
+body.zen #sheet > .sheet-bar > button.bar-home,
+body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  margin: 0 0 0 4px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--color-bar-ink);
+  font: var(--type-control)/1 var(--sans);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bar-home-mark { font-family: var(--serif); font-size: 18px; line-height: 1; }
+body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) {
+  .bar-home-mark { display: none; }
+  body.zen #sheet > .sheet-bar > button.bar-home,
+  body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-home { margin-left: 0; min-height: 44px; padding: 0 4px; justify-content: center; }
+}
+/* A touch overlay scroll bar can steal the end of every pinned action row.
+   Leave native scrolling and keyboard navigation intact. Pointer users keep
+   their visible track. No loss of space or smaller targets on narrow phones. */
+@media (pointer: coarse) {
+  #sheet { scrollbar-width: none; }
+}
+body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  margin-left: 4px;
+  max-width: calc(50% - 130px);
+}
 body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 @media (min-width: 641px) {
   body #sheet > .sheet-bar > .bar-gate + .ear-spot { left: calc(50% + 23px); }
 }
+@media (max-width: 640px) {
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { max-width: calc(50% - 86px); }
+}
 @media (max-width: 520px) {
   body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-search { margin-left: 0; }
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: auto; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+    margin-left: auto;
+    min-width: 70px;
+    max-width: calc(50% - 36px);
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  html body:not(.zen):not(#\#):not(#\#) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take .save-place-label {
+    display: inline;
+    max-width: none;
+  }
 }
 @media (max-width: 380px) {
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) { gap: 0; padding-left: 4px; }
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { min-width: 70px; padding-inline: 8px; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) { gap: 0; padding-inline: 4px; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+    min-width: 70px;
+    max-width: calc(50% - 28px);
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+}
+/* a phone's page bar holds seven doors: they stand one after another, none centred over its neighbour. The narrowest
+   phones leave the gate to the rooms' own bar; Home is beside Back on both */
+@media (max-width: 760px) {
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > :is(.bar-gate, .ear-spot) { position: relative; left: auto; top: auto; margin: 0; flex: none; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) { gap: 0; padding-inline: 4px; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .sheet-search { margin: 0; flex: none; }
+}
+@media (max-width: 350px) {
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home):has(> .sheet-close:not([hidden])) > .bar-gate { display: none; }
+}
+/* The two navigation buttons keep their full labels. A saved word names its
+   destination even when the complete phrase would not fit beside Search. */
+@media (max-width: 760px) {
+  #sheet > .sheet-bar:has(> #sheet-home) > :is(#sheet-back, #sheet-home) { flex: none; }
+  #sheet > .sheet-bar > #sheet-home { margin-inline-start: 8px; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take + #sheet-close { margin-left: 0; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take { margin-left: auto; }
+}
+@media (max-width: 440px), (min-width: 521px) and (max-width: 660px) {
+  #sheet > .sheet-bar > #sheet-take .sheet-save-detail { display: none; }
+  #sheet > .sheet-bar > #sheet-take .save-place-said::after { content: ' ✓'; }
+}
+@media (max-width: 380px) {
+  #sheet > .sheet-bar > #sheet-home { margin-inline-start: 6px; padding-right: 2px; }
+  #sheet > .sheet-bar:has(> #sheet-home) > #sheet-take { min-width: 60px; padding-inline: 3px; gap: 2px; }
+  #sheet > .sheet-bar > #sheet-take.taken::after { content: none; }
 }
 /* the room's name and the article's level go where the tabs or the trail already say them (the name stays the bar's
    words for a screen reader); a screen with neither keeps its name, short of the gate, as does the layout under test */
@@ -4671,7 +4769,7 @@ body:not(.ui-bi) .primary-tabs .primary-tab[aria-current='page'] { font-weight: 
 .primary-tabs .primary-tab-label { white-space: nowrap; }
 .primary-tabs[data-wrapped='true'] { display: flex; flex-wrap: wrap; gap: 4px 0; }
 .primary-tabs[data-wrapped='true'] .primary-tab {
-  flex: 1 0 auto;
+  flex: 1 0 var(--station-basis, auto);
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -5034,6 +5132,11 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > h
    restores the same fill and ring; the painter and learner record are untouched, and no line box moves. */
 #reader .tok[data-depth-aside='meaning'] > .tok-word::after,
 .japanese-lookup-word[data-depth-aside='meaning']::after { opacity: 0; }
+/* First read without personal dots or rings. Their space, saved
+   state and full entry stay intact. Touch hints still belong to the reader. */
+[data-hide-word-marks] #reader .tok:is([data-depth], [data-kept]) > .tok-word::after,
+[data-hide-word-marks] .reader-card .japanese-lookup-word:is([data-depth], [data-kept])::after { opacity: 0; }
+[data-hide-word-marks] .reader-card .reader-mine { visibility: hidden; }
 /* a dot of its own (the page's headword, a list row, a mirror row, the basis line): inline, after the word */
 .depth-dot {
   display: none;
@@ -5356,13 +5459,18 @@ body.record-not-saving #app > .chrome { margin-bottom: var(--record-band-h, 48px
 }
 /* in a bar it takes the bar's measure: 44, no lift */
 :is(#sheet, #app) [data-bar] button.save-one { height: 44px; min-height: 44px; box-shadow: none; }
-/* G5 · L-2 (MISSION/FINDINGS.md; MASTER_SPEC D5: no element within 8 px of an edge unless full-bleed). A Save in a bar
-   stood the bar's whole 44 and touched the screen's top edge. It is a door of its bar, as the seal is: its target the
-   bar's 44, the height of Close and search beside it, and its face a control inside the bar — 28 high, centred, 8 px
-   clear of the screen above it. The 8 px above and below the face are still the button's (::before), so nothing is
-   smaller to press. The room's keep has no face (its two lines of words in the bar's ink); it is untouched. */
-:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep) { position: relative; height: 28px; min-height: 28px; }
-:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep)::before { content: ''; position: absolute; inset: -9px -1px; }
+/* The entire control occupies the bar's 44px. Its ink ends 8px before
+   the bar edge, including on a fractional baseline in a zoomed WebKit view.
+   No pseudo-element crosses the border of the neighbouring scrolling strip. */
+:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep) {
+  position: relative;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-block: 8px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius-control) / calc(var(--radius-control) + 8px);
+}
 /* a row that holds a Save keeps it on its own line end, the menu unfolding under the row (placeSaveMenu) */
 [data-save-row] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 /* the reader's keep stands in the room's bar in the bar's own type (corridor.js chromeKeep): its words in the bar's ink,
@@ -5546,7 +5654,10 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
 
 /* G6 · scale thread. On a word's page it stands one --space-3 above the page's head (was 20 px): the thread's row is
    the page's second bar, and the word's kanji still start within 40 % of a phone's screen (P9, 総理 at 390 × 844) */
-.scale-thread { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 44px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; color: var(--color-bar-ink, currentColor); vertical-align: middle; scrollbar-width: thin; }
+.scale-thread { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 44px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; color: var(--color-bar-ink, currentColor); vertical-align: middle; scrollbar-width: none; }
+/* A horizontal overlay scrollbar can consume the lower edge of both fixed
+   controls during a snap. Retain scrolling, focus and the vertical desktop rail. */
+.scale-thread::-webkit-scrollbar:horizontal { height: 0; }
 .scale-thread > :is(button, .scale-current) { box-sizing: border-box; flex: 0 0 auto; display: inline-block; max-width: 100px; min-width: 44px; min-height: 44px; padding: 12px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--type-label); line-height: 20px; text-align: center; }
 .scale-thread > button { cursor: pointer; }
 .scale-thread > button:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
@@ -5555,7 +5666,25 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
    (and the gap after it, set by corridor.js threadRest as --thread-reserve), and the rail rests only where a bead begins
    there, whether the app reveals the current bead or a finger moves it */
 .scale-thread { --thread-reserve: 46px; scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--thread-reserve); }
-.scale-thread > :not([data-scale-out]) { scroll-snap-align: start; }
+.scale-thread > :not([data-scale-out], [data-scale-home]) { scroll-snap-align: start; }
+/* 宙 is one scale out. The second control goes directly home. Sticky offsets
+   share the same scrollport origin including the strip's moving start gutter. */
+.scale-thread > [data-scale-home] {
+  position: sticky;
+  left: 46px;
+  z-index: 1;
+  width: 44px;
+  max-width: 44px;
+  padding-inline: 1px;
+  font: 600 13px/20px var(--font-ui);
+  letter-spacing: normal;
+  background: var(--color-bar, var(--ed-paper));
+  box-shadow: -2px 0 var(--color-bar, var(--ed-paper));
+}
+.scale-thread > [data-scale-home]:lang(ja) { font-size: 18px; }
+.scale-thread:has(> [data-scale-home]) > :is(.scale-current, .scale-bead, .scale-in) {
+  max-width: min(100px, calc(100% - 94px));
+}
 /* the page's rail: its own start padding, then 宙 and the gap after it; 宙's paper also covers that padding, so a bead
    resting under 宙 never shows a sliver to its left */
 #sheet > .scale-thread { --thread-reserve: calc(max(12px, calc(var(--page-gutter, 20px) - 8px)) + 46px); }
@@ -5620,3 +5749,279 @@ body.ginga #app > .scale-thread { position: fixed; left: 0; top: calc(56px + env
 /* The choices sit on the room's paper, without the generic note/chip tint. */
 body .ww .ww-reading-choices > :is(.note, .ww-reading-choice) { background: transparent; box-shadow: none; }
 body .ww .ww-reading-choices > .note { color: var(--color-ink); }
+
+/* ONE RADICAL, ONE PAGE (John, 2026-12-17): the part large, its name as a learner says it, then every kanji that has it */
+.radical-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 28px; margin: 8px 0 28px; }
+.radical-glyph {
+  display: grid;
+  place-items: center;
+  width: clamp(112px, 16vw, 176px);
+  aspect-ratio: 1;
+  border: 1px solid var(--ed-rule);
+  border-radius: var(--radius-card);
+  background: var(--ground-0, transparent);
+  color: var(--red);
+  font: 600 clamp(72px, 11vw, 120px)/1 var(--serif);
+}
+.sheet .radical-name { margin: 0; font-size: var(--type-headword); line-height: 1.25; }
+.radical-written { margin: 2px 0 10px; color: var(--ed-ink-2, var(--ink-2)); font: 500 var(--type-reading)/1.4 var(--serif); letter-spacing: 0.08em; }
+.radical-meaning { margin: 0; color: var(--ed-ink); font-size: var(--type-lead); font-weight: 600; }
+.radical-place { margin: 2px 0 0; color: var(--ed-ink-2, var(--ink-2)); font-size: var(--type-control); line-height: 1.6; }
+.radical-self { margin-top: 12px; }
+.cat-grid.radical-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.radical-grid .cat-glyph { font-size: 38px; }
+@media (max-width: 540px) {
+  .sheet .radical-hero {
+    grid-template-columns: clamp(80px, 23vw, 100px) minmax(0, 1fr);
+    gap: 4px 16px; align-items: start; margin-block: 10px 22px;
+  }
+  .radical-hero .radical-glyph {
+    grid-column: 1; grid-row: 1 / span 3; width: 100%; align-self: center;
+    font-size: clamp(56px, 16vw, 74px);
+  }
+  .radical-hero .radical-names { display: contents; }
+  .radical-hero :is(.radical-name, .radical-written, .radical-meaning) { grid-column: 2; }
+  .sheet .radical-hero .radical-name { font-size: clamp(28px, 8vw, 36px); }
+  .radical-hero .radical-written { margin: 0; }
+  .radical-hero .radical-place, .radical-hero .radical-self { grid-column: 1 / -1; }
+  .radical-hero .radical-place { margin-top: 8px; }
+  .radical-hero .radical-self { margin-top: 4px; justify-self: start; }
+}
+/* Keep the chosen radical and the full dictionary within reach above its results. */
+html:not(#\#):not(#\#):not(#\#):is([data-room='search'], [data-room='kanji']) body .kdx-radical-row .kdx-chip {
+  font: 600 22px/1.1 var(--font-headword); padding-inline: 6px;
+}
+.kdx-radical-pick summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+  padding-block: 10px; min-height: 48px; cursor: pointer; list-style: none;
+}
+.kdx-radical-pick summary::-webkit-details-marker { display: none; }
+.kdx-radical-name { font: 600 22px/1.4 var(--serif); }
+.kdx-radical-change { margin-inline-start: auto; font-size: 18px; text-decoration: underline; text-underline-offset: 4px; }
+#kdx-radical-results .kdx-dictionary {
+  display: block; font: 600 18px/1.5 var(--sans); text-align: start;
+  min-height: 48px; width: 100%; margin: 4px 0 14px; padding: 8px 0; color: inherit;
+  border: 0; border-block: 1px solid var(--ed-rule, var(--line)); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+.kdx-radical-pick summary:focus-visible, #kdx-radical-results .kdx-dictionary:focus-visible {
+  outline: 2px solid currentColor; outline-offset: 1px;
+}
+#kdx-radical-results .kdx-dictionary:is(:hover,:active) { background: color-mix(in srgb, currentColor 8%, transparent); }
+/* The open dictionary replaces just the level groups. The radical's name and
+   explanation stay on the page in both views. */
+.radical-page .radical-dictionary { margin: -8px 0 14px; color: var(--ed-ink, var(--ink)); }
+.radical-dictionary summary {
+  display: flex; align-items: center; gap: 12px; min-height: 48px;
+  border-block: 1px solid var(--line); cursor: pointer; list-style: none;
+  font: 600 var(--type-control)/1.45 var(--sans);
+}
+.radical-dictionary summary::-webkit-details-marker { display: none; }
+.radical-dictionary summary::before {
+  content: ''; width: 8px; height: 8px; margin: 0 3px;
+  border-block-end: 2px solid currentColor; border-inline-end: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.radical-dictionary[open] summary::before { transform: rotate(45deg) translate(-2px, -2px); }
+.radical-page .radical-dictionary[open] ~ :is([data-sec^="radical-"], .radical-grid) { display: none; }
+.radical-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 14px 0; }
+.radical-filter input {
+  min-width: 0; flex: 1 1 14em; height: 46px; padding: 0 10px;
+  background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px;
+  font: 400 18px/1.4 var(--sans);
+}
+.radical-filter input::placeholder { color: inherit; opacity: .8; }
+.radical-matches { font-size: var(--type-control); font-variant-numeric: tabular-nums; }
+.radical-characters { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.radical-characters .radical-character {
+  min-width: 0; min-height: 54px; margin: 0; padding: 0;
+  font: 500 32px/1.15 var(--serif); background: transparent; color: inherit;
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.radical-characters .radical-character[hidden] { display: none; }
+.radical-dictionary :is(button, summary):is(:hover, :focus-visible, :active) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-color: currentColor;
+}
+.radical-dictionary :focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+.cat-read { color: var(--ed-ink-2, var(--ink-2)); font-size: var(--type-caption); line-height: 1.3; text-align: center; }
+
+/* A SENTENCE, WORD BY WORD: the word, how it is read, what it means, on one line each */
+.sent-words .sent-word { display: grid; grid-template-columns: minmax(6.5em, auto) minmax(6em, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 6px 18px; width: 100%; text-align: left; }
+.sent-word-ja { font: 600 var(--type-lead)/1.5 var(--serif); color: var(--ed-ink); }
+.sent-word-read { font-size: var(--type-control); color: var(--ed-ink-2, var(--ink-2)); }
+.sent-word-en { font-size: var(--type-control); line-height: 1.5; color: var(--ed-ink); }
+@media (max-width: 520px) { .sent-words .sent-word { grid-template-columns: auto minmax(0, 1fr) auto; } .sent-word-en { grid-column: 1 / 3; grid-row: 2; } }
+
+/* ---- a word's page, in depth: how it is used, what it is confused with, the words built on it (modules/word-guide.mjs) ---- */
+body .sheet .entry-row .row-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+body .sheet .entry-row .row-sound { font: var(--type-reading)/1.4 var(--serif); color: var(--text); }
+body .sheet .entry-row .row-sense { color: var(--text-2); }
+body #sheet .entry-rows > .entry-row:has(+ .kanji-kin) { border-bottom: 0; }
+/* a word's page reads in this order: its kanji, its meaning, how it is used, sentences, what it is confused with, what is built on it */
+body #sheet > [data-sec='use'] { order: 11; }
+body #sheet > .word-use { order: 12; }
+body #sheet > [data-sec='mixups'] { order: 24; }
+body #sheet > .word-mixups { order: 25; }
+body #sheet > [data-sec='built'] { order: 26; }
+body #sheet > .word-built { order: 27; }
+body #sheet:has(> h2.headword) > .ws-near { margin-top: 0; padding: 24px 0 16px; }
+body .sheet .kanji-kin { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: -8px; padding: 0 6px 8px 70px; border-bottom: 1px solid var(--hairline); }
+body .sheet .entry-rows > .kanji-kin:last-child { border-bottom-color: transparent; }
+body .sheet :is(.kin-door, .mix-row, .built-row) { border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); text-align: left; cursor: pointer; }
+body .sheet .kin-door { display: inline-flex; align-items: baseline; gap: 8px; min-height: 44px; padding: 8px 0; font: var(--type-control)/1.5 var(--sans); color: var(--text-2); }
+body .sheet .kin-word { font: var(--type-body)/1.5 var(--serif); color: var(--text); border-bottom: 1px solid var(--hairline); }
+body .sheet .word-use { padding: 4px 0 2px; }
+body .sheet .word-use-note { margin: 0 0 12px; max-width: 64ch; font: var(--type-body)/1.65 var(--sans); color: var(--text); }
+body .sheet .use-phrase { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; align-items: center; gap: 2px 20px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--hairline); }
+body .sheet .use-phrase > .use-ja { grid-column: 1; grid-row: 1; margin: 0; font: var(--type-reading)/1.7 var(--serif); color: var(--text); isolation: isolate; }
+body .sheet .use-phrase > .use-en { grid-column: 2; grid-row: 1; margin: 0; font: var(--type-control)/1.5 var(--sans); color: var(--text-2); }
+body .sheet .use-phrase > .voice-say { grid-column: 3; grid-row: 1; position: static; justify-self: end; margin: 0; float: none; }
+body .sheet .mix-row { display: grid; grid-template-columns: minmax(120px, 11rem) minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; width: 100%; min-height: 64px; padding: 12px 6px; border-bottom: 1px solid var(--hairline); }
+body .sheet .mix-row:last-child { border-bottom-color: transparent; }
+body .sheet .mix-word { display: flex; flex-direction: column; gap: 2px; }
+body .sheet .mix-form { font: var(--type-reading)/1.35 var(--serif); color: var(--text); }
+body .sheet .mix-read { font: var(--type-control)/1.4 var(--sans); color: var(--text-2); }
+body .sheet .mix-how { font: var(--type-control)/1.6 var(--sans); color: var(--text); max-width: 62ch; }
+body .sheet .word-built { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 0 28px; }
+body .sheet .built-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 4px 12px; min-height: 48px; padding: 10px 6px; border-bottom: 1px solid var(--hairline); }
+body .sheet .built-word { font: var(--type-body)/1.5 var(--serif); color: var(--text); }
+body .sheet .built-read { font: var(--type-control)/1.5 var(--sans); color: var(--text-2); }
+body .sheet .built-gloss { font: var(--type-control)/1.5 var(--sans); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { body .sheet :is(.kin-door, .mix-row, .built-row):hover { background: var(--ai-wash); } }
+@media (max-width: 520px) {
+  body .sheet .kanji-kin { padding-left: 6px; gap: 0 18px; }
+  body .sheet .use-phrase { grid-template-columns: minmax(0, 1fr) 44px; }
+  body .sheet .use-phrase > .use-en { grid-column: 1; grid-row: 2; }
+  body .sheet .use-phrase > .voice-say { grid-column: 2; grid-row: 1 / span 2; }
+  body .sheet .mix-row { grid-template-columns: minmax(0, 1fr) auto; }
+  body .sheet .mix-word { flex-direction: row; align-items: baseline; gap: 12px; }
+  body .sheet .mix-how { grid-column: 1; grid-row: 2; }
+  body .sheet .mix-row > .row-go { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* Read a sentence in order, with the form just seen, its reading, and its meaning. */
+body .sheet .sent-words :is(.sent-word, .sent-word-info) {
+  display: grid;
+  grid-template-columns: minmax(0, 26fr) minmax(0, 24fr) minmax(0, 50fr) 1em;
+  gap: 3px clamp(8px, 1.7vw, 20px);
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 6px;
+  align-items: center;
+  text-align: left;
+  border-bottom: 1px solid var(--hairline);
+  overflow-wrap: anywhere;
+}
+body .sheet .sent-words .sent-word-ja {
+  color: var(--text);
+  font: 600 max(18px, var(--type-lead))/1.45 var(--serif);
+}
+body .sheet .sent-words .sent-word-ja[data-sentence-target] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+body .sheet .sent-words .sent-word-read {
+  color: var(--text-2);
+  font: max(16px, var(--type-control))/1.4 var(--serif);
+}
+body .sheet .sent-words :is(.sent-word, .sent-word-info) .sent-word-en {
+  color: var(--text);
+  font: var(--type-control)/1.45 var(--sans);
+}
+body .sheet .sent-words :is(.sent-word, .sent-word-info) .sent-word-en[lang="ja"] {
+  font-size: max(18px, var(--type-control));
+}
+body .sheet .sent-words .sent-word-lemma {
+  display: block;
+  color: var(--text-2);
+  font-size: max(18px, var(--type-control));
+  margin-top: 2px;
+}
+body .sheet .sent-words .row-go { text-align: right; }
+body .sheet .sent-words .sent-word-info { cursor: default; }
+@media (max-width: 600px) {
+  body .sheet .sent-words :is(.sent-word, .sent-word-info) {
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr) 1em;
+  }
+  body .sheet .sent-words .sent-word-ja { grid-column: 1; grid-row: 1; align-self: end; }
+  body .sheet .sent-words .sent-word-read { grid-column: 1; grid-row: 2; align-self: start; }
+  body .sheet .sent-words .sent-word-ja:has(+ .sent-word-read:empty) { grid-row: 1 / span 2; align-self: center; }
+  body .sheet .sent-words .sent-word-read:empty { display: none; }
+  body .sheet .sent-words .sent-word-en { grid-column: 2; grid-row: 1 / span 2; }
+  body .sheet .sent-words .row-go { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+/* An open word sheet uses its own controls even when the review beneath is in focus mode. */
+body.zen #sheet > .sheet-bar > .bar-gate {
+  min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0;
+  background: transparent; color: var(--color-bar-ink, currentColor);
+}
+@media (max-width: 760px) {
+  body.zen #sheet > .sheet-bar:has(> .sheet-close:not([hidden])) > .bar-gate { display: none; }
+}
+body[data-view='reader'] #app main .listen-row.preview-voice-caption {
+  position: static; width: auto; min-height: 0; padding-block: 0; margin-block: 12px 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--color-ink-2, var(--ink-2)); text-align: start;
+}
+body[data-view='reader'] #app main .listen-row.preview-voice-caption .preview-voice-note {
+  display: block; color: inherit; font: 500 max(14px, var(--type-label))/1.5 var(--sans); letter-spacing: normal;
+}
+/* Keep the byline together on small screens. The familiar actions share the next line. */
+@media (max-width: 520px) {
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head:has(> .reader-meta) {
+    margin-inline-end: 0; justify-content: space-between;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head > .eyebrow.reader-meta {
+    flex: 1 0 100%; padding-block: 8px 0;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > .reader-head:has(> .reader-meta) > button.reader-show-word {
+    margin-inline: 0; padding-inline: 0;
+  }
+}
+@media (max-width: 370px) {
+  html[data-room='reader'] body.ui-bi[data-view='reader'] #app > main > .reader-card > .reader-head:has(> .reader-meta) > button.reader-show-word { font-size: 16px; }
+}
+/* Keep the word's exact reading above. A cool voice and a gold brush
+   distinguish the inferred sound and the optional dictionary keyword. */
+body .sheet .entry-row .word-kanji-detail {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .18em 1em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body .sheet .entry-row .word-kanji-sound,
+.ws-canonical-sheet .ws-kanji-tile .word-kanji-sound,
+#mini .mini-kanji-what .word-kanji-sound {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 600 max(18px, var(--type-body))/1.45 var(--font-reading, var(--serif));
+  color: var(--ai, currentColor);
+  color: color-mix(in oklab, var(--ai) 64%, currentColor);
+}
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-key { min-width: 0; }
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-label {
+  display: block;
+  font: 500 var(--type-label)/1.4 var(--font-ui);
+}
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-key strong {
+  color: inherit;
+  font-weight: 650;
+  background: linear-gradient(173deg, transparent 40%, color-mix(in oklab, var(--color-gold) 50%, transparent) 45% 70%, transparent 76%) 0 100% / 100% .36em no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+body .sheet .word-kanji-literal { cursor: default; }
+body .sheet .word-kanji-literal .row-glyph { background: none; border-color: transparent; box-shadow: none; }
+html body .ww .ww-node .ww-cap.word-kanji-sound {
+  color: var(--ai, currentColor);
+  color: color-mix(in oklab, var(--ai) 64%, var(--color-ink));
+  font-family: var(--font-reading, var(--serif));
+}

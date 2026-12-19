@@ -5,7 +5,7 @@
  *   A   an aged record, upgraded. A ninety-day moderate record (measure-aged-record's own profile: taps, reviews and cards a
  *       day) written by a build before G2, with a root no build knows, boots on this build with no new root and not one
  *       byte changed. One look-up adds met (one identity) and readHelp (one article, one word) beside its tap row, and nothing
- *       that schedules; "I know this" writes met only; finishing the article seals its first reading; export → import
+ *       that schedules; "Know it" writes met only (and one encounter in the study record); finishing the article seals its first reading; export → import
  *       returns exactly the record exported — met, readHelp and the unknown root with it.
  *   A2  a later met. A record whose met is a newer build's (version 2) boots, looks up, exports and imports with that met
  *       byte for byte: this build reads it as nothing and never writes it.
@@ -20,6 +20,8 @@
  *   --control tutor-spelling-key    the tutor's archive is read back by the spelling alone, as before G2: T.archive red.
  * Claim boundary: headless engines on a Mac, not his phone; the record and archive are seeded straight into the
  * installation's own store (the state a year of use leaves), never through an app reducer. */
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
+import { afterWordBox } from './save-memory-support.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -257,7 +259,7 @@ async function waitRecord(page, predicate, what, timeout = 15000) {
 /** Today, where the backup door stands: reached before the record is read, so a reading place saved on leaving the
  * reader is part of the record exported, not a difference after it. */
 async function toBackup(page) {
-  await page.locator('#tab-today').click();
+  await visitRecord(page);
   await page.waitForFunction(() => document.body.dataset.view === 'tray', null, { timeout: 30000 });
   await delay(800);
 }
@@ -353,13 +355,25 @@ try {
         changed.every((key) => ['met', 'readHelp', 'obslog', 'readerPos'].includes(key)) && SCHEDULING.every((key) => !changed.includes(key)) &&
         looked.obslog.length === booted.obslog.length + 1, { changed, met: looked.met, readHelp: looked.readHelp });
       await stage(page, souri);
+      const expectedMemory = afterWordBox(looked.saveMemory, '総理');
+      const staged = await waitRecord(page, record => record.saveMemory?.opened?.['word:総理'] === expectedMemory.opened['word:総理'], 'the word box');
+      assert.deepEqual(staged.saveMemory, expectedMemory, 'Opening the word increments exactly one box counter');
+      assert(changedRoots(looked, staged).every(key => ['saveMemory', 'obslog', 'readerPos'].includes(key)), 'Opening a box cannot change any other learning root');
       await page.locator('#mini .mini-word').tap();
-      await page.locator('#depth-known').waitFor({ timeout: 15000 });
-      await page.locator('#depth-known').click();
+      // the page asks once, in its footer (2026-12-16): the upper pair is gone there, and the one answer keeps both records
+      const knowIt = page.locator('#sheet [data-word-sheet-footer] [data-familiarity-tap="known"]');
+      await knowIt.waitFor({ timeout: 15000 });
+      assert.equal(await page.locator('#sheet .depth-word').count(), 0, 'one question on the page: no second pair above');
+      const capturesOf = () => page.evaluate(() => window.__BUNKI_STUDY_BRIDGE__.getBridge().readCaptures()
+        .filter((row) => row.kind === 'known' && row.surface === '総理').length);
+      const capturesBefore = await capturesOf();
+      await knowIt.click();
       const known = await waitRecord(page, (record) => Object.values(record.met.entries).some((entry) => entry.said?.value === 'known'), 'his "I know this"');
-      const pressed = changedRoots(looked, known);
-      check('A.known', '"I know this" writes met only', pressed.every((key) => ['met', 'obslog', 'readerPos'].includes(key)) && pressed.includes('met') &&
-        SCHEDULING.every((key) => !pressed.includes(key)), { pressed, said: Object.values(known.met.entries).map((entry) => entry.said) });
+      const pressed = changedRoots(staged, known);
+      let capturesAfter = await capturesOf();
+      for (let tries = 0; capturesAfter === capturesBefore && tries < 40; tries += 1) { await delay(250); capturesAfter = await capturesOf(); }
+      check('A.known', 'one press of "Know it" writes met only in the record, and is kept once as an encounter in the study record', capturesAfter === capturesBefore + 1 && pressed.every((key) => ['met', 'obslog', 'readerPos'].includes(key)) && pressed.includes('met') &&
+        SCHEDULING.every((key) => !pressed.includes(key)), { pressed, capturesBefore, capturesAfter, said: Object.values(known.met.entries).map((entry) => entry.said) });
       await page.locator('#sheet-back').tap();
       await page.waitForFunction(() => !document.getElementById('sheet'), null, { timeout: 15000 });
       if (await page.locator('#mini').count()) { await page.keyboard.press('Escape'); await delay(300); }
@@ -427,7 +441,7 @@ try {
     await kase('R', async (page) => {
       await keptNen(page);
       // the saved-words row's door
-      await page.locator('#tray').click();
+      await visitToday(page);
       await page.waitForFunction(() => [...document.querySelectorAll('.tray-line .w')].some((w) => w.textContent === '年'), null, { timeout: 15000 });
       await page.locator('.tray-line', { has: page.locator('.w', { hasText: /^年$/u }) }).first().click();
       await page.locator('#sheet').waitFor();

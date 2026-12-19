@@ -29,6 +29,9 @@ if (!vm.SourceTextModule) {
   const { createBunkiStudyAdapter } = await import(
     pathToFileURL(join(root, 'prototypes/corridor/study-engine-adapter.mjs'))
   );
+  const { readRestorableRevealedPending } = await import(
+    pathToFileURL(join(root, 'prototypes/corridor/shared-study-content.mjs'))
+  );
   const { createSharedStudyTestHost } = await import(
     pathToFileURL(join(root, 'prototypes/corridor/shared-study-test-host.mjs'))
   );
@@ -340,6 +343,10 @@ if (!vm.SourceTextModule) {
       'dictionary.mjs': { prepareOfflineDictionary: async () => ({}) },
       'shared-study-presentation.mjs': {
         bindStudyPresentation: (backend) => backend,
+        // The frame links this by name; only an address with `start` may press the engine's own start.
+        startWhenReady() {
+          throw Error('a frame opened without a start door must not press start');
+        },
         bindSharedStudyViewport({ app: mounted, root, onCardStart }) {
           assert.equal(mounted, app);
           assert.equal(root, appRoot);
@@ -349,9 +356,19 @@ if (!vm.SourceTextModule) {
           };
         },
       },
+      // The frame links these by name; only the SRS Study Room (?room=1) draws Study's own lines with them.
+      'interface-language.mjs': {
+        renderInterfacePair() {
+          throw Error("a deck frame must not draw the room's interface lines");
+        },
+        translateInterfaceText() {
+          throw Error("a deck frame must not draw the room's interface lines");
+        },
+      },
       'shared-study-content.mjs': {
         moduleForSharedDeck: () => 'n2',
         sharedDictionaryBuild: (_binding, value) => value,
+        readRestorableRevealedPending,
       },
     };
     const entry = new vm.SourceTextModule(text, {

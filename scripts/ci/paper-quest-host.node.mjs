@@ -1,0 +1,319 @@
+// Exercise real doorway, navigation, reader and return functions with authored text and synthetic UI.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers';
+import { runInNewContext } from 'node:vm';
+import { mountPaperQuest } from '../../prototypes/corridor/modules/paper-quest.mjs';
+
+const read = (rel) =>
+  readFileSync(new URL('../../prototypes/corridor/' + rel, import.meta.url), 'utf8');
+const app = read('corridor.js');
+const functionText = (name) => {
+  const at = app.indexOf('function ' + name + '(');
+  assert.ok(at >= 0, name);
+  return app.slice(at, app.indexOf('\n}', at) + 2);
+};
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+const stories = ['n4-bookshop', 'n3-river', 'n3-nakaima-diary'].map((key) =>
+  JSON.parse(read('data/articles/bunki-graded-' + key + '.json')),
+);
+
+test('both Practice layouts, shelf Tools and the resolved word sheet use the isolated room', () => {
+  assert.equal((app.match(/practice\.append\(paperQuestDoor\('learn'\)\)/gu) || []).length, 2);
+  assert.ok(app.includes("readTools.append(paperQuestDoor('read'))"));
+  assert.ok(app.includes('!unresolved && paperQuestWord(label, shownReading)'));
+  assert.ok(app.includes("S.view === 'paper-quest') renderPaperQuest(main)"));
+  assert.match(read('index.html'), /rel="stylesheet" href="rooms\/paper-quest\.css"/u);
+  assert.ok(app.includes("import('./modules/paper-quest.mjs')"));
+  assert.ok(app.includes('paperQuestController.destroy()'));
+  assert.doesNotMatch(
+    functionText('renderPaperQuest'),
+    /localStorage|submitCommand|setReaderTake|gradeReview|saveRecord|onFinish/u,
+  );
+});
+
+function fixture(view = 'search') {
+  const stack = view === 'search' ? [{ id: '橋', reading: 'はし', sheetScroll: 78 }] : [];
+  const S = {
+    view,
+    tabRoot: view,
+    stack,
+    navQ: 'はし',
+    searchLens: 'words',
+    navigationReturns: [],
+    readerPos: {},
+    readerReturn: { view: 'tray' },
+    revealed: new Set([5]),
+    glossed: new Set(),
+  };
+  const window = {
+    scrollY: 412,
+    scrollTo(_x, y) {
+      this.scrollY = y;
+    },
+  };
+  const doc = { createElement: (t) => new Element(t) };
+  class Element {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.ownerDocument = doc;
+      this.children = [];
+      this.style = {};
+      this.dataset = {};
+      this.handlers = {};
+      this.textContent = '';
+    }
+    setAttribute(k, v) {
+      this[k] = v;
+    }
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n !== 'string') n.parentNode = this;
+        this.children.push(n);
+      }
+    }
+    remove() {
+      if (this.parentNode)
+        this.parentNode.children = this.parentNode.children.filter((n) => n !== this);
+      this.parentNode = null;
+    }
+    replaceChildren(...nodes) {
+      for (const c of this.children) if (typeof c !== 'string') c.parentNode = null;
+      this.children = [];
+      this.append(...nodes);
+    }
+    addEventListener(k, fn) {
+      this.handlers[k] = fn;
+    }
+    removeEventListener(k) {
+      delete this.handlers[k];
+    }
+    click() {
+      if (!this.disabled) this.handlers.click?.();
+    }
+    focus() {
+      doc.activeElement = this;
+      if (this.id === 'paper-quest-source') window.scrollY = 91;
+      for (let p = this.parentNode; p; p = p.parentNode) p.handlers.focusin?.({ target: this });
+    }
+    get isConnected() {
+      return this === main || Boolean(this.parentNode?.isConnected);
+    }
+  }
+  const el = (t, cls, text = '') =>
+    Object.assign(new Element(t), { className: cls, textContent: text });
+  const main = el('main');
+  const all = (e) => [e, ...e.children.filter((n) => typeof n !== 'string').flatMap(all)];
+  const find = (k) =>
+    all(main).find((n) => n.dataset.pq === k || n.id === k || n.textContent === k);
+  const hits = [];
+  const noop = () => {};
+  let api;
+  const ctx = {
+    S,
+    window,
+    document: doc,
+    el,
+    D: { passages: stories },
+    readerTicket: null,
+    referenceLibrary: null,
+    personalHost: null,
+    pendingReferenceCollection: null,
+    worldPickerEls: null,
+    pageEpoch: 2,
+    recordEpoch: 14,
+    readingVisits: 0,
+    roomTransitionUpdating: true,
+    roomTransition: (fn) => fn(),
+    recordReady: (e = ctx.recordEpoch) => e === ctx.recordEpoch,
+    normalizeReadingKey: (s) => s,
+    bi: () => true,
+    tx: (_, en) => en,
+    keepScroll: noop,
+    retireScaleReturn: noop,
+    readerTicketDeparture: noop,
+    readerTicketReturned: noop,
+    invokerKey: (d) => d?.id,
+    rememberSheet: (d) => {
+      if (stack.length) stack[0].returnFocus = d.id;
+    },
+    restoreDialogInvoker: noop,
+    closeWorldPicker: noop,
+    stopReadAloud: noop,
+    ensureArticle: async (d) => d,
+    passage: () => stories.find((d) => d.id === S.passageId),
+    readerTokenAtIndex: (i) => ({
+      scrollIntoView() {
+        hits.push(i);
+      },
+      matches: () => true,
+      classList: { contains: () => true },
+    }),
+    focusProseWord: noop,
+    focusLearningSourceCaller: noop,
+    requestAnimationFrame: (fn) => fn(),
+    render() {
+      api.dispose();
+      main.replaceChildren();
+      if (S.view === 'paper-quest') {
+        S.tabRoot = null;
+        api.renderPaperQuest(main, ctx.load);
+      }
+    },
+    back() {
+      api.returnFromNavigation();
+    },
+    load: async () => ({ mountPaperQuest }),
+  };
+  const block = [
+    'leavePaperQuestForTab',
+    'enterTab',
+    'paperQuestDoor',
+    'paperQuestWord',
+    'renderPaperQuest',
+    'keepNavigationReturn',
+    'returnFromNavigation',
+    'learningSourceBackLabel',
+    'learningSourceCaller',
+    'resumeLearningSource',
+    'restoreLearningSourceCaller',
+    'openPassage',
+  ]
+    .map(functionText)
+    .join('\n');
+  api = runInNewContext(
+    'let paperQuestController=null, learningSourceVisit=null;\n' +
+      block +
+      '\n({enterTab,paperQuestDoor,paperQuestWord,renderPaperQuest,returnFromNavigation,learningSourceBackLabel,resumeLearningSource,dispose(){paperQuestController?.destroy();paperQuestController=null;}})',
+    ctx,
+  );
+  const open = () => {
+    const d = api.paperQuestDoor(view === 'search' ? 'word' : view === 'shelf' ? 'read' : 'learn');
+    main.append(d);
+    d.click();
+  };
+  return { api, ctx, find, open, main, hits, stack, S, doc, window };
+}
+
+test('three doors, real source, focus, route, search context and no changed selection', async () => {
+  for (const view of ['search', 'dojo', 'shelf']) {
+    const { api, find, open, hits, stack, S, doc, window } = fixture(view);
+    open();
+    await turn();
+    assert.equal(S.view, 'paper-quest');
+    assert.ok(find('Three Lost Bookmarks'));
+    assert.ok(!find('三枚のしおり'));
+    find('tab-1').click();
+    find('pick-1').click();
+    window.scrollY = 235;
+    const old = find('source');
+    old.click();
+    old.click();
+    assert.deepEqual(hits, [97]);
+    assert.equal(S.passageId, stories[1].id);
+    assert.equal(S.view, 'reader');
+    assert.match(api.learningSourceBackLabel(), /bookmarks/iu);
+    assert.equal(api.resumeLearningSource(), true);
+    await turn();
+    assert.equal(S.view, 'paper-quest');
+    assert.ok(find('source') && doc.activeElement === find('source'));
+    assert.equal(window.scrollY, 235);
+    find('close').click();
+    assert.equal(S.view, view);
+    assert.equal(S.stack, stack);
+    assert.equal(S.tabRoot, view);
+    assert.equal(S.readerReturn.view, 'tray');
+    assert.equal(S.navQ, 'はし');
+    assert.equal(S.searchLens, 'words');
+    assert.equal(window.scrollY, 412);
+    assert.deepEqual([...S.revealed], [5]);
+    if (view === 'search') assert.equal(S.sheetReturnFocus, 'paper-quest-word');
+    assert.equal(S.navigationReturns.length, 0);
+  }
+});
+
+test('no unresolved pronunciation, graded or nested entry, stale identity or late import', async () => {
+  const { api, ctx, open, find, S } = fixture();
+  assert.ok(api.paperQuestWord('橋', 'はし'));
+  assert.ok(!api.paperQuestWord('端', 'たん'));
+  assert.ok(!api.paperQuestWord('嘴', 'はし'));
+  for (const view of ['review', 'mock', 'tests', 'lessons', 'guided']) {
+    S.navigationReturns = [{ view }];
+    assert.ok(!api.paperQuestWord('橋', 'はし'));
+  }
+  S.navigationReturns = [];
+  let resolve;
+  ctx.load = () =>
+    new Promise((done) => {
+      resolve = done;
+    });
+  open();
+  ctx.recordEpoch++;
+  resolve({ mountPaperQuest });
+  await turn();
+  assert.ok(!find('pick-0'));
+  find('Back').click();
+  assert.equal(S.view, 'shelf');
+  assert.equal(S.stack.length, 0);
+});
+
+test('failed module load gives a usable retry and Escape without stealing overlay shortcuts', async () => {
+  const { ctx, open, find, S } = fixture('dojo');
+  let unavailable = true;
+  ctx.load = async () => {
+    if (unavailable) throw Error('private.json');
+    return { mountPaperQuest };
+  };
+  open();
+  await turn();
+  assert.ok(find('Back'));
+  unavailable = false;
+  find('Try again').click();
+  await turn();
+  assert.ok(find('pick-0'));
+  const escape = () =>
+    find('paper-quest-host').handlers.keydown({ key: 'Escape', preventDefault() {} });
+  S.navOpen = true;
+  escape();
+  assert.equal(S.view, 'paper-quest');
+  S.navOpen = false;
+  escape();
+  assert.equal(S.view, 'dojo');
+});
+
+test('switching straight to the shelf retires only the abandoned game and leaves a later lookup usable', async () => {
+  for (const source of [false, true])
+    for (const departure of ['shelf', 'dojo', 'tests']) {
+      const { api, open, find, S } = fixture('dojo');
+      const before = { destination: 'dojo', view: 'shelf' };
+      S.navigationReturns.push(before);
+      open();
+      await turn();
+      if (source) {
+        find('pick-0').click();
+        find('source').click();
+        assert.equal(S.view, 'reader');
+      }
+      api.enterTab({ view: departure }, null, false);
+      assert.equal(S.view, departure);
+      assert.equal(S.navigationReturns.length, 1);
+      assert.equal(S.navigationReturns[0], before);
+      if (departure === 'shelf') assert.ok(api.paperQuestWord('端', 'はし'));
+    }
+});
+
+test('a nested settings detour and Back preserve the visit', async () => {
+  const { api, open, find, S } = fixture('dojo');
+  open();
+  await turn();
+  find('pick-0').click();
+  api.enterTab({ view: 'me' }, null, false);
+  assert.equal(S.view, 'me');
+  assert.equal(S.navigationReturns.length, 2);
+  assert.equal(api.returnFromNavigation(), true);
+  await turn();
+  assert.ok(find('source'));
+  find('close').click();
+  assert.equal(S.view, 'dojo');
+});

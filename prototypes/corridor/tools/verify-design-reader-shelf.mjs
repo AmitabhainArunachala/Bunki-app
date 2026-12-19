@@ -5,7 +5,8 @@
  *                         and no whitespace text node stands between token elements.
  *   R2 readability      — (F, 2026-10-18: one ladder, one ruby; was 21–22 / 18–19 px and a reading
  *                         ≥ 0.55 × the body, drawn as ruby::before) the Japanese body is the ladder's
- *                         reading step, exactly 23 px at 1368 and 21 px at 390; a shown reading is a
+ *                         reading step, 23 px at 1368 and 21 px at 390. Depth sets the actual prose
+ *                         at 21 px in both, with 42 px leading on desktop. A shown reading is a
  *                         native <rt> at exactly half the body and 10 px or more (MASTER_SPEC D5), at
  *                         ≥ 4.5:1 on its paper; the tap's English (in the word popup, reader lane
  *                         2026-10-02) is ≥ 15 px at ≥ 4.5:1; the body text itself is ≥ 4.5:1.
@@ -30,12 +31,12 @@
  *                         sits inside the 本棚 title, ≤ 48 px. Control: 2ae957bb, whose cards had no
  *                         picture slot at all.
  *   T1 tools (glance)   — (glance pass 2026-10-01) the shelf's study tools sit behind ONE visible
- *                         学習ツール Tools button in the title row: as served no tool door is visible,
+ *                         Tools button at the shelf's foot (2026-11-23). No tool door is visible,
  *                         and the first story follows the filter chips (or, with the filters folded
- *                         into the Tools sheet, the title block) with no other control between.
+ *                         into the Tools sheet, the title block) with only the beginner guide between.
  *                         The button opens one panel in which every door keeps its id, is visible
- *                         inside the viewport and names itself in Japanese, on one line, with its English
- *                         gloss (the accessible name says both); a door in it still opens its room.
+ *                         horizontally in the viewport and names itself in the active language, on one
+ *                         line, with a matching accessible name. One door still opens its room.
  *                         Control: 7ef0e985, whose thirteen text doors stood in a row under the filters.
  *   M1 title block      — (glance pass) at 1368 and 390 the date and the article count stand on one
  *                         line; (S, 2026-10-16) no provenance note — no AI作成 / Made by AI, no ⓘ — on the
@@ -71,7 +72,7 @@
  *                         strip asks first, a pick of Review seals) a right-click on 郊外 and Review keep it:
  *                         exactly one 郊外 card carrying its sentence (the capture path's ctx),
  *                         and the strip opens beside the word (never over it) with a polite status that says
- *                         Saved and the word's acts in plain full verbs: 全項目 · Full entry · Save the
+ *                         Saved and the word's acts in the interface language: Full entry · Save the
  *                         sentence · Copy · Remove (Ask the tutor about the word only with a tutor set up:
  *                         Hfix-1B). A second right-click is the
  *                         same strip and still one card. A right-click off the words keeps the browser's own
@@ -112,7 +113,7 @@
  *                         At 390 and 320 the sentence view keeps the word card's top within 1px, stays
  *                         inside the screen, saves one tutor entry without activation or navigation,
  *                         and Back to the word restores the word's Save. Focus stays wholly inside
- *                         the popup and article scroll stays still on opening, Tab to Ask/Practice,
+ *                         the popup and article scroll stays still on opening, Tab to Listen/Ask/Practice,
  *                         and return from Practice, including a shorter kana-word card whose sentence
  *                         needs more room than its word view.
  *                         With motion enabled (390 and 320), return from Practice lands on the sentence
@@ -143,7 +144,7 @@
  *                         text and (S) no provenance chip or line at all; each level card carries its
  *                         level colour hook and a count of its tests (steps 3–4).
  *   K1 keyboard (R4)    — from the end of the title block to the article's close (読み終えた), a 3-paragraph
- *                         article costs at most paragraphs + 3 Tab presses: one stop per paragraph;
+ *                         article reaches Listen, Text and Layers, one stop per paragraph, then Finish;
  *                         ←/→ move between words and Home/End reach a paragraph's ends; a word is
  *                         named by itself (control: bfb7ed50, where every word is a Tab stop).
  *   A1 no F1            — with a stored F1 preference and the listen control pressed where one
@@ -1062,7 +1063,20 @@ const contrastOf = (selector) => {
     const srgb = value.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/u);
     if (srgb) return { rgb: [srgb[1], srgb[2], srgb[3]].map((v) => Number(v) * 255), a: srgb[4] === undefined ? 1 : Number(srgb[4]) };
     const rgb = value.match(/rgba?\(([^)]+)\)/u);
-    if (!rgb) return null;
+    if (!rgb) {
+      // Depth mixes inks in OKLab. Ask this engine to convert its computed
+      // colour to sRGB, failing closed if the canvas rejects the value.
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillStyle = value;
+      const parsed = ctx.fillStyle;
+      ctx.fillStyle = '#fff';
+      ctx.fillStyle = value;
+      if (parsed !== ctx.fillStyle) throw new Error(`Unsupported colour ${value} on ${selector}`);
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return { rgb: [r, g, b], a: a / 255 };
+    }
     const parts = rgb[1].split(/[\s,/]+/u).filter(Boolean).map(Number);
     return { rgb: parts.slice(0, 3), a: parts.length > 3 ? parts[3] : 1 };
   };
@@ -1321,9 +1335,15 @@ try {
       await run(`R2-readability-${label}`, viewport, async (page) => {
         await openArticle(page, ARTICLE);
         if (withControl) await page.addStyleTag({ content: '#reader rt { font-size: 0.46em !important; }' });
-        const body = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#reader')).fontSize));
+        const { room, body, leading } = await page.evaluate(() => {
+          const reader = document.querySelector('#reader');
+          const prose = getComputedStyle(reader.querySelector('.reader-prose'));
+          return { room: parseFloat(getComputedStyle(reader).fontSize), body: parseFloat(prose.fontSize), leading: parseFloat(prose.lineHeight) };
+        });
         const want = label === '1368' ? 23 : 21; // the ladder's reading step (21 on a phone)
-        assert.equal(body, want, `Japanese body ${body}px, wanted the reading step ${want}px`);
+        assert.equal(room, want, `Reader ${room}px, wanted the reading step ${want}px`);
+        assert.equal(body, 21, 'Depth places the actual Japanese text at 21px');
+        if (label === '1368') assert.equal(leading, 42, 'Desktop prose uses double leading');
         const bodyContrast = await page.evaluate(contrastOf, '#reader .tok.content');
         assert(bodyContrast >= 4.5, `reading text contrast ${bodyContrast}:1`);
         await tapToken(page, 1);
@@ -1333,11 +1353,13 @@ try {
           if (!node) return null;
           const cs = getComputedStyle(node), ruby = node.parentElement;
           const pseudo = ['::before', '::after'].map((p) => getComputedStyle(ruby, p).content).filter((c) => c && c !== 'none' && c !== 'normal');
-          return { size: parseFloat(cs.fontSize), opacity: Number(cs.opacity), shown: cs.display !== 'none' && cs.visibility !== 'hidden',
+          return { size: parseFloat(cs.fontSize), base: parseFloat(getComputedStyle(ruby).fontSize),
+            opacity: Number(cs.opacity), shown: cs.display !== 'none' && cs.visibility !== 'hidden',
             text: node.textContent, carrier: 'rt', pseudo };
         });
         assert(rt && rt.shown && rt.opacity > 0.9 && rt.text, `the first tap shows no reading: ${JSON.stringify(rt)}`);
         assert.deepEqual(rt.pseudo, [], `a pseudo-element draws a reading: ${JSON.stringify(rt.pseudo)}`);
+        assert.equal(rt.base, body, 'The annotated word keeps the prose size');
         assert(rubyHalfOfBody(rt.size, body), `furigana ${rt.size}px is ${(rt.size / body).toFixed(2)}× the body, not half`);
         assert(rubyLegible(rt.size), `furigana ${rt.size}px is under 10px`);
         const readingContrast = await page.evaluate(contrastOf, '#reader .tok[data-index="1"] rt:not(.hidden-rt)');
@@ -1351,7 +1373,7 @@ try {
         const glossContrast = await page.evaluate(contrastOf, '#mini .mini-gloss');
         assert(gloss.size >= 15, `English gloss ${gloss.size}px`);
         assert(glossContrast >= 4.5, `English gloss contrast ${glossContrast}:1`);
-        return { body, bodyContrast, furigana: rt.size, carrier: rt.carrier, ratio: Math.round((rt.size / body) * 100) / 100, readingContrast, gloss: gloss.size, glossContrast };
+        return { room, body, leading, bodyContrast, furigana: rt.size, carrier: rt.carrier, ratio: Math.round((rt.size / body) * 100) / 100, readingContrast, gloss: gloss.size, glossContrast };
       });
 
       await run(`R3-first-sentence-${label}`, viewport, async (page) => {
@@ -1546,6 +1568,11 @@ try {
     const TOOL_DOORS = ['feed', 'source-inbox', 'levels', 'lessons', 'mock', 'decks', 'kagami', 'grammar', 'thesaurus', 'yoji', 'kanjidex', 'ai', 'airead', 'context-deck'].map((d) => `${d}-link`);
     for (const [label, viewport] of [['1368', DESK], ['390', PHONE]]) {
       await run(`T1-tools-behind-one-button-${label}`, viewport, async (page) => {
+        // Since the 22 November pass, only a configured tutor has a shelf
+        // door. Exercise both states and keep the full door roster below.
+        await open(page);
+        assert.equal(await page.locator('#ai-link').count(), 0, 'An unset tutor stays in Settings');
+        await setUpDeviceTutor(page);
         await open(page);
         const served = await page.evaluate((ids) => {
           const shown = (n) => !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden';
@@ -1555,6 +1582,8 @@ try {
           const chipbar = document.querySelector('#shelf-body .shelf-chipbar');
           const chips = shown(chipbar) ? chipbar : document.querySelector('#shelf-body .shelf-masthead');
           const first = document.querySelector('#shelf-reading-results > [data-passage]');
+          const foot = document.querySelector('#shelf-body > .shelf-foot-tools');
+          const grid = document.getElementById('shelf-reading-results');
           // every control drawn between the chip bar's foot and the first story's top
           const between = chips && first ? [...document.querySelectorAll('#shelf-body button, #shelf-body a[href], #shelf-body summary')].filter((n) => {
             if (!shown(n) || chips.contains(n) || first.contains(n)) return false;
@@ -1563,16 +1592,20 @@ try {
           }).map((n) => n.id || n.textContent.trim().slice(0, 16)) : ['(no chip bar or story)'];
           return {
             toggle: toggle && { shown: shown(toggle), expanded: toggle.getAttribute('aria-expanded'), controls: toggle.getAttribute('aria-controls'),
-              text: toggle.textContent.replace(/\s+/gu, ' ').trim(), inTitle: !!toggle.closest('.shelf-masthead') },
+              text: toggle.querySelector('.l-ja')?.textContent.trim(),
+              count: document.querySelectorAll('#shelf-tools-toggle').length,
+              atFoot: foot?.firstElementChild === toggle && foot.lastElementChild === document.getElementById('shelf-tools-panel')
+                && foot.getBoundingClientRect().top >= grid.getBoundingClientRect().bottom - 1 },
             doors: ids.filter((id) => document.getElementById(id)).length,
             visibleDoors: ids.filter((id) => shown(document.getElementById(id))),
             between,
           };
         }, TOOL_DOORS);
-        assert(served.toggle?.shown && served.toggle.inTitle && /^Tools/u.test(served.toggle.text), `no 学習ツール button in the title block: ${JSON.stringify(served.toggle)}`);
-        assert.equal(served.toggle.expanded, 'false', 'the tools panel is open on arrival');
+        assert.deepEqual(served.toggle, { shown: true, expanded: 'false', controls: 'shelf-tools-panel',
+          text: 'Tools', count: 1, atFoot: true }, 'One closed Tools row follows the shelf');
         assert.equal(served.visibleDoors.length, 0, `tool doors visible before the button is pressed: ${served.visibleDoors.join(', ')}`);
-        assert.equal(served.between.length, 0, `controls between the filters and the first story: ${served.between.join(', ')}`);
+        assert.deepEqual(served.between, ['beginner-start'], 'Only the beginner guide precedes the lead story');
+        assert.equal(await page.locator('#beginner-start').getAttribute('aria-expanded'), 'false');
         await page.locator('#shelf-tools-toggle').click();
         const opened = await page.evaluate((ids) => {
           const panel = document.getElementById(document.getElementById('shelf-tools-toggle').getAttribute('aria-controls'));
@@ -1695,6 +1728,9 @@ try {
         const before = learning(await readAppRecord(page));
         page.__verifierPhase = 'open article';
         await openArticle(page, ARTICLE);
+        await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+        if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+        await page.locator('#reader-show-word').click();
         await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
         const demonstration = await page.evaluate(() => ({
           word: document.querySelector('#mini[data-demo="true"] .mini-word')?.textContent.trim(),
@@ -1953,7 +1989,7 @@ try {
       // the word's one way out stands in the first row (lead's ruling, 2026-10-18), after Saved in Review ✓ · Show · Move… (SAVE);
       // the acts follow under the hairline
       // Hfix-1B (item 11): no tutor is set up here, so the strip has no "Ask the tutor about the word"
-      assert.deepEqual(strip.items, ['Remove', '全項目 · Full entry', 'Save the sentence', 'Copy'], `the strip: ${JSON.stringify(strip.items)}`);
+      assert.deepEqual(strip.items, ['Remove', 'Full entry', 'Save the sentence', 'Copy'], `the strip: ${JSON.stringify(strip.items)}`);
       assert.equal(await page.locator('#seal-strip .seal-strip-lists > #seal-strip-move + [data-strip-action="remove"]').count(), 1, 'Remove does not stand in the first row');
       const overWord = !(strip.right <= wordBox.left || strip.left >= wordBox.right || strip.bottom <= wordBox.top || strip.top >= wordBox.bottom);
       assert(strip.role === 'dialog' && !overWord, `the strip is not beside its word: ${JSON.stringify({ strip, wordBox })}`);
@@ -2142,15 +2178,19 @@ try {
           remove: shown(mini?.querySelector('#mini-place-remove')) };
       });
       // a word of an example sentence whose Save is live and not yet pressed
-      let before = null;
+      let before = null, chosen;
       const tokens = page.locator('#sheet .example .sentence-tok');
       for (let i = 0, n = Math.min(await tokens.count(), 30); i < n && !before; i += 1) {
         await tokens.nth(i).scrollIntoViewIfNeeded();
         // Ladder (John, 10-19, a spec change): a sentence word's box is its third rung (its reading, its English, the box)
-        await climbToBox(page, tokens.nth(i));
+        assert(await climbToBox(page, tokens.nth(i)), 'An example word must reach its popup');
         await page.waitForTimeout(250);
         const seen = await path();
-        if (seen.hasMenu && seen.held === false && seen.pressed === 'false') before = seen;
+        assert(seen.word, 'A background refresh must not remove the example popup');
+        if (seen.hasMenu && seen.held === false && seen.pressed === 'false') {
+          before = seen;
+          chosen = i;
+        }
         else await page.keyboard.press('Escape');
       }
       assert(before, 'no example word in the galaxy entry offers a live, unpressed Save');
@@ -2195,6 +2235,22 @@ try {
       await page.waitForFunction(() => !document.getElementById('vocabulary-list-popover'), null, { timeout: 5_000 });
       const undone = await path();
       assert(undone.save === 'Save' && !undone.list && !undone.note, `after Remove the galaxy popup still shows its menu, or a caption beside Save: ${JSON.stringify(undone)}`);
+      // A late sheet refresh may run after dismissal. It must neither close
+      // the parent entry nor replace the next entry opened from the popup.
+      await page.keyboard.press('Escape');
+      await page.locator('#mini').waitFor({ state: 'detached' });
+      assert.equal(await page.locator('#sheet').getAttribute('data-node'), entry.node);
+      assert(await tokens.nth(chosen).evaluate((word) => document.activeElement === word),
+        'Escape returns focus to the same example word');
+      assert(await climbToBox(page, tokens.nth(chosen)), 'The same example opens again');
+      await page.locator('#mini #mini-take:enabled').waitFor();
+      assert.equal((await path()).word, before.word);
+      await page.locator('#mini button.mini-word[data-action="entry.open"]').click();
+      const destination = `word:${before.word}`;
+      await page.locator(`#sheet[data-node=${JSON.stringify(destination)}]`).waitFor();
+      await page.locator('#mini').waitFor({ state: 'detached' });
+      assert.equal(await page.locator('#sheet').getAttribute('data-node'), destination);
+      assert.equal(cardsFor(await readAppRecord(page), before.word).length, 0, 'Reopening does not save again');
       return { taps, entry: entry.node, word: before.word, before, asking, saved, undone, band: { rows: band.rows.map((row) => `${row.part}@${Math.round(row.top)}`), entry: [Math.round(band.entry.width), Math.round(band.entry.height)] } };
     });
 
@@ -2300,7 +2356,7 @@ try {
     for (const [label, viewport] of [['390', PHONE], ['320', NARROW]]) {
       await run(`G6-sentence-pane-seat-${label}`, viewport, async (page) => {
         await openArticle(page, ARTICLE);
-        await setUpDeviceTutor(page); // precondition now (Hfix-1B, item 11): a tutor set up, so Tab meets Ask the tutor first
+        await setUpDeviceTutor(page);
         await tapToken(page, SUBURB);
         const box = () => page.locator('#mini').evaluate((node) => {
           const r = node.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height,
@@ -2315,6 +2371,7 @@ try {
           const mini = document.querySelector('#mini'), active = document.activeElement;
           const r = active.getBoundingClientRect(), m = mini.getBoundingClientRect();
           return { id: active.id, inside: mini.contains(active), scrollY,
+            listen: active.matches('button[data-voice-say="box-sentence"][aria-label="Listen"]'),
             control: { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
             popup: { top: m.top, bottom: m.bottom, left: m.left, right: m.right } };
         });
@@ -2326,6 +2383,19 @@ try {
             && seen.control.left >= seen.popup.left - 1 && seen.control.right <= seen.popup.right + 1,
           `the focused sentence action must be wholly visible inside the popup: ${JSON.stringify(seen)}`);
           assert.equal(seen.scrollY, beforeScroll, 'Opening and focusing the sentence must not move the article scroll');
+        };
+        const tabToAsk = async (position) => {
+          // The sentence's own Listen mark precedes its text (voice-layer).
+          await page.keyboard.press('Tab');
+          await revealFrames();
+          const listen = await focused();
+          assertFocus(listen, position);
+          assert(listen.listen, 'The sentence Listen button follows Back');
+          await page.keyboard.press('Tab');
+          await revealFrames();
+          const ask = await focused();
+          assertFocus(ask, position, 'reader-teacher');
+          return ask;
         };
         const word = await box();
         if (word.clipped && word.side === 'above') assert(Math.abs(word.top - word.chromeBottom) <= 1,
@@ -2346,11 +2416,8 @@ try {
           'The sentence door is hidden while its pane is open');
         assert(Math.abs(sentence.top - word.top) <= 1, `opening the sentence moved the card's top edge: ${JSON.stringify({ word, sentence })}`);
         assert(sentence.bottom <= viewport.height, `the sentence card falls outside the screen: ${JSON.stringify(sentence)}`);
-        assertFocus(focus, beforeScroll);
-        await page.keyboard.press('Tab');
-        await revealFrames();
-        const askFocus = await focused();
-        assertFocus(askFocus, beforeScroll, 'reader-teacher');
+        assertFocus(focus, beforeScroll, 'mini-sentence-back');
+        const askFocus = await tabToAsk(beforeScroll);
         assert.equal(await page.locator('#mini .mini-sentence-full mark').textContent(), '郊外');
         assert.equal(await page.locator('#mini #mini-take').isVisible(), false, 'The sentence view still offers the word Save');
         const before = await readAppRecord(page);
@@ -2378,11 +2445,8 @@ try {
         const shortSentence = await box();
         const shortFocus = await focused();
         assert(Math.abs(shortSentence.top - shortWord.top) <= 1, `the shorter word card's sentence moved its top: ${JSON.stringify({ shortWord, shortSentence })}`);
-        assertFocus(shortFocus, shortScroll);
-        await page.keyboard.press('Tab');
-        await revealFrames();
-        const shortAskFocus = await focused();
-        assertFocus(shortAskFocus, shortScroll, 'reader-teacher');
+        assertFocus(shortFocus, shortScroll, 'mini-sentence-back');
+        const shortAskFocus = await tabToAsk(shortScroll);
         await page.keyboard.press('Tab');
         await revealFrames();
         const practiceFocus = await focused();
@@ -2600,12 +2664,20 @@ try {
         const last = [...t.querySelectorAll('button, a[href], [tabindex]')].at(-1);
         if (last) last.focus(); else { t.tabIndex = -1; t.focus(); }
       });
-      let presses = 0;
-      for (; presses < 400; presses += 1) {
-        if (await page.evaluate(() => document.activeElement?.id === 'read-fin')) break;
+      // The folded play bar has its own reachable Listen button. Pin all
+      // three reader controls and each paragraph, including their order.
+      const stops = ['listen-open', 'dials-toggle', 'layers-mark', ...Array.from({ length: paragraphs }, (_, i) => `para-${i}`), 'read-fin'];
+      const visited = [];
+      for (const stop of stops) {
         await page.keyboard.press('Tab');
+        const observed = await page.evaluate(() => {
+          const active = document.activeElement;
+          const paras = [...document.querySelectorAll('#reader [data-reader-prose][tabindex="0"]')];
+          return paras.includes(active) ? `para-${paras.indexOf(active)}` : active?.id;
+        });
+        assert.equal(observed, stop, `Tab ${visited.length + 1} after the title`);
+        visited.push(observed);
       }
-      assert(presses <= paragraphs + 3, `${presses} Tab presses from the title to 読み終えた for ${paragraphs} paragraphs`);
       const first = page.locator('#reader [data-reader-prose][tabindex="0"]').first();
       const idle = await page.evaluate(() => ({ paragraphs: document.querySelectorAll('#reader [data-reader-prose][tabindex="0"]').length,
         buttons: document.querySelectorAll('#reader button.tok, #reader .tok[role="button"]').length }));
@@ -2625,7 +2697,7 @@ try {
       assert(Number(right) > Number(walk.index), `→ did not move forward (${walk.index} → ${right})`);
       assert(Number(end.index) > Number(right) && home === walk.index, `Home/End: ${JSON.stringify({ end, home, start: walk.index })}`);
       assert(walk.name && !/activation|word ·|読みと意味/u.test(walk.name), `a word is named by more than itself: "${walk.name}"`);
-      return { paragraphs, presses, name: walk.name };
+      return { paragraphs, presses: visited.length, visited, name: walk.name };
     });
 
     await run('A1-no-f1-audio', DESK, async (page) => {

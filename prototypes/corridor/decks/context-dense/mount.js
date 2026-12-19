@@ -258,6 +258,8 @@ function stackEl(remaining) {
 
 function sheet(card, revealed, missed, remaining) {
   const wrap = h('div', 'cd-sheet');
+  wrap.dataset.voiceCard = 'context-dense.' + card.id;
+  wrap.dataset.cardFace = revealed ? 'answer' : 'question';
   wrap.append(stackEl(remaining));
   const column = h('div', 'cd-column');
   column.append(sentenceNode(card, revealed, missed));

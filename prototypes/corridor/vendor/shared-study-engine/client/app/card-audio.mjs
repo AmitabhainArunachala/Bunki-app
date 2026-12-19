@@ -11,8 +11,9 @@
  *
  * N8 (owner 2026-11-15: "i asked to be able to listen to the entire card, from the front"; replaces N6-3): the question
  * side's control is the card's read too, with the answer side's states, pause and resume, paths and light. It reads the
- * card as that face prints it (cardFrontRead); the whole clip is the answer side's alone. */
-import {splitSentences, normaliseSpeechText} from '../audio/speech-text.mjs';
+ * card as that face prints it (cardFrontRead); the whole clip is also used for an exact visible passage on the paired web app. */
+import {splitSentences, normaliseSpeechText, MAX_DYNAMIC_CODEPOINTS} from '../audio/speech-text.mjs';
+import {cardSpeakTarget, cardSpeakEligible, speechInputFor} from '../audio/speak-keys.mjs';
 
 const speakable = value => typeof value === 'string' && /\S/u.test(value) ? value.trim() : null;
 const MEANING = 'grammar.meaning.v1', CLOZE = 'grammar.cloze.v1', VOCABULARY = 'vocabulary.read.v1';
@@ -83,11 +84,12 @@ function printedSentences(text, say = (raw, piece) => piece) {
  *  - a fill-in card: the printed sentence with the blank as a pause. Its answer is never asked: a sentence that holds it
  *    is left out, and an answer that cannot be found leaves nothing to ask.
  * No items: nothing to say (the control answers with that line). */
-export function cardFrontRead(entry, {pattern = null, passage = null} = {}) {
+export function cardFrontRead(entry, {pattern = null, passage = null, manualPassage = false} = {}) {
   if (!entry || typeof entry !== 'object') return null;
   const printed = typeof passage === 'string' ? passage : '';
   if (entry.contractId === VOCABULARY) {
-    const word = speakable(entry.form) ?? speakable(entry.term), said = cardWordSpeech(entry);
+    // Even a one-word manual passage uses the printed text, never a hidden reading.
+    const word = speakable(entry.form) ?? speakable(entry.term), said = manualPassage ? null : cardWordSpeech(entry);
     if (word && said && printed.trim() === word) {
       const start = printed.indexOf(word);
       return {kind: 'word', items: [{part: 'passage', start, end: start + word.length, text: said}]};
@@ -153,6 +155,158 @@ export function answerAudioMode({read = 'idle', clipPlaying = false, clipHeld = 
  * the line; a read that had been answered ends there with the line for its reason. */
 export function readFailure({kept = false, played = false, cardClip = false} = {}) {
   return kept && !played && cardClip ? 'clip' : 'line';
+}
+
+export function isRecordedOnly(bridge) {
+  return bridge?.web === true && typeof bridge.speak === 'function' && typeof bridge.recordedOnly?.plan === 'function';
+}
+
+/** The local index chooses the exact visible excerpts. Only an ordinary bridge may use the usual read paths. */
+export function recordedRead(session, bridge) {
+  if (!isRecordedOnly(bridge)) return null;
+  const missing = {state: 'missing', items: []};
+  if (!session) return missing;
+  try {
+    const items = bridge.recordedOnly.plan(session);
+    if (!Array.isArray(items) || !items.length) return missing;
+    let word = false, passage = false;
+    for (const {part, text, start, end} of items) {
+      if (!speakable(text) || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return missing;
+      // A cloze front can only say the printed fragment, with its blank as a pause.
+      if (session.kind === 'cloze' && (part !== 'passage' || text !== blankAsPause(session.text.slice(start, end)))) return missing;
+      if (part === 'word') word = true;
+      else if (part === 'passage') passage = true;
+      else return missing;
+    }
+    return {state: word ? (passage ? 'word-excerpt' : 'word') : 'excerpt', items};
+  } catch {return missing;}
+}
+
+// The exact visible passage the paired web app may group into one recording. Cloze fronts, excerpts and word-only faces
+// must never acquire an answer here.
+function groupedPassage(entry, session, bridge) {
+  if (!entry || !bridge?.web || typeof bridge.local !== 'function' || entry.taskKey !== session.cardKey ||
+      (session.face === 'front' && (entry.contractId !== VOCABULARY || session.kind !== 'passage'))) return null;
+  const target = cardSpeakTarget(entry);
+  if (!target || !session.text || normaliseSpeechText(target.text) !== normaliseSpeechText(session.text)) return null;
+  const items = session.originalItems;
+  const passage = items.filter(item => item.part === 'passage');
+  const size = [...target.text].length;
+  if (!passage.length || size > 2000 || (size > MAX_DYNAMIC_CODEPOINTS && !cardSpeakEligible(entry))) return null;
+  if (passage.length === 1 && passage[0].text === target.text) return null;
+  return {items, passage, target};
+}
+
+// The one grouped recording of the visible passage, with its headword where the face prints it.
+function groupedPlan(session, grouped) {
+  return [...session.originalItems.filter(item => item.part === 'word'),
+    {part:'passage', text:grouped.target.text, start:0, end:session.text.length, whole:true}];
+}
+
+// The paired web app prepares a recording of the whole passage. Use that
+// exact identity on both faces so preparation, play, repeat and reveal converge.
+// Preserve sentence timing when the complete older set is already on the phone.
+export function recordingPlan(entry, session, bridge) {
+  const items = session.originalItems;
+  const grouped = groupedPassage(entry, session, bridge);
+  if (!grouped) return items;
+  const {passage} = grouped;
+  try {
+    if (passage.every(item => bridge.has?.(session.voiceKey, speechInputFor(item.text, session.profile)))) return items;
+  } catch { /* The index is only a hint. The bridge still checks storage. */ }
+  return groupedPlan(session, grouped);
+}
+
+/** The complete sentence set a grouped passage may fall back to once a bounded local check proves every exact clip is
+ * still on the device. Only the same visible, eligible passage recordingPlan groups qualifies; otherwise null. */
+export function savedPassagePlan(entry, session, bridge) {
+  return groupedPassage(entry, session, bridge)?.items ?? null;
+}
+
+/** The one eligible grouped whole-passage plan (with the headword where the face prints it), or null. The caller may
+ * pair it with savedPassagePlan: the complete sentence set stays preferred whenever a fresh device read proves it. */
+export function wholePassagePlan(entry, session, bridge) {
+  const grouped = groupedPassage(entry, session, bridge);
+  return grouped ? groupedPlan(session, grouped) : null;
+}
+
+// One gate per press. Normally the opener releases the rest of the queue's window.
+// A manual passage asks one sentence ahead, and only once the one before it really sounds (`sounded`) and all of its
+// recording is here: a read paused before its first sound asks for nothing more, and a refusal also ends the asks.
+// While the read is held (`hold`, until `go`) nothing new is asked either.
+export function openingSentence({serial = false} = {}) {
+  let gate, held = false, waiting = [];
+  const heard = new Map();
+  const sound = index => {
+    if (!heard.has(index)) heard.set(index, Promise.withResolvers());
+    return heard.get(index);
+  };
+  const request = (index, signal, ask) => {
+    const ready = index === 0 ? Promise.resolve() : gate;
+    const clip = ready.then(() => {
+      if (signal.aborted) throw new Error('stopped');
+      return ask();
+    });
+    if (serial) gate = clip.then(async whole => {
+      await whole?.whole;
+      await sound(index).promise;
+      while (held) await new Promise(resolve => waiting.push(resolve));
+    });
+    else if (index === 0) gate = clip;
+    gate.catch(() => {});
+    return clip;
+  };
+  request.sounded = index => { if (serial) sound(index).resolve(); };
+  request.hold = () => { held = true; };
+  request.go = () => { held = false; for (const resolve of waiting.splice(0)) resolve(); };
+  return request;
+}
+
+/** No gate: every ask goes out as the queue makes it. */
+openingSentence.plain = Object.assign((index, signal, ask) => ask(), {sounded() {}, hold() {}, go() {}});
+
+/** `player` for a queue whose clips may still be arriving ({stream, whole}). Such a clip is heard once as it arrives; saying
+ * it again waits for its whole, and nothing sounds late: a stop or another clip ends that wait, a pause holds it until the
+ * resume. Its end counts only once its whole is here: a recording that never became whole is a lost connection, whatever
+ * was heard of it. */
+export function wholePlayer(player) {
+  let turn = null, held = false, release = null;
+  const letGo = () => { release?.(); release = null; };
+  const wholeOf = clip => clip.whole.catch(error => {
+    throw Object.assign(new Error('network-failed'),
+      {name: 'NetworkError', code: error?.code ?? 'network-failed', interrupted: true});
+  });
+  return {
+    ...player,
+    stop() { turn = null; letGo(); player.stop(); },
+    pause() { held = true; player.pause(); },
+    resume() { held = false; letGo(); player.resume(); },
+    async play(clip, rate, hooks) {
+      const mine = turn = {};
+      held = false;
+      letGo();
+      if (clip.stream?.locked) {
+        clip = await wholeOf(clip);
+        while (held && turn === mine) await new Promise(resolve => { release = resolve; });
+        if (turn !== mine) return 'stopped';
+      }
+      const outcome = await player.play(clip, rate, hooks);
+      if (outcome === 'ended' && clip.whole) await wholeOf(clip);
+      return outcome;
+    },
+  };
+}
+
+// A whole recording may replace a failed first sentence only when it reads
+// precisely the visible vocabulary passage. Never speak a cloze solution,
+// a word-only prompt, a different revision, or a passage already in progress.
+export function savedFrontPassage(entry, session, code) {
+  if (entry?.contractId !== VOCABULARY || session.face !== 'front' || session.kind !== 'passage' ||
+      session.played || session.recovery || session.cardKey !== entry.taskKey ||
+      !speakable(entry.ja) || normaliseSpeechText(entry.ja) !== normaliseSpeechText(session.text)) return null;
+  if (!['voice-unavailable', 'voice-access', 'voice-storage', 'voice-media', 'voice-setup', 'voice-service',
+    'offline', 'voice-timeout', 'network-failed', 'speak-failed', 'day-budget', 'request-rate-limit', 'budget-exhausted'].includes(code)) return null;
+  return {part:'passage', text:entry.ja, start:0, end:session.text.length, originalError:code};
 }
 
 /** Free text (a word's reading, a sentence) can be asked of the network now: a speak bridge, dynamic speech not switched

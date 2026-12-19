@@ -645,7 +645,47 @@ export function strokesFromKanjiVG(paths) {
 }
 
 /* --------------------------------------------- sprites (verbatim from iro) */
-export function buildSpriteCanvas(stroke, seed, size) {
+const STILL_BODY = 0.36, STILL_COATS = 6, STILL_REACH = 44;
+/** One bristle of the still sprite. It swings round a corner instead of cutting it, and reaches past both ends of the
+ * stroke's middle line, so no part of the outline is left as bare body. It gives its ink up in thin coats that all start
+ * at the head, each running dry at a place of its own: the stroke pales hair by hair, and nothing starts over at the tip. */
+function layStillBristle(g, stroke, r, off, load, deplete) {
+  const { medPts, cum, L } = stroke;
+  const put = (p, a, on = 0) => {
+    const x = Math.cos(a), y = Math.sin(a);
+    g.lineTo(p[0] - y * off + x * on + (r() - 0.5) * 7, p[1] + x * off + y * on + (r() - 0.5) * 7);
+  };
+  const steps = Math.max(26, Math.floor(L / 14));
+  let was = null, last = null;
+  g.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const { p, dir } = pointAt(medPts, cum, i / steps);
+    let a = Math.atan2(dir[1], dir[0]);
+    if (was === null) put(p, a, -STILL_REACH);
+    else {
+      a = was + Math.atan2(Math.sin(a - was), Math.cos(a - was));
+      const turns = Math.ceil(Math.abs(a - was) / 0.25);
+      for (let k = 1; k < turns; k++) put(p, was + ((a - was) * k) / turns);
+    }
+    put(p, a);
+    was = a;
+    last = p;
+  }
+  put(last, was, STILL_REACH);
+  const alpha = Math.max(0, load - (Math.abs(off) / 75) * 0.5) * 0.5;
+  g.strokeStyle = '#fff';
+  g.lineWidth = 4 + r() * 13;
+  g.lineCap = g.lineJoin = 'round';
+  g.globalAlpha = 1 - Math.pow(1 - Math.min(0.95, alpha), 1 / STILL_COATS);
+  for (let k = 0; k < STILL_COATS; k++) {
+    const end = ((k + r()) / STILL_COATS) * 1.15 + (1.15 - 0.5 * deplete) * r() * 0.6;
+    g.setLineDash(end >= 1 ? [] : [STILL_REACH + L * end, L * 8]);
+    g.stroke();
+  }
+  g.setLineDash([]);
+}
+/** `still` is for paintStillFor alone, which shows the sprite bare: the living ink keeps the sprite it has always had. */
+export function buildSpriteCanvas(stroke, seed, size, { still = false } = {}) {
   const K = size / 1024;
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -655,7 +695,7 @@ export function buildSpriteCanvas(stroke, seed, size) {
   g.save();
   g.scale(K, K);
   g.clip(path);
-  g.globalAlpha = 0.5;
+  g.globalAlpha = still ? STILL_BODY : 0.5;
   g.fillStyle = '#fff';
   g.fillRect(0, 0, 1024, 1024);
   const nB = 40;
@@ -663,6 +703,7 @@ export function buildSpriteCanvas(stroke, seed, size) {
     const off = (b / (nB - 1) - 0.5) * 150 * (0.85 + r() * 0.3);
     const load = 0.75 + r() * 0.45;
     const deplete = 1.0 * (0.7 + r() * 0.7);
+    if (still) { layStillBristle(g, stroke, r, off, load, deplete); continue; }
     g.beginPath();
     let started = false;
     const steps = Math.max(26, Math.floor(stroke.L / 14));
@@ -723,22 +764,92 @@ export function paintStillFor(canvas, spec) {
   const g = canvas.getContext('2d');
   const r = rng((Math.random() * 1e9) >>> 0);
   g.drawImage(spec.ground(r, sim), 0, 0);
-  const scale = 1;
+  if (!spec.strokes.length) return;
+  // How much ink each stroke left, one laid over another where strokes cross, then toned by the rule the living ink is
+  // toned by (WGSL_RENDER): a page that opens on a still shows the character the brush would have written.
+  const laid = document.createElement('canvas');
+  laid.width = laid.height = sim;
+  const lg = laid.getContext('2d', { willReadFrequently: true });
   for (let i = 0; i < spec.strokes.length; i++) {
-    const sp = buildSpriteCanvas(spec.strokes[i], 7 + i * 977, sim);
-    const t = document.createElement('canvas');
-    t.width = t.height = sim;
-    const tg = t.getContext('2d');
-    tg.drawImage(sp, 0, 0);
-    tg.globalCompositeOperation = 'source-in';
-    tg.fillStyle = spec.still;
-    tg.fillRect(0, 0, sim, sim);
-    g.save();
-    g.scale(scale, scale);
-    g.globalAlpha = 0.94;
-    g.drawImage(t, 0, 0);
-    g.restore();
+    lg.drawImage(buildSpriteCanvas(spec.strokes[i], 7 + i * 977, sim, { still: true }), 0, 0);
   }
+  const body = lg.getImageData(0, 0, sim, sim).data;
+  const sheet = g.getImageData(0, 0, sim, sim), px = sheet.data;
+  const { mode, low, high } = spec.pal;
+  const PASS = 2.6; // the dabs that cross one point of a stroke, times the ink in each (makeWriterFor)
+  const mul = new Float32Array(256 * 3), add = new Float32Array(256 * 3);
+  for (let v = 0; v < 256; v++) {
+    const ink = (v / 255) * PASS;
+    const a = 1 - Math.exp(-ink * (mode === 0 ? 1.8 : 1.5));
+    const k = Math.min(1, ink * (mode === 0 ? 0.55 : 0.5));
+    for (let c = 0; c < 3; c++) {
+      const tint = low[c] + (high[c] - low[c]) * k;
+      mul[v * 3 + c] = mode === 0 ? 1 + (tint - 1) * a : 1;
+      add[v * 3 + c] = mode === 0 ? 0 : tint * a * 0.95 * 255;
+    }
+  }
+  for (let i = 0; i < px.length; i += 4) {
+    const v = body[i + 3] * 3;
+    if (!v) continue;
+    px[i] = px[i] * mul[v] + add[v];
+    px[i + 1] = px[i + 1] * mul[v + 1] + add[v + 1];
+    px[i + 2] = px[i + 2] * mul[v + 2] + add[v + 2];
+  }
+  g.putImageData(sheet, 0, 0);
+}
+
+const SETTLE_MS = 600;
+/** The writing is over: the character at rest comes up over the brush's last frame, in its box and on its lattice, so a
+ * page ends on the character another page opens with. If it cannot be drawn, that last frame simply stays (null). If it
+ * cannot fade, it stands at once: whoever called always holds the still that is on the page, and can take it away. */
+export function settleInk(canvas, spec, { paint = paintStillFor, atOnce } = {}) {
+  let still = null;
+  try {
+    if (!canvas.isConnected) return null;
+    still = document.createElement('canvas');
+    still.className = 'sp-ink-settled';
+    still.setAttribute('aria-hidden', 'true');
+    paint(still, { ...spec, gl2Sim: Math.max(spec.gl2Sim, canvas.width) });
+    still.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    still.style.borderRadius = getComputedStyle(canvas).borderRadius;
+    canvas.after(still);
+  } catch {
+    still?.remove();
+    return null;
+  }
+  try {
+    if (!(atOnce ?? matchMedia('(prefers-reduced-motion: reduce)').matches))
+      still.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SETTLE_MS, easing: 'ease-out' });
+  } catch { /* no fade here: the character stands */ }
+  return still;
+}
+
+/** A sheet that ends in the character at rest: its spec, and the handle it is written with. The still goes the moment the
+ * brush writes again, the sheet stops, or the device dies, before the page's own answer to that. `sheet` gives the canvas
+ * written on just now (WebGL may have taken a fresh one). */
+export function settling(asked, sheet, settle = settleInk) {
+  let still = null;
+  const clear = () => { still?.remove(); still = null; };
+  return {
+    spec: {
+      ...asked,
+      onPhase(phase) {
+        asked.onPhase?.(phase);
+        if (phase === 'done') { clear(); still = settle(sheet(), asked); }
+      },
+    },
+    tend(handle) {
+      const { rewrite, stop } = handle;
+      let dead = handle.ondead;
+      handle.rewrite = (opts) => { clear(); rewrite(opts); };
+      handle.stop = () => { clear(); stop(); };
+      Object.defineProperty(handle, 'ondead', {
+        get: () => () => { clear(); dead?.(); },
+        set: (answer) => { dead = answer; },
+      });
+      return handle;
+    },
+  };
 }
 
 /* ------------------------------------------------------- live engines
@@ -939,7 +1050,7 @@ void main(){
     max(texture(uState, suv + vec2(uPx, 0.)).b, 0.) + max(texture(uState, suv - vec2(uPx, 0.)).b, 0.) +
     max(texture(uState, suv + vec2(0., uPx)).b, 0.) + max(texture(uState, suv - vec2(0., uPx)).b, 0.));
   ink = max(ink + 0.95 * (max(st.b, 0.) - blur), 0.);
-  vec3 paper = texture(uGround, vUv).rgb;
+  vec3 paper = texture(uGround, suv).rgb;
   if (uMode == 0) {
     float a = 1. - exp(-ink * 1.8);
     a *= 0.92 + 0.08*fib;
@@ -1190,15 +1301,19 @@ export function acquireDevice() {
 
 /** Start a living-ink sheet on a FRESH canvas. Tries WebGPU (shared device),
  * falls back to WebGL2 on a replacement canvas the caller provides via
- * spec.freshCanvas(); throws only if both fail. */
-export async function startInk(canvas, spec) {
+ * spec.freshCanvas(); throws only if both fail. The writing ends in the character at
+ * rest (settleInk), gone again the moment the brush writes or the sheet stops; a caller
+ * that settles its own sheet says `settles: false`. */
+export async function startInk(canvas, asked) {
+  const { spec, tend } = asked.settles === false
+    ? { spec: asked, tend: (handle) => handle } : settling(asked, () => canvas);
   const device = await acquireDevice();
   if (device) {
     let h = null;
     try {
       h = startGPU(canvas, spec, device);
       await h.ready;
-      return h;
+      return tend(h);
     } catch (e) {
       if (h) {
         try { h.stop(); } catch { /* already gone */ }
@@ -1207,5 +1322,5 @@ export async function startInk(canvas, spec) {
       canvas = spec.freshCanvas ? spec.freshCanvas() : canvas;
     }
   }
-  return startGL2(canvas, spec);
+  return tend(startGL2(canvas, spec));
 }

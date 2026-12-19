@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import {
   createGuidedState,
@@ -272,4 +273,253 @@ test('a bank-linked set resolves to the same questions, and refuses a changed it
   const missingBranch = structuredClone(raw);
   missingBranch.questions[2].branches = ['nowhere'];
   assert.throws(() => validateGuidedSet(missingBranch), /missing branch/u);
+});
+
+// Exercise Guided's actual host and capture producer. The page and the record can
+// diverge between a tap and the point at which the store executes that producer.
+function guidedDeckFixture() {
+  const app = readFileSync(resolve(corridor, 'corridor.js'), 'utf8');
+  function section(start, end) {
+    const from = app.indexOf(start);
+    const to = app.indexOf(end, from);
+    assert.ok(from >= 0 && to > from, start);
+    return app.slice(from, to);
+  }
+  const page = { taken: [], srs: {}, suspended: {}, revlog: [], lists: {}, deepWords: {} };
+  const saved = structuredClone(page);
+  const key = 'word:受付';
+  const node = { t: 'word', id: '受付' };
+  const same = (row) => row.t === node.t && row.id === node.id;
+  const fixture = { page, saved, key, node, writes: 0 };
+  const host = runInNewContext(
+    [
+      section('function setOwnRecordValue(', 'function optional('),
+      section('function copyRecordWith(', 'function readHelpPatch('),
+      section('function savedItemNeedsStart(', 'function startSavedItem('),
+      section('function captureStorePatch(', 'function assertLearningSource('),
+      section('function canonicalRecordJson(', 'function logicalArchiveRows('),
+      section('const guidedTaken =', 'function openGuidedRoom('),
+      'guidedHost()',
+    ].join('\n'),
+    {
+      S: page,
+      D: { dict: { 受付: {} } },
+      crypto: globalThis.crypto,
+      window: {},
+      bi: () => true,
+      maintenanceReports: null,
+      guidedCardStatus: () => ({
+        state: page.taken.some(same) ? 'taken' : 'take',
+      }),
+      recordEpoch: 1,
+      recordWritable: () => true,
+      recordReady: () => true,
+      recordFailure: (why) => assert.fail(why),
+      nodeTitle: (item) => item.id,
+      syncTrayCount: () => {},
+      srsKey: (t, id) => t + ':' + id,
+      NODE_KIND: { word: ['言葉', 'Word'] },
+      capturePending: new Set(),
+      plainRecord: (v) => !!v && typeof v === 'object' && !Array.isArray(v),
+      wordCapturePlan: (latest) => ({ dedupe: latest.taken.some(same) }),
+      removeKept: (item, label) => {
+        fixture.explicitRemoval = { item, label };
+        return true;
+      },
+      owns: Object.hasOwn,
+      declineWrite: (reason) => Object.assign(new Error(reason), { code: 'producer-declined' }),
+      recordSha256: async (value) => {
+        const bytes = new TextEncoder().encode(JSON.stringify(value));
+        return Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+      },
+      commitStorePatch: async (produce) => {
+        let patch;
+        try {
+          if (fixture.retried) produce(fixture.retried);
+          patch = produce(saved);
+        } catch (error) {
+          if (error?.code === 'producer-declined') return false;
+          throw error;
+        }
+        Object.assign(saved, structuredClone(patch));
+        Object.assign(page, structuredClone(saved));
+        if (Object.keys(patch).length) fixture.writes++;
+        return true;
+      },
+      // A broad toggle is unsafe even if the page saw a matching row.
+      toggleTaken: () => assert.fail('cannot remove by spelling alone'),
+    },
+  );
+  fixture.add = (options = {}) =>
+    host.deck.add(node, node.id, {
+      onAdded: (receipt) => {
+        fixture.receipt = receipt;
+      },
+      ...options,
+    });
+  fixture.undo = (receipt = fixture.receipt) => host.deck.remove(node, receipt);
+  return fixture;
+}
+
+test('only a committed new follow-up has an undo receipt, preserved across reload', async () => {
+  const f = guidedDeckFixture();
+  assert.equal(await f.add(), 'added');
+  assert.match(f.receipt, /^[a-f0-9]{64}$/u);
+  let state = step(createGuidedState('s', ['q']), {
+    type: 'COMMIT',
+    id: 'q',
+    choice: 0,
+    correct: false,
+  });
+  state = step(state, { type: 'FINISH', questions: [{ id: 'q', cards: [f.key] }] });
+  const event = { type: 'CARD_RESULT', id: 'q', card: f.key, status: 'added' };
+  const prior = step(state, event);
+  const storage = memoryStorage();
+  assert.equal(saveGuidedState(storage, 'prior', prior).ok, true);
+  const legacy = loadGuidedState(storage, 'prior', 's', ['q']);
+  assert.equal(legacy.error, null);
+  assert.equal(legacy.state.learn[0].cards[0].receipt, undefined);
+  state = step(state, { ...event, receipt: f.receipt });
+  assert.equal(saveGuidedState(storage, 'current', state).ok, true);
+  const loaded = loadGuidedState(storage, 'current', 's', ['q']);
+  assert.equal(loaded.error, null);
+  const receipt = loaded.state.learn[0].cards[0].receipt;
+  assert.equal(receipt, f.receipt);
+  assert.ok(!JSON.stringify(loaded.state.events).includes(receipt));
+  assert.equal(await f.undo(receipt), true);
+  assert.deepEqual(f.saved.taken, []);
+  const previous = receipt;
+  assert.equal(await f.add(), 'added');
+  assert.notEqual(f.receipt, previous);
+  // A retry after an external removal is another 'added' event. The
+  // unchanged status must not leave the previous save's proof in place.
+  const retried = step(loaded.state, { ...event, receipt: f.receipt });
+  assert.equal(retried.learn[0].cards[0].receipt, f.receipt);
+  assert.equal(loaded.state.learn[0].cards[0].receipt, previous);
+  assert.equal(await f.undo(previous), 'kept');
+  assert.equal(f.saved.taken.length, 1);
+});
+
+test('Guided keeps another save that wins the race and never owns an explicit start', async () => {
+  const f = guidedDeckFixture();
+  f.saved.taken.push({ ...f.node, ts: 1 });
+  assert.equal(await f.add(), 'existing');
+  assert.equal(f.receipt, undefined);
+  assert.equal(f.writes, 0);
+  const explicit = guidedDeckFixture();
+  assert.equal(await explicit.add({ promote: true }), 'added');
+  assert.ok(Number.isFinite(explicit.saved.taken[0].started));
+  assert.equal(explicit.receipt, undefined);
+  assert.equal(await explicit.undo(), 'kept');
+  assert.equal(explicit.saved.taken.length, 1);
+});
+
+test('Guided refuses missing and unrelated receipts and protects newer record edits', async () => {
+  for (const [name, mutate] of Object.entries({
+    replacement: (record) => {
+      delete record.taken[0].guidedOwner;
+    },
+    'same timestamp with edited content': (record) => {
+      record.taken[0].label = '別のカード';
+    },
+    'new identity': (record) => {
+      record.taken[0].entrySeq = '77';
+    },
+    started: (record) => {
+      record.taken[0].started = 5;
+    },
+    scheduled: (record, key) => {
+      record.srs[key] = { due: 44 };
+    },
+    reviewed: (record, key) => {
+      record.revlog.push([3, key]);
+    },
+    suspended: (record, key) => {
+      record.suspended[key] = 8;
+    },
+    assigned: (record) => {
+      record.lists.仕事 = [{ t: 'word', id: '受付' }];
+    },
+    'new answer': (record) => {
+      record.deepWords.受付 = { r: 'うけつけ' };
+    },
+    deleted: (record) => {
+      record.taken = [];
+    },
+    duplicated: (record) => {
+      record.taken.push({ ...record.taken[0] });
+    },
+  })) {
+    const f = guidedDeckFixture();
+    await f.add();
+    assert.equal(await f.undo(null), 'kept');
+    assert.equal(await f.undo('0'.repeat(64)), 'kept');
+    mutate(f.saved, f.key); // intervention invisible on the rendered page
+    const expected = structuredClone(f.saved);
+    assert.equal(await f.undo(), 'kept', name);
+    assert.deepEqual(f.saved, expected, name);
+    assert.equal(f.writes, 1, name);
+  }
+});
+
+
+test('only a reversible new capture carries a guided owner, including on a producer retry', async () => {
+  for (const [name, mutate] of Object.entries({
+    studied: (record, key) => { record.srs[key] = { due: 1 }; },
+    listed: (record, key, node) => { record.lists.仕事 = [node]; },
+    reviewed: (record, key) => { record.revlog.push([42, key]); },
+    suspended: (record, key) => { record.suspended[key] = 19; },
+  })) {
+    for (const retry of [false, true]) {
+      const f = guidedDeckFixture();
+      if (retry) f.retried = structuredClone(f.saved);
+      mutate(f.saved, f.key, f.node);
+      assert.equal(await f.add(), 'added', name);
+      assert.equal(f.receipt, undefined, name);
+      assert.equal(Object.hasOwn(f.saved.taken[0], 'guidedOwner'), false, name);
+      assert.equal(await f.undo(), 'kept', name);
+    }
+  }
+});
+
+test('a racing first save becomes started when Guided explicitly promotes it', async () => {
+  const f = guidedDeckFixture();
+  f.saved.taken.push({ ...f.node, ts: 42 });
+  assert.equal(await f.add({ promote: true }), 'started');
+  assert.equal(f.saved.taken.length, 1);
+  assert.equal(f.saved.taken[0].ts, 42);
+  assert.ok(Number.isFinite(f.saved.taken[0].started));
+  assert.equal(f.receipt, undefined);
+  assert.equal(await f.undo(), 'kept');
+});
+
+test('owner and receipt are optional but malformed values fail validation without overwriting recovery data', () => {
+  const app = readFileSync(resolve(corridor, 'corridor.js'), 'utf8');
+  const valid = runInNewContext(
+    app.slice(app.indexOf('function plainRecord('), app.indexOf('function validListItem(')) +
+      '\nvalidTakenItem',
+    { owns: Object.hasOwn },
+  );
+  const row = { t: 'word', id: '受付' };
+  assert.equal(valid(row), true);
+  assert.equal(valid({ ...row, guidedOwner: 'owner' }), true);
+  for (const guidedOwner of [123, null, '', {}]) {
+    assert.equal(valid({ ...row, guidedOwner }), false);
+  }
+  let state = step(createGuidedState('s', ['q']), {
+    type: 'COMMIT', id: 'q', choice: 0, correct: false,
+  });
+  state = step(state, { type: 'FINISH', questions: [{ id: 'q', cards: ['word:受付'] }] });
+  const storage = memoryStorage();
+  assert.equal(saveGuidedState(storage, 's', state).ok, true);
+  const validBytes = storage.getItem('s');
+  for (const receipt of ['bad', ['a'.repeat(64)], null, 123, 'a'.repeat(65)]) {
+    state.learn[0].cards[0].receipt = receipt;
+    assert.equal(saveGuidedState(storage, 's', state).ok, false);
+    assert.equal(storage.getItem('s'), validBytes);
+    const invalidBytes = JSON.stringify(state);
+    storage.setItem('broken', invalidBytes);
+    assert.equal(loadGuidedState(storage, 'broken', 's', ['q']).error, 'invalid-state');
+    assert.equal(storage.getItem('broken'), invalidBytes);
+  }
 });

@@ -76,12 +76,53 @@ function paintListenProgress(fraction = 0) {
   bar.setAttribute('aria-valuenow', String(Math.round(done * 100)));
 }
 
+// An open player's keyboard controls belong to one live reader and one passage
+// object. A playhead change must not detach the focused button. Binding the
+// nodes at construction keeps lookalikes and replaced controls out of this path.
+const liveListenRows = new WeakMap();
+
+export function bindListenRow(row, binding) {
+  liveListenRows.set(row, binding);
+}
+
+function syncListenRow(row, next, p) {
+  const a = liveListenRows.get(row), b = liveListenRows.get(next);
+  if (!a || !b || a.owner !== b.owner || a.p !== p || b.p !== p ||
+      row.dataset.open !== next.dataset.open || row.hidden !== next.hidden ||
+      a.mark.getAttribute('aria-label') !== b.mark.getAttribute('aria-label') ||
+      [a.mark, a.listen, a.track, a.listenNote, a.rate].some(node => node.parentElement !== row)) return false;
+
+  const copy = (to, from, name) => {
+    const value = from.getAttribute(name);
+    if (to.getAttribute(name) === value) return;
+    if (value === null) to.removeAttribute(name);
+    else to.setAttribute(name, value);
+  };
+  copy(row, next, 'data-voice-state');
+  copy(row, next, 'data-voice-silent');
+  if (a.listen.getAttribute('aria-pressed') !== b.listen.getAttribute('aria-pressed')) {
+    a.listen.replaceChildren(...b.listen.childNodes);
+    copy(a.listen, b.listen, 'aria-pressed');
+  }
+  copy(a.listen, b.listen, 'aria-label');
+  copy(a.track, b.track, 'aria-label');
+  copy(a.track, b.track, 'aria-valuenow');
+  const played = b.track.style.getPropertyValue('--played');
+  if (a.track.style.getPropertyValue('--played') !== played) a.track.style.setProperty('--played', played);
+  copy(a.listenNote, b.listenNote, 'title');
+  if (a.listenNote.textContent !== b.listenNote.textContent) a.listenNote.textContent = b.listenNote.textContent;
+  copy(a.rate, b.rate, 'aria-label');
+  if (a.rate.textContent !== b.rate.textContent) a.rate.textContent = b.rate.textContent;
+  return true;
+}
+
 function refreshListenRow() {
   const row = document.querySelector('#app main .listen-row');
   const p = passage();
   if (!row || !p || row.dataset.passage !== p.id) return;
   const focusedId = row.contains(document.activeElement) ? document.activeElement.id : null;
   const next = buildListenRow(p);
+  if (syncListenRow(row, next, p)) return;
   // the row swaps in its state's place (placeListenRow); the keyboard stays on the mark or the control it was on
   placeListenRow(row, next);
   if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
@@ -142,7 +183,15 @@ function recordNoteEditable(view) {
 }
 
 async function recordSha256(value) {
-  const bytes = new TextEncoder().encode(canonicalRecordJson(value));
+  // Match encodeLocalJson: insert keys lexically, then let JSON.stringify emit index keys first.
+  function normalize(item) {
+    if (Array.isArray(item)) return item.map(normalize);
+    if (!plainRecord(item)) return item;
+    const record = Object.create(null);
+    for (const key of Object.keys(item).sort()) record[key] = normalize(item[key]);
+    return record;
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(normalize(value)));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
