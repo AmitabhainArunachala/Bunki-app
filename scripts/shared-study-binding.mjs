@@ -23,7 +23,8 @@ export function assertAdditiveRegistry(frozen, content) {
   const lists = Object.keys(frozen).filter((key) => Array.isArray(frozen[key]));
   for (const key of new Set([...Object.keys(frozen), ...Object.keys(content)])) {
     if (key === 'counts' || lists.includes(key)) continue;
-    if (!same(frozen[key], content[key])) throw Error(`Registry field differs from the release: ${key}`);
+    if (!same(frozen[key], content[key]))
+      throw Error(`Registry field differs from the release: ${key}`);
   }
   const added = {};
   for (const key of lists) {
