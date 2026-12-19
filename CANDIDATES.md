@@ -4,7 +4,8 @@ Four candidates compete to become the next release on `main`. The owner tries ea
 and a computer and chooses. This file is the same on all four candidate branches.
 
 `main` is what learners use (1.2.3, 8 November 2026). `next` is the staging line. Nothing joins
-`next` or `main` without the owner's word.
+`next` or `main` without the owner's word. Agents helping with the candidates: read
+`docs/candidates/agent-handoff.md`.
 
 ## The four
 
@@ -63,24 +64,29 @@ other candidates and from the real study record. Features that need a server (li
 Mac sync) behave as they do on the live site. These r2.dev addresses are for trying candidates;
 Cloudflare rate-limits them.
 
-## Where each candidate stands (19 Dec, evening)
+## Where each candidate stands (19 Dec, night)
 
-From `next / core` on each draft pull request, after the fixes listed below.
+From `next / core` on each draft pull request: A at `2dd68f19`, B at `878d010b`, C at `dfccf31b`
+and D at `c5ad3846`.
 
-| Check                    | A                           | B                    | C                             | D                               |
-| ------------------------ | --------------------------- | -------------------- | ----------------------------- | ------------------------------- |
-| Learner walk (27 steps)  | 27                          | 27                   | 27                            | 26 (run locally; see below)     |
-| Lint                     | passes                      | passes               | passes                        | passes (run locally; see below) |
-| Unit tests in CI         | 237 of 238 files (one slow) | run again from today | 284 of 311 files, 5,212 tests | stopped at the 35-minute limit  |
-| Format check             | passes                      | fails, inherited     | fails, inherited              | fails, inherited                |
-| Release-version (`plan`) | expected to fail            | expected to fail     | expected to fail              | expected to fail                |
+| Check                    | A                | B                | C                | D                |
+| ------------------------ | ---------------- | ---------------- | ---------------- | ---------------- |
+| `next / core`            | passes           | fails            | fails            | fails            |
+| Learner walk (27 steps)  | 27               | 27               | 27               | 26               |
+| Lint                     | passes           | passes           | passes           | passes           |
+| Unit test files passing  | 238 of 238       | 299 of 309       | 284 of 311       | 253 of 288       |
+| Format check             | passes           | fails, inherited | fails, inherited | fails, inherited |
+| Release-version (`plan`) | expected to fail | expected to fail | expected to fail | expected to fail |
 
-- **D in CI:** with the fixes below, D runs far more unit tests than before, and `next / core` hit
-  its 35-minute limit before reporting. D's walk and lint were run on this machine instead, on the
-  same commit. The one walk step D misses is article sound on a phone: D asks for a paired device
-  before it plays an article's recording, and A, B and C play it.
+- **C's failures are inherited.** Of C's 27 failing test files, 10 also fail on B and 17 also fail
+  on D. The join added none, and it fixed 11 that fail on D alone. Seven fail on B and D both, so
+  they most likely come from the work the two share. `docs/candidates/agent-handoff.md` lists them
+  all.
+- **D's walk:** the one step D misses is article sound on a phone. D asks for a paired device before
+  it plays an article's recording, and A, B and C play it.
 - **Release version:** every pull request into `next` must raise the release version. That
-  happens once, for the chosen candidate, so all four fail it until then.
+  happens once, for the chosen candidate, so all four fail it until then. Because `plan` fails,
+  `bunki / fast` and `bunki / required` fail too and the CI battery is skipped.
 - **Format check:** B, C and D carry 115 to 202 files that Prettier would reformat, all from the
   work between 13 and 17 Dec. One formatting commit on the chosen candidate clears it.
 
@@ -112,8 +118,9 @@ From `next / core` on each draft pull request, after the fixes listed below.
 6. **Article pictures (B, C, D).** Since 17 Dec (`73b6791e`) the picture is taller. On a
    1280 × 800 window an article opens on the picture, the headline and one line of text; on a
    1728 px screen about 19 words are in view.
-7. **CI time limit.** `next / core` stops at 35 minutes. C finished just inside it and D did not.
-   Raise the limit, or split the unit tests across two jobs.
+7. **CI time limit.** `next / core` stops at 35 minutes. On 19 Dec at night B and C took 32
+   minutes, A 29 and D 26; one earlier D run hit the limit. Raise the limit, or split the unit
+   tests across two jobs.
 8. **The pairing change on the Haruka line** (`67fd99897`, `shared-study-pairing.mjs`) changed a
    byte-locked file and needs a review before it reaches `next`.
 
