@@ -1,0 +1,112 @@
+# Release candidates
+
+Four candidates compete to become the next release on `main`. The owner tries each one on a phone
+and a computer and chooses. This file is the same on all four candidate branches.
+
+`main` is what learners use (1.2.3, 8 November 2026). `next` is the staging line. Nothing joins
+`next` or `main` without the owner's word.
+
+## The four
+
+| | Branch | Built from | In one line |
+|---|---|---|---|
+| **A** | `candidate/A-next` | `next` at `db76a5b`, 13 Dec | Today's staging line: the baseline. |
+| **B** | `candidate/B-room` | `claude/srs-study-room-20261219` at `dd6487b`, 19 Dec | Everything since 13 Dec on the main working line, plus the SRS Study Room tab (PR #172). |
+| **C** | `candidate/C-joined` | B joined with D, plus the review fixes (being built on 19 Dec) | The most complete: both lines of work in one app. |
+| **D** | `candidate/D-second-encounter` | `codex/second-encounter-20261217` at `357e583`, 18 Dec | The second line: Kyoto, the Atlas and the sky, without the room. |
+
+### How they differ
+
+- **A to B** (533 commits over 13 to 19 Dec):
+  - The JLPT exam engine, with the 25 older practice sets moved onto it.
+  - Safer backup and restore.
+  - Study's engine imported byte for byte.
+  - The Kyoto street as the first screen, with the star sky one tap away.
+  - The kanji page and writing room reworked; Today starts the due card in one tap.
+  - Voice that starts while its recording arrives.
+  - The star chart, the Wall and the word web.
+  - English for all 156 articles.
+  - The dictionary indexed by radical (10,384 entries).
+  - Three translated phrases for each of the 5,156 N5 to N2 entries.
+  - All 18 particles taught, and grammar notes in sentence breakdowns.
+  - The SRS Study Room: the whole Nihongo Study app as a tab.
+- **B and D share their first 256 commits** after `next`. They split on 17 Dec at `2c647c3`
+  ("Index all 10384 dictionary entries by their classical radical").
+  - After the split, B has 277 commits: the dictionary and guide depth, article English and the room.
+  - After the split, D has 127 commits: the Kyoto street and train, the Atlas and constellation
+    map, comparing two passages, verified progress in Me, reading invitations, Today focus and
+    recovery fixes.
+- **C** is B plus D's 127 commits. 33 files were changed on both sides and are joined by hand,
+  keeping both sides' intent; C's merge commit records how each was joined.
+- **The Study engine:**
+  - A uses Nihongo Study at `53b620e`.
+  - B, C and D use Nihongo Study at `84d2ad0`, the tip of `codex/second-encounter-20261217` in
+    nihongo-srs.
+  - B and C carry 8,512 cards: the frozen 8,508 plus 4 generated cards. D carries 8,508.
+- **Not in any candidate:** the room is not joined to a learner's real study record. That waits for
+  the owner.
+
+## Trying a candidate
+
+Each candidate is built and uploaded on every push to its branch by
+`.github/workflows/candidate-preview.yml`, to its own Cloudflare R2 bucket:
+
+| | Address |
+|---|---|
+| A | *(bucket `bunki-candidate-a`: address added once the bucket exists)* |
+| B | *(bucket `bunki-candidate-b`)* |
+| C | *(bucket `bunki-candidate-c`)* |
+| D | *(bucket `bunki-candidate-d`)* |
+
+Open the address followed by `/index.html`. Each candidate starts as a new learner on that device,
+and its saved data stays separate from the other candidates and from the real study record.
+Features that need a server (live recorded voice, Mac sync) behave as they do on the live site.
+
+## What a candidate must pass before the owner votes
+
+1. **Its own checks:** `next / core` and the CI battery, run on a draft pull request from the
+   candidate into `next`. A failure that also fails on `next` is listed, not hidden.
+2. **An independent review:** an agent that did not write the change reads it and can reject it.
+3. **A walk on a phone (390 px) and a computer (1728 px):** the same path through every candidate
+   (Today, a word, a kanji, Read, Kyoto and the sky, Learn, Me, and for B and C the room), with
+   screenshots.
+4. **The owner tries it** and votes on its pull request.
+
+The chosen candidate joins `next` in reviewable steps, each with green checks, and `next` goes to
+`main` only as a release the owner names.
+
+## Branch history in brief
+
+```
+main (1.2.3, 8 Nov)
+next (13 Dec): consolidation steps 0 to 7, rc.5, step 9 parts 1 and 2
+ └ draft/clean-20261215 (+97) → integrate/day-20261217 (+314) → integrate/all-20261217 (+411)
+    └ 2c647c3 (17 Dec, +256): B and D split here
+       ├ … → codex/learner-joined-20261217 (+518) → fa41077 (+529) → room (+533) = B
+       └ codex/second-encounter-20261217 (+383) = D
+```
+
+On 19 Dec the repository had 483 branches. `docs/candidates/branch-ledger-20261219.md` lists every
+one, with what it holds that no candidate has:
+
+- 246 are already in `next`, and so in every candidate.
+- 37 are wholly inside B or D, and so inside C.
+- 2 have a separate history (the CI retry ledger and a runner experiment).
+- 198 hold commits that no candidate has as written:
+  - 79 of them are from December. D is the large one. 45 are overnight Codex experiments from 16 Dec
+    (named wip, hold, rejected, partial), and the rest are small or single branches.
+  - 119 are from July to November. Many of these were probably merged long ago under rewritten
+    commits.
+
+No branch has been deleted.
+
+## Working agreement (proposed 19 Dec, for the owner's approval)
+
+- Work for a candidate goes to its candidate branch through a pull request, with checks run before
+  the push. Never straight to `next` or `main`.
+- An experiment lives on `exp/<agent>-<topic>-<yyyymmdd>` and gets a line in the ledger. It joins a
+  candidate by pull request or is archived. It is never left loose.
+- One change, one purpose; a commit says what changed for the learner.
+- Never weaken, skip or delete a test or verifier to get green.
+- Nothing is deleted. A branch is tidied away only after the ledger shows that its work is in a
+  candidate or is archived.
