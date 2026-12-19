@@ -2801,7 +2801,7 @@ void main(){
     const onMove = (e) => {
       const [x, y] = local(e); pt.x = x; pt.y = y; pt.inside = true;
       { const v = star.wv; if (v && v.tap && !v.tap.touch && Math.hypot(x - v.tap.x, y - v.tap.y) > 24) v.tap = null; }   // (round 2) the pointer has left the spot where the click that opened the word landed: that spot is live again (see wordHeld)
-      if (e.target !== canvas && !pt.down) { pt.inside = false; setHover(null); return; }   // over a seal or a caption the pointer belongs to that control, not to the word behind it
+      if (e.target !== canvas && !pt.down && !pinch.ids.has(e.pointerId)) { pt.inside = false; setHover(null); return; }   /* (19 Dec: the first finger of two is held by the wrap, so its moves come from the wrap; they were dropped here, and a pinch followed the second finger alone, at half its spread) */   // over a seal or a caption the pointer belongs to that control, not to the word behind it
       if (pinch.ids.has(e.pointerId)) { pinch.ids.set(e.pointerId, [x, y]); if (pinch.ids.size === 2) { const [a, b] = [...pinch.ids.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
           /* two fingers on glass: the place between them is carried with them, and their distance is nearer or farther about it: both at once, in every order.
            * Among the stars they take hold of what stands between them when the second finger comes down, and it is kept there for as long as they stay (the hand's hold, see handStep). */
