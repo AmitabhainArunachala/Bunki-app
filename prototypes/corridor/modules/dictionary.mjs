@@ -624,6 +624,13 @@ function joyoDialChanges(tokens) {
 
 function displayPairs(token) {
   const mode = S.dials.kanji;
+  // Reading annotations never own the printed spelling. Reject a stale
+  // alignment as a unit, even where only the final character has changed.
+  // The fallback is the literal token, without an inferred reading.
+  if (typeof token.s === 'string' && (!Array.isArray(token.f) || !token.f.length ||
+      token.f.some(pair => typeof pair?.t !== 'string') || token.f.map(pair => pair.t).join('') !== token.s)) {
+    return [{ t: mode === 2 && !token.f && token.r ? token.r : token.s }];
+  }
   if (mode === 0) return token.f;
   if (mode === 2) {
     // all-kana converts KANJI runs to their readings and leaves kana runs
@@ -2446,7 +2453,10 @@ function bankExamplesFor(id, node = null, { includeSensitive = false } = {}) {
 // A review asks for the reading the learner saved. The shelf and bank may file
 // homographs together, and a bank example may spell this entry another way.
 function reviewTokenMatcher(id, answer) {
-  if (answer?.status !== 'available' || !answer.reading) return () => false;
+  if (answer?.status !== 'available' || !answer.reading) {
+    const unavailable = () => false;
+    return D.exampleDesk?.forAnswer(unavailable, null) ?? unavailable;
+  }
   const reading = kataToHira(answer.reading);
   const forms = new Set([id, answer.head]);
   if (answer.source === 'core') {
@@ -2458,7 +2468,7 @@ function reviewTokenMatcher(id, answer) {
     }
   }
   const kana = new Set([...forms].filter(form => form && READER_KANA.test(form)).map(kataToHira));
-  return token => {
+  const matcher = token => {
     if (!token?.c || !token.b) return false;
     if (!forms.has(token.b) && !(kana.size && READER_KANA.test(token.b) && kana.has(kataToHira(token.b)))) return false;
     const entry = token.sense?.seq || token.seq;
@@ -2466,28 +2476,34 @@ function reviewTokenMatcher(id, answer) {
     const spoken = tokenReading(token) || (token.s === token.b && READER_KANA.test(token.s) ? token.s : '');
     return !!spoken && kataToHira(spoken) === reading;
   };
+  return D.exampleDesk?.forAnswer(matcher, answer) ?? matcher;
 }
 
-function findExamples(id, cap = 4, node = null, matches = null) {
+function findExamples(id, cap = 4, node = null, matches = null, locked = null) {
+  if (D.exampleDesk) return D.exampleDesk.find(id, cap, node, matches, locked);
   const out = [];
+  const offer = row => {
+    if (D.automaticExample?.(row) !== false ||
+        (!node && matches && typeof locked === 'function' && locked(row) === true)) out.push(row);
+  };
   const identity = node ? exampleIdentity(id, node) : null;
   for (const p of D.passages) {
-    if (D.libraryDiscoverable?.(p) === false || !p.tokens) continue; // not yet fetched — prefetch fills these in
+    if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false || !p.tokens) continue; // not yet fetched — prefetch fills these in
     let sentence = [];
     let start = 0;
-    let hit = false;
+    let hit = -1;
     for (const [index, t] of p.tokens.entries()) {
       sentence.push(t);
-      if (!hit && (matches ? matches(t) : identity ? exampleTokenIsWord(t, identity) : t.c && t.b === id)) hit = true;
+      if (hit < 0 && (matches ? matches(t) : identity ? exampleTokenIsWord(t, identity) : t.c && t.b === id)) hit = sentence.length - 1;
       if (['。', '！', '？'].includes(t.s)) {
-        if (hit) out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, en: articleEnglish(p, start, sentence.length) });
+        if (hit >= 0) offer({ tokens: sentence, targetOffset: hit, source: learnerSourceLabel(p), passage: p.id, start, en: articleEnglish(p, start, sentence.length) });
         sentence = [];
         start = index + 1;
-        hit = false;
+        hit = -1;
         if (out.length >= cap) return out;
       }
     }
-    if (hit && sentence.length) out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, en: articleEnglish(p, start, sentence.length) });
+    if (hit >= 0 && sentence.length) offer({ tokens: sentence, targetOffset: hit, source: learnerSourceLabel(p), passage: p.id, start, en: articleEnglish(p, start, sentence.length) });
     if (out.length >= cap) return out;
   }
   // the bank fills what the shelf cannot — already-fetched sentences only
@@ -2502,7 +2518,7 @@ function findExamples(id, cap = 4, node = null, matches = null) {
       const text = ex.tokens.map((t) => t.s).join('');
       if (!seen.has(text)) {
         seen.add(text);
-        out.push(ex);
+        offer(ex);
       }
     }
   }
@@ -2868,9 +2884,9 @@ function renderDictionaryHomographs(container, node, { head = false } = {}) {
   // resolved entry the senses below come from is still a door (D23, Codex 16:20:08Z)
   const isActive = ({ row, summary, enabledOnCore }) => !(seqless && enabledOnCore) && String(row[0]) === currentSeq &&
     (!currentReading || kataToHira(summary[0]) === currentReading);
-  for (const { head, also, active } of homographLines(choices, isActive)) {
-    const [seq] = head.row;
-    const [reading, headForm, primaryGloss] = head.summary;
+  for (const { head: primary, also, active } of homographLines(choices, isActive)) {
+    const [seq] = primary.row;
+    const [reading, headForm, primaryGloss] = primary.summary;
     const choice = el('button', active ? 'dictionary-homograph active' : 'dictionary-homograph');
     choice.type = 'button';
     choice.dataset.dictionaryEntry = String(seq);

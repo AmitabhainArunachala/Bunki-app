@@ -104,6 +104,8 @@ try {
   execFileSync(process.execPath, [join(repo, 'scripts/verify-shared-study.mjs')], {
     stdio: 'pipe',
   });
+  // No package may ship the right count with the wrong shape members.
+  execFileSync(process.execPath, [join(source, 'tools/build-shape-tails.mjs'), '--check'], { stdio: 'pipe' });
   for (const path of [
     'corridor.js',
     'device-voice.mjs',
@@ -114,6 +116,27 @@ try {
     'modules/study-host.mjs',
     'modules/return.mjs',
     'modules/worlds.mjs',
+    'modules/shape-families.mjs',
+    'modules/shape-labels.mjs',
+    'data/share_alike/shape-tails.mjs',
+    'modules/radical-index.mjs',
+    'modules/radical-room.mjs',
+    'modules/reader-english.mjs',
+    'modules/calendar-readings.mjs',
+    'modules/calendar-context.mjs',
+    'modules/calendar-display.mjs',
+    'modules/article-source.mjs',
+    'modules/article-vocabulary.mjs',
+    'modules/article-vocabulary-index.mjs',
+    'modules/article-vocabulary-host.mjs',
+    'modules/further-english.mjs',
+    'modules/kanji-context.mjs',
+    'modules/lookup-rows.mjs',
+    'modules/example-library.mjs',
+    'modules/word-examples.mjs',
+    'modules/public-examples.mjs',
+    'modules/shelf-evidence.mjs',
+    'modules/example-evidence.mjs',
     'modules/voice.mjs',
     'modules/voice-layer.mjs',
     'modules/ear.mjs',

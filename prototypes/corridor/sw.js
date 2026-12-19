@@ -77,6 +77,27 @@ const SHELL = [
   'modules/study-host.mjs',
   'modules/return.mjs',
   'modules/worlds.mjs',
+  'modules/shape-families.mjs',
+  'modules/shape-labels.mjs',
+  'data/share_alike/shape-tails.mjs',
+  'modules/radical-index.mjs',
+  'modules/radical-room.mjs',
+  'modules/reader-english.mjs',
+  'modules/calendar-readings.mjs',
+  'modules/calendar-context.mjs',
+  'modules/calendar-display.mjs',
+  'modules/article-source.mjs',
+  'modules/article-vocabulary.mjs',
+  'modules/article-vocabulary-index.mjs',
+  'modules/article-vocabulary-host.mjs',
+  'modules/further-english.mjs',
+  'modules/kanji-context.mjs',
+  'modules/lookup-rows.mjs',
+  'modules/example-library.mjs',
+  'modules/word-examples.mjs',
+  'modules/public-examples.mjs',
+  'modules/shelf-evidence.mjs',
+  'modules/example-evidence.mjs',
   'modules/voice.mjs',
   'modules/learner.mjs',
   'modules/drift.mjs',
@@ -167,6 +188,12 @@ const SHELL = [
   // 宙's mount, a boot script of index.html; the engine and its data load only where the sky shows, and offline
   // without them the mount gives the old first screen back
   'sky/mount.mjs',
+  // Without GPU drawing, the Star chart is the only browsable family map.
+  // Its two JSON sources are already installed. Keep the 3D scenes lazy.
+  'sky/star7/chart-still.mjs',
+  'sky/star7/chart-shelf.mjs',
+  'sky/star7/night-index.mjs',
+  'sky/star7/chart-ink.mjs',
   // the print look's reader (an article's pigments, the old first screen's word inks), a boot script of index.html;
   // its plates (print/) are verified and cached on first use like any release asset
   'print-look.mjs',
@@ -243,6 +270,7 @@ const SHELL = [
   'vendor/shared-study-engine/client/app/corpus-inventory.mjs',
   'vendor/shared-study-engine/client/app/local-budget.mjs',
   'vendor/shared-study-engine/client/app/private-audio-demand.mjs',
+  'vendor/shared-study-engine/client/app/prod-native-sync.mjs',
   'vendor/shared-study-engine/client/app/study-audio.mjs',
   'vendor/shared-study-engine/client/audio/accepted-demand.mjs',
   'vendor/shared-study-engine/client/audio/card-speech-plan.mjs',
@@ -258,6 +286,7 @@ const SHELL = [
   'vendor/shared-study-engine/client/player/intent-journal.mjs',
   'vendor/shared-study-engine/client/player/local-canonical.mjs',
   'vendor/shared-study-engine/client/player/manual-cards.mjs',
+  'vendor/shared-study-engine/client/player/passage-reading-evidence.mjs',
   'vendor/shared-study-engine/client/player/passage-reading-rules.mjs',
   'vendor/shared-study-engine/client/player/projection-view.mjs',
   'vendor/shared-study-engine/client/player/reading-encounters.mjs',
@@ -344,11 +373,16 @@ const SHELL = [
 // installs from an inert page, then starts Corridor for the first time
 // offline: an ordinary online visit would hide a missing prerequisite.
 const BOOT_DATA = [
+  // The reader checks this roster on every cold start. A first visit can
+  // finish its fetch before the worker controls the page. Bind the index to
+  // the same verified install as the article catalog. Clips stay on demand.
+  'audio/article-narration.json',
   'data/manifest.json',
   'data/assessment/catalog.json',
   'data/assessment/sources.json',
   'data/fsrs-pin.json',
   'data/articles/index.json',
+  'data/catalog-english.json',
   'data/proprietary_safe/kanken.json',
   'data/proprietary_safe/sem.json',
   'data/share_alike/kanji.json',

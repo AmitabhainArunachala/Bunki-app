@@ -350,6 +350,8 @@ export function romajiSearchForms(raw) {
 
 export function buildPosterData(host) {
   const rawKanji = host.getAllKanji?.() || {};
+  const useIndex = typeof host.loadRadicalIndex === 'function';
+  let dictionary = null, loading = null;
   const radInfo = host.getRadInfo?.() || {};
   const wordsMap = host.getAllWords?.() || {};
 
@@ -406,7 +408,7 @@ export function buildPosterData(host) {
     const kkRaw = rec.kk || '';
     const kk = normalizeKanken(kkRaw);
     const isJoyo = (kr >= 1 && kr <= 10) || ['10級', '9級', '8級', '7級', '6級', '5級', '4級', '3級', '準2級', '2級'].includes(kk);
-    const radNum = typeof rec.rad === 'number' ? rec.rad : 0;
+    const radNum = !useIndex && typeof rec.rad === 'number' ? rec.rad : 0;
     const radObj = radicalsByNum.get(radNum) || UNKNOWN_RAD;
 
     const gradeMeta = gradeMetaFor(kr, kk);
@@ -679,6 +681,40 @@ export function buildPosterData(host) {
     return out;
   }
 
+  // Preserve the metadata table for name searches. A group's canonical
+  // glyph is not necessarily how its radical appears in this character.
+  function installDictionary(index) {
+    if (!useIndex) return;
+    dictionary = index?.complete ? index : null;
+    for (const it of items) {
+      const form = dictionary?.forKanji(it.char);
+      const row = form && radicalsByNum.get(form.number);
+      it.radicalEntry = row ? form : null;
+      it.radNum = row ? form.number : 0;
+      it.radObj = row ? {
+        ...row, displayChar:form.display, jaName:form.name,
+        romaName:form.position ? row.romaName : row.romaBase,
+      } : UNKNOWN_RAD;
+      it.realm = it.radObj.realm;
+      it.searchBlob = buildSearchBlob(it);
+    }
+  }
+  function radicalPosition(it) {
+    if (!useIndex) return it.radObj?.pos || '独立';
+    const form = it.radicalEntry;
+    if (!form) return '';
+    if (it.char === form.glyph) return '独立';
+    return form.position ? it.radObj.pos : '';
+  }
+  function retryDictionary() {
+    if (!useIndex || dictionary) return Promise.resolve(Boolean(dictionary));
+    return loading ||= Promise.resolve().then(() => host.loadRadicalIndex()).then(index => {
+      installDictionary(index);
+      rebuildRadicalCounts();
+      api.srsCounts = syncSrs();
+      return Boolean(dictionary);
+    }).catch(() => false).finally(() => { loading = null; });
+  }
   let radicalList = [];
   function rebuildRadicalCounts() {
     for (const r of radicalsByNum.values()) { r.count = 0; r.joyoCount = 0; }
@@ -707,6 +743,9 @@ export function buildPosterData(host) {
     byChar,
     byPart,
     radicalsByNum,
+    get dictionary() { return dictionary; },
+    get dictionaryState() { return !useIndex ? 'standalone' : dictionary ? 'ready' : !enriched || loading ? 'loading' : 'failed'; },
+    retryDictionary, radicalPosition,
     get radicalList() { return radicalList; },
     phoneticSeriesMap,
     readingFamily,
@@ -743,7 +782,8 @@ export function buildPosterData(host) {
       fetch(skipUrl).then((r) => (r.ok ? r.json() : null)),
       fetch(idiomsUrl).then((r) => (r.ok ? r.json() : null)),
       fetch(kkldUrl).then((r) => (r.ok ? r.json() : null)),
-    ]).then(([wallRes, skipRes, idiomRes, kkldRes]) => {
+      useIndex ? Promise.resolve().then(() => host.loadRadicalIndex()) : null,
+    ]).then(([wallRes, skipRes, idiomRes, kkldRes, indexRes]) => {
       const wallData = wallRes.status === 'fulfilled' ? wallRes.value : null;
       const skipData = skipRes.status === 'fulfilled' ? skipRes.value : null;
       const idiomData = idiomRes.status === 'fulfilled' ? idiomRes.value : null;
@@ -962,6 +1002,8 @@ export function buildPosterData(host) {
         }
       }
 
+      // Includes core, wall-only, KKLD-only, and rows without a SKIP result.
+      installDictionary(indexRes.value);
       items.sort((a, b) => a.kankenRank - b.kankenRank || a.radNum - b.radNum || a.strokes - b.strokes || a.wallIdx - b.wallIdx);
       rebuildRadicalCounts();
       rebuildTopPhonetics();
@@ -1317,10 +1359,11 @@ export function buildPosterData(host) {
     } else if (orderBy === 'dict') {
       // Classic Japanese Kanji Dictionary order (Shin Kangorin / Kanken Kanji Jiten / New Nelson): Kangxi #1–214 then residual strokes!
       for (const it of list) {
-        const r = it.radObj;
-        const title = `${r.displayChar}${r.variant && r.variant !== r.char ? ` (${r.char})` : ''} ${r.jaName || r.jaBase} · #${r.num} (${r.strokes}画)`;
-        const sub = [r.en, r.pos].filter(Boolean).join(' · ');
-        push(`dict:${r.num}`, title, r.displayChar, sub, it, r.num || 999, { type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
+        const r = radicalsByNum.get(it.radNum) || UNKNOWN_RAD;
+        if (!r.num) { push('unclassified', '未分類', '·', '', it, 99999, null); continue; }
+        const title = `${r.char} ${r.jaBase || r.jaName} · #${r.num} (${r.strokes}画)`;
+        const sub = r.en;
+        push(`dict:${r.num}`, title, r.char, sub, it, r.num || 999, { type: 'radical', value: r.num, label: `${r.char} ${r.jaBase || r.en}` });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
       for (const g of groups) g.items.sort((a, b) => a.strokes - b.strokes || a.kankenRank - b.kankenRank || a.wallIdx - b.wallIdx);
@@ -1352,11 +1395,12 @@ export function buildPosterData(host) {
     } else if (orderBy === 'radical') {
       const realmIdx = Object.fromEntries(RADICAL_REALMS.map((r, i) => [r.id, i]));
       for (const it of list) {
-        const r = it.radObj;
-        const title = `${r.displayChar}${r.variant && r.variant !== r.char ? ` (${r.char})` : ''} ${r.jaName || r.jaBase}`;
+        const r = radicalsByNum.get(it.radNum) || UNKNOWN_RAD;
+        if (!r.num) { push('unclassified', '未分類', '·', '', it, 99999, null); continue; }
+        const title = `${r.char} ${r.jaBase || r.jaName}`;
         const sub = r.en ? `${r.en} · ${r.realm.name}` : r.realm.name;
         const sk = (realmIdx[r.realm.id] ?? 9) * 1000 + r.num;
-        push(`rad:${r.num}`, title, r.displayChar, sub, it, sk, { type: 'radical', value: r.num, label: `${r.displayChar} ${r.jaName || r.en}` });
+        push(`rad:${r.num}`, title, r.char, sub, it, sk, { type: 'radical', value: r.num, label: `${r.char} ${r.jaBase || r.en}` });
       }
       groups.sort((a, b) => a.sortKey - b.sortKey);
       for (const g of groups) g.items.sort((a, b) => a.strokes - b.strokes || a.kankenRank - b.kankenRank);
@@ -1444,7 +1488,7 @@ export function buildPosterData(host) {
       if (parts.length === 2) return allCodes.some((c) => c.startsWith(`${parts[0]}-${parts[1]}-`));
       return allCodes.includes(target);
     }
-    if (filter.type === 'radpos') return (it.radObj?.pos || '独立') === filter.value;
+    if (filter.type === 'radpos') return radicalPosition(it) === filter.value;
     if (filter.type === 'reading') {
       const cleanRd = (r) => kataToHira(String(r || '').replace(/[-・.]/g, '').trim());
       const target = cleanRd(filter.value);
@@ -1563,7 +1607,7 @@ export function buildPosterData(host) {
       for (const rp of RADICAL_POSITIONS) {
         const rpRoma = rp.roma.toLowerCase().replace('ō', 'o');
         if (q === rp.id || q === rp.kanji || rpRoma.includes(q) || rp.en.toLowerCase().includes(q)) {
-          const cnt = kankenItems.filter((x) => (x.radObj?.pos || '独立') === rp.id).length;
+          const cnt = kankenItems.filter((x) => radicalPosition(x) === rp.id).length;
           add(`radpos:${rp.id}`, { kind: 'filter', type: 'radpos', value: rp.id, title: `${rp.kanji} ${rp.id} · ${rp.roma} (${rp.en})`, badge: 'Position', count: cnt });
         }
       }
@@ -1578,7 +1622,7 @@ export function buildPosterData(host) {
       for (const r of [...exactR, ...partR].slice(0, 14)) {
         add(`rad:${r.num}`, {
           kind: 'filter', type: 'radical', value: r.num,
-          title: `${r.displayChar}${r.variant && r.variant !== r.char ? ` / ${r.char}` : ''}  ${r.jaName || r.jaBase}${r.en ? ` · ${r.en}` : ''}`,
+          title: `${r.char} ${r.jaBase || r.jaName}${r.variant ? ` · ${r.variant}` : ''}${r.en ? ` · ${r.en}` : ''}`,
           badge: `Rad #${r.num}`, count: r.count,
         });
       }
@@ -1750,7 +1794,7 @@ export function buildPosterData(host) {
     for (const rp of RADICAL_POSITIONS) {
       const rpRoma = rp.roma.toLowerCase().replace('ō', 'o');
       if (q === rp.id || q === rp.kanji || q === rpRoma || q === rp.roma.toLowerCase() || (q.length >= 3 && rp.en.toLowerCase().includes(q))) {
-        const cnt = kankenItems.filter((x) => (x.radObj?.pos || '独立') === rp.id).length;
+        const cnt = kankenItems.filter((x) => radicalPosition(x) === rp.id).length;
         add(`radpos:${rp.id}`, {
           kind: 'filter', type: 'radpos', value: rp.id,
           title: `${rp.kanji} ${rp.id} · ${rp.roma} (${rp.en})`,
@@ -1814,7 +1858,7 @@ export function buildPosterData(host) {
         } else {
           add(`rad:${r.num}`, {
             kind: 'filter', type: 'radical', value: r.num,
-            title: `${r.displayChar}${r.variant && r.variant !== r.char ? ` / ${r.char}` : ''}  ${r.jaName || r.jaBase}${r.en ? ` · ${r.en}` : ''}`,
+            title: `${r.char} ${r.jaBase || r.jaName}${r.variant ? ` · ${r.variant}` : ''}${r.en ? ` · ${r.en}` : ''}`,
             badge: 'Radical', count: r.count,
           });
         }
@@ -1880,7 +1924,7 @@ export function buildPosterData(host) {
     for (const r of partialRadHits.slice(0, 4)) {
       add(`rad:${r.num}`, {
         kind: 'filter', type: 'radical', value: r.num,
-        title: `${r.displayChar}${r.variant && r.variant !== r.char ? ` / ${r.char}` : ''}  ${r.jaName || r.jaBase}${r.en ? ` · ${r.en}` : ''}`,
+        title: `${r.char} ${r.jaBase || r.jaName}${r.variant ? ` · ${r.variant}` : ''}${r.en ? ` · ${r.en}` : ''}`,
         badge: 'Radical', count: r.count,
       });
     }
@@ -2006,7 +2050,7 @@ export function buildPosterData(host) {
       if (!it.isJoyo || !it.inBunki || !it.radNum || !it.skipParts || it.skipParts.length !== 3) continue;
       if (elementaryOnly && !(it.kr >= 1 && it.kr <= 6)) continue;
       const r = it.radObj;
-      if (!r || !allowedPos.has(r.pos)) continue;
+      if (!r || !allowedPos.has(r.pos) || (useIndex && !it.radicalEntry?.position)) continue;
 
       const [pat, s1, s2] = it.skipParts;
       let wantPat = 0;

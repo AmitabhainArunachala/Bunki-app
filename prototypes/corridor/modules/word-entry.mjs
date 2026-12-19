@@ -1,3 +1,5 @@
+import { shapeLabelsFor } from './shape-labels.mjs';
+import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** word-entry seam: split out of corridor.js (G3); now edited here directly. */
 import { $, barSavedVerb, domainMasteryView, savedInParts, savedPlace, AI_DEVICE_STORE, AI_KEY_STORE, D, DEPTH_OWNED_S, DEPTH_RECALLED_S, DEPTH_RECALL_R, GESTURE, NODE_KIND, NOTE_TEXT, REPORT_RELAY_STORE, S, SAVE_PRESS_MS, SLIP_NODE, SLIP_OWN_MEANING, TODAY_SKY_MISS_DAYS, VOICE_LOCK, activateWordLadder, anchorBox, bi, biLabel, canonicalRecordJson, capturePending, closeSealStrip, commitCapture, commitStorePatch, deeperDepth, depthRank, depthRetrievability, dictionaryRowBySeq, dismissTutorCardRequest, diveFromSlip, el, encounterKey, ensureArchiveIndex, ensureArticle, entryKanaIndex, explicitWordSnapshot, finiteNumber, fitChromeKeep, glyphBox, go, heldWordCardNode, hideReaderToast, holdPageUnderDrawer, kanaReadingKey, kataToHira, metReadable, motionEase, motionMs, nonEmptyString, notYetReleased, noteEncounter, openPlainSaveMenu, openSealStrip, openVocabularyListPopover, owns, pageCutAllowed, placeFloating, plainRecord, recordWritable, relayServiceUrl, removeMini, render, revalidateTutorRequests, revealFloatingFocus, rubyNode, sameItem, sameWordIdentity, savedAnswerFor, setOwnRecordValue, shallowerDepth, sheetActionLine, sheetActionLineKeys, showMini, srsKey, suppressAssessmentCards, tx, validInstant, wordCardIdentity, wordNodeIdentity, wordStudied } from '../corridor.js';
 import { encounterIdentity, readerQuickRecord } from './capture.mjs';
@@ -50,6 +52,7 @@ function saveReaderPosition(articleId, position) {
 
 function sheetDoorKey(target, sheet = $('.sheet')) {
   if (!target || !sheet?.contains(target)) return null;
+  if (target.dataset?.wordGlyphAnchor) return { wordGlyphAnchor: target.dataset.wordGlyphAnchor };
   if (target.id) return { id: target.id };
   const signature = (item) => `${item.tagName}|${item.className}|${item.textContent}`;
   const value = signature(target);
@@ -59,6 +62,11 @@ function sheetDoorKey(target, sheet = $('.sheet')) {
 
 function findSheetDoor(sheet, key) {
   if (!key) return null;
+  if (key.wordGlyphAnchor) {
+    const rows = [...sheet.querySelectorAll('button[data-word-glyph-anchor]')]
+      .filter(button => button.dataset.wordGlyphAnchor === key.wordGlyphAnchor);
+    return rows.length === 1 ? rows[0] : null;
+  }
   if (key.id) return sheet.querySelector(`#${CSS.escape(key.id)}`);
   return [...sheet.querySelectorAll('button, a, input, summary')].filter(
     (item) => `${item.tagName}|${item.className}|${item.textContent}` === key.value,
@@ -314,8 +322,9 @@ function slipAllowed(anchor) {
   return !top || !!top.contains?.(anchor);
 }
 
-function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null) {
-  const chars = [...new Set([...String(word || '')].filter((c) => D.kanji?.[c]))].slice(0, 3);
+function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null, context = null) {
+  const letters = context ? context.rows.map(row => row.char) : [...String(word || '')];
+  const chars = [...new Set(letters.filter(c => D.kanji?.[c]))].slice(0, 3);
   if (!chars.length) return null;
   const box = el('div', 'mini-web');
   box.dataset.japaneseLookup = 'off';
@@ -340,17 +349,26 @@ function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null) {
     glyph.lang = 'ja'; glyph.dataset.uiContent = 'learning';
     row.append(glyph);
     const what = el('span', 'mini-kanji-what');
-    if (bi() && k.m) what.append(el('span', 'mini-kanji-meaning', k.m));
-    // Ladder · D7 · its readings (on, then kun), for the compact card's one line per kanji (glyph, keyword, readings); the
-    // full card shows its parts there instead. A kanji that is the whole word reads only as the word reads here: its card's
-    // answer is that reading, never another of the kanji's (年 read ねん shows ネン, never とし: record-depth R.reader)
-    const own = [...String(word || '')].length === 1 && String(wordReading || '').trim();
-    const readings = own ? [own]
-      : [...(k.on || []).slice(0, 2), ...(k.kun || []).slice(0, 1).map((kun) => String(kun).replace('.', ''))].filter(Boolean);
-    if (readings.length) {
-      const line = el('span', 'mini-kanji-readings', readings.join(' · '));
-      line.lang = 'ja'; line.dataset.uiContent = 'learning';
-      what.append(line);
+    if (context) {
+      // The card groups repeated glyphs. Never borrow one occurrence's
+      // sound for another. Keep structural parts and the original doors.
+      const matches = context.rows.filter(item => item.char === c);
+      const sound = matches[0]?.sound?.label;
+      if (sound && matches.every(item => item.sound?.label === sound)) {
+        const line = el('span', 'mini-kanji-readings word-kanji-sound', sound);
+        line.lang = 'ja'; line.dataset.uiContent = 'learning';
+        what.append(line);
+      }
+    } else if (word === c) {
+      if (bi() && k.m) what.append(el('span', 'mini-kanji-meaning', k.m));
+      const own = String(wordReading || '').trim();
+      const readings = own ? [own]
+        : [...(k.on || []).slice(0, 2), ...(k.kun || []).slice(0, 1).map(kun => String(kun).replace('.', ''))].filter(Boolean);
+      if (readings.length) {
+        const line = el('span', 'mini-kanji-readings', readings.join(' · '));
+        line.lang = 'ja'; line.dataset.uiContent = 'learning';
+        what.append(line);
+      }
     }
     const parts = mainParts(c).filter((part) => part !== c);
     if (parts.length) {
@@ -366,7 +384,9 @@ function miniKanjiWeb(word, anchor, wordReading = '', sourceFrom = null) {
           const meaning = partGloss(c, part);
           if (meaning) set.append(el('span', 'mini-kanji-part-name mini-kanji-part-meaning', meaning));
         } else {
-          const name = D.radicals?.[part]?.name;
+          const info = shapeLabelsFor(D).get(part);
+          const name = D.radicals?.[part]?.name ||
+            (info?.kind === 'form' && !info.ambiguous ? info.name : '');
           if (name) { const n = el('span', 'mini-kanji-part-name', name); n.lang = 'ja'; n.dataset.uiContent = 'learning'; set.append(n); }
         }
       });
@@ -1008,6 +1028,10 @@ function noteSlipDepth(mini, token, kind, { arriving = true, from = null } = {})
   const identity = encounterIdentity(node);
   if (identity?.kind === 'unresolved' && !dictionaryAnsweredForm(node.id) && D.dictionaryState !== 'error') return;
   if (!arriving && identity?.kind === 'unresolved') return;
+  if (from?.passage && Number.isSafeInteger(from.index)) {
+    const source = D.passages?.find(p => p.id === from.passage);
+    if (source && !articleVocabulary(source).allows(from.index, token.readerSourceEnd)) return;
+  }
   void noteEncounter(node, { article: from?.passage && from.passage === S.passageId ? from.passage : null, from });
 }
 

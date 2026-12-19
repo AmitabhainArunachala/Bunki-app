@@ -161,6 +161,22 @@ html[data-room='deckplay'] body:not(.zen):not([data-view='entry']):not([data-vie
   background: transparent;
   box-shadow: none;
 }
+/* The paired frame normally owns the only exit. Keep one reachable
+   below the record warning when this window has no writable surface. */
+html[data-room='deckplay'] .study-paused {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 32em;
+  padding: max(2rem, var(--record-band-h, 0px)) 18px 24px;
+  color: inherit;
+  font-size: max(18px, 1rem);
+  line-height: 1.65;
+}
+html[data-room='deckplay'] .study-paused .chip {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: max(18px, 1rem);
+}
 [data-shared-study='ready'] {
   display: flex;
   flex-wrap: wrap;

@@ -159,3 +159,15 @@ test('syncListen starts fail-closed, reveals verified originals with displayAnch
  control.destroy();
  assert.doesNotThrow(()=>control.syncListen());
 });
+
+for(const language of ['en','ja'])test(language+' a reread is named without disclosing the link',()=>{
+ const {host,control,events,states}=start({language,reread:true,personalized:true,leaves:[first]});
+ assert.equal(node(host,'title').textContent,language==='en'?'Read this line again':'この一文をもう一度');
+ assert.ok(host.textContent.includes(to.quote));
+ const text=walk(host).map(n=>[n.textContent,n.id,n.title,JSON.stringify(n.attr),JSON.stringify(n.dataset)].join(' ')).join(' ');
+ assert.doesNotMatch(text,/HIDDEN|町|まち|Town|Kobe|overlap|kept|復習|覚え/iu);
+ assert.equal(events.length,0);assert.equal(states.at(-1).revealed,false);
+ assert.ok(!walk(host).some(n=>['MARK','RUBY','AUDIO','INPUT','A'].includes(n.tagName)));
+ node(host,'show').click();assert.equal(states.at(-1).revealed,true);
+ assert.equal(node(host,'next'),undefined);assert.ok(node(host,'back'));control.destroy();
+});

@@ -9,10 +9,15 @@ export class LwAudio {
     this.enabled = false;
     this.voice = new LiveVoiceBridge();
     this.paired = false;
+    this.manual = false;
+    this.disposed = false;
     this.nodes = [];
   }
   async init() {
-    this.paired = await this.voice.init().catch(() => false);
+    if (this.disposed) return false;
+    const paired = await this.voice.init().catch(() => false);
+    if (this.disposed) return false;
+    this.paired = paired === true;
     this.manual = this.voice.manual === true;
     return this.paired;
   }
@@ -84,7 +89,7 @@ export class LwAudio {
     this.voice.stop();
   }
   async speak(text, options = {}) {
-    if (!text || (!this.paired && !this.manual)) return false;
+    if (this.disposed || !text || (!this.paired && !(this.manual && options?.press === true))) return false;
     try {
       return (await this.voice.speak(text, options.kind || 'word', options)) === true;
     } catch {
@@ -92,6 +97,9 @@ export class LwAudio {
     }
   }
   destroy() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.paired = this.manual = false;
     this.stop();
     this.voice.dispose();
     try { this.ctx?.close?.(); } catch { /* ignore */ }

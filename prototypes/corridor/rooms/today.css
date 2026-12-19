@@ -45,11 +45,13 @@ html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'head' 'first' 'second' 'scene' 'then' 'word' 'sky' 'up' 'quiet' 'later';
+  grid-template-areas: 'head' 'first' 'second' 'fresh' 'scene' 'then' 'word' 'sky' 'up' 'status' 'later';
   margin: -24px -18px 0;
   padding: 24px 18px 8px;
 }
 html[data-room='tray'] body:not([data-view='drift']) #app .today-hero > .today-head { grid-area: head; }
+html[data-room='tray'] .today-hero > .today-fresh { grid-area: fresh; }
+html[data-room='tray'] .today-hero > .today-fresh:empty { display: none; }
 html[data-room='tray'] body:not([data-view='drift']) #app .today-hero > .today-line { display: contents; }
 html[data-room='tray'] .today-hero > .today-sky { grid-area: sky; margin-top: var(--space-6, 32px); }
 html[data-room='tray'] .today-hero > .today-universe { grid-area: up; justify-self: start; }
@@ -81,8 +83,8 @@ html[data-room='tray'] .today-print .story-hero-kanji { font: 800 120px/1 var(--
 @media (min-width: 860px) {
   html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr auto auto auto auto;
-    grid-template-areas: 'head head' 'first first' 'second second' 'scene word' 'then word' 'sky sky' 'up up' 'quiet quiet' 'later later';
+    grid-template-rows: auto auto auto auto auto 1fr auto auto auto auto;
+    grid-template-areas: 'head head' 'first first' 'second second' 'fresh fresh' 'scene word' 'then word' 'sky sky' 'up up' 'status status' 'later later';
     column-gap: 40px;
   }
   html[data-room='tray'] .today-hero:has(> .today-scene.is-empty) > .today-dayword { grid-column: 1 / -1; }
@@ -376,8 +378,8 @@ html[data-room='tray'] .today-deck-door .today-deck-due {
 html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck], .today-resume) { grid-area: first; }
 html[data-room='tray'] .today-line:has(> #review-start:not(.quiet)) > .today-resume,
 html[data-room='tray'] .today-line:has(> .today-deck-door[data-stage-deck]) > .today-resume { grid-area: second; }
-/* nothing due and no deck chosen yet stand together: each keeps its own row */
-html[data-room='tray'] .today-line > #review-start.quiet { grid-area: quiet; }
+/* A saved word can coexist with an empty queue and a deck chooser. Each needs its own row. */
+html[data-room='tray'] .today-line > #review-start.quiet { grid-area: status; }
 html[data-room='tray'] .today-line > .today-deck-door:not([data-stage-deck]) { grid-area: later; }
 html[data-room='tray'] .today-line > .today-then { grid-area: then; align-self: start; border-top: 0; }
 html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck]) { margin-top: var(--space-3, 12px); min-height: 76px; }
@@ -586,6 +588,7 @@ html[data-room='review'] #app > main.review-complete {
   --faint: var(--color-card-ink-2);
   --faint-2: var(--color-card-ink-2);
   --ed-muted: var(--color-card-ink-2);
+  --ed-paper: var(--color-card-ground);
   color: var(--color-card-ink);
   background: var(--color-card-ground);
   border: var(--stroke-relief) solid var(--color-card-line);

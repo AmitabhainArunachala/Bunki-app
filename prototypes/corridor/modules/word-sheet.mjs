@@ -662,6 +662,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   };
 
   const hasTransfer = Boolean(ctx.transferSentence?.ja);
+  const articlePrompt = hasTransfer && ctx.articlePrompt === true;
   const mode = hasTransfer ? 'transfer' : 'rehearsal';
   const sentenceJa = hasTransfer
     ? ctx.transferSentence.ja
@@ -692,9 +693,10 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     doc,
     'span',
     'ws-practice-once-badge',
-    mode === 'transfer'
-      ? wsTx(deps, '別の文で確認 · 成績なし', 'In another sentence · not graded')
-      : wsTx(deps, 'この文で練習 · 成績なし', 'In this sentence · not graded'),
+    articlePrompt ? wsTx(deps, '別の文で読んでみよう · 成績なし', 'Read it in another sentence · not graded')
+      : mode === 'transfer'
+        ? wsTx(deps, '別の文で確認 · 成績なし', 'In another sentence · not graded')
+        : wsTx(deps, 'この文で練習 · 成績なし', 'In this sentence · not graded'),
   );
   const closeBtn = wsEl(doc, 'button', 'ws-practice-once-close', wsTx(deps, '閉じる', 'Done'));
   closeBtn.type = 'button';
@@ -707,17 +709,20 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   sentEl.lang = 'ja';
   // Q10 rule: hold all speech (speaker mark and Ear) until the learner deliberately reveals the answer
   sentEl.dataset.clozeWithheld = '1';
-  if (targetSurface && sentenceJa.includes(targetSurface)) {
-    const idx = sentenceJa.indexOf(targetSurface);
-    if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
-    const mark = wsEl(doc, 'mark', 'ws-practice-once-target', targetSurface);
-    sentEl.append(mark);
-    if (idx + targetSurface.length < sentenceJa.length) {
-      sentEl.append(doc.createTextNode(sentenceJa.slice(idx + targetSurface.length)));
+  const paintSentence = (showTarget) => {
+    if (showTarget && targetSurface && sentenceJa.includes(targetSurface)) {
+      const idx = sentenceJa.indexOf(targetSurface);
+      if (idx > 0) sentEl.append(doc.createTextNode(sentenceJa.slice(0, idx)));
+      const mark = wsEl(doc, 'mark', 'ws-practice-once-target', targetSurface);
+      sentEl.append(mark);
+      if (idx + targetSurface.length < sentenceJa.length) {
+        sentEl.append(doc.createTextNode(sentenceJa.slice(idx + targetSurface.length)));
+      }
+    } else {
+      sentEl.textContent = sentenceJa || targetSurface;
     }
-  } else {
-    sentEl.textContent = sentenceJa || targetSurface;
-  }
+  };
+  paintSentence(!articlePrompt);
   const declaredSource = (() => {
     if (hasTransfer) {
       const ts = ctx.transferSentence;
@@ -770,20 +775,31 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   const revealBox = wsEl(doc, 'div', 'ws-practice-once-answer');
   revealBox.dataset.practiceOnceAnswer = 'true';
   revealBox.hidden = true;
-  const wordLine = wsEl(
-    doc,
-    'p',
-    'ws-practice-once-word',
-    [targetSurface, targetReading ? `（${targetReading}）` : ''].filter(Boolean).join(' '),
-  );
-  wordLine.lang = 'ja';
-  revealBox.append(wordLine);
-  if (targetGloss) {
-    revealBox.append(wsEl(doc, 'p', 'ws-practice-once-gloss', targetGloss));
-  }
-  if (sentenceEn && sentenceEn !== targetGloss) {
-    revealBox.append(wsEl(doc, 'p', 'ws-practice-once-en', sentenceEn));
-  }
+  const fillAnswer = () => {
+    const wordLine = wsEl(
+      doc,
+      'p',
+      'ws-practice-once-word',
+      [targetSurface, targetReading ? `（${targetReading}）` : ''].filter(Boolean).join(' '),
+    );
+    wordLine.lang = 'ja';
+    revealBox.append(wordLine);
+    if (targetGloss) {
+      revealBox.append(wsEl(doc, 'p', 'ws-practice-once-gloss', targetGloss));
+    }
+    if (sentenceEn && sentenceEn !== targetGloss) {
+      revealBox.append(wsEl(doc, 'p', 'ws-practice-once-en', sentenceEn));
+    }
+    if (articlePrompt && typeof ctx.transferSentence.title === 'string' && ctx.transferSentence.title.trim() &&
+        ctx.transferSentence.title !== ctx.transferSentence.passage) {
+      const from = wsEl(doc, 'p', 'ws-practice-once-gloss');
+      const title = wsEl(doc, 'span', 'ws-practice-once-source', ctx.transferSentence.title);
+      title.lang = 'ja';
+      from.append(doc.createTextNode(wsTx(deps, '『', 'From “')), title, doc.createTextNode(wsTx(deps, '』より', '”')));
+      revealBox.append(from);
+    }
+  };
+  if (!articlePrompt) fillAnswer();
   card.append(revealBox);
 
   const actions = wsEl(doc, 'div', 'ws-practice-once-actions');
@@ -791,6 +807,12 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   revealBtn.type = 'button';
   revealBtn.dataset.practiceOnceReveal = 'true';
   revealBtn.addEventListener('click', () => {
+    if (articlePrompt) {
+      if (!revealBox.hidden) return;
+      sentEl.replaceChildren();
+      paintSentence(true);
+      fillAnswer();
+    }
     revealBox.hidden = false;
     revealBtn.hidden = true;
     overlay.dataset.practiceOnceRevealed = 'true';
@@ -830,9 +852,15 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
       }
     }
   };
+  // This modal enters and leaves without a route or card-face change.
+  const endPreviousVoice = () => {
+    const view = doc.defaultView;
+    if (view?.CustomEvent) view.dispatchEvent(new view.CustomEvent('bunki-practice-once-boundary'));
+  };
   const close = () => {
     if (closed) return;
     closed = true;
+    endPreviousVoice();
     if (activePracticeOnceClose === close) activePracticeOnceClose = null;
     if (unmountObserver) {
       try {
@@ -855,7 +883,15 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
     }
     restoreScrollExact();
     if (typeof globalThis.requestAnimationFrame === 'function') {
-      globalThis.requestAnimationFrame(restoreScrollExact);
+      // A refresh, navigation or newer scroll wins after the synchronous return.
+      const frame = scrollHost?.sheetFrame, restored = scrollHost?.scrollTop;
+      const x = globalThis.scrollX, y = globalThis.scrollY;
+      globalThis.requestAnimationFrame(() => {
+        if (activePracticeOnceClose || scrollHost?.isConnected === false ||
+            scrollHost?.sheetFrame !== frame || scrollHost?.scrollTop !== restored ||
+            globalThis.scrollX !== x || globalThis.scrollY !== y) return;
+        restoreScrollExact();
+      });
     }
     deps.onClose?.({
       mode,
@@ -950,6 +986,7 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   );
   card.append(noteEl);
   overlay.append(card);
+  endPreviousVoice();
   root.append(overlay);
   // Move focus into the modal before hiding background siblings from the accessibility tree.
   revealBtn.focus?.({ preventScroll: true });
@@ -987,13 +1024,68 @@ function launchUngradedPracticeOnce(hostEl, ctx = {}, deps = {}) {
   };
 }
 
+// Only the sticky controls have an explicit live binding. All other
+// refreshed content gets the newly composed handlers, just as on first open.
+export function refreshWordFooter(current, next) {
+  if (!current || !next) return false;
+  const update = (to, from) => {
+    for (const attr of [...to.attributes]) if (!from.hasAttribute(attr.name)) to.removeAttribute(attr.name);
+    for (const attr of from.attributes) if (to.getAttribute(attr.name) !== attr.value) to.setAttribute(attr.name, attr.value);
+  };
+  const bindings = [];
+  for (const name of ['ws-familiarity-row', 'ws-actions-row']) {
+    const a = current.querySelector(':scope > .' + name), b = next.querySelector(':scope > .' + name);
+    if (!a || !b) continue;
+    for (const button of b.querySelectorAll(':scope > button')) {
+      const key = button.dataset.familiarityTap ? 'familiarityTap' : 'wordAction';
+      const value = button.dataset[key];
+      const old = [...a.querySelectorAll(':scope > button')].filter(el => el.dataset[key] === value);
+      if (value && old.length === 1 && typeof old[0].wordFooterPress === 'function' && typeof button.wordFooterPress === 'function')
+        bindings.push([old[0], button]);
+    }
+  }
+  const kept = new Map(bindings.map(([old, button]) => [button, old]));
+  const rows = new Map([...current.children].map(row => [row.className, row]));
+  for (const row of [...next.children]) {
+    const old = rows.get(row.className);
+    if (!old) { current.append(row); continue; }
+    rows.delete(row.className);
+    update(old, row);
+    // Remove obsolete children first. A retained button stays attached
+    // when its neighbours change. New actions see the current context.
+    const fresh = [...row.children], desired = fresh.map(child => kept.get(child) || child);
+    for (const child of [...old.children]) if (!desired.includes(child)) {
+      delete child.wordFooterPress;
+      child.remove();
+    }
+    for (const [i, child] of desired.entries()) {
+      if (kept.has(fresh[i])) {
+        update(child, fresh[i]);
+        if (child.textContent !== fresh[i].textContent) child.textContent = fresh[i].textContent;
+        child.wordFooterPress = fresh[i].wordFooterPress;
+      }
+      if (old.children[i] !== child) old.insertBefore(child, old.children[i] || null);
+    }
+  }
+  for (const row of rows.values()) {
+    for (const child of row.children) delete child.wordFooterPress;
+    row.remove();
+  }
+  update(current, next);
+  return true;
+}
+
 /**
  * Render the persistent sticky familiarity + contextual action footer
- * (`position: sticky; bottom: 0`), verified at 390px without overflow or clipping.
+ * The mounted frame reserves its measured height. The study region remains sticky.
  * Epistemic familiarity taps NEVER mutate FSRS state; synced Intent Journal actions
  * run through the injected shared PR-5b bridge.
  */
 function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
+  const bind = (button, press) => {
+    button.wordFooterPress = press;
+    button.addEventListener('click', () => button.wordFooterPress?.(button));
+  };
   const footer = wsEl(doc, 'div', 'ws-sticky-footer');
   footer.dataset.wordSheetFooter = 'true';
   footer.setAttribute('role', 'region');
@@ -1049,7 +1141,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     btn.type = 'button';
     btn.dataset.familiarityTap = kind;
     btn.setAttribute('aria-pressed', String(active));
-    btn.addEventListener('click', () => {
+    bind(btn, () => {
       deps.onFamiliarityTap?.({
         kind,
         surface: ctx.surface || '',
@@ -1092,7 +1184,7 @@ function renderStickyWordFooter(doc, ctx = {}, deps = {}) {
     for (const [k, v] of Object.entries(extraAttrs)) {
       if (v != null) btn.setAttribute(k, String(v));
     }
-    btn.addEventListener('click', () => handler(btn));
+    bind(btn, handler);
     actRow.append(btn);
     return btn;
   };
@@ -1304,7 +1396,7 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
   });
   if (officialFold) {
     officialFold.addEventListener('toggle', () => {
-      if (node) node.officialIjiOpen = officialFold.open;
+      if (node && officialFold.isConnected) node.officialIjiOpen = officialFold.open;
     });
     sheet.append(officialFold);
   }
@@ -1459,15 +1551,28 @@ function appendCanonicalWordSheetLayers(sheet, node, wordInfo = {}, deps = {}) {
 function renderCanonicalWordSheet(sheet, node, deps = {}) {
   const doc = wsDoc(sheet, deps);
   const surface = node?.id || '';
-  const rec = deps.lookup?.(surface, node?.seq, node?.reading) || node?.record || null;
-  const reading = node?.reading || rec?.r || '';
-  const meanings = Array.isArray(rec?.m) ? rec.m : rec?.m ? [rec.m] : [];
+  const retained = !!node && Object.hasOwn(node, 'keptAnswer');
+  const snapshot = node?.keptAnswer;
+  const historical = retained || !!node?.record?.saved;
+  // A retained answer belongs to its own edition. Neither a current lookup
+  // nor a same-spelling card can fill missing pieces of that answer.
+  const rec = retained
+    ? { head: snapshot?.head, r: snapshot?.reading, saved: true,
+        m: snapshot?.status === 'available' && Array.isArray(snapshot.meanings) &&
+          snapshot.meanings.every(line => typeof line === 'string' && line.trim()) ? snapshot.meanings : [] }
+    : historical ? node.record : deps.lookup?.(surface, node?.seq, node?.reading) || node?.record || null;
+  const printed = typeof rec?.head === 'string' && rec.head.trim() ? rec.head : surface;
+  const kept = historical || !!rec?.saved;
+  const reading = kept ? (typeof rec?.r === 'string' && rec.r.trim() ? rec.r : printed === surface ? node?.reading || '' : '')
+    : node?.reading || rec?.r || '';
+  const list = Array.isArray(rec?.m) ? rec.m : rec?.m ? [rec.m] : [];
+  const meanings = list.every(line => typeof line === 'string' && line.trim()) ? list : [];
 
   const wrap = wsEl(doc, 'div', 'ws-canonical-sheet');
   wrap.dataset.canonicalWordSheet = surface;
 
   // Layer 1: Headword, Reading, Meaning, Kanji breakdown (>= 18px)
-  const head = wsEl(doc, 'h2', 'headword', rec?.head || surface);
+  const head = wsEl(doc, 'h2', 'headword', printed);
   head.lang = 'ja';
   wrap.append(head);
   if (reading) {
@@ -1476,21 +1581,42 @@ function renderCanonicalWordSheet(sheet, node, deps = {}) {
     wrap.append(readEl);
   }
 
-  const kanjiChars = Array.from(rec?.head || surface).filter((c) => /\p{Script=Han}/u.test(c));
-  const uniqueKanji = [...new Set(kanjiChars)];
-  if (uniqueKanji.length) {
+  const live = !kept && !!rec?.r && !node?.sensePending && !node?.dictionaryError && !!meanings.length &&
+    !(node?.readerChoice && !node.seq) && (!node?.matchedHead || node.matchedHead === printed);
+  const context = live ? deps.wordKanjiContext?.(printed, reading, {
+    seq: node?.seq, sense: node?.sense, recordSeq: rec?.seq, requested: rec?.r, gloss: meanings[0],
+  }) : undefined;
+  // Only an actual isolated live glyph can retain the old isolated label.
+  const isolated = live && !!reading && !!rec?.r && (context === null ||
+    (typeof deps.wordKanjiContext !== 'function' && reading === rec.r &&
+      (node?.seq == null || String(node.seq) === String(rec.seq))));
+  const occurrences = context?.rows || (printed.match(/\p{Unified_Ideograph}\p{Variation_Selector}*/gu) || []).map(char => ({ char }));
+  if (occurrences.length) {
     const kRow = wsEl(doc, 'div', 'ws-kanji-breakdown');
     kRow.dataset.wordKanjiBreakdown = 'true';
-    for (const ch of uniqueKanji) {
-      const tile = wsEl(doc, 'button', 'ws-kanji-tile');
-      tile.type = 'button';
-      tile.dataset.kanjiTile = ch;
+    for (const { char: ch, sound, keyword } of occurrences) {
+      const active = typeof deps.go === 'function' && !/\p{Variation_Selector}/u.test(ch) &&
+        (typeof deps.canOpenKanji === 'function' ? deps.canOpenKanji(ch) === true
+          : !!(deps.D?.kanji?.[ch] || deps.D?.wallChars?.has?.(ch) || deps.D?.wall?.info?.[ch]));
+      const tile = wsEl(doc, active ? 'button' : 'span', 'ws-kanji-tile');
+      if (active) { tile.type = 'button'; tile.dataset.kanjiTile = ch; }
       const g = wsEl(doc, 'span', 'ws-tile-kanji', ch);
       g.lang = 'ja';
       tile.append(g);
-      const km = deps.D?.kanji?.[ch]?.m || deps.D?.wall?.info?.[ch]?.[2] || '';
-      if (km) tile.append(wsEl(doc, 'span', 'ws-tile-sub', km.split(/[;,]/u)[0].trim()));
-      tile.addEventListener('click', () => deps.go?.({ t: 'kanji', id: ch, from: node?.from || null }, { invoker: tile }));
+      if (sound) {
+        const yomi = wsEl(doc, 'span', 'ws-tile-sub word-kanji-sound', sound.label);
+        yomi.lang = 'ja'; tile.append(yomi);
+      }
+      if (keyword && wsTx(deps, '', 'en')) {
+        const key = wsEl(doc, 'span', 'ws-tile-sub word-kanji-key');
+        key.lang = 'en';
+        key.append(wsEl(doc, 'span', 'word-kanji-label', 'Dictionary keyword '), wsEl(doc, 'strong', '', keyword.text));
+        tile.append(key);
+      } else if (isolated && printed === ch && wsTx(deps, '', 'en')) {
+        const km = deps.D?.kanji?.[ch]?.m || deps.D?.wall?.info?.[ch]?.[2] || '';
+        if (km) tile.append(wsEl(doc, 'span', 'ws-tile-sub', km.split(/[;,]/u)[0].trim()));
+      }
+      if (active) tile.addEventListener('click', () => deps.go({ t: 'kanji', id: ch, from: node?.from || null }, { invoker: tile }));
       kRow.append(tile);
     }
     wrap.append(kRow);
@@ -1508,7 +1634,10 @@ function renderCanonicalWordSheet(sheet, node, deps = {}) {
     wrap.append(box);
   }
 
+  if (kept && !meanings.length) wrap.append(wsEl(doc, 'p', 'gloss absent',
+    wsTx(deps, '残した語釈を確認できません。言葉は残っています。', 'The saved answer is unavailable. Your word is still kept.')));
   sheet.append(wrap);
+  if (kept) return { wrap, nearSec: null, officialFold: null, encountersSec: null, stickyFooter: null };
 
   const layers = appendCanonicalWordSheetLayers(
     sheet,

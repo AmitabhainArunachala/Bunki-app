@@ -127,6 +127,113 @@ body:has(.nav-scrim) #bunki-prototype-root .pl-rail { display: none !important; 
 }
 #bunki-prototype-root .pl-open:is(:hover, :focus-visible)::before { inset: 5px; }
 
+/* A live pinned frame reserves the exact cells used by these three existing
+ * tools. A modal, sky, study player or palette keeps its own placement rules. */
+#bunki-prototype-root .pl-rail {
+  --pl-safe-start: env(safe-area-inset-left, 0px);
+  --pl-safe-end: env(safe-area-inset-right, 0px);
+}
+body > #bunki-prototype-root > .pl-rail[data-pl-cell],
+body > #bunki-reports-root > .br-rail[data-pl-cell],
+body > #bunki-look-seal[data-pl-cell] {
+  /* Beat the historic per-room insets and the look button's inline top. */
+  inset: var(--pl-y) auto auto var(--pl-x) !important;
+}
+body > #bunki-reports-root > .br-rail[data-pl-cell]::before { content: none !important; }
+:root[data-save-drawer] body > #bunki-prototype-root > .pl-rail[data-pl-cell='path'],
+:root[data-save-drawer] body > #bunki-reports-root > .br-rail[data-pl-cell='path'],
+:root[data-save-drawer] body > #bunki-look-seal[data-pl-cell='path'] {
+  top: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px)) !important;
+}
+/* Border width is excluded from clientWidth. A scrolling bead cannot ride
+ * under a tool. Never shrink the leftmost 44px doors or reorder the path. */
+:is(#sheet, #app) > .scale-thread[data-pl-edge] {
+  box-sizing: border-box;
+  border-inline-end: var(--pl-edge) solid transparent !important;
+  background-clip: border-box;
+  background-origin: border-box;
+}
+:is(#sheet, #app) > .scale-thread[data-pl-edge] > :is(.scale-bead, .scale-current, .scale-in):not([data-scale-out], [data-scale-home]) {
+  max-width: var(--pl-bead);
+}
+/* Commands keep their labels and handlers. Only the decorative waves are
+ * drawn inside the 44px ear target when the surrounding cells are occupied. */
+[data-pl-small-arcs] .ear-mark .ear-rings {
+  left: calc(100% - 8px);
+  right: auto;
+  transform-origin: left center;
+  transform: translateY(-50%) scaleX(.30);
+}
+@media (max-width: 640px) {
+  [data-pl-small-arcs] .ear-mark .ear-rings {
+    left: 0;
+    transform: translate(8px, -50%) scaleX(-.30);
+  }
+}
+@media (max-width: 520px) {
+  /* The phone bar puts Search beside Back and gives Save the auto margin.
+   * Wider bars give the auto margin to Search, ahead of Save and Close. */
+  #sheet > .sheet-bar[data-pl-bar] > [data-bar-back] {
+    max-width: calc(50% - 119px);
+  }
+  #sheet > .sheet-bar[data-pl-bar] > [data-bar-back] .l-ja {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #sheet > .sheet-bar[data-pl-bar] > .sheet-search {
+    flex: 0 0 44px; min-width: 44px; padding-inline: 0; margin-left: 0 !important;
+  }
+}
+@media (max-width: 389px) {
+  #sheet > .sheet-bar[data-pl-bar] > [data-bar-back] {
+    flex: 0 0 44px; width: 44px; min-width: 44px; padding-inline: 8px; justify-content: center;
+  }
+  #sheet > .sheet-bar[data-pl-bar] > [data-bar-back] .l-ja {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+/* When the primary controls and an entire path step cannot coexist with
+ * these targets, the actual frame grows. frameFoot already measures it. */
+:is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] {
+  height: calc(89px + env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: 44px !important;
+}
+:is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] ~ .scale-thread[data-pl-edge] {
+  top: calc(89px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px)) !important;
+}
+/* Below 320, the first row has five 44px positions. Save keeps the left
+ * 80px on the second row, with up to three direct tools at its end. */
+@media (max-width: 319px) {
+  :is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] {
+    padding-inline: 0 !important; gap: 0 !important; overflow: visible !important;
+  }
+  :is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] > [data-bar-back] {
+    width: 44px !important; min-width: 44px !important; margin-inline: 0 !important;
+  }
+  :is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] > :is(.chrome-search, .sheet-search, .sheet-close, .lang-switch) {
+    position: absolute !important; top: env(safe-area-inset-top, 0px);
+    right: 0; width: 44px !important; margin: 0 !important; padding: 0 !important;
+  }
+  :is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] > :is(.chrome-search, .sheet-search) { right: 44px; }
+  #app > .chrome[data-pl-extra] > .lang-switch button { width: 44px; padding-inline: 0; }
+  :is(#app > .chrome, #sheet > .sheet-bar)[data-pl-extra] > :is(.sheet-take, .chrome-keep) {
+    position: absolute !important; top: calc(44px + env(safe-area-inset-top, 0px));
+    left: 0; width: 80px !important; min-width: 0 !important; max-width: 80px !important; margin: 0 !important;
+  }
+  #sheet > .sheet-bar[data-pl-extra] > .sheet-take { margin-top: 8px !important; }
+}
+/* A long inline sentence is part of the scrolling document, like the short
+ * lookup card. Let either travel behind the pinned chrome. The trailing
+ * space makes the last action reachable even at the end of an article. */
+body[data-view='reader']:has(#app > .chrome[data-pl-bar]) > #mini.is-sentence[data-flow='document'] {
+  z-index: 18;
+}
+body[data-view='reader']:has(#app > .chrome[data-pl-bar]) > #mini.is-sentence[data-flow='document']::before {
+  content: '';
+  position: absolute; top: 100%; left: 0; width: 1px;
+  height: calc(var(--nav-clearance, 0px) + 64px);
+  pointer-events: none;
+}
+
 /* the one line of the first open: it sits beside the button and lets taps through, except its own OK */
 #bunki-prototype-root .pl-intro {
   display: flex;
@@ -166,6 +273,26 @@ body[data-view]:not([data-view=''], [data-view='drift'], [data-view='shelf']) #b
   left: 0;
   width: max-content;
   max-width: calc(100vw - 16px - env(safe-area-inset-left, 0px));
+}
+
+/* Wait for the home rail to have a corner. Its seal remains operable throughout. */
+html[data-bunki-entry='stars'] body[data-view='drift']:not([data-ready='1']) #bunki-prototype-root .pl-intro {
+  display: none;
+}
+html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-root .pl-rail[data-pl-at='sky'] .pl-intro {
+  top: calc(100% + 2px);
+  color: var(--pl-ink);
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline-start: 8px;
+  background: linear-gradient(to right, var(--pl-paper), color-mix(in srgb, var(--pl-paper) 88%, transparent));
+  border-inline-start: 2px solid color-mix(in srgb, var(--pl-ink) 56%, var(--pl-paper));
+}
+html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-root .pl-rail[data-pl-at='sky'] .pl-intro-ok {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  border: none;
 }
 
 /* ------------------------------------------------------------------------------- the sheet (the report sheet's rules) */

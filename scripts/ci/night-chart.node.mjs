@@ -10,7 +10,7 @@ class Element {
  querySelector(s){return s.startsWith('.')?many(this,s.slice(1))[0]||null:null}
 
  constructor(tag,doc){Object.assign(this,{tagName:tag.toUpperCase(),ownerDocument:doc,children:[],listeners:{},dataset:{},attrs:{},value:'',className:'',text:'',open:false,style:{setProperty(k,v){this[k]=v;}},isConnected:true});}
- append(...nodes){for(const n of nodes){if(typeof n==='string')this.text+=n;else {n.parentNode=this;this.children.push(n)}}}
+ append(...nodes){for(const n of nodes){if(typeof n==='string'){const t=new Element('text',this.ownerDocument);t.textContent=n;this.append(t)}else {n.parentNode=this;this.children.push(n)}}}
  appendChild(n){this.append(n);return n}
  replaceChildren(...nodes){this.text='';this.children=[];this.append(...nodes)}
  setAttribute(k,v){this.attrs[k]=String(v);if(k==='class')this.className=String(v)}
@@ -159,4 +159,304 @@ test('Selected phone stars yield only to their live word group, which gives back
  S.paused=false;sync();assert.equal(chart.fanned?.k,3);
  star.sel=-1;sync();assert.ok(!ui.dataset.starWords);assert.equal(chart.fanned,null);
  chart.destroy();assert.equal(ui.children.length,0);assert.ok(!ui.dataset.starWords);
+});
+
+import { chartExample } from '../../prototypes/corridor/sky/star7/night-chart.mjs';
+import { makeNightIndex } from '../../prototypes/corridor/sky/star7/night-index.mjs';
+
+test('one ordinary shelf visit still opens the right family after an uncounted preview', () => {
+  for (const ja of [false, true]) {
+    const { star, chart, ui, W, S, calls, sync } = arrange(ja);
+    star.far = true;
+    star.fzS = 1;
+    sync();
+    const map = one(ui, 'nc-map'), caption = one(ui, 'nc-caption');
+    const pins = many(ui, 'nc-pin'), active = pins[3], other = pins[4];
+    const tally = () => one(map, 'nc-tally').textContent;
+    assert.equal(tally(), '0/8');
+    assert.equal(chart.heading.caption, caption);
+    assert.equal(one(caption, 'nc-spelling').textContent, '水木');
+    assert.equal(one(caption, 'nc-member').textContent, '水');
+    assert.equal(one(caption, 'nc-reading').textContent, 'すいもく');
+    assert.equal(one(caption, 'nc-example').lang, 'ja');
+    assert.equal(all(caption).filter(n => n.tagName === 'BUTTON').length, 0);
+    const unchanged = chart.heading;
+    sync();
+    assert.equal(chart.heading, unchanged);
+    other.fire('pointermove', { pointerType: 'touch', buttons: 1 });
+    sync();
+    assert.equal(chart.heading, unchanged);
+    other.fire('pointermove', { pointerType: 'mouse', buttons: 1 });
+    sync();
+    assert.equal(chart.heading, unchanged);
+    other.fire('pointermove', { pointerType: 'mouse', buttons: 0 });
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '木');
+    assert.equal(other.dataset.preview, '1');
+    assert.match(caption.textContent, ja ? /木を開く/u : /Open 木/u);
+    assert.match(map.getAttribute('aria-label'), ja ? /水を開く/u : /Open 水/u);
+    assert.equal(active.getAttribute('aria-pressed'), 'true');
+    assert.equal(other.getAttribute('aria-pressed'), 'false');
+    assert.equal(chart.bearing.ci, 3);
+    assert.equal(tally(), '0/8');
+    assert.deepEqual(calls, []);
+    other.fire('pointercancel');
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '水');
+    other.fire('focus');
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '木');
+    assert.match(other.getAttribute('aria-label'), /水木 · すいもく/u);
+    other.fire('blur');
+    sync();
+    assert.equal(other.dataset.preview, undefined);
+    other.fire('focus');
+    sync();
+    W.noPin = 5;
+    sync();
+    assert.equal(chart.ready, false);
+    assert.equal(many(caption, 'nc-example').length, 0);
+    W.noPin = null;
+    sync();
+    assert.equal(one(caption, 'nc-member').textContent, '水');
+    S.H = 600;
+    sync();
+    assert.equal(many(caption, 'nc-example').length, 0);
+    S.H = 844;
+    sync();
+    other.click();
+    const sheet = one(ui, 'nc-sheet');
+    assert.ok(sheet.open);
+    assert.equal(tally(), '0/8');
+    assert.deepEqual(calls, []);
+    const first = one(sheet, 'nc-row');
+    assert.equal(one(first, 'nc-glyph').textContent, '木');
+    first.click();
+    sync();
+    assert.deepEqual(calls, [['frame', 4]]);
+    assert.equal(tally(), '1/8');
+    assert.equal(other.dataset.seen, '1');
+    assert.equal(many(caption, 'nc-example').length, 0, 'No suggestion after the last family');
+    assert.equal(other.getAttribute('aria-pressed'), 'true');
+    chart.destroy();
+  }
+});
+
+test('a preview requires a visible shelf member, verified reciprocal word and complete shown reading', () => {
+  const { W, star } = arrange();
+  const sample = () => {
+    const index = makeNightIndex(W);
+    const family = index.families.get(3);
+    assert.equal(chartExample(index, { ...family }), null, 'Reject unrelated snapshots');
+    const example = chartExample(index, family);
+    assert.equal(index.count(), 0);
+    return example;
+  };
+  star.cons[3].label = '氵';
+  assert.equal(sample().member.text, '水');
+  W.rdS[0] = 'すいよう';
+  assert.equal(sample().word.reading, 'すいよう', 'Only the world owns the shown reading');
+  for (const invalid of ['', 'すいようびです', 'すい(よう)', '   ']) {
+    W.rdS[0] = invalid;
+    assert.equal(sample(), null);
+  }
+  W.rdS[0] = 'すいもく';
+  star.hid.add(0);
+  assert.equal(sample(), null);
+  star.hid.clear();
+  star.words[4] = [];
+  assert.equal(sample(), null, 'A single posting cannot back both characters');
+  star.words[4] = [0];
+  W.D.words[0][0] = '水火';
+  assert.equal(sample(), null);
+  W.D.words[0][0] = '水木水木';
+  assert.equal(sample(), null, 'No truncated spelling');
+  W.D.words[0][0] = '水木';
+  for (const k of [8, 9, 10]) {
+    star.con.push(3);
+    star.words.push([]);
+    W.D.kanji.push([['火', '日', '月'][k - 8]]);
+    star.cons[3].members.unshift(k);
+  }
+  assert.equal(sample(), null, 'The fourth member is absent from the real shelf preview');
+});
+
+import { runInNewContext } from 'node:vm';
+import { chartBearing, roseMotion } from '../../prototypes/corridor/sky/star7/chart-bearing.mjs';
+
+const glassSource = readFileSync(new URL('../../prototypes/corridor/sky/star7/sky-world.js', import.meta.url), 'utf8');
+const cutGlass = (a,b) => {
+  const start = glassSource.indexOf(a), end = glassSource.indexOf(b, start + 1);
+  assert.ok(start >= 0 && end > start, a);
+  return glassSource.slice(start,end);
+};
+const glassBody = cutGlass('function starOrbit(th)', '/** The stars\' own clock') +
+  cutGlass('let roseHold = null;', 'const onMouseDown = (e)') +
+  cutGlass("wrap.addEventListener('lostpointercapture'", "window.addEventListener('keydown', onKey, true)") +
+  '\n({onDown,onMove,onUp})';
+
+function spokes(S, phase, sweep = 1) {
+  // The same nonuniform headings exercised in chart-bearing.node.mjs.
+  return [34.486,93.8685,133.893,185.9455,251.1355,300.0825,356.778,412.0765].map((d,i) => {
+    const theta = phase + sweep * d * Math.PI * 2 / 431.363;
+    return [S.px + (65+i)*Math.cos(theta), S.py + (65+i)*Math.sin(theta)];
+  });
+}
+function frameOf(S, phase, sweep = 1) {
+  return chartBearing(S.W,S.H,S.foot,S.px,S.py,spokes(S,phase,sweep));
+}
+
+test('a press follows the moving fit, through north, the seam, and a reversal', () => {
+  for (const [W,H,foot] of [[320,688,60],[390,844,56],[1280,844,56]]) {
+    const S = { W,H,foot,px:W/2,py:H*(W<720 ? .56 : .43) };
+    for (const sweep of [1,-1]) for (const i of [0,2,4,7]) {
+      const initial = frameOf(S,0,sweep);
+      const p = initial.pins[i];
+      const move = roseMotion(initial,S,p.x,p.y);
+      let angle = 0;
+      // Several turns without painting between individual input samples.
+      const steps = Array.from({length:97},(_,n)=>2*Math.PI*n/96);
+      for (const phase of [...steps,...steps.slice().reverse()]) {
+        const q = frameOf(S,phase,sweep).pins[i];
+        angle += move(q.x,q.y);
+        const got = frameOf(S,angle,sweep).pins[i];
+        assert.ok(Math.hypot(got.x-q.x,got.y-q.y) < .6, [W,i,phase,angle].join());
+      }
+      assert.ok(Math.abs(angle)<.003, 'reversed to origin');
+    }
+  }
+});
+
+test('no half-turn from a chord across the hub, with or without centre samples', () => {
+  const S = { W:320,H:688,foot:60,px:160,py:385 };
+  const s = frameOf(S,0), {cx,cy,radius:r} = s;
+  for (const via of [true,false]) {
+    const move = roseMotion(s,S,cx+r,cy);
+    if (via) assert.equal(move(cx,cy),0);
+    assert.equal(move(cx-r,cy),0);
+    const next = move(cx-r,cy-14);
+    assert.ok(next>.1 && next<.3, 'normal turning resumes');
+  }
+});
+
+function glassFixture(ja=false) {
+  const base = arrange(ja), { S, star, W, ui, calls, sync } = base;
+  const cam = { a:0 }, pt = {}, pinch = { ids:new Map() };
+  Object.assign(S, { W:320, H:688, foot:60, px:160, py:385, reduced:ja });
+  Object.assign(star, { far:true, kk:1, fzS:1, fzTo:1, E:[{x:10,v:0},{x:1,v:0},{x:5,v:0}], Eto:[10,1,5], orb:.2, glide:{} });
+  W.nightPoint = (i,out) => {
+    if (W.noPin===i) return false;
+    [out[0],out[1]] = spokes(S,cam.a)[i];
+    return true;
+  };
+  sync();
+  const pins=many(ui,'nc-pin'), sheet=one(ui,'nc-sheet'), canvas={}, caps=[], listeners={};
+  const wrap = { classList:{ add(){},remove(){} }, setPointerCapture:id=>caps.push([id,'wrap']),
+    addEventListener(type,fn){ listeners[type]=fn; }};
+  for(const [i,p] of pins.entries()) p.setPointerCapture=id=>caps.push([id,i]);
+  W.web.tap = () => calls.push('sky');
+  const ctx={
+    S, star, W, pt, cam, pinch, canvas, wrap, grabbed:false, vel:{}, hand:{}, zIn:{}, wh:{po:1,pp:1},
+    local:e=>[e.x,e.y], setHover(){}, arriveEnd(){}, handDrop(){}, handPick:()=>null, starAnchor:()=>null,
+    wordFresh:()=>false, pick:()=>null, tgt:{ov:0}, performance:{now:()=>100},
+    handPan:(x,y,dx,dy)=>calls.push(['pan',dx,dy]), handZoom:z=>calls.push(['zoom',z])
+  };
+  const {onDown,onMove,onUp}=runInNewContext(glassBody,ctx);
+  const send=(type,target,q,pointerId=7,pointerType='touch')=>{
+    const e={type,target,x:q.x,y:q.y,pointerId,pointerType,button:0};
+    if(type==='pointerdown'){
+      let stopped=false;
+      target.fire?.(type,{...e,stopPropagation(){stopped=true}});
+      if(!stopped)onDown(e);
+    }
+    else if(type==='pointermove')onMove(e);
+    else if(type==='lostpointercapture')listeners[type](e);
+    else onUp(e);
+  };
+  return {...base,cam,pt,pinch,pins,sheet,canvas,caps,wrap,ctx,send,at:(a,i=4)=>frameOf(S,a).pins[i]};
+}
+
+test('turn the real eye from a button. Preview is free. Native tap after lift still enters its family',()=>{
+  for (const ja of [true,false]) {
+    const {cam,pt,pins,sheet,calls,star,ui,sync,send,at,ctx,caps}=glassFixture(ja);
+    const pin=pins[4];
+    send('pointerdown',pin,at(0));
+    assert.deepEqual(caps,[[7,4]]);
+    assert.equal(star.orb,0);
+    assert.equal(ctx.wh.po+ctx.wh.pp,0);
+    for (const angle of [.025,.07])send('pointermove',pin,at(angle));
+    assert.equal(cam.a,0,'uncommitted tremor');
+    for(const angle of [.17,.39,.61,.16,-.28]){
+      send('pointermove',pin,at(angle));
+      sync();
+      assert.ok(Math.abs(cam.a-angle)<.005, 'slop and reversal included');
+      assert.equal(pin.dataset.preview,'1');
+      assert.equal(one(ui,'nc-member').textContent,'木');
+      assert.equal(pins[3].getAttribute('aria-pressed'),'true');
+    }
+    send('pointerup',pin,at(-.35));
+    pin.fire('click',{detail:1,pointerType:'touch'});
+    assert.ok(Math.abs(cam.a+.35)<.005 && !pt.down && !ctx.grabbed && !star.glide);
+    sync();
+    assert.equal(pin.dataset.preview,'1');
+    assert.equal(sheet.open,false);
+    assert.equal(one(ui,'nc-tally').textContent,'0/8');
+    assert.deepEqual(calls,[]);
+    send('pointerdown',pin,at(cam.a),9);
+    send('pointerup',pin,at(cam.a+.03),9);
+    pin.fire('click',{detail:1,pointerType:'touch'});
+    assert.ok(sheet.open);
+    assert.equal(one(one(sheet,'nc-row'),'nc-glyph').textContent,'木');
+    assert.deepEqual(calls,[]);
+  }
+});
+
+test('a second contact takes the same pinch in either order and neither opens a shelf',()=>{
+  for (const kinds of [['pin','canvas'],['canvas','pin'],['pin','pin']]) {
+    const {pins,sheet,canvas,wrap,caps,pt,send,at,pinch,calls}=glassFixture();
+    const a=kinds[0]==='pin'?pins[4]:canvas, b=kinds[1]==='pin'?pins[0]:canvas;
+    const p=at(0), q=at(0,0);
+    send('pointerdown',a,p);
+    send('pointerdown',b,q,9);
+    assert.equal(pt.down,false);
+    assert.deepEqual(caps.slice(-2),[[7,'wrap'],[9,'wrap']]);
+    send('pointermove',wrap,{x:p.x-20,y:p.y});
+    assert.ok(calls.some(c=>c[0]==='zoom' && c[1]>0));
+    send('pointerup',wrap,p);
+    send('pointerup',wrap,q,9);
+    assert.equal(pinch.ids.size,0);
+    for(const pin of [pins[4],pins[0]]) if(pin===a||pin===b) pin.fire('click',{detail:1});
+    assert.equal(sheet.open,false);
+    assert.ok(!calls.includes('sky'));
+  }
+});
+
+test('no phantom tap on cancellation, loss of capture, stale seat or a fast release. Keyboard remains native',()=>{
+  for (const mode of ['pointercancel','lostpointercapture','missing','resize','flick']) {
+    const {W,S,cam,pt,pins,sheet,sync,send,at,pinch,calls}=glassFixture();
+    const pin=pins[4], p=at(0);
+    send('pointerdown',pin,p);
+    if (mode==='missing') { W.noPin=7;sync(); W.noPin=null;sync(); }
+    if (mode==='resize') { S.W=390;sync(); }
+    send(mode==='pointercancel'||mode==='lostpointercapture'?mode:'pointerup',pin,mode==='flick'?at(.37):p);
+    pin.fire('click',{detail:1});
+    assert.ok(!pt.down && !pinch.ids.size && !sheet.open);
+    assert.deepEqual(calls,[]);
+    assert.ok(Math.abs(cam.a-(mode==='flick' ? .37 : 0))<.005);
+    pin.fire('click',{detail:0,pointerType:''});
+    assert.ok(sheet.open);
+  }
+});
+
+test('map and unrelated buttons cannot take the rose. Blank canvas taps retain their owner',()=>{
+  const {ui,send,canvas,wrap,at,calls,pinch,cam}=glassFixture();
+  for(const button of [one(ui,'nc-map'),{className:'nc-pin'}]) {
+    send('pointerdown',button,at(0));
+    assert.equal(pinch.ids.size,0);
+  }
+  const q=at(0), p={x:q.x+14,y:q.y-19};
+  send('pointerdown',canvas,p);
+  send('pointerup',wrap,p);
+  assert.deepEqual(calls,['sky']);
+  assert.equal(cam.a,0);
 });

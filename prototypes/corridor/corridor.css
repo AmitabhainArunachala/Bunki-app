@@ -1745,6 +1745,64 @@ button.pool-tag.cat-chip {
   padding: 40px 0;
   text-align: center;
 }
+/* No curtain over Drift. On the bare route its obsolete invitation waits briefly
+   for the default engine. Any first input, fallback or timeout restores the cue. */
+html[data-bunki-entry='stars']:not([data-bunki-sky]) body.ginga #drift-layer #hint.first-cue {
+  visibility: hidden;
+}
+body[data-view='drift'] main > .loading.entry-light {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  position: relative;
+  min-height: min(62svh, 40rem);
+  box-sizing: border-box;
+  padding: 12px;
+  font-size: max(14px, .9rem);
+  letter-spacing: .04em;
+  color: var(--ink);
+  line-height: 1.55;
+  pointer-events: none;
+}
+.loading.entry-light .entry-name {
+  margin-bottom: .25em;
+  padding-left: .14em;
+  font: 500 clamp(34px, 10vw, 68px)/1.32 var(--serif);
+  letter-spacing: .14em;
+}
+/* A cut-paper roof, a moon and the first windows, all decorative. No imitation hit. */
+@media (min-height: 390px) and (forced-colors: none) {
+  body[data-view='drift'] main > .loading.entry-light {
+    isolation: isolate;
+    min-height: min(70svh, calc(100svh - 170px), 46rem);
+    margin-inline: -12px;
+    padding-bottom: 13svh;
+    color: var(--ink);
+    text-shadow: 0 1px 5px var(--ground, #182549);
+    background:
+      radial-gradient(circle at 74% 20%, var(--ink) 0 9px, #dfac68 11px, #f8cb9135 12px, transparent 51px),
+      radial-gradient(ellipse at 36% 84%, #c8804466, transparent 48%),
+      linear-gradient(var(--ground, #182549), var(--ground, #182549) 55%, color-mix(in srgb, var(--ground, #182549) 66%, #54678b) 82%, var(--ground, #182549));
+    mask-image: linear-gradient(transparent, black 10% 89%, transparent);
+  }
+  .loading.entry-light::before, .loading.entry-light::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 10% 0;
+    height: 15%;
+    background: linear-gradient(166deg, #192341 45%, #0e1b33);
+    clip-path: polygon(0% 32%, 5% 39%, 14% 20%, 18% 0%, 23% 21%, 32% 39%, 36% 32%, 32% 49%, 28% 51%, 28% 68%, 40% 68%, 48% 43%, 56% 68%, 66% 68%, 72% 55%, 79% 68%, 88% 68%, 95% 38%, 100% 57%, 100% 100%, 0 100%);
+  }
+  .loading.entry-light::after {
+    inset: auto 18% 11% 4%;
+    height: clamp(3px, .8svh, 7px);
+    clip-path: none;
+    background: repeating-linear-gradient(90deg, #ffd194 0 3px, transparent 3px 6px);
+    mask-image: linear-gradient(90deg, transparent, black 9% 24%, transparent 25% 45%, black 50% 86%, transparent);
+  }
+}
+
 
 .tray-line {
   display: flex;
@@ -5016,6 +5074,12 @@ body.v-depth-layered .stroke-page[data-minimal='on'] {
   font-size: var(--type-body);
   font-weight: 400;
 }
+/* Only personal prose and its editable copy follow the reading preference.
+   The surrounding controls and public articles retain their own sizing. */
+#source-reader-body { --type-reading: calc(var(--reading-step) * var(--text-unit)); }
+:is(.source-capture-form, .source-file-intake, .listening-form) textarea.chat-field {
+  font-size: max(16px, calc(16 * var(--text-unit)));
+}
 .source-capture-text {
   resize: vertical;
   line-height: 1.8;
@@ -5685,10 +5749,16 @@ body.zen .review-example {
   cursor: pointer;
 }
 .dictionary-credit a {
+  /* The link owns its full target in flow. A negative block margin can
+     intercept the preceding disclosure or the next source link. */
   display: inline-flex;
   align-items: center;
+  min-width: var(--tap);
   min-height: var(--tap);
-  margin: -13px 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  margin: 0;
   color: var(--ai);
   text-underline-offset: 3px;
 }

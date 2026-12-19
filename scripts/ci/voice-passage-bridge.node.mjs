@@ -214,14 +214,22 @@ test('modal routes carry explicit Listen intent, automatic Watch abstains, trans
   for(const [view,step,act,expected]of [['scene',1,'voice','森'],['craft',1,'voice-kanji','森林'],['master',2,'voice',a+b],
     ['master',2,'s2-hear',a+b],['master',3,'voice',z+b],['master',3,'s3-ear','森']]){
     let handler,seen=[];
-    runInNewContext(plan+'\n'+clicks,{view,step,cur,s3Solved:false,noteReadingHelp:noop,dialog:{addEventListener:(_,f)=>handler=f},
+    const shownCues=new Set(),help=[],heard=[];
+    runInNewContext(plan+'\n'+clicks,{view,step,cur,s3Solved:false,shownCues,s3Key:()=>cur.term,noteReadingHelp:v=>help.push(v),
+      dialog:{addEventListener:(_,f)=>handler=f},
       s3ChoicesGiven:()=>false,isJudged:()=>true,voiceKey:()=>cur.term,readingPrompt:{text:cur.wordSpec.coldPassage},
-      speakWithNotice:(text,opt)=>seen.push({text,press:opt?.press,key:opt?.cardKey})});
+      speakWithNotice:(text,opt)=>{seen.push({text,press:opt?.press,key:opt?.cardKey});heard.push({text,press:opt?.press,cardKey:opt?.cardKey});}});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});
-    assert.deepEqual(seen,[{text:expected,press:true,key:cur.term}],act)
+    assert.deepEqual(seen,[{text:expected,press:true,key:cur.term}],act);
+    assert.deepEqual(heard,[{text:expected,press:true,cardKey:cur.term}],act);
+    assert.deepEqual(help,step===3?['audio-reading']:[]);
+    if(step!==3) assert.ok(shownCues.has(cur.term),act);
   }
   const watch=segment('function startWatchItForm(', 'function renderCraft(');
   assert.doesNotMatch(watch,/\bspeakWithNotice\s*\(|\baudio\.speak\s*\(/u, 'Watch never initiates a voice request');
+  // The current Watch animation never requests narration. Even a background request is forbidden.
+  assert.match(watch,/Watch|watch-ico/u);
+  assert.doesNotMatch(watch,/\b(?:speakWithNotice|speak|prefetchFamily|voiceKey)\s*\(/u);
   for(const name of ['setView','switchEntry','enterStep','close']){
     const body=segment('function '+name+'(','\n  }');
     assert.match(body,/audio\.stopVoice\(\)/,name+' must retire playback at the transition');

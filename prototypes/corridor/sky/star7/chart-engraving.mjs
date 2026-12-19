@@ -1,16 +1,9 @@
 /**
- * Engrave the star7 bearing seat as a quiet instrument on a transparent
- * overlay. Coordinates are CSS pixels; the backing store is scaled by dpr so
- * the inlay stays crisp without hiding the live sky behind it.
- *
- * Pins define the orientation. The brass rim opens around each pin, short
- * calibrated ticks sit inside it, and each pin has a hairline leader to its
- * real projected point. Selection is a tapered arc; visits are saffron pips.
- * Eight low-contrast mineral ticks preserve the region palette.
+ * Star7's chart remains ordinary DOM for all words and controls. This pass
+ * draws only authenticated family counts and visits, around the fitted
+ * bearings. The world supplies every projected leader point.
  */
 const TAU = Math.PI * 2;
-const TICKS = 48;
-const TICK_STEP = TAU / TICKS;
 
 const DARK = Object.freeze({
   brass: '#c3a56c',
@@ -60,6 +53,154 @@ function positive(value) {
 
 function angleAt(cx, cy, x, y) {
   return Math.atan2(y - cy, x - cx);
+}
+
+// A register of real families at the fitted chapter bearings. Only the eight
+// hairlines represent projected coordinates. Inside each sector, stable table
+// order follows the same winding as the pins, outside row first.
+export function familyPositions(seat, groups) {
+  if (!Array.isArray(groups) || groups.length !== 8 || !Array.isArray(seat?.pins)
+    || seat.pins.length !== 8 || !Number.isFinite(seat.cx) || !Number.isFinite(seat.cy)
+    || !Number.isFinite(seat.radius) || seat.radius < 80) return null;
+  const { cx, cy, radius, pins } = seat;
+  const angles = [];
+  for (let i = 0; i < 8; i++) {
+    const pin = pins[i], group = groups[i];
+    if (pin?.i !== i || group?.i !== i || !Array.isArray(group.items)
+      || group.items.length > 44 || !Number.isFinite(pin.x) || !Number.isFinite(pin.y)
+      || Math.abs(Math.hypot(pin.x - cx, pin.y - cy) - radius) > .01) return null;
+    angles.push(angleAt(cx, cy, pin.x, pin.y));
+  }
+  const winding = Math.sign(Math.sin(angles[1] - angles[0]));
+  const outer = radius - 23;
+  const inner = Math.max(46, radius * .58, outer - 54);
+  const pitch = (outer - inner) / 3;
+  const plotted = new Set(), sectors = [];
+  let hasNext = false;
+  for (let i = 0; i < groups.length; i++) {
+    const angle = angles[i], items = groups[i].items;
+    if (!winding || Math.cos(angle - angles[0] - winding * i * TAU / 8) < .99999) return null;
+    const rows = Math.ceil(items.length / 11), marks = [];
+    for (let row = 0, offset = 0; row < rows; row++) {
+      const columns = Math.ceil((items.length - offset) / (rows - row));
+      const r = outer - row * pitch;
+      for (let col = 0; col < columns; col++) {
+        const item = items[offset++];
+        if (!Number.isInteger(item?.ci) || plotted.has(item.ci) ||
+          (item.next && (hasNext || item.seen))) return null;
+        plotted.add(item.ci);
+        if (item.next) hasNext = true;
+        const theta = angle + winding * .66 * ((col + .5) / columns - .5);
+        const dx = Math.cos(theta), dy = Math.sin(theta);
+        marks.push({ ci: item.ci, seen: !!item.seen, next: !!item.next,
+          x: cx + r * dx, y: cy + r * dy, dx, dy });
+      }
+    }
+    sectors.push({ i, angle, marks, inner: outer - pitch * (rows - .55), outer: outer + .45 * pitch });
+  }
+  return sectors;
+}
+
+// A single pool of quiet ink across the busy star field. The feathered edge
+// clears the letters without drawing a button behind each one.
+function ground(ctx, cx, cy, radius, light) {
+  const edge = radius + 35;
+  const rgb = light ? '250,242,219' : '9,14,26';
+  const shade = ctx.createRadialGradient?.(cx, cy, 0, cx, cy, edge);
+  if (shade?.addColorStop) {
+    shade.addColorStop(0, `rgba(${rgb},.99)`);
+    shade.addColorStop(radius * .57 / edge, `rgba(${rgb},.97)`);
+    shade.addColorStop((radius - 21) / edge, `rgba(${rgb},.95)`);
+    shade.addColorStop((radius + 17) / edge, `rgba(${rgb},.94)`);
+    shade.addColorStop(1, `rgba(${rgb},0)`);
+  }
+  ctx.fillStyle = shade || `rgba(${rgb},.88)`;
+  ctx.beginPath();
+  ctx.arc(cx, cy, shade ? edge : radius + 16, 0, TAU);
+  ctx.fill();
+}
+
+function familyInk(ctx, sectors, radius, light, palette) {
+  // Batch by state. A cool slit is unopened, a warm seed is a visit,
+  // an outlined diamond is the exact unseen family named in the caption.
+  const size = Math.min(2.5, radius / 84);
+  let next = null;
+  ctx.globalAlpha = .95;
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = Math.max(1, size * .76);
+  ctx.strokeStyle = light ? '#3d556a' : '#b1c8d3';
+  ctx.beginPath();
+  for (const { marks } of sectors) for (const m of marks) {
+    if (m.next) next = m;
+    if (m.next || m.seen) continue;
+    ctx.moveTo(m.x - size * m.dx, m.y - size * m.dy);
+    ctx.lineTo(m.x + size * m.dx, m.y + size * m.dy);
+  }
+  ctx.stroke();
+  ctx.fillStyle = light ? '#914808' : palette.saffron;
+  ctx.beginPath();
+  for (const { marks } of sectors) for (const m of marks) if (m.seen) {
+    ctx.moveTo(m.x + size, m.y);
+    ctx.arc(m.x, m.y, size, 0, TAU);
+  }
+  ctx.fill();
+  if (!next) return;
+  const { x, y } = next, d = size * 1.42;
+  ctx.strokeStyle = light ? '#2d3855' : '#fff6ca';
+  ctx.lineWidth = Math.max(1, size * .72);
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y - d); ctx.lineTo(x + d, y);
+  ctx.lineTo(x, y + d); ctx.lineTo(x - d, y);
+  ctx.closePath();
+  ctx.stroke();
+}
+
+// A folded fan for each region. More real families open more rows.
+// One stationary light is above and to the left. A turning leaf moves
+// through it. Its shadow offset and bevel never rotate with the drawing.
+function fan(ctx, cx, cy, sector, palette, selected, light, preview) {
+  const { i, angle, inner, outer } = sector;
+  const left = angle - .347, right = angle + .347;
+  const key = .5 - .3 * Math.cos(angle) - .4 * Math.sin(angle);
+  const lift = preview ? 2.8 : 1.6;
+  const fold = (a, b, alpha, colour, x = cx, y = cy) => {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x, y, outer, a, b);
+    ctx.arc(x, y, inner, b, a, true);
+    ctx.closePath();
+    ctx.fill();
+  };
+  fold(left, right, light ? .14 : .67, light ? '#6b5236' : '#00030c',
+    cx + .6 * lift, cy + .8 * lift);
+  fold(left, right, 1, light ? '#f6ecd7' : '#101929');
+  fold(left, right, (light ? .10 : .19) + .15 * key, palette.cues[i]);
+  fold(left, angle - .073, .036 + .12 * key, light ? '#fffcf2' : palette.glint);
+  fold(angle, right, .025 + .09 * (1 - key), palette.brass);
+  // The same double line as the label is visible inside the thumb.
+  if (preview) {
+    ctx.strokeStyle = light ? '#175267' : '#a9e4f3';
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = .96;
+    ctx.beginPath();
+    ctx.arc(cx, cy, inner - 2.2, left + .07, right - .07);
+    ctx.stroke();
+  }
+  // The cut edge is a warm thread. At the active chapter it turns red.
+  ctx.strokeStyle = selected ? (light ? '#a53627' : '#ff886b') : palette.brass;
+  ctx.lineWidth = selected ? 1.25 : .7;
+  ctx.globalAlpha = selected ? 1 : .58 + .42 * key;
+  ctx.beginPath();
+  ctx.arc(cx, cy, outer, left, right);
+  ctx.stroke();
+  ctx.strokeStyle = preview ? (light ? '#175267' : '#a9e4f3') : palette.cues[i];
+  ctx.lineWidth = preview ? 1.2 : .8;
+  ctx.globalAlpha = .9;
+  ctx.beginPath();
+  ctx.arc(cx, cy, inner, left, right);
+  ctx.stroke();
 }
 
 export function engrave(canvas, seat, options) {
@@ -123,169 +264,25 @@ export function engrave(canvas, seat, options) {
 
   const light = opt.light === true;
   const palette = light ? LIGHT : DARK;
-  const order = pins.slice().sort((a, b) => a.angle - b.angle);
-  let phase = pins[0].angle;
-  for (let i = 1; i < pins.length; i++) {
-    if (pins[i].index === 0) phase = pins[i].angle;
-  }
-
-  // A colored-glass lens in four barely-there layers: almost nothing at the
-  // rim and only a breath at the center, so the moving stars remain the
-  // subject. Separate solid fills avoid any hard gradient stop and keep the
-  // inlay inexpensive.
-  const lens = light
-    ? [
-        'rgba(126, 108, 76, 0.012)',
-        'rgba(142, 120, 84, 0.012)',
-        'rgba(120, 104, 78, 0.01)',
-        'rgba(152, 132, 96, 0.008)',
-      ]
-    : [
-        'rgba(54, 85, 112, 0.012)',
-        'rgba(74, 78, 126, 0.012)',
-        'rgba(88, 67, 112, 0.012)',
-        'rgba(70, 96, 118, 0.008)',
-      ];
-  for (let i = 0; i < lens.length; i++) {
-    const r = radius * (1 - i * 0.23);
-    ctx.fillStyle = lens[i];
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, TAU);
-    ctx.fill();
-  }
-
-  // A faint inner index ring gives the instrument a measured center without
-  // covering the middle of the sky.
-  ctx.strokeStyle = palette.brassFine;
-  ctx.lineWidth = 0.45;
-  ctx.globalAlpha = light ? 0.16 : 0.2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius * 0.46, 0, TAU);
-  ctx.stroke();
-
-  // Precision hairline ticks, grouped with eight longer majors. The grid is
-  // locked to the pin phase rather than to the screen axes.
-  ctx.strokeStyle = palette.brassFine;
-  ctx.lineWidth = 0.6;
-  ctx.globalAlpha = light ? 0.42 : 0.48;
-  ctx.lineCap = 'butt';
-  ctx.beginPath();
-  for (let k = 0; k < TICKS; k++) {
-    const major = k % 6 === 0;
-    const angle = phase + k * TICK_STEP;
-    const jitter = 0.5 * Math.sin(k * 2.17 + 0.4);
-    const outer = radius * 0.942;
-    const length = major
-      ? radius * 0.086 + jitter
-      : radius * 0.034 + jitter * 0.45;
-    const inner = outer - length;
-    const co = Math.cos(angle);
-    const si = Math.sin(angle);
-    ctx.moveTo(cx + outer * co, cy + outer * si);
-    ctx.lineTo(cx + inner * co, cy + inner * si);
-  }
-  ctx.stroke();
-
-  // Eight mineral color cues, one per region, deliberately close to the
-  // threshold of visibility.
-  ctx.lineWidth = 0.9;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < pins.length; i++) {
-    const pin = pins[i];
-    const cueRadius = radius * 0.7;
-    const half = 1.7;
-    const co = Math.cos(pin.angle);
-    const si = Math.sin(pin.angle);
-    ctx.strokeStyle = palette.cues[pin.index];
-    ctx.globalAlpha = light ? 0.36 : 0.42;
-    ctx.beginPath();
-    ctx.moveTo(cx + (cueRadius - half) * co, cy + (cueRadius - half) * si);
-    ctx.lineTo(cx + (cueRadius + half) * co, cy + (cueRadius + half) * si);
-    ctx.stroke();
-  }
-
-  // The brass rim itself, broken cleanly at every pin.
-  const gap = Math.min(0.19, Math.max(0.1, 21 / radius));
-  ctx.strokeStyle = palette.brass;
-  ctx.lineWidth = 0.95;
-  ctx.globalAlpha = light ? 0.78 : 0.86;
-  ctx.beginPath();
-  for (let k = 0; k < order.length; k++) {
-    const start = order[k].angle + gap;
-    const next =
-      k + 1 < order.length ? order[k + 1].angle : order[0].angle + TAU;
-    const end = next - gap;
-    if (!(end > start)) continue;
-    ctx.moveTo(cx + radius * Math.cos(start), cy + radius * Math.sin(start));
-    ctx.arc(cx, cy, radius, start, end);
-  }
-  ctx.stroke();
-
-  // A fine tapered arc marks the current region.
-  let selectedPin = null;
-  if (Number.isInteger(opt.selected)) {
-    for (let i = 0; i < pins.length; i++) {
-      if (pins[i].index === opt.selected) {
-        selectedPin = pins[i];
-        break;
-      }
+  const sectors = familyPositions(seat, opt.groups);
+  ground(ctx, cx, cy, radius, light);
+  if (sectors) {
+    for (const sector of sectors) {
+      if (sector.marks.length) fan(ctx, cx, cy, sector, palette,
+        sector.i === opt.selected, light, sector.i === opt.preview);
     }
-  }
-  if (selectedPin) {
-    const spread = 0.17;
-    const mid = radius * 0.8;
-    const halfWidth = radius * 0.0125;
-    const steps = 10;
-    ctx.fillStyle = palette.ink;
-    ctx.globalAlpha = light ? 0.48 : 0.56;
-    ctx.beginPath();
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps;
-      const a = selectedPin.angle - spread + spread * 2 * t;
-      const r = mid + halfWidth * Math.sin(Math.PI * t);
-      const x = cx + r * Math.cos(a);
-      const y = cy + r * Math.sin(a);
-      if (k === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+  } else {
+    // Older callers or a larger future table get the chapter marks alone.
+    for (const pin of pins) {
+      const current = pin.index === opt.selected;
+      const seen = !!opt.seen?.[pin.index];
+      ctx.lineWidth = current ? 2 : seen ? 1.5 : .7;
+      ctx.strokeStyle = current ? (light ? '#a53627' : '#ff886b') :
+        seen ? palette.saffron : palette.cues[pin.index];
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * .68, pin.angle - .32, pin.angle + .32);
+      ctx.stroke();
     }
-    for (let k = steps; k >= 0; k--) {
-      const t = k / steps;
-      const a = selectedPin.angle - spread + spread * 2 * t;
-      const r = mid - halfWidth * Math.sin(Math.PI * t);
-      ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
-    }
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  // Visits: warm saffron pips just inside the mineral ring.
-  const seen = Array.isArray(opt.seen) ? opt.seen : [];
-  const visits = pins.filter((pin) => seen[pin.index]);
-  if (visits.length > 0) {
-    ctx.fillStyle = palette.saffron;
-    ctx.globalAlpha = light ? 0.74 : 0.82;
-    ctx.beginPath();
-    for (let k = 0; k < visits.length; k++) {
-      const pin = visits[k];
-      const r = radius * (0.606 + 0.008 * Math.sin(pin.index * 1.7));
-      const x = cx + r * Math.cos(pin.angle);
-      const y = cy + r * Math.sin(pin.angle);
-      ctx.moveTo(x + 1.7, y);
-      ctx.arc(x, y, 1.7, 0, TAU);
-    }
-    ctx.fill();
-
-    ctx.globalAlpha = light ? 0.12 : 0.16;
-    ctx.beginPath();
-    for (let k = 0; k < visits.length; k++) {
-      const pin = visits[k];
-      const r = radius * (0.606 + 0.008 * Math.sin(pin.index * 1.7));
-      const x = cx + r * Math.cos(pin.angle);
-      const y = cy + r * Math.sin(pin.angle);
-      ctx.moveTo(x + 3.6, y);
-      ctx.arc(x, y, 3.6, 0, TAU);
-    }
-    ctx.fill();
   }
 
   // Hairline leaders run from the pins to the exact projected region points.
@@ -321,5 +318,6 @@ export function engrave(canvas, seat, options) {
   }
   ctx.fill();
 
+  if (sectors) familyInk(ctx, sectors, radius, light, palette);
   if (canSave) ctx.restore();
 }

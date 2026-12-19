@@ -62,6 +62,7 @@ export class LiveVoiceBridge {
   }
 
   async init() {
+    if (this.disposed) return false;
     try {
       const [voiceMod, inputMod, keysMod, textMod] = await Promise.all([
         import('./shared-study-voice.mjs'),
@@ -85,7 +86,7 @@ export class LiveVoiceBridge {
         this.manualStudy = manualStudyAdapter(manual.study, manual.client);
       } else if (typeof voiceMod.openBunkiStudyVoice === 'function') {
         const opened = await voiceMod.openBunkiStudyVoice();
-        if (this.disposed) return false;
+        if (this.disposed) { opened?.abortAll?.(); return false; }
         if (opened) {
           this.voice = opened;
           this.paired = true;
@@ -167,7 +168,7 @@ export class LiveVoiceBridge {
 
   /** Silently prefetch an active family's words and sentences when paired. Never in manual QA. */
   prefetchFamily(items = []) {
-    if (this.manual || !this.paired || !this.voice || typeof this.voice.prefetch !== 'function') return;
+    if (this.disposed || this.manual || !this.paired || !this.voice || typeof this.voice.prefetch !== 'function') return;
     if (this.prefetchController) {
       try { this.prefetchController.abort(); } catch { /* ignore */ }
     }
@@ -223,6 +224,17 @@ export class LiveVoiceBridge {
   async _manualSpeak(text, options) {
     const request = this._manualRequest(text, options.cardKey);
     if (!request || !this.manualStudy) return false;
+    return this._playRequest(request, this.manualStudy, { press: true, cardKey: options.cardKey }, true);
+  }
+
+  async _releaseSpeak(text, kind = 'word') {
+    if (!this.paired || !this.voice) return false;
+    const request = this._buildRequest(text, kind);
+    return request ? this._playRequest(request, this.voice, {}, false) : false;
+  }
+
+  // A later play, navigation, or dismissal retires every stage of the old one.
+  async _playRequest(request, device, options, manual) {
     this.stop();
     const token = this.epoch;
     const controller = new AbortController();
@@ -231,13 +243,10 @@ export class LiveVoiceBridge {
     this._emit();
     let started = null;
     try {
-      const reply = await this.manualStudy.speak(request.target, request.speechInput, {
-        press: true,
-        cardKey: options.cardKey,
-        signal: controller.signal
-      });
+      if (!this._current(token)) return false;
+      const reply = await device.speak(request.target, request.speechInput, { ...options, signal: controller.signal });
       if (!this._current(token) || controller.signal.aborted) return false;
-      if (!this._stillManual()) { this._settle(token); return false; }
+      if (manual ? !this._stillManual() : !this.paired || this.voice !== device) { this._settle(token); return false; }
 
       const bytes = this._replyBytes(reply);
       if (!bytes) { this._settle(token); return false; }
@@ -247,13 +256,13 @@ export class LiveVoiceBridge {
       if (!this.audioCtx) this.audioCtx = new Ctx();
       if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
       if (!this._current(token) || controller.signal.aborted) return false;
-      if (!this._stillManual()) { this._settle(token); return false; }
+      if (manual ? !this._stillManual() : !this.paired || this.voice !== device) { this._settle(token); return false; }
 
       const copyBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       const audioBuffer = await this.audioCtx.decodeAudioData(copyBuf);
       // A late decoder answer is still stale: re-check after the decode before any sound starts.
       if (!this._current(token) || controller.signal.aborted) return false;
-      if (!this._stillManual()) { this._settle(token); return false; }
+      if (manual ? !this._stillManual() : !this.paired || this.voice !== device) { this._settle(token); return false; }
 
       const source = this.audioCtx.createBufferSource();
       source.buffer = audioBuffer;
@@ -281,63 +290,8 @@ export class LiveVoiceBridge {
     }
   }
 
-  async _releaseSpeak(text, kind = 'word') {
-    if (!this.paired || !this.voice) return false;
-    const req = this._buildRequest(text, kind);
-    if (!req) return false;
-
-    this.stop();
-    const token = this.epoch;
-    this.speaking = true;
-    this._emit();
-
-    try {
-      const reply = await this.voice.speak(req.target, req.speechInput);
-      if (!this._current(token)) return false;
-      if (!reply || reply.ok !== true) {
-        this._settle(token);
-        return false;
-      }
-
-      const bytes = this._replyBytes(reply);
-
-      if (!bytes) {
-        this._settle(token);
-        return false;
-      }
-
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) {
-        this._settle(token);
-        return false;
-      }
-      if (!this.audioCtx) this.audioCtx = new Ctx();
-      if (this.audioCtx.state === 'suspended') await this.audioCtx.resume();
-      if (!this._current(token)) return false;
-
-      const copyBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      const audioBuffer = await this.audioCtx.decodeAudioData(copyBuf);
-      if (!this._current(token)) return false;
-      const source = this.audioCtx.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(this.audioCtx.destination);
-      this.currentSource = source;
-      source.onended = () => {
-        if (this.currentSource === source) {
-          this.currentSource = null;
-          this.speaking = false;
-          this._emit();
-        }
-      };
-      source.start(0);
-      return true;
-    } catch {
-      this._settle(token);
-      return false;
-    }
-  }
-
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
     this.stop();
     if (this.pagehide) {

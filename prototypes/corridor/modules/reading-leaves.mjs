@@ -1,8 +1,9 @@
 // Reading leaves: choose where to meet a word again, without storage or grading.
 // Articles, the index, eligibility and evidence all come from the caller and stay in this call.
 import { makeOccurrence, nextEncounter, resolveOccurrence } from './second-encounter.mjs';
-import { findCandidates } from './encounter-library.mjs';
+import { findCandidates, libraryWitness, copyOriginal } from './encounter-library.mjs';
 import { partnerHints, readPair } from './encounter-pairs.mjs';
+import { automaticExampleLine } from './word-examples.mjs';
 
 const MODES = new Set(['explore', 'after-attempt']);
 const INTENTS = new Set(['fresh', 'compare', 'trace']);
@@ -118,7 +119,9 @@ export async function readingLeaves(options) {
     const allowed = (id) => {
       if (!isText(id)) return false;
       try {
-        return eligible(id) === true;
+        if (eligible(id) !== true) return false;
+        return intent !== 'fresh' || id === originId || options.freshTarget === undefined ||
+          options.freshTarget(id) === true;
       } catch {
         return false;
       }
@@ -173,7 +176,7 @@ export async function readingLeaves(options) {
       const pair = await readPair(hint?.key, {
         origin: primary,
         mode,
-        eligible,
+        eligible: allowed,
         loadArticle: load,
         signal,
       });
@@ -204,7 +207,7 @@ export async function readingLeaves(options) {
       published = await findCandidates(primary, {
         loadIndex,
         loadArticle: load,
-        eligible,
+        eligible: allowed,
         level: learner ?? undefined,
         limit: 4,
         signal,
@@ -234,7 +237,7 @@ export async function readingLeaves(options) {
       if (!byIdentity.has(key)) byIdentity.set(key, choice);
     }
     let candidates = [...byIdentity.values()].filter((choice) =>
-      live([originId, choice.anchor.passage]),
+      automaticExampleLine(choice.anchor.quote, '', choice.anchor.quote.slice(choice.anchor.offset + choice.anchor.surface.length)) && live([originId, choice.anchor.passage]),
     );
     if (candidates.length === 0) return [];
 
@@ -330,8 +333,135 @@ export async function readingLeaves(options) {
       if (leaves.length === MAX_CHOICES) break;
     }
     if (!live([originId])) return [];
-    return leaves;
+    return intent === 'fresh' && options.unmarked === true ? unmarkedLines(leaves, history) : leaves;
   } catch {
     return [];
   }
+}
+
+// "Fresh" describes the front, never the learner's history. Missing
+// evidence cannot certify a first exposure. Do not manufacture an uncued
+// opportunity by deleting ink from an edition that supplies its own ruby.
+export function unmarkedLines(leaves, history = [], disclosed = null) {
+  // Collapsing typography is only an exclusion test. It never creates a link
+  // between occurrences. An earlier tap on a neighbouring word can disqualify
+  // that line, but cannot become evidence for this word.
+  const key = text => text.normalize('NFKC').replace(/\s/gu, '');
+  const shown = new Set(history.map(event => key(event.anchor.quote)));
+  const pages = new Set();
+  if (disclosed) {
+    shown.add(key(disclosed.target.quote));
+    pages.add(disclosed.target.passage);
+  }
+  return leaves.filter(({ origin, target, evidence }) => {
+    const line = key(target.quote);
+    if (evidence?.target !== null || origin.passage === target.passage || pages.has(target.passage) ||
+        key(origin.quote) === line || shown.has(line)) return false;
+    const quote = target.quote.normalize('NFKC');
+    const literal = target.surface.normalize('NFKC');
+    if (quote.split(literal).slice(1).some(rest =>
+        /^\s*[(【《\[〈]\s*[ぁ-ゖァ-ヺー]+[\s、,・/／ぁ-ゖァ-ヺー]*[)】》\]〉]/u.test(rest))) return false;
+    shown.add(line);
+    pages.add(target.passage);
+    return true;
+  });
+}
+
+const samePair = (a, b) => !!a && !!b && sameIdentity(a.origin, b.origin) &&
+  sameIdentity(a.target, b.target) && a.key === b.key && a.relation === b.relation;
+
+// The caller owns a short immutable list of prior choices, never a new
+// query. A closed visit is unresumable. A withdrawn selection has no
+// substitute, even if its neighbors are still perfectly readable.
+export async function resumeReadingLeaves(options, bookmark) {
+  try {
+    const { mode, intent, eligible, loadArticle, loadIndex, getEvidence, signal, level } = options;
+    if (mode !== 'explore' || !['fresh', 'compare'].includes(intent) || bookmark?.intent !== intent) return [];
+    const { choices, active, personalized, revealed } = bookmark;
+    if (!Array.isArray(choices) || !choices.length || choices.length > MAX_CHOICES ||
+        typeof personalized !== 'boolean' || typeof revealed !== 'boolean') return [];
+    const hits = choices.filter(c => samePair(c, active));
+    if (hits.length !== 1 || !choices.every(c => sameIdentity(c.origin, active.origin))) return [];
+    const selected = hits[0], fresh = intent === 'fresh';
+    const remaining = fresh ? choices.slice(choices.indexOf(selected)) : choices;
+    const sourceId = selected.origin.passage;
+    // Returning to a disclosed pair stays possible after finishing its
+    // article. The exemption never overrides source permission.
+    const available = id => signal?.aborted !== true && eligible(id) === true &&
+      (!fresh || id === sourceId || (revealed && id === selected.target.passage) ||
+       options.freshTarget === undefined || options.freshTarget(id) === true);
+    const okay = id => available(sourceId) && available(id);
+    if (!okay(selected.target.passage)) return [];
+    const source = await loadArticle(sourceId);
+    if (!source || !okay(selected.target.passage)) return [];
+    const originIndex = resolveOccurrence(source, selected.origin);
+    if (originIndex === null) return [];
+    const origin = makeOccurrence(source, originIndex);
+    if (!origin || !isText(source.title)) return [];
+
+    const articles = new Map([[sourceId, source]]);
+    const editions = new Map();
+    const stamp = article => {
+      const copy = copyOriginal(article);
+      return copy && JSON.stringify([article.title, copy]);
+    };
+    const witness = libraryWitness();
+    const stable = article => available(article.id) && isText(article.title) &&
+      !!editions.get(article.id) && stamp(article) === editions.get(article.id);
+    editions.set(sourceId, stamp(source));
+    const approved = [];
+    for (const c of remaining) {
+      const id = c.target.passage;
+      if (!okay(selected.target.passage)) return [];
+      if (!okay(id)) continue;
+      const body = articles.has(id) ? articles.get(id) : await loadArticle(id);
+      if (!body || !okay(id) || body.id !== id) continue;
+      articles.set(id, body);
+      if (!editions.has(id)) editions.set(id, stamp(body));
+      const i = resolveOccurrence(body, c.target);
+      if (i === null) continue;
+      const target = makeOccurrence(body, i);
+      if (!target || !isText(body.title)) continue;
+      const learner = knownLevel(level) ?? origin.level;
+      if (fresh && (id === sourceId || origin.quote === target.quote || (learner && target.level &&
+        LEVELS.indexOf(target.level) - LEVELS.indexOf(learner) > 1))) continue;
+      let title = null, note = null;
+      if (isText(c.key)) {
+        const pair = await readPair(c.key, { mode, origin, signal,
+          eligible: pid => articles.has(pid) && okay(pid), loadArticle: pid => articles.get(pid) });
+        if (!pair || !samePair(pair, c)) continue;
+        title = pair.title;
+        note = pair.note;
+      } else if (c.key === null && typeof loadIndex === 'function') {
+        const index = await loadIndex();
+        if (!okay(id)) continue;
+        const relation = await witness({ index, origin, target, source, other: body, level: learner,
+          current: () => okay(id) });
+        if (!relation || relation !== c.relation) continue;
+      } else continue;
+      if (okay(id)) approved.push({ origin, target, sourceTitle: source.title, targetTitle: body.title,
+        key: c.key, relation: c.relation, title, note });
+    }
+    const present = leaf => stable(source) && stable(articles.get(leaf.target.passage));
+    const eligibleLeaves = approved.filter(present);
+    if (!eligibleLeaves.some(leaf => samePair(leaf, selected))) return [];
+    const now = new Map([...articles].filter(([, article]) => stable(article)));
+    const raw = typeof getEvidence === 'function' ? await getEvidence({
+      origin: copyAnchor(origin), candidates: eligibleLeaves.map(l => copyAnchor(l.target)), articles: [...now.values()],
+    }) : [];
+    if (!okay(selected.target.passage) || !Array.isArray(raw)) return [];
+    const history = verifiedEvents(raw, now);
+    const reason = strongest(history, identityKey(origin));
+    if (personalized && !reason) return [];
+    const leaves = eligibleLeaves.filter(present).map(leaf => ({ ...leaf,
+      evidence: { origin: reason, target: strongest(history, identityKey(leaf.target)) } }));
+    const current = leaves.find(leaf => samePair(leaf, selected));
+    if (!current || !okay(current.target.passage)) return [];
+    if (!fresh) return leaves;
+    // A lookup during a requested detour is allowed to confirm the line
+    // already shown. Never present it as another unmarked opportunity.
+    if (revealed) return [current, ...unmarkedLines(leaves.filter(leaf => leaf !== current), history, current)];
+    const fronts = unmarkedLines(leaves, history);
+    return fronts[0] === current ? fronts : [];
+  } catch { return []; }
 }

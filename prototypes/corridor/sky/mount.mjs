@@ -138,7 +138,26 @@ function joinSkyContext(sky, files) {
 }
 
 const status = (window.__bunkiSkyApp = { state: 'waiting', reason: '' });
-const settle = (state, reason = '') => Object.assign(status, { state, reason });
+function markStarEntry() {
+  if (location.search || location.hash || engineChoice() !== 'star7') return;
+  const root = document.documentElement;
+  root.dataset.bunkiEntry = 'stars';
+  let timer;
+  function release() {
+    delete root.dataset.bunkiEntry;
+    clearTimeout(timer);
+    for (const kind of ['pointerdown', 'keydown', 'wheel']) window.removeEventListener(kind, release, true);
+    releaseEntry = null;
+  }
+  releaseEntry = release;
+  for (const kind of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(kind, release, { capture: true, passive: true });
+  timer = setTimeout(release, 1500);
+}
+let releaseEntry = null;
+const settle = (state, reason = '') => {
+  if (state !== 'loading') releaseEntry?.();
+  return Object.assign(status, { state, reason });
+};
 const here = (path) => new URL(path, import.meta.url).href;
 
 /** '' when the sky is wanted on this visit, else why not. */
@@ -739,8 +758,15 @@ function makeHost(layer) {
       'html[data-bunki-street="1"] #door-paper .door-city{display:none!important}' +
       /* the way between the street and the star sky */
       '#bunki-sky-switch{position:absolute;right:72px;bottom:calc(var(--nav-clearance,64px) + 14px);z-index:60;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px 6px 10px;border:1px solid rgba(240,213,141,.42);border-radius:22px;background:rgba(6,12,26,.78);color:#f3ead2;font:600 13px/1.2 "Noto Sans JP",system-ui,sans-serif;cursor:pointer}' +
+      'html:not([data-bunki-street]) #bunki-sky-switch[lang="ja"] span{font-size:max(18px,.8125rem)}' +
       '#bunki-sky-switch b{font:500 20px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif;color:#f0d58d}' +
       '#bunki-sky-switch:hover{border-color:#f0d58d}#bunki-sky-switch:focus-visible{outline:2px solid #f0d58d;outline-offset:2px}#bunki-sky-switch:disabled{opacity:.5}' +
+      /* The stars share this clearance with the hint, pager and inlay inside the shadow root.
+       * Keep the switch under the 240px limit of clear() and out of the lowest 60px on phones. */
+      'html:not([data-bunki-street]) #bunki-sky-switch{box-sizing:border-box;max-width:236px;font-size:max(13px,.8125rem);padding-block:4px}' +
+      '@media (max-width:820px){html:not([data-bunki-street]) #bunki-sky-switch{bottom:calc(var(--nav-clearance,64px) + 66px);max-width:min(236px,100% - 86px)}}' +
+      '@media (max-width:820px) and (max-height:860px){html:not([data-bunki-street]) #bunki-sky-switch{left:auto;right:calc(74px + env(safe-area-inset-right,0px));max-width:min(236px,100% - 136px - env(safe-area-inset-right,0px));padding-inline:5px;gap:4px}}' +
+      '@media (max-width:364px) and (max-height:860px){html:not([data-bunki-street]) #bunki-sky-switch b{display:none}}' +
       /* on a phone the street's place bar takes the whole foot: the switch stands above it */
       '@media (max-width:820px){#bunki-sky-switch{right:auto;left:10px;bottom:calc(var(--nav-clearance,64px) + 72px)}' +
       /* up in its sky, and inside a family or a kanji, that bar is gone and the switch stands at the foot */
@@ -774,7 +800,8 @@ function start() {
     ...(starsUrl ? { starsUrl } : {}),
     ...(kanaUrl ? { kanaUrl } : {}),
     ...(wallUrl ? { wallUrl } : {}),
-    contextUrl: contextUrl || undefined,
+    contextUrl: !joined?.context || standing !== 'star7' ? contextUrl || undefined : undefined,
+    ...(standing === 'star7' && joined?.context ? { contextReady: joined.context } : {}),
     front: ownWords(),
     paused: covered,
     onFail: street ? toStars : giveBack,
@@ -800,6 +827,15 @@ function start() {
         // (a wide box is an open search field, not a button; the way to the street is a button with words on it)
         if (q.width > 0 && q.width < (sel === '#bunki-sky-switch' ? 240 : 120) && q.bottom > box.top && q.top < box.bottom)
           out.push([q.left - box.left, q.top - box.top, q.width, q.height]);
+      }
+      if (standing === 'star7') {
+        const intro = document.querySelector('#bunki-prototype-root .pl-intro:not([hidden])');
+        if (intro?.getClientRects().length) {
+          const q = intro.getBoundingClientRect();
+          const left = Math.max(box.left, q.left), right = Math.min(box.right, q.right);
+          if (right > left && q.bottom > box.top && q.top < box.bottom)
+            out.push([left - box.left, q.top - box.top, right - left, q.height]);
+        }
       }
       return out;
     },
@@ -923,28 +959,33 @@ function inTime(work, what, ms = FILES_WAIT_MS) {
 
 /** The data both first screens read, fetched and joined once. */
 let joined = null;
-function joinedData() {
-  joined ||= (async () => {
+function joinedData(coreOnly = false) {
+  const run = joined ||= {};
+  run.core ||= (async () => {
     const skyFile = json('../data/share_alike/sky.json');
     const blob = (value) =>
       URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
-    const context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000).then(
-      ([sky, ...files]) => {
-        const url = blob(joinSkyContext(sky, files));
+    // Optional reading context may still arrive after the first real star.
+    // Kyoto and earlier engines retain their full initial join.
+    run.context = inTime(Promise.all([skyFile, ...CONTEXT.map(json)]), 'the context files', 6000)
+      .then(([sky, ...files]) => {
+        if (joined !== run || gaveBack) return null;
+        contextUrl = blob(joinSkyContext(sky, files));
         status.context = 'joined';
-        return url;
-      },
-      (err) => {
+        return contextUrl;
+      }).catch((err) => {
+        if (joined !== run || gaveBack) return null;
         status.context = `left out: ${(err && err.message) || err}`;
         console.warn('SKY stands without its context', err);
         return null;
-      },
-    );
-    const [sky, sem, ctx] = await Promise.all([skyFile, json('../data/proprietary_safe/sky-sem.json'), context]);
-    dataUrl = blob(joinSkyData(sky, sem));
-    contextUrl = ctx;
-  })().catch((err) => { joined = null; throw err; });
-  return joined;
+      });
+    const [sky, sem] = await Promise.all([skyFile, json('../data/proprietary_safe/sky-sem.json')]);
+    if (joined === run && !gaveBack) dataUrl = blob(joinSkyData(sky, sem));
+  })().catch((err) => {
+    if (joined === run) { joined = null; contextUrl = null; }
+    throw err;
+  });
+  return coreOnly ? run.core : run.core.then(() => run.context);
 }
 
 /** What the page under the first screen needs once, whichever of the two stands first. */
@@ -961,6 +1002,11 @@ let kyotoEngine = null;
 let streetRun = 0;
 const STREET_WAIT_MS = 15000;   // from its files to its first drawn view
 const kyotoOptions = () => ({
+  playSkyRecording(request) {
+    if (standing !== 'kyoto' || !api?.ok || covered() || !host?.contains(request?.button) ||
+        !api.wrap?.contains(request.button)) return null;
+    return door()?.playSkyRecording?.(request) || null;
+  },
   assetsBaseUrl: here('kyoto/assets/'),
   radmaskUrl: here('star6/sky-radmask.json'),
   nearUrl: here('../data/share_alike/near.json'),
@@ -1013,11 +1059,13 @@ function neverEmpty() {
 
 async function mountStreet() {
   const run = ++streetRun;
-  const refused = drawingRefused();
-  if (refused) return toStars(new Error(refused));
+  // The departing stars are already gone. Let this street own even a failed
+  // context probe so toStars can retry or restore the old screen and its menu.
   standing = 'kyoto';
   status.engine = 'kyoto';
   settle('loading');
+  const refused = drawingRefused();
+  if (refused) return toStars(new Error(refused));
   try {
     showStill(run);
     const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]), 'the street’s files');
@@ -1044,7 +1092,7 @@ async function mountStreet() {
 function toStars(err) {
   if (standing !== 'kyoto' && standing !== '') return undefined;
   streetRun += 1;
-  if (!dataUrl) joined = null;   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
+  if (!dataUrl) { joined = null; contextUrl = null; }   // (its data never came: the star sky asks for it afresh and does not wait on a hung request)
   if (visitChoice() === 'kyoto') keepVisitChoice('stars');
   status.kyoto = String((err && err.message) || err);
   console.warn(`The Kyoto street stood down: ${status.kyoto}`);
@@ -1076,6 +1124,7 @@ function drawSwitch() {
   }
   if (switchEl.parentNode !== host.parentNode) host.parentNode.appendChild(switchEl);   // (beside the ground, not in it: see clearHost)
   const en = langOf() === 'en', street = standing === 'kyoto';
+  switchEl.lang = en ? 'en' : 'ja';
   switchEl.innerHTML = street
     ? `<b aria-hidden="true">星</b><span>${en ? 'Star sky' : '星の空へ'}</span>`
     : `<b aria-hidden="true">京</b><span>${en ? 'Kyoto street' : '京都の通りへ'}</span>`;
@@ -1084,6 +1133,7 @@ function drawSwitch() {
 let switching = false;
 async function switchTo(kind) {
   if (switching || gaveBack || kind === standing) return;
+  const fromSwitch = document.activeElement === switchEl;
   switching = true;
   if (switchEl) switchEl.disabled = true;
   try {
@@ -1103,6 +1153,11 @@ async function switchTo(kind) {
   } finally {
     switching = false;
     if (switchEl) switchEl.disabled = false;
+    if (fromSwitch && document.activeElement === document.body && !document.hidden && !covered() &&
+        !document.querySelector('dialog[open], .nav-scrim, #sheet')) {
+      const target = gaveBack ? document.getElementById('ginga-symbol') : switchEl;
+      if (target?.isConnected && !target.closest('[inert], [hidden]')) target.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -1124,7 +1179,7 @@ async function mountStars(engineKind) {
       : load(`${enginePrefix}sky.js`)
         .then(() => load(`${enginePrefix}sky-world.js`))
         .then(() => load(`${enginePrefix}sky-web.js`));
-    await inTime(Promise.all([joinedData(), engine]), 'the star sky’s files');
+    await inTime(Promise.all([joinedData(engineKind === 'star7'), engine]), 'the star sky’s files');
     starsUrl = engineKind === 'star6' || engineKind === 'star7' || engineKind === 'one' ? here('star6/sky-stars.json') : null;
     kanaUrl = engineKind === 'star6' || engineKind === 'star7' ? here('star6/sky-kana.json') : null;
     wallUrl = engineKind === 'star7' ? here('star7/wall.json') : null;
@@ -1140,6 +1195,7 @@ async function mountStars(engineKind) {
 const off = offReason();
 if (off) settle('off', off);
 else {
+  markStarEntry();
   let tries = 0;
   const wait = setInterval(() => {
     tries += 1;

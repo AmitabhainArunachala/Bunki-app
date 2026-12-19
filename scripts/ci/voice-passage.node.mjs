@@ -143,14 +143,18 @@ test('only the primary Living World control reads each displayed passage, with r
     ['master',3,'s3-ear',cur.term,1],['master',3,'voice',cur.wordSpec.coldPassage,1]
   ]){
     const said=[],noted=[];let handler;
+    const shownCues=new Set(),requests=[];
     const notice=area(modal,'function clearVoiceStatus()', 'let cur = entry');
     runInNewContext(notice+'\n'+listen,{view,step,cur,s3Solved:false,dialog:{addEventListener:(k,h)=>handler=h},
-      alive:true,lessonVisit:1,voiceStatusReq:0,voiceStatusTimer:0,voiceStatus:{},s3Help:[],shownCues:new Set(),
+      alive:true,lessonVisit:1,voiceStatusReq:0,voiceStatusTimer:0,voiceStatus:{},s3Help:[],shownCues,
       voiceKey:()=>cur.term,s3Key:()=>cur.term,isJudged:()=>true,s3ChoicesGiven:()=>false,
-      readingPrompt:{text:cur.wordSpec.coldPassage},audio:{paired:true,speak:text=>{said.push(text);return true}},
+      readingPrompt:{text:cur.wordSpec.coldPassage},audio:{paired:true,speak:(text,opts)=>{said.push(text);requests.push(opts);return true}},
       noteReadingHelp:h=>noted.push(h)});
     await handler({target:{closest:s=>s==='[data-act]'?{dataset:{act}}:null}});
     assert.deepEqual(said,[expected],act);assert.deepEqual(noted,help?['audio-reading']:[]);
+    assert.equal(requests.length,1);assert.equal(requests[0].press,true);
+    assert.equal(requests[0].cardKey,cur.term);
+    if(act!=='s3-ear')assert.ok(shownCues.has(cur.term));
   }
 });
 

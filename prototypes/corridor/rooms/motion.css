@@ -22,6 +22,7 @@ body { --text-unit: calc(0.0625rem * var(--reading-multiplier, 1)); }
 :root,
 :where(#reader, .reader-prose, .mini-word, .mini-reading, .mini-gloss,
   .nsr-glyph, .nsr-read, .nsr-gloss, .tray-line .w,
+  .sheet .kj-hero dl.kv, .sheet .kj-hero .kj-mean,
   .sheet .headword, .sheet .reading, .sheet .gloss, .sheet .sense-list,
   .sheet .row-word, .sheet .row-reading, .sheet .example-ja, .sheet .example-en,
   .sheet .teacher-source-quote, .sheet .sent-reader, .sheet .sent-reader-en) {
@@ -62,6 +63,37 @@ rt.hidden-rt { display: none; }
 @supports (font: -apple-system-body) {
   rt { margin-block-end: -0.54em; }
 }
+/* Keep a native ruby and a single annotation for the complete expression.
+   WebKit seats a multi-line ruby on the last base line, overprinting the
+   first. Stack independent wrapping boxes and align the last word with
+   the surrounding prose, even when the annotation itself takes two lines. */
+ruby.calendar-reading {
+  display: inline-flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  vertical-align: text-bottom;
+  max-inline-size: min(100%, max(6rem, calc(100vw - 4rem)));
+}
+/* Preserve hidden-rt. Visible direct children of the flex container
+   already participate as independent boxes. */
+ruby.calendar-reading > rt {
+  margin: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  pointer-events: none;
+}
+.calendar-reading > .calendar-base,
+.calendar-reading .calendar-kana {
+  display: block;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-align: center;
+}
+.calendar-reading .calendar-kana { line-height: 1.1; }
+.calendar-reading > .calendar-base { line-height: 1.3; }
+
 
 /* The departing frame fades over the live incoming room. Capturing the new
    room would disable its hit testing until the native transition finishes.

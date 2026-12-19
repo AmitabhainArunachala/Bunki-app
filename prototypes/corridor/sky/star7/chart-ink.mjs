@@ -15,17 +15,10 @@ export const nightInk = `
   --nc-now-soft: rgba(200, 85, 63, .30);
   --nc-visit: #d3a653;
   --nc-visit-ink: #f2dbab;
-  --nc-pin-bg: #0d1320;
-  --nc-pin-hi: #222a3b;
-  --nc-pin-mid: #141a27;
-  --nc-pin-lo: #090d17;
-  --nc-pin-sheen: rgba(255, 255, 255, .08);
-  --nc-pin-depth: rgba(0, 0, 0, .58);
-  --nc-pin-ink: #f1e8d5;
-  --nc-pin-current-ink: #fff7e6;
-  --nc-pin-rim: rgba(214, 220, 228, .32);
-  --nc-arc: rgba(205, 169, 101, .46);
-  --nc-arc-soft: rgba(205, 169, 101, .20);
+  --nc-veil: #090e1a;
+  --nc-pearl: #fff6ca;
+  --nc-pick: #a9e4f3;
+  --nc-marked: #ff856e;
   --nc-focus: #9fe6ff;
   --nc-shadow: rgba(0, 0, 0, .45);
   position: absolute;
@@ -105,6 +98,8 @@ export const nightInk = `
     linear-gradient(var(--nc-mark), var(--nc-mark)) center / 1px 6px no-repeat;
 }
 
+.nc-map[lang="ja"] .nc-map-title { font-size: max(18px, 1rem); }
+
 .nc-map-title {
   min-width: 0;
   overflow: hidden;
@@ -167,6 +162,74 @@ export const nightInk = `
   pointer-events: none;
 }
 
+/* A reading in the hub of the chart. It never owns a pointer or a keystroke. */
+.nc-origin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  color: var(--nc-ink-strong);
+  text-shadow: 0 0 2px var(--nc-veil), 0 0 6px var(--nc-veil);
+  pointer-events: none;
+}
+
+.nc-origin-sign {
+  font: 600 30px/1.1 "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+}
+
+.nc-origin-name {
+  font: 600 13px/1.15 system-ui, sans-serif;
+  letter-spacing: 0;
+  color: var(--nc-ink-strong);
+}
+.nc-chart .nc-caption {
+  font-size: max(18px, .875rem);
+  line-height: 1.34;
+  background: var(--nc-surface);
+  color: var(--nc-ink-strong);
+  overflow-wrap: anywhere;
+}
+
+/* A single passive caption remains part of the sky's existing heading mask.
+   Keep its longest full example between the level track and the tool rail. */
+.nc-chart .nc-caption[data-seated="1"] {
+  left: calc(56px + env(safe-area-inset-left, 0px));
+  width: min(230px, calc(100% - 126px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  text-align: start;
+  background: transparent;
+  text-shadow: 0 0 3px var(--nc-veil), 0 0 7px var(--nc-veil);
+  text-wrap: balance;
+}
+.nc-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 9px;
+  margin-block-start: 4px;
+  letter-spacing: normal;
+}
+.nc-spelling {
+  font: 600 28px/1.2 "Shippori Mincho B1", "Hiragino Mincho ProN", serif;
+  white-space: nowrap;
+}
+.nc-member {
+  color: var(--nc-pearl);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
+}
+.nc-reading {
+  font: 500 15px/1.2 "Hiragino Sans", system-ui, sans-serif;
+  white-space: nowrap;
+  color: var(--nc-ink);
+}
+
 .nc-engraving {
   position: absolute;
   inset: 0;
@@ -187,15 +250,12 @@ export const nightInk = `
   min-height: 44px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--nc-pin-rim);
-  border-radius: 50%;
-  background-color: var(--nc-pin-bg);
-  background-image: radial-gradient(circle at 50% 34%, var(--nc-pin-hi) 0%, var(--nc-pin-mid) 54%, var(--nc-pin-lo) 100%);
-  box-shadow:
-    inset 0 1px 2px var(--nc-pin-sheen),
-    inset 0 -3px 7px var(--nc-pin-depth),
-    0 3px 9px var(--nc-shadow);
-  color: var(--nc-pin-ink);
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  text-shadow: 0 0 2px var(--nc-veil), 0 0 4px var(--nc-veil), 0 0 9px var(--nc-veil);
+  color: var(--nc-ink-strong);
   font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif;
   font-size: 28px;
   font-weight: 500;
@@ -208,40 +268,52 @@ export const nightInk = `
   -webkit-tap-highlight-color: transparent;
 }
 
-.nc-pin::before,
-.nc-pin::after {
+/* Leave the full 44px hit area intact. The sign is printed on the
+   continuous field, with a red stroke at the origin, a point on any
+   visited chapter and a double line on a different chapter in preview. */
+.nc-pin[data-seen="1"]::before {
   content: "";
   position: absolute;
-  border: 1px dashed var(--nc-arc);
+  top: 6px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  z-index: -1;
+  background: var(--nc-visit-ink);
   pointer-events: none;
 }
-
-.nc-pin::before { inset: -6px; opacity: .72; }
-.nc-pin::after { inset: -12px; border-color: var(--nc-arc-soft); }
-
-.nc-pin[data-seen="1"] {
-  border-style: dotted;
-  border-color: var(--nc-visit);
-  color: var(--nc-visit-ink);
+.nc-pin[aria-pressed="true"] { font-weight: 700; }
+.nc-pin[data-preview="1"] { font-weight: 700; }
+@media (forced-colors: none) {
+  .nc-pin[data-preview="1"] { color: var(--nc-pick); }
 }
-
-.nc-pin[aria-pressed="true"] {
-  border: 1px solid var(--nc-now);
-  border-style: solid;
-  color: var(--nc-pin-current-ink);
-  box-shadow:
-    0 0 0 2px var(--nc-now),
-    0 0 0 5px var(--nc-now-soft),
-    inset 0 1px 2px var(--nc-pin-sheen),
-    inset 0 -3px 7px var(--nc-pin-depth);
+.sky.grabbing .nc-pin { cursor: grabbing; }
+.nc-pin[aria-pressed="true"]::after,
+.nc-pin[data-preview="1"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 3px;
+  height: 3px;
+  background: var(--nc-marked);
+  pointer-events: none;
 }
-
-.nc-pin[aria-pressed="true"]::before { border-color: var(--nc-now); opacity: .55; }
-.nc-pin[aria-pressed="true"]::after { border-style: solid; border-color: var(--nc-now-soft); }
-
+.nc-pin[aria-pressed="true"]::after {
+  clip-path: polygon(0 52%, 21% 13%, 80% 0, 100% 54%, 61% 94%, 10% 100%);
+}
+.nc-pin[data-preview="1"]::after {
+  background: transparent;
+  border-block: 1px solid var(--nc-pick);
+  height: 4px;
+}
+.nc-chart .nc-pin:focus-visible { outline-offset: -2px; }
 .nc-chart[data-ground="paper"] {
+  --nc-veil: #faf2db;
+  --nc-visit-ink: #884306;
+  --nc-marked: #a53627;
+  --nc-pearl: #2d3855;
+  --nc-pick: #175267;
   --nc-mark: var(--sky-mark, #966b26);
   --nc-ink: #2b2217;
   --nc-ink-strong: #17120c;
@@ -255,8 +327,6 @@ export const nightInk = `
   --nc-now: #a53627;
   --nc-now-soft: rgba(153, 47, 34, .24);
   --nc-visit: #b7852c;
-  --nc-arc: rgba(76, 57, 28, .52);
-  --nc-arc-soft: rgba(76, 57, 28, .24);
   --nc-focus: #0b4b63;
   --nc-shadow: rgba(41, 29, 13, .24);
 }
@@ -269,6 +339,17 @@ export const nightInk = `
 
 .ui:has(.trail.on) .nc-caption {
   top: calc(146px + env(safe-area-inset-top));
+}
+
+
+/* On short screens the upper end of the level track (left 56px when
+   active) rises into the chart title. Its screen coordinate is .27H.
+   Clear the track even when the trail has lowered the title. */
+@media (max-height: 600px) {
+  .nc-bar, .nc-caption {
+    left: calc(60px + env(safe-area-inset-left, 0px));
+    max-width: min(440px, calc(100% - 138px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
 }
 
 .nc-sheet {
@@ -559,10 +640,14 @@ export const nightInk = `
   }
   .nc-pin::before,
   .nc-pin::after { display: none; }
-  .nc-pin[data-seen="1"] {
-    border-style: dotted;
-    border-color: CanvasText;
+  .nc-chart .nc-caption[data-seated="1"], .nc-origin, .nc-pin {
+    color: CanvasText;
+    background: Canvas;
+    text-shadow: none;
   }
+  .nc-pin[data-seen="1"] { border: 2px dotted CanvasText; }
+  .nc-pin[data-preview="1"] { border-bottom: 4px double Highlight; }
+  .nc-engraving { display: none; }
   .nc-pin[aria-pressed="true"],
   .nc-regions button[aria-pressed="true"] {
     border-color: Highlight;

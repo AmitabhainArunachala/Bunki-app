@@ -511,6 +511,63 @@ export function resolveSheetWord(text, word, host) {
   };
 }
 
+// A second look at a word must not change its examples, voice, answer or card.
+function plainCharacter(host, primaryChar, kRec) {
+  const radChar = Number.isInteger(kRec?.rad) && kRec.rad > 0 ? (kRec.radChar || '') : '';
+  const rad = { ...radicalMeta(radChar), char: radChar };
+  const strokes = host.getStrokes?.(primaryChar) || [];
+  const familyChars = indexedFamily(host, primaryChar, kRec);
+
+  const onArr = (Array.isArray(kRec?.on) ? kRec.on : (kRec?.on ? [kRec.on] : [])).map(kataToHira);
+  const kunArr = (Array.isArray(kRec?.kun) ? kRec.kun : (kRec?.kun ? [kRec.kun] : [])).map((x) => String(x).replace(/\./g, ''));
+  const onStr = onArr.slice(0, 2).join('・') || '—';
+  const kunStr = kunArr.slice(0, 2).join('・') || '—';
+  const kMean = String((Array.isArray(kRec?.m) ? kRec.m[0] : kRec?.m) || '').split(';')[0].trim();
+
+  const distractorRads = DISTRACTOR_POOL.filter((r) => r !== rad.char && RADICAL_INFO[r]?.name !== rad.name).slice(0, 4);
+  return {
+    radChar, rad, familyChars, onArr, kunArr, kMean,
+    kanjiSpec: {
+      char: primaryChar, slug: null, onyomi: onStr, kunyomi: kunStr,
+      meaning: kMean, radical: rad.char, radPos: null,
+      spine: '', spineHint: '', effect: 'still',
+      strokes, distractorRads,
+    },
+  };
+}
+
+// 'letters' is visit-local. The two-direction postings in the sky are not
+// proof of a reading and never supply a replacement for the host's record.
+export function carrySkyWord(entry, source, host) {
+  if (entry?.tier !== 1 || entry.kind !== 'word' || entry.sheetWord || !entry.reading ||
+      source?.term !== entry.term || !Array.isArray(source.letters) ||
+      typeof source.reading !== 'string' || kataToHira(source.reading).trim() !== entry.reading) return entry;
+  const record = host.getWord?.(entry.term);
+  if (record?.word !== entry.term || kataToHira(record.reading || '').trim() !== entry.reading) return entry;
+  const chars = [...entry.term];
+  const letters = [...new Set(chars.filter(ch => source.letters.includes(ch) &&
+    /^\p{Script=Han}$/u.test(ch) && host.getKanji?.(ch)))];
+  const origin = source.origin || entry.primaryKanji;
+  if (chars.length < 2 || !letters.includes(origin)) return entry;
+  return inspectLetter({ ...entry, skyLetters: Object.freeze(letters) }, origin, host);
+}
+
+export function inspectLetter(entry, char, host) {
+  if (entry?.tier !== 1 || entry.kind !== 'word' || entry.sheetWord ||
+      !entry.skyLetters?.includes(char) || char === entry.primaryKanji) return entry;
+  const k = host.getKanji?.(char);
+  const at = entry.term.indexOf(char);
+  if (!k || at < 0 || [...char].length !== 1) return entry;
+  const { radChar, rad, familyChars, kanjiSpec } = plainCharacter(host, char, k);
+  return {
+    ...entry, primaryKanji: char, radical: rad, familyChars,
+    familyId: radChar ? 'rad:' + k.rad : null,
+    kanjiSpec: { ...kanjiSpec, story: '' },
+    wordSpec: { ...entry.wordSpec, primaryKanji: char, radical: radChar,
+      slotBefore: entry.term.slice(0, at), slotAfter: entry.term.slice(at + char.length) },
+  };
+}
+
 export function resolveLivingEntry(text, host) {
   const clean = String(text || '').trim();
   if (!clean) return null;
@@ -556,16 +613,7 @@ export function resolveLivingEntry(text, host) {
   const candidate = isSingleKanji ? host.findBeginnerWord?.(primaryChar) : null;
   const beginnerWord = candidate?.word?.includes(primaryChar) && candidate.reading && candidate.meaning ? candidate : null;
   const tx = host.tx || ((ja, en) => en);
-  const radChar = Number.isInteger(kRec?.rad) && kRec.rad > 0 ? (kRec.radChar || '') : '';
-  const rad = { ...radicalMeta(radChar), char: radChar };
-  const strokes = host.getStrokes?.(primaryChar) || [];
-  const familyChars = indexedFamily(host, primaryChar, kRec);
-
-  const onArr = (Array.isArray(kRec?.on) ? kRec.on : (kRec?.on ? [kRec.on] : [])).map(kataToHira);
-  const kunArr = (Array.isArray(kRec?.kun) ? kRec.kun : (kRec?.kun ? [kRec.kun] : [])).map((x) => String(x).replace(/\./g, ''));
-  const onStr = onArr.slice(0, 2).join('・') || '—';
-  const kunStr = kunArr.slice(0, 2).join('・') || '—';
-  const kMean = String((Array.isArray(kRec?.m) ? kRec.m[0] : kRec?.m) || '').split(';')[0].trim();
+  const { radChar, rad, familyChars, onArr, kunArr, kMean, kanjiSpec } = plainCharacter(host, primaryChar, kRec);
 
   // For single kanji, prefer pure hiragana reading!
   const rawKanjiRead = kataToHira(kRec?.kun?.[0] || kRec?.on?.[0] || '').replace(/\..*$/, '');
@@ -582,8 +630,6 @@ export function resolveLivingEntry(text, host) {
     ? [...onArr, ...kunArr, ...(kRec?.kun || []).map((x) => String(x).replace(/\..*$/, ''))].filter(Boolean)
     : wordAltReadings.filter(Boolean);
 
-  const distractorRads = DISTRACTOR_POOL.filter((r) => r !== rad.char && RADICAL_INFO[r]?.name !== rad.name).slice(0, 4);
-
   const lookupTerm = isSingleKanji ? (beginnerWord?.word || primaryChar) : clean;
   const examples = host.findExamples?.(lookupTerm, 2) || [];
   const warmEx = examples[0] || null;
@@ -595,7 +641,7 @@ export function resolveLivingEntry(text, host) {
 
   const slotIdx = clean.indexOf(primaryChar);
   const slotBefore = slotIdx > 0 ? clean.slice(0, slotIdx) : '';
-  const slotAfter = slotIdx >= 0 ? clean.slice(slotIdx + 1) : '';
+  const slotAfter = slotIdx >= 0 ? clean.slice(slotIdx + primaryChar.length) : '';
 
   // Clean beginner sentence fallback using a real everyday word when no short example exists!
   const exWord = beginnerWord ? `${beginnerWord.word}（${beginnerWord.reading}）` : '';
@@ -624,12 +670,7 @@ export function resolveLivingEntry(text, host) {
     meaning: wordMeaning, beginnerWord,
     hasScene: false, hasBlender3D: false,
     radical: rad, familyId: radChar ? `rad:${kRec.rad}` : null, familyChars,
-    kanjiSpec: {
-      char: primaryChar, slug: null, onyomi: onStr, kunyomi: kunStr,
-      meaning: kMean, radical: rad.char, radPos: null,
-      spine: '', spineHint: '', effect: 'still', story,
-      strokes, distractorRads,
-    },
+    kanjiSpec: { ...kanjiSpec, story },
     wordSpec: {
       word: clean, reading: wordReading, meaning: wordMeaning,
       primaryKanji: primaryChar, radical: rad.char, slotBefore, slotAfter,

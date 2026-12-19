@@ -1,8 +1,11 @@
+import { shapeLabelsFor } from './shape-labels.mjs';
+import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
+import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { kanjiReferenceRows, loadReferenceExtra, declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
-import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode } from './dictionary.mjs';
-import { meGoal, meLinePart, meReadUnaided, themeId } from './learner.mjs';
+import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode, tokenReading } from './dictionary.mjs';
+import { meGoal, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
 import { articleReadChars, radicalInKanji, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
@@ -131,12 +134,15 @@ function todayIsRadical(part, c) {
   return !!row && (row.c === part || row.var === part || (!D.radByGlyph?.[part] && PART_WRITTEN[part]?.includes(row.c) === true));
 }
 
-/** A radical's Japanese name from the official table (radicals214 `name`), only for the written form that name belongs
- * to: the positional variant (氵 さんずい) or a radical with one form (言 ごんべん, 門 もんがまえ). A standalone form whose
- * table name is its variant's (水 beside 氵) gets none: a name is never guessed. */
+/** Today already selected a radical in context. Give its written form
+ * the attested name. Don't transfer a variant's name to a base character. */
 function todayRadicalName(part) {
   const row = D.radByGlyph?.[part];
-  return row?.name && (row.var ? part === row.var : part === row.c) ? row.name : '';
+  if (!row?.name) return '';
+  if (!row.var) return row.c === part ? row.name : '';
+  if (part !== row.var) return '';
+  const info = shapeLabelsFor(D).get(part);
+  return info && !info.ambiguous ? info.name : '';
 }
 
 function todaySharedPart(ks) {
@@ -213,7 +219,7 @@ function todayReadPick() {
   const mine = new Set(S.taken.filter((i) => i.t === 'word').map((i) => i.id));
   let best = null;
   for (const p of fresh.length ? fresh : pool) {
-    const count = mine.size ? (p.readingFacets?.forms || []).filter((f) => mine.has(f)).length : 0;
+    const count = mine.size ? articleVocabulary(p).forms.filter((f) => mine.has(f)).length : 0;
     if (!best || count > best.count || (count === best.count && order(p, best.passage) < 0)) best = { passage: p, count };
   }
   if (best.count || fresh.length) return best;
@@ -306,9 +312,10 @@ function todayScene() {
   if (!frame) return el('span', 'today-scene is-empty');
   const scene = el('button', 'today-scene');
   scene.type = 'button';
-  scene.setAttribute('aria-label', tx(`今日の読み物を開く：${p.title}`, `Open today's reading: ${p.titleEn || p.title}`));
+  scene.setAttribute('aria-label', tx(`今日の読み物を開く：${readingTitle(p)}`, `Open today's reading: ${readingTitle(p, true) || readingTitle(p)}`));
   scene.append(frame);
-  scene.addEventListener('click', () => openPassage(p.id, { returnView: 'tray' }));
+  scene.todayReading = { place: 'picture', row: p };
+  scene.addEventListener('click', () => openPassage(p.id, { returnView: 'tray', todayDoor: scene }));
   return scene;
 }
 
@@ -317,28 +324,41 @@ function todayScene() {
 function todayUnfinished() {
   const places = S.readerPos || {};
   const tapped = new Map();
-  for (const row of S.obslog || []) if (Array.isArray(row) && row[1] === 'tap' && typeof row[4] === 'string') tapped.set(row[4], row[0]);
+  for (const row of S.obslog || []) {
+    if (!Array.isArray(row) || row[1] !== 'tap' || typeof row[4] !== 'string' || !Number.isFinite(row[0])) continue;
+    tapped.set(row[4], Math.max(tapped.get(row[4]) || 0, row[0]));
+  }
+  const byId = new Map();
+  for (const p of D.passages || []) if (p?.id) byId.set(p.id, byId.has(p.id) ? null : p);
   return Object.keys(places)
-    .filter((id) => places[id] > 300 && !owns(S.readDone || {}, id))
-    .map((id) => (D.passages || []).find((p) => p.id === id))
-    .filter(Boolean)
+    .filter((id) => Number.isFinite(places[id]) && places[id] > 300 && !owns(S.readDone || {}, id))
+    .map((id) => byId.get(id))
+    .filter(p => p && !p.private && !p.hidden && p.published !== false && D.libraryDiscoverable?.(p) !== false)
     .sort((x, y) => (tapped.get(x.id) || 0) - (tapped.get(y.id) || 0)).at(-1) || null;
 }
 
 /** The sentence of a loaded article a word stands in: its tokens, and the word's own place. Null when it is not there as
  * that word. Over 90 characters it keeps the clauses round the word and says so with …. Pure. */
-export function todaySentenceAt(tokens, word, paras = []) {
+export function todaySentenceAt(tokens, word, paras = [], allows = () => true, admit = () => true) {
   if (!Array.isArray(tokens) || !word) return null;
-  const at = tokens.findIndex((token) => token?.c && (token.b === word || token.s === word));
-  if (at < 0) return null;
   const stops = new Set((paras || []).map((para) => (Array.isArray(para) ? para[0] : para)).filter(Number.isInteger));
   const ends = (i) => /[。！？!?\n]$/u.test(String(tokens[i]?.s || ''));
-  let from = at;
-  while (from > 0 && !ends(from - 1) && !stops.has(from)) from -= 1;
-  let to = at;
-  while (to < tokens.length - 1 && !ends(to) && !stops.has(to + 1)) to += 1;
-  while (to < tokens.length - 1 && /^[」』）)]+$/u.test(String(tokens[to + 1]?.s || ''))) to += 1;
-  while (from < at && /^[」』）)\s]+$/u.test(String(tokens[from]?.s || ''))) from += 1;
+  let at = -1, from, to;
+  // Validate the entire sentence before clipping the quote for the day card.
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (!token?.c || (token.b !== word && token.s !== word) || !allows(i)) continue;
+    at = i;
+    from = at;
+    while (from > 0 && !ends(from - 1) && !stops.has(from)) from -= 1;
+    to = at;
+    while (to < tokens.length - 1 && !ends(to) && !stops.has(to + 1)) to += 1;
+    while (to < tokens.length - 1 && /^[」』）)]+$/u.test(String(tokens[to + 1]?.s || ''))) to += 1;
+    while (from < at && /^[」』）)\s]+$/u.test(String(tokens[from]?.s || ''))) from += 1;
+    if (admit(tokens.slice(from, to + 1), at - from)) break;
+    i = to; at = -1;
+  }
+  if (at < 0) return null;
   const length = (x, y) => tokens.slice(x, y + 1).reduce((n, token) => n + [...String(token?.s || '')].length, 0);
   let cutHead = false;
   let cutTail = false;
@@ -361,10 +381,17 @@ export function todaySentenceAt(tokens, word, paras = []) {
 /** The day's word where it really stands: its sentence in today's reading, with the way to that place. */
 function todayWordInPlace(pick) {
   const p = todayReadPick()?.passage;
-  if (!p || !(p.readingFacets?.forms || []).includes(pick.word)) return null;
+  if (!p || !pick.reading || !articleVocabulary(p).forms.includes(pick.word)) return null;
   const slot = el('div', 'dw-place');
   const draw = () => {
-    const seat = todaySentenceAt(p.tokens, pick.word, p.paras);
+    if (D.libraryDiscoverable?.(p) === false || D.discoveryArticle?.(p) === false) { slot.remove(); return; }
+    const view = articleVocabulary(p), reading = kanaReadingKey(pick.reading);
+    const seat = todaySentenceAt(p.tokens, pick.word, p.paras, i => {
+      const token = p.tokens[i];
+      if (!view.allows(i) || token.b !== pick.word || !reading || kanaReadingKey(tokenReading(token)) !== reading) return false;
+      const seq = token.sense?.seq || token.seq;
+      return !pick.item?.seq || !seq || String(pick.item.seq) === String(seq);
+    }, (tokens, targetOffset) => D.automaticExample?.({ tokens, targetOffset }) !== false);
     if (!seat) { slot.remove(); return; }
     const line = todayLearning('p', 'dw-sentence');
     const run = (from, to) => p.tokens.slice(from, to).map((token) => String(token?.s || '')).join('');
@@ -374,7 +401,8 @@ function todayWordInPlace(pick) {
     const there = el('button', 'dw-there');
     there.type = 'button';
     there.append(el('span', '', tx('この文から読む', 'Read it there')), el('i', 'today-arrow'));
-    there.addEventListener('click', () => openPassage(p.id, { index: seat.at, returnView: 'tray' }));
+    there.todayReading = { place: 'line', row: p, index: seat.at };
+    there.addEventListener('click', () => openPassage(p.id, { index: seat.at, returnView: 'tray', todayDoor: there }));
     slot.replaceChildren(line, there);
   };
   if (p.tokens) draw();
@@ -387,8 +415,8 @@ function todayWordInPlace(pick) {
  * were 一方, 一致, 世代, 世界 whatever the article said. A piece of a longer word (導体 in 半導体) is not a word of it. Pure
  * over the catalogue and the level list. */
 export function todayStoryWords(passage) {
-  const forms = passage?.readingFacets?.forms || [];
-  const text = `${passage?.title || ''}\n${passage?.snippet || ''}`;
+  const forms = articleVocabulary(passage).forms;
+  const text = `${readingTitle(passage) || ''}\n${passage?.snippet || ''}`;
   const han = (c) => /\p{Script=Han}/u.test(c || '');
   const whole = (w) => {
     const chars = [...w];
@@ -650,20 +678,22 @@ function renderTodayLine(door, read, deckDoor) {
     const on = el('button', 'today-resume');
     on.type = 'button';
     on.append(el('span', 'today-then-l', tx('読みかけ', 'Continue reading')),
-      todayPhrases(todayLearning('span', 'today-resume-title'), unfinished.title),
+      todayPhrases(todayLearning('span', 'today-resume-title'), readingTitle(unfinished)),
       el('span', 'today-go', tx('続きから読む', 'Go on reading')), el('i', 'today-arrow'));
-    on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray' }));
+    on.todayReading = { place: 'continue', row: unfinished };
+    on.addEventListener('click', () => openPassage(unfinished.id, { returnView: 'tray', todayDoor: on }));
     line.append(on);
   }
   if (read) {
     const then = el('button', 'today-then');
     then.type = 'button';
     then.append(el('span', 'today-then-l', unfinished?.id === read.passage.id ? tx('読みかけ', 'Continue reading') : tx('今日の読み物', "Today's reading")),
-      todayPhrases(todayLearning('span', 'today-then-title'), read.passage.title));
+      todayPhrases(todayLearning('span', 'today-then-title'), readingTitle(read.passage)));
     if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
     then.append(el('span', 'today-go', unfinished?.id === read.passage.id ? tx('続きから読む', 'Go on reading') : tx('読む', 'Start reading')), el('i', 'today-arrow'));
     // Back from the reading returns to Today, where it was opened (tighten pass 2026-11-10; it landed on the bookshelf)
-    then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray' }));
+    then.todayReading = { place: 'title', row: read.passage };
+    then.addEventListener('click', () => openPassage(read.passage.id, { returnView: 'tray', todayDoor: then }));
     line.append(then);
   }
   return line;
@@ -842,10 +872,11 @@ function kagamiEdge(band) {
   return edge;
 }
 
-function renderKagami(main) {
+function renderKagami(main, shared = null) {
   const model = learnerModel();
   main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.kagami)));
+  if (shared) meReviewPanel(main, shared, 'progress');
   const reading = meReadUnaided();
   const line = meLinePart();
   if (reading) {
@@ -866,8 +897,8 @@ function renderKagami(main) {
   const anything =
     model.totals.rows || model.unverifiedPractice.rows || model.edges.length || model.frontier.length || model.leeches.length;
   if (!anything) {
-    if (reading || line) {
-      sheet.append(el('p', 'card-kind', tx('問題に答えると、ここに結果が残ります。', 'Your answers will appear here after you try a question.')));
+    if (shared || reading || line) {
+      sheet.append(el('p', 'card-kind', tx('「学ぶ」の問題に答えると、ここに結果が残ります。', 'Your answers to questions in Learn will appear here.')));
     } else sheet.append(
       el(
         'p',

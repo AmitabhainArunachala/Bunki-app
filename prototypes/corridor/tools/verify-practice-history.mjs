@@ -1398,7 +1398,7 @@ try {
           name: 'synthetic-foreign-practice-backup.json', mimeType: 'application/json', buffer: bytes,
         });
         await foreign.page.waitForFunction(() =>
-          document.getElementById('record-portability-status')?.textContent === 'This backup belongs to a different learner. Choose a backup for the current learner. Nothing was changed.' &&
+          document.getElementById('record-portability-status')?.textContent === 'This backup belongs to a different learner. Choose a backup for the current learner.' &&
           document.getElementById('import-store')?.disabled === false && document.getElementById('import-file')?.value === '');
         const after = await readAppRecordSnapshot(foreign.page);
         assert.deepEqual(after, before, 'Foreign journal cannot change any destination native row or binding');

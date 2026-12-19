@@ -35,6 +35,19 @@
   --tc-pad: 16px;
 }
 
+/* The exit or retry can be the only usable action in a blocked room.
+   Set the step itself. The common button shorthand consumes it later,
+   including when the room sheet is loaded first. */
+:is(.room-state, .store-warning-live, .record-hint, .study-paused) :is(button, .chip) {
+  --type-control: max(18px, 1rem, var(--type-lead, 18px));
+  min-width: var(--tc-h, 44px);
+  min-height: var(--tc-h, 44px);
+  max-width: 100%;
+  font-size: var(--type-control);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* A · primary: the screen's one filled key */
 :is(body:not([data-view='drift']), body[data-view='drift'] #sheet):not(#\#) :where(
   .take:not(.taken, .quiet, .focus-start, .kp-take), .btn-primary:not(.save-one),

@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import * as layer from '../../../prototypes/corridor/modules/voice-layer.mjs';
+import { calendarMember } from '../../../prototypes/corridor/modules/calendar-display.mjs';
+import { articleVocabulary } from '../../../prototypes/corridor/modules/article-vocabulary-host.mjs';
+import { readingTitle } from '../../../prototypes/corridor/modules/reader-english.mjs';
 const file = (path) => readFileSync('prototypes/corridor/' + path, 'utf8');
 const corridor = file('corridor.js'),
   voice = file('modules/voice-layer.mjs');
@@ -343,6 +346,8 @@ function observedDoor(
   const wire = runInNewContext(
     thunk + '\nwireTokenGestures;',
     {
+      articleVocabulary,
+      calendarMember,
       voiceLayer: { reader: { noteLookup: x.api.lookup } },
       document: { getElementById: (id) => (id === 'mini' ? mini : x.root) },
       S: { view: 'reader', passageId: p.id, stack: [] },
@@ -391,6 +396,8 @@ function playback(x, manualPassage) {
   const start = runInNewContext(
     code + '\nstartReader;',
     {
+      readingTitle,
+      manualPassage: null,
       reader: { index: 0, rate: 1 },
       readSessions: 0,
       manualPassage,

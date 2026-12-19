@@ -733,7 +733,13 @@ html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.eyebrow:has(+ p.sent-r
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-star) 22%, transparent), var(--dp-shadow-sheet);
   pointer-events: none;
 }
-html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader::before { top: -4px; }
+/* Draw the paper inside its own border box. Its twelve-pixel overhang
+   otherwise inflates the measured text column on both mobile engines. */
+html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader {
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+html[data-live-depth='1'] #sheet:has(> p.sent-reader) > p.sent-reader::before { top: -4px; inset-inline: 0; }
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > div.sent-keep::before { bottom: -8px; border-radius: 0 0 12px 12px; }
 /* Save on a sheet: its fill, the catch and the small shadow */
 html[data-live-depth='1'] #sheet:has(> p.sent-reader) > div.sent-keep { --elevation-press: var(--dp-a-face), var(--dp-shadow-slip-down); }
@@ -1900,6 +1906,19 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     height: 7px;
     border-radius: 50%;
     background: var(--red);
+  }
+  /* Wide vertical bookmarks have no horizontal scroller. */
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > :is([data-scale-home], [data-scale-out]),
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > :is([data-scale-home], [data-scale-out]) {
+    position: relative;
+    left: auto;
+    background: transparent;
+    box-shadow: none;
+    min-height: 44px;
+    min-width: 44px;
+    margin-inline: 0;
+    margin-block: 0 0;
+    text-align: center;
   }
   html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > * {
     writing-mode: vertical-rl;

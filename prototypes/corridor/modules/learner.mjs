@@ -1,4 +1,5 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
+import { readingTitle } from './reader-english.mjs';
 import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
@@ -195,56 +196,126 @@ const ME_REREAD_MS = 10_000;
 let meFailure = null;
 let meReading = null;
 let meBook = null;
+const meBindings = new WeakMap();
 const meHost = () => window.bunkiSharedStudyHost || null;
-const meUnread = () => meFailure?.host === meHost() && Date.now() - meFailure.at < ME_REREAD_MS;
-const meUnreadLine = () => tx('学習の記録をいま読めない。あとでもう一度。', 'Your study record can’t be read right now. Try again later.');
+// A cooldown limits automatic visits. It is never authority to show old numbers.
+const meMasked = () => !!meFailure && meFailure.host === meHost();
+const meUnread = () => meMasked() && (!meFailure.offline || meOffline()) && Date.now() - meFailure.at < ME_REREAD_MS;
+const meOffline = () => window.navigator?.onLine === false;
+
 function meDecks(shared) {
   const collect = (adapter) => ME_DECKS.map(({ id }) => {
     if (!shared?.(id)) return { id, ledger: meDeckLedger(id), index: undefined };
-    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meUnread(), index: undefined };
+    return { id, ledger: adapter?.record(id) ?? null, waiting: !adapter, unread: !adapter && meMasked(), index: undefined, shared: true };
   });
-  if (!shared || meUnread()) return collect(null);
+  if (!shared || meMasked()) return collect(null);
   try { return collect(window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.()); }
   catch {
-    meFailure = { host: meHost(), at: Date.now() };
+    meFailure = { host: meHost(), at: Date.now(), offline: meOffline() };
     return collect(null);
   }
 }
 
-/** Opens the shared record for this page, or catches up one that is open; the page is drawn again when it has changed.
- * One read at a time; one that would not open is asked for again on a later visit, not in a loop. */
-async function meReadShared(book, shared) {
+function meRefreshVisible() {
+  if (!meBook?.isConnected) return;
+  const binding = meBindings.get(meBook);
+  if (!binding) { render(); return; } // legacy plain book
+  if (binding.host !== meHost()) return;
+  const old = meBook;
+  const doc = old.ownerDocument;
+  const active = old.contains(doc.activeElement) ? doc.activeElement : null;
+  const part = active?.closest('[data-me-part]')?.dataset.mePart;
+  const index = active ? [...(active.closest('[data-me-part]') || old).querySelectorAll('button')].indexOf(active) : -1;
+  const anchor = active || [...old.querySelectorAll('[data-me-part]')].find(n => n.getBoundingClientRect().bottom > 60);
+  const top = anchor?.getBoundingClientRect().top;
+  const pin = anchor?.dataset.mePart;
+  binding.repaint();
+  if (!meBook?.isConnected || meBook === old) return;
+  const same = active?.id && doc.getElementById(active.id);
+  const region = part && [...meBook.querySelectorAll('[data-me-part]')].find(n => n.dataset.mePart === part);
+  const candidate = index < 0 ? null : (region || meBook).querySelectorAll('button')[index];
+  const target = same && meBook.contains(same) ? same :
+    candidate && candidate.closest('[data-me-part]')?.dataset.mePart === part &&
+    candidate.textContent === active?.textContent && !candidate.disabled ? candidate :
+    meBook.querySelector('.me-retry, [data-me-review]:not([hidden]), #me-goal-change');
+  const carried = pin && [...meBook.querySelectorAll('[data-me-part]')].find(n => n.dataset.mePart === pin);
+  if (active) {
+    if (!target) meBook.tabIndex = -1;
+    (target || meBook).focus({ preventScroll: true });
+  }
+  const landing = active ? target : carried;
+  if (landing && top != null && (active || top < 72)) {
+    const dy = landing.getBoundingClientRect().top - top;
+    if (Math.abs(dy) > 1) window.scrollBy(0, dy);
+  }
+}
+
+function meRetry(book, manual = false) {
+  const binding = book && meBindings.get(book);
+  if (!book?.isConnected || book !== meBook || !binding || binding.host !== meHost()) return;
+  const button = book.querySelector('.me-retry');
+  if (meReading?.host === binding.host) {
+    // Connection returned while the previous asynchronous read was failing.
+    if (!manual) meReading.online = true;
+    return;
+  }
+  if (!meMasked() || (!manual && meOffline())) return;
+  if (button) {
+    button.setAttribute('aria-disabled', 'true');
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = tx('確認中…', 'Checking…');
+  }
+  void meReadShared(book, binding.shared, true);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('online', () => meRetry(meBook));
+}
+
+// A single live view and one flight per host. Refresh reads the current local
+// Study projection. Success is not evidence of remote acknowledgement.
+async function meReadShared(book, shared, retry = false) {
   meBook = shared ? book : null;
   const host = meHost();
-  if (!shared || meReading?.host === host || meUnread()) return;
-  const flight = meReading = { host };
+  if (!shared || meReading?.host === host || (!retry && meUnread())) return;
+  const flight = meReading = { host, online: false };
   const bridge = window.__BUNKI_STUDY_BRIDGE__;
   const current = () => meReading === flight && host === meHost();
   let changed = false;
   try {
     const open = bridge?.getAdapter?.();
-    const before = open?.backend.readProjection();
+    // Defer automatic cold imports while offline. An explicit retry may still
+    // work from a packaged host. Try a warm adapter or installed worker normally.
+    if (!open && !retry && meOffline() && !window.navigator?.serviceWorker?.controller) {
+      await Promise.resolve();
+      throw Error('offline');
+    }
+    const before = meMasked() ? null : open?.backend.readProjection();
     const adapter = open ?? (await bridge.loadAdapter());
+    if (!current()) return;
     await adapter.backend.refresh();
     if (!current()) return;
+    if (bridge.getAdapter?.() !== adapter) throw Error('adapter replaced');
     const after = adapter.backend.readProjection();
-    // A local answer or undo can change the pending events at the very same server sequence.
-    changed = !before || before.appliedSeq !== after.appliedSeq || before.pending.length !== after.pending.length ||
-      after.pending.some((id, i) => id !== before.pending[i]);
+    if (!after || after.error || after.updateRequired || !Array.isArray(after.pending)) throw Error('unavailable');
+    changed = meMasked() || !before || before.appliedSeq !== after.appliedSeq ||
+      before.pending.length !== after.pending.length || after.pending.some((id, i) => id !== before.pending[i]);
     meFailure = null;
   } catch {
     if (!current()) return;
-    meFailure = { host, at: Date.now() };
+    meFailure = { host, at: Date.now(), offline: meOffline() };
     changed = true;
   } finally {
-    try { if (changed && current() && meBook?.isConnected) render(); }
+    const again = current() && flight.online && meMasked() && !meOffline();
+    try { if (changed && current()) meRefreshVisible(); }
     finally { if (meReading === flight) meReading = null; }
+    if (again && meHost() === host) meRetry(meBook);
   }
 }
 
 function meDeckWords(id, onReady) {
   const have = meDeckIndex.get(id);
-  if (have === null || (have && !(have instanceof Promise))) return have;
+  if (have && !(have instanceof Promise)) return have;
   if (!have) {
     const packed = window.__CORRIDOR_BUNDLE__?.[`decks/${id}`] || window.__KP_DECKS__?.[id];
     const got = packed ? Promise.resolve(packed)
@@ -260,7 +331,7 @@ function meDeckWords(id, onReady) {
       const index = { cards, total: (deck.words || []).length, groups, groupList, ja: deck.titleJa || '', en: deck.titleEn || '' };
       meDeckIndex.set(id, index);
       return index;
-    }, () => {
+    }).catch(() => {
       meDeckIndex.set(id, null);
       return null;
     }));
@@ -281,7 +352,7 @@ function meRevoked() {
   return out;
 }
 
-function meDays(decks) {
+function meDays(decks, sharedTimes = null) {
   const days = new Map();
   let first = Infinity;
   const mark = (t, kind) => {
@@ -305,7 +376,11 @@ function meDays(decks) {
   }
   for (const t of Object.values(S.readDone || {})) mark(t, 'read');
   for (const r of S.sentencePractice?.responses || []) mark(Date.parse(r.at), r.mode === 'production' ? 'writing' : 'practice');
-  for (const d of decks) for (const row of d.ledger?.log || []) if (Array.isArray(row)) mark(Date.parse(row[2]), 'cards');
+  for (const t of sharedTimes || []) mark(t, 'cards');
+  for (const d of decks) {
+    if (d.shared && sharedTimes) continue;
+    for (const row of d.ledger?.log || []) if (Array.isArray(row)) mark(Date.parse(row[2]), 'cards');
+  }
   return { days, first: Number.isFinite(first) ? new Date(first) : null };
 }
 
@@ -421,28 +496,38 @@ function meHorizons(decks) {
   return rows;
 }
 
-function meCameHome(decks) {
-  const rows = [];
+function meCameHome(decks, examples = []) {
+  // Shared grades have already been checked against their current task. A deck
+  // ledger alone has no undo, uncertainty, or pending-acknowledgement evidence.
+  const rows = [...examples];
   const revoked = meRevoked();
   const pending = new Map();
   const homes = new Map();
   (S.revlog || []).forEach((row, i) => {
     if (!Array.isArray(row) || row[2] === 0 || revoked.has(i)) return;
-    if (row[3] === 2 && row[2] === 1) pending.set(row[1], row[0]);
-    else if (row[3] === 2 && row[2] >= 2 && pending.has(row[1])) {
-      homes.set(row[1], { lapsed: pending.get(row[1]), home: row[0] });
-      pending.delete(row[1]);
+    const [at, key, grade, before] = row;
+    if (!finiteNumber(at) || at <= 0 || at > Date.now()) return;
+    if (grade === 1) {
+      homes.delete(key);
+      if (before === 2 || pending.has(key)) pending.set(key, at);
+    } else if ([2, 3].includes(before) && [3, 4].includes(grade) && pending.has(key)) {
+      const miss = pending.get(key);
+      if (at > miss && dayKey(new Date(miss)) !== dayKey(new Date(at))) {
+        homes.set(key, { lapsed: miss, home: at, grade, saved: true });
+        pending.delete(key);
+      }
     }
   });
   const byKey = new Map((S.taken || []).map((item) => [srsKey(item.t, item.id), item]));
   for (const [key, h] of homes) {
+    if (S.srs?.[key]?.state !== 2 || S.suspended?.[key]) continue;
     const item = byKey.get(key);
     if (!item || !['word', 'kanji', 'idiom'].includes(item.t)) continue;
     const answer = item.t === 'word' ? savedAnswerFor(item) : null;
     rows.push({ surface: item.t === 'kanji' ? item.id : item.label || item.id, reading: answer?.status === 'available' ? answer.reading : '', ...h });
   }
   for (const d of decks) {
-    if (!d.index || !d.ledger) continue;
+    if (d.shared || !d.index || !d.ledger) continue;
     const log = new Map();
     for (const row of d.ledger.log || []) {
       const t = Array.isArray(row) ? Date.parse(row[2]) : NaN;
@@ -451,13 +536,13 @@ function meCameHome(decks) {
       log.get(row[0]).push([t, row[1]]);
     }
     for (const [cardId, rec] of Object.entries(d.ledger.cards)) {
-      if (!rec || !(rec.lapses > 0) || rec.state !== 2) continue;
+      if (!rec || !(rec.lapses > 0) || rec.state !== 2 || owns(d.ledger.suspended || {}, cardId)) continue;
       const answers = log.get(cardId) || [];
       let lapsed = null;
       for (const [t, g] of answers) if (g === 1) lapsed = t;
-      const home = lapsed == null ? null : answers.find(([t, g]) => g >= 2 && t > lapsed && dayKey(new Date(t)) !== dayKey(new Date(lapsed)));
+      const home = lapsed == null ? null : answers.find(([t, g]) => [3, 4].includes(g) && t <= Date.now() && t > lapsed && dayKey(new Date(t)) !== dayKey(new Date(lapsed)));
       const w = d.index.cards.get(cardId);
-      if (home && w) rows.push({ surface: w.term, reading: w.reading, lapsed, home: home[0] });
+      if (home && w) rows.push({ surface: w.term, reading: w.reading, lapsed, home: home[0], grade: home[1] });
     }
   }
   const seen = new Set();
@@ -555,7 +640,6 @@ function meHorizonRow(h, { quiet = false } = {}) {
     kanken: tx('保存した言葉の漢字から数える。', 'Counted from the kanji in your saved words.'),
     n1: fieldsDeckHome('N1デッキ', 'The N1 deck is'),
   }[h.id] || fieldsDeckHome());
-  else if (h.unread) sub.textContent = meUnreadLine();
   else if (h.counting) sub.textContent = tx('このデッキの札を数えている…', 'counting this deck…');
   else {
     sub.append(el('span', '', h.measure));
@@ -651,9 +735,11 @@ function meGoalAsk(goal, redraw) {
   return plate;
 }
 
-function meHorizonsPart(decks, redraw = () => {}) {
+function meHorizonsPart(decks, redraw = () => {}, retry = null) {
   const sec = meSection('horizons', '目標', 'Your goals');
-  const rows = meHorizons(decks);
+  const waiting = new Set(decks.filter(d => d.indexFailed || d.shared && d.waiting).map(d => d.id));
+  const rows = meHorizons(decks).filter(h => !h.unread && !waiting.has(h.id) &&
+    !(h.field && waiting.has('senmon')) && !(h.id === 'kanken' && waiting.size));
   const storedGoal = meGoal();
   const goal = storedGoal || { level: 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
   const asking = meGoalEditing;
@@ -674,12 +760,19 @@ function meHorizonsPart(decks, redraw = () => {}) {
   group('あなたのデッキ', 'Your decks', rows.filter((h) => h.deck && h !== levelRow));
   const fields = rows.filter((h) => h.field);
   const fieldsUnbegun = fields.length > 0 && fields.every((h) => !h.begun);
-  const fieldsUnread = fields.length > 0 && fields.every((h) => h.unread);
   group('あなたの分野', 'Your fields', fields, {
-    quiet: fieldsUnbegun || fieldsUnread,
-    note: fieldsUnbegun ? fieldsDeckHome() : fieldsUnread ? meUnreadLine() : null,
+    quiet: fieldsUnbegun,
+    note: fieldsUnbegun ? fieldsDeckHome() : null,
   });
   group('あなたの言葉', 'Your words', rows.filter((h) => h.id === 'kanken' || h.id === 'saved'));
+  if (retry && decks.some(d => d.indexFailed) && !decks.some(d => d.shared && d.waiting)) {
+    const line = el('p', 'me-goal-foot', tx('デッキの内訳を開けませんでした。', 'Couldn’t load the deck breakdown.'));
+    const again = el('button', 'me-goal-link me-index-retry', tx('もう一度試す', 'Try again'));
+    again.type = 'button';
+    again.addEventListener('click', retry);
+    line.append(again);
+    sec.append(line);
+  }
   if (!asking && goal.none) {
     const line = el('p', 'me-goal-foot');
     const set = el('button', 'me-goal-link', tx('試験の目標を決める', 'Set a test goal'));
@@ -692,13 +785,13 @@ function meHorizonsPart(decks, redraw = () => {}) {
   return sec;
 }
 
-function meCameHomePart(decks, active) {
-  const home = meCameHome(decks);
+function meCameHomePart(decks, active, examples = []) {
+  const home = meCameHome(decks, examples);
   if (!home.length && !active) return null;
-  const sec = meSection('mended', '取り戻した語', 'Words you won back');
+  const sec = meSection('mended', 'もう一度出会った語', 'Words you came back to');
   if (!home.length) {
-    sec.append(el('p', 'me-quiet', tx('忘れた言葉をもう一度思い出すと、ここに金で継がれる。',
-      'When a word slips and you win it back, it is mended here in gold.')));
+    sec.append(el('p', 'me-quiet', tx('「もう一度」のあと、別の日に復習した語をここに記します。',
+      'Look here for words you rated Good or Easy on a later day after Again.')));
     return sec;
   }
   const list = el('ol', 'me-home-list');
@@ -720,8 +813,8 @@ function meCameHomePart(decks, active) {
     seam.setAttribute('aria-hidden', 'true');
     seam.append(meSeam(h.surface), el('i', 'me-gleam'));
     const when = el('span', 'me-home-when');
-    when.append(el('span', '', tx(`${meDate(h.lapsed)} 失念`, `lapsed ${meDate(h.lapsed)}`)),
-      el('b', '', tx(`${meDate(h.home)} 回復`, `held ${meDate(h.home)}`)));
+    when.append(el('span', '', tx(`${meDate(h.lapsed)} もう一度`, `Again · ${meDate(h.lapsed)}`)),
+      el('b', '', tx(`${meDate(h.home)} ${meReviewGrade(h.grade, h.saved)}`, `${meReviewGrade(h.grade, h.saved)} · ${meDate(h.home)}`)));
     li.append(word, seam, when);
     list.append(li);
   });
@@ -749,8 +842,164 @@ function meLinePart() {
   return sec;
 }
 
-function renderMe(main, shared) {
+// A local activity calendar, never a proficiency estimate. A pending grade
+// can leave a day mark, but only two applied grades can illustrate a return.
+function meReviewEvidence(p, entryOf, now = Date.now()) {
+  if (p?.error || p?.updateRequired || !Array.isArray(p?.reviews) || !Array.isArray(p.pending) ||
+    !p.tasks || !p.outcomes || !Number.isSafeInteger(p.appliedSeq)) throw Error('study projection unavailable');
+  const today = new Date(now);
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 89).getTime();
+  const key = t => dayKey(new Date(t));
+  const pending = new Set(p.pending), seen = new Set(), ambiguous = new Set();
+  for (const r of p.reviews) {
+    if (seen.has(r?.id)) ambiguous.add(r?.id);
+    seen.add(r?.id);
+  }
+  const days = new Set(), times = [], last = new Map(), misses = new Map(), unsafe = new Set();
+  let count = 0, local = 0, latest = 0;
+  const grade = n => Number.isInteger(n) && n >= 1 && n <= 4;
+  for (const r of p.reviews) {
+    if (!r || !r.taskKey || typeof r.taskKey !== 'string') continue;
+    const k = r.taskKey, task = p.tasks[k], result = p.outcomes[r.id];
+    if (r.undoneAt != null) continue;
+    const queued = r.seq === null && pending.has(r.id);
+    if (!r.id || typeof r.id !== 'string' || ambiguous.has(r.id) ||
+      result?.status !== 'applied' || result.seq !== r.seq || result.provisional !== queued ||
+      (!queued && (!Number.isSafeInteger(r.seq) || r.seq < 1 || r.seq > p.appliedSeq)) ||
+      !task || task.taskKey !== k || task.module !== r.module ||
+      !Number.isSafeInteger(r.at) || r.at <= 0 || r.at > now ||
+      !grade(r.rawRating) || !grade(r.effectiveRating)) {
+      unsafe.add(k);
+      continue;
+    }
+    latest = Math.max(latest, r.at);
+    times.push(r.at);
+    if (r.at < start) continue;
+    days.add(key(r.at));
+    count++;
+    if (queued) local++;
+    if (task.contract !== 'vocabulary.read.v1' || task.card?.state !== 2 ||
+      task.known || task.suspended || task.repair) continue;
+    const previous = last.get(k);
+    if (previous && (previous.at > r.at || previous.seq === null || (!queued && previous.seq >= r.seq))) unsafe.add(k);
+    if (r.rawRating === 1 || r.effectiveRating === 1) misses.set(k, r);
+    last.set(k, r);
+  }
+  const clean = r => r && r.seq !== null && r.rawRating === r.effectiveRating &&
+    r.foregroundValid === true && !r.overrideId && Array.isArray(r.threshold?.signalIds) &&
+    !r.threshold.signalIds.length && Number.isSafeInteger(r.dayStart) && r.dayStart <= r.at &&
+    r.at - r.dayStart <= 27 * 3600000;
+  const pairs = [];
+  for (const [k, r] of last) {
+    const miss = misses.get(k);
+    if (unsafe.has(k) || !clean(miss) || !clean(r) || r.rawRating < 3 ||
+      miss.dayStart >= r.dayStart || miss.at >= r.at || key(miss.at) === key(r.at)) continue;
+    pairs.push({ k, miss, r });
+  }
+  // The review has no sentence snapshot. Show the current matching card,
+  // expressly labelled as such. Never substitute a homograph or manual text.
+  const examples = [], words = new Set();
+  for (const { k, miss, r } of pairs.sort((a, b) => b.r.at - a.r.at)) {
+    const task = p.tasks[k];
+    let e;
+    try { e = entryOf(k); } catch { continue; }
+    const ja = value => typeof value === 'string' && /[ぁ-ヿ一-龯]/u.test(value) &&
+      !/[\\/:<>{}\[\]\u0000-\u001f]|[A-Za-z0-9_-]{12,}/u.test(value);
+    if (!e?.contentReady || e.manual || !e.player?.deckId || e.player.cardId !== task.passageId ||
+      e.taskKey !== k || e.module !== task.module || e.noteGuid !== task.noteGuid || e.contractId !== task.contract ||
+      e.passageId !== task.passageId || JSON.stringify([e.noteGuid, e.contractId, e.passageId]) !== k ||
+      !/^[a-f0-9]{64}$/.test(e.contentRevision) || task.contentRevision !== e.contentRevision ||
+      !ja(e.term) || !ja(e.ja) || !e.ja.includes(e.term) || words.has(e.term)) continue;
+    words.add(e.term);
+    examples.push({ surface: e.term, reading: ja(e.reading) ? e.reading : '', text: e.ja,
+      lapsed: miss.at, home: r.at, grade: r.rawRating });
+    if (examples.length === 4) break;
+  }
+  return { times, count, days: days.size, latest, local, examples };
+}
+
+function meReviewState() {
+  if (!meMasked()) {
+    try {
+      const adapter = window.__BUNKI_STUDY_BRIDGE__?.getAdapter?.();
+      if (!adapter) return { phase: 'opening' };
+      return { phase: 'ready', ...meReviewEvidence(adapter.backend.readProjection(), key => adapter.entry(key)) };
+    } catch {
+      meFailure = { host: meHost(), at: Date.now(), offline: meOffline() };
+    }
+  }
+  return { phase: 'unavailable' };
+}
+
+function meReviewGrade(n, saved = false) {
+  return n === 4 ? tx('簡単', 'Easy') : tx(saved ? 'ふつう' : '正解', 'Good');
+}
+
+function meReviewView(book, state, kind) {
+  const section = el('div', 'me-review');
+  section.dataset.meReview = kind;
+  section.dataset.phase = state.phase;
+  section.tabIndex = -1;
+  const status = el('p', 'me-review-count');
+  status.setAttribute('role', 'status');
+  section.append(status);
+  if (state.phase !== 'ready') {
+    if (state.phase === 'opening') {
+      status.textContent = tx('共通の復習記録を開いています…', 'Opening shared reviews…');
+    } else {
+      status.textContent = meOffline()
+        ? tx('共通の復習記録は、接続が戻るともう一度開きます。', 'We’ll try shared reviews again when you reconnect.')
+        : tx('共通の復習記録を開けませんでした。', 'Couldn’t open shared reviews.');
+      const retry = el('button', 'me-retry', tx('もう一度試す', 'Try again'));
+      retry.type = 'button';
+      retry.addEventListener('click', () => meRetry(book, true));
+      section.append(retry);
+    }
+    return section;
+  }
+  if (!state.count && kind === 'me' && !state.latest) {
+    section.hidden = true;
+    return section;
+  }
+  const n = meNum(state.count), d = meNum(state.days);
+  status.textContent = state.count
+    ? tx(`共通の復習 · 過去90日間のうち${d}日で${n}回`,
+      `Shared study · ${n} review${state.count === 1 ? '' : 's'} on ${d} of the past 90 days`)
+    : state.latest ? tx(`共通の復習 · 最後は${meDate(state.latest, true)}`, `Last shared review · ${meDate(state.latest, true)}`)
+      : tx('共通の復習記録はまだありません。', 'No shared reviews recorded here yet.');
+  if (state.local) section.append(el('p', 'me-review-pending',
+    tx(`うち${meNum(state.local)}回はこの端末で処理待ち`, `Includes ${meNum(state.local)} pending on this device`)));
+  const item = state.examples[0];
+  if (kind !== 'progress' || !item) return section;
+  const example = el('div', 'me-reviewed-example');
+  const word = el('p', 'me-review-word', item.surface);
+  if (item.reading && item.reading !== item.surface) word.append(el('span', 'me-review-reading', item.reading));
+  const text = el('p', 'me-review-text', item.text);
+  for (const n of [word, text]) { n.lang = 'ja'; n.dataset.uiContent = 'learning'; }
+  const then = meDate(item.lapsed), now = meDate(item.home), grade = meReviewGrade(item.grade);
+  const dates = el('p', 'me-review-date', tx(`同じ札での自己評価 · ${then}「もう一度」→ ${now}「${grade}」`,
+    `You rated this card Again on ${then} and ${grade} on ${now}.`));
+  example.append(word, dates, el('p', 'me-review-source', tx('今の札の例文', 'On the card now')), text);
+  section.append(example);
+  return section;
+}
+
+function meReviewPanel(main, shared, kind, previous = null) {
+  const panel = el('section', 'me-review-panel');
+  panel.append(meReviewView(panel, meReviewState(), kind));
+  if (previous) previous.replaceWith(panel);
+  else main.append(panel);
+  meBindings.set(panel, { host: meHost(), shared, repaint: () => meReviewPanel(main, shared, kind, panel) });
+  void meReadShared(panel, shared);
+}
+
+function renderMe(main, shared, previous = null) {
   const decks = meDecks(shared);
+  const history = shared ? meReviewState() : null;
+  const partial = history && history.phase !== 'ready';
+  if (partial) {
+    for (const d of decks) if (d.shared) { d.ledger = null; d.waiting = true; }
+  }
   for (const d of decks) {
     const known = meDeckIndex.get(d.id);
     if (d.ledger && known && !(known instanceof Promise)) d.index = known;
@@ -761,12 +1010,15 @@ function renderMe(main, shared) {
   const edges = el('div', 'me-edges');
   edges.setAttribute('aria-hidden', 'true');
   book.append(spine, edges);
-  const { days, first } = meDays(decks);
+  const { days, first } = meDays(decks, history?.times);
   const now = new Date();
   const head = el('header', 'me-head');
   head.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.me)));
   const dateline = el('p', 'me-dateline');
-  if (first) {
+  if (partial) {
+    if (first) dateline.textContent = tx(`この端末のほかの記録 · ${meNum(days.size)}日`,
+      `Other activity here · ${meNum(days.size)} day${days.size === 1 ? '' : 's'}`);
+  } else if (first) {
     const dayN = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(first.getFullYear(), first.getMonth(), first.getDate())) / 86400000) + 1;
     // each clause holds together; the line breaks only at its dots
     const clause = (...parts) => {
@@ -782,30 +1034,38 @@ function renderMe(main, shared) {
     dateline.classList.add('is-blank');
     flowText(dateline, tx('最初の札か記事から、この帳が始まる。', 'Your book begins with your first card or article.'));
   }
-  head.append(dateline);
+  if (!partial || first) head.append(dateline);
+  if (history) head.append(meReviewView(book, history, 'me'));
   const reading = meReadUnaided();
   if (reading) {
     const lead = el('p', 'me-lead');
-    lead.append(el('b', 'me-lead-n', meNum(reading.n)), el('span', 'me-lead-l', tx('字を自力で読んだ', 'characters read unaided')),
-      el('span', 'me-lead-m', tx(`読み終えた ${reading.articles} 編から、調べた ${reading.looked} 語を除く`,
-        `in ${reading.articles} finished article${reading.articles === 1 ? '' : 's'}, less the ${reading.looked} word${reading.looked === 1 ? '' : 's'} you looked up`)));
+    lead.append(el('b', 'me-lead-n', meNum(reading.read)), el('span', 'me-lead-l', tx('字を読み終えた', 'characters in finished articles')),
+      el('span', 'me-lead-m', tx(`${reading.articles} 編 · 調べた語 ${reading.looked} 語（各編で一度ずつ）`,
+        `${reading.articles} article${reading.articles === 1 ? '' : 's'} · ${reading.looked} word${reading.looked === 1 ? '' : 's'} looked up, counted once per article`)));
     head.append(lead);
   }
   // G2 · beside it, the help signal: help per 1,000 characters of the month's first readings (meHelpLine, read-only)
   const help = meHelpLine();
   if (help) head.append(help);
   book.append(head);
+  const retryIndexes = () => {
+    if (!book.isConnected) return;
+    for (const d of decks) if (d.indexFailed) { d.indexFailed = false; requestIndex(d); }
+    redrawHorizons();
+    horizons.tabIndex = -1;
+    horizons.focus({ preventScroll: true });
+  };
   const redrawHorizons = (settle = false) => {
-    const next = meHorizonsPart(decks, redrawHorizons);
+    const next = meHorizonsPart(decks, redrawHorizons, retryIndexes);
     if (settle) next.classList.add('me-settle');
     horizons.replaceWith(next);
     horizons = next;
   };
-  let horizons = meHorizonsPart(decks, redrawHorizons);
-  let home = meCameHomePart(decks, !!first);
+  let horizons = meHorizonsPart(decks, redrawHorizons, retryIndexes);
+  let home = meCameHomePart(decks, !partial && !!first, history?.examples);
   book.append(horizons);
   if (home) book.append(home);
-  book.append(meSealsPart(days, first));
+  if (!partial || first) book.append(meSealsPart(days, first));
   const line = meLinePart();
   if (line) book.append(line);
   const contents = meSection('contents', 'もっと見る', 'More');
@@ -822,21 +1082,26 @@ function renderMe(main, shared) {
   );
   contents.append(doors);
   book.append(contents);
-  main.append(book);
+  if (previous) previous.replaceWith(book);
+  else main.append(book);
+  if (shared) meBindings.set(book, { host: meHost(), shared, repaint: () => renderMe(main, shared, book) });
   void meReadShared(book, shared);
   // a deck the learner has opened brings its words: the horizon's whole, its kanji, its mended words
-  for (const d of decks) {
-    if (!d.ledger || d.index) continue;
-    meDeckWords(d.id, (index) => {
-      if (!index || !book.isConnected || d.index) return;
+  function requestIndex(d) {
+    const publish = index => {
+      if (!book.isConnected || d.index || (shared && meBindings.get(book)?.host !== meHost())) return;
+      if (!index) { d.indexFailed = true; redrawHorizons(); return; }
       d.index = index;
       redrawHorizons(true);
-      const nextHome = meCameHomePart(decks, !!first);
+      const nextHome = meCameHomePart(decks, !partial && !!first, history?.examples);
       if (home && nextHome) home.replaceWith(nextHome);
       else if (nextHome) horizons.after(nextHome);
       if (nextHome) home = nextHome;
-    });
+    };
+    const ready = meDeckWords(d.id, publish);
+    if (ready) publish(ready);
   }
+  for (const d of decks) if (d.ledger && !d.index) requestIndex(d);
 }
 
 function showRecordBackup() {
@@ -1007,9 +1272,9 @@ function maintenanceScreenName() {
     const story = S.view === 'reader' ? passage() : null;
     const name = story ? null : ROOM_NAMES.rooms[S.view];
     const detail = S.stack.at(-1);
-    return [story ? tx(`読み物「${story.title}」`, `the story ${story.title}`) : name ? tx(...name) : '',
+    return [story ? tx(`読み物「${readingTitle(story)}」`, `the story ${readingTitle(story, true) || readingTitle(story)}`) : name ? tx(...name) : '',
       detail?.id ? tx(`「${detail.id}」のページ`, `the page for ${detail.id}`) : ''].filter(Boolean).join(' · ');
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

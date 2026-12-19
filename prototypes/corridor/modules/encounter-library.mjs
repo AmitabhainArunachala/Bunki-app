@@ -170,7 +170,7 @@ function levelRank(level, learnerLevel) {
 
 // The source's stamp and the ranked places worth opening, or null when the index cannot be used.
 // The source must be listed under its own word, otherwise the bucket says nothing about it.
-function planRoute(index, source, learnerLevel) {
+function planRoute(index, source, learnerLevel, only = null) {
   if (!isObject(index) || index.v !== 1 || !isPassageList(index.p) || !isObject(index.r)) {
     return null;
   }
@@ -185,7 +185,7 @@ function planRoute(index, source, learnerLevel) {
   if (self === undefined) return null;
   // Positions follow id order and sort() is stable, so ties stay in code unit order of id.
   const targets = listed
-    .filter((entry) => entry !== self && entry.rank !== null)
+    .filter((entry) => entry !== self && entry.rank !== null && (only === null || entry.id === only))
     .sort((a, b) => a.rank - b.rank);
   return { stamp: self.stamp, targets };
 }
@@ -309,4 +309,42 @@ export async function findCandidates(origin, options) {
   // An earlier choice may have been withdrawn while a later one was loading.
   const permitted = found.filter(({ passage }) => isAllowed(passage));
   return mayUse(source.passage) ? permitted : [];
+}
+
+// A detour returns to a particular pair. Recheck the two indexed originals
+// and that precise relation without searching for a different occurrence.
+// All cache keys live for this one validation only.
+export function libraryWitness() {
+  const proofs = new Map();
+  const attest = async (article, stamp) => {
+    const copy = copyOriginal(article);
+    if (!copy) return null;
+    const text = JSON.stringify(copy);
+    let proof = proofs.get(article);
+    if (!proof || proof.text !== text) {
+      proof = { text, hash: stampOriginal(copy) };
+      proofs.set(article, proof);
+    }
+    return (await proof.hash) === stamp ? copy : null;
+  };
+  return async ({ index, origin, target, source, other, level, current }) => {
+    try {
+      if (!current() || origin.passage === target.passage || origin.quote === target.quote ||
+          origin.word !== target.word || source.id !== origin.passage || other.id !== target.passage) return null;
+      const learner = level ?? origin.level;
+      if (!LEVELS.includes(learner)) return null;
+      const route = planRoute(index, origin, learner, target.passage);
+      const destination = route?.targets.find(t => t.id === target.passage);
+      if (!destination) return null;
+      const left = await attest(source, route.stamp);
+      if (!left || !current()) return null;
+      const right = await attest(other, destination.stamp);
+      if (!right || !current()) return null;
+      const a = resolveOccurrence(left, origin), b = resolveOccurrence(right, target);
+      if (a === null || b === null) return null;
+      if (origin.surface === target.surface && origin.reading === target.reading) return 'repeat';
+      return isAlternateInflection({ anchor: origin, token: left.tokens[a] },
+        { anchor: target, token: right.tokens[b] }) ? 'inflection' : null;
+    } catch { return null; }
+  };
 }

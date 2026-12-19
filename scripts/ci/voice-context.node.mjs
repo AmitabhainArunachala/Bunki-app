@@ -20,7 +20,7 @@ const {paragraphOf,validateDeck,codePoints}=await load('decks/context-dense/engi
 const {cardVoiceKey,japaneseSentences}=await load('modules/voice-layer.mjs');
 const {CLOSED,questionUnit,selectionClosed,findUnit}=await load('modules/ear.mjs');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(digest(fixture),'a4eef451224094bed8a9a36798d09232fca8e7f24783018cff58429a00743c84');
+assert.equal(digest(fixture),'1e28b94c1536c04795a30d15a3c3c0b44724ec31102654e257042fc5bf90c5a6');
 function part(s,start,end){
  const from=s.indexOf(start),to=s.indexOf(end,from+start.length);
  assert(from>=0&&to>from,start);return s.slice(from,to);
@@ -61,6 +61,7 @@ function element(tag) {
     const rule=q.split(/\s*>\s*|\s+/),last=rule.pop();
     let cur=el.parentElement;
     for(const outer of rule.reverse()){cur=cur?.closest?.(outer);if(!cur)return false;cur=cur.parentElement}
+    if(last.includes('[inert]') && !el.hasAttribute('inert'))return false;
     const attrs=[...last.matchAll(/\[data-([\w-]+)(?:=["']?([^'"\]]+)["']?)?\]/g)];
     for(const [,field,value] of attrs){const raw=el.dataset[field.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())];if(raw==null||(value&&value!==raw))return false}
     const [name,...classes]=last.replace(/\[[^\]]+\]/g,'').split('.');
@@ -114,6 +115,15 @@ const play=(f,name,expected)=>{
  assert.equal(pieces.join(''),expected,'all printed Japanese, exactly once');
  return req.voiceKey;
 };
+test('a printed passage falls quiet while a covering sheet owns the screen',async()=>{
+ const show=await mounted(),card=deck.cards[0],f=show(card,false);
+ const passage=f.marks().find(m=>m.dataset.voiceSay==='context-passage');
+ assert(passage);assert.equal(passage.closest('[inert]'),null);
+ f.root.setAttribute('inert','');
+ assert.equal(passage.closest('[inert]'),f.root);
+ const before=f.session.reads.length;passage.click();
+ assert.equal(f.session.reads.length,before);
+});
 test('every original Context card passes the deck check and the gap suppresses one exact span',()=>{
  assert.equal(deck.cards.length,323);assert.equal(validateDeck(deck).length,0);
  for(const c of deck.cards){assert.equal(paragraphOf(c).split(c.target).length,2);assert(!c.id.includes(c.target))}

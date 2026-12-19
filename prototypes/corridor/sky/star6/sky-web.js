@@ -204,8 +204,229 @@
   .sky.hand-seals .tools button[hidden], .sky.hand-seals .tools button.front[hidden] { display: none !important; }
   .sky.hand-seals .tools button:focus-visible { outline: 2px solid var(--sky-mark); outline-offset: -3px; }
   @media (max-width: 719px) { .sky.hand-seals .tools button .nm { opacity: 1; } }
-  @media (orientation: landscape) and (max-height: 560px) { .sky.hand-seals .tools { max-height: calc(100% - 96px); } }
+  /* The foot of every order in Star7. Outside the shadow, Kyoto starts 72px in from
+   * the right and spans at most 236px. Below 821px it sits above the pager instead. */
+  .sky.hand-seals .hint:not(.top) {
+    --start: clamp(56px, 100% - 920px, 320px); --end: 320px;
+    box-sizing: border-box; left: var(--start); right: var(--end); transform: none;
+    bottom: calc(var(--nav-clearance, var(--sky-foot, 0px)) + 8px);
+    width: fit-content; max-width: calc(100% - var(--start) - var(--end)); margin-inline: auto;
+    max-height: 52px; overflow: auto; padding: 0; white-space: pre-line; overflow-wrap: anywhere;
+    font-size: max(14px, .9rem); line-height: 1.4; letter-spacing: .02em;
+    color: var(--sky-text); text-shadow: none; border-radius: 10px;
+    background: var(--sky-deep); background: color-mix(in srgb, var(--sky-deep) 91%, transparent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--sky-deep) 65%, transparent);
+  }
+  .sky.hand-seals .hint.named:not(.top) { font-size: max(18px, 1rem); transition: none; }
+  /* Give the instruction light behind the ink and no button outline.
+     At large text only the action stays. The gesture still reaches the canvas. */
+  .sky.hand-seals .hint.named:not(.top) {
+    font-size:max(18px,1.125rem); letter-spacing:0; line-height:1.2;
+    background:transparent; box-shadow:none; border-radius:0;
+  }
+  .sky.hand-seals .hint.named:not(.top) > span {
+    padding:2px 4px; white-space:nowrap;
+    text-shadow:0 1px 3px var(--sky-deep), 0 0 7px var(--sky-deep);
+    background:linear-gradient(90deg,transparent,
+      color-mix(in srgb,var(--sky-deep) 94%,transparent) 8% 92%,transparent);
+  }
+  .sky.hand-seals .hint.named:not(.top) > span:has(.action:lang(ja)) {
+    padding-block:4px;
+  }
+  .sky.hand-seals .hint.named .action:lang(en) {
+    font-family:Arial,'Shippori Mincho B1',serif; font-weight:500;
+  }
+  .sky.hand-seals .hint.named b {
+    font-family:'Shippori Mincho B1','Noto Serif JP',serif;
+    color:var(--sky-mark); font-weight:inherit;
+  }
+  @media (max-width:calc(145px + 10.5em)) {
+    .sky.hand-seals .hint.named .action:lang(en) .purpose { display:none; }
+  }
+  @media (max-width:calc(145px + 13.6em)) {
+    .sky.hand-seals .hint.named .action:lang(ja) .purpose { display:none; }
+  }
+  .sky.hand-seals .hint:not(.top) > span { display: block; padding: 4px 9px; }
+  .sky.hand-seals .hint:not(.top).on { opacity: 1; }
+  .sky.hand-seals .hint:not(.on) { visibility: hidden; }
+  .sky.hand-seals .ui:has(.nc-sheet[open]) .hint { display: none; }
+  .sky.hand-seals .hint.on:not(.top)[tabindex] {
+    pointer-events: auto; cursor: auto; touch-action: pan-y; overscroll-behavior: contain;
+  }
+  /* The tall view keeps the drawn key. In a short view the same two
+     localized lines live inside the scrollable reading. Keep the middle
+     of the 688px landscape view clear for the held kanji and its reading. */
+  .sky.hand-seals .ui:has(.hint.on.fold-key) .skey { display: none; }
+  @media (min-width: 600px) and (max-width: 820px) {
+    .sky.hand-seals .hint.fold-key:not(.top) { --start: calc(50% + 64px); --end: 74px; }
+  }
+  /* wordLayout scales a desktop caption by 0.78 through 1. The 57px
+     minimum still measures over 44px at the lowest scale. */
+  @media (min-width: 900px) {
+    .sky.hand-seals .ui .cap.wvcap > div:last-child {
+      width: 100%; max-width: 100%; flex-wrap: nowrap !important;
+    }
+    .sky.hand-seals .ui .cap.wvcap .act {
+      box-sizing: border-box; flex: 1 1 0; align-self: stretch;
+      min-width: 57px; min-height: 57px; margin-top: 8px; padding: 5px 6px;
+      font-size: max(18px, 1.125rem); line-height: 1.25; letter-spacing: .01em;
+      white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+    }
+    .sky.hand-seals .ui .cap.wvcap .act:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+  }
+  .sky.hand-seals .hint:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .sky.hand-seals .skey { left: 60px; bottom: calc(var(--sky-foot, 0px) + 70px); }
+  @media (max-width: 820px) {
+    .sky.hand-seals .hint:not(.top) { --start: 56px; --end: 74px; }
+    .sky.hand-seals .skey { top: 124px; bottom: auto; left: 12px; right: 74px; width: fit-content; white-space: normal; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky.hand-seals .hint, .sky.hand-seals .skey { transition: none; }
+  }
+  /* Keep the letters readable over lit windows. The renderer measures this
+     real rail. Narrow phones reserve 50px for the buttons and their names. */
+  .sky.hand-seals .tools {
+    background: linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 94%, transparent),
+      color-mix(in srgb, var(--sky-deep) 86%, transparent) 62%, color-mix(in srgb, var(--sky-deep) 58%, transparent));
+  }
+  .sky.hand-seals .tools button { color: color-mix(in srgb, var(--sky-text) 85%, transparent); }
+  .sky.hand-seals .trail button { font-size: 18px; line-height: 1; }
+  /* This report of the scroll position lives inside the measured rail.
+     A native scrollbar at 320px would take width away from the letters. */
+  .sky.hand-seals .tools[data-overflow] {
+    background:
+      linear-gradient(var(--sky-mark),var(--sky-mark)) 0 var(--rail-y, 0px) / 2px var(--rail-h, 0px) no-repeat,
+      linear-gradient(to left, color-mix(in srgb, var(--sky-deep) 94%, transparent),
+        color-mix(in srgb, var(--sky-deep) 86%, transparent) 62%,
+        color-mix(in srgb, var(--sky-deep) 64%, transparent));
+  }
+  .sky.hand-seals .tools button { scroll-margin-block:2px; }
+  .sky.hand-seals .tools button:focus-visible, .sky.hand-seals .trail button:focus-visible {
+    outline:2px solid var(--sky-text); outline-offset:-2px;
+    box-shadow:inset 0 0 0 4px var(--sky-deep);
+  }
+  @media (forced-colors: active) {
+    .sky.hand-seals .tools button[aria-pressed=true] { text-decoration:underline; }
+    .sky.hand-seals .tools button:focus-visible, .sky.hand-seals .trail button:focus-visible { outline-color:Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky.hand-seals .ui :is(.trail,.tools,.tools button,.tools button .nm,.ring,.hint,.skey) {
+      transition:none; scroll-behavior:auto;
+    }
+    .sky.hand-seals .ui .nc-inlay button:active { transform:none; }
+  }
+  @media (max-width: 600px) {
+    .sky.hand-seals .tools {
+      right: env(safe-area-inset-right, 0px); width: 50px;
+    }
+    .sky.hand-seals .tools button { width: 50px; padding-inline: 0; }
+    .sky.hand-seals .tools button .nm { letter-spacing: normal; text-wrap: balance; line-break: strict; }
+  }
+  /* Both host seals occupy the first 56px plus the safe top. Subtract
+     the measured foot as well as the 6px gap below this scrolling rail.
+     The old 96px cap assumed a 30px header when the tabs took 60px. */
+  .sky.hand-seals .tools {
+    --rail-free: calc(100% - var(--sky-foot, 0px) - 70px - env(safe-area-inset-top, 0px));
+    max-height: min(calc(100% - 158px), var(--rail-free));
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .sky.hand-seals .tools { max-height: var(--rail-free); }
+  }
+  /* Leave all names and all direct taps at the edge. A fine line distinguishes
+     the Wall pair and the navigation controls from the five orders. */
+  .sky.hand-seals .tools {
+    --index-quiet:color-mix(in srgb,var(--sky-text) 78%,var(--sky-deep));
+    --index-line:color-mix(in srgb,var(--sky-text) 33%,transparent);
+  }
+  .sky.hand-seals[data-look=yoru] .tools {
+    --index-quiet:color-mix(in srgb,var(--sky-text) 81%,var(--sky-deep));
+    --index-line:color-mix(in srgb,var(--sky-mark) 39%,transparent);
+  }
+  .sky.hand-seals .tools button {
+    font-size:max(20px,1.125rem); color:var(--index-quiet);
+    text-shadow:0 1px 3px var(--sky-deep);
+  }
+  .sky.hand-seals .tools button .nm {
+    font-family:Arial,'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif;
+    font-size:max(11.5px,.71875rem); line-height:1.15; font-weight:500;
+    hyphens:auto;
+    color:var(--sky-text); letter-spacing:0; text-wrap:balance;
+    overflow-wrap:anywhere; text-shadow:0 1px 3px var(--sky-deep);
+  }
+  .sky.hand-seals .tools button[data-group-start] {
+    background-image:linear-gradient(90deg,transparent,var(--index-line) 22% 78%,transparent);
+    background-size:76% 1px; background-position:center top; background-repeat:no-repeat;
+  }
+  .sky.hand-seals .tools button:is(:active,:focus-visible,[aria-pressed=true]),
+  .sky.hand-seals .tools button[aria-pressed=true] .nm { color:var(--sky-mark); }
+  .sky.hand-seals .tools button[aria-pressed=true] { text-shadow:0 0 9px var(--sky-deep); }
+  .sky.hand-seals .tools button[aria-pressed=true]::before {
+    /* The older next7 rule sets left:-5px and a transform. Clear both. */
+    left:auto; right:2px; transform:none; top:calc(50% - 10px);
+    width:2px; height:20px; box-shadow:0 0 5px var(--sky-mark);
+  }
+  @media(hover:hover) {
+    .sky.hand-seals .tools button:hover { color:var(--sky-text); }
+    .sky.hand-seals .tools button:hover .nm { text-decoration:underline; text-underline-offset:2px; }
+  }
+  /* Keep the first trail button out of the host's 44px prototype seat
+     during a resize too. The mobile rule above used to start it at 52px. */
+  .sky.hand-seals .trail { top: calc(58px + env(safe-area-inset-top, 0px)); }
+  .sky.hand-seals .trail:not(.on) { visibility: hidden; }
+  /* The trail in a phone fan ends at y=84. Its family control is 44px
+     tall. Keep its bottom at 130, before the first word at y>=132. */
+  .sky.hand-seals .ui[data-star-words] .trail button { line-height: 18px; }
+  .sky.hand-seals .ui[data-star-words] .nc-star-family { margin-top: 4px; }
+  /* Leave the end of the route visible even after a long recursion.
+     A horizontal gesture on this strip stays on the route. */
+  .sky.hand-seals .trail {
+    max-width:calc(100% - 105px - env(safe-area-inset-right,0px));
+    overflow:auto hidden; overscroll-behavior:contain; touch-action:pan-x;
+    white-space:nowrap; gap:0; scrollbar-width:none;
+  }
+  .sky.hand-seals .trail::-webkit-scrollbar { display:none; }
+  .sky.hand-seals .trail :is(.knot,.sep,button) { flex:none; }
+  .sky.hand-seals .trail .knot { width:5px; height:5px; margin-right:1px; }
+  .sky.hand-seals .trail .sep { width:9px; }
+  .sky.hand-seals .trail button {
+    box-sizing:border-box; min-width:44px; min-height:26px;
+    opacity:.88; text-shadow:0 1px 4px var(--sky-deep);
+  }
+  .sky.hand-seals .trail button[aria-current] { opacity:1; }
+  .sky.hand-seals .ui[data-star-words]:has(.nc-star-words:not([hidden]) .nc-family-aside) .trail {
+    left:8px; max-width:106px;
+  }
+  .sky.hand-seals .ui[data-star-words]:has(.nc-star-words:not([hidden]) .nc-family-aside) .trail button {
+    min-height:44px;
+  }
   `);
+
+  // Shape evidence only. The app owns its record, answer, example and review.
+  function skyWordPrint(S, W, v, wrap) {
+    const st = W.star;
+    if (!v || st?.wv !== v || W.lens !== 'star' || !st.ok || S.dead || S.paused) return null;
+    const lay = v.lay, word = W.D.words[v.wi];
+    if (!lay || !word || !(v.capA > .5) || lay.wi !== v.wi) return null;
+    const letters = new Set();
+    let origin = '';
+    if (word[0] === lay.text && lay.glyphs.map(g => g.ch).join('') === lay.text) {
+      for (const { k, ch } of lay.glyphs) {
+        if (!(k >= 0) || W.D.kanji[k]?.[0] !== ch || !word[4]?.includes(k) ||
+            !st.words[k]?.includes(v.wi)) continue;
+        letters.add(ch);
+        if (k === v.letter) origin = ch;
+      }
+    }
+    const result = { term: word[0], reading: lay.rd?.whole || '', letters: [...letters], origin };
+    // Do not extrapolate a moving caption or animate from a guessed instance.
+    if (letters.size && !S.reduced && v.a === 1 && lay.W === S.W && lay.H === S.H && wrap) {
+      const box = wrap.getBoundingClientRect();
+      if (Math.round(box.width) === S.W && Math.round(box.height) === S.H)
+        result.frame = { left: box.left, top: box.top, width: box.width, height: box.height,
+          y: lay.wy, size: lay.G, glyphs: lay.glyphs.map(({ ch, x }) => ({ ch, x })) };
+    }
+    return result;
+  }
 
   window.BunkiSkyWeb = function (api, opt) {
     const { S, wrap, ui } = api, W = api.W, L = TXT[opt.lang === 'ja' ? 'ja' : 'en'];
@@ -214,8 +435,33 @@
     const web = W.web = { taken: new Set(), items: new Map(), leaving: [], lines: [], linesOut: [], caps: [], cur: null, trail: [], page: 0, walk: [] };
     const tip = el('div', 'tip'); tip.append(el('div', 'rd'), el('div', 'gl')); ui.append(tip);
     const trailEl = el('nav', 'trail'); ui.append(trailEl);
+    if (wrap.classList.contains('hand-seals')) {
+      trailEl.setAttribute('aria-label', opt.lang === 'ja' ? 'たどった道' : 'Path through the sky');
+      trailEl.addEventListener('focusin', e => {
+        const a = e.target.getBoundingClientRect(), b = trailEl.getBoundingClientRect();
+        if (a.left < b.left) trailEl.scrollLeft -= b.left - a.left;
+        else if (a.right > b.right) trailEl.scrollLeft += a.right - b.right;
+      });
+    }
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; const HINT = coarse ? L.hintTouch : L.hint;
     const hint = el('div', 'hint', HINT); ui.append(hint);
+    const hand = wrap.classList.contains('hand-seals');
+    const copy = hand ? el('span', '', HINT) : hint;
+    if (hand) {
+      hint.replaceChildren(copy);
+      // Only overflowing evidence accepts a gesture. A short cue still lets a drag reach the sky.
+      const fit = () => {
+        if (!hint.classList.contains('top') && hint.scrollHeight > hint.clientHeight) hint.tabIndex = 0;
+        else hint.removeAttribute('tabindex');
+      };
+      if (window.ResizeObserver) {
+        const observer = new ResizeObserver(fit);
+        observer.observe(copy); observer.observe(hint);
+        const unbind = S.unbind;
+        S.unbind = () => { observer.disconnect(); unbind?.(); };
+      } else hint.tabIndex = 0;
+      hint.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+    }
     const legend = el('div', 'legend'); ui.append(legend); let legendRows = [];
     /* the legend is built for what is open and lists only the kinds of line that are on the screen */
     function buildLegend(kind, lines) {
@@ -255,7 +501,7 @@
       if (W.tgt && W.tgt.ov > 0.5) { setReach(W.sectors().filter((s) => s.name !== '…').map((s) => ({ key: 'sec' + s.name, label: L.sayDown(s.name + (s.sub ? ' ' + s.sub : '')), act: () => { W.cam.aTo = s.th; W.setOver(false); }, pos: () => null })), L.reachOver); return; }
       if (W.lens === 'star' && W.star && W.star.ok && W.star.wv) { const st = W.star, list = [], seen = new Set();   // (star6) a word is open: its kanji, then the words beside it
         for (const h of st.vHits) { if (h.t === 'vv') continue; const key = h.t + h.i; if (seen.has(key)) continue; seen.add(key); const k = h.t === 'vk' ? W.D.kanji[h.i] : null;
-          list.push({ key, label: k ? L.sayStar(k[0], kGl(h.i), (st.words[h.i] || []).length) : wordLabel(h.i), act: () => web.tap({ t: h.t, i: h.i }), pos: () => { const q = st.vHits.find((z) => z.t === h.t && z.i === h.i); return q ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; } }); }
+          list.push({ key, label: k ? L.sayStar(k[0], kGl(h.i), (st.words[h.i] || []).length) : wordLabel(h.i), act: () => web.tap({ t: h.t, i: h.i, letter: h.letter }), pos: () => { const q = st.vHits.find((z) => z.t === h.t && z.i === h.i); return q ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; } }); }
         setReach(list, L.reach); return; }
       if (W.lens === 'star' && W.star && W.star.ok) { const st = W.star, list = [];   // among the stars: the words of the touched star, then the largest stars in view, then the constellations named in view
         for (const h of (st.aHits || [])) { const c = st.cons[h.ci]; list.push({ key: 'sa' + h.ci, label: L.sayFamily((c.sign || c.label) + ' ' + c.name, c.cnt), act: () => web.tap({ t: 'sa', i: h.ci }), pos: () => { const q = st.aHits.find((z) => z.ci === h.ci); return q ? { x: q.x, y: q.y, w: q.w, h: q.h } : null; } }); }   // (the door in the leading family's title)
@@ -273,7 +519,17 @@
       setReach(list, L.reach);
     }
     let hinted = false, marginKey = '', starSeen = false;
-    W.onTouch = () => { hinted = true; };
+    W.onTouch = () => {
+      // The full web pass waits while a pointer is down. Retire only the
+      // invitation at the first real movement. A word's own line stays put.
+      const st = W.star;
+      if (!hinted && hand && !starSeen && W.lens === 'star' && !web.cur && st &&
+          st.sel < 0 && st.word < 0 && !st.wv && !(W.river?.sel >= 0)) {
+        hint.classList.remove('on');
+        marginKey = '';
+      }
+      hinted = true;
+    };
     /* the line on the paper margin: first how to move; after the first touch, what the present order is, that the
      * words in gold are his own, and what the red thread is. From above it stands at the top left with the red lines
      * explained. Each arrives only when the thing it speaks of is on the screen. */
@@ -292,22 +548,59 @@
     /* (round 2) the foot line of an open word says what is true of THIS word: which kanji can be gone to and where their names stand ("touch 沸 or 騰 at the sides to go to that kanji"),
      * that another word opens when there is one beside it, and the way back. A click on the large word itself does nothing, so the line no longer says "touch one of its kanji". */
     const wordFootOf = (v) => { const st = W.star, gs = v.lay.groups.filter((g) => st.con[g.k] >= 0), ks = gs.map((g) => g.ch), where = gs.some((g) => g.slot === 'N') ? 'under' : gs.some((g) => g.up) ? 'around' : gs.length > 1 ? 'sides' : 'side';
-      return L.wordFoot(ks, where, v.lay.groups.some((g) => g.rows.length > 0), coarse); };
+      const line = L.wordFoot(ks, where, v.lay.groups.some((g) => g.rows.length > 0), coarse);
+      if (!hand) return line;
+      // The way back stays in view even when the list of kanji needs more than two lines.
+      const cut = line.lastIndexOf('　・　');
+      return cut < 0 ? line : line.slice(cut + 3) + '　・　' + line.slice(0, cut); };
     function margin() {
       const over = S.view ? S.view.over : 0, above = W.tgt && W.tgt.ov > 0.5, wide = S.W >= 720; let text = '', cls = '';
-      { const on = !web.cur && W.lens === 'star' && W.star && W.star.ok && W.star.sel >= 0 && W.star.fzS < 0.25; if (skey.classList.contains('on') !== on) skey.classList.toggle('on', on); if (S.look !== skeyLook) keyWords(); }
-      if (web.cur) text = '';
+      const page = W.nightChart?.enteringWords || W.nightChart?.fanned;
+      { const on = !page && !web.cur && W.lens === 'star' && W.star && W.star.ok && W.star.sel >= 0 && W.star.fzS < 0.25; if (skey.classList.contains('on') !== on) skey.classList.toggle('on', on); if (S.look !== skeyLook) keyWords(); }
+      if (web.cur || page) text = '';
       else if (W.lens === 'star' && W.star && W.star.ok) { const st = W.star; if (st.kk > 0.9 && W.fonts && st.fzS < 0.25) {   // the stars: one short line that says what a touch does, until he has touched a star in this visit; with a star touched, what its lines are; with a line touched, what that word is made of
           if (st.wv) { text = wordFootOf(st.wv); cls = 'line'; }   /* (star6) a word is open: the word itself is told in the middle of the view; the foot says what a touch does from here (round 2: it names the kanji and says where their names stand, because the large word itself is no door) */
-          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = coarse ? L.hintStarTouch : (W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar); if (!wide) text = text.split('　・　').join('\n') /* (a world may say its own: the unified sky's fingers go into a kanji. Star Sky 6 sets none and keeps its line) */; cls = 'line'; } } }
+          else if (st.sel >= 0 && st.why >= 0) { text = whyLine(st.why); cls = 'line'; } else if (st.sel >= 0) { const cn = W.starCount(); text = L.starLit(W.D.kanji[st.sel][0], cn[0], cn[1], cn[2]); cls = 'line'; } else if (st.word >= 0) { text = whyLine(st.word); cls = 'line'; } else if (W.river && W.river.sel >= 0) { text = kanaLine(W.river.sel); cls = 'line'; } else if (!starSeen && !hinted) {   /* (the line that says how to move leaves at his first drag, scroll, key or touch and does not come back in this visit: he has acted) */ text = hand && W.hintStar ? W.hintStar(opt.lang, coarse) : coarse ? L.hintStarTouch : W.hintStar ? W.hintStar(opt.lang === 'ja' ? 'ja' : 'en') : L.hintStar; cls = hand && W.namedHint ? 'line star named' : 'line'; if (!wide && cls === 'line') text = text.split('　・　').join('\n'); } } }
       else if (above) { if (over > 0.84) { text = (coarse || !wide ? L.hintOverTouch : L.hintOver) + (W.lens === 'mean' ? ' ' + L.overNames : '') + (wide ? ' ' + L.overLegend : ''); cls = 'top'; } }
       else if (over < 0.12 && W.fieldAlpha && W.fieldAlpha() > 0.9 && S.view.fwd[1] > -0.2 && S.view.fwd[1] < 0.05 && Math.abs(S.view.eye[1]) < 130) {   // only while the paper margin is what lies at the foot of the view
         /* from the first moment: what the order is and which words are his; until the first touch, also how to move */
         let line = GLYPH[W.lens] + '　' + W.lensCaption(W.lens).replace(/^.[：:]\s*/, ''); if (wide) { if (W.lens === 'mean' && S.W >= 1500) line += '　・　' + L.headLegend; line += '　・　' + L.ownLegend; if (web.walk.length > 1) line += '　・　' + L.pathLegend; }
         if (!hinted) { text = wide ? HINT + '\n' + line : HINT; } else { text = line; cls = 'line'; }
       }
+      if (hand && text && cls === 'line' && skey.classList.contains('on') &&
+          S.W <= 820 && S.H - S.foot < 360 && !W.star?.wv) {
+        cls += ' fold-key';
+        // In the narrow strip, phrases turn as a unit. Ideographic
+        // separators at the line edge would hang beyond the scroll box.
+        if (W.star?.sel >= 0 && W.star.why < 0) {
+          const ch = W.D.kanji[W.star.sel][0];
+          const [shown,total,more] = W.starCount();
+          const count = shown < total ? shown + '/' + total : String(total);
+          const ja = opt.lang === 'ja';
+          text = ch + ' · ' + count + (more ? (ja ? '\n続きは' + ch + 'をタップ' : '\nTap ' + ch + ' for more') : '') +
+            (ja ? '\n言葉をタップしてひらく' : '\nTap a word to open it');
+        }
+        text = text.replace(/　・　/g, '\n').replace(/　/g, ' ') + '\n' +
+          skeyT.map(node => node.nodeValue.replace(/　/g, ' ')).join('\n');
+      }
       const key = cls + '|' + text; if (key === marginKey) return; marginKey = key;
-      if (text) { hint.textContent = text; hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : '') + (cls === 'line' && text.includes('\n') ? ' rows' : ''); } else hint.classList.remove('on');
+      if (text) {
+        if (hand && hint.hasAttribute('tabindex')) hint.scrollTop = 0;
+        if (hand && cls === 'line star named' && W.namedBase) {
+          const action = el('span', 'action'), ch = W.D.kanji[W.star.guideK]?.[0];
+          action.lang = opt.lang === 'ja' ? 'ja' : 'en';
+          const stem = text.startsWith(W.namedBase) ? W.namedBase : text;
+          const at = ch ? stem.indexOf(ch) : -1;
+          if (at < 0) action.textContent = stem;
+          else {
+            const mark = el('b', '', ch); mark.lang = 'ja';
+            action.append(stem.slice(0, at), mark, stem.slice(at + ch.length));
+          }
+          action.append(el('span', 'purpose', text.slice(stem.length)));
+          copy.replaceChildren(action);
+        } else copy.textContent = text;
+        hint.className = 'hint on' + (cls ? ' ' + cls : '') + (W.lens === 'star' && cls === 'line' ? ' star' : '') + (cls === 'line' && text.includes('\n') ? ' rows' : '');
+      } else hint.classList.remove('on');
     }
     /* (builder 4) the key: while a kanji is touched, one small note at the foot says what the two kinds of line are. No other kind of line is drawn among the stars. */
     const skey = el('div', 'skey'), skeyT = L.starKey.map((t, q) => { const row = el('div', ''), tx = document.createTextNode(t); row.append(el('i', q ? 'g' : ''), tx); skey.append(row); return tx; }); ui.append(skey);
@@ -334,7 +627,22 @@
       sentenceBlock(node, wi);
       const actRow = el('div'); actRow.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;';
       if (canOpen('w', wi)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', wi); }); actRow.append(b); }
-      const lwBtn = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lwBtn.type = 'button'; lwBtn.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); }); actRow.append(lwBtn);
+      const lwBtn = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →');
+      lwBtn.type = 'button';
+      if (hand) v.inside = lwBtn;
+      lwBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!hand) {
+          window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } }));
+          return;
+        }
+        const skyWord = skyWordPrint(S, W, v, wrap);
+        if (!skyWord || v.inside !== lwBtn || lwBtn.disabled || !lwBtn.isConnected) return;
+        lwBtn.dispatchEvent(new CustomEvent('bunki:sky-dive', {
+          bubbles: true, composed: true, detail: { text: w[0], skyWord },
+        }));
+      });
+      actRow.append(lwBtn);
       node.append(actRow);
       node.style.opacity = '0'; node.style.visibility = 'hidden'; ui.insertBefore(node, reach); wvNodes.set(v, node); hideWordCard(); hinted = true; starSeen = true; say.textContent = wordLabel(wi) + (cut >= 0 ? '　·　' + line.slice(cut + 3) : ''); };   // (said aloud: the word, the reading the engine keeps (none where it has blanked it), its meaning, how it is made)
     function placeWordView() { const st = W.star;
@@ -356,6 +664,23 @@
     const overBtn = W.setOver ? seal('俯', L.over, () => W.setOver(W.lens === 'star' && W.star && W.star.ok ? !W.star.far : !(W.tgt.ov > 0.5)), NM.over) : null;
     seal('表', opt.lang === 'ja' ? '漢字一覧表 — 学年・漢検・部首・SRS' : 'Kanji Poster — grades, Kanken, radicals & SRS', () => window.dispatchEvent(new CustomEvent('bunki:open-poster')), opt.lang === 'ja' ? 'いちらん' : 'poster');
     const frontBtn = W.resetView ? seal('正', L.front, () => W.resetView(), NM.front) : null; if (frontBtn) { frontBtn.classList.add('front'); frontBtn.hidden = true; }
+    if (hand) {
+      // These names describe the order of the words. 読 groups by text, 音 by reading.
+      const ja = opt.lang === 'ja';
+      sealName(lensBtn.read, ja ? 'よみもの' : 'texts');
+      if (!ja) sealName(lensBtn.mean, 'radical');
+      if (ja && frontBtn) {
+        sealName(frontBtn, 'まっすぐ');
+        frontBtn.setAttribute('aria-label', '正　まっすぐ。' + L.front);
+      }
+      // Add a newly available reset at the top of this bottom-aligned
+      // index. Existing entries do not move when there is room for all.
+      // DOM order stays identical to visual and keyboard order.
+      if (frontBtn) tools.insertBefore(frontBtn, tools.firstChild);
+      if (overBtn) overBtn.dataset.groupStart = 'navigation';
+      if (lensBtn.read) lensBtn.read.setAttribute('aria-label', ja
+        ? '読　よみもの。出会った文章ごと' : 'Texts · 読 · by source article');
+    }
     W.onOver = (on) => { if (overBtn) { const inStar = W.lens === 'star' && W.star && W.star.ok; overBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); overBtn.dataset.tip = inStar ? (on ? L.starNear : L.starFar) : on ? L.down : L.over; overBtn.setAttribute('aria-label', overBtn.dataset.tip); sealName(overBtn, inStar ? (on ? NM.near : NM.far) : on ? NM.down : NM.over); } };
     let gramBtn = null; W.onContext = () => { if (!gramBtn && W.gram && W.gram.length) { gramBtn = seal('文', L.gram, () => W.lookUp(), NM.gram); tools.insertBefore(gramBtn, overBtn); gramBtn.hidden = W.lens === 'star'; } };   // (the grammar stands in the sky of the other orders; among the stars its seal is put away)
     if (W.gram && W.gram.length) W.onContext();
@@ -363,6 +688,78 @@
     W.onStar = () => { if (!web.cur) drawTrail(); reachSig = ''; if (tip) { tip.style.opacity = '0'; tipOn = null; }   /* (builder 4: the note under the pointer leaves the moment a star is touched) */ if (W.star.sel >= 0) { starSeen = true; const k = W.D.kanji[W.star.sel]; say.textContent = L.sayStar(k[0], kGl(W.star.sel), (W.star.words[W.star.sel] || []).length); hinted = true; } };
     W.lensReady = (name) => { if (lensBtn[name]) lensBtn[name].hidden = false; nameRoom(); };
     nameShow(7000); nameRoom(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(nameRoom).catch(() => {});
+    if (hand) {
+      tools.setAttribute('role', 'group');
+      tools.setAttribute('aria-label', opt.lang === 'ja' ? '空の表示と移動' : 'Sky views and navigation');
+      const buttons = () => [...tools.querySelectorAll('button:not([hidden]):enabled')];
+      for (const [name,b] of Object.entries(lensBtn)) {
+        if (!b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', String(W.lens === name));
+      }
+      // Preserve native tab stops. The arrow keys stay within the visible set,
+      // including late arrivals such as the wall, colour and grammar controls.
+      const move = e => {
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229 ||
+            e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
+            !['ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+        const list = buttons(), at = list.indexOf(e.target.closest('button'));
+        if (at < 0) return;
+        const last = list.length - 1;
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? last :
+          Math.min(last, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)));
+        e.preventDefault();
+        list[next].focus({ preventScroll:true });
+        reveal(list[next]);
+      };
+      function reveal(node) {
+        if (!node || node.hidden || !tools.contains(node)) return;
+        const box = node.getBoundingClientRect(), rail = tools.getBoundingClientRect();
+        const delta = box.top < rail.top || box.height > rail.height ? box.top - rail.top :
+          Math.max(0, box.bottom - rail.bottom);
+        if (Math.abs(delta) > .25) tools.scrollTop += delta;
+      }
+      const focus = e => { if (e.target.matches?.(':focus-visible')) reveal(e.target); };
+      let range = 0, travel = 0;
+      const scroll = () => {
+        if (!range) return;
+        const progress = Math.max(0, Math.min(1, tools.scrollTop / range));
+        tools.style.setProperty('--rail-y', Math.round(progress * travel) + 'px');
+      };
+      const fit = () => {
+        if (!tools.isConnected || S.dead) return;
+        const view = tools.clientHeight, all = tools.scrollHeight;
+        range = Math.max(0, all - view);
+        const length = Math.min(view, Math.max(12, Math.floor(view * view / Math.max(1, all))));
+        travel = view - length;
+        tools.toggleAttribute('data-overflow', range > 1);
+        tools.style.setProperty('--rail-h', length + 'px');
+        const current = tools.getRootNode().activeElement;
+        if (current?.matches?.(':focus-visible')) reveal(current);
+        scroll();
+        S.maskDirty = true;
+      };
+      const sizes = window.ResizeObserver ? new ResizeObserver(fit) : null;
+      const watch = () => {
+        if (sizes) {
+          sizes.observe(tools);
+          for (const b of buttons()) sizes.observe(b);
+        }
+        fit();
+      };
+      const changes = window.MutationObserver ? new MutationObserver(watch) : null;
+      changes?.observe(tools, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden'] });
+      tools.addEventListener('keydown', move);
+      tools.addEventListener('focusin', focus);
+      tools.addEventListener('scroll', scroll, { passive:true });
+      watch();
+      const before = S.unbind;
+      S.unbind = () => {
+        sizes?.disconnect(); changes?.disconnect();
+        tools.removeEventListener('keydown', move);
+        tools.removeEventListener('focusin', focus);
+        tools.removeEventListener('scroll', scroll);
+        before?.();
+      };
+    }
 
     /* ---------------------------------------------------------------- data helpers */
     let partKanji = null;
@@ -611,16 +1008,23 @@
       if (opt.onState) opt.onState({ open: false });
     }
     function drawTrail() {
+      const hadFocus = hand && trailEl.contains(trailEl.getRootNode().activeElement);
+      const finish = () => {
+        trailEl.classList.add('on');
+        if (!hand) return;
+        trailEl.scrollLeft = trailEl.scrollWidth;
+        if (hadFocus) trailEl.querySelector('[aria-current]')?.focus({ preventScroll:true });
+      };
       trailEl.textContent = '';
       if (!web.trail.length && W.lens === 'star' && W.star && W.star.ok && (W.star.trail.length || W.star.con1 >= 0)) {   // among the stars: the stars he has touched, in order; each is one step back, the first knot lets the sky go
         const st = W.star, home = el('button', '', L.sky); home.type = 'button'; home.title = L.back; home.addEventListener('click', (e) => { e.stopPropagation(); W.starLetGo(); }); trailEl.append(el('span', 'knot'), home);
         if (st.con1 >= 0 && !st.trail.length) { trailEl.append(el('span', 'sep')); const b = el('button', '', st.cons[st.con1].sign || st.cons[st.con1].label); b.type = 'button'; b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); W.starFrame(st.con1); }); trailEl.append(b); }
         st.trail.forEach((k, n) => { trailEl.append(el('span', 'sep')); const isW = k != null && typeof k === 'object', b = el('button', '', isW ? String(W.D.words[k.w][0]).split(/[;；、(（]/)[0].trim() : W.D.kanji[k][0]); b.type = 'button'; if (n === st.trail.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); if (isW) W.starWordOpen(k.w, { back: n }); else W.starGo(k); }); trailEl.append(b); });   // (star6: the way he came holds the words he opened as well as the kanji he went to; each is one step back to that place)
-        trailEl.classList.add('on'); return; }
+        finish(); return; }
       if (!web.trail.length) { trailEl.classList.remove('on'); return; }
       const home = el('button', '', L.sky); home.type = 'button'; home.title = L.back; home.addEventListener('click', (e) => { e.stopPropagation(); close(); }); trailEl.append(el('span', 'knot'), home);
       web.trail.forEach((t, n) => { trailEl.append(el('span', 'sep')); const b = el('button', '', t.label); b.type = 'button'; if (n === web.trail.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); open(t.kind, t.id); }); trailEl.append(b); });
-      trailEl.classList.add('on');
+      finish();
     }
     const target = (kind, id) => (kind === 'g' ? { kind: 'grammar' } : kind === 'w' ? { kind: 'word', word: W.D.words[id][0], reading: W.D.words[id][1] } : { kind: 'kanji', char: W.D.kanji[id][0] });
     function canOpen(kind, id) { if (kind !== 'w' && kind !== 'k') return false; return opt.canOpen ? !!opt.canOpen(target(kind, id)) : !!opt.onOpen; }
@@ -633,12 +1037,12 @@
     web.tap = (h) => {
       if (!h) { hideWordCard(); if (web.cur) close(); else if (W.lens === 'star' && W.star && W.star.ok) { if (W.star.wv) W.starBack(); else W.starLetGo(); } return; }   // a touch on the empty sky lets go of what was touched (star6: with a word open it is one step back, as Escape is; round 2: not in the first 0.7 s after the word opened, not where the click that opened it landed, and never by the second click of a double click: sky-world.js wordHeld, onUp)
       if (h.t === 'vv') return;   // (star6) the open word itself: no door (its page is opened by the small door under it)
-      if (h.t === 'vw') { W.starWordOpen(h.i); return; }   // (star6) a word beside the open word: that word opens
+      if (h.t === 'vw') { W.starWordOpen(h.i, { letter: h.letter }); return; }   // (star6) a word beside the open word: that word opens
       if (h.t === 'vk') { W.starWordKanji(h.i); return; }   // (star6) one of the open word's kanji: the eye goes to that kanji
       if (h.t === 's') { if (W.star.sel === h.i && W.star.selA > 0.9) { if (!W.starMore()) open('k', h.i); } else W.starGo(h.i); return; }   // a star: it is framed with the nearest layers of its words; touched again, its next layer comes; after the last, its character opens
       /* (star6, his note 77) A word of the touched kanji: ONE touch opens the word itself, in the middle of the view (W.starWordOpen). It used to take one touch to read it at the foot and a second to fly
        * along it to its other kanji, so the word never opened. Only the partner kanji written past a word is still a flight: it is a kanji, and a touch on a kanji goes to that kanji. */
-      if (h.t === 'sw') { if (h.mate && h.k >= 0) { hideWordCard(); say.textContent = L.sayAlong(W.D.words[h.i][0], W.D.kanji[h.k][0]); W.starAlong(h.i, h.k); } else W.starWordOpen(h.i); return; }
+      if (h.t === 'sw') { if (h.mate && h.k >= 0) { hideWordCard(); say.textContent = L.sayAlong(W.D.words[h.i][0], W.D.kanji[h.k][0]); W.starAlong(h.i, h.k); } else W.starWordOpen(h.i, { letter: W.star.sel }); return; }
       if (h.t === 'sa') { const cc = W.star.cons[h.i], gi = cc ? W.radicalOrder().groups.findIndex((g) => g.key === cc.key && !g.none) : -1; if (gi >= 0) { open('r', gi); web.fromStar = !!web.cur; } else W.starFrame(h.i); return; }   // (builder 4) "see all" in a family's title: the whole family, every kanji of the radical
       if (h.t === 'sc') { const now = performance.now(); if ((conTap.ci === h.i && now - conTap.t < 480) || (W.star.sel >= 0 && W.star.con[W.star.sel] === h.i)) { W.starFrame(h.i); conTap.ci = -1; } /* (with a star touched, the name of its own family is the door to its radical: one touch frames the whole figure) */ else { conTap = { ci: h.i, t: now }; W.starCon(h.i); } return; }   // the name of a constellation: it brightens; touched twice, the eye frames the whole figure
       if (h.t === 'w' && !web.cur && W.lens === 'star' && W.star && W.star.ok) { W.starWordOpen(h.i); return; }   // (star6) among the stars a word that floats opens at ONE touch, in the middle of the view (it used to take three: its line, a small card, the app's page)
@@ -719,7 +1123,12 @@
       if (web.cur) { const tO = S.t - web.cur.t0; for (const row of legendRows) { let a = 0; if (row.k === 'turn') a = tO > 1.5 ? 1 : 0; else for (const l of web.lines) if (l.kind === row.k && l.p.x > a) a = l.p.x; row.node.style.opacity = a.toFixed(2); } }
       if (!web.cur && S.frame % 45 === 3) refreshReach();
       if (focused) { const q = focused.pos(); if (q) { ring.style.opacity = '1'; ring.style.width = (q.w + 14).toFixed(1) + 'px'; ring.style.height = (q.h + 8).toFixed(1) + 'px'; ring.style.transform = 'translate(' + (q.x - q.w / 2 - 7).toFixed(1) + 'px,' + (q.y - q.h / 2 - 4).toFixed(1) + 'px)'; } else ring.style.opacity = '0'; }
-      if (frontBtn && W.tgt) { const g = W.tgt, away = W.lens === 'star' && W.star && W.star.ok ? !web.cur && W.starAway() : !web.cur && g.ov < 0.5 && (Math.abs(g.yaw) > 0.06 || Math.abs(g.pitch) > 0.06 || Math.abs(g.offY) > 25 || Math.abs(g.offZ) > 50); if (frontBtn.hidden === away) frontBtn.hidden = !away; }
+      if (frontBtn && W.tgt) { const g = W.tgt, away = W.lens === 'star' && W.star && W.star.ok ? !web.cur && W.starAway() : !web.cur && g.ov < 0.5 && (Math.abs(g.yaw) > 0.06 || Math.abs(g.pitch) > 0.06 || Math.abs(g.offY) > 25 || Math.abs(g.offZ) > 50); if (frontBtn.hidden === away) {
+          const held = hand && !away && tools.getRootNode().activeElement === frontBtn;
+          frontBtn.hidden = !away;
+          if (held) (lensBtn[W.lens] || overBtn)?.focus({ preventScroll:true });
+        }
+      }
       const tOpen = web.cur ? S.t - web.cur.t0 : 9;
       for (const cp of web.caps) { const it = cp.of, node = cp.node, a = it.born ? clamp((it.a.x - 0.35) / 0.65, 0, 1) * (cp.wait ? clamp((tOpen - cp.wait) / 0.24, 0, 1) : 1) : 0; node.style.opacity = a.toFixed(3); if (a <= 0) continue;
         const x = it.x.x + (cp.dx || 0) * u, y = it.y.x + cp.dy * (it.s.x / (it.size * u || 1)) * u; node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)' + (cp.left ? '' : ' translateX(-50%)') + (cp.up ? ' translateY(-100%)' : ''); }

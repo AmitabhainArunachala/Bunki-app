@@ -1,9 +1,11 @@
-// Reading invitation: one proven word the reader has met, and unread sentences that use it again.
+// One supported origin. A missing event says nothing about prior reading.
 // Read-only. Consent, permission, text and records all come from the caller and stay in this call.
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
 import { copyOriginal, hasSameMetadata, isAdmitted } from './encounter-library.mjs';
 import { projectEncounterEvidence } from './encounter-evidence.mjs';
+import { readingStarts } from './encounter-pairs.mjs';
 import { readingLeaves } from './reading-leaves.mjs';
+import { automaticExampleLine } from './word-examples.mjs';
 
 // Strongest reason to meet a word again first.
 const KINDS = Object.freeze(['confused', 'kept', 'seen']);
@@ -30,7 +32,7 @@ function attempt(read) {
 }
 
 const isPrivate = (entry) =>
-  Boolean(entry.private || entry.personalHost || entry.libraryCandidate) ||
+  Boolean(entry.private || entry.personal || entry.userGenerated || entry.imported || entry.personalHost || entry.libraryCandidate) ||
   entry.by === 'sensei' ||
   isPresent(entry.sourceContext) ||
   isPresent(entry.sourceContextRef);
@@ -192,6 +194,7 @@ async function chooseInvitation(options) {
       articles: view.articles,
       eligible,
       personalHost: false,
+      freshInvitation: true,
       captures,
       taken,
       savedAnswerFor: guardedSavedAnswerFor,
@@ -241,11 +244,25 @@ async function chooseInvitation(options) {
       resolveOccurrence(article, anchor) === anchor.index
     );
   };
+  // A disclosure is a presentation preference for this visit to the app.
+  // It cannot make a candidate eligible, supply evidence, or change its owner.
+  const age = options.disclosedAt || (() => -1);
+  function offer(anchor, leaves, reason) {
+    const { passage, index, word, reading } = anchor;
+    const source = { passage, index, word, reading };
+    const unseen = leaves.filter(leaf => age(leaf.target.quote) < 0);
+    if (!live()) return null;
+    if (unseen.length) return { source, leaves: unseen, ...reason };
+    // Keep the strongest real reason when the corpus has only a repeat.
+    // Give it an honest re-read heading and never loop through the same pages.
+    const oldest = leaves.reduce((a,b) => age(a.target.quote) <= age(b.target.quote) ? a : b);
+    return live() ? { source, leaves: [oldest], ...reason, reread: true } : null;
+  }
   const tried = new Set();
   for (const { kind, at, passage, anchor } of proven) {
     // Only the strongest event of an occurrence speaks for it.
     const key = JSON.stringify([passage, anchor.index]);
-    if (tried.has(key)) continue;
+    if (tried.has(key) || !automaticExampleLine(anchor.quote, '', anchor.quote.slice(anchor.offset + anchor.surface.length))) continue;
     tried.add(key);
 
     // A fresh intent already keeps to other texts and other sentences.
@@ -253,6 +270,7 @@ async function chooseInvitation(options) {
       origin: anchor,
       mode: 'explore',
       intent: 'fresh',
+      unmarked: true, freshTarget: options.freshTarget,
       eligible,
       loadArticle,
       loadIndex: loadIndexOnce,
@@ -271,13 +289,58 @@ async function chooseInvitation(options) {
     );
     if (!live()) return null;
     if (leaves.length === 0) continue;
-    const { index: position, word, reading } = anchor;
-    return { source: { passage, index: position, word, reading }, leaves, kind, at };
+    return offer(anchor, leaves, { kind, at });
   }
-  return null;
+  if (options.includeOpening !== true || !live()) return null;
+
+  // With no proven word route, a published reading can still be worthwhile.
+  // Prefer an authored origin in a book the learner finished, then one at
+  // the chosen level. Finishing a book says nothing about knowing this word.
+  const levels = ['N5','N4','N3','N2','N1'];
+  const goal = levels.indexOf(level);
+  const seeds = [];
+  for (const hint of readingStarts()) {
+    if (!eligible(hint.passage) || !live()) continue;
+    const finish = options.finishedAt?.(hint.passage);
+    if (!live()) return null;
+    const at = Number.isFinite(finish) && finish > 0 ? finish : 0;
+    const band = levels.indexOf(hint.level);
+    if (band < 0 || (goal >= 0 ? band > goal + 1 : !at && band > 0)) continue;
+    const fit = goal < 0 ? band : (band > goal ? levels.length : goal - band);
+    seeds.push({ hint, at, fit, age: age(hint.quote) });
+  }
+  seeds.sort((a,b) => b.at - a.at || a.fit - b.fit || a.age - b.age);
+  let again = null;
+  const opened = new Set();
+  for (const { hint } of seeds) {
+    if (!live()) return null;
+    if (!opened.has(hint.passage) && opened.size >= MAX_SOURCES) continue;
+    opened.add(hint.passage);
+    const article = await loadArticle(hint.passage);
+    if (!article || !live()) continue;
+    const index = resolveOccurrence(article, hint);
+    if (index === null || !automaticExampleLine(hint.quote, '', hint.quote.slice(hint.offset + hint.surface.length))) continue;
+    const anchor = { ...hint, index };
+    const found = await readingLeaves({
+      origin: anchor, mode: 'explore', intent: 'fresh', unmarked: true,
+      freshTarget: options.freshTarget, eligible, loadArticle, loadIndex: loadIndexOnce,
+      level, signal, getEvidence: project,
+    });
+    if (!live()) return null;
+    const leaves = found.filter(leaf => leaf.evidence.target === null &&
+      stands(leaf.origin, leaf.sourceTitle) && stands(leaf.target, leaf.targetTitle));
+    if (!leaves.length || !live()) continue;
+    const next = offer(anchor, leaves, { kind: 'reading' });
+    if (!next?.reread) return next;
+    again ??= next;
+  }
+  return live() && again && again.leaves.every(leaf =>
+    stands(leaf.origin, leaf.sourceTitle) && stands(leaf.target, leaf.targetTitle) &&
+      (!options.freshTarget || options.freshTarget(leaf.target.passage))) && live() ? again : null;
 }
 
-/** A proven source and its unread leaves, or null whenever consent, currency or proof is missing. */
+/** A proven source with no matching target event, or null if unavailable.
+ * includeOpening explicitly permits a general reading, without a learner claim. */
 export async function readingInvitation(options) {
   try {
     // Consent is decided first: during a test or on a personal host nothing else is looked at.

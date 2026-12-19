@@ -242,6 +242,7 @@ function keepReachable() {
   if (!root || sheet.open || pointing) return;
   if (placeTimer) { clearTimeout(placeTimer); placeTimer = null; }
   if (practiceOnceOpen()) {
+    clearFramePins();
     if (rail.hasAttribute('popover') && rail.matches(':popover-open')) {
       try { rail.hidePopover(); } catch { /* already closed */ }
     }
@@ -258,9 +259,160 @@ function keepReachable() {
   }
   document.documentElement.dataset.plLang = lang();
   // Hiding the line shrinks the rail without a mutation the page observer watches.
+  if (placeFramePins()) return;
   const raisedForIntro = place();
   if (raisedForIntro) introEvents.signal.addEventListener('abort', schedule, { once: true });
 }
+// The shell owns the physical slots. Each client keeps its original button,
+// modal, localization, activation, notes and focus-return behavior.
+const CELL = 44;
+
+/** Geometry only. A bar gap must be at least a whole target. A path's end
+ * border is not scrollable. If neither has room, expand the frame itself.
+ * Coordinates include the viewport's actual scrollbar and the safe insets. */
+function toolLayout({ left, right, top, occupied, tools, path, compact = false }) {
+  if (!(right - left >= CELL * tools.length) || top < 0) return null;
+  const slots = [], pending = [...tools], targets = {};
+  let edge = left;
+  if (!compact) {
+    const row = occupied.filter(r => r.right > left && r.left < right && r.bottom > top && r.top < top + CELL)
+      .sort((a, b) => a.left - b.left);
+    for (const rect of [...row, { left: right, right }]) {
+      const width = Math.min(right, rect.left) - edge;
+      const count = Math.min(tools.length, Math.floor(width / CELL));
+      for (let i = 0; i < count; i++) slots.push(edge + (width - count * CELL) / 2 + i * CELL);
+      edge = Math.max(edge, rect.right);
+    }
+    // Keep the prototype stamp on the left of the gate and Colour on the right where possible.
+    while (slots.length && pending.length) {
+      const key = pending.shift();
+      targets[key] = { row: 'bar', x: key === 'trial' ? slots.shift() : slots.pop(), y: top };
+    }
+  }
+  let reserve = 0, bead = 100, extra = false;
+  if (pending.length) {
+    const end = Math.min(right, path?.right ?? right) - 12;
+    const start = end - pending.length * CELL;
+    const available = path && Math.floor(start - path.left - path.gutter - 2 * CELL - 3 * path.gap);
+    // Keep two 44px sticky controls and a whole, possibly ellipsized, current step.
+    const onPath = !compact && available >= CELL && path.top >= top + CELL && start >= left;
+    extra = !onPath;
+    if (onPath) {
+      reserve = Math.ceil(path.right - start);
+      bead = Math.min(100, available);
+    }
+    const x = onPath ? start : right - 4 - pending.length * CELL;
+    if (x < left + (compact ? 80 : 0)) return null;
+    const y = onPath ? path.top : top + CELL;
+    pending.forEach((key, i) => { targets[key] = { row: onPath ? 'path' : 'extra', x: x + i * CELL, y }; });
+  }
+  return { targets, reserve, bead, extra };
+}
+
+let framePins = null;
+function clearFramePins() {
+  if (!framePins) return;
+  framePins.observer?.disconnect();
+  for (const el of framePins.cells) {
+    delete el.dataset.plCell;
+    el.style.removeProperty('--pl-x');
+    el.style.removeProperty('--pl-y');
+  }
+  framePins = null;
+}
+
+/** Only the foreground room/page supplies space. Native dialogs and exclusive
+ * surfaces keep their own host, as do both study players and the sky. */
+function placeFramePins() {
+  const page = document.querySelector('#sheet');
+  const html = document.documentElement, body = document.body;
+  if (root.parentElement !== body || body.classList.contains('zen') ||
+      document.querySelector('dialog[open], #gate-menu, #stroke-page:not([inert]), .world-picker, .nav-scrim') ||
+      html.hasAttribute('data-lens-open') || html.dataset.posterOpen === '1' ||
+      (!page && (body.dataset.view === 'drift' || html.dataset.room === 'deckplay')) ||
+      (!intro.hidden && intro.offsetHeight)) return clearFramePins();
+  const host = page || document.getElementById('app');
+  const bar = host?.querySelector(page ? ':scope > .sheet-bar[data-bar="sheet"]' : ':scope > .chrome[data-bar="room"]');
+  if (!bar || bar.closest('[inert], [hidden]') || !bar.querySelector(':scope > .bar-gate')) return clearFramePins();
+  if (!bar.hasAttribute('data-pl-bar')) bar.setAttribute('data-pl-bar', '');
+  const frame = bar.getBoundingClientRect(), css = getComputedStyle(bar);
+  if (!fixedChrome(bar, frame) || frame.height < CELL || css.visibility !== 'visible') return clearFramePins();
+
+  const viewport = html.clientWidth || innerWidth;
+  const safe = getComputedStyle(rail);
+  const left = Math.max(frame.left, parseFloat(safe.getPropertyValue('--pl-safe-start')) || 0);
+  const right = Math.min(frame.right, viewport - (parseFloat(safe.getPropertyValue('--pl-safe-end')) || 0));
+  const top = frame.top + (parseFloat(css.paddingTop) || 0);
+  const cells = { trial: rail };
+  const look = document.querySelector('body > #bunki-look-seal');
+  if (look) cells.look = look;
+  const report = document.querySelector('body > #bunki-reports-root > .br-rail');
+  // The live tab bar already reserves the report button's target.
+  const tabs = !page && document.querySelector('#primary-tabs');
+  if (report && !report.hidden && report.getBoundingClientRect().width &&
+      !(tabs && !tabs.inert && tabs.getBoundingClientRect().height >= CELL)) cells.report = report;
+
+  const thread = host.querySelector(':scope > .scale-thread');
+  let path = null;
+  if (thread && !thread.inert && html.dataset.plIto !== 'on') {
+    const box = thread.getBoundingClientRect(), style = getComputedStyle(thread);
+    if (box.height >= CELL && style.flexDirection === 'row' && style.visibility === 'visible' &&
+        fixedChrome(thread, box)) {
+      // paddingInlineEnd may include scroll-snap slack added by threadRest.
+      const gutter = (parseFloat(style.paddingInlineStart) || 0) * 2;
+      path = { left: box.left, right: box.right, top: box.top - (bar.hasAttribute('data-pl-extra') ? CELL : 0),
+        gutter, gap: parseFloat(style.columnGap) || 0 };
+    }
+  }
+  // Keep hidden Save's real footprint. It returns to the same place after lookup.
+  const controls = [...bar.querySelectorAll('button, a[href], [role="button"], input, select, textarea, summary, .crumb, .sheet-depth, .chrome-level')];
+  const occupied = controls.map(el => el.getBoundingClientRect()).filter(r => r.width > 1 && r.height > 1);
+  const compact = viewport < 320;
+  if (bar.scrollWidth > bar.clientWidth + 1) occupied.push(frame);
+  const plan = toolLayout({ left, right, top, occupied, tools: Object.keys(cells), path, compact });
+  if (!plan) return clearFramePins();
+  const nodes = Object.values(cells);
+  const ear = bar.querySelector('.ear-spot')?.getBoundingClientRect();
+  const narrow = viewport <= 640;
+  const arcs = ear?.width && [...occupied, ...Object.values(plan.targets).filter(t => t.row === 'bar')
+      .map(t => ({ left: t.x, right: t.x + CELL }))].some(r =>
+    narrow ? r.right <= ear.left && r.right > ear.left - 21 : r.left >= ear.right && r.left < ear.right + 21);
+  bar.toggleAttribute('data-pl-small-arcs', !!arcs || compact);
+  if (!framePins || framePins.bar !== bar || framePins.thread !== thread ||
+      framePins.controls.length !== controls.length || controls.some((node, i) => node !== framePins.controls[i]) ||
+      framePins.cells.length !== nodes.length || nodes.some((node, i) => node !== framePins.cells[i])) {
+    clearFramePins();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    framePins = { bar, thread, controls, cells: nodes, observer };
+    for (const el of [bar, ...controls]) observer?.observe(el);
+  }
+  const set = (node, key, px) => {
+    const value = px + 'px';
+    if (node.style.getPropertyValue(key) !== value) node.style.setProperty(key, value);
+  };
+  bar.toggleAttribute('data-pl-extra', plan.extra);
+  if (thread) {
+    thread.toggleAttribute('data-pl-edge', !!path);
+    set(thread, '--pl-edge', plan.reserve);
+    set(thread, '--pl-bead', plan.bead);
+  }
+  for (const [key, cell] of Object.entries(cells)) {
+    const pin = plan.targets[key];
+    if (cell.dataset.plCell !== pin.row) cell.dataset.plCell = pin.row;
+    set(cell, '--pl-x', pin.x);
+    set(cell, '--pl-y', pin.y);
+  }
+  delete rail.dataset.plAt;
+  return true;
+}
+
+let pinsQueued = false;
+function scheduleFramePins() {
+  if (pinsQueued) return;
+  pinsQueued = true;
+  requestAnimationFrame(() => { pinsQueued = false; keepReachable(); });
+}
+
 /** part of the app's fixed chrome (a floating control, a bar), as against the page that scrolls under this button */
 function fixedChrome(node, frame) {
   const style = getComputedStyle(node);
@@ -1223,6 +1375,8 @@ export function installPrototypeLayer(options) {
   const link = document.createElement('link');
   link.rel = 'stylesheet'; link.id = 'prototype-layer-styles';
   link.href = new URL('./prototype-layer.css', import.meta.url).href;
+  link.addEventListener('load', scheduleFramePins, { once: true });
+  document.fonts?.ready?.then(scheduleFramePins);
   document.head.append(link);
   document.documentElement.dataset.prototype = 'everything-on';
   build();
@@ -1230,10 +1384,12 @@ export function installPrototypeLayer(options) {
   new MutationObserver((records) => {
     if (lang() !== spoken) { spoken = lang(); paintWords(); if (sheet.open) render(); }
     if (practiceOnceOpen() || rail.hidden) keepReachable();
+    else if (records.some(r => r.target === document.body || r.target.id === 'app' ||
+        r.attributeName === 'open' || r.target.hasAttribute?.('data-bar'))) scheduleFramePins();
     else schedule();
     syncIto(false, records);
   }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'inert', 'data-view', 'data-lang'] });
-  window.addEventListener('resize', schedule);
+  window.addEventListener('resize', scheduleFramePins);
   window.addEventListener('resize', () => syncIto(true));
   startPolling();
   keepReachable();

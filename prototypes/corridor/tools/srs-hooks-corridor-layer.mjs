@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 
 export const READER_TICKET_NAMES = [
   'readerTicket', 'readerTicketGeneration', 'readerTicketIntent',
@@ -344,6 +345,7 @@ export function readerTicketFixture(source, options) {
   };
   Object.assign(c, {
     innerWidth: 390, innerHeight: 844, learningSourceVisit: null, worldPickerEls: null,
+    radicalVisits: createRadicalVisits({}),
     ladderVisit: null, ladderOpening: null, ladderReturning: null, ladderCleanupGeneration: 0,
     ladderPages: new Map(), heroSource: new Map(), keptPages: new Map(),
     standingSlip: () => c.slip || null, personalHost: null, referenceLibrary: null, pendingReferenceCollection: null,

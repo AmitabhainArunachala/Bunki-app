@@ -15,6 +15,7 @@
  * corridor.js installs it beside the app (installVoiceLayer) and passes the few things it needs from the app. The
  * pairing screen and the status line stand under Settings, 筆と声 · Writing and voice. */
 import { createAudioPlayer } from './nihongo-speech/audio/speech-player.mjs';
+import { readingTitle } from './reader-english.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isNormalSpeechText, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
 import { answerReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
@@ -211,9 +212,12 @@ export function createArticlePractice(host) {
     const seq = sense.seq;
     if (!(typeof seq === 'string' ? seq.trim().length > 0 : Number.isSafeInteger(seq))) return null;
     if (!Number.isInteger(sense.k) || sense.k < 0) return null;
+    // A ranked first guess among several meanings cannot establish a repeat.
+    const pinned = Array.isArray(sense.why) && sense.why.some((why) => typeof why === 'string' && /^sidecar:.+/u.test(why));
+    if (host.wordPage && (door.b !== token.b || (sense.left !== 1 && !pinned))) return null;
     const gloss = sense.glosses[0];
     if (typeof gloss !== 'string' || !gloss.trim()) return null;
-    return { id: `${String(seq)}:${sense.k}`, gloss };
+    return { id: `${String(seq)}:${sense.k}`, seq: String(seq), k: sense.k, gloss };
   };
   const lookup = (p, token, index, anchor) => {
     const now = readVisit();
@@ -254,6 +258,7 @@ export function createArticlePractice(host) {
       if (loaded.tokens[example.start + at] !== example.tokens[at]) return null;
     const targets = [];
     for (let at = 0; at < example.tokens.length; at += 1) {
+      if (host.wordPage && at !== example.targetOffset) continue;
       const item = example.tokens[at];
       if (!realToken(item) || item.s !== token.s || item.b !== token.b || item.r !== token.r) continue;
       const candidate = senseOf(item);
@@ -303,6 +308,12 @@ export function createArticlePractice(host) {
     }
     if ((start !== example.start || end !== originalEnd) && text.length > 100) return null;
     if (!text.trim() || practiceSurfaces(now.article.tokens).includes(text)) return null;
+    // Do not ask for a reading the passage itself supplies as an annotation.
+    if (host.wordPage && /\p{Unified_Ideograph}/u.test(token.s)) {
+      const kana = value => value.normalize('NFKC').replace(/\s+/gu, '').replace(/[ァ-ヶ]/gu,
+        c => String.fromCharCode(c.charCodeAt(0) - 96));
+      if (kana(text).includes(kana(token.r))) return null;
+    }
     const first = text.indexOf(token.s);
     for (const target of targets) {
       if (target < start || target >= end) continue;
@@ -310,6 +321,41 @@ export function createArticlePractice(host) {
         return { text, passageId, start };
     }
     return null;
+  };
+  // Served examples belong to a particular word page and occurrence. Re-open
+  // only its warm, exact query. The public desk deliberately returns copies and
+  // records each copy's canonical place in TOKEN_CONTEXT. Never admit an
+  // arbitrary lookalike, a parallel bank line or a different mention.
+  const examplesFor = (group, points, sense, now) => {
+    try {
+      if (!host.wordPage) return findExamples(group.token.b, ARTICLE_PRACTICE_EXAMPLES, null,
+        (candidate) => candidate?.s === group.word);
+      const out = [];
+      for (const { token, index } of points) {
+        const node = host.wordPage(token, index, now.article);
+        if (node?.t !== 'word' || node.id !== token.b || node.from?.passage !== now.articleId ||
+            node.from.index !== index || String(node.sense?.seq) !== sense.seq || node.sense?.k !== sense.k) continue;
+        // Up to six bank lines can sort ahead of the six article excerpts.
+        for (const row of findExamples(node.id, 12, node, null)) {
+          if (row.bank || row.fit !== 'exact' || row.form !== node.id || row.passage === now.articleId ||
+              String(row.seq) !== sense.seq || row.sense !== sense.k || !Number.isSafeInteger(row.start) ||
+              row.start < 0 || !Number.isSafeInteger(row.targetOffset) || row.targetOffset < 0 ||
+              row.targetOffset >= row.tokens.length || row.index !== row.start + row.targetOffset) continue;
+          const page = source(row.passage);
+          if (!page || page.id !== row.passage || !Array.isArray(page.tokens)) continue;
+          const owned = row.tokens.every((copy, i) => {
+            const place = host.examplePlace(copy);
+            const real = page.tokens[row.start + i];
+            return real && place?.passage === page.id && place.tokens === page.tokens &&
+              place.index === row.start + i && copy.s === real.s && copy.b === real.b && copy.r === real.r;
+          });
+          if (!owned || out.some((hit) => hit.passage === row.passage && hit.index === row.index)) continue;
+          out.push({ ...row, title: page.title, tokens: page.tokens.slice(row.start, row.start + row.tokens.length) });
+          if (out.length === ARTICLE_PRACTICE_EXAMPLES) return out;
+        }
+      }
+      return out;
+    } catch { return []; }
   };
   const finish = (mine, completion) => {
     if (!mine || mine !== ticket || mine.settled) return;
@@ -354,12 +400,7 @@ export function createArticlePractice(host) {
         points.push(point);
       }
       if (mixed || !sense || points.length < 2) continue;
-      let examples = null;
-      try {
-        examples = typeof findExamples === 'function'
-          ? findExamples(group.token.b, ARTICLE_PRACTICE_EXAMPLES, null, (candidate) => candidate?.s === group.word)
-          : null;
-      } catch { examples = null; }
+      const examples = examplesFor(group, points, sense, now);
       if (!Array.isArray(examples)) continue;
       for (const example of examples) {
         const fresh = exampleFor(example, group.token, sense, now);
@@ -395,22 +436,44 @@ export function createArticlePractice(host) {
           button.style?.setProperty?.('min-height', '44px');
           button.style?.setProperty?.('font-size', '18px');
         }
+        const { s: surface, b: lemma, r: reading } = group.token;
+        const stillOffered = (at) => {
+          if (!host.wordPage) return true;
+          if (!points.every(({ token, index }) => at.article.tokens?.[index] === token && realToken(token) &&
+              token.s === surface && token.b === lemma && token.r === reading && senseOf(token)?.id === sense.id)) return false;
+          if (senseOf(points.at(-1).token)?.gloss !== sense.gloss) return false;
+          // A new cache generation, a changed source or an expired word page
+          // may withdraw the invitation even while its button remains in view.
+          const live = examplesFor(group, points, sense, at);
+          return Array.isArray(live) && live.some((hit) => {
+            if (hit.passage !== example.passage || hit.start !== example.start ||
+                hit.targetOffset !== example.targetOffset || hit.title !== example.title ||
+                hit.tokens?.length !== example.tokens.length || !hit.tokens.every((t, i) => t === example.tokens[i])) return false;
+            const again = exampleFor(hit, group.token, sense, at);
+            return again?.text === fresh.text && again.start === fresh.start;
+          });
+        };
+        const retire = (at) => {
+          record.dismissed = true;
+          record.offer = null;
+          const note = el('p', 'fine', label('今は別の文で練習できません。', 'Practice in another sentence is unavailable right now.'));
+          note.setAttribute('role', 'status');
+          row.replaceChildren(note);
+          at.footer.querySelector?.('#read-fin')?.focus?.({ preventScroll: true });
+        };
         practice.addEventListener('click', () => {
           const at = readVisit();
-          if (!at || at.article !== record.article || at.articleId !== record.articleId ||
-              at.readingId !== record.readingId) return;
-          if (record.dismissed || record.row !== row || record.offer !== offer || row.isConnected !== true) return;
-          if (typeof launch !== 'function') return;
+          if (!at || !sameVisit(at, record) || at.root !== now.root || at.footer !== now.footer ||
+              record.dismissed || record.row !== row || record.offer !== offer || row.isConnected !== true) return;
           try {
+            if (typeof launch !== 'function' || !stillOffered(at)) { retire(at); return; }
             launch({
-              surface: group.token.s,
-              lemma: group.token.b,
-              reading: group.token.r,
-              gloss: sense.gloss,
-              invoker: practice,
-              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start, source: example.source, sourceKind: 'bundled-passage' },
+              surface, lemma, reading, gloss: sense.gloss, invoker: practice,
+              articlePrompt: !!host.wordPage,
+              transferSentence: { ja: fresh.text, passage: fresh.passageId, start: fresh.start,
+                source: example.source, title: example.title, sourceKind: 'bundled-passage' },
             });
-          } catch { /* the app's own practice door */ }
+          } catch { retire(at); }
         });
         skip.addEventListener('click', () => {
           const at = readVisit();
@@ -631,7 +694,11 @@ export function installVoiceLayer(host) {
   // heard clips, kept on this device (B3): played first, at once and offline; its index is read now, so a read by itself
   // can tell whether a kept clip is there
   const clips = createClipStore({ storage: createIndexedDbClipStorage(globalThis) });
-  void clips.ready();
+  void clips.ready().then((ok) => {
+    // The device index can finish after the pairing check painted the idle bar.
+    if (ok && !manualPassage && host.view?.() === 'reader' &&
+        doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]')) host.refreshListenRow?.();
+  });
   const seam = createVoiceSeam({
     client, player, store: clips,
     // between two sentences nothing waits on a timer while the page is hidden (L1): a hidden page's timers stop; the
@@ -766,7 +833,7 @@ export function installVoiceLayer(host) {
    * `toggle`: false for a read the app starts that is not a tap (the Speak room's line); `rate` overrides the reader's. */
   function speakFrom(button, request) {
     const { sentences, voiceKey, single = false, onNote = null, onDone = null, automatic = false, toggle = true, rate = null } = request;
-    if (manualPassage && automatic) return null;
+    if (button?.isConnected === false || button?.closest?.('[inert]') || (manualPassage && automatic)) return null;
     // his second tap on a control that is speaking its own turn stops it. A read by itself (the answer's word said as it
     // is shown) is nobody's tap: a tap then ends it and starts the control's own turn from the top (lead's ruling, 11-11).
     // A read the app starts that is not a tap (`toggle` false: the Speak room's line) never stops itself this way.
@@ -808,7 +875,8 @@ export function installVoiceLayer(host) {
       paint(state === 'loading' || state === 'playing');
       if (state === 'loading') next.setAttribute('aria-busy', 'true');
     };
-    mine.session = seam.read({
+    const read = request.keptOnly === true ? seam.readKept : seam.read;
+    mine.session = read({
       // his press asks the voice even inside the short wait after a lost connection or a slow answer (rule 8)
       sentences, voiceKey, room: request.room, saved: request.saved, prefetch: manualPassage || single ? 0 : 2,
       gapMs: single ? 0 : 260, rate: rate ?? reader.rate, press: !automatic,
@@ -906,7 +974,28 @@ export function installVoiceLayer(host) {
     const words = litWords();
     return [...words, ...words.map((node) => node.closest('p') || node.parentElement), doc.getElementById('reader'), doc.body];
   });
-  function showSentence(index) {
+  function followSentence(first) {
+    if (coverOpen()) return;
+    const box = first.getBoundingClientRect();
+    if (box.top < 96 || box.bottom > view.innerHeight - 140)
+      first.scrollIntoView({ block: 'center', behavior: view.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function showSentence(index, resume = false) {
+    // Pausing keeps the band and its observers. Let playback resume without
+    // remeasuring the page. Only follow if this same read is still on screen.
+    if (resume && reader.lit === index) {
+      const first = reader.sentences[index]?.els.find(node => node.isConnected);
+      if (first?.hasAttribute('data-speaking') && view?.requestAnimationFrame) {
+        const session = reader.session;
+        view.requestAnimationFrame(() => {
+          if (doc.hidden || reader.session !== session || session?.state !== 'playing' ||
+              session.index !== index || reader.lit !== index || !first.isConnected ||
+              !first.hasAttribute('data-speaking') || host.passage()?.id !== reader.pid) return;
+          followSentence(first);
+        });
+        return;
+      }
+    }
     clearSpeaking();
     if (!reader.sentences[index]) return;
     reader.lit = index;
@@ -915,10 +1004,7 @@ export function installVoiceLayer(host) {
     // "no highlighting at all" (Settings, 筆と声): nothing is drawn over the text; the words still carry data-speaking
     // (state, no style), the read goes on in its order, and the page follows the sentence below
     if (highlighting()) paintLit();
-    if (coverOpen()) return;
-    const box = first.getBoundingClientRect();
-    if (box.top < 96 || box.bottom > view.innerHeight - 140)
-      first.scrollIntoView({ block: 'center', behavior: view.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    followSentence(first);
   }
   /** The article's sentences as they stand on the page: the text from the article's own tokens, the place from the
    * page's words. A reading printed in brackets after a word is not said twice. */
@@ -1008,10 +1094,14 @@ export function installVoiceLayer(host) {
     // as the bar keeps its play (fix round 2, the re-check's F3)
     const takenUp = reader.halted && reader.pid === p.id;
     reader.pid = p.id;
-    reader.title = String(p.title || '');
+    reader.title = String(readingTitle(p) || '');
     // which read this is, on the page: a read that goes on keeps its number (the checks read it)
     doc.documentElement.dataset.readSession = String(++readSessions);
     reader.sentences = articleSentences(p);
+    // The first clip can still be pending when this article is closed again.
+    // Never let the new passage inherit the last passage's sentence number.
+    const startAt = Math.max(0, Math.min(from | 0, reader.sentences.length - 1));
+    reader.index = startAt;
     reader.failed = null;
     reader.halted = false;
     if (!reader.sentences.length) {
@@ -1036,7 +1126,7 @@ export function installVoiceLayer(host) {
     // not get (a read that never found a voice leaves nothing there)
     let voiced = false;
     const session = seam.read({
-      sentences: reader.sentences, voiceKey: voiceKeyOf('article', p.id), from: Math.min(from, reader.sentences.length - 1), rate: reader.rate, press,
+      sentences: reader.sentences, voiceKey: voiceKeyOf('article', p.id), from: startAt, rate: reader.rate, press,
       prefetch: manualPassage ? 0 : undefined,
       manualReader: mine.watch ? mine : null,
       stopRecorded: () => host.stopRecorded?.(), rateRecorded: (rate) => host.rateRecorded?.(rate),
@@ -1057,6 +1147,11 @@ export function installVoiceLayer(host) {
       },
       onState: (state, code) => {
         if (reader.owner !== mine) return;
+        // Prefetch never owns the bookmark. Only a new foreground wait does.
+        if (state === 'loading' && Number.isInteger(reader.session?.index)) {
+          reader.index = reader.session.index;
+          if (reader.lit >= 0 && reader.lit !== reader.index) clearSpeaking();
+        }
         if (state === 'done') articlePractice?.finish(ticket, { state, from, voiced, index: reader.index, total: reader.sentences.length });
         if (state === 'done') reader.index = 0;
         if (state === 'error') {
@@ -1096,7 +1191,14 @@ export function installVoiceLayer(host) {
         !previewRecordingAvailable(manualPassage, inventory, voiceKeyOf('article', p.id), plan);
       // No voice for this article (a play that ended silent, or one that would): the bar says so in a few words, and
       // `line` is the whole sentence. An article with its own recording plays it, paired or not.
-      const now = narrated ? null : seam.cannot(voiceKeyOf('article', p.id));
+      const voiceKey = narrated ? null : voiceKeyOf('article', p.id);
+      let now = narrated ? null : seam.cannot(voiceKey);
+      // A server refusal need not prevent this entire remaining passage. Only
+      // suppress the idle warning. Playback still checks the real bytes.
+      if (!active && now && PASSING.has(now) && !manualPassage && plan.length) {
+        const at = here ? Math.max(0, Math.min(reader.index, plan.length - 1)) : 0;
+        if (plan.slice(at).every(({ text }) => text && seam.cannot(voiceKey, text) === null)) now = null;
+      }
       const failed = here && reader.failed ? reader.failed.code : null;
       // a reason that passes (he paired, the minute went by, the connection came back) is read as it stands now; a
       // read that is under way names its voice until it ends
@@ -1137,7 +1239,12 @@ export function installVoiceLayer(host) {
         else if (reader.sentences.some(stale) && !remapReader()) { startReader(p, 0, { press: true }); return; }
         // his play on the paused read is his press: it ends the short wait after a lost connection or a slow answer, so
         // the read asks for the sentence it held back and goes on (rule 8; the bar, the lock screen and the earphones)
-        else { prime(); reader.session.resume({ press: true }); showSentence(reader.session.index); }
+        else {
+          const session = reader.session;
+          prime();
+          session.resume({ press: true });
+          if (reader.session === session && session.state === 'playing') showSentence(session.index, true);
+        }
         barChanged();
         return;
       }
@@ -1776,16 +1883,18 @@ export function installVoiceLayer(host) {
     const rule = at && RULES.find((one) => one.id === at.dataset.voiceHost);
     try { return rule ? rule.read(at)?.voiceKey || null : null; } catch { return null; }
   };
-  // The whole Context question and unrevealed Practice-once prompt are closed to the ear (Q10: never leak hidden answers).
+  // Keep the bookmark puzzle and the first, unannotated encounter free of spoken clues too.
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
-    ?.closest?.('.cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
+    ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
   // A recorded-only guest has no arbitrary selection voice. The ear installs its own
   // gesture listeners and 読む chip, so keep it out of that guest entirely.
   const ear = isStoredPreview ? null : installEar({
     doc, tx,
     // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
     speak: (unit, done, press = false) => {
-      if (manualPassage && !press) { done('stopped'); return null; }
+      if (unit.element?.isConnected === false || contextQuestion(unit.element) || (manualPassage && !press)) {
+        done('stopped'); return null;
+      }
       // the ear is a deliberate act: a read of the article yields to it and takes itself up again at the same sentence
       // when the ear's voice ends, as it does for the word box's 音 (John, 2026-11-11: only pause stops a read); a read he
       // had paused yields too and stays paused
@@ -2082,11 +2191,25 @@ export function installVoiceLayer(host) {
     return block;
   }
 
-  const stopLayer = ({ keepReader = false } = {}) => {
+  const stopLayer = ({ keepReader = false, screenChanged = !keepReader } = {}) => {
     if (!keepReader || (readerActive() && reader.owner?.current && !reader.owner.current())) readerApi.stop();
     if (spoken) { const was = spoken; spoken = null; if (was.session && !was.session.ended) was.session.stop(); }
     else if (!keepReader || !readerActive()) seam.stop();
+    // The seam also calls quiet() as it starts a read. Only a real transition cancels gestures.
+    if (!screenChanged) return;
+    heldUntilShown = null;
+    ear.stop();
+    if (!readerActive() && audio?.hasAttribute?.('src')) {
+      // A pause leaves decoded bytes (and a saved line's data URL) resumable by the OS.
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    }
   };
+  view.addEventListener?.('bunki-practice-once-boundary', () => {
+    stopLayer({ keepReader: false, screenChanged: true });
+    host.quiet?.();
+  });
   activeRuntime = {
     client,
     clips,
@@ -2126,6 +2249,17 @@ export function installVoiceLayer(host) {
       return !!text && !!cardKey && hasRecording('word:lw.' + sha256(cardKey), [{ text }]);
     },
     onStatus: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+    // This button may borrow an exact existing recording, never commission one.
+    playSkyRecording({ button, text, word, feedback }) {
+      if (readerBusy()) { feedback('reader'); return null; }
+      if (typeof seam.readKept !== 'function' || host.view() !== 'drift' || doc.hidden || !button?.isConnected || button.closest('[inert]')) return null;
+      const ask = wordVoiceRequest(text, word);
+      if (!ask.text) return null;
+      return speakFrom(button, {
+        sentences: [{ text: ask.text }], voiceKey: ask.voiceKey, single: true, keptOnly: true,
+        onNote: (line, why) => feedback(!line ? '' : why === 'recording-missing' ? 'missing' : 'play'),
+      });
+    },
     /** A single word or reading from one of the app's own 音 buttons. (A box drawn again while its word is being said,
      * as with no connection when its dictionary worker cannot load, hands the read to its new 音: anchorOf.) */
     sayWord({ text, word, button, onNote, automatic = false, withSentence = false }) {

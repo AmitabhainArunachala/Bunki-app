@@ -1859,6 +1859,18 @@
         return mergeHelp(attempt.help, attempt.exposure); }));
     return makeRun(run.unitId, 'repair', run.targets, result.missedPromptIds);
   }
+  // A retained practice mark names a prompt, never the learner's answer.
+  // Start fresh practice without manufacturing an original run or outcome.
+  // The family unit requires session-specific help history and stays separate.
+  function retryRecorded(unitId, ids) {
+    if (unitId === FAMILY_UNIT || !Array.isArray(ids) || !ids.length) return null;
+    const candidates = prompts(unitId, KINDS);
+    const selected = new Set(ids);
+    const subset = candidates.filter(prompt => selected.has(prompt.id));
+    if (subset.length !== ids.length || selected.size !== ids.length) return null;
+    const kinds = KINDS.filter(kind => subset.some(prompt => prompt.kind === kind));
+    return makeRun(unitId, 'repair', kinds, subset.map(prompt => prompt.id));
+  }
   /** Deltas only: caller merges into latest obslog/lessonsDone through its existing
    * acknowledged write boundary. No response is manufactured for reveal or skip.
    * A goal with any unanswered prompt does not replace its previous full score.
@@ -2118,6 +2130,6 @@
     return freeze({ obslog, lessonsDone });
   }
   return freeze({ catalog, counts, unitForCharacter, listUnits, getUnit, lessonId, createRun, currentPrompt, asPractice,
-    answer, reveal, skip, summary, retry, toLessonEvidence, normalizeKana,
+    answer, reveal, skip, summary, retry, retryRecorded, toLessonEvidence, normalizeKana,
     unitForTask, taskTarget, taskForReference, currentAttempt, plainPrompt, recordHelp, showFeedback, selfCheck, hookCandidate });
 });
