@@ -173,8 +173,8 @@ const transact = (db, store, mode, work) => new Promise((resolve, reject) => {
   tx.onerror = tx.onabort = () => reject(tx.error || new Error('aborted'));
 });
 
-/** The study server's address this device keeps (the store's key `server`), or null: what a voice link is held to
- * (modules/voice-connect.mjs). An address, not a credential: the study credential beside it is not read. */
+/** The study server's address this device keeps (the store's key `server`), or null. An address, not a credential:
+ * the study credential beside it is not read. */
 export async function readStudyServerAddress(env = globalThis) {
   const idb = env.indexedDB;
   if (!idb) return null;

@@ -98,7 +98,6 @@ try {
     'modules/voice-lines.mjs',
     'modules/voice-seam.mjs',
     'modules/voice-client.mjs',
-    'modules/voice-connect.mjs',
     'modules/voice-clip-store.mjs',
     'modules/shared-study-voice.mjs',
     'modules/reader-pocket.mjs',

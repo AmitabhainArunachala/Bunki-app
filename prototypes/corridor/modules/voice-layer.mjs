@@ -12,17 +12,18 @@
  * switched that off (corridor.js, WORD_VOICE). A read that starts by itself is voiced by the server or not at all,
  * and when it cannot be voiced it shows nothing and stops nothing.
  *
- * corridor.js installs it beside the app (installVoiceLayer) and passes the few things it needs from the app. The
- * pairing screen and the status line stand under Settings, 筆と声 · Writing and voice. */
+ * The server is the app's own origin (VOICE.NOPAIR, 2026-12-19: "it should just play no matter what or where"): no
+ * pairing, no code, no address to paste. corridor.js installs the layer beside the app (installVoiceLayer) and passes the
+ * few things it needs from the app. The voice's status line stands under Settings, 筆と声 · Writing and voice. */
 import { createAudioPlayer } from './nihongo-speech/audio/speech-player.mjs';
 import { isJapaneseEnough, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 import { answerReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
 import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaOf, toneFor } from './ear.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
-import { createDeviceTokenStore, createVoiceClient, voicePairingInput } from './voice-client.mjs';
+import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
 import { createPocketPlayer, createReaderMediaSession, gapSleep, pageTimer } from './reader-pocket.mjs';
-import { VOICE_LINE_STANDS_MS, VOICE_PAIRING, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voicePairingLine, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
+import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
 import { SPEEDS, createVoiceSeam, sentencesOf, voiceKeyOf } from './voice-seam.mjs';
 
 export const READER_RATES = Object.freeze([1, 1.25, 0.75]);
@@ -118,8 +119,9 @@ export function installVoiceLayer(host) {
   // and the wall clock read at every tick of this element and every change of visibility, so a hidden page's held timers
   // never leave a read waiting without end (L1 fix round 1)
   const clock = pageTimer({ doc, ticks: audio });
-  // the client knows no server until a pairing line brings its address (voice-client.mjs)
-  const client = createVoiceClient({ store: createDeviceTokenStore(globalThis), after: clock });
+  // the voice is asked of the app's own origin, with nothing to pair (voice-client.mjs, appVoiceEndpoint); a page with
+  // no http(s) origin has no server, and its controls say so
+  const client = createVoiceClient({ endpoint: appVoiceEndpoint(doc.defaultView || globalThis), after: clock });
   let heldSilence = null;
   const pocket = createPocketPlayer({ player: speechPlayer, audio, silence: () => (heldSilence ||= silenceUrl(doc.defaultView)),
     // a clip the browser will not let start (a locked phone may refuse) pauses the article's read at its sentence, so
@@ -155,29 +157,10 @@ export function installVoiceLayer(host) {
       for (const listener of listeners) { try { listener(status); } catch { /* a listener's own fault */ } }
     },
   });
-  // a paired device reads the budget (free) as the app opens and warms the TLS connection, so a line naming a limit
-  // names the server's own figure and the first audio request skips a cold handshake
-  const preconnectVoiceServer = () => {
-    try {
-      const target = client.origin?.();
-      if (!target || !doc.head) return;
-      const origin = new URL(target).origin;
-      if (origin === doc.defaultView?.location?.origin) return;
-      if (doc.head.querySelector(`link[rel="preconnect"][href="${origin}"]`)) return;
-      const link = el('link');
-      link.rel = 'preconnect';
-      link.href = origin;
-      link.crossOrigin = 'anonymous';
-      doc.head.append(link);
-    } catch { /* preconnect is advisory */ }
-  };
+  // the server is this page's own origin: no handshake to warm and no budget to read (no ceiling)
   void client.ready().then(() => {
     for (const listener of listeners) listener(seam.status());
     host.refreshListenRow?.();
-    if (client.paired()) {
-      preconnectVoiceServer();
-      void seam.refreshBudget();
-    }
   });
 
   /** Inside his tap: the audio element is allowed to sound later, when the first clip has arrived. */
@@ -1061,7 +1044,7 @@ export function installVoiceLayer(host) {
       }
       // the ear's marks come last: a mark that cannot be placed throws here, with the rest of the look already done
       ear.mount();
-      // Warm Bunki review-card front audio ahead of reveal when paired and auto-speak is on.
+      // Warm Bunki review-card front audio ahead of reveal when auto-speak is on.
       if (!doc.hidden && host.bySelf?.()) {
         const frontBtn = doc.getElementById('card-say-front');
         if (frontBtn && frontBtn.dataset.voiceWarmed !== '1' && frontBtn.dataset.voiceText) {
@@ -1104,19 +1087,14 @@ export function installVoiceLayer(host) {
     }
   }).observe(doc.body, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-busy', 'data-voice-state'] });
 
-  /* ------------------------------------------------------------------ Settings: pairing and the status line */
-  const dollars = (cents) => `$${(cents / 100).toFixed(2)}`;
-  const DAY_KEY = 'kairo-voice-day'; // the total as this device first saw it today: two numbers and a time, no secret
-  const pairLine = (code) => tx(...voicePairingLine(code));
+  /* ------------------------------------------------------------------ Settings: the voice's status line */
   function statusLines(status) {
-    // the pairing as it stands: paired, or the cause's own line (not paired, C1; a pairing the server ended, C2)
-    let state;
-    if (status.paired) state = tx(...VOICE_SETTINGS.paired(status.installation.slice(-4))) + (status.durable ? '' : ` ${tx(...VOICE_SETTINGS.notKept)}`);
-    else state = silenceLine(status.pairAgain ? 'authentication-required' : 'not-paired');
-    // paired, and the server is not answering for a reason that lasts: the cause's line, the server's figure beside a limit
+    // on, or why not: no server for this page (opened from a file); a reason that lasts (the minute's wait, a host
+    // with no voice route) as the cause's own line
     const lasting = ['day-budget', 'budget-exhausted', 'not-in-release', 'request-rate-limit'].includes(status.blocked) ? status.blocked : null;
     const blocked = !lasting ? '' : ['day-budget', 'budget-exhausted'].includes(lasting)
       ? (({ ja, en }) => tx(ja, en))(limitLine(lasting, voiceLimits(status), newDay())) : silenceLine(lasting);
+    const state = !status.configured ? silenceLine('not-configured') : blocked || tx(...VOICE_SETTINGS.on);
     const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const said = status.last.source === 'none' ? remembered() : status.last;
     // the newest thing that happened: a sentence spoken, or a tap that found no voice, and why
@@ -1124,124 +1102,48 @@ export function installVoiceLayer(host) {
       ? tx(...VOICE_SETTINGS.lastTap(voiceShortOf(status.silent.reason), clock(status.silent.at)))
       : !said ? tx(...VOICE_SETTINGS.nothingYet)
         : tx(...VOICE_SETTINGS.lastSentence(VOICE_SOURCES[said.source] || VOICE_SOURCES.server, clock(said.at)));
-    const budget = status.budget
-      ? tx(`音声の予算：${dollars(status.budget.capCents)} のうち ${dollars(status.budget.spentCents)} 使用、残り ${dollars(status.budget.remainingCents)}（Nihongo Study と共通）。`,
-        `Voice budget: ${dollars(status.budget.spentCents)} of ${dollars(status.budget.capCents)} used, ${dollars(status.budget.remainingCents)} left (shared with Nihongo Study).`)
-      : status.paired ? tx('音声の予算：確認中…', 'Voice budget: checking…') : tx('音声の予算：ペアリングすると表示されます。', 'Voice budget: shown once paired.');
-    // today's spend beside the budget, so a session's cost can be read off
-    let today = '';
-    if (status.budget) {
-      let kept = null;
-      try { kept = JSON.parse(view.localStorage.getItem(DAY_KEY)); } catch { /* nothing kept */ }
-      const spend = daySpend(status.budget, kept);
-      if (spend.keep && (!kept || kept.day !== spend.keep.day || kept.spentCents !== spend.keep.spentCents)) {
-        try { view.localStorage.setItem(DAY_KEY, JSON.stringify(spend.keep)); } catch { /* counted for this page only */ }
-      }
-      // the day's ceiling only as the server said it; with none said, no ceiling is named
-      const capCents = spend.capCents ?? voiceLimits(status).dayCapCents;
-      const cap = capCents === null ? null : dollars(capCents);
-      const spent = dollars(spend.spentCents);
-      if (spend.since === null) {
-        today = cap ? tx(`今日：${spent}（上限は1日${cap}、${newDay()}に戻ります）。`, `Today: ${spent} of ${cap}. The day starts again at ${newDay()}.`)
-          : tx(`今日：${spent}（${newDay()}に戻ります）。`, `Today: ${spent}. The day starts again at ${newDay()}.`);
-      } else {
-        today = cap ? tx(`今日：${spent}（この端末で${clock(spend.since)}から数えた分。上限は1日${cap}、${newDay()}に戻ります）。`,
-          `Today: ${spent} since ${clock(spend.since)}, counted on this device. The limit is ${cap} a day and starts again at ${newDay()}.`)
-          : tx(`今日：${spent}（この端末で${clock(spend.since)}から数えた分。${newDay()}に戻ります）。`,
-            `Today: ${spent} since ${clock(spend.since)}, counted on this device. The day starts again at ${newDay()}.`);
-      }
-    }
-    return { state: blocked && status.paired ? `${state} ${blocked}` : state, last, budget, today };
+    return { state, last };
   }
-  /** The block under Settings, 筆と声: one row (Voice, connected or not, and one control), and behind it one field for a
-   * voice link (Connect) or, once paired, the status, the last sentence, the budget, Refresh and Disconnect (Details).
-   * LEAN, 2026-11-22: a link "Bunki Voice" opens turns the voice on with one click (voice-connect.mjs); the field is for
-   * the home-screen app, which cannot be handed a link, and still takes the line an older "Bunki Voice" prints. */
+  /** The block under Settings, 筆と声: one row (Voice, on or why not) and behind Details the status and the last sentence.
+   * Nothing to connect, paste or remove (VOICE.NOPAIR): the voice is the app's own. Whether answers and opened words say
+   * themselves is the one switch beside it (learner.mjs, settings-voice). */
   function settingsBlock() {
     const block = el('div', 'settings-voice-server');
     block.id = 'settings-voice-server';
     const name = el('span', 'settings-row-name settings-writing-name', tx(...VOICE_SETTINGS.heading));
     const short = el('span', 'settings-row-value'); short.id = 'voice-state';
-    const connect = el('button', 'chip', tx(...VOICE_SETTINGS.connect)); connect.type = 'button'; connect.id = 'voice-connect';
     const details = el('button', 'grammar-link', tx(...VOICE_SETTINGS.details)); details.type = 'button'; details.id = 'voice-details';
     const head = el('div', 'settings-row settings-voice-row');
     const end = el('span', 'settings-row-end');
-    end.append(short, connect, details);
+    end.append(short, details);
     const text = el('div', 'settings-row-text');
-    text.append(name, el('span', 'settings-row-note', tx('音声サーバーの自然な声', 'A natural voice from a paired voice server')));
+    text.append(name, el('span', 'settings-row-note', tx(...VOICE_SETTINGS.note)));
     head.append(text, end);
     const more = el('div', 'settings-voice-more'); more.id = 'voice-more';
-    connect.setAttribute('aria-controls', more.id); details.setAttribute('aria-controls', more.id);
+    details.setAttribute('aria-controls', more.id);
     const state = el('p', 'teacher-note'); state.id = 'voice-status'; state.setAttribute('role', 'status');
     const last = el('p', 'teacher-note'); last.id = 'voice-last';
-    const budget = el('p', 'teacher-note'); budget.id = 'voice-budget';
-    const today = el('p', 'teacher-note'); today.id = 'voice-today';
-    const form = el('form', 'listening-form settings-report-form'); form.id = 'voice-pair-form'; form.noValidate = true;
-    const field = (id, words, attrs) => {
-      const wrap = el('div');
-      const label = el('label', '', tx(...words)); label.htmlFor = id;
-      const input = el('input', 'chat-field'); input.id = id; input.type = 'text';
-      input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off');
-      Object.assign(input, attrs);
-      wrap.append(label, input);
-      return { wrap, input };
-    };
-    // the one field keeps the id the walks have always filled with the printed line
-    const pasted = field('voice-pair-learner', VOICE_PAIRING.link, { maxLength: 2400 });
-    const submit = el('button', 'chip', tx(...VOICE_PAIRING.turnOn)); submit.type = 'submit'; submit.id = 'voice-pair-submit';
-    const note = el('p', 'teacher-note'); note.id = 'voice-pair-note'; note.setAttribute('role', 'status');
-    form.append(pasted.wrap, submit, note);
-    // a link is held to the study server this device keeps, as the link's own question holds it (voice-connect.mjs)
-    const studyServer = () => import('../shared-study-pairing.mjs').then((module) => module.readStudyServerAddress(globalThis), () => null);
-    const forget = el('button', 'btn-tertiary', tx(...VOICE_PAIRING.forget)); forget.type = 'button'; forget.id = 'voice-unpair';
-    const refresh = el('button', 'btn-tertiary', tx(...VOICE_PAIRING.refresh)); refresh.type = 'button'; refresh.id = 'voice-budget-refresh';
-    let busy = false, open = false;
+    let open = false;
     const paint = (status = seam.status()) => {
       if (!block.isConnected && block.dataset.mounted) { listeners.delete(paint); return; }
       const lines = statusLines(status);
-      state.textContent = lines.state; last.textContent = lines.last; budget.textContent = lines.budget;
-      today.textContent = lines.today;
-      block.dataset.paired = String(status.paired); block.dataset.configured = String(status.configured);
+      state.textContent = lines.state; last.textContent = lines.last;
+      const on = status.configured && !status.blocked;
+      block.dataset.voice = on ? 'on' : 'off';
+      block.dataset.configured = String(status.configured);
       block.dataset.lastSource = status.last.source;
       block.dataset.silent = status.silent?.reason || '';
-      short.textContent = tx(...(status.paired ? VOICE_SETTINGS.connected : VOICE_SETTINGS.notConnected));
-      connect.hidden = status.paired; details.hidden = !status.paired;
-      for (const button of [connect, details]) button.setAttribute('aria-expanded', String(open));
+      short.textContent = tx(...(status.configured ? VOICE_SETTINGS.on : VOICE_SETTINGS.off));
+      details.setAttribute('aria-expanded', String(open));
       more.hidden = !open;
-      // not connected: the pairing form alone, whose own line says what to do; connected: the lines and their two controls
-      state.hidden = !status.paired; last.hidden = !status.paired; budget.hidden = !status.paired;
-      today.hidden = !lines.today || !status.paired;
-      form.hidden = status.paired;
-      forget.hidden = !status.paired; refresh.hidden = !status.paired;
-      submit.disabled = busy;
     };
-    form.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      if (busy) return;
-      busy = true; paint();
-      note.textContent = tx(...VOICE_PAIRING.pairing);
-      const input = voicePairingInput(pasted.input.value);
-      const answer = await client.pair(input, { known: Object.hasOwn(input, 'link') ? await studyServer() : null });
-      busy = false;
-      if (answer.ok) {
-        pasted.input.value = '';
-        note.textContent = '';
-        seam.repaired();
-        void seam.refreshBudget();
-        host.refreshListenRow?.();
-      } else note.textContent = pairLine(answer.code);
-      paint();
-    });
-    forget.addEventListener('click', async () => { seam.stop(); await client.forget(); seam.repaired(); note.textContent = ''; paint(); host.refreshListenRow?.(); });
-    refresh.addEventListener('click', () => { budget.textContent = tx('音声の予算：確認中…', 'Voice budget: checking…'); void seam.refreshBudget(); });
-    const toggle = () => { open = !open; paint(); if (open && !client.paired()) pasted.input.focus({ preventScroll: true }); };
-    connect.addEventListener('click', toggle); details.addEventListener('click', toggle);
-    more.append(state, last, budget, today, form, refresh, forget);
+    details.addEventListener('click', () => { open = !open; paint(); });
+    more.append(state, last);
     block.append(head, more);
     listeners.add(paint);
     paint();
     doc.defaultView.setTimeout(() => { block.dataset.mounted = '1'; }, 0);
-    void client.ready().then(() => { paint(); if (client.paired()) void seam.refreshBudget(); });
+    void client.ready().then(() => paint());
     return block;
   }
 
@@ -1259,7 +1161,6 @@ export function installVoiceLayer(host) {
     },
     authEnded() {
       stopLayer({ keepReader: false });
-      void seam.refreshBudget().catch(() => {});
     },
   };
 

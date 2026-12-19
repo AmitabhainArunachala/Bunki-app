@@ -11,6 +11,9 @@
  *   fake.failNext({ status: 503, error: 'voice-unavailable' }); // script the next speak answer
  *   fake.failNext({ drop: true }, { holdMs: 23000 }, { bytes: 'x' }); // a lost connection, a late answer, bad audio
  *   fake.log                                                   // every request, without its token
+ *
+ * `open: true` stands in for the app's own voice route instead (VOICE.NOPAIR, 2026-12-19): a speak needs no token, and
+ * `fake.handle(req, res)` answers on a page server's own origin, so the app asks it as it asks its own server.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -40,7 +43,7 @@ export function silentWav(seconds = 0.6, rate = 8000) {
 export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 2500, dayCents = 300, missesPerMinute = 20,
   centsPer1k = 8, clipSeconds = (text) => Math.min(1.6, 0.35 + [...text].length * 0.04), now = () => Date.now(),
   // a clip that arrives late: `holdMs(text, n)` (n counts speak requests from 1) is how long its good answer is held back
-  holdMs = () => 0 } = {}) {
+  holdMs = () => 0, open = false } = {}) {
   const allowed = new Set(origins);
   const codes = new Map();          // code → { learner, installation }
   const tokens = new Map();         // token → { learner, installation }
@@ -119,9 +122,10 @@ export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 
       const body = jsonBody(req) ? await readJson(req) : undefined;
       row.bodyKeys = body && typeof body === 'object' ? Object.keys(body).sort() : null;
       row.voiceKey = body?.voiceKey ?? null;
+      row.sentAuthorization = !!req.headers.authorization;
       row.text = body?.segments?.[0]?.text ?? null;
       row.nth = ++speakCount;
-      if (!bearer(req)) return done(401, { error: 'authentication-required' });
+      if (!open && !bearer(req)) return done(401, { error: 'authentication-required' });
       if (scripted.length) {
         // a scripted answer: held back first (`holdMs`: past the client's deadline it is a timeout); the connection
         // dropped with no answer (`drop`); bytes sent as audio that will not play (`bytes`); or the status and error.
@@ -172,6 +176,8 @@ export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 
   const origin = `http://127.0.0.1:${server.address().port}`;
   return {
     origin, log,
+    /** Answers one request on another server (with `open`, the page's own origin). */
+    handle: (req, res) => handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* closed */ } }),
     /** A one-time pairing code for a fresh Bunki installation, as release would issue it. */
     issue({ learner = 'test-learner', installation = `bunki-${hex(16)}` } = {}) {
       const code = hex(6).toUpperCase();
