@@ -25,6 +25,7 @@ import {
   SHARED_DECKS,
   moduleForSharedDeck,
 } from '../prototypes/corridor/shared-study-content.mjs';
+import { createContentHistory } from '../prototypes/corridor/shared-study-content-history.mjs';
 import {
   createBunkiStudyAdapter,
   createBunkiAttempt,
@@ -343,6 +344,7 @@ describe('Bunki canonical shared study consumer', () => {
           },
         },
         './shared-study-audio-preparation.mjs': { attachSharedStudyAudioPreparation: attach },
+        './shared-study-content-history.mjs': { createContentHistory },
         './vendor/shared-study-engine/client/engine.mjs': { dayBounds, payloadHash },
       };
       const context = productModule('shared-study-runtime.mjs', imports, {

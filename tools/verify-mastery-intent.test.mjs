@@ -1869,7 +1869,10 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
     const task1 = JSON.stringify(['n-ui-1', 'vocabulary.read.v1', 'p-ui-1']);
     const task2 = JSON.stringify(['n-ui-2', 'vocabulary.read.v1', 'p-ui-2']);
 
-    const longSentence = '研究者は博士号を持つ。'.repeat(18);
+    // The card's own word stands once: Study's engine (84d2ad0) withholds a vocabulary card whose
+    // word repeats in its passage without reviewed evidence of which one is meant. 研究者 still
+    // repeats, so the passage stays long enough to scroll.
+    const longSentence = '研究者は博士号を持つ。' + '研究者は学位を持つ。'.repeat(17);
     const catalog = [
       {
         taskKey: task1,
@@ -1885,10 +1888,10 @@ describe('PR-5b masteryView, hesitation-v2, synced intent journal, and UI proofs
         reading: 'はくしごう',
         meaning: 'doctoral degree',
         ja: longSentence,
-        rubySegments: Array.from({ length: 18 }, () => [
+        rubySegments: Array.from({ length: 18 }, (_, i) => [
           ['研究者', 'けんきゅうしゃ'],
           ['は', ''],
-          ['博士号', 'はくしごう'],
+          i === 0 ? ['博士号', 'はくしごう'] : ['学位', 'がくい'],
           ['を', ''],
           ['持', 'も'],
           ['つ。', ''],
