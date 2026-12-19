@@ -1,0 +1,943 @@
+/* global document, getComputedStyle, NodeFilter, window */
+/** The word page and the kanji page as a reader meets them, in the running app (John, 2026-12-16: pages that looked broken
+ * although their tests passed).
+ *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
+ *   2  the word page asks how well you know the word once, and the one answer is kept in both records;
+ *   3  nothing on either page is written in the words of the people who build it;
+ *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words;
+ *   5  the character at rest is one hand's work: no stroke breaks across, and the living brush's own texture is as it was;
+ *   6  the writing room ends on that same character, in the same place and look, and writes again at a touch. */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { chromium } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CORRIDOR = join(REPO, 'prototypes/corridor');
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+};
+
+function startCorridorServer() {
+  const compiled = new Map(
+    buildCorridorModules(REPO).map((entry) => [entry.path.replace(/^\/+/, ''), entry.bytes]),
+  );
+  compiled.set(
+    'build-identity.json',
+    JSON.stringify({ schemaVersion: 1, product: 'KAIRO', files: [] }),
+  );
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url || '/').split('?')[0]);
+    const rel = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
+    const file = resolve(CORRIDOR, rel);
+    if (!file.startsWith(CORRIDOR + sep) || (!compiled.has(rel) && !existsSync(file))) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(file)] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+    });
+    res.end(compiled.get(rel) ?? readFileSync(file));
+  });
+  return new Promise((done) =>
+    server.listen(0, '127.0.0.1', () =>
+      done({ server, origin: `http://127.0.0.1:${server.address().port}` }),
+    ),
+  );
+}
+
+let server, origin, browser;
+beforeAll(async () => {
+  ({ server, origin } = await startCorridorServer());
+  browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
+}, 60000);
+afterAll(async () => {
+  await browser?.close();
+  await new Promise((done) => server?.close(done));
+});
+
+/** Runs `use` on the named page, opened on a clean record. */
+async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look = '' }, use) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  const errors = [];
+  try {
+    await context.addInitScript(
+      ([lang, look]) => {
+        if (!window.location.origin.startsWith('http')) return;
+        window.localStorage.setItem('kairo-ui-lang', lang);
+        if (look) window.localStorage.setItem('kairo-theme', look);
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      },
+      [lang, look],
+    );
+    const page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.goto(`${origin}/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => !!window.__BUNKI_OPEN_ENTRY && !!window.__BUNKI_STUDY_BRIDGE__,
+    );
+    const open = async () => {
+      await page.waitForFunction(
+        ([kind, id]) => window.__BUNKI_OPEN_ENTRY.has(kind, id),
+        [kind, id],
+      );
+      await page.evaluate(([kind, id]) => window.__BUNKI_OPEN_ENTRY.open(kind, id), [kind, id]);
+      await page.waitForSelector(
+        kind === 'word'
+          ? '#sheet:has(> h2.headword) [data-word-sheet-footer="true"]'
+          : `#sheet [data-canonical-kanji-sheet="${id}"] #kanji-books`,
+      );
+      if (kind === 'word') await page.waitForSelector('#sheet .dictionary-senses');
+      await page.waitForSelector('#sheet > .scale-thread');
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction(() => !document.querySelector('.cut-word'));
+    };
+    await open();
+    const value = await use(page, open);
+    expect(errors).toEqual([]);
+    return value;
+  } finally {
+    await context.close();
+  }
+}
+
+/** Runs in the page: what of the sheet's own words and controls the tag lies over. */
+function underTag() {
+  const sheet = document.getElementById('sheet');
+  const tag = sheet.querySelector(':scope > .scale-thread');
+  const t = tag.getBoundingClientRect();
+  const apart = (n) => n.closest('.scale-thread, .sheet-bar, nav[data-drift-chrome]');
+  const hits = (r) =>
+    r.width > 1 &&
+    r.height > 1 &&
+    r.left < t.right - 1 &&
+    r.right > t.left + 1 &&
+    r.top < t.bottom - 1 &&
+    r.bottom > t.top + 1;
+  const found = [];
+  const walk = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const node = walk.currentNode;
+    if (!node.nodeValue.trim() || apart(node.parentElement)) continue;
+    if (getComputedStyle(node.parentElement).visibility === 'hidden') continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    if ([...range.getClientRects()].some(hits)) found.push(node.nodeValue.trim().slice(0, 20));
+  }
+  for (const control of sheet.querySelectorAll('button, a[href], summary, input')) {
+    if (!apart(control) && hits(control.getBoundingClientRect()))
+      found.push(`<${control.id || control.className || control.tagName}>`);
+  }
+  return { found, upright: t.height > t.width, left: t.left, right: t.right };
+}
+
+describe('the tag that leads back out', () => {
+  for (const [kind, id] of [
+    ['word', '会う'],
+    ['kanji', '傾'],
+  ]) {
+    it.each([320, 390, 1024, 1440, 1728])(
+      `lies over no word and no control of ${id} at %i px, and leads out`,
+      async (width) => {
+        await onPage({ kind, id, width, height: width < 600 ? 844 : 1050 }, async (page) => {
+          const rest = await page.evaluate(underTag);
+          expect(rest.found).toEqual([]);
+          // beside the column the tag stays put while the page moves under it; above the column it is the page's second
+          // bar, and what scrolls passes behind it as behind any bar
+          if (rest.upright) {
+            for (const part of [0.5, 1]) {
+              await page.evaluate((part) => {
+                const sheet = document.getElementById('sheet');
+                sheet.scrollTop = part * sheet.scrollHeight;
+              }, part);
+              expect((await page.evaluate(underTag)).found).toEqual([]);
+            }
+            expect(rest.left).toBeGreaterThanOrEqual(0);
+          }
+          expect(rest.upright).toBe(width >= 1520);
+          // pressed at its own middle, as a hand presses it
+          await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+          await page.waitForFunction(() => !document.getElementById('sheet'));
+        });
+      },
+      60000,
+    );
+  }
+});
+
+describe('the one question on the word page', () => {
+  const state = (page) =>
+    page.evaluate(() => ({
+      above: document.querySelectorAll('#sheet .depth-word').length,
+      pressed: [
+        ...document.querySelectorAll('#sheet [data-familiarity-tap][aria-pressed="true"]'),
+      ].map((n) => n.dataset.familiarityTap),
+      said: document.getElementById('depth-basis')?.dataset.said || null,
+      captures: window.__BUNKI_STUDY_BRIDGE__
+        .getBridge()
+        .readCaptures()
+        .map((row) => row.kind),
+    }));
+  const answer = async (page, kind, captures) => {
+    await page.locator(`#sheet [data-familiarity-tap="${kind}"]`).click();
+    await page.waitForFunction(
+      ([kind, captures]) =>
+        window.__BUNKI_STUDY_BRIDGE__.getBridge().readCaptures().length === captures &&
+        document
+          .querySelector(`#sheet [data-familiarity-tap="${kind}"]`)
+          ?.getAttribute('aria-pressed') === 'true' &&
+        !!document.getElementById('depth-basis')?.dataset.said,
+      [kind, captures],
+    );
+    // a save that would take the answer back has had its time
+    await page.waitForTimeout(400);
+    return state(page);
+  };
+
+  it('is asked once, keeps each answer in both records, and is never taken back by pressing it again', async () => {
+    await onPage({ kind: 'word', id: '会う', width: 390, height: 844 }, async (page, open) => {
+      expect(await state(page)).toEqual({ above: 0, pressed: [], said: null, captures: [] });
+      expect(await answer(page, 'known', 1)).toEqual({
+        above: 0,
+        pressed: ['known'],
+        said: 'known',
+        captures: ['known'],
+      });
+      expect((await answer(page, 'known', 2)).said).toBe('known');
+      expect(await answer(page, 'unsure', 3)).toMatchObject({
+        pressed: ['unsure'],
+        said: 'not-yet',
+      });
+      expect(await answer(page, 'unknown', 4)).toMatchObject({
+        pressed: ['unknown'],
+        said: 'not-yet',
+      });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!window.__BUNKI_OPEN_ENTRY);
+      await open();
+      expect(await state(page)).toMatchObject({ above: 0, pressed: ['unknown'], said: 'not-yet' });
+    });
+  }, 90000);
+});
+
+describe('the words on both pages', () => {
+  const BUILDERS_WORDS =
+    /canonical|residual|visual strokes|jis2004|not in library|ライブラリ外|元の形|\bunseen\b|pending sync|semantic link|ungraded|reading encounters|familiarity signal|KanjiVG 未収録|positional evidence|\(\+\d+\)|\bundefined\b|\bnull\b|\bNaN\b/iu;
+  const PAGES = [
+    ['word', '会う'],
+    ['word', '運営'],
+    ['kanji', '傾'],
+    ['kanji', '毎'],
+    ['kanji', '職'],
+    ['kanji', '丐'],
+  ];
+  it.each(PAGES.flatMap(([kind, id]) => ['bi', 'ja'].map((lang) => [kind, id, lang])))(
+    '%s %s (%s) reads as a dictionary, folds open, controls named',
+    async (kind, id, lang) => {
+      await onPage({ kind, id, lang }, async (page) => {
+        const words = await page.evaluate(() => {
+          const sheet = document.getElementById('sheet');
+          for (const fold of sheet.querySelectorAll('details')) fold.open = true;
+          // Sources credits each data set by its own name; that is what the line is for
+          sheet.querySelector('details.entry-sources')?.remove();
+          const names = [...sheet.querySelectorAll('[aria-label], [title]')].flatMap((n) => [
+            n.getAttribute('aria-label'),
+            n.getAttribute('title'),
+          ]);
+          return [...sheet.innerText.split('\n'), ...names].filter(Boolean);
+        });
+        expect(words.filter((line) => BUILDERS_WORDS.test(line))).toEqual([]);
+        if (id === '傾') {
+          const line = await page.locator('#sheet [data-radical]').innerText();
+          expect(line).toMatch(lang === 'ja' ? /「人」の変形/u : /a form of 人/u);
+        }
+      });
+    },
+    60000,
+  );
+});
+
+describe('the kanji page, one character and one order', () => {
+  /** Runs in the page: every place the page draws its own character large, and where each piece stands. */
+  const layout = (id) => {
+    const sheet = document.getElementById('sheet');
+    const top = (n) => (n ? n.getBoundingClientRect().top : null);
+    const at = (selector) => top(sheet.querySelector(selector));
+    const drawn = [];
+    for (const n of sheet.querySelectorAll('.kj-book *')) {
+      const own = [...n.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim() === id);
+      if (!own || parseFloat(getComputedStyle(n).fontSize) < 40) continue;
+      const r = n.getBoundingClientRect();
+      n.scrollIntoView({ block: 'center' });
+      const q = n.getBoundingClientRect();
+      const seen = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      if (r.width > 1 && n.contains(seen)) drawn.push('printed');
+    }
+    sheet.scrollTop = 0;
+    const visible = (n) => n.checkVisibility() && n.getBoundingClientRect().width > 60;
+    for (const n of sheet.querySelectorAll('.kj-book svg, .kj-book canvas'))
+      if (visible(n) && !n.closest('.sp-stage')) drawn.push('diagram');
+    for (const n of sheet.querySelectorAll('.sp-stage')) if (visible(n)) drawn.push('brush');
+    return {
+      drawn,
+      brush: at('.sp-stage') ?? at('.hero-glyph'),
+      readings: at('dl.kj-readings'),
+      meaning: at('.kj-mean'),
+      parts: at('.kj-built'),
+      words: at('.kj-words'),
+      listed: [...sheet.querySelectorAll('[data-component]')].map((n) => n.dataset.component),
+      radicals: sheet.querySelectorAll('[data-radical]').length,
+      wide: sheet.scrollWidth - sheet.clientWidth,
+    };
+  };
+  it.each([
+    ['傾', 390, 'brush'],
+    ['傾', 1728, 'brush'],
+    ['職', 390, 'brush'],
+    ['門', 390, 'brush'],
+    ['運', 1728, 'brush'],
+    ['丐', 390, 'printed'],
+  ])(
+    '%s at %i px is drawn once (%s), then readings, meaning, parts, words',
+    async (id, width, how) => {
+      await onPage({ kind: 'kanji', id, width, height: width < 600 ? 844 : 1050 }, async (page) => {
+        if (how === 'brush') await page.waitForSelector('#sheet .sp-stage svg');
+        await page.waitForTimeout(1200); // the stroke groups of 職 and 門 arrive after the page
+        const found = await page.evaluate(layout, id);
+        expect(found.drawn).toEqual([how]);
+        expect(found.wide).toBeLessThanOrEqual(0);
+        const { brush, readings, meaning, parts, words } = found;
+        expect([readings, meaning, parts, words]).toEqual(
+          [readings, meaning, parts, words].toSorted((a, b) => a - b),
+        );
+        // above them on a phone, beside them on a desk
+        if (width < 600) expect(brush).toBeLessThan(readings);
+        else expect(brush).toBeLessThan(meaning);
+        // no part stands twice, under one code or under two (⻌ and 辶 are one shape)
+        expect(found.listed.length).toBe(new Set(found.listed).size);
+        if (id === '傾') {
+          expect(found.listed).toEqual(['亻', '頃']);
+          expect(found.radicals).toBe(1);
+        }
+        if (id === '運') expect(found.listed).toEqual(['軍', '辶']);
+      });
+    },
+    60000,
+  );
+});
+
+describe('the strip on a phone', () => {
+  /** Runs in the page: the step you are on, whether a finger at its middle reaches it, and where the first seal starts. */
+  const strip = () => {
+    const rail = document.querySelector('#sheet > .scale-thread');
+    const now = rail.querySelector('[aria-current="step"]');
+    const r = now.getBoundingClientRect();
+    const seen = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const sheet = document.getElementById('sheet');
+    const seals = [...document.querySelectorAll('button, a')]
+      .filter((n) => !n.closest('.scale-thread') && !sheet.contains(n) && n.checkVisibility())
+      .map((n) => n.getBoundingClientRect())
+      .filter((q) => q.width && q.top < r.bottom && q.bottom > r.top);
+    const steps = [...rail.children].map((n) => n.getBoundingClientRect().width);
+    return {
+      step: now.textContent.trim(),
+      free: !!seen && now.contains(seen),
+      clear: seals.every((q) => r.right <= q.left),
+      seals: seals.length,
+      steps: steps.length,
+      end: rail.getBoundingClientRect().left + rail.clientLeft + rail.clientWidth,
+      firstSeal: Math.min(...seals.map((q) => q.left)),
+    };
+  };
+  it.each([390, 320])(
+    'at %i px the word and then its kanji stand clear of the seals',
+    async (width) => {
+      const context = await browser.newContext({ viewport: { width, height: 844 } });
+      try {
+        await context.addInitScript(() =>
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'),
+        );
+        const page = await context.newPage();
+        await page.goto(
+          `${origin}/index.html?read=bunki-read-n2-japan-us-chip-fab&word=${encodeURIComponent('運営')}`,
+        );
+        await page.waitForSelector('#sheet [data-word-sheet-footer]', { timeout: 30000 });
+        await page.waitForTimeout(1500);
+        const word = await page.evaluate(strip);
+        expect(word).toMatchObject({ step: '運営', free: true, clear: true });
+        expect(word.seals).toBeGreaterThan(0);
+        expect(word.end).toBeLessThanOrEqual(word.firstSeal);
+        await page.locator('#sheet .entry-rows .entry-row').first().click();
+        await page.waitForSelector('#sheet .kj-hero .sp-stage svg', { timeout: 30000 });
+        await page.waitForTimeout(1500);
+        expect(await page.evaluate(strip)).toMatchObject({ step: '運', free: true, clear: true });
+      } finally {
+        await context.close();
+      }
+    },
+    90000,
+  );
+});
+
+describe('the two pages are one place', () => {
+  it.each([1728, 1440, 1024])(
+    'at %i px their paper is the same width, and the same printed sky stands beside it',
+    async (width) => {
+      const ground = () => {
+        const sheet = document.getElementById('sheet');
+        const paper = getComputedStyle(sheet, '::before');
+        const own = getComputedStyle(sheet);
+        return {
+          paper: Math.round(parseFloat(paper.width)),
+          sky: own.backgroundImage,
+          ground: own.backgroundColor,
+        };
+      };
+      const found = {};
+      for (const [kind, id] of [
+        ['word', '運営'],
+        ['kanji', '運'],
+      ])
+        await onPage({ kind, id, width, height: 900 }, async (page) => {
+          found[kind] = await page.evaluate(ground);
+        });
+      expect(Math.abs(found.word.paper - found.kanji.paper)).toBeLessThanOrEqual(2);
+      expect(found.word.paper).toBeLessThan(width);
+      expect(found.word.sky).toBe(found.kanji.sky);
+      expect(found.word.ground).toBe(found.kanji.ground);
+    },
+    60000,
+  );
+});
+
+/** Runs in the page: how far the ink's darkness jumps, at worst, along any one stroke of the character at rest, as a
+ * share of the way from bare paper to the fullest ink. Read across the stroke's whole width, on either side of each
+ * point of its middle line, where no other stroke lies. `bare` first paints the living brush's own sprite as this page
+ * showed it until 2026-12-16: the fault, kept as this reader's control. */
+async function worstBreak({ char, bare }) {
+  const { INK, player } = window.__BRUSH;
+  const root = document.querySelector('#sheet .sp-root');
+  const canvas = root.querySelector('canvas.sp-ink-canvas');
+  const glyph = await player.resolveLbmGlyphSource(char);
+  const strokes = glyph.animcjkGlyph
+    ? INK.deriveStrokes(glyph.animcjkGlyph.strokes, glyph.animcjkGlyph.medians)
+    : INK.strokesFromKanjiVG(glyph.paths);
+  const size = canvas.width;
+  const copy = document.createElement('canvas');
+  copy.width = copy.height = size;
+  const pen = copy.getContext('2d', { willReadFrequently: true });
+  if (bare) {
+    pen.fillStyle = '#f0e8d4';
+    pen.fillRect(0, 0, size, size);
+    strokes.forEach((stroke, i) => {
+      const sprite = INK.buildSpriteCanvas(stroke, 7 + i * 977, size);
+      const ink = sprite.getContext('2d');
+      ink.globalCompositeOperation = 'source-in';
+      ink.fillStyle = '#1f3766';
+      ink.fillRect(0, 0, size, size);
+      pen.globalAlpha = 0.94;
+      pen.drawImage(sprite, 0, 0);
+    });
+  } else pen.drawImage(canvas, 0, 0);
+  const px = pen.getImageData(0, 0, size, size).data;
+  const light = (x, y) => {
+    const i = (Math.round((y * size) / 1024) * size + Math.round((x * size) / 1024)) * 4;
+    return 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+  };
+  const inside = pen.constructor.prototype.isPointInPath.bind(pen);
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.lineWidth = 10;
+  const shapes = strokes.map((stroke) => new window.Path2D(stroke.outline));
+  const over = (own, x, y) =>
+    shapes.some((s, i) => i !== own && (inside(s, x, y) || pen.isPointInStroke(s, x, y)));
+  const STEP = 4;
+  const runs = strokes.map((stroke, own) => {
+    const run = [];
+    for (let at = 0; at <= stroke.L; at += STEP) {
+      const { p, dir } = INK.pointAt(stroke.medPts, stroke.cum, at / stroke.L);
+      const seen = [];
+      for (const side of [1, -1])
+        for (let off = side === 1 ? 0 : 3; off < 120; off += 3) {
+          const x = p[0] - dir[1] * off * side;
+          const y = p[1] + dir[0] * off * side;
+          if (!inside(shapes[own], x, y) || pen.isPointInStroke(shapes[own], x, y)) break;
+          if (!over(own, x, y)) seen.push(light(x, y));
+        }
+      run.push(seen.length >= 5 ? seen.reduce((a, b) => a + b, 0) / seen.length : null);
+    }
+    return run;
+  });
+  const all = runs.flat().filter((v) => v !== null);
+  const paper = light(40, 40);
+  const full = all.reduce((a, b) => (Math.abs(b - paper) > Math.abs(a - paper) ? b : a), paper);
+  let worst = { jump: 0 };
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  runs.forEach((run, stroke) => {
+    for (let i = 3; i < run.length - 3; i++) {
+      const near = [run.slice(i - 3, i), run.slice(i + 1, i + 4)];
+      if (near.flat().includes(null)) continue;
+      const jump = Math.abs(mean(near[0]) - mean(near[1])) / Math.abs(full - paper);
+      if (jump > worst.jump)
+        worst = { jump: +jump.toFixed(3), stroke: stroke + 1, at: +(i / run.length).toFixed(2) };
+    }
+  });
+  // and anywhere in a stroke: a flat patch the hairs never reached, beside full ink (squares of 12, set 24 apart)
+  let patch = { step: 0 };
+  shapes.forEach((shape, own) => {
+    const cell = new Map();
+    const at = (cx, cy) => {
+      const key = cx * 100 + cy;
+      if (!cell.has(key)) {
+        const lit = [];
+        for (let dx = 0; dx <= 12; dx += 3)
+          for (let dy = 0; dy <= 12; dy += 3) {
+            const x = cx * 12 + dx;
+            const y = cy * 12 + dy;
+            if (inside(shape, x, y) && !pen.isPointInStroke(shape, x, y) && !over(own, x, y))
+              lit.push(light(x, y));
+          }
+        cell.set(key, lit.length === 25 ? mean(lit) : null);
+      }
+      return cell.get(key);
+    };
+    for (let cx = 0; cx < 83; cx++)
+      for (let cy = 0; cy < 83; cy++) {
+        if (at(cx, cy) === null) continue;
+        for (const other of [at(cx + 2, cy), at(cx, cy + 2)]) {
+          if (other === null) continue;
+          const step = Math.abs(other - at(cx, cy)) / Math.abs(full - paper);
+          if (step > patch.step)
+            patch = { step: +step.toFixed(3), stroke: own + 1, at: [cx * 12, cy * 12] };
+        }
+      }
+  });
+  return {
+    ...worst,
+    patch,
+    source: glyph.glyphSource,
+    tier: root.dataset.tierActive,
+    read: all.length,
+    ink: +(Math.abs(mean(all) - paper) / Math.abs(full - paper)).toFixed(3),
+  };
+}
+
+describe('the character at rest', () => {
+  // Measured 2026-12-17: the repaired character 0.14 at most, the old one 0.34 at least.
+  const BREAK = 0.2;
+  // The corner of 匕 in 傾, left as bare body: 0.22 by day and 0.33 in gold; turned through: 0.13 and 0.23.
+  const PATCH = { '': 0.17, yoru: 0.28 };
+  for (const look of ['', 'yoru'])
+    it.each(['運', '傾', '一', '鬱'])(
+      `%s in the ${look || 'day'} look: no stroke breaks across`,
+      async (char) => {
+        await onPage({ kind: 'kanji', id: char, look }, async (page) => {
+          await page.waitForSelector('#sheet .sp-root[data-tier-active="lbm-still"]');
+          // a string, so that the test runner leaves the page's own import alone
+          await page.evaluate(
+            `Promise.all([import('/corridor-ink.js'), import('/modules/stroke-player.mjs')]).then(
+              ([INK, player]) => { window.__BRUSH = { INK, player }; })`,
+          );
+          const found = await page.evaluate(worstBreak, { char, bare: false });
+          const control = await page.evaluate(worstBreak, { char, bare: true });
+          expect(control.jump).toBeGreaterThan(BREAK);
+          expect(found.read).toBeGreaterThan(40);
+          expect(found.jump).toBeLessThan(BREAK);
+          expect(found.patch.step).toBeLessThan(PATCH[look]);
+        });
+      },
+      60000,
+    );
+
+  it("leaves the living brush's texture as it was, call for call", async () => {
+    const INK = await import('../prototypes/corridor/corridor-ink.js');
+    const strokes = INK.strokesFromKanjiVG([
+      'M10 50C40 46 70 46 99 50',
+      'M20 12C30 20 34 28 35 36',
+      'M50 10L50 99C50 99 48 90 40 84',
+    ]);
+    const calls = (...args) => {
+      const said = [];
+      const pen = new Proxy(
+        {},
+        {
+          get:
+            (_, name) =>
+            (...a) => {
+              said.push([name, ...a.map((v) => v?.outline ?? v)]);
+            },
+          set: (_, name, v) => said.push([`${String(name)}=`, v]) > 0,
+        },
+      );
+      const before = [globalThis.document, globalThis.Path2D];
+      globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+      globalThis.Path2D = class {
+        constructor(outline) {
+          this.outline = outline;
+        }
+      };
+      try {
+        INK.buildSpriteCanvas(...args);
+      } finally {
+        [globalThis.document, globalThis.Path2D] = before;
+      }
+      return createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 16);
+    };
+    expect([
+      calls(strokes[0], 7, 1024),
+      calls(strokes[1], 984, 1024),
+      calls(strokes[2], 1961, 800),
+      calls(strokes[0], 123456789, 800),
+    ]).toEqual(['29562756d2fed784', '590490063ba70a75', 'c8004b39c3d68b48', '6b4de29b3028fe65']);
+    expect(calls(strokes[0], 7, 1024, { still: true })).not.toBe('29562756d2fed784');
+  });
+});
+
+describe('the writing ends in the character at rest', () => {
+  /** A player on the open page with the real still painter and a brush the test drives: `finish` is the engine's own
+   * last word. */
+  const mount = (page) =>
+    page.evaluate(
+      `(async () => {
+        const [INK, player] = await Promise.all([
+          import('/corridor-ink.js'), import('/modules/stroke-player.mjs')]);
+        const box = document.createElement('div');
+        box.id = 'settle-box';
+        box.style.cssText = 'position:fixed;left:0;top:0;width:300px;z-index:99999';
+        document.body.append(box);
+        const brush = {
+          ...INK,
+          paintStillFor: (...args) => {
+            if (window.__noStill) throw new Error('no still');
+            INK.paintStillFor(...args);
+          },
+          startInk: async (canvas, spec) => {
+            const write = () => spec.onPhase('writing');
+            window.__finish = () => spec.onPhase('done');
+            write();
+            return { kind: 'test', setSpeed() {}, pause() {}, resume() {}, stop() {}, rewrite: write };
+          },
+        };
+        window.__box = player.mountStrokePlayer(box, { char: '運', tier: 'lbm', inkModule: brush });
+        await window.__box.ready;
+        window.__box.play();
+      })()`,
+    );
+  const ready = (page) =>
+    page.waitForFunction(
+      () => document.querySelector('#settle-box .sp-root')?.dataset.tierActive === 'lbm',
+    );
+  const finish = (page) => page.evaluate(() => window.__finish());
+  const stands = (page) =>
+    page.evaluate(() => {
+      const rect = (n) => {
+        const { x, y, width, height } = n.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round).join(' ');
+      };
+      const stills = [...document.querySelectorAll('#settle-box .sp-ink-settled')];
+      const ink = [...document.querySelectorAll('#settle-box .sp-ink-canvas')];
+      return {
+        stills: stills.length,
+        ink: ink.length,
+        samePlace: stills.length === 1 && ink.length === 1 && rect(stills[0]) === rect(ink[0]),
+        above: !!stills[0] && stills[0].previousElementSibling === ink[0],
+        opacity: stills[0] ? Number(getComputedStyle(stills[0]).opacity) : null,
+        tier: document.querySelector('#settle-box .sp-root').dataset.tierActive,
+      };
+    });
+  const withBrush = (use) =>
+    onPage({ kind: 'kanji', id: '傾' }, async (page) => {
+      await mount(page);
+      await ready(page);
+      await use(page);
+    });
+
+  it('comes up over the last frame, in its place and size, and keeps both when the box changes', () =>
+    withBrush(async (page) => {
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+      await finish(page);
+      const early = await stands(page);
+      expect(early).toMatchObject({ stills: 1, ink: 1, samePlace: true, above: true });
+      expect(early.opacity).toBeLessThan(0.9);
+      await page.waitForTimeout(750);
+      expect((await stands(page)).opacity).toBe(1);
+      await page.evaluate(() => {
+        document.getElementById('settle-box').style.width = '190px';
+      });
+      expect(await stands(page)).toMatchObject({ stills: 1, samePlace: true });
+    }));
+
+  it('is gone the moment the brush writes again, and one stands after two quick plays', () =>
+    withBrush(async (page) => {
+      await finish(page);
+      await page.evaluate(() => window.__box.replay());
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+      await finish(page);
+      await page.evaluate(() => {
+        window.__box.play();
+        window.__box.play();
+      });
+      expect((await stands(page)).stills).toBe(0);
+      await finish(page);
+      await finish(page);
+      expect(await stands(page)).toMatchObject({ stills: 1, ink: 1, samePlace: true });
+    }));
+
+  it('leaves with a step, with another kanji, and with Reduce Motion', () =>
+    withBrush(async (page) => {
+      await finish(page);
+      await page.evaluate(() => window.__box.stepPrev());
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 0, tier: 'svg' });
+      await page.evaluate(() => window.__box.setKanji('傾', true));
+      await ready(page);
+      await finish(page);
+      expect((await stands(page)).stills).toBe(1);
+      await page.evaluate(() => window.__box.setKanji('一', true));
+      await ready(page);
+      expect((await stands(page)).stills).toBe(0);
+      await finish(page);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForFunction(
+        () => document.querySelector('#settle-box .sp-root').dataset.tierActive === 'lbm-still',
+      );
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+    }));
+
+  it('leaves the last frame standing, and throws nothing, when the still cannot be painted', () =>
+    withBrush(async (page) => {
+      await page.evaluate(() => {
+        window.__noStill = true;
+      });
+      await finish(page);
+      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
+    }));
+
+  /** Runs in the page: the plate on top, read at a bare corner and at its fullest ink. */
+  const plate = () => {
+    const top = [...document.querySelectorAll('#sheet .sp-stage canvas')].at(-1);
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = 200;
+    const pen = copy.getContext('2d');
+    pen.drawImage(top, 0, 0, 200, 200);
+    const px = pen.getImageData(0, 0, 200, 200).data;
+    const light = [];
+    for (let i = 0; i < px.length; i += 4)
+      light.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
+    const ground = light[200 * 8 + 8];
+    return {
+      ground: ground > 128 ? 'light' : 'dark',
+      ink: light.some((v) => Math.abs(v - ground) > 90),
+      stills: document.querySelectorAll('#sheet .sp-ink-settled').length,
+      tier: document.querySelector('#sheet .sp-root').dataset.tierActive,
+    };
+  };
+  const wear = async (page, seal) => {
+    await page.locator('#bunki-look-seal').click();
+    await page.locator('.world-stone', { hasText: seal }).click();
+  };
+
+  it(
+    'takes the ink and the ground of another look, at rest and after the writing',
+    () =>
+      onPage({ kind: 'kanji', id: '傾' }, async (page) => {
+        const rest = () =>
+          page.waitForSelector(
+            '#sheet .sp-root[data-tier-active="lbm-still"] canvas.sp-ink-canvas',
+          );
+        await rest();
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true });
+        await wear(page, '金');
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'yoru');
+        await rest();
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true });
+        await page.locator('#sheet [data-sp-act="speed"]').click();
+        await page.locator('#sheet [data-sp-act="replay"]').click();
+        await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 45000 });
+        await page.waitForTimeout(700);
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true, stills: 1 });
+        await wear(page, '藍');
+        await page.waitForFunction(() => !document.documentElement.dataset.theme);
+        await rest();
+        expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true, stills: 0 });
+      }),
+    90000,
+  );
+});
+
+describe('the writing room ends in the character at rest', () => {
+  const inRoom = ({ width, height, look = '', reduced = false }, use) =>
+    onPage({ kind: 'kanji', id: '運', width, height, look }, async (page) => {
+      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.evaluate(() => window.localStorage.setItem('kairo-stroke-speed-v1', '2.2'));
+      await page.locator('#strokes-door').click();
+      await page.waitForSelector(`#stroke-page[data-living="${reduced ? 'still' : 'on'}"]`);
+      await use(page);
+    });
+  const written = (page) =>
+    page.waitForFunction(
+      () =>
+        document.querySelectorAll('.stroke-nums-lift .stroke-guide path:not(.is-written)')
+          .length === 0,
+      null,
+      { timeout: 45000 },
+    );
+  const stands = (page) =>
+    page.evaluate(() => {
+      const rect = (n) => {
+        const { x, y, width, height } = n.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round).join(' ');
+      };
+      const [ink, ...over] = document.querySelectorAll('#stroke-page .stroke-stage canvas');
+      return {
+        over: over.length,
+        samePlace: over.length === 1 && rect(over[0]) === rect(ink),
+        opacity: over[0] ? Number(getComputedStyle(over[0]).opacity) : null,
+      };
+    });
+  /** The stage as it is seen, with the still and with the brush's last frame bare: how much of the finished character lies
+   * inside the wet ink (which spreads past the outline, so never the other way round), how far the paper beside them
+   * differs, and how far the ink. */
+  const jump = async (page) => {
+    const clip = await page.locator('#stroke-page .stroke-stage').boundingBox();
+    const seen = async (visibility) => {
+      await page.evaluate((v) => {
+        const still = document.querySelectorAll('#stroke-page .stroke-stage canvas')[1];
+        if (still) still.style.visibility = v;
+      }, visibility);
+      return (await page.screenshot({ clip })).toString('base64');
+    };
+    const pair = [await seen('hidden'), await seen('visible')];
+    const lab = await browser.newPage();
+    try {
+      return await lab.evaluate(async (pair) => {
+        const light = async (png) => {
+          const img = new window.Image();
+          img.src = `data:image/png;base64,${png}`;
+          await img.decode();
+          const copy = document.createElement('canvas');
+          copy.width = copy.height = 300;
+          const pen = copy.getContext('2d');
+          pen.drawImage(img, 0, 0, 300, 300);
+          const px = pen.getImageData(0, 0, 300, 300).data;
+          return Array.from(
+            { length: 90000 },
+            (_, i) => 0.2126 * px[i * 4] + 0.7152 * px[i * 4 + 1] + 0.0722 * px[i * 4 + 2],
+          );
+        };
+        const [brush, still] = [await light(pair[0]), await light(pair[1])];
+        const paper = brush.slice(300 * 6 + 30, 300 * 6 + 60).reduce((a, b) => a + b) / 30;
+        let both = 0,
+          rest = 0,
+          off = 0,
+          bare = 0;
+        const depth = [0, 0];
+        for (let i = 0; i < 90000; i++) {
+          const a = Math.abs(brush[i] - paper) > 50,
+            b = Math.abs(still[i] - paper) > 50;
+          if (b) rest += 1;
+          if (!a && !b) {
+            bare += 1;
+            off += Math.abs(brush[i] - still[i]);
+          }
+          if (a && b) {
+            both += 1;
+            depth[0] += Math.abs(brush[i] - paper);
+            depth[1] += Math.abs(still[i] - paper);
+          }
+        }
+        return {
+          ground: paper > 128 ? 'light' : 'dark',
+          ink: both / 90000,
+          inside: both / rest,
+          paperOff: off / bare,
+          depthOff: Math.abs(depth[0] - depth[1]) / both,
+        };
+      }, pair);
+    } finally {
+      await lab.close();
+    }
+  };
+
+  for (const [width, height] of [
+    [1728, 1080],
+    [390, 844],
+  ])
+    for (const look of ['', 'yoru'])
+      it(
+        `at ${width} in the ${look || 'day'} look: over the last frame, with no jump`,
+        () =>
+          inRoom({ width, height, look }, async (page) => {
+            expect((await stands(page)).over).toBe(0);
+            await written(page);
+            await page.waitForSelector('#stroke-page .sp-ink-settled');
+            await page.waitForTimeout(750);
+            expect(await stands(page)).toEqual({ over: 1, samePlace: true, opacity: 1 });
+            const seen = await jump(page);
+            expect(seen.ground).toBe(look ? 'dark' : 'light');
+            expect(seen.ink).toBeGreaterThan(0.03);
+            expect(seen.inside).toBeGreaterThan(0.97);
+            expect(seen.paperOff).toBeLessThan(2);
+            // The still has one tone; the gold the brush lays varies by 25 from one writing to the next.
+            expect(seen.depthOff).toBeLessThan(45);
+          }),
+        90000,
+      );
+
+  it(
+    'takes another look inside the room: written again in it, and at rest in it',
+    () =>
+      inRoom({ width: 390, height: 844 }, async (page) => {
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        await page.locator('#stroke-world-seal').click();
+        await page.locator('.world-stone', { hasText: '金' }).click();
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'yoru');
+        await page.waitForFunction(() => !document.querySelector('#stroke-page .sp-ink-settled'));
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        await page.waitForTimeout(750);
+        expect(await stands(page)).toEqual({ over: 1, samePlace: true, opacity: 1 });
+        const seen = await jump(page);
+        expect(seen.ground).toBe('dark');
+        expect(seen.inside).toBeGreaterThan(0.97);
+        expect(seen.paperOff).toBeLessThan(2);
+      }),
+    120000,
+  );
+
+  it(
+    'writes again at a touch on the finished character, and ends on one again',
+    () =>
+      inRoom({ width: 390, height: 844 }, async (page) => {
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        await page.locator('#stroke-page .stroke-stage').click();
+        expect((await stands(page)).over).toBe(0);
+        expect(
+          await page.locator('.stroke-nums-lift .stroke-guide path:not(.is-written)').count(),
+        ).toBeGreaterThan(0);
+        await page.waitForSelector('#stroke-page .sp-ink-settled', { timeout: 45000 });
+        expect(await stands(page)).toMatchObject({ over: 1, samePlace: true });
+      }),
+    120000,
+  );
+
+  it('shows the finished character at once, with no brush and no fade, under Reduce Motion', () =>
+    inRoom({ width: 390, height: 844, reduced: true }, async (page) => {
+      expect(await stands(page)).toEqual({ over: 0, samePlace: false, opacity: null });
+      const seen = await jump(page);
+      expect(seen).toMatchObject({ ground: 'light', inside: 1 });
+      expect(seen.ink).toBeGreaterThan(0.03);
+    }));
+});

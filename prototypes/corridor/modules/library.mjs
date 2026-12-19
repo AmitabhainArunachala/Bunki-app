@@ -1,3 +1,5 @@
+import { presentGroup, radicalIndexFor } from './radical-room.mjs';
+import { ensureCanonicalSheetData } from '../corridor.js';
 /** library seam: split out of corridor.js (G3); now edited here directly. */
 import { D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { readerCaptureReason } from './capture.mjs';
@@ -456,13 +458,40 @@ function catalogChip(ja, en, by, value, from) {
 
 function renderCatalogNode(sheet, node) {
   const { by, value } = node;
+  if (by === 'classical-radical') {
+    const state = kanjiFactsState();
+    if (state !== 'complete') {
+      sheet.append(el('h1', 'view-title', catalogLabel(by, value)));
+      kanjiFactsStatus(sheet, state, 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
+      return;
+    }
+    const display = () => {
+      const meanings = new Map(D.referenceExtra.kanjiFacts.filter(row => row[2] === value).map(([c, senses]) => [c, senses[0] || '']));
+      const kept = new Set((S.taken || []).filter(row => row.t === 'kanji').map(row => row.id));
+      return presentGroup(sheet, node, { data:D, tx, el, go, meaning:c => meanings.get(c), saved:c => kept.has(c) });
+    };
+    if (radicalIndexFor(D).complete && display()) return;
+    const status = el('p', 'fine');
+    status.setAttribute('role','status');
+    const again = el('button','chip',tx('読み直す','Try again'));
+    again.type = 'button';
+    sheet.append(status,again);
+    const load = async () => {
+      status.textContent=tx('画数を読み込み中…','Loading stroke counts…');
+      again.hidden=true;
+      try { await ensureCanonicalSheetData({ needPartsGraph:false, rerender:false }); }
+      catch { /* keep the learner's place and offer another try */ }
+      if (!sheet.isConnected || S.stack.at(-1)!==node) return;
+      if (kanjiFactsState()==='complete' && display()) { status.remove(); again.remove(); return; }
+      status.textContent=tx('字の一覧を読み込めませんでした。','The complete list could not load.');
+      again.hidden=false;
+    };
+    again.addEventListener('click', load);
+    void load();
+    return;
+  }
   const chars = catalogMatch(by, value);
   sheet.append(withEn(el('h1', 'view-title', catalogLabel(by, value)), catalogEn(by, value), 'en-inline'));
-  if (by === 'classical-radical') {
-    kanjiFactsStatus(sheet, kanjiFactsState(), 'catalog-facts-retry', () => { if (sheet.isConnected) render(); });
-    if (kanjiFactsState() !== 'complete') return;
-    sheet.append(el('p', 'fine', tx('字引に収録した字の分類。部品の形や語源の説明ではありません。', 'Classification of characters in this finder. This does not describe their visible parts or origins.')));
-  }
   sheet.append(
     el('p', 'gloss', tx(`このくくりの漢字 — 全 ${chars.length} 字`, `every kanji in this group — all ${chars.length}`)),
   );

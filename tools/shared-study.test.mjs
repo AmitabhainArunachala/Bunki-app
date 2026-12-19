@@ -1228,6 +1228,119 @@ describe('Bunki canonical shared study consumer', () => {
     expect(adapter.backend.readProjection().tasks[task.taskKey].card).toBe(null);
     expect(await adapter.summary('n2')).toMatchObject({ due: 1, fresh: 0, total: 1, begun: 1 });
   });
+  it('counts every due review once, the same from each deck, whatever another deck answers', async () => {
+    const { adapter } = await fixture();
+    const sums = async (...ids) => Promise.all(ids.map((id) => adapter.summary(id)));
+    const undone = async (entry) => {
+      const attempt = createBunkiAttempt(adapter, entry.taskKey);
+      attempt.reveal(1000);
+      const { eventId } = await attempt.grade(3);
+      const task = adapter.backend.readProjection().tasks[entry.taskKey];
+      await adapter.submit(
+        adapter.backend.command('undo', {
+          taskKey: task.taskKey,
+          parent: task.head,
+          target: eventId,
+        }),
+      );
+    };
+    await undone(selected[3]);
+    expect(await sums('shared-grammar', 'n1')).toMatchObject([
+      { due: 1, everyDue: 1 },
+      { due: 0, everyDue: 1 },
+    ]);
+    await undone(selected[2]);
+    expect(await sums('shared-grammar', 'n1', 'n2')).toMatchObject([
+      { due: 1, everyDue: 2 },
+      { due: 1, everyDue: 2 },
+      { due: 0, everyDue: 2 },
+    ]);
+  });
+  it('the door on Today opens one deck and names the count of the whole queue, never a guessed one', async () => {
+    const day = (due, everyDue, lastReviewedAt = 1) => ({
+      due,
+      everyDue,
+      fresh: 0,
+      total: due,
+      lastReviewedAt,
+    });
+    const door = async (sums, list = ['n2', 'n1', 'shared-grammar', 'kotoba-mine']) => {
+      const opened = [];
+      const el = (tag, cls, text) => {
+        const node = { tag, cls, text: text ?? '', kids: [], dataset: {}, isConnected: true };
+        node.append = (...k) => node.kids.push(...k);
+        node.insertBefore = (k) => node.kids.push(k);
+        node.addEventListener = (_, fn) => (node.press = fn);
+        return node;
+      };
+      const asked = [];
+      const { todayDeckDoor } = productContext(
+        'corridor.js',
+        ['nextDeckSitting', 'todayDeckDoor'],
+        {
+          el,
+          tx: (ja, en) => en,
+          window: {},
+          DOJO_DECKS: list.map((id) => ({ id, en: id })),
+          sharedStudyActive: () => true,
+          openDeck: (...args) => opened.push(args),
+        },
+      );
+      const button = todayDeckDoor(
+        async () => ({
+          summary: async (id) => {
+            asked.push(id);
+            if (!sums[id]) throw Error('not now');
+            return sums[id];
+          },
+        }),
+        () => opened.push('choose'),
+      );
+      for (let turn = 0; turn < 20; turn += 1) await null;
+      button.press();
+      expect(asked.toSorted()).toEqual(['kotoba-mine', 'n1', 'n2', 'shared-grammar']);
+      const name = button.kids.find((k) => k.cls === 'today-deck-title');
+      return [name?.kids[0]?.text, JSON.parse(JSON.stringify(opened[0]))];
+    };
+    const none = day(0, 1, 0);
+    expect(
+      await door({ n2: none, n1: none, 'shared-grammar': day(1, 1), 'kotoba-mine': none }),
+    ).toEqual(['1 due', ['shared-grammar', { autoStart: 'due' }]]);
+    expect(
+      await door({
+        n2: none,
+        n1: day(2, 3, 9),
+        'shared-grammar': day(1, 3),
+        'kotoba-mine': none,
+      }),
+    ).toEqual(['2 due · 3 in all decks', ['n1', { autoStart: 'due' }]]);
+    // two decks give no answer: the count is still the engine's, not the sum of those that did
+    expect(await door({ n1: day(2, 3, 9) })).toEqual([
+      '2 due · 3 in all decks',
+      ['n1', { autoStart: 'due' }],
+    ]);
+    expect(await door({})).toEqual([undefined, 'choose']);
+    // a host bound after the page built its deck list
+    expect(await door({ 'shared-grammar': day(1, 1) }, ['n2', 'n1', 'kotoba-mine'])).toEqual([
+      '1 due',
+      ['shared-grammar', { autoStart: 'due' }],
+    ]);
+  });
+  it('a front left without a trace is worth nothing: the same card opens again from the same place', async () => {
+    const { adapter } = await fixture();
+    const [left, asked] = [selected[0], selected[2]];
+    const before = canonicalStringify(adapter.backend.readProjection());
+    const front = adapter.begin(left.taskKey);
+    expect(canonicalStringify(adapter.backend.readProjection())).toBe(before);
+    const other = createBunkiAttempt(adapter, asked.taskKey);
+    other.reveal(1000);
+    await other.grade(3);
+    expect(adapter.backend.queue().some((e) => e.taskKey === left.taskKey)).toBe(true);
+    const again = adapter.begin(left.taskKey);
+    expect([again.parent, again.contentRevision]).toEqual([front.parent, front.contentRevision]);
+    expect(again.id).not.toBe(front.id);
+    expect(adapter.backend.readProjection().captures).toEqual([]);
+  });
   it('never includes another installation permits in a deck new-card count', async () => {
     const { adapter } = await fixture('test-bunki', memory(), [
       grant('test-bunki', 1, 1),

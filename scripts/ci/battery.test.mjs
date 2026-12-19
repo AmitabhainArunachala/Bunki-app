@@ -928,8 +928,15 @@ function deckRepo(extra = '', canonicalExtra = '') {
       'import pathlib, sys, time',
       "release = pathlib.Path(__file__).resolve().parents[1] / 'release'",
       "out = release / 'public' if '--profile' in sys.argv else release",
-      "for name in ('kotoba-mine.apkg', 'kotoba-mcd.apkg'):",
-      '    (out / name).write_bytes(str(time.time_ns()).encode())',
+      "frozen = '--frozen' in sys.argv",
+      "assert frozen != ('--study-from-decks' in sys.argv)",
+      "html = pathlib.Path(sys.argv[sys.argv.index('--html-out-dir') + 1])",
+      'html.mkdir(parents=True, exist_ok=True)',
+      "for page in ('study.html', 'study-mcd.html'):",
+      "    (html / page).write_bytes(f'{out.name}/{page}'.encode())",
+      'if frozen:',
+      "    for name in ('kotoba-mine.apkg', 'kotoba-mcd.apkg'):",
+      '        (out / name).write_bytes(str(time.time_ns()).encode())',
       extra,
       '',
     ].join('\n'),
@@ -1012,6 +1019,31 @@ test('frozen deck build restores its timestamped APKGs and still rejects any oth
   assert.throws(() => frozenFixtureDeck(drifted), /Command failed: git diff/u);
   assert.deepEqual(apkgBytes(drifted), before);
   assert.equal(dirty(drifted), ' M prototypes/corridor/decks/n2/deck.json');
+});
+test('frozen deck build rejects absent or different study pages for either profile and mode', () => {
+  for (const profile of ['private', 'public']) {
+    for (const page of ['study.html', 'study-mcd.html']) {
+      for (const mode of ['frozen', 'from-decks']) {
+        for (const mutation of ['unlink()', "write_bytes(b'drift')"]) {
+          const repo = deckRepo(
+            `if html.name == '${profile}-${mode}': (html / '${page}').${mutation}`,
+          );
+          const before = apkgBytes(repo);
+          const reason = `Frozen build ${profile}/${page} diverges from --study-from-decks output`;
+          assert.throws(
+            () => frozenFixtureDeck(repo),
+            (error) =>
+              mutation === 'unlink()'
+                ? error.code === 'ENOENT' && error.path.endsWith(`/${profile}-${mode}/${page}`)
+                : error.message.startsWith(reason),
+            `${profile} ${page} ${mode} ${mutation}`,
+          );
+          assert.deepEqual(apkgBytes(repo), before);
+          assert.equal(dirty(repo), '');
+        }
+      }
+    }
+  }
 });
 test('frozen deck build requires all eight external canonical outputs and restores APKGs on producer failure', () => {
   for (const file of Object.keys(CANONICAL_FIXTURE_FILES)) {

@@ -175,11 +175,8 @@
     if (!('leftPart' in session)) session.leftPart = null;
     // The parts column (operator, 2026-09-17): "see and scroll through the
     // left side particles … that CORRELATE WITH THE left stroke order
-    // number". The component layer knows each kanji's parts and each part's
-    // stroke count, not its position — so the column lists the parts among the
-    // current hits whose stroke count equals the first count of the code
-    // (left, upper or outer), and picking one narrows the hits to kanji that
-    // carry it. Its label says exactly that.
+    // number". Match the filing slot to the first count of the code,
+    // then filter by containment. No placement is inferred.
     const withParts = typeof partsOf === 'function' && typeof partInfo === 'function';
     function partOptions(hits) {
       const count = session.parts[1];
@@ -196,7 +193,7 @@
       const rows = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].codePointAt(0) - b[0].codePointAt(0));
       return [anyOption, ...rows.map(([p, n]) => ({
         value: p, label: p, sub: String(n),
-        aria: `${p} ${partInfo(p)?.name || ''} · ${count}${text('画', ' strokes', bi)} · ${n}${text('字', ' kanji', bi)}`,
+        aria: `${p} ${partInfo(p)?.name || ''} · ${text('部品索引 ' + count + '画', 'part index ' + count + (count === 1 ? ' stroke' : ' strokes'), bi)} · ${n}${text('字', ' kanji', bi)}`,
       }))];
     }
     if (options.query != null && options.query !== session.query) {
@@ -362,9 +359,8 @@
     }
     function partLabel() {
       const count = session.parts[1];
-      const side = [null, text('左', 'left', bi), text('上', 'upper', bi), text('外', 'outer', bi)][session.parts[0]] || text('前半', 'first', bi);
       return count && session.parts[0] !== 4
-        ? text(`${side}の部品 · ${count}画`, `${side} parts · ${count} strokes`, bi)
+        ? text('部品索引 · ' + count + '画', 'Parts · ' + count + (count === 1 ? ' stroke' : ' strokes'), bi)
         : text('部品 · 画数を選ぶと', 'parts · pick a count first', bi);
     }
     function buildWheels() {

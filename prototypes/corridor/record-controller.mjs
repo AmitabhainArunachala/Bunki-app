@@ -230,6 +230,43 @@ function portableRecord(source) {
   if (source.version === 2) record.driftState = parseLegacyDriftText(source.legacyDriftText);
   return record;
 }
+// First launch writes one journey before the user studies anything. Accept that
+// one creation only. A record that merely looks idle, a restore, or a later
+// command is not evidence of an empty installation.
+export function hasOnlyFirstJourney(snapshot, migrationId, binding) {
+  try {
+    if (!opaque(migrationId) || snapshot.revision !== 4 || snapshot.documents.length !== 3) return false;
+    const record = document(snapshot, RECORD, CURRENT);
+    const archive = document(snapshot, ARCHIVE, CURRENT);
+    const command = snapshot.documents.find(row => row.collection === 'kairo:record-host-commands');
+    const { occurredAt, changeId } = command.value;
+    const { id, lastWriterBuild } = record.m4Journey;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+    if (!uuid.test(id) || !uuid.test(changeId) || command.id !== changeId ||
+        !/^[0-9a-f]{40}[/][0-9a-f]{64}$/u.test(lastWriterBuild) ||
+        new Date(occurredAt).toISOString() !== occurredAt) return false;
+    const scope = { accountId: binding.accountId, learnerId: binding.learnerId };
+    const generation = hash([migrationId, scope, 'origin']);
+    const dayEnd = new Date(occurredAt).setHours(23, 59, 59, 999);
+    const root = {
+      version: 1, protocol: 'journey-r2', lastWriterBuild, id, generation, revision: 1,
+      dayEpoch: 1, dayEnd, location: 'reading', focus: null, goals: [], projects: [], nextGoal: 0, nextProject: 0,
+      daily: { events: [], attempts: [], visits: 0 }, guard: { reason: 'cold-activation', until: dayEnd },
+      progress: { participated: 0, retiredGoals: 0, retiredProjects: 0 }, lastRetired: null, retired: null,
+    };
+    if (!equal(root, record.m4Journey)) return false;
+    const journey = { action: 'bootstrap', journeyId: id };
+    const input = { expected: { rootSha256: hash(null), generation }, root, journey };
+    const type = 'journey.lifecycle/1';
+    // Initial version-two migration commits prepare, fence and activation.
+    return equal(command.value, {
+      format: 'kairo-local-command-receipt', version: 1, changeId, type, occurredAt, scope,
+      beforeRevision: 3, committedRevision: 4, recordSha256: hash(record), archiveSha256: hash(archive),
+      commandSha256: hash({ scope, type, occurredAt, input }),
+      journey: { ...journey, generation, rootSha256: hash(root) },
+    });
+  } catch { return false; }
+}
 function publicSnapshot(snapshot) {
   return { ...snapshot, documents: snapshot.documents.filter((row) => !reserved(row.collection)) };
 }

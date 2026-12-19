@@ -14,8 +14,13 @@
         "apps/app/test/**/*.test.ts",
         "tools/**/*.test.mjs"
       ],
-      "skipDirectories": ["node_modules", "dist"],
-      "excludePrefixes": ["apps/app/e2e/"],
+      "skipDirectories": [
+        "node_modules",
+        "dist"
+      ],
+      "excludePrefixes": [
+        "apps/app/e2e/"
+      ],
       "files": [
         "apps/app/test/a1-domain-state.test.ts",
         "apps/app/test/adversarial/t1-concurrent-capture.test.ts",
@@ -160,10 +165,13 @@
         "packages/uri-decoder-compat/test/compat.test.ts",
         "test/boundaries.test.ts",
         "tools/aged-grade.test.mjs",
+        "tools/annotated-review-controls.test.mjs",
         "tools/assessment-module-provenance.test.mjs",
         "tools/authored-corridor-source.test.mjs",
+        "tools/cloze-annotation-guard.test.mjs",
         "tools/corridor-verifier-contracts.test.mjs",
         "tools/css-calc-modulo.test.mjs",
+        "tools/dark-panels-painted.test.mjs",
         "tools/dictionary-near-miss.test.mjs",
         "tools/drift-judge-buttons.test.mjs",
         "tools/drift-register.test.mjs",
@@ -184,20 +192,38 @@
         "tools/kotoba-player-front.test.mjs",
         "tools/kotoba-player-host.test.mjs",
         "tools/kotoba-player-ledger-races.test.mjs",
+        "tools/kyoto-choice.test.mjs",
+        "tools/kyoto-tier.test.mjs",
+        "tools/learn-saved-words-door.test.mjs",
         "tools/legacy-audio-disabled.test.mjs",
+        "tools/lesson-choices-bounded.test.mjs",
         "tools/living-world-recall.test.mjs",
         "tools/look-before-first-paint.test.mjs",
         "tools/official-content-guard.test.mjs",
         "tools/official-private-pack.test.mjs",
         "tools/owed-3-search-map-city.test.mjs",
+        "tools/pending-review-cloze.test.mjs",
+        "tools/pending-review-restore.test.mjs",
+        "tools/poster-skip-legibility.test.mjs",
+        "tools/poster-skip-scope.test.mjs",
         "tools/pr7-review.test.mjs",
+        "tools/pr77-trail-and-stones.test.mjs",
         "tools/pr9-assessment-capacity.test.mjs",
         "tools/pr9-assessment-decode-reuse.test.mjs",
+        "tools/pr9-assessment-finalization-retry.test.mjs",
+        "tools/pr9-assessment-followup-capacity.test.mjs",
+        "tools/pr9-assessment-received-capacity.test.mjs",
+        "tools/pr9-assessment-start-capacity.test.mjs",
+        "tools/pr9-assessment-undo-retry.test.mjs",
         "tools/pr9-legacy-fixtures.test.mjs",
-        "tools/pr77-trail-and-stones.test.mjs",
+        "tools/pr9-older-sets-more.test.mjs",
+        "tools/pr9-older-sets.test.mjs",
         "tools/print-fold.test.mjs",
         "tools/prototype-button-clear-of-count.test.mjs",
         "tools/reader-compound-join.test.mjs",
+        "tools/reader-pinned-ordinary.test.mjs",
+        "tools/reader-pinned-request.test.mjs",
+        "tools/reader-pinned-study.test.mjs",
         "tools/reader-pocket-seam.test.mjs",
         "tools/reader-pocket.test.mjs",
         "tools/record-notes-order.test.mjs",
@@ -205,6 +231,7 @@
         "tools/review-store-tutor-readings.test.mjs",
         "tools/save-places.test.mjs",
         "tools/saved-answer-source.test.mjs",
+        "tools/shared-study-answer-layout.test.mjs",
         "tools/shared-study-audio-assets.test.mjs",
         "tools/shared-study-audio-export.test.mjs",
         "tools/shared-study-audio-packs.test.mjs",
@@ -214,6 +241,7 @@
         "tools/shared-study-canonical-host.test.mjs",
         "tools/shared-study-dictionary.test.mjs",
         "tools/shared-study-embed-voice.test.mjs",
+        "tools/shared-study-first-card-resume.test.mjs",
         "tools/shared-study-fixtures.test.mjs",
         "tools/shared-study-host-recovery.test.mjs",
         "tools/shared-study-host-verifier.test.mjs",
@@ -223,16 +251,24 @@
         "tools/shared-study-presentation.test.mjs",
         "tools/shared-study-release.test.mjs",
         "tools/shared-study-silent-host.test.mjs",
+        "tools/shared-study-successor.test.mjs",
         "tools/shared-study-sync-lifecycle.test.mjs",
         "tools/shared-study-viewport.test.mjs",
         "tools/shared-study.test.mjs",
         "tools/sky-data.test.mjs",
         "tools/sky-ear-surface.test.mjs",
         "tools/sky-first-screen.test.mjs",
+        "tools/small-fault-10-jlpt-review-copy.test.mjs",
+        "tools/small-fault-12-save-failure-cause.test.mjs",
+        "tools/small-fault-2-study-next-refusal.test.mjs",
+        "tools/small-fault-3-familiarity-feedback.test.mjs",
+        "tools/small-fault-7-breakfast-meaning.test.mjs",
+        "tools/small-fault-8-annotated-cloze.test.mjs",
         "tools/srs-core.test.mjs",
         "tools/srs-hooks.test.mjs",
         "tools/sw-shell.test.mjs",
         "tools/taste-lint.test.mjs",
+        "tools/theme-contrast-and-sky-default.test.mjs",
         "tools/today-word-pick.test.mjs",
         "tools/today-word-radical-line.test.mjs",
         "tools/tutor-no-key-status.test.mjs",
@@ -253,13 +289,22 @@
         "tools/voice-lines.test.mjs",
         "tools/voice-server.test.mjs",
         "tools/voice-speak-room.test.mjs",
+        "tools/word-and-kanji-page.test.mjs",
         "tools/word-page-fold-and-facts.test.mjs",
-        "tools/word-web-kanji-order.test.mjs"
+        "tools/word-web-kanji-order.test.mjs",
+        "tools/words-capture-context.test.mjs",
+        "tools/words-inbox-actions.test.mjs",
+        "tools/words-inbox-flow.test.mjs",
+        "tools/words-inbox-reselect.test.mjs"
       ]
     },
     "playwright-e2e": {
-      "patterns": ["apps/app/e2e/**/*.spec.ts"],
-      "skipDirectories": ["node_modules"],
+      "patterns": [
+        "apps/app/e2e/**/*.spec.ts"
+      ],
+      "skipDirectories": [
+        "node_modules"
+      ],
       "excludePrefixes": [],
       "files": [
         "apps/app/e2e/adv-a11y-audit.spec.ts",
@@ -278,7 +323,10 @@
       ]
     },
     "corpus-pytest": {
-      "patterns": ["corpus/tests/**/test_*.py", "corpus/tests/**/*_test.py"],
+      "patterns": [
+        "corpus/tests/**/test_*.py",
+        "corpus/tests/**/*_test.py"
+      ],
       "skipDirectories": [],
       "excludePrefixes": [],
       "files": [
@@ -304,10 +352,14 @@
       ]
     },
     "reading-facets": {
-      "patterns": ["prototypes/corridor/tools/test_reading_facets.py"],
+      "patterns": [
+        "prototypes/corridor/tools/test_reading_facets.py"
+      ],
       "skipDirectories": [],
       "excludePrefixes": [],
-      "files": ["prototypes/corridor/tools/test_reading_facets.py"]
+      "files": [
+        "prototypes/corridor/tools/test_reading_facets.py"
+      ]
     }
   },
   "gates": {
@@ -315,7 +367,10 @@
       "framework": "vitest",
       "universe": "vitest",
       "command": "npm",
-      "args": ["run", "test"],
+      "args": [
+        "run",
+        "test"
+      ],
       "cwd": ".",
       "files": [
         "apps/app/test/a1-domain-state.test.ts",
@@ -461,10 +516,13 @@
         "packages/uri-decoder-compat/test/compat.test.ts",
         "test/boundaries.test.ts",
         "tools/aged-grade.test.mjs",
+        "tools/annotated-review-controls.test.mjs",
         "tools/assessment-module-provenance.test.mjs",
         "tools/authored-corridor-source.test.mjs",
+        "tools/cloze-annotation-guard.test.mjs",
         "tools/corridor-verifier-contracts.test.mjs",
         "tools/css-calc-modulo.test.mjs",
+        "tools/dark-panels-painted.test.mjs",
         "tools/dictionary-near-miss.test.mjs",
         "tools/drift-judge-buttons.test.mjs",
         "tools/drift-register.test.mjs",
@@ -485,20 +543,38 @@
         "tools/kotoba-player-front.test.mjs",
         "tools/kotoba-player-host.test.mjs",
         "tools/kotoba-player-ledger-races.test.mjs",
+        "tools/kyoto-choice.test.mjs",
+        "tools/kyoto-tier.test.mjs",
+        "tools/learn-saved-words-door.test.mjs",
         "tools/legacy-audio-disabled.test.mjs",
+        "tools/lesson-choices-bounded.test.mjs",
         "tools/living-world-recall.test.mjs",
         "tools/look-before-first-paint.test.mjs",
         "tools/official-content-guard.test.mjs",
         "tools/official-private-pack.test.mjs",
         "tools/owed-3-search-map-city.test.mjs",
+        "tools/pending-review-cloze.test.mjs",
+        "tools/pending-review-restore.test.mjs",
+        "tools/poster-skip-legibility.test.mjs",
+        "tools/poster-skip-scope.test.mjs",
         "tools/pr7-review.test.mjs",
+        "tools/pr77-trail-and-stones.test.mjs",
         "tools/pr9-assessment-capacity.test.mjs",
         "tools/pr9-assessment-decode-reuse.test.mjs",
+        "tools/pr9-assessment-finalization-retry.test.mjs",
+        "tools/pr9-assessment-followup-capacity.test.mjs",
+        "tools/pr9-assessment-received-capacity.test.mjs",
+        "tools/pr9-assessment-start-capacity.test.mjs",
+        "tools/pr9-assessment-undo-retry.test.mjs",
         "tools/pr9-legacy-fixtures.test.mjs",
-        "tools/pr77-trail-and-stones.test.mjs",
+        "tools/pr9-older-sets-more.test.mjs",
+        "tools/pr9-older-sets.test.mjs",
         "tools/print-fold.test.mjs",
         "tools/prototype-button-clear-of-count.test.mjs",
         "tools/reader-compound-join.test.mjs",
+        "tools/reader-pinned-ordinary.test.mjs",
+        "tools/reader-pinned-request.test.mjs",
+        "tools/reader-pinned-study.test.mjs",
         "tools/reader-pocket-seam.test.mjs",
         "tools/reader-pocket.test.mjs",
         "tools/record-notes-order.test.mjs",
@@ -506,6 +582,7 @@
         "tools/review-store-tutor-readings.test.mjs",
         "tools/save-places.test.mjs",
         "tools/saved-answer-source.test.mjs",
+        "tools/shared-study-answer-layout.test.mjs",
         "tools/shared-study-audio-assets.test.mjs",
         "tools/shared-study-audio-export.test.mjs",
         "tools/shared-study-audio-packs.test.mjs",
@@ -515,6 +592,7 @@
         "tools/shared-study-canonical-host.test.mjs",
         "tools/shared-study-dictionary.test.mjs",
         "tools/shared-study-embed-voice.test.mjs",
+        "tools/shared-study-first-card-resume.test.mjs",
         "tools/shared-study-fixtures.test.mjs",
         "tools/shared-study-host-recovery.test.mjs",
         "tools/shared-study-host-verifier.test.mjs",
@@ -524,16 +602,24 @@
         "tools/shared-study-presentation.test.mjs",
         "tools/shared-study-release.test.mjs",
         "tools/shared-study-silent-host.test.mjs",
+        "tools/shared-study-successor.test.mjs",
         "tools/shared-study-sync-lifecycle.test.mjs",
         "tools/shared-study-viewport.test.mjs",
         "tools/shared-study.test.mjs",
         "tools/sky-data.test.mjs",
         "tools/sky-ear-surface.test.mjs",
         "tools/sky-first-screen.test.mjs",
+        "tools/small-fault-10-jlpt-review-copy.test.mjs",
+        "tools/small-fault-12-save-failure-cause.test.mjs",
+        "tools/small-fault-2-study-next-refusal.test.mjs",
+        "tools/small-fault-3-familiarity-feedback.test.mjs",
+        "tools/small-fault-7-breakfast-meaning.test.mjs",
+        "tools/small-fault-8-annotated-cloze.test.mjs",
         "tools/srs-core.test.mjs",
         "tools/srs-hooks.test.mjs",
         "tools/sw-shell.test.mjs",
         "tools/taste-lint.test.mjs",
+        "tools/theme-contrast-and-sky-default.test.mjs",
         "tools/today-word-pick.test.mjs",
         "tools/today-word-radical-line.test.mjs",
         "tools/tutor-no-key-status.test.mjs",
@@ -554,15 +640,23 @@
         "tools/voice-lines.test.mjs",
         "tools/voice-server.test.mjs",
         "tools/voice-speak-room.test.mjs",
+        "tools/word-and-kanji-page.test.mjs",
         "tools/word-page-fold-and-facts.test.mjs",
-        "tools/word-web-kanji-order.test.mjs"
+        "tools/word-web-kanji-order.test.mjs",
+        "tools/words-capture-context.test.mjs",
+        "tools/words-inbox-actions.test.mjs",
+        "tools/words-inbox-flow.test.mjs",
+        "tools/words-inbox-reselect.test.mjs"
       ]
     },
     "replay": {
       "framework": "vitest",
       "universe": "vitest",
       "command": "npm",
-      "args": ["run", "test:replay"],
+      "args": [
+        "run",
+        "test:replay"
+      ],
       "cwd": ".",
       "files": [
         "packages/domain/test/replay/clock-skew.test.ts",
@@ -574,15 +668,26 @@
       "framework": "vitest",
       "universe": "vitest",
       "command": "npm",
-      "args": ["run", "verify:export"],
+      "args": [
+        "run",
+        "verify:export"
+      ],
       "cwd": ".",
-      "files": ["packages/export/test/verify-export.test.ts"]
+      "files": [
+        "packages/export/test/verify-export.test.ts"
+      ]
     },
     "e2e": {
       "framework": "playwright",
       "universe": "playwright-e2e",
       "command": "npm",
-      "args": ["run", "test:e2e", "--", "--output", "{out}/expo-e2e"],
+      "args": [
+        "run",
+        "test:e2e",
+        "--",
+        "--output",
+        "{out}/expo-e2e"
+      ],
       "cwd": ".",
       "files": [
         "apps/app/e2e/adv-a11y-audit.spec.ts",
@@ -604,7 +709,14 @@
       "framework": "pytest",
       "universe": "corpus-pytest",
       "command": null,
-      "args": ["-m", "pytest", "tests", "-q", "-m", "not realdata"],
+      "args": [
+        "-m",
+        "pytest",
+        "tests",
+        "-q",
+        "-m",
+        "not realdata"
+      ],
       "cwd": "corpus",
       "excludedWholeFiles": [
         "corpus/tests/test_aozora_realdata.py",
@@ -643,7 +755,9 @@
         "-q"
       ],
       "cwd": ".",
-      "files": ["prototypes/corridor/tools/test_reading_facets.py"]
+      "files": [
+        "prototypes/corridor/tools/test_reading_facets.py"
+      ]
     }
   }
 }

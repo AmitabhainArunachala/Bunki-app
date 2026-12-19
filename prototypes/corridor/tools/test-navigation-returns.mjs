@@ -8,6 +8,7 @@ import { doorRegistry } from '../contracts/return/door-registry.mjs';
 import { fileURLToPath } from 'node:url';
 import { createDeviceVoice } from '../device-voice.mjs';
 import { fixtureSource } from './corridor-fixture-source.mjs';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 import * as exitCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
 import * as exitFsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {
@@ -53,6 +54,9 @@ function app() {
       },
     },
     document: { activeElement: null, getElementById: () => null },
+    paperQuestController: null,
+    pageLightController: null,
+    radicalVisits: createRadicalVisits({}),
     referenceLibrary: null,
     learningSourceVisit: null,
     pendingReferenceCollection: null,
@@ -101,7 +105,7 @@ function app() {
   context.readAloud = { on: false };
   context.stopRecAudio = () => {};
   vm.runInContext(
-    ['cardFaceKey', 'reviewVoiceFace']
+    ['readingVisits', 'cardFaceKey', 'reviewVoiceFace']
       .map((name) => source.match(new RegExp(`^(?:let|const) ${name}[^]*?;`, 'm'))[0])
       .join('\n') +
       '\n' +
@@ -142,6 +146,18 @@ function app() {
   );
   return { context, positions };
 }
+
+test('departing a room retires its actual captured controllers once before a fresh draw', () => {
+  const { context: c } = app();
+  const retired = [];
+  c.paperQuestController = { destroy() { retired.push('quest'); } };
+  c.pageLightController = { destroy() { retired.push('reader'); } };
+  c.render();
+  assert.equal(c.paperQuestController, null);
+  assert.equal(c.pageLightController, null);
+  c.render();
+  assert.deepEqual(retired, ['quest', 'reader']);
+});
 
 test('nested article and search detours restore the exact live review caller and selected token', () => {
   const { context: c, positions } = app();
@@ -441,6 +457,7 @@ function readerBack({ joined = false } = {}) {
     },
   };
   c = vm.createContext({
+    radicalVisits: createRadicalVisits({}),
     S: {
       view: 'reader',
       passageId: p.id,

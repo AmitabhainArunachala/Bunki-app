@@ -1,8 +1,9 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
 import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
-import { meGoal } from './learner.mjs';
+import { meGoal, meReviewPanel } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
+import { shapeLabelsFor } from './shape-labels.mjs';
 import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
@@ -35,6 +36,29 @@ function gradeTag(p) {
 }
 
 function focusProseWord(word, options = { preventScroll: true }) {
+  // Back returns to a live Today action. Focusing its temporary chooser would
+  // freeze that chooser before the actual deck and count can be published.
+  // Only automatic return waits. A learner can still tab to or tap Choose.
+  if (word?.id === 'today-study-deck') {
+    const doc = word.ownerDocument, visit = S.navigationDepartures;
+    const available = () => word.isConnected && S.view === 'tray' && !S.stack?.length &&
+      S.navigationDepartures === visit && doc.getElementById(word.id) === word &&
+      (!doc.activeElement || doc.activeElement === doc.body || doc.activeElement === doc.documentElement) &&
+      !word.matches(':active,:focus') && !word.closest('[hidden],[inert]');
+    if (!available()) return;
+    if (!word._bunkiTodayReady) return word.focus(options);
+    const intent = new AbortController();
+    const withdraw = () => intent.abort();
+    for (const type of ['pointerdown', 'touchstart', 'keydown', 'wheel', 'focusin', 'pagehide', 'visibilitychange']) {
+      doc.defaultView.addEventListener(type, withdraw, { capture: true, passive: true, signal: intent.signal });
+    }
+    void word._bunkiTodayReady.then(() => {
+      const place = !intent.signal.aborted && available();
+      withdraw();
+      if (place) word.focus(options);
+    });
+    return;
+  }
   const block = word?.closest?.('[data-prose-roving]');
   const rover = block && proseWordRovers.get(block);
   if (rover && word.matches(rover.selector)) rover.focus(word, options);
@@ -160,9 +184,21 @@ function lessonChoices(run) {
   const right = lessonGloss(run.kind, word);
   const pool = lessonLaneIds(run.kind, run.lvl).filter((w) => w !== word);
   const wrong = new Set();
-  while (wrong.size < 3 && wrong.size < pool.length) {
-    const cand = lessonGloss(run.kind, pool[Math.floor(Math.random() * pool.length)]);
-    if (cand && cand !== right) wrong.add(cand);
+  // A second gloss of the target can also answer a context-free question.
+  // Keep the taught lead and exact scoring. Remove ambiguous distractors
+  // before the learner sees them, including target glosses below the fold.
+  const key = value => typeof value === 'string'
+    ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase() : '';
+  const senses = run.kind === 'kanji' ? null : lookup(word)?.m;
+  const used = new Set([key(right), ...(Array.isArray(senses) ? senses.map(key) : [])]);
+  // Each draw shrinks the local pool, even for blank or duplicate meanings.
+  while (wrong.size < 3 && pool.length > 0) {
+    const i = Math.floor(Math.random() * pool.length);
+    const cand = lessonGloss(run.kind, pool[i]);
+    pool[i] = pool[pool.length - 1];
+    pool.pop();
+    const label = key(cand);
+    if (label && !used.has(label)) { used.add(label); wrong.add(cand); }
   }
   const opts = [right, ...wrong];
   for (let i = opts.length - 1; i > 0; i--) {
@@ -471,7 +507,13 @@ function reviewBack(item) {
   }
   if (item.t === 'radical') {
     const r = D.radicals[item.id];
-    if (r) return { reading: '', senses: [r.name || tx('名称のない部品', 'an unnamed part')] };
+    if (r) {
+      const name = shapeLabelsFor(D).get(item.id)?.name;
+      const n = r.kanjiCount;
+      const family = Number.isSafeInteger(n) && n > 0
+        ? tx('この形を含む字は' + n + '字', 'Shape in ' + n + ' kanji') : tx('部品', 'Part');
+      return { reading: '', senses: [name || family] };
+    }
   }
   if (item.t === 'idiom') {
     const i = D.idioms[item.id];
@@ -549,10 +591,15 @@ function srsDecks() {
   ];
 }
 
-function renderSrsStats(main) {
+function renderSrsStats(main, shared = null) {
   // the page is one sheet of paper, like the Me book: small caps labels, hairlines, quiet figures in the headword serif
   main.append(el('p', 'eyebrow me-kicker', tx('私', 'Me')));
   main.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms['srs-stats'])));
+  if (shared) {
+    meReviewPanel(main, shared, 'stats');
+    if (!S.taken.length && !S.revlog?.length && !Object.values(S.stats || {}).some(row => row?.n > 0)) return;
+  }
+  main.append(el('h2', 'eyebrow list-head stats-saved', tx('この端末で保存した札', 'Saved cards on this device')));
   const sheet = el('div', 'stats-sheet');
   main.append(sheet);
   const DAY = 86400000;
@@ -561,9 +608,9 @@ function renderSrsStats(main) {
   const todayN = today.n || 0;
   const todayAgain = today.again || 0;
   sheet.append(el('p', 'stats-today', todayN
-    ? tx(`今日 ${todayN} 枚 · もう一度 ${todayAgain} · 正答 ${Math.round(((todayN - todayAgain) / todayN) * 100)}%`,
-      `Today: ${todayN} card${todayN === 1 ? '' : 's'} studied · Again ${todayAgain} · ${Math.round(((todayN - todayAgain) / todayN) * 100)}% correct`)
-    : tx('今日はまだ復習していない。', 'No reviews yet today.')));
+    ? tx(`今日の自己評価 ${todayN} 回 · もう一度 ${todayAgain} 回`,
+      `Today · ${todayN} grade${todayN === 1 ? '' : 's'} · Again ${todayAgain}`)
+    : tx('今日は保存した札の復習はまだありません。', 'No saved-card reviews today.')));
   const counts = { new: 0, learn: 0, young: 0, mature: 0, rest: 0, unstarted: 0 };
   for (const item of S.taken) {
     const key = srsKey(item.t, item.id);
@@ -637,17 +684,19 @@ function renderSrsStats(main) {
   for (const row of S.revlog || []) if (row[2] === 0 && Number.isInteger(row[3])) revoked.add(row[3]);
   let reviewed = 0;
   let remembered = 0;
-  const since = now.getTime() - 30 * DAY;
+  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime();
   (S.revlog || []).forEach((row, i) => {
-    if (revoked.has(i) || row[2] === 0 || row[0] < since || row[3] !== 2) return;
+    if (revoked.has(i) || ![1, 2, 3, 4].includes(row[2]) || !finiteNumber(row[0]) ||
+      row[0] < since || row[0] > now.getTime() || row[3] !== 2) return;
     reviewed += 1;
     if (row[2] > 1) remembered += 1;
   });
-  sheet.append(withEn(el('p', 'eyebrow list-head', '定着率'), 'retention', 'en-inline'));
-  sheet.append(el('p', 'stats-retention', reviewed
-    ? tx(`この30日、復習 ${reviewed} 回のうち ${Math.round((remembered / reviewed) * 100)}% を思い出した。`,
-      `In the last 30 days you remembered ${Math.round((remembered / reviewed) * 100)}% of ${reviewed} review${reviewed === 1 ? '' : 's'}.`)
-    : tx('まだ復習（学習済みの札）の記録がない。', 'No reviews of learned cards yet.')));
+  if (reviewed) {
+    sheet.append(withEn(el('p', 'eyebrow list-head', '復習での自己評価'), 'review grades', 'en-inline'));
+    sheet.append(el('p', 'stats-retention', tx(
+      `過去30日間、学習済みの札の復習 ${reviewed} 回のうち「もう一度」は ${reviewed - remembered} 回。`,
+      `In the past 30 days you chose Again on ${reviewed - remembered} of ${reviewed} review${reviewed === 1 ? '' : 's'} of learned cards.`)));
+  }
 }
 
 function focusPool(mode) {
@@ -716,37 +765,90 @@ function nextDeckSitting(rows, goalDeck = '') {
     b[2].due - a[2].due || b[2].fresh - a[2].fresh)[0];
 }
 
-function todayDeckDoor(loadPlayer, choose) {
+function todayDeckDoor(loadPlayer, choose, onQuiet) {
   const button = el('button', 'today-deck-door');
   button.id = 'today-study-deck';
   button.type = 'button';
+  const watchesView = typeof onQuiet === 'function' && typeof S !== 'undefined';
+  const ownerView = watchesView ? S.view : undefined;
+  const current = () => button.isConnected && (!watchesView || (typeof S !== 'undefined' && S.view === ownerView));
+  const quiet = () => {
+    if (typeof onQuiet !== 'function' || !current()) return;
+    try { onQuiet(); } catch { /* the room's own callback must not break the door */ }
+  };
   const label = el('span', 'today-deck-label', tx('デッキを選ぶ', 'Choose a study deck'));
   button.append(label, el('i', 'today-arrow'));
-  let sitting = null;
-  button.addEventListener('click', () => sitting ? openDeck(sitting[0], { autoStart: true }) : choose());
+  // A late summary may promote the chooser. Keep the action and its position
+  // stable for a focused button or an in-progress pointer gesture.
+  let sitting = null, offer = null, choosing = false;
+  const publish = () => {
+    if (!offer || !current() || button.matches?.(':focus,:active')) return;
+    const paint = offer;
+    offer = null;
+    paint();
+  };
+  button.addEventListener('blur', publish);
+  button.addEventListener('pointerdown', (event) => {
+    if (event.isPrimary !== false) choosing = !sitting;
+  });
+  button.addEventListener('pointercancel', () => { choosing = false; publish(); });
+  button.addEventListener('pointerleave', publish);
+  button.addEventListener('click', (event) => {
+    if (!current()) return;
+    // In particular, a delayed touch click can arrive after :active ended.
+    const choseDecks = choosing && event?.detail > 0;
+    choosing = false;
+    if (!sitting || choseDecks) { choose(); return; }
+    openDeck(sitting[0], { autoStart: sitting[2].pendingAttemptAt > 0 ? 'resume' : sitting[2].due > 0 ? 'due' : true });
+  });
   // A new local learner has no deck to resume. Opening Today should not download
   // untouched deck files. Paired installations read only the shared projection.
   let candidates = DOJO_DECKS;
   if (!sharedStudyActive()) {
     try { candidates = candidates.filter(({ id }) => Object.hasOwn(localStorage, `bunki-cloze:${id}`)); }
     catch { candidates = []; }
+  } else if (!candidates.some(({ id }) => id === 'shared-grammar')) {
+    // The deck list is built once, when the page starts. A host bound later still owns the grammar deck.
+    candidates = [...candidates, { id: 'shared-grammar', ja: '文法・意味と穴埋め', en: 'Grammar · meaning and recall' }];
   }
-  if (candidates.length && window.__CORRIDOR_STANDALONE__ !== true) {
-    void loadPlayer().then(async player => {
+  if (!candidates.length) {
+    // There is no summary to wait for; offer the quiet line only once the button is attached.
+    const defer = typeof queueMicrotask === 'function' ? queueMicrotask : (fn) => Promise.resolve().then(fn);
+    defer(quiet);
+  } else if (window.__CORRIDOR_STANDALONE__ !== true) {
+    button._bunkiTodayReady = loadPlayer().then(async player => {
       const rows = await Promise.all(candidates.map(async ({ id, ja, en }) => {
         try { return [id, tx(ja, en), await player.summary(id)]; }
         catch { return [id, '', null]; }
       }));
-      if (!button.isConnected) return;
-      sitting = nextDeckSitting(rows.filter(([, , sum]) => sum?.lastReviewedAt > 0));
-      if (!sitting) return;
-      const [id, title, sum] = sitting;
-      button.dataset.stageDeck = id;
-      label.textContent = tx('デッキを続ける', 'Continue studying');
-      const name = el('span', 'today-deck-title', title);
-      button.insertBefore(name, button.lastChild);
-      if (sum.due) name.append(el('small', 'today-deck-due', tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
-    }).catch(() => {});
+      if (!current()) return;
+      const valid = (sum) =>
+        !!sum && typeof sum === 'object' && !Array.isArray(sum) &&
+        Number.isInteger(sum.due) && sum.due >= 0 &&
+        (sum.everyDue === undefined || (Number.isInteger(sum.everyDue) && sum.everyDue >= 0)) &&
+        (sum.pendingAttemptAt === undefined || (Number.isFinite(sum.pendingAttemptAt) && sum.pendingAttemptAt >= 0));
+      const allQuiet = rows.length > 0 && rows.every(([, , sum]) => valid(sum) &&
+        !(sum.pendingAttemptAt > 0 || sum.due > 0 || sum.everyDue > 0));
+      const confirmed = rows.filter(([, , sum]) => valid(sum));
+      const pending = confirmed.find(([, , sum]) => sum.pendingAttemptAt > 0);
+      const candidate = pending || nextDeckSitting(confirmed.filter(([, , sum]) => sum.lastReviewedAt > 0));
+      offer = () => {
+        sitting = candidate;
+        if (!sitting) { if (allQuiet) quiet(); return; }
+        const [id, title, sum] = sitting;
+        button.dataset.stageDeck = id;
+        label.textContent = pending
+          ? tx('途中のカードに戻る', 'Resume the unfinished card')
+          : tx('デッキを続ける', 'Continue studying');
+        const name = el('span', 'today-deck-title', title);
+        button.insertBefore(name, button.lastChild);
+        // The sitting starts in this deck and then walks the whole queue; the engine's own count names both.
+        if (sum.due) name.append(el('small', 'today-deck-due', sum.everyDue > sum.due
+          ? tx(`復習 ${sum.due} 枚・全デッキで ${sum.everyDue} 枚`, `${sum.due} due · ${sum.everyDue} in all decks`) : tx(`復習 ${sum.due} 枚`, `${sum.due} due`)));
+        if (allQuiet) quiet();
+      };
+      publish();
+    }).catch(() => {}).finally(() => { delete button._bunkiTodayReady; });
   }
   return button;
 }
@@ -904,7 +1006,7 @@ function deckSittingButton([id, short, sum]) {
       ? tx(`${short}の ${total} 枚を始める`, `Begin ${total} ${short} card${total === 1 ? '' : 's'}`)
       : tx(`${short}の新規 ${total} 枚を始める`, `Begin ${total} new ${short} card${total === 1 ? '' : 's'}`);
   go.append(el('span', 'learn-go-t', label));
-  go.addEventListener('click', () => openDeck(id, { autoStart: true }));
+  go.addEventListener('click', () => openDeck(id, { autoStart: sum.due > 0 ? 'due' : true }));
   return go;
 }
 

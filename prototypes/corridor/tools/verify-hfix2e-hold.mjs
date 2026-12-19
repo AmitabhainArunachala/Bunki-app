@@ -15,6 +15,7 @@
  * commit opens the slip instead of sealing (WebKit); W7-hold must go red.
  * SAVE (2026-11-11, ask first, save second): a hold, right-click or Shift+F10 opens the strip as the chooser and keeps nothing;
  * the kept count rises and the 印 presses on at the pick of Review in it (pickReview). */
+import { savedWordCount } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -111,7 +112,8 @@ const watch = (page) => page.evaluate(() => {
     }
   }).observe(document.body, { childList: true, subtree: true });
 });
-const facts = (page, key) => page.evaluate((key) => {
+const facts = async (page, key) => {
+  const [count, snapshot] = await Promise.all([page.evaluate(savedWordCount), page.evaluate((key) => {
   const node = key === '#centre' ? document.querySelector('.ww-plate .ww-c-glyph') : document.querySelector(`.ww-plate .ww-node[data-ww-key="${CSS.escape(key)}"]`);
   const strip = document.getElementById('seal-strip');
   // the controls the strip lies over (its own and the held word's excepted), by the app's own list of controls
@@ -129,13 +131,14 @@ const facts = (page, key) => page.evaluate((key) => {
     }
   }
   return { covered,
-    count: Number(document.getElementById('tray')?.dataset.count ?? NaN),
     strip: !!strip, stripSays: strip?.querySelector('#seal-strip-status')?.textContent.trim() || '', mode: strip?.dataset.mode || null,
     stripLabel: strip?.getAttribute('aria-label') || '',
     mini: !!document.getElementById('mini'), rung: node?.dataset.ladderRung || null,
     ring: document.querySelectorAll('.hold-ring').length, seen: { ...window.__h2e },
   };
-}, key);
+  }, key)]);
+  return { ...snapshot, count };
+};
 /** A hold of `ms` on the node's centre; the facts are read `at` ms in, while the ring fills. */
 async function holdOn(page, locator, key, { ms = 760, at = 300, drag = 0 } = {}) {
   const box = await locator.boundingBox();

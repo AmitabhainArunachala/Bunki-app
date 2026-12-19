@@ -728,11 +728,12 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(400);
     const basis = await page.evaluate(() => { const line = document.getElementById('depth-basis'); const dot = line.querySelector('.depth-dot');
       return { text: line.querySelector('.depth-basis-said')?.textContent || '', depth: dot?.dataset.depth || null, kept: dot?.dataset.kept != null,
-        words: [...line.querySelectorAll('.depth-word')].map((button) => button.textContent), painted: !!dot && getComputedStyle(dot).display !== 'none' }; });
+        words: [...line.querySelectorAll('.depth-word')].map((button) => button.textContent),
+        asked: [...document.querySelectorAll('#sheet [data-word-sheet-footer] [data-familiarity-tap]')].map((button) => button.textContent), painted: !!dot && getComputedStyle(dot).display !== 'none' }; });
     await page.screenshot({ path: resolve(evidence, `${engine}-G2-page-basis-ai.png`) });
-    check('G2.6', 'the page names the basis in one line — days met (eleven seeded and today\'s look-up), review state with present recall, never the reading the line above already shows (tighten pass, 2026-11-10) — and offers "I know this" / "Not yet"; never "mastered"',
+    check('G2.6', 'the page names the basis in one line — days met (eleven seeded and today\'s look-up), review state with present recall, never the reading the line above already shows (tighten pass, 2026-11-10) — and leaves the question to the footer, which asks it once; never "mastered"',
       /Familiar · met on 12 days/u.test(basis.text) && /in review · recall now \d+%/u.test(basis.text) && !/read だいじん/u.test(basis.text) &&
-      !/master/iu.test(basis.text) && basis.words.join('|') === 'I know this|Not yet', basis);
+      !/master/iu.test(basis.text) && basis.words.length === 0 && basis.asked.join('|') === 'Unknown|Not sure|Know it', basis);
     // the saved-words row, Today's stars, the mirror, Me
     await page.locator('#sheet-back').tap();
     await bare(page);
@@ -819,10 +820,14 @@ async function g2Walks(walk, browser, forcedControl = null) {
     await delay(400);
     await page.locator('#mini .mini-word').tap();
     await pageSettled(page);
-    await page.locator('#depth-known').click();
-    await page.waitForFunction(() => document.getElementById('depth-known')?.getAttribute('aria-pressed') === 'true', null, { timeout: 8000 });
-    await page.locator('#depth-not-yet').click();
-    await page.waitForFunction(() => document.getElementById('depth-not-yet')?.getAttribute('aria-pressed') === 'true', null, { timeout: 8000 });
+    // the page asks once, in its footer (2026-12-16): each answer is pressed there, and read back both on the footer and on
+    // the line under the reading (what met holds)
+    for (const [tap, said] of [['known', 'known'], ['unknown', 'not-yet']]) {
+      await page.locator(`#sheet [data-word-sheet-footer] [data-familiarity-tap="${tap}"]`).click();
+      await page.waitForFunction(([tap, said]) =>
+        document.querySelector(`#sheet [data-word-sheet-footer] [data-familiarity-tap="${tap}"]`)?.getAttribute('aria-pressed') === 'true' &&
+        document.getElementById('depth-basis')?.dataset.said === said, [tap, said], { timeout: 8000 });
+    }
     await delay(600);
     const after = await record(page);
     const moved = G2_SCHEDULING.filter((key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null));
@@ -3386,12 +3391,15 @@ try {
       const learning = (r) => Object.fromEntries(['taken', 'srs', 'obslog', 'revlog', 'deepWords', 'lists'].map((key) => [key, r[key] ?? null]));
       const before = learning(await readAppRecord(page));
       await openStory(page);
+      await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+      if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+      await page.locator('#reader-show-word').click();
       await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
       const seen = await page.evaluate(() => ({ stages: document.querySelectorAll('#mini').length, word: document.querySelector('#mini[data-demo="true"] .mini-word')?.textContent.trim(),
         tip: document.querySelectorAll('#reader-tip').length, text: /Tap any word for its meaning\./u.test(document.body.innerText), key: localStorage.getItem('kairo-word-ladder-demo-v1') }));
       check('G3.demo.once', 'one word demonstrates its stage without a permanent instructional tip', seen.stages === 1 && !!seen.word && !seen.tip && !seen.text && seen.key === '1', seen);
       await delay(800);
-      check('G3.demo.no-work', 'the automatic demonstration creates no lookup, saved card or review work', JSON.stringify(learning(await readAppRecord(page))) === JSON.stringify(before), { before, after: learning(await readAppRecord(page)) });
+      check('G3.demo.no-work', 'the requested demonstration creates no lookup, saved card or review work', JSON.stringify(learning(await readAppRecord(page))) === JSON.stringify(before), { before, after: learning(await readAppRecord(page)) });
       await page.keyboard.press('Escape');
       await openStory(page); await delay(900);
       check('G3.demo.no-replay', 'navigation does not replay the demonstration', await page.locator('#mini[data-demo="true"], #reader-tip').count() === 0, await slipFacts(page));
@@ -4580,6 +4588,9 @@ try {
 
     await g4Walk('G4-demo', async (page) => {
       await openStory(page);
+      await page.locator('#reader-show-word').waitFor({ state: 'visible' });
+      if (await page.locator('#mini').count()) throw new Error('Word demo opened without a request');
+      await page.locator('#reader-show-word').click();
       await page.locator('#mini[data-demo="true"] .mini-word').waitFor();
       await delay(900);
       const demo = await inkFacts(page);

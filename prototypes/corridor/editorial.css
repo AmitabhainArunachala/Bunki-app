@@ -1924,11 +1924,10 @@ body .sheet .entry-facts { display: flex; flex-wrap: wrap; align-items: center; 
 html[data-live-depth='1'] body #sheet.sheet .hero .entry-facts { row-gap: 12px; }
 /* a fact that goes somewhere reads as linked text (a dotted rule under it); its 32px line keeps a 44px target */
 body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact) {
-  position: relative; display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; border-radius: 0;
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%; padding: 0; border: 0; border-radius: 0;
   background: none; box-shadow: none; color: var(--text); font: inherit; letter-spacing: 0; white-space: nowrap; cursor: pointer;
   text-decoration: underline dotted 1px color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.32em;
 }
-body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact)::before { content: ''; position: absolute; inset: -6px -3px; }
 body .sheet .entry-facts :is(button.pool-tag.cat-chip, button.kanji-fact):hover { background: none; color: var(--ai); text-decoration-color: currentColor; }
 /* with the radical row folded into the facts line, the readings' rule is the one rule above the next section */
 body .sheet .kv + .eyebrow { margin-top: 0; border-top: 0; }
@@ -3786,8 +3785,20 @@ body:not([data-view='drift']) { color: var(--color-ink); }
 
 /* ---- the page frame: on a phone the room sits ON the washi, not in a white card ---- */
 @media (max-width: 520px) {
+  /* The print behind a page is fixed. Give ordinary type the same paper it has
+     on a desk, edge to edge. Leave the ground visible around composed scenes.
+     A loading or error line gets paper until the scene itself has mounted. */
+  html[data-live-depth='1'] body[data-view]:not(.zen, [data-view='drift'], [data-view='entry'],
+    [data-view='reader'], [data-view='personaldeck']) #app > main:where(:not(.review-complete, :has(
+    > #shelf-body, > .me-book, > .kp, > [data-shared-study], > .cd-room,
+    > #paper-quest-host .paper-quest, > #page-light-host .page-light
+  ))) {
+    --phone-page: var(--ed-paper, var(--ground-0));
+  }
+  /* The session close carries card ink in every look, including at night. */
+  html[data-live-depth='1'] #app > main.review-complete { --phone-page: var(--color-card-ground); }
   body:not(.zen):not([data-view='entry']):not([data-view='drift']):not([data-view='reader']) #app > main {
-    background: transparent;
+    background: var(--phone-page, transparent);
     border-radius: 0;
   }
 }
@@ -4145,7 +4156,7 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal {
   border-radius: var(--radius-seal);
   opacity: 1;
   color: var(--red, #b23a2a);
-  font: 800 var(--type-label)/1 var(--display);
+  font: 800 18px/1 var(--display);
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4551,21 +4562,52 @@ body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > button.bar-gate::after
   border: var(--stroke-hairline) solid color-mix(in srgb, currentColor 46%, transparent);
   border-radius: var(--radius-seal);
 }
-.bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: rotate var(--motion-sheet) var(--ease-standard); }
-.bar-gate[aria-expanded='true'] svg { rotate: 90deg; }
+.bar-gate svg { width: 18px; height: 18px; opacity: 0.86; transition: transform var(--motion-sheet) var(--ease-standard); }
+.bar-gate[aria-expanded='true'] svg { transform: rotate(90deg); }
 body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate + * { margin-left: auto; }
-body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: 4px; }
+/* A touch overlay scroll bar can steal the end of every pinned action row.
+   Leave native scrolling and keyboard navigation intact. Pointer users keep
+   their visible track. No loss of space or smaller targets on narrow phones. */
+@media (pointer: coarse) {
+  #sheet { scrollbar-width: none; }
+}
+body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  margin-left: 4px;
+  max-width: calc(50% - 130px);
+}
 body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 @media (min-width: 641px) {
   body #sheet > .sheet-bar > .bar-gate + .ear-spot { left: calc(50% + 23px); }
 }
+@media (max-width: 640px) {
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { max-width: calc(50% - 86px); }
+}
 @media (max-width: 520px) {
   body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-search { margin-left: 0; }
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { margin-left: auto; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+    margin-left: auto;
+    min-width: 70px;
+    max-width: calc(50% - 36px);
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  html body:not(.zen):not(#\#):not(#\#) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take .save-place-label {
+    display: inline;
+    max-width: none;
+  }
 }
 @media (max-width: 380px) {
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) { gap: 0; padding-left: 4px; }
-  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { min-width: 70px; padding-inline: 8px; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) { gap: 0; padding-inline: 4px; }
+  body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
+    min-width: 70px;
+    max-width: calc(50% - 28px);
+    padding-inline: 7px;
+    font-size: 12px;
+  }
 }
 /* the room's name and the article's level go where the tabs or the trail already say them (the name stays the bar's
    words for a screen reader); a screen with neither keeps its name, short of the gate, as does the layout under test */
@@ -5034,6 +5076,11 @@ html[data-room='reader'] body[data-view='reader'] #app > main > .reader-card > h
    restores the same fill and ring; the painter and learner record are untouched, and no line box moves. */
 #reader .tok[data-depth-aside='meaning'] > .tok-word::after,
 .japanese-lookup-word[data-depth-aside='meaning']::after { opacity: 0; }
+/* First read without personal dots or rings. Their space, saved
+   state and full entry stay intact. Touch hints still belong to the reader. */
+[data-hide-word-marks] #reader .tok:is([data-depth], [data-kept]) > .tok-word::after,
+[data-hide-word-marks] .reader-card .japanese-lookup-word:is([data-depth], [data-kept])::after { opacity: 0; }
+[data-hide-word-marks] .reader-card .reader-mine { visibility: hidden; }
 /* a dot of its own (the page's headword, a list row, a mirror row, the basis line): inline, after the word */
 .depth-dot {
   display: none;
@@ -5356,13 +5403,18 @@ body.record-not-saving #app > .chrome { margin-bottom: var(--record-band-h, 48px
 }
 /* in a bar it takes the bar's measure: 44, no lift */
 :is(#sheet, #app) [data-bar] button.save-one { height: 44px; min-height: 44px; box-shadow: none; }
-/* G5 · L-2 (MISSION/FINDINGS.md; MASTER_SPEC D5: no element within 8 px of an edge unless full-bleed). A Save in a bar
-   stood the bar's whole 44 and touched the screen's top edge. It is a door of its bar, as the seal is: its target the
-   bar's 44, the height of Close and search beside it, and its face a control inside the bar — 28 high, centred, 8 px
-   clear of the screen above it. The 8 px above and below the face are still the button's (::before), so nothing is
-   smaller to press. The room's keep has no face (its two lines of words in the bar's ink); it is untouched. */
-:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep) { position: relative; height: 28px; min-height: 28px; }
-:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep)::before { content: ''; position: absolute; inset: -9px -1px; }
+/* The entire control occupies the bar's 44px. Its ink ends 8px before
+   the bar edge, including on a fractional baseline in a zoomed WebKit view.
+   No pseudo-element crosses the border of the neighbouring scrolling strip. */
+:is(#sheet, #app) [data-bar] button.save-one:not(.chrome-keep) {
+  position: relative;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-block: 8px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius-control) / calc(var(--radius-control) + 8px);
+}
 /* a row that holds a Save keeps it on its own line end, the menu unfolding under the row (placeSaveMenu) */
 [data-save-row] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 /* the reader's keep stands in the room's bar in the bar's own type (corridor.js chromeKeep): its words in the bar's ink,
@@ -5546,7 +5598,10 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
 
 /* G6 · scale thread. On a word's page it stands one --space-3 above the page's head (was 20 px): the thread's row is
    the page's second bar, and the word's kanji still start within 40 % of a phone's screen (P9, 総理 at 390 × 844) */
-.scale-thread { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 44px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; color: var(--color-bar-ink, currentColor); vertical-align: middle; scrollbar-width: thin; }
+.scale-thread { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 44px; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; color: var(--color-bar-ink, currentColor); vertical-align: middle; scrollbar-width: none; }
+/* A horizontal overlay scrollbar can consume the lower edge of both fixed
+   controls during a snap. Retain scrolling, focus and the vertical desktop rail. */
+.scale-thread::-webkit-scrollbar:horizontal { height: 0; }
 .scale-thread > :is(button, .scale-current) { box-sizing: border-box; flex: 0 0 auto; display: inline-block; max-width: 100px; min-width: 44px; min-height: 44px; padding: 12px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--type-label); line-height: 20px; text-align: center; }
 .scale-thread > button { cursor: pointer; }
 .scale-thread > button:focus-visible { outline: 1px solid currentColor; outline-offset: -3px; }
@@ -5555,7 +5610,25 @@ body[data-furigana='0'] #drift-layer .word .yomi { opacity: 0; }
    (and the gap after it, set by corridor.js threadRest as --thread-reserve), and the rail rests only where a bead begins
    there, whether the app reveals the current bead or a finger moves it */
 .scale-thread { --thread-reserve: 46px; scroll-snap-type: x mandatory; scroll-padding-inline-start: var(--thread-reserve); }
-.scale-thread > :not([data-scale-out]) { scroll-snap-align: start; }
+.scale-thread > :not([data-scale-out], [data-scale-home]) { scroll-snap-align: start; }
+/* 宙 is one scale out. The second control goes directly home. Sticky offsets
+   share the same scrollport origin including the strip's moving start gutter. */
+.scale-thread > [data-scale-home] {
+  position: sticky;
+  left: 46px;
+  z-index: 1;
+  width: 44px;
+  max-width: 44px;
+  padding-inline: 1px;
+  font: 600 13px/20px var(--font-ui);
+  letter-spacing: normal;
+  background: var(--color-bar, var(--ed-paper));
+  box-shadow: -2px 0 var(--color-bar, var(--ed-paper));
+}
+.scale-thread > [data-scale-home]:lang(ja) { font-size: 18px; }
+.scale-thread:has(> [data-scale-home]) > :is(.scale-current, .scale-bead, .scale-in) {
+  max-width: min(100px, calc(100% - 94px));
+}
 /* the page's rail: its own start padding, then 宙 and the gap after it; 宙's paper also covers that padding, so a bead
    resting under 宙 never shows a sliver to its left */
 #sheet > .scale-thread { --thread-reserve: calc(max(12px, calc(var(--page-gutter, 20px) - 8px)) + 46px); }
@@ -5620,3 +5693,44 @@ body.ginga #app > .scale-thread { position: fixed; left: 0; top: calc(56px + env
 /* The choices sit on the room's paper, without the generic note/chip tint. */
 body .ww .ww-reading-choices > :is(.note, .ww-reading-choice) { background: transparent; box-shadow: none; }
 body .ww .ww-reading-choices > .note { color: var(--color-ink); }
+
+/* Keep the word's exact reading above. A cool voice and a gold brush
+   distinguish the inferred sound and the optional dictionary keyword. */
+body .sheet .entry-row .word-kanji-detail {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .18em 1em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body .sheet .entry-row .word-kanji-sound,
+.ws-canonical-sheet .ws-kanji-tile .word-kanji-sound,
+#mini .mini-kanji-what .word-kanji-sound {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: 600 max(18px, var(--type-body))/1.45 var(--font-reading, var(--serif));
+  color: var(--ai, currentColor);
+  color: color-mix(in oklab, var(--ai) 64%, currentColor);
+}
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-key { min-width: 0; }
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-label {
+  display: block;
+  font: 500 var(--type-label)/1.4 var(--font-ui);
+}
+:is(body .sheet, .ws-canonical-sheet) .word-kanji-key strong {
+  color: inherit;
+  font-weight: 650;
+  background: linear-gradient(173deg, transparent 40%, color-mix(in oklab, var(--color-gold) 50%, transparent) 45% 70%, transparent 76%) 0 100% / 100% .36em no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+body .sheet .word-kanji-literal { cursor: default; }
+body .sheet .word-kanji-literal .row-glyph { background: none; border-color: transparent; box-shadow: none; }
+html body .ww .ww-node .ww-cap.word-kanji-sound {
+  color: var(--ai, currentColor);
+  color: color-mix(in oklab, var(--ai) 64%, var(--color-ink));
+  font-family: var(--font-reading, var(--serif));
+}

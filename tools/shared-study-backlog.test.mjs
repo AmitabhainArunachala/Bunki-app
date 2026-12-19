@@ -50,6 +50,35 @@ async function fixture() {
 // tests it passed the default 5 s on next / core run 42770473278, where all three timed out. The
 // work is unchanged; only the budget is.
 describe('Bunki host backlog connection after canonical re-pin', { timeout: 30_000 }, () => {
+  it("gives Me the shared record in the deck's own card ids, and writes nothing", async () => {
+    const f = await fixture();
+    try {
+      const p = f.adapter.backend.readProjection(),
+        writes = f.writes(),
+        before = api.canonicalStringify(await f.adapter.store.readState());
+      const begun = f.adapter.catalog.filter((e) => e.module === 'n2' && p.tasks[e.taskKey]?.card);
+      const deck = new Set(
+        read('decks/n2/deck.json').words.flatMap((w) => w.cards.map((c) => c.id)),
+      );
+      const got = f.adapter.record('n2');
+      expect(begun.length).toBeGreaterThan(0);
+      expect(Object.keys(got.cards).sort()).toEqual(begun.map((e) => e.player.cardId).sort());
+      expect(Object.keys(got.cards).every((id) => deck.has(id))).toBe(true);
+      expect(Object.values(got.cards).filter((c) => c.state === 2).length).toBe(
+        begun.filter((e) => p.tasks[e.taskKey].card.state === 2).length,
+      );
+      const answers = p.reviews.filter((r) => !r.undoneAt && r.module === 'n2');
+      expect(got.log.length).toBe(answers.length);
+      expect(got.log.map((row) => Date.parse(row[2]))).toEqual(answers.map((r) => r.at));
+      // a deck nobody has begun is null, never an empty record that would read as begun
+      expect(f.adapter.record('n1')).toBe(null);
+      expect(() => f.adapter.record('kotoba-mine')).toThrow('unmapped-shared-contract');
+      expect(f.writes()).toBe(writes);
+      expect(api.canonicalStringify(await f.adapter.store.readState())).toBe(before);
+    } finally {
+      f.adapter.backend.dispose();
+    }
+  });
   it('uses the frozen accepted pin through the actual host and presentation wrapper before the 50 cutoff', async () => {
     const f = await fixture();
     try {

@@ -3,6 +3,7 @@
  * explicitly provision synthetic native admission/operation-only transport;
  * adversarial operation, network and storage premises are labeled separately.
  * No test pairing establishes real account or cross-device authority. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
@@ -1356,7 +1357,7 @@ try {
       const saved = await record(page);
       assert.deepEqual(saved.mockRun, oldRun);
       assert.deepEqual(saved.mockDone, oldDone);
-      await page.locator('#tray').click();
+      await visitRecord(page);
       const pending = page.waitForEvent('download');
       await page.locator('#export-store').click();
       const download = await pending;
@@ -1391,13 +1392,13 @@ try {
         assert.equal(before.rows.filter((row) => row.kind === 'outbox').length, 1);
         assert.notEqual(before.installation.binding.accountId, restoreFixtureScope.accountId);
         assert.notEqual(before.installation.binding.learnerId, restoreFixtureScope.learnerId);
-        await foreign.page.locator('#tray').click();
+        await visitRecord(foreign.page);
         await foreign.page.evaluate(() => { window.__practiceBeforeImport = true; });
         await foreign.page.locator('#import-file').setInputFiles({
           name: 'synthetic-foreign-practice-backup.json', mimeType: 'application/json', buffer: bytes,
         });
         await foreign.page.waitForFunction(() =>
-          document.getElementById('record-portability-status')?.textContent === 'This backup belongs to a different learner. Choose a backup for the current learner. Nothing was changed.' &&
+          document.getElementById('record-portability-status')?.textContent === 'This backup belongs to a different learner. Choose a backup for the current learner.' &&
           document.getElementById('import-store')?.disabled === false && document.getElementById('import-file')?.value === '');
         const after = await readAppRecordSnapshot(foreign.page);
         assert.deepEqual(after, before, 'Foreign journal cannot change any destination native row or binding');
@@ -1419,7 +1420,7 @@ try {
       assert.notEqual(restoredBefore.installation.actor.incarnationId, sourceNative.installation.actor.incarnationId);
       assert.notEqual(restoredBefore.installation.databaseName, sourceNative.installation.databaseName);
       try {
-        await restored.page.locator('#tray').click();
+        await visitRecord(restored.page);
         await restored.page.evaluate(() => {
           window.__practiceBeforeImport = true;
         });

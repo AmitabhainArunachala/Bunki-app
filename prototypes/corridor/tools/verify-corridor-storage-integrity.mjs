@@ -993,7 +993,8 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
   q = api.todayQueue(now, [{ t: 'word', id: 'recent' }, { t: 'word', id: 'fresh2' }]);
   assert.deepEqual(ids(q.order), ['recent', 'fresh2']);
   assert.equal(q.reviewRoom, 3);
-  // learning cards are never capped; with nothing else, one ripening within 20 minutes is served
+  // learning cards are never capped; with nothing else, one ripening within 20 minutes stands apart: it is in no count
+  // and opens no session, since a session shows it only by the learner's choice at its close
   dueContext.S = {
     taken: [
       { t: 'word', id: 'relearn', started: 1 },
@@ -1015,10 +1016,12 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
   q = api.todayQueue(now);
   assert.deepEqual(ids(q.order), ['relearn']);
   assert.deepEqual([q.learn.length, q.review.length, q.held], [1, 0, 1]);
+  assert.deepEqual(ids(q.ahead), [], 'nothing is early while a card is due');
   dueContext.S.srs['word:relearn'] = card(-DAY);
   q = api.todayQueue(now);
-  assert.deepEqual(ids(q.order), ['soon']);
-  assert.deepEqual([q.learn.length, q.held], [1, 1]);
+  assert.deepEqual(ids(q.order), []);
+  assert.deepEqual(ids(q.ahead), ['soon']);
+  assert.deepEqual([q.learn.length, q.held], [0, 1]);
 });
 
 await verifiedAsync('learner-fsrs-params-fail-closed-gate', async () => {

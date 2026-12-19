@@ -1,3 +1,4 @@
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { exactReaderStage } from './reader-stage-support.mjs';
 /** Bundled reading and explicit text practice through normal controls, and the sentence
  * listening lock: the voice is Kore (Charon second), and the shipped catalog names no cue until the
@@ -208,7 +209,7 @@ for (const engine of engines) for (const width of sizes) {
     return value.record;
   };
   const openSaved = async () => {
-    await shelf(page); await page.locator('#tray').click(); await page.locator('#sentence-practice-library summary').click();
+    await shelf(page); await visitToday(page); await page.locator('#sentence-practice-library summary').click();
     await page.locator('[data-sentence-practice-id]').first().click(); await page.locator('#sentence-production-text').waitFor();
   };
   try {
@@ -321,7 +322,7 @@ for (const engine of engines) for (const width of sizes) {
     const backup = await pendingDownload, backupPath = join(out, 'bundled-listening-backup.json'); await backup.saveAs(backupPath);
     assert.deepEqual(JSON.parse(readFileSync(backupPath)).record.sentencePractice, completed.sentencePractice);
     await close(); profile = 'profile-restored'; await open(); await page.goto(`${ORIGIN}/index.html?ui=bi`); await ready(page);
-    await shelf(page); await page.locator('#tray').click(); const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await shelf(page); await visitRecord(page); const timeOrigin = await page.evaluate(() => performance.timeOrigin);
     await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backupPath);
       await page.waitForFunction(old => performance.timeOrigin !== old && document.body?.dataset.ready === '1', timeOrigin, { timeout: 30000 }); });
     // Warm the original source through its actual action before disconnecting.

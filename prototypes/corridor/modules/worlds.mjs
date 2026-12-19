@@ -1,5 +1,12 @@
+import { shapeLabelsFor, shapeHeading } from './shape-labels.mjs';
+import { shapeIndexFor } from './shape-families.mjs';
+import { shapeTails } from '../data/share_alike/shape-tails.mjs';
+import { wordKanjiContext } from '../corridor.js';
+import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
+import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
+import { sentenceEnglish } from './reader-english.mjs';
 import { creditSources, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
@@ -155,7 +162,7 @@ function storyVersions(p) {
 }
 
 function storyYourWords(p) {
-  const forms = p.readingFacets?.forms;
+  const forms = articleVocabulary(p).forms;
   if (!Array.isArray(forms) || !forms.length) return 0;
   const inText = new Set(forms), seen = new Set();
   for (const t of S.taken) if (t.t === 'word' && inText.has(t.id)) seen.add(t.id);
@@ -697,6 +704,11 @@ function kanjiReference(id) {
   const added = rows?.official.get(id) || [];
   const helpers = window.BunkiReferenceCore;
   const core = D.kanji?.[id];
+  // Outside the lesson and Jōyō inventories take the exact dictionary pair.
+  // Names, unofficial readings and script heuristics must not fill gaps.
+  if (!core && !rows?.records.has(id)) {
+    return rows ? helpers?.dictionaryKanjiRecord?.(D.referenceExtra, id, D.kanjiIndexes) || null : null;
+  }
   if (!helpers?.mergeReadings || !helpers?.joyoKunDisplay || !helpers?.joyoOnDisplay) {
     return core ? { ...core, lessonOn: [...(core.on || [])], lessonKun: [...(core.kun || [])], officialReadings: [], readingsState: 'failed' } : null;
   }
@@ -775,28 +787,25 @@ function kdxGlyphName(c, reading = '') {
 }
 
 function kdxPartHits() {
-  const sel = S.kdx.parts;
-  let chars;
-  if (sel.length) {
-    chars = [...(D.radicals[sel[0]]?.kanji || [])];
-    for (const p of sel.slice(1)) {
-      const set = new Set(D.radicals[p]?.kanji || []);
-      chars = chars.filter((c) => set.has(c));
-    }
-  } else {
-    chars = S.kdx.st ? Object.keys(D.kanji) : [];
+  const { parts, st } = S.kdx;
+  const result = shapeIndexFor(D, shapeTails)(parts, st);
+  if (result && !parts.length && st != null) {
+    // Until a shape is chosen, use the same universe as the Strokes lens.
+    result.hits = kanjiFinderUniverse()
+      .filter(c => (D.kanji[c] || kanjiReference(c))?.st === st)
+      .sort((a,b) => a < b ? -1 : a > b ? 1 : 0);
   }
-  chars = chars.filter((c) => D.kanji[c] && (!S.kdx.st || D.kanji[c].st === S.kdx.st));
-  chars.sort((a, b) => D.kanji[a].st - D.kanji[b].st || (a < b ? -1 : 1));
-  return chars;
+  return result;
 }
 
 function classicalRadicalHits(radical) {
   if (kanjiFactsState() !== 'complete') return [];
-  const rec = (c) => D.kanji[c] || kanjiReference(c);
-  return kanjiFinderUniverse()
-    .filter((c) => kanjiFacts(c)?.radicalSchemes.classical === radical)
-    .sort((a, b) => (rec(a)?.st ?? 99) - (rec(b)?.st ?? 99) || (a < b ? -1 : 1));
+  const group = radicalIndexFor(D).group(radical);
+  // The full, validated facts arrive before the stroke index on some devices.
+  // Both cover the same dictionary edition. The lesson list is only a subset.
+  const letters = group?.complete ? group.chars
+    : D.referenceExtra.kanjiFacts.filter(row => row[2] === radical).map(row => row[0]);
+  return letters.filter((c) => kanjiFacts(c)?.radicalSchemes.classical === radical);
 }
 
 function kdxRadicalResults() {
@@ -807,10 +816,22 @@ function kdxRadicalResults() {
     document.getElementById('kdx-radical-results')?.replaceWith(kdxRadicalResults());
   });
   if (state !== 'complete' || !S.kdx.rad) return wrap;
-  renderKdxGrid(wrap, classicalRadicalHits(S.kdx.rad), 300, `classical:${S.kdx.rad}`, {
+  const number = S.kdx.rad;
+  const all = classicalRadicalHits(number);
+  const info = D.radInfo?.[number];
+  if (all.length && info) {
+    const link = el('button', 'radical-family-link', tx(
+      `${info.c} ${info.base || ''} · 全${all.length}字を画数順に`,
+      `${info.c} ${info.base || ''} · All ${all.length} by stroke count`));
+    link.id = 'kdx-classical-set';
+    link.type = 'button';
+    link.addEventListener('click', () => go(radicalDestination(number), { invoker: link }));
+    wrap.append(link);
+  }
+  renderKdxGrid(wrap, all, all.length, `classical:${number}`, {
     mark: (b) => { b.dataset.rad = String(S.kdx.rad); },
   });
-  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use “by its parts” to search visible components.')));
+  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification · KANJIDIC2. Search by parts for visible shapes.')));
   return wrap;
 }
 
@@ -1108,7 +1129,9 @@ function wwWord(w) {
   try { rec = lookup(w); } catch { rec = null; }
   const graded = D.words[w];
   const senses = rec?.m?.length ? rec.m : graded?.g ? [graded.g] : [];
-  return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null };
+  return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null,
+    recordSeq: rec?.seq, unverified: !rec?.r || !rec?.m?.length || !!rec.saved ||
+      (!D.dict?.[w] && !rec?.seq) || !!(rec?.head && rec.head !== w) };
 }
 
 function wwMine() {
@@ -1174,6 +1197,7 @@ function wwPassageIndex(p) {
 }
 
 function wwSentences(p, test, cap, out) {
+  if (D.discoveryArticle?.(p) === false) return;
   let sentence = [];
   let start = 0;
   let hit = -1;
@@ -1181,7 +1205,7 @@ function wwSentences(p, test, cap, out) {
     sentence.push(t);
     if (hit < 0 && t.c && test(t)) hit = sentence.length - 1;
     if ('。！？'.includes(t.s)) {
-      if (hit >= 0 && sentence.length <= 80) {
+      if (hit >= 0 && sentence.length <= 80 && D.automaticExample?.({ tokens: sentence, targetOffset: hit }) !== false) {
         out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b });
         if (out.length >= cap) return;
       }
@@ -1193,6 +1217,7 @@ function wwSentences(p, test, cap, out) {
 }
 
 function wwPassages(w, cap = 2) {
+  if (D.exampleDesk) return D.exampleDesk.find(w, cap);
   const out = [];
   for (const p of D.passages || []) {
     if (D.libraryDiscoverable?.(p) === false || !p.tokens || !wwPassageIndex(p).bases.has(w)) continue;
@@ -1202,7 +1227,7 @@ function wwPassages(w, cap = 2) {
   // KT-6 · only the word's own bank lines: a kana key's homophones are not its passages
   for (const ex of bankExamplesFor(w)) {
     if (out.length >= cap) break;
-    out.push({ ...ex, target: w });
+    if (D.automaticExample?.(ex) !== false) out.push({ ...ex, target: w });
   }
   return out;
 }
@@ -1253,14 +1278,9 @@ function wwKanjiCap(c) {
 }
 
 function wwPartName(p) {
-  const official = D.radByGlyph?.[p]?.name;
-  if (official) return official;
-  const named = String(D.radicals?.[p]?.name || '');
-  if (!named) return '';
-  const k = D.kanji[p];
-  const readings = new Set([...(k?.kun || []), ...(k?.on || [])].map((r) => String(r).replace(/\..*$/, '').replace(/-/g, '')));
-  const kata = named.replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
-  return readings.has(named) || readings.has(kata) ? '' : named;
+  const part = shapeLabelsFor(D).get(p);
+  // No position for a bare 阝. Keep alternatives in the detailed marks.
+  return part && !part.ambiguous ? part.name : '';
 }
 
 function wwPartCap(p, mine) {
@@ -1289,12 +1309,23 @@ function wwModel(centre, mine) {
   if (centre.type === 'word') {
     const w = centre.key;
     const info = wwWord(w);
-    const ks = wwKanjiOf(w).slice(0, 4);
+    const context = wordKanjiContext(w, info.reading, {
+      unresolved: !info.senses.length || info.unverified, gloss: info.senses[0], recordSeq: info.recordSeq,
+    });
+    const ks = context
+      ? [...new Set(context.rows.map(row => row.char).filter(ch => D.kanji[ch]))].slice(0, 4)
+      : wwKanjiOf(w).slice(0, 4);
     const angles = WW_KANJI_ANGLES[ks.length] || [];
     const kpos = ks.map((c, i) => wwP(angles[i], 102, 92));
     ks.forEach((c, i) => {
-      const cap = wwKanjiCap(c);
-      nodes.push({ type: 'kanji', key: c, x: kpos[i][0], y: kpos[i][1], from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, mine: mine.kanji.has(c) });
+      const matches = context?.rows.filter(row => row.char === c);
+      const label = matches?.[0]?.sound?.label;
+      // A ring node has one short caption. Use only a sound shared by
+      // every printed occurrence. A hold still opens the full kanji.
+      const sound = label && [...label].length <= 4 && matches.every(row => row.sound?.label === label) ? label : '';
+      const cap = context ? { en: sound, ja: sound } : wwKanjiCap(c);
+      nodes.push({ type: 'kanji', key: c, x: kpos[i][0], y: kpos[i][1], from: [[WW_CX, WW_CY]],
+        cap: cap.en, capJa: cap.ja, wordSound: !!sound, mine: mine.kanji.has(c) });
     });
     // parts: one or two per kanji, a part two kanji share hung between them
     const owners = new Map();
@@ -1430,11 +1461,15 @@ function wwModel(centre, mine) {
     nodes.push({ type: 'kanji', key: ring[i], x, y, from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, mine: mine.kanji.has(ring[i]), live: prev?.key === ring[i] });
   });
   const cap = wwPartCap(p, mine);
-  const st = D.radicals?.[p]?.st || D.kanji[p]?.st || 0;
-  const rad = D.radByGlyph?.[p] || null;
+  const part = shapeLabelsFor(D).get(p);
+  const rad = !part?.ambiguous && D.radByGlyph?.[p];
   const marks = [];
-  if (cap.ja) marks.push([tx('名前', 'Name'), cap.ja, true]);
-  if (st) marks.push([tx('画数', 'Strokes'), String(st)]);
+  if (part?.name) marks.push([tx('名前', 'Name'), part.name, true]);
+  if (part?.st) {
+    const title = part.kind === 'form' ? tx('この形', 'This form')
+      : part.kind === 'entry' ? tx('単字の索引', 'Entry') : tx('部品索引', 'Part index');
+    marks.push([title, tx(part.st + '画', part.st + (part.st === 1 ? ' stroke' : ' strokes'))]);
+  }
   // the family line above the marks already carries the count and how many are yours; the
   // marks hold only what it does not say
   if (rad) marks.push([tx('部首番号', 'Radical no.'), String(rad.n)]);
@@ -1442,7 +1477,7 @@ function wwModel(centre, mine) {
   if (D.kanji[p]?.kk) marks.push([tx('漢検', 'Kanken'), bi() ? kankenGradeLabel(D.kanji[p].kk) : D.kanji[p].kk]);
   if (D.kanjiFreq?.[p]) marks.push([tx('頻度順位', 'Frequency rank'), String(D.kanjiFreq[p])]);
   return {
-    centre: { ...centre, glyph: p, reading: cap.ja, gloss: bi() ? partGloss(null, p) : '', strokes: st },
+    centre: { ...centre, glyph: p, reading: cap.ja, gloss: bi() ? partGloss(null, p) : '', strokes: part?.ticks || 0 },
     nodes, marks, senses: [], examples: [], family: members, familyCount: cap.count, familyMine: cap.mine,
   };
 }
@@ -1634,6 +1669,7 @@ function renderSentenceNode(sheet, node) {
   // on its own page the sentence is ALL reader: the highlighted word keeps
   // its mark but joins the ladder like every neighbour
   renderSentenceTokens(line, node.tokens, {
+    example: node.bank || Number.isInteger(node.start) ? node : null,
     targetId: node.target || null,
     ...(Number.isInteger(node.targetOffset) ? { matches: token => token === node.tokens[node.targetOffset] } : {}),
     targetLive: true,
@@ -1642,6 +1678,11 @@ function renderSentenceNode(sheet, node) {
   });
   sheet.append(line);
   if (node.en) sheet.append(el('p', 'sent-reader-en', node.en));
+  else if (node.passage) {
+    const from = sentenceSource(node.tokens, node.passage, node.start);
+    if (from) sentenceEnglish(sheet, D.passages.find(p => p.id === from.passage),
+      { passage: from.passage, start: from.index, tokens: node.tokens }, { el, tx, owner: node, extra: 'sent-reader-en' });
+  }
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted
@@ -1672,7 +1713,7 @@ function renderSentenceNode(sheet, node) {
   sheet.append(el('p', 'sent-hint', tx('語をタップ：読み、意味、項目の順。長押しで保存。', 'Tap a word: reading, meaning, entry. Hold to save.')));
 }
 
-function sentenceDoor(ex, target, targetOffset = null) {
+function sentenceDoor(ex, target, targetOffset = ex?.targetOffset ?? null) {
   const door = el('button', 'sent-door', '▷');
   door.type = 'button';
   door.setAttribute('aria-label', tx('この文だけをひらく', 'open this sentence on its own page'));
@@ -1683,6 +1724,7 @@ function sentenceDoor(ex, target, targetOffset = null) {
       tokens: ex.tokens,
       en: ex.en || '',
       source: ex.source || '',
+      ...(ex.bank && Number.isSafeInteger(ex.sid) ? { bank: true, sid: ex.sid } : {}),
       ...(ex.credit ? { credit: ex.credit } : {}),
       passage: ex.passage || null,
       start: ex.start,
@@ -1811,10 +1853,11 @@ function mainParts(c) {
 
 function componentLabel(c) {
   const r = D.radicals[c];
-  if (r?.name) return r.name;
+  const name = shapeLabelsFor(D).get(c)?.name;
+  if (name) return name;
   const n = r?.kanjiCount;
   if (n) return tx(`部品 — ${n} 字に使われる`, `component — used in ${n} kanji`);
-  return tx('部品 — 漢検の部首表に名前がない', 'component — no name in the Kanji Kentei radical table');
+  return tx('部品', 'Part');
 }
 
 /** The classical radical, named as a learner names it (tighten pass, 2026-11-10): a door to every kanji filed under it.
@@ -1824,11 +1867,12 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   const facts = kanjiFacts(id);
   if (!facts) return null;
   const number = facts.radicalSchemes.classical;
-  const rad = D.radInfo?.[number];
-  const glyph = rad?.c || String(number);
-  const open = (invoker) => go({
-    t: 'catalog', id: `classical-radical:${number}`, by: 'classical-radical', value: number, from: node.from,
-  }, { invoker });
+  const table = radicalIndexFor(D);
+  const entry = table.complete ? table.forKanji(id) : null;
+  const kind = D.radInfo?.[number];
+  const rad = { c: entry?.display || kind?.c, name: entry?.name || kind?.base || '' };
+  const glyph = rad.c || String(number);
+  const open = invoker => go(radicalDestination(number, node.from, id), { invoker });
   let door;
   if (fact) {
     // the radical's glyph is named only when it is not the page's own character (門 is its own radical)
@@ -1854,7 +1898,7 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
     line.dataset.nelsonRadical = String(nelson);
     notes.push(line);
   }
-  if (fact) return { door, notes };
+  if (fact) return { door, notes, name: rad.name, open };
   sheet.append(door);
   toSources(sheet, ...notes);
   return null;
@@ -2070,6 +2114,7 @@ function renderKanjiNode(sheet, node) {
     mainParts,
     confusablesFor,
     strokePathsFor,
+    strokeInkSpec: inkSpecFor,
     strokeDoor,
     openStrokePage,
     interaction,
@@ -2478,6 +2523,23 @@ function inkCeremony(depth, deliberate, brush = wordBrush()) {
 
 function renderRadicalNode(sheet, node) {
   const r = D.radicals[node.id];
+  const choices = radicalIndexFor(D).numbersFor(node.id);
+  const doors = () => {
+    for (const number of choices) {
+      const info = D.radInfo[number];
+      const label = info.c + ' ' + (info.base || '');
+      const all = el('button', 'radical-family-link', tx(`${label} · 部首で全字を見る`, `${label} · All kanji under this radical`));
+      all.type = 'button';
+      all.dataset.classicalRadical = String(number);
+      all.addEventListener('click', () => go(radicalDestination(number,node.from), { invoker:all }));
+      sheet.append(all);
+    }
+  };
+  if (!r && choices.length) {
+    sheet.append(el('h1', 'view-title', node.id));
+    doors();
+    return;
+  }
   if (!r) {
     sheet.append(el('div', 'sem-empty', tx('この部品はこの層にない。', 'This part is not in this layer.')));
     return;
@@ -2485,9 +2547,8 @@ function renderRadicalNode(sheet, node) {
   // Is this component itself one of the 214 official radicals? If so, name it
   // as one — the operator's point: the radical system is real, not "up for
   // debate". If not, it is a shape-component and says so plainly.
-  const official = D.radByGlyph?.[node.id];
-  const posText =
-    official && (official.pos === '独立' ? tx('独立', 'stands alone') : tx(official.pos, `${official.pos} · ${official.posEn}`));
+  const official = choices.length === 1 ? D.radInfo[choices[0]] : null;
+  const part = shapeLabelsFor(D).get(node.id);
 
   const hero = el('div', 'hero');
   hero.append(el('div', 'hero-glyph', r.c));
@@ -2496,20 +2557,19 @@ function renderRadicalNode(sheet, node) {
     el(
       'div',
       'hero-mean',
-      (official && official.name) || r.name || tx('（名称は漢検の部首表にない部品）', '(a part with no name in the Kanji Kentei radical table)'),
+      (choices.length > 1 ? tx('左右で異なる部首', 'Two different radicals') : '') ||
+      part?.name || part?.reading || tx('この形を含む字', 'Kanji with this shape'),
     ),
   );
   const chips = el('div', 'shelf-meta');
-  if (official) {
-    chips.append(el('span', 'pool-tag', tx(`部首 ${official.n}`, `radical ${official.n}`)));
-    chips.append(el('span', 'pool-tag', posText));
-  }
-  if (r.st) chips.append(el('span', 'pool-tag', tx(`${r.st} 画`, `${r.st} strokes`)));
+  if (official) chips.append(el('span', 'pool-tag', tx('部首 ' + official.n, 'radical ' + official.n)));
+  if (part?.st) chips.append(el('span', 'pool-tag shape-count', shapeHeading(tx, part.kind, part.st)));
   chips.append(el('span', 'pool-tag', tx(`${r.kanjiCount} 字`, `${r.kanjiCount} kanji`)));
   meta.append(chips);
   hero.append(meta);
   sheet.append(hero);
 
+  doors();
   // RADK/KRAD membership is a shape grouping. A radical's canonical position
   // does not describe every member (火 also groups bottom 灬 and other forms).
   // Count this collection, not every kanji; the heading below reports the cap.
@@ -2547,6 +2607,25 @@ function renderRadicalNode(sheet, node) {
       'en-inline',
     ),
   );
+  if (count > r.kanji.length) {
+    const all = el('button', 'radical-family-link', tx(
+      `この部品の全${count}字を調べる`, `Find all ${count} with this part`));
+    all.type = 'button';
+    all.id = 'shape-family-' + r.c.codePointAt(0).toString(16);
+    all.dataset.shapeFamily = r.c;
+    all.addEventListener('click', () => {
+      // A detour through the same Parts finder. Restore the caller's
+      // filters, sheet stack, scroll and focus with the ordinary Back frame.
+      keepNavigationReturn('kanjidex', all);
+      S.kdx = { mode: 'parts', parts: [r.c], open: `parts:${r.c}:` };
+      S.navOpen = false;
+      S.view = 'kanjidex';
+      render();
+      window.scrollTo(0, 0);
+      document.querySelector('.kdx-chosen .kdx-part')?.focus({ preventScroll: true });
+    });
+    sheet.append(all);
+  }
   sheet.append(
     chipsFor(
       r.kanji.map((c) => ({ label: c, sub: D.kanken[c]?.kk ? tx(D.kanken[c].kk, kankenGradeLabel(D.kanken[c].kk)) : '' })),

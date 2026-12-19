@@ -118,3 +118,41 @@ export function sharedDictionaryBuild(binding,build) {
     throw Error('shared-dictionary-build-mismatch');
   return build;
 }
+
+/** Validate a stored pre-grade revealed scored attempt using the exact learner-day and
+ *  midnight-rollover rules of Study app.mjs (validPendingAttempt L1283-1312). */
+export function readRestorableRevealedPending({ storage, key, backend, projection, learner, installation, at, dayAllowance }) {
+  if (!storage?.getItem || !key || !backend || typeof backend.restoreAttempt !== 'function' || typeof dayAllowance !== 'function') return null;
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return null;
+    const saved = JSON.parse(raw), a = saved?.attempt, task = projection?.tasks?.[saved?.taskKey];
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.v !== 1 ||
+        saved.revealed !== true || saved.practice !== false || saved.learnAhead !== false ||
+        (saved.thinkMs !== null && (!Number.isFinite(saved.thinkMs) || saved.thinkMs < 0)) ||
+        !Number.isSafeInteger(saved.savedAt) || saved.savedAt > at || !a || !task ||
+        typeof a !== 'object' || Array.isArray(a) || typeof a.id !== 'string' || !a.id.trim() ||
+        a.taskKey !== saved.taskKey || a.mode !== 'scored' || a.module !== task.module ||
+        a.contentRevision !== task.contentRevision || a.parent !== task.head ||
+        a.learnAhead !== false || saved.session != null || a.session != null ||
+        !Number.isSafeInteger(a.base) || a.base < 0 || a.base > projection.appliedSeq ||
+        !a.hesitation || typeof a.hesitation !== 'object' || Array.isArray(a.hesitation)) return null;
+    const today = dayAllowance(at);
+    if (!today || !Number.isFinite(today.startsAt) || !Number.isFinite(today.endsAt) || saved.savedAt >= today.endsAt) return null;
+    if (saved.savedAt < today.startsAt) {
+      // Exact parity with Study app.mjs:1302-1310: only a revealed review already due at save
+      // can bridge <= 5 min across learner midnight (never a brand-new unintroduced card).
+      if (at - saved.savedAt > 300000) return null;
+      const ctx = saved.reviewContext;
+      if (!ctx?.learner || ctx.learner !== learner || !ctx.installation || ctx.installation !== installation) return null;
+      if (!ctx.timezone || ctx.timezone !== today.timezone) return null;
+      const prev = dayAllowance(saved.savedAt);
+      if (!prev || prev.endsAt !== today.startsAt || prev.day !== ctx.day) return null;
+      const card = task.card, due = Date.parse(card?.due);
+      if (!projection.introductions?.[saved.taskKey] || !card || card.state === 0 || !Number.isFinite(due) || due > saved.savedAt) return null;
+    }
+    if (!backend.queue().some((entry) => entry.taskKey === saved.taskKey)) return null;
+    const restored = backend.restoreAttempt(a, { practice: false, learnAhead: false, taskKey: saved.taskKey, session: null });
+    return restored && restored.id === a.id && restored.base === a.base ? saved : null;
+  } catch { return null; }
+}

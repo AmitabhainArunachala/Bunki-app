@@ -35,6 +35,19 @@
   --tc-pad: 16px;
 }
 
+/* The exit or retry can be the only usable action in a blocked room.
+   Set the step itself. The common button shorthand consumes it later,
+   including when the room sheet is loaded first. */
+:is(.room-state, .store-warning-live, .record-hint, .study-paused) :is(button, .chip) {
+  --type-control: max(18px, 1rem, var(--type-lead, 18px));
+  min-width: var(--tc-h, 44px);
+  min-height: var(--tc-h, 44px);
+  max-width: 100%;
+  font-size: var(--type-control);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* A · primary: the screen's one filled key */
 :is(body:not([data-view='drift']), body[data-view='drift'] #sheet):not(#\#) :where(
   .take:not(.taken, .quiet, .focus-start, .kp-take), .btn-primary:not(.save-one),
@@ -96,6 +109,21 @@
 }
 :is(body:not([data-view='drift']), body[data-view='drift'] #sheet):not(#\#) :where(.more-row, .shelf-beginner-start)::after {
   content: ' ›';
+}
+
+/* Review / dojo night stage: controls below the card stand on the dark zen stage, never in day ink */
+body.zen:not(#\#):not(#\#) .zen-more-row :is(.chip, .report-door) {
+  color: var(--zen-text, #e9e2cf);
+  border: 1px solid color-mix(in srgb, var(--zen-text, #e9e2cf) 44%, transparent);
+  background: color-mix(in srgb, var(--zen-stage-crown, #1a2537) 72%, transparent);
+  padding: 0 var(--tc-pad);
+}
+body.zen:not(#\#):not(#\#) .zen-more-row :is(.chip, .report-door):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--zen-text, #e9e2cf) 16%, var(--zen-stage-crown, #1a2537));
+}
+/* DESIGN-LAW §3: interactive KanjiVG structure chips keep the 18px interactive kanji floor */
+:is(body:not([data-view='drift']), body[data-view='drift'] #sheet):not(#\#):not(#\#) .kanji-structure-controls > .chip {
+  font-size: max(18px, var(--type-control));
 }
 
 /* F · segmented choice: words in a row; the chosen one is inked (day) or lit (night); one weight, so nothing shifts */
@@ -283,8 +311,8 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
 
 /* on the guided session's lacquer a quiet word and a slip take the sheet's own ink and line */
 :is(body:not([data-view='drift']), body[data-view='drift'] #sheet):not(#\#) .gs-lacquer :where(.gs-text, .gs-button:not(.primary)) {
-  color: var(--color-sheet-ink);
-  border-color: var(--color-sheet-line);
+  color: var(--sheet-ink);
+  border-color: var(--sheet-line);
 }
 
 /* the slip over the sky (outside the scope above): Drift's まだ · 知っている are B slips, one row under Save. Over the sky
@@ -691,7 +719,7 @@ html body:not(#\#):not(#\#) #saved-today .saved-today-count {
   padding: 0 4px;
   border-radius: var(--radius-seal, 3px);
   background: var(--color-seal, #b5322a);
-  color: var(--color-paper, #f7f2e8);
+  color: var(--saved-today-count-ink, var(--color-paper, #f7f2e8));
   font: 700 12px / 1 var(--font-data, var(--font-ui));
   font-variant-numeric: tabular-nums;
 }

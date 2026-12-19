@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Headless, fresh browser profile only. No native app, screenshots or live data. */
-/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel */
+/* global window, document, localStorage, structuredClone, frameElement, parent, navigator, fetch, caches, dispatchEvent, Event, URL, MessageChannel, location, crypto */
 /* global bunkiSharedStudy, __boundStudyFixture */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -10,6 +10,7 @@ import { startStaticHost } from '../prototypes/bunki-desktop/lib/static-host.cjs
 import { silenceBrowserAudio } from '../prototypes/corridor/tools/browser-audio-silence.mjs';
 import { resolveCorridorSite, resolveCorridorEvidence } from './resolve-corridor-site.mjs';
 import { checkSharedBacklog } from './shared-study-backlog-browser.mjs';
+import { eagerBootClosure } from '../prototypes/corridor/tools/offline-boot-closure.mjs';
 import { observeSharedStudyLegacyWrites } from './shared-study-legacy-observer.mjs';
 if (process.argv.includes('--if-ci') && !process.env.CI && !process.env.KAIRO_SITE_DIR) {
   console.log(
@@ -160,10 +161,25 @@ try {
     serviceWorkers: 'block',
   });
   await silenceBrowserAudio(narrowContext);
+  let fresh375Context;
   try {
-    const narrowPage = await narrowContext.newPage();
+    let narrowPage = await narrowContext.newPage();
     narrowPage.on('pageerror', (error) => receipt.errors.push(error.message));
-    for (const width of [320, 375]) {
+    let retainedAttempt;
+    for (const phase of ['fresh320', 'carry375', 'fresh375']) {
+      const width = phase === 'fresh320' ? 320 : 375;
+      if (phase === 'fresh375') {
+        await narrowPage.close();
+        fresh375Context = await browser.newContext({
+          viewport: { width: 375, height: 852 },
+          isMobile: true,
+          hasTouch: true,
+          serviceWorkers: 'block',
+        });
+        await silenceBrowserAudio(fresh375Context);
+        narrowPage = await fresh375Context.newPage();
+        narrowPage.on('pageerror', (error) => receipt.errors.push(error.message));
+      }
       await narrowPage.setViewportSize({ width, height: 852 });
       if (width === 320) {
         await narrowPage.route(
@@ -321,7 +337,7 @@ try {
         });
       }
       // Finish returns to Today and retains its resumable practice card in memory.
-      // Reload to start the independent fresh normal-review phase, preserving durable state.
+      // Reload, rather than opening a tab, preserves the in-memory attempt for carry375 continuity.
       await narrowPage.reload({ waitUntil: 'domcontentloaded' });
       await narrowPage.locator('[data-shared-study-frame]').waitFor({ timeout: 60000 });
       narrowFrame = await (
@@ -334,9 +350,37 @@ try {
       await narrowFrame.locator('select[data-interface-language]').first().selectOption('en');
       await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('today'));
       await narrowFrame.locator('[data-start]').tap();
-      await narrowFrame.locator('[data-reveal]').tap();
+      if (phase === 'carry375') {
+        await narrowFrame.locator('[data-study=back]').waitFor();
+        assert.equal(await narrowFrame.locator('[data-reveal]').count(), 0);
+      } else {
+        await narrowFrame.locator('[data-study=front]').waitFor();
+        assert.equal(await narrowFrame.locator('[data-study=front]').count(), 1);
+        await narrowFrame.locator('[data-reveal]').tap();
+      }
       await narrowFrame.locator('[data-study=back]').waitFor();
       assert.equal(await narrowFrame.locator('[data-grade]').count(), 4);
+      assert.equal(await narrowFrame.locator('[data-grade]:enabled').count(), 4);
+      const current = await narrowFrame.evaluate(() => {
+        const current = bunkiSharedStudy.app.read().current;
+        return {
+          id: current.attempt.id,
+          taskKey: current.entry.taskKey,
+          mode: current.attempt.mode,
+          revealed: current.revealed,
+          reviews: bunkiSharedStudy.backend.readProjection().reviews.length,
+        };
+      });
+      assert.equal(current.mode, 'scored');
+      assert.equal(current.revealed, true);
+      assert.ok(current.id);
+      assert.ok(current.taskKey);
+      assert.equal(current.reviews, 0);
+      if (phase === 'fresh320') {
+        retainedAttempt = { id: current.id, taskKey: current.taskKey };
+      } else if (phase === 'carry375') {
+        assert.deepEqual({ id: current.id, taskKey: current.taskKey }, retainedAttempt);
+      }
       // Re-query on every poll: the passage node can be replaced while a
       // sample is pending, so a cached handle may read detached layout.
       const readPassage = async (multiplier) => {
@@ -410,6 +454,7 @@ try {
       'normal-and-shared-routes-have-writable-record-without-protection-banner',
     );
   } finally {
+    await fresh375Context?.close();
     await narrowContext.close();
   }
   const normalContext = await browser.newContext({
@@ -635,6 +680,7 @@ try {
   frame = await shared('shared-grammar');
   assert.equal(await frame.evaluate(() => bunkiSharedStudy.app.read().module), 'grammar');
   await frame.locator('[data-start]').click();
+  await frame.waitForFunction(() => Boolean(bunkiSharedStudy.app.read().current));
   assert.equal(
     await frame.evaluate(() => bunkiSharedStudy.app.read().current.entry.module),
     'grammar',
@@ -875,25 +921,79 @@ try {
   await offlinePage.waitForFunction(() => !!navigator.serviceWorker.controller, null, {
     timeout: 60000,
   });
-  const sharedCached = await offlinePage.evaluate(async () => {
-    const names = await caches.keys(),
-      urls = (
-        await Promise.all(names.map((name) => caches.open(name).then((cache) => cache.keys())))
-      )
-        .flat()
-        .map((request) => new URL(request.url).pathname);
-    const canonicalScheduler = new Set([
-      '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
-      '/vendor/shared-study-engine/client/vendor/srs-core.mjs',
-    ]);
-    return urls.filter(
-      (path) =>
-        !canonicalScheduler.has(path) &&
-        (path.includes('/vendor/shared-study-engine/') || path.includes('/data/shared-study')),
-    );
-  });
-  assert.deepEqual(sharedCached, []);
+  // Before any Study frame opens, verify precisely the parent dependency graph.
+  // Read from the stamped install cache itself. A warmed older generation or
+  // a fetch from the host must not make a missing boot module look present.
+  const identity = JSON.parse(readFileSync(resolve(site, 'build-identity.json'), 'utf8'));
+  assert.equal(identity.sourceDirty, false);
+  assert.match(identity.sourceAssetSha256, /^[a-f0-9]{64}$/u);
+  const parentRoots = [
+    'shared-study-paired-host.mjs',
+    'shared-study-runtime.mjs',
+    'decks/player/shared-mount.mjs',
+    'vendor/shared-study-engine/client/app/browser-audio-pack-host.mjs',
+    'vendor/shared-study-engine/client/app/accepted-audio-host.mjs',
+  ];
+  const parents = await eagerBootClosure(site, parentRoots);
+  const initialStudy = [
+    ...parents.filter((path) => path.startsWith('vendor/shared-study-engine/')),
+    'vendor/shared-study-engine/client/vendor/fsrs-pin.json',
+  ].sort();
+  for (const name of [
+    'client/vendor/ts-fsrs.mjs',
+    'client/vendor/srs-core.mjs',
+    'client/app/prod-native-sync.mjs',
+    'client/player/passage-reading-evidence.mjs',
+  ]) assert(initialStudy.includes('vendor/shared-study-engine/' + name), name);
+  assert(!initialStudy.some((name) => /\/(?:app\/app\.mjs|fonts\/)|\.woff2$/u.test(name)));
+  const expectedEntries = identity.files
+    .filter((row) => initialStudy.includes(row.path))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path === b.path ? 0 : 1));
+  assert.deepEqual(expectedEntries.map((row) => row.path), initialStudy);
+  const observed = await offlinePage.evaluate(async (stamp) => {
+    const registration = await navigator.serviceWorker.ready;
+    if (registration.scope !== location.origin + '/') throw new Error('Unexpected install scope');
+    const live = 'kairo:' + registration.scope + ':kairo-' + stamp;
+    const names = await caches.keys();
+    if (!names.includes(live)) throw new Error('Missing stamped cache');
+    const entries = [];
+    for (const name of names) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        const url = new URL(request.url);
+        if (
+          !url.pathname.includes('/vendor/shared-study-engine/') &&
+          !url.pathname.includes('/data/shared-study')
+        ) continue;
+        if (name !== live || url.origin !== location.origin || url.search)
+          throw new Error('Unexpected Study cache, origin or variant');
+        const response = await cache.match(request);
+        if (response?.status !== 200) throw new Error('Missing Study boot response');
+        const bytes = await response.arrayBuffer();
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        const sha256 = Array.from(digest, (x) => x.toString(16).padStart(2, '0')).join('');
+        entries.push({ path: url.pathname.slice(1), bytes: bytes.byteLength, sha256 });
+      }
+    }
+    return entries.sort((a, b) => (a.path < b.path ? -1 : a.path === b.path ? 0 : 1));
+  }, identity.sourceAssetSha256);
+  assert.deepEqual(observed, expectedEntries);
   receipt.checks.push('normal-install-does-not-precache-shared-corpus-or-fonts');
+  await offlineContext.setOffline(true);
+  try {
+    const loaded = await offlinePage.evaluate(async (roots) => {
+      if (!navigator.serviceWorker.controller || navigator.onLine)
+        throw new Error('Uncontrolled page or still online');
+      const pair = await import(new URL(roots[0], location.origin + '/').href);
+      const runtime = await import(new URL(roots[1], location.origin + '/').href);
+      return typeof pair.openPairedStudyHost === 'function' &&
+        typeof runtime.sharedStudyRuntime === 'function';
+    }, parentRoots);
+    assert.equal(loaded, true);
+    receipt.checks.push('normal-install-offline-parent-before-frame');
+  } finally {
+    await offlineContext.setOffline(false);
+  }
   // First bound use downloads and verifies shared content through the active
   // worker; ordinary installation no longer preloads the optional corpus.
   await offlinePage.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {

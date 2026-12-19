@@ -100,7 +100,16 @@ function renderClosed(root,notice,{english,onLeave}) {
   if(onLeave){const back=element('button',english?'Back':'戻る');back.type='button';back.onclick=onLeave;root.append(back);}
 }
 
-export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
+function pinnedUnavailable(root,english,onLeave) {
+  root.dataset.sharedStudy='blocked';
+  const message=element('p',english?'This card is unavailable right now.':'今はこのカードを開けません。');
+  message.setAttribute('role','status');message.style.fontSize='max(18px,1em)';
+  const back=element('button',english?'← Back to Bunki':'← Bunkiに戻る');
+  back.type='button';back.className='shared-study-back';back.onclick=onLeave;
+  root.replaceChildren(back,message);
+}
+
+export async function render(main,{deckId,english=true,onLeave,autoStart,pinnedStudy}={}) {
   const request=++serial,root=element('section');root.dataset.sharedStudy='loading';main.append(root);
   // a paired host that has stopped on this page does not start again here: the page says so and offers to reopen
   const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
@@ -111,6 +120,7 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
   try {[adapter,voice]=await Promise.all([sharedStudyRuntime(),openBunkiStudyVoice().catch(()=>null)]);}
   catch(error){
     if(request!==serial||!root.isConnected)return;root.dataset.sharedStudy='blocked';root.replaceChildren();
+    if(pinnedStudy!==undefined)return pinnedUnavailable(root,english,onLeave);
     // A paired host says its own refusal in plain words ([ja, en]); every other cause keeps the general line and its code.
     const line=Array.isArray(error?.bunkiLine)&&error.bunkiLine.length===2?error.bunkiLine:null;
     if(line){root.dataset.sharedStudyReason=String(error.message);root.append(element('p',english?line[1]:line[0]));}
@@ -127,20 +137,41 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
   if(request!==serial||!root.isConnected){voice?.abortAll?.();return;}
   root.replaceChildren();root.dataset.sharedStudy='ready';
   const disposers=new Set();
+  let cleaned=false;
+  let frame=null;
   const cleanup=()=>{
+    if(cleaned)return;
+    cleaned=true;
     for(const stop of [...disposers]){try{stop();}catch{/* ignore */}}
     disposers.clear();
     voice?.abortAll?.();
-    try{frame.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
+    try{frame?.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
   };
+  root._bunkiSharedCleanup=cleanup;
   const back=element('button',english?'← Back to Bunki':'← Bunkiに戻る');
   back.type='button';back.className='shared-study-back';
   back.onclick=()=>{cleanup();onLeave?.();};
   root.append(back);
+  let pinnedRequest;
+  if(pinnedStudy!==undefined) {
+    const current=()=>{
+      try {
+        return !cleaned&&request===serial&&root.isConnected&&root.parentNode===main&&
+          paired===globalThis.bunkiSharedStudyHost&&!paired?.closed?.()&&
+          pinnedStudy.deckId===deckId&&pinnedStudy.isCurrent(adapter)===true;
+      } catch {return false;}
+    };
+    if(!current()){cleanup();return pinnedUnavailable(root,english,onLeave);}
+    // Do not pass the departure callback or any Reader state into the player.
+    const {taskKey,contentRevision,term,reading,entrySeq,module}=pinnedStudy;
+    pinnedRequest=Object.freeze({taskKey,contentRevision,term,reading,entrySeq,module,deckId,
+      isCurrent:()=>frame?.isConnected&&frame.parentNode===root&&frame.bunkiStudyPort?.adapter===adapter&&
+        frame.bunkiStudyPort.pinnedStudy===pinnedRequest&&current()});
+  }
   if(adapter.identity.environment==='test-bunki-shared-preview')root.append(element('p',english?'Trial copy. Your real study record stays as it is.':'試しの写し。実際の学習記録はそのままです。'));
-  const frame=element('iframe');frame.title=english?'Shared study':'共通の学習';frame.dataset.sharedStudyFrame='';
+  frame=element('iframe');frame.title=english?'Shared study':'共通の学習';frame.dataset.sharedStudyFrame='';
   frame.allow='autoplay';
-  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('deck',deckId);url.searchParams.set('ui',english?'en':'ja');if(autoStart)url.searchParams.set('start','1');
+  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('deck',deckId);url.searchParams.set('ui',english?'en':'ja');if(autoStart&&!pinnedRequest)url.searchParams.set('start',autoStart==='due'?'due':autoStart==='resume'?'resume':'1');
   // The child receives the already bound backend, never credentials or a new
   // independent learner identity. This port is same-origin and frame-specific.
   // The same-origin child has a distinct JS realm. Preserve the host resource
@@ -167,7 +198,7 @@ export async function render(main,{deckId,english=true,onLeave,autoStart}={}) {
     disposers.add(stop);
     return ()=>{disposers.delete(stop);stop();};
   };
-  frame.bunkiStudyPort=Object.freeze({adapter,binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
+  frame.bunkiStudyPort=Object.freeze({adapter,...(pinnedRequest?{pinnedStudy:pinnedRequest}:{}),binding:sharedPresentationBinding(adapter),onCardStart,readAppearance,subscribeAppearance,...(audio?{audio}:{}),...(voice?{voice}:{})});
   frame.src=url.href;root.append(frame);
   // the pairing ending under an open screen closes the screen: nothing more is answered into a copy that cannot be sent
   const unhear=paired?.onClosed?.(notice=>{unhear?.();if(request!==serial||!root.isConnected)return;cleanup();renderClosed(root,notice,{english,onLeave});});

@@ -54,6 +54,34 @@
   /** A critically damped spring: value and velocity move toward `to` without overshoot. */
   function spring(s, to, omega, dt) { const f = 1 + 2 * dt * omega, oo = omega * omega, hoo = dt * oo, hhoo = dt * hoo, det = 1 / (f + hhoo); const x = (f * s.x + dt * s.v + hhoo * to) * det; s.v = (s.v + hoo * (to - s.x)) * det; s.x = x; }
 
+  /* The pigment the river of heaven carries: one for each of the eight realms, in their order, as three channels and a fourth number for the material, (realm + 1) / 9. With no realm in view: a quiet indigo, material 0. */
+  const RIVER_REST = Object.freeze([0.28, 0.46, 0.72, 0]);
+  const RIVER_INK = [[0.80, 0.43, 0.25] /* copper */, [0.55, 0.42, 0.86] /* jacaranda */, [0.95, 0.66, 0.22] /* amber */, [0.16, 0.73, 0.74] /* turquoise */, [0.57, 0.78, 0.62] /* celadon */, [0.72, 0.15, 0.30] /* wine crimson */, [0.16, 0.33, 0.84] /* lapis */, [0.80, 0.84, 0.90] /* silver */].map((c, i) => Object.freeze([...c, (i + 1) / 9]));
+  /** A constellation map: a plain array, or a genuine signed 16-bit view from any realm. Nothing else. */
+  const isConTable = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && Object.prototype.toString.call(v) === '[object Int16Array]');
+  /** An index into `table`: an integer in range, never a numeric string or a missing entry. */
+  const isIndex = (v, table) => Number.isInteger(v) && v >= 0 && v < table.length;
+  /** The pigment for the chosen star's realm, or with none chosen (sel -1) the realm the eye faces. Anything malformed is the indigo, never a guess.
+   *  A selected star wins over the faced family; sel below -1, or any index that is missing, fractional, negative, out of range or not a true number, is neutral. */
+  function riverLight(star) {
+    if (!star || typeof star !== 'object' || !Array.isArray(star.cons)) return RIVER_REST;
+    const cons = star.cons, sel = star.sel;
+    if (!Number.isInteger(sel) || sel < -1) return RIVER_REST;
+    let index;
+    if (sel === -1) {
+      index = star.face;
+    } else {
+      const con = star.con;
+      if (!isConTable(con) || sel >= con.length || !isIndex(con[sel], cons)) return RIVER_REST;
+      index = con[sel];
+    }
+    if (!isIndex(index, cons)) return RIVER_REST;
+    const con = cons[index], realm = con ? con.realm : -1;
+    return Number.isInteger(realm) && realm >= 0 && realm < 8 ? RIVER_INK[realm] : RIVER_REST;
+  }
+  /** Carries `current` toward `target` in place, by the same path at any frame rate; with reduced motion it is there at once. */
+  function easeRiver(current, target, dt, reduced) { const k = reduced ? 1 : Number.isFinite(dt) && dt > 0 ? 1 - Math.exp(-5.2 * dt) : 0; if (k) for (let i = 0; i < 4; i += 1) current[i] = k === 1 ? target[i] : current[i] + (target[i] - current[i]) * k; return current; }
+
   /* ------------------------------------------------------------------ shaders */
   const VS_FULL = `#version 300 es
   in vec2 aP; out vec2 vUv; void main(){ vUv = aP*0.5+0.5; gl_Position = vec4(aP,0.,1.); }`;
@@ -74,6 +102,15 @@
   float vnp(vec2 p, float per){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); float x0=mod(i.x,per), x1=mod(i.x+1.,per);
     return mix(mix(h12(vec2(x0,i.y)),h12(vec2(x1,i.y)),f.x), mix(h12(vec2(x0,i.y+1.)),h12(vec2(x1,i.y+1.)),f.x), f.y); }`;
 
+  /* The course of the river of heaven, the same for the printed sky and for the stars in it. riverD: the signed distance of a ray from a great circle of the dome, which wanders a little; it is made
+   * of the ray alone, so the river keeps its place at every bearing and zoom and has no seam, at the zenith either. riverW: a soft profile with its own width above and below the line.
+   * riverCalm: the river steps back behind the writing in the middle of the view, but not in the wide far views. */
+  const RIVER = `
+  uniform vec4 uRiver;   // the pigment of the realm in view, and its material (0 for none)
+  float riverD(vec3 d){ return dot(d, normalize(vec3(.29,.90,-.32))) + 0.026*sin(dot(d, vec3(2.3,0.9,3.1)) + 0.6) + 0.009*sin(dot(d, vec3(-7.1,3.7,6.3)) + 1.9); }
+  float riverW(float r, float above, float below){ float q = r/(r > 0. ? above : below); return exp(-q*q); }
+  float riverCalm(vec3 d){ float k = mix(uF, uFs, uStereo)/uRes.y; return 1. - 0.55*(1. - smoothstep(0.10, 0.32, length(d - uFwd)*k))*smoothstep(0.45, 0.95, k)*(1. - max(uOver, uZen)); }`;
+
   /* The printed sky as a real dome, and the cloud sea as real layers lying under the ring of words, at one sample
    * per CSS pixel. Every pixel is a ray from the eye. uMode 0: the whole sky. uMode 1: only the haze and the three
    * nearest cloud layers with their own alpha, laid over the words afterwards so words sink into them. */
@@ -87,9 +124,336 @@
   uniform sampler2D uRad; uniform vec4 uPl[16]; uniform float uPk[16]; uniform vec4 uGl[4]; uniform vec4 uGc[4];   // the radical order: a pool of light for each family in view (centre and radii in px, strength), and up to four radicals written in that light (centre, size, strength; cell of the glyph sheet and its blur)
   ${NOISE}
   ${NOISE3}
+  ${RIVER}
   const float LY[6] = float[6](-300., -400., -510., -640., -790., -960.);
   const float LA[6] = float[6](0.30, 0.40, 0.52, 0.66, 0.80, 0.90);
   vec3 ramp(float k){ return k < 0.5 ? mix(uMistA, uMistM, k*2.) : mix(uMistM, uMistB, k*2.-1.); }
+  // uBanks = hub height, inverse mean radius, lower and upper sine
+  // elevations. Project the eye ray into the sphere, in radius units.
+  uniform vec4 uBanks;
+  vec3 skyShell(vec3 eye, vec3 ray) {
+    float b = dot(eye,ray);
+    float t = sqrt(max(0.,1. - dot(eye,eye) + b*b)) - b;
+    return eye + ray*t;
+  }
+  float shellWeight(float camera2, float mapped, float stereo, float over) {
+    return step(.0000001,mapped)*(1.-smoothstep(.80,.98,camera2))*stereo*(1.-over);
+  }
+  // Both halves of the sea follow the same open rim, above the city cut.
+  float skyRim(vec3 ray, float lifted) {
+    float side = dot(ray.xz,vec2(.67,-.74));
+    float pools = smoothstep(.13,.9,abs(side+.15*ray.y));
+    return 1. - smoothstep(.60,.98,lifted)*(.92-.39*pools);
+  }
+  // The blurred directional distribution of families, anchored at their
+  // longitudes. The upper air turns with altitude. At the pole all moments
+  // vanish continuously. There is no longitude seam or privileged chapter.
+  uniform vec4 uMoments[2];
+  vec2 turnSum(vec2 a, vec2 b) {
+    return vec2(a.x*b.y + a.y*b.x, a.y*b.y - a.x*b.x);
+  }
+  float familyFlow(vec2 p) {
+    vec2 q = turnSum(p,p), r = turnSum(q,p), s = turnSum(q,q);
+    return 1. + 1.6*dot(p,uMoments[0].xy) + 1.2*dot(q,uMoments[0].zw)
+              + .8*dot(r,uMoments[1].xy) +  .4*dot(s,uMoments[1].zw);
+  }
+  /* The old capital below the letters. Coordinates are on the same
+   * Y-up camera as the stars. Each neighbourhood has its own radius.
+   * Intersect the positive exit, never an image offset by the pointer. */
+  const float TAU_TOWN = 6.28318530718;
+  vec2 townArc(vec3 ray, float radius) {
+    float a = max(dot(ray.xz,ray.xz),0.00001);
+    float b = dot(uEye.xz, ray.xz);
+    float h = max(radius*radius - dot(uEye.xz,uEye.xz),0.);
+    float t = (sqrt(b*b+a*h)-b)/a;
+    vec2 point = uEye.xz + ray.xz*t;
+    return vec2(atan(point.x,point.y)/TAU_TOWN + 0.5, uEye.y + ray.y*t);
+  }
+  float band(float x,float w,float fringe) {
+    return 1.-smoothstep(w-fringe,w+fringe,abs(x));
+  }
+  // The Kamo is one continuous plane. A ray that crosses it before
+  // reaching a parcel sees the same parcel in the opposite elevation.
+  const float WATER_Y = -948.;
+  float returnHeight(float y) {
+    return WATER_Y + abs(y-WATER_Y);
+  }
+  vec3 riverLight(vec3 d) {
+    if (d.y>=-.025 || uEye.y<=WATER_Y) return vec3(0.);
+    float t=(WATER_Y-uEye.y)/d.y;
+    if (t>15900.) return vec3(0.);
+    vec2 xz=uEye.xz+d.xz*t;
+    // Long current streaks and a broken crosswind share the same hit.
+    // Their phase is continuous across the seam and under a reversal.
+    float broad=vn(xz*vec2(.004,.009)+vec2(uT*.22,0.));
+    float depth=length(xz);
+    float delta=clamp(t/(max(uF,220.)*-d.y),0.,350.);
+    float detail=1.-smoothstep(31.,116.,delta);
+    float l=sin(.069*depth+5.7*broad-1.13*uT);
+    float s=sin(.152*depth+.015*xz.x+3.2*broad+1.78*uT);
+    return vec3((broad-.5)*.92+.53*l*detail,.74*l+.45*s*detail,
+      .34+.36*broad+.28*smoothstep(.33,.98,l)*detail);
+  }
+  vec2 onWater(vec2 p,float r,vec3 wave) {
+    float depth=clamp(WATER_Y-p.y,0.,870.);
+    float reach=depth/(depth+196.);
+    return vec2(p.x+wave.x*(26.*reach)/(TAU_TOWN*r),
+      returnHeight(p.y)+wave.y*(51.*reach));
+  }
+  vec3 onBank(vec3 paint,vec3 deep,float y,vec3 wave) {
+    float night=1.-smoothstep(WATER_Y-9.,WATER_Y+5.,y);
+    float depth=max(0.,WATER_Y-y);
+    float flame=wave.z*(.22+.78*exp(-depth*.00197));
+    return mix(paint,deep*(1.-flame*.72)+paint*flame,night);
+  }
+  // The narrow close-shuttered tower stands clear of the lower machiya.
+  // Its spire and bells are a continuous part of the same bearing.
+  vec3 tower(vec3 lit,vec3 d,vec3 ink,vec3 mist,vec3 fire,vec3 wave) {
+    vec2 p=townArc(d,8790.);
+    vec3 old=lit;
+    float floorY=p.y;
+    p=onWater(p,8790.,wave);
+    float s=p.x*17.;
+    float district=h12(vec2(mod(floor(s+.45),17.),.37));
+    float x=(fract(s+.45)-.5)*(TAU_TOWN*8790./17.);
+    if (abs(x)>690. || p.y<-1720. || p.y>360.) return lit;
+    float y=p.y+1008.+district*200.;
+    // Gate the number of storeys on a single parcel, not the camera.
+    float summit=district>.57?3.:5.;
+    float rise=(5.-summit)*171.;
+    float a=clamp(6350./max(240.,uF),1.8,12.);
+    float ax=abs(x);
+    vec3 lacquer=ink*.84+vec3(.18,.042,.017);
+    vec3 bronze=mix(ink,mist,.31)+vec3(.013,.06,.033);
+    float n=smoothstep(0.,230.,y);
+    lit+=fire*.102*exp(-abs(y-410.)*.0028-ax*.005);
+    float h=step(0.,y)*(1.-smoothstep(964.-rise,964.-rise+a,y));
+    float body=band(x,105.-19.*n,a)*h;
+    lit=mix(lit,ink*.8+mist*.04,body);
+    for(int j=0;j<5;j++) {
+      float k=float(j);
+      if (k>=summit) break;
+      float span=323.-28.*k;
+      float u=ax/span;
+      float dy=y-(148.+k*171.);
+      float lift=38.*u*u*u*u;
+      float lip=lift-7.*u;
+      float head=110.*(1.-min(1.,u)) * (1.-.52*min(1.,u)) + lift;
+      float roof=band(x,span,a)*smoothstep(lip-a,lip+a,dy)*(1.-smoothstep(head-a,head+a,dy));
+      float rim=band(x,span,a)*band(dy-lip,8.,a);
+      float floor7=band(x,span*.53,a)*band(dy+76.,69.,a);
+      float paper=band(dy+84.,28.,a)*band(x,span*.37,a)*band(fract(x/41.)-.5,.335,a/42.);
+      float rail=band(dy+126.,6.,a)*band(x,span*.69,a);
+      float bell=band(ax-span*.98,9.,a)*band(dy-7.,18.,a);
+      float light=smoothstep(-.3,.64,x/span);
+      vec3 ledge=mix(lacquer,fire,.12)+fire*.18*light;
+      float strut=band(ax-span*.418,8.,a)*band(dy+76.,66.,a);
+      float rafters=band(dy-lip+21.,10.,a)*band(x,span*.94,a)*band(mod(ax,27.)-13.5,6.,a);
+      float joint=band(dy+62.+(ax-span*.46)*.61,7.,a)*band(ax-span*.585,55.,a);
+      lit=mix(lit,lacquer*.59+fire*(.12+.62*paper),floor7);
+      lit=mix(lit,ledge,max(rail,max(strut,max(rafters,joint))));
+      lit=mix(lit,mix(ink,bronze,.84-.57*light),roof);
+      lit=mix(lit,fire*.68+mist*.15,bell);
+      lit=mix(lit,mix(ledge,mist,.39)+fire*.17,rim);
+    }
+    y+=rise;
+    float finial=band(x,7.,a)*band(y-1080.,175.,a);
+    float discs=band(x,max(8.,40.-.069*(y-950.)),a)*band(y-1051.,99.,a)*band(mod(y,24.)-12.,6.,a);
+    lit=mix(lit,ink+fire*.36,max(finial,discs))+
+      fire*.57*exp(-length(vec2(x,y-1256.))*.045);
+    return onBank(lit,old,floorY,wave);
+  }
+  vec3 townBelow(vec3 color,vec3 d,float keep,float brush) {
+    if (keep < 0.001 || d.y > 0.07 || d.y < -0.74) return color;
+    float e = d.y;
+    float bearing = atan(d.x,d.z)/TAU_TOWN + 0.5;
+    float phase = dot(d.xz,uMoon.xz);
+    vec3 ember = mix(vec3(1.,.45,.14),uGlow,.34);
+    vec3 blue = mix(mix(uC3,uMistA,.33),vec3(.12,.42,.52),.3);
+    vec3 ink = uC0*.65+uC1*.15;
+    float cityLight = vnp(vec2(bearing*21.,13.1),21.);
+    float rim = exp(-abs(e+.18)*10.);
+    vec3 lit = color + (blue*.33+ember*.17*cityLight)*rim;
+    // Two broken mountain ridges behind the eastern roofs.
+    for (int i=0; i<2; ++i) {
+      float k=float(i);
+      vec2 p=townArc(d, 18400. - 4800.*k);
+      float b=p.x, h=0.62*vnp(vec2(b*24.,7.8+k),24.)+
+        0.27*vnp(vec2(b*61.,1.+k),61.)+0.11*vnp(vec2(b*172.,k),172.);
+      float ridge = mix(-2530.,-680.,h)-410.*k+35.*(brush-.5);
+      float rise=1.-smoothstep(-8.,12.,p.y-ridge);
+      vec3 rock = mix(uC2,blue,.35-.26*k)+ember*.09*cityLight+uC1*(.18*brush);
+      lit = mix(lit,rock,rise*(.47+.25*k));
+    }
+    vec3 wave=riverLight(d);
+    vec3 deep=ink+blue*(.12+.23*wave.z);
+    // Looking down through the gaps in three streets. Curved tile lips,
+    // shutters and lit paper are deliberately a different value at each distance.
+    for (int j=0; j<3; ++j) {
+      float k=float(j);
+      float radius=j==0?10300.:(j==1?8120.:6240.);
+      vec2 p=townArc(d,radius);
+      float floorY=p.y;
+      p=onWater(p,radius,wave);
+      if (j==0) {
+        // Stone embankment at the foot of the far timber houses. A loose
+        // stand of trees breaks the roof line between the stations.
+        float hill=vnp(vec2(p.x*44.,3.4),44.);
+        float trees=vnp(vec2(p.x*301.,6.1),301.);
+        float height=p.y-WATER_Y;
+        float crowns=48.+104.*hill+103.*trees;
+        float wood=1.-smoothstep(crowns-9.,crowns+9.,height);
+        float wall=1.-smoothstep(34.,46.,height);
+        vec3 bank=mix(ink,blue,.21+.22*trees+.1*hill);
+        bank=mix(bank,ink+blue*.56,wall);
+        bank+=blue*.46*band(height-37.,4.,6.);
+        float poll=band(fract(p.x*291.)-.5,.048,.046);
+        bank+=ember*poll*band(height-55.,11.,6.)*(.34+.66*hill);
+        lit=mix(lit,bank,wood);
+        lit=onBank(lit,deep,floorY,wave);
+      }
+      // One distant street, a lower terrace, then timber riverside houses.
+      float count=j==0?433.:(j==1?237.:111.);
+      float cell=p.x*count+0.17*k;
+      vec2 seed=h22(vec2(mod(floor(cell),count),k*31.+2.));
+      float x=(fract(cell)-.5)*2.;
+      float ax=abs(x);
+      float size=radius*TAU_TOWN/count;
+      float water=j==0?-1430.:(j==1?-1040.:-852.);
+      float bottom=water+size*(.1+.3*seed.y);
+      float floors=j==0?floor(seed.y*4.)+3.:(j==1?floor(seed.x*2.)+2.:1.+floor(seed.x*2.));
+      float span=j==2?.360:.405;
+      float ledge=bottom+floors*span*size;
+      // Distant ribs form an unbroken inhabited slope.
+      float quarter=vnp(vec2(p.x*72.,k+2.),72.);
+      if(j==0) ledge=-924.+(seed.y-.5)*(136.+149.*quarter)+417.*quarter;
+      if(j==1) ledge+=119.*(quarter-.28);
+      if(j==2) ledge+=116.*seed.x;
+      // Stepped roofline, open along the river and denser near the stations.
+      float cut=(p.y-ledge)/size;
+      float aa=clamp(abs(floorY-uEye.y)/max(.011,-d.y)/(size*max(uF,260.)),.006,.084);
+      float block=1.-smoothstep(.81,.92,seed.x);
+      if(j==2)block*=smoothstep(.32,.53,quarter);
+      if(j==1)block*=smoothstep(.15,.40,quarter);
+      float lip=-.10+.123*pow(ax,3.);
+      // Long gables alternate with recessed hips. A tile edge catches the moon.
+      float ridge=.212-.21*min(1.,ax*(.90+.79*seed.x))+.058*pow(ax,4.);
+      float roof = (1.-smoothstep(-aa,aa,cut-ridge))*smoothstep(-aa,aa,cut-lip);
+      float edge = band(cut-lip,.011,aa);
+      float halfWall=.84+.11*seed.y;
+      float body=band(x,halfWall,aa)*(1.-smoothstep(-aa,aa,cut));
+      float wall=body*(1.-roof);
+      float mask=max(roof,max(edge,body))*block;
+      float roofInk=.38+.12*seed.y+.18*phase+.23*ax;
+      float tile=band(fract((x+.56*cut*sign(x))*13.)-.5,.18,clamp(aa*8.,.15,.42));
+      vec3 face=mix(ink,blue,.14*(1.-k*.45));
+      face+=blue*(.069+.075*seed.x)*step(0.,x);
+      face=mix(face,blue*roofInk*(.64+.28*tile)+ink*.56,roof);
+      face+=mix(uMistB,uMoonCol,.41)*(.20+.17*seed.x)*edge;
+      // Each floor can be awake or asleep. The paper, lintel and fretwork
+      // use one footprint in world space and antialias separately.
+      float line=-cut/span;
+      float level=floor(line);
+      float bay=x*(j==2?4.:2.);
+      float winSeed=h12(vec2(floor(bay)+8.*seed.y,level+seed.x*17.));
+      float sash=band(fract(bay)-.5,.37,min(.42,aa*3.));
+      float wY=fract(line)-.58;
+      float paper=band(wY,.24,aa/span)*sash*wall;
+      float beam=step(1.5,k)*band(wY,.022,aa/span)*.57;
+      float post=step(1.5,k)*band(fract(bay)-.5,.036,aa*4.)*.78;
+      float room=smoothstep(.26,.84,h12(vec2(level*.28+seed.x*8.,seed.y*3.)));
+      float warm=smoothstep(.45-.14*cityLight,.81,winSeed)*(.21+.79*room);
+      warm*=.67+.175*k;
+      float quiet=.013+.046*cityLight;
+      vec3 lamp=mix(blue*1.45,ember,smoothstep(.15,.49,room+.16*seed.y));
+      face+=lamp*(paper*(quiet+warm*.98)*(1.-beam)*(1.-post)+(.22*warm+.04)*exp(-4.6*abs(wY))*wall);
+      face*=1.-.45*band(wY+.44,.07,aa/span)*wall;
+      if(j>0) {
+        // Above a working shop, the noren splits into cloth leaves. On
+        // neighbouring plots the grill is shut and a single lamp is lit.
+        float openLate=smoothstep(.21,.82,seed.y);
+        float sill=(p.y-ledge)/size+.498;
+        float shop=band(sill-.157,.143,aa)*wall;
+        float apron=band(x,.61,aa)*band(sill-.222,.076,aa)*
+          band(fract(x*4.)-.5,.455,aa*3.);
+        vec3 dye=mix(blue*vec3(.4,1.,1.18),vec3(.57,.108,.064),step(.53,seed.x));
+        float bars=band(fract(x*9.)-.5,.11,aa*5.);
+        float grill=band(x,.62,aa)*(1.-.61*bars);
+        face=mix(face,ink+ember*(.11+.68*openLate)*grill,shop);
+        face=mix(face,dye*(.49+.38*fract(x*4.)),apron*shop*openLate);
+        float beamY=band(sill-.307,.013,aa)*wall;
+        face+=mix(ember,blue,.39)*beamY*.36;
+        float lanternX=(x-mix(-.69,.69,step(.5,seed.y)))*.5;
+        vec2 loc=vec2(lanternX,(sill-.188)*.72);
+        float lantern=(1.-smoothstep(.034-aa*.48,.034+aa*.48,length(loc)))*wall;
+        float caps=band(lanternX,.022,aa*.48)*band(abs(sill-.188)-.052,.006,aa*.7);
+        float tassel=band(lanternX,.004,aa*.48)*band(sill-.269,.038,aa);
+        float glow=exp(-16.*length(loc))*wall;
+        vec3 wick=mix(vec3(1.,.21,.05),vec3(1.,.79,.34),.62*openLate);
+        face+=wick*.52*glow;
+        face=mix(face,wick*(1.17-.32*abs(loc.y)*24.),lantern);
+        face=mix(face,ink,max(caps,tassel)*wall);
+        // Beam and eave catch the passing headlight on this bearing.
+        float railX=p.x*TAU_TOWN*7690.;
+        float flash=mod(railX-uT*165.+1510.,TAU_TOWN*7690./9.);
+        float catchLight=exp(-.0035*abs(flash-1267.));
+        face+=vec3(.95,.84,.51)*catchLight*(.46*roof+.67*edge+.21*wall);
+      }
+      vec3 tiles=face;
+      // Far houses dissolve into smoke-blue air. No layer is tied to the display.
+      face=mix(tiles,blue,.34-.149*k);
+      face*=.52+.23*k+.19*quarter;
+      if(j==0) {
+        // Pools of light under the eaves of the far embankment.
+        float quay=smoothstep(17.,95.,p.y-WATER_Y);
+        face+=ember*.31*exp(-.025*abs(p.y-WATER_Y-22.))*wall;
+        float lineY=p.y-WATER_Y;
+        float signLamp=band(x-.63,.075,aa)*band(lineY-108.,48.,10.)*wall;
+        face+=signLamp*mix(ember,vec3(.33,.74,.81),step(.62,seed.x))*.68;
+        face=mix(blue*.46,face,.67+.26*quay);
+        float wood=smoothstep(43.,136.,lineY);
+        mask*=.68+.32*wood;
+      }
+      // Coarser wind on the reflected parcels is periodic across north.
+      float ripple=vnp(vec2(84.*p.x, 4.*wave.z-uT*.19),84.);
+      face=onBank(face,deep+blue*.07*ripple,floorY,wave);
+      if(j==1) lit=tower(lit,d,ink,blue,ember,wave);
+      lit=mix(lit,face,mask*.99);
+      if(j==1) {
+        // The viaduct and all five cars occupy the very same reflected track.
+        vec2 way=townArc(d,7690.);
+        float levelY=way.y;
+        way=onWater(way,7690.,wave);
+        float along=way.x*TAU_TOWN*7690.;
+        float z=way.y+773.;
+        float trainX=mod(along-uT*165.+1510.,TAU_TOWN*7690./9.);
+        float car=mod(trainX,258.);
+        float pane=band(mod(car,29.)-14.5,10.,3.)*band(car-129.,112.,4.);
+        float train=step(trainX,1290.)*band(car-129.,125.,3.);
+        float deck=band(z+39.,13.,5.);
+        float rimLight=band(z+33.,3.,3.);
+        float pantograph=band(z-74.,2.,3.);
+        float poleLine=band(mod(along,TAU_TOWN*7690./83.)-11.,4.,5.)*band(z-19.,71.,7.);
+        // Exactly 131 bays keep the viaduct continuous across the meridian.
+        float bayPitch=TAU_TOWN*7690./131.;
+        float post=band(mod(along,bayPitch)-.5*bayPitch,14.,4.)*step(z,-38.)*smoothstep(-480.,-386.,z);
+        float steel=band(z,30.,4.)*train;
+        vec3 crossing=lit;
+        lit=mix(lit,ink+blue*.23,max(max(post,deck),steel));
+        lit=mix(lit,ink*.88,max(poleLine,pantograph*.74));
+        lit+=mix(blue,ember,.23)*rimLight*.66;
+        float headlight=exp(-length(vec2(trainX-1267.,z))*.023);
+        lit+=ember*(train*(.92*pane*band(z-5.,12.,3.)+.14*exp(-.026*abs(z)))+
+          .14*band(z+26.,4.,3.))+vec3(.9,1.,.9)*headlight;
+        float lamps=band(z-5.,12.,3.)*pane*train;
+        float tail=exp(-length(vec2(trainX-25.,z+12.))*.053);
+        lit+=ember*.16*train*exp(-.011*abs(z+92.))+vec3(.18,.24,.25)*lamps;
+        lit+=vec3(1.,.093,.04)*tail;
+        lit=onBank(lit,crossing,levelY,wave);
+      }
+    }
+    return mix(color,lit,keep);
+  }
   /* one layer of the cloud sea: long islands that follow the ring, drifting */
   vec4 layer(vec3 d, int i){
     float fi = float(i); if (d.y > -0.015) return vec4(0.);
@@ -112,29 +476,96 @@
     vec2 px = vec2(vUv.x*uRes.x, (1.-vUv.y)*uRes.y);
     vec3 d = normalize(uFwd*uF + uRight*(px.x-uPP.x) + uUp*(uPP.y-px.y));
     if (uStereo > 0.) { vec2 q = vec2(px.x-uPP.x, uPP.y-px.y)/(2.*uFs); d = normalize(mix(d, normalize(uFwd*(1.-dot(q,q)) + (uRight*q.x + uUp*q.y)*2.), uStereo)); }   // the stars' eye: equal angles keep equal shapes out to the edge of a very wide view
-    float e = d.y, near = (1. - smoothstep(0., 0.42, uOver))*(1. - 0.72*smoothstep(-0.10, -0.55, uFwd.y));   // looking down, the haze thins and the sea shows its depth; rising, it is gone before the eye is high
+    float e = d.y, near = (1. - smoothstep(0., 0.42, uOver))*(1. - 0.72*(1. - smoothstep(-0.55, -0.10, uFwd.y)));   // looking down, the haze thins and the sea shows its depth; rising, it is gone before the eye is high
     near *= 1. - 0.4*uZen;   // (the farthest view of the stars: the pale haze round the ring is thinner, so the rim of cloud reads as cloud and not as a lamp; 0 in every other order)
-    float hz = smoothstep(-0.279, -0.369, e)*near;
+    float rim = skyRim(d,uZen);
+    float hz = (1. - smoothstep(-0.369, -0.279, e))*near*rim;
+    // Let the city die back into the clouds as the whole ring opens.
+    float capital=(1.-smoothstep(.02,.60,max(uOver,uZen)))*(1.-.82*uDim)*
+      (1.-smoothstep(-.13,.035,e))*smoothstep(-.68,-.43,e)*
+      (1.-smoothstep(.05,.45,abs(uFwd.y)));
     vec3 hzc = ramp(pow(smoothstep(-0.279, -0.449, e), 0.85));
     if (uMode > 0.5) {
-      float fa = smoothstep(-0.305, -0.385, e)*near;
+      float fa = (1. - smoothstep(-0.385, -0.305, e))*near*rim;
       vec3 c = hzc*fa; float al = fa;
-      for (int i=3;i<6;i++){ vec4 m = layer(d, i); m.a *= 1.-smoothstep(0., 0.35, uOver); c = c*(1.-m.a) + m.rgb*m.a; al = al*(1.-m.a) + m.a; }
-      o = vec4(c*(1. - 0.55*uDim), al)*(1. - uZen*0.97*smoothstep(-0.22, -0.38, e)); return;   // (uZen: in the farthest view of the stars the near haze, too, is only a rim round the horizon)
+      for (int i=3;i<6;i++){ vec4 m = layer(d, i); m.a *= rim*(1.-smoothstep(0., 0.35, uOver)); c = c*(1.-m.a) + m.rgb*m.a; al = al*(1.-m.a) + m.a; }
+      o = vec4(c*(1. - 0.55*uDim), al)*(1.-.82*capital)*(1. - uZen*0.97*(1. - smoothstep(-0.38, -0.22, e))); return;   // (uZen: in the farthest view of the stars the near haze, too, is only a rim round the horizon)
     }
     float s = e + 0.020*(vn3(d*2.3 + 3.7) - .5);
     vec3 c = mix(uC1, uC0, smoothstep(0.10, 0.34, s));
     c = mix(uC2, c, smoothstep(-0.10, 0.12, s));
     c = mix(uC3, c, smoothstep(-0.32, -0.06, s));
     c = mix(c, uC0*0.72, smoothstep(0.50, 0.98, s));
-    vec3 q = vec3(d.x, d.y*1.5, d.z)*1.6 + vec3(uT*0.0011, 0., 0.);
+    float grain = vn3(d*170.);
+    vec3 eye = vec3(uEye.x,uEye.y-uBanks.x,uEye.z)*uBanks.y;
+    float openSky = shellWeight(dot(eye,eye),uBanks.y,uStereo,uOver);
+    vec3 front = skyShell(eye*openSky,d);
+    vec3 back = skyShell(eye*(.43*openSky),d);
+    // One canopy at 1x, a deeper wash at 2.33x and the fixed star field.
+    vec3 q = vec3(back.x,back.y*1.5,back.z)*1.6 + vec3(uT*0.0011, 0., 0.);
     float w = fbm3(q*1.1 + vec3(0., uT*0.003, 0.));
-    float cl = fbm3(q*1.75 + 1.7*vec3(w, -w, w*0.6));
-    float az = atan(d.x, d.z);
-    float river = exp(-pow((e - (0.135 + 0.075*sin(2.*az + 0.6)))/0.094, 2.));
-    float up = 1. - 0.75*smoothstep(-0.185, -0.31, e);
-    c += uC3*(0.74*smoothstep(0.38, 0.86, cl)*river + 0.22*smoothstep(0.52, 0.92, cl))*up + uMistA*0.07*river*smoothstep(0.3, 0.8, w)*up;
-    c *= 1. - 0.34*smoothstep(0.56, 0.22, cl)*(1.-river)*smoothstep(-0.37, 0.13, e);
+    vec3 paper = mix(q,vec3(front.x,front.y*1.5,front.z)*1.6,openSky);
+    float cl = fbm3(paper*1.75 + 1.7*vec3(w, -w, w*0.6));
+    float rd = riverD(d), river = riverW(rd, 0.145, 0.105);
+    float up = 1. - 0.75*(1.-smoothstep(-0.31,-0.185,e));
+    float flow = smoothstep(-0.20, 0.06, e)*riverCalm(d);
+    float behind = 1.-.68*openSky;
+    c += uC3*(.74*smoothstep(.38,.86,cl)*river*behind + .22*smoothstep(.52,.92,cl))*up
+       + uMistA*.07*river*smoothstep(.3,.8,w)*up*behind;
+    c *= 1. - .34*(1.-smoothstep(.22,.56,cl))*(1.-river)*smoothstep(-.37,.13,e);
+    // Preserve a deep unprinted centre for whichever character the learner
+    // follows. At the zenith keep the plane of actual figures clear instead.
+    float focus = length(d-uFwd)*mix(uF,uFs,uStereo)/uRes.y;
+    float writing = mix(.22+.78*smoothstep(.052,.30,focus),
+                        .19+.81*smoothstep(.035,.23,abs(e)),uZen);
+    float above = mix(smoothstep(-.16,.12,e),smoothstep(-.43,-.20,e),uZen);
+    float light = writing*above*(1.-.48*uDim);
+    float field = (1.-smoothstep(.005,.021,fwidth(front.y)));
+    float grainLife = mix(.52,grain,field);
+    vec3 vapour = mix(uC3,mix(uMistA,uRiver.rgb,.52),.56);
+    vec3 shell = mix(uGlow,uMistM,.58);
+    vec3 old = c;
+    if (openSky > 0.) {
+      // A tilted, broken sweep. The current turns into the distance, but
+      // its density at the equator follows the real family distribution.
+      float twist = -3.32*back.y;
+      vec2 plane = turnSum(back.xz,vec2(sin(twist),cos(twist)));
+      float rich = smoothstep(.69,1.29,familyFlow(plane));
+      float lean = dot(plane,vec2(-.81,.59));
+      float elbow = 2.*plane.x*plane.y;
+      float range = back.y-.175+.096*lean+.145*elbow+.092*(w-.5);
+      float shoulder = riverW(range,.098,.165);
+      float spine = riverW(range-.055-.078*(cl-.5),.046,.018);
+      float ridge = .6*rich+.4*smoothstep(.29,.72,cl);
+      float bow = front.y-mix(uBanks.z,uBanks.w,.48)+.124*(cl-.5);
+      float breach = riverW(bow,.017,.036);
+      float sail = riverW(bow-.044,.023,.018);
+      float pearl = (.42+.58*grainLife)*(.34+.66*field);
+      vec3 farGas = mix(vapour,uMistA,.51*w);
+      vec3 nearGas = mix(uC3,uRiver.rgb,.34+.32*uRiver.w);
+      c += (farGas*(.086+.34*ridge)*shoulder + shell*.20*spine*pearl)*light;
+      c *= 1.-(.32+.39*rich)*light*breach;
+      c += nearGas*(.12+.31*ridge)*sail*light*pearl;
+      // Beyond the figures the same shear reappears in the sea. The
+      // negative channel runs through it rather than becoming a full ring.
+      float outside = back.y+.265-.142*elbow+.09*lean+.12*(w-.5);
+      float lip = riverW(outside,.046,.102);
+      c += mix(shell,nearGas,.49)*lip*light*uZen*(.056+.31*ridge)*(.45+.55*pearl);
+    }
+    vec3 newSky = c;
+    if (openSky < 1.) {
+      c = old;
+      // Retain the printed river for the other orders and data without tagged banks.
+      float braid = 0.042*sin(dot(d, vec3(5.3,1.7,-4.1)) + 2.2*w), fork = 0.034*smoothstep(-0.3, 0.8, sin(dot(d, vec3(-3.1,2.2,4.7)) + 0.8));
+      float strand = 0.60*riverW(rd - braid, 0.050, 0.034) + 0.55*riverW(rd + 0.8*braid - 0.010, 0.030, 0.046);
+      float ln = rd + 0.10*(cl - 0.5) + 0.05*(w - 0.5), lane = max(riverW(ln - fork, 0.015, 0.015), 0.8*riverW(ln + 0.7*fork, 0.015, 0.012))*river;
+      float hair = 0.5 + 0.5*sin(rd*290. + 11.*cl)*sin(rd*177. - 8.*w + dot(d, vec3(9.,4.,-7.)));
+      vec3 gas = mix(mix(vec3(0.07,0.20,0.56), vec3(0.10,0.52,0.60), smoothstep(0.35, 0.65, w)), uC3, 0.35);
+      c += (gas*0.30*river*(0.35 + 0.90*smoothstep(0.30, 0.70, cl)) + mix(uRiver.rgb, uMistA, 0.30)*0.32*strand*(0.45 + 0.55*hair)*(0.60 + 0.60*grain))*flow;
+      c *= 1. - 0.60*lane*(0.70 + 0.30*hair)*flow;
+      c += mix(uGlow, vec3(0.88,0.92,1.), 0.5)*0.26*riverW(rd - 0.078 - 0.10*(w - 0.5), 0.011, 0.006)*smoothstep(0.25, 0.85, grain)*(0.75 + 0.50*uRiver.w)*flow;
+      c = mix(c,newSky,openSky);
+    }
     /* light and mist carry the families (the radical order only; all strengths are zero otherwise): each family's pool of light is the sky's own lighter blue,
        grained by the same cloud as the river of heaven, and the radical of the nearest families is written in it, soft-edged: cloud, never a sign */
     float fam = 0., gly = 0.;
@@ -151,11 +582,15 @@
     c += uGlow*0.10*smoothstep(-0.13, -0.30, e)*(1.-hz);
     float ovz = max(uOver, uZen);   // (uZen: the farthest view of the stars, straight up; there too the sea is only a rim round the horizon. 0 in every other order)
     c = mix(c, mix(uC1, uC0, 0.35 + 0.35*ovz), smoothstep(mix(-0.40, -0.16, ovz), mix(-0.92, -0.50, ovz), e)*mix(0.55, 0.97, ovz));   // under the ring the deep sky goes on
-    for (int i=0;i<3;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a*(1.-0.5*uDim)); }
+    for (int i=0;i<3;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a*rim*(1.-0.5*uDim)); }
     c = mix(c, hzc, hz);
-    for (int i=3;i<6;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a); }
+    for (int i=3;i<6;i++){ vec4 m = layer(d, i); c = mix(c, m.rgb, m.a*rim); }
     c *= 1. - 0.55*uDim*smoothstep(-0.06, -0.26, e);   // while a word is open the sea steps back with the sky
     if (uZen > 0.) c = mix(c, mix(mix(uC2, uC1, 0.35), uC0, smoothstep(-0.24, -0.92, e))*(1. + 0.10*(cl - 0.5)), uZen*0.96*smoothstep(-0.22, -0.38, e));   // the farthest view of the stars: the sea of clouds is a narrow rim round the horizon; beyond it the sky's own indigo goes on, deepening outward
+    vec3 quarter=townBelow(c,d,capital,grain);
+    // Preserve the penumbra under the reading plane, even at the water line.
+    float page=mix(1.,.46,smoothstep(-.245,-.102,e));
+    c=mix(c,quarter,page);
     o = vec4(c, 1.);
   }`;
 
@@ -167,6 +602,7 @@
   uniform sampler2D uSky; uniform vec2 uRes, uPP; uniform float uT, uF, uDim, uDpr, uOver, uStereo, uFs, uStarK, uMoonH, uZen; uniform vec3 uStar, uFwd, uRight, uUp, uMoon, uMoonCol, uBand; uniform float uMoonR; uniform vec2 uTilt; uniform float uN[6];
   float gF;   // the focal length in force (uF; in the order of the stars uFs)
   ${NOISE}
+  ${RIVER}
   vec3 faceDir(int f, vec2 uv){ return f==0 ? vec3(1., uv.y, -uv.x) : f==1 ? vec3(-1., uv.y, uv.x) : f==2 ? vec3(uv.x, 1., -uv.y) : f==3 ? vec3(uv.x, -1., uv.y) : f==4 ? vec3(uv.x, uv.y, 1.) : vec3(-uv.x, uv.y, -1.); }
   float stars(vec3 d, float N, float seed, float dens, float t){
     vec3 a = abs(d); int f; vec2 uv;
@@ -187,14 +623,14 @@
     vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
     vec3 d = normalize(uFwd*uF + uRight*(px.x-uPP.x) + uUp*(uPP.y-px.y)); gF = uF;
     if (uStereo > 0.) { vec2 q = vec2(px.x-uPP.x, uPP.y-px.y)/(2.*uFs); d = normalize(mix(d, normalize(uFwd*(1.-dot(q,q)) + (uRight*q.x + uUp*q.y)*2.), uStereo)); gF = mix(uF, uFs*2./(1. + max(dot(d, uFwd), -0.6)), uStereo); }   // (the wide eye magnifies toward its edge: the measure of a pixel is taken where the star is, so a star is round and small out to the rim and never a flake)
-    float e = d.y, az = atan(d.x, d.z);
-    float river = exp(-pow((e - (0.135 + 0.075*sin(2.*az + 0.6)))/0.094, 2.));
+    float e = d.y, arm = riverW(riverD(d), 0.085, 0.060)*smoothstep(-0.16, 0.06, e)*riverCalm(d);
     float fade = max(1. - smoothstep(-0.207, -0.294, e), 0.5*uZen*smoothstep(-0.25, -0.42, e));   // (uZen: in the farthest view of the stars the night, with its dust of stars, goes on beyond the rim of cloud)
     float s = stars(d, uN[0], 1., 0.55, uT)*0.50 + stars(d, uN[1], 2., 0.58, uT)*0.82 + stars(d, uN[2], 3., 0.66, uT)*1.15;
-    s += (stars(d, uN[3], 4., 0.70, uT)*0.46 + stars(d, uN[4], 5., 0.6, uT)*0.62 + stars(d, uN[5], 6., 0.5, uT)*0.22)*river;
+    /* in the river: a dense arm of pearl, touched by the realm's pigment, and a few flecks of amber */
+    vec3 rs = (mix(uStar, mix(vec3(0.93,0.95,1.), uRiver.rgb, 0.25), 0.55)*(stars(d, uN[3], 4., 0.70, uT)*0.52 + stars(d, uN[5], 6., 0.5, uT)*0.34) + vec3(1.,0.70,0.32)*stars(d, uN[4], 5., 0.16, uT)*1.05)*arm;
     /* the moon: a disc of the paper's own light, cut clean like a block, with faint seas and a strip of mist across it */
     float md = length(d - uMoon), aa = 1.5/gF, disc = (1. - smoothstep(uMoonR - aa, uMoonR + aa, md))*(1.-uOver);
-    c += uStar*s*fade*(1.-0.55*uDim)*(1.-disc)*(uStarK + 0.7*uZen*smoothstep(0.24, 0.50, e));   // (uStarK: 1; in the order of the stars the spatter steps back, because there the stars are the kanji. uZen: in their farthest view the zenith, inside the ring of constellations, keeps the sky's own stars: it is the deep sky, not a hole)
+    c += (uStar*s*(uStarK + 0.7*uZen*smoothstep(0.24, 0.50, e)) + rs*mix(uStarK, 1., 0.5))*fade*(1.-0.55*uDim)*(1.-disc);   // (uStarK: 1; in the order of the stars the spatter steps back, because there the stars are the kanji. uZen: in their farthest view the zenith, inside the ring of constellations, keeps the sky's own stars: it is the deep sky, not a hole)
     if (disc > 0.) {
       vec3 mr = normalize(cross(vec3(0.,1.,0.), uMoon)), mu = cross(uMoon, mr);
       vec2 ml = vec2(dot(d, mr), dot(d, mu))/uMoonR;
@@ -338,6 +774,7 @@
       drift: 5.4, driftK: { x: 1, v: 0 }, dim: { x: 0, v: 0 },
       stereo: 0, Fz: 1000, starK: 1,   // the order of the stars: how far its wide-angle eye is in force (0..1), that eye's focal length, and how bright the spatter of unnamed stars stays
       pools: new Float32Array(64), poolK: new Float32Array(16), glyphs: new Float32Array(16), glyphC: new Float32Array(16), radTex: null,   // the light of the radical families (filled by the world each frame; all zero in the other orders)
+      river: new Float32Array(RIVER_REST),   // the pigment of the river of heaven as it is now, on its way to the realm in view
       pointer: { x: -1, y: -1, down: false, moved: 0, id: -1, sx: 0, sy: 0, lx: 0, ly: 0, lt: 0, inside: false },
     };
     /* (star6) The foot of the sky is the paper the app's own bar is made of. It used to be read once, at the moment the look was set: when the page loads, that is before the app's later
@@ -405,10 +842,15 @@
 
     /* ---------------------------------------------------------------- frame */
     const IDENT = { eye: [0, 0, 0], fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], over: 0 };
+    const noBanks = new Float32Array(4), noMoments = new Float32Array(8);
     function drawSky(mode, target) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, fbo.w, fbo.h); gl.disable(gl.BLEND);
       const { p, u } = P.sky; gl.useProgram(p); const c = S.pal.c, v = S.view || IDENT;
-      gl.uniform2f(u.uRes, fbo.w, fbo.h); gl.uniform2f(u.uPP, S.px, S.py); gl.uniform1f(u.uF, S.F); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uOver, v.over);
+      if (!mode) {
+        gl.uniform4fv(u.uBanks, api.W?.river?.banks || noBanks);
+        gl.uniform4fv(u.uMoments, api.W?.star?.moments || noMoments);
+      }
+      gl.uniform2f(u.uRes, fbo.w, fbo.h); gl.uniform2f(u.uPP, S.px, S.py); gl.uniform1f(u.uF, S.F); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uMode, mode); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uOver, v.over);
       gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up); gl.uniform3fv(u.uEye, v.eye);
       gl.uniform3fv(u.uC0, c[0]); gl.uniform3fv(u.uC1, c[1]); gl.uniform3fv(u.uC2, c[2]); gl.uniform3fv(u.uC3, c[3]); gl.uniform3fv(u.uMistA, S.pal.mistA); gl.uniform3fv(u.uMistM, S.pal.mistM); gl.uniform3fv(u.uMistB, S.pal.mistB); gl.uniform3fv(u.uGlow, S.pal.glow);
       gl.uniform3fv(u.uMoon, MOON.dir); gl.uniform1f(u.uMoonR, MOON.r); gl.uniform3fv(u.uMoonCol, S.pal.moon);
@@ -422,7 +864,7 @@
     }
     function step(now) {
       S.tick = (S.tick || 0) + 1; if (opt.paused && S.tick % 8 === 1) S.paused = !!opt.paused();
-      if (S.tick % 32 === 1) { const ft = opt.foot ? Math.max(0, Math.round(opt.foot() || 0)) : 0; if (ft !== S.foot) { S.foot = ft; wrap.style.setProperty('--sky-foot', ft + 'px'); }   // how much of the bottom the app's own bar covers
+      if (S.tick % 32 === 1 || S.maskDirty) { S.maskDirty = false; const ft = opt.foot ? Math.max(0, Math.round(opt.foot() || 0)) : 0; if (ft !== S.foot) { S.foot = ft; wrap.style.setProperty('--sky-foot', ft + 'px'); }   // how much of the bottom the app's own bar covers
         paperNow();
         S.clear = opt.clear ? opt.clear() || [] : [];   // the boxes of the app's own buttons that lie over the sky: writing fades out round them
         S.maskBoxes = S.clear.slice(0, 5).map((q) => [q[0] + q[2] / 2, q[1] + q[3] / 2, q[2] / 2, q[3] / 2, 30, 1]);
@@ -431,12 +873,13 @@
       if (!resize()) { S.last = now; return; }   // (a box without a size is not drawn into: see resize)
       const dt = Math.min(0.05, Math.max(0.001, (now - S.last) / 1000)); S.last = now; S.t += dt; S.frame += 1;
       if (S.update) S.update(dt);
+      easeRiver(S.river, riverLight(api.W?.star), dt, S.reduced);
       spring(S.parS.x, S.par.x * 16, 5.5, dt); spring(S.parS.y, S.par.y * 9, 5.5, dt);
 
       drawSky(0, fbo.sky); drawSky(1, fbo.mist);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.BLEND);
       { const { p, u } = P.comp; gl.useProgram(p); const v = S.view || IDENT, d = S.dpr; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fbo.tSky); gl.uniform1i(u.uSky, 0);
-        gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPP, S.px * d, S.py * d); gl.uniform1f(u.uF, S.F * d); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz * d); gl.uniform1f(u.uStarK, S.starK); gl.uniform1f(u.uMoonH, S.moonH || 0); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.t); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uDpr, d); gl.uniform1f(u.uOver, v.over); gl.uniform3fv(u.uStar, S.pal.star); gl.uniform2f(u.uTilt, S.parS.x.x * 0.08, S.parS.y.x * 0.08);
+        gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPP, S.px * d, S.py * d); gl.uniform1f(u.uF, S.F * d); gl.uniform1f(u.uStereo, S.stereo); gl.uniform1f(u.uFs, S.Fz * d); gl.uniform1f(u.uStarK, S.starK); gl.uniform1f(u.uMoonH, S.moonH || 0); gl.uniform1f(u.uZen, S.zen || 0); gl.uniform1f(u.uT, S.reduced ? 0 : S.t); gl.uniform4fv(u.uRiver, S.river); gl.uniform1f(u.uDim, S.dim.x); gl.uniform1f(u.uDpr, d); gl.uniform1f(u.uOver, v.over); gl.uniform3fv(u.uStar, S.pal.star); gl.uniform2f(u.uTilt, S.parS.x.x * 0.08, S.parS.y.x * 0.08);
         gl.uniform3fv(u.uFwd, v.fwd); gl.uniform3fv(u.uRight, v.right); gl.uniform3fv(u.uUp, v.up);
         gl.uniform3fv(u.uMoon, MOON.dir); gl.uniform1f(u.uMoonR, MOON.r); gl.uniform3fv(u.uMoonCol, S.pal.moon); { const c2 = S.pal.c[2], c3 = S.pal.c[3]; const m = S.pal.moon; gl.uniform3f(u.uBand, m[0] * 0.44 + c3[0] * 0.50 + c2[0] * 0.12, m[1] * 0.44 + c3[1] * 0.50 + c2[1] * 0.12, m[2] * 0.44 + c3[2] * 0.50 + c2[2] * 0.12); }
         gl.uniform1fv(u.uN, [21, 39, 91, 11, 27, 7].map((cell) => Math.max(4, Math.round(2 * S.F / cell))));
@@ -472,5 +915,5 @@
   .ui { position: absolute; inset: 0; pointer-events: none; }
   `;
 
-  window.BunkiSky = { mount, LOOKS, tools: { clamp, lerp, smooth, mulberry, spring, hex }, css: (s) => { window.BunkiSky._css = (window.BunkiSky._css || '') + s; } };
+  window.BunkiSky = { mount, LOOKS, tools: { clamp, lerp, smooth, mulberry, spring, hex, riverLight, easeRiver }, css: (s) => { window.BunkiSky._css = (window.BunkiSky._css || '') + s; } };
 })();

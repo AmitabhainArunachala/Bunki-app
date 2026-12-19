@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {webcrypto,createHash} from 'node:crypto';
+import {registerEnglishEditions,hasEnglishEdition,readingTitle,loadEnglish,lineEnglish,alignEnglish,englishByParagraph} from '../modules/reader-english.mjs';
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+const read = n => readFileSync(new URL('../data/'+n, import.meta.url));
+const bytes = read('catalog-english.json');
+const book = JSON.parse(bytes);
+test('shelf, source, publication version, sentence boundaries, no learner payload', async () => {
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),'ddaaa62ab5be5118f10a54b965aa72a27b604686c4c50e937db633cbac9147f3');
+  assert.equal(Object.keys(book).length,156);
+  let calls = 0;
+  globalThis.fetch = async (path, opts) => {
+    ++calls;
+    assert.equal(path, 'data/catalog-english.json');
+    assert.deepEqual(opts, {credentials:'omit',referrerPolicy:'no-referrer'});
+    return new Response(bytes);
+  };
+  const p = {id:'test-print', title:'風景', titleEn:'Landscape',editorialHeading:{id:'test-print',title:'風景',titleEn:'Landscape',ja:'伊勢神宮の森',en:'The Forest of Ise Shrine'}, text:'同じ。次？え',tokens:[{s:'同じ',b:'同じ'},{s:'。'},{s:'次'},{s:'？'},{s:'え'}],paras:[0,1,2]};
+  const rest = structuredClone(p);
+  assert.equal(await loadEnglish(rest), null);
+  assert.equal(calls,0);
+  registerEnglishEditions([p]);
+  assert.equal(hasEnglishEdition(rest),false);
+  assert.equal(!!hasEnglishEdition(p),true);
+  assert.equal(await loadEnglish(p),null);
+  assert.equal(calls,1);
+  const original = structuredClone(p);
+  assert.match(readingTitle(p), /伊勢神宮/);
+  assert.match(readingTitle(p,true),/Ise Shrine/);
+  assert.equal(readingTitle({title:'空'}),'空');
+  assert.deepEqual(p,original);
+  const seal = createHash('sha256').update(JSON.stringify([p.id,p.title,p.text,p.tokens.map(t=>[t.s,t.b||'']),p.paras])).digest('hex');
+  const e = {[p.id]:{seal,lines:[[2,'The same.'],[4,'Next?'],[5,'What']] }};
+  const lines = await alignEnglish(p,e);
+  assert.deepEqual(englishByParagraph(lines,[1,2,5]),['','The same.','Next? What']);
+  assert.equal(englishByParagraph(lines,[2,1,5]),null);
+  assert.equal(englishByParagraph(lines,[2,4]),null);
+  assert.deepEqual(englishByParagraph([{end:1,text:'“Next?'},{end:2,text:'”'}],[2]),['“Next?”']);
+  const exact = {passage:p.id,start:2,tokens:p.tokens.slice(2,4)};
+  assert.equal(lineEnglish(p,lines,exact),'Next?');
+  for (const edit of [{passage:'other'},{start:1},{start:-1},{start:null},{tokens:[{s:'次',b:'a'},{s:'？'}]},{tokens:p.tokens.slice(2,5)},{tokens:[]},{tokens:p.tokens.slice(2,3)}]) assert.equal(lineEnglish(p,lines,{...exact,...edit}),'');
+  for (const edit of [{text:'...'}, {paras:[]}, {title:'old'}, {tokens:[{s:'同',b:'同じ'},{s:'じ。'},...p.tokens.slice(2)]}, {libraryCandidate:true}]) {
+    const other = {...p,...edit};
+    registerEnglishEditions([other]);
+    assert.equal(await alignEnglish(other,e),null);
+  }
+  for (const bad of [[[1,'a'],[4,'b'],[5,'c']],[[2,'a'],[4,'b']],[[2,'a'],[4,'b'],[5,' ']],[[2,'a'],[4,'b'],[5,'c'],[6,'x']]]) assert.equal(await alignEnglish(p,{[p.id]:{seal,lines:bad}}),null);
+  const stale = alignEnglish(p,e);
+  p.tokens = p.tokens.slice();
+  assert.equal(await stale,null);
+  assert.equal(calls,1);
+});

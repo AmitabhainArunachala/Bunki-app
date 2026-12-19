@@ -430,9 +430,9 @@ async function exportUI(f, label) {
 }
 async function failedImport(f, backup, mode) {
   const notices = {
-    'foreign-scope': 'This backup belongs to a different learner. Choose a backup for the current learner. Nothing was changed.',
-    'corrupt-operation': 'Import could not finish. Check the storage warning and select an unchanged exported JSON file.',
-    'extra-journal-authority': 'Import could not finish. Check the storage warning and select an unchanged exported JSON file.',
+    'foreign-scope': 'This backup belongs to a different learner. Choose a backup for the current learner.',
+    'corrupt-operation': 'Import could not finish. Choose an unchanged JSON file exported by Bunki.',
+    'extra-journal-authority': 'Import could not finish. Choose an unchanged JSON file exported by Bunki.',
   };
   assert(Object.hasOwn(notices, mode)); const expected = notices[mode], marker = randomUUID();
   if (!await f.page.locator('#import-file').count()) await f.page.locator('#tray').click();

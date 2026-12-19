@@ -21,10 +21,43 @@ const VOICE_TOKEN = /^nsrs_(dev|prod)_([A-Za-z0-9_-]{4,512})\.([a-f0-9]{64})$/;
 const VOICE_INSTALLATION = /^bunki-[a-f0-9]{32}$/;
 const CARD_GUID = /^nsrs-[a-z]-[0-9a-f]{12}$/;
 const NO_ANSWER = Symbol('no-answer');
+/** Bytes may cross the frame's own realm: a typed-array check must not depend on this realm's constructor. */
+const isBytes = (value) => Object.prototype.toString.call(value) === '[object Uint8Array]';
+/** The refusal codes the paired Worker's speak route documents, by HTTP status. A body naming any other code is not
+ * that status's refusal, so the status's own code stands: a detail, a primitive or an unrelated endpoint's refusal
+ * never reaches the frame. */
+const SPEAK_REFUSALS = new Map([
+  [400, new Set(['speech-input-invalid', 'speech-input-not-normal', 'japanese-only', 'profile-not-approved'])],
+  [401, new Set(['authentication-required'])],
+  [402, new Set(['budget-exhausted'])],
+  [404, new Set(['not-in-release'])],
+  [413, new Set(['speech-input-too-large'])],
+  [426, new Set(['update-required'])],
+  [429, new Set(['request-rate-limit', 'day-budget'])],
+  [500, new Set(['server-failed'])],
+  [502, new Set(['voice-unavailable'])],
+  [503, new Set(['voice-unavailable'])],
+  [504, new Set(['voice-timeout'])],
+]);
+const SPEAK_FALLBACK = new Map([
+  [401, 'authentication-required'],
+  [426, 'update-required'],
+  [429, 'request-rate-limit'],
+  [500, 'server-failed'],
+  [502, 'server-failed'],
+  [503, 'server-failed'],
+  [504, 'server-failed'],
+]);
+const refusalCode = (status, body) => {
+  const known = SPEAK_REFUSALS.get(status);
+  return known && typeof body?.error === 'string' && known.has(body.error)
+    ? body.error
+    : SPEAK_FALLBACK.get(status) || 'speak-failed';
+};
 
 const failure = (error) => ({ ok: false, error });
 const withRawBytes = (reply, bytes) => {
-  if (bytes instanceof Uint8Array) {
+  if (isBytes(bytes)) {
     Object.defineProperty(reply, 'rawBytes', { value: bytes, enumerable: false, configurable: true });
   }
   return reply;
@@ -188,14 +221,54 @@ export function createStudyVoiceBridge({
   onWake = pageWakes(globalThis),
 } = {}) {
   let disposed = false;
-  let storeOff = false;
+  // The one device read that outlived its bound. While it is still outstanding no new database read starts; a
+  // warm in-page hit is still served, and the marker clears as soon as that read settles, not for the whole page.
+  let stalledRead = null;
   const inflight = new Set();
   const saving = new Map();
-  // key -> { key, reply, cancelled }: the one live request per clip, shared by prefetch + foreground speak.
+  // One request per clip. Each joined call retains its own interest until departure.
   const flights = new Map();
 
+  const beginRead = (work) => (stalledRead ? null : Promise.resolve().then(work));
+  function noteStalled(read) {
+    stalledRead = read;
+    const clear = () => {
+      if (stalledRead === read) stalledRead = null;
+    };
+    read.then(clear, clear);
+  }
+  const localReply = (clip) =>
+    withRawBytes(
+      {
+        ok: true,
+        contentType: clip.contentType || 'audio/mpeg',
+        voice: clip.voiceId ?? null,
+        cache: 'local',
+      },
+      clip.bytes,
+    );
+  const sameBytes = (left, right) => {
+    if (!isBytes(left) || !isBytes(right) || left.length !== right.length) return false;
+    for (let at = 0; at < left.length; at += 1) if (left[at] !== right[at]) return false;
+    return true;
+  };
+  const withOfflineReady = (reply, ready) => {
+    if (!reply || typeof reply !== 'object') return reply;
+    const out = { ...reply, offlineReady: ready === true };
+    if (isBytes(reply.rawBytes)) withRawBytes(out, reply.rawBytes);
+    return out;
+  };
+  function durableMatches(kept, reply) {
+    return (
+      !!kept &&
+      isBytes(kept.bytes) &&
+      sameBytes(kept.bytes, reply?.rawBytes) &&
+      String(kept.contentType || '') === String(reply?.contentType || '')
+    );
+  }
+
   function keep(key, bytes, contentType, voiceId) {
-    if (!clips || storeOff || !key) return;
+    if (!clips || !key) return;
     try {
       const save = Promise.resolve(clips.put(key, { bytes, contentType, voiceId }))
         .catch(() => {})
@@ -209,7 +282,7 @@ export function createStudyVoiceBridge({
   }
 
   async function ask(target, speechInput, key, credential, { signal, over, needBase64 = true }) {
-    if (disposed) return failure('aborted');
+    if (disposed || signal?.aborted) return failure('aborted');
     if (!isVoiceServer(origin) || typeof request !== 'function') return failure('server-missing');
     const lost = () => failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'network-failed');
     let response;
@@ -233,6 +306,8 @@ export function createStudyVoiceBridge({
     } catch {
       return lost();
     }
+    if (disposed || signal?.aborted) return failure('aborted');
+    if (over()) return failure('voice-timeout');
     const contentType = response.headers.get('Content-Type') || '';
     if (response.status === 200 && /^audio\//i.test(contentType)) {
       let bytes;
@@ -243,18 +318,11 @@ export function createStudyVoiceBridge({
       }
       if (!bytes.length) return failure('invalid-response');
       const voice = response.headers.get('X-NSRS-Audio-Voice-Id') || null;
-      if (key && !storeOff) {
-        keep(key, bytes, contentType, voice);
-        if (!needBase64 && saving.has(key)) {
-          try {
-            await saving.get(key);
-          } catch {
-            /* best effort */
-          }
-        }
-      }
       if (disposed) return failure('aborted');
       if (over()) return failure('voice-timeout');
+      // A request stopped after it left may still deliver: its late bytes are neither returned nor kept.
+      if (signal?.aborted) return failure('aborted');
+      if (key) keep(key, bytes, contentType, voice);
       const cache = response.headers.get('X-NSRS-Audio-Cache');
       return withRawBytes(
         {
@@ -280,10 +348,11 @@ export function createStudyVoiceBridge({
     try {
       body = await response.json();
     } catch {
-      return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'speak-failed');
+      body = null;
     }
-    if (body && typeof body.error === 'string' && body.error) return failure(body.error);
-    return failure('speak-failed');
+    if (disposed) return failure('aborted');
+    if (over()) return failure('voice-timeout');
+    return failure(refusalCode(response.status, body));
   }
 
   function formatReply(reply, needBase64) {
@@ -297,9 +366,9 @@ export function createStudyVoiceBridge({
       };
       return withRawBytes(out, reply.rawBytes);
     }
-    if (typeof reply.bytes === 'string') return reply;
+    if (typeof reply.bytes === 'string') return withRawBytes({ ...reply }, reply.rawBytes);
     const raw = reply.rawBytes;
-    if (!(raw instanceof Uint8Array) || !raw.length) return failure('invalid-response');
+    if (!isBytes(raw) || !raw.length) return failure('invalid-response');
     return withRawBytes(
       {
         ok: true,
@@ -312,8 +381,41 @@ export function createStudyVoiceBridge({
     );
   }
 
+  /** A fresh bounded device read proves the saved row, bytes and media type. It never starts a request and never
+   * decides anything from this page's warm memory. */
+  async function durableProof(key, reply) {
+    let ready = false;
+    if (reply?.ok === true && key && clips && typeof clips.readDurable === 'function') {
+      const save = saving.get(key);
+      if (save) {
+        try {
+          await save;
+        } catch {
+          /* a write that failed or went missing is simply not ready */
+        }
+      }
+      if (!disposed) {
+        const read = beginRead(() => clips.readDurable(key));
+        if (read) {
+          const kept = await settled(() => read, storeWaitMs);
+          if (kept === NO_ANSWER) noteStalled(read);
+          else ready = durableMatches(kept, reply);
+        }
+      }
+    }
+    return ready;
+  }
+
+  /** A background prefetch reports ready only once a fresh device read proves the saved row, bytes and media type. */
+  async function finishPrefetch(key, reply, proof = null) {
+    const ready = proof ? await proof : await durableProof(key, reply);
+    if (disposed) return failure('aborted');
+    return withOfflineReady(reply, ready);
+  }
+
   function runSpeak(target, speechInput, { background = false, signal: externalSignal = null } = {}) {
-    if (disposed) return Promise.resolve(failure('aborted'));
+    const answer = (reply) => (background ? withOfflineReady(reply, reply?.offlineReady === true) : reply);
+    if (disposed || externalSignal?.aborted) return Promise.resolve(answer(failure('aborted')));
     if (!background) {
       try {
         onBeforeSpeak?.();
@@ -321,153 +423,179 @@ export function createStudyVoiceBridge({
         /* never let parent stop fault block speech */
       }
     }
+    if (disposed || externalSignal?.aborted) return Promise.resolve(answer(failure('aborted')));
     if (typeof target !== 'string' || (!isVoiceKey(target) && !CARD_GUID.test(target))) {
-      return Promise.resolve(failure('not-speakable'));
+      return Promise.resolve(answer(failure('not-speakable')));
     }
     const needBase64 = !background;
     const controller = new AbortController();
     inflight.add(controller);
-    let flight = null; // the shared request this call produces, once it has one
-    const onExternalAbort = () => {
-      // The caller gave this request up (a day preload yielding to a tapped speech does exactly that).
-      // Its failure says nothing about the network, so nobody may join it from here on and whoever
-      // already shares it asks again for themselves. A request that has already answered has left
-      // the map and keeps its answer.
-      if (flight && flights.get(flight.key) === flight) {
-        flight.cancelled = true;
-        flights.delete(flight.key);
-      }
-      try {
-        controller.abort();
-      } catch {
-        /* ignore */
-      }
+    const caller = { background };
+    let held = null;
+    const attach = (flight) => {
+      held = flight;
+      flight.callers.add(caller);
     };
-    if (externalSignal) {
-      if (externalSignal.aborted) {
-        inflight.delete(controller);
-        return Promise.resolve(failure('aborted'));
-      }
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
+    const release = () => {
+      const flight = held;
+      if (!flight || !flight.callers.delete(caller)) return;
+      // No authority to begin work once the last caller has left. An already dispatched
+      // deliberate request stays joinable until it settles. Disposal and forget still cut it.
+      if (flight.callers.size || flight.sentByTap || flight.delivered || flights.get(flight.key) !== flight) return;
+      flights.delete(flight.key);
+      flight.controller.abort();
+    };
+    let depart;
+    const departure = new Promise((resolve) => { depart = resolve; });
+    const onExternalAbort = () => {
+      release();
+      if (!held || held.controller !== controller) controller.abort();
+      depart(failure('aborted'));
+    };
+    externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
     const due = now() + timeoutMs;
     let late = false;
-    let end = () => {};
-    const deadline = new Promise((resolve) => {
-      end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
-        late = true;
-        // Out of time: callers already sharing this request time out with it, but nobody new
-        // joins a request that is being given up (its credential read may never answer).
-        if (flight && flights.get(flight.key) === flight) flights.delete(flight.key);
-        try {
-          controller.abort();
-        } catch {
-          /* ignore */
-        }
-        resolve(failure(disposed ? 'aborted' : 'voice-timeout'));
-      });
+    // Also settle a non-cooperative device read, credential read or transport on disposal.
+    const cut = new Promise((resolve) => {
+      controller.signal.addEventListener('abort', () => {
+        resolve(failure(late && !disposed ? 'voice-timeout' : 'aborted'));
+      }, { once: true });
+    });
+    const end = watchDeadline({ ms: timeoutMs, now, setTimer, clearTimer, onWake }, () => {
+      late = true;
+      // A waiter's deadline cannot evict the producer or a same-key replacement.
+      if (held?.controller === controller && flights.get(held.key) === held) flights.delete(held.key);
+      controller.abort();
     });
     const over = () => disposed || late || now() >= due;
     const work = (async () => {
       let key = null;
-      if (clips && !storeOff) {
-        try {
-          key = clipKeyForSpeak(target, speechInput);
-        } catch {
-          key = null;
-        }
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        key = null;
       }
-      if (key) {
-        // Fast synchronous in-memory hit (zero IndexedDB round-trip).
+      if (key && clips) {
+        // Fast synchronous in-memory hit (zero IndexedDB round-trip), still served while a cold read is stuck.
         const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
-        if (peeked?.bytes instanceof Uint8Array && peeked.bytes.length) {
+        if (isBytes(peeked?.bytes) && peeked.bytes.length) {
           if (disposed) return failure('aborted');
           if (over()) return failure('voice-timeout');
-          return withRawBytes(
-            {
-              ok: true,
-              contentType: peeked.contentType || 'audio/mpeg',
-              ...(needBase64 ? { bytes: base64Bytes(peeked.bytes) } : {}),
-              voice: peeked.voiceId ?? null,
-              cache: 'local',
-            },
-            peeked.bytes,
-          );
+          const local = formatReply(localReply(peeked), needBase64);
+          return background ? finishPrefetch(key, local) : local;
         }
         // If clip store index is already loaded and confirms key is absent, skip IDB wait completely.
         const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
         if (!knownAbsent) {
-          const kept = await settled(() => clips.get(key), storeWaitMs);
-          if (kept === NO_ANSWER) {
-            storeOff = true;
-            key = null;
-          } else if (kept?.bytes instanceof Uint8Array && kept.bytes.length) {
-            if (disposed) return failure('aborted');
-            return over()
-              ? failure('voice-timeout')
-              : withRawBytes(
-                  {
-                    ok: true,
-                    contentType: kept.contentType || 'audio/mpeg',
-                    ...(needBase64 ? { bytes: base64Bytes(kept.bytes) } : {}),
-                    voice: kept.voiceId ?? null,
-                    cache: 'local',
-                  },
-                  kept.bytes,
-                );
+          const read = beginRead(() => clips.get(key));
+          if (read) {
+            const kept = await settled(() => read, storeWaitMs);
+            if (kept !== NO_ANSWER && (disposed || externalSignal?.aborted || controller.signal.aborted)) return failure('aborted');
+            if (kept === NO_ANSWER) noteStalled(read);
+            else if (isBytes(kept?.bytes) && kept.bytes.length) {
+              if (disposed) return failure('aborted');
+              if (over()) return failure('voice-timeout');
+              const local = formatReply(localReply(kept), needBase64);
+              return background ? finishPrefetch(key, local) : local;
+            }
           }
         }
       }
       if (disposed || externalSignal?.aborted) return failure('aborted');
-      // Join an existing in-flight request (e.g. background prefetch just started for this card).
-      // A request cancelled by its own caller is never inherited: it has left the map, and a caller
-      // that was already waiting on it joins what is live now or asks for itself below.
-      while (key && flights.has(key)) {
+      if (over()) return failure('voice-timeout');
+      if (key && flights.has(key)) {
         const shared = flights.get(key);
+        attach(shared);
         const joined = await shared.reply;
         if (disposed || externalSignal?.aborted) return failure('aborted');
+        if (shared.controller.signal.aborted && joined?.error !== 'voice-timeout') return failure('aborted');
         if (over()) return failure('voice-timeout');
-        if (joined?.ok === true || !shared.cancelled) return formatReply(joined, needBase64);
+        // Never start a fresh request from an abandoned or forgotten join.
+        if (background) {
+          return finishPrefetch(key, formatReply(joined, false), joined?.ok === true ? shared.proof : null);
+        }
+        return formatReply(joined, needBase64);
       }
-      if (!online()) return failure('offline');
+      const staged = () => {
+        const clip = key && clips?.peek?.(key);
+        return isBytes(clip?.bytes) && clip.bytes.length ? localReply(clip) : null;
+      };
       const produce = async () => {
+        if (disposed || controller.signal.aborted) return failure('aborted');
+        if (over()) return failure('voice-timeout');
+        // A concurrent restore may have verified the same bytes while the old lookup was waiting.
+        const ready = staged();
+        if (ready) return ready;
+        if (!online()) return failure('offline');
         let credential = null;
         try {
           credential = await getCredential();
         } catch {
-          return failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
+          return failure(disposed || controller.signal.aborted ? 'aborted' : over() ? 'voice-timeout' : 'not-paired');
         }
-        if (disposed || externalSignal?.aborted) return failure('aborted');
+        if (disposed || controller.signal.aborted) return failure('aborted');
         if (over()) return failure('voice-timeout');
+        const restored = staged();
+        if (restored) return restored;
         if (typeof credential !== 'string' || !credential) return failure('not-paired');
+        if (!online()) return failure('offline');
+        if (held) {
+          if (!held.callers.size || flights.get(key) !== held) return failure('aborted');
+          held.sentByTap = [...held.callers].some((participant) => !participant.background);
+        }
         return ask(target, speechInput, key, credential, {
           signal: controller.signal,
           over,
           needBase64,
         });
       };
-      if (!key) return produce();
-      // Registered before the first await, so callers that find no live request in the same turn
-      // (two speeches released by one cancelled preload) still send one request, not one each.
-      const mine = { key, cancelled: false, reply: null };
-      flight = mine;
+      if (!key) {
+        const reply = await produce();
+        return background ? finishPrefetch(null, reply) : reply;
+      }
+      const mine = { key, callers: new Set(), sentByTap: false, delivered: false, reply: null, proof: null, controller };
+      attach(mine);
       flights.set(key, mine);
-      mine.reply = produce().finally(() => {
-        if (flights.get(key) === mine) flights.delete(key);
+      // Publish the shared promise before entering any user-supplied credential callback.
+      mine.reply = Promise.race([Promise.resolve().then(produce), cut]).then((reply) => {
+        if (reply?.ok === true) {
+          mine.delivered = true;
+          // The delivered bytes stay joinable by another foreground or background call until the device
+          // write and a fresh bounded durable read settle; then this flight leaves for good.
+          mine.proof = durableProof(key, reply);
+          const settle = () => {
+            if (flights.get(key) === mine) flights.delete(key);
+          };
+          mine.proof.then(settle, settle);
+        } else if (flights.get(key) === mine) {
+          flights.delete(key);
+        }
+        return reply;
       });
-      return mine.reply;
+      const reply = await mine.reply;
+      if (disposed || externalSignal?.aborted) return failure('aborted');
+      if (background) {
+        return finishPrefetch(key, formatReply(reply, false), reply?.ok === true ? mine.proof : null);
+      }
+      return formatReply(reply, needBase64);
     })();
-    return Promise.race([work, deadline]).finally(() => {
+    // The departed observer may finish first. Keep the producer registered, with its original
+    // deadline and abortAll coverage, until the shared work itself has settled.
+    const pending = Promise.race([work, cut]).finally(() => {
       end();
+      release();
       inflight.delete(controller);
-      if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+      externalSignal?.removeEventListener('abort', onExternalAbort);
     });
+    const result = externalSignal ? Promise.race([pending, departure]) : pending;
+    return result.then((reply) => answer(disposed || externalSignal?.aborted ? failure('aborted') : reply));
   }
 
   return Object.freeze({
     web: true,
-    speak(target, speechInput) {
-      return runSpeak(target, speechInput, { background: false });
+    queuedSpeechSignal: true,
+    speak(target, speechInput, { signal = null } = {}) {
+      return runSpeak(target, speechInput, { background: false, signal });
     },
     /** Silent background prefetch: never stops parent audio and skips base64 string encoding. */
     prefetch(target, speechInput, { signal = null } = {}) {
@@ -475,7 +603,7 @@ export function createStudyVoiceBridge({
     },
     /** Fast synchronous local cache check for resumable session preloading. */
     has(target, speechInput) {
-      if (!clips || storeOff) return false;
+      if (disposed || !clips) return false;
       let key = null;
       try {
         key = clipKeyForSpeak(target, speechInput);
@@ -484,8 +612,60 @@ export function createStudyVoiceBridge({
       }
       return !!key && !!clips.has?.(key);
     },
+    /** The saved device clip for this exact voice/text, and nothing else: no credential, no network, no playback
+     * stop. A slow device read is bounded; a miss is a miss. */
+    async local(target, speechInput) {
+      if (disposed) return failure('aborted');
+      if (!clips) return failure('not-cached');
+      let key = null;
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        key = null;
+      }
+      if (!key) return failure('not-cached');
+      const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
+      if (isBytes(peeked?.bytes) && peeked.bytes.length) {
+        return disposed ? failure('aborted') : localReply(peeked);
+      }
+      const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
+      if (knownAbsent) return failure('not-cached');
+      const read = beginRead(() => clips.get(key));
+      if (!read) return failure('voice-timeout');
+      const kept = await settled(() => read, storeWaitMs);
+      if (kept === NO_ANSWER) {
+        noteStalled(read);
+        return failure('voice-timeout');
+      }
+      if (disposed) return failure('aborted');
+      if (!isBytes(kept?.bytes) || !kept.bytes.length) return failure('not-cached');
+      return localReply(kept);
+    },
+    /** True only when a fresh bounded device read finds the saved row and its bytes. Never a warm-memory or
+     * index-only answer, and never a request that could cost anything. */
+    async verifyCached(target, speechInput) {
+      if (disposed || !clips || typeof clips.readDurable !== 'function') return false;
+      let key = null;
+      try {
+        key = clipKeyForSpeak(target, speechInput);
+      } catch {
+        return false;
+      }
+      if (!key) return false;
+      let open = true;
+      const read = beginRead(() => typeof clips.verifyForPlayback === 'function'
+        ? clips.verifyForPlayback(key, () => open && !disposed)
+        : clips.readDurable(key));
+      if (!read) return false;
+      const kept = await settled(() => read, storeWaitMs);
+      open = false;
+      if (kept === NO_ANSWER) {
+        noteStalled(read);
+        return false;
+      }
+      return !disposed && !!kept && isBytes(kept.bytes) && kept.bytes.length > 0;
+    },
     async forget(target, speechInput) {
-      if (!clips) return;
       let key = null;
       try {
         key = clipKeyForSpeak(target, speechInput);
@@ -493,13 +673,24 @@ export function createStudyVoiceBridge({
         key = null;
       }
       if (!key) return;
+      // A request still travelling for this clip belongs to nobody now: it leaves the shared map and is cut,
+      // so its late answer cannot keep bytes behind the learner's back.
+      const flight = flights.get(key);
+      if (flight) {
+        flights.delete(key);
+        try {
+          flight.controller?.abort();
+        } catch {
+          /* ignore */
+        }
+      }
       try {
         await saving.get(key);
       } catch {
         /* ignore */
       }
       try {
-        await clips.drop(key);
+        await clips?.drop(key);
       } catch {
         /* miss next time either way */
       }

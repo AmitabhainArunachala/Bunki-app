@@ -1,0 +1,85 @@
+{
+  "anchor": "7ab20f51ee1fa29f4f02da397b3ef39df187d5ee",
+  "sourceCommit": "f0900f4d01eb2bba8528b6c6fc9f494000bdc05b",
+  "closureSha256": "bf2ee447d9a0cdca3efeb7dbfd6a149a23612497e54df491fd32fc48053a51d9",
+  "changes": [
+    {
+      "path": "prototypes/corridor/contracts/learner-state/w4-engine-shape.json",
+      "before": "6ffa6ccdd2e7b3f2152a4dd733d5ef9452e02aed",
+      "after": "47712bf47be532b9e9ba0dd2d100758e854ed96b",
+      "sha256": "79db16bf44713fb51c1a8416c604fdf9dfe03b4438af63c14cd52709f2bbb99e"
+    },
+    {
+      "path": "prototypes/corridor/shared-study-paired-host.mjs",
+      "before": "5fecf783f9b4912596f344d33c955a5a1086cd7c",
+      "after": "a631cda9f71928b07a26badba7d9430dccd5830c",
+      "sha256": "9fc548d6bcf4f8a5abb82b136a8857fe061de00ee66831fc8e45aec26fd901dd"
+    },
+    {
+      "path": "prototypes/corridor/shared-study-pairing.mjs",
+      "before": "af7117cba59e715c1b66a79b804eb11239154321",
+      "after": "6c2811de98752d6d6eed6c5ae7ca12aad1809d56",
+      "sha256": "c1f95f3f96a511dc609fcdb4931f57087f6dc194d4bb46d14dd9ad7cae5c1dcf"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/accepted-audio-host.d.mts",
+      "before": "fac9eb8cb315304d39c897a294f340bac765a63b",
+      "after": "c1f33b7a01d30a87416ffc0fdc2daf87055c06ec",
+      "sha256": "0b1cb285c3aef8f82d2534d64006ab452d0bcb2697578335a6b4efaeca708da8"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/app.css",
+      "before": "e6a2501476b587df0893d9827bb933a825be905f",
+      "after": "3d73e637fdecd7848bb95dbd8c045986812ae510",
+      "sha256": "3f648d36c035d7e5a285b5c708b34e0a897193fa0fdc65c9190c59934aaf679e"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/app.mjs",
+      "before": "43db28b32126eccf42240bcd208e898b95ae056d",
+      "after": "ad7d912b3cab750a9a142b8b2ec2da07d7b52dfd",
+      "sha256": "0ff02cec9574a73c2939d82e60b6c63e53c2909b53c29ffb4fc174cc67be42e0"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/app/card-audio.mjs",
+      "before": "b573784082d189bebf6c2fe80b26f258a303c1ec",
+      "after": "f2bdc0d177053f5b1bfc59043123d456eaf77563",
+      "sha256": "f408c1975ece7e06966bb79cdc0fd0630f132ccfb5bb60acb56809515451745a"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/accepted-demand.d.mts",
+      "before": "66e22f8cb193719266876f50d24f79140927b5ca",
+      "after": "bea6817ba6763cbc25fcb4ee13f59b3a7de03c64",
+      "sha256": "c6dfba64ecd417914f25ffd08ee8e01cc6ff9163fd34675aca6eef64292f92f4"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/audio/accepted-demand.mjs",
+      "before": "e968ae40b439749de15a319bb0c657bf809fb7a5",
+      "after": "43a5ae04112d1ca02967439bdcf8465a1bbe3e45",
+      "sha256": "e85cc51dcb7fd7f677aa4722adfb8c09d6cbc41ae15415a1970dab88b6a81291"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/client/player/replica-backend.mjs",
+      "before": "9a8e09f5b288ed69a1b59eec9f8770c1ba729942",
+      "after": "d271a5cb276874cb910c18077064789338713f1d",
+      "sha256": "c2d8b51f7c58e3d9ab3e4494310ba68760671a2626deb9cf85b87c134b0c09d3"
+    },
+    {
+      "path": "prototypes/corridor/vendor/shared-study-engine/engine-manifest.json",
+      "before": "9e89ab0bf7144b1f34de3824741b26f701175ee7",
+      "after": "1ccd8c28619ad48063246858ac040a900e245ee4",
+      "sha256": "894899fa6d14fe6d07973ada92c0d44959ae0549c14e23b495181c0363d34385"
+    },
+    {
+      "path": "scripts/shared-study-pin.json",
+      "before": "9522a7a217e19bb24dec8199c937506e5a965276",
+      "after": "8deb642bae791a2539a99f90eb487fb2129713f3",
+      "sha256": "34dc38638b6249bc2f83193cb6f0390e9fdf0557678fd4feeb5c8347a2587dff"
+    },
+    {
+      "path": "scripts/shared-study-release.json",
+      "before": "13564396200dedf5849367f14d5e5079cf80b3f7",
+      "after": "29b612e35d2973ec7d39788e7f7bf948bd5f8d57",
+      "sha256": "d9d86653f03ae1d9d2da0f82ff425214068e43032ff7dd0b0bdbc0c455398b23"
+    }
+  ]
+}

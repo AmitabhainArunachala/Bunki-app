@@ -101,7 +101,7 @@ function validateAssessmentEnrichmentProof(raw) {
   fields(proof, ['followupIds', 'remaining', 'intentsSha256', 'operations']);
   insist(Array.isArray(proof.followupIds) && proof.followupIds.length > 0 && proof.followupIds.length <= 20 &&
     proof.followupIds.every(id) && new Set(proof.followupIds).size === proof.followupIds.length &&
-    Number.isSafeInteger(proof.remaining) && proof.remaining >= 0 && proof.remaining <= 1000 &&
+    Number.isSafeInteger(proof.remaining) && proof.remaining >= 0 &&
     /^[a-f0-9]{64}$/u.test(proof.intentsSha256) && Array.isArray(proof.operations) && proof.operations.length === proof.followupIds.length,
   'invalid-assessment-proof');
   for (const reference of proof.operations) {

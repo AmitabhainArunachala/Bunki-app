@@ -7,8 +7,9 @@
  * frozen host: the room never reaches into the app except through that host.
  *
  * Laws kept here: Kore main, Charon only as a two-person scene's second character, never a device voice; nothing
- * plays before his first tap; the microphone is on only while the ring listens, and every take ends with every track
- * stopped; the key lives on this device only and travels in a header, never a URL; the record is written additively
+ * is sent or plays before Start or an explicitly typed line; the microphone is on only while the ring listens, and
+ * every take ends with every track stopped; the key lives on this device only and travels in a header, never a URL;
+ * the record is written additively
  * (archive rows and gated evidence in one atomic write; a card only on his tap); a month's spend has his cap.
  */
 import * as core from './speak-core.mjs';
@@ -228,7 +229,8 @@ export function createSpeakRoom(host) {
         try {
           const verdict = typeof host.validateInquirySource === 'function'
             ? await host.validateInquirySource(inquiry.source) : false;
-          allowed = verdict === true || verdict?.aiAllowed === true;
+          allowed = (verdict === true || verdict?.aiAllowed === true) &&
+            (!inquiry.fromReader || host.readerInquiryCurrent?.(inquiry.source) === true);
         } catch { allowed = false; }
         if (!allowed) throw failure(0, null, 'source-unavailable');
         if (live && !live()) throw failure(0, null, 'aborted');
@@ -256,8 +258,8 @@ export function createSpeakRoom(host) {
 
   /** Her line for the app's one voice seam (B4, 2026-11-11): its Japanese, sentence by sentence, by the same rule a tap
    * on the line's listen mark reads (host.lineSentences, the voice layer's), so a tap later asks for the clip already
-   * said. Text and transcripts stay as they are; no provider audio is requested and the room keeps no clip of its own:
-   * line.voice stays empty. Without the voice layer (the single-file build) there is nothing to say. */
+   * said. The legacy provider queue stays empty. Only the shared layer can return a completed read for Shadowing.
+   * Without the voice layer (the single-file build) there is nothing to say. */
   function voiceLine(line) {
     line.voice = [];
     return typeof host.lineSentences === 'function' ? host.lineSentences(String(line?.text || '')) : [];
@@ -275,7 +277,8 @@ export function createSpeakRoom(host) {
     st.lastGesture = Date.now();
     const a = ensureAudio();
     if (!st.unlocked) {
-      silentUrl ||= URL.createObjectURL(new Blob([core.wavFromInt16(new Int16Array(1200), 24000)], { type: 'audio/wav' }));
+      // Data URL rather than blob: so WebKit never raises MEDIA_ERR_SRC_NOT_SUPPORTED while offline.
+      silentUrl ||= `data:audio/wav;base64,${core.bytesToBase64(core.wavFromInt16(new Int16Array(1200), 24000))}`;
       a.src = silentUrl;
       st.playing = { kind: 'silent' };
       // even the silence is the app's one sound while it lasts
@@ -335,10 +338,16 @@ export function createSpeakRoom(host) {
     setPhase('speaking');
     st.playing = { kind: 'line', rate };
     const node = els.body?.querySelector?.(`.speak-line[data-index="${line.index}"] .speak-said`) || null;
-    const said = await host.sayLine({ sentences, conversation: st.session?.id || 'speak', rate, node });
+    const saved = line.kind === 'saved' ? line.savedAudio ?? null : undefined;
+    const conversation = line.kind === 'saved' ? line.conversation : st.session?.id || 'speak';
+    line.heardAudio = null;
+    const said = await host.sayLine({ sentences, conversation, rate, node, saved });
     if (token !== st.playToken) return 'stopped';
     st.playing = null;
-    if (said?.state === 'done') return 'done';
+    if (said?.state === 'done') {
+      line.heardAudio = said.roomAudio || null;
+      return 'done';
+    }
     if (said?.state === 'stopped') return 'stopped';
     const s = st.session;
     if (said?.line && s && !s.voiceNoted) {
@@ -463,33 +472,70 @@ export function createSpeakRoom(host) {
   }
 
   /* ---------------------------------------------------------------- sessions and turns */
-  async function startSession({ tapped = false } = {}) {
+  /** A local talk: the scene's words and his notes are read on this device; nothing is sent until Start or a typed
+   * line. An opening is requested only by a deliberate ring (requestOpening), never by entering or reconnecting. */
+  async function startSession({ requestOpening = false } = {}) {
     const scene = st.scene;
     const epoch = st.epoch;
     const id = core.sessionId();
-    const learning = host.learning(scene?.articleId || null) || {};
+    // A native sentence visit has no tutor history, notebook, previous openings or reading profile.
+    const direct = scene?.fromReader === true;
+    const learning = direct ? null : host.learning(scene?.articleId || null) || {};
     let notes = [], avoid = [];
-    try { notes = core.foldNotes(await host.archive('speak-notes')); } catch { notes = []; }
-    try { avoid = core.recentOpenings(await host.archive('speak')); } catch { avoid = []; }
+    if (!direct) {
+      try { notes = core.foldNotes(await host.archive('speak-notes')); } catch { notes = []; }
+      try { avoid = core.recentOpenings(await host.archive('speak')); } catch { avoid = []; }
+    }
     if (epoch !== st.epoch) return;
     st.session = {
-      id, contextRef: `speak:${id}`, lines: [], plants: core.selectPlants(learning), notes, avoid, level: host.level?.() || null,
+      id, contextRef: `speak:${id}`, lines: [], plants: direct ? [] : core.selectPlants(learning), notes, avoid,
+      level: direct ? null : host.level?.() || null,
       reached: [], bridges: [], used: new Set(), looked: new Set(), remember: [], cost: 0, xid: 0, ended: false, opened: false, savedNotes: [],
-      notesFailed: null, firstTapDone: tapped,
+      notesFailed: null, firstTapDone: false,
     };
+    st.waitingForOpening = false;
     paintAll();
-    void openLine();
+    // the explanation is local too: entering with no key, offline, at the cap or with an unwritable record says so
+    // without asking for an opening
+    if (!canRequest()) {
+      if (requestOpening) { st.waitingForOpening = false; setPhase('rest'); }
+      return;
+    }
+    setStatus(null);
+    if (!requestOpening) return;
+    // only a ring may ask for the opening, and only after availability is known; its firstTapDone is set here
+    st.session.firstTapDone = true;
+    st.waitingForOpening = true;
+    setPhase('thinking');
+    void openLine('ring');
   }
   const nextXid = () => `${st.session.id}-${(st.session.xid += 1)}`;
-  /** The opening: one request for her line, then its voice, made ahead and played on his first tap. */
-  async function openLine() {
+  /** Her opening, for the deliberate ring that asked for it: one request, then its voice after the write. Direct
+   * calls, entry, reconnects and scene changes carry no intent and stay local. */
+  async function openLine(intent) {
+    if (intent !== 'ring') return false;
     const s = st.session;
-    if (!s || s.opened || !canRequest()) return;
-    s.opened = true;
     const epoch = st.epoch;
+    // a current, live, empty talk that has not already asked; a typed-first talk is never followed by an opening
+    if (!s || s.ended || s.opened || s.lines.length) return false;
+    if (!canRequest()) {
+      if (st.waitingForOpening && st.session === s && st.epoch === epoch) {
+        st.waitingForOpening = false;
+        s.firstTapDone = false;
+        setPhase('rest');
+      }
+      return false;
+    }
+    s.opened = true;
     try {
-      const answer = await brain({ mode: 'open', live: () => epoch === st.epoch && s === st.session && !s.ended });
-      if (epoch !== st.epoch || s !== st.session || s.ended) return;
+      const answer = await brain({ mode: 'open', live: () => epoch === st.epoch && s === st.session && !s.ended && !s.lines.length });
+      if (epoch !== st.epoch || s !== st.session || s.ended) return false;
+      // a line that arrived meanwhile owns the talk: no stale opening, no second write and no voice
+      if (s.lines.length) {
+        st.waitingForOpening = false;
+        if (st.phase === 'thinking') setPhase('rest');
+        return false;
+      }
       const line = addLine({ who: answer.turn.reply.speaker === 'second' ? 'second' : 'kore', kind: 'opening', text: answer.turn.reply.text,
         tokens: answer.turn.reply.tokens, speaker: answer.turn.reply.speaker, englishNote: answer.englishNote });
       const xid = nextXid();
@@ -501,12 +547,19 @@ export function createSpeakRoom(host) {
           ms: answer.ms, usage: answer.usage }), answer.model, xid),
       ], [], xid);
       // the record answered: if the room was left, the talk ended or the scene changed meanwhile, her voice is not asked
-      if (epoch !== st.epoch || s !== st.session || s.ended) return;
+      if (epoch !== st.epoch || s !== st.session || s.ended) return false;
       voiceLine(line);
-      if (st.waitingForOpening) { st.waitingForOpening = false; void speakThenListen(line); }
+      if (st.waitingForOpening && s.lines.length === 1) { st.waitingForOpening = false; void speakThenListen(line); }
+      return true;
     } catch (error) {
+      // a stale failure belongs to a talk that is gone; the live one may be tried again by another deliberate ring
+      if (epoch !== st.epoch || s !== st.session || s.ended) return false;
       s.opened = false;
-      if (epoch === st.epoch) failTurn(error);
+      st.waitingForOpening = false;
+      if (!s.lines.length) s.firstTapDone = false;
+      if (st.phase === 'thinking') setPhase('rest');
+      failTurn(error);
+      return false;
     }
   }
   const row = (role, content, model, xid) => ({ surface: 'speak', role, content: String(content || ''), model, ts: Date.now(), xid, contextRef: st.session.contextRef });
@@ -539,6 +592,9 @@ export function createSpeakRoom(host) {
   const autoListenAllowed = () => !st.layer && Date.now() - Math.max(st.lastTakeEnd, st.lastGesture) < AUTO_LISTEN_MS && !st.micDenied &&
     st.session && !st.session.ended && !st.offline && !!transport().key && !st.accountingFailed && core.spendAllows(spend());
   function canRequest() {
+    if (st.scene?.fromReader && host.readerInquiryCurrent?.(st.scene.source) !== true) {
+      setStatus('source-unavailable'); return false;
+    }
     if (st.offline || navigator.onLine === false) { st.offline = true; setStatus('offline'); return false; }
     if (!transport().key) { setStatus('no-key'); return false; }
     if (!flushSpend()) { setStatus('accounting'); return false; }
@@ -550,7 +606,8 @@ export function createSpeakRoom(host) {
   /** The one way into a turn, for the ring and the typed line alike: refused while a turn is in flight, so two never
    * overlap and none answers on stale context. Returns whether the turn was taken. */
   function startTurn(input) {
-    if (st.turnBusy) return false;
+    // an opening in flight owns the talk until it lands or fails: a typed line waits in the field, unsent
+    if (st.turnBusy || st.waitingForOpening) return false;
     const token = ++st.turnToken;
     st.turnBusy = true;
     void turn(input).finally(() => {
@@ -656,28 +713,34 @@ export function createSpeakRoom(host) {
     const phase = st.phase;
     if (phase === 'listening') { void finishTake(); return; }
     if (phase === 'speaking') { stopVoice(); void startListening(); return; }
-    if (phase === 'thinking') return;
+    if (phase === 'thinking' || st.waitingForOpening) return;
     if (!st.session) return;
     if (st.mode === 'shadow' && st.shadow) { void shadowPlay(); return; }
     if (st.session.ended) {
       // the talk was ended: this tap begins a new one in the same scene, her opening said as soon as it comes
+      if (!canRequest()) { st.waitingForOpening = false; setPhase('rest'); return; }
       leaveSession();
-      if (!canRequest()) return;
       st.waitingForOpening = true;
       setPhase('thinking');
-      void startSession({ tapped: true });
+      void startSession({ requestOpening: true });
       return;
     }
     const s = st.session;
     const opening = s.lines.find((line) => line.kind === 'opening');
     if (opening && !s.firstTapDone) {
+      // playing the opening already here is the same authorized first tap: no request and no new charge
+      if (!canRequest()) { st.waitingForOpening = false; setPhase('rest'); return; }
       s.firstTapDone = true;
       void speakThenListen(opening);
       return;
     }
-    if (!opening && !s.firstTapDone) {
+    // a fresh, still-empty talk: this deliberate tap asks for its one opening; a typed-first talk never does
+    if (!opening && !s.firstTapDone && !s.lines.length) {
+      if (!canRequest()) { st.waitingForOpening = false; setPhase('rest'); return; }
       s.firstTapDone = true;
-      if (canRequest()) { st.waitingForOpening = true; setPhase('thinking'); if (!s.opened) void openLine(); }
+      st.waitingForOpening = true;
+      setPhase('thinking');
+      void openLine('ring');
       return;
     }
     if (st.mode === 'sayit' || canRequest()) void startListening();
@@ -725,9 +788,10 @@ export function createSpeakRoom(host) {
   async function shadowPlay() {
     const line = st.shadow?.line;
     if (!line) return;
-    if (!line.voice && line.audioUrl) { setPhase('speaking'); await playClip(line.audioUrl, 1, ++st.playToken); setPhase('rest'); void startListening(); return; }
-    await speakThenListen(line);
-    if (st.phase !== 'listening' && !st.micDenied) void startListening();
+    const shadow = st.shadow;
+    const result = await speakThenListen(line);
+    if (result !== 'stopped' && shadow === st.shadow && st.layer === 'shadow' && st.phase === 'rest' &&
+        !st.micDenied && !document.hidden && canRequest()) void startListening();
   }
   async function shadowResult(tr, mine, answer) {
     const line = st.shadow?.line;
@@ -740,8 +804,13 @@ export function createSpeakRoom(host) {
     const check = targetKana ? core.moraDiff(tr.heardKana || core.kana(tr.heard), targetKana, { targetTokens: tokened ? line.tokens : null }) : null;
     let hers = null, herSeconds = null;
     try {
-      const clips = await Promise.all(line.voice || []);
-      const pcm = clips.filter(Boolean).map((clip) => pcmOfWav(clip.wav));
+      // Server clips may be compressed. Decode copies, keeping the original bytes for Save.
+      const pcm = [];
+      for (const { bytes } of line.heardAudio?.clips || []) {
+        const decoded = await st.ctx.decodeAudioData(bytes.slice().buffer);
+        if (epoch !== st.epoch || shadow !== st.shadow) return;
+        pcm.push({ data: decoded.getChannelData(0), rate: decoded.sampleRate });
+      }
       if (pcm.length) {
         const joined = new Float32Array(pcm.reduce((n, p) => n + p.data.length, 0));
         let at = 0;
@@ -763,14 +832,6 @@ export function createSpeakRoom(host) {
     setPhase('rest');
     paintLayer();
   }
-  function pcmOfWav(bytes) {
-    const header = core.readWavHeader(bytes);
-    const view = new DataView(bytes.buffer, bytes.byteOffset + 44, header.dataBytes);
-    const data = new Float32Array(header.dataBytes / 2);
-    for (let i = 0; i < data.length; i += 1) data[i] = view.getInt16(i * 2, true) / 0x8000;
-    return { data, rate: header.sampleRate };
-  }
-
   /* ---------------------------------------------------------------- the look back (振り返り) */
   async function onEnd() {
     const s = st.session;
@@ -779,6 +840,8 @@ export function createSpeakRoom(host) {
     if (st.take) await endTake(false);
     abortRequests();
     s.ended = true;
+    st.waitingForOpening = false;
+    if (st.phase === 'thinking') setPhase('rest');
     st.mode = 'talk';
     // Kore will remember what he said about himself — once the record has taken it (a second 了 tries again)
     await saveNotes(s);
@@ -818,6 +881,7 @@ export function createSpeakRoom(host) {
   function closeLayer() {
     const was = st.layer;
     st.layer = was === 'past-session' ? 'past' : null;
+    if (was === 'shadow' && st.phase === 'speaking') stopVoice();
     if (was === 'shadow') { st.shadow = null; st.mode = 'talk'; if (st.take) void endTake(false).then(() => setPhase('rest')); }
     if (was === 'past-session') st.pastOpen = null;
     paintAll();
@@ -873,14 +937,19 @@ export function createSpeakRoom(host) {
     const door = el('button', 'speak-scene-door');
     door.type = 'button';
     door.lang = 'ja';
-    door.textContent = sc ? (sc.kind === 'article' ? `「${sc.title.ja}」` : t(sc.title.ja, sc.title.en)) : t('場面を選ぶ', 'Choose a scene');
+    const titleJa = sc?.title?.ja || (sc?.kind === 'inquiry' ? '選んだ文' : '');
+    const titleEn = sc?.title?.en || (sc?.kind === 'inquiry' ? 'The selected text' : titleJa);
+    door.textContent = sc ? (sc.kind === 'article' && sc.title?.ja ? `「${sc.title.ja}」` : t(titleJa, titleEn)) : t('場面を選ぶ', 'Choose a scene');
     door.setAttribute('aria-label', t(`場面：${door.textContent} — 変える`, `Scene: ${door.textContent} — change`));
     door.addEventListener('click', () => openLayer('scenes'));
     title.append(door);
     const role = el('p', 'speak-role');
-    if (sc) role.textContent = t(`相手：${sc.role.ja}${sc.second ? `・${sc.second.ja}` : ''}`, `Kore plays ${sc.role.en}${sc.second ? `, with ${sc.second.en}` : ''}`);
+    if (sc) {
+      const roleJa = sc.role?.ja || '話し相手', roleEn = sc.role?.en || 'herself';
+      role.textContent = t(`相手：${roleJa}${sc.second?.ja ? `・${sc.second.ja}` : ''}`, `Kore plays ${roleEn}${sc.second?.en ? `, with ${sc.second.en}` : ''}`);
+    }
     header.append(kind, title, role);
-    if (sc?.kind === 'inquiry') {
+    if (sc?.kind === 'inquiry' && !sc.fromReader) {
       const tutor = el('button', 'btn-tertiary speak-quiet speak-inquiry-tutor', t('先生の文へ戻る', 'Back to the tutor'));
       tutor.type = 'button';
       tutor.id = 'speak-inquiry-tutor';
@@ -961,20 +1030,36 @@ export function createSpeakRoom(host) {
     if (!st.layer) paintInquiry();
     if (st.layer === 'shadow') paintLayer();
   }
-  /** The exact sentence and question this voice conversation continues, in the room's own quiet text. */
+  /** The exact sentence and question this voice conversation continues, in the room's own quiet text. A question
+   * still being written in the tutor (a draft) is shown here too, and is sent only by an explicit Start or typed line. */
   function paintInquiry() {
     if (st.scene?.kind !== 'inquiry' || !els.body) return;
+    const source = st.scene.source;
+    const direct = st.scene.fromReader === true;
+    const question = direct ? '' : typeof st.scene.question === 'string' ? st.scene.question
+      : typeof st.scene.draft === 'string' ? st.scene.draft : '';
+    if (!source?.quote && !question) return;
     const box = el('section', 'speak-inquiry');
-    box.setAttribute('aria-label', t('先生から続けている文と質問', 'The sentence and question carried from the tutor'));
-    box.append(el('p', 'speak-quiet-line', t('選んだ文', 'Selected sentence')));
-    const quote = el('p', 'speak-quiet-line speak-inquiry-quote', st.scene.source.quote);
-    quote.lang = 'ja';
-    box.append(quote);
-    if (st.scene.question) {
+    box.setAttribute('aria-label', direct ? t('本文で選んだ文', 'Sentence selected in the reader')
+      : t('先生から続けている文と質問', 'The sentence and question carried from the tutor'));
+    if (source?.quote) {
+      box.append(el('p', 'speak-quiet-line', t('選んだ文', 'Selected sentence')));
+      const quote = el('p', 'speak-quiet-line speak-inquiry-quote', source.quote);
+      if (source.sourceKind === 'bundled-passage') {
+        const { sourceKind, sourceId, sourceDigest, unit, start, end } = source;
+        Object.defineProperty(quote, 'bundledVoiceQuote', { value: Object.freeze({ sourceKind, sourceId, sourceDigest, unit, start, end }) });
+      }
+      quote.lang = 'ja';
+      box.append(quote);
+      if (direct && !st.session?.firstTapDone) box.append(el('p', 'speak-quiet-line speak-reader-notice',
+        t('「はじめる」か入力した文の送信で、この文を相手に送ります。',
+          'Start or send a message to share this sentence with Kore.')));
+    }
+    if (question) {
       box.append(el('p', 'speak-quiet-line', t('先生への質問', 'Your question for the tutor')));
-      const question = el('p', 'speak-quiet-line speak-inquiry-question', st.scene.question);
-      question.lang = 'ja';
-      box.append(question);
+      const draft = el('p', 'speak-quiet-line speak-inquiry-question', question);
+      draft.lang = 'ja';
+      box.append(draft);
     }
     els.body.prepend(box);
   }
@@ -1161,6 +1246,13 @@ export function createSpeakRoom(host) {
       else node.append(el('span', `kana-swap${op.particle ? ' is-particle' : ''}`, op.h), el('span', 'kana-missing kana-was', op.t));
     }
   }
+  /** Read-only availability for the ring's own word; a tap still decides through canRequest. */
+  function readyForTalk() {
+    if (st.scene?.fromReader && host.readerInquiryCurrent?.(st.scene.source) !== true) return false;
+    if (st.offline || navigator.onLine === false || !transport().key || st.accountingFailed || st.unrecorded > 0) return false;
+    if (!core.spendAllows(spend())) return false;
+    try { return !!host.recordWritable(); } catch { return false; }
+  }
   function paintRing() {
     const enso = els.enso;
     if (!enso) return;
@@ -1171,23 +1263,34 @@ export function createSpeakRoom(host) {
     const listening = st.phase === 'listening';
     enso.setAttribute('aria-pressed', String(listening));
     const sayit = st.mode === 'sayit';
+    // a fresh talk that can actually be sent says Start; the ring has not asked for an opening yet
+    const freshTalk = st.mode === 'talk' && !!st.session && !st.session.ended && !st.session.firstTapDone && !st.session.lines.length;
+    const startable = phase === 'rest' && freshTalk && readyForTalk();
     // Bridge, say-it and shadowing keep their own word while the ring listens: what he is doing, not what it does
     const modeWord = sayit ? t('言ってみる', 'Say it') : st.mode === 'bridge' ? t('橋', 'Bridge') : st.mode === 'shadow' ? t('影', 'Shadow') : null;
     const word = phase === 'listening' ? modeWord || t('聞いています', 'Listening')
       : phase === 'speaking' ? t('話しています', 'Speaking')
       : phase === 'thinking' ? t('考えています', 'Thinking')
+      : startable ? t('はじめる', 'Start')
       : modeWord || t('話す', 'Speak');
     els.ensoLabel.textContent = word;
     els.ensoLabel.lang = host.english() ? 'en' : 'ja';
+    const startName = st.scene?.fromReader
+      ? t('はじめる — この文を送って Kore と話す', 'Start — share this sentence and talk with Kore')
+      : st.scene?.kind === 'inquiry'
+      ? t('はじめる — 押すと Kore とのつながった会話が始まります。先生への質問も送られます。',
+        'Start — pressing starts a connected conversation with Kore; your question for the tutor is sent too.')
+      : t('はじめる — 押すと Kore とのつながった会話が始まります', 'Start — pressing starts a connected conversation with Kore');
     const name = phase === 'listening' && sayit ? t('言ってみる — 聞いています。言い終えたら押す', 'Say it — listening; tap when you’re done')
       : phase === 'listening' ? t('聞いています — 話し終えたら押す', 'Listening — tap when you’re done')
       : phase === 'speaking' ? t('Kore が話しています — 押すと止めて話せる', 'Kore is speaking — tap to stop her and talk')
       : phase === 'thinking' ? t('Kore が考えています', 'Kore is thinking')
-      : phase === 'open' ? t('話す — いまは使えない', 'Speak — not available now')
+      : startable ? startName
+      : freshTalk || phase === 'open' ? t('話す — いまは使えない', 'Speak — not available now')
       : sayit ? t('言ってみる — 押して、一文を声に出す', 'Say it — tap, then say the line')
       : t('話す — 押して始める', 'Speak — tap to begin');
     enso.setAttribute('aria-label', name);
-    enso.setAttribute('aria-disabled', String(phase === 'open' || phase === 'thinking'));
+    enso.setAttribute('aria-disabled', String(phase === 'open' || phase === 'thinking' || (freshTalk && !startable)));
     if (els.foot) {
       els.foot.bridge.setAttribute('aria-pressed', String(st.mode === 'bridge' || st.mode === 'sayit'));
       els.foot.shadow.setAttribute('aria-pressed', String(st.layer === 'shadow'));
@@ -1665,16 +1768,18 @@ export function createSpeakRoom(host) {
       slot.append(note);
       return false;
     };
-    const clips = (await Promise.all(line.voice || [])).filter(Boolean);
-    const bytes = clips.reduce((n, clip) => n + clip.wav.length, 0);
+    const savedAudio = line.heardAudio;
+    const conversation = line.kind === 'saved' ? line.conversation : st.session?.id;
+    if (!conversation || !savedAudio?.clips.length) return refused();
+    const bytes = savedAudio.clips.reduce((n, clip) => n + clip.bytes.length, 0);
     const existing = await savedLines();
     const used = existing.reduce((n, item) => n + (item.bytes || 0), 0);
-    if (!clips.length || used + bytes > AUDIO_DB_MAX_BYTES) return refused();
+    if (used + bytes > AUDIO_DB_MAX_BYTES) return refused();
     const db = await openAudioDb();
     if (!db) return refused();
     // her voice as bytes, not Blobs: WebKit refuses Blobs in IndexedDB in a private (ephemeral) session; bytes keep anywhere
     const item = { id: `${Date.now().toString(36)}`, text: line.text, tokens: line.tokens || null, bytes, ts: Date.now(),
-      audio: clips.map((clip) => Uint8Array.from(clip.wav)) };
+      conversation, savedAudio };
     const kept = await new Promise((resolve) => {
       let tx;
       try { tx = db.transaction('lines', 'readwrite'); tx.objectStore('lines').put(item); } catch { db.close(); resolve(false); return; }
@@ -1710,10 +1815,6 @@ export function createSpeakRoom(host) {
     old.remove();
     paintSavedLines(box);
   }
-  // a kept line plays from its own bytes as a data: URL, not a blob: URL — WebKit loads blob: media through its network
-  // layer, which an offline phone may refuse (as WebKit's emulated offline does); a data: URL plays with no network at all
-  const keptUrl = (wav) => `data:audio/wav;base64,${core.bytesToBase64(wav)}`;
-  const keptBytes = async (stored) => (stored instanceof Blob ? new Uint8Array(await stored.arrayBuffer()) : Uint8Array.from(stored));
   function paintSavedLines(container) {
     const sec = el('section', 'speak-sec speak-saved');
     sec.append(el('h3', 'speak-sec-title', t('保存した影', 'Saved lines')));
@@ -1730,24 +1831,17 @@ export function createSpeakRoom(host) {
         host.words(text, item.text);
         const play = el('button', 'btn-tertiary speak-quiet', t('聞く', 'Listen'));
         play.type = 'button';
+        const savedLine = { who: 'kore', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1,
+          conversation: item.conversation, savedAudio: item.savedAudio };
         play.addEventListener('click', async () => {
           primeInGesture();
-          const token = ++st.playToken;
-          for (const audioBytes of item.audio || []) {
-            const result = await playClip(keptUrl(await keptBytes(audioBytes)), 1, token);
-            if (result !== 'ended') break;
-          }
-          setPhase('rest');
+          const token = st.playToken + 1;
+          await playLine(savedLine);
+          if (token === st.playToken && st.phase === 'speaking') setPhase('rest');
         });
         const shadow = el('button', 'btn-tertiary speak-quiet', t('影', 'Shadow'));
         shadow.type = 'button';
-        shadow.addEventListener('click', () => {
-          const clips = (item.audio || []).map((audioBytes) => Promise.resolve(null).then(async () => {
-            const wav = await keptBytes(audioBytes);
-            return { url: keptUrl(wav), wav, text: item.text };
-          }));
-          onShadow({ who: 'kore', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1, voice: clips });
-        });
+        shadow.addEventListener('click', () => onShadow(savedLine));
         row.append(text, play, shadow);
         list.append(row);
       }
@@ -1790,10 +1884,13 @@ export function createSpeakRoom(host) {
   }
   function onOnline() {
     st.offline = navigator.onLine === false;
-    if (!st.offline && st.status?.kind === 'offline') setStatus(null);
-    if (st.offline) setStatus('offline');
+    if (st.offline) { setStatus('offline'); paintRing(); return; }
+    if (st.status?.kind === 'offline') setStatus(null);
     paintRing();
-    if (!st.offline && st.session && !st.session.opened) void openLine();
+    // reconnect is local: an already-open talk is kept exactly as it is, and a visit that never got a session gets
+    // one idle local session if this room still shows a ready scene. No opening is asked for here.
+    if (!st.session && st.scene && host.isCurrent()) { void startSession(); return; }
+    if (st.session && !st.session.ended) canRequest();
   }
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('online', onOnline);
@@ -1834,12 +1931,13 @@ export function createSpeakRoom(host) {
     st.offline = navigator.onLine === false;
     st.sceneAsked = scene;
     st.scene = null;
-    // An inquiry is already an exact, immutable scene: never replace it with a generic article/free scene.
+    // An inquiry is already an exact, immutable scene: never replace it with a generic article/free scene. Its
+    // question or unsent draft stays in the local talk; entering never sends it.
     if (scene?.kind === 'inquiry') {
       st.scene = scene;
       paintHead();
       paintAll();
-      if (st.offline) { setStatus('offline'); return; }
+      canRequest(); // the explanation (offline, no key, cap) is local; no opening is asked for
       void startSession();
       return;
     }
@@ -1849,7 +1947,8 @@ export function createSpeakRoom(host) {
       if (epoch !== st.epoch) return;
       st.scene = sc;
       paintHead();
-      if (st.offline) { setStatus('offline'); paintAll(); return; }
+      paintAll();
+      canRequest(); // the explanation is local; no opening is asked for
       void startSession();
     });
   }
@@ -1861,6 +1960,8 @@ export function createSpeakRoom(host) {
   }
   function leave() {
     leaveSession();
+    if (st.scene?.fromReader) st.scene = null;
+    if (st.sceneAsked?.fromReader) st.sceneAsked = null;
     st.layer = null;
     if (st.ctx) { try { st.ctx.close(); } catch { /* closed */ } st.ctx = null; st.workletReady = null; }
     st.unlocked = false;
@@ -1870,7 +1971,12 @@ export function createSpeakRoom(host) {
     const s = st.session;
     return JSON.parse(JSON.stringify({
       phase: st.phase, mode: st.mode, layer: st.layer, status: st.status?.kind || null, scene: st.scene?.id || null,
-      inquiry: st.scene?.kind === 'inquiry' ? { contextRef: st.scene.contextRef, quote: st.scene.source.quote, question: st.scene.question } : null,
+      inquiry: st.scene?.kind === 'inquiry' ? {
+        contextRef: st.scene.contextRef || null,
+        quote: st.scene.source?.quote || null,
+        question: typeof st.scene.question === 'string' ? st.scene.question
+          : typeof st.scene.draft === 'string' ? st.scene.draft : null,
+      } : null,
       session: s ? { id: s.id, contextRef: s.contextRef, lines: s.lines.map((l) => ({ who: l.who, kind: l.kind, text: l.text, silent: !!l.silent, corrections: l.corrections?.length || 0 })),
         plants: s.plants.map((p) => p.word), reached: s.reached.map((r) => r.word), ended: s.ended, bridgeTries: s.bridgeTries || 0, notes: s.savedNotes } : null,
       wav: st.wavInfo, gum: st.gum, take: !!st.take, voiceRetired: st.voiceRetired, offline: st.offline, micDenied: st.micDenied, micError: st.micError || null,

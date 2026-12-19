@@ -5,6 +5,7 @@
  * completion, learner response, or writer grant. This is bounded technical
  * evidence; it does not establish hearing, comprehension or learner acceptance.
  */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -210,7 +211,7 @@ async function shelf(fixture) {
   }
   assert.fail('Ordinary Back controls did not reach the bookshelf');
 }
-async function tray(fixture) { await shelf(fixture); await fixture.page.locator('#tray').click(); }
+async function tray(fixture) { await shelf(fixture); await visitRecord(fixture.page); }
 async function openSaved(fixture, entryId) {
   await tray(fixture); const page = fixture.page;
   if (!await page.locator('#sentence-practice-library').evaluate(node => node.open)) await page.locator('#sentence-practice-library summary').click();

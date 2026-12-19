@@ -539,11 +539,11 @@ describe('B3: heard clips play offline', () => {
     }
   });
 
-  it('(f) the stored bytes equal the served bytes', async () => {
+  it('(f) a deliberate two-sentence read stores exactly the served bytes', async () => {
     const fake = await startFakeVoiceServer({ origins: [PAGE] });
     try {
       const { seam, storage, store, served } = await pairedPage(fake);
-      expect((await run(seam, { voiceKey: 'article:a1', sentences: [S, T] })).at(-1)).toBe('done');
+      expect((await run(seam, { press: true, voiceKey: 'article:a1', sentences: [S, T] })).at(-1)).toBe('done');
       await settle(store);
       expect(served).toHaveLength(2);
       const rows = await storage.readIndex();

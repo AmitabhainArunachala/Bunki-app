@@ -37,6 +37,7 @@ const DICT_V2_CACHE_PREFIX = `kairo-dict-v2:${SCOPE}:`;
 const DICT_V2_CONTROL_CACHE = `kairo-dict-control-v2:${SCOPE}`;
 const DICT_V2_CONTROL_URL = new URL('__kairo_dict_v2_control__.json', SCOPE).href;
 const DICT_V2_CHANNEL = 'nsrs-offline-dict/v2';
+const UPDATE_CHANNEL = 'kairo-sw/update/v1';
 const DICT_V2_STAGE_LANES = 6;
 const DICT_V2_MAX_SHARD_JSON = 1500000;
 const DICT_V2_MAX_CORE_CHUNK_JSON = 1200000;
@@ -61,21 +62,57 @@ const SHELL = [
   'rooms/motion.css',
   'rooms/me.css',
   'rooms/cards.css',
+  // the second encounter's paper and cross-text surfaces, linked by index.html
+  'rooms/paper-quest.css',
+  'rooms/page-light.css',
   'tighten.css',
   'depth.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
   'modules/dictionary.mjs',
+  'modules/reader-sense-boundaries.mjs',
   'modules/word-entry.mjs',
   'modules/capture.mjs',
   'modules/study-host.mjs',
   'modules/return.mjs',
   'modules/worlds.mjs',
+  'modules/shape-families.mjs',
+  'modules/shape-labels.mjs',
+  'data/share_alike/shape-tails.mjs',
+  'modules/radical-index.mjs',
+  'modules/radical-room.mjs',
+  'modules/reader-english.mjs',
+  'modules/calendar-readings.mjs',
+  'modules/calendar-context.mjs',
+  'modules/calendar-display.mjs',
+  'modules/article-source.mjs',
+  'modules/article-vocabulary.mjs',
+  'modules/article-vocabulary-index.mjs',
+  'modules/article-vocabulary-host.mjs',
+  'modules/further-english.mjs',
+  'modules/kanji-context.mjs',
+  'modules/lookup-rows.mjs',
+  'modules/example-library.mjs',
+  'modules/word-examples.mjs',
+  'modules/public-examples.mjs',
+  'modules/shelf-evidence.mjs',
+  'modules/example-evidence.mjs',
   'modules/voice.mjs',
   'modules/learner.mjs',
   'modules/drift.mjs',
   'modules/library.mjs',
+  // the second encounter's leaves, index and evidence travel with the install
+  'modules/paper-quest.mjs',
+  'modules/page-light.mjs',
+  'modules/second-encounter.mjs',
+  'modules/reading-leaves.mjs',
+  'modules/reading-light.mjs',
+  'modules/reading-invitation.mjs',
+  'modules/encounter-library.mjs',
+  'modules/encounter-evidence.mjs',
+  'modules/encounter-pairs.mjs',
+  'data/encounter-index.json',
   'modules/teacher.mjs',
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
@@ -87,6 +124,8 @@ const SHELL = [
   'modules/stroke-player.mjs',
   'modules/kanji-sheet.mjs',
   'modules/word-sheet.mjs',
+  'modules/pinned-word-study.mjs',
+  'modules/cloze-annotation-guard.mjs',
   'maintenance/report-client.js',
   'maintenance/report-client.css',
   'register.css',
@@ -146,6 +185,12 @@ const SHELL = [
   // 宙's mount, a boot script of index.html; the engine and its data load only where the sky shows, and offline
   // without them the mount gives the old first screen back
   'sky/mount.mjs',
+  // Without GPU drawing, the Star chart is the only browsable family map.
+  // Its two JSON sources are already installed. Keep the 3D scenes lazy.
+  'sky/star7/chart-still.mjs',
+  'sky/star7/chart-shelf.mjs',
+  'sky/star7/night-index.mjs',
+  'sky/star7/chart-ink.mjs',
   // the print look's reader (an article's pigments, the old first screen's word inks), a boot script of index.html;
   // its plates (print/) are verified and cached on first use like any release asset
   'print-look.mjs',
@@ -175,11 +220,103 @@ const SHELL = [
   // 集中道場 › デッキ opens offline from install
   'decks/player/engine.js',
   'decks/player/mount.js',
+  'decks/player/shared-mount.mjs',
+  'decks/player/shared-frame.html',
+  'decks/player/shared-frame.mjs',
   'shared-study-content.mjs',
   // index.html loads the study pairing's page-start module before corridor.js: a paired device must find it offline
-  // too, or its Learn routes would fall back to the old player unseen. It imports nothing. The paired host, the sync
-  // transport and the engine behind it are verified and kept on first use, like the other shared study modules.
+  // too, or its Learn routes would fall back to the old player unseen. The parent-window shared-study mount, host,
+  // sync and explicit voice closure are precached here too so a first visit opened before clients.claim() completes
+  // never 503s on shared-mount.mjs after the server stops (while iframe app.mjs, shared-study JSON data and fonts
+  // remain lazy verified assets).
   'shared-study-boot.mjs',
+  'shared-study-runtime.mjs',
+  'shared-study-presentation.mjs',
+  'shared-study-storage.mjs',
+  'shared-study-pairing.mjs',
+  'shared-study-paired-host.mjs',
+  'shared-study-sync.mjs',
+  'shared-study-audio-packs.mjs',
+  'shared-study-audio-preparation.mjs',
+  'study-engine-adapter.mjs',
+  'modules/shared-study-voice.mjs',
+  'modules/voice-layer.mjs',
+  'modules/voice-seam.mjs',
+  'modules/voice-client.mjs',
+  'modules/voice-bands.mjs',
+  'modules/voice-clip-store.mjs',
+  'modules/card-audio.mjs',
+  'modules/ear.mjs',
+  'modules/reader-pocket.mjs',
+  'modules/live-voice-bridge.mjs',
+  'modules/nihongo-speech/audio/speak-keys.mjs',
+  'modules/nihongo-speech/audio/speech-input.mjs',
+  'modules/nihongo-speech/audio/speech-player.mjs',
+  'modules/nihongo-speech/audio/speech-queue.mjs',
+  'modules/nihongo-speech/audio/speech-text.mjs',
+  'modules/nihongo-speech/schema/event.mjs',
+  'vendor/shared-study-engine/client/app/accepted-audio-export.mjs',
+  'vendor/shared-study-engine/client/app/accepted-audio-host.mjs',
+  'vendor/shared-study-engine/client/app/audio-pack-admission.mjs',
+  'vendor/shared-study-engine/client/app/audio-pack-manager.mjs',
+  'vendor/shared-study-engine/client/app/audio-pack-source.mjs',
+  'vendor/shared-study-engine/client/app/audio-release.mjs',
+  'vendor/shared-study-engine/client/app/audio-resources.mjs',
+  'vendor/shared-study-engine/client/app/browser-audio-pack-host.mjs',
+  'vendor/shared-study-engine/client/app/corpus-inventory.mjs',
+  'vendor/shared-study-engine/client/app/local-budget.mjs',
+  'vendor/shared-study-engine/client/app/private-audio-demand.mjs',
+  'vendor/shared-study-engine/client/app/prod-native-sync.mjs',
+  'vendor/shared-study-engine/client/app/study-audio.mjs',
+  'vendor/shared-study-engine/client/audio/accepted-demand.mjs',
+  'vendor/shared-study-engine/client/audio/card-speech-plan.mjs',
+  'vendor/shared-study-engine/client/audio/on-demand-speech.mjs',
+  'vendor/shared-study-engine/client/audio/speech-input.mjs',
+  'vendor/shared-study-engine/client/audio/voice-lines.mjs',
+  'vendor/shared-study-engine/client/engine.mjs',
+  'vendor/shared-study-engine/client/materializer.mjs',
+  'vendor/shared-study-engine/client/permit-request.mjs',
+  'vendor/shared-study-engine/client/player/backlog-order.mjs',
+  'vendor/shared-study-engine/client/player/content-ready.mjs',
+  'vendor/shared-study-engine/client/player/hesitation-v2.mjs',
+  'vendor/shared-study-engine/client/player/intent-journal.mjs',
+  'vendor/shared-study-engine/client/player/local-canonical.mjs',
+  'vendor/shared-study-engine/client/player/manual-cards.mjs',
+  'vendor/shared-study-engine/client/player/passage-reading-evidence.mjs',
+  'vendor/shared-study-engine/client/player/passage-reading-rules.mjs',
+  'vendor/shared-study-engine/client/player/projection-view.mjs',
+  'vendor/shared-study-engine/client/player/reading-encounters.mjs',
+  'vendor/shared-study-engine/client/player/replica-backend.mjs',
+  'vendor/shared-study-engine/client/player/rest-day-evidence.mjs',
+  'vendor/shared-study-engine/client/player/study-sessions.mjs',
+  'vendor/shared-study-engine/client/replay.mjs',
+  'vendor/shared-study-engine/client/schema/event.mjs',
+  'vendor/shared-study-engine/client/storage/audio-pack-indexeddb.mjs',
+  'vendor/shared-study-engine/client/storage/indexeddb.mjs',
+  'vendor/shared-study-engine/client/storage/memory.mjs',
+  'vendor/shared-study-engine/client/storage/read-ownership.mjs',
+  'vendor/shared-study-engine/client/storage/snapshot-delta.mjs',
+  'vendor/shared-study-engine/client/store.mjs',
+  'vendor/shared-study-engine/client/sync-compatibility.mjs',
+  'vendor/shared-study-engine/client/sync.mjs',
+  'vendor/shared-study-engine/client/vendor/engine.js',
+  'vendor/shared-study-engine/client/vendor/fsrs-pin.json',
+  'prototype-layer.mjs',
+  'prototype-layer.css',
+  'print/washi-soft.webp',
+  'print/konshi.webp',
+  'print/bokashi-block.webp',
+  'print/bokashi-ai.webp',
+  'print/bokashi-sumi.webp',
+  'poster/poster-app.mjs',
+  'poster/poster-canvas.mjs',
+  'poster/poster-data.mjs',
+  'poster/poster-games.mjs',
+  'poster/poster-practice.mjs',
+  'poster/poster.css',
+  'living-world/lw-foley.mjs',
+  'living-world/lw-data.mjs',
+  'modules/romaji-kana.mjs',
   'decks/player/player.css',
   'decks/player/host.js',
   // …with what mount.js fetches at load, so a first visit then offline still opens a deck
@@ -232,11 +369,16 @@ const SHELL = [
 // installs from an inert page, then starts Corridor for the first time
 // offline: an ordinary online visit would hide a missing prerequisite.
 const BOOT_DATA = [
+  // The reader checks this roster on every cold start. A first visit can
+  // finish its fetch before the worker controls the page. Bind the index to
+  // the same verified install as the article catalog. Clips stay on demand.
+  'audio/article-narration.json',
   'data/manifest.json',
   'data/assessment/catalog.json',
   'data/assessment/sources.json',
   'data/fsrs-pin.json',
   'data/articles/index.json',
+  'data/catalog-english.json',
   'data/proprietary_safe/kanken.json',
   'data/proprietary_safe/sem.json',
   'data/share_alike/kanji.json',
@@ -311,6 +453,22 @@ const guidedAsset = (path) => path.startsWith('guided/') && !path.endsWith('.md'
 const backgroundFontAsset = (path) => /^fonts\/[^/]+\.woff2$/.test(path);
 const fontAsset = (path) => backgroundFontAsset(path) || /^vendor\/shared-study-engine\/client\/app\/fonts\/[^/]+\.woff2$/.test(path);
 const fontUrl = (url) => url.startsWith(SCOPE) && fontAsset(url.slice(SCOPE.length));
+const candidateAsset = (path) => path.startsWith('data/articles/library-candidates/');
+const audioAsset = (path) => path.startsWith('audio/');
+const preservedLazyAsset = (path) =>
+  (audioAsset(path) || path.startsWith('data/articles/')) && !candidateAsset(path);
+// After an actual shared-frame.html entry (PIN_TAB / STAGE), verify and warm the
+// lazy shared-study frame runtime + top-level pinned JSONs into CACHE_NAME so a
+// first-visit iframe that loaded before clients.claim() still reopens offline when
+// the server stops — while keeping install/activate lazy and fonts on-demand (R5-19).
+const sharedStudyRuntimeAsset = (path) =>
+  path === 'data/shared-study-content.json' ||
+  (path.startsWith('vendor/shared-study-engine/') && !fontAsset(path) && !path.endsWith('.md')) ||
+  /^data\/shared-study\/[^/]+\.json$/.test(path);
+const BYTE_RANGE_RE = /^bytes=(?:(\d+)-(\d*)|-(\d+))$/iu;
+const STRONG_ETAG_RE = /^"[\x21\x23-\x7e\x80-\xff]*"$/u;
+const HTTP_DATE_RE =
+  /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), \d{2}-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-\d{2} \d{2}:\d{2}:\d{2} GMT|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (?: \d|\d{2}) \d{2}:\d{2}:\d{2} \d{4})$/u;
 const PRECACHE_URLS = new Set(
   [...SHELL, ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM].map((path) => new URL(path, SCOPE).href),
 );
@@ -362,6 +520,79 @@ function responseFromBytes(response, bytes) {
   return new Response(bytes, { status: 200, headers });
 }
 
+function matchesIfRange(response, ifRangeHeader) {
+  if (ifRangeHeader === null || ifRangeHeader === undefined) return true;
+  if (typeof ifRangeHeader !== 'string') return false;
+  const trimmed = ifRangeHeader.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('"') || /^w\//iu.test(trimmed)) {
+    if (!STRONG_ETAG_RE.test(trimmed)) return false;
+    const etag = response.headers?.get?.('etag')?.trim() ?? '';
+    return STRONG_ETAG_RE.test(etag) && etag === trimmed;
+  }
+  const lastModified = response.headers?.get?.('last-modified')?.trim() ?? '';
+  if (!lastModified || trimmed !== lastModified) return false;
+  return HTTP_DATE_RE.test(trimmed) && Number.isFinite(Date.parse(trimmed));
+}
+
+function fullBodyRequest(request, targetUrl) {
+  const headers = new Headers(request.headers || undefined);
+  headers.delete('range');
+  headers.delete('if-range');
+  return new Request(targetUrl, { headers });
+}
+
+function parseByteRange(header, total) {
+  if (typeof header !== 'string') return null;
+  const match = BYTE_RANGE_RE.exec(header.trim());
+  if (!match) return null;
+  if (total === 0) return null;
+  if (match[3] !== undefined) {
+    const suffix = Number(match[3]);
+    if (!Number.isSafeInteger(suffix)) return null;
+    if (suffix === 0) return { unsatisfiable: true };
+    return { start: Math.max(0, total - suffix), end: total - 1 };
+  }
+  const start = Number(match[1]);
+  const rawEnd = match[2] === '' ? total - 1 : Number(match[2]);
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(rawEnd)) return null;
+  if (start >= total || rawEnd < start) return { unsatisfiable: true };
+  return { start, end: Math.min(rawEnd, total - 1) };
+}
+
+async function rangeResponse(response, rangeHeader, ifRangeHeader = null) {
+  if (!response || response.status !== 200 || typeof rangeHeader !== 'string') return response;
+  if (!BYTE_RANGE_RE.test(rangeHeader.trim())) return response;
+  if (!matchesIfRange(response, ifRangeHeader)) return response;
+  const buffer = await response.arrayBuffer();
+  const total = buffer.byteLength;
+  const parsed = parseByteRange(rangeHeader, total);
+  if (!parsed) {
+    const headers = new Headers(response.headers);
+    headers.delete('content-encoding');
+    headers.set('content-length', String(total));
+    return new Response(buffer, { status: 200, statusText: response.statusText, headers });
+  }
+  if (parsed.unsatisfiable) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: new Headers({
+        'accept-ranges': 'bytes',
+        'content-range': `bytes */${total}`,
+        'content-length': '0',
+      }),
+    });
+  }
+  const slice = buffer.slice(parsed.start, parsed.end + 1);
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.set('accept-ranges', 'bytes');
+  headers.set('content-range', `bytes ${parsed.start}-${parsed.end}/${total}`);
+  headers.set('content-length', String(slice.byteLength));
+  return new Response(slice, { status: 206, statusText: 'Partial Content', headers });
+}
+
 async function verifiedResponse(response, entry) {
   const bytes = await readBytes(response, entry.bytes);
   if (bytes.byteLength !== entry.bytes || (await digest(bytes)) !== entry.sha256) {
@@ -373,7 +604,8 @@ async function verifiedResponse(response, entry) {
 function networkAsset(url) {
   // Static assets have no account/credential authority. Request complete
   // bodies even for a media range request, because a partial response cannot
-  // prove the file's digest. Returning the verified full 200 body is valid.
+  // prove the file's digest. Cached/verified audio responses are then sliced
+  // to 206 Partial Content when the caller asked for a byte range.
   return fetch(new Request(url, { cache: 'no-store', credentials: 'omit', redirect: 'error' }));
 }
 
@@ -472,6 +704,209 @@ async function readInstalledRelease(cache) {
   return installedRelease;
 }
 
+function requiredBootUrls(release) {
+  const guided = [...release.entries.values()].map((entry) => entry.path).filter(guidedAsset);
+  return [
+    ...new Set(
+      [...SHELL.filter((path) => path !== '.'), ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM, ...guided].map(
+        assetUrl,
+      ),
+    ),
+  ];
+}
+
+function isScopeClient(client) {
+  if (!client || typeof client !== 'object') return false;
+  if (typeof client.url === 'string') return client.url.startsWith(SCOPE);
+  return typeof client.id === 'string' && client.id.length > 0;
+}
+
+async function scopeWindowClients() {
+  if (typeof self.clients?.matchAll !== 'function') return null;
+  try {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    return clients.filter((client) =>
+      typeof client?.url === 'string' ? client.url.startsWith(SCOPE) : true,
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function broadcastUpdateEvent(eventName) {
+  const clients = await scopeWindowClients();
+  if (!clients?.length) return;
+  const payload = {
+    type: UPDATE_CHANNEL,
+    event: eventName,
+    version: VERSION,
+    assetVersion: assetVersion ?? null,
+    stamped: STAMPED,
+    cacheName: CACHE_NAME,
+  };
+  for (const client of clients) {
+    try {
+      client.postMessage(payload);
+    } catch { /* Delivery is best effort; clients may close mid-handoff. */ }
+  }
+}
+
+/** Verify on-disk boot-core integrity before any returning-tab activation handoff.
+ *  Never trust a stale in-memory installedRelease across potential cache eviction. */
+async function verifyInstalledBootCore() {
+  const names = await caches.keys().catch(() => []);
+  if (!names.includes(CACHE_NAME)) {
+    installedRelease = undefined;
+    return { ready: false, missing: [IDENTITY_PATH] };
+  }
+  const cache = await caches.open(CACHE_NAME);
+  if (!STAMPED) {
+    const present = new Set((await cache.keys()).map((request) => request.url));
+    const missing = [...PRECACHE_URLS]
+      .filter((url) => !present.has(url))
+      .map((url) => (url.startsWith(SCOPE) ? url.slice(SCOPE.length) : url));
+    return { ready: missing.length === 0, missing };
+  }
+  let release;
+  try {
+    const [identity, worker] = await Promise.all([
+      cache.match(IDENTITY_URL),
+      cache.match(WORKER_URL),
+    ]);
+    release = await validateRelease(identity, worker);
+  } catch {
+    installedRelease = undefined;
+    return { ready: false, missing: [IDENTITY_PATH, 'sw.js'] };
+  }
+  const present = new Set((await cache.keys()).map((request) => request.url));
+  const required = [...requiredBootUrls(release), IDENTITY_URL, WORKER_URL];
+  const missing = required
+    .filter((url) => !present.has(url))
+    .map((url) => (url.startsWith(SCOPE) ? url.slice(SCOPE.length) : url));
+  if (missing.length > 0) {
+    installedRelease = undefined;
+    return { ready: false, missing };
+  }
+  const indexUrl = assetUrl('index.html');
+  try {
+    const indexHit = await cache.match(indexUrl);
+    if (!indexHit) throw new Error('index missing');
+    await verifiedResponse(indexHit, release.entries.get(indexUrl));
+  } catch {
+    installedRelease = undefined;
+    return { ready: false, missing: ['index.html'] };
+  }
+  installedRelease = Promise.resolve(release);
+  return { ready: true, missing: [], release };
+}
+
+let activateUpdateFlight = null;
+
+async function handleUpdateStatus(source) {
+  if (!isScopeClient(source)) {
+    return { type: UPDATE_CHANNEL, ok: false, error: 'unauthorized-client' };
+  }
+  const [boot, clients] = await Promise.all([verifyInstalledBootCore(), scopeWindowClients()]);
+  return {
+    type: UPDATE_CHANNEL,
+    ok: true,
+    version: VERSION,
+    assetVersion: assetVersion ?? null,
+    stamped: STAMPED,
+    cacheName: CACHE_NAME,
+    cacheReady: boot.ready,
+    missing: boot.missing,
+    scopeClientCount: clients ? clients.length : null,
+  };
+}
+
+async function handleActivateUpdate(data, source) {
+  if (!isScopeClient(source)) {
+    return { type: UPDATE_CHANNEL, ok: false, activated: false, reason: 'unauthorized-client' };
+  }
+  if (data.expectedVersion !== undefined && data.expectedVersion !== VERSION) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'version-mismatch',
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  if (
+    data.expectedAssetVersion !== undefined &&
+    data.expectedAssetVersion !== (assetVersion ?? null)
+  ) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'version-mismatch',
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  const force = data.force === true;
+  const clients = await scopeWindowClients();
+  if (!clients) {
+    if (!force) {
+      return {
+        type: UPDATE_CHANNEL,
+        ok: false,
+        activated: false,
+        reason: 'clients-unavailable',
+        version: VERSION,
+        assetVersion: assetVersion ?? null,
+      };
+    }
+  } else if (!force) {
+    const senderId = typeof source.id === 'string' && source.id ? source.id : null;
+    const otherClients = senderId
+      ? clients.filter((client) => client.id !== senderId)
+      : clients;
+    if (otherClients.length > 0) {
+      return {
+        type: UPDATE_CHANNEL,
+        ok: false,
+        activated: false,
+        reason: 'other-clients-open',
+        otherClientCount: otherClients.length,
+        version: VERSION,
+        assetVersion: assetVersion ?? null,
+      };
+    }
+  }
+  const boot = await verifyInstalledBootCore();
+  if (!boot.ready) {
+    return {
+      type: UPDATE_CHANNEL,
+      ok: false,
+      activated: false,
+      reason: 'cache-incomplete',
+      missing: boot.missing,
+      version: VERSION,
+      assetVersion: assetVersion ?? null,
+    };
+  }
+  if (!activateUpdateFlight) {
+    activateUpdateFlight = Promise.resolve()
+      .then(() => self.skipWaiting())
+      .catch((error) => {
+        activateUpdateFlight = null;
+        throw error;
+      });
+  }
+  await activateUpdateFlight;
+  return {
+    type: UPDATE_CHANNEL,
+    ok: true,
+    activated: true,
+    version: VERSION,
+    assetVersion: assetVersion ?? null,
+  };
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -479,6 +914,7 @@ self.addEventListener('install', (event) => {
         // Explicit development fallback: no production generation guarantee.
         const cache = await caches.open(CACHE_NAME);
         await cache.addAll([...PRECACHE_URLS].map((url) => new Request(url, { cache: 'reload' })));
+        await broadcastUpdateEvent('UPDATE_WAITING');
         return;
       }
       const [identity, worker] = await Promise.all([
@@ -486,14 +922,7 @@ self.addEventListener('install', (event) => {
         networkAsset(WORKER_URL),
       ]);
       const release = await validateRelease(identity, worker);
-      const guided = [...release.entries.values()].map((entry) => entry.path).filter(guidedAsset);
-      const urls = [
-        ...new Set(
-          [...SHELL.filter((path) => path !== '.'), ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM, ...guided].map(
-            assetUrl,
-          ),
-        ),
-      ];
+      const urls = requiredBootUrls(release);
       const verified = await Promise.all(
         urls.map(async (url) => [
           url,
@@ -513,7 +942,9 @@ self.addEventListener('install', (event) => {
         throw error;
       }
       installedRelease = Promise.resolve(release);
-      // Do not skipWaiting: existing controlled windows keep their generation.
+      // Do not skipWaiting unconditionally: existing controlled windows keep their generation
+      // until all tabs close or a returning tab completes a verified UPDATE_CHANNEL handoff.
+      await broadcastUpdateEvent('UPDATE_WAITING');
     })(),
   );
 });
@@ -537,6 +968,25 @@ async function reusedFont(url, entry) {
     if (reused) return reused;
   }
   return undefined;
+}
+
+// Bunki and the embedded Study player can ship identical WOFF2 shards under
+// separate paths. Reuse only a manifest twin that verifies against Study's
+// requested bytes. A cache hit needs neither an extra fetch nor a second copy.
+async function hostFontForStudy(cache, release, entry) {
+  const prefix = 'vendor/shared-study-engine/client/app/';
+  const path = entry.path.slice(prefix.length);
+  if (!backgroundFontAsset(path)) return;
+  const url = assetUrl(path);
+  const host = release.entries.get(url);
+  if (!host || host.bytes !== entry.bytes || host.sha256 !== entry.sha256) return;
+  try {
+    const hit = await cache.match(url);
+    if (hit) return await verifiedResponse(hit, entry);
+  } catch {
+    // An evicted or damaged copy must not suppress an older verified one.
+  }
+  return reusedFont(url, entry);
 }
 
 async function fetchedFont(url, entry) {
@@ -611,24 +1061,57 @@ function resumeFontFill() {
   return fontFill;
 }
 
+/** Before pruning older generations on activation, carry forward digest-verified
+ *  offline articles (excluding library-candidates/) and audio clips whose SHA-256
+ *  still matches this installed generation so returning tabs keep offline reading
+ *  and saved audio across updates without re-fetching. */
+async function carryForwardPreservedAssets(names) {
+  if (!STAMPED || !names.length) return;
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  if (!cache) return;
+  const release = await readInstalledRelease(cache).catch(() => null);
+  if (!release) return;
+  const held = new Set((await cache.keys()).map((request) => request.url));
+  for (const name of names) {
+    const source = await caches.open(name).catch(() => null);
+    if (!source) continue;
+    const requests = await source.keys().catch(() => []);
+    for (const request of requests) {
+      const url = request.url;
+      if (held.has(url)) continue;
+      const entry = release.entries.get(url);
+      if (!entry || !preservedLazyAsset(entry.path)) continue;
+      try {
+        const hit = await source.match(url);
+        const copy = hit && (await verifiedResponse(hit, entry));
+        if (!copy) continue;
+        await cache.put(url, copy);
+        held.add(url);
+      } catch { /* Changed, corrupt, or quota-rejected entries are never copied forward. */ }
+    }
+  }
+}
+
 self.addEventListener('activate', (event) => {
   const activated = otherGenerations()
-    .then((keys) =>
-      Promise.all(keys.map(STAMPED ? pruneGeneration : (key) => caches.delete(key))),
-    )
-    .then(() => self.clients.claim());
+    .then(async (keys) => {
+      if (STAMPED) await carryForwardPreservedAssets(keys).catch(() => {});
+      await Promise.all(keys.map(STAMPED ? pruneGeneration : (key) => caches.delete(key)));
+    })
+    .then(() => self.clients.claim())
+    .then(() => broadcastUpdateEvent('UPDATE_ACTIVATED'));
   event.waitUntil(activated);
   activated.then(resumeFontFill, () => {});
 });
 
-function fetchAndStore(request, cache) {
+function fetchAndStore(request, cache, cacheKey = request) {
   return fetch(request).then((response) => ({
     response,
     // A cache failure must not turn a successful online request into a failed
     // read. Partial/range responses cannot be stored with Cache.put.
     stored:
       cache && response.status === 200
-        ? cache.put(request, response.clone()).catch(() => {})
+        ? cache.put(cacheKey, response.clone()).catch(() => {})
         : undefined,
   }));
 }
@@ -804,7 +1287,7 @@ async function dictV2HydrateControl() {
           }
         }
       }
-    } catch {}
+    } catch { /* Missing or unreadable metadata cannot establish an offline-ready build. */ }
     dictV2ControlHydrated = true;
   })().finally(() => {
     dictV2HydrateFlight = null;
@@ -817,7 +1300,7 @@ async function dictV2Broadcast(message) {
   try {
     const clients = await self.clients.matchAll({ includeUncontrolled: true });
     for (const client of clients) client.postMessage(message);
-  } catch {}
+  } catch { /* Delivery is best effort. Each client can query the authoritative state. */ }
 }
 
 async function dictV2WithdrawOfflineReady(state, missing) {
@@ -830,7 +1313,7 @@ async function dictV2WithdrawOfflineReady(state, missing) {
       if (target) target.offlineReady = false;
     });
     persisted = true;
-  } catch {}
+  } catch { /* The in-memory record below still withdraws offline readiness. */ }
   state.offlineReady = false;
   if (!persisted) {
     const currentLive = dictV2Builds.get(state.buildId);
@@ -943,7 +1426,7 @@ async function dictV2VerifyBuild(buildId, clientId = null) {
           if (target) target.offlineReady = false;
         });
         persisted = true;
-      } catch {}
+      } catch { /* On a failed cache write, withdraw readiness from the live build below. */ }
       state.offlineReady = false;
       if (!persisted) {
         const currentLive = dictV2Builds.get(state.buildId);
@@ -1363,7 +1846,7 @@ async function dictV2Prune(keepBuildId = null, keepBuildIds = []) {
       try {
         const liveClients = await self.clients.matchAll({ includeUncontrolled: true });
         liveIds = new Set(liveClients.map((c) => c.id));
-      } catch {}
+      } catch { /* Keep every pin if the list of active clients is unavailable. */ }
     }
     const nextBuilds = new Map();
     for (const [id, st] of dictV2Builds) nextBuilds.set(id, dictV2CloneBuildRecord(st));
@@ -1465,23 +1948,93 @@ async function dictV2MatchOfflineFallback(url, clientId = null) {
   return null;
 }
 
+let sharedRuntimeWarm = null;
+
+/** Warm lazy shared-study frame runtime assets into CACHE_NAME ONLY after an
+ *  actual shared-frame.html entry (PIN_TAB / STAGE). Never called on install/activate. */
+async function warmSharedStudyRuntime() {
+  if (!STAMPED) return;
+  if (sharedRuntimeWarm) return sharedRuntimeWarm;
+  const run = (async () => {
+    let anyFailed = false;
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const release = await readInstalledRelease(cache);
+      const pending = [];
+      for (const [canonical, entry] of release.entries) {
+        if (!sharedStudyRuntimeAsset(entry.path)) continue;
+        if (await cache.match(canonical)) continue;
+        pending.push([canonical, entry]);
+      }
+      const worker = async () => {
+        for (let next = pending.shift(); next; next = pending.shift()) {
+          const [canonical, entry] = next;
+          try {
+            const response = await verifiedResponse(await networkAsset(canonical), entry);
+            await cache.put(canonical, response);
+          } catch {
+            anyFailed = true;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, Math.max(1, pending.length)) }, worker));
+    } catch {
+      anyFailed = true;
+    } finally {
+      if (anyFailed) sharedRuntimeWarm = null;
+    }
+  })();
+  sharedRuntimeWarm = run;
+  return run;
+}
+
 self.addEventListener('message', (event) => {
   const data = event.data;
-  if (!data || data.type !== DICT_V2_CHANNEL) return;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === UPDATE_CHANNEL) {
+    const replyUpdate = (payload) => {
+      try {
+        if (event.ports?.[0]) event.ports[0].postMessage(payload);
+        else event.source?.postMessage?.(payload);
+      } catch { /* The requesting tab may have closed before the reply. */ }
+    };
+    const run = (async () => {
+      try {
+        if (data.action === 'STATUS' || data.action === 'VERSION')
+          replyUpdate(await handleUpdateStatus(event.source));
+        else if (data.action === 'ACTIVATE_UPDATE' || data.action === 'SKIP_WAITING')
+          replyUpdate(await handleActivateUpdate(data, event.source));
+        else replyUpdate({ type: UPDATE_CHANNEL, ok: false, error: 'unknown-update-action' });
+      } catch (error) {
+        replyUpdate({
+          type: UPDATE_CHANNEL,
+          ok: false,
+          activated: false,
+          error: String(error?.message || error),
+        });
+      }
+    })();
+    if (typeof event.waitUntil === 'function') event.waitUntil(run);
+    return;
+  }
+  if (data.type !== DICT_V2_CHANNEL) return;
   const clientId = event.source?.id || null;
   const reply = (payload) => {
     try {
       event.ports?.[0]?.postMessage(payload);
-    } catch {}
+    } catch { /* The requesting tab may have closed before the reply. */ }
   };
   const run = (async () => {
     try {
-      if (data.action === 'STAGE') reply(await dictV2StageBuild(data, clientId));
-      else if (data.action === 'STATUS' || data.action === 'VERIFY')
+      if (data.action === 'STAGE') {
+        reply(await dictV2StageBuild(data, clientId));
+        await warmSharedStudyRuntime();
+      } else if (data.action === 'STATUS' || data.action === 'VERIFY')
         reply(await dictV2VerifyBuild(String(data.buildId || ''), clientId));
-      else if (data.action === 'PIN_TAB')
+      else if (data.action === 'PIN_TAB') {
         reply(await dictV2PinTab(data.buildId, clientId || data.tabId));
-      else if (data.action === 'UNPIN_TAB')
+        await warmSharedStudyRuntime();
+      } else if (data.action === 'UNPIN_TAB')
         reply(await dictV2UnpinTab(clientId || data.tabId));
       else if (data.action === 'PRUNE')
         reply(await dictV2Prune(data.keepBuildId ?? null, data.keepBuildIds ?? []));
@@ -1501,10 +2054,10 @@ self.addEventListener('fetch', (event) => {
   if (!url.href.startsWith(SCOPE)) return;
 
   const relativePath = url.href.slice(SCOPE.length);
-  // API traffic (the report service) is live by nature: never a release asset, never answered
-  // from the installed version — it goes to the network, or fails as the network fails
-  if (/^api\//.test(relativePath)) return;
-  const isContent = /^(data|vendor|print|modules|fonts)\//.test(relativePath);
+  // API traffic (report service, same-origin voice broker) is live by nature: never a release
+  // asset, never answered from the installed version — it goes to the network, or fails as the network fails
+  if (/^(?:api|v1\/audio)\//.test(relativePath)) return;
+  const isContent = /^(data|vendor|print|modules|fonts|audio)\//.test(relativePath);
   const navigation = request.mode === 'navigate';
   // The canonical study UI is an actual document inside Bunki, not an app route.
   // Preserve its own document under control; other navigations keep the shell.
@@ -1513,6 +2066,10 @@ self.addEventListener('fetch', (event) => {
     const canonicalPath = `${url.origin}${url.pathname}`;
     const canonicalRelPath = canonicalPath.startsWith(SCOPE) ? canonicalPath.slice(SCOPE.length) : '';
     const isDictV2Asset = !navigation && DICT_V2_ASSET_PATH_RE.test(canonicalRelPath);
+    const isLibraryCandidate = !navigation && candidateAsset(canonicalRelPath);
+    const isAudio = !navigation && audioAsset(canonicalRelPath);
+    const rangeHeader = isAudio ? (request.headers?.get?.('range') ?? null) : null;
+    const ifRangeHeader = isAudio ? (request.headers?.get?.('if-range') ?? null) : null;
     // Serve from a staged dictionary build cache ONLY when the requesting client is explicitly pinned to that build.
     // Never intercept and serve an older staged build's manifest/shard to a fresh or newer-pinned frame online.
     if (!navigation && (dictV2Builds.size > 0 || isDictV2Asset)) {
@@ -1528,11 +2085,28 @@ self.addEventListener('fetch', (event) => {
         if (canonical === IDENTITY_URL) return { response: release.identity.clone() };
         const entry = release.entries.get(canonical);
         if (!entry) return { response: updateNeeded() };
-        const hit = await cache.match(canonical);
-        if (hit) return { response: hit };
+        const skipCache = isLibraryCandidate || candidateAsset(entry.path);
+        const entryAudio = !navigation && audioAsset(entry.path);
+        const entryRange = entryAudio ? (request.headers?.get?.('range') ?? null) : null;
+        const entryIfRange = entryAudio ? (request.headers?.get?.('if-range') ?? null) : null;
+        const hit = skipCache ? undefined : await cache.match(canonical);
+        if (hit) {
+          return {
+            response: entryRange !== null ? await rangeResponse(hit, entryRange, entryIfRange) : hit,
+          };
+        }
+        if (entry.path.startsWith('vendor/shared-study-engine/client/app/fonts/')) {
+          const hostFont = await hostFontForStudy(cache, release, entry);
+          if (hostFont) return { response: hostFont };
+        }
         const reused = fontAsset(entry.path) ? await reusedFont(canonical, entry) : undefined;
         const response = reused ?? (await verifiedResponse(await networkAsset(canonical), entry));
-        return { response, stored: cache.put(canonical, response.clone()).catch(() => {}) };
+        const stored = skipCache ? undefined : cache.put(canonical, response.clone()).catch(() => {});
+        return {
+          response:
+            entryRange !== null ? await rangeResponse(response, entryRange, entryIfRange) : response,
+          stored,
+        };
       } catch {
         if (isDictV2Asset) {
           const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
@@ -1541,21 +2115,54 @@ self.addEventListener('fetch', (event) => {
         return { response: updateNeeded() };
       }
     }
-    const cachedRequest = navigation ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href : request;
-    const hit = cache ? await cache.match(cachedRequest).catch(() => undefined) : undefined;
-    const cacheFirst = !isDictV2Asset && (navigation || PRECACHE_URLS.has(url.href) || isContent);
-    if (cacheFirst && hit) return { response: hit };
+    const audioUrl = isAudio ? `${url.origin}${url.pathname}${url.search}` : null;
+    const audioRequest = isAudio ? fullBodyRequest(request, audioUrl) : null;
+    const cachedRequest = navigation
+      ? new URL(sharedFrame ? 'decks/player/shared-frame.html' : 'index.html', SCOPE).href
+      : isAudio
+        ? audioRequest
+        : request;
+    const hit =
+      !isLibraryCandidate && cache
+        ? await cache.match(cachedRequest).catch(() => undefined)
+        : undefined;
+    const cacheFirst =
+      !isDictV2Asset && !isLibraryCandidate && (navigation || PRECACHE_URLS.has(url.href) || isContent);
+    if (cacheFirst && hit) {
+      return {
+        response: rangeHeader !== null ? await rangeResponse(hit, rangeHeader, ifRangeHeader) : hit,
+      };
+    }
     try {
       // Never write sharded dictionary v2 assets into the generic unstamped shell cache:
       // dictionary v2 assets are exclusively served via authenticated build-ID caches.
-      return await fetchAndStore(request, isDictV2Asset ? null : cache);
+      // Never cache unadmitted library candidates (installable: false) for offline use,
+      // and bypass the browser HTTP cache so offline requests cannot be satisfied there either.
+      if (isLibraryCandidate) {
+        return { response: await fetch(request, { cache: 'no-store' }) };
+      }
+      if (isAudio) {
+        const fetched = await fetchAndStore(audioRequest, cache, audioRequest);
+        return {
+          response:
+            rangeHeader !== null
+              ? await rangeResponse(fetched.response, rangeHeader, ifRangeHeader)
+              : fetched.response,
+          stored: fetched.stored,
+        };
+      }
+      return await fetchAndStore(request, isDictV2Asset ? null : cache, request);
     } catch {
       if (isDictV2Asset) {
         const fallback = await dictV2MatchOfflineFallback(canonicalPath, event.clientId || null);
         if (fallback) return { response: fallback };
         return { response: updateNeeded() };
       }
-      if (hit) return { response: hit };
+      if (hit) {
+        return {
+          response: rangeHeader !== null ? await rangeResponse(hit, rangeHeader, ifRangeHeader) : hit,
+        };
+      }
       return { response: updateNeeded() };
     }
   })();
