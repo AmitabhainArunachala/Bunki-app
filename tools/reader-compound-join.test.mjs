@@ -130,3 +130,47 @@ describe('the reader joins a word the tokenizer cut', () => {
     expect(joins).toBeGreaterThan(1000);
   }, 120000);
 });
+
+/* M12 · in mhlw:stf-newpage_76340, し of タイアップします (する) sat on the screen's last line. Its first tap showed its
+ * English under it, under the tab bar; the second tap, for its card, landed on the bar and the card never came. The
+ * ladder's English rung (ladderGlossRung) now brings the word with its English up onto the glass (layersOnGlass). */
+describe("a word's English rung stays clear of the tab bar", () => {
+  const rung = (wordBottom, { tabs = true } = {}) => {
+    const scrolls = [];
+    const fixed = (top, height) => ({
+      getBoundingClientRect: () => ({ top, bottom: top + height, height }),
+    });
+    const nodes = { '#primary-tabs': tabs ? fixed(940, 60) : null };
+    const anchor = {
+      isConnected: true,
+      dataset: {},
+      getBoundingClientRect: () => ({ top: wordBottom - 49, bottom: wordBottom, height: 49 }),
+    };
+    const box = {
+      innerHeight: 1000,
+      window: { scrollY: 3000, scrollTo: (options) => scrolls.push(options.top) },
+      document: {
+        documentElement: { scrollHeight: 9000 },
+        querySelector: (selector) => nodes[selector] || null,
+      },
+      getComputedStyle: () => ({ position: 'fixed' }),
+    };
+    vm.runInNewContext(
+      `let ladderCleanupGeneration = 0;\n${declarations('corridor.js', ['layersOnGlass', 'ladderGlossRung'])}\n` +
+        'out = ladderGlossRung;',
+      box,
+    );
+    const visit = { anchor, gloss: () => null };
+    expect(box.out(visit)).toBe('gloss');
+    expect(anchor.dataset.ladderRung).toBe('gloss');
+    return scrolls;
+  };
+  test('a word whose English stands under the tab bar is brought up just above it', () => {
+    // the word and its English end at 970; the bar's top is 940; the reading keeps 8 px over the bar
+    expect(rung(970)).toEqual([3000 + 38]);
+  });
+  test('a word already clear of the bar, or a page with no bar, does not move', () => {
+    expect(rung(900)).toEqual([]);
+    expect(rung(990, { tabs: false })).toEqual([]);
+  });
+});
