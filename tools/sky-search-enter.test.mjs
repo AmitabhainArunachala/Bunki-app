@@ -1,4 +1,4 @@
-/* global process, console, URL, document, window, navigator, performance, requestAnimationFrame, HTMLMediaElement */
+/* global process, console, URL, document, window, navigator, performance, requestAnimationFrame, HTMLMediaElement, setTimeout */
 /** The sky's own search, its doors into each constellation, and a whole family that stays put under the hand.
  *
  * John, 2026-12-19 22:22 JST: "i also want a search button inside the universe. I should be able to type any word into a search bar and it live
@@ -391,7 +391,7 @@ describe('the sky: search, doors, and a family that stays put', () => {
 
   test('search: "/" and typed letters give live matches; Enter flies there and lands it in the middle; Escape leaves the sky', async (ctx) => {
     if (!can()) return ctx.skip();
-    const { page, client, errors, ctx: bc } = await sky();
+    const { page, errors, ctx: bc } = await sky();
     await page.keyboard.press('/');
     const field = await w(
       page,
