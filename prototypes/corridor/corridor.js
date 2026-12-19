@@ -42179,13 +42179,14 @@ function renderStrokePage(root) {
  * stroke data (kana, a rare glyph) stands written from the first frame. */
 const WORD_BRUSH_KEY = 'kairo-word-brush-v1';
 const WORD_BRUSH = Object.freeze(['first', 'always', 'never']);
-/* 声 — on reveal. A card's answer and an opened word play themselves once, from a recording that is already available:
- * automatic reveal never synthesizes a new one. OFF is the default for a fresh device and this one switch turns it on;
- * John's own answer, 2026-11-10 ("On reveal, both apps"), is why a stored On stays On. The key is the one that evening's
- * switch wrote, and both explicit stored values are kept as they are: no migration, and nothing is written by a read.
+/* 声 — on reveal. A card's answer and an opened word say themselves once, through the app's own voice (no pairing).
+ * ON is the default and this one switch turns it off: John's own answer, 2026-11-10 ("On reveal, both apps"), and his
+ * must of 2026-12-19 ("Words and answers speak on reveal in both apps, with one switch to turn it off"). The key is the
+ * one that evening's switch wrote, and both explicit stored values are kept as they are: no migration, and nothing is
+ * written by a read.
  * The older 'kairo-word-voice-v1' (from when the voice by itself was free device speech) is never read or written again. */
 const WORD_VOICE_KEY = 'kairo-voice-by-itself-v1';
-const WORD_VOICE = Object.freeze(['off', 'on']);
+const WORD_VOICE = Object.freeze(['on', 'off']);
 /** A device choice (never the learner record), read once and kept for the session when storage cannot keep it — the
  * writing speed's own way. The first of `allowed` is the default. */
 function wordPref(key, field, allowed) {
@@ -42204,8 +42205,8 @@ function setWordPref(key, field, allowed, value) {
 }
 /** 筆 — when a word writes itself: 'first' (a first meeting: new or met), 'always', 'never'. */
 const wordBrush = () => wordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH);
-/** 声 — a card's answer and an opened word play once by themselves from a recording already available (automatic
- * reveal never synthesizes): 'off' unless he turned it 'on'. */
+/** 声 — a card's answer and an opened word said once by themselves, through the app's own voice: 'on' unless he
+ * turned it 'off'. */
 const wordVoice = () => wordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE);
 /* 読んでいる文をハイライト — the read-along light on what is being read (John, 2026-11-11: "the option to have no highlighting
  * at all"). 'on' is the default and this one switch turns every band, tint and underline off, on this device only. The
