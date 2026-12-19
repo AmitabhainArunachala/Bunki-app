@@ -3183,7 +3183,17 @@ void main(){
       { let bw = null; for (const h of st.fHits) if (inB(h) && (!bw || h.h > bw.h)) bw = h; if (bw && bw.h >= 16) return { t: 'w', i: bw.wi }; var wordUnder = bw; }   // a word that can be read near its star (a large one before the star beside it; a small one after)
       let best = -1, bd = 1e9; for (const k of st.hits) { const dx = px - st.sx[k] - st.dx[k], dy = py - st.sy[k] - st.dy[k], rr = Math.max(9, st.cs[k] * 0.58) + slop, hb = st.cs[k] * 0.54 + slop, d2 = dx * dx + dy * dy; if ((d2 < rr * rr || (Math.abs(dx) <= hb && Math.abs(dy) <= hb)) && d2 < bd) { bd = d2; best = k; } }   /* (star7) the glyph's own square counts, not only the circle in it */
       if (best >= 0 && (!wordUnder || bd < Math.pow(Math.max(5, st.cs[best] * st.ca[best] * 0.5), 2))) return { t: 's', i: best }; if (wordUnder) return { t: 'w', i: wordUnder.wi }; if (best >= 0) return { t: 's', i: best };
-      for (const h of st.nHits) if (inB(h)) return { t: 'sc', i: h.ci }; for (const h of river.hits) if (inB(h)) return { t: 'kw', i: h.i }; return null;   // (last, a word of the river of kana that is written there)
+      for (const h of st.nHits) if (inB(h)) return { t: 'sc', i: h.ci }; for (const h of river.hits) if (inB(h)) return { t: 'kw', i: h.i };   // (last, a word of the river of kana that is written there)
+      if (st.sel < 0 && !st.wv && st.word < 0 && !star.fly) { const ci = conBody(px, py); if (ci >= 0) return { t: 'sb', i: ci }; }   // (19 Dec) nothing touched and nothing in the hand: the body of a constellation, where its stars stand, is a door into it
+      return null;
+    }
+    /* (19 Dec, John: "every major area in the sky should be able to be clickable and enter that area") THE BODY OF A CONSTELLATION. Where its stars stand on the screen just now (their box,
+     * a little wider), with at least three of them in view; where boxes overlap, the smallest, the one most surely meant. Asked only for a place, never drawn. */
+    const cb = { x0: null, x1: null, y0: null, y1: null, n: null };
+    function conBody(px, py) { const st = star, nc = st.cons.length; if (!cb.n || cb.n.length !== nc) { cb.x0 = new Float32Array(nc); cb.x1 = new Float32Array(nc); cb.y0 = new Float32Array(nc); cb.y1 = new Float32Array(nc); cb.n = new Int32Array(nc); }
+      cb.n.fill(0); for (const k of st.hits) { const c = st.con[k]; if (!(c >= 0) || !(st.ss[k] > 0)) continue; const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k]; if (!cb.n[c]) { cb.x0[c] = cb.x1[c] = x; cb.y0[c] = cb.y1[c] = y; } else { if (x < cb.x0[c]) cb.x0[c] = x; if (x > cb.x1[c]) cb.x1[c] = x; if (y < cb.y0[c]) cb.y0[c] = y; if (y > cb.y1[c]) cb.y1[c] = y; } cb.n[c] += 1; }
+      let best = -1, ba = 1e12; for (let c = 0; c < nc; c += 1) { if (cb.n[c] < 3) continue; const pad = 22, w = cb.x1[c] - cb.x0[c], h = cb.y1[c] - cb.y0[c]; if (w * h < 900) continue; if (px < cb.x0[c] - pad || px > cb.x1[c] + pad || py < cb.y0[c] - pad || py > cb.y1[c] + pad) continue; const ar = (w + 2 * pad) * (h + 2 * pad); if (ar < ba) { ba = ar; best = c; } }
+      return best;
     }
     W.starGo = starGo; W.starFrame = starFrame; W.starBack = starBack; W.starCon = (ci) => { star.con1 = star.con1 === ci ? -1 : ci; starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; if (W.onStar) W.onStar(); };
     W.starAlong = (wi, k) => { if (k >= 0) return starGo(k, { via: wi }); return false; };   // a lit word touched: the eye travels along it to the partner star
@@ -3556,7 +3566,7 @@ void main(){
       if (deaf7()) return; arriveEnd(); star.panned7 = true;
       pullBack = 0;
       if (W.web && W.web.isOpen()) {   // a word, a character or a whole family opened: sideways it turns; a family is a list that runs into the depth, so along its length the hand travels it
-        if (W.web.famOpen && W.web.famOpen()) { if (W.web.turn) W.web.turn(ddx, 0); if (W.web.fly) W.web.fly(-ddy * 1.15); } else if (W.web.turn) W.web.turn(ddx, ddy);
+        if (W.web.famOpen && W.web.famOpen()) { if (W.web.pan) W.web.pan(ddx, ddy); /* (19 Dec: two fingers move the family under them, with its zoom, see sky-web.js fz) */ else { if (W.web.turn) W.web.turn(ddx, 0); if (W.web.fly) W.web.fly(-ddy * 1.15); } } else if (W.web.turn) W.web.turn(ddx, ddy);
         return; }
       if (W.lens === 'star' && star.ok) {
         /* Among the stars the hand takes hold of what stands under the pointer when the stroke begins, and each step turns and tilts the sky by what carries that place as far as the fingers went
@@ -3575,7 +3585,7 @@ void main(){
     /** Nearer (dz > 0) or farther, about the place (x, y), whatever is open. dz is a logarithm: 0.69 is twice as near. */
     function handZoom(dz, x, y, held) {
       if (!dz || deaf7()) return; arriveEnd(); star.zoomed7 = true;
-      if (W.web && W.web.isOpen()) { if (W.web.fly) W.web.fly(dz * 520); return; }
+      if (W.web && W.web.isOpen()) { if (W.web.zoom && W.web.zoom(dz, x, y, zIn.p ? 'pinch' : held ? 'touch' : 'mouse')) return; /* (19 Dec: a whole family zooms about the hand, see sky-web.js fz) */ if (W.web.fly) W.web.fly(dz * 520); return; }
       if (W.lens === 'star' && star.ok) { starZoom(dz, x, y, held); return; }
       if (tgt.ov > 0.5) { pullBack += dz * 540; if (pullBack > 160) setOver(false); return; }   // above the ring: coming nearer comes down
       if (dz < 0 && tgt.offZ <= -239 && Math.abs(cam.yaw.x) < 0.5) { pullBack -= dz * 540; if (pullBack > 420) { setOver(true); return; } } else pullBack = 0;   // drawn back as far as the ring allows, and on: the eye rises above it
@@ -3726,7 +3736,7 @@ void main(){
     const onKey = (e) => {
       // The Wall is installed after the sky. Leave this capture event for its own selection and keys.
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || api.wall?.mode()) return;
-      if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
+      if (S.paused || wrap.getClientRects().length === 0 || e.metaKey || e.ctrlKey || e.altKey) return; { const sae = wrap.getRootNode().activeElement; if (sae && /^(INPUT|TEXTAREA|SELECT)$/.test(sae.tagName)) return; }   /* (19 Dec: typing in the sky's own search field is not for the sky's keys) */ const ae = document.activeElement; if (ae && ae !== document.body && ae !== document.documentElement && !(wrap.getRootNode().host && ae === wrap.getRootNode().host)) return;   // keys belong to whatever holds the focus
       if (W.nightChart?.key(e)) return;
       // document.activeElement names our shadow host even for a real button.
       // Leave Enter to that button and keep a focused index out of the camera.
@@ -3737,7 +3747,7 @@ void main(){
         (control?.closest?.('.tools, .nc-inlay') && wrap.contains(control)) ||
         (e.key === 'Enter' && control?.closest?.('.ui button') && wrap.contains(control))
       )) return;
-      if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { W.web.close(); e.stopPropagation(); } else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
+      if (e.key === 'Escape') { if (W.web && W.web.isOpen()) { if (W.web.back) W.web.back(); else W.web.close(); e.stopPropagation(); }   /* (19 Dec: one layer per step, see sky-web.js back) */ else if (W.lens === 'star' && star.ok) { if (starBack() || (star.far && (starFar(false), true))) e.stopPropagation(); } else if (tgt.ov > 0.5) { setOver(false); e.stopPropagation(); } return; }
       if (W.web && W.web.isOpen()) { if (W.web.fly && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && W.web.fly(e.key === 'ArrowUp' ? 170 : -170)) e.preventDefault(); return; }
       if (W.lens === 'star' && star.ok) {   // among the stars: the arrows turn the eye, + and - carry it nearer and farther, Enter touches the star in the middle of the view
         if (/^Arrow/.test(e.key) || (opt.standalone && /^[adws]$/.test(e.key))) star.panned7 = true;   // (star7: the keys carry the sky too: what they come to stands forward)
