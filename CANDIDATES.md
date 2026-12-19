@@ -11,7 +11,7 @@ and a computer and chooses. This file is the same on all four candidate branches
 |       | Branch                         | Built from                                              | In one line                                                                              |
 | ----- | ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | **A** | `candidate/A-next`             | `next` at `db76a5b`, 13 Dec                             | Today's staging line: the baseline.                                                      |
-| **B** | `candidate/B-room`             | `claude/srs-study-room-20261219` at `dd6487b`, 19 Dec   | Everything since 13 Dec on the main working line, plus the SRS Study Room tab (PR #172). |
+| **B** | `candidate/B-room`             | `claude/srs-study-room-20261219` at `98f934d`, 19 Dec   | Everything since 13 Dec on the main working line, plus the SRS Study Room tab (PR #172). |
 | **C** | `candidate/C-joined`           | B joined with D on 19 Dec, plus the review fixes (#176) | The most complete: both lines of work in one app.                                        |
 | **D** | `candidate/D-second-encounter` | `codex/second-encounter-20261217` at `357e583`, 18 Dec  | The second line: Kyoto, the Atlas and the sky, without the room.                         |
 
@@ -62,6 +62,60 @@ Each candidate starts as a new learner on that device, and its saved data stays 
 other candidates and from the real study record. Features that need a server (live recorded voice,
 Mac sync) behave as they do on the live site. These r2.dev addresses are for trying candidates;
 Cloudflare rate-limits them.
+
+## Where each candidate stands (19 Dec, evening)
+
+From `next / core` on each draft pull request, after the fixes listed below.
+
+| Check                    | A                           | B                    | C                             | D                               |
+| ------------------------ | --------------------------- | -------------------- | ----------------------------- | ------------------------------- |
+| Learner walk (27 steps)  | 27                          | 27                   | 27                            | 26 (run locally; see below)     |
+| Lint                     | passes                      | passes               | passes                        | passes (run locally; see below) |
+| Unit tests in CI         | 237 of 238 files (one slow) | run again from today | 284 of 311 files, 5,212 tests | stopped at the 35-minute limit  |
+| Format check             | passes                      | fails, inherited     | fails, inherited              | fails, inherited                |
+| Release-version (`plan`) | expected to fail            | expected to fail     | expected to fail              | expected to fail                |
+
+- **D in CI:** with the fixes below, D runs far more unit tests than before, and `next / core` hit
+  its 35-minute limit before reporting. D's walk and lint were run on this machine instead, on the
+  same commit. The one walk step D misses is article sound on a phone: D asks for a paired device
+  before it plays an article's recording, and A, B and C play it.
+- **Release version:** every pull request into `next` must raise the release version. That
+  happens once, for the chosen candidate, so all four fail it until then.
+- **Format check:** B, C and D carry 115 to 202 files that Prettier would reformat, all from the
+  work between 13 and 17 Dec. One formatting commit on the chosen candidate clears it.
+
+### Fixed on 19 Dec
+
+- **B:** the room's overnight test fixes (the 8,512-card approval and the new engine's stricter
+  vocabulary check).
+- **C:** the join's own test fixes, the room's fixes, and D's fixes below.
+- **D:** lint (254 errors in test and CI scripts, none in the app) and the module names that kept
+  about twenty verifiers from reading the second encounter's modules. About 280 tests run again.
+- **B:** the offline Study launch check from the second encounter (`81e4b2cf`). Since 17 Dec
+  every install pre-downloads the engine modules a paired device needs offline; the old check
+  forbade any, so CI stopped before the unit tests. The check now requires exactly the launch's
+  dependency graph, each file verified by its SHA-256, and still no app shell or fonts. C and D
+  already had it.
+- **B, C and D:** the learner walk took the reader's old automatic first-word demonstration for
+  granted. Since 17 Dec the reader offers it as a button ("Try a lookup"); the walk now presses
+  it. The product was right; the walk was stale.
+
+### Decisions for the owner
+
+1. **English for articles (C).** B's reader English is shown; D's article editions are kept but
+   not used. D's English packs would also need rebuilding against B's rewritten examples.
+2. **Radical page (C).** B's radical page is shown; D's radical room is kept but not shown.
+3. **Living World craft card (C).** B's card, or D's side panel and group title.
+4. **Page Light listen buttons (C).** D's per-side rows, or B's single row.
+5. **Word rows (C).** B shows a sense for each word in a kanji row even where D, lacking a
+   verified meaning, would show none.
+6. **Article pictures (B, C, D).** Since 17 Dec (`73b6791e`) the picture is taller. On a
+   1280 × 800 window an article opens on the picture, the headline and one line of text; on a
+   1728 px screen about 19 words are in view.
+7. **CI time limit.** `next / core` stops at 35 minutes. C finished just inside it and D did not.
+   Raise the limit, or split the unit tests across two jobs.
+8. **The pairing change on the Haruka line** (`67fd99897`, `shared-study-pairing.mjs`) changed a
+   byte-locked file and needs a review before it reaches `next`.
 
 ## What a candidate must pass before the owner votes
 
