@@ -386,7 +386,7 @@ test('H06 the actual reader token hook excludes demonstration, restoration, prog
     assert.equal(!!x.offer(), Object.keys(variant).length === 0, JSON.stringify(variant));
   }
 });
-function playback(x, manualPassage) {
+function playback(x, manualPassage = null) {
   const code = excerpt(
     voice,
     '  function startReader(p, from = 0, { press = false } = {}) {',
@@ -397,7 +397,6 @@ function playback(x, manualPassage) {
     code + '\nstartReader;',
     {
       readingTitle,
-      manualPassage: null,
       reader: { index: 0, rate: 1 },
       readSessions: 0,
       manualPassage,
