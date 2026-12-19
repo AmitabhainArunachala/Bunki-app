@@ -890,7 +890,9 @@ describe('the writing room ends in the character at rest', () => {
             expect(seen.ground).toBe(look ? 'dark' : 'light');
             expect(seen.ink).toBeGreaterThan(0.03);
             expect(seen.inside).toBeGreaterThan(0.97);
-            expect(seen.paperOff).toBeLessThan(2);
+            // The dark paper's light fibres come out a little differently in the brush's GPU frame and the still's 2D
+            // paint: 1.2 to 1.6 on an idle Mac, 2.1 to 2.4 on a busy one and on the Linux runner. Day paper: 1.0 to 1.3.
+            expect(seen.paperOff).toBeLessThan(look ? 3 : 2);
             // The still has one tone; the gold the brush lays varies by 25 from one writing to the next.
             expect(seen.depthOff).toBeLessThan(45);
           }),
@@ -912,7 +914,8 @@ describe('the writing room ends in the character at rest', () => {
         const seen = await jump(page);
         expect(seen.ground).toBe('dark');
         expect(seen.inside).toBeGreaterThan(0.97);
-        expect(seen.paperOff).toBeLessThan(2);
+        // dark paper: see the limit above
+        expect(seen.paperOff).toBeLessThan(3);
       }),
     120000,
   );
