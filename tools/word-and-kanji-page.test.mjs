@@ -180,6 +180,99 @@ describe('the tag that leads back out', () => {
   }
 });
 
+/** Runs in the page: each seal there is, its English caption, and any other control the caption lies over. */
+function sealCaptions(selectors) {
+  const box = (n) => n.getBoundingClientRect();
+  const meets = (a, b) =>
+    a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  // what a hand can reach: a bar left inert under an open page is not
+  const controls = [
+    ...document.querySelectorAll('button, a[href], [role=button], input, summary'),
+  ].filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"]'));
+  return selectors.map((selector) => {
+    const seal = [...document.querySelectorAll(selector)].find((n) => n.getClientRects().length);
+    if (!seal) return { selector, found: false };
+    const caption = seal.querySelector(':scope > .seal-en');
+    const s = box(seal);
+    const out = {
+      selector,
+      found: true,
+      glyph: seal.firstChild?.textContent.trim(),
+      text: seal.textContent.trim(),
+      size: [Math.round(s.width), Math.round(s.height)],
+    };
+    if (!caption) return out;
+    const c = box(caption);
+    return {
+      ...out,
+      caption: caption.textContent,
+      seen:
+        caption.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        parseFloat(getComputedStyle(caption).fontSize) >= 9,
+      inView:
+        c.left >= 0 && c.top >= 0 && c.right <= window.innerWidth && c.bottom <= window.innerHeight,
+      // the caption stays with its own seal: inside it, or hanging from it by a hair
+      onSeal:
+        c.left >= s.left - 3 &&
+        c.right <= s.right + 3 &&
+        c.top >= s.top - 3 &&
+        c.bottom <= s.bottom + 3,
+      over: controls
+        .filter((n) => !n.contains(seal) && !seal.contains(n) && n.getClientRects().length)
+        .filter((n) => meets(c, box(n)))
+        .map((n) => n.id || n.className || n.getAttribute('aria-label') || n.tagName),
+    };
+  });
+}
+
+describe('the seals say what they are in the English interface (M13)', () => {
+  const SEALS = {
+    '#sheet > .scale-thread [data-scale-out]': ['宙', 'Sky'],
+    '#bunki-look-seal': ['藍', 'Look'],
+    '#prototype-open': ['試', 'Notes'],
+  };
+  for (const width of [390, 1728])
+    for (const lang of ['bi', 'ja'])
+      it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
+        await onPage(
+          { kind: 'word', id: '会う', lang, width, height: width < 600 ? 844 : 1050 },
+          async (page) => {
+            await page.waitForSelector('#bunki-look-seal');
+            await page.waitForSelector('#prototype-open');
+            const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
+            await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+            await page.waitForFunction(() => !document.getElementById('sheet'));
+            await page.waitForSelector('#ginga-theme-seal');
+            pages.push([
+              await page.evaluate(sealCaptions, ['#ginga-theme-seal']),
+              { '#ginga-theme-seal': ['藍', 'Look'] },
+            ]);
+            for (const [seen, expected] of pages)
+              for (const seal of seen) {
+                const [glyph, english] = expected[seal.selector];
+                expect(seal, seal.selector).toMatchObject({ found: true, glyph });
+                if (lang === 'ja') {
+                  // in Japanese nothing changes: the seal is its glyph alone
+                  expect(seal.text, seal.selector).toBe(glyph);
+                  expect(seal.caption, seal.selector).toBeUndefined();
+                  continue;
+                }
+                expect(seal, seal.selector).toMatchObject({
+                  caption: english,
+                  seen: true,
+                  inView: true,
+                  onSeal: true,
+                  over: [],
+                });
+                // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
+                if (!(width >= 1520 && seal.selector.includes('scale-out')))
+                  expect(seal.size, seal.selector).toEqual([44, 44]);
+              }
+          },
+        );
+      }, 90000);
+});
+
 describe('the one question on the word page', () => {
   const state = (page) =>
     page.evaluate(() => ({
