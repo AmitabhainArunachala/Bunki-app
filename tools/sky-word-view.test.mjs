@@ -1,0 +1,314 @@
+/* global process, console, URL, document, window, navigator, NodeFilter, HTMLMediaElement */
+/** The word's one view: the same view from every way in, the column view's type set into the map, and two layers of depth.
+ *
+ * John, 2026-12-19 23:35 JST, of two pictures of 言語 (the map, and the column view): "I like the design of the first one but need the depth and
+ * fullness of the second one, can we blend these somehow? or offer two layers of depth?" and, 23:45, of the two views: "very confusing though because
+ * for a user it seems random".
+ *
+ * Four walks on the seventh engine (webdriver hidden, ?skydir=star7, silent), with real input, asserting what is on the screen:
+ *   entries  the same word opened among the stars (a click on a star, then on its word) and from another order through the app's door gives the
+ *            same view: the map, its centre, its characters and its type; never the column view.
+ *   type     every word fanned out from a character carries its reading and its meaning; the open word carries its reading over each kanji, its
+ *            level and how it is made.
+ *   depth    a trackpad pinch about the hand brings the meanings up and unfolds every word of each character, up to all of them; Escape and the
+ *            wheel back out fold them away again; a pinch on glass does the same on a phone; an unfolded word opens from where it stood.
+ *   overlap  no writing of the view lies over other writing or under the controls that stay put, at 1728 x 1117 and at 390 x 844, at rest and
+ *            nearer (every piece of type the canvas draws, as web.typeBoxes() records it, every line of type in the notes, and the trail, the side
+ *            tools and the app's buttons, measured on the screen).
+ * SKY_PLANT=split|gloss|unfold|overlap plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
+ * taken out, the folded words placed without regard to the writing already there) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
+ * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
+ * skipped with that said. */
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
+import { extname, join, normalize, sep } from 'node:path';
+import { chromium } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { resolveCorridorEvidence, resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
+
+const MAC = { width: 1728, height: 1117 };
+const PHONE = { width: 390, height: 844 };
+const PLANT = process.env.SKY_PLANT || '';
+const ARGS = ['--mute-audio', ...(process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : [])];
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' };
+/* each walk's own fault: [file, the text as shipped, the fault] */
+const FAULTS = {
+  split: ['star7/sky-world.js', 'W.starWordOpen = (wi, o) => (W.web && W.web.word ? W.web.word(wi, o || {}) : wordOpen(wi, o));', 'W.starWordOpen = wordOpen;'],
+  gloss: ['star6/sky-web.js', "if (g) { let sg = W.spriteFor('wvg'", "if (false) { let sg = W.spriteFor('wvg'"],
+  unfold: ['star6/sky-web.js', 'if (it.kIn != null) it.out = wz.k < it.kIn;', 'if (it.kIn != null) it.out = true;'],
+  overlap: ['star6/sky-web.js', 'const t = Math.min(tAxis(x - o.ax', 'const t = 0 * Math.min(tAxis(x - o.ax'],
+};
+
+function silence() {
+  Object.defineProperty(navigator, 'webdriver', { get: () => false });   // a driven browser is otherwise shown the old first screen (sky/mount.mjs)
+  try {
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return Promise.resolve(); };
+    if (window.speechSynthesis) Object.getPrototypeOf(window.speechSynthesis).speak = function () {};
+    for (const name of ['AudioContext', 'webkitAudioContext']) { const Real = window[name]; if (Real) window[name] = class extends Real { constructor(...o) { super(...o); void this.suspend(); } resume() { return Promise.resolve(); } }; }
+  } catch { /* nothing to silence */ }
+}
+function drawingProbe() {
+  const ask = (a) => document.createElement('canvas').getContext('webgl2', a), fast = ask({ failIfMajorPerformanceCaveat: true }), gl = fast || ask(); let renderer = '';
+  if (gl) { const info = gl.getExtension('WEBGL_debug_renderer_info'); renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
+  return { renderer, hardware: !!fast && !/swiftshader|llvmpipe|softpipe|lavapipe|software|basic render driver/iu.test(renderer) };
+}
+
+let browser, server, origin, probe;
+beforeAll(async () => {
+  browser = await chromium.launch({ headless: true, args: ARGS });
+  probe = await (await browser.newPage()).evaluate(drawingProbe);
+  console.log('word view walks: renderer', probe.renderer, probe.hardware ? '(graphics card)' : '(software: the sky does not mount here, walks skipped)', PLANT ? 'PLANTED FAULT: ' + PLANT : '');
+  if (process.env.SKY_WALK_ORIGIN) { origin = process.env.SKY_WALK_ORIGIN.replace(/\/?$/, '/'); return; }
+  if (!probe.hardware) return;
+  const site = resolveCorridorSite();
+  server = createServer(async (request, response) => {
+    let path = decodeURIComponent(new URL(request.url, 'http://x').pathname); if (path.endsWith('/')) path += 'index.html';
+    const file = normalize(join(site, path));
+    try { if (!file.startsWith(site + sep)) throw new Error('not served'); const body = await readFile(file); response.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }); response.end(body); } catch { response.writeHead(404); response.end(); }
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  origin = `http://127.0.0.1:${server.address().port}/`;
+}, 600000);
+afterAll(async () => {
+  await browser?.close(); await new Promise((done) => (server ? server.close(done) : done()));
+  if (server && !process.env.KAIRO_EVIDENCE_DIR && process.env.KAIRO_KEEP_TEST_EVIDENCE !== '1') rmSync(resolveCorridorEvidence(), { recursive: true, force: true });   // the assembled site's run folder (about 0.5 GB), as in sky-first-screen.test.mjs
+});
+
+async function sky({ size = MAC, touch = false } = {}) {
+  const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: touch ? 2 : 1, hasTouch: touch, isMobile: touch, locale: 'en-US' });
+  await ctx.addInitScript(silence);
+  if (PLANT) { const [file, from, to] = FAULTS[PLANT]; await ctx.route('**/sky/' + file, async (route) => { const r = await route.fetch(); const body = await r.text(); const out = body.replace(from, to); if (out === body) throw new Error('planted fault found nothing to change: ' + PLANT); await route.fulfill({ response: r, body: out }); }); }
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(String(e.message || e)));
+  await page.goto(origin + '?skydir=star7', { waitUntil: 'load' });
+  await page.waitForFunction(() => { const a = window.__SKY__; return !!(a && a.W && a.W.ready && a.W.fonts && a.W.star && a.W.star.ok && a.S.frame > 30 && window.__bunkiSkyApp && window.__bunkiSkyApp.engine === 'star7'); }, null, { timeout: 60000 });
+  await page.waitForFunction(() => !window.__SKY__.W.star.fly, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  const client = await ctx.newCDPSession(page);
+  return { ctx, page, client, errors };
+}
+const w = (page, body, arg) => page.evaluate(new Function('arg', 'const A = window.__SKY__, W = A.W, S = A.S, R = A.wrap.getRootNode(); ' + body), arg);
+/* what the screen shows of an open word: which view, which word, its pieces, and its notes */
+const view = (page) => w(page, `const c = W.web.cur, items = [...(W.web.typeBoxes ? W.web.typeBoxes() : [])];
+  const body = R.querySelector('.cap.wvmap'), hubs = items.filter((b) => b.k === 'kanji').map((b) => b.id).sort((a, b) => a - b);
+  return { columnView: !!W.star.wv, map: c ? c.kind + ':' + c.id : null, word: c && c.kind === 'w' ? W.D.words[c.id][0] : null, hubs: [...new Set(hubs)], body: body ? body.textContent.replace(/\\s+/g, ' ').trim() : null, centre: items.some((b) => b.k === 'word' && c && b.id === c.id) };`);
+/* every word fanned out from a character, as it stands this frame: whether it is unfolded, on the screen, and its type */
+const fans = (page) => w(page, `const tb = W.web.typeBoxes(), on = (b) => b.x1 > 0 && b.x0 < S.W && b.y1 > 0 && b.y0 < S.H - S.foot, out = { all: 0, unfolded: 0, onScreen: 0, bare: [], k: W.web.wordZoomed().k };
+  const pieces = new Map(); for (const b of tb) { if (!pieces.has(b.id)) pieces.set(b.id, new Set()); pieces.get(b.id).add(b.k); }
+  const items = W.web.fanWords(); for (const f of items) { out.all += 1; if (!f.out) out.unfolded += 1; const word = tb.find((b) => b.k === 'word' && b.id === f.id); if (!word || !on(word)) continue; out.onScreen += 1; const p = pieces.get(f.id);
+    const needRd = !!((W.rdS || W.rd)[f.id]), needGl = !!((W.glossFix && W.glossFix[f.id]) || W.D.words[f.id][2]); if ((needRd && !p.has('rd')) || (needGl && !p.has('gl'))) out.bare.push(W.D.words[f.id][0] + (needRd && !p.has('rd') ? ' (no reading)' : '') + (needGl && !p.has('gl') ? ' (no meaning)' : '')); }
+  return out;`);
+/* every piece of writing of the view on the screen: the canvas's type and each line of type in the notes; pairs that lie over each other */
+const overlaps = (page) => w(page, `const wb = A.wrap.getBoundingClientRect(), H = S.H - S.foot, boxes = [];
+  for (const b of W.web.typeBoxes()) if (b.x1 > 0 && b.x0 < S.W && b.y1 > 0 && b.y0 < H) boxes.push({ ...b, src: 'c:' + b.k + ':' + b.id });
+  const caps = [...R.querySelectorAll('.ui .cap')].filter((n) => +getComputedStyle(n).opacity > 0.5 && getComputedStyle(n).visibility !== 'hidden');
+  caps.forEach((n, ci) => { const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode())) { if (!t.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(t); for (const q of rg.getClientRects()) { if (q.width < 1 || q.height < 1) continue; const b = { x0: q.left - wb.left, y0: q.top - wb.top, x1: q.right - wb.left, y1: q.bottom - wb.top, cap: ci, src: 'n' + ci + ':' + t.textContent.trim().slice(0, 18) }; if (b.x1 > 0 && b.x0 < S.W && b.y1 > 0 && b.y0 < H) boxes.push(b); } } });
+  const fixed = [...R.querySelectorAll('.ui .trail, .ui .tools')].filter((n) => getComputedStyle(n).visibility !== 'hidden' && +getComputedStyle(n).opacity > 0.1); fixed.forEach((n, fi) => { const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode())) { if (!t.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(t); for (const q of rg.getClientRects()) if (q.width >= 1 && q.height >= 1) boxes.push({ x0: q.left - wb.left, y0: q.top - wb.top, x1: q.right - wb.left, y1: q.bottom - wb.top, cap: 'fixed' + fi, fx: true, src: 'fixed:' + t.textContent.trim().slice(0, 12) }); } });
+  for (const c of S.clear || []) if (Array.isArray(c)) boxes.push({ x0: c[0], y0: c[1], x1: c[0] + c[2], y1: c[1] + c[3], cap: 'app', fx: true, src: 'app button' });   // the controls that stay put: the trail, the side tools, the app's own buttons
+  const hits = []; for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) { const a = boxes[i], b = boxes[j]; if ((a.cap != null && a.cap === b.cap) || (a.fx && b.fx)) continue; const ix = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), iy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if (ix > 2 && iy > 2) hits.push(a.src + ' / ' + b.src + ' (' + ix.toFixed(0) + 'x' + iy.toFixed(0) + ')'); }
+  return { n: boxes.length, hits };`);
+/* a stroke of wheel steps at a pad's pace (sent without waiting for each answer), with a pad's lone sideways steps and fading tail; or a mouse's notches */
+async function wheel(page, client, { x, y, dy, steps = 24, ctrl = false, mouse = false, ms = 12 }) {
+  const sent = [], t0 = Date.now();
+  for (let i = 0; i < steps; i += 1) {
+    const fade = mouse ? 1 : i < steps * 0.6 ? 1 : Math.max(0.1, 1 - (i - steps * 0.6) / (steps * 0.4)), side = !mouse && i % 7 === 3 ? (i % 2 ? 1 : -1) : 0;
+    const d = mouse ? dy : side ? 0 : ctrl ? dy * fade : Math.round(dy * fade) || Math.sign(dy);
+    const step = client.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: side, deltaY: d, modifiers: ctrl ? 2 : 0, pointerType: 'mouse' });
+    if (mouse) { await step; await page.waitForTimeout(ms); continue; }
+    sent.push(step); const due = t0 + (i + 1) * ms; while (Date.now() < due) await new Promise((done) => setTimeout(done, 1));
+  }
+  await Promise.all(sent);
+}
+/* two fingers on glass, spreading by k about (x, y) */
+async function glassPinch(page, client, { x, y, d0 = 70, k = 2.2, steps = 16 }) {
+  const pts = (d) => [{ x: x - d / 2, y, id: 1 }, { x: x + d / 2, y, id: 2 }];
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(d0) });
+  for (let i = 1; i <= steps; i += 1) { await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(d0 * Math.pow(k, i / steps)) }); await page.waitForTimeout(16); }
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+const settle = (page) => page.waitForTimeout(2600);   // a word arrives, its notes wait their turn, and the type stands still
+const openByDoor = (page, word) => w(page, 'return A.open(arg);', word);   // the sky's door for the app and its search (window.__SKY__.open)
+const shut = async (page) => { for (let i = 0; i < 3 && (await w(page, 'return !!(W.web.cur || W.star.wv);')); i += 1) { await page.keyboard.press('Escape'); await page.waitForTimeout(900); } };
+
+describe('the word view: one view from every way in, the column view\u2019s type in the map, two layers of depth', () => {
+  const live = () => probe && (probe.hardware || process.env.SKY_WALK_ORIGIN);
+
+  /* Every way a word is opened in this sky, found in its code (sky-web.js, sky-world.js, star-words.mjs, word-inlay.mjs, night-chart.mjs):
+   *   among the stars: a word on a touched star's ring ('sw'), a word that floats ('w' with nothing open), a word beside the open word ('vw'),
+   *     the trail's words ({ back }), the phone's word list under a star, the word inlay and the night chart ({ letter, from }): all W.starWordOpen;
+   *   the app's door and its search (window.__SKY__.open); the street and the wall (window.__SKY__.openWord); a word tapped in another order
+   *     (form, sound, radicals, texts, all), or inside a map; the keyboard's reach list (Tab, then Enter).
+   * Each is driven as it is reached (a real click where one lands on it; else the very call the click makes) and each must give the same view. */
+  test('entries: the same word from every way in shows the same view (the map, its characters and its type), never the column view', async () => {
+    if (!live()) { console.log('entries: no graphics card here, the sky does not mount; walk skipped'); return; }
+    if (PLANT && PLANT !== 'split') return;
+    const { ctx, page } = await sky();
+    try {
+      /* 1 among the stars: the largest star near the middle, clicked; then the first word on its ring, clicked */
+      const star = await w(page, 'const st = W.star; let best = null; for (const k of st.hits) { const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k]; if (!(st.ss[k] > 0) || x < 300 || x > S.W - 300 || y < 180 || y > S.H - 260) continue; if (!best || st.cs[k] > best.s) best = { k, x, y, s: st.cs[k] }; } return best;');
+      expect(star, 'a star to click').toBeTruthy();
+      await page.mouse.move(star.x, star.y); await page.mouse.click(star.x, star.y); await page.waitForTimeout(2200);
+      const ring = await w(page, 'return (W.star.wHits || []).filter((h) => h.x > 40 && h.x < S.W - 90 && h.y > 60 && h.y < S.H - S.foot - 20).map((h) => ({ wi: h.wi, x: h.x, y: h.y }))[0] || null;');
+      expect(ring, 'a word on the clicked star\u2019s ring').toBeTruthy();
+      await page.mouse.move(ring.x, ring.y); await page.mouse.click(ring.x, ring.y); await settle(page);
+      const wi = ring.wi, word = await w(page, 'return W.D.words[arg][0];', wi), seen = { 'a word on a star\u2019s ring, clicked': await view(page) };
+      const one = seen['a word on a star\u2019s ring, clicked'];
+      expect(one.columnView, 'among the stars the column view does not open').toBe(false);
+      expect(one.map).toBe('w:' + wi);
+      expect(one.centre).toBe(true);
+      expect(one.body, 'the column view\u2019s type is under the word').toMatch(/N[1-5]|\+/);
+      const reading = await w(page, 'return W.D.words[arg][1];', wi), letter = await w(page, 'return W.D.words[arg][4][0];', wi);
+      const ways = [
+        ['a word that floats among the stars (its tap)', async () => { await w(page, "W.web.tap({ t: 'w', i: arg });", wi); }],
+        ['the phone\u2019s word list, the inlay, the night chart (W.starWordOpen with letter and from)', async () => { await w(page, 'W.starWordOpen(arg.wi, { letter: arg.k, from: { x: S.W * 0.3, y: S.H * 0.6, size: 22 } });', { wi, k: letter }); }],
+        ['the trail\u2019s word ({ back })', async () => { await w(page, 'W.starWordOpen(arg, { back: 1 });', wi); }],
+        ['the app\u2019s door and its search (window.__SKY__.open)', async () => { await openByDoor(page, word); }],
+        ['the street and the wall (window.__SKY__.openWord)', async () => { await w(page, 'A.openWord(arg.word, arg.reading);', { word, reading }); }],
+      ];
+      for (const [name, go] of ways) { await shut(page); await go(); await settle(page); seen[name] = await view(page); }
+      /* another order: the 形 seal clicked, then the word tapped there, and the app's door there */
+      await shut(page);
+      const seal = await w(page, "const b = [...R.querySelectorAll('.tools button')].find((x) => x.textContent.trim().startsWith('\u5f62')); if (!b) return null; const q = b.getBoundingClientRect(), wb = A.wrap.getBoundingClientRect(); return { x: q.left - wb.left + q.width / 2, y: q.top - wb.top + q.height / 2 };");
+      expect(seal, 'the form seal').toBeTruthy();
+      await page.mouse.click(seal.x, seal.y); await page.waitForTimeout(2400);
+      expect(await w(page, 'return W.lens;')).toBe('form');
+      await w(page, "W.web.tap({ t: 'w', i: arg });", wi); await settle(page); seen['a word tapped in the form order'] = await view(page);
+      await shut(page); await openByDoor(page, word); await settle(page); seen['the app\u2019s door in the form order'] = await view(page);
+      for (const [name, v] of Object.entries(seen)) console.log('entries:', word, '|', name, '|', JSON.stringify({ columnView: v.columnView, map: v.map, hubs: v.hubs, body: (v.body || '').slice(0, 60) }));
+      for (const [name, v] of Object.entries(seen)) {
+        expect(v.columnView, name + ': no column view').toBe(false);
+        expect(v.map, name + ': the map of the word').toBe(one.map);
+        expect(v.hubs, name + ': its characters').toEqual(one.hubs);
+        expect(v.body, name + ': its type').toBe(one.body);
+      }
+      /* the keyboard: Tab reaches a word of the sky; Enter opens it in the same view */
+      await shut(page); await page.mouse.click(8, 8);
+      let reached = false; for (let i = 0; i < 40 && !reached; i += 1) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => { const a = document.activeElement, r = a && a.shadowRoot ? a.shadowRoot.activeElement : a; return !!(r && r.closest && r.closest('.reach')); }); }
+      if (reached) { await page.keyboard.press('Enter'); await settle(page); const kb = await view(page); console.log('entries: the keyboard\u2019s reach list, Enter |', JSON.stringify({ columnView: kb.columnView, map: kb.map })); if (kb.map && kb.map.startsWith('w:')) { expect(kb.columnView).toBe(false); expect(kb.body).toBeTruthy(); } }
+      else console.log('entries: the keyboard\u2019s reach list was not reached by Tab here (sky-first-screen walks it); its Enter opens the map in the code (open(\'w\', i))');
+    } finally { await ctx.close(); }
+  }, 150000);
+
+  test('type: every fanned word carries its reading and its meaning; the open word its reading over each kanji, its level, how it is made (言語, 生活)', async () => {
+    if (!live()) { console.log('type: no graphics card here; walk skipped'); return; }
+    if (PLANT && PLANT !== 'gloss') return;
+    const { ctx, page } = await sky();
+    try {
+      for (const word of ['言語', '生活']) {
+        await openByDoor(page, word); await settle(page);
+        const f = await fans(page), v = await view(page);
+        const centre = await w(page, "const c = W.web.cur, r = W.readShown(c.id), tb = W.web.typeBoxes(); return { per: r.kind === 'split' ? r.per.length : 1, rd: tb.filter((b) => b.k === 'rd' && b.id === c.id).length };");
+        console.log('type:', word, JSON.stringify({ fans: f, centre, body: v.body }));
+        expect(f.onScreen, word + ': words fanned out on the screen').toBeGreaterThanOrEqual(10);
+        expect(f.bare, word + ': fanned words without their reading or meaning').toEqual([]);
+        expect(centre.rd, word + ': a reading over each kanji').toBe(centre.per);
+        expect(v.body).toMatch(/N[1-5]/);
+        expect(v.body).toMatch(/[+\uff0b]/);   // how it is made: 言 げん ＋ 語 ご
+        await page.keyboard.press('Escape'); await page.waitForTimeout(1200);
+      }
+    } finally { await ctx.close(); }
+  }, 120000);
+
+  test('depth: nearer unfolds every word of each kanji and brings the meanings up; Escape and the wheel fold them away; on glass too; an unfolded word opens from where it stood', async () => {
+    if (!live()) { console.log('depth: no graphics card here; walk skipped'); return; }
+    if (PLANT && PLANT !== 'unfold') return;
+    const { ctx, page, client } = await sky();
+    try {
+      await openByDoor(page, '生活'); await settle(page);
+      const rest = await fans(page);
+      const hub = await w(page, "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, id: b.id } : null;");
+      /* a trackpad pinch about the first kanji: what is under the fingers stays under them */
+      await wheel(page, client, { x: Math.round(hub.x), y: Math.round(hub.y), dy: -5, steps: 24, ctrl: true }); await page.waitForTimeout(700);
+      const near = await fans(page);
+      const held = await w(page, "const b = W.web.typeBoxes().find((x) => x.k === 'kanji' && x.id === arg); return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;", hub.id);
+      console.log('depth: rest', JSON.stringify(rest), 'near', JSON.stringify(near), 'kanji under the hand', JSON.stringify(hub), '->', JSON.stringify(held));
+      expect(near.k).toBeGreaterThan(1.8); expect(near.k).toBeLessThan(4);
+      expect(near.onScreen, 'nearer, the unfolded words stand on the screen').toBeGreaterThan(rest.onScreen);
+      expect(Math.hypot(held.x - hub.x, held.y - hub.y), 'the kanji under the fingers stays under them').toBeLessThan(24);
+      expect(near.unfolded).toBeGreaterThan(rest.unfolded * 2);
+      await wheel(page, client, { x: Math.round(hub.x), y: Math.round(hub.y), dy: -10, steps: 24, ctrl: true }); await page.waitForTimeout(700);
+      const nearest = await fans(page); console.log('depth: nearest', JSON.stringify(nearest));
+      expect(nearest.unfolded, 'nearer still unfolds every word of each kanji').toBe(nearest.all);
+      await page.keyboard.press('Escape'); await page.waitForTimeout(1100);
+      await wheel(page, client, { x: Math.round(hub.x), y: Math.round(hub.y), dy: -5, steps: 24, ctrl: true }); await page.waitForTimeout(700);
+      expect(near.bare).toEqual([]);
+      /* an unfolded word, clicked, opens from where it stood */
+      const pick = await w(page, "const st = W.web.fanWords().filter((f) => f.folded && !f.out && f.a > 0.9); const tb = W.web.typeBoxes(); for (const f of st) { const b = tb.find((x) => x.k === 'word' && x.id === f.id); if (b && b.x0 > 20 && b.x1 < S.W - 90 && b.y0 > 80 && b.y1 < S.H - S.foot - 20) return { id: f.id, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; } return null;");
+      expect(pick, 'an unfolded word on the screen to click').toBeTruthy();
+      {
+        await w(page, 'window.__born = null; const W2 = W; const t0 = performance.now(); const tick = () => { const it = W2.web.cur && W2.web.cur.id === arg ? W2.web.centreAt && W2.web.centreAt() : null; if (it) { window.__born = it; return; } if (performance.now() - t0 < 3000) requestAnimationFrame(tick); }; requestAnimationFrame(tick);', pick.id);
+        await page.mouse.move(pick.x, pick.y); await page.mouse.click(pick.x, pick.y); await page.waitForTimeout(300);
+        const born = await w(page, 'return window.__born;');
+        console.log('depth: unfolded word clicked', JSON.stringify(pick), 'its first place as the open word', JSON.stringify(born));
+        expect(await w(page, 'return W.web.cur ? W.web.cur.id : -1;')).toBe(pick.id);
+        expect(Math.hypot(born.x - pick.x, born.y - pick.y), 'it grows from where it stood').toBeLessThan(40);
+        await settle(page); await page.keyboard.press('Escape'); await page.waitForTimeout(1200);
+        await openByDoor(page, '生活'); await settle(page);
+        await wheel(page, client, { x: Math.round(hub.x), y: Math.round(hub.y), dy: -5, steps: 24, ctrl: true }); await page.waitForTimeout(700);
+      }
+      /* Escape: back to the whole word, still open */
+      await page.keyboard.press('Escape'); await page.waitForTimeout(1100);
+      const back = await fans(page), still = await view(page);
+      console.log('depth: after Escape', JSON.stringify(back), still.map);
+      expect(back.k).toBeLessThan(1.01);
+      expect(back.unfolded).toBe(rest.unfolded);
+      expect(still.map).toBe('w:' + (await w(page, "return W.byWord.get('生活');")));
+      /* nearer by a pinch again, then out by a mouse wheel's notches */
+      await wheel(page, client, { x: Math.round(hub.x), y: Math.round(hub.y), dy: -5, steps: 24, ctrl: true }); await page.waitForTimeout(500);
+      const near2 = await fans(page);
+      await wheel(page, client, { x: Math.round(hub.x), y: Math.round(hub.y), dy: 100, steps: 14, mouse: true, ms: 40 }); await page.waitForTimeout(900);
+      const out = await fans(page);
+      console.log('depth: pinch', near2.k.toFixed(2), near2.unfolded, '-> wheel out', out.k.toFixed(2), out.unfolded);
+      expect(near2.unfolded).toBeGreaterThan(rest.unfolded);
+      expect(out.k).toBeLessThan(1.05);
+      expect(out.unfolded).toBe(rest.unfolded);
+    } finally { await ctx.close(); }
+    /* on glass, at a phone's size: two fingers on a kanji; then a finger's drag brings more of its words onto the screen */
+    const ph = await sky({ size: PHONE, touch: true });
+    try {
+      await openByDoor(ph.page, '言語'); await settle(ph.page);
+      const rest = await fans(ph.page), ids = async () => w(ph.page, "const tb = W.web.typeBoxes(), on = (b) => b.x1 > 0 && b.x0 < S.W && b.y1 > 0 && b.y0 < S.H - S.foot; return W.web.fanWords().filter((f) => !f.out && tb.some((b) => b.k === 'word' && b.id === f.id && on(b))).map((f) => f.id);");
+      const kan = await w(ph.page, "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };");
+      await glassPinch(ph.page, ph.client, { x: Math.round(kan.x), y: Math.round(kan.y), d0: 70, k: 2.2 }); await ph.page.waitForTimeout(700);
+      const near = await fans(ph.page), seen0 = await ids();
+      await ph.client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 560, id: 3 }] });
+      for (let i = 1; i <= 14; i += 1) { await ph.client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: 560 - i * 22, id: 3 }] }); await ph.page.waitForTimeout(16); }
+      await ph.client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await ph.page.waitForTimeout(800);
+      const seen1 = await ids(), fresh = seen1.filter((i) => !seen0.includes(i));
+      console.log('depth on glass: rest', JSON.stringify(rest), 'near', JSON.stringify(near), 'on screen', seen0.length, '-> after a drag', seen1.length, 'new', fresh.length);
+      expect(near.k).toBeGreaterThan(1.8);
+      expect(near.unfolded).toBeGreaterThan(rest.unfolded * 3);
+      expect(near.onScreen, 'nearer, the phone shows more of the kanji\u2019s words').toBeGreaterThan(rest.onScreen);
+      expect(fresh.length, 'a drag brings more of its words onto the screen').toBeGreaterThan(0);
+      await ph.page.keyboard.press('Escape'); await ph.page.waitForTimeout(1100);
+      expect((await fans(ph.page)).unfolded).toBe(rest.unfolded);
+    } finally { await ph.ctx.close(); }
+  }, 180000);
+
+  for (const [name, size, touch] of [['1728 x 1117', MAC, false], ['390 x 844', PHONE, true]]) {
+    test(`overlap: no writing of the view over other writing at ${name}, at rest and nearer (言語, 会社)`, async () => {
+      if (!live()) { console.log('overlap: no graphics card here; walk skipped'); return; }
+      if (PLANT && PLANT !== 'overlap') return;
+      const { ctx, page, client } = await sky({ size, touch });
+      try {
+        for (const word of ['言語', '会社']) {
+          await openByDoor(page, word); await settle(page);
+          const r = await overlaps(page);
+          console.log('overlap', name, word, 'at rest:', r.n, 'pieces,', r.hits.length, 'over each other', r.hits.slice(0, 8));
+          expect(r.n).toBeGreaterThan(touch ? 10 : 40);
+          expect(r.hits, word + ' at rest').toEqual([]);
+          const c = await w(page, "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 + (S.W < 720 ? 90 : 0) };");
+          if (touch) await glassPinch(page, client, { x: Math.round(c.x), y: Math.round(c.y), d0: 70, k: 2.0 });
+          else await wheel(page, client, { x: Math.round(c.x), y: Math.round(c.y), dy: -4, steps: 24, ctrl: true });
+          await page.waitForTimeout(900);
+          const n = await overlaps(page), k = await w(page, 'return W.web.wordZoomed().k;');
+          console.log('overlap', name, word, 'nearer (x' + k.toFixed(2) + '):', n.n, 'pieces,', n.hits.length, 'over each other', n.hits.slice(0, 8));
+          expect(k).toBeGreaterThan(1.6);
+          expect(n.n, 'nearer, writing stands on the screen to measure').toBeGreaterThan(touch ? 10 : 30);
+          expect(n.hits, word + ' nearer').toEqual([]);
+          await page.keyboard.press('Escape'); await page.waitForTimeout(900); await page.keyboard.press('Escape'); await page.waitForTimeout(1200);
+        }
+      } finally { await ctx.close(); }
+    }, 150000);
+  }
+});
