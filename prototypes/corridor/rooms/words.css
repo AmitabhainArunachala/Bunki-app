@@ -1480,6 +1480,9 @@ html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-un
   content: '\203a'; order: 3; flex: none; margin: 0 0 0 auto; padding: 0 0 0 var(--space-3); color: var(--color-muted); font-size: var(--type-lead); letter-spacing: 0;
 }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor { margin: 0; }
+/* The page scrolls inside its fixed sheet, so a row is never given more than its item's minimum: a door with a min-height
+   kept a 44px row and its second line fell over Study progress, where a tap opened the fold (Three Lost Bookmarks, 端). */
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .study-door { min-height: auto; }
 html:not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor .ai-ask { min-height: 56px; width: 100%; justify-content: flex-start; padding: 0 2px; border: 0; border-bottom: var(--stroke-hairline) solid var(--color-line); border-radius: 0; background: none; box-shadow: none; color: var(--color-ink); font: 500 var(--type-control)/1.35 var(--font-ui); }
 
 /* the rest, folded or quiet */
