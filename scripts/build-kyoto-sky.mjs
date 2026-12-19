@@ -24,13 +24,13 @@ import {
   symlinkSync,
   unlinkSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CORRIDOR_REQUIRED_ROOTS } from './corridor-assets.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_SOURCE = '/Users/dhyana/.dharma/bunki/sky-lab-vnext';
+const DEFAULT_SOURCE = join(homedir(), '.dharma/bunki/sky-lab-vnext');
 const DEFAULT_OUT = join(REPO, 'prototypes/corridor/sky/kyoto');
 const CSS_SCOPE = '#bunki-sky .bunki-kyoto-wrap';
 
