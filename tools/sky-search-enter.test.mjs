@@ -26,7 +26,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
+import { readFileSync, rmSync } from 'node:fs';
+import { resolveCorridorEvidence, resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
 const MAC = { width: 1728, height: 1117 };
 const PHONE = { width: 390, height: 844 };
@@ -72,7 +73,11 @@ beforeAll(async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   origin = `http://127.0.0.1:${server.address().port}/`;
 }, 600000);
-afterAll(async () => { await browser?.close(); await new Promise((done) => (server ? server.close(done) : done())); });
+afterAll(async () => {
+  await browser?.close(); await new Promise((done) => (server ? server.close(done) : done()));
+  // the run folder that holds the assembled site goes (about 0.5 GB), as in sky-first-screen.test.mjs
+  if (server && !process.env.KAIRO_EVIDENCE_DIR && process.env.KAIRO_KEEP_TEST_EVIDENCE !== '1') rmSync(resolveCorridorEvidence(), { recursive: true, force: true });
+});
 
 async function sky({ size = MAC, touch = false, lang = 'en' } = {}) {
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: touch ? 2 : 1, hasTouch: touch, isMobile: touch, locale: lang === 'ja' ? 'ja-JP' : 'en-US' });
@@ -135,6 +140,19 @@ const itemNow = (page, key) => w(page, 'const it = W.web.items.get(arg); return 
 const can = () => (probe && probe.hardware) || !!process.env.SKY_WALK_ORIGIN;   // (the sky mounts only where it is drawn on a graphics card)
 
 describe('the sky: search, doors, and a family that stays put', () => {
+  test('search by reading: kana readings and the letters a learner types for them meet, however the romaji is written', () => {
+    /* the search's own helpers, read from the shipped page layer (they live inside it): runs everywhere, a graphics card or not */
+    const src = readFileSync(new URL('../prototypes/corridor/sky/star6/sky-web.js', import.meta.url), 'utf8');
+    const a = src.indexOf('const HIRA = '), b = src.indexOf('\n', src.indexOf('const canon = ', a));
+    expect(a > 0 && b > a, 'the helpers are where the search keeps them').toBe(true);
+    const { romaji, canon } = new Function(src.slice(a, b) + '\nreturn { romaji, canon };')();
+    expect(['がっこう', 'しんぶん', 'きょう', 'まっちゃ', 'コーヒー', 'しゅっぱつ'].map(romaji)).toEqual(['gakkou', 'shinbun', 'kyou', 'matcha', 'koohii', 'shuppatsu']);
+    const same = [['がっこう', 'gakko', 'gakkō', 'gakkou'], ['しんぶん', 'shimbun', 'sinbun'], ['じょうず', 'jozu', 'zyozu', 'jouzu'], ['ちゅうごく', 'chugoku', 'tyuugoku'], ['ふじさん', 'huzisan'], ['コーヒー', 'kohi', 'koohii'], ['まっちゃ', 'mattya', 'matcha'], ['しゅっぱつ', 'syuppatu']];
+    for (const [kana, ...typed] of same) for (const t of typed) expect(canon(t), kana + ' typed as ' + t).toBe(canon(romaji(kana)));
+    expect(canon('kyou'), 'kyo and ko stay apart').not.toBe(canon(romaji('こう')));
+    expect(canon('sha'), 'sha and sa stay apart').not.toBe(canon('sa'));
+  });
+
   test('search: "/" and typed letters give live matches; Enter flies there and lands it in the middle; Escape leaves the sky', async (ctx) => {
     if (!can()) return ctx.skip();
     const { page, client, errors, ctx: bc } = await sky();
