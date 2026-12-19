@@ -124,16 +124,18 @@ function readingClarity(word, reading, readings) {
   return clear;
 }
 
+// Lifting parses all of corridor.js, so it is read once per process, not once per call.
+let contractSource;
+
 /** The corridor's own practice contract, lifted once for a whole build. */
 function productionContract(dict, kanji, exampleBank) {
   const D = { dict, kanji, exampleBank };
-  return vm.runInNewContext(
+  contractSource ??=
     corridorDeclarations('modules/dictionary.mjs', ['kanjiReadingsInWord']) +
-      '\n' +
-      corridorDeclarations('corridor.js', ['practiceExampleRows', 'inflateExampleToken']) +
-      ';({ readings: kanjiReadingsInWord, rows: practiceExampleRows, inflate: inflateExampleToken })',
-    { D },
-  );
+    '\n' +
+    corridorDeclarations('corridor.js', ['practiceExampleRows', 'inflateExampleToken']) +
+    ';({ readings: kanjiReadingsInWord, rows: practiceExampleRows, inflate: inflateExampleToken })';
+  return vm.runInNewContext(contractSource, { D });
 }
 
 function inflateBankToken(token, inflate) {

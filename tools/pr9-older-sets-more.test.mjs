@@ -47,6 +47,11 @@ const editorialAtStart = { status: 'unreviewed', policyVersion: null, decisionRe
 const n5 = sets[0];
 const sharedOptions = options('shared');
 
+// A carry replays every v1 command through the v2 engine, which re-hashes the form each time
+// (about 1 s of CPU per carry here). M3 also builds the shared v1 source; M7 carries twice.
+// Allow 8x slower CI, as pr9-older-sets.test.mjs does.
+const carries = { timeout: 30_000 };
+
 let reference;
 function referenceCarry() {
   return (reference ??= older.carryOlderSetPractice(empty(), n5, sourceFor(n5), sharedOptions));
@@ -83,7 +88,7 @@ test('M2 start: mode and editorialAtStart are refused; priorExposure reaches the
   assert.deepEqual(attempt.editorialAtStart, editorialAtStart);
 });
 
-test('M3 the codes: nothing returned, the library passed in is unchanged', () => {
+test('M3 the codes: nothing returned, the library passed in is unchanged', carries, () => {
   const { library, link } = referenceCarry();
   const source = sourceFor(n5);
   const m3 = options('m3');
@@ -209,7 +214,7 @@ test('M6 the first question counts as shown where v1 recorded no visit', () => {
   assert.equal(selected.question.id, itemIds[3]);
 });
 
-test('M7 inputs are never changed and the same inputs give identical library JSON', () => {
+test('M7 inputs are never changed and the same inputs give identical library JSON', carries, () => {
   const source = sourceFor(n5);
   const setText = JSON.stringify(n5);
   const sourceText = JSON.stringify(source);

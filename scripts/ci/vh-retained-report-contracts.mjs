@@ -421,6 +421,10 @@ export function deriveWordSavedAnswerIdentity(root) {
   const appRoot = resolve(root, 'prototypes/corridor');
   const corridorPath = resolve(appRoot, 'corridor.js');
   const modulesRoot = resolve(appRoot, 'modules');
+  // Generated data modules (named exports only) that a module imports, such as
+  // data/share_alike/shape-tails.mjs, as authored-corridor-source.mjs follows them.
+  const dataRoot = resolve(appRoot, 'data');
+  const dataModule = (base, path) => graphInside(base, path) && path.endsWith('.mjs');
   const helperPath = resolve(appRoot, 'tools/authored-corridor-source.mjs');
   let realAppRoot, realModulesRoot;
   try {
@@ -431,6 +435,7 @@ export function deriveWordSavedAnswerIdentity(root) {
       cause: error,
     });
   }
+  const realDataRoot = resolve(realAppRoot, 'data');
   const label = (path) => graphSlash(relative(appRoot, path));
   const records = new Map();
   const owners = new Map();
@@ -456,7 +461,7 @@ export function deriveWordSavedAnswerIdentity(root) {
         throw new Error(
           `Authored corridor source ${label(path)} resolves outside its selected root`,
         );
-    } else if (!graphInside(realModulesRoot, realPath)) {
+    } else if (!graphInside(realModulesRoot, realPath) && !dataModule(realDataRoot, realPath)) {
       throw new Error(
         `Authored corridor source ${label(path)} resolves outside modules/: ${graphSlash(realPath)}`,
       );
@@ -563,7 +568,7 @@ export function deriveWordSavedAnswerIdentity(root) {
     if (path === corridorPath && !specifier.startsWith('./modules/')) return null;
     const target = resolve(dirname(path), specifier);
     if (target === corridorPath) return visit(corridorPath);
-    if (!graphInside(modulesRoot, target))
+    if (!graphInside(modulesRoot, target) && !dataModule(dataRoot, target))
       throw new Error(`Authored corridor import escapes modules/: ${specifier} from ${from}`);
     const info = lstatSync(target, { throwIfNoEntry: false });
     if (!info?.isFile() || info.isSymbolicLink())

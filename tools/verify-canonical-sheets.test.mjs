@@ -2941,13 +2941,18 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
 
       const partialCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const partialPage = await partialCtx.newPage();
-      await partialPage.route(/kanji-indexes\.json|kanjidic|skip/i, async (route) => {
-        if (route.request().url().endsWith('.json')) {
-          await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
-        } else {
-          await route.continue();
-        }
-      });
+      // Since 6b54458f0 a kanji outside the lesson and Jōyō inventories (㐆) reads its exact KANJIDIC2
+      // pair from reference-extra.json, so that file is one of the lookup sources that fail here too.
+      await partialPage.route(
+        /kanji-indexes\.json|kanjidic|reference-extra|skip/i,
+        async (route) => {
+          if (route.request().url().endsWith('.json')) {
+            await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+          } else {
+            await route.continue();
+          }
+        },
+      );
       try {
         await partialPage.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
         await partialPage.waitForFunction(

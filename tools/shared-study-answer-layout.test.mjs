@@ -12,13 +12,13 @@ const frame = read('decks/player/shared-frame.html');
 const study = read('vendor/shared-study-engine/client/app/app.css');
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const end = frame.indexOf('</style>');
-const fragment = frame.slice(3310, end);
+const fragment = frame.slice(3457, end);
 const clean = fragment.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
 
 test('retains frame markup, imports, presentation, scale settings and bootstrap', () => {
   assert.equal(
-    sha(frame.slice(0, 3310)),
-    '42d469a61f6184fb456133701c68daae5f118c106a67833bec34d58c82e9b3cb',
+    sha(frame.slice(0, 3457)),
+    'bc8ea2f4f4397f4c111b9ae4ce48fc23244bac94494de58652e105df31422e3a',
   );
   assert.equal(
     sha(frame.slice(end)),

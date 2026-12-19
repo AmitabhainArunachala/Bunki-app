@@ -169,7 +169,10 @@ function defineRows() {
     // cut says so (markCardMore); placeFloating calls both, so both are the actual functions here
     'rowCut', 'markCardMore',
     // PR-7 (learner_journey_20261121): explicit review start & exact undo helpers referenced by captureStorePatch / renderLessons / renderMockResult
-    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson'];
+    'savedItemNeedsStart', 'promoteSavedItem', 'startSavedItem', 'undoAddedCapture', 'restoreRemovedCapture', 'canonicalRecordJson',
+    // the mini asks whether its word belongs to a verified calendar reading (modules/calendar-display.mjs); no fixture
+    // word does, so the actual check answers no
+    'members', 'calendarMember'];
   /** The authored top-level statements declaring `names`, each exactly once. */
   const liftFrom = (tree, names) => {
     const found = tree.statements.filter((statement) => {
@@ -332,6 +335,9 @@ function defineRows() {
       document: { documentElement: { clientWidth: 400, clientHeight: 800 }, querySelectorAll: () => [], body: { append: (node) => { context.dialogs.push(node); } }, getElementById: () => null,
         createTextNode: (text) => new FakeElement('#text', '', text) },
       window: { innerWidth: 400 }, removeMini: () => {}, activeTokenAlternatives: null,
+      // the kanji band's teaching context (wordKanjiContext over modules/kanji-in-word.mjs) is not under test: without
+      // one, miniKanjiWeb draws the band from the word's own letters, as it did before the context existed
+      wordKanjiContext: () => null,
       // G1's frame sampler and the page built at idle are the browser's (frames, idle callbacks), not the slip's logic
       sampleTransition: () => {}, sampleWhere: () => '', schedulePagePrebuild: () => {},
       sealSyncs: 0, syncReaderTakeSeal: () => { context.sealSyncs += 1; },
