@@ -9,6 +9,7 @@ import * as api from '../prototypes/corridor/vendor/shared-study-engine/client/e
 import * as schedulerApi from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/engine.js';
 import * as fsrs from '../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import { seedBunkiBacklog } from '../scripts/shared-study-backlog-fixture.mjs';
+import { assertAdditiveRegistry } from '../scripts/shared-study-binding.mjs';
 
 const root = new URL('../prototypes/corridor/', import.meta.url);
 const read = (path) => JSON.parse(readFileSync(new URL(path, root)));
@@ -182,5 +183,60 @@ describe('Bunki host backlog connection after canonical re-pin', { timeout: 30_0
     } finally {
       f.adapter.backend.dispose();
     }
+  });
+});
+
+describe('Study content grows only by generated personal cards', () => {
+  const registry = read('data/shared-study/registry.json'),
+    sizes = { tasks: 8508, notes: 8219, passages: 8797, lexemes: 7930 },
+    frozen = {
+      ...registry,
+      ...Object.fromEntries(
+        Object.entries(sizes).map(([key, n]) => [key, registry[key].slice(0, n)]),
+      ),
+    },
+    grown = (change) => {
+      const next = structuredClone(registry);
+      change(next);
+      return next;
+    };
+  it('accepts the release plus the four generated cards', () => {
+    expect(assertAdditiveRegistry(frozen, registry)).toEqual({ added: 4 });
+  });
+  it('refuses an added row that repeats an identity or borrows a release row', () => {
+    expect(() =>
+      assertAdditiveRegistry(
+        frozen,
+        grown((r) => r.tasks.push(structuredClone(r.tasks.at(-1)))),
+      ),
+    ).toThrow('Added registry row repeats an identity: tasks');
+    expect(() =>
+      assertAdditiveRegistry(
+        frozen,
+        grown((r) => {
+          r.notes.at(-1).noteGuid = r.notes[0].noteGuid;
+          r.tasks.at(-1).noteGuid = r.notes[0].noteGuid;
+        }),
+      ),
+    ).toThrow('Added registry row repeats an identity: notes');
+    expect(() =>
+      assertAdditiveRegistry(
+        frozen,
+        grown((r) => {
+          r.tasks.at(-1).passageId = r.passages[0].passageId;
+        }),
+      ),
+    ).toThrow('Added task borrows a release row: passages');
+  });
+  it('refuses a grammar card that claims to be generated', () => {
+    const binding = read('data/shared-study-content.json');
+    binding.grammar[0].factoryGenerated = true;
+    expect(() =>
+      decodeSharedContent(
+        binding,
+        Object.fromEntries(SHARED_DECKS.map((id) => [id, read(`decks/${id}/deck.json`)])),
+        pin,
+      ),
+    ).toThrow('shared-generated-card');
   });
 });
