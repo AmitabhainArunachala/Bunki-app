@@ -782,7 +782,7 @@
     /* an opened family is a thing in space: each piece has its own depth, and the hand can turn the whole of it */
     const DZ = { centre: 0, hub: -70, fam: 70, sem: 120, homo: 130, kin: 140, own: 95 };
     const rot = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, toYaw: 0, toPitch: 0 };
-    web.turn = (dx, dy) => { const ly = fam.on ? 0.17 : 0.52, lp = fam.on ? 0.09 : 0.32; rot.toYaw = clamp(rot.toYaw + dx * (fam.on ? 0.0016 : 0.0046), -ly, ly); rot.toPitch = clamp(rot.toPitch - dy * (fam.on ? 0.0012 : 0.0036), -lp, lp); };   // (a whole family is deep: a small turn already carries its near rows far past its far ones, and no character leaves the screen)
+    web.turn = (dx, dy) => { if (web.wordPan && web.wordPan(dx, dy)) return;   /* (20 Dec) a nearer word moves under the hand */ const ly = fam.on ? 0.17 : 0.52, lp = fam.on ? 0.09 : 0.32; rot.toYaw = clamp(rot.toYaw + dx * (fam.on ? 0.0016 : 0.0046), -ly, ly); rot.toPitch = clamp(rot.toPitch - dy * (fam.on ? 0.0012 : 0.0036), -lp, lp); };   // (a whole family is deep: a small turn already carries its near rows far past its far ones, and no character leaves the screen)
     web.turnEnd = () => {};
     const mk = (o) => Object.assign({ x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, s: { x: 0, v: 0 }, a: { x: 0, v: 0 }, delay: 0, depth: 600, marks: null, w: 0, h: 0, born: false, zz: 0 }, o);
     function build(kind, id) {
@@ -793,8 +793,8 @@
         const w = D.words[id], chars = Array.from(w[0]), hubsCh = []; for (const c of chars) if (HAN.test(c) && !hubsCh.includes(c)) hubsCh.push(c);
         const n = clamp(hubsCh.length, 1, 4), cs = chars.length <= 3 ? 70 : chars.length === 4 ? 58 : 46;
         const centre = add({ key: 'w' + id, kind: 'w', id, text: w[0], font: 'w', role: 'centre', tx: 0, ty: 0, size: cs, depth: 520 });
-        caps.push({ of: centre, dy: -cs * 0.60 - 26, cls: 'cap', wait: 0.34, build: (n2) => n2.append(el('div', 'rd', rdS(id))) });
-        caps.push({ of: centre, dy: cs * 0.60 + 8, cls: 'cap', wait: 0.46, build: (n2) => { if (glossOf(id)) n2.append(el('div', 'gl', glossOf(id))); const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;'; if (canOpen('w', id)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', id); }); row.append(b); } const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button'; lw.addEventListener('click', (e) => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); }); row.append(lw); n2.append(row); sentenceBlock(n2, id); } });
+        /* (20 Dec) its reading is written over each of its kanji on the canvas (see centreWord); under it, the type of the column view: meaning, level, how it is made, the doors, a sentence */
+        caps.push({ of: centre, part: 'body', dy: cs * 0.60 + 10, cls: 'cap wvcap wvmap', wait: 0.46, build: (n2) => wordBody(n2, id) });
         /* linked by meaning: the stored relation and its note */
         const sem = (W.sem.get(id) || []).slice().sort((a, b) => REL_ORDER[a.rel] - REL_ORDER[b.rel]).slice(0, 5), semSlots = n >= 3 ? BOT : TOP;
         sem.forEach((e, q) => { const it = add({ key: 'w' + e.w, kind: 'w', id: e.w, text: D.words[e.w][0], font: 'w', role: 'sem', q, tx: semSlots[q][0], ty: semSlots[q][1], size: 24, depth: 640, delay: 0.62 + q * 0.05, from: centre });
@@ -810,7 +810,11 @@
           const fam = W.fam[ki].filter((wi) => wi !== id && !used.has(wi)), slots = fanSlots(hx, hy, dir, up), shown = fam.slice(0, slots.length);
           shown.forEach((wi, q) => { const it = add({ key: 'w' + wi, kind: 'w', id: wi, text: D.words[wi][0], font: 'w', role: 'fam', q, tx: slots[q][0], ty: slots[q][1], size: slots[q][2], depth: 610, marks: wordMarks(wi, ch), delay: 0.52 + h * 0.06 + q * 0.04, from: hub });
             lines.push({ a: hub, b: it, kind: 'fam', delay: 0.50 + h * 0.06 + q * 0.04 }); });
-          if (fam.length > shown.length) { const r = 392, pin = add({ key: 'a' + h, kind: 'a', id: h, text: '', font: 'w', role: 'fam', tx: hx + (up ? 300 : Math.cos(dir) * r), ty: hy + (up ? -150 : Math.sin(dir) * r - 8), size: 12, depth: 610, delay: 0.9 }); caps.push({ of: pin, dy: -8, cls: 'cap more', build: (n2) => { const b = el('button', '', L.more(fam.length - shown.length)); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); open('k', ki); }); n2.append(b); } }); } });
+          const restW = fam.slice(shown.length), sgnH = Math.cos(dir) < 0 ? -1 : 1;   /* (20 Dec) the rest of the kanji's words, folded until the eye comes near: columns beyond the fan (rows above it for a kanji above the word) */
+          restW.forEach((wi, r) => { let tx, ty, kIn, col; if (up) { const per = 5, row = Math.floor(r / per), c2 = r % per; tx = hx + (c2 - (per - 1) / 2) * 132; ty = hy - 300 - row * 46; kIn = 1.45 + 0.3 * row; col = row; } else { const per = 11, row = r % per; col = Math.floor(r / per); tx = hx + sgnH * (480 + col * 136); ty = hy - 230 + row * 46; kIn = 1.45 + 0.45 * col; }
+            add({ key: 'w' + wi, kind: 'w', id: wi, text: D.words[wi][0], font: 'w', role: 'fam', q: shown.length + r, qq: shown.length + r, kIn, col, tx, ty, size: 20, depth: 610, marks: wordMarks(wi, ch), delay: 0.3, from: hub, hub }); });
+          shown.forEach((wi, q) => { const it = items.find((o) => o.key === 'w' + wi); if (it) { it.hub = hub; it.qq = q; } });
+          if (fam.length > shown.length) { const r = 392, pin = add({ key: 'a' + h, kind: 'a', id: h, text: '', font: 'w', role: 'fam', tx: hx + (up ? 300 : Math.cos(dir) * r), ty: hy + (up ? -150 : Math.sin(dir) * r - 8), size: 12, depth: 610, delay: 0.9, mo: { all: fam.length, shown: shown.length, ch, hub, up, sgn: sgnH } }); pin.mo.slot0 = [pin.tx, pin.ty]; caps.push({ of: pin, dy: -8, cls: 'cap more', build: (n2) => { const b = el('button', '', moreGo(pin.mo.all - pin.mo.shown, ch)); pin.mo.btn = b; b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); open('k', ki); }); n2.append(b); } }); } });
         /* two characters of one word that share a meaning part: say so */
         for (let a = 0; a < hubItems.length; a += 1) for (let b = a + 1; b < hubItems.length; b += 1) { const A = hubItems[a], B = hubItems[b]; if (A.kind !== 'k' || B.kind !== 'k') continue; const ro = W.radicalOrder(), gi = ro.groupOfK[A.id]; if (gi !== ro.groupOfK[B.id] || ro.groups[gi].none) continue; const ca = W.radForm(A.id), cb = W.radForm(B.id);   // (the same radical group, each in the form the character carries)
           lines.push({ a: A, b: B, kind: 'bond', delay: 0.5, bow: -150 }); centre.bondTop = cs * 0.60 + 112; const g = opt.lang === 'ja' ? ro.groups[gi].nameJa : ro.groups[gi].gloss; caps.push({ of: centre, dy: -cs * 0.60 - 96, cls: 'cap bond', build: (n2) => n2.append(document.createTextNode(L.both(ca === cb ? ca : ca + ' ・ ' + cb) + (g ? '　·　' + g : ''))) }); }
@@ -854,7 +858,7 @@
       } else return family(kind, id, add, items, lines, caps);
       if (S.W < 720 && kind !== 'g') return narrow(kind, { kind, id, items, lines, caps });
       /* a line between a character and one of its words bends round any other word that stands in its way */
-      { const boxes = items.filter((it) => it.kind !== 'a').map((it) => ({ it, x: it.tx, y: it.ty, hw: (it.kind === 'w' || it.kind === 'g' ? Array.from(it.text).length * it.size * 0.52 : it.size * 0.56) + 7, hh: it.size * 0.62 + 6 }));
+      { const boxes = items.filter((it) => it.kind !== 'a' && !(it.kIn > 0)).map((it) => ({ it, x: it.tx, y: it.ty, hw: (it.kind === 'w' || it.kind === 'g' ? Array.from(it.text).length * it.size * 0.52 : it.size * 0.56) + 7, hh: it.size * 0.62 + 6 }));
         for (const l of lines) { if (l.kind !== 'fam') continue; const A = l.a, B = l.b, x0 = A.tx, y0 = A.ty, x1 = B.tx, y1 = B.ty, len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / len, ny = (x1 - x0) / len, plain = (x1 - x0) * (y1 - y0) > 0 ? 9 : -9;
           const hits = (bend) => { const cx = (x0 + x1) / 2 + nx * bend, cy = (y0 + y1) / 2 + ny * bend; for (let q = 1; q < 14; q += 1) { const t = q / 14, mt = 1 - t, X = mt * mt * x0 + 2 * mt * t * cx + t * t * x1, Y = mt * mt * y0 + 2 * mt * t * cy + t * t * y1; for (const b of boxes) { if (b.it === A || b.it === B) continue; if (Math.abs(X - b.x) < b.hw && Math.abs(Y - b.y) < b.hh) return true; } } return false; };
           l.bend = plain; for (const bend of [plain, -plain, 24, -24]) if (!hits(bend)) { l.bend = bend; break; } } }   // a gentle bend only: a line never loops
@@ -869,17 +873,25 @@
       if (kind === 'w') {
         const cs = centre.size >= 70 ? 52 : centre.size >= 58 ? 44 : 36, HX = { 1: [0], 2: [-92, 92], 3: [-118, 0, 118], 4: [-138, -46, 46, 138] }[n] || [0], hs = [60, 60, 50, 42][Math.max(0, n - 1)], fs = [19, 19, 17, 15][Math.max(0, n - 1)], ch = n <= 2 ? 70 : 54, top = 172, col0 = top + hs * 0.58 + ch + 18;
         centre.size = P(cs); centre.tx = 0; centre.ty = 0; centre.capH = P(92);
-        const cc = capOf(centre); if (cc[0]) cc[0].dy = -P(cs * 0.6 + 22); if (cc[1]) cc[1].dy = P(cs * 0.6 + 6); if (cc[2]) { cc[2].dy = P(cs * 0.6 + 76); }
+        for (const cp of capOf(centre)) if (cp.part === 'body') cp.dy = P(cs * 0.6 + 8);   /* (20 Dec) the reading stands over each kanji on the canvas; the type of the column view under the word */
+        const FR = 58, NR = 3;   /* (20 Dec) a word in a column carries its reading over it and its meaning under it: a row is taller, and three stand at rest (coming nearer shows the rest) */
         hubs.forEach((hub, h) => { hub.tx = P(HX[h]); hub.ty = P(top); hub.size = P(hs); hub.capH = P(ch + 4); hub.dz = -40; for (const cp of capOf(hub)) { cp.dy = P(hs * 0.58 + 2); cp.dx = 0; cp.left = false; cp.cls = 'cap hub' + (n >= 3 ? ' tight' : ''); } });
         for (const it of c.items) {
-          if (it.kind === 'a') { const hub = hubs[it.id]; if (!hub) { drop.add(it); continue; } it.tx = hub.tx; it.ty = P(col0 + 4 * 32 + 2); it.dz = 110; }
-          else if (it.role === 'fam') { if (it.q > 3) { drop.add(it); continue; } it.tx = it.from.tx; it.ty = P(col0 + it.q * 32); it.size = P(fs); it.dz = 50 + it.q * 16; }
-          else if (it.role === 'sem') { if (it.q > 1) { drop.add(it); continue; } it.tx = P(it.q ? 94 : -94); it.ty = P(col0 + 4 * 32 + 58); it.size = P(19); it.dz = 100; for (const cp of capOf(it)) { cp.dy = P(15); cp.cls = 'cap note wrap'; } }
+          if (it.kind === 'a') { const hub = hubs[it.id]; if (!hub) { drop.add(it); continue; } it.tx = hub.tx; it.ty = P(col0 + NR * FR - 8); it.dz = 110; if (it.mo) { it.mo.shown = Math.min(it.mo.all, NR); it.mo.slot0 = null; } }
+          else if (it.role === 'fam') { const qq = it.qq != null ? it.qq : it.q; it.tx = it.from.tx; it.ty = P(col0 + qq * FR); it.size = P(fs); it.dz = 50 + Math.min(qq, 6) * 16; it.col = null; it.kIn = qq < NR ? null : 1 + 0.12 * (qq - NR + 1); }
+          else if (it.role === 'sem') { if (it.q > 1) { drop.add(it); continue; } it.tx = P(it.q ? 94 : -94); it.ty = P(col0 + 4 * 32 + 58); it.size = P(19); it.dz = 100; for (const cp of capOf(it)) { cp.dy = P(15); cp.up = false; cp.cls = 'cap note wrap'; } }   /* (20 Dec) under the word: a note drawn upward lay over it */
           else if (it.role === 'homo') drop.add(it);
         }
-        c.fit = () => { hubs.forEach((hub, h) => { const cp = capOf(hub)[0], hgt = cp && cp.node ? cp.node.offsetHeight : ch, start = top + hs * 0.58 + hgt + 34; hub.capH = P(hgt + 10);
-          for (const it of c.items) { if (it.kind === 'a' && it.id === h) it.ty = P(start + 4 * 32 + 2); else if (it.role === 'fam' && it.from === hub) it.ty = P(start + it.q * 32); } });
-          const low = Math.max(...c.items.filter((it) => it.role === 'fam' || it.kind === 'a').map((it) => it.ty), P(col0)); for (const it of c.items) if (it.role === 'sem') it.ty = low + P(56); };
+        c.fit = () => { const bc = capOf(centre).find((cp) => cp.part === 'body'), bh = bc && bc.node ? bc.node.offsetHeight : 120, top2 = Math.max(top, cs * 0.6 + 8 + bh + 26 + hs * 0.58); centre.capH = P(bh + 16);   /* (20 Dec) the type under the word is taller now: its characters stand under all of it, and the ties start under it */
+          hubs.forEach((hub, h) => { const cp = capOf(hub)[0], hgt = cp && cp.node ? cp.node.offsetHeight : ch, start = top2 + hs * 0.58 + hgt + 46; hub.ty = P(top2); hub.capH = P(hgt + 10);
+          hub.start = start; });
+          const footY = (S.clear || []).reduce((y, q) => (q[1] > S.H * 0.6 && q[1] - 10 < y ? q[1] - 10 : y), S.H - S.foot - 18) - centreXY()[1], semH = c.items.some((it) => it.role === 'sem') ? 60 + 46 : 0, s0 = Math.max(...hubs.map((hub) => hub.start || 0));   /* (20 Dec) rows: as many as stand above the foot with the notes below them */
+          const fits = (st0, r, h) => st0 + r * FR - 8 + 22 + h <= footY, semRest = !semH || fits(s0, 2, semH);   /* (20 Dec) on a phone the words come first: the notes of words linked by meaning stand at rest only where two rows of words still fit above them; else they come with the nearer layer */
+          for (const it of c.items) if (it.role === 'sem') it.kIn = semRest ? null : 1.5;
+          const rowsOf = (st0) => { let r = NR; while (r > 1 && !fits(st0, r, semRest ? semH : 0)) r -= 1; return r; };   /* each column as many as stand above the notes (a character with a shorter note above its words has room for more) */
+          hubs.forEach((hub, h) => { const nr = rowsOf(hub.start || 0); for (const it of c.items) { if (it.kind === 'a' && it.id === h) { it.ty = P(hub.start + nr * FR - 8); if (it.mo) { it.mo.shown = Math.min(it.mo.all, nr); it.mo.start = P(hub.start); it.mo.fr = P(FR); it.mo.slot0 = null; } } else if (it.role === 'fam' && it.from === hub) { const qq = it.qq != null ? it.qq : it.q; it.ty = P(hub.start + qq * FR); it.kIn = qq < nr ? null : Math.min(4, 1 + 0.12 * (qq - nr + 1)); } } });
+          for (const cp of c.caps) { const pin = cp.of; if (pin.kind === 'a' && pin.mo && cp.node) { const b = cp.node.querySelector('button'); if (b) b.textContent = moreGo(pin.mo.all - pin.mo.shown, pin.mo.ch); } }
+          const low = Math.max(...c.items.filter((it) => (it.role === 'fam' && !(it.kIn > 0)) || it.kind === 'a').map((it) => it.ty), P(col0)); for (const it of c.items) if (it.role === 'sem') it.ty = low + P(56); };
         c.lines = c.lines.filter((l) => l.kind === 'cord');   // under each character its words hang in a plain column: the place says the tie, no line is needed
         for (const l of c.lines) l.under = true;
       } else if (kind === 'k') {
@@ -972,8 +984,9 @@
     /* ---------------------------------------------------------------- opening, moving on, letting go */
     function start(it, prev) {
       const old = prev && prev.get(it.key);
+      if (web.from && it.role === 'centre' && !old) { const f = web.from; it.x.x = f.x; it.y.x = f.y; it.s.x = f.size || 24; it.a.x = 0.6; it.born = true; return; }   /* (20 Dec) a word opened from where it was touched (a word of the inlay, of a star's words): it grows from there */
       if (old) { it.x.x = old.x.x; it.y.x = old.y.x; it.s.x = old.s.x; it.a.x = old.a.x; it.born = true; return; }
-      if (it.kind === 'w' && W.visAt[it.id] >= S.frame - 2) { const o = it.id * 5; it.x.x = W.vis[o]; it.y.x = W.vis[o + 1]; it.s.x = W.vis[o + 2]; it.a.x = Math.min(1, W.vis[o + 3] + 0.2); it.born = true; }
+      if (it.kind === 'w' && !(it.kIn > 0) && W.visAt[it.id] >= S.frame - 2) { const o = it.id * 5; it.x.x = W.vis[o]; it.y.x = W.vis[o + 1]; it.s.x = W.vis[o + 2]; it.a.x = Math.min(1, W.vis[o + 3] + 0.2); it.born = true; }
     }
     function open(kind, id, samePlace) {
       if (!W.ready) return;
@@ -981,7 +994,7 @@
         if (g.chars.length === 1) { kind = 'k'; id = g.chars[0]; }   // a family of one is its one character
         else if (g.words.length && !(web.cur && web.cur.kind === 'r' && web.cur.id === id)) W.goRadical(id); }   // a family is a place: the eye goes there, and the family opens in its own light
       const prev = web.items; if (!samePlace) { if (!(web.cur && web.cur.kind === kind && web.cur.id === id)) web.page = 0; }
-      rot.toYaw = 0; rot.toPitch = 0; W.signFocus = -1; W.overFocus = -1;
+      rot.toYaw = 0; rot.toPitch = 0; W.signFocus = -1; W.overFocus = -1; if (wz.k !== 1 || wz.ox || wz.oy) { wzReset(); wz.back = false; }   /* (20 Dec) a word opened from a zoomed one starts whole; the one it was keeps its place on the screen and the new one grows from there */
       const c = build(kind, id), next = new Map(); fam.on = !!c.fam; if (c.fam) W.famG = kind === 'r' ? id : -1;
       for (const it of c.items) { start(it, prev); next.set(it.key, it); }
       for (const [key, it] of prev) if (!next.has(key)) { it.leavingAt = S.t; web.leaving.push(it); }
@@ -1001,7 +1014,7 @@
       if (opt.onState) opt.onState({ open: true, kind, id, label });
     }
     function close() {
-      if (!web.cur) return; for (const it of web.items.values()) { it.leavingAt = S.t; it.home = true; web.leaving.push(it); }
+      if (!web.cur) return; wzReset(); wz.back = false; for (const it of web.items.values()) { it.leavingAt = S.t; it.home = true; web.leaving.push(it); }
       web.takenG = new Set(); web.items = new Map(); for (const l of web.lines) web.linesOut.push(l); web.lines = []; fam.on = false; W.signFocus = -1; W.overFocus = -1; for (const cap of web.caps) cap.node.remove(); web.caps = []; web.cur = null; web.trail = []; if (web.fromStar) { web.fromStar = false; if (W.lens !== 'star' && W.star && W.star.ok) W.setLens('star'); } /* (builder 4: a family opened from its title among the stars closes back among the stars) */ drawTrail(); legend.classList.remove('on'); tools.classList.remove('away');
       reachSig = ''; refreshReach(true); say.textContent = L.sayBack;
       finishWallVisit();
@@ -1035,7 +1048,7 @@
     web.fly = (d) => { if (!web.cur || !fam.on) return false; fam.zTo = clamp(fam.zTo + d * 0.9, 0, fam.zMax); if (S.reduced) { fam.z.x = fam.zTo; fam.z.v = 0; } return true; };
     let conTap = { ci: -1, t: 0 };
     web.tap = (h) => {
-      if (!h) { hideWordCard(); if (web.cur) close(); else if (W.lens === 'star' && W.star && W.star.ok) { if (W.star.wv) W.starBack(); else W.starLetGo(); } return; }   // a touch on the empty sky lets go of what was touched (star6: with a word open it is one step back, as Escape is; round 2: not in the first 0.7 s after the word opened, not where the click that opened it landed, and never by the second click of a double click: sky-world.js wordHeld, onUp)
+      if (!h) { hideWordCard(); if (web.cur && wordView() && wz.k > 1.02) return; /* (20 Dec) a nearer word stays where it is: a touch beside its writing does not close it */ if (web.cur) close(); else if (W.lens === 'star' && W.star && W.star.ok) { if (W.star.wv) W.starBack(); else W.starLetGo(); } return; }   // a touch on the empty sky lets go of what was touched (star6: with a word open it is one step back, as Escape is; round 2: not in the first 0.7 s after the word opened, not where the click that opened it landed, and never by the second click of a double click: sky-world.js wordHeld, onUp)
       if (h.t === 'vv') return;   // (star6) the open word itself: no door (its page is opened by the small door under it)
       if (h.t === 'vw') { W.starWordOpen(h.i, { letter: h.letter }); return; }   // (star6) a word beside the open word: that word opens
       if (h.t === 'vk') { W.starWordKanji(h.i); return; }   // (star6) one of the open word's kanji: the eye goes to that kanji
@@ -1059,19 +1072,23 @@
     /* ---------------------------------------------------------------- frame */
     web.update = (dt) => {
       if (!W.ready) return; const u = scaleU(), [cx, cy] = centreXY(), t = web.cur ? S.t - web.cur.t0 : 0, pk = 0.35 * S.F;
-      const sway = S.reduced ? 0 : fam.on ? 0.22 : 1; spring(rot.yaw, rot.toYaw + sway * 0.05 * Math.sin(S.t * 0.33), 6, dt); spring(rot.pitch, rot.toPitch + sway * 0.022 * Math.sin(S.t * 0.26 + 1.1), 6, dt);
+      const wv = wordView() && !fam.on, wzOn = wv && wz.k > 1.02; if (wv) { wzStep(dt); wz.x0 = Infinity; wz.x1 = -Infinity; wz.y0 = Infinity; wz.y1 = -Infinity; } if (wzOn) { rot.toYaw = 0; rot.toPitch = 0; }   /* (20 Dec) the word's own zoom (wz); while it is nearer it does not turn and does not sway */
+      const sway = S.reduced || wzOn ? 0 : fam.on ? 0.22 : 1; spring(rot.yaw, rot.toYaw + sway * 0.05 * Math.sin(S.t * 0.33), 6, dt); spring(rot.pitch, rot.toPitch + sway * 0.022 * Math.sin(S.t * 0.26 + 1.1), 6, dt);
       const cyw = Math.cos(rot.yaw.x), syw = Math.sin(rot.yaw.x), cpt = Math.cos(rot.pitch.x), spt = Math.sin(rot.pitch.x), D0 = 1500;
       const famOn = fam.on && !!web.cur, pv = famOn ? fam.pivot - fam.z.x : 0; if (famOn) { if (S.reduced) { fam.z.x = fam.zTo; fam.z.v = 0; } else spring(fam.z, fam.zTo, 6, dt); }   // (a family turns about the middle of its depth, so its near rows and its far rows pass each other)
       for (const it of web.items.values()) {
         if (famOn) place1(it, fam.z.x, u, cx, cy); const flat = famOn && it.kind === 'a';   // (the family's name does not turn with its field)
         const dzr = it.dz - pv, x1 = flat ? it.tx : it.tx * cyw + dzr * syw, z1 = flat ? 0 : -it.tx * syw + dzr * cyw, y1 = flat ? it.ty : it.ty * cpt - z1 * spt, z2 = flat ? 0 : it.ty * spt + z1 * cpt + pv, k = D0 / (D0 + z2); it.zz = z2;
-        const X = cx + x1 * k * u - S.parS.x.x * pk / it.depth, Y = cy + y1 * k * u + S.parS.y.x * pk / it.depth, Sz = it.kind === 'l' ? 11 : Math.max(it.size * u * k, it.role === 'centre' ? 30 : it.fx != null ? 8 : 12);
+        const pkd = wzOn ? 0 : pk / it.depth; let X = cx + x1 * k * u - S.parS.x.x * pkd, Y = cy + y1 * k * u + S.parS.y.x * pkd, Sz = it.kind === 'l' ? 11 : Math.max(it.size * u * k, it.role === 'centre' ? 30 : it.fx != null ? 8 : 12);
+        if (wv) { if (it.kIn != null) it.out = wz.k < it.kIn; if (!it.out && it.kind !== 'a') { wz.x0 = Math.min(wz.x0, X - 90); wz.x1 = Math.max(wz.x1, X + 90); wz.y0 = Math.min(wz.y0, Y - 50); wz.y1 = Math.max(wz.y1, Y + 50); } X = X * wz.k + wz.ox; Y = Y * wz.k + wz.oy; Sz = wzSz(Sz); }   /* places by the zoom, writing by its square root; a folded word stands once the eye is near enough */
         if (!it.born) { const f = it.from, g = it.glyph; if (t < it.delay || (g && !g.of.born)) continue; it.born = true;
           if (S.reduced) { it.x.x = X; it.y.x = Y; it.s.x = Sz; }
           else if (g) { it.x.x = g.of.x.x + g.at * g.of.s.x; it.y.x = g.of.y.x; it.s.x = g.of.s.x * (g.k || 1); }   // on its own glyph inside the word
           else if (f) { it.x.x = f.x.x + (X - f.x.x) * 0.35; it.y.x = f.y.x + (Y - f.y.x) * 0.35; it.s.x = Sz * 0.9; } else { it.x.x = X; it.y.x = Y + 10; it.s.x = Sz * 0.94; } it.a.x = 0; }
         const om = it.glyph ? 6.2 : 7.5; spring(it.x, X, om, dt); spring(it.y, Y, om, dt); spring(it.s, Sz, om, dt); spring(it.a, it.out ? 0 : 1, it.out ? 10 : 6, dt); it.rest = Math.abs(it.x.v) + Math.abs(it.y.v) + Math.abs(it.s.v) < 0.6;
       }
+      if (wv) for (const it of web.items.values()) { const m = it.mo; if (!m || it.kind !== 'a') continue; let vis = 0, col = 0; for (const o of web.items.values()) if (o.hub === m.hub && o.role === 'fam' && !o.out) { vis += 1; if (o.col != null) col = Math.max(col, o.col + 1); } m.vis = vis; it.out = vis >= m.all;   /* each fan's "more" follows what has unfolded and says what is still to come */
+        if (m.start != null) it.ty = m.start + vis * m.fr - 8; else if (m.slot0 && col > 0) { if (m.up) { it.tx = m.hub.tx; it.ty = m.hub.ty - 300 - col * 46 + 8; } else { it.tx = m.hub.tx + m.sgn * (480 + col * 136 - 40); it.ty = m.hub.ty - 262; } } else if (m.slot0) { it.tx = m.slot0[0]; it.ty = m.slot0[1]; } }
       for (let n = web.leaving.length - 1; n >= 0; n -= 1) { const it = web.leaving[n]; let gone = false;
         if (S.reduced) { spring(it.a, 0, 14, dt); if (it.a.x < 0.03) gone = true; }
         else if (it.glyph && it.glyph.of && it.glyph.of.leavingAt) { const g = it.glyph, c = g.of; spring(it.x, c.x.x + g.at * c.s.x, 9.5, dt); spring(it.y, c.y.x, 9.5, dt); spring(it.s, c.s.x * (g.k || 1), 9.5, dt); spring(it.a, 0, 7.5, dt); if (it.a.x < 0.03) gone = true; }
@@ -1083,9 +1100,104 @@
       for (let n = web.linesOut.length - 1; n >= 0; n -= 1) { const l = web.linesOut[n]; spring(l.p, 0, 15, dt); if (l.p.x < 0.03) web.linesOut.splice(n, 1); }
       spring(wake.k, wake.i >= 0 && !web.cur ? 1 : 0, 8, dt); W.kinK = wake.k.x; if (wake.k.x < 0.01 && wake.i < 0) { W.kin = null; wake.lines = []; }
     };
-    function edge(it, tx, ty, pad) { const dx = tx - it.x.x, dy = ty - it.y.x, hw = it.w / 2 + pad, hh = it.s.x * 0.58 + pad, k = 1 / Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh, 1e-6); return k >= 1 ? [it.x.x, it.y.x] : [it.x.x + dx * k, it.y.x + dy * k]; }
+    function edge(it, tx, ty, pad) { const dx = tx - it.x.x, dy = ty - it.y.x, hw = it.w / 2 + pad, hh = (dy < 0 ? it.tT || it.s.x * 0.58 : it.tB || it.s.x * 0.58) + pad, k = 1 / Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh, 1e-6); return k >= 1 ? [it.x.x, it.y.x] : [it.x.x + dx * k, it.y.x + dy * k]; }
+    /* (20 Dec, John: "I like the design of the first one but need the depth and fullness of the second one") THE WORD'S ONE VIEW is this map, with the type of the column view set into it:
+     * the word in its gold, its reading over each of its kanji, and under it its meaning, its level, how it is made, its doors and a sentence (wordBody, the same type as the column view's,
+     * so the door to the living strokes is the same door); each word fanned out from one of its kanji carries its reading over it and its meaning under it (famType); each fan ends in how
+     * many more words there are and where they all are. TB: where each piece of type stands this frame, so a test can see that no writing lies over other writing. */
+    const goldC = [1, 1, 1], dimC = [1, 1, 1], TB = [], TBp = [], capR = [];
+    const wordView = () => !!web.cur && web.cur.kind === 'w';
+    const moreGo = (n, ch) => (opt.lang === 'ja' ? 'ほか ' + n + '語　·　' + ch + ' へ' : n + ' more　·　go to ' + ch);
+    const tb = (x, y, w, h, k, id) => { if (TB.length < 600) TB.push({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2, k, id }); };
+    web.typeBoxes = () => TB.slice();
+    function wordBody(node, wi) {
+      const w = W.D.words[wi], line = whyLine(wi), cut = line.indexOf('　·　'), gl = glossOf(wi);
+      node.style.width = Math.round(Math.min(430, S.W - 28)) + 'px';   /* as wide as the column view's type (its capW), so its doors stand side by side */
+      if (gl) node.append(el('div', 'gl', gl));
+      const mk = el('div', 'mk'); if (w[3]) mk.append(el('span', 'tag', 'N' + w[3])); if (cut >= 0) mk.append(document.createTextNode(line.slice(cut + 3))); if (mk.firstChild) node.append(mk);   // (a word with no level carries no tag; one with no line of how it is made has no such line)
+      const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;';
+      if (canOpen('w', wi)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', wi); }); row.append(b); }
+      const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button';
+      lw.addEventListener('click', (e) => { e.stopPropagation(); const skyWord = hand ? mapWordPrint(wi) : null;   /* (D's hand-off, kept: the letters of the word the sky holds, the one it was entered through, and where they stand) */
+        if (skyWord) lw.dispatchEvent(new CustomEvent('bunki:sky-dive', { bubbles: true, composed: true, detail: { text: w[0], skyWord } })); else window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); });
+      row.append(lw); sentenceBlock(node, wi); node.append(row);   /* (the doors last, as under the column view: the look's own rules for them, a thumb's height on a phone, hold) */
+    }
+    /* the same evidence as skyWordPrint, read from the map: the kanji of the word that are stars and carry it, the one it was entered through, and the frame they stand in when it is at rest */
+    function mapWordPrint(wi) {
+      const c = wordView() && web.cur.id === wi ? web.items.get('w' + wi) : null, word = W.D.words[wi]; if (!c || !word || S.dead || S.paused) return null;
+      const text = String(word[0]), chars = Array.from(text), st = W.star, letters = new Set(); let origin = '';
+      for (const ch of chars) { const k = W.byKanji.get(ch); if (k == null || !(word[4] || []).includes(k) || (st && st.words && !(st.words[k] || []).includes(wi))) continue; letters.add(ch); if (k === web.letter) origin = ch; }
+      const out = { term: text, reading: (W.readShown ? W.readShown(wi).whole : rdS(wi)) || '', letters: [...letters], origin };
+      if (letters.size && !S.reduced && c.rest && c.a.x > 0.98) { const box = wrap.getBoundingClientRect(); if (Math.round(box.width) === S.W && Math.round(box.height) === S.H) out.frame = { left: box.left, top: box.top, width: box.width, height: box.height, y: c.y.x, size: c.s.x, glyphs: chars.map((ch, i) => ({ ch, x: c.x.x + (i - (chars.length - 1) / 2) * c.s.x })) }; }
+      return out;
+    }
+    /* the open word: each kanji in the gold of the column view (its own word in the full mark colour), kana in the colour of the type; its reading over each kanji, or one across it */
+    function centreWord(it, a) {
+      const pal = S.pal, tc = pal.text, mk = pal.mark, tf = pal.textFar, wi = it.id, chars = Array.from(it.text), n = chars.length, s = it.s.x, d = S.dpr, px = it.size * scaleU() * d, own = W.front && W.front[wi] === 1, kc = own ? 1 : 0.62, rest = it.rest && !it.leavingAt;
+      goldC[0] = lerp(tc[0], mk[0], kc); goldC[1] = lerp(tc[1], mk[1], kc); goldC[2] = lerp(tc[2], mk[2], kc); dimC[0] = lerp(tc[0], tf[0], 0.3); dimC[1] = lerp(tc[1], tf[1], 0.3); dimC[2] = lerp(tc[2], tf[2], 0.3);
+      const sps = chars.map((ch) => W.spriteFor('wg' + ch, ch, 'w', Math.min(px, 226), null, 2500, true)); if (sps.some((sp) => !sp)) return false;
+      for (let i = 0; i < n; i += 1) { const x = it.x.x + (i - (n - 1) / 2) * s, sp = sps[i], col = HAN.test(chars[i]) ? goldC : tc;
+        if (s >= 15) W.pushLabel(x, it.y.x + s * 0.015, s * 1.035, sp, 0, pal.c[0], 0.66 * a, pal.c[0], 0.66 * a, 3.0);
+        W.pushLabel(x, it.y.x, s, sp, 0, col, a, mk, 0, 0, null, rest); }
+      it.w = n * s; if (it.a.x > 0.5) tb(it.x.x, it.y.x, n * s, s * 0.92, 'word', wi);
+      const rd = W.readShown ? W.readShown(wi) : { kind: rdS(wi) ? 'plain' : 'none', whole: rdS(wi), per: [] }, rs = clamp(s * 0.27, 11, 26), rsPx = clamp(it.size * scaleU() * 0.27, 11, 26) * d, y = it.y.x - s * 0.6 - rs * 0.72, ra = 0.95 * a * smooth(0.45, 0.95, it.a.x);
+      if (ra < 0.02) return true;
+      const one = (key, text, x) => { const sr = W.spriteFor(key, text, 'w', rsPx, null, 700, true); if (!sr) return; if (W.pushKno) W.pushKno(x, y, rs, sr, ra); W.pushLabel(x, y, rs, sr, 0, dimC, ra, mk, 0, 0); if (it.a.x > 0.5) tb(x, y, W.spW ? W.spW(sr, rs) : text.length * rs, rs * 0.9, 'rd', wi); };
+      if (rd.kind === 'split') { let f = 1; for (let q = 0; q + 1 < rd.per.length; q += 1) { const A = rd.per[q], B = rd.per[q + 1], need = (A.text.length + B.text.length) * rs / 2, room = (B.i - A.i) * s - 6; if (need > room) f = Math.min(f, room / need); }
+        if (f >= 0.999) { for (const p of rd.per) one('wmr' + wi + '.' + p.i, p.text, it.x.x + (p.i - (n - 1) / 2) * s); return true; } }
+      if (rd.whole) { one('wmr' + wi, rd.whole, it.x.x); if (rd.kind === 'whole') { const x0 = it.x.x - n * s / 2 + s * 0.06, x1 = it.x.x + n * s / 2 - s * 0.06, yl = y + rs * 0.62 + 2; W.pushLine(x0, yl, x1, yl, 0, 0.9, dimC, 0.5 * ra, 1); W.pushLine(x0, yl, x0, yl + 6, 0, 0.9, dimC, 0.5 * ra, 1); W.pushLine(x1, yl, x1, yl + 6, 0, 0.9, dimC, 0.5 * ra, 1); } }
+      return true;
+    }
+    /* a word fanned out from one of its kanji: its reading over it, its meaning under it. At rest the meaning is quiet; coming nearer (fz.k, the zoom of the word view) brings it up */
+    function famType(it, a) {
+      const pal = S.pal, wi = it.id, s = it.s.x, d = S.dpr, u = scaleU(), near = wordNear(), rs = clamp(s * 0.46, 10, 15), gs = clamp(s * 0.56, 11.5, 16), rd = rdS(wi), base = it.size * u * (near > 0 ? 1 : 1);
+      if (it.a.x > 0.5) tb(it.x.x, it.y.x, it.w, s * 0.92, 'word', wi);
+      if (rd) { const sr = W.spriteFor('war' + wi, rd, 'w', clamp(base * 0.46, 10, 15) * d, null, 540, true); if (sr) { const y = it.y.x - s * 0.6 - rs * 0.62; if (W.pushKno) W.pushKno(it.x.x, y, rs, sr, 0.9 * a); W.pushLabel(it.x.x, y, rs, sr, 0, dimC, 0.9 * a, pal.mark, 0, 0); if (it.a.x > 0.5) tb(it.x.x, y, W.spW ? W.spW(sr, rs) : rd.length * rs, rs * 0.9, 'rd', wi); it.tT = s * 0.6 + rs * 1.2; } }
+      const gy0 = it.y.x + s * 0.6, gy1 = gy0 + gs * 1.4, X = it.x.x; let L0 = 8, R0 = S.W - (S.W < 720 ? 8 : 70);
+      for (const bs of [TBp, capR]) for (const b of bs) { if (b.id === wi && (b.k === 'gl' || b.k === 'word' || b.k === 'rd')) continue; if (b.y1 < gy0 || b.y0 > gy1) continue; const mid = b.k === 'gl' && b.wx != null ? (b.wx + X) / 2 : null;   /* another meaning on the same line: each has half the way between their words */
+        if (mid != null) { if (b.wx <= X) L0 = Math.max(L0, mid + 4); else R0 = Math.min(R0, mid - 4); } else if (b.x1 <= X) L0 = Math.max(L0, b.x1); else if (b.x0 >= X) R0 = Math.min(R0, b.x0); }
+      const ww = Math.max(it.w || 0, s), room = Math.max(44, Math.min(R0 - L0 - 12, 2 * Math.min(X - L0, R0 - X) - 12 + ww)), g = W.wordGloss ? W.wordGloss(wi, gs, room) : glossOf(wi);   /* (it may slide toward the free side as far as it still stands under its word) */
+      if (g) { const sg = W.spriteFor('wvg' + wi + ':' + g.length, g, 'e', clamp(base * 0.56, 11.5, 16) * d, null, 520, true); if (sg) { const y = it.y.x + s * 0.6 + gs * 0.7, ga = a * lerp(0.62, 0.95, near), gw = W.spW ? W.spW(sg, gs) : g.length * gs * 0.5, slide = Math.max(0, (gw - ww) / 2), gx = clamp(clamp(X, L0 + 6 + gw / 2, R0 - 6 - gw / 2), X - slide, X + slide);
+        if (W.pushKno) W.pushKno(gx, y, gs, sg, ga); W.pushLabel(gx, y, gs, sg, 0, near > 0.5 ? pal.text : dimC, ga, pal.mark, 0, 0); if (it.a.x > 0.5) { tb(gx, y, gw, gs * 0.95, 'gl', wi); TB[TB.length - 1].wx = X; } it.tB = s * 0.6 + gs * 1.3; } }
+    }
+    /* (20 Dec, John: "offer two layers of depth") THE WORD UNDER THE HAND. An open word has a zoom of its own on the screen, wz.k about the corner, moved by wz.ox, wz.oy, as a whole
+     * family has (the same hand: a pinch on the pad or on glass is applied in the event itself, so what lies under the fingers stays there; a notch of a mouse wheel is spread over
+     * about 60 ms; two fingers on the pad or a drag move it). Places grow with the zoom and writing grows only by its square root, so coming nearer makes room: the meanings come up to
+     * full, and each fan's "N more" unfolds into every word of that kanji, column after column (row after row on a phone), each one a door that opens from where it stands. Going back
+     * out, they fold away again. Zoomed in, the hand moves the word instead of turning it (turning and zooming would fight; the zoom wins). Escape goes back one layer at a time. */
+    const wz = { k: 1, ox: 0, oy: 0, at: -9, q: 0, qx: 0, qy: 0, x0: 0, x1: 0, y0: 0, y1: 0 };
+    const WZ_MAX = 5;
+    const wzSz = (sz) => sz * Math.sqrt(Math.max(1, wz.k)) * (wz.k < 1 ? wz.k : 1);
+    const wordNear = () => (wordView() && wz.k > 1 ? clamp((wz.k - 1) / 1, 0, 1) : 0);
+    function wzReset() { wz.k = 1; wz.ox = 0; wz.oy = 0; wz.q = 0; }
+    function wzMove(f, px, py, dx, dy) { const k0 = wz.k; wz.k *= f; wz.ox = px + (wz.ox - px) * f + dx; wz.oy = py + (wz.oy - py) * f + dy; const g = Math.sqrt(Math.max(1, wz.k)) / Math.sqrt(Math.max(1, k0));
+      const mv = (it) => { it.x.x = px + (it.x.x - px) * f + dx; it.y.x = py + (it.y.x - py) * f + dy; it.x.v *= f; it.y.v *= f; if (it.kind !== 'l') it.s.x *= g; };
+      for (const it of web.items.values()) mv(it); }
+    const wzSoft = (f) => { const k1 = wz.k * f; if (f < 1 && k1 < 1) return Math.pow(f, wz.k < 1 ? 0.28 : 0.5); if (f > 1 && k1 > WZ_MAX) return Math.pow(f, 0.25); return f; };
+    const wzBound = (axis) => { const span = axis ? S.H : S.W, lo = axis ? wz.y0 : wz.x0, hi = axis ? wz.y1 : wz.x1, k = Math.max(1, wz.k), o = axis ? wz.oy : wz.ox, m = 40, a = lo * k + o, b = hi * k + o;   /* how far the zoomed word lies past where its writing ends, on one axis (0 inside) */
+      if (b - a <= span - 2 * m) return 0; return a > m ? m - a : b < span - m ? span - m - b : 0; };
+    web.wordZoom = (dz, x, y, kind) => { if (!wordView() || !dz) return false; wz.at = S.t;
+      if (kind === 'mouse' && !S.reduced) { wz.q += dz; wz.qx = x; wz.qy = y; return true; }
+      wzMove(wzSoft(Math.exp(dz)), x, y, 0, 0); return true; };
+    web.wordPan = (dx, dy) => { if (!wordView() || wz.k <= 1.02) return false; wz.at = S.t; const rx = wzBound(0), ry = wzBound(1); wzMove(1, 0, 0, dx * (rx && Math.sign(dx) !== Math.sign(rx) ? 0.35 : 1), dy * (ry && Math.sign(dy) !== Math.sign(ry) ? 0.35 : 1)); return true; };
+    web.wordBack = () => { if (!wordView() || wz.k <= 1.02) return false; wz.back = true; wz.at = -9; return true; };   /* Escape: from nearer back to the whole word first; once there, the next one closes it */
+    web.wordZoomed = () => ({ k: wz.k, ox: wz.ox, oy: wz.oy });
+    function wzStep(dt) {
+      if (wz.q) { let st = wz.q * (1 - Math.exp(-dt / 0.06)); if (Math.abs(wz.q) < 3e-3) st = wz.q; wz.q -= st; wzMove(wzSoft(Math.exp(st)), wz.qx, wz.qy, 0, 0); }
+      if (wz.back) { const e = S.reduced ? 1 : 1 - Math.exp(-dt * 9); wzMove(Math.exp(-Math.log(wz.k) * e), 0, 0, -wz.ox * e, -wz.oy * e); if (wz.k < 1.003 && Math.abs(wz.ox) + Math.abs(wz.oy) < 0.5) { wzMove(1 / wz.k, 0, 0, -wz.ox, -wz.oy); wz.back = false; } return; }
+      if (S.t - wz.at < 0.16 || (S.pointer && S.pointer.down)) return; const e = S.reduced ? 1 : 1 - Math.exp(-dt * 11);
+      if (wz.k < 1) { const e2 = S.reduced || wz.k > 0.995 ? 1 : e; wzMove(Math.exp(-Math.log(wz.k) * e2), 0, 0, -wz.ox * e2, -wz.oy * e2); } else if (wz.k > WZ_MAX) wzMove(Math.exp(-Math.log(wz.k / WZ_MAX) * e), wz.qx || S.W / 2, wz.qy || S.H / 2, 0, 0);
+      const bx = wzBound(0), by = wzBound(1); if (bx || by) wzMove(1, 0, 0, Math.abs(bx) < 0.3 ? bx : bx * e, Math.abs(by) < 0.3 ? by : by * e); }
+    /* (20 Dec) ONE VIEW OF A WORD from every way in (sky-world.js W.starWordOpen asks for it too): o.letter, the kanji it was entered through; o.from, where on the screen it was touched */
+    function wordAt(wi, o) {
+      if (wi == null || !W.D || !W.D.words[wi]) return false; const st = W.star; if (st && st.wv && W.starWordShut) W.starWordShut();
+      web.letter = o && Number.isInteger(o.letter) ? o.letter : -1; web.from = o && o.from && Number.isFinite(o.from.x) && Number.isFinite(o.from.y) ? o.from : null;
+      open('w', wi); web.from = null; return !!(web.cur && web.cur.kind === 'w' && web.cur.id === wi);
+    }
+    web.word = wordAt; web.wordOpen = wordView;
     function drawItem(it) {
       if (it.kind === 'a') return;   // a pin: it only carries a note
+      if (it.out && it.a.x < 0.01) return;
       const pal = S.pal, D = W.D, px = it.size * scaleU() * S.dpr, rest = it.rest && !it.leavingAt;
       if (it.kind === 'l') {   // the name of a level beside its first row: a fine mark, not a legend; an empty level is a fine dashed rule, so the same distance means the same level in every family
         const sl = W.spriteFor('lv' + it.text, it.text, 'w', 11 * S.dpr, null, 1900, true), al = 0.62 * it.a.x; if (!sl) return; const bx = W.pushLabel(it.x.x, it.y.x, 11, sl, 0, pal.text, al, pal.mark, 0, 0, null, true); if (bx) it.w = bx.w - 24 * 11 / sl.px;
@@ -1095,15 +1207,17 @@
       let sp = W.spriteFor(it.kind === 'w' ? it.id : it.key, it.text, it.font, px, rmk || it.marks, 2000 + it.size, true);
       const nbK = rmk && W.radNear ? W.radNear() : 0; if (nbK > 0) { radBody[0] = lerp(pal.text[0], pal.textFar[0], 0.55 * nbK); radBody[1] = lerp(pal.text[1], pal.textFar[1], 0.55 * nbK); radBody[2] = lerp(pal.text[2], pal.textFar[2], 0.55 * nbK); }   /* (2026-11-25) 朱 and 板: the shared part is white as the characters are, so the rest of each character steps back (sky-world.js radNear) */
       const col = nbK > 0 ? radBody : pal.text, a = it.a.x * (it.leavingAt ? 1 : it.fx != null ? lerp(1, 0.56, clamp(it.zz / 2000, 0, 1)) : lerp(1, 0.7, clamp(it.zz / 320, 0, 1)));   // (in a whole family brightness falls with depth: the common characters are the bright ones)
+      if (it.kind === 'w' && it.role === 'centre' && centreWord(it, a)) return;   /* (20 Dec) the open word in the column view's type */
       if (it.ws && it.ws.length && it.s.x >= 35.5 && !it.leavingAt) { const kw = smooth(35.5, 39, it.s.x) * a, sz = clamp(it.s.x * 0.3, 11, 19);   // a near character of a whole family carries two of its own words beneath it
         it.ws.forEach((wi, j) => { const sw = W.spriteFor(wi, D.words[wi][0], 'w', sz * S.dpr, null, 300); if (sw || W.hasBase(wi)) W.pushLabel(it.x.x, it.y.x + it.s.x * 0.6 + 3 + sz * 0.66 + j * sz * 1.3, sz, sw, wi, pal.text, 0.74 * kw, pal.mark, 0, 0); }); }
       if (!sp && it.kind === 'w' && W.hasBase(it.id)) { const box = W.pushLabel(it.x.x, it.y.x, it.s.x, null, it.id, col, a, pal.mark, 0, 0); if (box) it.w = box.w - it.s.x * 0.5; return; }
       if (!sp) { it.w = Array.from(it.text).length * it.s.x; return; }
       if (it.s.x >= 15) W.pushLabel(it.x.x, it.y.x + it.s.x * 0.015, it.s.x * 1.035, sp, 0, pal.c[0], 0.66 * a, pal.c[0], 0.66 * a, 3.0);
       const box = W.pushLabel(it.x.x, it.y.x, it.s.x, sp, 0, col, a, rmk ? pal.cord : pal.mark, a, 0, null, rest); if (box) it.w = box.w - 24 * it.s.x / sp.px; void D;
+      if (it.kind === 'w' && wordView() && !it.leavingAt) { if (it.role === 'fam') famType(it, a); else if (it.a.x > 0.5) tb(it.x.x, it.y.x, it.w, it.s.x * 0.92, 'word', it.id); } else if (it.kind === 'k' && wordView() && !it.leavingAt && it.a.x > 0.5) tb(it.x.x, it.y.x, it.s.x * 0.94, it.s.x * 0.94, 'kanji', it.id);
     }
     web.draw = () => {
-      const pal = S.pal;
+      const pal = S.pal; TBp.length = 0; for (const b of TB) TBp.push(b); TB.length = 0;
       for (const it of web.leaving) drawItem(it);
       for (const l of web.linesOut.concat(web.lines)) { if (l.p.x < 0.01) continue; const A = l.a, B = l.b, al = Math.min(A.a.x, B.a.x);
         if (l.drop) { const U2 = scaleU(), top = B.y.x - B.s.x * 0.62, by = top - 20 * U2; W.pushLine(B.x.x, by, B.x.x, top - 5 * U2, 0, 1.5, pal.cord, 0.9 * al, l.p.x);   // a narrow screen, a character: one stem, one bar, one equal drop to each part
@@ -1130,8 +1244,10 @@
         }
       }
       const tOpen = web.cur ? S.t - web.cur.t0 : 9;
+      if (wordView()) for (const it of web.items.values()) { const m = it.mo; if (m && m.btn && m.vis != null && m.said !== m.vis) { m.said = m.vis; m.btn.textContent = moreGo(Math.max(0, m.all - m.vis), m.ch); } }
+      if (wordView() && S.frame % 12 === 5) { capR.length = 0; const wb = wrap.getBoundingClientRect(); for (const cp of web.caps) { if (!cp.node.isConnected || +cp.node.style.opacity < 0.3) continue; for (const c of (cp.part === 'body' ? cp.node.children : [cp.node])) { const r = c.getBoundingClientRect(); if (r.width > 0) capR.push({ x0: r.left - wb.left, y0: r.top - wb.top, x1: r.right - wb.left, y1: r.bottom - wb.top }); } } }   /* (20 Dec) where the notes stand, so a meaning under a word never runs into one */
       for (const cp of web.caps) { const it = cp.of, node = cp.node, a = it.born ? clamp((it.a.x - 0.35) / 0.65, 0, 1) * (cp.wait ? clamp((tOpen - cp.wait) / 0.24, 0, 1) : 1) : 0; node.style.opacity = a.toFixed(3); if (a <= 0) continue;
-        const x = it.x.x + (cp.dx || 0) * u, y = it.y.x + cp.dy * (it.s.x / (it.size * u || 1)) * u; node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)' + (cp.left ? '' : ' translateX(-50%)') + (cp.up ? ' translateY(-100%)' : ''); }
+        const sk = it.s.x / (it.size * u || 1), x = it.x.x + (cp.dx || 0) * sk * u, y = it.y.x + cp.dy * sk * u; node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)' + (cp.left ? '' : ' translateX(-50%)') + (cp.up ? ' translateY(-100%)' : ''); }
       if (tipOn) { let x = 0, y = 0, s = 0, ok = false; if (tipOn.t === 's') { const st = W.star; if (st.ss[tipOn.i] > 0) { x = st.sx[tipOn.i] + st.dx[tipOn.i]; y = st.sy[tipOn.i] + st.dy[tipOn.i]; s = Math.max(12, st.cs[tipOn.i]); ok = true; } }   /* (where it is drawn: a family floats up to 21 px from where it rests, and the note stood that far beside its kanji) */ else if (tipOn.t === 'vk') { const q = (W.star.vHits || []).find((z) => z.t === 'vk' && z.i === tipOn.i && z.name); if (q && W.star.wv) { x = q.x; y = q.y; s = q.h / 1.24 + 6; ok = true; } } else if (tipOn.t === 'sw') { const q = W.star.wHits.find((z) => z.wi === tipOn.i); if (q) { x = q.x; y = q.y; s = q.h / 1.4; ok = true; } } else if (tipOn.t === 'kw') { const q = W.river && W.river.hits.find((z) => z.i === tipOn.i); if (q) { x = q.x; y = q.y; s = q.h / 1.3; ok = true; } } else if (tipOn.t === 'g') { const q = W.gHits.find((z) => z.i === tipOn.q.i); if (q) { x = q.x; y = q.y; s = q.s; ok = true; } } else if (tipOn.t === 'r') { const q = W.sHits.find((z) => z.gi === tipOn.i); if (q) { x = q.x; y = q.y + q.b; s = q.s; ok = true; } } else if (tipOn.t === 'h') { const q = W.hHits.find((z) => z.k === tipOn.i); if (q) { x = q.x; y = q.y; s = q.s; ok = true; } } else if (tipOn.t === 'w') { if (W.visAt[tipOn.i] >= S.frame - 1) { const o = tipOn.i * 5; x = W.vis[o]; y = W.vis[o + 1]; s = W.vis[o + 2]; ok = true; } } else { const it = tipOn.item; x = it.x.x; y = it.y.x; s = it.s.x; ok = web.items.has(it.key); }
         if (ok) { tip.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; tip.firstChild.style.bottom = (s * 0.62 + 5) + 'px';
           /* A star's meaning stands under it, unless one of the words written there would lie under the meaning: then it stands above the reading, as a second line of the same note.
