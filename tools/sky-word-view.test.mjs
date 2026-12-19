@@ -1,11 +1,11 @@
-/* global process, console, URL, document, window, navigator, HTMLMediaElement, setTimeout */
+/* global process, console, URL, document, window, navigator, HTMLMediaElement, setTimeout, requestAnimationFrame */
 /** The word's one view: the same view from every way in, the column view's type set into the map, and two layers of depth.
  *
  * John, 2026-12-19 23:35 JST, of two pictures of 言語 (the map, and the column view): "I like the design of the first one but need the depth and
  * fullness of the second one, can we blend these somehow? or offer two layers of depth?" and, 23:45, of the two views: "very confusing though because
  * for a user it seems random".
  *
- * Four walks on the seventh engine (webdriver hidden, ?skydir=star7, silent), with real input, asserting what is on the screen:
+ * Five walks on the seventh engine (webdriver hidden, ?skydir=star7, silent), with real input, asserting what is on the screen:
  *   entries  the same word opened among the stars (a click on a star, then on its word) and from another order through the app's door gives the
  *            same view: the map, its centre, its characters and its type; never the column view.
  *   type     every word fanned out from a character carries its reading and its meaning; the open word carries its reading over each kanji, its
@@ -15,8 +15,10 @@
  *   overlap  no writing of the view lies over other writing or under the controls that stay put, at 1728 x 1117 and at 390 x 844, at rest and
  *            nearer (every piece of type the canvas draws, as web.typeBoxes() records it, every line of type in the notes, and the trail, the side
  *            tools and the app's buttons, measured on the screen).
- * SKY_PLANT=split|gloss|unfold|overlap plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
- * taken out, the folded words placed without regard to the writing already there) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
+ *   behind   behind an open word the sky writes nothing and draws no figure (John's pictures of 20 Dec: 家 いえ 室 教室 寝る under 言語 on the
+ *            phone, 語 話 読 計 警 誰 behind it on the Mac), read from the sky's own count of what it wrote (W.starStats); closed, the sky writes again.
+ * SKY_PLANT=split|gloss|unfold|overlap|ghost plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
+ * taken out, the folded words placed without regard to the writing already there, the sky's nearest family written behind the word again) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
  * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
  * skipped with that said. */
 import { createServer } from 'node:http';
@@ -68,6 +70,11 @@ const FAULTS = {
     'star6/sky-web.js',
     'const t = Math.min(tAxis(x - o.ax',
     'const t = 0 * Math.min(tAxis(x - o.ax',
+  ],
+  ghost: [
+    'star7/sky-world.js',
+    'st.wvP = !!(W.web && W.web.wordOpen && W.web.wordOpen());',
+    'st.wvP = false;',
   ],
 };
 
@@ -293,6 +300,24 @@ async function glassPinch(page, client, { x, y, d0 = 70, k = 2.2, steps = 16 }) 
 }
 const settle = (page) => page.waitForTimeout(2600); // a word arrives, its notes wait their turn, and the type stands still
 const openByDoor = (page, word) => w(page, 'return A.open(arg);', word); // the sky's door for the app and its search (window.__SKY__.open)
+/* what the sky itself wrote, the most of each over 20 frames (W.starStats: its kanji, words, kana words and names written, and its figures drawn) */
+const skyInk = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        const W = window.__SKY__.W,
+          most = { kanji: 0, words: 0, kana: 0, names: 0, figures: 0 };
+        let n = 0;
+        const tick = () => {
+          const s = W.starStats || {};
+          for (const key of Object.keys(most)) most[key] = Math.max(most[key], s[key] || 0);
+          n += 1;
+          if (n < 20) requestAnimationFrame(tick);
+          else done(most);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
 const shut = async (page) => {
   for (let i = 0; i < 3 && (await w(page, 'return !!(W.web.cur || W.star.wv);')); i += 1) {
     await page.keyboard.press('Escape');
@@ -786,4 +811,50 @@ describe('the word view: one view from every way in, the column view\u2019s type
       }
     }, 150000);
   }
+
+  test('behind: no writing of the sky and no figure behind an open word, at 1728 x 1117 and 390 x 844 (言語, 生活); closed, the sky writes again', async () => {
+    if (!live()) {
+      console.log('behind: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && PLANT !== 'ghost') return;
+    const none = { kanji: 0, words: 0, kana: 0, names: 0, figures: 0 };
+    for (const [name, size, touch] of [
+      ['1728 x 1117', MAC, false],
+      ['390 x 844', PHONE, true],
+    ]) {
+      const { ctx, page } = await sky({ size, touch });
+      try {
+        const rest = await skyInk(page);
+        console.log('behind', name, 'the sky at rest:', JSON.stringify(rest));
+        expect(rest.kanji + rest.words, name + ': at rest the sky writes').toBeGreaterThan(0);
+        expect(rest.figures, name + ': and draws its figures').toBeGreaterThan(0);
+        for (const word of ['言語', '生活']) {
+          await openByDoor(page, word);
+          await settle(page);
+          const open = await w(
+            page,
+            "const c = W.web.cur; return c && c.kind === 'w' ? W.D.words[c.id][0] : '';",
+          );
+          expect(open, name + ': the word is open').toBe(word);
+          const ink = await skyInk(page);
+          console.log('behind', name, word, 'open:', JSON.stringify(ink));
+          expect(
+            ink,
+            name + ' ' + word + ': nothing of the sky written or drawn behind it',
+          ).toEqual(none);
+          await shut(page);
+          await page.waitForTimeout(1500);
+          const back = await skyInk(page);
+          console.log('behind', name, word, 'closed:', JSON.stringify(back));
+          expect(back.kanji + back.words, name + ': closed, the sky writes again').toBeGreaterThan(
+            0,
+          );
+          expect(back.figures, name + ': and draws its figures again').toBeGreaterThan(0);
+        }
+      } finally {
+        await ctx.close();
+      }
+    }
+  }, 150000);
 });
