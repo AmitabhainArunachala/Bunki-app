@@ -38,7 +38,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const FAULTS = {
   search: ['star6/sky-web.js', /W\.starGo\((g\.k|m\.id)\)/g, 'false'],
   areas: ['star6/sky-web.js', "if (h.t === 'sc') { enterCon(h.i);", "if (h.t === 'sc') { W.starFrame(h.i);"],
-  words: ['star6/sky-web.js', 'if (fam.on && fz.k > 1.02 && all.length > 2) {', 'if (false) {'],
+  words: ['star6/sky-web.js', 'if (fz.k <= 1.02 || all.length <= 2) n = Math.min(n, fit);', 'if (true) n = Math.min(n, fit);'],
   family: ['star6/sky-web.js', 'if (web.cur) { if (!fam.on) back(); }', 'if (web.cur) { close(); }'],
   glass: ['star7/sky-world.js', ' && !pinch.ids.has(e.pointerId)) { pt.inside', ') { pt.inside'],
 };
@@ -245,11 +245,17 @@ describe('the sky: search, doors, and a family that stays put', () => {
     const target = await w(page, "const it = [...W.web.items.values()].filter((q) => q.kind === 'k' && !q.out && q.row === 0 && (q.wsAll || []).length >= 8).sort((a, b) => b.wsAll.length - a.wsAll.length)[0]; return { key: it.key, id: it.id, t: it.text, x: it.x.x, y: it.y.x, all: it.wsAll.length };");
     const atRest = await w(page, 'return W.web.wsHits.filter((h) => h.k === arg).length;', target.id);
     expect(atRest, 'at rest a sample of two').toBe(2);
+    /* nearer, with the pointer on the character; then, as a hand does, two fingers bring it up so its list can be read; nearer again while some are counted only */
+    const count = () => w(page, 'return { n: W.web.wsHits.filter((h) => h.k === arg).length, k: W.web.famZoom().k };', target.id);
     await page.mouse.move(target.x, target.y);
-    for (let n = 0; n < 4; n += 1) await wheel(page, client, { x: Math.round(target.x), y: Math.round(target.y), dy: -7, steps: 22, ctrl: true });
-    await page.waitForTimeout(600);
-    let shown = await w(page, 'return { n: W.web.wsHits.filter((h) => h.k === arg).length, k: W.web.famZoom().k };', target.id);
-    for (let n = 0; n < 6 && shown.n < target.all; n += 1) { const at = await itemNow(page, target.key); await wheel(page, client, { x: Math.round(at.x), y: Math.round(Math.min(at.y, 300)), dy: -7, steps: 18, ctrl: true }); await page.waitForTimeout(400); shown = await w(page, 'return { n: W.web.wsHits.filter((h) => h.k === arg).length, k: W.web.famZoom().k };', target.id); }
+    for (let n = 0; n < 3; n += 1) { const at = await itemNow(page, target.key); await wheel(page, client, { x: Math.round(at.x), y: Math.round(at.y), dy: -7, steps: 22, ctrl: true }); await page.waitForTimeout(250); }
+    let shown = await count();
+    for (let n = 0; n < 8 && shown.n < target.all; n += 1) {
+      const at = await itemNow(page, target.key);
+      if (at.y > 240) await wheel(page, client, { x: Math.round(at.x), y: Math.round(at.y), dy: Math.min(40, Math.round((at.y - 200) / 14)), steps: 16 });
+      else await wheel(page, client, { x: Math.round(at.x), y: Math.round(at.y), dy: -6, steps: 16, ctrl: true });
+      await page.waitForTimeout(350); shown = await count();
+    }
     expect(shown.n, target.t + ': every one of its ' + target.all + ' words is listed when near').toBe(target.all);
     expect(errors).toEqual([]);
     await bc.close();

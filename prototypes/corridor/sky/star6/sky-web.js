@@ -1004,9 +1004,9 @@
      * what lies under the fingers stays under them and nothing trails behind the hand; a notch of a mouse wheel is spread over about 70 ms. Two fingers on the pad, or a drag, move the
      * zoomed family. Past either end (smaller than the whole, or beyond its edge) the hand meets a soft resistance, never a wall, and the family comes back when the hand rests.
      * A character grows with the zoom up to GCAP and then keeps its size while the room round it grows: that room is where every word of the character is listed (famWords). */
-    const fz = { k: 1, ox: 0, oy: 0, at: -9, q: 0, qx: 0, qy: 0, rows: new Map() };
+    const fz = { k: 1, ox: 0, oy: 0, at: -9, q: 0, qx: 0, qy: 0 };
     const FZ_MAX = 16, GCAP = () => (S.W < 720 ? 92 : 150);
-    const famSz = (base, it) => (it.kind === 'l' ? 11 : Math.min(base * fz.k, Math.max(base, GCAP())));
+    const famSz = (base, it) => (it.kind === 'l' ? 11 : Math.min(base * Math.pow(fz.k, 0.65), Math.max(base, GCAP())));   // (a character grows more slowly than the gaps between them, so coming nearer makes room for its words)
     function fzReset() { fz.k = 1; fz.ox = 0; fz.oy = 0; fz.q = 0; }
     function fzMove(f, px, py, dx, dy) {   // the zoom's frame changes by f about (px, py) and then by (dx, dy): every piece's present place changes with it
       fz.k *= f; fz.ox = px + (fz.ox - px) * f + dx; fz.oy = py + (fz.oy - py) * f + dy;
@@ -1194,13 +1194,13 @@
       const sway = S.reduced || fam.on ? 0 : 1;   /* (19 Dec, "lock in place": a whole family no longer sways; it stays where it is and the hand alone moves it) */ spring(rot.yaw, rot.toYaw + sway * 0.05 * Math.sin(S.t * 0.33), 6, dt); spring(rot.pitch, rot.toPitch + sway * 0.022 * Math.sin(S.t * 0.26 + 1.1), 6, dt);
       const cyw = Math.cos(rot.yaw.x), syw = Math.sin(rot.yaw.x), cpt = Math.cos(rot.pitch.x), spt = Math.sin(rot.pitch.x), D0 = 1500;
       const famOn = fam.on && !!web.cur, pv = famOn ? fam.pivot - fam.z.x : 0; if (famOn) { if (S.reduced) { fam.z.x = fam.zTo; fam.z.v = 0; } else spring(fam.z, fam.zTo, 6, dt); }   // (a family turns about the middle of its depth, so its near rows and its far rows pass each other)
-      if (famOn) { fzStep(dt); fz.rows.clear(); }
+      if (famOn) fzStep(dt);
       for (const it of web.items.values()) {
         if (famOn) place1(it, fam.z.x, u, cx, cy); const flat = famOn && it.kind === 'a';   // (the family's name does not turn with its field)
         const dzr = it.dz - pv, x1 = flat ? it.tx : it.tx * cyw + dzr * syw, z1 = flat ? 0 : -it.tx * syw + dzr * cyw, y1 = flat ? it.ty : it.ty * cpt - z1 * spt, z2 = flat ? 0 : it.ty * spt + z1 * cpt + pv, k = D0 / (D0 + z2); it.zz = z2;
         const parK = famOn ? 0 : pk / it.depth;   /* (19 Dec) and nothing of it drifts with the pointer resting over it */
         let X = cx + x1 * k * u - S.parS.x.x * parK, Y = cy + y1 * k * u + S.parS.y.x * parK, Sz = it.kind === 'l' ? 11 : Math.max(it.size * u * k, it.role === 'centre' ? 30 : it.fx != null ? 8 : 12);
-        if (famOn) { it.base = Sz; X = X * fz.k + fz.ox; Y = Y * fz.k + fz.oy; Sz = famSz(Sz, it); if (it.kind === 'k' && it.row != null && !it.out && it.born) { const top = it.y.x - it.s.x * 0.62, r0 = fz.rows.get(it.row); if (r0 == null || top < r0) fz.rows.set(it.row, top); } } else it.base = 0;   // (19 Dec) the family's zoom: see fz
+        if (famOn) { it.base = Sz; X = X * fz.k + fz.ox; Y = Y * fz.k + fz.oy; Sz = famSz(Sz, it); } else it.base = 0;   // (19 Dec) the family's zoom: see fz
         if (!it.born) { const f = it.from, g = it.glyph; if (t < it.delay || (g && !g.of.born)) continue; it.born = true;
           if (S.reduced) { it.x.x = X; it.y.x = Y; it.s.x = Sz; }
           else if (g) { it.x.x = g.of.x.x + g.at * g.of.s.x; it.y.x = g.of.y.x; it.s.x = g.of.s.x * (g.k || 1); }   // on its own glyph inside the word
@@ -1225,10 +1225,16 @@
     function famWords(it, a) {
       const D = W.D, pal = S.pal, all = it.wsAll || it.ws, kw = smooth(35.5, 39, it.s.x) * a, sz = clamp(it.s.x * 0.3, 11, fam.on && fz.k > 1.02 ? 24 : 19), lh = sz * 1.3, y0 = it.y.x + it.s.x * 0.6 + 3 + sz * 0.66;
       let n = Math.min(2, all.length), cols = 1, more = 0;
-      if (fam.on && fz.k > 1.02 && all.length > 2) {
-        const below = fz.rows.get(it.row - 1), above = fz.rows.get(it.row + 1), room = (below != null ? below : above != null ? it.y.x - it.s.x * 0.62 + (it.y.x - it.s.x * 0.62 - above) : S.H - S.foot) - y0 - 2, rows = Math.max(1, Math.floor(room / lh)), pitch = (it.pu || it.s.x * 1.42) * (it.kk || 1) * fz.k;
-        let wm = 0; for (let q = 0; q < Math.min(all.length, 60); q += 1) wm = Math.max(wm, Array.from(D.words[all[q]][0]).length); cols = clamp(Math.floor((pitch - 8) / (wm * sz * 1.04 + sz * 0.9)), 1, 6);
-        const cap = rows * cols; if (cap >= all.length) n = all.length; else { n = Math.max(2, cap - 1); more = all.length - n; } }
+      if (fam.on) {
+        const pitch = (it.pu || it.s.x * 1.42) * (it.kk || 1) * fz.k;
+        /* the room is down to the nearest character standing below in the same column, whatever row it is in (on a narrow screen one level runs over several lines); with nothing below,
+         * the list runs on past the screen's edge, and the hand brings it up. At rest as near: no word is written over another character */
+        let below = Infinity; for (const o of web.items.values()) { if (o === it || o.kind !== 'k' || o.out || o.a.x < 0.3 || o.y.x <= it.y.x + 1 || Math.abs(o.x.x - it.x.x) > pitch * 0.5 + o.s.x * 0.45) continue; below = Math.min(below, o.y.x - o.s.x * 0.62); }
+        const fit = below === Infinity ? all.length : Math.max(0, Math.floor((below - y0 - 2) / lh));
+        if (fz.k <= 1.02 || all.length <= 2) n = Math.min(n, fit);
+        else {
+          let wm = 0; for (let q = 0; q < Math.min(all.length, 60); q += 1) wm = Math.max(wm, Array.from(D.words[all[q]][0]).length); cols = clamp(Math.floor((pitch - 8) / (wm * sz * 1.04 + sz * 0.9)), 1, 6);
+          const cap = fit * cols; if (cap >= all.length) n = all.length; else if (cap <= 0) n = 0; else { n = cap - 1; more = all.length - n; } } }
       const cw = cols > 1 ? ((it.pu || it.s.x * 1.42) * (it.kk || 1) * fz.k) / cols : 0;
       for (let j = 0; j < n + (more ? 1 : 0); j += 1) { const r = Math.floor(j / cols), c = j % cols, x = it.x.x + (c - (cols - 1) / 2) * cw, y = y0 + r * lh; if (y > S.H + lh) break;
         if (j === n) { const t = '＋' + more, sp = W.spriteFor('fwmore' + more, t, 'w', sz * 0.82 * S.dpr, null, 300); if (sp) W.pushLabel(x, y, sz * 0.82, sp, 0, pal.text, 0.5 * kw, pal.mark, 0, 0); break; }
@@ -1243,7 +1249,10 @@
         if (it.empty && bx) dashed(it.x.x + it.w / 2 + 9, it.y.x, it.x.x + it.w / 2 + 9 + 170 * (it.kk || 1), it.y.x, pal.line, 0.55 * al, 1); return; }
       /* (2026-11-24) a radical's whole family opened: every character shows the part it shares, in the figure's own red (sky-world.js radMarks; nothing where KanjiVG names no such part) */
       const radOn = !it.marks && it.kind === 'k' && !!web.cur && web.cur.kind === 'r' && !!W.radMarks && W.figRed, rmk = radOn ? W.radMarks(it.id) : null;
-      let sp = W.spriteFor(it.kind === 'w' ? it.id : it.key, it.text, it.font, px, rmk || it.marks, 2000 + it.size, true);
+      /* (19 Dec) in a family brought near, a character's type is cut at the next size up on a ladder of quarter octaves and drawn down to its own size: each cut of a new height takes a shelf
+       * of its own on the sheets (sky-world.js alloc), and with every row growing at its own size the sheets filled and characters dropped out; one quite off the screen is not cut at all */
+      const fzOn = fam.on && fz.k > 1.02 && it.kind === 'k', offG = fzOn && (it.x.x < -it.s.x || it.x.x > S.W + it.s.x || it.y.x < -it.s.x || it.y.x > S.H + it.s.x), pxS = fzOn ? Math.pow(2, Math.ceil(Math.log2(px) * 4) / 4) : px;
+      let sp = offG ? null : W.spriteFor(it.kind === 'w' ? it.id : it.key, it.text, it.font, pxS, rmk || it.marks, 2000 + it.size, true);
       const nbK = rmk && W.radNear ? W.radNear() : 0; if (nbK > 0) { radBody[0] = lerp(pal.text[0], pal.textFar[0], 0.55 * nbK); radBody[1] = lerp(pal.text[1], pal.textFar[1], 0.55 * nbK); radBody[2] = lerp(pal.text[2], pal.textFar[2], 0.55 * nbK); }   /* (2026-11-25) 朱 and 板: the shared part is white as the characters are, so the rest of each character steps back (sky-world.js radNear) */
       const col = nbK > 0 ? radBody : pal.text, a = it.a.x * (it.leavingAt ? 1 : it.fx != null ? lerp(1, 0.56, clamp(it.zz / 2000, 0, 1)) : lerp(1, 0.7, clamp(it.zz / 320, 0, 1)));   // (in a whole family brightness falls with depth: the common characters are the bright ones)
       if (it.ws && it.ws.length && it.s.x >= 35.5 && !it.leavingAt) famWords(it, a);   // a near character of a whole family carries its own words beneath it: two at rest, more as the zoom makes room (19 Dec)
