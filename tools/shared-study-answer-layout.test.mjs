@@ -1,3 +1,4 @@
+/* global URL, process */
 // Embedded answer layout contract. The separate two-engine walk checks real geometry.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

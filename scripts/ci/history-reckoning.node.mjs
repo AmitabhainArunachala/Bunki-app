@@ -34,7 +34,7 @@ const keep = (x,ts) => ({ t:'word',id:x.word,ts,cueReading:x.reading,
 async function arrange(pages = [a,b,c,d]) {
   const map = new Map(pages.map(p=>[p.id,p]));
   const index = await buildEncounterIndex({articles:pages}, id=>map.get(id));
-  const catalog = pages.map(({tokens,...row})=>row);
+  const catalog = pages.map((page)=>{const row={...page};delete row.tokens;return row;});
   const loaded = [], done = new Set(), refused = new Set();
   const common = { mode:'explore', current:()=>true, allowed:id=>map.has(id)&&!refused.has(id),
     freshTarget:id=>!done.has(id), catalog, loadIndex:()=>index,

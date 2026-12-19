@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const src=readFileSync('prototypes/corridor/living-world/lw-modal.mjs','utf8');
 const css=readFileSync('prototypes/corridor/living-world/lw.css','utf8');
-const sync=src.match(/^  function syncTargets\(\) \{[^]*?^  }/m)[0];
+const sync=src.match(/^ {2}function syncTargets\(\) \{[^]*?^ {2}}/m)[0];
 test('the reading sheet follows the chosen light through every practice step without diorama cues',()=>{
   for(const woodblock of [true,false])for(const step of [1,2,3,4]){
     const dialog={dataset:{}},anim={};

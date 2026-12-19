@@ -1,3 +1,4 @@
+/* global AbortController */
 // Exercise real doorway, navigation, reader and return functions with authored text and synthetic UI.
 import test from 'node:test';
 import {readingInvitation} from '../../prototypes/corridor/modules/reading-invitation.mjs';
@@ -174,7 +175,7 @@ async function settle(n=6){while(n-->0) await turn()}
 const seen=(ts=100)=>({id:'synthetic-'+ts,kind:'lookup',ts,seq:ts,install:'artificial',surface:'橋',lemma:'橋',reading:'はし',source:{context:'ある朝、橋の下に小さな看板を見つけた。',venue:'bunki-corridor',corridorContextKey:stories[1].id},contextSentence:'ある朝、橋の下に小さな看板を見つけた。',contextTaskKey:stories[1].id,location:'typed'});
 test('the ordinary invitation starts with an unmarked later sentence, from each permitted room',async()=>{
  for(const view of ['shelf','tray','me']){
-  const {offer,ctx,heard,S,options,api}=fixture(view);
+  const {offer,ctx,heard,S,options}=fixture(view);
   let reads=0;
   ctx.getCorridorStudyBridge=()=>({readCaptures:()=>{reads++;return [seen()]}});
   assert.equal(reads,0);const button=offer();await settle(10);

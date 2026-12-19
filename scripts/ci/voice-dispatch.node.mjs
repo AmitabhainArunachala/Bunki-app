@@ -1,3 +1,4 @@
+/* global setImmediate */
 // A real seam and queue with inert in-memory doubles. No browser, transport, audio or learner files.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

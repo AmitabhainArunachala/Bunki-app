@@ -1,3 +1,4 @@
+/* global Headers, Request, Response, TextDecoder, TextEncoder */
 // Node 22, synthetic bytes, no network. The real SW fetch callback runs with a
 // tiny already-validated release and a settled background fill in a disposable VM.
 import assert from 'node:assert/strict';

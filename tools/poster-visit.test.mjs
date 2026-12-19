@@ -1,3 +1,4 @@
+/* global document, process, setImmediate, window */
 import * as runtime from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +62,7 @@ class El{
       add:(...xs)=>xs.forEach(x=>this.classes.add(x)),
       remove:(...xs)=>xs.forEach(x=>this.classes.delete(x)),
       contains:x=>this.classes.has(x),
-      toggle:(x,force=!this.classes.has(x))=>{force?this.classes.add(x):this.classes.delete(x);return force},
+      toggle:(x,force=!this.classes.has(x))=>{if(force)this.classes.add(x);else this.classes.delete(x);return force},
     };
   }
   set className(v){this.classes=new Set(v.split(/\s+/).filter(Boolean))}
@@ -105,7 +106,8 @@ class El{
   fire(k,input={}){
     let stop=false;
     const e={target:this,detail:1,stopPropagation(){stop=true},preventDefault(){},...input};
-    for(let el=this;el&&!stop;el=el.parentNode){
+    e.currentTarget=this;for(const fn of this.listeners[k]??[])fn(e);
+    for(let el=this.parentNode;el&&!stop;el=el.parentNode){
       e.currentTarget=el;for(const fn of el.listeners[k]??[])fn(e);
     }
   }

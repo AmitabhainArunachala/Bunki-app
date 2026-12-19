@@ -1,3 +1,4 @@
+/* global URL, process */
 // Exercise the actual lesson functions with synthetic catalogues and a bounded RNG.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';

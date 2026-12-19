@@ -1,3 +1,4 @@
+/* global URL, process */
 // Bundled poster. Includes the actual inline declarations, which supersede mobile CSS.
 // This is a source contract. Final fit, focus order and tapability require a browser.
 import assert from 'node:assert/strict';

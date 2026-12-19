@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {radicalIndexFor,radicalDestination} from '../../prototypes/corridor/modules/radical-room.mjs';
+import {radicalDestination} from '../../prototypes/corridor/modules/radical-room.mjs';
 const dir='prototypes/corridor/';
 const read=p=>readFileSync(dir+p,'utf8');
 const src=read('modules/worlds.mjs');

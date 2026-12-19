@@ -7,7 +7,7 @@ const rules=[...css.matchAll(/@media\s*\(\s*max-width:\s*(\d+)px\s*\)\s*\{((?:[^
 .filter(m=>Number(m[1])>=430&&Number(m[1])<=640).map(m=>m[2]).join(' ');
 const entries=[...rules.matchAll(/([^{}]+)\{([^}]+)\}/gu)];
 const val=(selector,property)=>{
- const body=entries.find(([_,s])=>selector.test(s))?.[2];
+ const body=entries.find(([,s])=>selector.test(s))?.[2];
  assert.ok(body,String(selector));
  const line=body.split(';').map(r=>r.split(':').map(v=>v.trim())).find(r=>r[0]===property);
  assert.ok(line,property);return line[1];

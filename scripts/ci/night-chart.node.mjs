@@ -52,7 +52,7 @@ function arrange(ja=false){
  return {api,doc,W,S,star,chart,ui,calls,sync};
 }
 test('Within a view, aim eight pins at true points. No stale pins on losing a point or fallback',()=>{
- const {chart,W,S,api,star,ui,sync,doc}=arrange();
+ const {chart,W,api,star,ui,sync,doc}=arrange();
  assert.equal(W.nightChart,chart);
  assert.equal(installNightChart(api),chart);
  assert.equal(many(ui,'nc-chart').length,1);
@@ -77,7 +77,7 @@ test('Within a view, aim eight pins at true points. No stale pins on losing a po
  assert.ok(!W.nightChart);assert.equal(ui.children.length,0);
 });
 test('Opening and searching never fly. Choosing follows the original world API and returns exactly once',()=>{
- const {chart,ui,W,S,star,calls,sync}=arrange();
+ const {chart,ui,star,calls,sync}=arrange();
  one(ui,'nc-map').click();
  const sheet=one(ui,'nc-sheet');assert.ok(sheet.open);assert.deepEqual(calls,[]);
  assert.equal(chart.key({key:'ArrowUp',composedPath:()=>[one(ui,'nc-query')]}),true);
@@ -90,7 +90,7 @@ test('Opening and searching never fly. Choosing follows the original world API a
 });
 test('No mystery work during loading or destruction. Native dialog keys, no timers or storage',()=>{
  assert.equal(installNightChart(null),null);
- const {W,S,chart,star,ui,sync}=arrange(true);
+ const {W,S,chart,ui,sync}=arrange(true);
  const root=one(ui,'nc-chart');
  assert.match(one(ui,'nc-map').textContent,/[\u3040-\u9faf]/u);
  assert.equal(chart.key({key:'ArrowLeft',composedPath:()=>[]}),false);
@@ -101,7 +101,7 @@ test('No mystery work during loading or destruction. Native dialog keys, no time
  assert.doesNotMatch(s,/localStorage|sessionStorage|indexedDB|innerHTML|insertAdjacentHTML|fetch\s*\(|requestAnimationFrame|setInterval|setTimeout|getBoundingClientRect|offsetWidth|eval\(/u);
 });
 test('mobile word branches reserve the native front room and close with a stale or covered view',()=>{
- const {W,S,api,star,chart,ui,sync,doc}=arrange();
+ const {W,S,star,chart,ui,sync}=arrange();
  const lay={W:S.W,H:S.H,nar:true,wi:0,text:'水木',capY:208,groups:[],glyphs:[{k:3,ch:'水'},{k:4,ch:'木'}]};
  const v=star.wv={wi:0,a:.2,lay,cap:{h:98,w:200}};
  sync();assert.equal(chart.forked,null);

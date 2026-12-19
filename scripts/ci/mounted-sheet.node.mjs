@@ -1,3 +1,4 @@
+/* global AbortController */
 // Exercise the actual sheet frame with a deterministic layout and event loop.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+/* global TextDecoder, TextEncoder */
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import vm from 'node:vm';

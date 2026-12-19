@@ -158,7 +158,7 @@ test('fronts remove repeated quotes and direct reading cues without editing the 
   article(first).tokens[2].s='（たんご）。';
   article(third).tokens[0].s=article(second).tokens[0].s;
   await f.renew();
-  const {resume,...base}=f.opts;
+  const base={...f.opts};delete base.resume;
   const leaves=await prepareReadingLight({...base,unmarked:true});
   assert.deepEqual(leaves.map(l=>l.target.quote),[second.target.quote]);
   assert.equal(article(first).tokens[2].s,'（たんご）。');

@@ -84,7 +84,7 @@ export function windows(body,allowed){
     const sentence=text.slice(from,at);
     if(!dirty&&s==='。'&&/^[^。！？\s]+。$/u.test(sentence)&&
        [...sentence].length>=6&&[...sentence].length<=54&&
-       !/[「」『』【】〈〉《》()（）\[\]…\p{Cc}\p{Cf}]/u.test(sentence)&&
+       !/[「」『』【】〈〉《》()（）[\]…\p{Cc}\p{Cf}]/u.test(sentence)&&
        tokens.slice(start,i+1).map(t=>t.s).join('')===sentence){
       for(let j=start;j<i;j++){
         const token=tokens[j];

@@ -1,3 +1,4 @@
+/* global setImmediate */
 // Draft. Run from the disposable Bunki checkout. Synthetic bytes, no browser,
 // no credentials and no learner records. Exercise the actual controller text,
 // speech queue, seam and clip store. The DOM and media decoder are stand-ins.

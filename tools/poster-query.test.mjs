@@ -1,3 +1,4 @@
+/* global URL, document, process, window */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

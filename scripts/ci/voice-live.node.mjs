@@ -1,6 +1,6 @@
 // A sentence may start while its recording is still arriving. Only the whole recording is kept, and only a whole one
 // leads on to the next sentence. The real seam and queue; the client, the player and all sound are stand-ins.
-/* global EventTarget, Event, queueMicrotask */
+/* global Event, EventTarget, clearTimeout, queueMicrotask, setTimeout */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';

@@ -6,7 +6,7 @@ const src = readFileSync('prototypes/corridor/living-world/lw-modal.mjs','utf8')
 const wall = readFileSync('prototypes/corridor/poster/poster-app.mjs','utf8');
 
 test('an unfocused touch still returns to the Living World door', () => {
-  const body = wall.match(/else if \(act === 'open-living' && state\.selectedChar\) \{([\s\S]+?)\n    \} else/)[1];
+  const body = wall.match(/else if \(act === 'open-living' && state\.selectedChar\) \{([\s\S]+?)\n {4}\} else/)[1];
   let callback;
   const saved = [];
   const state = { open: true, selectedChar: '文' };
@@ -14,7 +14,7 @@ test('an unfocused touch still returns to the Living World door', () => {
   const host = {openLivingWorld:(t,f)=>{assert.equal(t,'文');callback=f;}};
   // The callback-only host uses the same connected-button and visit guards
   // as the live Wall. Run those guards from the shipping source as well.
-  const origin = wall.match(/^  function wallOrigin\(button\) \{[^]*?^  \}/m)[0];
+  const origin = wall.match(/^ {2}function wallOrigin\(button\) \{[^]*?^ {2}\}/m)[0];
   const actBtn = {getClientRects:()=>[{}]};
   let mounted = true;
   state.wallEpoch = 6;
@@ -34,7 +34,7 @@ test('an unfocused touch still returns to the Living World door', () => {
   state.selectedChar='文';state.wallEpoch++;callback();assert.equal(saved.length,1);
 });
 test('focus goes to the active step or input immediately and never follows a stale timer',()=>{
-  const fn = src.match(/^  function landInPractice\(\) \{[^]*?^  }/m)?.[0];
+  const fn = src.match(/^ {2}function landInPractice\(\) \{[^]*?^ {2}}/m)?.[0];
   const go = (step,judged=true,alive=true,view='master')=>{
     const log = [];
     const el = name=>({

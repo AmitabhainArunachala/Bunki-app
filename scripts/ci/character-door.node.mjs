@@ -9,7 +9,7 @@ function fixture(){
  const doors=new WeakMap(),calls=[];
  const D={kanji:{場:{},空:{},酒:{}},strokes:{'𠮟':['M1,1']}};
  const door=runInNewContext(actual+'\nlensDoor',{D,tx:(j,e)=>e,recordEpoch:9,FLAGSHIP_LIVING:new Set(),window:{},
- livingWordDoors:doors,selectedLivingWord:(node,record,term)=>{calls.push(node.id);return record},
+ livingWordDoors:doors,selectedLivingWord:(node,record)=>{calls.push(node.id);return record},
  el:(tag,cls,text)=>({tag,cls,text,dataset:{},append(...v){this.children=v},classList:{add(){}}})});
  return {door,doors,calls};
 }

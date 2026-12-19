@@ -1,3 +1,4 @@
+/* global AbortController, Event, EventTarget, queueMicrotask, setImmediate */
 // Exercise the real invoker restoration and delayed Today summary together.
 // No browser, local storage, scheduler, real tasks or replica.
 import { test } from 'node:test';

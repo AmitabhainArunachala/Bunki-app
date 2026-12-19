@@ -1,3 +1,4 @@
+/* global AbortController */
 // Only synthetic pages, geometry and a fake history sink. No browser or profile.
 import assert from 'node:assert/strict';
 import test from 'node:test';

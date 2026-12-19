@@ -1,3 +1,4 @@
+/* global structuredClone */
 // Narrow, isolated tests. No package, network, persisted state or profile.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

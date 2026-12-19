@@ -1,3 +1,4 @@
+/* global AbortController, Response */
 // Draft for the isolated BT candidate root. All endpoints are injected functions. No service or disk-backed data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,8 +42,8 @@ control('pre-aborted cross-frame request never claims the parent speaker',async 
 });
 for(const outcome of [null,clip(3)])control('Stop after validation while the second local read waits / '+(outcome?'hit':'miss'),async t=>{
   const hold=deferred(),reads=[];
-  const f=make(t,{clips:{readDurable:async k=>{reads.push('verify');return clip(2);},
-    get:k=>{reads.push('get');return hold.promise;}}}),c=ctl();
+  const f=make(t,{clips:{readDurable:async()=>{reads.push('verify');return clip(2);},
+    get:()=>{reads.push('get');return hold.promise;}}}),c=ctl();
   assert.equal(await f.api.verifyCached(voice,a),true);
   const p=f.speak(c);await tick();assert.deepEqual(reads,['verify','get']);
   c.abort();await withdrawn(p);hold.resolve(outcome);await tick();

@@ -1,3 +1,4 @@
+/* global cancelAnimationFrame, document, getComputedStyle, requestAnimationFrame, window */
 // Start on a settled Star7 word before the actual press. The returned
 // function stops sampling. No pointer injection, product globals or time changes.
 export async function watchArrival(page, char) {

@@ -255,7 +255,8 @@ describe("what the ear on the sky leans on in the sky's engine", () => {
     // the Kyoto street draws its own words and answers itself what stands under a point (textAt); the mount asks it
     // in one branch, pinned here by itself, and what is read of a star sky stays pinned as it was
     const street =
-      /  if \(sky && typeof sky\.textAt === 'function'\) \{[\s\S]*?\n  \}\n/u.exec(all)?.[0] ?? '';
+      / {2}if \(sky && typeof sky\.textAt === 'function'\) \{[\s\S]*?\n {2}\}\n/u.exec(all)?.[0] ??
+      '';
     expect(names(street, 'sky')).toEqual(['S', 'textAt']);
     expect(names(street, 'S')).toEqual(['ready']);
     expect(names(street, 'h')).toEqual(['kind', 'reading', 'text']);

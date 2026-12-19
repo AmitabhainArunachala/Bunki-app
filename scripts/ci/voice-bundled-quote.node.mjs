@@ -1,3 +1,4 @@
+/* global queueMicrotask, setImmediate */
 // Behavioral nonshared quote control. No browser, private state, service, network, voice or personal material.
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
@@ -11,7 +12,7 @@ const read=p=>readFileSync(resolve(p),'utf8');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const voice=read(base+'modules/voice-layer.mjs'),speak=read(base+'speak.js');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture),'b834929d7a44985c069e904f6ef3921a3616ea43b8d146a4a6964fa0a280cbcb');
+assert.equal(hash(fixture),'f58da8cbd2129cce2caa6d238095d991791cd7510232734c45bef56732d792ec');
 function part(s,a,b){
  const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return s.slice(i,j);
 }

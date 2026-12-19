@@ -1,3 +1,4 @@
+/* global queueMicrotask, setImmediate */
 // Node-only behavioral contract. Execute the card mark, reader and dialog closures from the supplied source.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ const n = (cls,...kids) => {
     addEventListener(key,fn){listeners.set(key,[...(listeners.get(key)||[]),fn])},
     dispatch(key='click',extra={}){for(const fn of listeners.get(key)||[])fn({target:out,stopPropagation(){},preventDefault(){},...extra})},
     click(){this.dispatch()},matches(sel){return sel.split(',').some(s=>s.trim().split('.').slice(1).every(c=>this.classList.contains(c))&&s.includes('.'))},
-    closest(sel){for(let el=this;el;el=el.parentElement)if(el.matches(sel))return el;return null},
+    closest(sel){if(this.matches(sel))return this;for(let el=this.parentElement;el;el=el.parentElement)if(el.matches(sel))return el;return null},
     querySelectorAll(sel){const all=[];for(const v of out.childNodes){if(v.nodeType!==1)continue;if(v.matches(sel))all.push(v);all.push(...v.querySelectorAll(sel))}return all},
     querySelector(sel){return this.querySelectorAll(sel.replace(/^:scope\s*>\s*/,''))[0]||null},
     get textContent(){return this.childNodes.map(x=>x.textContent).join('')}
@@ -180,7 +181,7 @@ const mark=(x,name)=>{
   assert.equal(b.getAttribute('aria-label'),main);assert.equal(b.title,main);return b;
 };
 function mounted({id='synthetic-deck-001',front=false,blank=false}={}){
-  const fixture=deck(blank),{card,brow,sentence}=fixture;
+  const fixture=deck(blank),{card}=fixture;
   card.dataset.card=id;
   if(front&&!blank)card.childNodes=card.childNodes.filter(t=>t.className!=='kp-answer');
   const original=card.querySelector.bind(card);

@@ -1,3 +1,4 @@
+/* global queueMicrotask, setImmediate */
 // Context-dense uses its own sheet and a hidden real target as a sizing element. Test the
 // actual renderer and voice installer against the locked, synthetic-seam Node contract.
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ const {paragraphOf,validateDeck,codePoints}=await load('decks/context-dense/engi
 const {cardVoiceKey,japaneseSentences}=await load('modules/voice-layer.mjs');
 const {CLOSED,questionUnit,selectionClosed,findUnit}=await load('modules/ear.mjs');
 const fixture=read('scripts/ci/voice-passage.node.mjs');
-assert.equal(digest(fixture),'b834929d7a44985c069e904f6ef3921a3616ea43b8d146a4a6964fa0a280cbcb');
+assert.equal(digest(fixture),'f58da8cbd2129cce2caa6d238095d991791cd7510232734c45bef56732d792ec');
 function part(s,start,end){
  const from=s.indexOf(start),to=s.indexOf(end,from+start.length);
  assert(from>=0&&to>from,start);return s.slice(from,to);
