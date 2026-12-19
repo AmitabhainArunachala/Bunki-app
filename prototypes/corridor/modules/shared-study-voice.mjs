@@ -197,6 +197,7 @@ export function createStudyVoiceBridge({
   origin,
   getCredential = null,
   credentialRequired = true,
+  hasVoice = null,
   fetch: request = globalThis.fetch?.bind(globalThis),
   clips = null,
   online = () => globalThis.navigator?.onLine !== false,
@@ -539,6 +540,19 @@ export function createStudyVoiceBridge({
           credential = null;
         }
         if (!online()) return failure('offline');
+        // the own-origin route is asked only once the host has said it has the voice (true); one that said
+        // no (false) or was not reached (null) gets no sentence request, so a file host logs no failed request
+        if (typeof hasVoice === 'function') {
+          let has = null;
+          try {
+            has = await hasVoice();
+          } catch {
+            has = null;
+          }
+          if (disposed || controller.signal.aborted) return failure('aborted');
+          if (has === false) return failure('not-in-release');
+          if (has !== true) return failure(over() ? 'voice-timeout' : 'network-failed');
+        }
         if (held) {
           if (!held.callers.size || flights.get(key) !== held) return failure('aborted');
           held.sentByTap = [...held.callers].some((participant) => !participant.background);
@@ -712,16 +726,20 @@ export function createStudyVoiceBridge({
 
 /** The study voice bridge on the app's own origin (VOICE.NOPAIR): no pairing, no token. Returns
  * `null` where there is no voice to ask: a page with no http(s) origin (a file), or a host that
- * serves files only (its api/voice-route.json says `voice: false`); the study screen stays silent. */
+ * serves files only (its api/voice-route.json says `voice: false`); the study screen stays silent.
+ * A host not reached yet (offline) still gets the bridge, so clips kept on this device play. */
 export async function openBunkiStudyVoice({ env = globalThis } = {}) {
   const endpoint = appVoiceEndpoint(env);
-  if (!endpoint || !(await endpoint.available())) return null;
+  if (!endpoint) return null;
+  if (!(await endpoint.available()) && endpoint.known() === false) return null;
+  const hasVoice = async () => ((await endpoint.available()) ? true : endpoint.known() === false ? false : null);
   const active = activeVoiceLayer();
   const clips = active?.clips ?? createClipStore({ storage: createIndexedDbClipStorage(env) });
   void clips.ready();
   return createStudyVoiceBridge({
     origin: endpoint.origin,
     credentialRequired: false,
+    hasVoice,
     getCredential: () => endpoint.credential(),
     clips,
     fetch: env.fetch?.bind(env),

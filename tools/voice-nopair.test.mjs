@@ -1,4 +1,4 @@
-/* global process, URL, Request, Response, Headers, Buffer, window, document, HTMLMediaElement, fetch, setTimeout */
+/* global process, URL, Request, Response, Headers, Buffer, window, document, HTMLMediaElement, fetch, setTimeout, ReadableStream */
 /**
  * VOICE.NOPAIR (2026-12-19). John: "NONE of them play any voice at all!!!!" and "this should not be a
  * requirement at all... it should just play no matter what or where".
@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 import worker, {
   ROUTE_PATH,
+  MAX_BODY,
   MAX_CHARS,
   SPEAK_PATH,
   VOICE_ID,
@@ -53,6 +54,15 @@ import {
   VOICE_SETTINGS,
   VOICE_WORDS,
 } from '../prototypes/corridor/modules/voice-lines.mjs';
+import {
+  createStudyVoiceBridge,
+  openBunkiStudyVoice,
+} from '../prototypes/corridor/modules/shared-study-voice.mjs';
+import {
+  createClipStore,
+  createMemoryClipStorage,
+} from '../prototypes/corridor/modules/voice-clip-store.mjs';
+import { createSpeechInput } from '../prototypes/corridor/modules/nihongo-speech/audio/speech-input.mjs';
 import { startStaticHost } from '../prototypes/bunki-desktop/lib/static-host.cjs';
 import { silenceBrowserAudio } from '../prototypes/corridor/tools/browser-audio-silence.mjs';
 
@@ -302,6 +312,81 @@ test('the route: one request in flight per clip, the loop guard pauses new clips
   assert.equal((await billed(speak('失敗'))).status, 503);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].ok, false);
+});
+
+test('the route: a sentence asked again during the rate check or the store write is never paid for twice', async () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+  let openLimiter;
+  const limiterGate = new Promise((resolve) => {
+    openLimiter = resolve;
+  });
+  let keepClip;
+  const keeping = new Promise((resolve) => {
+    keepClip = resolve;
+  });
+  const kept = memoryClipStore();
+  const made = stubSynthesize();
+  const careful = createSpeakRoute({
+    falKey: () => STAND_IN_KEY,
+    fetch: noNetwork,
+    limiter: async () => {
+      await limiterGate;
+      return true;
+    },
+    store: {
+      get: (key) => kept.get(key),
+      put: async (key, clip) => {
+        await keeping;
+        return kept.put(key, clip);
+      },
+    },
+    synthesize: made.synthesize,
+  });
+  // two requests while the platform's rate check waits
+  const early = Promise.all([careful(speak('待つ')), careful(speak('待つ'))]);
+  await tick();
+  openLimiter();
+  const [first, second] = await early;
+  assert.deepEqual([first.status, second.status, made.calls.length], [200, 200, 1]);
+  // a third while the clip is still being kept joins the held work
+  assert.equal((await careful(speak('待つ'))).status, 200);
+  assert.equal(made.calls.length, 1);
+  keepClip();
+  await tick();
+  const after = await careful(speak('待つ'));
+  assert.equal(after.headers.get('x-nsrs-audio-cache'), 'hit');
+  assert.equal(made.calls.length, 1);
+
+  // a shared refusal is an answer each caller can read
+  const shy = createSpeakRoute({
+    falKey: () => STAND_IN_KEY,
+    fetch: noNetwork,
+    limiter: async () => false,
+    synthesize: noNetwork,
+  });
+  const refusals = await Promise.all([shy(speak('断る')), shy(speak('断る'))]);
+  for (const refusal of refusals) {
+    assert.equal(refusal.status, 429);
+    assert.equal((await refusal.json()).error, 'request-rate-limit');
+  }
+
+  // a body that names no length is read no further than the cap
+  let pulled = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pulled += 1;
+      controller.enqueue(new Uint8Array(64 * 1024));
+    },
+  });
+  const streamed = new Request(`${APP}${SPEAK_PATH}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: APP },
+    body: endless,
+    duplex: 'half',
+  });
+  assert.equal(streamed.headers.get('content-length'), null);
+  assert.equal((await shy(streamed)).status, 413);
+  assert.ok(pulled * 64 * 1024 <= MAX_BODY + 3 * 64 * 1024, `read ${pulled} chunks`);
 });
 
 test('fal: the key goes in one Authorization header, the clip comes from fal.media only', async () => {
@@ -585,6 +670,22 @@ test("the client asks the page's own origin, with no pairing and no Authorizatio
   assert.equal(flaky.known(), null);
   assert.equal(await flaky.available(), true);
 
+  // offline before the host has answered: a lost connection, never "no voice server answers"
+  const unreached = {
+    location: { origin: APP, href: `${APP}/` },
+    fetch: async () => {
+      throw new TypeError('Failed to fetch');
+    },
+  };
+  const offline = createVoiceClient({
+    endpoint: appVoiceEndpoint(unreached),
+    fetch: unreached.fetch,
+  });
+  await assert.rejects(offline.speak({ text: '猫', voiceKey: 'word:猫' }), {
+    code: 'network-failed',
+  });
+  assert.equal(offline.configured(), true);
+
   const asked = [];
   let answer = () => new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
   const speaking = {
@@ -634,6 +735,66 @@ test("the client asks the page's own origin, with no pairing and no Authorizatio
   const before = asked.length;
   await assert.rejects(client.budget(), { code: 'budget-unavailable' });
   assert.equal(asked.length, before, 'no budget is asked: there is no ceiling');
+});
+
+test('the study bridge: kept clips play offline; a file host or an unreached one gets no sentence request', async () => {
+  const input = createSpeechInput({
+    segments: [{ language: 'ja', text: '本を読む。', pronunciationDirectives: [] }],
+    profile: PROFILE,
+  });
+  const posts = [];
+  const bridgeOn = (has, clips = null) =>
+    createStudyVoiceBridge({
+      origin: APP,
+      credentialRequired: false,
+      hasVoice: async () => has,
+      clips,
+      online: () => true,
+      fetch: async (url) => {
+        posts.push(String(url));
+        return new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
+      },
+    });
+  assert.deepEqual(await bridgeOn(false).speak('word:本', input), {
+    ok: false,
+    error: 'not-in-release',
+  });
+  assert.deepEqual(await bridgeOn(null).speak('word:本', input), {
+    ok: false,
+    error: 'network-failed',
+  });
+  assert.deepEqual(posts, [], 'no sentence was asked of a host without the voice');
+  // a clip already on the device plays whatever the host says
+  const clips = createClipStore({ storage: createMemoryClipStorage() });
+  await clips.ready();
+  const keptReply = await bridgeOn(true, clips).speak('word:本', input);
+  assert.equal(keptReply.ok, true);
+  assert.equal(posts.length, 1);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const offlineReply = await bridgeOn(null, clips).speak('word:本', input);
+  assert.equal(offlineReply.ok, true);
+  assert.equal(offlineReply.cache, 'local');
+  assert.equal(posts.length, 1);
+
+  // the app opens the bridge offline (the host not reached), not on a host that serves files only
+  const envWith = (fetchFn) => ({
+    location: { origin: APP, href: `${APP}/` },
+    navigator: { onLine: true },
+    fetch: fetchFn,
+  });
+  assert.equal(
+    await openBunkiStudyVoice({
+      env: envWith(async () => new Response('{"schemaVersion":1,"voice":false}')),
+    }),
+    null,
+  );
+  const offlineBridge = await openBunkiStudyVoice({
+    env: envWith(async () => {
+      throw new TypeError('Failed to fetch');
+    }),
+  });
+  assert.equal(typeof offlineBridge?.speak, 'function');
+  offlineBridge.abortAll();
 });
 
 test('no voice line, setting word or note a learner sees names a pairing', () => {
@@ -847,7 +1008,14 @@ async function walkVoice(browser, origin, shots) {
     // the answer says itself on reveal: nothing else is pressed
     await page.locator('#reveal').click();
     await page.locator('#card-say').waitFor();
-    return heard(from, /^blob:/);
+    const result = await heard(from, /^blob:/);
+    // a revealed card survives a reload here (the pending review): the learner leaves by the session's own ×
+    await page
+      .locator('#zen-exit')
+      .click()
+      .catch(() => {});
+    await page.waitForTimeout(600);
+    return result;
   });
 
   const titles = await narration().catch(() => []);
