@@ -124,12 +124,6 @@ async function serve(req, res, root, port, voice) {
   }
   // the app's own voice route (services/voice/node.mjs), when the host was started with one
   if (voice && voice.handles(req)) return voice.serve(req, res);
-  // a host with no voice says so with no content: the app stops asking for the page, and nothing is logged as an error
-  if (!voice && req.method === 'POST' && String(req.url || '').split('?')[0] === '/v1/audio/speak') {
-    req.resume();
-    res.writeHead(204, { 'cache-control': 'no-store', 'x-bunki-voice': 'none' });
-    return res.end();
-  }
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return reply(req, res, 405, 'Method not allowed', { allow: 'GET, HEAD' });
   }
@@ -163,7 +157,8 @@ async function serve(req, res, root, port, voice) {
 }
 
 /** `voice` (optional): { handles(req), serve(req, res) }, the voice route that answers the app's own
- * `POST /v1/audio/speak` (services/voice/node.mjs). Without it the host serves files only. */
+ * `POST /v1/audio/speak` and `/api/voice-route.json` (services/voice/node.mjs). Without it the host
+ * serves files only, the build's own api/voice-route.json among them (no voice). */
 async function startStaticHost({ site, port, voice = null }) {
   const root = await fsp.realpath(site);
   if (!(await fsp.stat(root)).isDirectory()) throw new Error('The app resource directory is unavailable.');

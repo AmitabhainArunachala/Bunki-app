@@ -1143,7 +1143,8 @@ export function installVoiceLayer(host) {
     listeners.add(paint);
     paint();
     doc.defaultView.setTimeout(() => { block.dataset.mounted = '1'; }, 0);
-    void client.ready().then(() => paint());
+    // whether this host has the voice, asked as Settings is drawn, so the row says so before any tap
+    void client.ready().then(() => client.discover?.()).then(() => paint(), () => paint());
     return block;
   }
 

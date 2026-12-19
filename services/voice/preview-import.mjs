@@ -5,7 +5,7 @@
  *   FAL_KEY=… node --import <repo>/services/voice/preview-import.mjs serve.mjs --root <site> --port <n> …
  *
  * It wraps the request handler the server gives to http.createServer: `/v1/…` and
- * `/__voice/health` are the voice's (services/voice/node.mjs), everything else goes on to the
+ * `/api/voice-route.json` are the voice's (services/voice/node.mjs), everything else goes on to the
  * server byte for byte. Nothing is put into the pages: the app needs no pairing. Only requests to
  * 127.0.0.1:<port> or localhost:<port> are answered. The key is read from this process's
  * environment, held here only, and never logged.

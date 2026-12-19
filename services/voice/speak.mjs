@@ -3,7 +3,10 @@
  * all... it should just play no matter what or where", and on spending, "this can be unlimited".
  *
  * The app asks its own origin, `POST /v1/audio/speak`, with the body of the speech client
- * contract v1 (prototypes/corridor/modules/voice-client.mjs). There is no pairing and no token:
+ * contract v1 (prototypes/corridor/modules/voice-client.mjs). It first reads
+ * `GET /api/voice-route.json`: this route answers `voice: true`; a host that only serves files
+ * serves the build's own copy of that file (`voice: false`), so the app stays quiet there with no
+ * failed request. There is no pairing and no token:
  * the server that serves the app holds the provider key and answers its own pages. The order is
  * the kept clip first, then a new clip made once by fal (`elevenlabs/tts/eleven-v4`, the one
  * approved voice) and kept. A clip never changes once made, so a kept one is always current.
@@ -23,7 +26,8 @@
 export const VOICE_MODEL = 'elevenlabs/tts/eleven-v4';
 export const VOICE_ID = 'EGPLqH9Wz2tNLu58EJVR';
 export const SPEAK_PATH = '/v1/audio/speak';
-export const HEALTH_PATH = '/__voice/health';
+/** Whether this host has the voice, and whether a key is loaded (never the key). */
+export const ROUTE_PATH = '/api/voice-route.json';
 const PROVIDER = `https://fal.run/${VOICE_MODEL}`;
 // fal's listed price for eleven-v4: a record of what a clip cost, never a limit
 const USD_PER_CHAR = 0.08 / 1000;
@@ -34,7 +38,7 @@ const JAPANESE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\u
 const KEY = /^[a-f0-9]{64}$/;
 
 /** Whether a path belongs to the voice route (everything else is the site's). */
-export const isVoicePath = (path) => path === HEALTH_PATH || path.startsWith('/v1/');
+export const isVoicePath = (path) => path === ROUTE_PATH || path.startsWith('/v1/');
 
 const hex = (buffer) =>
   Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -297,10 +301,17 @@ export function createSpeakRoute({
   return async function route(request) {
     const url = new URL(request.url);
     if (!isVoicePath(url.pathname)) return null;
-    if (url.pathname === HEALTH_PATH) {
+    if (url.pathname === ROUTE_PATH) {
       if (request.method !== 'GET' && request.method !== 'HEAD')
         return json(405, { error: 'method' }, { allow: 'GET, HEAD' });
-      return json(200, { ok: true, keyLoaded: !!keyNow(), model: VOICE_MODEL, voice: VOICE_ID });
+      return json(200, {
+        schemaVersion: 1,
+        voice: true,
+        route: SPEAK_PATH,
+        keyLoaded: !!keyNow(),
+        model: VOICE_MODEL,
+        voiceId: VOICE_ID,
+      });
     }
     if (url.pathname !== SPEAK_PATH) return json(404, { error: 'not-found' });
     if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });

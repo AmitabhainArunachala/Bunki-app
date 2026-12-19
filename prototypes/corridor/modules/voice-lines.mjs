@@ -25,8 +25,8 @@ const voiceLineCause = (id, ja, en, shortJa = null, shortEn = null) =>
 /** The causes, by the name this module gives them. C8's {time} is when the day's limit resets, in this device's time.
  * C12 (switched off) and C13 (a blanked answer) have no line; C11 (the browser refused to start the sound) reads as C10. */
 const VOICE_CAUSES = Object.freeze({
-  // C1: a page with no server to ask (opened from a file, not from its web address)
-  'not-paired': voiceLineCause('C1', '声は、Bunki をウェブのアドレスから開いたときに使えます。', 'The voice works when Bunki is opened from its web address.', 'サーバーなし', 'no server'),
+  // C1: no voice server answers this copy (opened from a file, or from a host that serves files only)
+  'not-paired': voiceLineCause('C1', 'このBunkiに応える音声サーバーがありません。', 'No voice server answers this copy of Bunki.', 'サーバーなし', 'no server'),
   // C2: the server refused this request (a 401 or 403); there is no pairing to end
   'pair-again': voiceLineCause('C2', '音声サーバーに断られました。少し待って、もう一度お試しください。', 'The voice server refused. Try again in a moment.', '拒否', 'refused'),
   'no-connection': voiceLineCause('C3', '通信できません。ネットワークを確かめて、もう一度タップしてください。', 'No connection. Check your network, then tap again.', '通信なし', 'no connection'),

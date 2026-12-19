@@ -7,8 +7,8 @@
  * speak-on-reveal and the ear mark call `POST <own origin>/v1/audio/speak`, sharing the
  * offline clip cache and stopping any parent Bunki playback before study speaks (single-voice
  * arbitration). Every in-flight request aborts cleanly on card change, leave, or frame unload.
- * A page with no http(s) origin has no server: it resolves `null` and the study screen stays
- * silent, never falling back to device `speechSynthesis`.
+ * A page with no http(s) origin, or a host that serves files only, has no voice: it resolves
+ * `null` and the study screen stays silent, never falling back to device `speechSynthesis`.
  *
  * `createStudyVoiceBridge` still takes the older bearer credential (`credentialRequired`, a
  * pairing's speak-only token) for a server that wants one. */
@@ -24,9 +24,8 @@ const VOICE_INSTALLATION = /^bunki-[a-f0-9]{32}$/;
 const CARD_GUID = /^nsrs-[a-z]-[0-9a-f]{12}$/;
 const NO_ANSWER = Symbol('no-answer');
 const HTTP_ORIGIN = /^https?:\/\/[^/\s]+$/u;
-// a host that serves files only (the repository's static host answers 204): the study screen names it as "no new
-// sentences"
-const NO_ROUTE = new Set([204, 404, 405, 501]);
+// a host with no voice route after all: the study screen names it as "no new sentences"
+const NO_ROUTE = new Set([404, 405, 501]);
 
 const failure = (error) => ({ ok: false, error });
 const withRawBytes = (reply, bytes) => {
@@ -519,10 +518,11 @@ export function createStudyVoiceBridge({
 }
 
 /** The study voice bridge on the app's own origin (VOICE.NOPAIR): no pairing, no token. Returns
- * `null` only where the page has no http(s) origin (a file), which has no server to ask. */
+ * `null` where there is no voice to ask: a page with no http(s) origin (a file), or a host that
+ * serves files only (its api/voice-route.json says `voice: false`); the study screen stays silent. */
 export async function openBunkiStudyVoice({ env = globalThis } = {}) {
   const endpoint = appVoiceEndpoint(env);
-  if (!endpoint) return null;
+  if (!endpoint || !(await endpoint.available())) return null;
   const active = activeVoiceLayer();
   const clips = active?.clips ?? createClipStore({ storage: createIndexedDbClipStorage(env) });
   void clips.ready();

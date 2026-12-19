@@ -23,14 +23,14 @@
  *
  * A one-time connect link (`#study-connect=<payload>`, see shared-study-pairing.mjs) carries a pairing code. It is
  * taken out of the address first of all, before this page reads anything else, whether or not the payload is any
- * good; the payload is then held in memory only and handed to the confirmation the pairing module shows. An older
- * voice link (`#voice-connect=<payload>`) is taken out in the same place and the same way and then dropped: the voice
- * needs no pairing now (VOICE.NOPAIR, 2026-12-19), so nothing asks about it and nothing of it is kept. */
+ * good; the payload is then held in memory only and handed to the confirmation the pairing module shows. A voice link
+ * (`#voice-connect=<payload>`, see modules/voice-connect.mjs) is taken out in the same place and the same way, and its
+ * payload goes to the voice's own question. */
 const LINK = '#study-connect=';
 const VOICE_LINK = '#voice-connect=';
 const env = globalThis;
-/** The link's payload, or null. Nothing else in this file runs before these lines. */
-let offered = null;
+/** The links' payloads, or null. Nothing else in this file runs before these lines. */
+let offered = null, offeredVoice = null;
 {
   let address = '';
   try { address = String(env.location?.hash || ''); } catch { address = ''; }
@@ -40,7 +40,7 @@ let offered = null;
       try { env.location.replace(`${env.location.pathname}${env.location.search}`); } catch { /* nothing more can be done */ }
     }
   } else if (address.startsWith(VOICE_LINK)) {
-    try { env.history.replaceState(env.history.state, '', `${env.location.pathname}${env.location.search}`); } catch {
+    try { env.history.replaceState(env.history.state, '', `${env.location.pathname}${env.location.search}`); offeredVoice = address.slice(VOICE_LINK.length); } catch {
       try { env.location.replace(`${env.location.pathname}${env.location.search}`); } catch { /* nothing more can be done */ }
     }
   }
@@ -149,9 +149,15 @@ if (offered !== null) {
   offered = null;
   void loadPairing().then((module) => module.offerStudyConnect(payload, { env })).catch(() => { /* no question, nothing kept */ });
 }
+// the voice link's one question, the same way
+if (offeredVoice !== null) {
+  const payload = offeredVoice;
+  offeredVoice = null;
+  void import('./modules/voice-connect.mjs').then((module) => module.offerVoiceConnect(payload, { env })).catch(() => { /* no question, nothing kept */ });
+}
 
 env.bunkiStudyPairing = Object.freeze({
-  /** Settings, above the voice: Nihongo Study on this device. `tx` and `el` are the app's own helpers. */
+  /** Settings, above the voice pairing: Nihongo Study on this device. `tx` and `el` are the app's own helpers. */
   settingsBlock({ tx, el }) {
     const block = el('div', 'settings-study-device');
     block.id = 'settings-study-device';

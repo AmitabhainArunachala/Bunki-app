@@ -92,7 +92,7 @@ async function sendWeb(response, req, res) {
 
 /**
  * The voice route for a Node server. `handles(req)` says whether a request is the route's;
- * `serve(req, res)` answers it. `hosts`, when given, is the set of Host values the route answers
+ * `serve(req, res)` answers it (the speak route and /api/voice-route.json). `hosts`, when given, is the set of Host values the route answers
  * (the static host checks Host itself). `synthesize` stands in for fal in tests.
  */
 export function createNodeVoice({

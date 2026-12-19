@@ -27,8 +27,8 @@ const en = (_ja, en_) => en_;
 const RULED = {
   // VOICE.NOPAIR (2026-12-19): the voice is the app's own, so C1 and C2 name no pairing
   'not-paired': [
-    'The voice works when Bunki is opened from its web address.',
-    '声は、Bunki をウェブのアドレスから開いたときに使えます。',
+    'No voice server answers this copy of Bunki.',
+    'このBunkiに応える音声サーバーがありません。',
     'no server',
     'サーバーなし',
   ],
@@ -495,7 +495,6 @@ const OLD = [
   'The voice pairing has ended. Pair this device again in Settings.',
   'ペアリングが切れました。設定でもう一度ペアリングしてください。',
   'A natural voice from a paired voice server',
-  'Bunki voice code',
 ];
 
 describe('one place: no other source file holds a voice line', () => {

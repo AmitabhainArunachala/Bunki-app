@@ -83,9 +83,17 @@ function mockVoiceRoute() {
     get heldAborted() {
       return heldAborted;
     },
-    handles: (req) => String(req.url || '').startsWith('/v1/'),
+    handles: (req) =>
+      String(req.url || '').startsWith('/v1/') ||
+      String(req.url || '').split('?')[0] === '/api/voice-route.json',
     serve(req, res) {
       const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname === '/api/voice-route.json') {
+        req.resume();
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ schemaVersion: 1, voice: true, route: '/v1/audio/speak' }));
+        return;
+      }
       const chunks = [];
       req.on('data', (chunk) => chunks.push(chunk));
       req.on('end', () => {

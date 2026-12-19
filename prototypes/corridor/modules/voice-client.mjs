@@ -4,9 +4,12 @@
  * Where speech is asked (VOICE.NOPAIR, 2026-12-19; John: "this should not be a requirement at all... it should just
  * play no matter what or where"): the app's own origin, `POST /v1/audio/speak`, with no pairing and no token. The
  * server that serves the app holds the provider key (services/voice/: the local preview, the phone copy's Worker).
- * appVoiceEndpoint() names that place, and createVoiceClient({ endpoint }) asks it. The endpoint is the one interface
- * a provider or an in-app sign-in replaces later: `origin` is where the route is, `credential()` what an
- * Authorization header would carry (nothing today).
+ * appVoiceEndpoint() names that place, and createVoiceClient({ endpoint }) asks it. Before its first sentence it reads
+ * `api/voice-route.json` once: a server with the voice answers it; a host that only serves files serves the build's
+ * own copy, `voice: false`, and the app stays quiet there with no failed request (under api/, so the service worker
+ * always asks the network). The endpoint is the one interface a provider or an in-app sign-in replaces later:
+ * `origin` is where the route is, `available()` whether it answers, `credential()` what an Authorization header would
+ * carry (nothing today).
  *
  * Without an endpoint the client below is the older token client (a pairing kept on this device); no screen of the
  * app reaches it any more.
@@ -207,20 +210,43 @@ export function createDeviceTokenStore(env = globalThis) {
   };
 }
 
+export const VOICE_ROUTE_FILE = 'api/voice-route.json';
+
 /** Where this page's speech is made: its own origin, or null where the page has no http(s) origin (a file, the
- * single-file build), which has no server to ask. { origin, credential } — credential() resolves the Authorization
- * value a server wants, or null; none does today. */
+ * single-file build), which has no server to ask. { origin, available, known, credential }: available() resolves
+ * whether the origin has the voice (asked once; a lost connection is asked again next time), known() is that answer or
+ * null before it, credential() the Authorization value a server wants, or null (none does today). */
 export function appVoiceEndpoint(env = globalThis) {
   let origin = '';
   try { origin = String(env.location?.origin || ''); } catch { origin = ''; }
   if (!/^https?:\/\/[^/\s]+$/u.test(origin)) return null;
-  return Object.freeze({ origin, credential: async () => null });
+  let base = `${origin}/`;
+  try { base = new URL('.', env.document?.baseURI || env.location?.href || base).href; } catch { /* the origin's root */ }
+  if (!base.startsWith(`${origin}/`)) base = `${origin}/`;
+  const fetchFn = typeof env.fetch === 'function' ? env.fetch.bind(env) : null;
+  let known = null;
+  let asking = null;
+  const available = () => {
+    if (known !== null) return Promise.resolve(known);
+    if (!fetchFn) return Promise.resolve(false);
+    return (asking ||= (async () => {
+      try {
+        const response = await fetchFn(new URL(VOICE_ROUTE_FILE, base).href,
+          { cache: 'no-store', credentials: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer' });
+        let body = null;
+        try { body = await response.json(); } catch { body = null; }
+        known = response.ok && body?.voice === true;
+      } catch { /* a lost connection says nothing about the host: asked again next time */ }
+      finally { asking = null; }
+      return known === true;
+    })());
+  };
+  return Object.freeze({ origin, available, known: () => known, credential: async () => null });
 }
 
-/** The answers that mean "this origin has no voice" (a host that serves files only; the repository's static host says
- * it with 204 No Content): asked once, then the page stops asking (the seam's not-in-release keeps the server off for
- * the page). */
-const NO_ROUTE = new Set([204, 404, 405, 501]);
+/** The answers that mean "this origin has no voice route" (a host whose api/voice-route.json said otherwise): asked once,
+ * then the page stops asking (the seam's not-in-release keeps the server off for the page). */
+const NO_ROUTE = new Set([404, 405, 501]);
 
 /** The client of an endpoint: always ready, nothing to pair, nothing kept. The same shape as the token client, so the
  * seam and the screens need no second path. */
@@ -244,10 +270,14 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
       signal?.removeEventListener('abort', stop);
     }
   }
+  // a host that said it has no voice is not asked (the line says no voice server answers this copy)
+  const hasVoice = async () => (typeof endpoint.available === 'function' ? endpoint.available() : true);
   return {
-    configured: () => true,
+    configured: () => endpoint.known?.() !== false,
     origin: () => origin,
     ready: () => Promise.resolve(),
+    /** Asks whether this origin has the voice (Settings asks as it is drawn); resolves the answer. */
+    discover: hasVoice,
     /** True: the voice needs no pairing (the seam asks this before it asks the server). */
     paired: () => true,
     ended: () => false,
@@ -261,6 +291,7 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
       try { normal = normaliseSpeechText(text); } catch { /* not a string */ }
       if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
         throw new VoiceError('not-speakable');
+      if (!(await hasVoice())) throw new VoiceError('not-configured');
       const input = createSpeechInput({ segments: [{ language: 'ja', text: normal, pronunciationDirectives: [] }], profile: SPEAK_PROFILE });
       const headers = { 'Content-Type': 'application/json' };
       let credential = null;
@@ -291,7 +322,7 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
     },
     /** No ceiling (John, 2026-12-19: "this can be unlimited"): there is no budget to read. */
     async budget() { throw new VoiceError('budget-unavailable'); },
-    toJSON: () => ({ configured: true, paired: true }),
+    toJSON: () => ({ configured: endpoint.known?.() !== false, paired: true }),
   };
 }
 

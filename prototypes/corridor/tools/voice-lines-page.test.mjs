@@ -35,7 +35,7 @@ const en = (pair) => pair[1];
 let server, base, fake, browser, context;
 before(async () => {
   server = createServer((request, response) => {
-    if ((request.url || '').startsWith('/v1/')) { fake.handle(request, response); return; }
+    if ((request.url || '').startsWith('/v1/') || (request.url || '').split('?')[0] === '/api/voice-route.json') { fake.handle(request, response); return; }
     const path = decodeURIComponent((request.url || '/').split('?')[0]);
     const file = resolve(CORRIDOR, path === '/' ? 'index.html' : path.replace(/^\/+/, ''));
     if (!file.startsWith(CORRIDOR) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404); response.end(); return; }

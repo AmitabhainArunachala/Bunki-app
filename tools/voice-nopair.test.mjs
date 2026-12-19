@@ -19,14 +19,14 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import worker, {
-  HEALTH_PATH,
+  ROUTE_PATH,
   MAX_CHARS,
   SPEAK_PATH,
   VOICE_ID,
@@ -218,14 +218,22 @@ test('the route: kept clip first, a new clip made once, refusals by name, the ke
   ({ response } = await answer(speak('猫', { path: `${SPEAK_PATH}?other=1` })));
   assert.equal(response.status, 400);
 
-  // the health line says whether a key is loaded, never the key
-  ({ response } = await answer(new Request(`${APP}${HEALTH_PATH}`)));
+  // the route file says this host has the voice and whether a key is loaded, never the key
+  ({ response } = await answer(new Request(`${APP}${ROUTE_PATH}`)));
   assert.deepEqual(await response.json(), {
-    ok: true,
+    schemaVersion: 1,
+    voice: true,
+    route: SPEAK_PATH,
     keyLoaded: true,
     model: VOICE_MODEL,
-    voice: VOICE_ID,
+    voiceId: VOICE_ID,
   });
+  // the build ships the same address as a file that says no voice: what a host that serves files only answers
+  const shipped = JSON.parse(
+    readFileSync(new URL('../prototypes/corridor/api/voice-route.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(shipped.voice, false);
+  assert.equal(ROUTE_PATH, '/api/voice-route.json');
 
   for (const answerSeen of seen) {
     assert.equal(answerSeen.headers.includes(STAND_IN_KEY), false);
@@ -436,6 +444,11 @@ test('the local preview: the static host answers the voice route, keeps clips on
   const site = mkdtempSync(join(tmpdir(), 'voice-nopair-site-'));
   const state = mkdtempSync(join(tmpdir(), 'voice-nopair-state-'));
   writeFileSync(join(site, 'index.html'), '<!doctype html><title>t</title>');
+  mkdirSync(join(site, 'api'));
+  writeFileSync(
+    join(site, 'api', 'voice-route.json'),
+    readFileSync(new URL('../prototypes/corridor/api/voice-route.json', import.meta.url)),
+  );
   const stub = stubSynthesize();
   const voice = createNodeVoice({
     falKey: STAND_IN_KEY,
@@ -474,23 +487,24 @@ test('the local preview: the static host answers the voice route, keeps clips on
       body: JSON.stringify(body('机')),
     });
     assert.equal(anonymous.status, 403);
+    // the voice route file is the route's, over the site's own copy
+    assert.equal((await (await fetch(`${host.origin}${ROUTE_PATH}`)).json()).voice, true);
     // the host's own rules stand: files by GET, nothing else written
     assert.equal((await fetch(`${host.origin}/index.html`)).status, 200);
     assert.equal((await fetch(`${host.origin}/index.html`, { method: 'POST' })).status, 405);
   } finally {
     await host.close();
   }
-  // a host with no voice says so with 204 No Content (no error for the page to log), and still refuses other writes
+  // a host with no voice serves the site's own file (no voice) and refuses the speak like any other write
   const bare = await startStaticHost({ site, port: 0 });
   try {
+    assert.equal((await (await fetch(`${bare.origin}${ROUTE_PATH}`)).json()).voice, false);
     const none = await fetch(`${bare.origin}${SPEAK_PATH}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body('机')),
     });
-    assert.equal(none.status, 204);
-    assert.equal(none.headers.get('x-bunki-voice'), 'none');
-    assert.equal((await fetch(`${bare.origin}/v1/audio/budget`, { method: 'POST' })).status, 405);
+    assert.equal(none.status, 405);
   } finally {
     await bare.close();
     rmSync(site, { recursive: true, force: true });
@@ -516,22 +530,73 @@ test('the preview reads FAL_KEY from its own environment only, and says whether 
 /* ------------------------------------------------------------------ the client */
 
 test("the client asks the page's own origin, with no pairing and no Authorization", async () => {
-  assert.deepEqual(
-    { ...appVoiceEndpoint({ location: { origin: APP } }), credential: null },
-    { origin: APP, credential: null },
-  );
+  assert.equal(appVoiceEndpoint({ location: { origin: APP } }).origin, APP);
   assert.equal(appVoiceEndpoint({ location: { origin: 'null' } }), null);
   assert.equal(appVoiceEndpoint({}), null);
 
+  // a host that serves files only: its own api/voice-route.json says no voice, and no sentence is asked
+  const fileHost = [];
+  const filesOnly = {
+    location: { origin: APP, href: `${APP}/?ui=en` },
+    fetch: async (url) => {
+      fileHost.push(String(url));
+      return new Response(JSON.stringify({ schemaVersion: 1, voice: false }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  };
+  const quiet = createVoiceClient({
+    endpoint: appVoiceEndpoint(filesOnly),
+    fetch: filesOnly.fetch,
+  });
+  assert.equal(quiet.configured(), true, 'before it has asked');
+  await assert.rejects(quiet.speak({ text: '猫', voiceKey: 'word:猫' }), {
+    code: 'not-configured',
+  });
+  assert.equal(quiet.configured(), false);
+  await assert.rejects(quiet.speak({ text: '犬', voiceKey: 'word:犬' }), {
+    code: 'not-configured',
+  });
+  assert.deepEqual(fileHost, [`${APP}/api/voice-route.json`], 'asked once, never a sentence');
+
+  // a page under a folder reads the file beside its own index
+  const nested = [];
+  const underFolder = appVoiceEndpoint({
+    location: { origin: APP, href: `${APP}/app/index.html` },
+    fetch: async (url) => {
+      nested.push(String(url));
+      return new Response('{"voice":false}');
+    },
+  });
+  assert.equal(await underFolder.available(), false);
+  assert.deepEqual(nested, [`${APP}/app/api/voice-route.json`]);
+
+  // a lost connection says nothing about the host: asked again next time
+  let tries = 0;
+  const flaky = appVoiceEndpoint({
+    location: { origin: APP, href: `${APP}/` },
+    fetch: async () => {
+      tries += 1;
+      if (tries === 1) throw new TypeError('Failed to fetch');
+      return new Response('{"voice":true}');
+    },
+  });
+  assert.equal(await flaky.available(), false);
+  assert.equal(flaky.known(), null);
+  assert.equal(await flaky.available(), true);
+
   const asked = [];
   let answer = () => new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
-  const client = createVoiceClient({
-    endpoint: appVoiceEndpoint({ location: { origin: APP } }),
+  const speaking = {
+    location: { origin: APP, href: `${APP}/` },
     fetch: async (url, init) => {
+      if (String(url).endsWith('/api/voice-route.json'))
+        return new Response(JSON.stringify({ schemaVersion: 1, voice: true, route: SPEAK_PATH }));
       asked.push({ url, init });
       return answer();
     },
-  });
+  };
+  const client = createVoiceClient({ endpoint: appVoiceEndpoint(speaking), fetch: speaking.fetch });
   assert.equal(client.configured(), true);
   assert.equal(client.paired(), true);
   assert.equal(client.ended(), false);
@@ -548,16 +613,14 @@ test("the client asks the page's own origin, with no pairing and no Authorizatio
     'what the client sends is what the route takes',
   );
 
-  // a host that serves files only: off for the page; a refusal is never "pair again"
+  // a host with no route after all: off for the page; a refusal is never "pair again"
   for (const [status, code] of [
-    [204, 'not-in-release'],
     [405, 'not-in-release'],
     [404, 'not-in-release'],
     [401, 'speak-failed'],
     [403, 'speak-failed'],
   ]) {
-    answer = () =>
-      new Response(status === 204 ? null : '{"error":"authentication-required"}', { status });
+    answer = () => new Response('{"error":"authentication-required"}', { status });
     await assert.rejects(client.speak({ text: '猫', voiceKey: 'word:猫' }), (error) => {
       assert.ok(error instanceof VoiceError);
       assert.equal(error.code, code);
@@ -642,10 +705,21 @@ async function walkVoice(browser, origin, shots) {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const speaks = [];
+  const routeAnswers = [];
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error.message || error)));
   page.on('response', async (response) => {
     const url = new URL(response.url());
+    if (url.pathname === ROUTE_PATH) {
+      let voice;
+      try {
+        voice = (await response.json()).voice;
+      } catch {
+        voice = null;
+      }
+      routeAnswers.push({ status: response.status(), voice });
+      return;
+    }
     if (url.pathname !== SPEAK_PATH) return;
     const request = response.request();
     let size;
@@ -662,7 +736,7 @@ async function walkVoice(browser, origin, shots) {
       size,
     });
   });
-  const evidence = { speaks, errors, steps: {} };
+  const evidence = { speaks, routeAnswers, errors, steps: {} };
   const media = () => page.evaluate(() => window.__media.slice());
   /** Did a clip whose source matches play, its clock moving, after `from`? */
   const heard = async (from, pattern, timeout = 9000) => {
@@ -894,6 +968,8 @@ function verifyVoice(evidence, origin) {
   )
     problems.push('settings: a voice pairing line is on the page');
   if (!evidence.linkDropped) problems.push('an older voice link stayed in the address');
+  if (!evidence.routeAnswers.some((row) => row.status === 200 && row.voice === true))
+    problems.push('route: the host did not say it has the voice');
   if (evidence.errors.length) problems.push(`page errors: ${evidence.errors[0]}`);
   return problems;
 }
@@ -940,9 +1016,10 @@ test(
           problems.some((line) => line.startsWith(`${name}:`)),
           `without the route, "${name}" must fail: ${JSON.stringify(problems)}`,
         );
-      // the host without a voice says so with 204 No Content, asked once a page
-      assert.ok(silent.speaks.length >= 1);
-      assert.ok(silent.speaks.every((answer) => answer.status === 204));
+      // the host without the route serves the site's own api/voice-route.json (no voice): no sentence is asked
+      assert.deepEqual(silent.speaks, []);
+      assert.ok(silent.routeAnswers.length >= 1);
+      assert.ok(silent.routeAnswers.every((row) => row.status === 200 && row.voice === false));
     } finally {
       await browser?.close();
       await withRoute.close();

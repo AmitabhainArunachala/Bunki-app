@@ -12,8 +12,9 @@
  *   fake.failNext({ drop: true }, { holdMs: 23000 }, { bytes: 'x' }); // a lost connection, a late answer, bad audio
  *   fake.log                                                   // every request, without its token
  *
- * `open: true` stands in for the app's own voice route instead (VOICE.NOPAIR, 2026-12-19): a speak needs no token, and
- * `fake.handle(req, res)` answers on a page server's own origin, so the app asks it as it asks its own server.
+ * `open: true` stands in for the app's own voice route instead (VOICE.NOPAIR, 2026-12-19): a speak needs no token,
+ * /api/voice-route.json says the host has the voice, and `fake.handle(req, res)` answers on a page server's own origin,
+ * so the app asks it as it asks its own server.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -83,6 +84,8 @@ export async function startFakeVoiceServer({ origins = [], port = 0, capCents = 
     const row = { method: req.method, path: url.pathname, origin: req.headers.origin || null, authorized: !!bearer(req) };
     log.push(row);
     const done = (status, body, headers) => { row.status = send(req, res, status, body, headers); if (body && body.error) row.error = body.error; };
+    if (open && url.pathname === '/api/voice-route.json' && req.method === 'GET')
+      return done(200, { schemaVersion: 1, voice: true, route: '/v1/audio/speak' });
     if (req.method === 'OPTIONS') {
       const grant = ROUTES.has(url.pathname) ? cors(req) : null;
       if (!grant) { row.status = 403; res.writeHead(403); res.end(); return; }
