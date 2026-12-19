@@ -1,11 +1,18 @@
+import { shapeLabelsFor, shapeHeading } from './shape-labels.mjs';
+import { shapeIndexFor } from './shape-families.mjs';
+import { shapeTails } from '../data/share_alike/shape-tails.mjs';
+import { wordKanjiContext } from '../corridor.js';
+import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** worlds seam: split out of corridor.js (G3); now edited here directly. */
 import { BEYOND_JOYO, D, GLUE_STROKE, GRAMMAR, INK_TEMPO, INK_WORLDS, JOYO_JUDGEABLE, KANJI_QUEST_FAILED, KANJI_QUEST_STRUCTURAL, M4_COPY, MONTHS_EN, PARTICLES, PART_STROKES, PART_WRITTEN, ROMAJI, ROOM_NAMES, S, STROKE_SPEED_DEFAULT, STROKE_VIEWBOX, SVG_NS, THEME_UI, TOPIC_BLOCKS, TOPIC_KICKERS, TOPIC_ORDER, WW_CX, WW_CY, WW_KANJI_ANGLES, WW_REL, WW_RING2_ORDER, WW_RING2_SLOTS, WW_TRAIL_MAX, WW_WALK_KEY, _KDX_NPTS, _compsCache, _kdxDist, _kdxNorm, _kdxResample, _kdxTemplates, animcjkApproved, animcjkShards, bi, biLabel, chipsFor, closeWorldPicker, confusablesFor, currentJoyoKunNote, el, ensureArchiveIndex, ensureArticle, go, inkGroundFor, interaction, kanjiCourseApplyHelp, kanjiCourseRememberHelp, kanjiDisplayRecord, kanjiFamilyExposures, kanjiFamilyMounts, kanjiFamilyResolveExample, kanjiFamilyStamp, kanjiFamilyStampCurrent, kanjiFamilyTicket, kanjiFamilyTicketCurrent, kanjiFamilyViews, kanjiQuestFor, kanjiQuestLoading, kanjiQuestOwner, kanjiReadingsState, kanjiReferenceRows, kanjiStructureMounts, kanjiWorldEligible, kankenGradeLabel, kataToHira, keepNavigationReturn, loadReferenceExtra, motionEase, motionMs, openKanjiCourseUnit, openKanjiWorldEncounter, openPassage, openStrokePage, recordReady, recordWritable, refreshStrokeReadings, removeMini, render, renderFamilyExampleNode, renderKanjiCourseDoor, renderKanjiFamily, renderKanjiStructure, renderKdxGrid, renderSentenceTokens, renderSourceKanjiDoor, renderStudyFold, renderWordWeb, retainedKanjiRecord, scaleOut, sentenceDraftBindings, sentenceDraftInputErrors, sentenceDraftWindowEdits, shelfDay, skipState, srsKey, strokePathsFor, strokeReduced, strokeSpeed, syncStrokeNumbers, tx, withEn, wordBrush, wordWeb, writtenFormNote, wwP, wwPartMembers, wwReduced, wwShort, wwSpread, wwTokenIndex, wwTrail, lensDoor } from '../corridor.js';
-import { creditSources, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
+import { radicalIndexFor, radicalDestination } from './radical-room.mjs';
+import { articleEnglish, creditSources, readerTokenLead, completeExampleEnglish, ensureCanonicalSheetData, entryRow, exampleCredits, kanjiMasteryLabel, toSources } from '../corridor.js';
 import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.mjs';
+import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
-import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine } from './dictionary.mjs';
+import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
 import { themeIx } from './learner.mjs';
-import { catalogChip, levelChip, readerChoiceMatch, shelfDateLabel } from './library.mjs';
+import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
 import { teacherSentence } from './teacher.mjs';
@@ -155,7 +162,7 @@ function storyVersions(p) {
 }
 
 function storyYourWords(p) {
-  const forms = p.readingFacets?.forms;
+  const forms = articleVocabulary(p).forms;
   if (!Array.isArray(forms) || !forms.length) return 0;
   const inText = new Set(forms), seen = new Set();
   for (const t of S.taken) if (t.t === 'word' && inText.has(t.id)) seen.add(t.id);
@@ -697,6 +704,11 @@ function kanjiReference(id) {
   const added = rows?.official.get(id) || [];
   const helpers = window.BunkiReferenceCore;
   const core = D.kanji?.[id];
+  // Outside the lesson and Jōyō inventories take the exact dictionary pair.
+  // Names, unofficial readings and script heuristics must not fill gaps.
+  if (!core && !rows?.records.has(id)) {
+    return rows ? helpers?.dictionaryKanjiRecord?.(D.referenceExtra, id, D.kanjiIndexes) || null : null;
+  }
   if (!helpers?.mergeReadings || !helpers?.joyoKunDisplay || !helpers?.joyoOnDisplay) {
     return core ? { ...core, lessonOn: [...(core.on || [])], lessonKun: [...(core.kun || [])], officialReadings: [], readingsState: 'failed' } : null;
   }
@@ -775,28 +787,25 @@ function kdxGlyphName(c, reading = '') {
 }
 
 function kdxPartHits() {
-  const sel = S.kdx.parts;
-  let chars;
-  if (sel.length) {
-    chars = [...(D.radicals[sel[0]]?.kanji || [])];
-    for (const p of sel.slice(1)) {
-      const set = new Set(D.radicals[p]?.kanji || []);
-      chars = chars.filter((c) => set.has(c));
-    }
-  } else {
-    chars = S.kdx.st ? Object.keys(D.kanji) : [];
+  const { parts, st } = S.kdx;
+  const result = shapeIndexFor(D, shapeTails)(parts, st);
+  if (result && !parts.length && st != null) {
+    // Until a shape is chosen, use the same universe as the Strokes lens.
+    result.hits = kanjiFinderUniverse()
+      .filter(c => (D.kanji[c] || kanjiReference(c))?.st === st)
+      .sort((a,b) => a < b ? -1 : a > b ? 1 : 0);
   }
-  chars = chars.filter((c) => D.kanji[c] && (!S.kdx.st || D.kanji[c].st === S.kdx.st));
-  chars.sort((a, b) => D.kanji[a].st - D.kanji[b].st || (a < b ? -1 : 1));
-  return chars;
+  return result;
 }
 
 function classicalRadicalHits(radical) {
   if (kanjiFactsState() !== 'complete') return [];
-  const rec = (c) => D.kanji[c] || kanjiReference(c);
-  return kanjiFinderUniverse()
-    .filter((c) => kanjiFacts(c)?.radicalSchemes.classical === radical)
-    .sort((a, b) => (rec(a)?.st ?? 99) - (rec(b)?.st ?? 99) || (a < b ? -1 : 1));
+  const group = radicalIndexFor(D).group(radical);
+  // The full, validated facts arrive before the stroke index on some devices.
+  // Both cover the same dictionary edition. The lesson list is only a subset.
+  const letters = group?.complete ? group.chars
+    : D.referenceExtra.kanjiFacts.filter(row => row[2] === radical).map(row => row[0]);
+  return letters.filter((c) => kanjiFacts(c)?.radicalSchemes.classical === radical);
 }
 
 function kdxRadicalResults() {
@@ -807,10 +816,27 @@ function kdxRadicalResults() {
     document.getElementById('kdx-radical-results')?.replaceWith(kdxRadicalResults());
   });
   if (state !== 'complete' || !S.kdx.rad) return wrap;
-  renderKdxGrid(wrap, classicalRadicalHits(S.kdx.rad), 300, `classical:${S.kdx.rad}`, {
-    mark: (b) => { b.dataset.rad = String(S.kdx.rad); },
-  });
-  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use “by its parts” to search visible components.')));
+  const number = S.kdx.rad;
+  const count = radicalDictionaryEntries(number).length;
+  if (count) {
+    const browse = el('button', 'kdx-dictionary');
+    browse.id = 'kdx-dictionary-' + number;
+    browse.textContent = tx(`字典で全${count}字を見る ›`, `Full dictionary · ${count} kanji ›`);
+    browse.type = 'button';
+    browse.addEventListener('click', () => go({
+      t: 'catalog', id: 'classical-radical:' + number, by: 'classical-radical', value: number, dictionary: true,
+    }, { invoker: browse }));
+    wrap.append(browse);
+  }
+  const hits = classicalRadicalHits(number);
+  if (count && !hits.length) {
+    wrap.append(el('p', 'fine', tx('この部首の漢字は字典で見られます。', 'These kanji are in the full dictionary only.')));
+  } else {
+    renderKdxGrid(wrap, hits, 300, `classical:${number}`, {
+      mark: (b) => { b.dataset.rad = String(number); },
+    });
+  }
+  wrap.append(el('p', 'fine', tx('字引に収録した字の辞書分類です。見える部品で探すには「部品」へ。', 'Dictionary classification within this finder. Use Parts to search visible components.')));
   return wrap;
 }
 
@@ -1107,8 +1133,10 @@ function wwWord(w) {
   let rec;
   try { rec = lookup(w); } catch { rec = null; }
   const graded = D.words[w];
-  const senses = rec?.m?.length ? rec.m : graded?.g ? [graded.g] : [];
-  return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null };
+  const senses = rec?.m?.length ? learnerGlosses(w, rec, D.dict) : graded?.g ? [graded.g] : [];
+  return { reading: rec?.r || graded?.r || '', senses, jlpt: graded?.jlpt || null,
+    recordSeq: rec?.seq, unverified: !rec?.r || !rec?.m?.length || !!rec.saved ||
+      (!D.dict?.[w] && !rec?.seq) || !!(rec?.head && rec.head !== w) };
 }
 
 function wwMine() {
@@ -1174,14 +1202,15 @@ function wwPassageIndex(p) {
 }
 
 function wwSentences(p, test, cap, out) {
+  if (D.discoveryArticle?.(p) === false) return;
   let sentence = [];
   let start = 0;
   let hit = -1;
   for (const [index, t] of p.tokens.entries()) {
     sentence.push(t);
     if (hit < 0 && t.c && test(t)) hit = sentence.length - 1;
-    if ('。！？'.includes(t.s)) {
-      if (hit >= 0 && sentence.length <= 80) {
+    if (['。', '！', '？'].includes(t.s)) {
+      if (hit >= 0 && sentence.length <= 80 && D.automaticExample?.({ tokens: sentence, targetOffset: hit }) !== false) {
         out.push({ tokens: sentence, source: learnerSourceLabel(p), passage: p.id, start, target: sentence[hit].b });
         if (out.length >= cap) return;
       }
@@ -1193,6 +1222,7 @@ function wwSentences(p, test, cap, out) {
 }
 
 function wwPassages(w, cap = 2) {
+  if (D.exampleDesk) return D.exampleDesk.find(w, cap);
   const out = [];
   for (const p of D.passages || []) {
     if (D.libraryDiscoverable?.(p) === false || !p.tokens || !wwPassageIndex(p).bases.has(w)) continue;
@@ -1202,7 +1232,7 @@ function wwPassages(w, cap = 2) {
   // KT-6 · only the word's own bank lines: a kana key's homophones are not its passages
   for (const ex of bankExamplesFor(w)) {
     if (out.length >= cap) break;
-    out.push({ ...ex, target: w });
+    if (D.automaticExample?.(ex) !== false) out.push({ ...ex, target: w });
   }
   return out;
 }
@@ -1253,14 +1283,9 @@ function wwKanjiCap(c) {
 }
 
 function wwPartName(p) {
-  const official = D.radByGlyph?.[p]?.name;
-  if (official) return official;
-  const named = String(D.radicals?.[p]?.name || '');
-  if (!named) return '';
-  const k = D.kanji[p];
-  const readings = new Set([...(k?.kun || []), ...(k?.on || [])].map((r) => String(r).replace(/\..*$/, '').replace(/-/g, '')));
-  const kata = named.replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
-  return readings.has(named) || readings.has(kata) ? '' : named;
+  const part = shapeLabelsFor(D).get(p);
+  // No position for a bare 阝. Keep alternatives in the detailed marks.
+  return part && !part.ambiguous ? part.name : '';
 }
 
 function wwPartCap(p, mine) {
@@ -1289,12 +1314,23 @@ function wwModel(centre, mine) {
   if (centre.type === 'word') {
     const w = centre.key;
     const info = wwWord(w);
-    const ks = wwKanjiOf(w).slice(0, 4);
+    const context = wordKanjiContext(w, info.reading, {
+      unresolved: !info.senses.length || info.unverified, gloss: info.senses[0], recordSeq: info.recordSeq,
+    });
+    const ks = context
+      ? [...new Set(context.rows.map(row => row.char).filter(ch => D.kanji[ch]))].slice(0, 4)
+      : wwKanjiOf(w).slice(0, 4);
     const angles = WW_KANJI_ANGLES[ks.length] || [];
     const kpos = ks.map((c, i) => wwP(angles[i], 102, 92));
     ks.forEach((c, i) => {
-      const cap = wwKanjiCap(c);
-      nodes.push({ type: 'kanji', key: c, x: kpos[i][0], y: kpos[i][1], from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, mine: mine.kanji.has(c) });
+      const matches = context?.rows.filter(row => row.char === c);
+      const label = matches?.[0]?.sound?.label;
+      // A ring node has one short caption. Use only a sound shared by
+      // every printed occurrence. A hold still opens the full kanji.
+      const sound = label && [...label].length <= 4 && matches.every(row => row.sound?.label === label) ? label : '';
+      const cap = context ? { en: sound, ja: sound } : wwKanjiCap(c);
+      nodes.push({ type: 'kanji', key: c, x: kpos[i][0], y: kpos[i][1], from: [[WW_CX, WW_CY]],
+        cap: cap.en, capJa: cap.ja, wordSound: !!sound, mine: mine.kanji.has(c) });
     });
     // parts: one or two per kanji, a part two kanji share hung between them
     const owners = new Map();
@@ -1430,11 +1466,15 @@ function wwModel(centre, mine) {
     nodes.push({ type: 'kanji', key: ring[i], x, y, from: [[WW_CX, WW_CY]], cap: cap.en, capJa: cap.ja, mine: mine.kanji.has(ring[i]), live: prev?.key === ring[i] });
   });
   const cap = wwPartCap(p, mine);
-  const st = D.radicals?.[p]?.st || D.kanji[p]?.st || 0;
-  const rad = D.radByGlyph?.[p] || null;
+  const part = shapeLabelsFor(D).get(p);
+  const rad = !part?.ambiguous && D.radByGlyph?.[p];
   const marks = [];
-  if (cap.ja) marks.push([tx('名前', 'Name'), cap.ja, true]);
-  if (st) marks.push([tx('画数', 'Strokes'), String(st)]);
+  if (part?.name) marks.push([tx('名前', 'Name'), part.name, true]);
+  if (part?.st) {
+    const title = part.kind === 'form' ? tx('この形', 'This form')
+      : part.kind === 'entry' ? tx('単字の索引', 'Entry') : tx('部品索引', 'Part index');
+    marks.push([title, tx(part.st + '画', part.st + (part.st === 1 ? ' stroke' : ' strokes'))]);
+  }
   // the family line above the marks already carries the count and how many are yours; the
   // marks hold only what it does not say
   if (rad) marks.push([tx('部首番号', 'Radical no.'), String(rad.n)]);
@@ -1442,7 +1482,7 @@ function wwModel(centre, mine) {
   if (D.kanji[p]?.kk) marks.push([tx('漢検', 'Kanken'), bi() ? kankenGradeLabel(D.kanji[p].kk) : D.kanji[p].kk]);
   if (D.kanjiFreq?.[p]) marks.push([tx('頻度順位', 'Frequency rank'), String(D.kanjiFreq[p])]);
   return {
-    centre: { ...centre, glyph: p, reading: cap.ja, gloss: bi() ? partGloss(null, p) : '', strokes: st },
+    centre: { ...centre, glyph: p, reading: cap.ja, gloss: bi() ? partGloss(null, p) : '', strokes: part?.ticks || 0 },
     nodes, marks, senses: [], examples: [], family: members, familyCount: cap.count, familyMine: cap.mine,
   };
 }
@@ -1559,13 +1599,24 @@ function renderParticleNode(sheet, node) {
   sheet.append(head);
   if (pt.r !== pt.p) sheet.append(el('p', 'reading', pt.r));
   sheet.append(el('p', 'sense-pos', bi() ? pt.role : pt.roleJa));
-  const explanation = el('p', 'gloss', pt.exp);
-  explanation.dataset.uiContentValue = (pt.exp.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) || []).join('|');
+  const explanation = el('p', 'gloss', bi() ? pt.exp : pt.expJa || pt.exp);
+  explanation.dataset.uiContentValue = (explanation.textContent.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) || []).join('|');
   sheet.append(explanation);
   sheet.append(withEn(el('p', 'eyebrow', '用例'), 'examples', 'en-inline'));
-  for (const ex of pt.ex) {
+  // Put the use just seen first, leaving the dictionary order intact.
+  const seen = node.particleUse && pt.ex.find(ex => ex.context === node.particleUse);
+  const examples = seen ? [seen, ...pt.ex.filter(ex => ex !== seen)] : pt.ex;
+  for (const ex of examples) {
     const line = el('div', 'example');
-    line.append(el('p', 'example-ja', ex.ja));
+    const ja = el('p', 'example-ja');
+    ja.lang = 'ja';
+    if (ex.use) {
+      line.append(el('p', 'sense-pos', tx(...ex.use)));
+      const at = ex.ja.indexOf(pt.p);
+      if (at < 0) ja.textContent = ex.ja;
+      else ja.append(ex.ja.slice(0, at), el('strong', 'example-hit', pt.p), ex.ja.slice(at + pt.p.length));
+    } else ja.textContent = ex.ja;
+    line.append(ja);
     if (bi()) line.append(el('p', 'example-en', ex.en));
     sheet.append(line);
   }
@@ -1627,21 +1678,363 @@ function renderGrammarNode(sheet, node) {
   }
 }
 
+// Explain the construction on the opened sentence only. Offsets count tokens back
+// from the end, skipping final punctuation. A substring alone is not evidence:
+// つないでください contains the letters ないで but asks for a connection.
+function sentenceEnding(tokens, barePhrase = false, allowContext = true) {
+  if (!Array.isArray(tokens)) return null;
+  // The guide supplies the whole phrase, often without a full stop. A
+  // sentence taken from an article or the bank still needs a real ending.
+  const punctuated = /^[。！？!?]$/u.test(tokens.at(-1)?.s);
+  if (!punctuated && !barePhrase) return null;
+  const end = tokens.length - (punctuated ? 1 : 0);
+  if (end < 2 || tokens.slice(0, end).some(t => !t?.s || /[。！？!?]/u.test(t.s))) return null;
+  const at = n => tokens[end - n];
+  const is = (n, pos, surface, lemma = surface) => {
+    const t = at(n);
+    return t?.p === pos && t.s === surface && t.b === lemma;
+  };
+  const noun = (n, s) => is(n, '名詞', s);
+  const part = (n, s) => is(n, '助詞', s);
+  const aux = (n, s, b) => is(n, '助動詞', s, b);
+  const verb = (n, s, b) => is(n, '動詞', s, b);
+  const action = n => at(n)?.p === '動詞' && !!at(n).b;
+  const te = n => part(n, 'て') || part(n, 'で');
+  const teVerb = n => te(n) && action(n + 1);
+  const past = n => aux(n, 'た') || aux(n, 'だ', 'た');
+  // Expand the displayed example only after the ending itself has been proved.
+  // Keep the action intact in 冷え切る, 持ってくる, and お詫びする.
+  const actionStart = n => {
+    if (!action(n)) return n;
+    while (action(n)) {
+      if (action(n + 1)) { n++; continue; }
+      if (teVerb(n + 1) && ['いる', 'いく', '行く', 'くる', '来る', 'もらう', 'くれる',
+        'おく', 'しまう', 'あげる', 'みる', 'やる', 'いただく', 'くださる'].includes(at(n).b)) {
+        n += 2;
+        continue;
+      }
+      break;
+    }
+    if (['する', 'いたす', '致す', 'できる'].includes(at(n).b) && at(n + 1)?.p === '名詞') {
+      n++;
+      // Two nouns before する need not be a compound (毎朝ジョギングする).
+      // Include a split loanword, a quantity with 等分, or a known lexical pair.
+      const first = at(n + 1), lastNoun = at(n).s;
+      if (first?.p === '名詞' &&
+          ((/^[ァ-ヶー]+$/u.test(first.s) && /^[ァ-ヶー]+$/u.test(lastNoun)) ||
+           (lastNoun === '等分' && /^[0-9０-９一二三四五六七八九十百]+$/u.test(first.s)) ||
+           ['煮沸消毒', '署名押印', '定期購読', '確定申告'].includes(first.s + lastNoun))) n++;
+    } else if (verb(1, 'くれ', 'くれる') && at(n).b === 'する' &&
+        ((part(n + 1, 'に') && noun(n + 2, '置き去り')) ||
+         (aux(n + 1, 'に', 'だ') && at(n + 2)?.p === '形状詞'))) {
+      n += 2;
+    } else if (verb(n, 'き', 'くる') && is(n + 1, '副詞', 'ほっと')) n++;
+    if (at(n + 1)?.p === '接頭辞' && ['お', 'ご', '御', '相'].includes(at(n + 1).s)) n++;
+    return n;
+  };
+  const note = (n, ja, en, grammar) => ({
+    phrase: tokens.slice(end - actionStart(n), end).map(t => t.s).join(''), ja, en, grammar,
+  });
+  const ask = part(1, 'か');
+  if (!ask && /[？?]/u.test(tokens.at(-1).s)) return null;
+  const last = ask ? 2 : 1;
+  const masu = aux(last, 'ます');
+  const masen = aux(last, 'ん', 'ぬ') && aux(last + 1, 'ませ', 'ます');
+  const mashita = aux(1, 'た') && aux(2, 'まし', 'ます');
+
+  if (ask && masu && verb(3, 'でき', 'できる') && noun(4, '拝見') && part(5, 'を')) {
+    return note(4, '「拝見する」は、自分が「見る」ことをへりくだって言う形。「できますか」で、見てもいいかを丁寧に尋ねている。',
+      '拝見する is the humble way to say “see.” Adding できますか asks permission to look, as in “May I see …?”');
+  }
+  if (mashita && verb(3, 'し', 'する') && (noun(4, '拝見') || noun(4, '拝読'))) {
+    const see = noun(4, '拝見');
+    return note(4, see ? '「拝見する」は「見る」の謙譲語。「しました」で、もう見たことを伝えている。' :
+      '「拝読する」は「読む」の謙譲語。「しました」で、もう読んだことを伝えている。',
+    see ? '拝見する is the humble form of “see.” しました puts it in the past, so the speaker has already seen it.' :
+      '拝読する is the humble form of “read.” しました tells you the speaker has already read it.');
+  }
+  if (aux(1, 'ます') && (verb(2, 'し', 'する') || verb(2, 'いたし', 'いたす')) && noun(3, '拝見')) {
+    return note(3, '自分が見ることをへりくだって伝える言い方。係の人が切符などを見せてほしいときにも使う。',
+      '拝見 is humble language for looking at something. Staff can use it to ask to see a ticket or pass.');
+  }
+
+  // された can also express respect. Require an event or other non-human
+  // subject, an attested action and the full する + れる + た chain.
+  if (allowContext && punctuated && verb(3, 'さ', 'する') && aux(2, 'れ', 'れる') && aux(1, 'た') &&
+      at(3).c && !at(2).c && !at(1).c && [1, 2, 3].every(n => at(n).r === at(n).s) &&
+      at(4)?.c && noun(4, at(4).s) && !tokens.some(t => t.seq || t.sense || t.senseName)) {
+    const marker = part(5, 'まで') && noun(6, '明日') ? 7 :
+      ['一時', '先月', '昨日', 'しばらく', '直ちに'].includes(at(5)?.s) && ['名詞', '副詞'].includes(at(5).p) ? 6 : 5;
+    const subject = at(marker + 1);
+    const event = subject && ((subject.p === '名詞' && /^(決定|式|大会|計画|試合|会談|法律|対策|調査|探索|結果|政策|会議|日程|授業|公演|場所|発表会|行事|試験|収録|会合)$/u.test(subject.s)) ||
+      (subject.p === '接尾辞' && ((subject.s === '祭' && noun(marker + 2, '文化')) ||
+        (subject.s === '戦' && noun(marker + 2, '決勝')))));
+    if (event && (part(marker, 'は') || part(marker, 'が'))) {
+      const action = at(4).s;
+      const forms = {
+        延期: ['えんき', 'postpone', 'postponed'], 中止: ['ちゅうし', 'call off', 'called off'],
+        開催: ['かいさい', 'hold', 'held'], 中断: ['ちゅうだん', 'interrupt', 'interrupted'],
+        実施: ['じっし', 'carry out', 'carried out'], 変更: ['へんこう', 'change', 'changed'],
+        発表: ['はっぴょう', 'announce', 'announced'], 改正: ['かいせい', 'revise', 'revised'],
+      };
+      const [sound, active, passive] = Object.hasOwn(forms, action) ? forms[action] : [];
+      if (sound && sound === at(4).r) {
+        return { ...note(4, '「' + action + 'する」の受け身は「' + action + 'される」。最後に「た」を付けて、すでに起きたことを伝えている。',
+          action + 'する means “to ' + active + '.” The passive ' + action + 'される becomes ' + action +
+          'された in the past, “was ' + passive + '.”', 'rareru'), passiveAt: end - 3 };
+      }
+    }
+  }
+
+  if (allowContext && verb(1, 'くれ', 'くれる')) {
+    const request = directKureRequest(at(1), offset => at(1 - offset));
+    if (request) {
+      const start = 1 + request.distance;
+      if (request.negative) return note(start,
+        '「ないでくれ」は、相手にその動作をしないよう強く頼む言い方。丁寧に頼むなら「ないでください」。',
+        'ないでくれ means “please don’t …”. This direct request can sound blunt. ないでください is more polite.');
+      return note(start,
+        '「てくれ」「でくれ」は、相手に何かをしてほしいと強く頼む言い方。丁寧に頼むなら「てください」「でください」。',
+        'With てくれ or でくれ, the speaker directly asks someone to do something. It can sound blunt. てください or でください is more polite.');
+    }
+  }
+  const kudasai = n => verb(n, 'ください', 'くださる') || verb(n, '下さい', '下さる') ||
+    verb(n, 'ください') || verb(n, '下さい');
+  if (kudasai(1)) {
+    if (part(2, 'で') && aux(3, 'ない') && action(4)) {
+      return note(4, '「ない形」に「でください」をつけると、その動作をしないように頼む言い方になる。',
+        'The verb ends in ない. Adding でください turns the negative into a request to avoid the action, “please don’t …”');
+    }
+    if (part(2, 'て') && verb(3, 'み', 'みる') && teVerb(4)) {
+      return note(5, '「てみる」は試しにすること。「ください」を添えて、試すように勧めている。',
+        'てみる means to try something and see how it goes. ください invites the listener to give it a try.', 'temiru');
+    }
+    if (teVerb(2)) {
+      if (part(2, 'で')) {
+        return note(3, 'この動詞のて形は「で」で終わる。「ください」を添えて、相手にその動作を頼んでいる。',
+          'This verb’s て form ends in で. Add ください to ask someone to do the action politely.', 'tekudasai');
+      }
+      return note(3, '動詞をて形にして「ください」をつけると、相手に動作を頼む言い方になる。',
+        'The verb gives the action in its て form. Adding ください turns it into a polite request.', 'tekudasai');
+    }
+  }
+  if (ask && (masu || masen)) {
+    const n = masu ? 3 : 4;
+    if (teVerb(n + 1) && (verb(n, 'くれ', 'くれる') || verb(n, 'いただけ', 'いただける') ||
+        verb(n, 'もらえ', 'もらえる') || kudasai(n))) {
+      if (verb(n, 'もらえ', 'もらえる') && is(end, '代名詞', 'どこ') &&
+          (part(end - 1, 'へ') || part(end - 1, 'に') || part(end - 1, 'で'))) {
+        return note(n + 2, '「てもらえる」は、人にその動作をしてもらえるということ。「どこ」で、それを頼める場所を尋ねている。',
+          'てもらえる means you can get someone to do something for you. どこ asks where you can get it done.');
+      }
+      return note(n + 2,
+        masen ? '「ませんか」はここでは相手に動作を頼む表現。否定の疑問形にして、控えめに頼んでいる。' :
+          '相手にしてほしい動作をて形で示し、疑問の形で丁寧に頼んでいる。',
+        masen ? 'This is a request. The negative question softens it, much like “Would you mind …?”' :
+          'The て form names the action. The question asks the listener to do it as a favor, “Could you …?”');
+    }
+  }
+  if (aux(1, 'ます') && verb(2, 'し', 'する') && verb(3, '願い', '願う') && is(4, '接頭辞', 'お') && part(5, 'を')) {
+    return note(5, '「を」の前に、ほしいものや頼みたいことを置く。「お願いします」で丁寧に頼める。',
+      'Name what you want before を. お願いします makes the request polite, like “I’d like …, please.”');
+  }
+  if (ask && aux(2, 'です') && is(3, '形容詞', 'いい') && part(4, 'も') && teVerb(5)) {
+    return note(6, '「てもいい」は、その動作をしてもかまわないということ。「ですか」をつけて、してもいいかを尋ねている。',
+      'てもいい means “it’s okay to.” With ですか, the speaker checks whether doing this is okay.', 'temoii');
+  }
+  const must = aux(1, 'ない') && verb(2, 'なら', 'なる') ? 2 :
+    !ask && masen && verb(3, 'なり', 'なる') ? 3 : 0;
+  if (must && part(must + 1, 'ば') && aux(must + 2, 'なけれ', 'ない') && action(must + 3)) {
+    return note(must + 3, '「しなければ、だめだ」という二つの否定が重なって、その動作が必要だと伝えている。',
+      'The two negatives work together. “It won’t do if you don’t” means “must” or “have to.”', 'nakerebanaranai');
+  }
+  const ikenai = aux(1, 'ない') && verb(2, 'いけ', 'いける') ? 2 :
+    !ask && masen && verb(3, 'いけ', 'いける') ? 3 : 0;
+  if (ikenai) {
+    if ((part(ikenai + 1, 'と') && aux(ikenai + 2, 'ない') && action(ikenai + 3)) ||
+        (part(ikenai + 1, 'は') && part(ikenai + 2, 'て') && aux(ikenai + 3, 'なく', 'ない') && action(ikenai + 4))) {
+      return note(ikenai + (part(ikenai + 1, 'と') ? 3 : 4), 'しないと困る、つまり、する必要があるという言い方。',
+        'Skipping the action would be a problem. Together the two negatives mean “have to.”');
+    }
+    if (part(ikenai + 1, 'は') && teVerb(ikenai + 2)) {
+      return note(ikenai + 3, '「てはいけない」は、その動作を禁止したり、しないように注意したりする言い方。',
+        'The て form names the action. はいけない tells you to avoid it, “you mustn’t …”', 'tewaikenai');
+    }
+  }
+  if (aux(last, 'ましょう', 'ます') && action(last + 1)) {
+    return note(last + 1, ask ? '「ましょうか」で、一緒にするかを尋ねたり、自分がしようかと申し出たりしている。' :
+      '「ましょう」で、一緒にすることを提案したり、自分からすると申し出たりする。',
+    ask ? 'ましょうか invites a response. “Shall we?” proposes a shared action. “Shall I?” offers to help.' :
+      'ましょう proposes an action, often “let’s …” It can also be an offer to do something.', 'mashou');
+  }
+  if (verb(1, 'なさい', 'なさる') && action(2) && !is(3, '接頭辞', 'お') && !is(3, '接頭辞', 'ご')) {
+    return note(2, '動詞のます形から「ます」を取って「なさい」をつける。親や先生などが相手に指示するときの形。',
+      'なさい replaces ます to give a firm instruction, often from a parent or teacher.', 'nasai');
+  }
+  const tai = aux(1, 'たい') ? 1 : aux(1, 'です') && aux(2, 'たい') ? 2 : 0;
+  if (tai && action(tai + 1)) {
+    return note(tai + 1, '動詞のます形から「ます」を取って「たい」をつけると、自分の希望を伝えられる。',
+      'Put たい in place of ます to say what you want to do.', 'tai');
+  }
+  if ((aux(1, 'です') || aux(1, 'だ')) && noun(2, 'つもり') && action(3)) {
+    return note(3, '「つもり」の前に置いた動詞が、これからしようと考えていることを表す。',
+      'The verb before つもり names what someone intends to do.', 'tsumori');
+  }
+  const possible = aux(1, 'ない') || aux(1, 'た') || aux(1, 'ます') ? 2 : !ask && masen ? 3 : 1;
+  if (((possible === 1 && verb(1, 'できる')) || (possible > 1 && verb(possible, 'でき', 'できる'))) &&
+      part(possible + 1, 'が') && noun(possible + 2, 'こと') && action(possible + 3)) {
+    return note(possible + 3, '「こと」で前の動作を名詞のようにまとめる。「できる」で、それが可能かどうかを表す。',
+      'こと turns the action into a noun. できる tells you whether that action is possible.', 'kotogadekiru');
+  }
+  const experience = verb(1, 'ある') || is(1, '形容詞', 'ない') ? 1 :
+    masu && verb(last + 1, 'あり', 'ある') ? last + 1 : 0;
+  if (experience && part(experience + 1, 'が') && noun(experience + 2, 'こと') && past(experience + 3) && action(experience + 4)) {
+    const negative = is(1, '形容詞', 'ない');
+    return note(experience + 4,
+      ask ? 'た形に「ことがありますか」をつけて、今までに経験があるかを尋ねている。' :
+        negative ? 'た形に「ことがない」をつけると、まだ一度も経験がないという意味になる。' :
+          'た形の後ろに「ことがある」をつけて、これまでの経験を伝えている。',
+      ask ? 'A past verb followed by ことがありますか asks “Have you ever …?”' :
+        negative ? 'ことがない after a past verb means “have never done this.”' :
+          'A past verb followed by ことがある means someone has done this before.', 'takotogaaru');
+  }
+  if (is(1, '形容詞', 'いい') && part(2, 'が') && (noun(3, '方') || noun(3, 'ほう')) && past(4) && action(5)) {
+    return note(5, '動詞はた形でも、ここでは「そうするのがおすすめだ」という助言になる。',
+      'The past form pairs with ほうがいい to give advice, “it would be better to …”', 'hougaii');
+  }
+  const maybe = aux(1, 'ない') ? 2 : !ask && masen ? 3 : 0;
+  if (maybe && verb(maybe, 'しれ', 'しれる') && part(maybe + 1, 'も') && part(maybe + 2, 'か')) {
+    return note(maybe + 2, '話し手は、そうなる可能性を示している。まだ確かだとは言い切っていない。',
+      'The speaker leaves room for doubt. Read the ending as “might” or “may.”', 'kamoshirenai');
+  }
+  if (aux(1, 'た') && part(3, 'に') && noun(4, 'こと') && action(5)) {
+    if (verb(2, 'し', 'する')) {
+      return note(5, '「ことにした」は自分で決めたことを表す。決まった経緯に目を向けるときは「ことになった」を使う。',
+        'ことにした presents a choice someone made. Compare ことになった, which puts the emphasis on the outcome.', 'kotonisuru');
+    }
+    if (verb(2, 'なっ', 'なる')) {
+      return note(5, '「ことになった」は、誰が決めたかより、どう決まったか、どんな結果になったかを伝える。',
+        'ことになった focuses on how things turned out or what was decided. The person who decided can stay unnamed.', 'kotoninaru');
+    }
+  }
+  if ((aux(1, 'た') && verb(2, 'しまっ', 'しまう') && teVerb(3)) ||
+      (mashita && verb(3, 'しまい', 'しまう') && teVerb(4))) {
+    return note(mashita ? 5 : 4, '「しまう」は動作がすっかり終わったことを表す。残念な気持ちや、意図しなかったという気持ちを添えることもある。',
+      'しまう marks completion. It can also add a sense of regret or surprise, like “ended up …”', 'teshimau');
+  }
+  if ((aux(1, 'た') || aux(1, 'ます')) && verb(2, 'み', 'みる') && teVerb(3)) {
+    return note(4, 'て形に「みる」をつけると、どんな結果になるか、実際に試すという意味になる。',
+      'みる after the て form means to try the action and see what happens.', 'temiru');
+  }
+  if (is(1, '形容詞', 'ほしい') && teVerb(2)) {
+    return note(3, '「てほしい」は、誰かにしてもらいたいことや、そうなってほしいことを表す。',
+      'ほしい after the て form expresses what someone wants another person to do or wants to happen.', 'tehoshii');
+  }
+  if (aux(1, 'た') && teVerb(3)) {
+    if (verb(2, 'くれ', 'くれる')) {
+      return note(4, '「くれた」は、誰かが自分や自分に近い人のためにしてくれたことを表す。',
+        'くれた puts the giver in focus. Someone did this for the speaker or someone close to them.', 'age-kure-morau');
+    }
+    if (verb(2, 'もらっ', 'もらう')) {
+      return note(4, '「もらった」は、相手に何かをしてもらった側から、その動作を伝える形。',
+        'もらった puts the recipient in focus. They got the benefit of someone else doing this.', 'age-kure-morau');
+    }
+  }
+  if ((part(2, 'と') && verb(1, '思う')) ||
+      (part(3, 'と') && ((verb(2, '思い', '思う') && aux(1, 'ます')) || (verb(2, '思っ', '思う') && aux(1, 'た'))))) {
+    return note(part(2, 'と') ? 2 : 3, '「と」の前が、思っている内容。長い文でも「と」を目印にして区切れる。',
+      'Look just before と for the thought or opinion. 思う introduces it the way English uses “think.”');
+  }
+  if (ask && aux(2, 'です') && is(3, '代名詞', 'どこ') && part(4, 'は')) {
+    return note(4, '「は」の前に探しているものを置き、「どこですか」でその場所を尋ねている。',
+      'は marks the topic. どこ asks for the place or position. To answer, replace どこ and drop か.');
+  }
+  if (ask && aux(2, 'です') && noun(3, 'いくら') && part(4, 'は')) {
+    return note(4, '「は」の前に話題を置き、「いくらですか」で金額や温度などの数値を尋ねている。',
+      'は marks the topic. いくらですか asks for a number, often a price or a measurement.');
+  }
+  return null;
+}
+
+function renderSentenceEnding(sheet, tokens, guide = false, fromArticle = false) {
+  const bare = guide === true && Array.isArray(tokens) &&
+    tokens.every(t => t?.s && t.b && t.p && !t.seq && !t.sense && !t.senseName);
+  const tip = sentenceEnding(tokens, false, !fromArticle) || (bare && (guidePhrasePattern(tokens) || sentenceEnding(tokens, true, !fromArticle)));
+  if (!tip) return;
+  const grammar = tip.grammar && GRAMMARS().find(row => row.id === tip.grammar);
+  const strip = el('div', 'sent-pattern');
+  strip.dataset.japaneseLookup = 'off';
+  const particle = tip.particle && PARTICLES.find(pt => pt.id === tip.particle && pt.ex.some(ex => ex.context === tip.context));
+  const title = el(grammar || particle ? 'button' : 'strong', 'sent-pattern-phrase');
+  const phrase = el('span', '', tip.phrase);
+  phrase.lang = 'ja';
+  title.append(phrase);
+  if (grammar || particle) {
+    title.id = 'sent-pattern-open';
+    title.dataset.uiContentValue = tip.phrase;
+    title.type = 'button';
+    title.lang = tx('ja', 'en');
+    title.setAttribute('aria-label', tx(tip.phrase + 'の文法を開く', 'Grammar in ' + tip.phrase));
+    title.addEventListener('click', () => {
+      if (particle) go({ t: 'particle', id: particle.id, particleUse: tip.context }, { invoker: title, inheritSourceContext: false });
+      else go({ t: 'grammar', id: grammar.id }, { invoker: title });
+    });
+  }
+  const explanation = el('p', 'sent-pattern-use', tx(tip.ja, tip.en));
+  explanation.lang = tx('ja', 'en');
+  strip.append(title, explanation);
+  sheet.append(strip);
+  return tip;
+}
+
 function renderSentenceNode(sheet, node) {
   if (node.familyExample) { renderFamilyExampleNode(sheet, node); return; }
-  sheet.append(withEn(el('p', 'eyebrow', '文'), 'one sentence, read closely', 'en-inline'));
+  // The title reuses the marked occurrence's lookup, never a separate surface search.
+  const focus = el('h2', 'sent-focus');
+  focus.hidden = true;
+  sheet.append(focus);
   const line = el('p', 'sent-reader');
+  line.lang = 'ja';
   // on its own page the sentence is ALL reader: the highlighted word keeps
   // its mark but joins the ladder like every neighbour
   renderSentenceTokens(line, node.tokens, {
+    example: node.bank || Number.isInteger(node.start) ? node : null,
     targetId: node.target || null,
     ...(Number.isInteger(node.targetOffset) ? { matches: token => token === node.tokens[node.targetOffset] } : {}),
     targetLive: true,
-    contextId: node.passage || 'bank',
+    contextId: node.guidePhrase ? 'guide' : node.passage || 'bank',
+    readerGroups: node.readerView?.groups,
     start: node.start,
   });
+  // The renderer already keeps punctuation with its last token. Keep a short final
+  // predicate intact too: a row of atomic tappable words cannot always balance around the speaker.
+  const end = line.lastChild;
+  if (end?.classList?.contains('kinsoku-glue') && /^[。！？?!]$/u.test(node.tokens.at(-1)?.s)) {
+    const last = node.tokens.length - 2;
+    let start = last;
+    while (start > 0 && ['助動詞', '助詞'].includes(node.tokens[start].p)) start--;
+    const tail = node.tokens.slice(start, last + 1);
+    if (start < last && ['動詞', '形容詞'].includes(tail[0].p) && tail.every((part) => part.s) &&
+        [...tail.map((part) => part.s).join('')].length <= 7 && end.firstChild?.dataset?.proseLabel === tail.at(-1).s) {
+      let item = end;
+      const preceding = [];
+      for (let j = tail.length - 2; j >= 0; j--) {
+        item = item.previousSibling;
+        if (item?.dataset?.proseLabel !== tail[j].s) break;
+        preceding.unshift(item);
+      }
+      if (preceding.length === tail.length - 1) end.prepend(...preceding);
+    }
+  }
   sheet.append(line);
-  if (node.en) sheet.append(el('p', 'sent-reader-en', node.en));
+  // its English, always: the bank's own, or the article's (its file may still be on the way)
+  const home0 = node.passage ? D.passages.find((p) => p.id === node.passage) : null;
+  const english = el('p', 'sent-reader-en', node.en || articleEnglish(home0, node.start, node.tokens.length));
+  english.lang = 'en';
+  english.hidden = !english.textContent;
+  sheet.append(english);
+  if (!english.textContent && home0) completeExampleEnglish(english, node);
+  const pattern = renderSentenceEnding(sheet, node.tokens, node.guidePhrase === true, !!node.passage);
   // where the sentence comes from stands in the page's Sources, complete, never as a dataset's name under it
   creditSources(sheet, exampleCredits(node));
   // tighten pass (2026-11-10): the sentence's keep (Save, Practice it) stands under it; buildPage draws it here, unquoted
@@ -1655,7 +2048,9 @@ function renderSentenceNode(sheet, node) {
   const home = node.passage && D.passages.some((p) => p.id === node.passage) ? node.passage : null;
   if (home) {
     const doorRow = el('div', 'sent-home-row');
-    const door = biLabel('button', 'chip sent-home', 'この記事を読む', 'Read the source article');
+    const door = node.readerView
+      ? biLabel('button', 'chip sent-home', '本文に戻る', 'Back to the article')
+      : biLabel('button', 'chip sent-home', 'この記事を読む', 'Read the source article');
     door.type = 'button';
     door.id = 'sent-home';
     door.addEventListener('click', () => {
@@ -1668,11 +2063,398 @@ function renderSentenceNode(sheet, node) {
     doorRow.append(door);
     sheet.append(doorRow);
   }
-  // the reader's ladder in one quiet line (the reader's own settings keep the long hint)
-  sheet.append(el('p', 'sent-hint', tx('語をタップ：読み、意味、項目の順。長押しで保存。', 'Tap a word: reading, meaning, entry. Hold to save.')));
+  const hint = el('p', 'sent-hint', tx('タップで読みと意味。長押しで保存。', 'Tap for reading and meaning. Hold to save.'));
+  hint.dataset.japaneseLookup = 'off';
+  sheet.append(hint);
+  renderSentenceWords(sheet, node, focus, pattern);
 }
 
-function sentenceDoor(ex, target, targetOffset = null) {
+/** The surface and its pronunciation stay in sentence order. Only a verified entry gets a link. */
+function renderSentenceWords(sheet, node, focus = null, pattern = null) {
+  const tokens = node.tokens || [];
+  const source = sentenceSource(tokens, node.passage, node.start);
+  const p = source && D.passages.find((entry) => entry.id === source.passage);
+  const rows = el('div', 'entry-rows sent-words');
+  const lexical = (t) => /[\p{L}\p{N}]/u.test(t?.s || '');
+  const selected = (t) => Number.isInteger(node.targetOffset)
+    ? t === tokens[node.targetOffset] : Boolean(node.target && t.b === node.target);
+  const featured = focus && tokens.find(selected);
+  const free = (t) => !p && !node.passage && !t.seq && !t.sense && !t.senseName && !selected(t) && t.s !== node.target;
+  // Only show a register supported by every sense of one matching dictionary entry.
+  // JMdict row 12 is the per-sense tag table, with usage codes at offset 2.
+  const register = (records, door) => {
+    const matches = records?.filter((row) => row[1] === door.b && row[2] === tokenReading(door) &&
+      (!door.seq || String(row[0]) === String(door.seq)));
+    if (matches?.length !== 1 || !matches[0][12]?.length) return '';
+    const name = sharedWordRegister(matches[0][12].map((sense) => sense[2]));
+    return name ? tx(...name) : '';
+  };
+  // A noun in 〜でいっぱいだ means full of something. The adverb in 中でいっぱい虫に… is different.
+  const filled = (at) => {
+    const left = tokens[at - 1], noun = tokens[at], right = tokens[at + 1];
+    return left?.p === '助詞' && left.s === 'で' && noun?.p === '名詞' && noun.s === 'いっぱい' &&
+      noun.r === 'いっぱい' && right?.p === '助動詞' && (right.b === 'だ' || right.b === 'です');
+  };
+  // After a predicate, と can introduce a finding or report someone's words.
+  // A following noun alone isn't proof: 明日は雨が降ると父は言った is reported speech.
+  const afterPredicate = (prev, at) => {
+    const rest = tokens.slice(at + 1);
+    if (rest[0]?.s === '、') rest.shift();
+    const quoted = (t) => t?.p === '動詞' && /^(言う|いう|話す|思う|考える|答える|述べる|伝える|聞く|書く|語る|信じる|発表する)$/u.test(t.b);
+    const linked = () => tx('文をつなぐ', 'links clauses');
+    if (quoted(rest[0]) && ['名詞', '接頭辞', '形容詞', '形状詞'].includes(rest[1]?.p)) return linked();
+    if (quoted(rest[0])) return tx('引用・考え', 'quotation or thought');
+    if (prev.b === prev.s && (prev.p === '動詞' || prev.p === '形容詞')) {
+      const prior = tokens.slice(Math.max(0, at - 5), at).map((t) => t.s).join('');
+      if (/(?:ひょっと|もしか)する$/u.test(prior)) return tx('推量', 'possibly');
+      if (/比べる$|比べてみる$|比較する$/u.test(prior)) return tx('比較', 'compared with');
+      if (/言う$|言いかえる$|からする$|察する$|から見る$|考える$/u.test(prior)) return linked();
+      // Only narrow the meaning with a new subject and a result, or a clear
+      // condition in the translation. Leave longer reports and asides open.
+      const topic = rest.findIndex((part) => part.p === '助詞' && (part.s === 'が' || part.s === 'は'));
+      const clause = rest.slice(topic + 1);
+      if (topic > 0 && topic <= 4 && rest.slice(0, topic).every((part) =>
+        ['名詞', '代名詞', '連体詞'].includes(part.p) || part.s === 'の')) {
+        if (quoted(clause[0])) return tx('引用・考え', 'quotation or thought');
+        const result = clause.some((part) => (part.p === '動詞' &&
+          /^(なる|変わる|開く|閉まる|出る|見える|始まる|上がる|下がる|伸びる|増える|減る|咲く|動く|引き締まる)$/u.test(part.b)) ||
+          part.p === '形容詞' || (part.p === '助動詞' && ['だ', 'です'].includes(part.b)));
+        if (!clause.some(quoted) && !clause.some((part) => /^[、。！？「」]$/u.test(part.s) && part !== rest.at(-1)) &&
+            (result || /\b(if|when|whenever|as soon as)\b/iu.test(node.en || ''))) {
+          return tx('条件・きっかけ', 'when / if');
+        }
+      }
+    }
+    return linked();
+  };
+  // A te-form takes its て or で with it. Never send the voiced ending of 読んで to
+  // the place/means particle. A marked word and its source always retain their own door.
+  const teLink = (at) => {
+    const t = tokens[at], stem = tokens[at - 1], next = tokens[at + 1];
+    if (t.p !== '助詞' || t.c || !['て', 'で'].includes(t.s) || !stem) return null;
+    if (stem.p === '助動詞' && stem.s === 'ない' && t.s === 'で') {
+      return { lead: tx('否定をつなぐ', 'links a negative verb') };
+    }
+    const verb = (stem.p === '動詞' && stem.s !== stem.b) ||
+      (stem.p === '助動詞' && ['れ', 'られ', 'せ', 'させ'].includes(stem.s));
+    const adjective = t.s === 'て' && ['形容詞', '助動詞'].includes(stem.p) && /く$/u.test(stem.s);
+    if ((!verb && !adjective) || (t.s === 'で' && !/[んい]$/u.test(stem.s))) return null;
+    const separate = { lead: tx('テ形・次につなぐ', 'te-form · links what follows') };
+    if (!verb || next?.p !== '動詞' || !free(t) || !free(next) || !next.r ||
+        (next.s !== '下さい' && next.r !== next.s) || (next.s === '下さい' && next.r !== 'ください')) return separate;
+    let id, lead;
+    if (next.b === 'いる' && /^(いる|い|いれ|いよう)$/u.test(next.s)) {
+      id = 'teiru';
+      lead = tx('進行・結果の状態', 'ongoing action or state');
+    } else if (/^(ください|下さい)$/u.test(next.s) && /^(くださる|下さる|ください|下さい)$/u.test(next.b)) {
+      // ください is also the stem in the honorific statement くださいました.
+      if (tokens[at + 2]?.p === '助動詞') return separate;
+      id = 'tekudasai';
+      lead = tx('丁寧なお願い', 'please do …');
+    }
+    if (!id) return separate;
+    const grammar = GRAMMARS().find((g) => g.id === id);
+    if (!grammar) return separate;
+    let end = at + 1;
+    // Leave a following copula intact (ている + であろう).
+    while (id === 'teiru' && tokens[end + 1]?.p === '助動詞' && !tokens[end + 1].c &&
+        ['ます', 'ぬ', 'ない', 'た', 'です'].includes(tokens[end + 1].b) && lexical(tokens[end + 1])) {
+      if (!free(tokens[++end])) return separate;
+    }
+    return { lead, grammar, end };
+  };
+  const endingLabel = (ending) => {
+    switch (ending) {
+      case 'た': case 'だ': return tx('過去形', 'past form');
+      case 'ない': return tx('否定形', 'negative');
+      case 'なかった': return tx('否定の過去形', 'negative past');
+      case 'ます': return tx('丁寧形', 'polite');
+      case 'ました': return tx('丁寧な過去形', 'polite past');
+      case 'ません': return tx('丁寧な否定形', 'polite negative');
+      case 'ませんでした': return tx('丁寧な否定の過去形', 'polite negative past');
+      case 'たい': return tx('希望', 'want to …');
+      default: return '';
+    }
+  };
+  const role = (pt, at) => {
+    const prev = tokens[at - 1], next = tokens[at + 1];
+    if (pt.p === 'か' && (!next || /^[。？！?!]$/u.test(next.s))) return tx('疑問', 'question');
+    if (pt.p === 'で' && filled(at + 1)) return tx('何で満ちているか', 'with');
+    if (pt.p === 'で' && next?.b === 'できる' && next.s === 'でき' && tokens[at + 2]?.s === 'て') {
+      const use = readingToken(next)?.sense;
+      if (use?.seq === '1340450' && use.k === 3 && use.why?.includes('phrase')) return tx('材料', 'of (material)');
+    }
+    if (pt.p === 'に' || pt.p === 'で') {
+      // 家 can be the suffix か in 政治家, and ではない can negate a noun.
+      const place = ['名詞', '代名詞'].includes(prev?.p) && (prev.s !== '家' || ['いえ', 'うち'].includes(prev.r)) &&
+        /^(ここ|そこ|あそこ|家|部屋|学校|大学|教室|図書館|駅|駅前|港|ハーバー|海岸|公園|空港|庭|店|喫茶店|博物館|工場|病院|会場|会社|職場|台所)$/u.test(prev?.s);
+      if (place && pt.p === 'で') {
+        const copula = next?.s === 'は' && ['ない', 'ある', 'ござる', 'あり'].includes(tokens[at + 2]?.b);
+        if (!copula) return tx('動作の場所', 'at / in');
+      }
+      if (place && pt.p === 'に') {
+        const nearby = tokens.slice(at + 1, at + 9).find((part) =>
+          ['動詞', '形容詞', '形状詞'].includes(part.p) || /^[、。！？に]$/u.test(part.s));
+        if (['ある', 'いる', '並ぶ', '立つ', '住む', '棲む'].includes(nearby?.b)) return tx('場所', 'at / in');
+        if (['行く', '来る', '帰る', '向かう', '着く'].includes(next?.b)) return tx('行き先', 'to');
+        if (['ここ', 'そこ', 'あそこ'].includes(prev.s) && !['よる', '対する', 'つく', 'とる'].includes(next?.b)) return tx('場所・行き先', 'location or destination');
+      }
+    }
+    if (pt.p === 'と' && ['」', '』'].includes(prev?.s)) return tx('引用', 'quotation');
+    if (pt.p === 'と' && prev?.s === 'よる' && tokens[at - 2]?.s === 'に') return tx('情報の出どころ', 'according to');
+    if (['動詞', '形容詞', '助動詞'].includes(prev?.p)) {
+      if (pt.p === 'と') return afterPredicate(prev, at);
+      if (pt.p === 'が') return tx('文をつなぐ', 'links clauses');
+      if (pt.p === 'の' && next?.p === '助詞' && /^(が|を|は)$/u.test(next.s)) {
+        return tx('名詞にする', 'turns a phrase into a noun');
+      }
+    }
+    if (pt.p === 'と') return tx('共同・並列・引用', 'with · and · quotation');
+    return tx(pt.roleJa, pt.role);
+  };
+  // Without an entry, show only grammar supported by the token and its neighbours.
+  const help = (t, at, surface) => {
+    if (filled(at)) return tx('満ちている', 'full');
+    if (t.p === '助動詞') {
+      if (t.b === 'だ' && surface === 'だった') return tx('過去', 'was / were · past');
+      if (t.b === 'です' && surface === 'でした') return tx('丁寧な過去', 'was / were · polite past');
+      if (t.b === 'だ' && surface === 'だ') return tx('普通形', 'is / are · plain');
+      if (t.b === 'です' && surface === 'です') return tx('丁寧形', 'is / are · polite');
+      if (t.b === 'だ' && surface === 'な' && tokens[at + 1]?.p === '名詞') return tx('名詞につなぐ', 'links to a noun');
+      return tx('助動詞', 'auxiliary');
+    }
+    if (t.p === '助詞') return tx('助詞', 'particle');
+    if (t.p === '接頭辞') return tx('接頭辞', 'prefix');
+    if (t.p === '接尾辞') return tx('接尾辞', 'suffix');
+    if (/^\p{N}+$/u.test(surface)) return tx('数', 'number');
+    if (t.p === '名詞') return tx('名詞', 'noun');
+    if (t.p === '動詞') return tx('動詞', 'verb');
+    if (t.p === '形容詞') return tx('形容詞', 'adjective');
+    if (t.p === '副詞') return tx('副詞', 'adverb');
+    if (t.p === '形状詞') return tx('形容動詞', 'na-adjective');
+    if (t.p === '代名詞') return tx('代名詞', 'pronoun');
+    if (t.p === '連体詞') return tx('連体詞', 'modifies a noun');
+    if (t.p === '接続詞') return tx('接続詞', 'conjunction');
+    if (t.p === '感動詞') return tx('感動詞', 'interjection');
+    if (t.p === '表現') return tx('表現', 'expression');
+    return '';
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const index = i;
+    const joined = p && node.readerView?.groups.get(index);
+    const t = joined || tokens[i];
+    if (!lexical(t)) continue;
+    const next = tokens[i + 1];
+    const link = teLink(index);
+    // Identify the role independently of the dictionary cache. A cold lookup
+    // must not briefly teach the main verb “give” or open that entry.
+    const request = !p && !node.passage && t.s === 'くれ' && directKureRequest(t, offset => tokens[index + offset]);
+    const requestLabel = request && tx('強い頼み方', 'direct request');
+    const passive = !p && !node.passage && pattern?.passiveAt === index && t.b === 'する';
+    const particle = !link && t.p === '助詞' && PARTICLES.find((pt) => pt.p === t.s);
+    let identity = t;
+    let polite = false;
+    if (joined) {
+      i = joined.readerSourceEnd - source.index;
+    } else if (link?.grammar) {
+      i = link.end;
+    } else if (t.p === '助動詞' && !t.c && (t.b === 'だ' || t.b === 'です') &&
+        (t.s === 'だっ' || t.s === 'でし') && next?.p === '助動詞' && !next.c && next.s === 'た' && next.b === 'た') {
+      i++;
+    } else if (t.p === '動詞' || t.p === '形容詞') {
+      while (tokens[i + 1]?.p === '助動詞' && !tokens[i + 1].c && lexical(tokens[i + 1])) {
+        const ending = tokens[++i];
+        if (ending.b === 'ます') polite = true;
+      }
+      // Some adverbial forms have an entry of their own. The adjective alone need not mean the same thing.
+      const own = D.dict?.[t.s];
+      if (i === index && free(t) && t.s !== t.b && t.r && own?.r === t.r) {
+        const continues = ['ない', 'なる'].includes(next?.b) || next?.s === '、' ||
+          (next?.p === '助詞' && ['て', 'とも'].includes(next.s));
+        // A noun can share the written form of an adjective (遠くない). A mixed-role
+        // adverb needs its own leading meaning in this translation (early, not nearly).
+        const supportedAdverb = () => {
+          const roles = String(own.p || '').split(/\s*·\s*/u);
+          if (roles[0] !== 'adverb') return false;
+          if (roles.length === 1) return true;
+          const first = String(own.m?.[0] || '').trim().toLowerCase();
+          const words = String(node.en || '').toLowerCase().match(/[a-z]+(?:[-'’][a-z]+)*/gu) || [];
+          return words.includes(first) && tokens.filter((part) => part.s === t.s).length === 1;
+        };
+        if ((t.p === '形容詞' && /く$/u.test(t.s) && !continues && supportedAdverb()) ||
+            (t.p === '動詞' && own.p === 'expression' && t.s.length >= 3)) {
+          identity = { ...t, b: t.s };
+        }
+      }
+    } else if (t.c && t.p === '名詞' && (next?.p === '名詞' || next?.p === '接尾辞') &&
+        t.s === t.b && next.s === next.b && t.r && next.r && free(t) && free(next)) {
+      // An unsplit bank compound needs the complete spelling AND pronunciation in the dictionary.
+      const word = t.s + next.s, reading = t.r + next.r;
+      if (D.dict?.[word]?.r === reading) {
+        identity = { s: word, b: word, r: reading, p: '名詞', c: true };
+        i++;
+      }
+    } else if (!t.c && t.p === '接尾辞' && free(t) && t.r && D.dict?.[t.s]?.r === t.r && D.dict[t.s].p === 'counter') {
+      identity = { ...t, b: t.s, c: true };
+    }
+    const group = tokens.slice(index, i + 1);
+    const surface = group.map((part) => part.s).join('');
+    const reading = particle ? particle.r : group.every((part) => part.r) ? group.map((part) => part.r).join('') : '';
+    const suffix = link?.grammar ? group.slice(2) : group.slice(1);
+    const inflection = (link?.grammar || t.p === '動詞' || t.p === '形容詞')
+      ? endingLabel(suffix.map((part) => part.s).join('')) || (polite ? tx('丁寧形', 'polite') : '') : '';
+    const showFocus = (lead, lemma, open) => {
+      const entry = el(open ? 'button' : 'span', 'sent-focus-entry');
+      if ([...surface].length > 3) entry.dataset.wide = '';
+      const word = el('span', 'sent-focus-word', surface);
+      word.lang = 'ja';
+      const notes = el('span', 'sent-focus-notes');
+      if (reading && reading !== surface) {
+        const sound = el('span', 'sent-focus-reading', reading);
+        sound.lang = 'ja';
+        notes.append(sound);
+      }
+      const meaning = el('span', 'sent-focus-meaning', lead);
+      meaning.lang = open && !particle && !link && !request && !passive ? 'en' : bi() ? 'en' : 'ja';
+      notes.append(meaning);
+      entry.append(word, notes);
+      if (open) {
+        entry.type = 'button';
+        entry.addEventListener('click', () => open(entry));
+        const arrow = el('span', 'sent-focus-go', '›');
+        arrow.setAttribute('aria-hidden', 'true');
+        entry.append(arrow);
+        if (!particle && !link) {
+          const door = readingToken(identity);
+          const showRegister = (records) => {
+            const note = register(records, door);
+            if (note) {
+              const usage = el('span', 'sent-focus-use', note);
+              usage.lang = bi() ? 'en' : 'ja';
+              notes.append(usage);
+            }
+          };
+          const cached = D.dictionaryByForm?.get(lemma);
+          if (cached) showRegister(cached);
+          else if (D.dictionaryIndex) {
+            void ensureDictionaryRowsForForm(lemma).then((records) => {
+              if (entry.isConnected) showRegister(records);
+            }).catch(() => {});
+          }
+        }
+      }
+      focus.replaceChildren(entry);
+      focus.hidden = false;
+    };
+    const makeRow = (lead, lemma, open) => {
+      if (passive) lead = tx('受け身の過去形', 'past passive');
+      if (featured && group.includes(featured)) showFocus(lead, lemma, open);
+      const row = el(open ? 'button' : 'div', open ? 'entry-row sent-word' : 'entry-row sent-word-info');
+      const word = el('span', 'sent-word-ja', surface);
+      if (group.some(selected)) word.dataset.sentenceTarget = '';
+      const read = el('span', 'sent-word-read', reading && reading !== surface ? reading : '');
+      word.lang = read.lang = 'ja';
+      const gloss = el('span', 'sent-word-en', lead);
+      if (!open || particle || link || request || passive) gloss.lang = bi() ? 'en' : 'ja';
+      if (open && lemma !== surface) {
+        const form = el('span', 'sent-word-lemma', lemma + (inflection ? ' · ' + inflection : ''));
+        gloss.append(form);
+      }
+      row.append(word, read, gloss);
+      if (open) {
+        row.type = 'button';
+        if (link?.grammar) row.dataset.grammar = link.grammar.id;
+        else row.dataset.word = lemma;
+        row.id = 'sent-part-' + index;
+        row.append(el('span', 'row-go', '›'));
+        row.addEventListener('click', () => open(row));
+      }
+      return row;
+    };
+    if (link) {
+      const openPattern = link.grammar ? (invoker) => go({ t: 'grammar', id: link.grammar.id }, { invoker }) : null;
+      rows.append(makeRow(link.lead, link.grammar?.p, openPattern));
+      continue;
+    }
+    if (particle) {
+      const context = !p && !node.passage && ['に', 'から'].includes(particle.p) && sentenceParticleUse(tokens, index);
+      const meaning = context && {
+        purpose: ['目的', 'purpose'], before: ['前に', 'before'], after: ['順序・起点', 'after / since'],
+        while: ['間に', 'while'], within: ['期間内に', 'within'], soon: ['もうすぐ', 'soon'],
+      }[context];
+      const lead = meaning ? tx(...meaning) : role(particle, index);
+      rows.append(makeRow(lead, surface, (invoker) => {
+        const page = { t: 'particle', id: particle.id };
+        if (meaning) page.particleUse = context;
+        go(page, { invoker });
+      }));
+      continue;
+    }
+    if (!identity.c || !identity.b) {
+      rows.append(makeRow(help(t, index, surface)));
+      continue;
+    }
+    const open = (invoker) => {
+      if (p) return go(readerEntryNode(t, source.index + index, p), { invoker });
+      const door = readingToken(identity);
+      if (door.kanjiOnly) return go({ t: 'kanji', id: door.b }, { invoker });
+      const own = tokenReading(door);
+      go({ t: 'word', id: door.b, ...(own ? { reading: own } : {}), ...(door.seq ? { seq: door.seq } : {}),
+        ...(door.sense?.seq ? { sense: wordSenseRef(door.sense) } : {}) }, { invoker });
+    };
+    const entry = () => {
+      const lead = readerTokenLead(identity);
+      const door = readingToken(identity);
+      if (request) {
+        const verified = door.sense?.seq === '1269130' && door.sense.k === 2 && door.sense.why?.includes('phrase');
+        return verified ? makeRow(requestLabel, door.b, open) : makeRow(requestLabel);
+      }
+      return lead && door.b && !door.senseName && !(door.unfit && !door.seq)
+        ? makeRow(lead, door.b, open) : null;
+    };
+    // A kana noun can have a particle as its first quick result (辛いもの). Show its role
+    // until the reading and sense agree. Back may restore this exact row from a kept page.
+    if (node.guidePhrase || request) {
+      const readingReady = readyTokenReading(identity);
+      const checkSense = () => senseChoice(identity, readingTokenEntry(identity))?.need;
+      const kana = /^[ぁ-ゖー]+$/u.test(identity.b);
+      if (readingReady || (kana && checkSense())) {
+        const pending = makeRow(requestLabel || help(t, index, surface));
+        const at = rows.children.length;
+        rows.append(pending);
+        void Promise.resolve(readingReady).then(() => {
+          if (kana && checkSense()) return ensureSense(identity, readingTokenEntry(identity));
+        }).then(() => {
+          if (rows.children[at] !== pending || (kana && checkSense())) return;
+          const resolved = entry();
+          if (resolved) pending.replaceWith(resolved);
+        }).catch(() => {});
+        continue;
+      }
+    }
+    const known = entry();
+    const row = known || makeRow(help(t, index, surface));
+    rows.append(row);
+    if (!known) {
+      // Leave text alone while the shard arrives. Late results never touch another sentence or manufacture a link.
+      void ensureDictionaryRowsForForm(readingToken(identity).b || identity.b).then(() => {
+        if (!row.isConnected) return;
+        const resolved = entry();
+        if (resolved) row.replaceWith(resolved);
+      }).catch(() => {});
+    }
+  }
+  if (!rows.children.length) return;
+  const head = el('h3', 'sent-columns');
+  head.append(el('span', 'sent-col-word', tx('ことば', 'Word')),
+    el('span', 'sent-col-read', tx('読み', 'Reading')),
+    el('span', 'sent-col-meaning', tx('意味・働き', 'Meaning & use')));
+  head.dataset.sec = 'sentence-words';
+  head.dataset.japaneseLookup = 'off';
+  sheet.append(head, rows);
+}
+
+function sentenceDoor(ex, target, targetOffset = ex?.targetOffset ?? null) {
   const door = el('button', 'sent-door', '▷');
   door.type = 'button';
   door.setAttribute('aria-label', tx('この文だけをひらく', 'open this sentence on its own page'));
@@ -1683,12 +2465,13 @@ function sentenceDoor(ex, target, targetOffset = null) {
       tokens: ex.tokens,
       en: ex.en || '',
       source: ex.source || '',
+      ...(ex.bank && Number.isSafeInteger(ex.sid) ? { bank: true, sid: ex.sid } : {}),
       ...(ex.credit ? { credit: ex.credit } : {}),
       passage: ex.passage || null,
       start: ex.start,
       target: target || null,
       ...(Number.isInteger(targetOffset) && targetOffset >= 0 ? { targetOffset } : {}),
-    });
+    }, { invoker: door });
   });
   return door;
 }
@@ -1811,10 +2594,11 @@ function mainParts(c) {
 
 function componentLabel(c) {
   const r = D.radicals[c];
-  if (r?.name) return r.name;
+  const name = shapeLabelsFor(D).get(c)?.name;
+  if (name) return name;
   const n = r?.kanjiCount;
   if (n) return tx(`部品 — ${n} 字に使われる`, `component — used in ${n} kanji`);
-  return tx('部品 — 漢検の部首表に名前がない', 'component — no name in the Kanji Kentei radical table');
+  return tx('部品', 'Part');
 }
 
 /** The classical radical, named as a learner names it (tighten pass, 2026-11-10): a door to every kanji filed under it.
@@ -1825,14 +2609,19 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   if (!facts) return null;
   const number = facts.radicalSchemes.classical;
   const rad = D.radInfo?.[number];
-  const glyph = rad?.c || String(number);
-  const open = (invoker) => go({
-    t: 'catalog', id: `classical-radical:${number}`, by: 'classical-radical', value: number, from: node.from,
-  }, { invoker });
+  // Use the same written form and position as Living World. Without evidence of a left-hand
+  // placement or a visible variant, prefer the plain name (土 in 堂 is つち).
+  const own = radicalInKanji(id);
+  const here = own?.number === number && own.visible ? own : null;
+  const variant = here && here.form !== here.glyph ? here.form : '';
+  const glyph = variant || here?.glyph || rad?.c || String(number);
+  const name = (here && (variant || here.left || rad?.posEn !== 'left') ? here.name : rad?.base || rad?.name) || '';
+  // the same set, entered with the kanji the learner came from (radicalDestination) and the written form it wears here
+  const open = (invoker) => go({ ...radicalDestination(number, node.from, id), ...(here ? { form: here.form } : {}) }, { invoker });
   let door;
   if (fact) {
     // the radical's glyph is named only when it is not the page's own character (門 is its own radical)
-    const named = `${glyph !== id ? `${glyph} ` : ''}${rad?.name || number}`;
+    const named = `${glyph !== id ? `${glyph} ` : ''}${name || number}`;
     // the radical with its name (耳 みみへん): how it is called is part of what a learner comes here for
     door = el('button', 'kanji-fact', tx(`部首 ${named}`, `Radical ${named}`));
     door.type = 'button';
@@ -1841,12 +2630,12 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
   } else {
     const text = el('span', 'rad-text');
     text.append(el('span', 'rad-name', tx('部首', 'Radical')));
-    if (rad?.name) text.append(el('span', 'rad-sub', rad.name));
+    if (name) text.append(el('span', 'rad-sub', name));
     door = entryRow('rad-door', open, el('span', glyph === id ? 'rad-glyph row-self' : 'rad-glyph', glyph), text);
   }
   door.dataset.classicalRadical = String(number);
-  const notes = [el('p', 'fine', tx(`伝統部首 ${number}・KANJIDIC2${rad?.name ? `・${rad.name}` : ''}`,
-    `Classical radical ${number} · KANJIDIC2${rad?.name ? ` · ${rad.name}` : ''}`))];
+  const notes = [el('p', 'fine', tx(`伝統部首 ${number}・KANJIDIC2${name ? `・${name}` : ''}`,
+    `Classical radical ${number} · KANJIDIC2${name ? ` · ${name}` : ''}`))];
   const nelson = facts.radicalSchemes.nelson;
   if (nelson != null) {
     const label = D.radInfo?.[nelson]?.c || '';
@@ -1854,7 +2643,7 @@ function renderKanjiClassifications(sheet, id, node = {}, { fact = false } = {})
     line.dataset.nelsonRadical = String(nelson);
     notes.push(line);
   }
-  if (fact) return { door, notes };
+  if (fact) return { door, notes, name, variant, whole: rad?.c, open };
   sheet.append(door);
   toSources(sheet, ...notes);
   return null;
@@ -2045,6 +2834,15 @@ function showAllRow(total, shown, id, reveal, kind = 'compounds') {
   return more;
 }
 
+function kanjiWordLabel(item, record) {
+  const caption = !item.form && wordCaption(item.id, record, D.dict, item);
+  return {
+    word: item.form || caption?.word || item.id,
+    reading: caption?.reading || record?.r,
+    meaning: learnerGlosses(item.id, record, D.dict, item)[0],
+  };
+}
+
 function renderKanjiNode(sheet, node) {
   const deps = {
     D,
@@ -2062,6 +2860,7 @@ function renderKanjiNode(sheet, node) {
     showAllRow,
     chipsFor,
     lookup,
+    kanjiWordLabel,
     writtenFormNote,
     catalogChip,
     kankenGradeLabel,
@@ -2070,6 +2869,7 @@ function renderKanjiNode(sheet, node) {
     mainParts,
     confusablesFor,
     strokePathsFor,
+    strokeInkSpec: inkSpecFor,
     strokeDoor,
     openStrokePage,
     interaction,
@@ -2478,6 +3278,23 @@ function inkCeremony(depth, deliberate, brush = wordBrush()) {
 
 function renderRadicalNode(sheet, node) {
   const r = D.radicals[node.id];
+  const choices = radicalIndexFor(D).numbersFor(node.id);
+  const doors = () => {
+    for (const number of choices) {
+      const info = D.radInfo[number];
+      const label = info.c + ' ' + (info.base || '');
+      const all = el('button', 'radical-family-link', tx(`${label} · 部首で全字を見る`, `${label} · All kanji under this radical`));
+      all.type = 'button';
+      all.dataset.classicalRadical = String(number);
+      all.addEventListener('click', () => go(radicalDestination(number,node.from), { invoker:all }));
+      sheet.append(all);
+    }
+  };
+  if (!r && choices.length) {
+    sheet.append(el('h1', 'view-title', node.id));
+    doors();
+    return;
+  }
   if (!r) {
     sheet.append(el('div', 'sem-empty', tx('この部品はこの層にない。', 'This part is not in this layer.')));
     return;
@@ -2485,9 +3302,11 @@ function renderRadicalNode(sheet, node) {
   // Is this component itself one of the 214 official radicals? If so, name it
   // as one — the operator's point: the radical system is real, not "up for
   // debate". If not, it is a shape-component and says so plainly.
-  const official = D.radByGlyph?.[node.id];
-  const posText =
-    official && (official.pos === '独立' ? tx('独立', 'stands alone') : tx(official.pos, `${official.pos} · ${official.posEn}`));
+  // An official radical's own part page is its radical page; any other shape stands as a part, named as one.
+  const listed = D.radByGlyph?.[node.id];
+  if (listed) { renderRadicalPage(sheet, { ...node, value: listed.n, form: node.id }); return; }
+  const official = choices.length === 1 ? D.radInfo[choices[0]] : null;
+  const part = shapeLabelsFor(D).get(node.id);
 
   const hero = el('div', 'hero');
   hero.append(el('div', 'hero-glyph', r.c));
@@ -2496,20 +3315,19 @@ function renderRadicalNode(sheet, node) {
     el(
       'div',
       'hero-mean',
-      (official && official.name) || r.name || tx('（名称は漢検の部首表にない部品）', '(a part with no name in the Kanji Kentei radical table)'),
+      (choices.length > 1 ? tx('左右で異なる部首', 'Two different radicals') : '') ||
+      part?.name || part?.reading || tx('この形を含む字', 'Kanji with this shape'),
     ),
   );
   const chips = el('div', 'shelf-meta');
-  if (official) {
-    chips.append(el('span', 'pool-tag', tx(`部首 ${official.n}`, `radical ${official.n}`)));
-    chips.append(el('span', 'pool-tag', posText));
-  }
-  if (r.st) chips.append(el('span', 'pool-tag', tx(`${r.st} 画`, `${r.st} strokes`)));
+  if (official) chips.append(el('span', 'pool-tag', tx('部首 ' + official.n, 'radical ' + official.n)));
+  if (part?.st) chips.append(el('span', 'pool-tag shape-count', shapeHeading(tx, part.kind, part.st)));
   chips.append(el('span', 'pool-tag', tx(`${r.kanjiCount} 字`, `${r.kanjiCount} kanji`)));
   meta.append(chips);
   hero.append(meta);
   sheet.append(hero);
 
+  doors();
   // RADK/KRAD membership is a shape grouping. A radical's canonical position
   // does not describe every member (火 also groups bottom 灬 and other forms).
   // Count this collection, not every kanji; the heading below reports the cap.
@@ -2547,6 +3365,25 @@ function renderRadicalNode(sheet, node) {
       'en-inline',
     ),
   );
+  if (count > r.kanji.length) {
+    const all = el('button', 'radical-family-link', tx(
+      `この部品の全${count}字を調べる`, `Find all ${count} with this part`));
+    all.type = 'button';
+    all.id = 'shape-family-' + r.c.codePointAt(0).toString(16);
+    all.dataset.shapeFamily = r.c;
+    all.addEventListener('click', () => {
+      // A detour through the same Parts finder. Restore the caller's
+      // filters, sheet stack, scroll and focus with the ordinary Back frame.
+      keepNavigationReturn('kanjidex', all);
+      S.kdx = { mode: 'parts', parts: [r.c], open: `parts:${r.c}:` };
+      S.navOpen = false;
+      S.view = 'kanjidex';
+      render();
+      window.scrollTo(0, 0);
+      document.querySelector('.kdx-chosen .kdx-part')?.focus({ preventScroll: true });
+    });
+    sheet.append(all);
+  }
   sheet.append(
     chipsFor(
       r.kanji.map((c) => ({ label: c, sub: D.kanken[c]?.kk ? tx(D.kanken[c].kk, kankenGradeLabel(D.kanken[c].kk)) : '' })),

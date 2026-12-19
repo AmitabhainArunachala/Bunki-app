@@ -108,7 +108,8 @@ if (isV2Sharded) {
     rmSync(legacyMonolith);
   }
 }
-const bytes = `${JSON.stringify(manifest)}\n`,
+// Two-space JSON, the form this tree has always held: a delivery then reads as the cards it adds.
+const bytes = `${JSON.stringify(manifest, null, 2)}\n`,
   destination = resolve(repo, 'prototypes/corridor/data/shared-study-content.json');
 if (args.includes('--check')) {
   if (readFileSync(destination, 'utf8') !== bytes) throw Error('Shared content binding is stale');

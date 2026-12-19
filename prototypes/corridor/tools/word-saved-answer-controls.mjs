@@ -358,7 +358,9 @@ export async function stageAssessmentAuthority(root, dir) {
   mkdirSync(join(dir, 'modules'), { recursive: true });
   for (const module of buildCorridorModules(root)) writeFileSync(join(dir, module.path), module.bytes);
   for (const name of ['assessment-learning.mjs', 'assessment-cloze.mjs', 'assessment-question-practice.mjs', 'assessment-v2-controller.mjs',
-    'teacher-context.mjs', 'sentence-practice.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs', 'assessment-finalization.mjs']) {
+    'teacher-context.mjs', 'sentence-practice.mjs', 'teacher-drafts.mjs', 'sentence-drafts.mjs', 'assessment-finalization.mjs',
+    // sentence-practice.mjs reads these two seams
+    'modules/article-source.mjs', 'modules/word-examples.mjs']) {
     writeFileSync(join(dir, name), readFileSync(join(root, 'prototypes/corridor', name)));
   }
   return dir;

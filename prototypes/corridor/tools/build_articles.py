@@ -64,7 +64,7 @@ NINJAL_UNAVAILABLE_REASON = (
     "build environment (egress policy); run the build where "
     "mmsrv.ninjal.ac.jp is reachable to fill this pair in"
 )
-CURATED_ROW_FIELDS = ("titleEn", "titleEnSource", "picture", "accent")
+CURATED_ROW_FIELDS = ("titleEn", "titleEnSource", "picture", "accent", "editorialHeading")
 
 
 # --------------------------------------------------------------------------

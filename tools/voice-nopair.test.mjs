@@ -1008,7 +1008,14 @@ async function walkVoice(browser, origin, shots) {
     // the answer says itself on reveal: nothing else is pressed
     await page.locator('#reveal').click();
     await page.locator('#card-say').waitFor();
-    return heard(from, /^blob:/);
+    const result = await heard(from, /^blob:/);
+    // a revealed card survives a reload here (the pending review): the learner leaves by the session's own ×
+    await page
+      .locator('#zen-exit')
+      .click()
+      .catch(() => {});
+    await page.waitForTimeout(600);
+    return result;
   });
 
   const titles = await narration().catch(() => []);

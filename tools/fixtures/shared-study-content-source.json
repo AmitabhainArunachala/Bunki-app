@@ -1,8 +1,8 @@
 {
   "format": "bunki-shared-content-source-excerpt/v1",
   "reviewedSourceDigests": {
-    "registrySha256": "5b0f4a7685cb5abc8f2c26a0fb0c672e38554a6f23a456798750fe1608129013",
-    "catalogSha256": "53939502da9f0bae2fb63f74553924b5d2d809705efc1e21e01e64e2b61f4697"
+    "registrySha256": "7f85b0b587f88a0279311e52779ccaf70b84654555d0dda0316217147a8b5ad1",
+    "catalogSha256": "656c92b1aaaa861d0e94816b01020286636ff735ee099b7d48af2727f45402ef"
   },
   "input": {
     "registry": {

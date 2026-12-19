@@ -23,7 +23,7 @@
  *        `autoplay: false`, genuine `pause()`/`play()` resume (without restarting mid-character),
  *        clean character-switch teardown (`一 → 二 → destroy()`) + epoch-guarded delayed GPU fallback,
  *        and reduced-motion Tier 1 stepping visual sync.
- *      - Unstroked Wall kanji (exact 3,341 / 5,477) honest UI state (`KanjiVG 未収録：書き順アニメーションなし`,
+ *      - Unstroked Wall kanji (exact 3,341 / 5,477) honest UI state (`この字の書き順はまだありません。`,
  *        `data-stroke-state="missing-kanjivg"`, 0 synthetic paths, glyph >= 28px).
  *      - Live Kanji Poster (`poster-app.mjs` + `poster-practice.mjs`) smoke walk across approved (`永`),
  *        rejected (`経`), and unstroked Wall (`丑`), proving 0 redundant `strokes.json` fetches after
@@ -36,7 +36,7 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseAcorn } from 'acorn';
 import { chromium } from 'playwright-core';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   MISSING_KANJIVG_MESSAGE,
   STROKE_PLAYER_SPEEDS,
@@ -636,7 +636,7 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
       true,
     );
     expect(forbiddenCalls).toEqual([]);
-    expect(MISSING_KANJIVG_MESSAGE).toBe('KanjiVG 未収録：書き順アニメーションなし');
+    expect(MISSING_KANJIVG_MESSAGE).toBe('この字の書き順はまだありません。');
 
     // Verify corridor-ink.js exposes pause() and resume() on both GPU & GL2 handles
     const inkSrc = readFileSync(join(CORRIDOR, 'corridor-ink.js'), 'utf8');
@@ -670,6 +670,123 @@ describe('3. Singleton caches, primeStrokeAtlas sharing, zero-cycle architecture
   });
 });
 
+describe('3b. The finished character over the last frame: it never outlives the sheet it ends', () => {
+  const INK = import('../prototypes/corridor/corridor-ink.js');
+  /** A stage with the brush's canvas on it, and as much of a page as settleInk asks for. */
+  const stage = ({ animate = () => {}, motion = () => ({ matches: false }) } = {}) => {
+    const on = [];
+    const node = (name) => ({
+      name,
+      style: {},
+      setAttribute: () => {},
+      animate,
+      get isConnected() {
+        return on.includes(this);
+      },
+      after(next) {
+        on.splice(on.indexOf(this) + 1, 0, next);
+      },
+      remove() {
+        if (on.includes(this)) on.splice(on.indexOf(this), 1);
+      },
+    });
+    const brush = { ...node('brush'), width: 800 };
+    Object.defineProperty(brush, 'isConnected', { get: () => on.includes(brush) });
+    on.push(brush);
+    let made = 0;
+    vi.stubGlobal('document', { createElement: () => node(`still ${(made += 1)}`) });
+    vi.stubGlobal('getComputedStyle', () => ({ borderRadius: '8px' }));
+    vi.stubGlobal('matchMedia', motion);
+    return { brush, names: () => on.map((n) => n.name), on };
+  };
+  const fail = (why) => () => {
+    throw new Error(why);
+  };
+  const paint = () => {};
+  const spec = { gl2Sim: 400 };
+  afterEach(() => vi.unstubAllGlobals());
+
+  test.each([
+    ['the page cannot animate', { animate: fail('no animate') }],
+    ['the page cannot say whether motion is reduced', { motion: fail('no matchMedia') }],
+  ])('%s: the still stands at once, and the caller holds it', async (_, missing) => {
+    const { settleInk } = await INK;
+    const { brush, names } = stage(missing);
+    const still = settleInk(brush, spec, { paint });
+    expect(names()).toEqual(['brush', 'still 1']);
+    expect(still?.name).toBe('still 1');
+    expect(still.style.cssText).toContain('pointer-events:none');
+    still.remove();
+    expect(names()).toEqual(['brush']);
+  });
+
+  test('a still that cannot be drawn leaves the last frame, and nothing of itself', async () => {
+    const { settleInk } = await INK;
+    const { brush, names, on } = stage();
+    expect(settleInk(brush, spec, { paint: fail('no 2d') })).toBe(null);
+    expect(names()).toEqual(['brush']);
+    on.length = 0;
+    expect(settleInk(brush, spec, { paint })).toBe(null);
+    expect(names()).toEqual([]);
+  });
+
+  /** A finished sheet with its handle, as startInk gives it to the page. */
+  const finished = async (missing) => {
+    const { settling, settleInk } = await INK;
+    const { brush, names, on } = stage(missing);
+    const log = [];
+    const { spec: own, tend } = settling(
+      { ...spec, onPhase: (phase) => log.push(phase) },
+      () => brush,
+      (canvas, asked) => settleInk(canvas, asked, { paint }),
+    );
+    const engine = {
+      ondead: null,
+      rewrite: () => own.onPhase('writing'),
+      stop: () => log.push(`stopped with ${names().length}`),
+    };
+    const handle = tend(engine);
+    const die = () => {
+      if (engine.ondead) engine.ondead();
+    };
+    own.onPhase('done');
+    expect(names()).toEqual(['brush', 'still 1']);
+    return { handle, die, names, on, log, own };
+  };
+
+  test.each([
+    ['with its fade', {}],
+    ['without one', { animate: fail('no animate') }],
+  ])('finished, written again, finished again %s: one still at most', async (_, missing) => {
+    const { handle, names, log, own } = await finished(missing);
+    handle.rewrite();
+    expect(names()).toEqual(['brush']);
+    own.onPhase('done');
+    expect(names()).toEqual(['brush', 'still 2']);
+    handle.stop();
+    expect(names()).toEqual(['brush']);
+    expect(log).toEqual(['done', 'writing', 'done', 'stopped with 1']);
+  });
+
+  test('a device lost at the end takes its own still away before the classic hand begins', async () => {
+    const { handle, die, names, on } = await finished();
+    const other = { name: 'another still' };
+    on.push(other);
+    const met = [];
+    handle.ondead = () => met.push(names());
+    die();
+    expect(met).toEqual([['brush', 'another still']]);
+    die();
+    expect(met.length).toBe(2);
+  });
+
+  test('a device lost before the page has an answer still clears its own still', async () => {
+    const { die, names } = await finished();
+    die();
+    expect(names()).toEqual(['brush']);
+  });
+});
+
 describe('4. Real browser Playwright verification (reduced-motion, state machine, LBM lifecycle, unstroked Wall, Poster)', () => {
   const strokesMap = readJson(join(DATA, 'share_alike/strokes.json')).strokes;
   const wallDoc = readJson(join(CORRIDOR, 'sky/star7/wall.json'));
@@ -695,7 +812,8 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
         });
         res.end(`<!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><title>Stroke Player Harness</title></head>
+<head><meta charset="utf-8"><link rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%239e2b25'/%3E%3Ctext x='8' y='12' font-size='11' text-anchor='middle' fill='%23fcfbf6' font-family='serif'%3E回%3C/text%3E%3C/svg%3E" /><title>Stroke Player Harness</title></head>
 <body>
 <div id="mount" style="width:240px;"></div>
 <script type="module">
@@ -1894,7 +2012,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     for (const row of results) {
       expect(row.strokeState, row.char).toBe('missing-kanjivg');
       expect(row.glyphSource, row.char).toBe('none');
-      expect(row.text, row.char).toContain('KanjiVG 未収録：書き順アニメーションなし');
+      expect(row.text, row.char).toContain('この字の書き順はまだありません。');
       expect(row.svgCount, row.char).toBe(0);
       expect(row.pathCount, row.char).toBe(0);
       expect(
@@ -1994,7 +2112,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     expect(byChar['丑'].glyphSource).toBe('none');
     expect(byChar['丑'].derive).toBe(0);
     expect(byChar['丑'].kvg).toBe(0);
-    expect(byChar['丑'].text).toContain('KanjiVG 未収録：書き順アニメーションなし');
+    expect(byChar['丑'].text).toContain('この字の書き順はまだありません。');
 
     expect(byChar['永'].strokeState).toBe('ready');
     expect(byChar['永'].glyphSource).toBe('animcjk');
@@ -2118,7 +2236,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     expect(ushi.strokeState).toBe('missing-kanjivg');
     expect(ushi.glyphSource).toBe('none');
     expect(ushi.pathCount).toBe(0);
-    expect(ushi.text).toContain('KanjiVG 未収録：書き順アニメーションなし');
+    expect(ushi.text).toContain('この字の書き順はまだありません。');
     expect(ushi.ctrlsVisibility).toBe('hidden');
     expect(ushi.missingGlyphPx).toBeGreaterThanOrEqual(28);
 
@@ -2128,7 +2246,7 @@ describe('4. Real browser Playwright verification (reduced-motion, state machine
     const practiceText = await page
       .locator('.kp-at-overlay [data-stroke-state="missing-kanjivg"]')
       .textContent();
-    expect(practiceText).toContain('KanjiVG 未収録：書き順アニメーションなし');
+    expect(practiceText).toContain('この字の書き順はまだありません。');
     await page.locator('.kp-at-overlay [data-at="close"]').first().click();
 
     // Close and re-open Poster cleanly

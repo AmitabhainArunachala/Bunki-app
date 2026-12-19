@@ -16,15 +16,46 @@ export function flightKey(target,speechInput){
 export function joinSpeak(speak){
  if(typeof speak!=='function')throw new TypeError('speak must be a function');
  const flights=new Map();
- return function joined(target,speechInput){
+ const stopped=()=>({ok:false,error:'aborted'});
+ function listen(flight,signal){
+  if(!signal){flight.unscoped=true;return flight.promise;}
+  return new Promise((resolve,reject)=>{
+   const retire=()=>{
+    if(!flight.listeners.delete(retire))return;
+    if(!flight.listeners.size&&!flight.unscoped&&flights.get(flight.key)===flight){
+     // Remove before notifying the bridge. A synchronous replacement must never join a dead ask.
+     flights.delete(flight.key);
+     flight.controller.abort();
+    }
+    resolve(stopped());
+   };
+   flight.listeners.add(retire);
+   signal.addEventListener('abort',retire,{once:true});
+   const release=()=>{
+    signal.removeEventListener('abort',retire);
+    return flight.listeners.delete(retire);
+   };
+   flight.promise.then(value=>{if(release())resolve(value);},error=>{if(release())reject(error);});
+  });
+ }
+ return function joined(target,speechInput,options){
+  const signal=options?.signal;
+  if(signal?.aborted)return Promise.resolve(stopped());
   const key=flightKey(target,speechInput);
-  if(key===null)return speak(target,speechInput);
+  const ask=opts=>opts===undefined?speak(target,speechInput):speak(target,speechInput,opts);
+  if(key===null)return ask(options);
   const flying=flights.get(key);
-  if(flying)return flying;
-  let pending;
-  try{pending=Promise.resolve(speak(target,speechInput));}catch(error){pending=Promise.reject(error);}
-  const shared=pending.finally(()=>{if(flights.get(key)===shared)flights.delete(key);});
-  flights.set(key,shared);
-  return shared;
+  if(flying)return listen(flying,signal);
+  let resolve,reject;
+  const promise=new Promise((ok,fail)=>{resolve=ok;reject=fail;});
+  const flight={key,promise,unscoped:false,listeners:new Set(),controller:signal?new AbortController():null};
+  flights.set(key,flight);
+  const first=listen(flight,signal);
+  const finish=()=>{if(flights.get(key)===flight)flights.delete(key);};
+  try{
+   const opts=signal?{...options,signal:flight.controller.signal}:options;
+   Promise.resolve(ask(opts)).then(value=>{finish();resolve(value);},error=>{finish();reject(error);});
+  }catch(error){finish();reject(error);}
+  return first;
  };
 }

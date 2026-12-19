@@ -1,5 +1,6 @@
 /** Full rendered import/export with native operation history. Fixtures assume
  * an already-admitted synthetic learner scope; they do not authenticate devices. */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -76,7 +77,7 @@ async function nativeReplica(page) {
   });
 }
 async function tray(page) {
-  if (!await page.locator('#import-file').count()) await page.locator('#tray').click();
+  await visitRecord(page);
   // Native room transitions can still be opening after click() returns. A
   // second helper must not click the old door again or select a file in a
   // transient DOM that the pending transition is about to replace.

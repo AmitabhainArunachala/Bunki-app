@@ -1,0 +1,116 @@
+# Candidate previews. Every push to a candidate/* branch builds the site with the production
+# builder (the same one Pages uses) and uploads it to that candidate's own Cloudflare R2 bucket,
+# so each candidate can be opened on a phone or a computer at its own address.
+#
+# Each candidate has its own bucket and so its own web address: browser storage (the study record
+# a candidate keeps on the device) never mixes between candidates.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# and four R2 buckets with public access turned on:
+#   bunki-candidate-a, bunki-candidate-b, bunki-candidate-c, bunki-candidate-d
+# Without the secrets the job still builds the site, which proves the candidate builds, and says
+# that the upload was skipped. See CANDIDATES.md.
+name: candidate preview
+on:
+  push:
+    branches: ['candidate/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: candidate-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    name: build and upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Name the candidate
+        id: which
+        run: |
+          case "$GITHUB_REF_NAME" in
+            candidate/A-*) letter=a ;;
+            candidate/B-*) letter=b ;;
+            candidate/C-*) letter=c ;;
+            candidate/D-*) letter=d ;;
+            *) echo "::error::Not a candidate branch: $GITHUB_REF_NAME"; exit 1 ;;
+          esac
+          echo "letter=$letter" >> "$GITHUB_OUTPUT"
+      - name: Build the site with the production builder
+        run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site"
+      - name: Upload to the candidate's bucket
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          BUCKET: bunki-candidate-${{ steps.which.outputs.letter }}
+          SITE: ${{ runner.temp }}/site
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "Built $GITHUB_REF_NAME at $GITHUB_SHA. Upload skipped: the R2 secrets are not set yet." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A secret pasted on a phone can carry spaces or line breaks, or the whole endpoint address.
+          clean() { printf '%s' "$1" | tr -d '[:space:]'; }
+          R2_ACCOUNT_ID=$(clean "$R2_ACCOUNT_ID")
+          R2_ACCOUNT_ID=${R2_ACCOUNT_ID#https://}
+          R2_ACCOUNT_ID=${R2_ACCOUNT_ID%%.r2.cloudflarestorage.com*}
+          AWS_ACCESS_KEY_ID=$(clean "$AWS_ACCESS_KEY_ID")
+          AWS_SECRET_ACCESS_KEY=$(clean "$AWS_SECRET_ACCESS_KEY")
+          echo "::add-mask::$R2_ACCOUNT_ID"
+          echo "::add-mask::$AWS_ACCESS_KEY_ID"
+          echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+          if ! [[ "$R2_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::R2_ACCOUNT_ID should be the 32-character account ID; it is ${#R2_ACCOUNT_ID} characters after cleaning."
+            exit 1
+          fi
+          put() { aws s3 sync "$SITE" "s3://$BUCKET" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --delete --no-progress --only-show-errors "$@"; }
+          # Each type is named, as GitHub Pages names it, so modules, fonts and audio load in every browser.
+          put --exclude '*' --include '*.html' --content-type 'text/html; charset=utf-8' --cache-control no-cache
+          put --exclude '*' --include '*.js' --include '*.mjs' --content-type 'text/javascript; charset=utf-8' --cache-control no-cache
+          put --exclude '*' --include '*.css' --content-type 'text/css; charset=utf-8' --cache-control no-cache
+          put --exclude '*' --include '*.json' --content-type application/json --cache-control no-cache
+          put --exclude '*' --include '*.webmanifest' --content-type application/manifest+json --cache-control no-cache
+          put --exclude '*' --include '*.gz' --content-type application/gzip
+          # Audio, fonts and pictures do not change between builds. Comparing sizes only
+          # skips the ~19,000 files already in the bucket instead of sending them again.
+          put --exclude '*' --include '*.m4a' --content-type audio/mp4 --size-only
+          put --exclude '*' --include '*.woff2' --content-type font/woff2 --size-only
+          put --exclude '*' --include '*.webp' --content-type image/webp --size-only
+          put --exclude '*.html' --exclude '*.js' --exclude '*.mjs' --exclude '*.css' --exclude '*.json' \
+              --exclude '*.webmanifest' --exclude '*.gz' --exclude '*.m4a' --exclude '*.woff2' --exclude '*.webp'
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+        id: upload
+      - name: Check the public address answers
+        if: steps.upload.outputs.uploaded == 'true'
+        env:
+          LETTER: ${{ steps.which.outputs.letter }}
+        run: |
+          case "$LETTER" in
+            a) url=https://pub-f6204c28731440a7a9f2b0b0bc1c0bb1.r2.dev ;;
+            b) url=https://pub-0f712c7628214f139dd6f0faf80a2a4e.r2.dev ;;
+            c) url=https://pub-4ace1c3ca69b4d039335dee3b8618f7d.r2.dev ;;
+            d) url=https://pub-e9397eb9646946f78de9f5fe489a81d5.r2.dev ;;
+          esac
+          for path in index.html sw.js corridor.js build-identity.json; do
+            type=$(curl -fsS --retry 3 -o /dev/null -w '%{content_type}' "$url/$path") || { echo "::error::$url/$path did not answer"; exit 1; }
+            echo "$path: $type"
+          done
+          {
+            echo "Candidate ${LETTER^^} ($GITHUB_REF_NAME at $GITHUB_SHA) is live:"
+            echo ""
+            echo "$url/index.html"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -2470,6 +2470,99 @@ test('Settings offers a real retry after a connection failure and removes it aft
   await host.dispose();
 });
 
+test('Settings exposes always-available manual Sync now button when started, disables while syncing, flushes pending grades, and swaps cleanly with Retry sync on error', async () => {
+  const world = createWorld();
+  const first = await world.paired();
+  await first.adapter.platform.requestNewCards();
+  await first.host.dispose();
+
+  let failing = false;
+  let gate = null;
+  let releaseGate = null;
+  let enteredGate = null;
+  const host = await world.openHost({
+    fetch: async (url, init) => {
+      if (gate) {
+        const wait = gate;
+        gate = null;
+        enteredGate?.();
+        await wait;
+      }
+      if (failing) throw Error('connection-interrupted');
+      return world.server.fetch(url, init);
+    },
+  });
+  const adapter = await world.bind(host);
+  const panel = await settingsBlock(world, host);
+  const japanese = await settingsBlock(world, host, false);
+
+  const syncNow = panel.at('study-pair-sync-now');
+  const retry = panel.at('study-pair-retry');
+  const jaSyncNow = japanese.at('study-pair-sync-now');
+
+  assert.equal(seen(syncNow), true);
+  assert.equal(syncNow.disabled, false);
+  assert.equal(syncNow.textContent, 'Sync now');
+  assert.equal(jaSyncNow.textContent, '今すぐ同期');
+  assert.equal(seen(retry), false);
+  assert.equal(panel.at('study-pair-sync').textContent, 'Synced just now.');
+
+  // Grade 2 cards: they stay pending locally until explicit sync.
+  await grade(adapter.backend, catalog[0].taskKey, 3);
+  await grade(adapter.backend, catalog[1].taskKey, 4);
+  assert.equal((await adapter.store.status()).pendingUpload, 2);
+  assert.equal(host.status().state, 'pending');
+  assert.equal(seen(syncNow), true);
+  assert.equal(seen(retry), false);
+
+  // Clicking Sync now shows disabled/Syncing state while in flight, then flushes pending grades.
+  let arrived;
+  const hitNetwork = new Promise((resolve) => {
+    arrived = resolve;
+  });
+  enteredGate = arrived;
+  gate = new Promise((resolve) => {
+    releaseGate = resolve;
+  });
+
+  const clicking = syncNow.fire('click');
+  await hitNetwork;
+  assert.equal(syncNow.disabled, true);
+  assert.equal(syncNow.textContent, 'Syncing…');
+  assert.equal(jaSyncNow.disabled, true);
+  assert.equal(jaSyncNow.textContent, '同期中…');
+  assert.equal(seen(retry), false);
+
+  releaseGate();
+  await clicking;
+  assert.equal(host.status().state, 'up-to-date');
+  assert.equal((await adapter.store.status()).pendingUpload, 0);
+  assert.equal(syncNow.disabled, false);
+  assert.equal(syncNow.textContent, 'Sync now');
+  assert.equal(jaSyncNow.textContent, '今すぐ同期');
+  assert.equal(seen(syncNow), true);
+  assert.equal(seen(retry), false);
+
+  // On error, Retry sync appears and Sync now hides; after recovery, Sync now returns.
+  await grade(adapter.backend, catalog[2].taskKey, 2);
+  failing = true;
+  assert.equal((await host.synchronize()).error, 'network-failed');
+  assert.equal(seen(retry), true);
+  assert.equal(seen(syncNow), false);
+
+  failing = false;
+  await retry.fire('click');
+  assert.equal(host.status().state, 'up-to-date');
+  assert.equal((await adapter.store.status()).pendingUpload, 0);
+  assert.equal(seen(retry), false);
+  assert.equal(seen(syncNow), true);
+
+  // An unbound or not-yet-started host never shows Sync now.
+  const unbound = await settingsBlock(world, null);
+  assert.equal(seen(unbound.at('study-pair-sync-now')), false);
+  await host.dispose();
+});
+
 test('Settings on a paired page: connected, when it last synced, a pairing the server ended, and Disconnect in two presses', async () => {
   const world = createWorld();
   const bunki = await world.paired();

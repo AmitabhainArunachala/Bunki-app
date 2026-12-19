@@ -3,57 +3,65 @@
   "version": 1,
   "release3FullCorpus": true,
   "qaOnly": false,
-  "catalogCount": 8508,
-  "vocabularyCount": 7930,
+  "catalogCount": 8512,
+  "vocabularyCount": 7934,
   "grammarTasks": 578,
-  "personalVocabularyCount": 301,
+  "personalVocabularyCount": 305,
   "personalIncludedInVocabulary": true,
   "modules": {
     "n2": 2079,
     "n1": 3586,
     "senmon": 1964,
-    "kotoba": 301,
+    "kotoba": 305,
     "grammar": 578
   },
   "translationEvidenceIsNotContentPresence": true,
   "files": {
-    "catalog.json": "1491528c8503cff43e391e9ba0075ef394825d839f8d493576eef9156b979f9a",
-    "registry.json": "5b0f4a7685cb5abc8f2c26a0fb0c672e38554a6f23a456798750fe1608129013",
-    "reviews.json": "db50c4ae88dc4770605edf3c38f8dc3c280dd8d4c2a79cc58decc82484a23ef3",
-    "grammar.json": "a3b576d32bdc08f9424eb96cf40c352cc422a5ef22cfaf78a665bb488de1993f",
+    "catalog.json": "656c92b1aaaa861d0e94816b01020286636ff735ee099b7d48af2727f45402ef",
+    "registry.json": "7f85b0b587f88a0279311e52779ccaf70b84654555d0dda0316217147a8b5ad1",
+    "reviews.json": "36ad44494bd075eddafb66cebc4d3b312d546d25eb1440677d5f164e9d531ba9",
+    "grammar.json": "b466d986a07e161b6919d37c1d3dce3a4dd45971377401e679ef0d37de867466",
     "grammar-reviews.json": "47f47e81e54bb5c348d7c0182803b01e7bbe4672a8014cd345661fdb1f17288a",
-    "dictionary-v2/manifest.json": "18e37557676dea02d1f6ae3c7ced1c7ae97e8968efab1ed62c6dd1cae7798856"
+    "dictionary-v2/manifest.json": "24e1629f1ce77809f484a571be07c24e7d7f2612a1850dc1678564f50016b544"
   },
-  "sourceMasterSha256": "86814c0801e3c77bc34c4be47e4a1c5f6da926b6bc3df90692f77e258136e021",
+  "sourceMasterSha256": "bf16c06e05fb03f448bf2ac93e9352c52821bd188bcfc5bb35f374e6b60daeb4",
   "sourcePassageReadingsSha256": "b90a8fe5290163b28258e2d5c84b87795e8a95d59288663aa4bfb085a61fd446",
-  "dictionaryFormat": "nsrs-offline-dictionary/v2-sharded",
-  "dictionaryManifestPath": "dictionary-v2/manifest.json",
-  "dictionaryManifestSha256": "18e37557676dea02d1f6ae3c7ced1c7ae97e8968efab1ed62c6dd1cae7798856",
-  "dictionaryManifestBytes": 126247,
-  "dictionaryContentHash": "71aa1f522cf965e51cb7cc7622b14b7903098bc3c97285b9627152918660cd1a",
-  "dictionaryCoreChunkCount": 7,
-  "dictionaryCoreMaxChunkJSONBytes": 1000000,
-  "dictionaryCoreTotalGzipBytes": 1619259,
-  "dictionaryCoreJSONBytes": 5865430,
-  "dictionaryShardCount": 159,
-  "dictionaryMaxShardJSONBytes": 1000000,
-  "dictionaryTotalGzipBytes": 26204157,
-  "dictionaryJSONBytes": 163558042,
+  "dictionaryJSONBytes": 163642362,
   "dictionaryCoverage": {
     "passage": {
-      "content": 371806,
-      "resolved": 365848,
-      "ratio": 0.983976
+      "content": 371954,
+      "resolved": 365996,
+      "ratio": 0.983982
     },
     "definition": {
-      "content": 52987,
-      "resolved": 52611,
-      "ratio": 0.992904
+      "content": 53041,
+      "resolved": 52663,
+      "ratio": 0.992873
     },
     "collocation": {
-      "content": 29501,
-      "resolved": 28052,
-      "ratio": 0.950883
+      "content": 29536,
+      "resolved": 28087,
+      "ratio": 0.950941
     }
-  }
+  },
+  "contentRevision": 22,
+  "compatibility": {
+    "eventSchema": 4,
+    "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
+    "rendererAPI": 1
+  },
+  "basePersonalVocabularyCount": 301,
+  "generatedVocabularyCount": 4,
+  "taskKeySetSha256": "ee7854e9728027fadc083a9fe58462cef29b6cd015c4dcaa48523479ed04b951",
+  "dictionaryFormat": "nsrs-offline-dictionary/v2-sharded",
+  "dictionaryManifestPath": "dictionary-v2/manifest.json",
+  "dictionaryManifestBytes": 126289,
+  "dictionaryManifestSha256": "24e1629f1ce77809f484a571be07c24e7d7f2612a1850dc1678564f50016b544",
+  "dictionaryContentHash": "8ee95f39ad0e42086b3ed089f46c9e99af7c99c0cba652fdca6af8752f895f87",
+  "dictionaryCoreChunkCount": 7,
+  "dictionaryCoreMaxChunkJSONBytes": 1000000,
+  "dictionaryCoreTotalGzipBytes": 1620218,
+  "dictionaryCoreJSONBytes": 5868767,
+  "dictionaryShardCount": 159,
+  "dictionaryMaxShardJSONBytes": 1000000
 }

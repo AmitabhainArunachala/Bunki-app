@@ -88,6 +88,7 @@ const WHY = {
 const kinWhy = (lang, kanji) =>
   lang === 'ja' ? `今日のことばと「${kanji}」が同じ` : `shares ${kanji} with today's word`;
 
+const LOOKED_IN = 'govonline:article-202609-radio-3739';
 function seededRecord(now) {
   const day = 86400000;
   return {
@@ -124,8 +125,9 @@ function seededRecord(now) {
     obslog: [
       [now - 2 * 3600000, 'mock', 'word:政府', 1, 'n3-01'],
       [now - 3 * day, 'reveal', 'word:練習', 0],
-      [now - 2 * day, 'tap', 'word:経済', 2, 'wikinews:1403'],
-      [now - 2 * day + 20 * 60000, 'tap', 'word:経済', 3, 'wikinews:1403'],
+      // an article that has 経済 as a word of its own: Today reads a looked-up word as its article does, or not at all
+      [now - 2 * day, 'tap', 'word:経済', 2, LOOKED_IN],
+      [now - 2 * day + 20 * 60000, 'tap', 'word:経済', 3, LOOKED_IN],
     ],
   };
 }
@@ -136,7 +138,7 @@ async function readSky(page) {
     null,
     { timeout: 15000 },
   );
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(1500);
   return page.evaluate(() =>
     [...document.querySelectorAll('.today-star')]
       .filter((n) => !n.hidden && n.getBoundingClientRect().width)
@@ -152,8 +154,12 @@ async function readSky(page) {
 async function tapStar(page, text) {
   const star = page.locator('.today-star:not([hidden])', { hasText: text }).first();
   if (!(await star.count())) return { word: '', why: '(not in the sky)' };
+  await star.scrollIntoViewIfNeeded();
   const box = await star.boundingBox();
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  const at = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.touchscreen.tap(...at);
+  // the tap ladder: a word whose reading is not up shows it over itself first; the next tap opens its card
+  if ((await star.getAttribute('data-ladder-rung')) === 'reading') await page.touchscreen.tap(...at);
   await page.locator('#mini[data-from="sky"]').waitFor({ timeout: 8000 });
   const line = await page.evaluate(() => ({
     word: document.querySelector('#mini .mini-word')?.textContent || '',
@@ -313,15 +319,14 @@ try {
                 ...[...document.querySelectorAll('.today-star')].map((n) => n.textContent),
               ];
               const word = window.__SKY__.jlpt(avoid);
-              const lane = document.querySelector('.today-sky-lane');
+              const lane = document.querySelector('.today-words-row');
               const star = document.createElement('button');
               star.className = 'today-star read';
               star.textContent = word;
               star.dataset.why =
                 document.querySelector('.today-star.read')?.dataset.why || "from today's story";
               star.dataset.rank = '99';
-              star.style.cssText = 'position:absolute;left:40%;top:4px;font-size:16px';
-              lane.append(star);
+                            lane.append(star);
             });
           }
           const stars = await readSky(page);

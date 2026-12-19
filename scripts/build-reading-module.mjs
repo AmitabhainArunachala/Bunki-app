@@ -30,6 +30,7 @@ function buildCoreModule(
   const build = buildSync({
     absWorkingDir: repo,
     entryPoints: [entryPoint],
+    inject: [resolve(repo, 'scripts/corridor-zod-jitless.ts')],
     outfile: modulePath,
     bundle: true,
     platform: 'browser',

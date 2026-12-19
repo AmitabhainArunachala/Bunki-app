@@ -257,15 +257,107 @@ export function officialSectionResults(facts, form, scoreItems) {
   });
 }
 
+// BEGIN reading-facts/view
+// Generated reading facts. Only sealed question identity and admitted excerpts.
+const bundledReadingRelease = {"edition":"805c2f59e12a6b95d6be40272e187c3f5c82c8a29e0d75cfef128dd19d29fb65","catalog":"5429dd6a04f8fb48a98ef07ac208e8faf6f258eeffff0a03348a74556f1428f2","dictionary":[["dict-v2/index.json","d20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84"],["dict-v2/00.json","40bd35fc3605eed61db54b73e56e7fb9ca1ef670ba5d275acafc38d29a820685"],["dict-v2/01.json","e93dc8a5c97011032517db3a72e70975f632701dfd33971cb950d78e62ea03a6"],["dict-v2/02.json","9ac1638c2cb03d339ab51f8d8f736643e41e5a34a87e2ad3ce07b084e36c3d78"],["dict-v2/03.json","8a9ad35425e81e993aab8cf7ef45ab80f2c16fa98ced5f78c5284becad17b82c"],["dict-v2/04.json","f65ca5c79e78f977a8d7ea2d9646a463e975013dac8b8b859d85a94886f51e9b"],["dict-v2/05.json","6dec1f4c2fb2338093d7bb9d753ec8b00bb55fc62ab7fa39e600a812cca3aed5"],["dict-v2/06.json","1dd71f8cb516c9d70afcb51c2242967c59d44bbd9b65b3785a34faf97e0de1bd"],["dict-v2/07.json","18f73ea54d406982efb862d10f5a480e069e097e085e8e8363cde57888eed033"],["dict-v2/08.json","d13729245a01e56a14351a81fc534e109759657fb0ecdbd474490ee95f2595e9"],["dict-v2/09.json","33ef6440ed4fccfcbe699e4649fe7b70a176b182e59ce727c3176e125b0fc10b"],["dict-v2/0a.json","373d58f021180ce13ee15224cd79000c2e8406518fc05e7fdaddf7c15890308d"],["dict-v2/0b.json","d83924999832a2a8f08dfa60756b6bab1eb0307070982eb1d281988195c5a287"],["dict-v2/0c.json","0c2744b3fea0cad6eb013278f9dd9b16643d73939b9897e9cd9a8041a5653a82"],["dict-v2/0d.json","c9124f3de90fc67f7c24d3ef4941896d3447f81d9f111607bc90f852e5365518"],["dict-v2/0e.json","4aba95e3b5185271ec61194e38ae67baed95e40104f2f5a8d96a748f735477b3"],["dict-v2/0f.json","4949be91842f41d4ee3026d76c99b66dd3cd34054844bcb912dbda218c8f39fa"]]};
+const bundledReadingQuestions = {"f39ec8a0a058a090fdad8ec6d57a63c4af2f0aa5917f052363f2b5f51e6f57f9":["kairo-original-jlpt-n1-written-01:written-review","bunki-machine-check/1",["machine-check-v1:7dc6ee894e69ddd50039176fa72e58d92bc2346af645a1d6e06513f5b27edfd4"],{"a6cca50d5ed74240da4e849e78f2b7632b09b1b56786cc17010201ea4635f228":["kairo-original-jlpt-n1-written-01:q01","緩和"],"7f1768bbf8f9f826dd67bf6a94d5ecfefd96378f8888509745f6a93b97481136":["kairo-original-jlpt-n1-written-01:q02","賢明"],"33acb5762aa19d4eccc3ec4d710689cbb7e597ba26b9099874cd463659572dd6":["kairo-original-jlpt-n1-written-01:q03","趣旨"],"a3c2dd5bd8c1cfe95e7553deda84f77d700e7b09c6df2478e75e288dc82f4a77":["kairo-original-jlpt-n1-written-01:q04","名残"]}],"bb143cd86521c2f25c33904dbb5a6d2629cfd130e8308924847fb3acbc7100b3":["kairo-original-jlpt-n1-written-02:written-review","bunki-machine-check/1",["machine-check-v1:21d88521c44954bbd888f223b294b39e50a35224298d94a0154c9d050b2c0b2b"],{"7623bb7d642b18a6ab3a2add2815de56ab109d720a33161251c69a6e7b2dbe99":["kairo-original-jlpt-n1-written-02:q01","措置"],"cd74cdb8b73986c6aef6bddf4875ce105db1740a94d97442eb2fd43d16c4f5b0":["kairo-original-jlpt-n1-written-02:q02","培う"],"3cf882979a1f078bb3da4b3eed8f247e32d8f52b942f231bb322388b3ba759d9":["kairo-original-jlpt-n1-written-02:q03","顕著"],"24027b1fac16e01b12e5594541a748f79341f1767c44c5beda4934775d6c7920":["kairo-original-jlpt-n1-written-02:q04","兆し"]}],"d86463420406db0841f71d90ad4cb5f783a91702ee676f9223529212aceb2a84":["kairo-original-jlpt-n1-written-03:written-review","bunki-machine-check/1",["machine-check-v1:73213511235f1c51f948c6431cadd310f112db7cf4a409155285a897dab9ac52"],{"588bca90b7318db229c5fb57088828f9abf7cec22b9cddefd872dfaf173a6e65":["kairo-original-jlpt-n1-written-03:q01","懸念"],"7949ba06803e0b17a475e6207b42182493fdac5a86ccb6cde86f7d8975d80a2c":["kairo-original-jlpt-n1-written-03:q02","是正"],"5e416e9445b9e74219654ab797f99483d2db0117cf7a172c9ad1c2b29a7cff45":["kairo-original-jlpt-n1-written-03:q03","危ぶむ"],"33dc3e4d1e10702c33d0eeb24ab26e614473ab624a96b65d4311417cbbc2ed94":["kairo-original-jlpt-n1-written-03:q04","凌ぐ"]}],"bc7ff46c213cd61b09eaeb35987f61a5a888f4e06bed5452b9994eee0e1b948e":["kairo-original-jlpt-n1-written-04:written-review","bunki-machine-check/1",["machine-check-v1:e5b749284039655b3f76b0b679ef93b09d0ef16ab6ff3a17c0487fa3eb694895"],{"9b2b64a73601304bd79c5f8b30d3e15911924ed42ed6f97c6926f1f5c03eb75b":["kairo-original-jlpt-n1-written-04:q01","遂行"],"adde2f09b08d643a34db54d94d3a947f06b5127bbb8f96207dd13193a309372d":["kairo-original-jlpt-n1-written-04:q02","如実"],"b39a59adab9d927ee5a91fddcaedc7e66b0f6311ea9778beb464cc1281057a03":["kairo-original-jlpt-n1-written-04:q03","模索"],"65847302d484c5000a6595428f985a0ed05ecdbbaa080bf409b41b6e847c8319":["kairo-original-jlpt-n1-written-04:q04","煩わしい"]}],"9b81f02f8df876e104619ede272b31985a50963917bc1471ea6805d470af5825":["kairo-original-jlpt-n1-written-05:written-review","bunki-machine-check/1",["machine-check-v1:ef9130c1e953e03ba3ae7de8dbcc81285ab2f8f6a5cbafa4d5f4cd45069cc993"],{"dc812fa1ff4fde405985808204ba9c31d4c33012cbc051c6d666f11b5bce283b":["kairo-original-jlpt-n1-written-05:q01","露呈"],"aa6790c419570917d5eeffce374ae985ca776a1f0c3660c086de0d1a00004f37":["kairo-original-jlpt-n1-written-05:q02","打診"],"e420167d2c4affa9aea037ee2047d0674636997820805c2a25254d6602227fae":["kairo-original-jlpt-n1-written-05:q03","陳腐"],"81ed42037f2a547ebb66f444564c9e706b01988fb031c7103ab0fa70e17dbf64":["kairo-original-jlpt-n1-written-05:q04","趣"]}],"1683c3c2fd53f27995099e32ff2fac67c63574b97c3eee1cd345d7ee3f8e387e":["kairo-original-jlpt-n1-written-12-01:written-review","bunki-machine-check/1",["machine-check-v1:e42460e2a577a6c657e21f8978eb091b626673898f5b3d975c07722a89934602"],{"97bd4684a64c2df1fa5a83e9923075b77ce4ab382acea243bec9c98e8440c026":["kairo-original-jlpt-n1-written-12-01:q01","賄って"]}],"56d6ea3b6024cd04447a72c36640ee99c672808d93bcd22f7ccdb4c1e2c198a2":["kairo-original-jlpt-n2-short-01:written-review","bunki-ai-review/2",["assessment-ai-editorial-v2:0ce3c2558d264153632a8c4e054a3fdb617f7699653c21b063fab46822b990d2","assessment-ai-editorial-v2:214e169c2aca78ae7e9147e6fac59773db9719cb3f43d18e621ab6a54bd2735c","assessment-ai-editorial-v2:4acd0903051b060a1aeb4c423cbc550f0ae6aa7d3ba21aef48a54ff5a87bf2e8","assessment-ai-editorial-v2:a83735c6144fe3664d545e0d923f8d447580b7278c9aadb4554334f86d71f023","assessment-ai-editorial-v2:c8fe41d9399614ec9eb10ee671813788d4a26e1993c0a24ceb27cfdbcda3400d","assessment-ai-editorial-v2:cfa3d788157935224fbe9fca1542e14845dd193e71cc8529434c21c5ff521748","assessment-ai-editorial-v2:efa187004775698e8380a3159565daeb4e11121de2d01fa296522f52bf7e94e0"],{"f5892b70d9ee1bbb899655e1ee870d475cc89232c853e6d7851fca0bed3ee07c":["kairo-original-jlpt-n2-short-01:q01","点検",["bunki-essay-n2-creator-god",716,700,719,1089,1118,"「創造神」という言葉はどこまで正しいか","動画の疑問符から出発し、本文へ戻り、言葉の荷物を点検する。"]]}],"893cdb36bdb10b3eef0d18af4bb93229025389ba94b8acddd25d67d9014f235a":["kairo-original-jlpt-n2-written-01:written-review","bunki-machine-check/1",["machine-check-v1:ceb3a0a8e21cb419d1c47ef8278a2acdcdb9503d01695c69cbf5f60caed94d29"],{"c764d2bd1c17507b3a96623e824e5ce04c54ea8d3c86e52192433016370639fb":["kairo-original-jlpt-n2-written-01:q01","継続",["bunki-read-n2-grit-checked",327,323,350,529,570,"「やり抜く力」は確かめられたか――グリット研究のその後","グリットと成績や継続との相関は中程度にとどまり、誠実性とは非常に強く相関していた。"]],"3b0ca9b11dc2e2858ec4115d530f9fa264ed466d98d3c64e61f18cbcc60713df":["kairo-original-jlpt-n2-written-01:q02","延長"],"f713c7e433e131acf3a5c6e191996d14992eb848d4e5221ff022e335ce59fd7a":["kairo-original-jlpt-n2-written-01:q03","診断"]}],"659981f0bed16c00f39fbdedc85dd5c58e4a2b8c0e38a07845bdce5d7961c58c":["kairo-original-jlpt-n2-written-02:written-review","bunki-machine-check/1",["machine-check-v1:498efd8c8798b6ade4ea3bffce63a74385394edb8592fe4e9f2b03cf53190a5b"],{"aafb26d595f98e1b3f6bbd18f53ea33c385e1cb565cfc817d3af813776802955":["kairo-original-jlpt-n2-written-02:q01","移転"],"0103d1e02931c528ca6d32343a83a154ba06c21d99ba5b8e8c3b36765506edca":["kairo-original-jlpt-n2-written-02:q02","修繕"],"43f6b658bd7ecec1919ecf8a21da7939fa5ab6d5c8fe6153218f74b7b8c8d840":["kairo-original-jlpt-n2-written-02:q03","行列"]}],"790145b4aada694c91c696305be7bd5877cb77ff0585b99ff4f94f02302b891c":["kairo-original-jlpt-n2-written-03:written-review","bunki-machine-check/1",["machine-check-v1:a11884d61b0334014808f48bcc446e8fcf6c113c93995da3a9387112baf7b04f"],{"d9ada16e0873433711cd2a87fcfd7bff7594f94083ad74eeeaf36907b39b1620":["kairo-original-jlpt-n2-written-03:q01","寿命"],"1decac97712c51204249ff805cb169eae16de732e0302259c509655d0d179819":["kairo-original-jlpt-n2-written-03:q02","募集"],"05777b1794e0cea5ff782f777c8bc88aaefb7a99ba9de0964f9cfe80748c4514":["kairo-original-jlpt-n2-written-03:q03","線路"]}],"f1977b39aa6992f8dd39aac6fadc77409fd1320b564c568252183c2c2d32a818":["kairo-original-jlpt-n2-written-04:written-review","bunki-machine-check/1",["machine-check-v1:d9c1034882537cea7185a58a0f2ea310692233d4ac75424ee7933afd304ea727"],{"053fc89dfc8c91c68fde9f9fa15ba29cc228615068a89becfcb9d000e31bf2cc":["kairo-original-jlpt-n2-written-04:q01","換気"],"00c0cc5afb33a1bec8ff7e898c8b4037883ea847903c3c2b1d5ae5668e4501bd":["kairo-original-jlpt-n2-written-04:q02","熟語"],"1ef960b230ced1a6c467aca7d3b9506ee7a1d86dea59459a94850d11f86606cb":["kairo-original-jlpt-n2-written-04:q03","沿道"]}],"92ab4769a9fba5da086187889e7ace2e8a91f736f69676ff3f5b576e6c751bd8":["kairo-original-jlpt-n2-written-05:written-review","bunki-machine-check/1",["machine-check-v1:05bf79f1c874d030c5aec9f176931ab62a432a27899bc6119d9421b34cddbb1b"],{"ef0946cc25778f970ad16250e515339c79e4fd6a8949093111e0d1b246377437":["kairo-original-jlpt-n2-written-05:q01","避難"],"83a9482eb746cdc818a3aec60e167fbd6a54324465bb598d8aaaf771dddf7dcc":["kairo-original-jlpt-n2-written-05:q02","湿度"],"f7ceb91fd5a61e7784905b83b5cbdc6db58a1c0aa8498cbe3911802b947b3dd1":["kairo-original-jlpt-n2-written-05:q03","展示"]}],"4b42948f2362c2c87b0fe4c797a2f619a4f1b2ced3e83f9da0dd08ec3d0186df":["kairo-original-jlpt-n3-written-01:written-review","bunki-machine-check/1",["machine-check-v1:2649c45dbe0e52b8ab8561c51ca994c3199b81422fa66227f13f2e62fe770eb0"],{"8fcd85151ef86091da0adcd18c7851ffc8c03a1348abb5e7fce60ddb8e83917d":["kairo-original-jlpt-n3-written-01:q01","家賃"],"a2095da27669cde6bd1399b4f3a524af86f0a4cba53e65938d78e738305e5f67":["kairo-original-jlpt-n3-written-01:q02","到着"],"8f4aa8972aa154a6cb53a1dfd90b1459f2cbea49ad8a28a0c7c37aea1de839ac":["kairo-original-jlpt-n3-written-01:q03","芝生"],"45b1479ea1ed53580747052e0d72ae0f1c28fb6e836eb7a848700c774780224e":["kairo-original-jlpt-n3-written-01:q04","優勝"]}],"9cb18c309bb609fc13712eae6d474c92f64b6904659ccb5c5dc0995a9f7ab659":["kairo-original-jlpt-n3-written-02:written-review","bunki-machine-check/1",["machine-check-v1:94f1372f7bf14b46d76cb8b7303bdca826cb9f374efd46f4f898d44c870270dc"],{"6cfc8fbb23f9b060f3f09b7e9662050636c50aff789828a4bc23fda49f9dfc58":["kairo-original-jlpt-n3-written-02:q01","宿泊"],"86223da107426e8f04953ebae41443c967c138096ebee297b36212a60b480f19":["kairo-original-jlpt-n3-written-02:q02","観光"],"04d26767034d35f406f8d233f70550ba45682dfae2b5d1111fbfb0e7391c7d2e":["kairo-original-jlpt-n3-written-02:q03","共同"],"adbceabeb5c1229fa880ef80850e7fcdffb8c08765cb15630eeb8c81dfe596b3":["kairo-original-jlpt-n3-written-02:q04","親戚"]}],"d3377cc1d00150ad8475f49e96e5c6099f5c5c4375ad152fdbc007545a0c6b51":["kairo-original-jlpt-n3-written-03:written-review","bunki-machine-check/1",["machine-check-v1:e395a1b65e648f9ba8ef574a874d6f58f29c8f2941bf9f037aa461dd228278fa"],{"21b71d8a51594958cdbd7c5eea9b9143a19996f67976000fa828a591490c230e":["kairo-original-jlpt-n3-written-03:q01","栄養"],"cc0d07d687b64bcd4767cfe058f161f379ec9d787621f1e567858c9c627c68af":["kairo-original-jlpt-n3-written-03:q02","睡眠"],"fa0d4f0eacc34d3457c58c71aeaf0acfe6e6c5b190f7b2ab2b73f67fd624b140":["kairo-original-jlpt-n3-written-03:q03","科目"],"6b47fd9166968441b039f7f0bc5cb3b316550870a391adc5eda10dc36aaa8562":["kairo-original-jlpt-n3-written-03:q04","住民"]}],"f8fe61cb355fd2532a15151e32766b6cb02494ff8a3de9898d82142b8f9e8178":["kairo-original-jlpt-n3-written-04:written-review","bunki-machine-check/1",["machine-check-v1:21aba7dfb68b171e54cd82d20b5608f8cb7cea64176ceca844e7977e3f015fee"],{"c11bee915535542b7d8fd6b246a645fa8e3b853e24b8144aced55fa340d698f6":["kairo-original-jlpt-n3-written-04:q01","収穫",["bunki-essay-n2-nakaima-time",311,292,318,452,489,"過去・現在・未来と「中今」","約束を守るには過去の記憶が要るし、種をまくには未来の収穫を思う必要がある。"]],"12a98754e47eb037cdfa8ccccb66c1857cc672194e040de86859b68aeb6b18ed":["kairo-original-jlpt-n3-written-04:q02","屋根"],"6757e40a4a9d74bb629475f8e01fff7387961508db1524c5e09d7259060dbca9":["kairo-original-jlpt-n3-written-04:q03","上達",["bunki-essay-n1-city",263,255,270,404,427,"都市の匿名性と言語","他方では、その気楽さが上達を止めることもある。"]],"1f771317af86594bde1b6c733314e08656bc47dd9928e12a29a0c64636aca3b7":["kairo-original-jlpt-n3-written-04:q04","畑"]}],"ae50bf3d41d790fdf738e93b5922e8726e08cc3a50331744ddcccf565dfdb517":["kairo-original-jlpt-n3-written-05:written-review","bunki-machine-check/1",["machine-check-v1:24d02628f08db9c2562b9d72ad3cf0079f3eeea78ac93f73f57d65ab62211df6"],{"41364e8fc7ceddc83993154228ff98a7405ae6558742cd6a2aed4df0970a289c":["kairo-original-jlpt-n3-written-05:q01","乗客"],"859ec3ad6a160b213c11c348955040895451104319f503d452739ab061752ca1":["kairo-original-jlpt-n3-written-05:q02","出版"],"f2b4600697c5d4cf73ac43b8c07f755f7c09dc547d6626d5e53edf6fd937558d":["kairo-original-jlpt-n3-written-05:q03","通勤"],"0d414dcce1b55221ab5e3a832be3ef6da3d4f43bd5119551dbb1a76a5948ad36":["kairo-original-jlpt-n3-written-05:q04","機能",["bunki-read-n2-shima-4004",169,162,184,298,334,"世界初の汎用マイクロプロセッサは、日本の電卓から生まれた","ビジコンの計画は、電卓の機能ごとに専用のチップを何種類も作るものだった。"]]}],"03209d3bec52f7b8722876c6b13df584c5654df6163b8ccb805ec4cf7f45de01":["kairo-original-jlpt-n4-written-01:written-review","bunki-machine-check/1",["machine-check-v1:4087a5c18c03f8479c83442d1ed7b38056e55b4f0177d2359b3ab484647e110c"],{"aa24f59d211e5cc72e75606acd9291cc448f4613ffaab415972b6d162545d558":["kairo-original-jlpt-n4-written-01:q01","品物"],"b74447e30f3e2d972e990258497a6644986f99cc925c34c40ca275764d06ea2c":["kairo-original-jlpt-n4-written-01:q02","規則"],"ba864a99c91dfb41a37b7e52bfb7e691b8c39e06c538b4f5f0d01f51e99a0e48":["kairo-original-jlpt-n4-written-01:q03","値段"]}],"bacb14f18b5055ab43a900f1fcb55d09f13586aef184ff3710e3451786502315":["kairo-original-jlpt-n4-written-02:written-review","bunki-machine-check/1",["machine-check-v1:fd72b873877e11dc79be07f65150a4c9162938bbdbccb0a9b05da78e9dec44a9"],{"986b50d8b16198ce4c42bf4a05e8040a0f26529e9e74961fb03fbf3ff009838d":["kairo-original-jlpt-n4-written-02:q01","旅館"],"345acdb1615e2757b8c639d323ceddf00ac993502ecaa99e11c760516233c83a":["kairo-original-jlpt-n4-written-02:q02","準備",["bunki-graded-n4-market",28,15,36,20,50,"朝の市場","まだ早い時間でしたが、店の人たちはもう準備を終えていました。"]],"9e1bab8d47a46243b57e0bc649187e978528898a55426f5747a7558eab582eed":["kairo-original-jlpt-n4-written-02:q03","退院"]}],"cc853ac05d2fab6fca1fd819a8c5c3c1b5af5bf4caa7ac44954c17da3664c7c7":["kairo-original-jlpt-n4-written-03:written-review","bunki-machine-check/1",["machine-check-v1:bc5022c8786d48ecd718dc80176f0634c5690bffcc1f714bcccff8f0bd14d5a2"],{"a0a1981a5485daf9002c6bfc1eb361c4b907b79083cf3762c001a70d7c75d64b":["kairo-original-jlpt-n4-written-03:q01","台風"],"597ed8c7488219c2c369aa5be4d6dba07f3a702bdd1e57c9ece068c8d1cde3f7":["kairo-original-jlpt-n4-written-03:q02","経験",["bunki-essay-n2-testimony-literacy",457,449,467,666,691,"体験談をどう受け取るか","語られているのは本人の経験か、他人から聞いた話か。"]],"fbc69c0d72d8aeec3d85708d20dd5326fa26326e7dc9287857c9a9cb2e9882aa":["kairo-original-jlpt-n4-written-03:q03","会議",["bunki-graded-n3-world-beginning",30,14,38,21,55,"世界のはじまりに現れた三柱","ただし、そこには大きな音も、光の爆発も、神々の会議も描かれていない。"]]}],"0e6188b42bc54b9c0b893a6ace3d106fb311a1f0840559a4b96905a436074975":["kairo-original-jlpt-n4-written-04:written-review","bunki-machine-check/1",["machine-check-v1:51c9f6216640e927e6ca1aae8317e13ce9602a1ea1d25d30397c87010f3ef626"],{"a3a27fe109f55bd8c1610f7d8e196a9cc09fd3e86c82b4cb82eed177092b1c72":["kairo-original-jlpt-n4-written-04:q01","試合"],"860e6a5f2782a2c17dfc97395f07c6088526c492a0439c20af4b8e7c7227613b":["kairo-original-jlpt-n4-written-04:q02","季節",["bunki-graded-n3-river",50,45,57,65,84,"川沿いの道","川沿いには、季節の変化がはっきり出る。"]],"a50456b0c7517ccc66193b5631f036372ac9f496a2af99b880c77036daf0c482":["kairo-original-jlpt-n4-written-04:q03","住所",["bunki-graded-n4-letter",64,52,74,76,108,"引き出しの中の手紙","封筒には切手が貼ってありましたが、住所は書いてありませんでした。"]]}],"c4d497c961e25ce6d6e2be01f5b8acaf390a0754ce68b91af44b36a5a96253d8":["kairo-original-jlpt-n4-written-05:written-review","bunki-machine-check/1",["machine-check-v1:55fd898cb173cf56d6d28195a769a72c70310551b55b8b0babe4d78141683a1c"],{"f73a5d04486bafdc05021bbf70da1668ff20c4682e732b2f7f2cc0b36b816133":["kairo-original-jlpt-n4-written-05:q01","番組"],"6acb4db9b89972b95948c33e94a5a4e3f600215b41607dadb0fdbdf6c2d47f82":["kairo-original-jlpt-n4-written-05:q02","無理",["bunki-graded-n3-thanks-before-help",748,740,753,1127,1148,"「助けて」より先に「ありがとう」？","二つを混ぜず、どちらも無理に押し付けない。"]],"aed0b6bfc0ad81890652873e7189787ea98621eeac1133c33ac3b54579013673":["kairo-original-jlpt-n4-written-05:q03","約束"]}],"18485941dc166bcc29fe540e4dd4942f7ffa223d1579abbed704d146ea30f34a":["kairo-original-jlpt-n5-written-01:written-review","bunki-machine-check/1",["machine-check-v1:bad853d5e953c671c6227c57d619f04d1f5869e07b8bc345f63677c3c2a0e6fd"],{"506c6f24c819e88faa214b76def6a1cace04430b5e55bd96364c29068ffdefa0":["kairo-original-jlpt-n5-written-01:q01","天気"],"5ba283e1b9b82a8ef41618bf11060295b146260fd1e6c5fb58697ed9be7f3d85":["kairo-original-jlpt-n5-written-01:q02","安い"],"88aa442b2449465adae83e4d541f3fd65ef8289326ac62a2c29c6661b5d8271b":["kairo-original-jlpt-n5-written-01:q03","白い"]}],"8ef3cf90bfaa72f76bc526d949927651814be01eaae84c1a208839c0766b5c58":["kairo-original-jlpt-n5-written-02:written-review","bunki-machine-check/1",["machine-check-v1:ecda644577fee5f7cbf19adeebf8bdee11b93d47d497911baa5ab7dbf8bd3a5f"],{"40aa7314e285997039386123753a4def51c7c072720673cc70e496c90e17dc25":["kairo-original-jlpt-n5-written-02:q01","右"],"e04ad0b3981ea128c60d65f50deff8a7f1554134cfd06d87639d688811b5dcff":["kairo-original-jlpt-n5-written-02:q02","午後"],"c14dd8ba6691d6332b0b5cfa90032f5c1d763be6cded7dff55587a5e9771c5b7":["kairo-original-jlpt-n5-written-02:q03","水",["bunki-graded-n5-kitchen",42,42,49,59,69,"台所の音","水の音も聞こえます。"]]}],"84ddfc0a425245a42dc983f9268848efe3e6d8b818e8ea4055f7e2d9bce719b8":["kairo-original-jlpt-n5-written-03:written-review","bunki-machine-check/1",["machine-check-v1:3d7d88a3bf6b37e533221e4b523ace51d4081f00e01e754dc33eca0660bf8fbb"],{"df45d4faaf6694e019647431c1e3ae3e0a163260328152f4419f6f4040faa3a8":["kairo-original-jlpt-n5-written-03:q01","電車",["bunki-graded-n5-station",24,24,31,31,41,"駅で待つ時間","電車はまだ来ません。"]],"2c65d34b499b1786ce1a741ccb81676b45a64abd1bad1163ec46fdab8daf9f41":["kairo-original-jlpt-n5-written-03:q02","出口"],"9b6da97a9d5ebaf31de6b21390baea09b1b0ea096d0d46d757cf31e446180536":["kairo-original-jlpt-n5-written-03:q03","毎朝",["bunki-graded-n5-neighbour",16,16,26,25,38,"となりの部屋の人","毎朝、六時に部屋を出ます。"]]}],"5c1ee0e9cf6c79d7ee3317f994da6efcf77226a7d8dc808787e8d9f3d8c7c381":["kairo-original-jlpt-n5-written-04:written-review","bunki-machine-check/1",["machine-check-v1:892b791b702ef7a81cbaf9ba1d239ad81d0b887797bb87a3a2374e519268d692"],{"2d7a4771151598356f2fe65b004eff65e85ef958113833fd5f6bf759d842b3ff":["kairo-original-jlpt-n5-written-04:q01","手紙",["bunki-graded-n4-letter",167,164,183,236,262,"引き出しの中の手紙","私はその手紙を捨てないで、本の間に入れておきました。"]],"991813855232c2d1efdb4f304eb317d37b85bc8928e91d5dd3258a6f74106789":["kairo-original-jlpt-n5-written-04:q02","公園",["bunki-graded-n5-morning",86,86,96,131,147,"静かな朝","公園のベンチでパンを食べました。"]],"1642279624186612f2baaac47b77f86d80083d7976806ed9474d8446a2bdc621":["kairo-original-jlpt-n5-written-04:q03","名前",["bunki-graded-n5-station",68,64,75,92,109,"駅で待つ時間","私は駅の名前をゆっくり読みました。"]]}],"a2490f66af135bb32b94ff352c9b757097f9ed4a6b82f9eb757262fefbf4ab31":["kairo-original-jlpt-n5-written-05:written-review","bunki-machine-check/1",["machine-check-v1:97f49b66b95c9744e28a88322064bafcbdd2b722606d0f88b589bf0c7199e287"],{"f2ceeb6cf8ea792a03cfc4c2051d57bf8f2a4945bc601f2482d8da6a59551157":["kairo-original-jlpt-n5-written-05:q01","病院"],"d82e979c46361d73201511d485aea3a6fc2aabfa9eea87f230002eaea8e34be9":["kairo-original-jlpt-n5-written-05:q02","料理",["bunki-graded-n5-kitchen",6,0,13,0,17,"台所の音","夜、母が台所で料理を作っています。"]],"99bd7843160782f0610563cf634507a87151f6cf2490862aed3012e5591ede56":["kairo-original-jlpt-n5-written-05:q03","薬"]}]};
+
+function readingQuestionFact(selected, item) {
+  const form = selected?.form, editorial = selected?.attempt?.editorialAtStart;
+  if (!form || form.privatePack !== undefined || !item) return null;
+  const row = bundledReadingQuestions[form.sha256], found = row?.[3]?.[item.sha256];
+  if (!row || !Array.isArray(found) || row[0] !== form.id || found[0] !== item.id ||
+      form.revisionId !== 'assessment-form:' + form.sha256 ||
+      item.revisionId !== 'assessment-item:' + item.sha256 ||
+      editorial?.policyVersion !== row[1] ||
+      JSON.stringify(editorial?.decisionRevisionIds) !== JSON.stringify(row[2])) return null;
+  return found;
+}
+// END reading-facts/view
+
+function kanaBeats(kana) {
+  if (typeof kana !== 'string' || !/^[ぁ-ゖー]{1,24}$/u.test(kana)) return null;
+  const units = [];
+  for (const letter of kana) {
+    if ('ゃゅょぁぃぅぇぉゎ'.includes(letter)) {
+      const last = units.at(-1);
+      if (!last || last.length !== 1 || 'っんー'.includes(last)) return null;
+      units[units.length - 1] += letter;
+    } else units.push(letter);
+  }
+  return units;
+}
+
+// Local comparison only. Keep contracted sounds together, preserve small っ,
+// and anchor an insertion or deletion to a neighbouring beat on both sides.
+function readingChange(chosen, key) {
+  const a = kanaBeats(chosen), b = kanaBeats(key);
+  if (!a || !b || chosen === key) return null;
+  let start = 0, endA = a.length, endB = b.length;
+  while (start < endA && start < endB && a[start] === b[start]) start++;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) { endA--; endB--; }
+  if (start === endA || start === endB) {
+    if (start) start--;
+    else { endA++; endB++; }
+  }
+  const from = a.slice(start, endA).join(''), to = b.slice(start, endB).join('');
+  if (!from || !to || from === to) return null;
+  return { from, to, beat: endA === endB && endB === start + 1 ? start + 1 : null };
+}
+
+/** Read the controller's durable explanation. Never reconstruct the key from
+ * a form, infer a reading from spelling, judge a free answer or alter a mark. */
+export function assessmentReadingContrast(selected, item, explanation) {
+  const attempt = selected?.attempt, form = selected?.form;
+  if (!attempt || attempt.mode !== 'practice' || attempt.status !== 'in-progress' || attempt.clock?.interrupted !== false ||
+      !readingQuestionFact(selected,item) || attempt.form?.sha256 !== form.sha256 ||
+      attempt.form.id !== form.id || attempt.form.revisionId !== form.revisionId ||
+      attempt.editorialAtStart?.status !== 'ai-reviewed-practice' ||
+      form.provenance?.kind !== 'original-ai' || form.rights?.display?.status !== 'allowed' ||
+      form.rights?.adapt?.status !== 'allowed' || !Array.isArray(attempt.conditions) ||
+      !attempt.conditions.includes('assisted') || !Array.isArray(attempt.answers)) return null;
+  if (!item || item.skill !== 'vocabulary' || item.task !== 'kanji-reading' ||
+      item.response?.kind !== 'selected' || item.rights?.display?.status !== 'allowed' ||
+      item.rights?.adapt?.status !== 'allowed' || item.provenance?.kind !== 'original-ai' ||
+      attempt.cursor?.itemId !== item.id || !Array.isArray(form.items) || !form.items.includes(item) ||
+      typeof item.prompt !== 'string' ||
+      explanation?.verdict !== 'incorrect' || explanation.itemId !== item.id ||
+      explanation.itemRevisionId !== item.revisionId) return null;
+  const answer = attempt.answers?.find(row => row?.item?.id === item.id);
+  const mark = answer?.assistance, { chosen, key } = explanation;
+  if (answer?.reached !== true || answer.item.revisionId !== item.revisionId || answer.item.sha256 !== item.sha256 ||
+      answer.response?.kind !== 'selected' || answer.response.optionId !== chosen?.optionId ||
+      mark?.kind !== 'explanation' || !Number.isSafeInteger(mark.at) || mark.at < 0 ||
+      mark.response?.kind !== 'selected' || mark.response.optionId !== chosen?.optionId ||
+      explanation.assistance?.kind !== mark.kind || explanation.assistance.at !== mark.at ||
+      explanation.assistance.response?.kind !== 'selected' || explanation.assistance.response.optionId !== chosen?.optionId ||
+      typeof chosen?.optionId !== 'string' || typeof key?.optionId !== 'string' || chosen.optionId === key.optionId) return null;
+  const options = item.response.options;
+  if (!Array.isArray(options) || ![chosen, key].every(part =>
+    options.filter(option => option?.id === part.optionId && option.text === part.text).length === 1)) return null;
+  const marked = Array.from(item.prompt.matchAll(/【([^】]+)】/gu), match => match[1]).filter(term => term.trim());
+  if (marked.length !== 1 || !/^[\p{Script=Han}ぁ-ゖ々]{1,20}$/u.test(marked[0])) return null;
+  const term = marked[0];
+  const change = readingChange(chosen.text, key.text);
+  if (!change) return null;
+  const fact = readingQuestionFact(selected,item);
+  if (!fact || fact[1] !== term || key.optionId !== item.response.answerOptionId ||
+      chosen.optionId === item.response.answerOptionId) return null;
+  const passage = item.subjects?.length === 1 && item.subjects[0] === 'word:' + term && fact[2];
+  const example = passage && !item.prompt.replace(/[【】\s]/gu,'').includes(passage[7].replace(/\s/gu,''))
+    ? { text: passage[7], title: passage[6], reading: key.text } : null;
+  return { term, ...change, example };
+}
+
 export function createAssessmentView(host) {
   // the room opens where the learner last chose to stand; with no choice yet it opens at N2
   let level = host.initialLevel?.() || 'N2', length = 'short', catalog = null, failed = false, loading = false;
-  let selectedId = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null;
+  let selectedId = null, undoToken = 0, undoNotice = null, historyOpen = false, notice = null, legacyOpen = false, focusItemId = null, linked = null;
   let activeAudio = null, audioKey = null, audioUrl = null, audioLoading = false;
   let lifecycle = 0, playbackEpoch = 0, advancingAudio = false, deliveryLoading = false;
   let resumeOnEntry = false, entryResumePending = false;
   // why-sheet: which item's sheet is open (view-only), and where focus goes after the next render
-  let whyOpenItemId = null, focusAfterRender = null;
+  let whyOpenItemId = null, focusAfterRender = null, questionMapOpenAttemptId = null;
   const deliveryFailures = new Set();
   const imageUrls = new Map();
   let confirmation = null;
@@ -387,12 +479,23 @@ export function createAssessmentView(host) {
     return asset.bytes;
   }
 
+  // A background response must leave the pressed or focused control in place.
+  let pendingCatalog = null;
   async function loadCatalog() {
     if (loading || catalog) return;
     loading = true; failed = false;
     try { catalog = await host.catalog(); }
-    catch { failed = true; }
-    finally { loading = false; refresh(); }
+    catch {
+      failed = true;
+      // Let a synchronous failure show Retry after the initial catalog has mounted.
+      await null;
+    }
+    finally {
+      loading = false;
+      const settle = pendingCatalog;
+      pendingCatalog = null;
+      settle?.();
+    }
   }
   function stopAudio() {
     if (activeAudio) { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); activeAudio.removeAttribute('src'); activeAudio.load(); }
@@ -418,7 +521,10 @@ export function createAssessmentView(host) {
     if (action.kind === 'close-block' && selection()?.attempt.mode === 'timed' && nextUnit(selection())) return false;
     const generation = lifecycle;
     notice = null;
-    if (action.kind === 'visit') whyOpenItemId = null;
+    if (action.kind === 'visit') {
+      whyOpenItemId = null;
+      questionMapOpenAttemptId = null;
+    }
     if (!internal && ['answer', 'visit', 'flag', 'assistance', 'dictionary-lookup'].includes(action.kind) && !await resumeAttempt(generation)) { refresh(); return false; }
     if (['close-block', 'abandon', 'submit', 'interruption'].includes(action.kind)) {
       cancelPendingPlayback(); await suspendAudio();
@@ -455,22 +561,6 @@ export function createAssessmentView(host) {
     activeAudio.pause();
     if (media) await audioFact(current.attempt.attemptId, media.id, 'pause', position);
   }
-  function sourceDetails(container, entry, form = null) {
-    const details = node('details', 'exam-sources');
-    details.append(node('summary', '', tx('出典', 'Sources')));
-    details.append(node('p', '', entry?.sourceClass === 'original-ai'
-      ? tx('JLPTの出題形式に沿って作成したオリジナル問題です。', 'Original questions written to follow the JLPT format.')
-      : tx('出典と利用条件を以下に示します。', 'Sources and usage details are listed below.')));
-    details.append(node('p', '', tx('JLPT公式問題ではありません。', 'Not an official JLPT paper.')));
-    for (const sourceId of entry?.sourceIds || []) {
-      const source = (catalog?.sources || []).find(row => row.id === sourceId);
-      if (!source?.url || !/^https:\/\//u.test(source.url)) continue;
-      const link = node('a', '', source.title || sourceId); link.href = source.url;
-      link.target = '_blank'; link.rel = 'noopener noreferrer'; details.append(link);
-    }
-    if (form) details.append(node('p', 'exam-version', `${tx('問題番号', 'Form')} ${form.id}`));
-    container.append(details);
-  }
   // A level with no test is not a dead end: its older sets are named here. Whether their answers were checked stays in
   // their data (set.approved), never on the page.
   function renderOlderSets(main, hasTests = false) {
@@ -478,7 +568,18 @@ export function createAssessmentView(host) {
     const sets = older.sets;
     const block = node('section', 'exam-older'); block.dataset.examOlder = level; block.dataset.olderState = older.state;
     block.append(sectionHeading('以前の練習セット', 'Older practice sets'));
-    if (older.state === 'loading') { block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…'))); main.append(block); return; }
+    if (older.state === 'loading') {
+      block.append(node('p', 'exam-status', tx('以前の練習セットを読み込み中…', 'Loading the older practice sets…')));
+      main.append(block);
+      const generation = lifecycle, requested = level;
+      older.settled?.then(() => {
+        if (!alive(generation) || level !== requested || !block.isConnected) return;
+        const fragment = document.createDocumentFragment();
+        renderOlderSets(fragment, hasTests);
+        block.replaceWith(fragment);
+      });
+      return;
+    }
     if (older.state === 'failed') {
       block.append(node('p', 'exam-status', hasTests
         ? tx('以前の練習セットを読み込めませんでした。', 'The older practice sets couldn’t load.')
@@ -506,6 +607,26 @@ export function createAssessmentView(host) {
     if (sets.length) block.append(body);
     main.append(block);
   }
+  // Only the visible V2 library is authoritative. A catalog id can outlive
+  // a revision. Older results remain in history, without marking a new set.
+  function catalogProgress(entries, attempts) {
+    const byDigest = new Map(entries.filter(e => e.availability.ready && e.formSha256).map(e => [e.formSha256, e]));
+    const latest = new Map(), open = new Set();
+    for (const row of attempts) {
+      const ref = row.form;
+      const entry = byDigest.get(ref?.sha256);
+      if (!entry || ref.kind !== 'form' || ref.id !== entry.id || ref.revisionId !== 'assessment-form:' + ref.sha256) continue;
+      if (row.status === 'in-progress') open.add(entry);
+      if (row.status !== 'submitted' || !Number.isSafeInteger(row.endedAt)) continue;
+      const prior = latest.get(entry);
+      if (!prior || prior.endedAt <= row.endedAt) latest.set(entry, row);
+    }
+    return { latest, open };
+  }
+  function nextCatalogEntry(shown, progress) {
+    if (!progress.latest.size || progress.open.size) return null;
+    return shown.find(entry => entry.availability.ready && !progress.latest.has(entry)) || null;
+  }
   function renderCatalog(main) {
     const heading = node('h1', 'view-title', tx('JLPT 模試・練習', 'JLPT tests & practice')); heading.lang = host.english() ? 'en' : 'ja';
     main.append(heading);
@@ -515,22 +636,29 @@ export function createAssessmentView(host) {
     // your last score there (accuracy on that test, never an official JLPT score)
     const library = host.library(), taken = library?.attempts || [];
     const trackOf = attempt => library?.forms.find(row => row.sha256 === attempt.form.sha256)?.exam.track;
+    const updaters = [];
     for (const value of ['N5', 'N4', 'N3', 'N2', 'N1']) {
       const control = button('', null, () => { level = value; host.rememberLevel?.(value); refresh(); }, 'chip exam-level-card');
       control.setAttribute('aria-pressed', String(value === level)); control.dataset.examLevel = value; control.dataset.level = value;
-      const tests = catalog ? catalog.entries.filter(entry => entry.level === value && entry.availability.ready).length : null;
-      const mine = taken.filter(attempt => trackOf(attempt) === value);
-      const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
-      const last = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
-      control.dataset.last = last ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
       const progress = node('span', 'exam-level-progress');
-      progress.style.setProperty('--done', String(tests ? Math.min(1, new Set(finished.map(row => row.form.sha256)).size / tests) : 0));
-      control.append(node('span', 'exam-level-name', value),
-        node('span', 'exam-level-tests', tests === null ? '' : tx(`テスト ${tests} 本`, `${tests} ${tests === 1 ? 'test' : 'tests'}`)),
-        node('span', 'exam-level-last', last ? tx(`前回 ${last.correct}/${last.totalItems}`, `last ${last.correct}/${last.totalItems}`)
-          : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet')),
-        progress);
-      control.setAttribute('aria-label', [value, control.querySelector('.exam-level-tests').textContent, control.querySelector('.exam-level-last').textContent].filter(Boolean).join(' · '));
+      const tests = node('span', 'exam-level-tests');
+      const last = node('span', 'exam-level-last');
+      control.append(node('span', 'exam-level-name', value), tests, last, progress);
+      const update = () => {
+        const available = catalog?.entries.filter(entry => entry.level === value && entry.availability.ready);
+        const count = available?.length ?? null;
+        const mine = taken.filter(attempt => trackOf(attempt) === value);
+        const finished = mine.filter(attempt => attempt.status === 'submitted').sort((a, b) => a.endedAt - b.endedAt);
+        const score = finished.at(-1) && host.selection(finished.at(-1).attemptId)?.score;
+        control.dataset.last = score ? 'score' : mine.some(attempt => attempt.status === 'in-progress') ? 'in-progress' : 'none';
+        progress.style.setProperty('--done', String(count ? catalogProgress(available, mine).latest.size / count : 0));
+        tests.textContent = count === null ? '' : tx(`テスト ${count} 本`, `${count} ${count === 1 ? 'test' : 'tests'}`);
+        last.textContent = score ? tx(`前回 ${score.correct}/${score.totalItems}`, `last ${score.correct}/${score.totalItems}`)
+          : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中のテストあり', 'one in progress') : tx('まだ受けていません', 'not taken yet');
+        control.setAttribute('aria-label', [value, tests.textContent, last.textContent].filter(Boolean).join(' · '));
+      };
+      updaters.push(update);
+      update();
       levels.append(control);
     }
     main.append(levels);
@@ -542,10 +670,28 @@ export function createAssessmentView(host) {
         ? tx('約60分', 'About 60 min') : tx('本番と同じ時間配分', 'Full exam timing'))); lengths.append(control);
     }
     main.append(lengths);
+    renderCatalogBody(main, taken, updaters);
+  }
+  function renderCatalogBody(main, taken, updaters) {
+    const generation = lifecycle;
     if (!catalog) {
-      main.append(node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…')));
-      if (failed) main.append(button(tx('再試行', 'Try again'), 'exam-retry', loadCatalog));
-      else if (!loading) void loadCatalog();
+      const status = node('p', 'exam-status', failed ? tx('問題\u4E00覧を読み込めませんでした。', 'Couldn’t load the tests.') : tx('読み込み中…', 'Loading tests…'));
+      main.append(status);
+      let retry = null;
+      if (failed) {
+        retry = button(tx('再試行', 'Try again'), 'exam-retry', loadCatalog);
+        main.append(retry);
+      }
+      pendingCatalog = () => {
+        if (!alive(generation) || status.isConnected === false) return;
+        if (typeof status.replaceWith !== 'function') { refresh(); return; }
+        for (const update of updaters) update();
+        if (retry) retry.remove();
+        const fragment = document.createDocumentFragment();
+        renderCatalogBody(fragment, taken, updaters);
+        status.replaceWith(fragment);
+      };
+      if (!failed && !loading) void loadCatalog();
       return;
     }
     const written = catalog.entries.filter(entry => entry.level === level && entry.mode === 'written' && !isOfficial(entry));
@@ -553,9 +699,8 @@ export function createAssessmentView(host) {
     const sections = catalog.entries.filter(entry => entry.level === level && entry.mode === 'section' && !isOfficial(entry));
     const levelChecked = catalog.entries.some(entry => entry.level === level && entry.mode !== 'written' && !isOfficial(entry));
     // the one primary: only when this learner has already finished a test at this level, the first ready test they have not finished
-    const doneIds = new Set(taken.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned').map(attempt => attempt.form?.formId));
-    const next = taken.some(attempt => trackOf(attempt) === level && doneIds.has(attempt.form?.formId))
-      ? [...written, ...entries, ...sections].find(entry => entry.availability.ready && !doneIds.has(entry.id)) : null;
+    const recordsHere = catalogProgress(catalog.entries.filter(entry => entry.level === level && !isOfficial(entry)), taken);
+    const next = nextCatalogEntry([...written, ...entries, ...sections], recordsHere);
     if (next) {
       const go = button(tx(`次のテスト：${titleOf(next)}`, `Next test: ${titleOf(next)}`), null, () => { confirmation = { kind: 'start', entry: next }; refresh(); }, 'take exam-next');
       go.dataset.examNext = next.id; go.disabled = host.pending(); main.append(go);
@@ -564,7 +709,7 @@ export function createAssessmentView(host) {
     const group = (cls, ja, en, jaAlone, list) => {
       const sheet = node('section', cls); const body = node('div', 'exam-sheet-body');
       sheet.append(sectionHeading(ja, en, jaAlone), body);
-      for (const entry of list) { renderCard(body, entry); shown.push(entry); }
+      for (const entry of list) { renderCard(body, entry, recordsHere); shown.push(entry); }
       main.append(sheet); return sheet;
     };
     if (written.length) group('exam-written', '筆記テスト', 'Written tests', '筆記テスト', written).dataset.examWritten = level;
@@ -659,11 +804,10 @@ export function createAssessmentView(host) {
     main.append(card);
   }
   // one row per test: its name, one quiet line (questions, minutes, sections), and at the right what you did last
-  function renderCard(main, entry) {
+  function renderCard(main, entry, recordsHere) {
     const card = node('article', 'exam-form'); card.dataset.examForm = entry.id;
-    const mine = (host.library()?.attempts || []).filter(attempt => attempt.form?.formId === entry.id);
-    const finished = mine.filter(attempt => attempt.status !== 'in-progress' && attempt.status !== 'abandoned');
-    const score = finished.length ? host.selection(finished.at(-1).attemptId)?.score : null;
+    const finished = recordsHere?.open.has(entry) ? null : recordsHere?.latest.get(entry);
+    const score = finished ? host.selection(finished.attemptId)?.score : null;
     const skills = Object.entries(SKILLS).filter(([skill]) => Number(entry.skillCounts?.[skill]) > 0).map(([, labels]) => tx(...labels)).join(' · ');
     // what kind of sitting this is leads the line, as each card said before the night: timed like the real exam (its
     // papers), or practice that is not a mock test (machine-checked sets)
@@ -675,8 +819,9 @@ export function createAssessmentView(host) {
     const start = ready ? button('', null, () => { confirmation = { kind: 'start', entry }; refresh(); }, 'exam-row') : node('div', 'exam-row');
     start.append(node('span', 'exam-row-title', titleOf(entry)), node('span', 'exam-row-line', lineText));
     const aside = score ? `${score.correct}/${score.totalItems}`
-      : mine.some(attempt => attempt.status === 'in-progress') ? tx('途中', 'In progress')
-        : ready ? '' : tx('確認中', 'In review');
+      : recordsHere?.open.has(entry) ? tx('途中', 'In progress')
+        : ready ? '' : hasListening(entry) ? tx('問題と音声を確認中', 'Question and audio review in progress')
+          : tx('問題を確認中', 'Question review in progress');
     if (aside) start.append(node('span', 'exam-row-aside', aside));
     if (ready) { start.dataset.examStart = entry.id; start.disabled = host.pending(); }
     card.append(start); main.append(card);
@@ -696,7 +841,7 @@ export function createAssessmentView(host) {
       section.append(button(tx('本番モードで始める', 'Start exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }, 'take'));
     } else if (value.kind === 'remove') {
       section.prepend(officialBadge(value.entry));
@@ -757,12 +902,12 @@ export function createAssessmentView(host) {
       section.append(button(tx('学習モードで始める', 'Start study mode'), 'exam-practice-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'practice'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }, 'take'));
       section.append(button(tx('本番形式・時間制限あり', 'Start timed exam mode'), 'exam-confirm-start', async () => {
         if (!owned()) return; const generation = lifecycle;
         const ok = await host.start(value.entry, 'timed'); if (!alive(generation)) return;
-        if (ok) confirmation = null; refresh();
+        if (ok) { confirmation = null; refresh(); }
       }));
     } else if (value.kind === 'stop') {
       section.firstChild.textContent = tx('この模試を中止しますか？', 'Stop this test?');
@@ -784,7 +929,10 @@ export function createAssessmentView(host) {
         else refresh();
       }, 'take'));
     }
-    section.append(button(tx('戻る', 'Back'), 'exam-confirm-back', () => { confirmation = null; refresh(); }));
+    section.append(button(tx('戻る', 'Back'), 'exam-confirm-back', () => {
+      if (value.kind === 'start') host.clearStartNotice?.();
+      confirmation = null; refresh();
+    }));
     for (const control of section.querySelectorAll('button')) control.disabled = host.pending();
     main.append(section);
   }
@@ -938,8 +1086,13 @@ export function createAssessmentView(host) {
   function renderLeaveControls(main) {
     const controls = node('div', 'exam-leave-controls');
     controls.append(button(tx('中断して保存', 'Save and leave'), 'exam-leave', async () => {
+      const visit = host.leaveVisit?.();
+      if (host.leaveVisit && visit === undefined) return;
       await suspendAudio();
-      if (await command({ kind: 'interruption', reason: 'user-pause' })) { stopAudio(); resumeOnEntry = true; host.leave(); }
+      if (visit !== host.leaveVisit?.()) return;
+      if (await command({ kind: 'interruption', reason: 'user-pause' }) && visit === host.leaveVisit?.()) {
+        stopAudio(); resumeOnEntry = true; host.leave(visit);
+      }
     }));
     controls.append(button(tx('ここで終了', 'Stop here'), 'exam-stop', () => { confirmation = { kind: 'stop' }; refresh(); }));
     main.append(controls);
@@ -967,6 +1120,96 @@ export function createAssessmentView(host) {
     }
     whyOpenItemId = itemId; focusAfterRender = '#exam-why-title'; refresh();
   }
+  function appendReadingContrast(sheet, selected, item, explanation, variant) {
+    if (!host.readingRelease?.(bundledReadingRelease)) return;
+    const contrast = assessmentReadingContrast(selected, item, explanation);
+    if (!contrast) return;
+    const { term, from, to, beat, example } = contrast;
+    if (!variant) {
+      const line = node('p', 'exam-reading-change');
+      const left = node('span', 'exam-reading-before', from); left.lang = 'ja';
+      const right = node('strong', 'exam-reading-after', to); right.lang = 'ja';
+      const label = beat
+        ? tx(`この文の「${term}」の${beat}拍目`, `${term} here · beat ${beat}`)
+        : tx(`この文の「${term}」`, `${term} here`);
+      const hint = node('span', 'exam-reading-position', label);
+      const change = node('span', 'exam-reading-difference');
+      change.append(left, document.createTextNode(' → '), right);
+      line.append(hint, change); sheet.append(line);
+    }
+    if (!example || typeof document.createElement('dialog').showModal !== 'function') return;
+    const proof = readingQuestionFact(selected,item)?.[2];
+    const trusted = () => host.readingRelease?.(bundledReadingRelease) && host.readingSource?.(proof,term,example.reading);
+    if (!trusted()) return;
+
+    // The prompt is a separate, opaque surface. No option labels, readings, source title,
+    // audio or clickable annotation enter its accessible tree until the reader asks.
+    const generation = lifecycle;
+    const current = () => {
+      if (!sheet.isConnected || !alive(generation) || host.pending() || whyOpenItemId !== item.id) return false;
+      if (!trusted()) return false;
+      const now = selection();
+      return now?.attempt?.attemptId === selected.attempt.attemptId &&
+        now.attempt.revisionId === selected.attempt.revisionId && now.attempt.status === 'in-progress' &&
+        now.attempt.mode === 'practice' && !now.attempt.clock?.interrupted && now.attempt.cursor?.itemId === item.id;
+    };
+    const door = button(tx('別の文で読む', 'Read it in another sentence'), null, () => {
+      if (!current() || sheet.querySelector('dialog[open]')) return;
+      const dialog = node('dialog', 'exam-reading-stage');
+      const heading = tx(`この文の「${term}」を読んでみよう`, `How do you read ${term} here?`);
+      dialog.setAttribute('aria-label', heading);
+      const title = node('h3', 'exam-reading-question', heading); title.tabIndex = -1;
+      const sentence = node('p', 'exam-reading-sentence', example.text); sentence.lang = 'ja';
+      const back = button(tx('解説に戻る', 'Back to the explanation'), null, dismiss, 'exam-reading-back');
+      const compare = button(tx('読みを確かめる', 'Compare the reading'), null, () => {
+        if (!dialog.open || !compare.isConnected) return;
+        if (!current()) { dismiss(); return; }
+        const reading = node('p', 'exam-reading-key', (variant ? tx('本文の読み　', 'Reading in this text · ') : '') +
+          term + "　" + example.reading);
+        reading.lang = 'ja'; reading.tabIndex = -1;
+        const source = node('p', 'exam-reading-source', tx('出典　', 'From '));
+        const name = node('span', '', example.title); name.lang = 'ja'; source.append(name);
+        compare.replaceWith(reading, source);
+        reading.focus();
+      }, 'exam-reading-compare');
+      function dismiss() {
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        if (current()) door.focus({ preventScroll: true });
+      }
+      dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+      dialog.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault(); event.stopPropagation(); dismiss();
+      });
+      dialog.append(title, sentence, compare, back);
+      sheet.append(dialog);
+      try { dialog.showModal(); } catch { dialog.remove(); door.remove(); return; }
+      title.focus();
+    }, 'exam-reading-door');
+    door.setAttribute('aria-haspopup', 'dialog');
+    sheet.append(door);
+  }
+  // Called only with a controller-authorized explanation or terminal result.
+  function listedReading(form, question, response, keyText) {
+    if (form.provenance?.kind !== 'original-ai' || form.rights?.display?.status !== 'allowed' ||
+        question.provenance?.kind !== 'original-ai' || question.rights?.display?.status !== 'allowed' ||
+        question.skill !== 'vocabulary' || question.task !== 'kanji-reading' ||
+        question.response?.kind !== 'selected' || response?.kind !== 'selected') return null;
+    if (question.subjects?.length !== 1 || !question.subjects[0]?.startsWith('word:')) return null;
+    const reading = question.response.options.find(entry => entry.id === response.optionId)?.text;
+    const witness = { term: question.subjects[0].slice(5), reading, key: keyText };
+    if (!host.readingRelease?.(bundledReadingRelease)) return null;
+    return host.listedReading?.(form, question, response, witness) ? witness : null;
+  }
+  function readingNote({term, reading, key}) {
+    return node('p', 'exam-listed-reading', tx(
+      `「${term}」には「${reading}」という読みもあります。この問題では「${key}」が正解として指定されています。`,
+      `The dictionary also lists ${reading} for ${term}. This question scores against ${key}.`));
+  }
+  function paperAnswerLabel(variant) {
+    return variant ? tx('この問題の指定', 'Paper key') : tx('正解', 'Correct answer');
+  }
   function renderWhySheet(main, explanation, selected, question) {
     const sheet = node('section', 'exam-why-sheet'); sheet.id = 'exam-why-sheet';
     sheet.setAttribute('role', 'region'); sheet.setAttribute('aria-labelledby', 'exam-why-title');
@@ -974,15 +1217,26 @@ export function createAssessmentView(host) {
     const rule = node('p', 'exam-rationale');
     appendText(rule, explanation.rule || tx('この問題の解説はまだありません。', 'No explanation has been written for this question yet.'), selected, question.id, 'explanation');
     if (explanation.rule) rule.lang = 'ja';
-    const verdict = node('p', 'exam-why-verdict', explanation.verdict === 'correct' ? tx('正解。', 'Correct.') : tx('不正解。', 'Incorrect.'));
+    const mark = selected.attempt.answers.find(row => row.item.id === question.id);
+    const variant = !!assessmentReadingContrast(selected,question,explanation) &&
+      explanation.verdict === 'incorrect' && explanation.itemId === question.id &&
+      explanation.itemRevisionId === question.revisionId && mark?.assistance?.kind === 'explanation' &&
+      mark.response?.optionId === explanation.chosen.optionId && mark.assistance.response?.optionId === explanation.chosen.optionId &&
+      explanation.chosen.text === question.response.options.find(row => row.id === explanation.chosen.optionId)?.text &&
+      listedReading(selected.form, question, mark.response, explanation.key.text);
+    const verdict = node('p', 'exam-why-verdict', variant ? tx('採点上は不正解です。', 'Marked incorrect by this key.')
+      : explanation.verdict === 'correct' ? tx('正解。', 'Correct.') : tx('不正解。', 'Incorrect.'));
     verdict.dataset.verdict = explanation.verdict;
     const chosen = node('p', '', `${tx('あなたの回答', 'Your answer')}: `);
     appendText(chosen, explanation.chosen.text, selected, question.id, 'choice');
-    const key = node('p', '', `${tx('正解', 'Correct answer')}: `);
+    const key = node('p', '', `${paperAnswerLabel(variant)}: `);
     appendText(key, explanation.key.text, selected, question.id, 'choice');
-    sheet.append(title, verdict, chosen, key, rule,
-      node('p', 'exam-why-absent', tx('ほかの選択肢が違う理由は、まだ書かれていません。', 'Why the other choices are wrong hasn’t been written yet.')),
-      button(tx('閉じる', 'Close'), 'exam-why-close', closeWhy));
+    sheet.append(title, verdict, chosen, key);
+    if (variant) sheet.append(readingNote(variant));
+    sheet.append(rule);
+    appendReadingContrast(sheet, selected, question, explanation, variant);
+    sheet.append(node('p', 'exam-why-absent', tx('ほかの選択肢には解説がありません。', 'No explanation is available for the other choices.')));
+    sheet.append(button(tx('閉じる', 'Close'), 'exam-why-close', closeWhy));
     sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closeWhy(); } });
     main.append(sheet);
   }
@@ -1264,7 +1518,12 @@ export function createAssessmentView(host) {
     for (const control of nav.querySelectorAll('button')) control.disabled = host.pending() || advancingAudio ||
       (!!control.dataset.examVisit && !canVisit(selected, control.dataset.examVisit)) ||
       (control.id === 'exam-finish-block' && attempt.mode === 'timed' && !!nextUnit(selected)); main.append(nav);
-    const map = node('details', 'exam-question-map'); map.append(node('summary', '', tx('解答\u4E00覧・見直し', 'All questions and your bookmarks')));
+    const map = node('details', 'exam-question-map');
+    map.open = questionMapOpenAttemptId === selected.attempt.attemptId;
+    map.addEventListener('toggle', () => {
+      questionMapOpenAttemptId = map.open ? selected.attempt.attemptId : null;
+    });
+    map.append(node('summary', '', tx('解答\u4E00覧・見直し', 'All questions and your bookmarks')));
     const grid = node('div', 'exam-question-grid');
     ids.forEach((id, i) => {
       const saved = attempt.answers.find(row => row.item.id === id);
@@ -1350,7 +1609,13 @@ export function createAssessmentView(host) {
       const followup = host.followup(attempt.attemptId);
       if (followup) {
         const missed = followup.evidence.filter(row => row.outcome === 'incorrect').length;
-        main.append(node('p', 'exam-bookmark-note', tx(
+        const listed = followup.evidence.filter(row => row.outcome === 'incorrect' &&
+          host.readingRelease?.(bundledReadingRelease) &&
+          host.listedReading?.(followup.form, row.item, row.response)).length;
+        if (listed) main.append(node('p', 'exam-bookmark-note', tx(
+          `採点の指定と異なる回答は${missed}件で、そのうち辞書に載っている別の読みは${listed}件です。目印の有無にかかわらず回答は保存しました。未回答は、言葉を知らないという判定には使いません。`,
+          `Responses that differed from the key · ${missed}. Other dictionary readings among them · ${listed}. Responses are saved with or without bookmarks. Unanswered questions indicate timing only.`)));
+        else main.append(node('p', 'exam-bookmark-note', tx(
           `不正解${missed}問の記録を保存しました。目印の有無に関わらず、関連する言葉や文法との次の出会いに引き継ぎます。未回答は、言葉を知らないという判定には使いません。`,
           `${missed} wrong answers saved, with or without bookmarks. Related words and grammar can reappear in later study. Unanswered questions are pacing evidence, not vocabulary weaknesses.`)));
         const historical = followup.actions.filter(row => row.status === 'added').length;
@@ -1363,8 +1628,9 @@ export function createAssessmentView(host) {
         if (followup.status === 'pending-mapping') main.append(node('p', '', tx('\u4E00部の復習カードを準備中です。結果は保存済みです。', 'Some review cards still need preparation. Your results are safely saved.')));
         if (removableCount) main.append(button(tx('自動追加を取り消す', 'Undo automatic additions'), 'exam-undo-additions', async () => {
           if (!owned() || host.pending()) return; const generation = lifecycle;
-          const ok = await host.undo(followup.id); if (!alive(generation)) return;
-          notice = ok ? currentCount > removableCount
+          const token = ++undoToken;
+          const ok = await host.undo(followup.id); if (!alive(generation) || token !== undoToken) return;
+          notice = undoNotice = ok ? currentCount > removableCount
             ? tx('未学習の自動追加を取り消しました。学習済みの項目は残しています。', 'Automatic additions removed. Items you’ve already studied are kept.')
             : tx('自動追加を取り消しました。結果は保存されています。', 'Automatic additions removed. Your results are still saved.')
             : tx('取り消しを保存できませんでした。もう\u4E00度お試しください。', 'Couldn’t save the removal. Please try again.'); refresh();
@@ -1378,10 +1644,19 @@ export function createAssessmentView(host) {
       const question = form.items.find(row => row.id === result.itemId);
       const details = node('details', `exam-answer ${result.result}`);
       details.dataset.examItem = result.itemId;
-      if (result.itemId === focusItemId) {
+      const isLinked = linked && linked.attemptId === attempt.attemptId && linked.itemId === result.itemId;
+      if (isLinked && linked.details.open) {
+        details.open = true;
+        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
+      } else if (isLinked) {
+        linked = null;
+      } else if (result.itemId === focusItemId && attempt.attemptId === selectedId) {
         // arrived from "return to this sentence": this question, open and in view, once
         details.open = true; focusItemId = null;
+        linked = { attemptId: attempt.attemptId, itemId: result.itemId, details };
         requestAnimationFrame(() => details.scrollIntoView({ block: 'center' }));
+      } else if (linked && linked.attemptId !== attempt.attemptId) {
+        linked = null;
       }
       const helped = assistedItem(result.itemId);
       if (helped) details.dataset.examAssisted = 'true';
@@ -1401,17 +1676,20 @@ export function createAssessmentView(host) {
       details.append(sourcePrompt);
       const response = node('p', '', `${tx('あなたの回答', 'Your answer')}: `);
       appendText(response, selectedOption || '', selected, question.id, 'choice'); details.append(response);
+      const variant = !official && result.result === 'incorrect' && question.response.kind === 'selected' &&
+        listedReading(form, question, result.response, choice(question.response.answerOptionId));
       if (question.response.kind === 'selected') {
-        const key = node('p', '', `${tx('正解', 'Correct answer')}: `);
+        const key = node('p', '', `${paperAnswerLabel(variant)}: `);
         appendText(key, choice(question.response.answerOptionId), selected, question.id, 'choice'); details.append(key);
       }
+      if (variant) details.append(readingNote(variant));
       const rationale = node('p', 'exam-rationale'); appendText(rationale, question.rationale, selected, question.id, 'explanation'); details.append(rationale);
       main.append(details);
       if (!official) details.append(button(tx('先生にこの問題を聞く', 'Ask Sensei about this question'), null,
         () => host.sensei(attempt.attemptId, question.id)));
     }
     main.append(button(tx('模試に戻る', 'Back to tests'), 'exam-done', async () => {
-      selectedId = null; await host.dismiss(attempt.attemptId); refresh();
+      selectedId = null; linked = null; notice = null; undoToken += 1; await host.dismiss(attempt.attemptId); refresh();
     }, 'take'));
   }
   // A window that cannot write the record still owes the learner a room that
@@ -1437,7 +1715,7 @@ export function createAssessmentView(host) {
         const target = focusAfterRender; focusAfterRender = null;
         requestAnimationFrame(() => document.querySelector(target)?.focus());
       }
-      if (!owned()) { stopAudio(); renderUnowned(main); return true; }
+      if (!owned()) { linked = null; stopAudio(); renderUnowned(main); return true; }
       if (legacyOpen) {
         main.append(button(tx('模試に戻る', 'Back to mock tests'), 'exam-close-legacy', () => { legacyOpen = false; refresh(); }));
         return false;
@@ -1465,7 +1743,9 @@ export function createAssessmentView(host) {
       return true;
     },
     open(attemptId, itemId) {
-      selectedId = attemptId; focusItemId = itemId || null; whyOpenItemId = null;
+      if (confirmation?.kind === 'start') host.clearStartNotice?.();
+      undoToken += 1; if (owned() && notice === undoNotice) notice = null;
+      selectedId = attemptId; linked = null; focusItemId = itemId || null; whyOpenItemId = null;
       historyOpen = false; legacyOpen = false; confirmation = null;
       if (!selection()) { selectedId = null; focusItemId = null; notice = tx('その問題はもう表示できません。', 'That question is no longer available.'); }
     },
@@ -1479,7 +1759,7 @@ export function createAssessmentView(host) {
         void command({ kind: 'tick' });
     },
     async interrupt() { cancelPendingPlayback(); await suspendAudio(); if (!owned()) return false; return host.action({ kind: 'interruption', reason: 'background' }); },
-    async suspend() { cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
-    dispose() { lifecycle += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
+    async suspend() { linked = null; cancelPendingPlayback(); await suspendAudio(); resumeOnEntry = true; },
+    dispose() { lifecycle += 1; linked = null; undoToken += 1; cancelPendingPlayback(); deliveryLoading = false; entryResumePending = false; whyOpenItemId = null; focusAfterRender = null; stopAudio(); for (const url of imageUrls.values()) URL.revokeObjectURL(url); imageUrls.clear(); for (const url of pageUrls) URL.revokeObjectURL(url); pageUrls.clear(); },
   };
 }

@@ -5,7 +5,7 @@
  * Verifies:
  * 1. Mandatory 1-chunk 3-transport proof (PWA SW without caller inventory,
  *    iOS Swift LoopbackServer, standalone file:// HTML with zero fetch).
- * 2. Real 31,445-passage corpus sharding invariants (monolith retired,
+ * 2. Real 31,468-passage corpus sharding invariants (monolith retired,
  *    split core <= 1.2 MB decimal JSON per chunk, shards <= 1.5 MB decimal JSON,
  *    strictly codepoint-sorted disjoint ranges, single unified JMdict 3.6.2+20260803141815,
  *    lossless coverage parity).
@@ -714,7 +714,7 @@ describe('PR-5.5 Sharded Passages: Step 1 (1-Chunk 3-Transport Proof)', () => {
   );
 });
 
-describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Memory Budget', () => {
+describe('PR-5.5 Sharded Passages: Real 31,468-Passage Corpus & True < 10 MB Memory Budget', () => {
   it('retires dictionary.json.gz, enforces <= 1.2 MB core chunks & <= 1.5 MB decimal shards, and aligns on single JMdict 3.6.2+20260803141815', async () => {
     expect(existsSync(join(SHARED_STUDY_DIR, 'dictionary.json.gz'))).toBe(false);
     expect(existsSync(join(SHARDED_DIR, 'core.json.gz'))).toBe(false);
@@ -732,8 +732,8 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     expect(manifest.core.maxChunkJsonBytes).toBeLessThanOrEqual(MAX_CORE_CHUNK_JSON_BYTES);
     expect(manifest.jmdictPin.release).toBe('3.6.2+20260803141815');
     expect(manifest.source.jmdictRelease).toBe('3.6.2+20260803141815');
-    expect(manifest.totals.passages).toBe(31445);
-    expect(manifest.totals.entries).toBe(23799);
+    expect(manifest.totals.passages).toBe(31468);
+    expect(manifest.totals.entries).toBe(23813);
     expect(manifest.totals.kanji).toBe(2400);
     expect(manifest.core.chunks.length).toBe(7);
     expect(manifest.shards.length).toBe(159);
@@ -755,7 +755,7 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
     expect(build.dictionaryCoverage.passage.resolved).toBeGreaterThanOrEqual(365833);
     expect(build.dictionaryCoverage.passage.content).toBeGreaterThanOrEqual(371792);
     expect(build.dictionaryCoverage.definition.resolved).toBeGreaterThanOrEqual(52611);
-    expect(build.dictionaryCoverage.definition.content).toBe(52987);
+    expect(build.dictionaryCoverage.definition.content).toBe(53041);
     expect(build.dictionaryCoverage.collocation.resolved).toBeGreaterThanOrEqual(28050);
     expect(build.dictionaryCoverage.collocation.content).toBeGreaterThanOrEqual(29499);
 
@@ -804,7 +804,7 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
       expect(fetched).toEqual(['dictionary-v2/manifest.json', 'dictionary-v2/core/kanji.json.gz']);
 
       const dict = await prepareOfflineDictionary(loaded, fullCatalog);
-      expect(dict.entryCount).toBe(23799);
+      expect(dict.entryCount).toBe(23813);
       expect(dict.memoryStats().shardLoads).toBe(0);
       expect(dict.memoryStats().entryChunkLoads).toBe(0);
       expect(dict.memoryStats().bootDecodePeakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
@@ -983,7 +983,7 @@ describe('PR-5.5 Sharded Passages: Real 31,445-Passage Corpus & True < 10 MB Mem
         { cwd: REPO, encoding: 'utf8', timeout: 60_000 },
       );
       const measured = JSON.parse(heapOut.trim().split('\n').pop());
-      expect(measured.entryCount).toBe(23799);
+      expect(measured.entryCount).toBe(23813);
       expect(measured.exactLemma).toBe('一本');
       expect(measured.bootHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
       expect(measured.largestShardHeapDelta).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
@@ -1251,7 +1251,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
           expect(frameErrors).toEqual([]);
           expect(iframeProof.hasMountedUi).toBe(true);
           expect(iframeProof.hasAlert).toBe(false);
-          expect(iframeProof.entryCount).toBe(23799);
+          expect(iframeProof.entryCount).toBe(23813);
           expect(iframeProof.bootLoads).toBe(0);
           expect(iframeProof.shardLoads).toBe(1);
           expect(iframeProof.peakBytes).toBeLessThan(PEAK_MEMORY_BUDGET_BYTES);
@@ -1338,7 +1338,7 @@ describe('PR-5.5 Sharded Passages: Full Real Corpus Cold Offline Read Across All
         expect(result.protocol).toBe('file:');
         expect(result.standaloneFlag).toBe(true);
         expect(result.fetchCalls).toBe(0);
-        expect(result.entryCount).toBe(23799);
+        expect(result.entryCount).toBe(23813);
         expect(result.bootLoads).toBe(0);
         expect(result.bootReads).toEqual(['manifest.json', 'core/kanji.json.gz']);
         expect(result.hasResolvedGrammarChunk).toBe(true);

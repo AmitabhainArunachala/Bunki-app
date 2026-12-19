@@ -993,7 +993,8 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
   q = api.todayQueue(now, [{ t: 'word', id: 'recent' }, { t: 'word', id: 'fresh2' }]);
   assert.deepEqual(ids(q.order), ['recent', 'fresh2']);
   assert.equal(q.reviewRoom, 3);
-  // learning cards are never capped; with nothing else, one ripening within 20 minutes is served
+  // learning cards are never capped; with nothing else, one ripening within 20 minutes stands apart: it is in no count
+  // and opens no session, since a session shows it only by the learner's choice at its close
   dueContext.S = {
     taken: [
       { t: 'word', id: 'relearn', started: 1 },
@@ -1015,10 +1016,12 @@ verified('due-queue-overdueness-order-no-debt-daily-caps-and-today-queue', () =>
   q = api.todayQueue(now);
   assert.deepEqual(ids(q.order), ['relearn']);
   assert.deepEqual([q.learn.length, q.review.length, q.held], [1, 0, 1]);
+  assert.deepEqual(ids(q.ahead), [], 'nothing is early while a card is due');
   dueContext.S.srs['word:relearn'] = card(-DAY);
   q = api.todayQueue(now);
-  assert.deepEqual(ids(q.order), ['soon']);
-  assert.deepEqual([q.learn.length, q.held], [1, 1]);
+  assert.deepEqual(ids(q.order), []);
+  assert.deepEqual(ids(q.ahead), ['soon']);
+  assert.deepEqual([q.learn.length, q.held], [0, 1]);
 });
 
 await verifiedAsync('learner-fsrs-params-fail-closed-gate', async () => {
@@ -1313,12 +1316,12 @@ function actionContext({ dict = {}, dictionaryIndex = null, rows = [] } = {}) {
     for (const key of ['taken', 'deepWords', 'readDone', 'obslog', 'srs', 'revlog', 'stats']) freezeJson(context.S[key]);
   };
   seal();
-  vm.runInContext(definitions('readDonePending', 'commitReadDone', 'captureStorePatch', 'commitCapture',
+  vm.runInContext(definitions('readDonePending', 'commitReadDone', 'captureStorePatch', 'commitCapture', 'ownSentenceExample', 'articleEnglish',
     'setOwnRecordValue', 'obsLog', 'srsParamNotePending', 'noteIgnoredSrsParams',
     // D23: the word capture plan and what it reads (the saved answer and the explicit-cue validation)
     'plainRecord', 'nonEmptyString', 'srsKey', 'nonBlankMeanings', 'wordSelection', 'savedAnswerFor', 'wordAnswerIdentity',
     'sameWordIdentity', 'wordStudied', 'wordCardIdentity', 'explicitWordSnapshot', 'wordCapturePlan', 'dictionaryRowBySeq',
-    'readerReadingFits', 'readerSummaryFor', 'dictionaryReadingSummaries', 'kataToHira', 'KATA_TO_HIRA_OFFSET',
+    'readerReadingFits', 'readerSummaryFor', 'WRITTEN_GLOSS_INDEX', 'writtenGlosses', 'dictionaryReadingSummaries', 'kataToHira', 'KATA_TO_HIRA_OFFSET',
     // e9bf1eba: the explicit-cue validation names the entry's kana form across scripts (entryKanaIndex)
     'entryKanaIndex', 'kanaReadingKey', 'KANA_VOWEL_ROWS',
     // PR-7 (learner_journey_20261121): explicit review start promotion helper called by captureStorePatch
@@ -1350,6 +1353,8 @@ await verifiedAsync('reader-completion-is-acknowledged-double-input-safe-and-mer
 
 await verifiedAsync('deep-capture-context-and-promotion-cross-one-acknowledged-boundary', async () => {
   const { context: c, queued, acknowledge } = actionContext();
+  c.D.passages = [{ id: 'p', tokens: Array.from('窓の外に海が見える。', (s) => ({ s, b: s, c: s === '海', r: s === '海' ? 'うみ' : '' })) }];
+  c.learnerSourceLabel = p => p.id;
   const node = { t: 'word', id: '海', from: { passage: 'p', index: 4 }, ctxScope: 'sent' };
   let pending = c.commitCapture(node, '海', 111);
   assert.equal(queued.length, 1); assert.equal(c.S.taken.length, 0); assert.equal(Object.keys(c.S.deepWords).length, 0);

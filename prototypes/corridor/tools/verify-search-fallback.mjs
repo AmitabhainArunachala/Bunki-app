@@ -2,6 +2,7 @@
  * context. Deep-index latency/failure are network faults, never app-state
  * substitutions. All other bytes must match the supplied immutable artifact.
  */
+import { visitToday } from './navigation-runtime-support.mjs';
 import { entryCloseSelector } from './sheet-navigation-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -212,7 +213,7 @@ try {
       assert.deepEqual(captured.revlog, before.revlog); assert.deepEqual(captured.srs, before.srs);
     });
     write('captured-record.json', await readAppRecordSnapshot(page));
-    await boot(); await page.locator('#tray').click(); await page.locator('.tray-line').filter({ hasText: '原典' }).click();
+    await boot(); await visitToday(page); await page.locator('.tray-line').filter({ hasText: '原典' }).click();
     await sheetIdentity('原典', source.r, source.g);
     const reopened = await readAppRecord(page);
     check('the exact captured fallback reopens from Lists after a cold reload with the deep index unavailable', () => assert.deepEqual(reopened.taken, captured.taken));

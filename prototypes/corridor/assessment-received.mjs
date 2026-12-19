@@ -25,6 +25,8 @@ const fields = (value, required) => insist(value && typeof value === 'object' &&
 const boundedId = (value) => typeof value === 'string' && value.length > 0 && value.length <= 200 && !/\s|[\x00-\x1f\x7f]/u.test(value);
 const pendingStatuses = new Set(['pending-result', 'pending-form', 'pending-review', 'pending-target']);
 
+/** This root is rebuilt from every device's follow-ups, so it grows with the learner's history. Decoding never counts
+ * its follow-ups or actions: a count here would stop the rebuild for good once history passed it. */
 export function parseAssessmentReceived(raw, scope) {
   const root = copy(raw);
   fields(root, ['format', 'v', 'policy', 'scope', 'sourceDigest', 'projectedAt', 'followups', 'actions']);
@@ -32,7 +34,7 @@ export function parseAssessmentReceived(raw, scope) {
   insist(root.format === 'kairo-assessment-received' && root.v === 2 && root.policy === POLICY &&
     Object.values(root.scope).every(boundedId) && (!scope || same(scope, root.scope)) &&
     /^[a-f0-9]{64}$/u.test(root.sourceDigest) && Number.isSafeInteger(root.projectedAt) && root.projectedAt >= 0 &&
-    Array.isArray(root.followups) && root.followups.length <= 1000 && Array.isArray(root.actions) && root.actions.length <= 10_000);
+    Array.isArray(root.followups) && Array.isArray(root.actions));
   const followups = new Set(), actions = new Set();
   for (const entry of root.followups) {
     fields(entry, ['id', 'attemptId', 'attemptRevisionId', 'status', 'form', 'operationRefs']);
@@ -56,6 +58,12 @@ export function parseAssessmentReceived(raw, scope) {
     actions.add(entry.id);
   }
   return root;
+}
+/** A portable record can carry received work even without a sync journal.
+ * Only the destination supplies authority. Never rewrite the saved scope. */
+export function assertAssessmentReceivedOwner(raw, binding) {
+  const { scope } = parseAssessmentReceived(raw);
+  insist(scope.accountId === binding?.accountId && scope.learnerId === binding?.learnerId, 'ownership-mismatch');
 }
 export function assessmentReceivedViews(snapshot) {
   const results = readAssessmentResultViewsV2(snapshot.replica);
@@ -247,32 +255,55 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
     return !suppression || !(row.assessmentReceivedRef || row.assessmentRef) ||
       (suppression.reason === 'undo-auto-add' && studied(record, key));
   });
+  const takenByKey = new Map();
+  for (const target of taken) {
+    const key = keyOf(target);
+    if (!takenByKey.has(key)) takenByKey.set(key, target);
+  }
   const actionRows = new Map((prior?.actions || []).map((row) => [row.id, copy(row)]));
   const entries = new Map((prior?.followups || []).map((row) => [row.id, { ...copy(row), status: 'hidden' }]));
   const visibleActionIds = new Set();
   const currentClaims = new Map();
+  const actionIdsByFollowupId = new Map();
+  for (const row of actionRows.values()) {
+    const ids = actionIdsByFollowupId.get(row.followupId);
+    if (ids) ids.push(row.id); else actionIdsByFollowupId.set(row.followupId, [row.id]);
+  }
   const retainPriorActions = (followupId) => {
-    for (const row of actionRows.values()) if (row.followupId === followupId) visibleActionIds.add(row.id);
+    for (const id of actionIdsByFollowupId.get(followupId) ?? []) visibleActionIds.add(id);
   };
+  // Preserve the first match from each ordered view.
+  const resultViewsByAttemptId = new Map();
+  for (const row of views.results) {
+    if (!resultViewsByAttemptId.has(row.attemptId)) resultViewsByAttemptId.set(row.attemptId, row);
+  }
+  const attemptsByAttemptId = new Map();
+  for (const row of record.assessmentLibraryV2?.attempts ?? []) {
+    if (!attemptsByAttemptId.has(row.attemptId)) attemptsByAttemptId.set(row.attemptId, row);
+  }
+  const entitiesByFollowupId = new Map();
+  if (views.learning.followups.length) for (const row of snapshot.replica.projection.entities) {
+    if (row.target.kind === 'learning-followup' && !entitiesByFollowupId.has(row.target.id)) entitiesByFollowupId.set(row.target.id, row);
+  }
   for (const view of views.learning.followups) {
     const followup = view.payload;
-    const entity = snapshot.replica.projection.entities.find((row) => row.target.kind === 'learning-followup' && row.target.id === followup.followupId);
+    const entity = entitiesByFollowupId.get(followup.followupId);
     const entry = { id: followup.followupId, attemptId: followup.attemptId, attemptRevisionId: followup.attemptRevisionId,
       status: 'applied', form: copy(followup.form), operationRefs: copy(view.operationRefs) };
     entries.set(entry.id, entry);
     if (!entity || entity.requiresChoice || entity.identityConflicts.length || entity.tombstones.length ||
         view.resultBinding === 'conflicting') { entry.status = 'conflicting'; continue; }
+    const resultView = resultViewsByAttemptId.get(followup.attemptId);
     if (view.resultBinding !== 'matched') {
-      const resultView = views.results.find((row) => row.attemptId === followup.attemptId);
       entry.status = view.resultBinding === 'missing-or-hidden'
         ? resultView?.projection.tombstones.length ? 'hidden' : 'pending-result'
         : 'ineligible';
       if (entry.status === 'pending-result') retainPriorActions(entry.id);
       continue;
     }
-    const local = record.assessmentLibraryV2?.attempts?.find((row) => row.attemptId === followup.attemptId);
+    const local = attemptsByAttemptId.get(followup.attemptId);
     if (local?.revisionId === followup.attemptRevisionId) { entry.status = 'local'; retainPriorActions(entry.id); continue; }
-    const result = views.results.find((row) => row.attemptId === followup.attemptId)?.headResults.find((row) =>
+    const result = resultView?.headResults.find((row) =>
       row.payload.attemptRevisionId === followup.attemptRevisionId && same(row.payload.form, followup.form))?.payload;
     if (!result || result.outcome !== 'submitted' || result.editorialAtStart.status === 'unreviewed') { entry.status = 'ineligible'; continue; }
     const trusted = checkedForm(followup.form, record, resolveForm);
@@ -316,12 +347,12 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
         status: 'pending-target', at: before?.at ?? Date.parse(result.endedAt) };
       actionRows.set(id, row);
       if (suppressionKeys.has(key) || effectiveSuppressedActionIds.has(action.id) || action.status === 'suppressed' || record.suspended?.[key]) {
-        row.status = studied(record, key) && taken.some((target) => keyOf(target) === key) ? 'retained-history' : 'suppressed'; continue;
+        row.status = studied(record, key) && takenByKey.has(key) ? 'retained-history' : 'suppressed'; continue;
       }
       const claim = { projectionId: id, followupId: followup.followupId, evidenceId: action.evidenceId,
         actionId: action.id, attemptId: result.attemptId, itemRevisionId: item.revisionId };
       currentClaims.set(id, claim);
-      const existing = taken.find((target) => keyOf(target) === key);
+      const existing = takenByKey.get(key);
       if (existing) { row.status = existing.assessmentReceivedRef?.projectionId === id ? 'added' : 'existing'; continue; }
       if (before && ['added', 'existing', 'removed', 'hidden'].includes(before.status)) { row.status = 'removed'; continue; }
       if (studied(record, key)) { row.status = 'retained-history'; continue; }
@@ -348,27 +379,33 @@ function projectReceivedAssessments({ snapshot, resolveForm, resolveSubject, at 
       taken.push({ t, id: targetId, label, ts: row.at, from: null, by: 'assessment',
         ...sourceFields,
         assessmentReceivedRef: claim });
+      takenByKey.set(key, taken[taken.length - 1]);
       if (t === 'word' && dictionary) deepWords[targetId] ||= dictionary;
       row.status = 'added';
     }
   }
+  const claimantByKey = new Map();
+  for (const candidate of actionRows.values()) {
+    if (!visibleActionIds.has(candidate.id) || !currentClaims.has(candidate.id) ||
+        !['added', 'existing'].includes(candidate.status)) continue;
+    const claimant = claimantByKey.get(candidate.key);
+    if (!claimant || candidate.id.localeCompare(claimant.id) < 0) claimantByKey.set(candidate.key, candidate);
+  }
+  const hiddenById = new Map();
   for (const row of actionRows.values()) {
     if (visibleActionIds.has(row.id)) continue;
-    const key = row.key;
-    const replacement = [...actionRows.values()].filter((candidate) => candidate.key === key &&
-      visibleActionIds.has(candidate.id) && currentClaims.has(candidate.id) && ['added', 'existing'].includes(candidate.status))
-      .sort((a, b) => a.id.localeCompare(b.id))[0];
-    taken = taken.filter((target) => {
-      if (target.assessmentReceivedRef?.projectionId !== row.id) return true;
-      if (replacement) {
-        target.assessmentReceivedRef = currentClaims.get(replacement.id);
-        replacement.status = 'added';
-        return true;
-      }
-      return studied(record, key);
-    });
     row.status = 'hidden';
+    hiddenById.set(row.id, row);
   }
+  taken = taken.filter((target) => {
+    const hidden = hiddenById.get(target.assessmentReceivedRef?.projectionId);
+    if (!hidden) return true;
+    const replacement = claimantByKey.get(hidden.key);
+    if (!replacement) return studied(record, hidden.key);
+    target.assessmentReceivedRef = currentClaims.get(replacement.id);
+    replacement.status = 'added';
+    return true;
+  });
   const projected = { format: 'kairo-assessment-received', v: 2, policy: POLICY, scope, sourceDigest: views.sourceDigest,
     projectedAt: prior?.projectedAt ?? at, followups: [...entries.values()].sort((a, b) => a.id.localeCompare(b.id)),
     actions: [...actionRows.values()].sort((a, b) => a.id.localeCompare(b.id)) };

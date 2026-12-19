@@ -1,5 +1,5 @@
 /** Public UI regressions for report clearance, live import status and deck palette controls. */
-/* global document, innerWidth, innerHeight, NodeFilter, requestAnimationFrame */
+/* global document, innerWidth, innerHeight, NodeFilter, requestAnimationFrame, localStorage, getComputedStyle */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import console from 'node:console';
@@ -12,6 +12,7 @@ import { chromium, webkit } from 'playwright-core';
 import { startCorridorDev } from '../scripts/serve-corridor-dev.mjs';
 import { resolveCorridorEvidence } from '../scripts/resolve-corridor-site.mjs';
 import { silenceBrowserAudio } from '../prototypes/corridor/tools/browser-audio-silence.mjs';
+import { entryCloseSelector } from '../prototypes/corridor/tools/sheet-navigation-support.mjs';
 import { fixture, enrichmentFixture } from '../prototypes/corridor/tools/personal-fixture.mjs';
 
 const out = resolveCorridorEvidence();
@@ -128,14 +129,7 @@ async function controls(
   caseInfo,
   stage,
   selector,
-  {
-    count,
-    liveStatus = false,
-    textInside = false,
-    scroll = false,
-    reportAtBottom = false,
-    reportHidden = false,
-  } = {},
+  { count, liveStatus = false, textInside = false, scroll = false, reportSlot } = {},
 ) {
   if (!liveStatus) {
     // Ordinary room stages include a finite entrance and a ResizeObserver
@@ -191,14 +185,8 @@ async function controls(
       sample.points.every((point) => point.owned),
       `${stage}: all five hit points belong to control: ${detail}`,
     );
-    // A deck card in the app's focus room has no report button (John, 2026-10-13: "No need for 'bug'
-    // button in SRS screen"); every other room keeps it visible and clear of its controls.
-    if (reportHidden)
-      assert(
-        sample.report && !sample.report.visible,
-        `${stage}: the focus room hides the report button while a card is up: ${detail}`,
-      );
-    else assert(sample.report?.visible, `${stage}: report button remains visible: ${detail}`);
+    // Hfix-1B §7 (d0c7fd943) supersedes the earlier hidden-button rule, including on a card.
+    assert(sample.report?.visible, `${stage}: report button remains visible: ${detail}`);
     assert.equal(sample.reportOverlap, 0, `${stage}: zero report overlap: ${detail}`);
     if (liveStatus) {
       assert(
@@ -229,11 +217,52 @@ async function controls(
         `${stage}: rendered label stays inside button: ${detail}`,
       );
     }
-    if (reportAtBottom)
+  }
+  if (reportSlot) {
+    const report = await measure(page, '#bunki-report-bug', 0);
+    const b = report.bounds;
+    assert(
+      report.visible && b.width >= 44 && b.height >= 44 && report.points.every((p) => p.owned),
+      `${stage}: report is reachable at all five points: ${JSON.stringify(report)}`,
+    );
+    if (reportSlot === 'study') {
+      const bar = await page.locator('.kp-top-study').boundingBox();
+      const count = await page.locator('.kp-top-study > .kp-count').boundingBox();
       assert(
-        Math.abs(sample.report.bounds.bottom - (sample.viewport.height - 12)) <= 1,
-        `${stage}: sheet report uses the 12px bottom strip: ${detail}`,
+        bar && count?.width && count.height,
+        'Study toolbar and card count must both be visible',
       );
+      assert(
+        b.top >= bar.y &&
+          b.bottom <= bar.y + bar.height &&
+          b.left >= count.x + count.width &&
+          b.right <= bar.x + bar.width,
+        `${stage}: report stays at the end of the study bar`,
+      );
+    } else {
+      assert.equal(reportSlot, 'entry');
+      // PR-7 (a8e98ba32) moved the narrow entry's rail into the breadcrumb strip,
+      // above the sticky footer. It sits 50px from the top and 98px from the right.
+      assert(await page.locator('#sheet .ws-sticky-footer').isVisible());
+      const bar = '#sheet > .sheet-bar button';
+      const visible = [];
+      for (let i = 0; i < (await page.locator(bar).count()); i++) {
+        const button = await measure(page, bar, i);
+        if (button.visible) visible.push(button);
+      }
+      samples.push({ ...caseInfo, stage: 'entry-toolbar', report, visible });
+      assert(visible.some((button) => button.control.id === 'sheet-search'));
+      assert(visible.some((button) => button.control.classes.split(' ').includes('sheet-take')));
+      for (const button of visible) {
+        assert.equal(button.reportOverlap, 0, 'Report covers ' + JSON.stringify(button));
+        assert(
+          button.points.every((point) => point.owned),
+          'Covered entry button ' + JSON.stringify(button),
+        );
+      }
+      assert.equal(b.top, 50, 'Entry report stays below the top bar');
+      assert.equal(report.viewport.width - b.right, 98, 'Entry report has its own slot');
+    }
   }
   await page.screenshot({
     path: join(
@@ -244,10 +273,93 @@ async function controls(
   });
 }
 
+// The deck's nine private swatches were retired in eed19b5ef. The same picker now
+// supplies every room, including deck settings. Pin both day and night rows.
+const worlds = [
+  ['墨', '墨・楮紙', 'Ink on kozo paper'],
+  ['朱', '朱・胡粉', 'Vermilion on shell white'],
+  ['柿', '焦茶・柿渋', 'Umber on persimmon paper'],
+  ['藍', 'ベロ藍・浪', 'Hokusai Prussian blue'],
+  ['赤', '凱風快晴', 'Red Fuji'],
+  ['板', '板木・墨', 'Woodblock ink'],
+  ['漆', '胡粉・黒漆', 'Shell white on black lacquer'],
+  ['金', '紺紙金泥', 'Gold on indigo'],
+  ['殻', '攻殻・燐光', 'Electric phosphor'],
+  ['浪', '神奈川沖浪裏', 'The Great Wave'],
+  ['雷', '山下白雨', 'Lightning below the summit'],
+];
+
+async function palettes(page, info) {
+  const seal = page.locator('#bunki-look-seal');
+  const stones = '.world-picker[role="dialog"] button.world-stone';
+  await seal.tap();
+  await controls(page, info, 'palettes', stones, { count: worlds.length, textInside: true });
+  const options = await page
+    .locator(stones)
+    .evaluateAll((nodes) =>
+      nodes.map((n) => [
+        n.closest('.world-row').dataset.row,
+        n.textContent,
+        n.getAttribute('aria-label'),
+      ]),
+    );
+  assert.deepEqual(
+    options,
+    worlds.map(([glyph, ja, en], i) => [
+      i < 6 ? 'day' : 'night',
+      glyph,
+      info.lang === 'ja' ? ja : en,
+    ]),
+  );
+  const active = page.locator(stones + '[aria-pressed="true"]');
+  assert.equal(await active.textContent(), '藍');
+  await page.locator(stones).filter({ hasText: '殻' }).tap();
+  await page.locator('.world-picker').waitFor({ state: 'detached' });
+  const material = await page.locator('.kp').evaluate((deck) => {
+    const swatch = document.createElement('i');
+    swatch.style.color = 'var(--color-page)';
+    document.body.append(swatch);
+    const paper = getComputedStyle(swatch).color;
+    swatch.remove();
+    return {
+      theme: document.documentElement.dataset.theme,
+      saved: localStorage.getItem('kairo-theme'),
+      look: deck.dataset.look ?? null,
+      deck: getComputedStyle(deck).backgroundColor,
+      paper,
+    };
+  });
+  assert.equal(material.theme, 'kaku');
+  assert.equal(material.saved, 'kaku');
+  assert.equal(material.look, null);
+  assert.equal(material.deck, material.paper);
+  await seal.press('Enter');
+  await active.waitFor({ state: 'visible' });
+  assert.equal(await active.textContent(), '殻');
+  assert(await active.evaluate((n) => n === document.activeElement));
+  await page.keyboard.press('Escape');
+  await page.locator('.world-picker').waitFor({ state: 'detached' });
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'kaku');
+}
+
 async function journey(page, info) {
   const deck = info.kind === 'private' ? 'personal' : info.kind === 'context' ? 'context' : 'n2';
   await page.goto(`${host.origin}/?entry=shelf&ui=${info.lang}&deck=${deck}`);
+  // Personal collections mount their own cached shell and return before the public ready flag.
+  await page
+    .locator(
+      info.kind === 'private' ? 'body[data-view="personaldeck"] .pc-file' : 'body[data-ready="1"]',
+    )
+    .waitFor({ state: 'attached' });
   await page.evaluate(() => document.fonts.ready);
+  // Dismiss the first-launch status through its own button before any import.
+  // The two live preview measurements below still run without a settling delay.
+  const intro = page.locator('button.pl-intro-ok');
+  await intro.waitFor({ state: 'attached' });
+  if (await intro.isVisible()) {
+    await intro.tap();
+    await intro.waitFor({ state: 'hidden' });
+  }
   if (info.kind === 'context') {
     await page.locator('#cd-start').click();
     await controls(page, info, 'reveal', '#cd-got', { count: 1 });
@@ -284,16 +396,12 @@ async function journey(page, info) {
     await page.locator('[data-action="reveal"]').waitFor();
   } else if (info.kind === 'palette') {
     await page.locator('#kp-to-settings').click();
-    await controls(page, info, 'palettes', '.kp-swatch', {
-      count: 9,
+    await palettes(page, info);
+    await controls(page, info, 'segments', '.kp-settings [role="radio"]', {
+      count: 10,
+      scroll: true,
       textInside: true,
-      scroll: true,
     });
-    await controls(page, info, 'segments', '.kp-settings [role="radio"]:not(.kp-swatch)', {
-      scroll: true,
-    });
-    await page.locator('[data-pref="look:contrast"]').click();
-    assert.equal(await page.locator('.kp').getAttribute('data-look'), 'contrast');
     await page.locator('[data-pref="mode:self"]').click();
     assert.equal(
       await page.locator('[data-pref="mode:self"]').getAttribute('aria-checked'),
@@ -397,35 +505,57 @@ async function journey(page, info) {
       path: join(out, `${info.engine}-${info.lang}-${info.width}-rule-touch-target.png`),
       fullPage: true,
     });
-    await page.locator('#kp-rule-dismiss').click();
+    await page.touchscreen.tap(sample.points[0].x, sample.points[0].y);
     await page.locator('#kp-rule').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('#kp-rule').count(), 0, 'Real dismiss removes the rule');
     // four pads since the learner's D1 (Again · Hard · Good · Easy; CARD_CONTRACT_V2 §4 as amended 2026-10-09)
     await controls(page, info, 'grades-after-rule', '.kp-grades .kp-grade', {
       count: 4,
-      reportHidden: true,
+      reportSlot: 'study',
     });
   } else {
     await page.locator('#kp-start').click();
     await page.locator('#kp-reveal').click();
     await page.locator('#kp-grade-good').waitFor();
-    await page.locator('#kp-card .kp-sentence .kp-tok:not([data-deck-word])').first().click();
-    await page.locator('#kp-sheet').waitFor();
+    const card = await page.locator('#kp-card').getAttribute('data-card');
+    const token = page.locator('#kp-card .kp-sentence .kp-tok:not([data-deck-word])').first();
+    const word = await token.getAttribute('data-prose-label');
+    assert(word && card, 'A real non-deck word on the revealed card');
+    await token.tap();
+    // 58a170f90 replaced #kp-sheet with the shared slip and full dictionary.
+    const slip = page.locator('#mini[data-from="deck"]');
+    const entry = slip.locator('button.mini-word[data-action="entry.open"]');
+    await entry.waitFor();
+    assert.equal(await entry.textContent(), word);
+    assert((await slip.locator('.mini-reading').innerText()).trim());
+    assert((await slip.locator('.mini-gloss').innerText()).trim());
+    await entry.press('Enter');
+    const close = await entryCloseSelector(page);
+    assert.equal(await page.locator('#sheet').getAttribute('data-node'), 'word:' + word);
     assert.equal(
       await page.locator('#primary-tabs').isVisible(),
       false,
       'Deck dictionary sheet hides the tabs',
     );
-    await controls(page, info, 'dictionary-close', '#kp-sheet-close', {
+    await controls(page, info, 'dictionary-close', close, {
       count: 1,
-      reportHidden: true,
+      reportSlot: 'entry',
     });
-    await page.locator('#kp-sheet-close').click();
-    await page.locator('#kp-sheet').waitFor({ state: 'hidden' });
+    await page.locator(close).tap();
+    await page.locator('#sheet').waitFor({ state: 'detached' });
+    await entry.waitFor();
+    assert.equal(await entry.textContent(), word);
+    await page.keyboard.press('Escape');
+    await slip.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('#kp-card').getAttribute('data-card'), card);
     assert(
       await page.locator('#kp-grade-good').isVisible(),
       'Real close returns to the revealed deck answer',
     );
+    await controls(page, info, 'grades-after-dictionary', '.kp-grades .kp-grade', {
+      count: 4,
+      reportSlot: 'study',
+    });
   }
 }
 
@@ -453,6 +583,8 @@ try {
           };
           const context = await browser.newContext({
             viewport: { width, height: 844 },
+            hasTouch: true,
+            colorScheme: 'light',
             serviceWorkers: 'block',
             reducedMotion: 'reduce',
           });
@@ -498,11 +630,9 @@ try {
     gitSha: identity.gitSha,
     verifierSha256,
     ruleGradeCensus: {
-      initialNewTestAssumption: 4,
-      observedPublicContract: 2,
-      judgments: ['Again', 'Recalled'],
-      reason:
-        'The N2 read/recall player exposes two grade controls after rule dismissal. Only the new tablet census was corrected; every original case and assertion remains unchanged.',
+      observedPublicContract: 4,
+      judgments: ['Again', 'Hard', 'Good', 'Easy'],
+      reason: 'CARD_CONTRACT_V2 §4, amended 2026-10-09, requires all four pads after dismissal.',
     },
     pass: results.length === 24 && results.every((result) => result.passed),
     expectedCases: 24,

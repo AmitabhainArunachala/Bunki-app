@@ -52,6 +52,7 @@ html[data-room='deckplay'] body:has(#app .kp-study):not(:has(#sheet, dialog[open
   top: var(--deck-controls-top);
   right: var(--deck-report-inset);
 }
+html[data-room='deckplay'] body:has(#bunki-look-seal):has(#bunki-reports-root .br-rail) #app:has(.kp-study) .kp-top-study[data-bar='deck'],
 html[data-room='deckplay'] body:has(#app .kp-study) #app .kp-top-study[data-bar='deck'] {
   padding-right: calc(152px + env(safe-area-inset-right, 0px));
 }
@@ -159,6 +160,22 @@ html[data-room='deckplay'] body:not(.zen):not([data-view='entry']):not([data-vie
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+/* The paired frame normally owns the only exit. Keep one reachable
+   below the record warning when this window has no writable surface. */
+html[data-room='deckplay'] .study-paused {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 32em;
+  padding: max(2rem, var(--record-band-h, 0px)) 18px 24px;
+  color: inherit;
+  font-size: max(18px, 1rem);
+  line-height: 1.65;
+}
+html[data-room='deckplay'] .study-paused .chip {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: max(18px, 1rem);
 }
 [data-shared-study='ready'] {
   display: flex;

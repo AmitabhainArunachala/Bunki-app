@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createRadicalVisits } from '../modules/radical-room.mjs';
 
 export const READER_TICKET_NAMES = [
   'readerTicket', 'readerTicketGeneration', 'readerTicketIntent',
@@ -31,6 +32,12 @@ export const READER_TICKET_NAMES = [
 
 /** Transient exit closure shared by grade and renderer lifts. */
 export const REVIEW_EXIT_NAMES = [
+  'PENDING_REVIEW_KEY', 'PENDING_REVIEW_ITEM_TYPES', 'mintReviewAttemptId', 'pendingReviewFingerprint',
+  'pendingReviewText', 'pendingReviewKey', 'pendingReviewDay', 'reviewSrsSignature',
+  'cloneClozeSnapshot', 'PENDING_REVIEW_WARM_MS', 'pendingReviewArticleSig', 'pendingReviewClozeRecord',
+  'readPendingReviewCloze', 'pendingReviewClozeMatches', 'pendingReviewClozeCandidates', 'derivePendingCloze',
+  'pendingReviewWarm', 'pendingReviewAnswerSig', 'pendingReviewResponse', 'pendingReviewResponseState',
+  'persistPendingReview', 'clearPendingReview', 'readPendingReview', 'pendingReviewSavedScope', 'resumePendingReview',
   ...READER_TICKET_NAMES,
   'reviewExitStates', 'reviewExitAdmissions', 'reviewExitGeneration', 'reviewExitNotice', 'reviewExitIntent', 'REVIEW_EXIT_COPY',
   'reviewExitState', 'reviewExitActivity', 'reviewExitUi', 'reviewExitOwner', 'reviewExitOwns', 'reviewExitPhase',
@@ -338,6 +345,7 @@ export function readerTicketFixture(source, options) {
   };
   Object.assign(c, {
     innerWidth: 390, innerHeight: 844, learningSourceVisit: null, worldPickerEls: null,
+    radicalVisits: createRadicalVisits({}),
     ladderVisit: null, ladderOpening: null, ladderReturning: null, ladderCleanupGeneration: 0,
     ladderPages: new Map(), heroSource: new Map(), keptPages: new Map(),
     standingSlip: () => c.slip || null, personalHost: null, referenceLibrary: null, pendingReferenceCollection: null,
@@ -357,7 +365,7 @@ export function readerTicketFixture(source, options) {
     sampleWhere: () => null, pageCutAllowed: () => false, removeMini() {}, sampleTransition() {},
     kanjiCourseReferenceHelp: () => null, scaleNodeBelongs: () => false, returnScroll() {},
     clearReaderSummons() {}, syncWalkSentinel() {}, clearWordLadder(visit) { if (c.ladderVisit === visit) c.ladderVisit = null; },
-    todayQueue: (_now, scope) => ({ order: c.emptyQueue ? [] : scope || f.rv.queue, held: 0 }),
+    todayQueue: (_now, scope) => ({ order: c.emptyQueue ? [] : scope || f.rv.queue, ahead: [], held: 0 }),
     roomTransition: change => f.transitions.push(change),
   });
   c.D.passages = [p];

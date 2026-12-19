@@ -1,0 +1,251 @@
+/* global AbortController, URL, process, structuredClone */
+// Non-pinned routes must not load the paired-only module into an ordinary frame.
+// Exact activation, attempt, and source identity remain covered by reader-pinned-study.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const { test } = await import(
+  process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
+);
+const read = (f) => readFileSync(new URL('../prototypes/corridor/' + f, import.meta.url), 'utf8');
+const root = read('corridor.js'),
+  frame = read('decks/player/shared-frame.mjs'),
+  helper = read('modules/pinned-word-study.mjs');
+const body = (s, a, b) => {
+  const i = s.indexOf(a),
+    j = s.indexOf(b, i + a.length);
+  assert.ok(i !== -1 && j > i, a);
+  return s.slice(i, j);
+};
+const imports = (s) =>
+  [...s.matchAll(/^import\s+[^;]+?\s+from\s*["']([^"']+)["']/gm)].map((m) => m[1]);
+test('paired reader module stays in the supported static corridor closure', () => {
+  assert.deepEqual(imports(helper), ['./lexical-relations.mjs']);
+  assert.ok(imports(root).includes('./shared-study-content.mjs'));
+  assert.ok(imports(root).includes('./modules/pinned-word-study.mjs'));
+  assert.ok(!/\bimport\s*\(/.test(helper));
+});
+// The seventh, Study's interface-language module, draws the SRS Study Room's own lines; it is not paired-only.
+test('unpaired frame still links against its seven entry dependencies', () => {
+  assert.deepEqual(
+    imports(frame).sort(),
+    [
+      '../../vendor/shared-study-engine/client/app/app.mjs',
+      '../../vendor/shared-study-engine/client/app/interface-language.mjs',
+      '../../vendor/shared-study-engine/client/grammar/renderer.mjs',
+      '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs',
+      '../../vendor/shared-study-engine/client/player/dictionary.mjs',
+      '../../shared-study-presentation.mjs',
+      '../../shared-study-content.mjs',
+    ].sort(),
+  );
+});
+function action({ bridge = {}, node = { id: '学校' }, ...deps } = {}) {
+  const field = body(root, 'onStudyPinned:', 'ensureEnrichmentData:');
+  return runInNewContext('({' + field + '}).onStudyPinned', { bridge, node, ...deps });
+}
+test('adapter-free familiarity cannot resolve a paired reader helper', () => {
+  assert.ok(!action({ node: { id: '学校', from: { passage: 'sample', index: 3 } } }));
+  assert.ok(!action({ bridge: { adapter: null } }));
+});
+test('a non-reader node in a paired host has no reader-specific dependencies', () => {
+  assert.ok(!action({ bridge: { adapter: {} } }));
+});
+test('ordinary saved return needs no pairing or paired module, and keeps the sheet', () => {
+  const home = {
+    view: 'reader',
+    stack: [{ t: 'word' }],
+    destination: 'deckplay',
+    scroll: 705,
+    passageId: 'p',
+  };
+  const S = { navigationReturns: [home], stack: [], view: 'deckplay', passageId: 'p' };
+  const noop = () => {};
+  let restored = 0;
+  const vm = {
+    S,
+    readerTicket: null,
+    learningSourceVisit: null,
+    pendingReferenceCollection: null,
+    readerTicketReturned: noop,
+    render: noop,
+    window: {
+      scrollTo: (_x, y) => {
+        restored = y;
+      },
+    },
+  };
+  const src = body(root, 'function returnFromNavigation()', '\n}') + '\n}';
+  assert.equal(runInNewContext(src + '\nreturnFromNavigation()', vm), true);
+  assert.equal(S.view, 'reader');
+  assert.equal(S.stack, home.stack);
+  assert.equal(restored, 705);
+  assert.equal(S.navigationReturns.length, 0);
+});
+test('a stale pinned frame is discarded and never reopens the prior owner', () => {
+  const home = {
+    view: 'reader',
+    stack: [{ t: 'word' }],
+    destination: 'deckplay',
+    pinnedReturn: () => false,
+  };
+  const S = { navigationReturns: [home], stack: [], view: 'deckplay' };
+  const vm = { S, readerTicket: null, validPinnedReturn: (frame) => frame.pinnedReturn() };
+  const src = body(root, 'function returnFromNavigation()', '\n}') + '\n}';
+  assert.equal(runInNewContext(src + '\nreturnFromNavigation()', vm), false);
+  assert.equal(S.view, 'deckplay');
+  assert.equal(S.navigationReturns.length, 0);
+  assert.equal(S.stack.length, 0);
+});
+const request = /await\s+import\(\s*['"]\.\.\/\.\.\/modules\/pinned-word-study\.mjs['"]\s*\)/g;
+async function bootstrap(kind) {
+  const prefix = body(frame, 'const pinnedCurrent=', 'openingStatus(');
+  assert.equal((prefix.match(request) || []).length, 1, 'one lazy import at pinned frame entry');
+  let current = kind !== 'absent',
+    fetches = 0;
+  const adapter = {},
+    port = { adapter };
+  if (kind !== 'ordinary') port.pinnedStudy = { deckId: 'n1', isCurrent: () => current };
+  const vm = {
+    adapter,
+    port,
+    window: { frameElement: { bunkiStudyPort: port } },
+    root: { isConnected: true },
+    params: { get: () => 'n1' },
+    async importFixture() {
+      fetches++;
+      if (kind === 'late') current = false;
+      return { startPinnedStudy() {} };
+    },
+  };
+  const src = prefix.replace(request, 'await importFixture()');
+  let refused = false;
+  try {
+    await runInNewContext('(async()=>{' + src + '})()', vm);
+  } catch (e) {
+    assert.match(e.message, /pinned-study-unavailable/);
+    refused = true;
+  }
+  return { fetches, refused };
+}
+for (const [name, fetches, refused] of [
+  ['ordinary', 0, false],
+  ['absent', 0, true],
+  ['late', 1, true],
+  ['ready', 1, false],
+]) {
+  test('frame import gate for ' + name, async () =>
+    assert.deepEqual(await bootstrap(name), { fetches, refused }),
+  );
+}
+
+// A held auto-request can otherwise be released by a settings click or an unrelated key.
+function mountVoice(voicePort, { paired = true, pinned = true } = {}) {
+  const voice = body(frame, '  // ENGINE-ONE.6:', "  // Bunki's origin serves none"),
+    window = {};
+  const port = { voice: paired ? voicePort : null, ...(pinned ? { pinnedStudy: {} } : {}) };
+  runInNewContext(voice, {
+    window,
+    port,
+    structuredClone,
+    platform: {},
+    AbortController,
+    document: { addEventListener() {} },
+    root: { addEventListener() {} },
+  });
+  return window.nihongoSpeak;
+}
+test('a pin does not defer or replay voice to an arbitrary later gesture', () => {
+  assert.equal(
+    /\b(?:firstInput|voiceWait|withInput)\b/.test(frame),
+    false,
+    'no gesture replay queue',
+  );
+  assert.match(
+    frame,
+    /if\s*\(\s*port\.pinnedStudy\s*===\s*undefined\s*&&\s*typeof adapter\.ensureAudioPreparation/,
+  );
+  assert.equal(mountVoice(null, { paired: false }), undefined);
+});
+test('ordinary and pinned voice retain immediate delivery, raw view, and the complete API', async () => {
+  for (const pinned of [false, true]) {
+    const logs = [],
+      bytes = Uint8Array.of(3, 1, 4, 1, 5).subarray(1, 4);
+    const original = { text: '一文。' },
+      reply = () => ({ ok: true, rawBytes: bytes });
+    const voice = {};
+    for (const k of ['speak', 'local', 'verifyCached', 'prefetch', 'has', 'forget']) {
+      voice[k] = (key, input, options) => {
+        assert.notEqual(input, original);
+        logs.push([k, key, input.text, options]);
+        return reply();
+      };
+    }
+    const api = mountVoice(Object.freeze(voice), { pinned });
+    assert.ok(Object.isFrozen(api));
+    assert.equal(api.web, true);
+    assert.deepEqual(Object.keys(api).sort(), ['web', ...Object.keys(voice)].sort());
+    assert.deepEqual(logs, []);
+    for (const k of Object.keys(voice)) {
+      const result = api[k]('card:example', original, 'flag');
+      assert.deepEqual(logs.at(-1), [
+        k,
+        'card:example',
+        '一文。',
+        k === 'prefetch' ? 'flag' : undefined,
+      ]);
+      if (['speak', 'local'].includes(k)) {
+        const res = await result;
+        assert.deepEqual(Array.from(res.rawBytes), [1, 4, 1]);
+        assert.equal(Object.keys(res).includes('rawBytes'), false);
+      }
+    }
+    assert.equal(logs.length, 6);
+  }
+});
+test('manual speech requires a literal immutable own opt-in, never a default or a mutable getter', () => {
+  const speak = () => {};
+  const cases = [
+    Object.freeze({ speak }),
+    Object.freeze({ speak, web: true }),
+    { speak, manualPassage: true },
+    Object.freeze({ speak, manualPassage: 'true' }),
+    Object.freeze({ speak, manualPassage: false }),
+    Object.freeze(Object.assign(Object.create({ manualPassage: true }), { speak })),
+    Object.freeze({
+      speak,
+      get manualPassage() {
+        throw new Error('must not read a getter');
+      },
+    }),
+  ];
+  for (const port of cases)
+    assert.equal(mountVoice(port, { pinned: false }).manualPassage, undefined);
+  for (const pinned of [true, false])
+    assert.equal(
+      mountVoice(Object.freeze({ speak, web: true, manualPassage: true }), { pinned })
+        .manualPassage,
+      true,
+    );
+});
+test('pinned Study selects manual passage on immutable web only, without authorizing an unpaired fallback', () => {
+  const speak = () => {},
+    web = Object.freeze({ speak, web: true });
+  assert.equal(mountVoice(web).manualPassage, true);
+  assert.equal(mountVoice(web, { pinned: false }).manualPassage, undefined);
+  for (const port of [
+    { speak, web: true },
+    Object.freeze({ speak, web: 'true' }),
+    Object.freeze({ speak }),
+    Object.freeze({ speak, web: false }),
+    Object.freeze(Object.assign(Object.create({ web: true }), { speak })),
+    Object.freeze({
+      speak,
+      get web() {
+        throw new Error('must not read a getter');
+      },
+    }),
+  ])
+    assert.equal(mountVoice(port).manualPassage, undefined);
+  assert.doesNotMatch(frame, /nihongo\.speak-on-reveal/);
+});

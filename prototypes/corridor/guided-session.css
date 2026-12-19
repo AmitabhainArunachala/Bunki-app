@@ -805,7 +805,8 @@ legend.gs-instruction {
   word-break: break-all;
 }
 
-/* understanding: the lacquer sheet — 黒漆 in every world */
+/* The explanation follows the current paper or lacquer sheet. Pair its ink
+ * with that surface even when the learner switches worlds mid-session. */
 .gs-lacquer {
   background: var(--sheet-ground);
   background-image: none;
@@ -814,7 +815,7 @@ legend.gs-instruction {
   box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.55);
 }
 .gs-lacquer .gs-eyebrow {
-  color: var(--gold);
+  color: var(--sheet-ink);
 }
 .gs-lacquer .gs-gloss {
   color: var(--sheet-faint);
@@ -948,9 +949,9 @@ legend.gs-instruction {
   opacity: 0.7;
 }
 .gs-lacquer .gs-button.primary {
-  background: var(--gold) !important;
+  background: var(--sheet-ink) !important;
   color: var(--sheet-ground) !important;
-  border-color: var(--gold) !important;
+  border-color: var(--sheet-ink) !important;
 }
 .gs-lacquer .gs-button.primary .gs-gloss {
   color: color-mix(in srgb, var(--sheet-ground) 80%, transparent);

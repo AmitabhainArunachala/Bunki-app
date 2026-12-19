@@ -1,6 +1,7 @@
 /** Ordinary reading choices, new-source practice and changed follow-up. Can
  * continue preserved real test profiles; no injected state, provider replies,
  * fake clock or forced scheduler transition. Scoped technical evidence only. */
+import { visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { openShelfDoor } from './shelf-tools-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -14,6 +15,7 @@ import { chromium, webkit } from 'playwright-core';
 import { contextBrowserVersion } from './browser-version-support.mjs';
 import { resolveCorridorEvidence, resolveCorridorSite } from '../../../scripts/resolve-corridor-site.mjs';
 import { readAppRecordSnapshot, waitForAppRecord } from './record-test-support.mjs';
+import { assertRestoredJourney } from './restore-journey-support.mjs';
 
 /** Every backup restore asks first (Hfix-2a, 71907eb2). Answer exactly that question, with record-fixture-support's
  * selectBackupFile checks, around the caller's own unchanged waits; any other dialog fails the row. */
@@ -204,9 +206,10 @@ for (const engine of engines) for (const width of sizes) {
     if (keeperVideo) result.videos.push(await keeperVideo.path());
     for (const video of videos) if (video) result.videos.push(await video.path());
   };
-  const snapshot = async name => {
-    const data = await readAppRecordSnapshot(page); writeFileSync(join(out, `${name}.json`), JSON.stringify(data, null, 2) + '\n'); return data.record;
+  const fullSnapshot = async name => {
+    const data = await readAppRecordSnapshot(page); writeFileSync(join(out, `${name}.json`), JSON.stringify(data, null, 2) + '\n'); return data;
   };
+  const snapshot = async name => (await fullSnapshot(name)).record;
   const shot = async name => {
     if (name === 'foreign-learner-backup-refused')
       await page.locator('#record-portability-status').scrollIntoViewIfNeeded();
@@ -219,7 +222,7 @@ for (const engine of engines) for (const width of sizes) {
   };
   const suggestion = kind => page.locator(`[data-reading-recommendation-kind="${kind}"]`);
   const openSaved = async id => {
-    await shelf(page); await page.locator('#tray').click(); await page.locator('#sentence-practice-library summary').click();
+    await shelf(page); await visitToday(page); await page.locator('#sentence-practice-library summary').click();
     await page.locator(`[data-sentence-practice-id="${id}"]`).click(); await page.locator('#sentence-production-text, #sentence-add-production').waitFor();
   };
   const atToken = async (index, title) => {
@@ -361,7 +364,7 @@ for (const engine of engines) for (const width of sizes) {
     await close(); await open(); await shelf(page); await suggestion('new-context').waitFor();
     assert.equal(await suggestion('new-context').getAttribute('data-reading-recommendation-id'), nextId);
     unchanged(corrected, await snapshot('restarted'));
-    await page.locator('#tray').click();
+    await visitRecord(page);
     const beforeExport = await readAppRecordSnapshot(page), exportStarted = Date.now();
     const pending = page.waitForEvent('download'); await page.locator('#export-store').click();
     const backup = join(out, 'later-encounters-backup.json'); await (await pending).saveAs(backup);
@@ -382,7 +385,11 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#mini-sentence-open').click(); await page.locator('#reader-sentence-practice').click(); await page.locator('#sentence-choose-production').check();
     await page.locator('#sentence-practice-confirm').click(); await page.locator('#sentence-production-text').waitFor();
     await waitForAppRecord(page, r => r.sentencePractice?.entries.length === 1);
-    await shelf(page); await page.locator('#tray').click();
+    // Closing sentence practice can first reveal the reader's selection
+    // without switching rooms. Use the actual Read tab to return to the shelf.
+    await page.locator('#tab-read').click();
+    await page.locator('body[data-view="shelf"]').waitFor();
+    await visitRecord(page);
     const foreignBefore = await readAppRecordSnapshot(page);
     assert.notEqual(foreignBefore.installation.binding.learnerId, beforeExport.installation.binding.learnerId);
     let foreignDialogs = 0; const foreignDialog = (dialog) => { foreignDialogs += 1; void dialog.dismiss().catch(() => {}); };
@@ -397,11 +404,11 @@ for (const engine of engines) for (const width of sizes) {
     result.observations.push({ name: 'foreign-learner-backup-refused', allRecordAndAuthorityRootsUnchanged: true });
     await close(); profile = 'profile-recovery-point'; await open(); await shelf(page); await suggestion('revisit').waitFor();
     assert.deepEqual((await readAppRecordSnapshot(page)).record, recoveryBaseline.record);
-    await page.locator('#tray').click();
+    await visitRecord(page);
     const originTime = await page.evaluate(() => performance.timeOrigin);
     await answeringRestore(page, async () => { await page.locator('#import-file').setInputFiles(backup);
       await page.waitForFunction(prior => performance.timeOrigin !== prior && document.body.dataset.ready === '1', originTime, { timeout: 30000 }); });
-    const restored = await readAppRecordSnapshot(page);
+    const restored = await fullSnapshot('restored-before-navigation');
     // Import preserves null/omitted draft roots when neither side has drafts.
     // Every learner root remains part of the exact whole-record comparison.
     const expectedRestored = { ...beforeExport.record };
@@ -429,7 +436,12 @@ for (const engine of engines) for (const width of sizes) {
     // Back commits the reader position before it restores the caller. Observe
     // that completed transition before comparing the entire persisted record.
     await suggestion('new-context').waitFor();
-    assert.deepEqual(await snapshot('restored-offline'), expectedRestored);
+    // The first journey boot after restore retires the imported generation.
+    // Compare both transactions and the whole offline record, including the new root.
+    const after = await fullSnapshot('restored-offline');
+    const expectedOffline = assertRestoredJourney({ restored, after, expectedRecord: expectedRestored, manifest });
+    result.observations.push({ name: 'restored-journey-retired-once', restoreRevision: restored.revision,
+      retiredHash: expectedOffline.m4Journey.retired.hash, generation: expectedOffline.m4Journey.generation });
     assert.deepEqual(result.errors, []); assert.deepEqual(result.externalRequests, []);
     result.passed = true; result.observations.push({ name: 'later-context-and-feedback', sourceIds: [first.context.sourceId, second.context.sourceId],
       unchangedOriginal: true, explicitSecondPractice: true, rootAuthoredWrongThenCorrectRecall: true, restartAndLocalRestoreOffline: true,

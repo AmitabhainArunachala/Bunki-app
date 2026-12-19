@@ -4,6 +4,7 @@
  * --diagnostic-overrides=/absolute/file.json admits explicit byte-pinned overrides;
  * diagnostic receipts cannot satisfy the canonical release gate. */
 /* global IDBTransaction, PageTransitionEvent */
+import { visitRecord } from './navigation-runtime-support.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -83,7 +84,7 @@ const exact = async (page, fn, arg) => JSON.parse(await page.evaluate(async ({ s
   const run = (0, eval)(`(${source})`); return JSON.stringify(await run(JSON.parse(input)));
 }, { source: String(fn), input: JSON.stringify(arg ?? null) }));
 async function ready(page) { await page.waitForFunction(() => document.body.dataset.ready === '1'); }
-async function tray(page) { if (!await page.locator('#record-notes').count()) await page.locator('#tray').click(); await page.locator('#personal-note-input').waitFor(); }
+async function tray(page) { await visitRecord(page); await page.locator('#personal-note-input').waitFor(); }
 async function native(page) {
   // Existing installed-record probe refuses to create missing databases.
   const installed = await readAppRecordSnapshot(page);

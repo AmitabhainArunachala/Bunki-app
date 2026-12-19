@@ -7,7 +7,7 @@
  *   - every Kodansha number round-trips to a glyph the app can open, in both editions;
  *   - every newspaper-frequency band is counted over the same universe the finder lists;
  *   - every Jōyō word page has words, or is one the shipped dictionaries truly cannot fill (and says so);
- *   - the lesson planner (lifted from corridor.js itself) puts every lane kanji in a lesson, tails included.
+ *   - the lesson planner (lifted from the authored corridor itself) puts every lane kanji in a lesson, tails included.
  * Each check is then run against an in-memory corruption and must fail (a control that cannot fail proves nothing).
  * Usage: node prototypes/corridor/tools/test-kanji-trust.mjs [--site <built site>]   (default: the checkout)
  */
@@ -18,12 +18,14 @@ import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { readAuthoredCorridor } from './authored-corridor-source.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const siteAt = process.argv.indexOf('--site');
 const CORRIDOR = siteAt >= 0 ? resolve(process.argv[siteAt + 1]) : resolve(REPO, 'prototypes/corridor');
+const authored = readAuthoredCorridor(CORRIDOR).source;
 const read = (path) => JSON.parse(readFileSync(resolve(CORRIDOR, path), 'utf8'));
 // the rule is the checkout's (reference-core.js); the data is the site's, so a base site shows its data gaps, not a crash
 const core = require(resolve(REPO, 'prototypes/corridor/reference-core.js'));
@@ -273,9 +275,9 @@ const checks = {
   },
 };
 
-/** Lift top-level definitions verbatim from the site's corridor.js (as verify-learning-record does). */
+/** Lift top-level definitions verbatim from the site's authored modules (as verify-learning-record does). */
 function liftSource(names, patch = null) {
-  const text = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
+  const text = authored;
   const ast = ts.createSourceFile('corridor.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const picked = ast.statements.filter((statement) => {
     const declared = ts.isFunctionDeclaration(statement) ? [statement.name?.text]
@@ -294,23 +296,23 @@ function liftSource(names, patch = null) {
 }
 const FINDER = ['kanjiReferenceIndexFor', 'kanjiReferenceIndex', 'kanjiReferenceRows', 'kanjiFinderUniverse', 'kdxFrequencyHits', 'kdxGridShown', 'kkldNumberGlyphs'];
 let finderPatch = null;
-/** The finder's pure lookups (number → glyphs, band → glyphs, grid page), lifted from corridor.js over this data. */
+/** The finder's pure lookups (number → glyphs, band → glyphs, grid page), lifted from the authored corridor over this data. */
 function lifted(data, failures) {
   const { missing, source } = liftSource(FINDER, finderPatch);
   if (missing.length) {
-    failures.push(`corridor.js has no ${missing.join(', ')} (the finder filters or caps inside its renderers)`);
+    failures.push(`authored corridor has no ${missing.join(', ')} (the finder filters or caps inside its renderers)`);
     return null;
   }
   const kanjiFreq = Object.fromEntries(data.skip.entries.filter((entry) => entry.frequency != null).map((entry) => [entry.literal, entry.frequency]));
-  const context = vm.createContext({ D: { kanji: data.kanji, kkld: data.kkld, kanjiFreq, referenceExtra: data.extra } });
+  const context = vm.createContext({ window: { BunkiReferenceCore: core }, D: { kanji: data.kanji, kkld: data.kkld, kanjiFreq, referenceExtra: data.extra } });
   return vm.runInContext(`${source}\n({ kkldNumberGlyphs, kdxFrequencyHits, kdxGridShown });`, context);
 }
 
-/** lessonPlan and its helpers, lifted verbatim from corridor.js and run over the shipped data. */
+/** lessonPlan and its helpers, lifted verbatim from the authored corridor and run over the shipped data. */
 let plannerSource = null;
 function lessonPlanner(data) {
   if (!plannerSource) {
-    const text = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
+    const text = authored;
     const ast = ts.createSourceFile('corridor.js', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const names = new Set(['JLPT_LANES', 'KANKEN_LANES', 'LANE_CACHE', 'laneMembers', 'LESSON_SIZE', 'lessonLaneIds', 'lessonPlan']);
     const picked = ast.statements.filter((statement) => {
@@ -318,7 +320,7 @@ function lessonPlanner(data) {
         : ts.isVariableStatement(statement) ? statement.declarationList.declarations.map((node) => node.name.getText(ast)) : [];
       return declared.some((name) => names.has(name));
     });
-    assert.equal(picked.length, names.size, 'every planner definition comes from the current corridor.js');
+    assert.equal(picked.length, names.size, 'every planner definition comes from the current corridor source');
     plannerSource = `${picked.map((statement) => statement.getText(ast)).join('\n')}\n({ lessonPlan });`;
   }
   const context = vm.createContext({ D: { dict: data.dict, kanken: data.kanken } });

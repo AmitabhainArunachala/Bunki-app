@@ -106,6 +106,12 @@ function run(record, { now = at(10, 9), read = PASSAGE, deck = null, ja = false 
     tx: (jaText, en) => (ja ? jaText : en),
     savedAnswerFor: ({ id }) => ({ status: 'available', reading: D.dict[id]?.r || '' }),
     todayReadPick: () => (read ? { passage: read, count: 0 } : null),
+    // The pick reads the reading's catalogue forms through articleVocabulary (1ffe42374), which drops forms a date
+    // reading owns (pinned in prototypes/corridor/tools/test-vocabulary-ownership.mjs). This fixture has no date, so
+    // its whole list stands.
+    articleVocabulary: (p) => ({
+      forms: Array.isArray(p?.readingFacets?.forms) ? p.readingFacets.forms : [],
+    }),
     todayDeckNext: () => deck,
     todayQueue: () => ({ order: [], new: [], learn: [], review: [], held: 0 }),
   });

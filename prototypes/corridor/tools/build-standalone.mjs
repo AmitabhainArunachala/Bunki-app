@@ -943,16 +943,19 @@ async function runCli(argv) {
   assert(fontAssets.size > 0, 'Standalone must carry the bundled fonts');
   assert.deepEqual(cssSiblingRefs(fontStyles), [], 'Standalone fonts must have no sibling references');
   assert.deepEqual(cssSiblingRefs(read('editorial.css')), [], 'Standalone editorial stylesheet gained a sibling reference');
-  for (const room of ['today', 'read', 'learn', 'words', 'me', 'cards', 'motion']) {
-    assert.deepEqual(cssSiblingRefs(read(`rooms/${room}.css`)), [], `Standalone room stylesheet ${room} gained a sibling reference`);
-  }
   // print/*.webp plates are served-build only (standalone forbids WebP payloads). Replace those
   // served plate URLs with a transparent CSS image layer so offline file:// documents never attempt
-  // blocked local sibling loads in WebKit.
-  const depthStyles = read('depth.css').replace(
-    /url\(\s*['"]?print\/[a-zA-Z0-9_-]+\.webp['"]?\s*\)/gu,
+  // blocked local sibling loads in WebKit. A room stylesheet names the same plates one folder up.
+  const withoutServedPlates = (css, prefix) => css.replace(
+    new RegExp(String.raw`url\(\s*['"]?${prefix}print\/[a-zA-Z0-9_-]+\.webp['"]?\s*\)`, 'gu'),
     'linear-gradient(transparent, transparent)',
   );
+  const roomStyles = {};
+  for (const room of ['today', 'read', 'learn', 'words', 'me', 'cards', 'motion']) {
+    roomStyles[room] = withoutServedPlates(read(`rooms/${room}.css`), String.raw`\.\.\/`);
+    assert.deepEqual(cssSiblingRefs(roomStyles[room]), [], `Standalone room stylesheet ${room} gained a sibling reference`);
+  }
+  const depthStyles = withoutServedPlates(read('depth.css'), '');
   assert.deepEqual(cssSiblingRefs(depthStyles), [], 'Standalone depth stylesheet gained an unhandled sibling reference');
   const shelfArt = readFileSync(resolve(CORRIDOR, 'print/ink-hoku-nami.png'));
 
@@ -1321,13 +1324,13 @@ ${read('skip-ui.css')}
 ${read('register.css')}
 ${read('maintenance/report-client.css')}
 ${read('editorial.css')}
-${read('rooms/today.css')}
-${read('rooms/read.css')}
-${read('rooms/learn.css')}
-${read('rooms/words.css')}
-${read('rooms/me.css')}
-${read('rooms/cards.css')}
-${read('rooms/motion.css')}
+${roomStyles.today}
+${roomStyles.read}
+${roomStyles.learn}
+${roomStyles.words}
+${roomStyles.me}
+${roomStyles.cards}
+${roomStyles.motion}
 ${read('tighten.css')}
 ${depthStyles}
 </style>
@@ -1353,13 +1356,13 @@ ${read('skip-ui.css')}
 ${read('register.css')}
 ${read('maintenance/report-client.css')}
 ${read('editorial.css')}
-${read('rooms/today.css')}
-${read('rooms/read.css')}
-${read('rooms/learn.css')}
-${read('rooms/words.css')}
-${read('rooms/me.css')}
-${read('rooms/cards.css')}
-${read('rooms/motion.css')}
+${roomStyles.today}
+${roomStyles.read}
+${roomStyles.learn}
+${roomStyles.words}
+${roomStyles.me}
+${roomStyles.cards}
+${roomStyles.motion}
 ${read('tighten.css')}
 ${depthStyles}
 </style>

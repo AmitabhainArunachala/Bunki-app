@@ -85,6 +85,20 @@ export function createIndexedDbClipStorage(env = globalThis, { name = CLIP_DB } 
         return () => (request.result instanceof ArrayBuffer ? new Uint8Array(request.result) : null);
       });
     },
+    /** One read-only transaction for the exact key: its index row and its bytes together, never the whole index. */
+    async readDurable(key) {
+      if (!(await exists())) return null;
+      return run([BYTES, INDEX], 'readonly', (tx) => {
+        const bytesRequest = tx.objectStore(BYTES).get(key);
+        const rowRequest = tx.objectStore(INDEX).get(key);
+        return () => {
+          const row = rowRequest.result;
+          const buffer = bytesRequest.result;
+          if (!row || !(buffer instanceof ArrayBuffer)) return null;
+          return { row, bytes: new Uint8Array(buffer) };
+        };
+      });
+    },
     async write(row, data) {
       // the bytes as an ArrayBuffer, not a Blob: WebKit refuses Blobs in IndexedDB in a private session
       const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
@@ -132,6 +146,9 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
   let total = 0;
   let loading = null;
   let chain = Promise.resolve();
+  // Only in-progress fresh checks have an entry. A local mutation retires
+  // them before an old snapshot can put a removed or replaced clip back.
+  const probes = new Map();
   const mem = new Map(); // key → { bytes, contentType, voiceId }
   let memBytes = 0;
   const memDelete = (key) => {
@@ -190,7 +207,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       left -= row.size;
     }
     await storage.remove(gone);
-    for (const key of gone) { rows.delete(key); memDelete(key); }
+    for (const key of gone) { probes.delete(key); rows.delete(key); memDelete(key); }
     total = left;
   }
   const refusedForSpace = (error) => error?.name === 'QuotaExceededError' || error?.name === 'NS_ERROR_DOM_QUOTA_REACHED' || error?.code === 22;
@@ -223,17 +240,68 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
       const row = rows.get(key);
       if (!row) return null;
       const bytes = await storage.readBytes(key);
+      // A newer write or verified restore can win while this ordinary read is outstanding.
+      const restored = memGet(key);
+      if (restored) { touch(key); return restored; }
       if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
+      // A drop (or another write) may have happened while the bytes were being read: never revive those bytes.
+      const latest = rows.get(key);
+      if (latest !== row || latest.size !== row.size || latest.contentType !== row.contentType) return null;
       touch(key);
       const clip = { bytes, contentType: row.contentType, voiceId: row.voice ?? null };
       memPut(key, clip);
       return clip;
+    },
+    /** The clip exactly as the device holds it, read fresh from storage and never from this page's memory: the
+     * bridge uses it to prove a prefetch really became durable (same bytes, media type and index row) before it
+     * calls the clip ready for offline play. It changes nothing: no index load, no LRU move, no play time. */
+    async readDurable(key) {
+      if (typeof key !== 'string' || !key || storage.durable !== true) return null;
+      const checked = (row, bytes) => {
+        if (!row || row.key !== key || !Number.isSafeInteger(row.size) || row.size <= 0 || row.size > capBytes ||
+            !/^audio\//iu.test(String(row.contentType || ''))) return null;
+        if (!(bytes instanceof Uint8Array) || bytes.length !== row.size) return null;
+        return { bytes, contentType: row.contentType, voiceId: row.voice ?? null, size: row.size };
+      };
+      // The device's own exact-key read is one transaction: bytes and the index row come together.
+      if (typeof storage.readDurable === 'function') {
+        const kept = await storage.readDurable(key);
+        return checked(kept?.row, kept?.bytes);
+      }
+      if (typeof storage.readIndex !== 'function' || typeof storage.readBytes !== 'function') return null;
+      const list = await storage.readIndex();
+      const row = (Array.isArray(list) ? list : []).find((item) => item && item.key === key);
+      const bytes = row ? await storage.readBytes(key) : null;
+      return checked(row, bytes);
+    },
+    // A foreground Study check may discover a clip another connection saved
+    // after our index opened. Stage its validated bytes in the existing bounded
+    // playback cache. No new index row, durable write, touch or provider work.
+    async verifyForPlayback(key, current) {
+      const probe = probes.get(key) || { readers: 0, issued: 0, completed: 0 };
+      probes.set(key, probe);
+      const ticket = ++probe.issued;
+      probe.readers += 1;
+      try {
+        const clip = await this.readDurable(key);
+        if (probes.get(key) !== probe || !current() || ticket < probe.completed) return null;
+        // A later completed device check, even a miss, retires an older outstanding snapshot.
+        // An abandoned or timed-out check does not retire an independently live caller.
+        probe.completed = ticket;
+        if (!clip) return null;
+        memPut(key, { bytes: clip.bytes.slice(), contentType: clip.contentType, voiceId: clip.voiceId });
+        return clip;
+      } finally {
+        probe.readers -= 1;
+        if (!probe.readers && probes.get(key) === probe) probes.delete(key);
+      }
     },
     /** A clip played again from the page's own memory: it is still the most recently played. */
     touch,
     /** A kept clip that would not play (a media error): it goes, so the next ask goes to the server again. has() answers
      * false for it at once; the device's copy goes in turn with the writes. */
     drop(key) {
+      probes.delete(key);
       memDelete(key);
       const row = rows?.get(key);
       if (row) { rows.delete(key); total -= row.size; }
@@ -242,6 +310,8 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
         const late = rows.get(key);
         if (late) { rows.delete(key); total -= late.size; }
         await storage.remove([key]);
+        probes.delete(key);
+        memDelete(key);
         return !!(row || late);
       });
     },
@@ -263,6 +333,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
           await evictTo(Math.max(0, total - bytes.length), key);
           try { await storage.write(row, bytes); } catch { return false; }
         }
+        probes.delete(key);
         const before = rows.get(key);
         if (before) total -= before.size;
         rows.set(key, row);

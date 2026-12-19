@@ -334,6 +334,16 @@ export function createGuidedSession(host) {
     return `<span class="gs-card" data-card="${esc(key)}" data-deck="${kind}"><b><span>${t('覚','Learn')}</span> <span lang="ja" data-ui-content="learning">${title}</span></b> <span>${text}</span></span>`;
   }
 
+  async function saveFollowUp(id, key) {
+    const node = nodeOf(key);
+    let receipt;
+    const status = await host.deck.add(node, host.deck.title(node), {
+      onAdded: (value) => { receipt = value; },
+    });
+    emit('CARD_RESULT', { id, card: key, status, receipt });
+    return status;
+  }
+
   /* Every write re-reads the live rows: emit replaces the state, so a walk over the rows it
    * started with never saw a later change, and a call made while a walk runs was dropped — the
    * rows a later FINISH gathered stayed "adding to your deck…" until a reload. Each card is tried
@@ -356,10 +366,7 @@ export function createGuidedSession(host) {
     try {
       for (let next = nextPending(); next; next = nextPending()) {
         tried.add(`${next.id}|${next.key}`);
-        const node = nodeOf(next.key);
-        const status = await host.deck.add(node, host.deck.title(node));
-        emit('CARD_RESULT', { id: next.id, card: next.key, status });
-        if (status === 'added') added += 1;
+        if (await saveFollowUp(next.id, next.key) === 'added') added += 1;
       }
     } finally {
       enrolling = false;
@@ -382,41 +389,45 @@ export function createGuidedSession(host) {
     try {
       const infos = cardInfo(row.cards.map((card) => card.key));
       if (!row.removed) {
-        let kept = false;
+        const kept = [];
         for (const card of row.cards) {
           if (!infos.get(card.key)?.taken || !['added', 'existing'].includes(card.status)) continue;
-          if (card.status === 'existing' || infos.get(card.key)?.studied) {
-            kept = true;
+          if (card.status === 'existing' || !card.receipt || infos.get(card.key)?.studied) {
+            kept.push(nodeOf(card.key));
             continue;
           }
-          const ok = await host.deck.remove(nodeOf(card.key));
+          const ok = await host.deck.remove(nodeOf(card.key), card.receipt);
+          if (ok === 'kept') {
+            kept.push(nodeOf(card.key));
+            continue;
+          }
           if (!ok) {
-            notice = t(
-              'この窓では札を外せなかった。行はそのまま。',
-              'The card couldn’t be taken out in this window. The row stays.',
-            );
+            const partial = learnRow(id).cards.some((entry) => entry.status === 'removed');
+            notice = partial
+              ? t(
+                  '一部の札だけ外した。外した札は「もう一度保存」で戻せる。',
+                  'Only some cards were removed. You can save each removed card again.',
+                )
+              : t('札を外せなかった。もう一度試してね。', 'Couldn’t remove the card. Please try again.');
+            announce(notice);
             return;
           }
           emit('CARD_RESULT', { id, card: card.key, status: 'removed' });
         }
         emit('UNDO', { id });
-        if (kept) {
+        if (kept.length === 1 && kept[0].t === 'word') {
+          notice = t(`「${kept[0].id}」はデッキに残した。`, `${kept[0].id} stays in your deck.`);
+        } else if (kept.length) {
           notice = t(
-            '稽古の前からあった札と、もう復習した札は、デッキに残した。',
-            'Cards that were in your deck before this session, or that you have reviewed, stay in your deck.',
+            `札を${kept.length}枚デッキに残した。`,
+            kept.length === 1 ? 'One card stays in your deck.' : `${kept.length} cards stay in your deck.`,
           );
         }
-        announce(t('覚から外した。', 'Removed from Learn.'));
+        announce([t('一覧から外した。', 'Removed from this list.'), notice].filter(Boolean).join(' '));
       } else {
         for (const card of row.cards) {
-          if (!['removed', 'failed', 'pending'].includes(card.status)) continue;
-          const node = nodeOf(card.key);
-          const status = await host.deck.add(node, host.deck.title(node));
-          emit('CARD_RESULT', {
-            id,
-            card: card.key,
-            status: status === 'existing' ? 'existing' : status,
-          });
+          if (card.status !== 'removed' || !/^[a-f0-9]{64}$/u.test(card.receipt || '')) continue;
+          await saveFollowUp(id, card.key);
         }
         emit('UNDO', { id });
         announce(t('覚に戻した。', 'Restored to Learn.'));
@@ -430,12 +441,11 @@ export function createGuidedSession(host) {
   async function retryCard(id, key) {
     const row = learnRow(id);
     const card = row?.cards.find((entry) => entry.key === key);
-    if (!card || deckBusy) return;
+    if (!card || row.removed || deckBusy || enrolling) return;
     deckBusy = true;
+    notice = '';
     try {
-      const node = nodeOf(key);
-      const status = await host.deck.add(node, host.deck.title(node));
-      emit('CARD_RESULT', { id, card: key, status });
+      await saveFollowUp(id, key);
     } finally {
       deckBusy = false;
       redraw({ focus: `[data-action="retry-card"][data-card="${cssEscape(key)}"]` });
@@ -498,10 +508,10 @@ export function createGuidedSession(host) {
       readingVisible: () => !!anchor.querySelector('.gs-reading'),
       host: {
         // the one Save ▾ menu as everywhere (the one-hand pass): the lists are written through the app's own record;
-        // Save itself stays the session's path (its ledger row, its crane), and the menu's Review row takes the card
-        // back out through the host deck
+        // Save records this visit. The slip's explicit Remove is the shared
+        // reader action, with Undo, even on a card already started for review.
         menu: true,
-        untake: () => host.deck.remove(node),
+        untake: () => host.deck.removeKept(node, word.surface),
         saved: () => {
           if (status().state !== 'taken') return false;
           const info = cardInfo([keyOf(node)]).get(keyOf(node));
@@ -526,35 +536,19 @@ export function createGuidedSession(host) {
     });
   }
 
-  async function removeWord(wordId) {
-    const row = state.savedWords.find((entry) => entry.wordId === wordId);
-    if (!row || deckBusy) return;
-    deckBusy = true;
-    notice = '';
-    try {
-      const key = keyOf(wordNode(wordId));
-      const info = cardInfo([key]).get(key);
-      if (row.status === 'added' && info?.taken && !info.studied) {
-        const ok = await host.deck.remove(wordNode(wordId));
-        if (!ok) {
-          notice = t(
-            'この窓では札を外せなかった。',
-            'The card couldn’t be taken out in this window.',
-          );
-          return;
-        }
-      } else if (info?.taken) {
-        notice = t(
-          'この札は稽古の前からあったか、もう復習したので、デッキに残した。',
-          'That card was in your deck before this session, or you have reviewed it, so it stays.',
-        );
-      }
-      emit('REMOVE_WORD', { wordId });
-      announce(t('言葉の行を外した。', 'Word removed from this list.'));
-    } finally {
-      deckBusy = false;
-      redraw({ focus: '[data-view="learn"]' });
-    }
+  // A word saved from its slip was deliberately started for review.
+  // Removing its link from Learn must leave that card and its history alone.
+  function removeWord(wordId) {
+    if (deckBusy || !state.savedWords.some((row) => row.wordId === wordId)) return;
+    const key = keyOf(wordNode(wordId));
+    notice = cardInfo([key]).get(key)?.taken
+      ? t('札はデッキに残した。', 'The card stays in your deck.')
+      : '';
+    emit('REMOVE_WORD', { wordId });
+    redraw({
+      focus: '[data-view="learn"]',
+      say: [t('この一覧から外した。', 'Word removed from this list.'), notice].filter(Boolean).join(' '),
+    });
   }
 
   const cssEscape = (value) =>
@@ -864,7 +858,7 @@ export function createGuidedSession(host) {
                 const retry =
                   !row.removed &&
                   (card.status === 'failed' ||
-                    (!info?.taken && ['added', 'existing'].includes(card.status)))
+                    (!info?.taken && ['added', 'existing', 'removed'].includes(card.status)))
                     ? textBtn(
                         bi('もう一度保存', 'save it again'),
                         'retry-card',
@@ -912,7 +906,7 @@ export function createGuidedSession(host) {
         if (!word) return '';
         const key = keyOf(wordNode(row.wordId));
         const index = Q.findIndex((q) => q.id === row.sourceId);
-        return `<div class="gs-row" data-saved-word="${esc(row.wordId)}"><span class="gs-row-number">${t('覚','Learn')}</span><div><h3><button type="button" class="gs-text" lang="ja" data-ui-content="learning" data-action="word" data-word="${esc(row.wordId)}" data-source="${esc(row.sourceId)}">${esc(word.surface)}<span class="gs-reading">（${esc(word.reading)}）</span></button></h3><p>${esc(word.meaning)}</p><p class="gs-cards"><span class="gs-card-line">${deckLine(key, row.status, infos.get(key))}</span></p>${textBtn(bi('元の問題へ', 'open original question'), 'source', `data-index="${index}"`)}</div><div class="gs-row-actions">${textBtn(bi('外す', 'remove'), 'remove-word', `data-word="${esc(row.wordId)}" ${deckBusy ? 'disabled' : ''}`)}</div></div>`;
+        return `<div class="gs-row" data-saved-word="${esc(row.wordId)}"><span class="gs-row-number">${t('覚','Learn')}</span><div><h3><button type="button" class="gs-text" lang="ja" data-ui-content="learning" data-action="word" data-word="${esc(row.wordId)}" data-source="${esc(row.sourceId)}">${esc(word.surface)}<span class="gs-reading">（${esc(word.reading)}）</span></button></h3><p>${esc(word.meaning)}</p><p class="gs-cards"><span class="gs-card-line">${deckLine(key, row.status, infos.get(key))}</span></p>${textBtn(bi('元の問題へ', 'open original question'), 'source', `data-index="${index}"`)}</div><div class="gs-row-actions">${textBtn(bi('一覧から外す', 'remove from this list'), 'remove-word', `data-word="${esc(row.wordId)}" ${deckBusy ? 'disabled' : ''}`)}</div></div>`;
       })
       .join('')}</div>`;
   }
@@ -925,7 +919,7 @@ export function createGuidedSession(host) {
   }
 
   function learn() {
-    return `<section class="gs-narrow"><span class="gs-eyebrow">${bi('覚', 'learn')} <span class="gs-dot">/</span> ${bi('覚える', 'oboeru')}</span><h1 class="gs-title" tabindex="-1">${bi('もう一度、会いに行く。', 'worth another visit')}</h1><p class="gs-lede">${t('間違えた問題と旗を立てた問題は、最初に出会った場所とつながったまま。', 'Missed questions and the ones you flagged stay connected to where you first met them.')}</p>${notice ? `<p class="gs-notice" role="status">${esc(notice)}</p>` : ''}<div class="gs-spaced"><h2 class="gs-sr-only">${t('見直す問題', 'Questions to revisit')}</h2>${followups()}</div>${savedWordsView()}${deckSummary()}<p class="gs-side-note gs-spaced">${t('ここで保存した札は「今日」で復習を始められる。行を外すと、この稽古で保存し、まだ復習していない札だけが抜ける。', 'Start saved cards from Today. Removing a row removes only cards this session saved that you have yet to review.')}</p><div class="gs-actions">${btn(bi('場へ戻る', 'back to your field'), 'field', 'primary')}${!state.finished ? textBtn(state.started ? bi('続きへ', 'continue session') : bi('はじめる', 'begin session'), state.started ? 'resume' : 'setup') : textBtn(bi('結果へ', 'session results'), 'results')}</div></section>`;
+    return `<section class="gs-narrow"><span class="gs-eyebrow">${bi('覚', 'learn')} <span class="gs-dot">/</span> ${bi('覚える', 'oboeru')}</span><h1 class="gs-title" tabindex="-1">${bi('もう一度、会いに行く。', 'worth another visit')}</h1><p class="gs-lede">${t('間違えた問題と旗を立てた問題は、最初に出会った場所とつながったまま。', 'Missed questions and the ones you flagged stay connected to where you first met them.')}</p>${notice ? `<p class="gs-notice" role="status">${esc(notice)}</p>` : ''}<div class="gs-spaced"><h2 class="gs-sr-only">${t('見直す問題', 'Questions to revisit')}</h2>${followups()}</div>${savedWordsView()}${deckSummary()}<p class="gs-side-note gs-spaced">${t('保存した札は「今日」から学習を始められる。行を外すと、この回で保存したままの未学習の札だけがデッキから外れる。', 'Start saved cards from Today. Removing a row takes out only cards saved here that you haven’t changed or started.')}</p><div class="gs-actions">${btn(bi('場へ戻る', 'back to your field'), 'field', 'primary')}${!state.finished ? textBtn(state.started ? bi('続きへ', 'continue session') : bi('はじめる', 'begin session'), state.started ? 'resume' : 'setup') : textBtn(bi('結果へ', 'session results'), 'results')}</div></section>`;
   }
 
   function freshView() {
@@ -986,7 +980,8 @@ export function createGuidedSession(host) {
   let settingsOpen = false;
   // the room's settings, folded into one fold: moments, their style and sound, then the session's own controls
   function footer() {
-    const controls = `<div class="gs-session-controls">${textBtn(bi('最初から', 'start again'), 'restart')}${previousSession ? textBtn(bi('前の回に戻す', 'restore previous session'), 'restore-session') : ''}</div>`;
+    const lock = deckBusy || enrolling ? 'disabled' : '';
+    const controls = `<div class="gs-session-controls">${textBtn(bi('最初から', 'start again'), 'restart', lock)}${previousSession ? textBtn(bi('前の回に戻す', 'restore previous session'), 'restore-session', lock) : ''}</div>`;
     return `<footer class="gs-footer"><details class="gs-settings" ${settingsOpen ? 'open' : ''}><summary>${bi('設定', 'Settings')}</summary>${momentControls()}${controls}</details><span id="guided-save-status" class="gs-save-status ${saveError ? 'gs-error' : ''}">${saveText()}</span></footer>`;
   }
 
@@ -1167,6 +1162,7 @@ export function createGuidedSession(host) {
     const b = event.target.closest('[data-action]');
     if (!b || b.disabled || !root.contains(b)) return;
     const action = b.dataset.action;
+    if ((deckBusy || enrolling) && ['restart', 'restore-session', 'reset-confirm'].includes(action)) return;
     const q = current();
     switch (action) {
       case 'moments-toggle':
@@ -1194,7 +1190,7 @@ export function createGuidedSession(host) {
         return;
       }
       case 'remove-word':
-        void removeWord(b.dataset.word);
+        removeWord(b.dataset.word);
         return;
       case 'restart':
         restartSession();
