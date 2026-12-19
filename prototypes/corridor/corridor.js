@@ -3674,9 +3674,8 @@ window.bunkiDriftDepth = (depth) => {
   }
 };
 // 段階 — the first screen's level slider is the learner's one level (M10): what it is set to is kept here, where the shelf
-// and the tests read it, and the sky starts from it when the app opens again
+// and the tests read it, and the sky starts from it when the app opens again (boot)
 window.bunkiDriftLevel = (value) => { setLearnerLevel(value); };
-{ const level = learnerLevel(); if (level) window.__DRIFT__?.setLevel?.(level); }
 addEventListener('pagehide', () => {
   readerTicketRevoke();
   if (mockClock && S.assessmentLibrary?.activeAttemptId && recordReady()) {
@@ -4611,6 +4610,8 @@ async function installLibraryCandidates() {
 
 async function boot() {
   configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
+  // the sky opens at the learner's one level (M10): the slider's last setting, or a level chosen in the tests
+  { const level = learnerLevel(); if (level) window.__DRIFT__?.setLevel?.(level); }
   const params = new URLSearchParams(location.search);
   // A reload cannot reconstruct the entry sheet until data has booted, so the
   // stroke room's marker goes: it names a room this boot cannot restore.
