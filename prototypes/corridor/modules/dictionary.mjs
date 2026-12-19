@@ -2952,6 +2952,9 @@ function requestDictionaryDetails(node) {
  * place", "some have english under them others don't"): everyday sentences with their English first, the shelf's own
  * sentences after them. Nothing untranslated stands beside a translated one. */
 function wordExamples(node, { bankComing = false, includeSensitive = false, bankLimit = 6 } = {}) {
+  // The example desk (modules/public-examples.mjs) replaces the bank map: its rows, bank and
+  // article alike, have already passed its source, reading and wording checks.
+  if (D.exampleDesk) return bankComing ? [] : D.exampleDesk.find(node.id, bankLimit, node);
   const banked = bankExamplesFor(node.id, node, { includeSensitive }).filter((ex) => ex.en);
   // the bank is a moment away: the shelf's sentences wait for it, so the page never swaps its first example
   if (bankComing) return [];
