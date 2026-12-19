@@ -249,37 +249,41 @@ export function createSpeakRoute({
     }
   };
 
-  async function newClip(request, text, key, auto) {
+  // One new clip per sentence at a time: the work is registered before its first wait and held until the clip is
+  // kept, so a second request for the same sentence (during the rate check, the provider call or the store write)
+  // joins it and is never paid for twice. A refusal is shared as its parts; each caller builds its own answer.
+  function newClip(request, text, key, auto) {
     if (inflight.has(key)) return inflight.get(key);
-    const providerKey = keyNow();
-    if (!providerKey) return { refused: json(503, { error: 'voice-unavailable' }) };
-    if (!guard.allows())
-      return {
-        refused: json(
-          429,
-          { error: 'request-rate-limit' },
-          { 'retry-after': String(guard.retryAfterSeconds()) },
-        ),
-      };
-    if (limiter && !(await limiter(request)))
-      return {
-        refused: json(429, { error: 'request-rate-limit' }, { 'retry-after': '60' }),
-      };
-    const chars = [...text].length;
-    const t0 = now();
-    const row = (extra) => ({
-      ts: new Date(t0).toISOString(),
-      chars,
-      estUsd: Number((chars * USD_PER_CHAR).toFixed(6)),
-      auto,
-      ms: now() - t0,
-      key: key.slice(0, 16),
-      ...extra,
-    });
+    let kept = Promise.resolve();
     const pending = (async () => {
+      const providerKey = keyNow();
+      if (!providerKey) return { refused: [503, { error: 'voice-unavailable' }] };
+      if (!guard.allows())
+        return {
+          refused: [
+            429,
+            { error: 'request-rate-limit' },
+            { 'retry-after': String(guard.retryAfterSeconds()) },
+          ],
+        };
+      if (limiter && !(await limiter(request)))
+        return { refused: [429, { error: 'request-rate-limit' }, { 'retry-after': '60' }] };
+      const chars = [...text].length;
+      const t0 = now();
+      const row = (extra) => ({
+        ts: new Date(t0).toISOString(),
+        chars,
+        estUsd: Number((chars * USD_PER_CHAR).toFixed(6)),
+        auto,
+        ms: now() - t0,
+        key: key.slice(0, 16),
+        ...extra,
+      });
       try {
         const clip = await synthesize(text, { key: providerKey, fetch: fetchFn });
-        quietly(store.put(key, clip));
+        kept = Promise.resolve()
+          .then(() => store.put(key, clip))
+          .catch(() => {});
         quietly(record(row({ ok: true, bytes: clip.bytes.length })));
         return { clip };
       } catch (error) {
@@ -287,15 +291,43 @@ export function createSpeakRoute({
           quietly(
             record(row({ ok: false, billed: error?.billed ?? 'unknown', error: error?.message })),
           );
-        return {
-          refused: json(error?.billed === false ? 502 : 503, { error: 'voice-unavailable' }),
-        };
-      } finally {
-        inflight.delete(key);
+        return { refused: [error?.billed === false ? 502 : 503, { error: 'voice-unavailable' }] };
       }
     })();
     inflight.set(key, pending);
+    quietly(
+      pending
+        .then(() => kept)
+        .finally(() => {
+          if (inflight.get(key) === pending) inflight.delete(key);
+        }),
+    );
     return pending;
+  }
+
+  // the body, read no further than the cap whether or not it says its length
+  async function bodyWithin(request, max) {
+    if (!request.body) return new Uint8Array(0);
+    const reader = request.body.getReader();
+    const parts = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        reader.cancel().catch(() => {});
+        return null;
+      }
+      parts.push(value);
+    }
+    const out = new Uint8Array(size);
+    let at = 0;
+    for (const part of parts) {
+      out.set(part, at);
+      at += part.byteLength;
+    }
+    return out;
   }
 
   return async function route(request) {
@@ -329,11 +361,11 @@ export function createSpeakRoute({
       return json(413, { error: 'speech-input-too-large' });
     let raw;
     try {
-      raw = await request.arrayBuffer();
+      raw = await bodyWithin(request, MAX_BODY);
     } catch {
       return json(400, { error: 'speech-input-invalid' });
     }
-    if (raw.byteLength > MAX_BODY) return json(413, { error: 'speech-input-too-large' });
+    if (!raw) return json(413, { error: 'speech-input-too-large' });
     let body;
     try {
       body = JSON.parse(new TextDecoder().decode(raw));
@@ -354,7 +386,7 @@ export function createSpeakRoute({
       cache = 'miss';
       // a read that starts by itself (cache=only) speaks too: "it should just play no matter what or where"
       const made = await newClip(request, parsed.text, key, url.search === '?cache=only');
-      if (made.refused) return made.refused;
+      if (made.refused) return json(...made.refused);
       clip = made.clip;
     }
     return new Response(clip.bytes, {

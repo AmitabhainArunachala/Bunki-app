@@ -291,7 +291,8 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
       try { normal = normaliseSpeechText(text); } catch { /* not a string */ }
       if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
         throw new VoiceError('not-speakable');
-      if (!(await hasVoice())) throw new VoiceError('not-configured');
+      // a host that said no is not asked; one not reached yet (offline) is a lost connection, not "no server"
+      if (!(await hasVoice())) throw new VoiceError(endpoint.known?.() === false ? 'not-configured' : 'network-failed');
       const input = createSpeechInput({ segments: [{ language: 'ja', text: normal, pronunciationDirectives: [] }], profile: SPEAK_PROFILE });
       const headers = { 'Content-Type': 'application/json' };
       let credential = null;
