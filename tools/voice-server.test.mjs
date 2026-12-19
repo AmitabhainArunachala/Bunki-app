@@ -41,7 +41,12 @@ import {
   createClipStore,
   createMemoryClipStorage,
 } from '../prototypes/corridor/modules/voice-clip-store.mjs';
-import { createVoiceSeam, voiceKeyOf } from '../prototypes/corridor/modules/voice-seam.mjs';
+import {
+  createVoiceSeam,
+  spokenText,
+  unspokenRanges,
+  voiceKeyOf,
+} from '../prototypes/corridor/modules/voice-seam.mjs';
 import { startFakeVoiceServer } from '../prototypes/corridor/tools/fake-voice-server.mjs';
 
 const CORRIDOR = resolve(dirname(fileURLToPath(import.meta.url)), '../prototypes/corridor');
@@ -774,12 +779,12 @@ describe('the seam: a recorded clip, then the voice server, then silence', () =>
     expect(r.calls.deviceSaid).toHaveLength(0);
     expect(r.seam.status().silent).toMatchObject({ reason: 'offline' });
   });
-  it('a sentence the server would refuse as not Japanese is passed over in silence, and the read goes on', async () => {
+  it('a sentence with no Japanese in it is passed over in silence, and the read goes on', async () => {
     const r = rig();
     const seen = [];
     const { states } = await run(r.seam, {
       voiceKey: 'article:a1',
-      sentences: [S3[0], { text: 'JR東日本のSuica' }, S3[1]],
+      sentences: [S3[0], { text: 'JR East Suica: https://www.jreast.co.jp/' }, S3[1]],
       onSentence: (index) => seen.push(index),
     });
     expect(states.at(-1)).toBe('done');
@@ -787,6 +792,16 @@ describe('the seam: a recorded clip, then the voice server, then silence', () =>
     expect(r.calls.played).toHaveLength(2);
     expect(r.calls.deviceSaid).toHaveLength(0);
     expect(seen).toEqual([0, 1, 2, -1]);
+  });
+  it('a mixed sentence is read: its Japanese is asked for and its English word is never sent (M3, M14)', async () => {
+    const r = rig();
+    const { states } = await run(r.seam, {
+      voiceKey: 'article:a1',
+      sentences: [S3[0], { text: 'JR東日本のSuica' }, S3[1]],
+    });
+    expect(states.at(-1)).toBe('done');
+    expect(r.calls.speak.map((c) => c.text)).toEqual([S3[0].text, 'JR東日本の', S3[1].text]);
+    expect(r.calls.played).toHaveLength(3);
   });
   it('a spoken sentence clears the reason for the last silence', async () => {
     const r = rig({ online: false });
@@ -1549,6 +1564,88 @@ describe('a request its only asker gave up on belongs to nobody (the re-check’
     await tick();
     expect(again.states.at(-1)).toBe('done');
     expect(r.played).toEqual([`${KEY}|${X.text}`]);
+  });
+});
+
+describe('the one rule for what is said (M3: every line’s Japanese is read; M14: no English is voiced)', () => {
+  it('a mixed line is read with its English left out, and nothing that only framed the English is said', () => {
+    expect(spokenText('大会のスローガンは「IMAGINE ONE ASIA ここで、ひとつに。」です。')).toBe(
+      '大会のスローガンは「ここで、ひとつに。」です。',
+    );
+    expect(
+      spokenText('こちら（https://www.env.go.jp/press/press_05589.html）をご覧ください。'),
+    ).toBe('こちらをご覧ください。');
+    expect(spokenText('お問い合わせ：info@example.org')).toBe('お問い合わせ');
+    expect(spokenText('東京・Tokyo・大阪')).toBe('東京・大阪');
+    expect(spokenText('Use it like this: 雨が降っているのに、出かけました。')).toBe(
+      '雨が降っているのに、出かけました。',
+    );
+  });
+  it('the three English texts the census found are read without their English', () => {
+    expect(
+      spokenText(
+        '2026年アジア競技大会（2026ねんアジアきょうぎたいかい、The 20th Asian Games XX Asiad）は、日本・愛知県および名古屋市・東京都において2026年（令和8年）に開催される第20回アジア競技大会。',
+      ),
+    ).toBe(
+      '2026年アジア競技大会（2026ねんアジアきょうぎたいかい）は、日本・愛知県および名古屋市・東京都において2026年（令和8年）に開催される第20回アジア競技大会。',
+    );
+    expect(
+      spokenText(
+        '入国前結核スクリーニング（Japan Pre-Entry Tuberculosis Screening（JPETS））について、令和８年11月２日から運用を開始します。',
+      ),
+    ).toBe('入国前結核スクリーニング（JPETS）について、令和８年11月２日から運用を開始します。');
+    expect(
+      spokenText('Chicago Manual of Style（シカゴ大学出版局）ではスペースなしを奨励している。'),
+    ).toBe('（シカゴ大学出版局）ではスペースなしを奨励している。');
+  });
+  it('a line with no Japanese, or only a lone kana among English words, is not read', () => {
+    expect(
+      spokenText('Japan Pre-Entry Tuberculosis Screening　：　https://jpets.mhlw.go.jp/jp'),
+    ).toBe('');
+    expect(spokenText('Good session. Review it tomorrow.')).toBe('');
+    expect(spokenText('The particle は marks the topic.')).toBe('');
+    expect(spokenText('門 Products')).toBe('門');
+    expect(spokenText('')).toBe('');
+    expect(spokenText(null)).toBe('');
+  });
+  it('letters a Japanese voice reads as Japanese stay: single letters, short forms, capital abbreviations', () => {
+    for (const line of [
+      'Tシャツを着て、X線の検査を受けた。',
+      'ビタミンCが多い。',
+      'AIを活用したSNSの分析をNHKが報じた。',
+      'JAXAはH3ロケットの打ち上げに成功し、SDGsとG7も話題になった。',
+      'Webサイトでは水のpHを示している。',
+    ])
+      expect(spokenText(line)).toBe(line);
+  });
+  it('numbers stay, with their units; a number inside an English name goes with it', () => {
+    for (const line of [
+      '2026年3月1日、5kmを歩いて500kcalを消費した。',
+      '数値とパーセント記号の間（100 %か100%か）。',
+      '電話：03-1234-5678',
+    ])
+      expect(spokenText(line)).toBe(line);
+    expect(spokenText('新しいiPhone 17を発売した。')).toBe('新しいを発売した。');
+  });
+  it('a line that would still be too little Japanese for the server loses every Latin letter, not its Japanese', () => {
+    expect(spokenText('AI、IT、SNSの3つ')).toBe('の3つ');
+  });
+  it('a line with no English word is sent exactly as it stands, and the rule gives the same answer twice', () => {
+    for (const line of ['雨の日は本を読む。', '明日は雪（たぶん）。', 'AIを活用した。']) {
+      expect(spokenText(line)).toBe(line);
+      expect(unspokenRanges(line)).toEqual([]);
+    }
+    for (const line of [
+      '大会のスローガンは「IMAGINE ONE ASIA ここで、ひとつに。」です。',
+      'The clause before のに is the surprise.',
+    ])
+      expect(spokenText(spokenText(line))).toBe(spokenText(line));
+  });
+  it('what goes unsaid is named by place, so the read-along light can leave it alone', () => {
+    const line = '大会のスローガンは「IMAGINE ONE ASIA ここで、ひとつに。」';
+    expect(unspokenRanges(line).map(([a, b]) => line.slice(a, b))).toEqual(['IMAGINE ONE ASIA']);
+    const english = 'Japan Pre-Entry Tuberculosis Screening';
+    expect(unspokenRanges(english)).toEqual([[0, english.length]]);
   });
 });
 

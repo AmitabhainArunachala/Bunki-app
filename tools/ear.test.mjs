@@ -676,7 +676,8 @@ describe('b. the unit that speaks', () => {
     ]);
   });
 
-  it('a row that mixes English and one kanji says the kanji', () => {
+  // one rule for what is said (voice-seam.mjs, spokenText; M3, M14): the row's Japanese, its English word left out
+  it('a row that mixes English and one kanji says the kanji and its readings, never the English', () => {
     const row = h(
       'button',
       { class: 'mini-kanji-row' },
@@ -684,7 +685,7 @@ describe('b. the unit that speaks', () => {
       h('span', {}, 'サン · うむ'),
     );
     page(row);
-    expect(said(findUnit(textIn(row, '産'), { context }))).toEqual(['サン', 'うむ']);
+    expect(said(findUnit(textIn(row, '産'), { context }))).toEqual(['産サン·うむ']);
   });
 
   it('text with no Japanese is ignored', () => {

@@ -3,6 +3,8 @@ import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { expect, test } from 'vitest';
 
+import { unspokenRanges } from '../prototypes/corridor/modules/voice-seam.mjs';
+
 const root = new URL('../prototypes/corridor/', import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), 'utf8');
 const source = read('modules/voice-layer.mjs');
@@ -35,6 +37,7 @@ function plan(tokens, annotationIndices, narration, manualPassage = true, extra 
     host: { narration: () => narration },
     manualArticleSentences: (_p, blocks) => [...blocks.values()].flat(),
     splitSentences: (text) => [{ text, start: 0, end: text.length }],
+    unspokenRanges,
   });
   return { nodes, lines: render({ tokens }) };
 }
