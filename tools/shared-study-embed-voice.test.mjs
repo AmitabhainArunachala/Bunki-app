@@ -1,8 +1,8 @@
 /* global process, URL, Buffer, window, document, setTimeout, bunkiSharedStudy */
-/** Embedded single-chrome mode, 11-look visual harmony, and paired/unpaired study voice
- * (ENGINE-ONE.2 Slice 2 + ENGINE-ONE.6). Local loopback mock server + muted browser only. */
+/** Embedded single-chrome mode, 11-look visual harmony, and the study voice on the app's own origin
+ * with nothing paired (ENGINE-ONE.2 Slice 2 + ENGINE-ONE.6 + VOICE.NOPAIR). A stand-in voice route
+ * on the loopback static host + muted browser only. */
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -66,102 +66,16 @@ function mintVoiceToken({
   };
 }
 
-/** Local loopback mock voice server matching Worker CORS + /v1/audio/speak contract. */
-async function startMockVoiceServer({ allowedOrigin }) {
+/** The app's own voice route, stood in for on the static host (VOICE.NOPAIR): the same origin as the
+ * pages, no pairing, no token. It answers `POST /v1/audio/speak` with a silent WAV, records each
+ * request, and can hold one voiceKey's answer to prove a request in flight aborts on leave. */
+function mockVoiceRoute() {
   const wav = Buffer.from(silentWavBytes());
-  const { token, scope } = mintVoiceToken();
   const requests = [];
   let holdVoiceKey = null;
   let heldAborted = 0;
   const heldResponses = [];
-
-  const server = createServer((req, res) => {
-    const url = new URL(req.url, 'http://127.0.0.1');
-    const origin = req.headers.origin || '';
-    const cors =
-      origin && origin === allowedOrigin
-        ? {
-            'Access-Control-Allow-Origin': origin,
-            'Access-Control-Expose-Headers':
-              'X-NSRS-Audio-Voice-Id, X-NSRS-Audio-Cache, Retry-After',
-            Vary: 'Origin',
-          }
-        : {};
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204, {
-        ...cors,
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'authorization, content-type',
-        'Access-Control-Max-Age': '600',
-      });
-      res.end();
-      return;
-    }
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
-    req.on('end', () => {
-      const rawBody = Buffer.concat(chunks).toString('utf8');
-      let body;
-      try {
-        body = rawBody ? JSON.parse(rawBody) : null;
-      } catch {
-        body = null;
-      }
-      if (url.pathname === '/v1/audio/budget' && req.method === 'GET') {
-        res.writeHead(200, { ...cors, 'Content-Type': 'application/json', Connection: 'close' });
-        res.end(
-          JSON.stringify({
-            capCents: 10000,
-            spentCents: 10,
-            reservedCents: 0,
-            remainingCents: 9990,
-            dayCapCents: 1000,
-            daySpentCents: 10,
-          }),
-        );
-        return;
-      }
-      if (url.pathname === '/v1/audio/speak' && req.method === 'POST') {
-        const entry = {
-          path: url.pathname,
-          authorization: req.headers.authorization || '',
-          body,
-        };
-        requests.push(entry);
-        if (req.headers.authorization !== `Bearer ${token}`) {
-          res.writeHead(401, { ...cors, 'Content-Type': 'application/json', Connection: 'close' });
-          res.end(JSON.stringify({ error: 'authentication-required' }));
-          return;
-        }
-        if (holdVoiceKey && body?.voiceKey === holdVoiceKey) {
-          holdVoiceKey = null;
-          req.on('close', () => {
-            if (!res.writableEnded) heldAborted += 1;
-          });
-          heldResponses.push(res);
-          return;
-        }
-        res.writeHead(200, {
-          ...cors,
-          'Content-Type': 'audio/wav',
-          'Content-Length': String(wav.length),
-          'X-NSRS-Audio-Voice-Id': 'qa-voice-1',
-          'X-NSRS-Audio-Cache': 'miss',
-          Connection: 'close',
-        });
-        res.end(wav);
-        return;
-      }
-      res.writeHead(404, { ...cors, 'Content-Type': 'application/json', Connection: 'close' });
-      res.end(JSON.stringify({ error: 'not-found' }));
-    });
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
   return {
-    origin,
-    token,
-    scope,
     requests,
     setHoldVoiceKey(value) {
       holdVoiceKey = value;
@@ -169,19 +83,50 @@ async function startMockVoiceServer({ allowedOrigin }) {
     get heldAborted() {
       return heldAborted;
     },
-    releaseHeld() {
+    handles: (req) => String(req.url || '').startsWith('/v1/'),
+    serve(req, res) {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      const chunks = [];
+      req.on('data', (chunk) => chunks.push(chunk));
+      req.on('end', () => {
+        let body;
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        } catch {
+          body = null;
+        }
+        if (url.pathname !== '/v1/audio/speak' || req.method !== 'POST') {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'not-found' }));
+          return;
+        }
+        requests.push({
+          authorization: req.headers.authorization || '',
+          origin: req.headers.origin || '',
+          body,
+        });
+        if (holdVoiceKey && body?.voiceKey === holdVoiceKey) {
+          holdVoiceKey = null;
+          res.on('close', () => {
+            if (!res.writableEnded) heldAborted += 1;
+          });
+          heldResponses.push(res);
+          return;
+        }
+        res.writeHead(200, {
+          'Content-Type': 'audio/wav',
+          'Content-Length': String(wav.length),
+          'X-NSRS-Audio-Voice-Id': 'qa-voice-1',
+          'X-NSRS-Audio-Cache': 'miss',
+        });
+        res.end(wav);
+      });
+    },
+    close() {
       for (const res of heldResponses.splice(0)) {
         if (!res.writableEnded) res.destroy();
       }
     },
-    close: () =>
-      new Promise((resolve) => {
-        for (const res of heldResponses.splice(0)) {
-          if (!res.writableEnded) res.destroy();
-        }
-        server.close(resolve);
-        server.closeAllConnections();
-      }),
   };
 }
 
@@ -494,12 +439,12 @@ test('study voice bridge prefetch is silent, coalesces in-flight fetches, expose
 });
 
 test(
-  'browser: embedded single-chrome mode, 11-look visual harmony, silent unpaired study, and paired voice E2E',
+  'browser: embedded single-chrome mode, 11-look visual harmony, and the study voice on the app origin with no pairing',
   { skip: !acceptance && !process.env.BUNKI_TEST_CHROME, timeout: 180000 },
   async () => {
     const { chromium } = createRequire(import.meta.url)('playwright-core');
-    const host = await startStaticHost({ site: siteDir, port: 0 });
-    const voiceServer = await startMockVoiceServer({ allowedOrigin: host.origin });
+    const voiceRoute = mockVoiceRoute();
+    const host = await startStaticHost({ site: siteDir, port: 0, voice: voiceRoute });
     let browser;
     try {
       browser = await chromium.launch({
@@ -511,15 +456,14 @@ test(
             : undefined),
       });
 
-      // --- 1 & 2: Unpaired browser — embedded single-chrome, 11-look sync, language sync, 100% silent ---
-      const silentContext = await browser.newContext({
+      // --- 1 & 2: a fresh device — embedded single-chrome, 11-look sync, language sync ---
+      const freshContext = await browser.newContext({
         viewport: { width: 1280, height: 820 },
         serviceWorkers: 'block',
       });
-      await silenceBrowserAudio(silentContext);
-      const speechSynthCalls = [];
+      await silenceBrowserAudio(freshContext);
       const externalRequests = [];
-      await silentContext.addInitScript(() => {
+      await freshContext.addInitScript(() => {
         window.__speechSynthCalls = 0;
         try {
           Object.defineProperty(window, 'speechSynthesis', {
@@ -536,32 +480,29 @@ test(
           /* ignore */
         }
       });
-      const silentPage = await silentContext.newPage();
+      const page = await freshContext.newPage();
       const pageErrors = [];
-      silentPage.on('pageerror', (err) => pageErrors.push(err.message));
-      silentPage.on('request', (req) => {
+      page.on('pageerror', (err) => pageErrors.push(err.message));
+      page.on('request', (req) => {
         const url = req.url();
-        if (
-          !url.startsWith(`${host.origin}/`) ||
-          url.includes('/v1/audio/') ||
-          url.includes('/audio/kore-')
-        ) {
+        if (/^(?:blob|data):/.test(url)) return;
+        if (!url.startsWith(`${host.origin}/`) || url.includes('/audio/kore-')) {
           externalRequests.push(url);
         }
       });
 
-      await silentPage.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {
+      await page.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {
         waitUntil: 'domcontentloaded',
       });
-      await silentPage.locator('[data-shared-study="ready"] [data-shared-study-frame]').waitFor({
+      await page.locator('[data-shared-study="ready"] [data-shared-study-frame]').waitFor({
         timeout: 60000,
       });
       const frame = await (
-        await silentPage.locator('[data-shared-study-frame]').elementHandle()
+        await page.locator('[data-shared-study-frame]').elementHandle()
       ).contentFrame();
       await frame.waitForFunction(() => !!window.bunkiSharedStudy, null, { timeout: 60000 });
 
-      // Single-chrome assertions.
+      // Single-chrome assertions; the voice bridge is there with nothing paired.
       const chrome = await frame.evaluate(() => ({
         embedded: document.documentElement.dataset.embedded,
         headers: document.querySelectorAll('.app-header').length,
@@ -582,14 +523,14 @@ test(
         navs: 0,
         footers: 0,
         ears: 1,
-        hasSpeak: false,
+        hasSpeak: true,
         bunkiTheme: 'hokusai',
         baseTheme: 'washi',
         scheme: 'light',
         lang: 'en',
       });
       assert.equal(
-        await silentPage.locator('[data-shared-study="ready"] > .shared-study-back').count(),
+        await page.locator('[data-shared-study="ready"] > .shared-study-back').count(),
         1,
       );
 
@@ -608,7 +549,7 @@ test(
         ['', 'washi', 'light'],
       ];
       for (const [attr, expectedBase, expectedScheme] of looks) {
-        await silentPage.evaluate((value) => {
+        await page.evaluate((value) => {
           document.documentElement.setAttribute('data-theme', value);
         }, attr);
         const expectedLook = attr || 'hokusai';
@@ -624,7 +565,7 @@ test(
           ground: document.documentElement.style.getPropertyValue('--ground').trim(),
           texture: document.documentElement.style.getPropertyValue('--texture').trim(),
         }));
-        const parentGround = await silentPage.evaluate(() =>
+        const parentGround = await page.evaluate(() =>
           window.getComputedStyle(document.documentElement).getPropertyValue('--ground').trim(),
         );
         assert.equal(synced.bunkiTheme, expectedLook);
@@ -635,7 +576,7 @@ test(
       }
 
       // Dynamic language sync without reload on Today.
-      await silentPage.evaluate(() => {
+      await page.evaluate(() => {
         document.body.classList.remove('ui-bi');
         document.documentElement.setAttribute('lang', 'ja');
       });
@@ -646,7 +587,7 @@ test(
           timeout: 5000,
         },
       );
-      await silentPage.evaluate(() => {
+      await page.evaluate(() => {
         document.body.classList.add('ui-bi');
         document.documentElement.setAttribute('lang', 'en');
       });
@@ -658,58 +599,9 @@ test(
         },
       );
 
-      // Unpaired study interaction: start, reveal, tap ear, press P -> 0 audio requests, 0 speechSynthesis calls.
-      await frame.locator('[data-start]:not(:disabled)').click();
-      await frame.locator('[data-reveal]').click();
-      await frame.waitForSelector('[data-study=back]');
-      await frame.locator('.ear-mark').click();
-      await frame.locator('[data-card]').press('p');
-      await silentPage.waitForTimeout(200);
-      speechSynthCalls.push(
-        await silentPage.evaluate(() => window.__speechSynthCalls || 0),
-        await frame.evaluate(() => window.__speechSynthCalls || 0),
-      );
-      assert.deepEqual(speechSynthCalls, [0, 0]);
-      assert.deepEqual(externalRequests, []);
-      assert.deepEqual(pageErrors, []);
-      await silentContext.close();
-
-      // --- 3: Paired voice browser — card speaker, speak-on-reveal, ear tap, and clean abort on leave ---
-      const voiceContext = await browser.newContext({
-        viewport: { width: 1280, height: 820 },
-        serviceWorkers: 'block',
-      });
-      await silenceBrowserAudio(voiceContext);
-      const voicePage = await voiceContext.newPage();
-      const voiceErrors = [];
-      voicePage.on('pageerror', (err) => voiceErrors.push(err.message));
-
-      // Seed Bunki's paired voice credential in bunki-voice IndexedDB using a real scoped bunki- token.
-      await voicePage.goto(`${host.origin}/?ui=en`, { waitUntil: 'domcontentloaded' });
-      await voicePage.evaluate(
-        `(async ({ server, token, scope }) => {
-          const { createDeviceTokenStore } = await import('/modules/voice-client.mjs');
-          await createDeviceTokenStore(globalThis).write({ server, token, scope });
-        })(${JSON.stringify({
-          server: voiceServer.origin,
-          token: voiceServer.token,
-          scope: voiceServer.scope,
-        })})`,
-      );
-
-      await voicePage.goto(`${host.origin}/?deck=n2&sharedStudy=preview&ui=en`, {
-        waitUntil: 'domcontentloaded',
-      });
-      await voicePage.locator('[data-shared-study="ready"] [data-shared-study-frame]').waitFor({
-        timeout: 60000,
-      });
-      const vFrame = await (
-        await voicePage.locator('[data-shared-study-frame]').elementHandle()
-      ).contentFrame();
-      await vFrame.waitForFunction(() => !!window.bunkiSharedStudy, null, { timeout: 60000 });
-
+      // --- 3: the study voice with nothing paired — speaker, speak-on-reveal, ear tap, abort on leave ---
       assert.equal(
-        await vFrame.evaluate(
+        await frame.evaluate(
           () =>
             window.nihongoSpeak?.web === true &&
             typeof window.nihongoSpeak?.speak === 'function' &&
@@ -717,34 +609,31 @@ test(
             typeof window.nihongoSpeak?.has === 'function',
         ),
         true,
-        'Paired voice bridge must expose window.nihongoSpeak with speak/prefetch/has inside the embedded frame',
+        'The voice bridge must expose window.nihongoSpeak with speak/prefetch/has inside the embedded frame',
       );
       assert.equal(
-        await vFrame.locator('[data-audio-preload-row]').count(),
+        await frame.locator('[data-audio-preload-row]').count(),
         1,
-        'Paired embedded Today screen must expose the day audio preload control',
+        'The embedded Today screen must expose the day audio preload control',
       );
 
-      // Start & reveal a card -> speak-on-reveal / card speaker + session preloader call POST /v1/audio/speak with cardGuid.
-      await vFrame.locator('[data-start]:not(:disabled)').click();
-      await vFrame.locator('[data-reveal]').waitFor({ state: 'visible' });
-      await vFrame.locator('[data-reveal]').click();
-      await vFrame.waitForSelector('[data-study=back]');
-
-      // Also click answer speaker control explicitly if present, or press P.
-      const answerAudio = vFrame.locator('[data-card-audio="answer"]');
+      await frame.locator('[data-start]:not(:disabled)').click();
+      await frame.locator('[data-reveal]').waitFor({ state: 'visible' });
+      await frame.locator('[data-reveal]').click();
+      await frame.waitForSelector('[data-study=back]');
+      const answerAudio = frame.locator('[data-card-audio="answer"]');
       if (await answerAudio.count()) {
         await answerAudio.first().click();
       } else {
-        await vFrame.locator('[data-card]').press('p');
+        await frame.locator('[data-card]').press('p');
       }
-      await voicePage.waitForTimeout(350);
+      await page.waitForTimeout(350);
       assert(
-        voiceServer.requests.length >= 1,
-        `Expected at least 1 /v1/audio/speak call on reveal/card speaker, got ${voiceServer.requests.length}`,
+        voiceRoute.requests.length >= 1,
+        `Expected at least 1 /v1/audio/speak call on reveal/card speaker, got ${voiceRoute.requests.length}`,
       );
-      const firstSpeak = voiceServer.requests[0];
-      assert.equal(firstSpeak.authorization, `Bearer ${voiceServer.token}`);
+      const firstSpeak = voiceRoute.requests[0];
+      assert.equal(firstSpeak.authorization, '', 'no pairing token is sent');
       assert.equal(firstSpeak.body?.format, 'nihongo-speech-input');
       assert(
         typeof firstSpeak.body?.cardGuid === 'string' ||
@@ -752,22 +641,21 @@ test(
         `Expected cardGuid or voiceKey in speak payload: ${JSON.stringify(firstSpeak.body)}`,
       );
 
-      // Arm ear mark and tap a revealed word in the passage -> invokes /v1/audio/speak with a voiceKey.
-      const beforeEar = voiceServer.requests.length;
-      await vFrame.locator('.ear-mark').click();
-      const targetWord = vFrame.locator('[data-passage=passage] [data-word]').first();
+      const beforeEar = voiceRoute.requests.length;
+      await frame.locator('.ear-mark').click();
+      const targetWord = frame.locator('[data-passage=passage] [data-word]').first();
       await targetWord.click();
-      await voicePage.waitForTimeout(350);
-      const earSpeak = voiceServer.requests
+      await page.waitForTimeout(350);
+      const earSpeak = voiceRoute.requests
         .slice(beforeEar)
         .find((req) => /^(?:card|word|record):/.test(req.body?.voiceKey || ''));
       assert(earSpeak, 'Ear tap on passage word must invoke /v1/audio/speak with a voiceKey');
-      assert.equal(earSpeak.authorization, `Bearer ${voiceServer.token}`);
+      assert.equal(earSpeak.authorization, '');
       assert.match(earSpeak.body?.voiceKey || '', /^(?:card|word|record):/);
 
-      // Hold the next /v1/audio/speak call for word:離脱確認 and click Back to Bunki -> in-flight request aborts cleanly.
-      voiceServer.setHoldVoiceKey('word:離脱確認');
-      const pendingSpeak = vFrame
+      // Hold the next request for word:離脱確認 and click Back to Bunki -> the request in flight aborts cleanly.
+      voiceRoute.setHoldVoiceKey('word:離脱確認');
+      const pendingSpeak = frame
         .evaluate(() =>
           window.nihongoSpeak.speak('word:離脱確認', {
             format: 'nihongo-speech-input',
@@ -775,44 +663,43 @@ test(
             inputKey: '0'.repeat(64),
             segments: [{ language: 'ja', text: '離脱確認', pronunciationDirectives: [] }],
             profile: {
-              provider: 'google-cloud-tts',
-              voice: 'ja-JP-Chirp3-HD-Leda',
-              language: 'ja-JP',
-              encoding: 'MP3',
-              speakingRate: 1,
-              pitch: 0,
-              volumeGainDb: 0,
-              sampleRateHertz: 24000,
+              providerRoute: 'fal',
+              model: 'elevenlabs/tts/eleven-v4',
+              voice: 'EGPLqH9Wz2tNLu58EJVR',
+              settings: { language_code: 'ja' },
             },
           }),
         )
         .catch(() => null);
       const deadline = Date.now() + 5000;
       while (
-        !voiceServer.requests.some((req) => req.body?.voiceKey === 'word:離脱確認') &&
+        !voiceRoute.requests.some((req) => req.body?.voiceKey === 'word:離脱確認') &&
         Date.now() < deadline
       ) {
-        await voicePage.waitForTimeout(30);
+        await page.waitForTimeout(30);
       }
       assert(
-        voiceServer.requests.some((req) => req.body?.voiceKey === 'word:離脱確認'),
-        'Expected word:離脱確認 request to reach mock voice server',
+        voiceRoute.requests.some((req) => req.body?.voiceKey === 'word:離脱確認'),
+        'Expected word:離脱確認 request to reach the voice route',
       );
-      await voicePage.locator('[data-shared-study="ready"] > .shared-study-back').click();
-      await voicePage
+      await page.locator('[data-shared-study="ready"] > .shared-study-back').click();
+      await page
         .locator('[data-shared-study-frame]')
         .waitFor({ state: 'detached', timeout: 10000 });
       await pendingSpeak.catch(() => null);
-      await voicePage.waitForTimeout(200);
+      await page.waitForTimeout(200);
       assert(
-        voiceServer.heldAborted >= 1,
+        voiceRoute.heldAborted >= 1,
         'Leaving shared study must abort in-flight voice requests cleanly',
       );
-      assert.deepEqual(voiceErrors, []);
-      await voiceContext.close();
+      // the study never falls back to device speech, and nothing leaves the app's own origin
+      assert.deepEqual(await page.evaluate(() => window.__speechSynthCalls || 0), 0);
+      assert.deepEqual(externalRequests, []);
+      assert.deepEqual(pageErrors, []);
+      await freshContext.close();
     } finally {
       await browser?.close();
-      await voiceServer.close();
+      voiceRoute.close();
       await host.close();
     }
   },
