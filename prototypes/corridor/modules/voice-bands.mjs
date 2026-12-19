@@ -19,23 +19,24 @@ const median = (values) => {
 };
 
 /** One band per line: the boxes are grouped by their vertical middle; every band has the sentence's one height (the
- * median height of its boxes) and is centred on its line; it runs from the line's first box to its last. */
+ * median height of its boxes) and is centred on its line; it runs from the line's first box to its last. Boxes may name a
+ * `group`: words the voice leaves out between two groups on one line break the band there (2026-12-20). */
 export function bandLines(boxes) {
   const rows = (boxes || []).filter((b) => b && b.right - b.left >= 1 && b.bottom - b.top >= 1)
-    .map((b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom, mid: (b.top + b.bottom) / 2, height: b.bottom - b.top }));
+    .map((b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom, mid: (b.top + b.bottom) / 2, height: b.bottom - b.top, group: b.group }));
   if (!rows.length) return [];
   const height = median(rows.map((row) => row.height));
   const lines = [];
   for (const row of rows) {
-    const line = lines.find((one) => Math.abs(one.mid - row.mid) <= height / 2);
+    const line = lines.find((one) => one.group === row.group && Math.abs(one.mid - row.mid) <= height / 2);
     if (line) {
       line.rows.push(row);
       line.mid = median(line.rows.map((one) => one.mid));
       line.left = Math.min(line.left, row.left);
       line.right = Math.max(line.right, row.right);
-    } else lines.push({ rows: [row], mid: row.mid, left: row.left, right: row.right });
+    } else lines.push({ rows: [row], mid: row.mid, left: row.left, right: row.right, group: row.group });
   }
-  lines.sort((a, b) => a.mid - b.mid);
+  lines.sort((a, b) => a.mid - b.mid || a.left - b.left);
   return lines.map((line) => ({ left: line.left, right: line.right, top: line.mid - height / 2, bottom: line.mid + height / 2 }));
 }
 

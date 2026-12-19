@@ -22,7 +22,7 @@ const { paragraphOf, validateDeck, codePoints } = await load('decks/context-dens
 const { cardVoiceKey, japaneseSentences } = await load('modules/voice-layer.mjs');
 const { CLOSED, questionUnit, selectionClosed, findUnit } = await load('modules/ear.mjs');
 const fixture = read('scripts/ci/voice-passage.node.mjs');
-assert.equal(digest(fixture), '1e28b94c1536c04795a30d15a3c3c0b44724ec31102654e257042fc5bf90c5a6');
+assert.equal(digest(fixture), '71c4bb83b1145fe5118fc8fdd4eda6d2077a5c0eec804f1e4c063da94610a04e');
 function part(s, start, end) {
   const from = s.indexOf(start),
     to = s.indexOf(end, from + start.length);

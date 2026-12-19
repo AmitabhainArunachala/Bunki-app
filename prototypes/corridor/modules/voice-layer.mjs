@@ -26,7 +26,7 @@ import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.
 import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
-import { SPEEDS, createVoiceSeam, resolveManualPassage, sentencesOf, voiceKeyOf } from './voice-seam.mjs';
+import { SPEEDS, createVoiceSeam, resolveManualPassage, spokenSentences, spokenText, unspokenRanges, voiceKeyOf } from './voice-seam.mjs';
 
 export const READER_RATES = Object.freeze([1, 1.25, 0.75]);
 let activeRuntime = null;
@@ -86,16 +86,11 @@ function entryVoiceText(node, type) {
   return reading || shownText(node).replace(/[〜～…]+/gu, '');
 }
 
-const JAPANESE_RUN = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々〆ヶ、。・「」『』（）！？〜～…0-9０-９]+/gu;
-const JAPANESE_LETTER = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu;
-/** Only the Japanese: text that is Japanese through and through is read as it stands; from a tutor's mixed reply
- * ("Use it like this: 雨が降っているのに、出かけました。") only the Japanese is read, and the English is left unread. */
+/** Only the Japanese, by the seam's one rule (voice-seam.mjs, spokenText): text that is Japanese through and through is
+ * read as it stands; from a mixed line ("Use it like this: 雨が降っているのに、出かけました。", a card's 「Chicago Manual of
+ * Style（シカゴ大学出版局）では…」) the Japanese is read and the English is left unread. */
 export function japaneseSentences(text) {
-  const whole = sentencesOf(text);
-  if (whole.length && whole.every((sentence) => isJapaneseEnough(sentence.text))) return whole;
-  const runs = String(text ?? '').match(JAPANESE_RUN) || [];
-  return runs.filter((run) => (run.match(JAPANESE_LETTER) || []).length >= 2).flatMap((run) => sentencesOf(run))
-    .filter((sentence) => isJapaneseEnough(sentence.text));
+  return spokenSentences(text);
 }
 
 /** Read the printed passage, including folded context. Only the renderer identifies a reading or a gap. */
@@ -948,13 +943,22 @@ export function installVoiceLayer(host) {
     if (!p || p.id !== reader.pid) return false;
     const fresh = articleSentences(p);
     if (fresh.length !== reader.sentences.length || fresh.some((sentence, i) => sentence.text !== reader.sentences[i].text)) return false;
-    fresh.forEach((sentence, i) => { reader.sentences[i].els = sentence.els; });
+    fresh.forEach((sentence, i) => { reader.sentences[i].els = sentence.els; reader.sentences[i].breaks = sentence.breaks; });
     return true;
   }
   const stale = (sentence) => sentence.els.length > 0 && !sentence.els.some((node) => node.isConnected);
   /** The bands on the lit sentence: the lit words, their paragraph, the article and the page are watched, so a change of
    * size of any of them moves the light (the ear's branch). */
-  const paintLit = () => readBands.show(() => baseBoxes(litWords()), '', () => {
+  /** The lit words' boxes, each run of words the voice says in one breath a group of its own (bandLines). */
+  const litBoxes = () => {
+    const breaks = reader.sentences[reader.lit]?.breaks;
+    let group = 0;
+    return litWords().flatMap((node) => {
+      if (breaks?.has(node)) group += 1;
+      return baseBoxes([node]).map((b) => ({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, group }));
+    });
+  };
+  const paintLit = () => readBands.show(litBoxes, '', () => {
     const words = litWords();
     return [...words, ...words.map((node) => node.closest('p') || node.parentElement), doc.getElementById('reader'), doc.body];
   });
@@ -1048,7 +1052,25 @@ export function installVoiceLayer(host) {
       const spans = rows.map((row) => { const from = joined.length; joined += row.text; return { node: row.node, from, to: joined.length }; });
       let pieces = [];
       try { pieces = splitSentences(joined); } catch { /* nothing to read in this paragraph */ }
-      for (const piece of pieces) sentences.push({ text: piece.text, els: spans.filter((span) => span.from < piece.end && span.to > piece.start).map((span) => span.node) });
+      // the light follows the voice: a word the voice leaves out (English, an address: voice-seam.mjs, spokenText) is not lit
+      for (const piece of pieces) {
+        const unsaid = unspokenRanges(joined.slice(piece.start, piece.end)).map(([a, b]) => [piece.start + a, piece.start + b]);
+        const quiet = (span) => {
+          if (!unsaid.length) return false;
+          for (let at = span.from; at < span.to; at += 1) if (!/\s/u.test(joined[at]) && !unsaid.some(([a, b]) => at >= a && at < b)) return false;
+          return true;
+        };
+        // and where the voice leaves words out between words it says, the light breaks there (breaks: a word after a gap)
+        const els = [], breaks = new Set();
+        let gap = false;
+        for (const span of spans.filter((one) => one.from < piece.end && one.to > piece.start)) {
+          if (quiet(span)) { gap = els.length > 0; continue; }
+          if (gap) breaks.add(span.node);
+          gap = false;
+          els.push(span.node);
+        }
+        sentences.push({ text: piece.text, els, breaks });
+      }
     }
     return sentences;
   }
@@ -1397,7 +1419,7 @@ export function installVoiceLayer(host) {
     const sentEl = modal.querySelector('.ws-practice-once-sentence');
     if (!sentEl || sentEl.isConnected !== true || sentEl.dataset?.clozeWithheld === '1') return null;
     const text = shownText(sentEl);
-    if (!text || !isJapaneseEnough(text)) {
+    if (!text || !spokenText(text)) {
       return { ok: false, code: 'nothing-to-say', note: silenceLine('nothing-to-say') };
     }
     const unavailableLine = tx('この文の音声は利用できません。', 'Audio is unavailable for this sentence.');

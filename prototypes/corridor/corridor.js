@@ -43969,7 +43969,9 @@ function applyWorldSwap() {
   }
   const glyph = THEME_UI[themeIx()].seal;
   for (const node of document.querySelectorAll('#theme-seal, .ginga-seal')) {
+    const caption = node.querySelector(':scope > .seal-en');
     node.textContent = glyph;
+    if (caption) node.append(caption);
   }
   const selectedWorld = document.querySelector('#settings-world .settings-world-value');
   if (selectedWorld) selectedWorld.textContent = worldName(THEME_UI[themeIx()]);
@@ -44923,6 +44925,8 @@ function buildGingaChrome(root) {
   seal.type = 'button';
   seal.id = 'ginga-theme-seal';
   seal.setAttribute('aria-label', tx('配色を選ぶ', 'Colour theme'));
+  // M13 · in the English interface the seal shows its English under its tile: a phone has no hover title
+  if (bi()) seal.append(el('span', 'seal-en', 'Look'));
   attachWorldPicker(seal);
   root.append(seal);
   if (S.sealWake) S.sealWake = false;

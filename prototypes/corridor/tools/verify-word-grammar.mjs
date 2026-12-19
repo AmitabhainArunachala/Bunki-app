@@ -872,7 +872,7 @@ const g6ScaleFacts = (page) => page.evaluate(() => {
   const rect = active?.getBoundingClientRect();
   const reader = document.getElementById('reader');
   return {
-    firstBead: !!rail?.querySelector('button')?.hasAttribute('data-scale-out') && rail?.querySelector('button')?.textContent.trim()==='宙',
+    firstBead: !!rail?.querySelector('button')?.hasAttribute('data-scale-out') && rail?.querySelector('button')?.firstChild?.textContent.trim()==='宙',
     railCount: rails.length, totalRailCount:document.querySelectorAll('.scale-thread[data-scale]').length,
     scale: rail?.dataset.scale || null, passage: rail?.dataset.passageId || null,
     tokenIndex: rail?.dataset.tokenIndex ?? null,

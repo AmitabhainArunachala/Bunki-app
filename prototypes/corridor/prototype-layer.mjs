@@ -1367,6 +1367,10 @@ function paintWords() {
   ok.setAttribute('aria-label', t('わかった、案内を閉じる', 'OK, dismiss hint'));
   opener.setAttribute('aria-label', t('試作版：新しいものの一覧と、気になるところのメモ', 'Prototype: what is new, and your notes'));
   opener.title = t('試作版', 'Prototype');
+  // M13 · in the English interface the seal shows its English under its tile: a phone has no hover title
+  let caption = opener.querySelector(':scope > .seal-en');
+  if (lang() === 'ja') caption?.remove();
+  else if (!caption) { caption = h('span', 'seal-en', 'Notes'); opener.append(caption); }
 }
 
 export function installPrototypeLayer(options) {
