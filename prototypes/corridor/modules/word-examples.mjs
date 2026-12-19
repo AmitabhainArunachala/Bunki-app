@@ -6,7 +6,7 @@ const clean = x => !x?.private && !x?.personal && !x?.personalHost && !x?.import
   !x?.userGenerated && !x?.hidden && x?.published !== false && !x?.libraryCandidate;
 const positive = s => (typeof s === 'string' || Number.isSafeInteger(s)) && /^[1-9][0-9]*$/u.test(String(s));
 const index = i => Number.isSafeInteger(i) && i >= 0;
-const hira = s => typeof s === 'string' ? s.normalize('NFC').replace(/[ァ-ヶ]/gu,
+const exampleHira = s => typeof s === 'string' ? s.normalize('NFC').replace(/[ァ-ヶ]/gu,
   c=>String.fromCharCode(c.charCodeAt(0)-96)) : '';
 const valid = s => /^[ぁ-ゖー]+$/u.test(s);
 const tokenProof = t => [t.s,t.b,t.r,t.p,t.c,t.f,t.seq,t.sense,t.senseBase];
@@ -98,7 +98,7 @@ export function createWordExamples({
     if (bound&&!pin) return null;
     const hint=defaultEntry(id,node);
     if (!clean(hint)) return null;
-    const reading=hira(pin ? pin.reading : node?.reading || hint?.reading);
+    const reading=exampleHira(pin ? pin.reading : node?.reading || hint?.reading);
     const sense=node?.sense?.k ?? node?.sense ?? null;
     const seq=pin ? pin.seq : node?.seq ?? node?.sense?.seq ?? hint?.seq ?? null;
     if (node?.sense?.seq != null && String(seq)!==String(node.sense.seq) ||

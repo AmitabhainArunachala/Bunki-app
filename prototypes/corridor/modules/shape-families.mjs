@@ -1,7 +1,7 @@
 // Exact shape families for the Parts finder. Classical radicals, positional
 // variants and individual character decompositions have independent indexes.
-const owns = (table, key) => table != null && Object.hasOwn(table, key);
-const scalar = c => typeof c === 'string' && [...c].length === 1 && !/[\ud800-\udfff]/u.test(c);
+const familyOwns = (table, key) => table != null && Object.hasOwn(table, key);
+const familyScalar = c => typeof c === 'string' && [...c].length === 1 && !/[\ud800-\udfff]/u.test(c);
 
 // Quick mismatch check across a display prefix and its extension. Actual
 // integrity is the package SHA-256 check and source reconstruction at build.
@@ -11,19 +11,19 @@ export function shapeCheck(part, chars) {
   return value >>> 0;
 }
 
-function members(kanji, part, record, tails) {
-  if (!scalar(part) || record?.c !== part || !Array.isArray(record.kanji) ||
+function familyMembers(kanji, part, record, tails) {
+  if (!familyScalar(part) || record?.c !== part || !Array.isArray(record.kanji) ||
       !Number.isInteger(record.kanjiCount) || record.kanjiCount < 0) return null;
   const chars = [...record.kanji];
   const needsTail = record.kanjiCount > chars.length;
-  if (needsTail !== owns(tails, part)) return null;
+  if (needsTail !== familyOwns(tails, part)) return null;
   const row = needsTail ? tails[part] : null;
   if (needsTail) {
     if (!Array.isArray(row) || row.length !== 2 || typeof row[0] !== 'string') return null;
     chars.push(...row[0]);
   }
   if (chars.length !== record.kanjiCount || new Set(chars).size !== chars.length ||
-      chars.some(c => !scalar(c) || !owns(kanji, c) || kanji[c]?.c !== c ||
+      chars.some(c => !familyScalar(c) || !familyOwns(kanji, c) || kanji[c]?.c !== c ||
         !Number.isInteger(kanji[c].st) || kanji[c].st < 1)) return null;
   if (needsTail && row[1] !== shapeCheck(part, chars)) return null;
   return chars;
@@ -32,7 +32,7 @@ function members(kanji, part, record, tails) {
 export function createShapeIndex({ kanji, radicals }, tails) {
   const rows = new Map(), containing = new Map(), uncertain = new Set();
   for (const [part, record] of Object.entries(radicals || {})) {
-    const chars = members(kanji, part, record, tails);
+    const chars = familyMembers(kanji, part, record, tails);
     if (!chars) { uncertain.add(part); continue; }
     rows.set(part, new Set(chars));
     for (const c of chars) {
@@ -62,11 +62,11 @@ export function createShapeIndex({ kanji, radicals }, tails) {
   };
 }
 
-let cached;
+let familyCached;
 export function shapeIndexFor(data, tails) {
   const { kanji, radicals } = data;
-  if (!cached || cached.kanji !== kanji || cached.radicals !== radicals || cached.tails !== tails) {
-    cached = { kanji, radicals, tails, query: createShapeIndex(data, tails) };
+  if (!familyCached || familyCached.kanji !== kanji || familyCached.radicals !== radicals || familyCached.tails !== tails) {
+    familyCached = { kanji, radicals, tails, query: createShapeIndex(data, tails) };
   }
-  return cached.query;
+  return familyCached.query;
 }

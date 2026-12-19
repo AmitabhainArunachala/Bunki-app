@@ -3,11 +3,11 @@
 // Keep exact code points, including the CJK compatibility block and non-BMP kanji.
 // No global state, network, user history, DOM, mastery, or change to learner records.
 const EXPECTED = 10384;
-const EMPTY = Object.freeze([]);
-const scalar = s => typeof s === 'string' && [...s].length === 1 && !/[\uD800-\uDFFF]/u.test(s);
+const RADICAL_EMPTY = Object.freeze([]);
+const radicalScalar = s => typeof s === 'string' && [...s].length === 1 && !/[\uD800-\uDFFF]/u.test(s);
 const validN = n => Number.isInteger(n) && n >= 1 && n <= 214;
-const own = (o,k) => o != null && Object.prototype.hasOwnProperty.call(o,k) ? o[k] : undefined;
-const array = v => Array.isArray(v) ? v : EMPTY;
+const radicalOwn = (o,k) => o != null && Object.prototype.hasOwnProperty.call(o,k) ? o[k] : undefined;
+const array = v => Array.isArray(v) ? v : RADICAL_EMPTY;
 const word = s => typeof s === 'string' ? s.trim() : '';
 const byPoint = (a,b) => a.codePointAt(0) - b.codePointAt(0);
 
@@ -107,7 +107,7 @@ function shapeLookup({kanji,radicals,partsGraph}, numbered, compare) {
   function build() {
     table = new Map();
     function link(part, ch) {
-      if (!scalar(part) || !scalar(ch) || part === ch) return;
+      if (!radicalScalar(part) || !radicalScalar(ch) || part === ch) return;
       if (!table.has(part)) table.set(part,new Set());
       table.get(part).add(ch);
     }
@@ -120,14 +120,14 @@ function shapeLookup({kanji,radicals,partsGraph}, numbered, compare) {
     if (!Array.isArray(partsGraph?.relations) || !Array.isArray(partsGraph.parts)) return;
     const literal = new Map();
     for (const row of partsGraph.parts) {
-      if (typeof row?.id === 'string' && scalar(row.literal)) literal.set(row.id,row.literal);
+      if (typeof row?.id === 'string' && radicalScalar(row.literal)) literal.set(row.id,row.literal);
     }
     for (const edge of partsGraph.relations) {
       if (edge?.kind === 'component') link(literal.get(edge.to),literal.get(edge.from));
     }
   }
   return glyph => {
-    if (!scalar(glyph)) return null;
+    if (!radicalScalar(glyph)) return null;
     if (!table) build();
     if (!table.has(glyph)) return null;
     if (!cache.has(glyph)) {
@@ -154,14 +154,14 @@ export function createRadicalIndex({
 } = {}) {
   const meta = new Map(), reverse = new Map(), members = new Map();
   function addVariant(glyph,number) {
-    if (!scalar(glyph) || !meta.has(number)) return;
+    if (!radicalScalar(glyph) || !meta.has(number)) return;
     if (!reverse.has(glyph)) reverse.set(glyph,[]);
     if (!reverse.get(glyph).includes(number)) reverse.get(glyph).push(number);
   }
   for (let n = 1; n <= 214; n++) {
-    const info = own(radInfo,n);
-    if (info?.n !== n || !scalar(info.c)) continue;
-    const variant = scalar(info.var) ? info.var : '';
+    const info = radicalOwn(radInfo,n);
+    if (info?.n !== n || !radicalScalar(info.c)) continue;
+    const variant = radicalScalar(info.var) ? info.var : '';
     const value = Object.freeze({number:n,glyph:info.c,base:word(info.base),variant});
     meta.set(n,value);
     members.set(n,[]);
@@ -182,7 +182,7 @@ export function createRadicalIndex({
     for (const ch of Object.keys(entries)) {
       const row = entries[ch];
       const n = row?.radicals?.classical;
-      if (!scalar(ch) || row?.character_form !== ch || !validN(n) || !meta.has(n)) {
+      if (!radicalScalar(ch) || row?.character_form !== ch || !validN(n) || !meta.has(n)) {
         invalid++;
         continue;
       }
@@ -200,7 +200,7 @@ export function createRadicalIndex({
     let previous = -1;
     matchedFacts = rows.length === numbered.size && rows.length === EXPECTED;
     for (const row of rows) {
-      if (!Array.isArray(row) || !scalar(row[0]) || row[0].codePointAt(0) <= previous ||
+      if (!Array.isArray(row) || !radicalScalar(row[0]) || row[0].codePointAt(0) <= previous ||
           !validN(row[2]) || numbered.get(row[0]) !== row[2]) {
         matchedFacts = false;
         break;
@@ -219,7 +219,7 @@ export function createRadicalIndex({
   }
   function forKanji(ch) {
     if (!numbered.has(ch)) return null;
-    const n = numbered.get(ch), kind = meta.get(n), info = own(radInfo,n);
+    const n = numbered.get(ch), kind = meta.get(n), info = radicalOwn(radInfo,n);
     const p = placement(ch,entries[ch],kind,info);
     return Object.freeze({
       ...kind, char:ch,
@@ -231,7 +231,7 @@ export function createRadicalIndex({
   return Object.freeze({
     complete, forKanji,
     group:number => groups.get(number) || null,
-    numbersFor:glyph => reverse.get(glyph) || EMPTY,
+    numbersFor:glyph => reverse.get(glyph) || RADICAL_EMPTY,
     shape:shapeLookup({kanji,radicals,partsGraph},numbered,compare),
     coverage:Object.freeze({numbered:numbered.size,invalid,matchedFacts}),
   });

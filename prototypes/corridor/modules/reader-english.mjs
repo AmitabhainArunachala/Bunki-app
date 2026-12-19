@@ -29,7 +29,7 @@ export function readingTitle(p, english = false) {
 }
 
 const encoder = new TextEncoder();
-const signature = (p) => JSON.stringify([p.id, p.title, p.text, p.tokens.map(t => [t.s, t.b || '']), p.paras || []]);
+const editionSignature = (p) => JSON.stringify([p.id, p.title, p.text, p.tokens.map(t => [t.s, t.b || '']), p.paras || []]);
 async function sha256(bytes) {
   const result = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(result), x => x.toString(16).padStart(2, '0')).join('');
@@ -38,8 +38,8 @@ export async function alignEnglish(p, book) {
   if (!original(p) || !hasEnglishEdition(p) || !book || !Object.hasOwn(book, p.id)) return null;
   const row = book[p.id], tokens = p.tokens;
   if (!Array.isArray(row?.lines) || row.lines.length === 0) return null;
-  const snapshot = signature(p);
-  if (await sha256(encoder.encode(snapshot)) !== row.seal || tokens !== p.tokens || snapshot !== signature(p)) return null;
+  const snapshot = editionSignature(p);
+  if (await sha256(encoder.encode(snapshot)) !== row.seal || tokens !== p.tokens || snapshot !== editionSignature(p)) return null;
   let start = 0;
   const lines = [];
   for (const [i, t] of tokens.entries()) {
@@ -78,7 +78,7 @@ export async function loadEnglish(p) {
 const editions = new WeakMap();
 function issue(p, lines, extended) {
   for (const line of lines) Object.freeze(line);
-  editions.set(lines, { p, tokens: p.tokens, text: signature(p), extended });
+  editions.set(lines, { p, tokens: p.tokens, text: editionSignature(p), extended });
   return Object.freeze(lines);
 }
 const separator = /^[\s。、×…‥!?,・︰―！？”“「」『』〔〕（）()〈〉【】]*$/u;
@@ -106,7 +106,7 @@ export function lineEnglish(p, lines, { passage, start, tokens } = {}) {
       passage !== p.id || !Number.isInteger(start) || start < 0 || start + tokens.length > p.tokens.length) return '';
   if (!tokens.every((t, i) => t.s === p.tokens[start + i].s && t.b === p.tokens[start + i].b)) return '';
   const binding = editions.get(lines);
-  if (binding?.p !== p || binding.tokens !== p.tokens || binding.text !== signature(p)) return '';
+  if (binding?.p !== p || binding.tokens !== p.tokens || binding.text !== editionSignature(p)) return '';
   const end = start + tokens.length;
   if (binding.extended) return translatedRange(p, lines, start, end);
   return lines.find(l => l.start === start && l.end === end)?.text || '';
@@ -147,7 +147,7 @@ function sentenceSlot(owner, p, example) {
 function rememberedEnglish(owner, p) {
   const old = owner && expanded.get(owner);
   if (!old) return null;
-  if (old.edition === p && hasEnglishEdition(p) && old.tok === p.tokens && old.stamp === signature(p)) return old.data;
+  if (old.edition === p && hasEnglishEdition(p) && old.tok === p.tokens && old.stamp === editionSignature(p)) return old.data;
   expanded.delete(owner);
   return null;
 }
@@ -195,7 +195,7 @@ function englishControl(holder, { p, el, tx, mount, after, reader, remembered, o
       active = mount(data);
       if (!active.length) throw new Error();
       button.setAttribute('aria-pressed', 'true');
-      if (owner) expanded.set(owner, { data, tok, stamp: signature(p), edition: p });
+      if (owner) expanded.set(owner, { data, tok, stamp: editionSignature(p), edition: p });
     } catch {
       if (mine !== ticket || !button.isConnected) return;
       if (owner) expanded.delete(owner);
