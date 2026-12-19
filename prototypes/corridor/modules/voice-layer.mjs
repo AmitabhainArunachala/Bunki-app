@@ -943,13 +943,22 @@ export function installVoiceLayer(host) {
     if (!p || p.id !== reader.pid) return false;
     const fresh = articleSentences(p);
     if (fresh.length !== reader.sentences.length || fresh.some((sentence, i) => sentence.text !== reader.sentences[i].text)) return false;
-    fresh.forEach((sentence, i) => { reader.sentences[i].els = sentence.els; });
+    fresh.forEach((sentence, i) => { reader.sentences[i].els = sentence.els; reader.sentences[i].breaks = sentence.breaks; });
     return true;
   }
   const stale = (sentence) => sentence.els.length > 0 && !sentence.els.some((node) => node.isConnected);
   /** The bands on the lit sentence: the lit words, their paragraph, the article and the page are watched, so a change of
    * size of any of them moves the light (the ear's branch). */
-  const paintLit = () => readBands.show(() => baseBoxes(litWords()), '', () => {
+  /** The lit words' boxes, each run of words the voice says in one breath a group of its own (bandLines). */
+  const litBoxes = () => {
+    const breaks = reader.sentences[reader.lit]?.breaks;
+    let group = 0;
+    return litWords().flatMap((node) => {
+      if (breaks?.has(node)) group += 1;
+      return baseBoxes([node]).map((b) => ({ left: b.left, top: b.top, right: b.right, bottom: b.bottom, group }));
+    });
+  };
+  const paintLit = () => readBands.show(litBoxes, '', () => {
     const words = litWords();
     return [...words, ...words.map((node) => node.closest('p') || node.parentElement), doc.getElementById('reader'), doc.body];
   });
@@ -1051,8 +1060,16 @@ export function installVoiceLayer(host) {
           for (let at = span.from; at < span.to; at += 1) if (!/\s/u.test(joined[at]) && !unsaid.some(([a, b]) => at >= a && at < b)) return false;
           return true;
         };
-        sentences.push({ text: piece.text, els: spans.filter((span) => span.from < piece.end && span.to > piece.start && !quiet(span))
-          .map((span) => span.node) });
+        // and where the voice leaves words out between words it says, the light breaks there (breaks: a word after a gap)
+        const els = [], breaks = new Set();
+        let gap = false;
+        for (const span of spans.filter((one) => one.from < piece.end && one.to > piece.start)) {
+          if (quiet(span)) { gap = els.length > 0; continue; }
+          if (gap) breaks.add(span.node);
+          gap = false;
+          els.push(span.node);
+        }
+        sentences.push({ text: piece.text, els, breaks });
       }
     }
     return sentences;

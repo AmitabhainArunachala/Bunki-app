@@ -144,7 +144,11 @@ function unsaid(raw, all) {
   }
   for (const match of masked.matchAll(all ? LATIN_TOKEN : LATIN_PHRASE)) {
     if (!HAS_LATIN.test(match[0])) continue;
-    if (all || !(match[0].match(LATIN_TOKEN) || []).every(spokenAsJapanese)) cuts.push([match.index, match.index + match[0].length]);
+    if (!all && (match[0].match(LATIN_TOKEN) || []).every(spokenAsJapanese)) continue;
+    // a number that ends the English and leads straight into a kanji counts with that kanji (KABUTO ONE 4階: the floor stays)
+    const end = match.index + match[0].length;
+    const counted = /\p{Script=Han}/u.test(raw[end] || '') ? match[0].match(/(?<=[^0-9０-９])[0-9０-９]+$/u) : null;
+    cuts.push([match.index, end - (counted ? counted[0].length : 0)]);
   }
   return cuts.sort((a, b) => a[0] - b[0]);
 }

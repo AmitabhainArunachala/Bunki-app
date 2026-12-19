@@ -1626,6 +1626,11 @@ describe('the one rule for what is said (M3: every line’s Japanese is read; M1
     ])
       expect(spokenText(line)).toBe(line);
     expect(spokenText('新しいiPhone 17を発売した。')).toBe('新しいを発売した。');
+    // ...unless it leads straight into a kanji counter: then it is the Japanese number (the venue's floor)
+    expect(spokenText('会場は東京都中央区日本橋兜町7番1号KABUTOONE4階です。')).toBe(
+      '会場は東京都中央区日本橋兜町7番1号4階です。',
+    );
+    expect(spokenText('会場はKABUTO ONE 4階です。')).toBe('会場は4階です。');
   });
   it('a line that would still be too little Japanese for the server loses every Latin letter, not its Japanese', () => {
     expect(spokenText('AI、IT、SNSの3つ')).toBe('の3つ');

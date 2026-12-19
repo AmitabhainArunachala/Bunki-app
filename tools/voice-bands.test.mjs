@@ -65,6 +65,28 @@ describe('one even band per line of the sentence', () => {
     expect(bandLines([box(10, 10, 10, 34), box(5, 5, 50, 5.5), null])).toEqual([]);
   });
 
+  it('words the voice leaves out between two groups on one line break the band there; one group stays one band', () => {
+    // 公式映像「FEELJINGU」は: the title is not said, so it is not lit
+    const said = [box(30, 200, 110, 224), box(240, 200, 300, 224)];
+    expect(bandLines(said)).toEqual([{ left: 30, right: 300, top: 200, bottom: 224 }]);
+    expect(bandLines(said.map((b, i) => ({ ...b, group: i })))).toEqual([
+      { left: 30, right: 110, top: 200, bottom: 224 },
+      { left: 240, right: 300, top: 200, bottom: 224 },
+    ]);
+    // the two groups on two lines: still one band per line, each the sentence's one height
+    const lines = bandLines([
+      { ...box(30, 200, 110, 224), group: 0 },
+      { ...box(240, 200, 300, 224), group: 1 },
+      { ...box(30, 260, 90, 286), group: 1 },
+    ]);
+    expect(lines.map((line) => [line.left, line.right])).toEqual([
+      [30, 110],
+      [240, 300],
+      [30, 90],
+    ]);
+    expect(new Set(lines.map((line) => line.bottom - line.top)).size).toBe(1);
+  });
+
   it('a furigana row is not a line of its own: only base text is passed in, so two rows of base text make two bands', () => {
     // the caller passes base text only; a tall gap between lines (a furigana row) changes nothing
     const lines = bandLines([box(30, 200, 200, 224), box(30, 290, 120, 314)]);
