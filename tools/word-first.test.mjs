@@ -7,13 +7,21 @@ import { corridorDeclarations } from './corridor-declarations.mjs';
 import * as quick from '../prototypes/corridor/modules/word-guide.mjs';
 import { sharedWordRegister, wordSenseLead } from '../prototypes/corridor/modules/word-guide.mjs';
 import { kanjiSensesInWord } from '../prototypes/corridor/modules/kanji-in-word.mjs';
+import { resolveKanjiContext } from '../prototypes/corridor/modules/kanji-context.mjs';
 
 const base = new URL('../prototypes/corridor/data/share_alike/', import.meta.url);
 const load = (name) => JSON.parse(readFileSync(new URL(name + '.json', base), 'utf8'));
 const { kanji } = load('kanji');
 const { words: dict } = load('dict');
 const meanings = new Map(load('reference-extra').kanjiFacts);
-const render = corridorDeclarations('corridor.js', ['wordPracticeDoors', 'renderWordNode']);
+// The joined page draws its kanji rows from the second encounter's verified context (wordKanjiContext,
+// appendWordKanjiRows); the room's sound and sense in this word ride on those rows.
+const render = corridorDeclarations('corridor.js', [
+  'wordKanjiContext',
+  'appendWordKanjiRows',
+  'wordPracticeDoors',
+  'renderWordNode',
+]);
 const read = corridorDeclarations('modules/dictionary.mjs', ['kanjiReadingsInWord']);
 const stop = new Error('stop after word header and kanji');
 function el(tag, className, value) {
@@ -76,6 +84,12 @@ function show(
       throw stop;
     },
     kanjiSensesInWord,
+    resolveKanjiContext,
+    kataToHira: (r) => r,
+    bi: () => lang !== 'ja',
+    SENSE_BY_ANCHOR: new WeakMap(),
+    heroSource: new WeakMap(),
+    go: () => {},
     kanjiReferenceView: (c) => ({ meanings: meanings.get(c) }),
     kanjiDisplayRecord: (c) => kanji[c],
     entryRow: (cls, handler, ...kids) => {
@@ -496,7 +510,16 @@ test('the short English heading, quick look and search agree without changing a 
 test('related words on the wall, kanji page and web use the same meanings without changing their records', () => {
   const D = { dict, words: {}, kanjiWords: { 伯: ['伯父さん'], 叔: ['叔父さん'] } };
   const lookup = (id) => ({ head: id, ...dict[id] });
-  const ctx = { ...quick, D, lookup, livingWorldHost: () => ({}) };
+  // the joined wall host also hands the wall the radical room's doors; this case reads only its word lines
+  const ctx = {
+    ...quick,
+    D,
+    lookup,
+    livingWorldHost: () => ({}),
+    loadRadicalIndex: () => null,
+    radicalVisits: { openRadical: () => {} },
+    loadKanjiStructure: () => null,
+  };
   const wall = vm.runInNewContext(
     corridorDeclarations('corridor.js', ['posterHost']) + ';posterHost()',
     ctx,
