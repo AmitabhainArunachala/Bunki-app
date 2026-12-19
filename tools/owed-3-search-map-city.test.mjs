@@ -174,13 +174,18 @@ test('returning to a search result respects a new search started before the next
       querySelector: (sel) => (sel.includes('data-ix="2"') && action !== 'lost' ? row : null),
       getElementById: (id) => (id === 'nav-search-input' ? field : null),
     };
-    const S = { view: 'search', stack: [], dialogInvoker: { kind: 'nav-row', ix: '2' } };
+    // The joined line returns to a hit by the door identity it drew (lookup-rows findResultDoor), not by rank.
+    const S = { view: 'search', stack: [], dialogInvoker: { kind: 'nav-row', key: 'door-2' } };
     const fn = vm.runInNewContext(src + ';restoreDialogInvoker', {
       requestAnimationFrame: (f) => {
         paint = f;
       },
       S,
       document,
+      findResultDoor: (root, key) =>
+        root === document && key === 'door-2'
+          ? root.querySelector('.nav-search-row[data-ix="2"]')
+          : null,
       focusProseWord: (t) => {
         document.activeElement = t;
       },
