@@ -122,7 +122,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
   const store = mode === 'fresh'
     ? await engine.createFreshStore({adapter:storage,environment,newInstallationId:()=>installation,now})
     : await engine.openStore({adapter:storage,scope:{learner,environment,installation},now});
-  await engine.refreshCorpus(store,{readPreviousRegistry,allowQAExpansion:false});
+  await engine.refreshCorpus(store,{readPreviousRegistry:readPreviousRegistry&&(()=>readPreviousRegistry(store)),allowQAExpansion:false});
   if (initialize) await initialize({store,engine});
   let backendRef=null;
   const resolvedIntentStorage=(()=>{if(intentStorage!==undefined)return intentStorage;try{return globalThis.localStorage??null;}catch{return null;}})();

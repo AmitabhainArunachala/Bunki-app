@@ -22,10 +22,23 @@ export function createContentHistory({content, identity, storage}) {
     return value;
   };
   return {
-    /** The registry this record was last opened with: the frozen release, plus what was added since. */
-    async readPreviousRegistry() {
-      const added = kept();
-      return added ? Object.fromEntries(FIELDS.map(([field])=>[field,[...base[field],...added[field]]])) : base;
+    /** The registry this record was last opened with: the frozen release, plus what was added since.
+     * When the note is lost, unwritten or ahead of the record, the rows come from this content for the cards the record holds. */
+    async readPreviousRegistry(store) {
+      let added = null;
+      try { added = kept(); } catch { /* rebuilt below */ }
+      const saved = added ? Object.fromEntries(FIELDS.map(([field])=>[field,[...base[field],...added[field]]])) : base;
+      const tasks = (await store?.readState?.())?.projection?.tasks;
+      if (!tasks) return saved;
+      const listed = new Set(content.registry.tasks.map(task=>task.taskKey));
+      const held = new Set(Object.keys(tasks).filter(key=>listed.has(key)));
+      if (saved.tasks.length === held.size && saved.tasks.every(task=>held.has(task.taskKey))) return saved;
+      const frozen = new Set(base.tasks.map(task=>task.taskKey));
+      const extra = content.registry.tasks.filter(task=>!frozen.has(task.taskKey) && held.has(task.taskKey));
+      return Object.fromEntries(FIELDS.map(([field,id])=>{
+        const mine = new Set(field === 'tasks' ? [] : extra.map(task=>task[id])), known = new Set(base[field].map(row=>row[id]));
+        return [field,[...base[field],...(field === 'tasks' ? extra : content.registry[field].filter(row=>mine.has(row[id]) && !known.has(row[id])))]];
+      }));
     },
     /** Call once the record has opened with this content. */
     record() {

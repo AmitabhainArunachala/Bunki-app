@@ -48,6 +48,19 @@ export function assertAdditiveRegistry(frozen, content) {
     lexemes: new Set(tasks.map((task) => task.lexemeId)),
   };
   const id = { notes: 'noteGuid', passages: 'passageId', lexemes: 'lexemeId' };
+  // an added row is new in name too, and a generated card brings its own note, passage and lexeme
+  for (const [key, field] of Object.entries({ tasks: 'taskKey', ...id })) {
+    const seen = new Set((frozen[key] ?? []).map((row) => row[field]));
+    for (const row of added[key] ?? []) {
+      if (seen.has(row[field])) throw Error(`Added registry row repeats an identity: ${key}`);
+      seen.add(row[field]);
+    }
+    if (key !== 'tasks' && added[key]) {
+      const own = new Set(added[key].map((row) => row[field]));
+      if ([...owned[key]].some((value) => !own.has(value)))
+        throw Error(`Added task borrows a release row: ${key}`);
+    }
+  }
   for (const key of lists) {
     if (key === 'tasks') continue;
     if (!owned[key] ? added[key].length : added[key].some((row) => !owned[key].has(row[id[key]])))
