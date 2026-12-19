@@ -82,7 +82,8 @@ export class LwAudio {
   }
   async speak(text) {
     if (!text) return false;
-    if (this.paired) { try { await this.voice.speak(text); return true; } catch { /* fallback */ } }
+    // the voice said it only when the bridge says so; a sentence it could not make falls to the device voice
+    if (this.paired) { try { if (await this.voice.speak(text)) return true; } catch { /* fallback */ } }
     if (this.hasSpeech) {
       try {
         window.speechSynthesis.cancel();
