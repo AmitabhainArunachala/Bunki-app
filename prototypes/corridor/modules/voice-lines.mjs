@@ -7,8 +7,9 @@
  * control's title, the play bar, the ear's line and label, Settings, the Speak room. No other file holds a voice line.
  *
  * What a learner sees, and why:
- * - The same cause reads the same everywhere, in both apps. A slow answer is "took too long", never "busy"; "busy" is
- *   the server saying so (503). 接続 is never used: ペアリング is the pairing, 通信 and ネットワーク the network.
+ * - The same cause reads the same everywhere. A slow answer is "took too long", never "busy"; "busy" is the server
+ *   saying so (503). 接続 is never used: 通信 and ネットワーク are the network. No line names a pairing (VOICE.NOPAIR,
+ *   2026-12-19): the voice is the app's own and needs none, so no line asks for one.
  * - A line ends with what he can do. Where a second tap cannot help (the text itself is refused, so it will be refused
  *   again, and nothing else can read it), the line is its first sentence alone: no "Tap to try again".
  * - A line beside a control stands for about four seconds, or until the next press, and goes when a voice answers
@@ -24,8 +25,10 @@ const voiceLineCause = (id, ja, en, shortJa = null, shortEn = null) =>
 /** The causes, by the name this module gives them. C8's {time} is when the day's limit resets, in this device's time.
  * C12 (switched off) and C13 (a blanked answer) have no line; C11 (the browser refused to start the sound) reads as C10. */
 const VOICE_CAUSES = Object.freeze({
-  'not-paired': voiceLineCause('C1', '声はまだ使えません。設定でこの端末をペアリングしてください。', 'No voice yet. Pair this device in Settings.', '未ペアリング', 'not paired'),
-  'pair-again': voiceLineCause('C2', 'ペアリングが切れました。設定でもう一度ペアリングしてください。', 'The voice pairing has ended. Pair this device again in Settings.', '再ペアリング', 'pair again'),
+  // C1: no voice server answers this copy (opened from a file, or from a host that serves files only)
+  'not-paired': voiceLineCause('C1', 'このBunkiに応える音声サーバーがありません。', 'No voice server answers this copy of Bunki.', 'サーバーなし', 'no server'),
+  // C2: the server refused this request (a 401 or 403); there is no pairing to end
+  'pair-again': voiceLineCause('C2', '音声サーバーに断られました。少し待って、もう一度お試しください。', 'The voice server refused. Try again in a moment.', '拒否', 'refused'),
   'no-connection': voiceLineCause('C3', '通信できません。ネットワークを確かめて、もう一度タップしてください。', 'No connection. Check your network, then tap again.', '通信なし', 'no connection'),
   'offline': voiceLineCause('C4', 'オフラインのため、まだ保存されていない音声は再生できません。', "Offline. This one isn't saved on this device yet.", 'オフライン', 'offline'),
   'too-slow': voiceLineCause('C5', '音声の準備に時間がかかりすぎました。少し待って、もう一度お試しください。', 'The voice took too long. Try again in a moment.', '時間切れ', 'too slow'),
@@ -130,17 +133,14 @@ function voiceEarLabel(state, code = null) {
 /** How long a line beside a control, or the ear's, stands when nothing else takes it away. */
 const VOICE_LINE_STANDS_MS = 4000;
 
-/** Settings, Writing and voice: the state of the pairing, the last tap or sentence, and the limits' lines with the
- * figure the server sent (the owner's rule 7: Bunki keeps the dollar figure beside the limit lines here). */
+/** Settings, Writing and voice: whether the voice is on, the last tap or sentence, and the limits' lines with the figure
+ * a server sent, if one ever sends a limit (the owner's rule 7). */
 const VOICE_SETTINGS = Object.freeze({
-  // the row in Settings (LEAN, 2026-11-22); in Japanese the voice's own word stays ペアリング
   heading: voiceLinePair('声', 'Voice'),
-  notConnected: voiceLinePair('未ペアリング', 'Not connected'),
-  connected: voiceLinePair('ペアリング済み', 'Connected'),
-  connect: voiceLinePair('ペアリングする', 'Connect'),
+  note: voiceLinePair('語・カード・記事を自然な声で読み上げます', 'A natural voice reads words, cards and articles aloud'),
+  on: voiceLinePair('オン', 'On'),
+  off: voiceLinePair('使えません', 'Unavailable'),
   details: voiceLinePair('詳細', 'Details'),
-  paired: (tail) => [`この端末はペアリング済みです（インストール …${tail}）。`, `This device is paired (install …${tail}).`],
-  notKept: voiceLinePair('このブラウザはペアリングを保存できないため、今回の利用だけ有効です。', 'This browser could not keep the pairing, so it lasts for this visit only.'),
   lastTap: (short, time) => [`最後のタップ：声なし（${short[0]}、${time}）`, `Last tap: no voice (${short[1]}), at ${time}.`],
   nothingYet: voiceLinePair('最後に読んだ文：まだありません。', 'Last sentence: nothing spoken yet.'),
   lastSentence: (source, time) => [`最後に読んだ文：${source[0]}（${time}）`, `Last sentence: ${source[1].replace(/^./u, (c) => c.toLowerCase())}, at ${time}.`],
@@ -159,48 +159,10 @@ function voiceSettingsLine(code, { time = null, dayCapCents = null, capCents = n
   return cause === 'day-limit' ? [`${ja}（1日${n.ja}）`, `${en} (${n.en} a day)`] : [`${ja}（合計${n.ja}）`, `${en} (${n.en} in all)`];
 }
 
-/** Turning the voice on (LEAN, 2026-11-22): the one question a voice link asks (modules/voice-connect.mjs) and the one
- * field under Settings, in the same words (a lost connection and a slow answer read as C3 and C5). */
-const VOICE_PAIRING = Object.freeze({
-  link: voiceLinePair('声のリンクを貼り付け', 'Paste your voice link'),
-  turnOn: voiceLinePair('オンにする', 'Turn on'),
-  pairing: voiceLinePair('ペアリング中…', 'Turning on…'),
-  ask: voiceLinePair('このブラウザーで Bunki の声をオンにしますか？', 'Turn on Bunki’s voice in this browser?'),
-  askServer: (host) => [`音声サーバー：${host}`, `Voice server: ${host}`],
-  askWhat: voiceLinePair('タップした語や文を、あなたの音声サーバーが上限の範囲で読み上げます。', 'Words and sentences you tap are read aloud by your voice server, within its spending limit.'),
-  notNow: voiceLinePair('今はしない', 'Not now'),
-  close: voiceLinePair('閉じる', 'Close'),
-  on: voiceLinePair('声がオンになりました', 'Voice is on'),
-  reopening: voiceLinePair('Bunki を開き直しています…', 'Reopening Bunki…'),
-  held: voiceLinePair('声はすでにオンです', 'Voice is already on'),
-  refused: voiceLinePair('声はオンになりませんでした', 'Voice was not turned on'),
-  forget: voiceLinePair('ペアリングを解除', 'Disconnect'),
-  refresh: voiceLinePair('予算を更新', 'Refresh the budget'),
-  errors: Object.freeze({
-    'invalid-pairing': voiceLinePair('声のリンクではないようです。「Bunki Voice」のリンクをそのまま貼ってください。', 'That does not look like a voice link. Paste the whole link from “Bunki Voice”.'),
-    'invalid-link': voiceLinePair('この声のリンクは完全ではありません。「Bunki Voice」で新しいリンクを作ってください。', 'This voice link is not complete. Make a new one with “Bunki Voice”.'),
-    'server-mismatch': voiceLinePair('このリンクの音声サーバーは、このブラウザーに設定されているサーバーと違います。何も送っていません。',
-      'This link names another server than the one this browser is set up for. Nothing was sent.'),
-    'already-paired': voiceLinePair('このブラウザーはすでにペアリング済みです。別のサーバーにするには、先に設定の「声」で解除してください。',
-      'This browser already has its voice. To change it, disconnect in Settings › Voice first.'),
-    'authentication-required': voiceLinePair('コードが違うか、使用済みか、期限切れです。デスクトップの「Bunki Voice」をもう一度実行してください。', 'That code is wrong, already used or expired. Run “Bunki Voice” on the Desktop again for a new one.'),
-    'installation-exists': voiceLinePair('このコードの端末はすでにペアリング済みです。デスクトップの「Bunki Voice」をもう一度実行してください。', 'That code belongs to an install that is already paired. Run “Bunki Voice” on the Desktop again for a new one.'),
-    'authentication-rate-limit': voiceLinePair('試行が多すぎます。1分待ってください。', 'Too many tries. Wait one minute.'),
-    'pairing-unavailable': voiceLinePair('いまはペアリングできません。数分後にもう一度お試しください。', "Pairing isn't available right now. Try again in a few minutes."),
-    'network-failed': voiceLinePair(VOICE_CAUSES['no-connection'].ja, VOICE_CAUSES['no-connection'].en),
-    'voice-timeout': voiceLinePair(VOICE_CAUSES['too-slow'].ja, VOICE_CAUSES['too-slow'].en),
-    'server-missing': voiceLinePair('この端末はまだ音声サーバーの住所を知りません。「Bunki Voice」のリンクをそのまま貼ってください。',
-      'This device does not know the voice server’s address yet. Paste the whole link from “Bunki Voice”.'),
-  }),
-  failed: voiceLinePair('ペアリングできませんでした。もう一度お試しください。', 'Pairing did not work. Try again.'),
-});
-/** A pairing answer's line, as [ja, en]. */
-function voicePairingLine(code) { return [...(Object.hasOwn(VOICE_PAIRING.errors, code) ? VOICE_PAIRING.errors[code] : VOICE_PAIRING.failed)]; }
-
 /** The other notes beside a voice control. */
 const VOICE_NOTES = Object.freeze({
   // the review card's answer changed under its control after it had said the old one
   answerUpdated: voiceLinePair('答えが更新されました。タップで聞けます。', 'Answer updated. Tap to listen.'),
 });
 
-export { VOICE_CAUSES, VOICE_CODE_CAUSE, VOICE_NO_TAP, VOICE_FAILED_NO_ACTION, voiceCauseOf, voiceLineOf, voiceShortOf, VOICE_WORDS, VOICE_EAR_HELP, voiceEarLabel, VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, voiceSettingsLine, VOICE_PAIRING, voicePairingLine, VOICE_NOTES };
+export { VOICE_CAUSES, VOICE_CODE_CAUSE, VOICE_NO_TAP, VOICE_FAILED_NO_ACTION, voiceCauseOf, voiceLineOf, voiceShortOf, VOICE_WORDS, VOICE_EAR_HELP, voiceEarLabel, VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, voiceSettingsLine, VOICE_NOTES };

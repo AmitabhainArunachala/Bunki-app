@@ -1,6 +1,7 @@
-// Real Paired Preloaded Voice Bridge for Bunki (Living World & voice-enabled modules)
-// Connects natively to Bunki's shared-study-voice.mjs when paired on the same origin.
-// Unpaired: 100% silent, zero network calls, zero fake speechSynthesis, zero synth tones.
+// Real Preloaded Voice Bridge for Bunki (Living World & voice-enabled modules)
+// Connects natively to Bunki's shared-study-voice.mjs, which asks the app's own origin (VOICE.NOPAIR: no pairing).
+// `paired` below means "a voice bridge is there". A page with no http(s) origin has none: 100% silent, zero network
+// calls, zero fake speechSynthesis, zero synth tones.
 // An explicitly opted-in local QA page may instead use the frozen manual Study adapter it supplies.
 import { resolveManualPassage } from './voice-seam.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
@@ -98,7 +99,7 @@ export class LiveVoiceBridge {
         window.addEventListener('pagehide', this.pagehide);
       }
     } catch {
-      // Standalone or unpaired origin: stay cleanly silent with zero console noise
+      // A page with no server (a file): stay cleanly silent with zero console noise
       this.voice = null;
       this.paired = false;
     } finally {

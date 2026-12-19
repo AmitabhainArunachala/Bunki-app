@@ -31,6 +31,9 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'prototype-layer.css',
   'apple-touch-icon.png',
   'manifest.webmanifest',
+  // whether this host has the voice (VOICE.NOPAIR): a file host serves this file (no voice); a server with the voice
+  // route answers the address itself. Under api/, so the service worker always asks the network
+  'api/voice-route.json',
   'sw.js',
   'icon-192.png',
   'icon-512.png',

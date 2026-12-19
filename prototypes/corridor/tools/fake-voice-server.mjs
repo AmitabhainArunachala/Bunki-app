@@ -11,6 +11,10 @@
  *   fake.failNext({ status: 503, error: 'voice-unavailable' }); // script the next speak answer
  *   fake.failNext({ drop: true }, { holdMs: 23000 }, { bytes: 'x' }); // a lost connection, a late answer, bad audio
  *   fake.log                                                   // every request, without its token
+ *
+ * `open: true` stands in for the app's own voice route instead (VOICE.NOPAIR, 2026-12-19): a speak needs no token,
+ * /api/voice-route.json says the host has the voice, and `fake.handle(req, res)` answers on a page server's own origin,
+ * so the app asks it as it asks its own server.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -41,7 +45,7 @@ export function silentWav(seconds = 0.6, rate = 8000) {
 export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipFor = null, capCents = 2500, dayCents = 300, missesPerMinute = 20,
   centsPer1k = 8, clipSeconds = (text) => Math.min(1.6, 0.35 + [...text].length * 0.04), now = () => Date.now(),
   // a clip that arrives late: `holdMs(text, n)` (n counts speak requests from 1) is how long its good answer is held back
-  holdMs = () => 0 } = {}) {
+  holdMs = () => 0, open = false } = {}) {
   const allowed = new Set(origins);
   const codes = new Map();          // code → { learner, installation }
   const tokens = new Map();         // token → { learner, installation }
@@ -81,6 +85,8 @@ export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipF
     const row = { method: req.method, path: url.pathname, origin: req.headers.origin || null, authorized: !!bearer(req) };
     log.push(row);
     const done = (status, body, headers) => { row.status = send(req, res, status, body, headers); if (body && body.error) row.error = body.error; };
+    if (open && url.pathname === '/api/voice-route.json' && req.method === 'GET')
+      return done(200, { schemaVersion: 1, voice: true, route: '/v1/audio/speak' });
     if (req.method === 'OPTIONS') {
       const grant = ROUTES.has(url.pathname) ? cors(req) : null;
       if (!grant) { row.status = 403; res.writeHead(403); res.end(); return; }
@@ -120,10 +126,11 @@ export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipF
       const body = jsonBody(req) ? await readJson(req) : undefined;
       row.bodyKeys = body && typeof body === 'object' ? Object.keys(body).sort() : null;
       row.voiceKey = body?.voiceKey ?? null;
+      row.sentAuthorization = !!req.headers.authorization;
       row.text = body?.segments?.[0]?.text ?? null;
       row.nth = ++speakCount;
       onSpeak(row, body);
-      if (!bearer(req)) return done(401, { error: 'authentication-required' });
+      if (!open && !bearer(req)) return done(401, { error: 'authentication-required' });
       if (scripted.length) {
         // a scripted answer: held back first (`holdMs`: past the client's deadline it is a timeout); the connection
         // dropped with no answer (`drop`); bytes sent as audio that will not play (`bytes`); or the status and error.
@@ -198,11 +205,14 @@ export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipF
 
 export async function startFakeVoiceServer({ port = 0, ...options } = {}) {
   const { handle, ...fixture } = createFakeVoiceHandler(options);
-  const server = createServer((req, res) => { handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* closed */ } }); });
+  const answer = (req, res) => handle(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch { /* closed */ } });
+  const server = createServer((req, res) => { void answer(req, res); });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   return {
     origin, ...fixture,
+    /** Answers one request on another server (with `open`, the page's own origin). */
+    handle: answer,
     close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(() => resolve()); }),
   };
 }

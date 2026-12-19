@@ -1229,7 +1229,7 @@ function renderWritingChoice() {
     row('settings-highlight', '読んでいる文をハイライト', 'Highlight what is being read', '読み上げ中の文に印をつける', 'Mark the sentence as it is read aloud',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordHighlight(), (value) => setReadHighlight(value)));
-  // Voice: one row, connected or not; the pairing form (Connect) or the status and budget (Details) stand behind it
+  // Voice: one row, on or why not; the status and the last sentence (Details) stand behind it. Nothing to pair.
   if (voiceServer) body.append(voiceServer);
   return section;
 }
