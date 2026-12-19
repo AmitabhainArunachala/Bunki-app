@@ -75,7 +75,25 @@ jobs:
           put --exclude '*' --include '*.webp' --content-type image/webp
           put --exclude '*.html' --exclude '*.js' --exclude '*.mjs' --exclude '*.css' --exclude '*.json' \
               --exclude '*.webmanifest' --exclude '*.gz' --exclude '*.m4a' --exclude '*.woff2' --exclude '*.webp'
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+        id: upload
+      - name: Check the public address answers
+        if: steps.upload.outputs.uploaded == 'true'
+        env:
+          LETTER: ${{ steps.which.outputs.letter }}
+        run: |
+          case "$LETTER" in
+            a) url=https://pub-f6204c28731440a7a9f2b0b0bc1c0bb1.r2.dev ;;
+            b) url=https://pub-0f712c7628214f139dd6f0faf80a2a4e.r2.dev ;;
+            c) url=https://pub-4ace1c3ca69b4d039335dee3b8618f7d.r2.dev ;;
+            d) url=https://pub-e9397eb9646946f78de9f5fe489a81d5.r2.dev ;;
+          esac
+          for path in index.html sw.js corridor.js build-identity.json; do
+            type=$(curl -fsS --retry 3 -o /dev/null -w '%{content_type}' "$url/$path") || { echo "::error::$url/$path did not answer"; exit 1; }
+            echo "$path: $type"
+          done
           {
-            echo "Uploaded $GITHUB_REF_NAME at $GITHUB_SHA to bucket $BUCKET."
-            echo "Open the bucket's public address followed by /index.html."
+            echo "Candidate ${LETTER^^} ($GITHUB_REF_NAME at $GITHUB_SHA) is live:"
+            echo ""
+            echo "$url/index.html"
           } >> "$GITHUB_STEP_SUMMARY"

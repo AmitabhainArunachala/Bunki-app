@@ -8,12 +8,12 @@ and a computer and chooses. This file is the same on all four candidate branches
 
 ## The four
 
-| | Branch | Built from | In one line |
-|---|---|---|---|
-| **A** | `candidate/A-next` | `next` at `db76a5b`, 13 Dec | Today's staging line: the baseline. |
-| **B** | `candidate/B-room` | `claude/srs-study-room-20261219` at `dd6487b`, 19 Dec | Everything since 13 Dec on the main working line, plus the SRS Study Room tab (PR #172). |
-| **C** | `candidate/C-joined` | B joined with D, plus the review fixes (being built on 19 Dec) | The most complete: both lines of work in one app. |
-| **D** | `candidate/D-second-encounter` | `codex/second-encounter-20261217` at `357e583`, 18 Dec | The second line: Kyoto, the Atlas and the sky, without the room. |
+|       | Branch                         | Built from                                              | In one line                                                                              |
+| ----- | ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **A** | `candidate/A-next`             | `next` at `db76a5b`, 13 Dec                             | Today's staging line: the baseline.                                                      |
+| **B** | `candidate/B-room`             | `claude/srs-study-room-20261219` at `dd6487b`, 19 Dec   | Everything since 13 Dec on the main working line, plus the SRS Study Room tab (PR #172). |
+| **C** | `candidate/C-joined`           | B joined with D on 19 Dec, plus the review fixes (#176) | The most complete: both lines of work in one app.                                        |
+| **D** | `candidate/D-second-encounter` | `codex/second-encounter-20261217` at `357e583`, 18 Dec  | The second line: Kyoto, the Atlas and the sky, without the room.                         |
 
 ### How they differ
 
@@ -48,19 +48,20 @@ and a computer and chooses. This file is the same on all four candidate branches
 
 ## Trying a candidate
 
-Each candidate is built and uploaded on every push to its branch by
+Each candidate is built with the production builder and uploaded on every push to its branch by
 `.github/workflows/candidate-preview.yml`, to its own Cloudflare R2 bucket:
 
-| | Address |
-|---|---|
-| A | *(bucket `bunki-candidate-a`: address added once the bucket exists)* |
-| B | *(bucket `bunki-candidate-b`)* |
-| C | *(bucket `bunki-candidate-c`)* |
-| D | *(bucket `bunki-candidate-d`)* |
+|     | Open on any phone or computer                                  | Draft pull request |
+| --- | -------------------------------------------------------------- | ------------------ |
+| A   | https://pub-f6204c28731440a7a9f2b0b0bc1c0bb1.r2.dev/index.html | #173               |
+| B   | https://pub-0f712c7628214f139dd6f0faf80a2a4e.r2.dev/index.html | #174               |
+| C   | https://pub-4ace1c3ca69b4d039335dee3b8618f7d.r2.dev/index.html | #176               |
+| D   | https://pub-e9397eb9646946f78de9f5fe489a81d5.r2.dev/index.html | #175               |
 
-Open the address followed by `/index.html`. Each candidate starts as a new learner on that device,
-and its saved data stays separate from the other candidates and from the real study record.
-Features that need a server (live recorded voice, Mac sync) behave as they do on the live site.
+Each candidate starts as a new learner on that device, and its saved data stays separate from the
+other candidates and from the real study record. Features that need a server (live recorded voice,
+Mac sync) behave as they do on the live site. These r2.dev addresses are for trying candidates;
+Cloudflare rate-limits them.
 
 ## What a candidate must pass before the owner votes
 
@@ -98,7 +99,9 @@ one, with what it holds that no candidate has:
   - 119 are from July to November. Many of these were probably merged long ago under rewritten
     commits.
 
-No branch has been deleted.
+`archive/branches-20261219` keeps the tip commit of every one of these branches reachable, and its
+`ARCHIVE.md` lists each branch with its tip, so any branch can be brought back after it is tidied
+away. No branch has been deleted.
 
 ## Working agreement (proposed 19 Dec, for the owner's approval)
 
