@@ -19,7 +19,8 @@ function isHostClosed(host) {
 /** Open a record against what this device last admitted: a factory delivery adds cards, and the engine asks for that history. */
 async function openAdapter(options) {
   let history=null;
-  try { history=createContentHistory({content:options.content,identity:options.identity,storage:globalThis.localStorage}); } catch { /* the adapter names a faulty binding itself */ }
+  let storage=null; try { storage=globalThis.localStorage??null; } catch { /* blocked storage: the history is rebuilt from the record */ }
+  try { history=createContentHistory({content:options.content,identity:options.identity,storage}); } catch { /* the adapter names a faulty binding itself */ }
   const adapter=await createBunkiStudyAdapter({...options,readPreviousRegistry:options.readPreviousRegistry??history?.readPreviousRegistry??null});
   history?.record();
   return adapter;
