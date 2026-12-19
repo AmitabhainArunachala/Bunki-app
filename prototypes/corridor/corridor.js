@@ -8405,6 +8405,11 @@ function pageLightSource(node, shownReading) {
     ? { passage: row.id, index: from.index, word: node.id, reading: tokenReading } : null;
 }
 
+// Three Lost Bookmarks reads three articles and keeps its place on the navigation frame. It writes nothing to the
+// record, so a window that does not own the record (a second tab, a build framed beside the compare board) may open it.
+// It still belongs to one visit: a record closed or swapped under it ends that visit.
+function paperQuestReady(epoch) { return epoch === recordEpoch && !recordDeparted; }
+
 function paperQuestDoor(from) {
   const door = el('button', from === 'read' ? 'grammar-link' : 'study-door');
   door.id = 'paper-quest-' + from;
@@ -8415,9 +8420,9 @@ function paperQuestDoor(from) {
     el('span', 'study-door-sub', tx('「はし」を三つの物語で読む', 'Follow はし through three stories')));
   if (from === 'word') door.style.order = '41'; // under the word sheet's Practice label
   const epoch = recordEpoch;
-  door.disabled = !recordReady(epoch);
+  door.disabled = !paperQuestReady(epoch);
   door.addEventListener('click', () => roomTransition(() => {
-    if (!door.isConnected || !recordReady(epoch) || S.view === 'paper-quest') return;
+    if (!door.isConnected || !paperQuestReady(epoch) || S.view === 'paper-quest') return;
     keepNavigationReturn('paper-quest', door);
     const home = S.navigationReturns.at(-1);
     home.paperQuest = { epoch, tabRoot: S.tabRoot, readerReturn: S.readerReturn };
@@ -8609,7 +8614,7 @@ function renderPaperQuest(main, load = () => import('./modules/paper-quest.mjs')
   host.dataset.japaneseLookup = 'off';
   main.append(host);
   const current = () => host.isConnected && S.view === 'paper-quest' &&
-    visit === S.navigationReturns.at(-1)?.paperQuest && !!visit && recordReady(visit.epoch);
+    visit === S.navigationReturns.at(-1)?.paperQuest && !!visit && paperQuestReady(visit.epoch);
   const close = () => {
     if (!host.isConnected || S.view !== 'paper-quest') return;
     if (visit) back();

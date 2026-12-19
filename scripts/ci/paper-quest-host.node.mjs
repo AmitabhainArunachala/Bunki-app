@@ -123,6 +123,7 @@ function fixture(view = 'search') {
     worldPickerEls: null,
     pageEpoch: 2,
     recordEpoch: 14,
+    recordDeparted: false,
     readingVisits: 0,
     roomTransitionUpdating: true,
     roomTransition: (fn) => fn(),
@@ -167,6 +168,7 @@ function fixture(view = 'search') {
     load: async () => ({ mountPaperQuest }),
   };
   const block = [
+    'paperQuestReady',
     'leavePaperQuestForTab',
     'enterTab',
     'paperQuestDoor',
@@ -316,4 +318,22 @@ test('a nested settings detour and Back preserve the visit', async () => {
   assert.ok(find('source'));
   find('close').click();
   assert.equal(S.view, 'dojo');
+});
+
+test('a window that does not own the record still opens the bookmarks; a record that leaves ends the visit', async () => {
+  // The previews are framed beside the compare board, so the same build is often open twice. Only one window owns
+  // the record; the game writes nothing to it, so the other window's door must still open it (FIX.md, 2026-12-20).
+  const { ctx, open, find, S, main, api } = fixture();
+  ctx.recordReady = () => false;
+  open();
+  await turn();
+  assert.equal(S.view, 'paper-quest');
+  assert.ok(find('pick-0'), 'the game is mounted in a window without the record');
+  find('close').click();
+  ctx.recordDeparted = true;
+  const door = api.paperQuestDoor('word');
+  main.append(door);
+  assert.equal(door.disabled, true, 'a departed record leaves the door closed');
+  door.click();
+  assert.notEqual(S.view, 'paper-quest');
 });
