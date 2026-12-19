@@ -1,6 +1,6 @@
 {
   "policy": "w3-help-relevance-r8-v1",
-  "sourceVersion": "7de15f69752165cb24d104f8f073f796333c17f75ca44c3562626e74b369ec99",
+  "sourceVersion": "b3a4d4495fe33951c75c2dc498646dc40882c9c06508de618251279d339e2248",
   "pins": [
     {
       "path": "prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs",
@@ -16,7 +16,7 @@
     },
     {
       "path": "prototypes/corridor/kanji-course.js",
-      "sha256": "c501fd671f75655192c5dc6d0e36aea5abdef0f638cee5655620761ab182bb30"
+      "sha256": "0c6970e4e8dde2eff0b96823f08fe35fb9f68b22f44c368d59214f3e3c018857"
     }
   ],
   "pairs": [

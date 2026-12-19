@@ -746,9 +746,10 @@ describe('source contracts', () => {
       expect(current.equals(original)).toBe(true);
       return;
     }
-    // Independent byte locks for the device-read change and manual Sync now.
+    // Independent byte locks for the device-read change and manual Sync now. The pairing block
+    // also says whether its credential store answered (67fd99897), as the active approval records.
     const accepted = {
-      pairing: 'c1f95f3f96a511dc609fcdb4931f57087f6dc194d4bb46d14dd9ad7cae5c1dcf',
+      pairing: '10ce828619bb80a2ffc795736917db6f5c0fa7441979cb3868666f9c0004fed8',
       'paired-host': '9fc548d6bcf4f8a5abb82b136a8857fe061de00ee66831fc8e45aec26fd901dd',
     };
     expect(createHash('sha256').update(current).digest('hex')).toBe(accepted[part]);

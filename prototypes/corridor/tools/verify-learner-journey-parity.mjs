@@ -456,6 +456,8 @@ async function loadAssessmentModules() {
     'sentence-practice.mjs',
     'teacher-drafts.mjs',
     'sentence-drafts.mjs',
+    'modules/article-source.mjs',
+    'modules/word-examples.mjs',
   ]) {
     writeFileSync(resolve(stageDir, name), readFileSync(resolve(CORRIDOR_DIR, name)));
   }
@@ -479,9 +481,10 @@ const CASES = [
     commit: '0f0e0d4ddf1ef4eb004393edfd57d9aae3dba5d2',
     title: 'captureStorePatch with explicit unstarted flag omits started and rests retained SRS schedule',
     async run() {
+      // A capture with a passage coordinate asks ownSentenceExample whether that sentence is the word's own (4737953a1).
       const { code } = liftProgram(
         ['captureStorePatch'],
-        ['savedItemNeedsStart', 'promoteSavedItem'],
+        ['savedItemNeedsStart', 'promoteSavedItem', 'ownSentenceExample'],
       );
       const sandbox = makeCoreSandbox();
       const captureStorePatch = vm.runInNewContext(`${code}\ncaptureStorePatch`, sandbox);
@@ -566,7 +569,15 @@ const CASES = [
     async run() {
       const { code, presentOptional } = liftProgram(
         ['captureStorePatch', 'commitCapture', 'toggleTaken', 'toggleWordSave', 'capturePending'],
-        ['keepWord', 'keepInFlight', 'savedItemNeedsStart', 'promoteSavedItem', 'undoAddedCapture', 'restoreRemovedCapture'],
+        [
+          'keepWord',
+          'keepInFlight',
+          'savedItemNeedsStart',
+          'promoteSavedItem',
+          'undoAddedCapture',
+          'restoreRemovedCapture',
+          'ownSentenceExample',
+        ],
       );
       const node = { t: 'word', id: '郊外', from: { passage: 'wikinews:1403', index: 2 } };
 
