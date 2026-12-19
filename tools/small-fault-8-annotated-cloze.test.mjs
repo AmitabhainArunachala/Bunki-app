@@ -3,6 +3,16 @@ import process from 'node:process';
 import vm from 'node:vm';
 
 import { corridorDeclarations } from './corridor-declarations.mjs';
+import { calendarExcerpt } from '../prototypes/corridor/modules/calendar-context.mjs';
+import {
+  calendarMember,
+  calendarPress,
+  calendarSlots,
+  calendarView,
+} from '../prototypes/corridor/modules/calendar-display.mjs';
+
+// The joined sentence renderer plans the reader's calendar hints (calendarPlanForSentence, from the second encounter).
+const calendar = { calendarExcerpt, calendarMember, calendarPress, calendarSlots, calendarView };
 
 const { test } = await import(
   process.env.VITEST === 'true' && !process.env.NODE_TEST_CONTEXT ? 'vitest' : 'node:test'
@@ -50,6 +60,7 @@ test(
         'annotationKana',
         'ANNOTATION_DIGITS',
         'READER_KANA',
+        'calendarPlanForSentence',
         'renderSentenceTokens',
       ]),
       corridorDeclarations('modules/dictionary.mjs', [
@@ -75,6 +86,7 @@ test(
       annotationNameReadings: {},
     };
     const context = {
+      ...calendar,
       D,
       Intl,
       document: { createTextNode: (text) => new FakeNode(text, 3) },

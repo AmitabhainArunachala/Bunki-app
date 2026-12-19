@@ -190,6 +190,8 @@ function fixture({
     data,
     el,
     canvasEngine,
+    // open() refuses while a radical visit has the Wall parked (a1d5b44f8); these opens park nothing.
+    radicalVisit: null,
     syncPaperDom: noop,
     renderScaleBar: noop,
     renderRibbon: noop,

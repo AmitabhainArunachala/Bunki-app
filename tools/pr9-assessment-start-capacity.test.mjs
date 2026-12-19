@@ -259,7 +259,11 @@ function app(latest = {}, lang = 'bi') {
     const localStorage = { getItem: () => null };
     const practiceIdentity = () => 'new-attempt';
     const window = { scrollTo: (...args) => state.scrolls.push(args) };
-    const loadAssessmentCatalog = async () => state.catalog;
+    // The room's readingRelease (c4563a188) checks the reading edition against the loaded catalogue's revision and the
+    // installed dictionary's digests. This fixture catalogue has no revision and no dictionary is installed: no release.
+    let assessmentCatalog = null;
+    const D = {};
+    const loadAssessmentCatalog = async () => (assessmentCatalog = state.catalog);
     const loadAssessmentForm = async () => {
       if (state.loadError) throw state.loadError;
       state.onLoad?.();

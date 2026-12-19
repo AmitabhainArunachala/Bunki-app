@@ -96,9 +96,10 @@ test('the word page puts no source label under its example sentences, and sends 
   );
   expect(line).toContain('const exampleLine');
   expect(line).not.toMatch(/example-src/u);
-  // The opt-in section has the same attribution duty as the two ordinary sections.
+  // The opt-in section, and the Another reading section (fae5875a8), have the same attribution duty as the two
+  // ordinary sections.
   expect(word).toMatch(
-    /creditSources\(sheet, \[\.\.\.leadExamples, \.\.\.moreExamples, \.\.\.sensitive\]\.flatMap\(exampleCredits\)\)/u,
+    /creditSources\(sheet, \[\.\.\.leadExamples, \.\.\.moreExamples, \.\.\.sensitive, \.\.\.alternateExamples\]\.flatMap\(exampleCredits\)\)/u,
   );
 });
 
