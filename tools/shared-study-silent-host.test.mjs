@@ -113,6 +113,14 @@ async function mountedBy(platform) {
     '../../vendor/shared-study-engine/client/app/dictionary-loader.mjs': {
       loadOfflineDictionary: async () => ({}),
     },
+    '../../vendor/shared-study-engine/client/app/interface-language.mjs': {
+      renderInterfacePair() {
+        throw Error('only the SRS Study Room draws its interface lines');
+      },
+      translateInterfaceText() {
+        throw Error('only the SRS Study Room draws its interface lines');
+      },
+    },
     '../../vendor/shared-study-engine/client/player/dictionary.mjs': {
       prepareOfflineDictionary: async (dictionary) => dictionary,
     },
