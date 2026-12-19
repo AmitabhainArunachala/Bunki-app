@@ -1,0 +1,417 @@
+/**
+ * Bunki's own voice route (VOICE.NOPAIR, 2026-12-19). John: "this should not be a requirement at
+ * all... it should just play no matter what or where", and on spending, "this can be unlimited".
+ *
+ * The app asks its own origin, `POST /v1/audio/speak`, with the body of the speech client
+ * contract v1 (prototypes/corridor/modules/voice-client.mjs). There is no pairing and no token:
+ * the server that serves the app holds the provider key and answers its own pages. The order is
+ * the kept clip first, then a new clip made once by fal (`elevenlabs/tts/eleven-v4`, the one
+ * approved voice) and kept. A clip never changes once made, so a kept one is always current.
+ *
+ * This one file runs in two places, with web APIs only (fetch, Request, Response, crypto.subtle):
+ *  - Node: services/voice/node.mjs puts it in front of the local preview's static host;
+ *  - Cloudflare Pages: copied as `_worker.js` beside the phone copy's files. Its default export
+ *    answers the voice route with the `FAL_KEY` secret and hands every other request to the
+ *    site's own files (env.ASSETS).
+ *
+ * The key is read from the server's own environment, used in one Authorization header to fal and
+ * nowhere else: never logged, written, put in a URL or a response. No spending ceiling; only a
+ * loop guard (120 new clips a minute from one process or isolate), and kept clips always play.
+ */
+/* global AbortController, Request, Response, URL, TextEncoder, TextDecoder, crypto, caches, console, setTimeout, clearTimeout */
+
+export const VOICE_MODEL = 'elevenlabs/tts/eleven-v4';
+export const VOICE_ID = 'EGPLqH9Wz2tNLu58EJVR';
+export const SPEAK_PATH = '/v1/audio/speak';
+export const HEALTH_PATH = '/__voice/health';
+const PROVIDER = `https://fal.run/${VOICE_MODEL}`;
+// fal's listed price for eleven-v4: a record of what a clip cost, never a limit
+const USD_PER_CHAR = 0.08 / 1000;
+export const MAX_CHARS = 2000;
+export const MAX_BODY = 512 * 1024;
+const PROVIDER_MS = 60 * 1000;
+const JAPANESE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/u;
+const KEY = /^[a-f0-9]{64}$/;
+
+/** Whether a path belongs to the voice route (everything else is the site's). */
+export const isVoicePath = (path) => path === HEALTH_PATH || path.startsWith('/v1/');
+
+const hex = (buffer) =>
+  Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+/** The clip's name: sha256 of [text, voice, model]. The same text in the same voice is one clip. */
+export async function clipKey(text) {
+  const bytes = new TextEncoder().encode(JSON.stringify([text, VOICE_ID, VOICE_MODEL]));
+  return hex(await crypto.subtle.digest('SHA-256', bytes));
+}
+
+/** The Japanese to say, from a contract v1 body, or the refusal the client knows by name. */
+export function speechText(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    return { error: [400, 'speech-input-invalid'] };
+  const p = body.profile;
+  if (
+    !p ||
+    typeof p !== 'object' ||
+    p.providerRoute !== 'fal' ||
+    p.model !== VOICE_MODEL ||
+    p.voice !== VOICE_ID ||
+    !p.settings ||
+    p.settings.language_code !== 'ja' ||
+    Object.keys(p.settings).length !== 1 ||
+    Object.keys(p).sort().join() !== 'model,providerRoute,settings,voice'
+  )
+    return { error: [400, 'profile-not-approved'] };
+  if (!Array.isArray(body.segments) || !body.segments.length || body.segments.length > 512)
+    return { error: [400, 'speech-input-invalid'] };
+  const parts = [];
+  for (const segment of body.segments) {
+    if (!segment || typeof segment !== 'object' || typeof segment.text !== 'string')
+      return { error: [400, 'speech-input-invalid'] };
+    if (segment.language === 'ja') parts.push(segment.text);
+  }
+  const text = parts.join('').trim();
+  if (!text || !JAPANESE.test(text)) return { error: [400, 'japanese-only'] };
+  if ([...text].length > MAX_CHARS) return { error: [413, 'speech-input-too-large'] };
+  return { text };
+}
+
+/** One new clip from fal. Resolves { bytes, contentType }; a refusal carries `billed` (false when
+ * fal said no before making anything). */
+export async function falSynthesize(text, { key, fetch: fetchFn = globalThis.fetch } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROVIDER_MS);
+  const fail = (message, billed) => Object.assign(new Error(message), { billed });
+  try {
+    const post = await fetchFn(PROVIDER, {
+      method: 'POST',
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: { Authorization: `Key ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language_code: 'ja', text, voice: VOICE_ID }),
+    });
+    if (!post.ok) {
+      try {
+        await post.body?.cancel();
+      } catch {
+        /* gone */
+      }
+      throw fail(`provider ${post.status}`, false);
+    }
+    const descriptor = await post.json();
+    const url = new URL(descriptor?.audio?.url);
+    if (
+      url.protocol !== 'https:' ||
+      !(url.hostname === 'fal.media' || /^v[a-z0-9]+\.fal\.media$/.test(url.hostname))
+    )
+      throw fail('media host', true);
+    const media = await fetchFn(url, { redirect: 'manual', signal: controller.signal });
+    const contentType = media.headers.get('content-type') || '';
+    if (!media.ok || !/^audio\//i.test(contentType)) throw fail(`media ${media.status}`, true);
+    const bytes = new Uint8Array(await media.arrayBuffer());
+    if (!bytes.length) throw fail('empty media', true);
+    return { bytes, contentType: contentType.split(';')[0].trim() };
+  } catch (error) {
+    if (error.billed === undefined) error.billed = 'unknown';
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The loop guard: more than `clips` new clips within `windowMs` pauses new clips for one window.
+ * Kept clips are not counted and always play. */
+export function createLoopGuard({
+  clips = 120,
+  windowMs = 60 * 1000,
+  now = () => Date.now(),
+} = {}) {
+  const starts = [];
+  let pausedUntil = 0;
+  return {
+    allows() {
+      const at = now();
+      if (at < pausedUntil) return false;
+      while (starts.length && starts[0] <= at - windowMs) starts.shift();
+      if (starts.length >= clips) {
+        pausedUntil = at + windowMs;
+        return false;
+      }
+      starts.push(at);
+      return true;
+    },
+    retryAfterSeconds: () => Math.max(1, Math.ceil((pausedUntil - now()) / 1000)),
+  };
+}
+
+/** Clips kept for the life of the process: for tests, and a server with nowhere better. */
+export function memoryClipStore() {
+  const kept = new Map();
+  return {
+    async get(key) {
+      return kept.get(key) || null;
+    },
+    async put(key, clip) {
+      kept.set(key, { bytes: clip.bytes, contentType: clip.contentType });
+    },
+    size: () => kept.size,
+  };
+}
+
+/** An R2 bucket as the shared clip library (optional binding VOICE_CLIPS on the Worker). */
+export function r2ClipStore(bucket) {
+  const name = (key) => `clips/${key}.mp3`;
+  return {
+    async get(key) {
+      const object = await bucket.get(name(key));
+      if (!object) return null;
+      return {
+        bytes: new Uint8Array(await object.arrayBuffer()),
+        contentType: object.httpMetadata?.contentType || 'audio/mpeg',
+      };
+    },
+    async put(key, clip) {
+      await bucket.put(name(key), clip.bytes, { httpMetadata: { contentType: clip.contentType } });
+    },
+  };
+}
+
+/** The Worker's own cache (one per data centre, evictable) when no bucket is bound. The cache key
+ * is a path of this origin that the site never serves. */
+export function cacheApiClipStore(cache, origin) {
+  const name = (key) => `${origin}/__voice/clips/${key}.mp3`;
+  return {
+    async get(key) {
+      const kept = await cache.match(name(key));
+      if (!kept) return null;
+      return {
+        bytes: new Uint8Array(await kept.arrayBuffer()),
+        contentType: kept.headers.get('content-type') || 'audio/mpeg',
+      };
+    },
+    async put(key, clip) {
+      await cache.put(
+        name(key),
+        new Response(clip.bytes, {
+          headers: {
+            'content-type': clip.contentType,
+            'cache-control': 'public, max-age=31536000, immutable',
+          },
+        }),
+      );
+    },
+  };
+}
+
+const NO_STORE = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+function json(status, body, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...NO_STORE, ...headers },
+  });
+}
+
+/**
+ * The voice route. `route(request)` answers a voice path with a Response and anything else with
+ * null. `falKey()` reads the key where the server keeps it; `store` keeps clips; `record(row)`
+ * gets one row per new clip asked of fal (characters, estimated cost, time; never the text or the
+ * key); `limiter(request)` may refuse a new clip (an optional rate limit of the platform).
+ */
+export function createSpeakRoute({
+  falKey = () => null,
+  store = memoryClipStore(),
+  guard = createLoopGuard(),
+  synthesize = falSynthesize,
+  fetch: fetchFn = globalThis.fetch,
+  record = () => {},
+  limiter = null,
+  inflight = new Map(),
+  waitUntil = (promise) => promise,
+  now = () => Date.now(),
+} = {}) {
+  const keyNow = () => {
+    try {
+      const value = falKey();
+      return typeof value === 'string' && value.trim() ? value.trim() : '';
+    } catch {
+      return '';
+    }
+  };
+  const quietly = (promise) => {
+    try {
+      waitUntil(Promise.resolve(promise).catch(() => {}));
+    } catch {
+      /* the record is best effort */
+    }
+  };
+
+  async function newClip(request, text, key, auto) {
+    if (inflight.has(key)) return inflight.get(key);
+    const providerKey = keyNow();
+    if (!providerKey) return { refused: json(503, { error: 'voice-unavailable' }) };
+    if (!guard.allows())
+      return {
+        refused: json(
+          429,
+          { error: 'request-rate-limit' },
+          { 'retry-after': String(guard.retryAfterSeconds()) },
+        ),
+      };
+    if (limiter && !(await limiter(request)))
+      return {
+        refused: json(429, { error: 'request-rate-limit' }, { 'retry-after': '60' }),
+      };
+    const chars = [...text].length;
+    const t0 = now();
+    const row = (extra) => ({
+      ts: new Date(t0).toISOString(),
+      chars,
+      estUsd: Number((chars * USD_PER_CHAR).toFixed(6)),
+      auto,
+      ms: now() - t0,
+      key: key.slice(0, 16),
+      ...extra,
+    });
+    const pending = (async () => {
+      try {
+        const clip = await synthesize(text, { key: providerKey, fetch: fetchFn });
+        quietly(store.put(key, clip));
+        quietly(record(row({ ok: true, bytes: clip.bytes.length })));
+        return { clip };
+      } catch (error) {
+        if (error?.billed !== false)
+          quietly(
+            record(row({ ok: false, billed: error?.billed ?? 'unknown', error: error?.message })),
+          );
+        return {
+          refused: json(error?.billed === false ? 502 : 503, { error: 'voice-unavailable' }),
+        };
+      } finally {
+        inflight.delete(key);
+      }
+    })();
+    inflight.set(key, pending);
+    return pending;
+  }
+
+  return async function route(request) {
+    const url = new URL(request.url);
+    if (!isVoicePath(url.pathname)) return null;
+    if (url.pathname === HEALTH_PATH) {
+      if (request.method !== 'GET' && request.method !== 'HEAD')
+        return json(405, { error: 'method' }, { allow: 'GET, HEAD' });
+      return json(200, { ok: true, keyLoaded: !!keyNow(), model: VOICE_MODEL, voice: VOICE_ID });
+    }
+    if (url.pathname !== SPEAK_PATH) return json(404, { error: 'not-found' });
+    if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
+    // the app's own pages only: a browser names the page's origin on every POST, and it must be this one (a speed bump
+    // for other sites and casual scripts, not a lock: the platform's rate limit is the lock, when it is bound)
+    const origin = request.headers.get('origin');
+    const site = request.headers.get('sec-fetch-site');
+    if (origin !== url.origin || (site !== null && site !== 'same-origin'))
+      return json(403, { error: 'origin' });
+    if (url.search && url.search !== '?cache=only')
+      return json(400, { error: 'speech-input-invalid' });
+    if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') || ''))
+      return json(400, { error: 'speech-input-invalid' });
+    if (Number(request.headers.get('content-length') || 0) > MAX_BODY)
+      return json(413, { error: 'speech-input-too-large' });
+    let raw;
+    try {
+      raw = await request.arrayBuffer();
+    } catch {
+      return json(400, { error: 'speech-input-invalid' });
+    }
+    if (raw.byteLength > MAX_BODY) return json(413, { error: 'speech-input-too-large' });
+    let body;
+    try {
+      body = JSON.parse(new TextDecoder().decode(raw));
+    } catch {
+      body = null;
+    }
+    const parsed = speechText(body);
+    if (parsed.error) return json(parsed.error[0], { error: parsed.error[1] });
+    const key = await clipKey(parsed.text);
+    let clip;
+    let cache = 'hit';
+    try {
+      clip = KEY.test(key) ? await store.get(key) : null;
+    } catch {
+      clip = null;
+    }
+    if (!clip?.bytes?.length) {
+      cache = 'miss';
+      // a read that starts by itself (cache=only) speaks too: "it should just play no matter what or where"
+      const made = await newClip(request, parsed.text, key, url.search === '?cache=only');
+      if (made.refused) return made.refused;
+      clip = made.clip;
+    }
+    return new Response(clip.bytes, {
+      status: 200,
+      headers: {
+        'content-type': clip.contentType || 'audio/mpeg',
+        ...NO_STORE,
+        'x-nsrs-audio-voice-id': VOICE_ID,
+        'x-nsrs-audio-cache': cache,
+      },
+    });
+  };
+}
+
+/* ------------------------------------------------------------------ the phone copy's Worker */
+// One per isolate: the guard and the requests in flight outlive a single request.
+const WORKER_GUARD = createLoopGuard();
+const WORKER_INFLIGHT = new Map();
+
+/** The site's own files. Pages answers `.html` paths with a redirect, and the app's service worker
+ * fetches with `redirect: 'error'`, so a `.html` path is asked for by its clean name. */
+async function siteFile(request, env) {
+  const url = new URL(request.url);
+  let response = null;
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const path = url.pathname;
+    let clean = null;
+    if (path.endsWith('/index.html')) clean = path.slice(0, -'index.html'.length);
+    else if (path.endsWith('.html')) clean = path.slice(0, -'.html'.length);
+    if (clean !== null) {
+      const target = new URL(url);
+      target.pathname = clean;
+      response = await env.ASSETS.fetch(new Request(target, request));
+    }
+  }
+  if (!response) response = await env.ASSETS.fetch(request);
+  const out = new Response(response.body, response);
+  out.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return out;
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (isVoicePath(url.pathname)) {
+      const store = env.VOICE_CLIPS
+        ? r2ClipStore(env.VOICE_CLIPS)
+        : typeof caches !== 'undefined' && caches.default
+          ? cacheApiClipStore(caches.default, url.origin)
+          : memoryClipStore();
+      const route = createSpeakRoute({
+        falKey: () => env.FAL_KEY,
+        store,
+        guard: WORKER_GUARD,
+        inflight: WORKER_INFLIGHT,
+        waitUntil: (promise) => ctx?.waitUntil?.(promise),
+        record: (row) => console.log(JSON.stringify({ voice: 'new-clip', ...row })),
+        limiter: env.VOICE_RATE?.limit
+          ? async (req) =>
+              (
+                await env.VOICE_RATE.limit({
+                  key: req.headers.get('cf-connecting-ip') || 'anyone',
+                })
+              ).success
+          : null,
+      });
+      return route(request);
+    }
+    return siteFile(request, env);
+  },
+};
