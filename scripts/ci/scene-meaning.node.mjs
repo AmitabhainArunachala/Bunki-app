@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { FLAGSHIP_WORDS,FLAGSHIP_KANJI,resolveLivingEntry,FAMILY_MEMBERS } from '../../prototypes/corridor/living-world/lw-data.mjs';
 const src=file=>readFileSync(new URL('../../prototypes/corridor/'+file,import.meta.url),'utf8');
-const scene=src('living-world/lw-modal.mjs').match(/^  function renderScene\(\) \{[^]*?^  \}/m)[0];
+const scene=src('living-world/lw-modal.mjs').match(/^ {2}function renderScene\(\) \{[^]*?^ {2}\}/m)[0];
 function sample(entry,ja) {
   const nodes=new Map();
   const el=id=>{

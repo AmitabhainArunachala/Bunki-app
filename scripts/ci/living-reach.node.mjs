@@ -14,7 +14,7 @@ test('an unfocused touch still returns to the Living World door', () => {
   const host = {openLivingWorld:(t,f)=>{assert.equal(t,'文');callback=f;}};
   // The callback-only host uses the same connected-button and visit guards
   // as the live Wall. Run those guards from the shipping source as well.
-  const origin = wall.match(/^  function wallOrigin\(button\) \{[^]*?^  \}/m)[0];
+  const origin = wall.match(/^ {2}function wallOrigin\(button\) \{[^]*?^ {2}\}/m)[0];
   const actBtn = {getClientRects:()=>[{}]};
   let mounted = true;
   state.wallEpoch = 6;

@@ -1,3 +1,4 @@
+/* global queueMicrotask, setImmediate */
 // Supplemental red controls for the private candidate. No storage, scheduler or deck host.
 // Derive declarations as scripts/ci/today-line-admission.node.mjs does.
 import { readFileSync } from 'node:fs';

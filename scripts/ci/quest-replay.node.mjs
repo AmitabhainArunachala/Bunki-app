@@ -12,8 +12,7 @@ const originals=ids.map(id=>JSON.parse(readFileSync(resolve(path,'data/articles'
 const old=readFileSync('scripts/ci/paper-quest.node.mjs','utf8');
 const a=old.indexOf('class Element {'),b=old.indexOf("test('three independent books",a);
 assert.ok(a>0&&b>a);
-const {mount,all}=new Function('documents','ids','assert','mountPaperQuest',old.slice(a,b)+'\nreturn {mount,all};')
-  (originals,ids,assert,mountPaperQuest);
+const {mount,all}=new Function('documents','ids','assert','mountPaperQuest',old.slice(a,b)+'\nreturn {mount,all};')(originals,ids,assert,mountPaperQuest);
 const fits=[0,1,1],answers=['端','橋','箸'];
 const loose=[
   ['もう一つは川沿いの道で、遠回りになる。',1,'道',0,'みち'],

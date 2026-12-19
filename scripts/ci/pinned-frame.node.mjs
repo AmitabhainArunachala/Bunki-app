@@ -17,13 +17,12 @@ function el(id, bounds = blank) {
     classList:{ contains:() => false }, getBoundingClientRect:bounds,
     getClientRects:() => [bounds()], closest:() => null,
     hasAttribute:s => attr.has(s), setAttribute:s => attr.add(s),
-    toggleAttribute:(s,yes) => yes ? attr.add(s) : attr.delete(s), contains:n => false,
+    toggleAttribute:(s,yes) => yes ? attr.add(s) : attr.delete(s), contains:() => false,
     style:{setProperty:(k,v) => props.set(k,v), getPropertyValue:k => props.get(k) || '', removeProperty:k => props.delete(k)},
   };
 }
 const px = (target,name) => parseFloat(target.style.getPropertyValue('--pl-' + name));
 const frameBox = target => box(px(target,'x'),px(target,'y'));
-const labels = names => names.map(n => n.id).join(',');
 function scene(width, kind, {top=0, side=0, jam=false, overflow=false, ito=false, tabsOff=false}={}) {
   const pageMode = kind === 'word' || kind === 'sentence' || kind === 'kanji';
   const reader = kind === 'reader', compact = width < 320;

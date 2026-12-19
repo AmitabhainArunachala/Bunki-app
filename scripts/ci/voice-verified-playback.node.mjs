@@ -1,3 +1,4 @@
+/* global setImmediate */
 // Run from a private Bunki checkout. Exercise the Bunki frame's real parent
 // bridge and two distinct clip stores sharing a synthetic storage adapter.
 import {test} from 'node:test';

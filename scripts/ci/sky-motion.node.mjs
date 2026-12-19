@@ -1,3 +1,4 @@
+/* global AbortController */
 // Test the real timing passed to the browser using only synthetic dimensions.
 // A delay on the first paint should leave the journey legible at 15 Hz too.
 import test from 'node:test';

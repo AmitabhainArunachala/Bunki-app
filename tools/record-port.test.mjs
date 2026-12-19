@@ -1,3 +1,4 @@
+/* global Blob, DOMException, TextDecoder, TextEncoder, queueMicrotask */
 // Local import and export integrity. Synthetic state and a controlled DOM only. Does not run the app or create a backup file.
 import assert from 'node:assert/strict';
 import test from 'node:test';

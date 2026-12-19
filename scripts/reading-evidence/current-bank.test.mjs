@@ -1,3 +1,4 @@
+/* global structuredClone */
 // Explicit post-integration proof for the current reviewed bank only.
 // A changed edition gets its own signed-off expectations, never a relaxed gate.
 import {test} from 'node:test';

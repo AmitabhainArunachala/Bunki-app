@@ -6,7 +6,7 @@ class Element {
   constructor(tag,doc){
     this.tagName=tag.toUpperCase();this.ownerDocument=doc;this.children=[];this.attrs={};this.listeners={};
     this.dataset={};this.className='';this.value='';this.text='';this.open=false;this.scrollTop=0;this.scrollLeft=0;
-    this.classList={add:s=>this.className+=' '+s,toggle:(s,b)=>{const c=new Set(this.className.split(/\s+/));b?c.add(s):c.delete(s);this.className=[...c].join(' ')}};
+    this.classList={add:s=>this.className+=' '+s,toggle:(s,b)=>{const c=new Set(this.className.split(/\s+/));if(b)c.add(s);else c.delete(s);this.className=[...c].join(' ')}};
   }
   get firstElementChild(){return this.children[0]}
   get isConnected(){return this===this.ownerDocument.body||!!this.parentNode?.isConnected}

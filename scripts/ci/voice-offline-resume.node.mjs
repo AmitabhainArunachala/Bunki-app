@@ -1,3 +1,4 @@
+/* global setImmediate */
 // Draft, from the disposable Bunki root. No browser, device, provider or network.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

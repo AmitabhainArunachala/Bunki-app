@@ -1,3 +1,4 @@
+/* global setImmediate */
 // Run under node --test from a disposable Bunki root. Logical time, real queue and clip store.
 // The byte tags identify synthetic rows only. No DOM, speakers, files, private storage or transport.
 import assert from 'node:assert/strict';
