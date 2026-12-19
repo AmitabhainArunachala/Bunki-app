@@ -57,6 +57,7 @@ export function decodeSharedContent(binding, decks, pin) {
     } else {
       fields = grammar.get(taskKey);
       if (!fields || player || !['grammar.meaning.v1','grammar.cloze.v1'].includes(contractId)) throw Error('shared-contract-unmapped');
+      if ('factoryGenerated' in fields) throw Error('shared-generated-card');
     }
     if (![fields.ja,fields.en].every(v=>typeof v==='string'&&v.trim())) throw Error('shared-content-incomplete');
     catalog.push({...task,...fields,module,contentRevision,contentReady:true});
