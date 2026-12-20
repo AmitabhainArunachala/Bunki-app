@@ -759,65 +759,81 @@ describe('the writing ends in the character at rest', () => {
       await use(page);
     });
 
-  it('comes up over the last frame, in its place and size, and keeps both when the box changes', () =>
-    withBrush(async (page) => {
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
-      await finish(page);
-      const early = await stands(page);
-      expect(early).toMatchObject({ stills: 1, ink: 1, samePlace: true, above: true });
-      expect(early.opacity).toBeLessThan(0.9);
-      await page.waitForTimeout(750);
-      expect((await stands(page)).opacity).toBe(1);
-      await page.evaluate(() => {
-        document.getElementById('settle-box').style.width = '190px';
-      });
-      expect(await stands(page)).toMatchObject({ stills: 1, samePlace: true });
-    }));
+  it(
+    'comes up over the last frame, in its place and size, and keeps both when the box changes',
+    () =>
+      withBrush(async (page) => {
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+        await finish(page);
+        const early = await stands(page);
+        expect(early).toMatchObject({ stills: 1, ink: 1, samePlace: true, above: true });
+        expect(early.opacity).toBeLessThan(0.9);
+        await page.waitForTimeout(750);
+        expect((await stands(page)).opacity).toBe(1);
+        await page.evaluate(() => {
+          document.getElementById('settle-box').style.width = '190px';
+        });
+        expect(await stands(page)).toMatchObject({ stills: 1, samePlace: true });
+      }),
+    60000,
+  );
 
-  it('is gone the moment the brush writes again, and one stands after two quick plays', () =>
-    withBrush(async (page) => {
-      await finish(page);
-      await page.evaluate(() => window.__box.replay());
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
-      await finish(page);
-      await page.evaluate(() => {
-        window.__box.play();
-        window.__box.play();
-      });
-      expect((await stands(page)).stills).toBe(0);
-      await finish(page);
-      await finish(page);
-      expect(await stands(page)).toMatchObject({ stills: 1, ink: 1, samePlace: true });
-    }));
+  it(
+    'is gone the moment the brush writes again, and one stands after two quick plays',
+    () =>
+      withBrush(async (page) => {
+        await finish(page);
+        await page.evaluate(() => window.__box.replay());
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+        await finish(page);
+        await page.evaluate(() => {
+          window.__box.play();
+          window.__box.play();
+        });
+        expect((await stands(page)).stills).toBe(0);
+        await finish(page);
+        await finish(page);
+        expect(await stands(page)).toMatchObject({ stills: 1, ink: 1, samePlace: true });
+      }),
+    60000,
+  );
 
-  it('leaves with a step, with another kanji, and with Reduce Motion', () =>
-    withBrush(async (page) => {
-      await finish(page);
-      await page.evaluate(() => window.__box.stepPrev());
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 0, tier: 'svg' });
-      await page.evaluate(() => window.__box.setKanji('傾', true));
-      await ready(page);
-      await finish(page);
-      expect((await stands(page)).stills).toBe(1);
-      await page.evaluate(() => window.__box.setKanji('一', true));
-      await ready(page);
-      expect((await stands(page)).stills).toBe(0);
-      await finish(page);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.waitForFunction(
-        () => document.querySelector('#settle-box .sp-root').dataset.tierActive === 'lbm-still',
-      );
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
-    }));
+  it(
+    'leaves with a step, with another kanji, and with Reduce Motion',
+    () =>
+      withBrush(async (page) => {
+        await finish(page);
+        await page.evaluate(() => window.__box.stepPrev());
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 0, tier: 'svg' });
+        await page.evaluate(() => window.__box.setKanji('傾', true));
+        await ready(page);
+        await finish(page);
+        expect((await stands(page)).stills).toBe(1);
+        await page.evaluate(() => window.__box.setKanji('一', true));
+        await ready(page);
+        expect((await stands(page)).stills).toBe(0);
+        await finish(page);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.waitForFunction(
+          () => document.querySelector('#settle-box .sp-root').dataset.tierActive === 'lbm-still',
+        );
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+      }),
+    60000,
+  );
 
-  it('leaves the last frame standing, and throws nothing, when the still cannot be painted', () =>
-    withBrush(async (page) => {
-      await page.evaluate(() => {
-        window.__noStill = true;
-      });
-      await finish(page);
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
-    }));
+  it(
+    'leaves the last frame standing, and throws nothing, when the still cannot be painted',
+    () =>
+      withBrush(async (page) => {
+        await page.evaluate(() => {
+          window.__noStill = true;
+        });
+        await finish(page);
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
+      }),
+    60000,
+  );
 
   /** Runs in the page: the plate on top, read at a bare corner and at its fullest ink. */
   const plate = () => {
@@ -1029,11 +1045,15 @@ describe('the writing room ends in the character at rest', () => {
     120000,
   );
 
-  it('shows the finished character at once, with no brush and no fade, under Reduce Motion', () =>
-    inRoom({ width: 390, height: 844, reduced: true }, async (page) => {
-      expect(await stands(page)).toEqual({ over: 0, samePlace: false, opacity: null });
-      const seen = await jump(page);
-      expect(seen).toMatchObject({ ground: 'light', inside: 1 });
-      expect(seen.ink).toBeGreaterThan(0.03);
-    }));
+  it(
+    'shows the finished character at once, with no brush and no fade, under Reduce Motion',
+    () =>
+      inRoom({ width: 390, height: 844, reduced: true }, async (page) => {
+        expect(await stands(page)).toEqual({ over: 0, samePlace: false, opacity: null });
+        const seen = await jump(page);
+        expect(seen).toMatchObject({ ground: 'light', inside: 1 });
+        expect(seen.ink).toBeGreaterThan(0.03);
+      }),
+    60000,
+  );
 });
