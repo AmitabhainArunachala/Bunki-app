@@ -304,7 +304,8 @@ describe('Living World reading evidence', () => {
 // Drive the shipped modal. Intercept the reporting boundary, then let the actual
 // scheduling policy judge the captured attempt with a due card in memory.
 // Each of these drives the page in a browser: 20 s held on a hosted test machine and was crossed on a loaded one
-// (20.4 s, 2026-12-21).
+// (20.4 s, 2026-12-21). The longer walks below allow 60 s: on a slow hosted machine every test here took about 1.4
+// times as long as on a normal one, and a 30 s walk was crossed at 30.4 s while a 40 s one reached 37.8 s.
 const PLAIN_RECALL_MS = 45_000;
 
 describe('Living World plain recall', () => {
@@ -320,7 +321,7 @@ describe('Living World plain recall', () => {
 
   beforeAll(async () => {
     browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
-  }, 30000);
+  }, 60_000);
   afterAll(async () => {
     await browser?.close();
   });
@@ -363,7 +364,7 @@ describe('Living World plain recall', () => {
         "import { openLivingWorld } from '/living-world/lw-modal.mjs'; window.openWorld = openLivingWorld;",
     });
     await page.waitForFunction(() => typeof window.openWorld === 'function');
-  }, 30000);
+  }, 60_000);
 
   async function start(text = '学校') {
     await page.evaluate(
@@ -535,7 +536,7 @@ describe('Living World plain recall', () => {
     expect(log.adds[0][4]).toMatchObject({ id: '空', seq: '31', reading: 'から' });
     for (const b of log.bindings)
       expect(b).toMatchObject({ epoch: 8, livingWord: { id: '空', seq: '31' } });
-  }, 30000);
+  }, 60_000);
   it('an Add finishing after a different character was answered cannot submit that new answer again', async () => {
     await openSheetChoice({ pending: true });
     await openPlain();
@@ -559,7 +560,7 @@ describe('Living World plain recall', () => {
       { kind: 'kanji', literal: '究' },
     ]);
     expect(await action('enroll-srs').innerText()).toContain('究');
-  }, 30000);
+  }, 60_000);
 
   it(
     'cannot judge or schedule a word without a whole-word reading',
@@ -581,7 +582,7 @@ describe('Living World plain recall', () => {
       expect(await attempts()).toEqual([]);
       expect(await input().isEnabled()).toBe(true);
     }
-  }, 40000);
+  }, 60_000);
 
   it('shows the question and its own English only once that reading is correct', async () => {
     await start();
@@ -603,7 +604,7 @@ describe('Living World plain recall', () => {
     expect(await answer.isVisible()).toBe(false);
     expect(await answer.textContent()).not.toContain('I played at school yesterday.');
     expect(await page.locator('[data-el="s4-reading"]').textContent()).toBe('');
-  }, 30000);
+  }, 60_000);
 
   it(
     'still grants successful credit for genuinely uncued recall',
@@ -641,7 +642,7 @@ describe('Living World plain recall', () => {
       ).toBe(true);
       expect(dueDecision(attempt)).toMatchObject({ write: true, rating: 1 });
     },
-    40000,
+    60_000,
   );
 
   it.each(['清', '清水'])(
@@ -761,7 +762,7 @@ describe('Living World plain recall', () => {
       expect(label).toMatch(/add/i);
       expect(badgeText + ' ' + lineText).toMatch(/add|save|keep/i);
       expect(lineText.trim().length).toBeGreaterThan(0);
-    }, 40000);
+    }, 60_000);
 
     it('does not call an already-started card “not started” after Add', async () => {
       const started = Date.UTC(2026, 10, 8, 12);
@@ -784,7 +785,7 @@ describe('Living World plain recall', () => {
       ]);
       expect(lineText.trim().length).toBeGreaterThan(0);
       expect(lineText).not.toMatch(/not been started/i);
-    }, 40000);
+    }, 60_000);
 
     it('confirms a review when the retry writes', async () => {
       await configureAddWorld({
@@ -808,7 +809,7 @@ describe('Living World plain recall', () => {
       expect(await attempts()).toHaveLength(2);
       expect(badgeText + ' ' + lineText).toMatch(/(?:graded|recorded)/i);
       expect(lineText).toContain('next review in 3 days');
-    }, 40000);
+    }, 60_000);
 
     it('keeps a rejected Add retryable', async () => {
       await configureAddWorld({ writes: false, enroll: false });
@@ -825,6 +826,6 @@ describe('Living World plain recall', () => {
       ]);
       expect(await page.evaluate(() => window.addWorld.summaries)).toEqual([]);
       expect(await enroll.innerText()).toMatch(/retry|try again|could not|failed/i);
-    }, 40000);
+    }, 60_000);
   });
 });

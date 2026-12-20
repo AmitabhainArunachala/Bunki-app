@@ -481,7 +481,7 @@ test('Living World unifies header and step voice plans, syncs after view and pro
 test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and notifies open Living World',async()=>{
   const corridor=code('corridor.js');
   const initBlock=area(corridor,'// THE VOICE LAYER','/** A deck card');
-  const hostFn=area(corridor,'function livingWorldHost()','\n}')+'\n}';
+  const hostFn=area(corridor,'function livingWorldHost(','\n}')+'\n}';
   const harness=initBlock.replace(/import\([^)]*\)/,'loadLayer()')+'\n'+hostFn+'\n({livingWorldHost,readLayer:()=>voiceLayer})';
   for(const mode of ['stored','manual','paired']){
     let resolveLayer, pageLightSynced=0, readerRefreshed=0;
@@ -496,7 +496,7 @@ test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and 
       console:{warn(){}},tx:(ja,en)=>en,el:()=>{},uiIcon:()=>{},wordVoice:()=>'off',wordHighlight:()=>'on',
       deckCardReading:()=>{},passage:()=>null,stopRecAudio:()=>{},stopSentenceListening:()=>{},retireCardSpeech:()=>{},
       playRecClip:()=>{},narrationClips:()=>{},narrationVoiceName:()=>'',readingVisits:0,readingToken:()=>{},
-      findExamples:()=>{},launchUngradedPracticeOnce:()=>{},refreshListenRow:()=>{readerRefreshed+=1},
+      findExamples:()=>{},launchUngradedPracticeOnce:()=>{},readerEntryNode:()=>{},refreshListenRow:()=>{readerRefreshed+=1},
       radicalInKanji:()=>{},livingParts:()=>{},keepLivingPlace:()=>{},go:()=>{},goUniverse:()=>{},
       beginnerWords:()=>{},ensureBankExamples:()=>{},ensureArticleEnglish:()=>{},
       pageLightController:{syncListen(){pageLightSynced+=1}},

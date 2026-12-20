@@ -136,6 +136,52 @@ test('review binds occurrence and source, never an SID; stale or contradictory e
   assert.throws(() => createExampleIndex(data([line], { proofs: [proof, { ...proof, id: 'another' }] })), /duplicate/);
 });
 
+test('bank flags withhold or rank last, a pinned token waits, and every listed source is credited', t => {
+  const sources = [...['first', 'second', 'third', 'fourth'].map(name =>
+    ({ name, attribution: 'fixture ' + name, licence: 'fixture', url: 'https://example.org/' + name })),
+  { name: 'own', attribution: 'fixture own', licence: '', url: '' }];
+  const pinned = ([tokens, en, source]) => [[[...tokens[0], '88'], ...tokens.slice(1)], en, source];
+  const rows = [
+    [...sentence([token('酒', 'さけ')], 'sensitive', 0), 'g'],
+    sentence([token('酒', 'さけ'), other('も')], 'plain', 4),
+    [...sentence([token('酒', 'さけ'), other('を')], 'crude', 1), 'x'],
+    [...sentence([token('酒', 'さけ'), other('が')], 'doubtful', 3), 'w'],
+    pinned(sentence([token('酒', 'さけ'), other('で')], 'pinned', 0)),
+    sentence([token('歩く', 'あるく')], 'walk', 4),
+  ];
+  const input = (list, extra = {}) => {
+    const base = data(list, extra);
+    return { ...base, manifest: { ...base.manifest, sources: extra.sources || sources } };
+  };
+  const queue = [];
+  const out = createExampleIndex(input(rows, { onReview: item => queue.push(item) }));
+  assert.deepEqual({ ...out.metrics.scanned.flaggedRows }, { g: 1, x: 1, w: 1 });
+  assert.equal(out.metrics.scanned.rejected['bank-withheld'], 2);
+  assert.equal(out.metrics.scanned.rejected['pinned-sequence'], 1);
+  assert.deepEqual(queue.map(item => [item.sid, item.reason]),
+    [[2, 'bank-withheld'], [3, 'bank-withheld'], [4, 'pinned-sequence']]);
+  const sake = exampleHits(bookFor(out, '酒'), '酒', { reading: 'さけ' });
+  assert.deepEqual(sake.map(hit => [hit.sid, hit.source]), [[1, 4], [0, 0]], 'g ranks after a longer unflagged line');
+  assert.deepEqual(exampleHits(bookFor(out, '歩く'), '歩く', { reading: 'あるく' }).map(hit => hit.source), [4]);
+  assert.throws(() => createExampleIndex(input([[...rows[1], 'z']])), /malformed bank row/);
+  assert.throws(() => createExampleIndex(input(rows, { proofs: [confirm(rows[4], 0, '88', 'さけ')] })), /pinned sequence/);
+  const borrowed = sources.map((s, i) => i === 4 ? { ...s, url: 'https://example.org/own' } : s);
+  assert.throws(() => createExampleIndex(input(rows, { sources: borrowed })), /unsupported example manifest/);
+  assert.throws(() => createExampleIndex(input(rows, { sources: [] })), /unsupported example manifest/);
+  const root = mkdtempSync(join(tmpdir(), 'bunki-examples-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const bytes = emitExampleIndex(out, { create: join(root, 'new') });
+  const raw = readFileSync(join(root, 'new', 'lex-manifest.json'), 'utf8');
+  assert.equal(readExampleManifest(raw, sha, bytes.manifestSha256).sources.length, 5);
+  for (const edit of [m => { m.sources[4].url = 'https://example.org/own'; }, m => { m.sources = []; },
+    m => { m.sources[0].licence = ''; }, m => { delete m.sources[4].licence; }]) {
+    const changed = JSON.parse(raw);
+    edit(changed);
+    const text = JSON.stringify(changed);
+    assert.equal(readExampleManifest(text, sha, sha(text)), null);
+  }
+});
+
 test('all rows compete before cap, including unused SIDs and explicitly attested sense zero', () => {
   const rows = Array.from({ length: 7 }, (_, i) => sentence([token('防犯', 'ぼうはん'), other(String(i))],
     i === 6 ? 'new bilingual fixture' : '', i === 6 ? 0 : 2));

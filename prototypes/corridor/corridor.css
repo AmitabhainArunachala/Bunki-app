@@ -2534,7 +2534,7 @@ body.v-depth-layered .inline-link {
   text-align: center;
 }
 
-/* 聞く — the reader's play bar (the locked Kore voice); its look lives in editorial.css */
+/* 聞く — the reader's play bar (recorded narration); its look lives in editorial.css */
 .listen-row {
   display: flex;
   align-items: center;
