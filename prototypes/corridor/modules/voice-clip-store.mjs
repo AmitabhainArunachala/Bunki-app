@@ -15,10 +15,12 @@
  * reads it. Tests use the in-memory storage. Nothing here may stand between him and the voice: the seam bounds every
  * lookup and treats any failure as a miss (voice-seam.mjs). */
 
-/** The version of the clips kept here. CHANGE IT whenever the voice roster or the voice profile changes (a voice added,
+/** 2: the four voices (2026-12-20); every clip kept under 1 is Sakura's, so 1 is never read again.
+ * The version of the clips kept here. CHANGE IT whenever the voice roster or the voice profile changes (a voice added,
  * replaced or removed, another model, other settings): a new number is a new database, so a clip made by an older voice
- * set is never played beside one made by the newer set, and the older database is removed when the store first reads. */
-export const CLIP_STORE_VERSION = 1;
+ * set is never played beside one made by the newer set. An older numbered database stays where it is, unread (nothing
+ * of the owner's is deleted); only the unversioned database of the first builds is removed. */
+export const CLIP_STORE_VERSION = 2;
 export const CLIP_DB = `bunki-voice-clips-v${CLIP_STORE_VERSION}`;
 const UNVERSIONED_CLIP_DB = 'bunki-voice-clips';
 const VERSIONED_CLIP_DB = /^bunki-voice-clips-v(\d+)$/u;
@@ -115,16 +117,16 @@ export function createIndexedDbClipStorage(env = globalThis, { name = CLIP_DB } 
       if (!keys.length) return;
       await run([BYTES, INDEX], 'readwrite', (tx) => { for (const key of keys) { tx.objectStore(BYTES).delete(key); tx.objectStore(INDEX).delete(key); } });
     },
-    /** The clips of an OLDER version (an older voice roster or profile) go: the unversioned database of the first builds
-     * and every lower number. A newer number belongs to another build on this origin (after a rollback, or two builds
-     * side by side) and is left alone, so neither wipes the other's clips. A delete that fails or is blocked is let go. */
+    /** The unversioned database of the first builds goes. A numbered one, older or newer, is left alone and never read:
+     * an older number holds clips of an older voice set (kept, unread: nothing of the owner's is deleted), a newer one
+     * belongs to another build on this origin (after a rollback, or two builds side by side). A delete that fails or is
+     * blocked is let go. */
     async dropOlder() {
       const own = VERSIONED_CLIP_DB.exec(name);
       if (!own || typeof idb.databases !== 'function' || typeof idb.deleteDatabase !== 'function') return;
       for (const db of await idb.databases()) {
         const other = String(db?.name || '');
-        const version = VERSIONED_CLIP_DB.exec(other);
-        if (other !== UNVERSIONED_CLIP_DB && !(version && Number(version[1]) < Number(own[1]))) continue;
+        if (other !== UNVERSIONED_CLIP_DB) continue;
         await new Promise((resolve) => {
           try {
             const request = idb.deleteDatabase(other);
@@ -176,7 +178,7 @@ export function createClipStore({ storage = createMemoryClipStorage(), capBytes 
     }
   };
   const load = () => (loading ||= Promise.resolve().then(() => {
-    // the clips of an older voice set go, once (their own databases; never this one)
+    // the first builds' unversioned clips go, once (their own database; never this one, never a numbered one)
     void Promise.resolve().then(() => storage.dropOlder?.()).catch(() => {});
     return storage.readIndex();
   }).then((list) => {

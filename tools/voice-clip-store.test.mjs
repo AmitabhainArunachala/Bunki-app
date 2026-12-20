@@ -459,7 +459,7 @@ describe('B3: heard clips play offline', () => {
     expect(source.slice(Math.max(0, at - 600), at)).toMatch(/voice profile/u);
   });
 
-  it('(8) only OLDER clip databases go when the store loads: a newer version, the pairing and the record stay', async () => {
+  it('(8) only the first builds’ unversioned clip database goes when the store loads: every numbered one, the pairing and the record stay', async () => {
     /** A browser's IndexedDB as far as the clean-up sees it: the databases it lists, and each delete it is asked for. */
     const browser = (names, outcome = {}) => {
       const asked = [];
@@ -504,7 +504,8 @@ describe('B3: heard clips play offline', () => {
     await createClipStore({ storage: clipStore.createIndexedDbClipStorage(one.env) }).ready();
     await settle();
     expect(one.asked).toEqual(['bunki-voice-clips']);
-    // a store of a later version removes the lower ones and leaves a newer one (a rollback, or two builds on one origin)
+    // a store of a later version leaves the lower ones unread and in place (the owner: nothing of his is deleted), and a
+    // newer one too (a rollback, or two builds on one origin)
     const later = browser([
       'bunki-voice-clips',
       'bunki-voice-clips-v1',
@@ -516,11 +517,7 @@ describe('B3: heard clips play offline', () => {
     await clipStore
       .createIndexedDbClipStorage(later.env, { name: 'bunki-voice-clips-v3' })
       .dropOlder();
-    expect(later.asked).toEqual([
-      'bunki-voice-clips',
-      'bunki-voice-clips-v1',
-      'bunki-voice-clips-v2',
-    ]);
+    expect(later.asked).toEqual(['bunki-voice-clips']);
     // a storage under any other name (the proof's own) removes nothing
     const other = browser(planted);
     await clipStore
@@ -535,7 +532,8 @@ describe('B3: heard clips play offline', () => {
       await expect(
         clipStore.createIndexedDbClipStorage(stuck.env).dropOlder(),
       ).resolves.toBeUndefined();
-      expect(stuck.asked).toEqual(['bunki-voice-clips', 'bunki-voice-clips-v0']);
+      // the numbered v0 beside it is never asked for
+      expect(stuck.asked).toEqual(['bunki-voice-clips']);
     }
   });
 
