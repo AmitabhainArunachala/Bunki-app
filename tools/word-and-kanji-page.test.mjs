@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, NodeFilter, window */
+/* global document, getComputedStyle, MutationObserver, NodeFilter, performance, window */
 /** The word page and the kanji page as a reader meets them, in the running app (John, 2026-12-16: pages that looked broken
  * although their tests passed).
  *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
@@ -75,7 +75,17 @@ afterAll(async () => {
 
 /** Runs `use` on the named page, opened on a clean record (from the source, or from another server named by `base`). */
 async function onPage(
-  { kind, id, width = 1440, height = 900, lang = 'bi', look = '', base = origin },
+  {
+    kind,
+    id,
+    width = 1440,
+    height = 900,
+    lang = 'bi',
+    look = '',
+    base = origin,
+    slipCount = false,
+    slipLate = 0,
+  },
   use,
 ) {
   const context = await browser.newContext({
@@ -90,18 +100,10 @@ async function onPage(
         window.localStorage.setItem('kairo-ui-lang', lang);
         if (look) window.localStorage.setItem('kairo-theme', look);
         window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-        // each time a page's slip drops in from the top margin (depth.css: once, as the page opens)
-        window.slipDrops = 0;
-        window.addEventListener(
-          'animationstart',
-          (e) => {
-            if (e.animationName === 'desk-slip-drop') window.slipDrops++;
-          },
-          true,
-        );
       },
       [lang, look],
     );
+    if (slipCount) await context.addInitScript(countSlips, slipLate);
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     page.on('pageerror', (err) => errors.push(err.message));
@@ -132,6 +134,58 @@ async function onPage(
   } finally {
     await context.close();
   }
+}
+
+/** Runs in the page from its first line: every start of the slip's drop (fresh when it starts at its top, a fall carried
+ * on when it starts partway), every fall a learner sees begin, every slip mounted on the sheet or in the room, and every
+ * refresh that rebuilds the word page around its slip (its headword composed again). A fall begins with a fresh start,
+ * or with a carried one while no fall is under way: on a slow machine the first slip can be replaced before its own
+ * start is told, and the fall is then seen from the slip that carries it on. With `late`, the first falling slip in the
+ * room holds the page that long once it is mounted, as a slow machine does before its first frame. */
+function countSlips(late = 0) {
+  const slip = (window.__slips = {
+    falls: { sheet: 0, room: 0 },
+    drops: { sheet: 0, room: 0 },
+    carried: 0,
+    mounts: { sheet: 0, room: 0 },
+    refreshes: 0,
+  });
+  const falling = { sheet: false, room: false };
+  const place = (node) => (node.parentElement?.id === 'sheet' ? 'sheet' : 'room');
+  document.addEventListener(
+    'animationstart',
+    (event) => {
+      if (event.animationName !== 'desk-slip-drop') return;
+      const where = place(event.target),
+        fresh = event.elapsedTime === 0;
+      if (fresh) slip.drops[where] += 1;
+      else slip.carried += 1;
+      if (fresh || !falling[where]) slip.falls[where] += 1;
+      falling[where] = true;
+    },
+    true,
+  );
+  document.addEventListener(
+    'animationend',
+    (event) => {
+      if (event.animationName === 'desk-slip-drop') falling[place(event.target)] = false;
+    },
+    true,
+  );
+  new MutationObserver((rows) => {
+    for (const row of rows)
+      for (const node of row.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.classList.contains('scale-thread')) {
+          slip.mounts[row.target.id === 'sheet' ? 'sheet' : 'room'] += 1;
+          if (late && row.target.id === 'app' && node.hasAttribute('data-slip-arrives')) {
+            const until = performance.now() + late;
+            late = 0;
+            while (performance.now() < until);
+          }
+        } else if (row.target.id === 'sheet' && node.matches('h2.headword')) slip.refreshes += 1;
+      }
+  }).observe(document, { childList: true, subtree: true });
 }
 
 /** Runs in the page: what of the sheet's own words and controls the tag lies over. */
@@ -279,14 +333,25 @@ describe('the seals say what they are in the English interface (M13)', () => {
     for (const lang of ['bi', 'ja'])
       it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
         await onPage(
-          { kind: 'word', id: '会う', lang, width, height: width < 600 ? 844 : 1050 },
+          {
+            kind: 'word',
+            id: '会う',
+            lang,
+            width,
+            height: width < 600 ? 844 : 1050,
+            slipCount: true,
+          },
           async (page) => {
             await page.waitForSelector('#bunki-look-seal');
             await page.waitForSelector('#prototype-open');
             await ready(page, Object.keys(SEALS));
             const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
             // the wide slip drops in once; the late rows of the word's data leave it standing
-            if (width >= 1520) expect(await page.evaluate(() => window.slipDrops)).toBe(1);
+            if (width >= 1520)
+              expect(await page.evaluate(() => window.__slips.falls)).toEqual({
+                sheet: 1,
+                room: 0,
+              });
             await page.locator('#sheet > .scale-thread [data-scale-out]').click();
             await page.waitForFunction(() => !document.getElementById('sheet'));
             await page.waitForSelector('#ginga-theme-seal');
@@ -319,6 +384,66 @@ describe('the seals say what they are in the English interface (M13)', () => {
           },
         );
       }, 90000);
+});
+
+/** The desk moves once (depth.css): on a wide screen the slip drops in from the top margin when its page or room is
+ * entered, and the page or room drawn again under it (its data arriving, the language switched) neither mounts a new
+ * slip that drops again nor drops the one it has. On a phone the slip has no drop. Counted in drop starts, after the
+ * page has been drawn again at least once, not by waiting a time. */
+describe('the slip drops in once', () => {
+  const still = (page, selector) =>
+    page.waitForFunction(
+      (selector) => {
+        const slip = document.querySelector(selector);
+        if (!slip?.getClientRects().length) return false;
+        for (let box = slip; box; box = box.parentElement)
+          for (const a of box.getAnimations())
+            if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+              return false;
+        return true;
+      },
+      selector,
+      { polling: 'raf' },
+    );
+  const slips = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__slips)));
+  // the third walk holds the article's page for 0.8 s once its first slip is mounted, as a slow machine does before it
+  // draws a frame: the slip is then drawn again before it was ever shown, and the one fall still has to be seen
+  for (const [width, height, late] of [
+    [390, 844, 0],
+    [1728, 1117, 0],
+    [1728, 1117, 800],
+  ])
+    it(`on a word page and on an article at ${width} px${late ? ', its first frame late' : ''}`, async () => {
+      const drops = width >= 1520 ? 1 : 0;
+      const open = { kind: 'word', id: '会う', width, height, slipCount: true, slipLate: late };
+      await onPage(open, async (page) => {
+        // the word page is composed again as its data arrives: the count is read once that has happened
+        await page.waitForFunction(() => window.__slips.refreshes >= 1);
+        await still(page, '#sheet > .scale-thread');
+        const word = await slips(page);
+        expect(word.falls, `word page at ${width}: ${JSON.stringify(word)}`).toEqual({
+          sheet: drops,
+          room: 0,
+        });
+        await page.goto(`${origin}/index.html?read=${encodeURIComponent('wikinews:1403')}`, {
+          waitUntil: 'domcontentloaded',
+        });
+        await page.waitForSelector('#reader .tok[data-index]');
+        await still(page, '#app > .scale-thread');
+        // and the room drawn again on purpose: the bar's language switch redraws it where it stands
+        const before = await slips(page);
+        await page.locator('#app > .chrome #lang button').click();
+        await page.waitForFunction(
+          () => document.querySelector('#primary-tabs #tab-read')?.innerText === '読む',
+        );
+        await still(page, '#app > .scale-thread');
+        const article = await slips(page);
+        const where = `article at ${width}: ${JSON.stringify({ before, article })}`;
+        expect(article.mounts.room, where).toBeGreaterThan(before.mounts.room);
+        expect(article.mounts.room, where).toBeGreaterThanOrEqual(3);
+        expect(article.falls, where).toEqual({ sheet: 0, room: drops });
+      });
+    }, 120000);
 });
 
 describe('the one question on the word page', () => {
