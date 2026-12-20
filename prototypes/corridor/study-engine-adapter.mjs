@@ -1,6 +1,7 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
 import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
+import {sha256} from './vendor/shared-study-engine/client/schema/event.mjs';
 import {GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
@@ -91,6 +92,41 @@ export function createStandaloneIntentJournal({ storage = null, storageKey, lear
   });
 }
 
+// Revision 22 of Study delivered four personal cards with repeated, equally readable
+// targets and no primary mark. The offsets below are editorial choices in UTF-16,
+// keyed to the exact unmarked inputs, shared with Nihongo's occurrence review.
+// A re-tokenization, changed reading, new task or already marked delivery cannot
+// inherit a choice. The Study engine still decides eligibility and owns scheduling.
+const reviewedTargets = new Map([
+  // The equipment's function is introduced here: 温度を自動で調整する装置.
+  ['8aa27dbd61973cbd9c96873046aa69191414ec0dde65aa146bc640016c1cddc4', 17],
+  // The scale is named independently of a number: 温度を摂氏で表す.
+  ['2d5d4b565aa1549eff8f9fec2c27457b4a9a3a95113c0714498473e1e0b6e616', 7],
+  // The second occurrence, 周囲の人々, makes the people sense explicit.
+  ['dfe392e65287d1213e822c226ad4fbc009fa78ff0737d6b0b48b0bdacf54e430', 69],
+  // The first mention defines the booklet: 地域の名所を紹介する冊子.
+  ['683431f53619935624c8ec2746c5f3818b688c5de8104615ef19dd939ac7017f', 20],
+]);
+
+function withReviewedTarget(entry) {
+  if (entry.factoryGenerated !== true || entry.manual || entry.module !== 'kotoba' ||
+      entry.player?.deckId !== GENERATED_DECK || entry.player.cardId !== entry.passageId ||
+      entry.contractId !== 'vocabulary.read.v1' ||
+      entry.taskKey !== JSON.stringify([entry.noteGuid,entry.contractId,entry.passageId]) ||
+      typeof entry.ja !== 'string' || sha256(entry.ja) !== entry.contentRevision) return entry;
+  const digest = sha256(JSON.stringify([entry.taskKey,entry.player.wordId,entry.term,entry.form,
+    entry.reading,entry.contentRevision,entry.rubySegments]));
+  const start = reviewedTargets.get(digest);
+  if (start === undefined) return entry;
+  let offset = 0;
+  const rubySegments = entry.rubySegments.map(row => {
+    const primary = offset === start && row[0] === entry.form && row[1] === entry.reading;
+    offset += row[0].length;
+    return primary ? [...row,1] : row;
+  });
+  return {...entry,rubySegments};
+}
+
 export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=undefined, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
   if (!storage || !identity || !['open','fresh'].includes(identity.mode)) throw Error('shared-host-binding-required');
   const {learner,environment,installation,epoch=0,timezone='Asia/Tokyo',mode} = identity;
@@ -118,6 +154,15 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     if(!canRequest())throw Error('shared-permit-authority-unavailable');
     return transport.reserveNewPermits(options);
   };
+  // Give the frame and queue the same marks without rewriting the import or any learner row.
+  let reviewedCatalog;
+  content.catalog.forEach((entry,index) => {
+    const reviewed = withReviewedTarget(entry);
+    if (reviewed === entry) return;
+    reviewedCatalog ??= content.catalog.slice();
+    reviewedCatalog[index] = reviewed;
+  });
+  if (reviewedCatalog) content = {...content,catalog:reviewedCatalog};
   const engine = createStudyEngine({content,learner,epoch,timezone});
   const store = mode === 'fresh'
     ? await engine.createFreshStore({adapter:storage,environment,newInstallationId:()=>installation,now})
