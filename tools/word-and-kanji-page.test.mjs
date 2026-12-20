@@ -81,6 +81,15 @@ async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look 
         window.localStorage.setItem('kairo-ui-lang', lang);
         if (look) window.localStorage.setItem('kairo-theme', look);
         window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        // each time a page's slip drops in from the top margin (depth.css: once, as the page opens)
+        window.slipDrops = 0;
+        window.addEventListener(
+          'animationstart',
+          (e) => {
+            if (e.animationName === 'desk-slip-drop') window.slipDrops++;
+          },
+          true,
+        );
       },
       [lang, look],
     );
@@ -231,6 +240,32 @@ describe('the seals say what they are in the English interface (M13)', () => {
     '#bunki-look-seal': ['藍', 'Look'],
     '#prototype-open': ['試', 'Notes'],
   };
+  /** Every seal named is drawn and stands still, read each frame: a page that opens drops its slip in from the top
+   * margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any box
+   * around it plays a transition or an animation that ends. */
+  const ready = (page, selectors) =>
+    page.waitForFunction(
+      (selectors) => {
+        const moving = (n) => {
+          for (let box = n; box; box = box.parentElement)
+            for (const a of box.getAnimations())
+              if (
+                a.playState === 'running' &&
+                Number.isFinite(a.effect?.getComputedTiming().endTime)
+              )
+                return true;
+          return false;
+        };
+        return selectors.every((selector) => {
+          const seal = [...document.querySelectorAll(selector)].find(
+            (n) => n.getClientRects().length,
+          );
+          return seal && !moving(seal);
+        });
+      },
+      selectors,
+      { polling: 'raf' },
+    );
   for (const width of [390, 1728])
     for (const lang of ['bi', 'ja'])
       it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
@@ -239,10 +274,14 @@ describe('the seals say what they are in the English interface (M13)', () => {
           async (page) => {
             await page.waitForSelector('#bunki-look-seal');
             await page.waitForSelector('#prototype-open');
+            await ready(page, Object.keys(SEALS));
             const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
+            // the wide slip drops in once; the late rows of the word's data leave it standing
+            if (width >= 1520) expect(await page.evaluate(() => window.slipDrops)).toBe(1);
             await page.locator('#sheet > .scale-thread [data-scale-out]').click();
             await page.waitForFunction(() => !document.getElementById('sheet'));
             await page.waitForSelector('#ginga-theme-seal');
+            await ready(page, ['#ginga-theme-seal']);
             pages.push([
               await page.evaluate(sealCaptions, ['#ginga-theme-seal']),
               { '#ginga-theme-seal': ['藍', 'Look'] },

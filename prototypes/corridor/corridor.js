@@ -38268,6 +38268,16 @@ function rememberWordPlace(sheet, next, same = new Map()) {
   };
 }
 
+/** The slip a refresh composes again is the mounted one when they differ only in the mounted one's inline style: a fresh
+ * slip carries none, and the notes layer measures the mounted slip in place (--pl-edge, --pl-bead). Kept, it does not
+ * drop in from the top margin again with every late row of the word's data (the desk moves once, depth.css). */
+function sameSlip(was, next) {
+  if (!was.hasAttribute('style') || next.hasAttribute('style')) return was.isEqualNode(next);
+  const bare = was.cloneNode(true);
+  bare.removeAttribute('style');
+  return bare.isEqualNode(next);
+}
+
 // Data arrived on the currently mounted word. Compose off-screen with the
 // same builder, retaining the actual dialog, scroll owner and live ratings.
 // Never transfer owners across stack objects, even for identical spellings.
@@ -38305,7 +38315,7 @@ function refreshMountedWord(sheet, node) {
   for (const cls of ['.sheet-bar', '.scale-thread']) {
     const was = sheet.querySelector(':scope > ' + cls), next = fresh.querySelector(':scope > ' + cls);
     if (was && next && sheet.dataset.uiContentValue === fresh.dataset.uiContentValue &&
-        (cls === '.sheet-bar' || was.isEqualNode(next)))
+        (cls === '.sheet-bar' || sameSlip(was, next)))
       same.set(next, was);
   }
   const dock = sheet.querySelector(':scope > .ws-footer-frame');
