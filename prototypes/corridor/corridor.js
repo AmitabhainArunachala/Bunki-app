@@ -14389,6 +14389,19 @@ async function saveWord(node, label) {
   }
   return true;
 }
+/** M6 · Words' "Make a card" on a word the core dictionary has is the reader's own save (saveWord): a started card in
+ * Review at once, with no draft to check (the draft would be the same dictionary entry). The word it names, or null:
+ * a word the dictionary lacks, or a reading the core entry does not have, still goes the draft way. Paired with shared
+ * study, Make a card keeps that engine's way: its Today does not read this record (sharedStudyActive fences it off). */
+function dictionaryCardNode(action) {
+  if (action?.type !== 'card-request' || personalHost || sharedStudyActive()) return null;
+  const word = String(action.lemma || action.surface || '').trim();
+  if (!word || !D.dict?.[word]) return null;
+  try {
+    const facts = wordSaveFacts({ s: word, b: word, r: String(action.reading || '').trim() });
+    return facts.held || facts.identityHeld ? null : facts.node;
+  } catch { return null; }
+}
 /** Remove: the one way a kept word goes out — the strip's Remove, a Save's toast Undo. Explicit only; its review history
  * stays whole (toggleTaken's removal), so keeping it again resumes the schedule. */
 async function removeKept(node, label) {
@@ -42656,9 +42669,20 @@ function composePage(node, path, wordOwner = null) {
     // is gone: one Save per page. D23: 'taken' only for this identity's card.
     const capLabel = nodeTitle(capNode);
     const savedNow = () => (capNode.t === 'word' ? wordCaptureState(capNode) === 'taken' : S.taken.some((t) => t.t === capNode.t && t.id === capNode.id));
-    // the page's keep path, unchanged: the guarded capture, then the page drawn again with the item kept
+    // M6 · the page's keep is the reader's one keep (keepWord): the item is a started card in Review at once, whichever
+    // page it was saved from (word, kanji, grammar, idiom, particle, sentence); then the page is drawn again with it kept
+    const pageKeep = async () => {
+      if (personalHost) return toggleWordSave(capNode, capLabel);
+      const epoch = recordEpoch, currentSurface = retainActionSurface(document.getElementById('sheet-take'));
+      const saved = ['created', 'already-kept'].includes((await keepWord(capNode, capLabel)).status);
+      if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
+      refreshSavedPage(capNode, capLabel);
+      return true;
+    };
+    // review's toggle still swings both ways: a saved item goes back out by the page's own removal, an unsaved one is kept
     const pageToggle = async () => {
       if (personalHost) return toggleWordSave(capNode, capLabel);
+      if (!savedNow()) return pageKeep();
       const epoch = recordEpoch, currentSurface = retainActionSurface(document.getElementById('sheet-take'));
       const saved = await toggleTaken(capNode, capLabel, { promote: false, start: false });
       if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
@@ -42670,7 +42694,7 @@ function composePage(node, path, wordOwner = null) {
       data: { sheetSaveAction: capNode === node ? tx('保存', 'Save') : tx(`「${capNode.id}」を保存`, `Save ${capNode.id}`) },
       keep: async () => {
         // G5 · a Save never un-keeps: the toggle only ever takes here (its review row is the way back out)
-        const kept = savedNow() || await pageToggle();
+        const kept = savedNow() || await pageKeep();
         // the page was drawn again: its fresh Save opens the menu where the pressed one stood
         if (kept && savedNow()) document.getElementById('sheet-take')?.saveOneOpen?.();
         return kept;
@@ -46075,6 +46099,12 @@ function mountWordsInboxSection(host, existingSection = null) {
           showReaderToast(tx('変更を保存できませんでした。もう一度試してください。', 'Could not save that change. Please try again.'));
           refreshInbox();
         };
+        // M6 · Make a card on a word the dictionary has is the reader's own save (it says its own news and failures)
+        const card = typeof dictionaryCardNode === 'function' ? dictionaryCardNode(action) : null;
+        if (card) {
+          void saveWord(card, nodeTitle(card)).then(() => refreshInbox(), handleErr);
+          return;
+        }
         try {
           const result = bridge.dispatchIntentAction(action);
           if (result && typeof result.then === 'function') {
