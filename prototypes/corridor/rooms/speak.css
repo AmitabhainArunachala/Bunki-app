@@ -21,7 +21,7 @@ body.has-primary-tabs[data-view='speak'] #app { padding-bottom: calc(var(--nav-c
   color: var(--color-ink);
 }
 
-/* ---- the scene head: what the talk is about, and whom Kore plays */
+/* ---- the scene head: what the talk is about, and whom the tutor plays */
 .speak-head { margin: 0 0 var(--space-5); }
 .speak-head .speak-kind { margin: 0 0 var(--space-2); font: 600 var(--type-caption) / 1.2 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted); }
 .speak-head .speak-title { margin: 0; font: 800 var(--type-hero) / 1.08 var(--font-headword); letter-spacing: -0.01em; }
@@ -58,7 +58,7 @@ body.has-primary-tabs[data-view='speak'] #app { padding-bottom: calc(var(--nav-c
   font: var(--weight-regular) var(--type-label) / 1 var(--font-seal);
   color: var(--color-ink-2);
 }
-.speak-line[data-who='kore'] .speak-seal { border-color: color-mix(in srgb, var(--color-signal) 55%, var(--color-paper)); color: var(--speak-shu); }
+.speak-line[data-who='tutor'] .speak-seal { border-color: color-mix(in srgb, var(--color-signal) 55%, var(--color-paper)); color: var(--speak-shu); }
 .speak-line[data-who='second'] .speak-seal { border-style: dashed; }
 .speak-text {
   margin: 0;
@@ -246,7 +246,7 @@ body:not(#\#):not(#\#) #app .speak-room .speak-status .speak-quiet {
 .speak-enso[data-phase='thinking'] .enso-arc { opacity: 1; animation: speak-arc 2.4s linear infinite; }
 .speak-enso[data-phase='thinking'] .enso-closed { opacity: 0.35; }
 @keyframes speak-arc { to { transform: rotate(360deg); } }
-/* Kore speaking: the ring takes the world's red and breathes slowly while her voice plays */
+/* the tutor speaking: the ring takes the world's red and breathes slowly while the voice plays */
 .speak-enso[data-phase='speaking'] .enso-closed { opacity: 0; }
 .speak-enso[data-phase='speaking'] .enso-red { opacity: 1; }
 .speak-enso[data-phase='speaking'] .enso-art { animation: speak-breathe 3.2s var(--ease-ink) infinite alternate; }

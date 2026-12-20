@@ -1,7 +1,7 @@
 /** dictionary seam: split out of corridor.js (G3); now edited here directly. */
 import { articleWordNote, learnerGlosses, sentenceKanaSense, sentenceTeSense, sentenceWordSense, wordSenseLead, wordSenseRef } from './word-guide.mjs';
 import { READER_SENSE_OFFSETS } from './reader-sense-boundaries.mjs';
-import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
+import { ANNOTATION_DIGITS, articleEnglish, D, DICTIONARY_INDEX_PATH, DICTIONARY_SHARD_PATH, EXAMPLE_DIR, GLOSS_LEAD, GLOSS_MESSY, GODAN_ROW, GODAN_TE, JOYO_MARKS, KATA_TO_HIRA_OFFSET, LEMMA_NIDAN, LEMMA_ONBIN, LOOKUP_HELPER_POS, PARTICLE_BY_SURFACE, PART_WRITTEN, POS_FAMILY, POS_PLAIN, POS_SEGMENT_CODE, READER_KANA, REL, ROMAJI, ROOM_NAMES, S, SENSE_BY_ANCHOR, SENSE_CLASS, SENSE_GAVE_UP, SENSE_LATE, SENSE_MUST_END, SENSE_MUST_NOT, SENSE_NUMBER, SENSE_NUMBER_WORD, SENSE_TAG_EN, SENSE_TAG_JA, SENSE_WAIT_MS, SENSE_WEEKDAY, SLIP_OWN_MEANING, SOUND_PLAIN, SOUND_VOICED, TE_FORM_AUXILIARY, TE_FORM_NOTE, THES_RELS, TOKEN_CONTEXT, YOMI_DAKUTEN, YOMI_HANDAKU, afterPressLands, annotationKana, bi, boxLeadGloss, cacheDictionaryFormRows, cacheDictionaryRow, dictionaryQueryOpening, dictionaryReadingSummaries, dictionaryRowBySeq, dictionaryWorkerRequest, writtenGlosses, diveFromMini, el, ensureDictionaryIndex, ensureDictionaryShard, ensureSenseSidecar, fetchData, findLookupOccurrence, go, heroSource, installProseWordRoving, jaGroupSegments, jlptRank, kataToHira, lookupWordKey, nonEmptyString, openJapaneseLookup, ownSentenceExample, placeKinsoku, proseWordRovers, quietUsageTags, readerReadingFits, readerTokenLead, refreshWordSheet, render, renderWordWeb, senseGlosses, senseLed, senseNumberBefore, sensePatch, senseWeekdayBracket, setGlossLine, setLookupStop, tx, waitForLookupNameReadings, wireReaderWordMenu, withEn, yomiVariantCache } from '../corridor.js';
 import { readerQuickRecord, readerQuickRecordAsRead, readerTakeCurrent, seatGlossRow, seatInlineGloss, setTouchReadingShown } from './capture.mjs';
 import { readerReadingMissText } from './library.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
@@ -724,7 +724,7 @@ function readingLine(rt) {
     right: box.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight), block };
 }
 
-function japaneseLookupRecord(text, { reading = '', pos = '', sense = null } = {}) {
+function japaneseLookupRecord(text, { reading = '', pos = '', sense = null, after = '', before = '' } = {}) {
   // R3 · the sense its text uses (senseChoice): an expression read whole (んだ, いけない), a name, another entry read
   // alike (もの the noun), or a sense of its own entry — its glosses first (senseRecord)
   if (sense?.door) {
@@ -733,13 +733,185 @@ function japaneseLookupRecord(text, { reading = '', pos = '', sense = null } = {
     const rec = lookup(door.b, door.seq, door.r);
     return rec ? { ...senseRecord(rec, door.sense), head: door.b, r: door.r } : null;
   }
-  const own = japaneseLookupEntryRecord(text, { reading, pos });
+  const own = japaneseLookupEntryRecord(text, { reading, pos, after, before });
   if (!sense?.seq) return own;
   if (own?.seq ? String(own.seq) === sense.seq : senseIsQuick({ b: text, s: text, r: reading }, sense.seq)) return senseRecord(own, sense);
   return senseRecord(lookup(text, sense.seq, reading), sense);
 }
 
-function japaneseLookupEntryRecord(text, { reading = '', pos = '' } = {}) {
+/** M12 · the prose door's one resolver (John, 2026-12-20: "this type of things needs to aply APP WIDE in a broad and
+ * first princiels sense"). A word its caller holds as a token (a reading or a part of speech: the reader's doors) is
+ * looked up as given, its stored form. Printed prose carries neither, and falls back in this order:
+ *   the inflected word in front of the reader, when the kana after the tapped text finish it and the exact entry is
+ *     another part of speech (受け|て|いる: 受ける, never the noun 受け "popularity"; 出し|かね|ません: 出す, never
+ *     出し "soup stock"; 対|して: 対する), and a kana piece the segmenter cut from its kanji is that kanji's word
+ *     (近づ|き|ました: 近づく, never 来る; 聞|こ|えない: 聞こえる);
+ *   the exact spelling, as before;
+ *   a kana spelling the dictionary holds as a reading (たべる: 食べる; め: 目), unless the kana is a word's ending
+ *     (話し|ます is no 升);
+ *   the search's own de-inflection of the text (dictionaryInflectionCandidates);
+ *   none: the caller opens a lone kanji's page or says there is no entry (openJapaneseLookup).
+ * A particle, an ending, or a verb or adjective already in its dictionary form never starts another inflected word
+ * (羽|の|ない is no 乗る; 多い|ため is no 多く), nor does a word turn into a shorter one (しかし|たいてい is no しか).
+ * Every step reads rows already at hand (ensureJapaneseLookupRows). */
+function japaneseLookupEntryRecord(text, { reading = '', pos = '', after = '', before = '' } = {}) {
+  const printed = !reading && !pos;
+  const whole = printed ? japaneseLookupCutRecord(text, before, after) : null;
+  if (whole) return whole;
+  const inflected = printed && after && !japaneseLookupWhole(text) ? japaneseLookupInflections(text, after) : [];
+  // a rare entry never displaces the exact one (話し|まし|た keeps まし, never the archaic まする)
+  const common = japaneseLookupFormsRecord(inflected.filter((form) => [...form].length >= [...text].length), { rare: false });
+  if (common) return common;
+  const own = japaneseLookupSpellingRecord(text, { reading, pos });
+  if (own || !printed) return own;
+  const ending = /^\p{Script=Hiragana}/u.test(text) && (!!before || japaneseLookupEndings().has(text));
+  return japaneseLookupFormsRecord(inflected) || (!ending && japaneseLookupKanaRecord(text)) ||
+    japaneseLookupFormsRecord(japaneseLookupInflections(text));
+}
+
+/** A kana piece the segmenter cut from the kanji before it (聞|こ|えない, 呼|ば|れる): the word it is part of, a form
+ * that keeps the piece (話|し|ます: 話す, never 話る; 引|い|て: 引く), never a particle (読め|ば, 気|が: ば and し
+ * straight after a kanji are a verb's) nor a suru noun (説明|し|て: する, by its own step). */
+function japaneseLookupCutPiece(text, before = '') {
+  return /^\p{Script=Hiragana}+$/u.test(text) && JAPANESE_LOOKUP_CUT.test(before) && !japaneseLookupWhole(text) &&
+    (!PARTICLE_BY_SURFACE[text] || ((text === 'ば' || text === 'し') && /\p{Script=Han}$/u.test(before)));
+}
+function japaneseLookupCutRecord(text, before = '', after = '') {
+  if (!japaneseLookupCutPiece(text, before)) return null;
+  const kana = text.charAt(0);
+  const keeps = (form) => {
+    const last = form.slice(-1);
+    return form.includes(text) || last === kana || !!GODAN_ROW[last]?.includes(kana) || !!LEMMA_ONBIN[last]?.includes(kana) ||
+      (kana === 'っ' && /(?:行|い)く$/u.test(form));
+  };
+  return japaneseLookupFormsRecord(japaneseLookupInflections(before + text, after)
+    .filter((form) => !form.endsWith('する') && keeps(form)), { rare: false });
+}
+
+/** A text that never starts another inflected word: a particle, an ending, the copula, or a verb or adjective already
+ * in its dictionary form. */
+function japaneseLookupWhole(text) {
+  return japaneseLookupParticles().has(text) || japaneseLookupEndings().has(text) || JAPANESE_LOOKUP_COPULA.has(text) ||
+    JAPANESE_LOOKUP_INFLECTING.test(D.dict?.[text]?.p || '');
+}
+
+/** The first of these dictionary forms whose entry says what it means, by its spelling or as the reading of a word
+ * written with that ending (かぐ: 嗅ぐ, never 家具; never an ending's: ます is no 増す), a common word before a rare
+ * one (対|して: 対する, not 対す). */
+function japaneseLookupFormsRecord(forms, { rare: rareToo = true } = {}) {
+  let rare = null;
+  for (const form of forms) {
+    const record = japaneseLookupSpellingRecord(form) ||
+      (!japaneseLookupEndings().has(form) && japaneseLookupKanaRecord(form, { ending: true }));
+    if (!record?.m?.length) continue;
+    if (!record.seq || dictionaryRowBySeq(record.seq)?.[8]) return record;
+    rare ||= record;
+  }
+  return rareToo ? rare : null;
+}
+
+/** The dictionary forms the text makes with the kana after it, the longest run first: the run itself when it is a
+ * dictionary form (開|ける), then the search's de-inflection of it, a form still carrying a helper after its て
+ * (ついている) after the plain verb (つく). Only the tapped word's own forms: a helper verb the ending names (かねる in
+ * 出しかねません) is its own door, unless it is what was tapped. A noun followed by する's forms is that suru verb or
+ * the noun itself (接続|される is 接続, never 接続る, a spelling of 繋がる), and する's own stems are する (説明|さ|せる). */
+function japaneseLookupInflections(text, after = '') {
+  const own = String(text || '');
+  const lead = kataToHira(own).charAt(0);
+  const kanji = /\p{Script=Han}/u.test(own);
+  const helpers = japaneseLookupHelperVerbs();
+  const chained = (form) => japaneseLookupChains().some((end) => form.length > end.length && form.endsWith(end));
+  const forms = [];
+  const add = (form) => {
+    if (form !== own && !forms.includes(form) && (form.startsWith(lead) || !helpers.has(form))) forms.push(form);
+  };
+  // a form that keeps a kanji stem whole first (立て|ながら: 立てる, not 立つ; a kana stem may be a sound change: おい|て is
+  // 置く), then a graded word, as the search ranks it (jlptRank: 行|って is 行く before 行う)
+  const keeps = (form) => kanji && form.includes(own);
+  const tails = after ? [...after].map((_, at, all) => all.slice(0, all.length - at).join('')) : [''];
+  for (const tail of tails) {
+    if (/[うくぐすつぬぶむるい]$/u.test(tail)) add(own + tail);
+    const found = dictionaryInflectionCandidates(own + tail)
+      .map((form, at) => ({ form, rank: chained(form) * 18 + !keeps(form) * 9 + jlptRank(D.dict?.[form]?.jlpt), at }))
+      .sort((a, b) => a.rank - b.rank || a.at - b.at);
+    for (const { form } of found) add(form);
+  }
+  if (/\p{Script=Han}$/u.test(own) && forms.includes(`${own}する`)) return [`${own}する`];
+  if (JAPANESE_LOOKUP_SURU_STEMS.has(own) && forms.includes('する')) return ['する', ...forms.filter((form) => form !== 'する')].slice(0, 24);
+  return forms.slice(0, 24);
+}
+
+/** The kana after a prose word that may finish it (受け|て|いる), from the segments that follow it; none when a
+ * particle starts the next phrase (気|が|つかない: 気, never 気がつく). し and ば after a stem are する's and the
+ * conditional's (対|し|て, 行|け|ば). */
+function japaneseLookupAfter(segments, at) {
+  let tail = '';
+  for (let next = at + 1; next < segments.length && /^\p{Script=Hiragana}+$/u.test(segments[next]); next += 1) {
+    if (next === at + 1 && japaneseLookupParticles().has(segments[next])) break;
+    tail += segments[next];
+  }
+  return [...tail].slice(0, 10).join('');
+}
+
+let JAPANESE_LOOKUP_ENDINGS = null;
+let JAPANESE_LOOKUP_HELPERS = null;
+let JAPANESE_LOOKUP_CHAINS = null;
+let JAPANESE_LOOKUP_PARTICLES = null;
+/** The endings the search's rules take off a printed word (ます, た, ない, ている…): never a word of their own. */
+function japaneseLookupEndings() {
+  return JAPANESE_LOOKUP_ENDINGS || (JAPANESE_LOOKUP_ENDINGS = new Set(INFLECTION_RULES
+    .filter(([ending, , kinds]) => ending && kinds.split(' ').includes('any')).map(([ending]) => ending)));
+}
+function japaneseLookupHelperVerbs() {
+  return JAPANESE_LOOKUP_HELPERS || (JAPANESE_LOOKUP_HELPERS = new Set(INFLECTION_RULES
+    .filter((rule) => rule[4] === 'aux').map(([ending]) => ending)));
+}
+/** A helper after a verb's て (ている, ておく, てしまう…), as the rules name them. */
+function japaneseLookupChains() {
+  return JAPANESE_LOOKUP_CHAINS || (JAPANESE_LOOKUP_CHAINS = [...new Set(INFLECTION_RULES
+    .filter(([ending, , , made]) => made === 'te' && [...ending].length >= 3).map(([ending]) => ending))]);
+}
+/** The particles the app teaches (PARTICLES), less し and ば, which after a stem belong to the verb, and the other
+ * common ones (ずつ, だけ, しか, さえ…). */
+function japaneseLookupParticles() {
+  return JAPANESE_LOOKUP_PARTICLES || (JAPANESE_LOOKUP_PARTICLES = new Set([...Object.keys(PARTICLE_BY_SURFACE)
+    .filter((particle) => particle !== 'し' && particle !== 'ば'), 'ずつ', 'だけ', 'しか', 'さえ', 'こそ', 'ほど', 'くらい', 'ぐらい',
+  'など', 'ばかり', 'でも', 'とか', 'けど', 'けれど', 'けれども', 'ので', 'のに']));
+}
+/** The copula's pieces (だ|った is no 抱く). */
+const JAPANESE_LOOKUP_COPULA = new Set(['だ', 'だっ', 'です', 'でし', 'でしょ', 'じゃ']);
+/** The word's earlier pieces end at its kanji, or a kana or two after it (聞|こ|えない, 近づ|き|ました). */
+const JAPANESE_LOOKUP_CUT = /\p{Script=Han}\p{Script=Hiragana}{0,2}$/u;
+/** する's stems: after a noun, さ|れる, し|て and せ|ず are する. */
+const JAPANESE_LOOKUP_SURU_STEMS = new Set(['さ', 'し', 'せ']);
+/** A core entry's part of speech that inflects: the word is already in its dictionary form (多い, 受ける). */
+const JAPANESE_LOOKUP_INFLECTING = /\b(?:godan|ichidan|kuru) verb\b|\bi-adjective\b|\badj-ix\b|\bv5aru\b|\bv1-s\b/u;
+
+/** A kana spelling the dictionary lists only as a reading (たべる of 食べる, め of 目): the entry a learner means, as the
+ * search ranks it (jlptRank: the graded word first), then a common one, then the dictionary's own order. */
+function japaneseLookupKanaRecord(text, { ending = false } = {}) {
+  if (!/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(String(text || ''))) return null;
+  const rows = dictionaryRowsForForm(text).filter((row) => row[5].includes(text) &&
+    (!ending || row[4].some((written) => written.endsWith(text.slice(-1)))));
+  if (!rows.length) return null;
+  const rank = (row) => jlptRank(D.dict?.[row[1]]?.jlpt) * 2 + (row[8] ? 0 : 1);
+  const row = rows.reduce((best, next) => (rank(next) < rank(best) ? next : best));
+  return lookup(row[1], row[0], text);
+}
+
+/** The rows every step of the prose door reads (japaneseLookupEntryRecord), fetched before the door answers. */
+async function ensureJapaneseLookupRows(text, context = {}) {
+  await ensureDictionaryRowsForForm(text);
+  if (context.reading || context.pos) return;
+  const forms = new Set(context.after && !japaneseLookupWhole(text) ? japaneseLookupInflections(text, context.after) : []);
+  if (japaneseLookupCutPiece(text, context.before)) {
+    for (const form of japaneseLookupInflections(context.before + text, context.after)) forms.add(form);
+  }
+  if (forms.size || !japaneseLookupSpellingRecord(text)) for (const form of japaneseLookupInflections(text)) forms.add(form);
+  await Promise.all([...forms].map((form) => ensureDictionaryRowsForForm(form).catch(() => [])));
+}
+
+function japaneseLookupSpellingRecord(text, { reading = '', pos = '' } = {}) {
   const wanted = kataToHira(String(reading || ''));
   const fits = (value) => !wanted || kataToHira(String(value || '')) === wanted;
   if (D.dict[text] && fits(D.dict[text].r)) return lookup(text);
@@ -894,7 +1066,11 @@ function appendJapaneseLookup(container, text, context = {}) {
   // the groups hold the same segments in the same order (jaGroupSegments mends and splits only within them), so the
   // offset of each segment is its place in the text
   let offset = 0;
+  const inOrder = groups.flat();
+  let groupStart = 0;
   for (const group of groups) {
+    const first = groupStart;
+    groupStart += group.length;
     // a number or a Latin word set as text is one unit too (full-width digits otherwise break between them: ２０|２６)
     const whole = group.length > 1 || /^[0-9０-９A-Za-zＡ-Ｚａ-ｚ.．,，%％]{2,}$/u.test(group[0]);
     const unit = whole && [...group.join('')].length <= 12 ? el('span', 'ja-unit') : null;
@@ -907,13 +1083,16 @@ function appendJapaneseLookup(container, text, context = {}) {
       else if (context.kinsoku) placeKinsoku(wrapper, node, segment);
       else wrapper.append(node);
     };
-    for (const segment of group) {
+    for (const [at, segment] of group.entries()) {
       const annotation = annotations.some(([start, end]) => offset >= start && offset < end);
       offset += segment.length;
       if (annotation || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(segment)) {
         place(document.createTextNode(segment), segment);
         continue;
       }
+      // M12 · what stands around the word in its text: the word's own earlier pieces, and the kana after it, so the door
+      // can open the inflected word in front of the reader (受け|て|いる: 受ける; japaneseLookupEntryRecord)
+      const around = { ...context, before: group.slice(0, at).join(''), after: japaneseLookupAfter(inOrder, first + at) };
       // The visible word is its own accessible name; the shared help says what it does. G3 · a word is a span, not a
       // button: the paragraph is one VoiceOver stop, and its words rove (installProseWordRoving, below)
       const word = el('span', 'japanese-lookup-word', segment);
@@ -925,7 +1104,7 @@ function appendJapaneseLookup(container, text, context = {}) {
       word.addEventListener('click', event => {
         event.stopPropagation();
         if (diveFromMini(word, event)) return;
-        void openJapaneseLookup(word, segment, context);
+        void openJapaneseLookup(word, segment, around);
       });
       word.addEventListener('keydown', event => lookupWordKey(event, word));
       word.addEventListener('focus', () => setLookupStop(word));
@@ -940,14 +1119,14 @@ function appendJapaneseLookup(container, text, context = {}) {
         prepare: async () => {
           menuOccurrence = occurrence();
           if (context.beforeOpen && !(await context.admit?.())) return false;
-          await ensureDictionaryRowsForForm(segment).catch(() => {});
-          menuRecord = japaneseLookupRecord(segment, context);
+          await ensureJapaneseLookupRows(segment, around).catch(() => {});
+          menuRecord = japaneseLookupRecord(segment, around);
         },
         resolveAnchor: current,
         get entryAvailable() { return !!entry(); },
         save: () => wordSaveFacts({ s: segment, b: menuRecord?.head || segment, r: menuRecord?.r || '', c: !!menuRecord,
           ...(menuRecord?.seq ? { seq: menuRecord.seq } : {}) }, { record: menuRecord }),
-        quickLook: () => { const anchor = current(); if (anchor) void openJapaneseLookup(anchor, segment, context); },
+        quickLook: () => { const anchor = current(); if (anchor) void openJapaneseLookup(anchor, segment, around); },
         openEntry: async mode => {
           if (!entry() || (context.beforeOpen && !(await context.beforeOpen()))) return;
           const node = entry(), anchor = current();
@@ -3225,4 +3404,4 @@ function displayKunReading(reading) {
   return dot < 0 ? value : `${value.slice(0, dot)}（${value.slice(dot + 1)}）`;
 }
 
-export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, partGloss, partMeaning, displayKunReading };
+export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, partGloss, partMeaning, displayKunReading };

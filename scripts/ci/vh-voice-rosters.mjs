@@ -1663,8 +1663,9 @@ export const SENSE_CASE_IDS = Object.freeze([
 // FULL-R1 D: recomputed after the reviewed senses.json change below (Ladder a2c1776d, 384edc5d); every other entry unchanged
 // FULL-R1 E1: recomputed after the 31 reader-furigana bodies below (何を/何が → なに; wikinews:12024 放出 → はなてん, 間 → かん); every other entry unchanged
 // R2 E2: two article pins refreshed; seven local readings and four 何 lexicon provenance tags.
+// ART-20: recomputed after the 42 picture files of the top 20 articles (plus one) were replaced by the house-style plates; every other entry unchanged
 export const SENSE_DATA_INVENTORY_SHA256 =
-  '0ed737568ac4e457a4eb67ab78fef96c866d25cb622d74de57c7e9d44e10666d';
+  '0dbed204b1eba4b2515df4c5d67fd725da1e7fdc4cf12bb30e76a46bcdf34275';
 export const SPEAK_CHECK_NAMES = Object.freeze({
   S1: [
     'the Learn room has one Speak door, a study-door row',
@@ -5404,43 +5405,43 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/aozora-002359-1-600.webp',
-    'd6b1415da72af524b5111866a4b71d65d6047b8e397d20f7c524be4a297c5728',
+    '72ce6bfdf42bb58425e6ab0cc69a3500c8d277b29a5cdd789245205469b8a5ae',
   ],
   [
     'data/articles/pictures/aozora-002359-1.webp',
-    '4b2d8f4886dd0e3f3c0975f02235a41ee87f1f51a1927503d3f5d163b6ee53af',
+    'eaff7a19d37aca142633aac0a5c5f3aad21c7a1d607942512d66571d2b651d3a',
   ],
   [
     'data/articles/pictures/aozora-004668-1-600.webp',
-    '464d0c71b89f07b76bf7b713c096bb01c44b3c008823f34469f1e26b008686d9',
+    'daa26e7c6c6cfc3efdbff7691068d1d0daabbc5d376feae145f8583332e42c48',
   ],
   [
     'data/articles/pictures/aozora-004668-1.webp',
-    '9393749d019846e0df6744c9092920e6bc9e5b4dd3b96e3a30c6346960b90cd1',
+    'd1608ef6bfb62211e9409551c0335796c608dcc1255fe850cedb570468329df3',
   ],
   [
     'data/articles/pictures/aozora-046605-600.webp',
-    'b3cbf0216b9c12b9d82db876c9c63402528c6be1efe2329e06b63353ef2cbffd',
+    '8f75d6229fcc397f87b01120188d46f0588cb7f7a4111df041bd64ebeab90173',
   ],
   [
     'data/articles/pictures/aozora-046605.webp',
-    'a2dec2d97509e606a494d8620c507a92f5d5cc7ae80605f7c426bb8a788c1d2e',
+    'a099a98f6b0c2a61dc473f92c73afdeb4ad0986b3442a956b505627016492688',
   ],
   [
     'data/articles/pictures/aozora-049966-1-600.webp',
-    '928a9c13f1093a1751aabc9b055c1078e337d7ec893a4742c0859714c563db52',
+    '5d185201ef858aca106c78ae13a8d7860a6ed3b2241df40f120afd8c3fab49fd',
   ],
   [
     'data/articles/pictures/aozora-049966-1.webp',
-    '87a7b253f1e06ea158b2778a091b9e0dc1486ca41708da4e0569088b1b0e1332',
+    'a45f8230baf1aedb77fd1784fc57c906bc1eb62c32759c2b6387ce7e4a89243e',
   ],
   [
     'data/articles/pictures/aozora-049966-2-600.webp',
-    'af7be2952576ce7e15b71d22e17ddd35f6cec5cc38e7244d5552fee4260dbb06',
+    'a2008478c5708307cd992aa93be5d61a029c924586cfe7e51790954204166c96',
   ],
   [
     'data/articles/pictures/aozora-049966-2.webp',
-    '360886ce46850dbecf4166d23676f5fe204009077fa71696e9f316e7d5ec5916',
+    '9f13722fe3563ef67288e5716bd9cc933eb4319f897195c31fce24c24bf8f4b1',
   ],
   [
     'data/articles/pictures/aozora-051034-600.webp',
@@ -5452,19 +5453,19 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/aozora-053224-1-600.webp',
-    'b27795a5b9ac49ae506aa411a976dc42860a5486eb17c3b0cdc432498ebc791c',
+    '58bb620d79c1cd69f1ef39ce6d890962ca762cb8e71124a9fc460f50a9d00e4b',
   ],
   [
     'data/articles/pictures/aozora-053224-1.webp',
-    'b946dfb655067cd2b1638d6f211aed6cb524b02ce47b3d44263fae7a1cb410a1',
+    '58a7abb4ed268cda71a50e1c9e78d587035b36e0ab2f794af9536c8202e24eb3',
   ],
   [
     'data/articles/pictures/aozora-058059-1-600.webp',
-    'f26553c4c09a571bfa75fc09c107c73fcd28b591c33b580ff99c2637f12b64da',
+    'cec42ce3716d70eeb8779e3bd4659b110c7039ad2ab3bd417002c91e5c064d44',
   ],
   [
     'data/articles/pictures/aozora-058059-1.webp',
-    'ce5f5974eb417b947c88e3d2df02b9d654f622f14b636f43d8ada409992eeba3',
+    'be9bea5a44d2518974ced2b9842614d9ba4b8c49c9f75ec1f8cb8de474fc1e75',
   ],
   [
     'data/articles/pictures/bunki-essay-n1-ai-600.webp',
@@ -5860,11 +5861,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n1-kukai-sanskrit-600.webp',
-    'f2bdf99ca948ddc6888c47db3ea70905233ee01b9c9c1d5359d8e0c3b7f17211',
+    '03b4c6c337e7f5d2fc730ee451c2fe7887356eda2d7b357ca973a9adad4c1fcf',
   ],
   [
     'data/articles/pictures/bunki-read-n1-kukai-sanskrit.webp',
-    '8935c15d36c0b8f84d6d09a8a01a0695db92528c27e960d7081509292fd9546b',
+    '9598f27748e9f3838452da360dde90720c303adcded0ef093f96fd3824b0e534',
   ],
   [
     'data/articles/pictures/bunki-read-n1-neocognitron-600.webp',
@@ -5908,11 +5909,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n1-suzuki-zen-600.webp',
-    '0101616992b0bde1cf7a1698ff6d8a2c8433b9432653c8c9587898d70acf2935',
+    'fe2ae86baf950ac8fcf4188c7e57800dc62f6f018d28cdce2eca73198eebda1c',
   ],
   [
     'data/articles/pictures/bunki-read-n1-suzuki-zen.webp',
-    '154965f5a72c7962e5f0bc03d0bec26b4748cd2d6d7304fca51465871104cafd',
+    '8b5face02faddac76d29fd4e5b9d4808a769bc160d0529270225cf1d4cdddb43',
   ],
   [
     'data/articles/pictures/bunki-read-n1-zazen-brainwaves-600.webp',
@@ -5940,11 +5941,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-carson-nobel-600.webp',
-    '2e5e986e3d89244826601b531345ff37603883fb07f8c3cd9ab1e838ce196d66',
+    '53fb29063031b8d28690f9392be0650d388e8c0b6d864f9523f32b002aa8624c',
   ],
   [
     'data/articles/pictures/bunki-read-n2-carson-nobel.webp',
-    'dfeacd61020febcdac1498f397cf4108a5c477214ddcdc38743915eeb9855a26',
+    '5ac63426fc8ea69fc3b663fbb4cd1d795c973bd62cb09158f25d9c7c7823c3bb',
   ],
   [
     'data/articles/pictures/bunki-read-n2-forgetting-curve-600.webp',
@@ -5956,11 +5957,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-grit-checked-600.webp',
-    'a65b0ea016711af3a1e09495cf54f9af8891d19a66d029e59b34a564db91d761',
+    '7e587be469788fddaaeb5f062ba9a7d1424b02ca80de6ecfb9a513e57e33a799',
   ],
   [
     'data/articles/pictures/bunki-read-n2-grit-checked.webp',
-    'c4599caecb936dce11b75b22fcbcf84dd574995275f31ec65cd4fcdb9e7d84c3',
+    'a92fcc2b8d61dc4595f0530601099221d2919519527ea717630e507cd359587f',
   ],
   [
     'data/articles/pictures/bunki-read-n2-hofstadter-law-600.webp',
@@ -5972,27 +5973,27 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-icecube-nobel-600.webp',
-    '5d822f0f0a4d3b3685fb0b20876f315194731dee2e310e5a7636ba8c05f4f9bc',
+    '33df78f06c0151090016eba3b09a5570d4263e9c21b5a4eb5ec55df64c96c366',
   ],
   [
     'data/articles/pictures/bunki-read-n2-icecube-nobel.webp',
-    'e2ce0e87784ab2eb4862961b616dc0ec4248f9d8ea45860a6fb4548eecf22e69',
+    '18ccdb7363ddb349f0104d3d36a0273f56dd5b92364739d02d059956a936ef7d',
   ],
   [
     'data/articles/pictures/bunki-read-n2-imf-outlook-600.webp',
-    '222b80a8029f01493dea52449ef6278c56b0685dd9bc7d3e3b28a9794b9ecb16',
+    '0fc40c58c2342bd6e3d683f701316ada9033aa3a3e299b19b8a98b72742d2227',
   ],
   [
     'data/articles/pictures/bunki-read-n2-imf-outlook.webp',
-    'c87483d2e6a87f8129d9b43965d243a7043e70c8804c9ba486f11de057d66052',
+    '6dadd290a20c7220cf65ca3fca2a860497d35a589e96767dec4d41a3aa63e5e1',
   ],
   [
     'data/articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp',
-    '7c8170c572cd873ef2fef9d177dad6bb51af0633b34f1edb9d9b457c5c5ac1b6',
+    'cb1e21ede42059aa068aba609a16fd9251291fcfb0ba5894122903d4f82e8970',
   ],
   [
     'data/articles/pictures/bunki-read-n2-japan-us-chip-fab.webp',
-    'f7abd227d47efa33ac584fbf827aea3dff72b4c82a12c7282697d7ea1fb0cd3a',
+    '881ffdefd87299c6faeeaeedc8b66ef55b57d8d62d7ba03a57884328301b390e',
   ],
   [
     'data/articles/pictures/bunki-read-n2-kobe-jain-600.webp',
@@ -6012,11 +6013,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-pillay-peace-nobel-600.webp',
-    '8a69ee49db910ea78516ae5f66a87b61c6349573e78d9550105b8acdc30d8ba6',
+    '0e31e89a26f9c80d0b29e8ecf82bdc4b40fa5606419a4b10928351fab833e801',
   ],
   [
     'data/articles/pictures/bunki-read-n2-pillay-peace-nobel.webp',
-    '2a9b3f5ae50546ef3449761d871f9f3c31475756b9ef88ae883f6a151e70cb79',
+    '61ac5de3fcdc964828fa12d4a28a96663f155dd6957302372f0109d9fb17555d',
   ],
   [
     'data/articles/pictures/bunki-read-n2-shima-4004-600.webp',
@@ -6036,11 +6037,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-shoten-ganesha-600.webp',
-    '29b0dbd3c1e0b71b5a8c01b660f60ecc20299c421b8f8ec7291d7da41240ffc3',
+    'ea268d11f5242bdc2792aa594b40185cd1d42354a9314bab77d8f9abcc89e6d7',
   ],
   [
     'data/articles/pictures/bunki-read-n2-shoten-ganesha.webp',
-    '2396bae24c5154b46e80199c963c80cebd4f65698feca172701855e817855d4c',
+    '4316b7d016a19f468b5e842db1900eaff5983d811fbdc6b1ffa47f34d46c246c',
   ],
   [
     'data/articles/pictures/bunki-read-n2-sleep-memory-600.webp',
@@ -6076,11 +6077,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n3-rule-of-72-600.webp',
-    '255e53b61cb0406ff04023632ac0182256bdbd7af95ef0a7056b966bc4d6bc98',
+    'c9a7a1b7e6ace0605857535e204ee7f71c15c014063871f84b172eb9f346df42',
   ],
   [
     'data/articles/pictures/bunki-read-n3-rule-of-72.webp',
-    '95a6d4c5b6e34e706c7f319a849c00ad093e39852e0d2bc0153b027676a7fe2d',
+    '07efaa4b1e075450cb976b703d3030cf1845ba60ee6647633e13088c9e40c6e8',
   ],
   [
     'data/articles/pictures/bunki-read-n3-transistor-class-600.webp',
@@ -6196,19 +6197,19 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/global-voices-2026-07-28-65374-600.webp',
-    '4800ac20f03d8a9627e39116b255f4a3aaa4f2bf604031c998971e583e07c3cf',
+    'f13979e85dba48f56879057853c289143cf583620b55ba8c7ca4b97cf3c69798',
   ],
   [
     'data/articles/pictures/global-voices-2026-07-28-65374.webp',
-    '17f1b0ee11a480e259cfb775da3cd9a8d861d7da080a9c881f626db7712ee91d',
+    '20c07471fda0e8c1bc04aa109707f91064c888758052a7c7a35a8be7d9d06700',
   ],
   [
     'data/articles/pictures/global-voices-2026-08-03-65560-600.webp',
-    '4cc6c8d0b709c723fef9b0dc9f5f77fc74d217a816b3e6245958e32c5bc14241',
+    '47b22e7338dd504bb09f8721c6451a2f7c1a432842e9e80601ee7f039ddefd5c',
   ],
   [
     'data/articles/pictures/global-voices-2026-08-03-65560.webp',
-    '077660ae797e7e577f105123cc7f62406298bfd7b0236c309715159ec455115e',
+    '10c926e99b8696d7f620b1d84232f652bc8c4656c4175774059813c157c0efd1',
   ],
   [
     'data/articles/pictures/global-voices-2026-09-28-65726-600.webp',
@@ -6220,11 +6221,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/govonline-202403-entry-5920-column-600.webp',
-    '66a9fc9a9856187b7620403fa662ddeeb4c4024286bee351d7ec7cde113f840f',
+    '14e6d7a9dfbb973caf62e08bbc1865690f831f63973824384a23fad3723aa1b1',
   ],
   [
     'data/articles/pictures/govonline-202403-entry-5920-column.webp',
-    '7a70def8e88709d76cdd04b60838884cff8f5d7f07687657acde00cdb246eee3',
+    '8194165f2822b963d135f5038951270f1e5252776785525629453d79d044ae60',
   ],
   [
     'data/articles/pictures/govonline-article-202609-radio-3739-600.webp',
@@ -6348,11 +6349,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3-600.webp',
-    '278bd28cbd2e21b3ef5bc7ea1d85cd59bb957e0ecf0983f2ed3c6e1c4f6793b0',
+    '1345069988c9d9eaa055fc443c57077f5aa9f35cabb5157e8d389eea02ee68f3',
   ],
   [
     'data/articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3.webp',
-    '5431f44df83943ec9686033d3b7ba2f5c83832d53c27591382ac9f736208c734',
+    'b6796e054298a31922c1383d32c4cc47ef6e7f3a70646576897eeaa9e988bbd4',
   ],
   [
     'data/articles/pictures/mext-b-menu-houdou-2025-mext-00009-600.webp',

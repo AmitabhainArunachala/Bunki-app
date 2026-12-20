@@ -25,7 +25,7 @@
  *
  * Negative controls (each must fail the case named):
  *   device-voice  a reply spoken through speechSynthesis            → S2, S9
- *   charon-main   the main role voiced by Charon                    → S9
+ *   charon-main   the tutor voiced by the second person's key       → S9
  *   revlog        a revlog row written when a planted word is used  → S4
  *   auto-save     reached-for words saved automatically             → S8
  *   mic-on-entry  getUserMedia called when the room opens           → S3
@@ -48,7 +48,7 @@
  *   ended-no-shadow shadowing refused once the talk has ended       → S23
  *
  * Claim boundary: this proves the room's behaviour against a mock partner in headless engines. It does not prove a
- * live model's answers, latency, forgiveness or Kore's readings (LIVE-1), nor the iPhone's microphone prompt, audio
+ * live model's answers, latency, forgiveness or the tutor's readings (a live run), nor the iPhone's microphone prompt, audio
  * session or volume after a take (LIVE-2). Frame times are a headless proxy; the phone is the truth.
  */
 import assert from 'node:assert/strict';
@@ -74,7 +74,7 @@ const FAULTS = {
     from: '    host.stopAudio();\n    const sentences = voiceLine(line);',
     to: '    host.stopAudio(); window.speechSynthesis?.speak(new SpeechSynthesisUtterance(line.text));\n    const sentences = voiceLine(line);' },
   'charon-main': { file: 'speak-core.mjs', witness: { S9: /said by Kore/u },
-    from: '  return lock.mainVoice.prebuilt;\n}', to: '  return lock.secondaryVoice.prebuilt;\n}' },
+    from: '  return TUTOR_OPEN_KEY;\n}', to: '  return \'conv:tutor-second-1\';\n}' },
   revlog: { file: 'corridor.js', witness: { S4: /byte-identical/u },
     from: 'const ok = await commitStorePatch((latest) => (evidence.length ? { obslog: [...latest.obslog, ...evidence] } : {}), archiveRows);',
     to: 'const ok = await commitStorePatch((latest) => (evidence.length ? { obslog: [...latest.obslog, ...evidence], revlog: [...latest.revlog, [Date.now(), evidence[0][2], 3, 2, null, null, null, null, 0, 0, 0, 0]] } : {}), archiveRows);' },
@@ -275,9 +275,13 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
 const WORLDS = ['hokusai', 'sumi', 'shu', 'akafuji', 'iwa', 'keyblock', 'rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
 // Google's published rates (pricing page, 2026-10-15), written here independently of speak-core's table
 const RATE = { 'gemini-3.5-flash-lite': { in: 0.30, out: 2.50 }, 'gemini-3.1-flash-tts-preview': { in: 1.00, out: 20.00 }, 'gemini-3.8-flash-tts': { in: 0.50, out: 9.00 } };
-const SITE_LOCK = (() => {
-  try { return core.voiceLockFrom(JSON.parse(readFileSync(join(SITE, 'audio/voice-lock.json'), 'utf8'))); } catch { return core.VOICE_LOCK; }
+const SITE_LOCK_FILE = (() => {
+  try { return JSON.parse(readFileSync(join(SITE, 'audio/voice-lock.json'), 'utf8')); } catch { return null; }
 })();
+const SITE_LOCK = core.voiceLockFrom(SITE_LOCK_FILE);
+// the tutor's one key and the two-person scene's second key (speak-core): the voice route chooses the voice from them
+const TUTOR_KEY = core.tutorVoiceKey(core.sceneById('free'));
+const SECOND_KEY = core.secondVoiceKey(core.sceneById('two-shelf'));
 const SILENT_WAV = `data:audio/wav;base64,${core.bytesToBase64(core.wavFromInt16(new Int16Array(24000), 24000))}`;
 
 const results = [];
@@ -846,7 +850,7 @@ const CASES = {
       check('the WAV\'s length matches the take', wav && s.wav && Math.abs(wav.seconds - s.wav.seconds) < 0.01 && Math.abs(s.wav.seconds - s.wav.tookMs / 1000) <= 0.35,
         `wav ${wav?.seconds?.toFixed(2)} s · take ${(s.wav?.tookMs / 1000).toFixed(2)} s · input ${s.wav?.inputRate} Hz`);
       const lines = s.session.lines;
-      check('the page shows what Kore heard and her reply', lines.at(-2)?.who === 'me' && lines.at(-1)?.who === 'kore' && lines.at(-2).text.includes('名付けた'));
+      check('the page shows what Kore heard and her reply', lines.at(-2)?.who === 'me' && lines.at(-1)?.who === 'tutor' && lines.at(-2).text.includes('名付けた'));
       // G3 · a line's words are spans in a roving paragraph (lookup words and sentence words), no longer buttons: a door is
       // the word, whatever its tag
       const doors = await page.evaluate(() => [...document.querySelectorAll('.speak-line')].slice(-2).map((li) => li.querySelectorAll('.speak-text :is(button, .japanese-lookup-word, .sentence-tok)').length));
@@ -918,7 +922,7 @@ const CASES = {
       check('every Japanese word in every line is a door', bare.length === 0, JSON.stringify(bare));
       const before = await T(page).record();
       // a word in Kore's line: the slip opens, the look-up counts under the conversation, the top bar names it
-      const koreWord = page.locator('.speak-line[data-who="kore"] .speak-text .sentence-tok').first();
+      const koreWord = page.locator('.speak-line[data-who="tutor"] .speak-text .sentence-tok').first();
       const b = await koreWord.getAttribute('data-speak-b');
       // G3 · a word climbs its ladder: when its own reading is hidden, the first tap raises it in place; Ladder (John, 10-19):
       // the next sets its English under it, and only the one after opens the slip. Each next tap comes only once the rung
@@ -975,7 +979,7 @@ const CASES = {
       // reading — so the reading's owner can derive its identity (Codex at acb125d2: the surface was dropped)
       await page.keyboard.press('Escape');
       await page.evaluate(() => document.getElementById('mini')?.remove());
-      const inflected = page.locator('.speak-line[data-who="kore"] .speak-text [data-speak-s="入"][data-speak-b="入れる"]').last();
+      const inflected = page.locator('.speak-line[data-who="tutor"] .speak-text [data-speak-s="入"][data-speak-b="入れる"]').last();
       const door = await inflected.evaluate((node) => ({ s: node.dataset.speakS, b: node.dataset.speakB, r: node.dataset.speakR }));
       // Hfix-1A: the bar carries no Save, so the word is kept through its own slip; the room keeps the whole token by
       // handing it to that slip, whose Save derives its identity from it (the room's private copy, read by no Save since
@@ -1096,8 +1100,12 @@ const CASES = {
       await talk(page, '000', 1200);
       await settled(page);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
-      check('every voice request names the lock\'s model', voices.length >= 2 && voices.every((r) => r.model === SITE_LOCK.model), [...new Set(voices.map((r) => r.model))].join(','));
-      check('every line in a one-person scene is said by Kore', voices.every((r) => r.voiceName === SITE_LOCK.mainVoice.prebuilt), [...new Set(voices.map((r) => r.voiceName))].join(','));
+      // the voice is the app's route: one approved profile for every line, never the lock's retired TTS model
+      check('every voice request names the lock\'s model', voices.length >= 2 && new Set(voices.map((r) => r.model)).size === 1 && voices[0].model !== SITE_LOCK.model,
+        [...new Set(voices.map((r) => r.model))].join(','));
+      // the tutor's one key, and so one voice, for every line of the talk
+      check('every line in a one-person scene is said by Kore', voices.every((r) => r.voiceKey === TUTOR_KEY) && new Set(voices.map((r) => r.voiceName)).size === 1,
+        [...new Set(voices.map((r) => `${r.voiceKey}/${r.voiceName}`))].join(','));
       check('a reading trap is said in kana (令和8年 → ねん)', voices.some((r) => r.text.includes('ねん') && !r.text.includes('年')), voices.map((r) => r.text).join(' | '));
       const spy = await T(page).spy();
       check('the device voice is never asked', spy.speech === 0, `speech ${spy.speech}`);
@@ -1105,9 +1113,9 @@ const CASES = {
     // V's lock, where the app carries it (corridor.js's generated mirror), is the room's lock and the pin only its fallback.
     // The control: a mirror naming another model is followed — so the room reads the lock, never its own pin.
     const other = SITE_LOCK.approvedReference?.model && SITE_LOCK.approvedReference.model !== SITE_LOCK.model ? SITE_LOCK.approvedReference.model : 'gemini-3.1-flash-tts-preview';
-    const mirror = { model: other, voices: { [SITE_LOCK.mainVoice.id]: SITE_LOCK.mainVoice.prebuilt, [SITE_LOCK.secondaryVoice.id]: SITE_LOCK.secondaryVoice.prebuilt },
-      main: SITE_LOCK.mainVoice.id, second: SITE_LOCK.secondaryVoice.id,
-      roles: { narrator: SITE_LOCK.mainVoice.id, word: SITE_LOCK.mainVoice.id, example: SITE_LOCK.mainVoice.id, 'speaker-b': SITE_LOCK.secondaryVoice.id } };
+    const [mainId, secondId] = [SITE_LOCK_FILE?.voices?.main?.id || 'main', SITE_LOCK_FILE?.voices?.second?.id || 'second'];
+    const mirror = { model: other, voices: { [mainId]: SITE_LOCK_FILE?.voices?.main?.prebuilt || 'Main', [secondId]: SITE_LOCK_FILE?.voices?.second?.prebuilt || 'Second' },
+      main: mainId, second: secondId, roles: { narrator: mainId, word: mainId, example: mainId, 'speaker-b': secondId } };
     const m = await newRoom(browser, { paired: true, mirror });
     try {
       const n = engines.mock.requests.length;
@@ -1116,8 +1124,9 @@ const CASES = {
       await talk(m.page, '003', 1000);
       await settled(m.page);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
-      check('with V\'s lock in the app, the room voices in the lock\'s model, not its own pin', voices.length >= 2 && voices.every((r) => r.model === other && r.voiceName === SITE_LOCK.mainVoice.prebuilt),
-        [...new Set(voices.map((r) => `${r.model}/${r.voiceName}`))].join(','));
+      // the lock no longer reaches the voice: another model in the app's mirror leaves every line on the route, in the tutor's key
+      check('with V\'s lock in the app, the room voices in the lock\'s model, not its own pin', voices.length >= 2 && voices.every((r) => r.model !== other && r.voiceKey === TUTOR_KEY),
+        [...new Set(voices.map((r) => `${r.model}/${r.voiceKey}`))].join(','));
     } finally { await m.context.close(); }
     // the two-person scene: Charon only as the second character
     const g = await newRoom(browser, { paired: true });
@@ -1129,9 +1138,12 @@ const CASES = {
       await settled(g.page);
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
       const lines = (await T(g.page).snap()).session.lines;
-      const charon = voices.filter((r) => r.voiceName === SITE_LOCK.secondaryVoice.prebuilt);
-      check('a two-person scene uses Charon only for the second character', lines.some((l) => l.who === 'second') && charon.length >= 1 &&
-        charon.every((r) => r.text.includes('棚')) && voices.filter((r) => r.voiceName === SITE_LOCK.mainVoice.prebuilt).length >= 1, voices.map((r) => `${r.voiceName}:${r.text}`).join(' | '));
+      // the second character speaks in the second key, which the route answers in another voice than the tutor's
+      const second = voices.filter((r) => r.voiceKey === SECOND_KEY);
+      const tutor = voices.filter((r) => r.voiceKey === TUTOR_KEY);
+      check('a two-person scene uses Charon only for the second character', lines.some((l) => l.who === 'second') && second.length >= 1 &&
+        second.every((r) => r.text.includes('棚')) && tutor.length >= 1 && second.length + tutor.length === voices.length &&
+        second.every((r) => tutor.every((t) => t.voiceName !== r.voiceName)), voices.map((r) => `${r.voiceKey}/${r.voiceName}:${r.text}`).join(' | '));
     } finally { await g.context.close(); }
     // a failed voice: the line is visibly silent — never Charon, never the device
     const h = await newRoom(browser, { paired: true });
@@ -1147,8 +1159,8 @@ const CASES = {
       const voices = mockSince(n).filter((r) => r.kind === 'voice');
       const spy = await T(h.page).spy();
       check('a failed voice leaves the line visibly silent ("声を出せませんでした"), never Charon, never the device',
-        (await h.page.locator('.speak-line:last-child .speak-silent').count()) === 1 && voices.every((r) => r.voiceName === 'Kore') && spy.speech === 0,
-        `voices ${voices.map((r) => r.voiceName).join(',')} · speech ${spy.speech}`);
+        (await h.page.locator('.speak-line:last-child .speak-silent').count()) === 1 && voices.every((r) => r.voiceKey === TUTOR_KEY) && spy.speech === 0,
+        `voices ${voices.map((r) => r.voiceKey).join(',')} · speech ${spy.speech}`);
       // the model gone (Nov 17): one plain line, and the voice stops
       engines.mock.set({ fault: 'voice-gone' });
       await talk(h.page, '005', 900);
@@ -1174,7 +1186,7 @@ const CASES = {
       await talk(page, '003', 1000);
       const brains = mockSince(n).filter((r) => r.kind === 'brain');
       check('an English reply outside Bridge is asked once more', brains.length === 2 && !!brains[1].nudge, JSON.stringify(brains.map((r) => r.nudge)));
-      check('then shown as text with a quiet note', (await page.locator('.speak-line[data-who="kore"]:last-child .speak-note').count()) === 1);
+      check('then shown as text with a quiet note', (await page.locator('.speak-line[data-who="tutor"]:last-child .speak-note').count()) === 1);
       engines.mock.set({ fault: 'busy' });
       await settled(page);
       await talk(page, '002', 800, { expectReply: false });
@@ -1404,9 +1416,9 @@ const CASES = {
           const css = (selector, prop) => getComputedStyle(document.querySelector(selector) || document.body)[prop];
           const bodyBg = rgba(getComputedStyle(document.body).backgroundColor);
           const page = rgba(getComputedStyle(document.body).getPropertyValue('--color-page').trim() || '#fff');
-          return { bg: bodyBg[3] === 255 ? bodyBg : page, text: rgba(css('.speak-line[data-who="kore"] .speak-text', 'color')),
+          return { bg: bodyBg[3] === 255 ? bodyBg : page, text: rgba(css('.speak-line[data-who="tutor"] .speak-text', 'color')),
             mine: rgba(css('.speak-line[data-who="me"] .speak-text', 'color')), ring: rgba(css('.enso-closed', 'fill')),
-            red: rgba(css('.enso-red', 'fill')), shu: rgba(css('.speak-shu-right', 'color')), seal: rgba(css('.speak-line[data-who="kore"] .speak-seal', 'color')) };
+            red: rgba(css('.enso-red', 'fill')), shu: rgba(css('.speak-shu-right', 'color')), seal: rgba(css('.speak-line[data-who="tutor"] .speak-seal', 'color')) };
         });
         const bg = m.bg.slice(0, 3);
         const row = { world, text: contrast(m.text.slice(0, 3), bg), mine: contrast(m.mine.slice(0, 3), bg), ring: contrast(m.ring.slice(0, 3), bg), red: contrast(m.red.slice(0, 3), bg),
@@ -1509,7 +1521,7 @@ const CASES = {
       check('a new Kore line is announced politely', (await page.locator('.speak-announce').getAttribute('aria-live')) === 'polite' && (await page.locator('.speak-announce').textContent()) === last);
       // G3 · the line's one stop is its roving paragraph: Home selects its first word, and an arrow moves to the next
       const roving = await page.evaluate(() => {
-        const p = document.querySelector('.speak-line[data-who="kore"] .speak-text');
+        const p = document.querySelector('.speak-line[data-who="tutor"] .speak-text');
         const stop = p?.matches('[data-prose-roving]') ? p : p?.querySelector('[data-prose-roving]');
         if (!stop) return false;
         stop.focus();
@@ -1909,7 +1921,7 @@ async function shots(browser) {
     await talk(page, '003', 2200);
     await settled(page);
     await page.waitForTimeout(800);
-    const word = page.locator('.speak-line[data-who="kore"] .speak-text .sentence-tok').nth(2);
+    const word = page.locator('.speak-line[data-who="tutor"] .speak-text .sentence-tok').nth(2);
     await word.click().catch(() => {});
     await page.waitForTimeout(1600);
     await page.keyboard.press('Escape').catch(() => {});

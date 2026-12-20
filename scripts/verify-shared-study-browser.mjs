@@ -32,6 +32,70 @@ const receipt = {
   errors: [],
   sourceBuild: JSON.parse(readFileSync(resolve(site, 'build-identity.json'))).artifactSha256,
 };
+// The room ignores a move to another screen, and a tap on the card, while it is still saving or starting
+// (bunkiSharedStudy.app.read(): busy or pendingIntent). On a slow hosted machine the check acted in that moment
+// twice (2026-12-21: after the reload below, Today was never opened, and a Reveal tap was dropped) and then waited
+// 30 s for a screen nobody had opened. Wait until the room is idle, ask, then wait for the screen asked for.
+async function roomIdle(frame) {
+  await frame.waitForFunction(
+    () => {
+      const room = bunkiSharedStudy.app.read();
+      return !room.busy && !room.pendingIntent;
+    },
+    null,
+    { timeout: 60000 },
+  );
+}
+async function goToScreen(frame, screen) {
+  await roomIdle(frame);
+  await frame.evaluate((next) => bunkiSharedStudy.app.navigate(next), screen);
+  await frame.waitForFunction((next) => bunkiSharedStudy.app.read().screen === next, screen, {
+    timeout: 30000,
+  });
+}
+
+// The card turns over only on a clean tap: pointerdown, pointerup and click on the card with no scroll inside it in
+// between, no text selected and no popover or dialog open. On a slow hosted machine a Reveal tap was dropped while the
+// room was idle (2026-12-21), and the check waited 30 s for a back nobody had asked for. Tap again, as a learner
+// would, up to five times, and say each time a tap was dropped and what the room held. A card that never turns over
+// still fails.
+async function revealByTap(frame) {
+  const back = frame.locator('[data-study=back]');
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    if (await back.isVisible()) return;
+    if (!(await frame.locator('[data-card][data-reveal]').count())) break;
+    await roomIdle(frame);
+    await frame.evaluate(() => {
+      window.__revealScrolls = 0;
+      document
+        .querySelector('[data-card][data-reveal]')
+        ?.addEventListener('scroll', () => (window.__revealScrolls += 1));
+    });
+    await frame.locator('[data-card][data-reveal]').tap();
+    if (
+      await back.waitFor({ timeout: 5000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
+    const held = await frame.evaluate(() => {
+      const room = bunkiSharedStudy.app.read();
+      return {
+        busy: room.busy,
+        pendingIntent: !!room.pendingIntent,
+        screen: room.screen,
+        revealed: !!room.current?.revealed,
+        scrolls: window.__revealScrolls,
+        selected: String(window.getSelection() || '').length,
+        dialog: !!document.querySelector('dialog[open]'),
+      };
+    });
+    console.error(`A tap on the Study card was dropped (try ${attempt}): ${JSON.stringify(held)}`);
+  }
+  await back.waitFor();
+}
+
 async function checkDictionaryPopup(frame, surface, label) {
   const prepared = await frame.evaluate((surface) => {
     const api = bunkiSharedStudy,
@@ -248,7 +312,7 @@ try {
       );
       // Use the shipped Words -> Extra practice -> Reveal flow in all labels.
       for (const language of ['ja', 'en', 'both']) {
-        await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('settings'));
+        await goToScreen(narrowFrame, 'settings');
         await narrowFrame.locator('select[data-interface-language]').first().selectOption(language);
         const practiceState = () =>
           narrowFrame.evaluate(async () => ({
@@ -256,7 +320,7 @@ try {
             stored: await bunkiSharedStudy.store.readState(),
           }));
         const beforePractice = await practiceState();
-        await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('words'));
+        await goToScreen(narrowFrame, 'words');
         await narrowFrame
           .locator('.word-row')
           .first()
@@ -264,6 +328,7 @@ try {
           .click();
         // A new touch reveal respects the previous card's 400ms click-through guard.
         await narrowPage.waitForTimeout(450);
+        await roomIdle(narrowFrame);
         await narrowFrame.locator('[data-card][data-reveal]').tap();
         const finish = narrowFrame.locator('[data-finish-practice]');
         await finish.waitFor({ state: 'visible' });
@@ -346,9 +411,10 @@ try {
       await narrowFrame.waitForFunction(() => !!window.bunkiSharedStudy, null, {
         timeout: 60000,
       });
-      await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('settings'));
+      await goToScreen(narrowFrame, 'settings');
       await narrowFrame.locator('select[data-interface-language]').first().selectOption('en');
-      await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('today'));
+      await goToScreen(narrowFrame, 'today');
+      await roomIdle(narrowFrame);
       await narrowFrame.locator('[data-start]').tap();
       if (phase === 'carry375') {
         await narrowFrame.locator('[data-study=back]').waitFor();
@@ -356,7 +422,7 @@ try {
       } else {
         await narrowFrame.locator('[data-study=front]').waitFor();
         assert.equal(await narrowFrame.locator('[data-study=front]').count(), 1);
-        await narrowFrame.locator('[data-reveal]').tap();
+        await revealByTap(narrowFrame);
       }
       await narrowFrame.locator('[data-study=back]').waitFor();
       assert.equal(await narrowFrame.locator('[data-grade]').count(), 4);
