@@ -26,7 +26,10 @@ jobs:
     # 2026-11-13: run 43327018616 took 20 min 54 s on a runner about a quarter slower than usual
     # (unit step 18 min 30 s against 14 min 56 s at the commit before; the corridor contract tests
     # alone 396 s). Four minutes under a cap of 25 is a false red waiting to happen, so the cap is 35.
-    timeout-minutes: 35
+    # 2026-12-20: the unit step alone took 26 to 27 min when passing and 31 min or more on slow runners;
+    # seven runs that day were cut off at 35 minutes, one after all 315 unit files had passed. The owner
+    # chose 50 minutes. Splitting the unit tests over two jobs is the later fix.
+    timeout-minutes: 50
     steps:
       - name: Name the build and report folders outside the checkout
         run: |
