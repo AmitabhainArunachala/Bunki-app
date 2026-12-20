@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import CoreSequencer from './scripts/prototype/core-sequencer.mjs';
 
 /**
  * Root test runner for every workspace (WP-01).
@@ -17,5 +18,7 @@ export default defineConfig({
     ],
     exclude: ['**/node_modules/**', '**/dist/**', 'apps/app/e2e/**'],
     reporters: ['default'],
+    // next / core runs the files in parts (--shard=i/n) split by measured time, longest first
+    sequence: { sequencer: CoreSequencer },
   },
 });

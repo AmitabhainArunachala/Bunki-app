@@ -1,8 +1,11 @@
 # The entry gate for `next`, the prototype line: what a change must pass before it joins.
 #
-# One job, named exactly `next / core`, so branch protection can require that one name. It builds
-# the site with the production builder, runs every unit test with CI set, the lint and the format
-# check, and walks the built site as a learner does (scripts/prototype/learner-walk.mjs, 27 checks).
+# Branch protection requires one name, `next / core`. Since 2026-12-21 that is a last job which
+# passes only when all three parts pass. Each part builds the site with the production builder and
+# runs its share of the unit tests with CI set; part 1 also runs the two shared-study verifiers, the
+# lint, the format check and the learner walk (scripts/prototype/learner-walk.mjs, 27 checks). The
+# files are split by their measured time (scripts/prototype/core-sequencer.mjs), so every file runs
+# in exactly one part and the slowest file, not the sum, sets the time.
 #
 # The whole battery (ci.yml) still runs on the same pull request. Its results are information:
 # the gates that are red there are a list to work down, not the door.
@@ -17,9 +20,13 @@ concurrency:
   group: next-core-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  core:
-    name: next / core
+  part:
+    name: next / core part ${{ matrix.part }} of 3
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     # First run (42767964278): 17 minutes, of which 6 were the runner's package download; the
     # setup step took 15 to 148 seconds on twelve other runners at the same commit. With a usual
     # setup the job is about 13 minutes. The cap leaves room for a slow one.
@@ -58,33 +65,40 @@ jobs:
       # 160 seconds on this runner; the walk took 166). The many-worker part that follows, with its
       # short timeouts, then has the runner to itself. Each part is reported by its own step below.
       - name: Start the learner walk, the lint and the format check
+        if: ${{ matrix.part == 1 }}
         run: |
           bash scripts/prototype/core-step.sh start walk node scripts/prototype/learner-walk.mjs --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk"
           bash scripts/prototype/core-step.sh start lint npm run lint
           bash scripts/prototype/core-step.sh start format npm run format:check
-      - name: Unit tests, every file, with CI set
+      # Part 1 runs `npm test`, whose verifiers come before vitest; the other parts run vitest alone.
+      - name: Unit tests, part ${{ matrix.part }} of 3, with CI set
         env:
           KAIRO_BROWSER: chromium
           KAIRO_EVIDENCE_DIR: ${{ runner.temp }}/next-core/unit-evidence
+          PART: ${{ matrix.part }}
         run: |
-          bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test
+          if [ "$PART" = 1 ]; then
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/3
+          else
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/3"
+          fi
       - name: Lint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 1 }}
         run: |
           bash scripts/prototype/core-step.sh report lint 'Lint' ' error |^✖'
       - name: Format check
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 1 }}
         run: |
           bash scripts/prototype/core-step.sh report format 'Format check' '^\[warn\]'
       - name: Learner walk, 27 checks against the built site
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part == 1 }}
         run: |
           bash scripts/prototype/core-step.sh report walk 'Learner walk' '^FAIL'
       - name: Keep the logs, the walk's results and its screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: next-core-${{ github.run_id }}-${{ github.run_attempt }}
+          name: next-core-${{ github.run_id }}-${{ github.run_attempt }}-part${{ matrix.part }}
           path: |
             ${{ runner.temp }}/next-core/*.log
             ${{ runner.temp }}/next-core/build.json
@@ -92,3 +106,20 @@ jobs:
             ${{ runner.temp }}/next-core/walk
           retention-days: 14
           if-no-files-found: warn
+  core:
+    name: next / core
+    needs: part
+    # always(), so a failed, timed-out or cancelled part makes this job fail rather than be skipped
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: All three parts passed
+        env:
+          PARTS: ${{ needs.part.result }}
+        run: |
+          if [ "$PARTS" != success ]; then
+            echo "::error title=next / core::a part did not pass (result: $PARTS)"
+            exit 1
+          fi
+          echo "All three parts passed."
