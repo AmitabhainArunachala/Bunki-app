@@ -32,10 +32,19 @@
  *            their counts, げん → ごん with ごん in gold, 伝言お願いできますか。 with its English; 言付ける and 言い付ける two rows; no word, reading or meaning cut
  *            off; a drag that ends on the empty sky keeps step 3; one click on the empty sky goes back to step 2, one more to the word, the view as it was.
  *   fork on glass  the same at 390 x 844 by touch: three rows a side, nothing wider than the screen, a tap on the empty sky one step back each time.
- * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag|ret|trail|merge|leap|unlabel plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
+ *   fit      (21 Dec, the design lead's review of build d460a4c5c) at 390 x 844, 844 x 390 and 320 x 690 by touch, at N2, steps 2 and 3 inside the app's own bars: no
+ *            piece of a step (title, sentence, tabs, rows, controls) over another, over the Kyoto street button, the trail, the level rail, the side seals or the top seals,
+ *            read from element boxes once the fonts are in, at rest and scrolled to the end; the street button waits in one place outside the reading while a step is
+ *            open and comes back to its exact place after; step 2 shows 伝言 in the 言 preview (the word its head would choose) at 390 and 320, and the tap on the shape
+ *            then 伝言 reaches step 3; at 390 the names and words of the links by meaning are whole at rest; the sound line names each form with its own reading
+ *            (言語 げんご, 伝言 でんごん), only 言 and the kana that read it marked; every named control at least 44 px each way; the open word's "more" and step 2's
+ *            "All" count the same pool (the character's words at N2 with a whole meaning) and both say N2.
+ * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag|ret|trail|merge|leap|unlabel|fit|dock|undock|slot|ruby|hit|count plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
  * taken out, the folded words placed without regard to the writing already there, the sky's nearest family written behind the word again, the empty sky's
  * click taken out, every lift over the empty sky taken for a click, however far the hand went, the search's return address dropped, the trail opening a
- * step afresh, 言付ける and 言い付ける taken for one word, the empty sky of step 3 closing every step at once, a line by meaning drawn without its name) by
+ * step afresh, 言付ける and 言い付ける taken for one word, the empty sky of step 3 closing every step at once, a line by meaning drawn without its name; the fork kept on a
+ * screen it does not fit, the street button left where it stood, or not given back, the lobe's preview cut to its first three, the whole reading marked, the 44 px targets
+ * taken out, the open word counting every word of the character) by
  * rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
  * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
  * skipped with that said. */
@@ -125,6 +134,19 @@ const FAULTS = {
     'S.t - deep.t0 < 0.7) return; deepTo(0); });',
   ],
   unlabel: ['star6/sky-web.js', "el('span', 'lab ' + tone, semLab(x.rel))", "el('span', 'lab ' + tone, '')"],
+  fit: [
+    'star6/sky-web.js',
+    [
+      ["S.H - (S.foot || 0) < 560 || deep.streamAt === sig", 'false'],
+      ['if (!stream && !deepFits(pg, B))', 'if (false)'],
+    ],
+  ],
+  dock: ['star6/sky-web.js', 'if (opt.dock) { dock = opt.dock({ top, right: dockR(top) });', 'if (false) {'],
+  undock: ['star6/sky-web.js', "ui.classList.remove('deep-on'); if (opt.dock) opt.dock(null);", "ui.classList.remove('deep-on');"],
+  slot: ['star6/sky-web.js', 'if (list.length <= n) return list.slice();', 'return list.slice(0, n);'],
+  ruby: ['star6/sky-web.js', 'mark = !!ch && p.ch === ch', 'mark = !!ch'],
+  hit: ['star6/sky-web.js', '.deep .ph button { min-height: 44px; }', '.deep .ph button { }'],
+  count: ['star6/sky-web.js', 'const moreLeft = (m, n) => (m.pool ?', 'const moreLeft = (m, n) => (false ?'],
 };
 
 function silence() {
@@ -237,8 +259,12 @@ async function sky({ size = MAC, touch = false, level = '' } = {}) {
     await ctx.route('**/sky/' + file, async (route) => {
       const r = await route.fetch();
       const body = await r.text();
-      const out = body.replace(from, to);
-      if (out === body) throw new Error('planted fault found nothing to change: ' + PLANT);
+      let out = body;
+      for (const [a, b] of Array.isArray(from) ? from : [[from, to]]) {
+        const next = out.replace(a, b);
+        if (next === out) throw new Error('planted fault found nothing to change: ' + PLANT + ' (' + a.slice(0, 40) + ')');
+        out = next;
+      }
       await route.fulfill({ response: r, body: out });
     });
   }
@@ -1451,10 +1477,13 @@ describe('the word view: one view from every way in, the column view\u2019s type
       const parts = (n) => [...n.children].map((c) => c.textContent.trim()).filter(Boolean).join(' '), heads = [...dv.querySelectorAll('.dh, .hd')].filter((n) => !n.classList.contains('sub')).map(parts);
       const links = [...dv.querySelectorAll('.lk')].map((n) => n.textContent.replace(/\\s+/g, ' ').trim());
       const cmp = dv.querySelector('.cmp'), gold = cmp && cmp.querySelector('b');
+      const bare = (n) => { const c = n.cloneNode(true); for (const t of c.querySelectorAll('rt')) t.remove(); return c.textContent.replace(/\s+/g, ''); };
+      const sound = cmp ? [...cmp.querySelectorAll('.rf')].map((f) => ({ word: bare(f), reading: [...f.querySelectorAll('rt')].map((t) => t.textContent).join(''), marked: [...f.querySelectorAll('b')].filter((b) => !b.closest('rt')).map((b) => b.textContent), markedKana: [...f.querySelectorAll('rt b')].map((b) => b.textContent) })) : null;
+      const soundGold = cmp ? [...new Set([...cmp.querySelectorAll('b')].map((b) => getComputedStyle(b).color))] : null;
       const ds = dv.querySelector('.ds'), jp = ds && ds.querySelector('.jp'), en = ds && ds.querySelector('.en');
       const cut = []; for (const n of dv.querySelectorAll('.dw, .dr, .gl, .dk, .dg, .lab, .jp, .en, .hd, .lk, .da')) { if (!n.getClientRects().length) continue; const t = n.textContent; if (/\\u2026|\\.\\.\\./.test(t)) cut.push(t + ' (an ellipsis)'); const cs = getComputedStyle(n); if (cs.textOverflow === 'ellipsis' && n.scrollWidth > n.clientWidth + 1) cut.push(t + ' (cut by its box)');
         const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 0 && (q.left - wb.left < -1 || q.right - wb.left > S.W + 1)) { cut.push(t.trim().slice(0, 20) + ' (past the screen: ' + Math.round(q.left - wb.left) + '..' + Math.round(q.right - wb.left) + ')'); break; } }
-      return { depth: d.depth, steps: d.steps, scroll: d.scroll, rows, sems, semPaths, heads, links, cmp: cmp ? parts(cmp) : null, gold: gold ? { t: gold.textContent, c: getComputedStyle(gold).color } : null, jp: jp ? jp.textContent : null, en: en ? en.textContent : null, cut, wide: { sw: dv.scrollWidth, cw: dv.clientWidth, doc: document.scrollingElement.scrollWidth, iw: innerWidth }, trail: [...R.querySelectorAll('.trail button')].map((b) => b.textContent.trim()) };`,
+      return { depth: d.depth, steps: d.steps, scroll: d.scroll, rows, sems, semPaths, heads, links, cmp: cmp ? parts(cmp) : null, sound, soundGold, gold: gold ? { t: gold.textContent, c: getComputedStyle(gold).color } : null, jp: jp ? jp.textContent : null, en: en ? en.textContent : null, cut, wide: { sw: dv.scrollWidth, cw: dv.clientWidth, doc: document.scrollingElement.scrollWidth, iw: innerWidth }, trail: [...R.querySelectorAll('.trail button')].map((b) => b.textContent.trim()) };`,
     );
   /* the empty sky of a step: points of the overlay itself, at least \`room\` px from every piece of its writing, every control, the trail and the app's buttons */
   const deepEmpty = (page, room) =>
@@ -1513,8 +1542,8 @@ describe('the word view: one view from every way in, the column view\u2019s type
         expect(beside, r.word + ': its meaning beside it').toBe(true);
         expect(Math.min(r.glb.y1, r.dw.y1) - Math.max(r.glb.y0, r.dw.y0), r.word + ': its meaning on its line').toBeGreaterThan(0);
       }
-      expect(two.links).toContain('All 11 with 言 ›');
-      expect(two.links).toContain('All 14 with 語 ›');
+      expect(two.links).toContain('All 11 with 言 at N2 ›');
+      expect(two.links).toContain('All 14 with 語 at N2 ›');
       const kotoba = two.sems.find((x) => x.word === '言葉'),
         bunka = two.sems.find((x) => x.word === '文化');
       expect(kotoba && kotoba.label, '言葉, named').toBe('Near in meaning');
@@ -1542,9 +1571,11 @@ describe('the word view: one view from every way in, the column view\u2019s type
       expect(three.steps[1]).toMatchObject({ step: 3, wi: 1847, ki: 33, sel: 2871, group: 'pos' });
       expect(three.heads.some((h) => /^Starts with 言 7$/.test(h)), 'Starts with 言 7').toBe(true);
       expect(three.heads.some((h) => /^Ends in 言 4$/.test(h)), 'Ends in 言 4').toBe(true);
-      expect(three.cmp).toBe('言語 げん → ごん');
-      expect(three.gold && three.gold.t, 'ごん in gold').toBe('ごん');
-      expect(three.gold.c).toBe('rgb(255, 218, 140)');
+      expect(three.sound, 'the sound line').toEqual([
+        { word: '言語', reading: 'げんご', marked: ['言'], markedKana: ['げん'] },
+        { word: '伝言', reading: 'でんごん', marked: ['言'], markedKana: ['ごん'] },
+      ]);
+      expect(three.soundGold, 'its marks in gold').toEqual(['rgb(255, 218, 140)']);
       expect(three.jp).toBe('伝言お願いできますか。');
       expect(three.en, 'with its English').toBe('Can I leave a message?');
       const a = three.rows.find((r) => r.wi === 3454),
@@ -1645,7 +1676,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
       console.log('fork on glass: step 3', JSON.stringify({ steps: three.steps, cmp: three.cmp, jp: three.jp, rows: three.rows.map((r) => r.word), wide: three.wide, cut: three.cut }));
       expect(three.depth).toBe(2);
       expect(three.steps[1]).toMatchObject({ step: 3, ki: 33, sel: 2871 });
-      expect(three.cmp).toBe('言語 げん → ごん');
+      expect(three.sound.map((f) => f.word + ' ' + f.reading + ' ' + f.marked.join('') + ' ' + f.markedKana.join(''))).toEqual(['言語 げんご 言 げん', '伝言 でんごん 言 ごん']);
       expect(three.wide.sw, 'nothing scrolls sideways').toBeLessThanOrEqual(three.wide.cw);
       expect(three.cut, 'nothing past the screen or cut off').toEqual([]);
       await page.waitForTimeout(500);
@@ -1663,4 +1694,141 @@ describe('the word view: one view from every way in, the column view\u2019s type
       await ctx.close();
     }
   }, 150000);
+  /* (21 Dec, fix 1) where the pieces of a step stand, read on the screen once the fonts are in, independently of the sky's own measure: each control as its button's box, other
+   * writing as the box of its lines of type, cut to what shows inside the step's scroll; and the app's bars that stay put (the street button, the trail, the side seals, the
+   * level rail, the top seals, the tab bar). Pairs that lie over each other, controls under 44 px, and the links by meaning as they stand. */
+  const stepGeometry = (page) =>
+    w(
+      page,
+      `const dv = R.querySelector('.deep'), v = dv.getBoundingClientRect(), rect = (n) => { const r = n.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      const clip = (r) => { const b = [Math.max(r[0], v.left), Math.max(r[1], v.top), Math.min(r[2], v.right), Math.min(r[3], v.bottom)]; return b[2] - b[0] > 1 && b[3] - b[1] > 1 ? b : null; };
+      const say = (n) => n.textContent.replace(/\\s+/g, ' ').trim().slice(0, 18), units = [];
+      for (const b of dv.querySelectorAll('button')) { if (b.parentElement.closest('button') || !b.getClientRects().length) continue; const r = rect(b); units.push({ name: (b.dataset.k || 'button') + ' ' + say(b), r, c: clip(r), button: true }); }
+      for (const n of dv.querySelectorAll('.jp, .en, .cmp, .dsel, .hd, .pair, .pairtop, .dc, .dtop, .gl.ink')) { if (n.closest('button') || !n.getClientRects().length) continue; const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        while ((t = tw.nextNode())) { if (!t.textContent.trim()) continue; const rg = document.createRange(); rg.selectNodeContents(t); for (const q of rg.getClientRects()) { if (q.width < 1 || q.height < 1) continue; x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom); } }
+        if (x1 > x0) { const r = [x0, y0, x1, y1]; units.push({ name: n.className.split(' ')[0] + ' ' + say(n), r, c: clip(r) }); } }
+      const shown = (n) => n.getClientRects().length && getComputedStyle(n).visibility !== 'hidden', fixed = [], sw = document.querySelector('#bunki-sky-switch');
+      if (sw && shown(sw)) fixed.push({ name: 'Kyoto street', r: rect(sw) });
+      for (const b of R.querySelectorAll('.ui .trail button')) fixed.push({ name: 'trail ' + b.textContent.trim(), r: rect(b) });
+      const tl = R.querySelector('.ui .tools'); if (tl && !tl.classList.contains('away') && +getComputedStyle(tl).opacity > 0.05 && tl.getClientRects().length) fixed.push({ name: 'side seals', r: rect(tl) });
+      for (const sel of ['#lvl', '#ginga-symbol', '#ginga-search', '#ginga-theme-seal', '#live-depth-switch', '#prototype-open', '.primary-tabs']) for (const n of document.querySelectorAll(sel)) if (shown(n)) fixed.push({ name: sel, r: rect(n) });
+      const over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1, hits = [];
+      for (let i = 0; i < units.length; i += 1) { const a = units[i]; if (!a.c) continue; for (const f of fixed) if (over(a.c, f.r)) hits.push(a.name + ' / ' + f.name); for (let j = i + 1; j < units.length; j += 1) { const b = units[j]; if (b.c && over(a.c, b.c)) hits.push(a.name + ' / ' + b.name); } }
+      const small = units.filter((u) => u.button && (u.r[2] - u.r[0] < 44 || u.r[3] - u.r[1] < 44)).map((u) => u.name + ' ' + Math.round(u.r[2] - u.r[0]) + 'x' + Math.round(u.r[3] - u.r[1]));
+      for (const b of R.querySelectorAll('.ui .trail button')) { const r = rect(b); if (r[2] - r[0] < 44 || r[3] - r[1] < 44) small.push('trail ' + b.textContent.trim() + ' ' + Math.round(r[2] - r[0]) + 'x' + Math.round(r[3] - r[1])); }
+      const sems = [...dv.querySelectorAll('.sem')].map((b) => ({ label: b.querySelector('.lab').textContent.trim(), word: b.querySelector('.dw').textContent, gl: b.querySelector('.gl').textContent, r: rect(b) }));
+      return { hits, small, n: units.filter((u) => u.c).length, sw: sw ? rect(sw).map(Math.round) : null, swStyle: sw ? sw.getAttribute('style') || '' : null, view: [v.left, v.top, v.right, v.bottom], sideways: dv.scrollWidth - dv.clientWidth, sems };`,
+    );
+  /* the character's words at the learner's level with a whole meaning, as the steps are to count them (the sky's own list, the open word left out, each form and reading once,
+   * a meaning not cut short), and which of them the open word's fan shows */
+  const poolOf = (page, ch, lv) =>
+    w(
+      page,
+      `const D = W.D, ki = W.byKanji.get(arg.ch), root = W.web.cur.id, seen = new Set(), pool = [];
+      for (const wi of (W.star.words && W.star.words[ki]) || W.fam[ki] || []) { const x = D.words[wi]; if (wi === root || !x || (x[3] || 0) < arg.lv) continue; const g = String((W.glossFix && W.glossFix[wi]) || x[2] || '').trim(); if (!g || /\\u2026|\\.\\.\\./.test(g)) continue; const key = x[0] + '|' + x[1]; if (seen.has(key)) continue; seen.add(key); pool.push(wi); }
+      const fan = W.web.fanWords().filter((f) => !f.out && f.a > 0.5 && D.words[f.id][0].includes(arg.ch)).map((f) => f.id);
+      const more = [...R.querySelectorAll('.cap.more button')].map((b) => b.textContent.replace(/\\s+/g, ' ').trim()).find((t) => t.endsWith('go to ' + arg.ch));
+      return { n: pool.length, notShown: pool.filter((x) => !fan.includes(x)).length, fan: fan.map((x) => D.words[x][0]), more };`,
+      { ch, lv },
+    );
+
+  test('fit: steps 2 and 3 inside the app\u2019s own bars at 390 x 844, 844 x 390 and 320 x 690; nothing over anything; the street button docked and given back; 伝言 in the 言 preview; the sound line; 44 px; one pool counted', async () => {
+    if (!live()) {
+      console.log('fit: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && !['fit', 'dock', 'undock', 'slot', 'ruby', 'hit', 'count'].includes(PLANT)) return;
+    for (const [name, size] of [
+      ['390 x 844', PHONE],
+      ['844 x 390', { width: 844, height: 390 }],
+      ['320 x 690', { width: 320, height: 690 }],
+    ]) {
+      const { ctx, page, client, errors } = await sky({ size, touch: true, level: 'N2' });
+      const tap = async (q) => {
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: q.x, y: q.y, id: 7 }] });
+        await page.waitForTimeout(60);
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForTimeout(900);
+      };
+      const atEnd = async () => {
+        await w(page, "R.querySelector('.deep').scrollTop = 1e6;");
+        await page.waitForTimeout(350);
+        const g = await stepGeometry(page);
+        await w(page, "R.querySelector('.deep').scrollTop = 0;");
+        await page.waitForTimeout(350);
+        return g;
+      };
+      try {
+        await openByDoor(page, '言語');
+        await settle(page);
+        const sw0 = (await stepGeometry(page).catch(() => null)) || (await w(page, "const r = document.querySelector('#bunki-sky-switch').getBoundingClientRect(); return { sw: [r.left, r.top, r.right, r.bottom].map(Math.round) };"));
+        const pool = await poolOf(page, '言', 2);
+        console.log('fit', name, 'the open word:', JSON.stringify({ street: sw0.sw, pool: pool.n, fan: pool.fan, more: pool.more }));
+        expect(pool.more, name + ': the open word says how many more, and of which pool').toBe(pool.notShown + ' more at N2 · go to 言');
+        /* the shape 言, then step 2 */
+        const hub = await w(page, "const b = W.web.typeBoxes().find((x) => x.k === 'kanji' && W.D.kanji[x.id][0] === '言'); return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;");
+        expect(hub, name + ': the shape 言').toBeTruthy();
+        await tap(hub);
+        expect(await w(page, 'return W.web.deep().depth;'), name + ': the shape opens step 2').toBe(1);
+        await fontsIn(page);
+        const g2 = await stepGeometry(page),
+          two = await deepNow(page),
+          e2 = await atEnd();
+        console.log('fit', name, 'step 2:', JSON.stringify({ pieces: g2.n, hits: g2.hits.slice(0, 8), small: g2.small.slice(0, 8), street: g2.sw, view: g2.view.map(Math.round), left: two.rows.filter((r) => r.side === 'L').map((r) => r.word), right: two.rows.filter((r) => r.side === 'R').map((r) => r.word), links: two.links, endHits: e2.hits.slice(0, 4) }));
+        expect(g2.hits, name + ': nothing of step 2 over anything').toEqual([]);
+        expect(e2.hits, name + ': nor scrolled to its end').toEqual([]);
+        expect(g2.small, name + ': every control of step 2 at least 44 px').toEqual([]);
+        expect(g2.sideways, name + ': nothing scrolls sideways').toBeLessThanOrEqual(0);
+        expect(g2.sw, name + ': the street button docked while the step is open').not.toEqual(sw0.sw);
+        expect(e2.sw, name + ': in one place, whatever the scroll').toEqual(g2.sw);
+        expect(two.links, name + ': All counts the same pool, and says so').toContain('All ' + pool.n + ' with 言 at N2 ›');
+        expect(two.cut, name + ': nothing cut off').toEqual([]);
+        if (name !== '844 x 390') {
+          const den = two.rows.find((r) => r.wi === 2871);
+          expect(den && den.side, name + ': 伝言 in the 言 preview').toBe('L');
+          expect(den.dw.y1 + 1, name + ': 伝言 on the screen at rest').toBeLessThanOrEqual(g2.view[3]);
+        }
+        if (name === '390 x 844') {
+          expect(g2.sems.map((x) => x.label + ' ' + x.word + ' ' + x.gl)).toEqual(['Near in meaning 言葉 language, dialect', 'Same theme 文化 culture']);
+          for (const x of g2.sems) {
+            expect(x.r[1] + 0.5, x.word + ': whole at rest, below the bars').toBeGreaterThanOrEqual(g2.view[1]);
+            expect(x.r[3] - 0.5, x.word + ': whole at rest, above the tab bar').toBeLessThanOrEqual(g2.view[3]);
+          }
+        }
+        /* 伝言: step 3 (on the short screen it is scrolled to first, as a hand would) */
+        const den = await w(page, "const r = R.querySelector('.deep .row[data-wi=\"2871\"]'); if (!r) return null; const v = R.querySelector('.deep').getBoundingClientRect(), b0 = r.getBoundingClientRect(); if (b0.bottom > v.bottom || b0.top < v.top) r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 };");
+        expect(den, name + ': the 伝言 row').toBeTruthy();
+        await page.waitForTimeout(400);
+        await tap(den);
+        expect(await w(page, 'return W.web.deep().depth;'), name + ': 伝言 opens step 3').toBe(2);
+        await fontsIn(page);
+        const g3 = await stepGeometry(page),
+          three = await deepNow(page),
+          e3 = await atEnd();
+        console.log('fit', name, 'step 3:', JSON.stringify({ pieces: g3.n, hits: g3.hits.slice(0, 8), small: g3.small.slice(0, 8), street: g3.sw, sound: three.sound, endHits: e3.hits.slice(0, 4) }));
+        expect(three.steps[1]).toMatchObject({ step: 3, ki: 33, sel: 2871 });
+        expect(g3.hits, name + ': nothing of step 3 over anything').toEqual([]);
+        expect(e3.hits, name + ': nor scrolled to its end').toEqual([]);
+        expect(g3.small, name + ': every control of step 3 at least 44 px').toEqual([]);
+        expect(g3.sw, name + ': the street button where it waited in step 2').toEqual(g2.sw);
+        expect(three.sound, name + ': each form with its own reading, only 言 and its kana marked').toEqual([
+          { word: '言語', reading: 'げんご', marked: ['言'], markedKana: ['げん'] },
+          { word: '伝言', reading: 'でんごん', marked: ['言'], markedKana: ['ごん'] },
+        ]);
+        expect(three.cut, name + ': nothing cut off').toEqual([]);
+        /* back out: the street button where it stood */
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(700);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(900);
+        expect(await w(page, 'return W.web.deep().depth;'), name + ': two steps back, the word').toBe(0);
+        const out = await w(page, "const sw = document.querySelector('#bunki-sky-switch'), r = sw.getBoundingClientRect(); return { sw: [r.left, r.top, r.right, r.bottom].map(Math.round), style: sw.getAttribute('style') || '' };");
+        expect(out.sw, name + ': the street button back in its exact place').toEqual(sw0.sw);
+        expect(out.style, name + ': with nothing of the dock left on it').toBe('');
+        expect(errors).toEqual([]);
+      } finally {
+        await ctx.close();
+      }
+    }
+  }, 300000);
 });

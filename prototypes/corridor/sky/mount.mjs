@@ -791,6 +791,7 @@ function start() {
   if (street) document.documentElement.setAttribute('data-bunki-street', '1');
   else document.documentElement.removeAttribute('data-bunki-street');
   if (api) api.destroy();
+  undockSwitch();
   lang = langOf();
   api = engine.mount(host, {
     ...(street ? kyotoOptions() : {}),
@@ -838,6 +839,32 @@ function start() {
         }
       }
       return out;
+    },
+    /* (21 Dec, the design lead's review of the deeper word view) while that view is open, the way to the street waits at
+     * the one place the sky names, outside its reading ({ top, right } in the sky's own coordinates), and null puts it
+     * back exactly where its own rules stand it. The answer is where it now stands, as a box like clear()'s. */
+    dock: (place) => {
+      if (!host || !switchEl || !switchEl.isConnected) return null;
+      const st = switchEl.style;
+      if (!place) {
+        undockSwitch();
+        return null;
+      }
+      const box = host.getBoundingClientRect(), frame = (switchEl.offsetParent || host.parentNode).getBoundingClientRect();
+      st.top = Math.round(box.top - frame.top + place.top) + 'px';
+      st.right = Math.round(frame.right - box.right + place.right) + 'px';
+      st.bottom = 'auto';
+      st.left = 'auto';
+      switchEl.dataset.dock = 'deep';
+      const q = switchEl.getBoundingClientRect();
+      return [q.left - box.left, q.top - box.top, q.width, q.height];
+    },
+    /* the app's level rail, which stands over the sky's left edge: a box like clear()'s, or none */
+    rails: () => {
+      const rail = host && document.getElementById('lvl');
+      if (!rail || !rail.getClientRects().length || getComputedStyle(rail).visibility === 'hidden') return [];
+      const box = host.getBoundingClientRect(), q = rail.getBoundingClientRect();
+      return q.width > 0 && q.width < 120 && q.bottom > box.top && q.top < box.bottom ? [[q.left - box.left, q.top - box.top, q.width, q.height]] : [];
     },
     canOpen: (t) => {
       const d = door();
@@ -1101,6 +1128,7 @@ function toStars(err) {
 }
 function leaveStanding() {
   try { if (api && api.destroy) api.destroy(); } catch { /* it was already down */ }
+  undockSwitch();
   api = null;
   standing = '';
   window.__SKY__ = null;
@@ -1112,6 +1140,12 @@ function leaveStanding() {
 
 /* ---- the way between the two: one small control, at the same place on both ---- */
 let switchEl = null;
+/** (21 Dec) the street button back under its own rules: a ground that goes takes with it whatever its deeper word view docked */
+function undockSwitch() {
+  if (!switchEl) return;
+  for (const side of ['top', 'right', 'bottom', 'left']) switchEl.style.removeProperty(side);
+  delete switchEl.dataset.dock;
+}
 function drawSwitch() {
   if (!host || gaveBack || (standing !== 'kyoto' && standing !== 'star7') || navigator.webdriver === true && engineChoice() === 'v3') return;
   if (!switchEl) {
