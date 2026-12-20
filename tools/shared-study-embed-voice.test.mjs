@@ -1,4 +1,4 @@
-/* global process, URL, Buffer, window, document, setTimeout, bunkiSharedStudy */
+/* global process, URL, Buffer, window, document, setTimeout, clearTimeout, bunkiSharedStudy */
 /** Embedded single-chrome mode, 11-look visual harmony, and the study voice on the app's own origin
  * with nothing paired (ENGINE-ONE.2 Slice 2 + ENGINE-ONE.6 + VOICE.NOPAIR). A stand-in voice route
  * on the loopback static host + muted browser only. */
@@ -282,6 +282,168 @@ test('study voice bridge arbitrates parent voice, caches locally, handles 401/fo
   assert.deepEqual(aborted, { ok: false, error: 'aborted' });
   assert.equal(abortedSignals, 1);
   assert.deepEqual(await bridge.speak('word:中断テスト', input), { ok: false, error: 'aborted' });
+});
+
+/** The bridge as the app opens it (own origin, no pairing) over a stand-in route that records each voiceKey it is
+ * asked for. `hang` holds every answer until its request is aborted. */
+function ownOriginBridge({ clips, onBeforeSpeak = () => {} } = {}) {
+  const wav = silentWavBytes();
+  const asked = [];
+  const state = { hang: false, aborted: 0 };
+  const bridge = createStudyVoiceBridge({
+    origin: 'http://127.0.0.1:19999',
+    credentialRequired: false,
+    clips,
+    online: () => true,
+    onBeforeSpeak,
+    fetch: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      asked.push(body.voiceKey ?? body.cardGuid);
+      if (state.hang) {
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener(
+            'abort',
+            () => {
+              state.aborted += 1;
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+            },
+            { once: true },
+          );
+        });
+      }
+      return {
+        status: 200,
+        headers: { get: (name) => (name === 'Content-Type' ? 'audio/wav' : null) },
+        arrayBuffer: async () => wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength),
+      };
+    },
+  });
+  return { bridge, asked, state, wav };
+}
+
+const speechOf = (text) =>
+  createSpeechInput({
+    segments: [{ language: 'ja', text, pronunciationDirectives: [] }],
+    profile: SPEAK_PROFILE,
+  });
+
+async function until(check, label, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) assert.fail(`timed out waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+test('study voice bridge: stopAll() cuts the requests in flight and keeps the voice; abortAll() ends it', async () => {
+  const clips = createClipStore({ storage: createMemoryClipStorage() });
+  const { bridge, asked, state } = ownOriginBridge({ clips });
+  const input = speechOf('部屋を出る前の一文。');
+
+  // A speak and a background prefetch are travelling when the screen is put away.
+  state.hang = true;
+  const speaking = bridge.speak('word:停止前', input);
+  const fetching = bridge.prefetch('word:先読み前', input);
+  await until(() => asked.length === 2, 'both requests to reach the route');
+  bridge.stopAll();
+  assert.equal((await speaking).error, 'aborted');
+  assert.equal((await fetching).error, 'aborted');
+  assert.equal(state.aborted, 2);
+
+  // Nothing is ended: the same clips and a new one reach the route again and answer with audio.
+  state.hang = false;
+  const again = await bridge.prefetch('word:先読み前', input);
+  assert.equal(again.ok, true, `prefetch after stopAll answered ${again.error}`);
+  const spoken = await bridge.speak('word:停止前', input);
+  assert.equal(spoken.ok, true, `speak after stopAll answered ${spoken.error}`);
+  const fresh = await bridge.speak('word:停止後', input);
+  assert.equal(fresh.ok, true, `a new speak after stopAll answered ${fresh.error}`);
+  assert.deepEqual(asked.slice(0, 2).sort(), ['word:停止前', 'word:先読み前'].sort());
+  assert.deepEqual(asked.slice(2), ['word:先読み前', 'word:停止前', 'word:停止後']);
+
+  // abortAll() is the final end: every later ask answers `aborted` and none reaches the route.
+  bridge.abortAll();
+  assert.equal((await bridge.speak('word:終了後', input)).error, 'aborted');
+  assert.equal((await bridge.prefetch('word:終了後', input)).error, 'aborted');
+  assert.equal(asked.length, 5);
+});
+
+test('study voice bridge: setQuiet() holds back what would sound and lets a background prefetch go on', async () => {
+  const clips = createClipStore({ storage: createMemoryClipStorage() });
+  let beforeSpeakCalls = 0;
+  const { bridge, asked } = ownOriginBridge({
+    clips,
+    onBeforeSpeak: () => {
+      beforeSpeakCalls += 1;
+    },
+  });
+  const input = speechOf('見えない部屋の一文。');
+
+  bridge.setQuiet(true);
+  // What would sound answers `aborted` at once, asks nothing and leaves the parent's playback alone.
+  assert.deepEqual(await bridge.speak('word:静か', input), { ok: false, error: 'aborted' });
+  assert.equal(beforeSpeakCalls, 0);
+  assert.deepEqual(asked, []);
+  // A background prefetch never sounds: it is asked as usual, so the Study preloader never sees an instant `aborted`.
+  const fetched = await bridge.prefetch('word:静か', input);
+  assert.equal(fetched.ok, true, `prefetch while quiet answered ${fetched.error}`);
+  assert.deepEqual(asked, ['word:静か']);
+  await clips.idle();
+  assert.equal(bridge.has('word:静か', input), true);
+  // The kept clip is not handed over to be played while quiet.
+  assert.deepEqual(await bridge.local('word:静か', input), { ok: false, error: 'aborted' });
+
+  bridge.setQuiet(false);
+  const kept = await bridge.local('word:静か', input);
+  assert.equal(kept.ok, true, `local after setQuiet(false) answered ${kept.error}`);
+  assert.equal(kept.cache, 'local');
+  const spoken = await bridge.speak('word:戻った', input);
+  assert.equal(spoken.ok, true, `speak after setQuiet(false) answered ${spoken.error}`);
+  assert.equal(beforeSpeakCalls, 1);
+  assert.deepEqual(asked, ['word:静か', 'word:戻った']);
+});
+
+test('a prefetch cut by stopAll() is asked again once by the Study preloader, never in a loop', async () => {
+  const { createSessionPreloader } =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/audio/session-preloader.mjs');
+  // A device store that proves its writes, so a fetched clip counts as ready.
+  const clips = createClipStore({ storage: { ...createMemoryClipStorage(), durable: true } });
+  await clips.ready();
+  const { bridge, asked, state } = ownOriginBridge({ clips });
+  const item = (guid, text) => {
+    const speechInput = speechOf(text);
+    return {
+      key: clipKeyForSpeak(guid, speechInput),
+      target: guid,
+      speechInput,
+      allowlisted: true,
+    };
+  };
+  const first = item('nsrs-v-0000000000c1', '今日の一枚目の文。');
+  const second = item('nsrs-v-0000000000c2', '今日の二枚目の文。');
+  let asks = 0;
+  const prefetch = (target, speechInput, options) => {
+    asks += 1;
+    // A breaker: a voice that answers `aborted` at once fails this test here instead of spinning the process.
+    if (asks > 40) return Promise.resolve({ ok: false, error: 'speak-failed' });
+    return bridge.prefetch(target, speechInput, options);
+  };
+  const queue = createSessionPreloader({ prefetch, has: bridge.has });
+  try {
+    state.hang = true;
+    queue.preloadDay([first, second], { manual: true });
+    await until(() => asked.length === 1, 'the first prefetch to reach the route');
+    state.hang = false;
+    // The room is put away while its preloader's request is travelling.
+    bridge.stopAll();
+    await until(() => queue.snapshot().state === 'done', 'the preloader to finish');
+    assert.equal(asks, 3, `the preloader asked ${asks} times for two clips`);
+    assert.equal(queue.snapshot().ready, 2);
+    assert.equal(asked.length, 3);
+  } finally {
+    queue.dispose();
+    bridge.abortAll();
+  }
 });
 
 test('foreground speech replaces a cancelled day preload for the same clip', async () => {
@@ -721,6 +883,117 @@ test(
       await freshContext.close();
     } finally {
       await browser?.close();
+      voiceRoute.close();
+      await host.close();
+    }
+  },
+);
+
+test(
+  'browser: the SRS Study Room left and entered again still answers, and its voice speaks after the return',
+  { skip: !acceptance && !process.env.BUNKI_TEST_CHROME, timeout: 180000 },
+  async () => {
+    const { chromium } = createRequire(import.meta.url)('playwright-core');
+    const voiceRoute = mockVoiceRoute();
+    const host = await startStaticHost({ site: siteDir, port: 0, voice: voiceRoute });
+    let browser;
+    // A frozen page never answers: every probe races a timer, so a freeze fails this test instead of hanging it.
+    const within = (work, label, ms = 5000) => {
+      let timer;
+      return Promise.race([
+        work,
+        new Promise((_resolve, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label}: no answer within ${ms} ms`)), ms);
+        }),
+      ]).finally(() => clearTimeout(timer));
+    };
+    const asked = (voiceKey) => voiceRoute.requests.some((req) => req.body?.voiceKey === voiceKey);
+    try {
+      browser = await chromium.launch({
+        headless: true,
+        args: ['--mute-audio'],
+        executablePath:
+          process.env.CHROMIUM_PATH ||
+          (!acceptance && process.env.BUNKI_TEST_CHROME !== '1'
+            ? process.env.BUNKI_TEST_CHROME
+            : undefined),
+      });
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 820 },
+        serviceWorkers: 'block',
+      });
+      await silenceBrowserAudio(context);
+      const page = await context.newPage();
+      await page.goto(`${host.origin}/?ui=bi`, { waitUntil: 'domcontentloaded' });
+      const roomHost = page.locator('#srs-study-room');
+      const enterRoom = async () => {
+        await page.locator('#tab-study-room').click();
+        await roomHost.waitFor({ state: 'visible', timeout: 60000 });
+        const element = page.locator('#srs-study-room [data-study-room-frame]');
+        await element.waitFor({ state: 'attached', timeout: 60000 });
+        const frame = await (await element.elementHandle()).contentFrame();
+        await frame.waitForFunction(
+          () => !!window.bunkiSharedStudy && typeof window.nihongoSpeak?.speak === 'function',
+          null,
+          { timeout: 60000 },
+        );
+        return frame;
+      };
+      const speak = (frame, voiceKey, text) =>
+        within(
+          frame.evaluate(
+            ([key, input]) => window.nihongoSpeak.speak(key, input),
+            [voiceKey, speechOf(text)],
+          ),
+          `speak ${voiceKey}`,
+          15000,
+        );
+
+      const room = await enterRoom();
+      // Leaving by another tab still cuts a request that is travelling.
+      voiceRoute.setHoldVoiceKey('word:退室確認');
+      const held = speak(room, 'word:退室確認', '退室確認');
+      await until(() => asked('word:退室確認'), 'the held request to reach the route', 15000);
+      await page.locator('#primary-tabs > button:visible:not(#tab-study-room)').first().click();
+      await roomHost.waitFor({ state: 'hidden', timeout: 10000 });
+      assert.deepEqual(await held, { ok: false, error: 'aborted' });
+      await until(() => voiceRoute.heldAborted >= 1, 'the held request to be cut', 5000);
+
+      // Out of sight, nothing new can sound: a speak answers at once and asks the route nothing.
+      assert.deepEqual(await speak(room, 'word:隠れ確認', '隠れ確認'), {
+        ok: false,
+        error: 'aborted',
+      });
+      assert.equal(asked('word:隠れ確認'), false);
+
+      const back = await enterRoom();
+      const beforeStudy = voiceRoute.requests.length;
+      await within(back.locator('[data-start]:not(:disabled)').click(), 'press Study now', 15000);
+      // Study's preloader waits 3 s after the card's own clip before it asks for the next cards; probe after that.
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      await within(
+        page.evaluate(() => document.body.dataset.view),
+        'the app page after Study now',
+      );
+      assert.equal(
+        await within(
+          back.evaluate(() => window.bunkiSharedStudy.app.read().screen),
+          'the room after Study now',
+        ),
+        'study',
+      );
+      // The room's own voice works again: Study asks the route for the cards it is about to show.
+      await until(
+        () => voiceRoute.requests.length > beforeStudy,
+        'a request from the room after the return',
+        15000,
+      );
+      const spoken = await speak(back, 'word:再入室確認', '再入室確認');
+      assert.equal(spoken.ok, true, `speak after the return answered ${spoken.error}`);
+      assert.equal(asked('word:再入室確認'), true);
+      await context.close();
+    } finally {
+      await within(Promise.resolve(browser?.close()), 'closing the browser', 15000).catch(() => {});
       voiceRoute.close();
       await host.close();
     }

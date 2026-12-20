@@ -262,7 +262,10 @@ export function hideRoom() {
   const host=document.getElementById(ROOM_ID);
   if(!host||host.hidden)return;
   host.hidden=true;host.style.display='none';
-  room?.voice?.abortAll?.();
+  // Quiet, not ended: what is travelling is cut and nothing sounds while it is out of sight, and the room speaks again
+  // when shown. abortAll() would end the voice the standing room keeps (Study's preloader then spins on its replies).
+  room?.voice?.setQuiet?.(true);
+  room?.voice?.stopAll?.();
 }
 
 export async function showRoom({english=true}={}) {
@@ -270,7 +273,7 @@ export async function showRoom({english=true}={}) {
   host.hidden=false;host.style.display='block';
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
   placeRoom(host);
-  if(room){room.frame?.focus?.();return;}
+  if(room){room.voice?.setQuiet?.(false);room.frame?.focus?.();return;}
   const disposers=new Set(),mine=room={state:'loading',frame:null,voice:null,disposers};
   const onResize=()=>{if(!host.hidden)placeRoom(host);};
   window.addEventListener('resize',onResize);disposers.add(()=>window.removeEventListener('resize',onResize));
@@ -291,6 +294,8 @@ export async function showRoom({english=true}={}) {
   }
   if(room!==mine){voice?.abortAll?.();return;}
   mine.voice=voice;
+  // put away while it was still opening: it stays quiet until shown
+  if(host.hidden)voice?.setQuiet?.(true);
   const frame=element('iframe');mine.frame=frame;
   frame.title=english?'SRS Study Room':'SRS学習室';frame.dataset.sharedStudyFrame='';frame.dataset.studyRoomFrame='';
   frame.allow='autoplay';

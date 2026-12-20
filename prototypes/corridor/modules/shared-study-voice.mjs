@@ -211,6 +211,8 @@ export function createStudyVoiceBridge({
   onWake = pageWakes(globalThis),
 } = {}) {
   let disposed = false;
+  // Its screen is out of sight (setQuiet): nothing answered may sound until it is shown again.
+  let quiet = false;
   // The one device read that outlived its bound. While it is still outstanding no new database read starts; a
   // warm in-page hit is still served, and the marker clears as soon as that read settles, not for the whole page.
   let stalledRead = null;
@@ -410,7 +412,9 @@ export function createStudyVoiceBridge({
 
   function runSpeak(target, speechInput, { background = false, signal: externalSignal = null } = {}) {
     const answer = (reply) => (background ? withOfflineReady(reply, reply?.offlineReady === true) : reply);
-    if (disposed || externalSignal?.aborted) return Promise.resolve(answer(failure('aborted')));
+    // Only what would sound is held back while quiet. A background prefetch never sounds and goes on as usual.
+    const hushed = () => quiet && !background;
+    if (disposed || hushed() || externalSignal?.aborted) return Promise.resolve(answer(failure('aborted')));
     if (!background) {
       try {
         onBeforeSpeak?.();
@@ -602,7 +606,19 @@ export function createStudyVoiceBridge({
       externalSignal?.removeEventListener('abort', onExternalAbort);
     });
     const result = externalSignal ? Promise.race([pending, departure]) : pending;
-    return result.then((reply) => answer(disposed || externalSignal?.aborted ? failure('aborted') : reply));
+    return result.then((reply) => answer(disposed || hushed() || externalSignal?.aborted ? failure('aborted') : reply));
+  }
+
+  function cutInFlight() {
+    flights.clear();
+    for (const controller of [...inflight]) {
+      try {
+        controller.abort();
+      } catch {
+        /* ignore */
+      }
+    }
+    inflight.clear();
   }
 
   return Object.freeze({
@@ -629,7 +645,7 @@ export function createStudyVoiceBridge({
     /** The saved device clip for this exact voice/text, and nothing else: no credential, no network, no playback
      * stop. A slow device read is bounded; a miss is a miss. */
     async local(target, speechInput) {
-      if (disposed) return failure('aborted');
+      if (disposed || quiet) return failure('aborted');
       if (!clips) return failure('not-cached');
       let key = null;
       try {
@@ -651,7 +667,7 @@ export function createStudyVoiceBridge({
         noteStalled(read);
         return failure('voice-timeout');
       }
-      if (disposed) return failure('aborted');
+      if (disposed || quiet) return failure('aborted');
       if (!isBytes(kept?.bytes) || !kept.bytes.length) return failure('not-cached');
       return localReply(kept);
     },
@@ -709,17 +725,23 @@ export function createStudyVoiceBridge({
         /* miss next time either way */
       }
     },
+    /** Stop every request still travelling without ending the voice: each answers `aborted` and keeps nothing it
+     * brings late, and the next speak or prefetch is asked as usual. A screen that lives on uses this; abortAll() is
+     * the final end. */
+    stopAll() {
+      cutInFlight();
+    },
+    /** Its screen is out of sight with its place kept. While quiet, speak and local answer `aborted` at once, as a
+     * stopped request does, and leave the parent's playback alone, so nothing this voice answers can sound. A
+     * background prefetch, has and verifyCached go on: they never sound, and a prefetch answered `aborted` at once
+     * would make the Study engine's preloader ask again at once, without end. */
+    setQuiet(on) {
+      quiet = on === true;
+    },
+    /** The final end: every request is cut and every later one answers `aborted`. Only for a screen that is gone. */
     abortAll() {
       disposed = true;
-      flights.clear();
-      for (const controller of [...inflight]) {
-        try {
-          controller.abort();
-        } catch {
-          /* ignore */
-        }
-      }
-      inflight.clear();
+      cutInFlight();
     },
   });
 }
