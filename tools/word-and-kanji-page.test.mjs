@@ -6,7 +6,9 @@
  *   3  nothing on either page is written in the words of the people who build it;
  *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words;
  *   5  the character at rest is one hand's work: no stroke breaks across, and the living brush's own texture is as it was;
- *   6  the writing room ends on that same character, in the same place and look, and writes again at a touch. */
+ *   6  the writing room ends on that same character, in the same place and look, and writes again at a touch;
+ *   7  a tapped word is its own: in the app as the production builder assembles it, on a word page with its examples, a
+ *      kanji page and an article, at 1728 and 390, the centre of every glyph of a word lands on that word and no other. */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -17,6 +19,7 @@ import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CORRIDOR = join(REPO, 'prototypes/corridor');
@@ -70,9 +73,15 @@ afterAll(async () => {
   await new Promise((done) => server?.close(done));
 });
 
-/** Runs `use` on the named page, opened on a clean record. */
-async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look = '' }, use) {
-  const context = await browser.newContext({ viewport: { width, height } });
+/** Runs `use` on the named page, opened on a clean record (from the source, or from another server named by `base`). */
+async function onPage(
+  { kind, id, width = 1440, height = 900, lang = 'bi', look = '', base = origin },
+  use,
+) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    ...(base === origin ? {} : { serviceWorkers: 'block' }),
+  });
   const errors = [];
   try {
     await context.addInitScript(
@@ -87,7 +96,7 @@ async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look 
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     page.on('pageerror', (err) => errors.push(err.message));
-    await page.goto(`${origin}/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => !!window.__BUNKI_OPEN_ENTRY && !!window.__BUNKI_STUDY_BRIDGE__,
     );
@@ -363,6 +372,143 @@ describe('the words on both pages', () => {
     },
     60000,
   );
+});
+
+/** Runs in the page: each word in the prose under `scope`, brought to the middle of the screen, and every one of its
+ * glyphs whose centre lands on something other than that word (a neighbour's 44px reach, or anything else). */
+function glyphCentres(scope) {
+  const WORD = '.japanese-lookup-word, .tok[data-index], .sentence-tok';
+  const plain = (n) => {
+    const copy = n.cloneNode(true);
+    copy.querySelectorAll('rt, rp, .tok-en').forEach((x) => x.remove());
+    return copy.textContent.replace(/\s+/gu, '');
+  };
+  const named = (n) =>
+    !n
+      ? 'nothing'
+      : n.closest(WORD)
+        ? plain(n.closest(WORD))
+        : `<${n.tagName.toLowerCase()}.${String(n.className).split(' ')[0]}>`;
+  const found = { words: 0, glyphs: 0, wrong: [] };
+  // a word that holds other words (an example's sentence door) is pressed through them
+  const words = [...document.querySelector(scope).querySelectorAll(WORD)].filter(
+    (n) => !n.querySelector(WORD),
+  );
+  for (const word of words) {
+    if (!word.getClientRects().length) continue;
+    if (!word.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    word.scrollIntoView({ block: 'center' });
+    found.words += 1;
+    const walk = document.createTreeWalker(word, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      if (node.parentElement.closest('rt, rp, .tok-en')) continue;
+      let at = 0;
+      for (const glyph of node.data) {
+        const start = at;
+        at += glyph.length;
+        if (!glyph.trim()) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, at);
+        for (const box of range.getClientRects()) {
+          if (box.width < 1 || box.height < 1) continue;
+          found.glyphs += 1;
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          if (hit?.closest(WORD) !== word)
+            found.wrong.push(`${glyph} of ${plain(word)} → ${named(hit)}`);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+// M12 · John on the change tour (2026-12-20): a tapped word must open its own entry, "APP WIDE". The word check found the
+// centre of な opening 大雨 and of 義 opening 何で: a later piece of prose was its own layer, so its words' 44px reach lay
+// over the end of the word before it. Every glyph of every word in each sample is pressed at its centre, in the page.
+describe('a tapped word is its own (M12)', () => {
+  const ARTICLE = 'adapt-n3:jawiki:5238864-s63';
+  const TYPES = {
+    ...MIME,
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.wasm': 'application/wasm',
+    '.woff': 'font/woff',
+    '.webmanifest': 'application/manifest+json',
+  };
+  let site, built;
+  beforeAll(async () => {
+    const root = resolveCorridorSite();
+    site = createServer((req, res) => {
+      const path = decodeURIComponent((req.url || '/').split('?')[0]);
+      const file = resolve(root, path === '/' ? 'index.html' : path.replace(/^\/+/, ''));
+      if (!file.startsWith(root + sep) || !existsSync(file)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
+      res.end(readFileSync(file));
+    });
+    await new Promise((done) => site.listen(0, '127.0.0.1', done));
+    built = `http://127.0.0.1:${site.address().port}`;
+  }, 180000);
+  afterAll(() => new Promise((done) => (site ? site.close(done) : done())));
+
+  for (const [width, height] of [
+    [1728, 1080],
+    [390, 844],
+  ]) {
+    it(`on a word page and its examples at ${width}`, async () => {
+      await onPage({ kind: 'word', id: '食べる', width, height, base: built }, async (page) => {
+        await page.waitForSelector('#sheet .example-ja .sentence-tok');
+        const seen = await page.evaluate(glyphCentres, '#sheet');
+        expect(seen.wrong).toEqual([]);
+        expect(seen.words).toBeGreaterThan(40);
+      });
+    }, 90000);
+
+    it(`on a kanji page at ${width}`, async () => {
+      await onPage({ kind: 'kanji', id: '配', width, height, base: built }, async (page) => {
+        await page.evaluate(() => {
+          for (const fold of document.querySelectorAll('#sheet details')) fold.open = true;
+        });
+        await page.waitForTimeout(500);
+        const seen = await page.evaluate(glyphCentres, '#sheet');
+        expect(seen.wrong).toEqual([]);
+        expect(seen.words).toBeGreaterThan(100);
+      });
+    }, 90000);
+
+    it(`in an article at ${width}`, async () => {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        serviceWorkers: 'block',
+      });
+      try {
+        await context.addInitScript(() => {
+          window.localStorage.setItem('kairo-ui-lang', 'bi');
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(30000);
+        await page.goto(`${built}/?read=${encodeURIComponent(ARTICLE)}&ui=bi`, {
+          waitUntil: 'domcontentloaded',
+        });
+        await page.waitForSelector('#reader .tok[data-index]');
+        await page.evaluate(() => document.fonts.ready);
+        const seen = await page.evaluate(glyphCentres, '#app');
+        expect(seen.wrong).toEqual([]);
+        expect(seen.words).toBeGreaterThan(150);
+      } finally {
+        await context.close();
+      }
+    }, 90000);
+  }
 });
 
 describe('the kanji page, one character and one order', () => {
