@@ -637,7 +637,18 @@ test(
       } else {
         await frame.locator('[data-card]').press('p');
       }
-      await page.waitForTimeout(350);
+      // wait for what each assertion needs, not for a fixed pause: on a loaded runner the request arrived after a
+      // 350 ms pause had ended, and the assertion then read an empty list
+      const until = async (probe, ms = 8000) => {
+        const end = Date.now() + ms;
+        let value = probe();
+        while (!value && Date.now() < end) {
+          await page.waitForTimeout(50);
+          value = probe();
+        }
+        return value;
+      };
+      await until(() => voiceRoute.requests.length >= 1);
       assert(
         voiceRoute.requests.length >= 1,
         `Expected at least 1 /v1/audio/speak call on reveal/card speaker, got ${voiceRoute.requests.length}`,
@@ -655,10 +666,11 @@ test(
       await frame.locator('.ear-mark').click();
       const targetWord = frame.locator('[data-passage=passage] [data-word]').first();
       await targetWord.click();
-      await page.waitForTimeout(350);
-      const earSpeak = voiceRoute.requests
-        .slice(beforeEar)
-        .find((req) => /^(?:card|word|record):/.test(req.body?.voiceKey || ''));
+      const earSpeak = await until(() =>
+        voiceRoute.requests
+          .slice(beforeEar)
+          .find((req) => /^(?:card|word|record):/.test(req.body?.voiceKey || '')),
+      );
       assert(earSpeak, 'Ear tap on passage word must invoke /v1/audio/speak with a voiceKey');
       assert.equal(earSpeak.authorization, '');
       assert.match(earSpeak.body?.voiceKey || '', /^(?:card|word|record):/);
@@ -697,7 +709,7 @@ test(
         .locator('[data-shared-study-frame]')
         .waitFor({ state: 'detached', timeout: 10000 });
       await pendingSpeak.catch(() => null);
-      await page.waitForTimeout(200);
+      await until(() => voiceRoute.heldAborted >= 1);
       assert(
         voiceRoute.heldAborted >= 1,
         'Leaving shared study must abort in-flight voice requests cleanly',
