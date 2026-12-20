@@ -36033,11 +36033,13 @@ function renderFocusSitting(focus, n = '03', asRow = false) {
 
   focus.append(el('p', 'learn-label', tx('何を練習する', 'What to practise')));
   const modes = el('div', 'focus-modes');
+  // M10 · with a level chosen the kanji drill starts at that level's grades (focusPool), and its line says so
+  const drillLevel = learnerLevel();
   const modeDefs = [
     // the sub tells the whole truth (POL-12): the block reviews each waiting
     // card once; when the clock outlasts the pool, further laps are practice
     ['due', '復習の札', 'Cards due', due ? tx(`${due} 枚 待っている ・ その後は追加の練習`, `${due} waiting · then extra rounds`) : tx('追加の練習', 'Extra rounds')],
-    ['kanji', '漢字だけ', 'Kanji only', tx('やさしい順に', 'easiest first')],
+    ['kanji', '漢字だけ', 'Kanji only', drillLevel ? tx(`${drillLevel}から`, `from ${drillLevel}`) : tx('やさしい順に', 'easiest first')],
     ['yomi', '読みの確認', 'Reading check', tx('まだ保存していない熟語を読む', 'read compounds you haven’t saved')],
   ];
   S.focusMode = S.focusMode || 'due';

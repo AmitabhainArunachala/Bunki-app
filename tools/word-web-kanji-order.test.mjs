@@ -55,7 +55,15 @@ test('every word whose stored kanji are out of reading order is drawn in reading
  * words"): a word's level on the slider's scale (its JLPT level, else the core dictionary's, else its hardest kanji's
  * Kanken band), which words are above the learner's level (the reader shows their readings on its "on touch" dial),
  * and the word web's word of the day, chosen at the learner's level while his own last look-up still wins. */
-const LEVEL_NAMES = ['KANKEN_BAND', 'wordLevelNumber', 'aboveLearnerLevel'];
+const LEVEL_NAMES = [
+  'KANKEN_BAND',
+  'kankenLevelNumber',
+  'kanjiLevelNumber',
+  'wordLevelNumber',
+  'aboveLearnerLevel',
+  'levelDistance',
+  'nearLevelFirst',
+];
 function levelWorld({ level = null, record = {} } = {}) {
   const context = vm.createContext({
     D: { ...D, sem: json('data/proprietary_safe/sem.json').edges },
@@ -109,4 +117,127 @@ test('the word web’s word of the day is at the learner’s level (nearest it f
   // the learner's own look-up is the centre whatever the level
   const looked = { obslog: [[Date.now(), 'tap', 'word:開催', 2]] };
   expect(centre('N5', looked)).toEqual({ type: 'word', key: '開催', why: 'looked' });
+});
+
+/** M10, the next six (build plan items 9 to 14): what is nearest the learner's level comes first, nothing removed, and
+ * with no level chosen every order is as it was. The reading check's Kanken bands and the kanji-only drill start at
+ * the level's grades; the Speak tutor is told the level; a word page's sentences lead with the ones nearest the level,
+ * behind the word's own sentence from his article. */
+test('a kanji’s level is its Kanken band; nearest the level first, nothing removed; no level keeps the order', () => {
+  const words = '["開催", "ある", "学校", "自然", "形式"]';
+  const at5 = levelWorld({ level: 'N5' });
+  expect(at5('[kanjiLevelNumber("一"), kanjiLevelNumber("鬱"), kanjiLevelNumber("a")]')).toEqual([
+    5,
+    1,
+    null,
+  ]);
+  expect(at5(`nearLevelFirst(${words}, wordLevelNumber)`)).toEqual([
+    '学校',
+    '自然',
+    '形式',
+    '開催',
+    'ある',
+  ]);
+  expect(levelWorld({ level: 'N1' })(`nearLevelFirst(${words}, wordLevelNumber)`)).toEqual([
+    '開催',
+    '形式',
+    '自然',
+    '学校',
+    'ある',
+  ]);
+  expect(levelWorld()(`nearLevelFirst(${words}, wordLevelNumber)`)).toEqual(JSON.parse(words));
+});
+
+/** The app's own functions over the level helpers above, lifted with fakes for the rest. */
+const KMETA = json('data/share_alike/strokes.json').meta;
+function levelApp(level, extra = {}) {
+  const context = vm.createContext({
+    D: { ...D, kmeta: KMETA },
+    S: { taken: [], ...(extra.S || {}) },
+    learnerLevel: () => level,
+    FOCUS_BATCH: 20,
+    focusKanjiItem: (c) => ({ t: 'kanji', id: c }),
+    srsDueItems: () => [],
+    bi: () => true,
+    speakSentence: () => null,
+    ownSentenceExample: () => extra.own || null,
+  });
+  vm.runInContext(
+    [
+      corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
+      corridorDeclarations('corridor.js', ['JLPT_RANK', 'jlptRank', 'drawYomiBatch', 'speakHost']),
+      corridorDeclarations('modules/study-host.mjs', ['focusPool']),
+      corridorDeclarations(
+        'modules/dictionary.mjs',
+        ['exampleOrder', 'exampleLevelFirst'],
+        ['exampleLevelFirst'],
+      ),
+    ].join('\n'),
+    context,
+  );
+  return (code) => vm.runInContext(code, context);
+}
+
+test('the reading check starts at the level’s Kanken bands and goes outward; no level, hardest first', () => {
+  const kk = json('data/proprietary_safe/kanken.json').levels;
+  const kr = Object.fromEntries(Object.values(kk).map((row) => [row.kk, row.kr]));
+  const bands = ['10級', '9級', '5級', '3級', '準2級', '1級'];
+  const pool = JSON.stringify(
+    bands.map((band, i) => ({ w: `w${i}`, band, kr: kr[band], rt: '音', head: `h${i}` })),
+  );
+  const draw = (level) =>
+    levelApp(level)(`drawYomiBatch(${pool}, new Set(), 6).map((it) => it.band)`);
+  expect(draw(null)).toEqual(['1級', '準2級', '3級', '5級', '9級', '10級']);
+  expect(draw('N5')).toEqual(['9級', '10級', '5級', '3級', '1級', '準2級']);
+  expect(draw('N3')).toEqual(['5級', '3級', '1級', '準2級', '9級', '10級']);
+  expect(draw('N1')).toEqual(['1級', '準2級', '3級', '5級', '9級', '10級']);
+});
+
+test('the kanji-only drill starts at the level’s grades; his own kanji still come first; no level, at 一', () => {
+  const first = (level, taken = []) =>
+    levelApp(level, { S: { taken } })('focusPool("kanji").slice(0, 3).map((k) => k.id)');
+  const band = (c) => levelApp(null)(`kanjiLevelNumber(${JSON.stringify(c)})`);
+  expect(first(null)[0]).toBe('一');
+  expect(first('N5').map(band)).toEqual([5, 5, 5]);
+  expect(first('N3').map(band)).toEqual([3, 3, 3]);
+  expect(first('N1').map(band)).toEqual([1, 1, 1]);
+  expect(first('N1')).not.toEqual(first('N5'));
+  expect(first('N5', [{ t: 'kanji', id: '鬱' }])[0]).toBe('鬱');
+});
+
+test('the Speak tutor is told the learner’s level (none chosen: none)', () => {
+  expect(levelApp('N4')('speakHost().level()')).toBe('N4');
+  expect(levelApp('N1')('speakHost().level()')).toBe('N1');
+  expect(levelApp(null)('speakHost().level()')).toBeNull();
+});
+
+test('a word page’s sentences nearest the level first, behind his article’s own sentence; nothing removed', () => {
+  // the word itself (開催, N1) is not what makes a sentence hard: its other content words are
+  const line = (id, other) => ({
+    id,
+    en: id,
+    targetOffset: 0,
+    tokens: [
+      { s: '開催', b: '開催', c: true },
+      { s: 'の', b: 'の', c: false },
+      { s: other, b: other, c: true },
+    ],
+  });
+  const offered = JSON.stringify([
+    line('hard', '形式'),
+    line('mid', '自然'),
+    line('easy', '学校'),
+    line('none', 'ある'),
+  ]);
+  const order = (level, own = null) => {
+    const page = levelApp(level, { own })(`exampleOrder({ from: {} }, ${offered})`);
+    return [...page.first, ...page.more].map((ex) => ex.id);
+  };
+  expect(order(null)).toEqual(['hard', 'mid', 'easy', 'none']);
+  expect(order('N5')).toEqual(['easy', 'mid', 'hard', 'none']);
+  expect(order('N1')).toEqual(['hard', 'mid', 'easy', 'none']);
+  expect(order('N3')).toEqual(['mid', 'hard', 'easy', 'none']);
+  const own = { id: 'own', en: 'own', passage: 'p', start: 0, tokens: [{ s: '開催', c: true }] };
+  expect(order('N5', own)).toEqual(['own', 'easy', 'mid', 'hard', 'none']);
+  expect(order('N1', own)[0]).toBe('own');
 });

@@ -14,8 +14,10 @@
  * shelf leans to that level (the first twelve cards' mean level moves by at least one step), and the tests open on
  * it; a level card chosen in the tests moves the slider back; the level is still there after the app is opened again.
  * At N5 and N1 the reader's readings (words above the level show theirs on the "on touch" dial), today's word, Learn's
- * next sitting, the word web's word of the day and the Me goal follow it too. The Wall is not read here (its cells are a
- * canvas).
+ * next sitting, the word web's word of the day and the Me goal follow it too; so do the line from another story, where the
+ * grammar list opens, the list a fresh visit to the reference library opens, the timed practice's first kanji and
+ * compounds, and the order of a kanji page's words, a radical page's kanji and a word page's examples. The Wall is not
+ * read here (its cells are a canvas).
  *
  * The app runs as the production builder assembles it (KAIRO_SITE_DIR in CI, else assembled once for this file), at
  * the owner's window size, silent, as a fresh synthetic learner in its own browser context. Chromium by default;
@@ -84,6 +86,29 @@ function wordLevel(word) {
     .map((c) => KANKEN_BAND[KANJI[c].kk] ?? 1);
   return bands.length ? Math.min(...bands) : null;
 }
+/** A kanji's level on the slider's bands; a text's level, as the musts' check reads one: the levels of the words.json
+ * words of two or more kanji it holds. */
+const kanjiLevel = (c) => (KANJI[c]?.kk ? (KANKEN_BAND[KANJI[c].kk] ?? 1) : null);
+const LONG_WORDS = Object.keys(WORDS).filter(
+  (w) => Number(WORDS[w].jlpt) >= 1 && [...w].length >= 2 && /^\p{Script=Han}/u.test(w),
+);
+function textMean(text, skip = '') {
+  const levels = LONG_WORDS.filter((w) => w !== skip && String(text).includes(w)).map((w) =>
+    Number(WORDS[w].jlpt),
+  );
+  return levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
+}
+const ARTICLE_LEVEL = new Map(
+  JSON.parse(
+    readFileSync(
+      new URL('../prototypes/corridor/data/articles/index.json', import.meta.url),
+      'utf8',
+    ),
+  ).articles.map((a) => [
+    String(a.title || '').replace(/\s+/gu, ''),
+    Number(/N([1-5])/u.exec(a.authorLevel || '')?.[1]) || null,
+  ]),
+);
 
 /** No sound from tests: media muted before it can play, speech swallowed. */
 function silence() {
@@ -781,5 +806,149 @@ for (const engine of engines) {
         await context.close();
       }
     }, 240000);
+
+    // M10, the next six (build plan items 9 to 14): what each offers first is nearest the learner's level
+    test('the slider moves the line from another story, grammar, the reference library, the timed practice and the kanji, radical and word pages', async () => {
+      const { context, page } = await learner();
+      const slider = page.locator('#lvl');
+      const value = async () => Number(await slider.getAttribute('aria-valuenow'));
+      async function setLevel(index) {
+        await page.goto(`${origin}/?ui=bi`);
+        await slider.waitFor({ state: 'visible', timeout: 30000 });
+        await page.waitForTimeout(800);
+        await slider.focus();
+        for (let i = 0; i < 8 && (await value()) !== index; i += 1) {
+          await page.keyboard.press((await value()) < index ? 'ArrowDown' : 'ArrowUp');
+          await page.waitForTimeout(250);
+        }
+        await expect
+          .poll(() => page.evaluate(() => localStorage.getItem('kairo-exam-level-v1')), {
+            timeout: 5000,
+          })
+          .toBe(`N${index}`);
+      }
+      /** Learn's timed practice in one mode: its line, and the first card's kanji or compound. */
+      async function timed(nth) {
+        await page.goto(`${origin}/?room=dojo&ui=bi`);
+        const modes = page.locator('#app main button.focus-mode');
+        await modes.nth(2).waitFor({ state: 'attached', timeout: 20000 });
+        await modes.nth(nth).scrollIntoViewIfNeeded();
+        await modes.nth(nth).click();
+        await expect.poll(() => modes.nth(nth).getAttribute('aria-pressed')).toBe('true');
+        const line = (await modes.nth(nth).locator('.focus-mode-sub').innerText()).trim();
+        await page.locator('#app main button:has-text("Start a")').first().click();
+        const front = page.locator('#app main .review-front').first();
+        await front.waitFor({ state: 'visible', timeout: 20000 });
+        return { line, front: (await front.innerText()).trim() };
+      }
+      async function read() {
+        // the line from another story (Me): the stories its lines come from
+        await page.goto(`${origin}/?room=me&ui=bi`);
+        await page.locator('#page-light-fresh').click();
+        await page.locator('.pl-cite').first().waitFor({ state: 'visible', timeout: 30000 });
+        const stories = await page.evaluate(() =>
+          [...document.querySelectorAll('.pl-cite')].map((e) => e.textContent.replace(/\s+/gu, '')),
+        );
+        // Words: grammar opens on a level
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        await page.locator('#words-grammar').click();
+        const chip = page.locator('[data-glevel][aria-pressed="true"]');
+        await chip.waitFor({ state: 'attached', timeout: 20000 });
+        const grammar = await chip.getAttribute('data-glevel');
+        // Learn: the reference library opens a list; its Back leads to the library's front page
+        await page.goto(`${origin}/?room=dojo&ui=bi`);
+        await page.locator('button.study-door[data-study-door="levels"]').first().click();
+        const library = page.locator('#reference-library');
+        await expect
+          .poll(() => library.getAttribute('data-view'), { timeout: 20000 })
+          .toBe('collection');
+        const list = (await page.locator('#reference-title').innerText()).trim();
+        await page.locator('#reference-back').click();
+        await expect
+          .poll(() => library.getAttribute('data-view'), { timeout: 10000 })
+          .toBe('overview');
+        // Learn: the timed practice, kanji only and the reading check
+        const kanjiOnly = await timed(1);
+        const check = await timed(2);
+        // the kanji page of 日: its first six words; its radical page: the first group's kanji
+        await page.goto(`${origin}/?kanji=%E6%97%A5&ui=bi`);
+        const row = page.locator('#sheet .kj-words .row-word').first();
+        await row.waitFor({ state: 'visible', timeout: 20000 });
+        const compounds = await page.evaluate(() =>
+          [...document.querySelectorAll('#sheet .kj-words .row-word')]
+            .slice(0, 6)
+            .map((e) => e.firstChild.textContent),
+        );
+        await page
+          .locator('#sheet button:has-text("Radical"), #sheet a:has-text("Radical")')
+          .first()
+          .click();
+        const tile = page.locator('#sheet .radical-grid .cat-cell[data-kanji]').first();
+        await tile.waitFor({ state: 'visible', timeout: 20000 });
+        const radical = await page.evaluate(() =>
+          Array.from(
+            document
+              .querySelector('#sheet .radical-grid')
+              .querySelectorAll('.cat-cell[data-kanji]'),
+            (e) => e.dataset.kanji,
+          ).slice(0, 3),
+        );
+        // the word page of 開催 (from search): its first example
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        await page.locator('#chrome-search').click();
+        await page.fill('#nav-search-input', '開催');
+        await page.press('#nav-search-input', 'Enter');
+        await page.waitForSelector('.sheet[data-node="word:開催"]', { timeout: 20000 });
+        const example = page.locator('#sheet .example').first();
+        await expect
+          .poll(async () => (await example.count()) && (await example.innerText()).trim(), {
+            timeout: 20000,
+          })
+          .toBeTruthy();
+        const firstExample = (await example.innerText()).split('\n')[0].replace(/\s+/gu, '');
+        return { stories, grammar, list, kanjiOnly, check, compounds, radical, firstExample };
+      }
+      try {
+        await setLevel(5);
+        const n5 = await read();
+        await setLevel(1);
+        const n1 = await read();
+        console.log(
+          `[card-and-level] ${engine} M10 (9-14) at N5 ${JSON.stringify(n5)}; at N1 ${JSON.stringify(n1)}`,
+        );
+        // the line from another story: from a story at or near the level (the graded stories reach N3)
+        const storyLevels = (r) => r.stories.map((t) => ARTICLE_LEVEL.get(t)).filter(Boolean);
+        expect(storyLevels(n5).length).toBeGreaterThan(0);
+        expect(storyLevels(n1).length).toBeGreaterThan(0);
+        expect(Math.min(...storyLevels(n5))).toBeGreaterThanOrEqual(4);
+        expect(Math.min(...storyLevels(n1))).toBeLessThanOrEqual(3);
+        // grammar opens on the level; the reference library on the level's JLPT vocabulary list
+        expect(n5.grammar).toBe('N5');
+        expect(n1.grammar).toBe('N1');
+        expect(n5.list).toMatch(/JLPT · N5 · Vocabulary/u);
+        expect(n1.list).toMatch(/JLPT · N1 · Vocabulary/u);
+        // the timed practice starts at the level's Kanken grades, and the kanji drill's line says where it starts
+        expect(kanjiLevel(n5.kanjiOnly.front)).toBe(5);
+        expect(kanjiLevel(n1.kanjiOnly.front)).toBe(1);
+        expect(n5.kanjiOnly.line).toBe('from N5');
+        expect(n1.kanjiOnly.line).toBe('from N1');
+        const hardest = (w) => Math.min(...[...w].map(kanjiLevel).filter((x) => x != null));
+        expect(hardest(n5.check.front)).toBe(5);
+        expect(hardest(n1.check.front)).toBe(1);
+        // the kanji page's words and the radical page's kanji, nearest the level first
+        const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+        expect(mean(n5.compounds.map(wordLevel).filter(Boolean))).toBeGreaterThanOrEqual(4);
+        expect(mean(n1.compounds.map(wordLevel).filter(Boolean))).toBeLessThanOrEqual(2);
+        expect(n5.radical.map(kanjiLevel)).toEqual([5, 5, 5]);
+        expect(n1.radical.map(kanjiLevel)).toEqual([1, 1, 1]);
+        // the word page's first example: an easier sentence at N5 than at N1
+        expect(n5.firstExample).not.toBe(n1.firstExample);
+        expect(textMean(n5.firstExample, '開催')).toBeGreaterThan(
+          textMean(n1.firstExample, '開催'),
+        );
+      } finally {
+        await context.close();
+      }
+    }, 300000);
   });
 }
