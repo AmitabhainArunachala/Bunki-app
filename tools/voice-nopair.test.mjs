@@ -32,6 +32,7 @@ import worker, {
   SPEAK_PATH,
   VOICE_ID,
   VOICE_MODEL,
+  VOICE_ROSTER,
   cacheApiClipStore,
   clipKey,
   createLoopGuard,
@@ -82,6 +83,8 @@ const PROFILE = {
   voice: VOICE_ID,
   settings: { language_code: 'ja' },
 };
+// the voice key every body below carries; by Nihongo Study's rule it is Takumi's (tools/voice-four.test.mjs holds the rule)
+const TEST_VOICE = 'hV5AJXCCNGT56GPYPLiG';
 const body = (text, extra = {}) => ({
   format: 'nihongo-speech-input',
   version: 1,
@@ -143,6 +146,14 @@ test("a clip's name is sha256 of [text, voice, model], the name the Mac stand-in
     .update(JSON.stringify([text, VOICE_ID, VOICE_MODEL]))
     .digest('hex');
   assert.equal(await clipKey(text), expected);
+  // each of the four voices names its own clip
+  assert.equal(VOICE_ROSTER.includes(TEST_VOICE), true);
+  assert.equal(
+    await clipKey(text, TEST_VOICE),
+    createHash('sha256')
+      .update(JSON.stringify([text, TEST_VOICE, VOICE_MODEL]))
+      .digest('hex'),
+  );
 });
 
 test('the route: kept clip first, a new clip made once, refusals by name, the key in no answer', async () => {
@@ -179,7 +190,7 @@ test('the route: kept clip first, a new clip made once, refusals by name, the ke
   assert.equal(first.response.status, 200);
   assert.equal(first.response.headers.get('content-type'), 'audio/mpeg');
   assert.equal(first.response.headers.get('cache-control'), 'no-store');
-  assert.equal(first.response.headers.get('x-nsrs-audio-voice-id'), VOICE_ID);
+  assert.equal(first.response.headers.get('x-nsrs-audio-voice-id'), TEST_VOICE);
   assert.equal(first.response.headers.get('x-nsrs-audio-cache'), 'miss');
   assert.deepEqual(first.bytes, Buffer.from(silentMp3()));
   assert.deepEqual(stub.calls, [{ text: '猫', keyGiven: true }]);
@@ -237,6 +248,7 @@ test('the route: kept clip first, a new clip made once, refusals by name, the ke
     keyLoaded: true,
     model: VOICE_MODEL,
     voiceId: VOICE_ID,
+    voices: [...VOICE_ROSTER],
   });
   // the build ships the same address as a file that says no voice: what a host that serves files only answers
   const shipped = JSON.parse(
@@ -556,7 +568,7 @@ test('the local preview: the static host answers the voice route, keeps clips on
     assert.deepEqual(Buffer.from(await first.arrayBuffer()), Buffer.from(silentMp3()));
     await new Promise((resolve) => setTimeout(resolve, 50));
     const files = readdirSync(join(state, 'clips'));
-    assert.deepEqual(files, [`${await clipKey('机')}.mp3`]);
+    assert.deepEqual(files, [`${await clipKey('机', TEST_VOICE)}.mp3`]);
     const second = await post('机', { origin: host.origin });
     assert.equal(second.headers.get('x-nsrs-audio-cache'), 'hit');
     assert.equal(stub.calls.length, 1);

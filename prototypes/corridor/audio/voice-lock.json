@@ -12,9 +12,12 @@
     "provider": "ElevenLabs through fal",
     "model": "fal elevenlabs/tts/eleven-v4",
     "voices": {
-      "sakura": { "name": "Sakura", "voiceId": "EGPLqH9Wz2tNLu58EJVR" }
+      "sakura": { "name": "Sakura", "voiceId": "EGPLqH9Wz2tNLu58EJVR" },
+      "asahi": { "name": "Asahi", "voiceId": "GKDaBI8TKSBJVhsCLD6n" },
+      "aki": { "name": "Aki", "voiceId": "ngvNHfiCrXLPAHcTrZK1" },
+      "takumi": { "name": "Takumi", "voiceId": "hV5AJXCCNGT56GPYPLiG" }
     },
-    "note": "A second provider, for article narration only (lead's ruling on pull request #146, 2026-11-10). A clip plays when the narration manifest names it with this model, the narrator role and a voice listed here, from that voice's own folder. Nothing else does: the render lock above is unchanged and its own recordings stay unplayed. One voice tonight; the other three of John's four (Asahi, Aki, Takumi) are added here when their clips are."
+    "note": "A second provider, for article narration only (lead's ruling on pull request #146, 2026-11-10). A clip plays when the narration manifest names it with this model, the narrator role and a voice listed here, from that voice's own folder. Nothing else does: the render lock above is unchanged and its own recordings stay unplayed. The four voices are listed in Nihongo Study's roster order, Sakura, Asahi, Aki, Takumi (2026-12-20): the app's own voice route (services/voice/speak.mjs, VOICE_ROSTER) speaks in exactly these four and no other, each thing always in the same one, by Nihongo Study's rule. Only Sakura has recordings."
   },
   "live": {
     "model": "gemini-3.8-live",

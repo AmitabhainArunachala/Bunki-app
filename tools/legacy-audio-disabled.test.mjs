@@ -342,7 +342,7 @@ test('a clip of the narration provider the lock lists plays; an unlisted voice, 
 
   // Nothing wider. Each of these is refused at admission, whole.
   for (const [name, bad] of [
-    ['a voice the provider does not list', manifest('asahi', provider.model)],
+    ['a voice the provider does not list', manifest('unlisted', provider.model)],
     ["the render lock's voice under the provider's model", manifest(lock.main, provider.model)],
     ['a listed voice in another role', manifest(voice, provider.model, 'speaker-b')],
     ['a listed voice under the render model', manifest(voice, lock.model)],
@@ -356,8 +356,8 @@ test('a clip of the narration provider the lock lists plays; an unlisted voice, 
     assert.equal(created.length, 1, `${why}: no Audio is constructed`);
     assert.equal(await answer, false, why);
   };
-  sandbox.articleNarration = manifest('asahi', provider.model);
-  await refuses(src('asahi'), 'an unlisted voice does not play');
+  sandbox.articleNarration = manifest('unlisted', provider.model);
+  await refuses(src('unlisted'), 'an unlisted voice does not play');
   sandbox.articleNarration = null;
   await refuses(src(voice), 'a path no manifest names does not play');
   // The render lock's own narration is still admitted as a record and still does not sound.

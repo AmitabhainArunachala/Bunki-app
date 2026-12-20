@@ -1,0 +1,1479 @@
+{
+  "format": "bunki-nihongo-voice-parity/v1",
+  "source": {
+    "repository": "nihongo-srs",
+    "commit": "84d2ad08d27d042871bddc7f7ec67e689ce1be42",
+    "path": "sync/worker/speak-audio.mjs",
+    "function": "parseSpeakRequest (voiceFor), executed through a real Request",
+    "vars": "sync/worker/wrangler.prod.jsonc NSRS_AUDIO_PROFILE, NSRS_AUDIO_VOICES"
+  },
+  "roster": [
+    "EGPLqH9Wz2tNLu58EJVR",
+    "GKDaBI8TKSBJVhsCLD6n",
+    "ngvNHfiCrXLPAHcTrZK1",
+    "hV5AJXCCNGT56GPYPLiG"
+  ],
+  "profileVoice": "EGPLqH9Wz2tNLu58EJVR",
+  "rows": [
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-610e00893a1d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-e1bc90e08474",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-b45e84b14311",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-a205e31dcfa0",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-890da74d70db",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-511922a9b997",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-a1ee60500388",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-fcb9a83697ee",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-71a84fd027d6",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-7fb32dd60b44",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-7524ee449e31",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-e9f38f2e655a",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-ce7dceccb617",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-ff80ef2178b9",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-00ef5b696d11",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-35646b3f1f79",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-8d76991c58a3",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-2c2b326f7598",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-2b314eef20a5",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-eab9dfb7b939",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-363e197c3077",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-f6815fe7b6fb",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-2602979f4e18",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-9edd094fde5f",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-ef02d0caa160",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-3ac397cc8564",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-811cda3bf657",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-5325827d8117",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-ed766abfacff",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-00d0d787aeda",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-1fc0a654e89a",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-4c1129175301",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-71dedba9d5b5",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-c95e2d80918a",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-feacff440310",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-d131a8baa912",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-e465eee74e25",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-d4bb92c1c21d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-4c6e986e34de",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-2251a76c1a85",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-628d92af32c1",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-ed5c578f6539",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-d38ceb4abf4d",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-4b95c2643593",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-7f89d89e3239",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-5f7c6b66f615",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-71f69d633aa7",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-31e953b4559e",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-1859c696384a",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-25057d7ed479",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-b0f9944d2e91",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-08e388b41a7b",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-d1491958e9b2",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-b6462919f8e3",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-bb2afcd595b6",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-7fe41b40fbe4",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-cdee32bbc424",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-4455c7be3a28",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-f327d4d1567e",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-fb6d30169040",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-f21678abc177",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-062cc0bf30ac",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-5b293e92d963",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-7f02538d63e1",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-49dd688227b9",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-42e39d63c493",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-89743527d975",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-0c8d53c0253c",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-06a47e783d13",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-6c9cc51ea15f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-565ead76588a",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-74342f9118d2",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-4088af2652f9",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-7e7f2d40c95d",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-c74db9813ea2",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-bb085a3da549",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-596c31e4e7c7",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-c64d3cb7c28e",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-d977b098ca5d",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-2ba7bd798d77",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-6121882980c5",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-f00940e1c95d",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-8b1b89b16054",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-f0f80f3eef26",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-88c03121dd6d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-70531d730b0c",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-741d46b59dfa",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-55ffda193e7f",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-de9776204c78",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-b556fcc5fc30",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-5e57aebda744",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-25894e0bfab3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-d731a0b5eef0",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-ecde27cd647f",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-90f31aee3e0d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-0f6fa7075c5c",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-4f411d689342",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-8f0f3e579a82",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-ad820b6e1e5f",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-784ff1ca3db3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-a0e84ba063b4",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-f0f18e235378",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-83d5bd38fa28",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-3fa99d198c4e",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-e8562a2bcfd7",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-93383535a7e7",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-5138687e6f83",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-70f9be204c36",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-96a44cc69c13",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-1b6a3c151432",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-651188ceb9a8",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-200dacf08375",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-5c2a41f671c1",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-03f25ec0be27",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-14d38fdae5d4",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-afa969a73307",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-2b48da01575b",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-23496c9b349f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-da1f41a88aab",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-5ce825deaedf",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-a4c123b1612d",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-216fdaeeb975",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-d272d1371c17",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-149d439536b3",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:猫",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:犬",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:電話",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:勉強",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:図書館",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:雨",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:桜",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:新幹線",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:約束",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:景色",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:経済",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:選挙",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:内閣",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:天気",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:朝ご飯",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:自転車",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:大学",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:映画",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:友達",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:季節",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.12aa9c1.2b69af",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.3ad4c47.e65082",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.4f05094.322f9e",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.3d6be97.4fac55",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.7e0e32b.357afd",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.302e2ae.80dd34",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.afecc6c.9f1cc3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.3b390cb.107fcf",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.05179de.9371e3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.5404d53.bd9aff",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.5807a82.5a31cf",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.88ce042.ea8e62",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.10625bf.b35b32",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.46133bc.2f6acf",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.62bf4d2.6049c6",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.55a7379.14cb9f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.e94b06f.8c726a",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.6a963c5.0bae41",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.9409359.6b67c5",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.1b090e3.1af1ef",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.98c2d0d184",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.ebc8cb511a",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.224e09477b",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.982ce09749",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.13bfe30e19",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.0146690da4",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.416108b9b4",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.8e73becd22",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.3bdfedd5f3",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.888ea57c6a",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:5294446",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:bunki-read-n3-honda-quarter",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:bunki-read-n3-transistor-class",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:243261825",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:98199924",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:222339256",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:142518983",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:55752728",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:166742799",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:243412010",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:46561644",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:225608657",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:238554425",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:257601987",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:210528794",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:220968754",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:253911522",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:41442928",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:72440530",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:213954834",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:79764314",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:38065450",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:98213204",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:55092629",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:261214841",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:75426335",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:268118732",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:84310400",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:138875731",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:97044552",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-70e082d8",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-4de55daa",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-60590a88",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-1c92052d",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-134f58ae",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-fd7a1719",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-beb8c597",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-f26af83f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-fa71ddf8",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-5c5db944",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:selection",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:d9de2bd3be77e682",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:beddb000f84806b6",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:0ddc4279e14aed96",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:8eb159391b170ce0",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:4b39ca7fcfc93d28",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "今日はいい天気ですね。",
+      "inputKey": "6c15c224a35329d7cba07b5037ed28caec7c1a6ecf9b09bc2440c10b76cbfe1b",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "駅まで歩いて十分です。",
+      "inputKey": "e3a21c375d4e5edbb66aeb75142a3385f3e43a42f31614a4b395de3f9a95096d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "新しい内閣が発足した。",
+      "inputKey": "c1cc68efda517542f4c7f182a45dbd30e4dc4764646611961e52411ffcd14114",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "雨が降りそうだ。",
+      "inputKey": "0eeb32c97c0e9f135388b160bded847e08147474e2bb407f733849e8f8096f4a",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "彼は毎朝ジョギングをする。",
+      "inputKey": "deab1504026ac125cff73deeee6c65f20de0c4c390c4dd375c3655d12c34f83d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "図書館で本を借りました。",
+      "inputKey": "46bdc27d33bdb65e7735e566fa7d02c591159b695f5efb88e148b3dc6ae9a5ae",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "桜が満開になった。",
+      "inputKey": "27800b10e98e8f59c11c8a75901bcf269a12f903a5ecdf65e156b55656c9d913",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "明日は早く起きなければならない。",
+      "inputKey": "d4cd10a60ca321e8e6c40d7e991615661a7dd265ee6bd31e2f4726d2002f5c4a",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "電車が遅れている。",
+      "inputKey": "4615db1bbf24cf8990825076cecfbb1177ea371f82587538b1980951efdf9441",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "この店のラーメンは美味しい。",
+      "inputKey": "20651546ec167b053cd9c0847171b43bc749d4b7ba7432f93e5f4cc01d20a06f",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "経済について10回話した。",
+      "inputKey": "ea4022dd5a70830749bdb337b52bea68f0163f27396a5f56b40cf7bebbb5b47b",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "選挙について11回話した。",
+      "inputKey": "7e84285b34e5edf20492465db1d556ae511195fb4741a70bfc163faeba7d51b7",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "内閣について12回話した。",
+      "inputKey": "8e053a57acb722fce530dca738bd7d29467cfe17666fdd366bed1ee348745c08",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "天気について13回話した。",
+      "inputKey": "73d414a5ab3eac74f8d2efd480c41c5b028cfad26feeb99e5446575dcd6a4de2",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "朝ご飯について14回話した。",
+      "inputKey": "0e95b888918992316906d43d78e202578f8cde2a420d5bb78781d986dd0c6d21",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "自転車について15回話した。",
+      "inputKey": "0cf4d6a0810489488091f22ad30e5852044f4c8a6d0b5f1ed2ce8cfe11813463",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "大学について16回話した。",
+      "inputKey": "1d66cadd6501e0278602c8d072d5bc6dbb726ef7b0eb8d387d63cbad6f86bf49",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "映画について17回話した。",
+      "inputKey": "7c7b419b11064cf67ddba737b50b0348141ee9b3e890f7f6f01a40464dca08bb",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "友達について18回話した。",
+      "inputKey": "bab98f5b5528c5b42b64b4e459a68b1d06f7244071d960f2ab94edd1a921165b",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "季節について19回話した。",
+      "inputKey": "c8b33f8d9d7bb3ba4eeee0aa85423ae24c774ea6dd176950cfa8480e7c5098c0",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "猫について20回話した。",
+      "inputKey": "79857a42614113054a55042ac21f0c6ae0235849082fb57694e4aa19d13601d6",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "犬について21回話した。",
+      "inputKey": "6a37d64a4d09117b2953d7dfdbcb4e72b3132e9675ece6e681578dc48dfb85c8",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "電話について22回話した。",
+      "inputKey": "06592637d913f6d7f2f0ec175f488635f0ba8b7e11be14da4e828bd21e3aa8bb",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "勉強について23回話した。",
+      "inputKey": "dcf93ab01ffda59eb14932989ea2c089c9415b7ae87f0450e55e41706229a54b",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "図書館について24回話した。",
+      "inputKey": "971e766bf7049c78e1a1abe7cc3e545d1881101d2d490d855deb52d81aacc23e",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "雨について25回話した。",
+      "inputKey": "517d54c886d4b13d5b125af62c7f540530cf2200bd6a443d0f0516af6be1eff2",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "桜について26回話した。",
+      "inputKey": "594abdb8db15559ee0dce409eea6fe46ac7ac7aeade9394b4af6058e1a160ebb",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "新幹線について27回話した。",
+      "inputKey": "e231b6c021cf8d025df33ef51e174af83859ef0a1cd1c0a004b61115e4cc7be3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "約束について28回話した。",
+      "inputKey": "3dccdd92a72a0efd997a32dc2767e14b190626e15701ec1ef6889afe909e74bc",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "景色について29回話した。",
+      "inputKey": "6d1a0d3649bc35d52eac56e0a3246acc0b582d6505551c01812126671470c372",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "経済について30回話した。",
+      "inputKey": "f37b5874db73e03c11cb47f3a5bfc74e109e5ef010f79b7a8496b96e05b4c9fd",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "選挙について31回話した。",
+      "inputKey": "d92b2266fe57e63632b6a866539e036bbca03f25c2c8584d41f3d73537ae604a",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "内閣について32回話した。",
+      "inputKey": "fa2bddbbe52872a454a7353b222f6f34b0d5c43e227aaae0b5f325c847b470b1",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "天気について33回話した。",
+      "inputKey": "0309f2e7cb067dce10a68eb04e2b60dee6933e0824fb2fa94f8b917637d028d4",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "朝ご飯について34回話した。",
+      "inputKey": "9b7a5f890e7796f131cc62737d8334ce12112e1973663dbc33983eb643ff36d9",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "自転車について35回話した。",
+      "inputKey": "28e64eb62b1081b884c93c9acc07ad1f5f2e57dedbe8dc1af5eca0809da68b4e",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "大学について36回話した。",
+      "inputKey": "8b64442cace3890f9157d19627e0c590896a2d633e2c5b673ffee1a470cb953b",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "映画について37回話した。",
+      "inputKey": "c270951c9826e6ad12dd397da39331fd4251f72b3b6e21c2d51958aac28893cc",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "友達について38回話した。",
+      "inputKey": "69ddaa578e9032b5b4df3fccfe8e817fb19de6437b84ec6c2e18a706fad1f3d7",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "季節について39回話した。",
+      "inputKey": "c2fa4d27e5f213b2b0bf3824d63900fddaf4a45d1d2f8659cfcb176f7c010084",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "猫について40回話した。",
+      "inputKey": "9cb6bb23737ccf1447eafea60cf6c3225e1ea792f97646bfa61e4db482660d4c",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "犬について41回話した。",
+      "inputKey": "8c7dc751051a88c39eda11629bacaa4924fe836597d08f480bfb48ae0baea73b",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "電話について42回話した。",
+      "inputKey": "63ea37387e1c70a515cf553edb90f79127f1272b7535b4d5336780e94b228d1f",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "勉強について43回話した。",
+      "inputKey": "b7b87c8e0d7397d0da8074ab3198f6d5dfabf89f7923ea8fa445762f4231f01a",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "図書館について44回話した。",
+      "inputKey": "80e233da554d9490e2e609a33a68ba629f4446aa1d3d751d2ca1f38232a677a8",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "雨について45回話した。",
+      "inputKey": "a4dfb52b5f198a137937fd42341e13d82ae904f27e72b894e464ab870eb9e93c",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "桜について46回話した。",
+      "inputKey": "7248ebc6b44b8e5c35b0a3728020f175d882ac725286b052ffbb6290baeee0bd",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "新幹線について47回話した。",
+      "inputKey": "5db8ea0cf5a72a63fe599e846e925c5114e7da058e1096233138f6092989cac5",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "約束について48回話した。",
+      "inputKey": "eea4268ae1472389991af436ffec4c0de1da59d41d4b17abd42f7d3324af71b1",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "景色について49回話した。",
+      "inputKey": "f88a6b4a519ca306c3eac398e458acd52ac1c1a7a17c21f78a19d565144e1b5f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "経済について50回話した。",
+      "inputKey": "3331550489f638d891f21c1814d72633dce16412b516684f3018fd5911adc03b",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "選挙について51回話した。",
+      "inputKey": "9935fde7027d6179bfa577c0fae636d7c4d3430ad765ef0c47a045d6cf64a5e9",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "内閣について52回話した。",
+      "inputKey": "3eea454d5e3b4288c7312a453f515dcd8ff4d2fb1dd5b7dadc00e76c027e25f9",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "天気について53回話した。",
+      "inputKey": "ba7b5d0f0cc0584d4c07cabd4a57c5aa1e47499429ab9d0c06d4883a98a96527",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "朝ご飯について54回話した。",
+      "inputKey": "bccf7e8826afd99792a9eb4031b4979564abac16e3183e6ed058e6fa1ee2bdeb",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "plain",
+      "text": "自転車について55回話した。",
+      "inputKey": "96cc9434163b91d6d6d8a4e4ecf3f0afcf0f7c9c530ecfb4a41deae38250d865",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "大学について56回話した。",
+      "inputKey": "80dc78c3a23ed7c8ddd4a998914d181e1a1593fea989172af937c293578a5748",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "plain",
+      "text": "映画について57回話した。",
+      "inputKey": "396634901e38a26b2d4fe811c9077e1b7f9ab7eb7b36175cc2c4c353922379ec",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "plain",
+      "text": "友達について58回話した。",
+      "inputKey": "9c2943349818163b198a632639835e68b72d568b77f9dabb07fe94bb0c49056c",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "plain",
+      "text": "季節について59回話した。",
+      "inputKey": "cb4ed60f037ac1b1dfba4f0eb49640ba200ac43c0bd410083b7622c90ff1ee9a",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    }
+  ]
+}
