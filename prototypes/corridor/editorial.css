@@ -363,6 +363,13 @@ body.v-depth-layered .sheet .sem-group { border: 0; border-radius: 0; background
 /* All inline Japanese uses the same lookup affordance, including quoted
  * passages and practice papers. These are words, never button-shaped chips. */
 .japanese-lookup-text { position: relative; isolation: isolate; font: inherit; line-height: inherit; letter-spacing: inherit; }
+/* One block of prose is one layer (2026-12-21). A block is often built from several pieces of text (a quote around a
+ * marked word, a note with Japanese between English), and each piece's wrapper, isolated on its own, was painted whole
+ * over the pieces before it: a word's 44px hit region (below) lay over the end of the word before it, so the centre of
+ * な opened 大雨 and the centre of で opened 食. The block now holds every word's region under all of its ink and still
+ * above its own paper; a wrapper with no block around it stays a layer of its own. */
+[data-lookup-block] { isolation: isolate; }
+[data-lookup-block] .japanese-lookup-text { isolation: auto; }
 .airead-para .japanese-lookup-text { isolation: auto; }
 /* G3 · guided prose mixes the session's teaching words (.gs-word) with lookup text: the block is the one layer their hit
  * regions share, under all of its ink (the example line's rule below). Isolated segment by segment, に's region lay over
@@ -390,8 +397,8 @@ body.v-depth-layered .sheet .sem-group { border: 0; border-radius: 0; background
 }
 /* Prose keeps its natural word spacing. A real, transparent hit region carries
  * the 44px touch floor; it sits below neighbouring ink so a glyph's own button
- * wins at its centre, just as it does in the reader. The isolated text wrapper
- * keeps the negative layer above the surrounding paper. */
+ * wins at its centre, just as it does in the reader. The block's one layer
+ * (above) keeps the negative layer above the surrounding paper. */
 .japanese-lookup-word::before,
 .airead-hit::before {
   content: '';
