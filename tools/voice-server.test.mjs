@@ -820,9 +820,9 @@ describe('the seam: a recorded clip, then the voice server, then silence', () =>
     expect(rig({ online: false }).seam.cannot('word:猫')).toBe('offline');
     expect(rig().seam.cannot()).toBe(null);
     const r = rig();
-    r.fail({ code: 'day-budget', status: 429 });
+    r.fail({ code: 'request-rate-limit', status: 429 });
     await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
-    expect(r.seam.cannot('word:猫')).toBe('day-budget');
+    expect(r.seam.cannot('word:猫')).toBe('request-rate-limit');
     // asking is free: it sends nothing, plays nothing and stops nothing
     expect(r.calls.speak).toHaveLength(1);
     expect(r.calls.played).toHaveLength(0);
@@ -855,24 +855,28 @@ describe('the seam: one behaviour per error code, and never a stand-in voice', (
     expect(r.calls.speak).toHaveLength(2);
     expect(r.calls.played).toHaveLength(1);
   });
-  it('429 day-budget: silence until 00:00 UTC without asking again, then the server', async () => {
-    const r = rig();
-    r.fail({ code: 'day-budget', status: 429 });
-    const first = await run(r.seam, { voiceKey: 'article:a1', sentences: S3, prefetch: 0 });
-    expect(first.states.at(-1)).toBe('error:day-budget');
-    expect(r.calls.speak).toHaveLength(1);
-    expect(r.seam.status().blocked).toBe('day-budget');
-    r.advance(11 * 3600 * 1000); // 23:00 UTC the same day
-    const second = await run(r.seam, { voiceKey: 'article:a2', sentences: S3.slice(0, 1) });
-    expect(second.states.at(-1)).toBe('error:day-budget');
-    expect(r.calls.speak).toHaveLength(1);
-    r.advance(2 * 3600 * 1000); // past 00:00 UTC
-    const third = await run(r.seam, { voiceKey: 'article:a3', sentences: S3.slice(0, 1) });
-    expect(third.states.at(-1)).toBe('done');
-    expect(r.calls.speak).toHaveLength(2);
-    expect(r.seam.status().blocked).toBe(null);
-    expect(r.calls.deviceSaid).toHaveLength(0);
-  });
+  // M18 (the owner, 2026-12-19: no voice spending ceiling in either app): a refusal for money ends the read it answered and
+  // is kept by nothing after it; the next press, of the same sentence too, asks the server again at once
+  it.each([
+    ['429 day-budget', { code: 'day-budget', status: 429 }],
+    ['402 budget-exhausted', { code: 'budget-exhausted', status: 402 }],
+  ])(
+    '%s: that read ends with its reason, and the next press asks the server again',
+    async (_name, failure) => {
+      const r = rig();
+      r.fail(failure);
+      const first = await run(r.seam, { voiceKey: 'article:a1', sentences: S3, prefetch: 0 });
+      expect(first.states.at(-1)).toBe(`error:${failure.code}`);
+      expect(r.calls.speak).toHaveLength(1);
+      expect(r.seam.status().blocked).toBe(null);
+      expect(r.seam.cannot('article:a1')).toBe(null);
+      const again = await run(r.seam, { voiceKey: 'article:a1', sentences: S3.slice(0, 1) });
+      expect(again.states.at(-1)).toBe('done');
+      expect(r.calls.speak.map((c) => c.text)).toEqual([S3[0].text, S3[0].text]);
+      expect(r.calls.played).toHaveLength(1);
+      expect(r.calls.deviceSaid).toHaveLength(0);
+    },
+  );
   it('429 request-rate-limit: silence, and no request for 60 s', async () => {
     const r = rig();
     r.fail({ code: 'request-rate-limit', status: 429 });
@@ -925,10 +929,7 @@ describe('the seam: one behaviour per error code, and never a stand-in voice', (
     expect(fresh.states.at(-1)).toBe('error:request-rate-limit');
     expect(r.calls.speak).toHaveLength(2);
   });
-  it.each([
-    ['404 not-in-release', { code: 'not-in-release', status: 404 }, 'not-in-release'],
-    ['402 budget-exhausted', { code: 'budget-exhausted', status: 402 }, 'budget-exhausted'],
-  ])(
+  it.each([['404 not-in-release', { code: 'not-in-release', status: 404 }, 'not-in-release']])(
     '%s: silence from then on, and the server is not asked again',
     async (_name, failure, blocked) => {
       const r = rig();
@@ -1373,7 +1374,8 @@ describe('a request its only asker gave up on belongs to nobody (the re-check’
     await tick();
     expect(r.asked).toHaveLength(1);
     expect(again.states.at(-1)).toBe('error:day-budget');
-    expect(r.seam.cannot(KEY)).toBe('day-budget');
+    // a refusal for money holds back nothing after it (M18)
+    expect(r.seam.cannot(KEY)).toBe(null);
     // one status for the refusal, and the read's own end, which names it. Since the offline clips (B3, merged in the
     // combine) a day-budget refusal also reads the server's budget (free) so that its line names the server's own
     // ceiling; that read tells once more, carrying the budget: it is not a second telling of the refusal.

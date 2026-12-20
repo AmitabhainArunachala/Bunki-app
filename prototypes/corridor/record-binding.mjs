@@ -295,7 +295,7 @@ export async function recoverLocalRecordAdoption({ storage, assertOwner, initial
     const staged = memoryStorage(ADOPTION_KEYS.map((key, i) => [key, values[i]]));
     const installation = openLocalRecordBinding({ storage: staged, assertOwner: guard });
     const controller = await createRecordController({ ...installation, writer: adoptionWriter(installation, guard),
-      requireDrift: true, legacyStorage: staged });
+      requireDrift: true, existingOnly: true, legacyStorage: staged });
     try {
       // Do not let untrusted intent bytes provoke the controller's divergence
       // quarantine in a sound database: compare its custody before #status.
@@ -372,7 +372,7 @@ export async function adoptLocalRecord({ storage, crypto: random, assertOwner, i
     const retiredStorage = memoryStorage(ADOPTION_KEYS.map((key, i) => [key, before[i]]));
     const retired = openLocalRecordBinding({ storage: retiredStorage, assertOwner: guard });
     const retiredController = await createRecordController({ ...retired, writer: adoptionWriter(retired, guard),
-      requireDrift: true, legacyStorage: retiredStorage });
+      requireDrift: true, existingOnly: true, legacyStorage: retiredStorage });
     try {
       const retiredSnapshot = activeSnapshot(await retiredController.snapshot());
       insist(encodeLocalJson(retiredSnapshot).sha256 === oldSha256 && (await isEmpty(retiredSnapshot)) === true, 'adoption-record-diverged');

@@ -11,14 +11,16 @@
  *  unread   a word with no stored reading on its question face (no control of its own), and a word with no saved answer
  *           at all: the same.
  *  deck     the deck's recall face (its word printed and marked, its control standing): on the Mac Option-click on the
- *           marked word says what the control says (one request: the control's reading; the control then asks nothing:
- *           one clip, one voice key), and Option-click on another word of the sentence says nothing and leaves the card on
- *           its question side; a selection of the marked word offers no 読む chip; the control says its reading.
+ *           marked word says that word by its stored reading (one request, kana), and Option-click on another word of the
+ *           sentence says nothing and leaves the card on its question side; a selection of the marked word offers no 読む
+ *           chip; the control reads the whole front as printed (2026-12-20: the owner, 2026-11-15 and 12-16), every request
+ *           printed text of the face, under the word's one voice key.
  *  select   a selection that starts above a review card's question face and ends in it, starts in it and ends below it, or
  *           spans it: no 読む chip, nothing asked. Positive controls: a selection beside the face, and one on an answer face,
  *           bring the chip as before.
  *  onekey   one word, one clip (the review's concern): an inflected word on the deck (its card printing 憧れた of 憧れる)
- *           says its reading under one voice key on its question side and its answer side; the reading is made once.
+ *           is said under one voice key on its question side (the whole front) and its answer side (its reading, then the
+ *           rest); no sentence the front asked for is made again by the answer side.
  *  probe    a practice block's reading check (読みの確認): its compound is the question, with no control: nothing is said and
  *           no chip stands on it.
  *  answer   answer faces are unchanged: Option-click (the Mac) on a revealed review card's word reads it.
@@ -247,8 +249,10 @@ const cases = {
           const rect = r.getBoundingClientRect();
           if (rect.width && rect.top > 0 && rect.bottom < innerHeight) other = { at: box(rect), text: n.nodeValue.slice(i, i + 6) };
         }
+        const printed = card?.querySelector('.kp-sentence')?.cloneNode(true);
+        printed?.querySelectorAll('.kp-blank, rt, rp').forEach((b) => b.remove());
         return { card: card?.dataset.card || null, kind: card?.dataset.kind || null, word: target?.textContent || null, control: !!document.getElementById('kp-listen-front'),
-          at: box(target?.getBoundingClientRect()), other };
+          at: box(target?.getBoundingClientRect()), other, printed: (printed?.textContent || '').replace(/[\s、。「」]/g, '') };
       });
       const problems = [];
       if (!g.control) problems.push(`no control on the recall face of ${g.card} (${g.kind})`);
@@ -265,7 +269,10 @@ const cases = {
         detail.control = { sent: rows(n), plays: (await s.plays()) - q };
         if (detail.onWord.sent.length !== 1) problems.push(`Option-click on the marked word sent ${JSON.stringify(detail.onWord.sent)}`);
         else if (!/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(detail.onWord.sent[0].text || '')) problems.push(`the ear sent ${detail.onWord.sent[0].text}, not a kana reading`);
-        if (detail.control.sent.length) problems.push(`the control asked again (${JSON.stringify(detail.control.sent)}): not the clip the ear brought (another text or voice key)`);
+        // the control reads the whole front: printed text of the face only, under the word's own voice key
+        if (!detail.control.sent.length) problems.push('the control asked for nothing');
+        for (const r of detail.control.sent) if (!g.printed.includes(String(r.text || '').replace(/[\s、。「」]/g, ''))) problems.push(`the control asked for 「${String(r.text).slice(0, 20)}」, not printed on the face`);
+        if (detail.onWord.sent[0] && detail.control.sent.some((r) => r.voiceKey !== detail.onWord.sent[0].voiceKey)) problems.push('the control and the ear used two voice keys');
         if (detail.control.plays < 1) problems.push('the control played nothing');
         // the rest of the sentence: nothing; the card stays on its question side
         n = fake.speaks().length; q = await s.plays();
@@ -280,14 +287,14 @@ const cases = {
       detail.select = await selectThen(s, { from: 'face', to: 'face', face: '#kp-card', word: '.kp-sentence .kp-target' });
       if (detail.select.chip) problems.push(`the 読む chip stood for the marked word${detail.select.sent.length ? ` and sent ${JSON.stringify(detail.select.sent)}` : ''}`);
       if (phone && g.control) {
-        // the phone's only voice on this face: the control, saying its reading
+        // the phone's only voice on this face: the control, reading the whole front as printed
         const n = fake.speaks().length;
         await s.press('#kp-listen-front'); await s.sleep(1800);
         detail.control = { sent: rows(n).map((r) => r.text) };
-        if (detail.control.sent.length !== 1 || !/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(detail.control.sent[0] || '')) problems.push(`the control sent ${JSON.stringify(detail.control.sent)}`);
+        if (!detail.control.sent.length || detail.control.sent.some((t) => !g.printed.includes(String(t || '').replace(/[\s、。「」]/g, '')))) problems.push(`the control sent ${JSON.stringify(detail.control.sent)}`);
       }
       if (await page.evaluate(() => !!document.querySelector('#kp-card .kp-answer'))) problems.push('the answer was shown');
-      report(`deck · the recall face: ${phone ? 'its control says the reading; a selection of the marked word brings no chip' : 'Option-click on the marked word says what the control says (one clip); on the rest of the sentence nothing; no chip'}`, problems, detail);
+      report(`deck · the recall face: ${phone ? 'its control reads the whole front; a selection of the marked word brings no chip' : 'Option-click on the marked word says its reading; the control reads the whole front; on the rest of the sentence nothing; no chip'}`, problems, detail);
     } finally { await s.context.close(); }
   },
 
@@ -370,12 +377,12 @@ const cases = {
       n = fake.speaks().length;
       if (await page.locator('#kp-listen-word').count()) { await s.press('#kp-listen-word'); await s.sleep(6000); } else problems.push('no answer-side control');
       const answer = rows(n);
-      if (front.length !== 1 || front[0].text !== staged.reading) problems.push(`the question side sent ${JSON.stringify(front)}, not ${staged.reading} once`);
+      if (!front.length) problems.push('the question side sent nothing');
       const keys = new Set([...front, ...answer].map((r) => r.voiceKey));
       if (keys.size !== 1) problems.push(`one word, ${keys.size} voice keys: ${[...keys].join(', ')}`);
-      if (answer.some((r) => r.text === staged.reading)) problems.push(`the answer side asked for ${staged.reading} again: the same word made twice`);
+      if (answer.some((r) => front.some((f) => f.text === r.text))) problems.push('the answer side asked again for a sentence the front had made');
       if (!answer.length) problems.push('the answer side sent nothing (its sentence is new: nothing to compare)');
-      report(`onekey · an inflected word on the deck (${staged.form} of ${staged.term}): its two faces say it under one voice key, and its reading is made once`, problems,
+      report(`onekey · an inflected word on the deck (${staged.form} of ${staged.term}): its two faces say it under one voice key, and nothing is made twice`, problems,
         { staged, shown, front, answer: answer.map((r) => `${r.voiceKey} ${String(r.text).slice(0, 14)}`) });
     } finally { await s.context.close(); }
   },

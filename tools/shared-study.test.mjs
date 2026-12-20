@@ -25,6 +25,8 @@ import {
   SHARED_DECKS,
   moduleForSharedDeck,
 } from '../prototypes/corridor/shared-study-content.mjs';
+import { contentReady } from '../prototypes/corridor/vendor/shared-study-engine/client/player/content-ready.mjs';
+import { vocabularyOccurrence } from '../prototypes/corridor/vendor/shared-study-engine/client/player/passage-reading-evidence.mjs';
 import { createContentHistory } from '../prototypes/corridor/shared-study-content-history.mjs';
 import {
   createBunkiStudyAdapter,
@@ -966,6 +968,91 @@ describe('Bunki canonical shared study consumer', () => {
           .digest('hex'),
       ).toBe(row.sha256);
   }, 60_000);
+  it('admits all four reviewed targets from the installed catalog without rewriting the learner record', async () => {
+    const storage = memory();
+    const now = () => NOW;
+    const identity = {
+      learner: 'test-shared',
+      environment: 'test-shared',
+      installation: 'test-bunki',
+      mode: 'open',
+    };
+    const { learner, environment, installation } = identity;
+    const source = content.catalog.filter((entry) => entry.factoryGenerated);
+    const original = structuredClone(source);
+    const installed = await createStudyEngine({ content, learner }).createFreshStore({
+      adapter: storage,
+      environment,
+      newInstallationId: () => installation,
+      now,
+    });
+    await installed.reconcile({ events: [grant(installation, 4)], head: 1 });
+    const before = storage.writes;
+    const adapter = await createBunkiStudyAdapter({ content, storage, identity, now });
+    try {
+      expect(storage.writes).toBe(before);
+      expect(adapter.catalog.filter(contentReady)).toHaveLength(8512);
+      const queue = adapter.backend.queue({ module: 'kotoba' });
+      expect(queue).toHaveLength(305);
+      const target = { 装置: 17, 摂氏: 7, 周囲: 69, 冊子: 20 };
+      expect(source.map((entry) => entry.term).sort()).toEqual(Object.keys(target).sort());
+      for (const raw of source) {
+        const entry = queue.find((candidate) => candidate.taskKey === raw.taskKey);
+        expect(entry).toBeDefined();
+        const start = target[raw.term];
+        expect(vocabularyOccurrence(entry).span).toEqual({
+          start,
+          end: start + raw.term.length,
+          unit: 'utf16-code-unit',
+        });
+        expect(adapter.entry(raw.taskKey).rubySegments).toEqual(entry.rubySegments);
+        expect({ ...entry, rubySegments: raw.rubySegments }).toEqual(raw);
+      }
+      expect(source).toEqual(original);
+    } finally {
+      adapter.backend.dispose();
+    }
+  }, 60_000);
+  it('keeps the occurrence review scoped to its exact source and respects an explicit delivery mark', async () => {
+    const catalog = structuredClone(content.catalog.filter((entry) => entry.factoryGenerated));
+    const byTerm = Object.fromEntries(catalog.map((entry) => [entry.term, entry]));
+    byTerm.装置.ja += '別の文。';
+    byTerm.摂氏.player.wordId += '-changed';
+    byTerm.冊子.rubySegments[0][1] = 'changed';
+    // The publisher can later supply a different primary. Do not silently move it.
+    byTerm.周囲.rubySegments.find(([text]) => text === '周囲').push(1);
+    const registry = {
+      tasks: content.registry.tasks.filter((row) => catalog.some((e) => e.taskKey === row.taskKey)),
+      notes: content.registry.notes.filter((row) =>
+        catalog.some((e) => e.noteGuid === row.noteGuid),
+      ),
+      passages: content.registry.passages.filter((row) =>
+        catalog.some((e) => e.passageId === row.passageId),
+      ),
+    };
+    const original = structuredClone(catalog);
+    const adapter = await createBunkiStudyAdapter({
+      content: { catalog, registry, pin },
+      storage: memory(),
+      identity: {
+        learner: 'test-shared',
+        environment: 'test-shared',
+        installation: 'test-bunki',
+        mode: 'fresh',
+      },
+      now: () => NOW,
+      initialize: ({ store }) => store.reconcile({ events: [grant('test-bunki')], head: 1 }),
+    });
+    try {
+      expect(adapter.catalog).toBe(catalog);
+      expect(adapter.catalog).toEqual(original);
+      const queued = adapter.backend.queue({ module: 'kotoba' });
+      expect(queued.map((entry) => entry.term)).toEqual(['周囲']);
+      expect(vocabularyOccurrence(queued[0]).span.start).toBe(17);
+    } finally {
+      adapter.backend.dispose();
+    }
+  });
   it('refuses changed frozen card identity before opening a learner store', () => {
     const broken = structuredClone(binding);
     broken.rows[0][8] = 'renamed-card';
