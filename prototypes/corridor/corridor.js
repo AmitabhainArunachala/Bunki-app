@@ -10813,6 +10813,9 @@ function activateWordLadder(anchor, options) {
     const undo = options.reveal ? options.reveal(reading) : inlineWordReading(anchor, reading);
     visit.clearReveal = options.clearReveal || (typeof undo === 'function' ? undo : null);
     options.onReveal?.();
+    // M20 · in the reader this rung makes the word the current take, and the bookmark dock comes up with it: on the
+    // screen's last line it lay over the word, and the next tap landed on the dock (as ladderGlossRung)
+    if (typeof layersOnGlass === 'function' && anchor.isConnected) layersOnGlass(anchor);
     return 'reading';
   }
   if (climbing && options.gloss) return ladderGlossRung(visit);
@@ -16442,12 +16445,14 @@ function dockLayersMark(mark, block, home = null, after = null) {
 }
 /** Hfix-1A · open layers stand wholly on the glass: a press anywhere folds them, so a phone can never scroll to their foot
  * (H1: the 意 line ran under the tab bar); the reading moves the least that brings the block up, never its top past the
- * frame. */
+ * frame. M20 · the reading's bookmark dock (#reader-place-here, shown once a word is the current take) is a floor too where
+ * it stands across the block: a solid bar over the tab bar where the margin is narrow (1627 px and below, every phone), a
+ * chip in the margin where it is wide, which leaves the reading alone. */
 function layersOnGlass(block) {
   const box = block.getBoundingClientRect();
-  const edge = (selector, side) => { const node = document.querySelector(selector); if (!node || !['fixed', 'sticky'].includes(getComputedStyle(node).position)) return null; const r = node.getBoundingClientRect(); return r.height ? r[side] : null; };
+  const edge = (selector, side, across = null) => { const node = document.querySelector(selector); if (!node || !['fixed', 'sticky'].includes(getComputedStyle(node).position)) return null; const r = node.getBoundingClientRect(); return r.height && (!across || (r.left < across.right && r.right > across.left)) ? r[side] : null; };
   const ceiling = Math.max(edge('#app > .chrome', 'bottom') ?? 0, edge('#app > .scale-thread', 'bottom') ?? 0) + 8;
-  const floor = Math.min(innerHeight, edge('#primary-tabs', 'top') ?? innerHeight, edge('.listen-row', 'top') ?? innerHeight) - 8;
+  const floor = Math.min(innerHeight, edge('#primary-tabs', 'top') ?? innerHeight, edge('.listen-row', 'top') ?? innerHeight, edge('.reader-place-dock', 'top', box) ?? innerHeight) - 8;
   const down = document.documentElement.scrollHeight - innerHeight - window.scrollY;
   const rise = Math.ceil(Math.min(box.bottom - floor, box.top - ceiling, down));
   if (rise > 0) window.scrollTo({ top: window.scrollY + rise, behavior: 'instant' });
