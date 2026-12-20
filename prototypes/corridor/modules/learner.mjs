@@ -194,6 +194,31 @@ function setLearnerLevel(level) {
   return true;
 }
 
+/* How hard a word is on the slider's scale (5 the easiest, 1 the hardest): its own JLPT level, else the core
+ * dictionary's, else its hardest kanji's Kanken band (10-9 N5 · 8-7 N4 · 6-5 N3 · 4-3 N2 · pre-2 and beyond N1); null
+ * when nothing says. */
+const KANKEN_BAND = { '10級': 5, '9級': 5, '8級': 4, '7級': 4, '6級': 3, '5級': 3, '4級': 2, '3級': 2 };
+function wordLevelNumber(word) {
+  const w = String(word || '');
+  const own = Number(D.words?.[w]?.jlpt);
+  if (own >= 1 && own <= 5) return own;
+  const core = /^N([1-5])$/u.exec(String(D.dict?.[w]?.jlpt || ''));
+  if (core) return Number(core[1]);
+  let hardest = null;
+  for (const c of w) {
+    const kk = D.kanji?.[c]?.kk;
+    if (kk) hardest = Math.min(hardest ?? 5, KANKEN_BAND[kk] ?? 1);
+  }
+  return hardest;
+}
+
+/** A word harder than the learner's level (M10: the reader's "on touch" dial shows its reading). No level, none is. */
+function aboveLearnerLevel(word, level = learnerLevel()) {
+  const want = Number(String(level || '').slice(1));
+  const n = want ? wordLevelNumber(word) : null;
+  return n != null && n < want;
+}
+
 /** Whole days from today to a date: 0 on the day, negative once it has passed. */
 function meDaysTo(date, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -763,7 +788,8 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
   const rows = meHorizons(decks).filter(h => !h.unread && !waiting.has(h.id) &&
     !(h.field && waiting.has('senmon')) && !(h.id === 'kanken' && waiting.size));
   const storedGoal = meGoal();
-  const goal = storedGoal || { level: 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
+  // M10 · no goal chosen yet: the plate shows the learner's level (the slider's), else N1
+  const goal = storedGoal || { level: learnerLevel() || 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
   const asking = meGoalEditing;
   // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
   const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
@@ -1299,4 +1325,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
