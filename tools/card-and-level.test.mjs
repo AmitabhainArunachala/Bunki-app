@@ -832,9 +832,20 @@ for (const engine of engines) {
         await page.goto(`${origin}/?room=dojo&ui=bi`);
         const modes = page.locator('#app main button.focus-mode');
         await modes.nth(2).waitFor({ state: 'attached', timeout: 20000 });
-        await modes.nth(nth).scrollIntoViewIfNeeded();
-        await modes.nth(nth).click();
-        await expect.poll(() => modes.nth(nth).getAttribute('aria-pressed')).toBe('true');
+        // Learn draws its stage again as the decks' summaries arrive: a press it drew over is pressed again
+        await expect
+          .poll(
+            async () => {
+              if ((await modes.nth(nth).getAttribute('aria-pressed')) !== 'true')
+                await modes
+                  .nth(nth)
+                  .click({ timeout: 5000 })
+                  .catch(() => {});
+              return modes.nth(nth).getAttribute('aria-pressed');
+            },
+            { timeout: 20000, intervals: [500] },
+          )
+          .toBe('true');
         const line = (await modes.nth(nth).locator('.focus-mode-sub').innerText()).trim();
         await page.locator('#app main button:has-text("Start a")').first().click();
         const front = page.locator('#app main .review-front').first();
@@ -845,6 +856,8 @@ for (const engine of engines) {
         // the line from another story (Me): the stories its lines come from
         await page.goto(`${origin}/?room=me&ui=bi`);
         await page.locator('#page-light-fresh').click();
+        // one line first; "Compare lines" shows the pair with the stories they come from
+        await page.locator('#app main .pl-show').first().click({ timeout: 30000 });
         await page.locator('.pl-cite').first().waitFor({ state: 'visible', timeout: 30000 });
         const stories = await page.evaluate(() =>
           [...document.querySelectorAll('.pl-cite')].map((e) => e.textContent.replace(/\s+/gu, '')),
@@ -875,9 +888,12 @@ for (const engine of engines) {
         const row = page.locator('#sheet .kj-words .row-word').first();
         await row.waitFor({ state: 'visible', timeout: 20000 });
         const compounds = await page.evaluate(() =>
-          [...document.querySelectorAll('#sheet .kj-words .row-word')]
-            .slice(0, 6)
-            .map((e) => e.firstChild.textContent),
+          [...document.querySelectorAll('#sheet .kj-words .row-word')].slice(0, 6).map((e) =>
+            [...e.childNodes]
+              .filter((n) => !n.classList?.contains('row-reading'))
+              .map((n) => n.textContent)
+              .join(''),
+          ),
         );
         await page
           .locator('#sheet button:has-text("Radical"), #sheet a:has-text("Radical")')
@@ -891,11 +907,11 @@ for (const engine of engines) {
               .querySelector('#sheet .radical-grid')
               .querySelectorAll('.cat-cell[data-kanji]'),
             (e) => e.dataset.kanji,
-          ).slice(0, 3),
+          ),
         );
         // the word page of 開催 (from search): its first example
         await page.goto(`${origin}/?room=search&ui=bi`);
-        await page.locator('#chrome-search').click();
+        await page.locator('#nav-search-input').waitFor({ state: 'visible', timeout: 20000 });
         await page.fill('#nav-search-input', '開催');
         await page.press('#nav-search-input', 'Enter');
         await page.waitForSelector('.sheet[data-node="word:開催"]', { timeout: 20000 });
@@ -905,7 +921,7 @@ for (const engine of engines) {
             timeout: 20000,
           })
           .toBeTruthy();
-        const firstExample = (await example.innerText()).split('\n')[0].replace(/\s+/gu, '');
+        const firstExample = (await example.innerText()).split(/[A-Za-z]/u)[0].replace(/\s+/gu, '');
         return { stories, grammar, list, kanjiOnly, check, compounds, radical, firstExample };
       }
       try {
@@ -914,7 +930,7 @@ for (const engine of engines) {
         await setLevel(1);
         const n1 = await read();
         console.log(
-          `[card-and-level] ${engine} M10 (9-14) at N5 ${JSON.stringify(n5)}; at N1 ${JSON.stringify(n1)}`,
+          `[card-and-level] ${engine} M10 (9-14) at N5 ${JSON.stringify({ ...n5, radical: n5.radical.slice(0, 8).join('') })}; at N1 ${JSON.stringify({ ...n1, radical: n1.radical.slice(0, 8).join('') })}`,
         );
         // the line from another story: from a story at or near the level (the graded stories reach N3)
         const storyLevels = (r) => r.stories.map((t) => ARTICLE_LEVEL.get(t)).filter(Boolean);
@@ -922,6 +938,7 @@ for (const engine of engines) {
         expect(storyLevels(n1).length).toBeGreaterThan(0);
         expect(Math.min(...storyLevels(n5))).toBeGreaterThanOrEqual(4);
         expect(Math.min(...storyLevels(n1))).toBeLessThanOrEqual(3);
+        expect(n1.stories).not.toEqual(n5.stories);
         // grammar opens on the level; the reference library on the level's JLPT vocabulary list
         expect(n5.grammar).toBe('N5');
         expect(n1.grammar).toBe('N1');
@@ -939,8 +956,15 @@ for (const engine of engines) {
         const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
         expect(mean(n5.compounds.map(wordLevel).filter(Boolean))).toBeGreaterThanOrEqual(4);
         expect(mean(n1.compounds.map(wordLevel).filter(Boolean))).toBeLessThanOrEqual(2);
-        expect(n5.radical.map(kanjiLevel)).toEqual([5, 5, 5]);
-        expect(n1.radical.map(kanjiLevel)).toEqual([1, 1, 1]);
+        // the radical page's first group: at the level first, then outward; nothing removed
+        const away = (want) => (c) => (kanjiLevel(c) == null ? 9 : Math.abs(kanjiLevel(c) - want));
+        const outward = (list, want) =>
+          list.map(away(want)).every((d, i, all) => !i || all[i - 1] <= d);
+        expect(kanjiLevel(n5.radical[0])).toBe(5);
+        expect(kanjiLevel(n1.radical[0])).toBe(1);
+        expect(outward(n5.radical, 5)).toBe(true);
+        expect(outward(n1.radical, 1)).toBe(true);
+        expect([...n1.radical].sort()).toEqual([...n5.radical].sort());
         // the word page's first example: an easier sentence at N5 than at N1
         expect(n5.firstExample).not.toBe(n1.firstExample);
         expect(textMean(n5.firstExample, '開催')).toBeGreaterThan(
