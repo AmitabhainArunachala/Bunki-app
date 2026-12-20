@@ -73,7 +73,11 @@ const FAULTS = {
     'if (true) n = Math.min(n, fit);',
   ],
   family: ['star6/sky-web.js', 'if (fam.on) { famEmpty(e); return; }', 'if (fam.on) { return; }'],
-  famink: ['star6/sky-web.js', 'function famWriting(x, y, m) {', 'function famWriting(x, y, m) { return false;'],
+  famink: [
+    'star6/sky-web.js',
+    'function famWriting(x, y, m) {',
+    'function famWriting(x, y, m) { return false;',
+  ],
   glass: ['star7/sky-world.js', ' && !pinch.ids.has(e.pointerId)) { pt.inside', ') { pt.inside'],
 };
 
