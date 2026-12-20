@@ -480,6 +480,7 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
         },
         installProseWordRoving() {},
         ensureDictionaryRowsForForm: async () => [],
+        ensureJapaneseLookupRows: async () => [],
         japaneseLookupRecord: () => record,
         boxLeadGloss: () => 'prefix',
         activateWordLadder: (_, options) => options.openStage(),
@@ -501,6 +502,190 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
       assert.equal(opened.options.instant, true);
       assert.equal(opened.options.invoker, line.children[0]);
     }
+  }
+});
+
+// M12 · the prose door (John, 2026-12-20: "this type of things needs to aply APP WIDE"). Printed Japanese (a word page's
+// examples, a kanji page, a test question, the radical line) has no token: its one resolver (japaneseLookupEntryRecord)
+// answers it on the real dictionary, the core list and the full index.
+let proseDoorLift = null;
+const proseDoor = () => {
+  if (proseDoorLift) return proseDoorLift;
+  const data = (path) =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../prototypes/corridor/data/share_alike/${path}`, import.meta.url),
+        'utf8',
+      ),
+    );
+  const D = {
+    dict: data('dict.json').words,
+    words: data('words.json').words,
+    kanji: {},
+    dictionaryIndex: data('dict-v2/index.json'),
+    dictionaryByForm: new Map(),
+    dictionaryCompleteForms: new Set(),
+    dictionaryBySeq: new Map(),
+  };
+  const added = [
+    'japaneseLookupSpellingRecord',
+    'japaneseLookupFormsRecord',
+    'japaneseLookupInflections',
+    'japaneseLookupAfter',
+    'JAPANESE_LOOKUP_ENDINGS',
+    'JAPANESE_LOOKUP_HELPERS',
+    'JAPANESE_LOOKUP_CHAINS',
+    'JAPANESE_LOOKUP_PARTICLES',
+    'JAPANESE_LOOKUP_COPULA',
+    'JAPANESE_LOOKUP_SURU_STEMS',
+    'JAPANESE_LOOKUP_INFLECTING',
+    'JAPANESE_LOOKUP_CUT',
+    'japaneseLookupWhole',
+    'japaneseLookupCutPiece',
+    'japaneseLookupCutRecord',
+    'japaneseLookupEndings',
+    'japaneseLookupHelperVerbs',
+    'japaneseLookupChains',
+    'japaneseLookupParticles',
+    'japaneseLookupKanaRecord',
+  ];
+  const source =
+    corridorDeclarations('corridor.js', [
+      'KATA_TO_HIRA_OFFSET',
+      'kataToHira',
+      'dictionaryReadingSummaries',
+      'dictionaryRowBySeq',
+      'WRITTEN_GLOSS_INDEX',
+      'writtenGlosses',
+      'LOOKUP_HELPER_POS',
+      'JLPT_RANK',
+      'jlptRank',
+      'GLOSS_MESSY',
+      'GLOSS_LEAD',
+      'PARTICLES',
+      'PARTICLE_BY_SURFACE',
+      'GODAN_ROW',
+      'LEMMA_ONBIN',
+    ]) +
+    '\n' +
+    corridorDeclarations(
+      'modules/dictionary.mjs',
+      [
+        'lookup',
+        'dictionaryCoreMatch',
+        'dictionaryGlossSummary',
+        'dictionaryReadingSupportsForm',
+        'dictionarySummaryFor',
+        'dictionaryRowsForForm',
+        'normalizeGloss',
+        'INFLECTION_ROWS',
+        'INFLECTION_RULES',
+        'dictionaryInflectionCandidates',
+        'japaneseLookupEntryRecord',
+        ...added,
+      ],
+      added,
+    );
+  const lifted = vm.runInNewContext(
+    source +
+      ';({ entry: japaneseLookupEntryRecord, after: typeof japaneseLookupAfter === "function" ? japaneseLookupAfter : () => "" })',
+    { D, S: { deepWords: {} } },
+  );
+  // the words of a printed line as the door splits them (Intl.Segmenter), each with the kana after it
+  const tap = (line, text, context = {}) => {
+    const words = [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(line)].map(
+      (part) => part.segment,
+    );
+    const at = words.indexOf(text);
+    assert.ok(at >= 0, `${line} has no word ${text}`);
+    const record = lifted.entry(text, { ...context, after: lifted.after(words, at) });
+    return record
+      ? { head: record.head, seq: record.seq ? String(record.seq) : '', m: record.m?.[0] || '' }
+      : null;
+  };
+  return (proseDoorLift = { ...lifted, tap });
+};
+
+test('the prose door opens a kana spelling at its word: たべる opens 食べる', () => {
+  const { tap } = proseDoor();
+  assert.deepEqual(tap('たべる', 'たべる'), { head: '食べる', seq: '1358280', m: 'to eat' });
+});
+
+test('the prose door opens the inflected word in front of the reader: 受けている opens 受ける, never the noun 受け', () => {
+  const { tap } = proseDoor();
+  assert.equal(tap('点検を受けている', '受け')?.head, '受ける');
+  assert.equal(tap('受けて', '受け')?.head, '受ける');
+  // the same stem with nothing after it is the noun, as before
+  assert.equal(tap('受け', '受け')?.head, '受け');
+  // the endings the search takes off are the stem's: 出しかねません is 出す, 食べさせられなかった is 食べる
+  assert.equal(tap('出しかねません', '出し')?.head, '出す');
+  assert.equal(tap('食べさせられなかった', '食')?.head, '食べる');
+  assert.equal(tap('対して', '対')?.head, '対する');
+  assert.equal(tap('行って', '行')?.head, '行く');
+  // a kana piece the segmenter cut from its kanji is that kanji's word; する's stems after a noun are する
+  const { entry } = proseDoor();
+  assert.equal(entry('こ', { before: '聞', after: 'えない' })?.head, '聞こえる');
+  assert.equal(entry('し', { before: '話', after: 'ます' })?.head, '話す');
+  assert.equal(entry('し', { before: '勉強', after: 'て' })?.head, 'する');
+});
+
+test('the prose door opens め on the radical line as the word 目, never "No dictionary entry"', () => {
+  const { tap } = proseDoor();
+  assert.deepEqual(tap('め', 'め'), { head: '目', seq: '1604890', m: 'eye' });
+});
+
+test('the prose door leaves every word it already answered as it was', () => {
+  const { entry, tap } = proseDoor();
+  // the map's "same" rows (word page, kanji page, test question, sentence practice), and its particles
+  for (const word of ['主題', '災害', '漢字', '記録', '私'])
+    assert.equal(tap(word, word)?.head, word, word);
+  assert.equal(tap('点検を受けている', 'を')?.head, 'を');
+  // a particle never starts an inflected word (羽|の|ない is no 乗る), and a word stops before the particle after it
+  assert.equal(tap('羽のない', 'の')?.head, 'の');
+  assert.equal(tap('猫になっています', 'に')?.head, 'に');
+  assert.equal(tap('気がつかないで', '気')?.head, '気');
+  // an ending is never borrowed by another word (話し|ます is no 升 or 増す), with or without its part of speech
+  assert.equal(tap('話します', 'ます'), null);
+  assert.equal(entry('ます', { pos: '助動詞' }), null);
+  // a reader word holds its own reading: the door looks it up as given
+  assert.equal(entry('受け', { reading: 'うけ', after: 'て' })?.head, '受け');
+});
+
+test('the prose door opens a lone kanji no word entry answers as its kanji page', async () => {
+  const source = corridorDeclarations('corridor.js', ['openJapaneseLookup']);
+  for (const [text, context, kanjiOnly] of [
+    ['配', {}, true],
+    // a reader word's own reading decides for it (R2): the kanji is not made its slip
+    ['配', { reading: 'はい', pos: '名詞' }, false],
+  ]) {
+    let shown, opened;
+    const anchor = { dataset: {}, isConnected: true, classList: { contains: () => false } };
+    const open = vm.runInNewContext(source + ';openJapaneseLookup', {
+      D: { kanji: { 配: { m: 'Distribute' } } },
+      document: { activeElement: null },
+      setLookupStop() {},
+      ensureDictionaryRowsForForm: async () => [],
+      ensureJapaneseLookupRows: async () => [],
+      japaneseLookupRecord: () => null,
+      dictionaryRowsForForm: () => [],
+      boxLeadGloss: () => '',
+      inlineWordGloss: () => null,
+      SENSE_LATER: new Map(),
+      activateWordLadder: (_, options) => options.openStage(),
+      showMini: (_, token, go, options) => {
+        shown = { token, options };
+        go('keyboard');
+        return null;
+      },
+      slipHeadword: () => null,
+      go: (node) => {
+        opened = node;
+      },
+    });
+    await open(anchor, text, context);
+    assert.equal(!!shown.token.kanjiOnly, kanjiOnly, JSON.stringify(context));
+    assert.equal(shown.options.entryAvailable, true);
+    assert.deepEqual({ ...opened }, { t: 'kanji', id: '配' });
   }
 });
 
