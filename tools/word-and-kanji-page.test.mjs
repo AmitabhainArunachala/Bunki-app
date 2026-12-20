@@ -84,15 +84,6 @@ async function onPage(
         window.localStorage.setItem('kairo-ui-lang', lang);
         if (look) window.localStorage.setItem('kairo-theme', look);
         window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
-        // each time a page's slip drops in from the top margin (depth.css: once, as the page opens)
-        window.slipDrops = 0;
-        window.addEventListener(
-          'animationstart',
-          (e) => {
-            if (e.animationName === 'desk-slip-drop') window.slipDrops++;
-          },
-          true,
-        );
       },
       [lang, look],
     );
@@ -304,14 +295,25 @@ describe('the seals say what they are in the English interface (M13)', () => {
     for (const lang of ['bi', 'ja'])
       it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
         await onPage(
-          { kind: 'word', id: '会う', lang, width, height: width < 600 ? 844 : 1050 },
+          {
+            kind: 'word',
+            id: '会う',
+            lang,
+            width,
+            height: width < 600 ? 844 : 1050,
+            slipCount: true,
+          },
           async (page) => {
             await page.waitForSelector('#bunki-look-seal');
             await page.waitForSelector('#prototype-open');
             await ready(page, Object.keys(SEALS));
             const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
             // the wide slip drops in once; the late rows of the word's data leave it standing
-            if (width >= 1520) expect(await page.evaluate(() => window.slipDrops)).toBe(1);
+            if (width >= 1520)
+              expect(await page.evaluate(() => window.__slips.drops)).toEqual({
+                sheet: 1,
+                room: 0,
+              });
             await page.locator('#sheet > .scale-thread [data-scale-out]').click();
             await page.waitForFunction(() => !document.getElementById('sheet'));
             await page.waitForSelector('#ginga-theme-seal');
