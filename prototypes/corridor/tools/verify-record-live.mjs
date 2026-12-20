@@ -1,5 +1,6 @@
 import { savedWordCount, visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { selectBackupFile } from './record-fixture-support.mjs';
+import { waitForAppRecord } from './record-test-support.mjs';
 /** Actual staged app journeys over its installation's native IndexedDB store.
  * Setup seeds an isolated origin before the app starts. Every action thereafter
  * uses rendered UI; no app/controller instance or replacement runtime is used.
@@ -852,7 +853,15 @@ try {
           assert(!exportedText.includes(forbidden), `Portable backup excludes ${forbidden}`);
         }
         const destination = await newPage();
-        const fresh = await boot(destination, { fresh: true });
+        const installed = await boot(destination, { fresh: true });
+        // The first journey commits after the screen becomes ready. Establish
+        // the exact destination before selecting either backup, not mid-boot.
+        await waitForAppRecord(destination, (value) => value.m4Journey?.revision === 1,
+          { description: 'initial journey in the fresh installation' });
+        const fresh = await disk(destination);
+        assert.equal(fresh.installationText, installed.installationText);
+        assert.deepEqual(fresh.record.taken, []);
+        assert.deepEqual(fresh.record.revlog, []);
         assert.notEqual(fresh.installationText, initial.installationText);
         assert.notEqual(fresh.installation.databaseName, initial.installation.databaseName);
         await visitRecord(destination);
@@ -875,9 +884,39 @@ try {
         assert.equal(restored.providerText, providerText, 'Restore preserves local provider configuration');
         assert.equal(restored.legacyText, fresh.legacyText);
         assert.equal(restored.driftText, fresh.driftText);
-        const reloaded = await reload(destination);
-        assert.deepEqual(reloaded.record, backup.record);
+        // The restore itself must publish the exact record above. On the
+        // following boot, the destination owns a new journey. Check both
+        // durable receipts and the complete record, including retirement.
+        const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+        const restores = hostCommands(restored).map(row => row.value).filter(row => row.type === 'host.restore/1');
+        assert.equal(restores.length, 1);
+        const [restore] = restores;
+        assert.equal(restore.recordSha256, backup.sha256.record);
+        assert.equal(restore.archiveSha256, backup.sha256.archive);
+        await reload(destination);
+        await waitForAppRecord(destination, (value) => value.m4Journey?.retired?.restore === restore.changeId,
+          { description: 'confirmed retirement of the imported journey' });
+        const reloaded = await disk(destination);
+        const retirements = hostCommands(reloaded).map(row => row.value)
+          .filter(row => row.journey?.action === 'retire-generation');
+        assert.equal(retirements.length, 1);
+        const [retired] = retirements;
+        assert.equal(retired.beforeRevision, restore.committedRevision);
+        const generation = digest([restored.migration.migrationId, restore.scope, restore.changeId]);
+        const prior = backup.record.m4Journey;
+        const current = reloaded.record.m4Journey;
+        assert.notEqual(current.id, prior.id);
+        assert.notEqual(current.id, fresh.record.m4Journey.id);
+        assert.deepEqual(retired.journey, {
+          action: 'retire-generation', generation, journeyId: current.id, rootSha256: digest(current),
+        });
+        assert.deepEqual(reloaded.record, { ...backup.record, m4Journey: {
+          ...fresh.record.m4Journey, generation, id: current.id,
+          retired: { id: prior.id, generation: prior.generation, hash: digest(prior), restore: restore.changeId },
+        } });
+        assert.equal(retired.recordSha256, digest(reloaded.record));
         assert.deepEqual(reloaded.archive, backup.archive);
+        assert.equal(reloaded.installationText, fresh.installationText);
         await visitToday(destination);
         await assertVisibleSavedWords(destination, 2);
         await fullPageScreenshot(destination, resolve(caseOut, 'restored.png'));
