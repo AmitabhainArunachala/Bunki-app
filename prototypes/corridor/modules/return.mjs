@@ -431,14 +431,20 @@ function paintRoomScaleThread(root) {
 /** The room's slip drops in from the top margin when its room is entered (depth.css: the desk moves once), and only
  * then. The room is drawn again whenever its data moves (the record arriving, the library loading), and each drawing
  * mounts a new slip: one drawn again while the first is still falling carries on that fall where it was, and one drawn
- * after it has landed stands. A room left (no slip) is entered afresh next time. */
+ * after it has landed stands. A room left (no slip) is entered afresh next time. The fall is timed from the first frame
+ * that draws the room, not from the moment the slip is made: on a slow machine the room can be drawn again before any
+ * frame shows it, and a fall timed from its making would be spent before the learner saw it. */
 const SLIP_DROP_MS = 480; // depth.css, desk-slip-drop
 let roomSlipArrival = null;
 function slipArrives(thread, room) {
   if (!thread) { roomSlipArrival = null; return; }
-  const key = [room, S.view, S.passageId ?? ''].join('|'), now = performance.now();
-  if (roomSlipArrival?.key !== key) roomSlipArrival = { key, at: now };
-  const fallen = now - roomSlipArrival.at;
+  const key = [room, S.view, S.passageId ?? ''].join('|');
+  if (roomSlipArrival?.key !== key) {
+    const arrival = (roomSlipArrival = { key, at: null });
+    requestAnimationFrame(() => { arrival.at ??= performance.now(); });
+  }
+  const { at } = roomSlipArrival;
+  const fallen = at == null ? 0 : performance.now() - at;
   if (fallen >= SLIP_DROP_MS) return;
   thread.dataset.slipArrives = '';
   if (fallen > 0) thread.style.animationDelay = `${-Math.round(fallen)}ms`;
