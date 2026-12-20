@@ -75,6 +75,10 @@ async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look 
   const context = await browser.newContext({ viewport: { width, height } });
   const errors = [];
   try {
+    // tests are silent: no voice request leaves the page
+    await context.route('**/v1/audio/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
     await context.addInitScript(
       ([lang, look]) => {
         if (!window.location.origin.startsWith('http')) return;
