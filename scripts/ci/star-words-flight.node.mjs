@@ -37,8 +37,11 @@ test('No simultaneous native labels, mate areas or word hit boxes underneath the
     switchAt = ring.indexOf('nightChart?.fanned');
   assert.ok(parts > 0 && switchAt > parts && switchAt < ring.indexOf('r < lay.items.length'));
   assert.match(ring.slice(switchAt, ring.indexOf('r < lay.items.length')), /return\b/);
+  // A family's native name stands down while the chart is fanned: its guard opens with that test and skips
+  // the name before !sproj(c.NF ...). 67dd3a35b (18 Dec, "Carve the real projected forms into the sky ...")
+  // folded the two guards into one; either form passes, a guard without the fanned test fails.
   assert.match(
     src,
-    /if\s*\(\s*W\.nightChart\?\.fanned\s*\)\s*continue;\s*if\s*\(!W\.fonts\s*\|\|\s*!sproj\(c.NF/,
+    /if\s*\(\s*W\.nightChart\?\.fanned\s*(?:\)\s*continue;\s*if\s*\(\s*|\|\|\s*)!W\.fonts\s*\|\|[^;]*?!sproj\(c\.NF\b[^;]*\)\s*continue;/,
   );
 });
