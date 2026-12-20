@@ -9,6 +9,7 @@
  * Extra kana homophones block guesses. They are never additional owners.
  * rows[lookup] = [[sid, tokenOffset, actualBase, seq, normalizedLemmaReading,
  *                  permittedSenseIndexes, attestedSenseOrNull, sourceCode], ...]
+ * sourceCode indexes the manifest's sources, copied from the bank manifest.
  * packs[n] = SHA-256 of UTF-8 JSON.stringify(the packed s-NN sentence array).
  * The original s-NN / ex-NN scheme, row positions and attribution are unchanged.
  */
@@ -233,7 +234,7 @@ export function* exampleCandidates(book, form, query, purpose, fit) {
     if (!Array.isArray(item) || item.length !== 8) continue;
     const [sid, offset, base, seq, reading, senses, sense, source] = item;
     if (!integer(sid) || sid >= book.count || !integer(offset) ||
-        typeof base !== 'string' || !base || !integer(source) || source > 2 || !permitted(senses) ||
+        typeof base !== 'string' || !base || !integer(source) || !permitted(senses) ||
         (sense !== null && !integer(sense)) || !sequence(seq) || !exampleReading(reading)) continue;
     const owner = book.owners[form].find(o => Array.isArray(o) && o[0] === seq && o[1] === reading);
     const legal = permitted(owner?.[2]);
@@ -313,9 +314,16 @@ export function exampleRowMatches(hit, row) {
   return !!token && token[1] === hit.form && !!hit.reading && exampleLemma(token) === hit.reading;
 }
 
+// Every source names whom to credit. A licence is required, except for the
+// bank's own original sentences: no licence and no outside address.
+export function exampleSourceCredited(source) {
+  return typeof source?.attribution === 'string' && !!source.attribution.trim() &&
+    typeof source.licence === 'string' && (!!source.licence.trim() || (source.licence === '' && !source.url));
+}
+
 // Pin the compact, UTF-8 manifest in the installed code. A new reviewed index
 // requires a new trusted value; never obtain it from the same fetch as the data.
-export const EXAMPLE_MANIFEST_SHA256 = 'f7d005355e776cf42f21c2a2e33d373f831a18e2b2bdaf51f4b1b065309b0671';
+export const EXAMPLE_MANIFEST_SHA256 = '68a0ba968fbc2bdc8ee530709d39d133d5ebc699ad6603a5c89bc48525f2b0ed';
 const verifiedExampleManifests = new WeakSet();
 
 function immutableJSON(value) {
@@ -332,8 +340,7 @@ export function readExampleManifest(text, sha256, expected = EXAMPLE_MANIFEST_SH
         typeof sha256 !== 'function' || sha256(text) !== expected) return null;
     const data = JSON.parse(text);
     if (data.evidenceVersion !== 2 || !validBook({ ...data, shard: 0 }) || !Array.isArray(data.files) || data.files.length !== 16 ||
-        !Array.isArray(data.sources) || data.sources.length !== 3 || !data.sources.every(source =>
-          typeof source?.attribution === 'string' && !!source.attribution && !!source.licence) ||
+        !Array.isArray(data.sources) || !data.sources.length || !data.sources.every(exampleSourceCredited) ||
         !data.files.every((row, i) => row?.file === 'lex-' + String(i).padStart(2, '0') + '.json' &&
           integer(row.bytes) && row.bytes > 0 && digestPattern.test(row.sha256))) return null;
     const manifest = immutableJSON(data);
