@@ -303,6 +303,10 @@ describe('Living World reading evidence', () => {
 
 // Drive the shipped modal. Intercept the reporting boundary, then let the actual
 // scheduling policy judge the captured attempt with a due card in memory.
+// Each of these drives the page in a browser: 20 s held on a hosted test machine and was crossed on a loaded one
+// (20.4 s, 2026-12-21).
+const PLAIN_RECALL_MS = 45_000;
+
 describe('Living World plain recall', () => {
   let browser;
   let page;
@@ -557,14 +561,18 @@ describe('Living World plain recall', () => {
     expect(await action('enroll-srs').innerText()).toContain('究');
   }, 30000);
 
-  it('cannot judge or schedule a word without a whole-word reading', async () => {
-    await start('学校外');
-    // A missing reading may leave practice unavailable. If the input remains,
-    // trying the first kanji must never complete or report a review.
-    if ((await input().isVisible()) && (await input().isEditable())) await typeAnswer('まな');
-    expect(await attempts()).toEqual([]);
-    expect(await page.locator('[data-el="s4-summary"]').isVisible()).toBe(false);
-  }, 20000);
+  it(
+    'cannot judge or schedule a word without a whole-word reading',
+    async () => {
+      await start('学校外');
+      // A missing reading may leave practice unavailable. If the input remains,
+      // trying the first kanji must never complete or report a review.
+      if ((await input().isVisible()) && (await input().isEditable())) await typeAnswer('まな');
+      expect(await attempts()).toEqual([]);
+      expect(await page.locator('[data-el="s4-summary"]').isVisible()).toBe(false);
+    },
+    PLAIN_RECALL_MS,
+  );
 
   it('never reports the first kanji reading as a correct word', async () => {
     await start();
@@ -597,16 +605,20 @@ describe('Living World plain recall', () => {
     expect(await page.locator('[data-el="s4-reading"]').textContent()).toBe('');
   }, 30000);
 
-  it('still grants successful credit for genuinely uncued recall', async () => {
-    await start();
-    expect(await page.locator('[data-el="s3-chips"] button:visible').count()).toBe(0);
-    await typeAnswer('がっこう');
-    const attempt = await onlyAttempt();
-    expect(attempt.help).toEqual([]);
-    const result = dueDecision(attempt);
-    expect(result.write).toBe(true);
-    expect(result.rating).toBeGreaterThan(1);
-  }, 20000);
+  it(
+    'still grants successful credit for genuinely uncued recall',
+    async () => {
+      await start();
+      expect(await page.locator('[data-el="s3-chips"] button:visible').count()).toBe(0);
+      await typeAnswer('がっこう');
+      const attempt = await onlyAttempt();
+      expect(attempt.help).toEqual([]);
+      const result = dueDecision(attempt);
+      expect(result.write).toBe(true);
+      expect(result.rating).toBeGreaterThan(1);
+    },
+    PLAIN_RECALL_MS,
+  );
 
   it.each(['typed', 'clicked'])(
     'counts seeing choices before a %s answer as a reading reveal',
@@ -669,7 +681,7 @@ describe('Living World plain recall', () => {
       ]);
       expect(await page.evaluate(() => window.summaries)).toEqual([['word', '清水']]);
     },
-    20000,
+    PLAIN_RECALL_MS,
   );
 
   describe('Living World Add copy', () => {
