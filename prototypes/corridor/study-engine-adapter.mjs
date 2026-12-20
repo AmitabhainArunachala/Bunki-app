@@ -1,7 +1,8 @@
 /** Host adapters only. The generated canonical distribution owns all scheduling,
  * admission, event construction, history replay, budget and durable store logic. */
 import {createLocalIntentJournal,createStudyEngine,studyDayAllowance} from './vendor/shared-study-engine/client/engine.mjs';
-import {GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending} from './shared-study-content.mjs';
+import {sha256} from './vendor/shared-study-engine/client/schema/event.mjs';
+import {GENERATED_DECK,isSharedDeck,moduleForSharedDeck,readRestorableRevealedPending,withReviewedTargets} from './shared-study-content.mjs';
 
 export {isSharedStudyMode} from './shared-study-content.mjs';
 
@@ -118,6 +119,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     if(!canRequest())throw Error('shared-permit-authority-unavailable');
     return transport.reserveNewPermits(options);
   };
+  content = withReviewedTargets(content,sha256);
   const engine = createStudyEngine({content,learner,epoch,timezone});
   const store = mode === 'fresh'
     ? await engine.createFreshStore({adapter:storage,environment,newInstallationId:()=>installation,now})
