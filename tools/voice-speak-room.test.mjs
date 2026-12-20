@@ -181,6 +181,32 @@ describe('B4: the Speak room says her line before it listens', () => {
     expect(events.slice(-2)).toEqual(['phase rest', 'listen']);
   });
 
+  it('(four voices) a line goes to the seam with its own voice key; a line saved before keys keeps its talk', async () => {
+    const requests = [];
+    const { sandbox } = room({
+      sayLine: async (request) => {
+        requests.push(request);
+        return { state: 'done', code: null, line: '' };
+      },
+    });
+    await sandbox.playLine({
+      index: 0,
+      text: '今日はどんな一日でしたか。',
+      voiceKey: 'conv:tutor-open',
+    });
+    await sandbox.playLine({
+      index: -1,
+      kind: 'saved',
+      text: 'それはよかったですね。',
+      conversation: 'old-talk',
+      savedAudio: null,
+    });
+    expect(requests.map((request) => [request.voiceKey, request.conversation])).toEqual([
+      ['conv:tutor-open', 'speak-test-1'],
+      [null, 'old-talk'],
+    ]);
+  });
+
   it('(j) with the voice refused the room carries on without sound, and shows the plain line once', async () => {
     const plain = NOT_PAIRED;
     const { sandbox, events, painted } = room({

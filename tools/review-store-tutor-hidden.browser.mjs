@@ -187,7 +187,7 @@ try {
     .click();
   await page.locator('.speak-script').waitFor();
   await page.waitForFunction(
-    () => document.querySelectorAll('.speak-line[data-who="kore"]').length > 0,
+    () => document.querySelectorAll('.speak-line[data-who="tutor"]').length > 0,
     null,
     {
       timeout: 15000,
@@ -211,7 +211,7 @@ try {
   await input.press('Enter');
   await page.evaluate(() => window.__hide());
   await page.waitForFunction(
-    () => document.querySelectorAll('.speak-line[data-who="kore"]').length >= 2,
+    () => document.querySelectorAll('.speak-line[data-who="tutor"]').length >= 2,
     null,
     {
       timeout: 15000,

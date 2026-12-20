@@ -196,6 +196,7 @@ export function createExampleLibrary({
         }
         if (allowToken(copy(tokens), hit.offset) !== true) return null;
         const src = source.sources[hit.source];
+        if (!src) { complete = false; return null; }
         let en = row[1] || '';
         if (!en && translate) {
           try { en = await translate(hit.sid, copy(row), copy(src)); } catch { complete = false; }

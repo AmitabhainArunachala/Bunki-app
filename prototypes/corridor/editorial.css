@@ -1719,7 +1719,7 @@ body .article-about .note .inline-link:hover { color: var(--ai); text-decoration
   body.v-depth-layered #reader, #reader.reader { font-size: var(--type-reading); line-height: 2.3; }
   .reader .tok-en { font-size: var(--type-control); }
   /* the phone reader's dock: a slim paper strip at the foot where the bug rests in its corner and
-     the voice state lives (the Kore player's home); the sentence bar and the tip rise over it, beside
+     the voice state lives (the reader player's home); the sentence bar and the tip rise over it, beside
      the bug. Nothing fixed floats over the reading column. */
   body[data-view='reader']:not(.zen) #app::after {
     content: '';

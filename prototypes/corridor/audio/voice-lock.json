@@ -22,9 +22,13 @@
   "live": {
     "model": "gemini-3.8-live",
     "approved": false,
+    "status": "retired",
+    "statusNote": "Retired 2026-12-20, the day the four agreed voices became the only ones. No learner reaches this slot: the Speak room's tutor speaks through the app's own voice route in one of the four (Sakura, Asahi, Aki, Takumi), and nothing in the app calls this model.",
     "note": "The planned speaking room runs a DIFFERENT model from the renderer, and 'Kore' on it is a third voice John has never heard. The slot exists so the room cannot silently inherit the offline approval — the same-name trap that produced seventeen days of silence. Nothing may call this until he hears it and approved becomes true."
   },
   "voices": {
+    "status": "retired",
+    "statusNote": "Retired 2026-12-20, the day the four agreed voices became the only ones. These two render voices are kept only as the record of the clips already on disk and the checks on them; no learner hears them and no screen names them. Every voice a learner hears is one of the four in narration.voices, by the app's own voice route.",
     "main": { "id": "kore", "prebuilt": "Kore", "roles": ["narrator", "word", "example"] },
     "second": { "id": "charon", "prebuilt": "Charon", "roles": ["speaker-b"] }
   },
