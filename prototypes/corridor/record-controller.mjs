@@ -1,5 +1,5 @@
-/** Protected migration/controller seam. This module is not wired into the live
- * Corridor save path. The caller owns the existing origin-wide RECORD_LOCK and
+/** Protected migration/controller seam for the live Corridor save path.
+ * The caller owns the existing origin-wide RECORD_LOCK and
  * validates learner-domain fields before prepare(). No lock is acquired here.
  *
  * LocalStorage and two IDB databases are not one transaction. Complete immutable
@@ -528,7 +528,17 @@ export async function createRecordController(options) {
   const databaseName = options.databaseName;
   insist(options.requireDrift === undefined || typeof options.requireDrift === 'boolean', 'invalid-source-options');
   insist(opaque(databaseName) && databaseName !== ARCHIVE_DB, 'invalid-target');
-  const store = await IndexedDbReplicationStore.open({ databaseName, policy: options.policy, actor: options.actor });
+  // Only reopen the store. Retrying migration, a learner command or an uncertain
+  // commit could replay a write. The writer includes the original installation.
+  const open = () => IndexedDbReplicationStore.open({ databaseName, policy: options.policy, actor: options.actor,
+    existingOnly: options.existingOnly });
+  let store;
+  try { store = await open(); }
+  catch (error) {
+    if (error?.code !== 'reopen-required') throw error;
+    assertWriter(options.writer, captured);
+    store = await open();
+  }
   try { assertWriter(options.writer, captured); }
   catch (error) { await store.close(); throw error; }
   return new RecordController(store, { ...options, databaseName, policy: copy(options.policy) });
