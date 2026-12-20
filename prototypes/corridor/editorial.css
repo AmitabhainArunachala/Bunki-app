@@ -6041,3 +6041,324 @@ html body .ww .ww-node .ww-cap.word-kanji-sound {
   color: color-mix(in oklab, var(--ai) 64%, var(--color-ink));
   font-family: var(--font-reading, var(--serif));
 }
+
+/* The shared frame. One line of room marks under the page. Keep the observer's
+   two-row layout for magnified text or long translations. The report control
+   and, when present, the learner's save receipt have their own spaces. */
+html[data-live-depth] body {
+  --frame-paper: color-mix(in srgb, var(--color-page, var(--color-ground)) 75%, var(--color-bar));
+  --frame-ink: var(--color-bar-ink, var(--color-ink));
+  --frame-seal: var(--red, var(--color-signal));
+}
+html[data-live-depth]:is([data-theme=''],[data-theme='hokusai']) body {
+  --frame-paper: #faf7ef;
+  --frame-ink: #162e40;
+  --frame-seal: #a33023;
+}
+html[data-live-depth]:is([data-theme='yoru'],[data-theme='nami'],[data-theme='kaku'],[data-theme='rokusho'],[data-theme='hakuu']) body {
+  --frame-seal: #ffbf80;
+  --frame-ink: #faf2df;
+  --frame-paper: color-mix(in srgb, var(--color-ground) 72%, #060f1b);
+}
+html[data-live-depth] body.has-primary-tabs #app #primary-tabs {
+  --tabs-pad: max(4px, env(safe-area-inset-left), calc((100% - 860px) / 2));
+  --tabs-end: max(var(--tabs-pad), calc(50px + env(safe-area-inset-right)));
+  padding: 0 var(--tabs-end) env(safe-area-inset-bottom) var(--tabs-pad);
+  border-top: 1px solid color-mix(in srgb, var(--frame-ink) 23%, transparent);
+  background: var(--frame-paper) !important;
+  color: var(--frame-ink);
+  box-shadow: 0 -6px 16px color-mix(in srgb, var(--frame-ink) 3%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  row-gap: 0;
+}
+#app #primary-tabs .primary-tab {
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  min-height: 64px;
+  min-width: 44px;
+  padding: 8px 2px;
+  gap: 5px;
+  color: color-mix(in srgb, var(--frame-ink) 82%, var(--frame-paper));
+  font: 500 max(12px, .75rem)/1.2 var(--font-ui);
+  letter-spacing: 0;
+  border-radius: 0;
+  transition: color .16s ease, background-color .16s ease;
+}
+body:not(.ui-bi) #app #primary-tabs .primary-tab {
+  font: 600 max(18px, 1.125rem)/1.15 var(--font-ui);
+}
+#app #primary-tabs .primary-tab-label { text-decoration: none; }
+#app #primary-tabs .station-short { display: none; }
+@media (max-width: 815px) {
+  #app #primary-tabs .station-full { display: none; }
+  #app #primary-tabs .station-short { display: inline; }
+}
+#app #primary-tabs .station-mark {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.55;
+  flex-shrink: 0;
+  overflow: visible;
+}
+#app #primary-tabs .primary-tab::before { content: none; }
+#app #primary-tabs :is(.line-car, .station-node) { display: none; }
+#app #primary-tabs .primary-tab[aria-current] {
+  font-weight: 700;
+  color: var(--frame-seal);
+}
+#app #primary-tabs .primary-tab[aria-current] .station-mark { stroke-width: 2; }
+#app #primary-tabs .primary-tab[aria-current]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: currentColor;
+}
+#app #primary-tabs .station-due {
+  position: absolute;
+  margin: 0;
+  inset: 4px auto auto calc(50% + 5px);
+  padding: 2px 4px;
+  border-radius: 12px;
+  color: var(--frame-paper);
+  background: var(--frame-seal);
+}
+#app #primary-tabs[data-wrapped='true'] .primary-tab { flex-direction: row; min-height: 48px; }
+#app #primary-tabs[data-wrapped='true'] .station-mark { display: none; }
+#app #primary-tabs[data-wrapped='true'] .station-due { position: static; }
+@media (hover: hover) {
+  #app #primary-tabs .primary-tab:enabled:hover,
+  #gate-menu .nav-station:enabled:hover {
+    background: color-mix(in srgb, var(--frame-ink) 6%, transparent);
+    color: var(--frame-ink);
+  }
+}
+#app #primary-tabs .primary-tab:active { background: color-mix(in srgb, var(--frame-ink) 10%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  #app #primary-tabs .primary-tab[aria-current] .station-mark { animation: ink-stamp .21s ease-out; }
+  @keyframes ink-stamp { from { transform: translateY(2px); } to { transform: translateY(0); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app #primary-tabs .primary-tab { transition: none; }
+}
+@media (min-width: 816px) {
+  #app #primary-tabs .primary-tab { font-size: max(14px, .875rem); }
+}
+
+/* The gate, ear and language switch share one type colour. The only filled
+   stamp belongs to the gate. Keep audio's armed / speaking states intact. */
+html[data-live-depth] body:not(.zen) :is(#app > .chrome[data-bar], #app > .scale-thread, #sheet > .sheet-bar[data-bar], #sheet > .scale-thread) {
+  background: var(--frame-paper) !important;
+  color: var(--frame-ink);
+  border-bottom-color: color-mix(in srgb, var(--frame-ink) 17%, transparent);
+  box-shadow: none !important;
+}
+html[data-live-depth] body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate::after {
+  inset: 6px;
+  border-radius: 50%;
+  background: var(--frame-ink);
+  border: none;
+}
+html[data-live-depth] body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate svg {
+  width: 29px;
+  height: 29px;
+  opacity: 1;
+  color: var(--frame-paper);
+}
+html[data-live-depth] body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) > .bar-gate svg path {
+  stroke-width: 2.8;
+}
+html[data-live-depth] body:not(.zen) #app > .chrome :is(#back, .bar-home, .chrome-search, #lang > button) {
+  color: var(--frame-ink);
+  font-weight: 550;
+}
+html[data-live-depth] body:not(.zen) #app > .chrome .chrome-search svg { width: 20px; height: 20px; }
+html[data-live-depth] body:not(.zen) #app > .chrome #lang > button::before { border-color: transparent; }
+html[data-live-depth] body:not(.zen) #app > .chrome #lang > button { font-size: 13px; letter-spacing: .045em; }
+html[data-live-depth] body:not(.zen) #app > .chrome #lang > button[data-lang='ja'] { font-size: 18px; }
+html[data-live-depth][data-ear='off'] body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) .ear-mark::before {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+html[data-live-depth][data-ear='off'] body:not(.zen) :is(#app > .chrome, #sheet > .sheet-bar) .ear-mark .ear-glyph {
+  color: var(--frame-ink);
+  font-size: 21px;
+}
+/* The older evening looks print dark letters on metallic rails. Use one matching
+   ink on the new matte rails, also for controls that draw from the old roles. */
+html[data-live-depth] body:not(.zen) :is(#app > .chrome[data-bar],#sheet > .sheet-bar[data-bar],#app > .scale-thread,#sheet > .scale-thread,#app #primary-tabs) {
+  --bar-ink: var(--frame-ink);
+  --bar-bg: var(--frame-paper);
+  --bar-ink-2: color-mix(in srgb, var(--frame-ink) 86%, var(--frame-paper));
+  --bar-red: var(--frame-seal);
+  --bar-line: color-mix(in srgb, var(--frame-ink) 18%, transparent);
+  --color-bar-ink: var(--frame-ink);
+  --color-bar-quiet: var(--bar-ink-2);
+  --color-bar: var(--frame-paper);
+}
+html[data-live-depth] body:not(.zen) #app > .chrome[data-bar] #chrome-keep .save-bar-verb { color: var(--frame-ink); }
+html[data-live-depth] body:not(.zen) #app > .chrome[data-bar] #chrome-keep.taken .save-bar-verb { color: var(--frame-seal); }
+html[data-live-depth] body.has-primary-tabs:not(:has(#sheet)) #bunki-reports-root .br-rail .br-bug { color: var(--frame-ink); }
+@media (min-width: 320px) and (max-width: 414px) {
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #back::before { content: none; }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #back .l-ja {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 12px;
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #bar-home {
+    font-size: 13px;
+    padding-inline: 0;
+    margin-left: 0;
+    width: 44px;
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] #lang button[data-lang='ja'] {
+    padding: 0;
+    width: 44px;
+    color: var(--frame-ink);
+    font-size: 0;
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] #lang button[data-lang='ja']::after {
+    content: 'JA';
+    position: absolute;
+    inset: 0;
+    text-align: center;
+    font: 600 13px/44px var(--font-ui);
+  }
+}
+@media (min-width: 360px) and (max-width: 639px) {
+  /* Eight 44px doors fit without growing a second toolbar. Give the left
+     group four cells even at widths just under 396px. */
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room']:has(> #bar-gate) {
+    padding-inline: 0;
+    gap: 0;
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > :is(#back,#bar-home) {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    margin: 0;
+    justify-content: center;
+    font-size: 13px;
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #back .l-ja { font-size: 12px; }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #bar-gate {
+    left: max(176px, 50% - 22px);
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > .ear-spot {
+    left: max(132px, 50% - 66px);
+  }
+  html[data-live-depth] body.ginga #app #ginga-symbol { left: max(198px, 50%); }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #chrome-keep {
+    max-width: min(78px, 100% - 308px);
+    padding-inline: 1px;
+  }
+}
+html[data-live-depth] body:not(.zen) #app > .scale-thread .scale-out { background-color: var(--frame-paper); }
+html[data-live-depth] body:not(.zen) #app > .scale-thread .scale-current {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--frame-ink);
+}
+#gate-menu .nav-scrim { background: rgb(4 15 28 / 46%); backdrop-filter: blur(5px); }
+#gate-menu .gate-panel {
+  background: var(--frame-paper) !important;
+  color: var(--frame-ink);
+  padding: 16px max(18px, 3vw) 10px;
+  border-radius: 0;
+  border-bottom: 3px solid var(--frame-seal);
+}
+#gate-menu .nav-station { padding: 13px 4px; gap: 3px; }
+#gate-menu .nav-station-t { font: 600 21px/1.35 var(--font-display); color: var(--frame-ink); }
+#gate-menu .nav-station-sub { font-size: max(14px,.875rem); line-height: 1.45; }
+#gate-menu .nav-search-field { border-radius: 0; background: transparent; border-bottom: 1px solid var(--frame-ink); }
+
+/* The audio, search, gate and two script seals float over a single band of
+   deep ink, including on the immersive street. Scrolling and picking pass through. */
+html[data-live-depth] body.ginga[data-view='drift'] #app::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: calc(86px + env(safe-area-inset-top, 0px));
+  pointer-events: none;
+  background: linear-gradient(#081423db 0%, #081423a8 50%, transparent);
+  z-index: 19;
+}
+html[data-live-depth] body.ginga #app #ginga-symbol.nav-symbol::after {
+  background: #f9eed8;
+  border: 1px solid #efd2a7;
+  border-radius: 50%;
+  inset: 4px;
+  box-shadow: 0 0 26px #f6ac5f40;
+}
+html[data-live-depth] body.ginga #app #ginga-symbol.nav-symbol svg {
+  color: #10273d;
+  height: 31px;
+  width: 31px;
+  opacity: 1;
+}
+html[data-live-depth] body.ginga #app #ginga-search { color: #fff4dd; }
+html[data-live-depth] body.ginga #app #ginga-search svg { width: 20px; height: 20px; }
+html[data-live-depth][data-ear='off'] body.ginga #app .ear-mark::before { border: none; background: transparent; }
+html[data-live-depth][data-ear='off'] body.ginga #app .ear-mark .ear-glyph { color: #fff4dd; font-size: 21px; }
+html[data-live-depth] body.ginga #app #ginga-theme-seal .seal-en,
+html[data-live-depth] body.ginga #bunki-prototype-root #prototype-open .seal-en { color: #fff4dd; text-shadow: 0 1px 2px #091425; }
+html[data-live-depth] body.ginga #drift-layer #bunki-sky-switch {
+  border-radius: 2px;
+  border: 1px solid #e8cc945e;
+  background: #071726df;
+  color: #fff4dd;
+  box-shadow: none;
+}
+html[data-live-depth] body.ginga:not(.drift-dived) #drift-layer.active #hint.first-cue {
+  font: 500 15px/1.5 var(--font-ui);
+  letter-spacing: .04em;
+  text-shadow: 0 2px 4px #061426;
+  color: #fff4dd;
+  background: #0a1d2eeb;
+  padding: 8px 15px;
+  border-radius: 2px;
+  border-bottom: 2px solid #e3aa65;
+}
+
+@media (max-width: 430px) {
+  /* Save at rest needs one word. Keep the full accessible explanation and
+     selected word. The current article has its full title immediately below. */
+  html[data-room='reader'] #app > .chrome #chrome-keep[data-save-rest] .save-bar-word { display: none; }
+  html[data-room='reader'] #app > .chrome #chrome-keep[data-save-rest] { justify-content: center; text-align: center; padding-inline-end: 6px; }
+  html[data-room='reader'] #app > .scale-thread[data-scale='article'] > .scale-current {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding-inline: 5px;
+    font: 500 14px/20px var(--font-ui);
+    padding-block: 0;
+    min-height: 44px;
+    display: grid;
+    align-items: center;
+  }
+  html[data-room='reader'] body:not(.ui-bi) #app > .scale-thread[data-scale='article'] > .scale-current {
+    font-size: 18px;
+  }
+}
+@media (min-width: 320px) and (max-width: 359px) {
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room']:has(> #bar-gate) {
+    gap: 0;
+    padding-inline: 0;
+  }
+  html[data-live-depth] body:not(.zen) #app > .chrome[data-bar='room'] > #back {
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    margin: 0;
+    justify-content: center;
+    gap: 1px;
+  }
+}

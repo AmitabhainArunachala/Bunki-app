@@ -209,7 +209,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
           <div class="lw-scene-top">
             <span class="lw-tier-tag" data-el="scene-tag">Living Scene</span>
             <button type="button" class="lw-pill is-warm" data-act="watch">
-              <span data-el="watch-ico">▶</span><span data-el="watch-lbl">Watch it form</span>
+              <span data-el="watch-ico" aria-hidden="true"></span><span data-el="watch-lbl">Watch it form</span>
             </button>
           </div>
 
@@ -474,7 +474,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     clearVoiceStatus();
     const req = voiceStatusReq, visit = lessonVisit, here = cur, key = s3Key();
     const recall = view === 'master' && step === 3;
-    let ok = false;
+    let ok;
     try { ok = await audio.speak(text, options); } catch { ok = false; }
     if (!alive || req !== voiceStatusReq || visit !== lessonVisit || cur !== here || key !== s3Key()) return;
     if (recall && (view !== 'master' || step !== 3 || s3Solved)) return;
@@ -656,7 +656,7 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   function stopVignette() {
     if (vigTimer) clearTimeout(vigTimer);
     vigTimer = null; vigRunning = false; anim.vigBeat = 0;
-    el('watch-ico').textContent = '▶'; el('watch-lbl').textContent = 'Watch it form';
+    el('watch-ico').textContent = ''; el('watch-lbl').textContent = 'Watch it form';
     el('form-stage').classList.add('lw-hidden');
     el('eq').classList.remove('is-dim');
   }
@@ -700,7 +700,10 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     if (view === 'scene' || (view === 'craft' && (cur.sheetWord || cur.kind === 'kanji'))) shownCues.add(s3Key());
     // the room is named for what it shows now, not for what it was opened with
     dialog.setAttribute('aria-label', tx(`「${cur.term}」を探る`, `${cur.term}, explored`));
-    if (view === 'scene') renderScene();
+    if (view === 'scene') {
+      renderScene();
+      illuminateSceneParts();
+    }
     if (view === 'craft') renderCraft();
     if (view === 'master') enterStep(step >= 1 && step <= 3 ? step : 1);
     else syncVoiceButtons();
@@ -755,6 +758,35 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       $('.lw-body').scrollTop = scroll;
       (target || el('back-btn')).focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // Only the dictionary's verified left-hand stroke group is lit. An unknown
+  // split, a different radical or a missing path leaves the original text.
+  function illuminateSceneParts() {
+    if (!cur.hasScene || !cur.wordSpec) return;
+    for (const [i, key] of ['eq-lk', 'eq-rk'].entries()) {
+      const char = cur.wordSpec.parts[i].char;
+      const spec = FLAGSHIP_KANJI[char];
+      if (spec?.radPos !== 'left') continue;
+      const part = host.describePart?.(char);
+      if (!part?.left || !part.visible || part.glyph !== spec.radical) continue;
+      const strokes = strokePaths(host.getStrokes?.(char));
+      if (!Number.isInteger(part.strokes) || part.strokes <= 0 || part.strokes >= strokes.length) continue;
+      const node = el(key);
+      const ns = 'http://www.w3.org/2000/svg';
+      const drawing = document.createElementNS(ns, 'svg');
+      drawing.setAttribute('viewBox', '0 0 109 109');
+      drawing.setAttribute('aria-hidden', 'true');
+      drawing.setAttribute('focusable', 'false');
+      strokes.forEach((d, index) => {
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', d);
+        if (index < part.strokes) path.setAttribute('class', 'lw-lit-radical');
+        drawing.append(path);
+      });
+      // The actual character stays selectable and names its button.
+      node.append(drawing);
     }
   }
 

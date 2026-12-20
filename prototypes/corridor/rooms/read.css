@@ -1773,34 +1773,6 @@ html[data-room='reader'] body:not([data-view='drift']) main #reader.reader {
   }
 }
 
-/* =====================================================================================
-   ROUND 4, the shelf's lead (the common thread: separation instead of one beige). The lead story is
-   the reader's own composition in miniature: the woodblock, and in front of it a raised card holding
-   its level, kicker, headline, English line, first sentence and date. Text stays exactly as it was.
-   ===================================================================================== */
-html[data-room='shelf'] body:not([data-view='drift']) {
-  --shelf-card: color-mix(in srgb, var(--color-surface) 30%, #ffffff);
-  --shelf-card-edge: color-mix(in srgb, var(--color-ink) 18%, transparent);
-}
-:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='shelf'] body:not([data-view='drift']) {
-  --shelf-card: color-mix(in srgb, var(--color-paper) 94%, #ffffff);
-  --shelf-card-edge: color-mix(in srgb, var(--color-gold, #e2bd6c) 30%, transparent);
-}
-@media (max-width: 760px) {
-  html[data-room='shelf'] #shelf-reading-results > .story-lead .shelf-head {
-    position: relative;
-    z-index: 1;
-    margin: -30px 12px 0;
-    padding: 14px 16px 10px;
-    border: 1px solid var(--shelf-card-edge);
-    border-radius: var(--radius-card);
-    background: var(--shelf-card);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), 0 2px 3px rgb(20 24 34 / 8%), 0 16px 32px -14px rgb(20 24 34 / 34%);
-  }
-  :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='shelf'] #shelf-reading-results > .story-lead .shelf-head {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px rgb(0 0 0 / 28%), 0 20px 44px -14px rgb(0 0 0 / 75%);
-  }
-}
 /* the 読 seal: a crisp tile with a keyline; at night a lantern-gold one, so it never melts into the 藍 */
 html[data-room='shelf'] #shelf-body .shelf-masthead .shelf-art { box-shadow: 0 0 0 1px rgb(20 24 34 / 16%), 0 2px 6px -1px rgb(20 24 34 / 28%); }
 :root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku'])[data-room='shelf'] #shelf-body .shelf-masthead .shelf-art {
@@ -2404,3 +2376,429 @@ body[data-view] #mini .sentence-translation > p.parallel-english { font-size: 17
   }
 }
 html[data-room='reader'] #app > main > .reader-card .view-title { text-wrap: balance; }
+
+/* Illustrated edition. A title and date on the existing printed sky, a single
+   full-width cover, then a changing spread and the searchable back catalogue.
+   The lead, the daily selection and the index share the same uncut headlines. */
+html[data-room='shelf'] #app #shelf-body {
+  --folio-paper: var(--dp-sheet, var(--color-paper));
+  --folio-rule: color-mix(in srgb, var(--color-ink) 25%, transparent);
+  --folio-sign: color-mix(in srgb, var(--color-signal) 72%, var(--color-ink));
+  --folio-heading: var(--print-white, var(--dp-star));
+  --folio-gap: clamp(16px, 2.4vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+html[data-room='shelf']:is([data-theme='keyblock'], [data-theme='yoru'], [data-theme='nami'], [data-theme='kaku'], [data-theme='hakuu'], [data-theme='rokusho']) #app #shelf-body {
+  --folio-heading: var(--color-ink);
+}
+html[data-room='shelf'] #app #shelf-body > * { grid-column: 1 / -1; min-width: 0; }
+html[data-room='shelf'] #app #shelf-body > .shelf-masthead {
+  grid-column: 1;
+  align-items: center;
+  padding: 0;
+  margin: 0 0 16px;
+}
+html[data-room='shelf'] #app #shelf-body .shelf-browse {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--folio-heading);
+  font: 600 14px/1.3 var(--font-ui);
+  background: none;
+  box-shadow: none;
+}
+html[data-room='shelf'] #app #shelf-body:not(:has(#shelf-levels)) .shelf-browse { display: none; }
+html[data-room='shelf'] #app #shelf-body .shelf-browse::before {
+  content: '';
+  width: 16px;
+  height: 14px;
+  border-block: 2px solid;
+  box-sizing: border-box;
+  background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+}
+html[data-room='shelf'] #app #shelf-body .shelf-browse:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+html[data-room='shelf'] #app #shelf-body .shelf-articles {
+  scroll-margin-block-start: calc(64px + env(safe-area-inset-top));
+}
+html[data-room='shelf'] #app #shelf-body .shelf-mast-name { gap: 12px; }
+html[data-room='shelf'] #app #shelf-body .shelf-mast-name .shelf-art {
+  width: clamp(34px, 4.5vw, 46px);
+  height: auto;
+  border-radius: 1px;
+}
+html[data-room='shelf'] #app #shelf-body .shelf-masthead h1.view-title {
+  font-size: clamp(34px, 4.6vw, 56px);
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+}
+html[data-room='shelf'] body.ui-bi #app #shelf-body .shelf-masthead h1.view-title {
+  letter-spacing: -0.025em;
+}
+html[data-room='shelf'] #app #shelf-body .shelf-masthead .shelf-dateline {
+  margin: 9px 0 0;
+  font: 500 13px/1.4 var(--font-ui);
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+html[data-room='shelf'] #app #shelf-body .dateline-sep { margin-inline: 4px; }
+html[data-room='shelf'] #app #shelf-body > .shelf-beginner {
+  grid-column: 2;
+  align-self: center;
+  justify-items: end;
+  margin: 0 0 16px;
+  padding-inline-start: 26px;
+  color: var(--folio-heading);
+}
+html[data-live-depth][data-theme][data-room='shelf'] body[data-view='shelf'] #app #shelf-body .shelf-beginner:has(#beginner-start) #beginner-start.shelf-beginner-start[type='button'] {
+  padding: 0;
+  gap: 12px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+html[data-room='shelf'] #app #shelf-body #beginner-start::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translateY(-2px);
+  margin: 0 4px;
+}
+html[data-room='shelf'] #app #shelf-body #beginner-start[aria-expanded='true']::after { transform: rotate(225deg); }
+html[data-room='shelf'] #app #shelf-body:has(#beginner-start[aria-expanded='true'], #record-reading-places:not([hidden])) > :is(.shelf-masthead, .shelf-beginner) { grid-column: 1 / -1; }
+html[data-room='shelf'] #app #shelf-body:has(#beginner-start[aria-expanded='true'], #record-reading-places:not([hidden])) > .shelf-beginner { justify-items: start; }
+html[data-room='shelf'] #app #shelf-body #beginner-start:is(:hover, :focus-visible) { text-decoration: underline; }
+@media (max-width: 640px) {
+  html[data-room='shelf'] #app #shelf-body > :is(.shelf-masthead, .shelf-beginner) { grid-column: 1 / -1; margin: 0; }
+  html[data-room='shelf'] #app #shelf-body > .shelf-beginner {
+    justify-items: start;
+    margin: 8px 0 0;
+    padding: 0;
+    border-top: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+  }
+  html[data-room='shelf'] #app #shelf-body .shelf-beginner #beginner-start.shelf-beginner-start { width: 100%; justify-content: space-between; }
+  html[data-room='shelf'] #app #shelf-body #beginner-guide { margin-bottom: 14px; }
+}
+@media (min-width: 940px) {
+  html[data-room='shelf'] #app #shelf-body .shelf-mast-title { display: flex; align-items: center; gap: var(--folio-gap); }
+  html[data-room='shelf'] #app #shelf-body .shelf-masthead .shelf-dateline {
+    margin: 8px 0 0;
+    padding: 4px 0 4px var(--folio-gap);
+    border-left: 1px solid currentColor;
+  }
+}
+
+html[data-room='shelf'] body:not(.ui-bi) #app #shelf-body :is(.shelf-browse, #beginner-start, .shelf-place-jump, .shelf-beginner-go, .shelf-level-chip, .shelf-sec-act) {
+  font-size: 18px;
+}
+html[data-room='shelf'][data-theme='keyblock'] #app #shelf-body > :is(.shelf-masthead, .shelf-beginner) {
+  padding-inline: 8px;
+}
+html[data-room='shelf'] #app #shelf-body #beginner-guide {
+  color: var(--color-ink);
+  padding: 20px;
+  border-radius: 0;
+  box-shadow: none;
+  border-left: 3px solid var(--folio-sign);
+}
+html[data-room='shelf'] #app #shelf-body .shelf-beginner .shelf-beginner-go { border-radius: 0; }
+
+/* The face of the cover stays a full 3:2 on a phone. On a wide spread the
+   illustration fills the left leaf, and the first sentence starts on the right. */
+#app #shelf-body #shelf-reading-results { gap: 0; }
+#app #shelf-body #shelf-reading-results .story-lead {
+  border: 0;
+  border-radius: 0;
+  margin-block: 0;
+  background: var(--folio-paper);
+  box-shadow: none;
+  transform: none;
+}
+#app #shelf-body #shelf-reading-results .story-lead .shelf-head {
+  margin: 0;
+  padding: 18px clamp(16px, 3vw, 36px);
+  gap: 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--folio-paper);
+  box-shadow: none;
+}
+#app #shelf-body #shelf-reading-results .story-lead .shelf-title {
+  font-size: clamp(28px, 2.45vw, 34px);
+  letter-spacing: 0;
+  line-height: 1.38;
+  text-wrap: pretty;
+}
+@media (max-width: 399px) {
+  html[data-room='shelf'] #app #shelf-body .shelf-masthead { align-items: start; gap: 8px; }
+}
+@media (max-width: 359px) {
+  html[data-room='shelf'] #app #shelf-body .shelf-articles { scroll-margin-block-start: calc(96px + env(safe-area-inset-top)); }
+  html[data-room='shelf'] #app #shelf-body .shelf-masthead h1.view-title { font-size: 28px; }
+  html[data-room='shelf'] #app #shelf-body .shelf-browse { gap: 4px; }
+  html[data-room='shelf'][data-theme='keyblock'] #app #shelf-body .shelf-browse::before { content: none; }
+  html[data-room='shelf'] #app #shelf-body .shelf-masthead .shelf-dateline { letter-spacing: 0; font-size: 12px; }
+}
+#app #shelf-body #shelf-reading-results .story-lead .shelf-title-en {
+  font: 400 clamp(16px, 1.5vw, 20px)/1.45 var(--font-reading);
+  color: var(--color-ink-2);
+}
+#app #shelf-body #shelf-reading-results .story-lead .story-lede {
+  font-size: 18px;
+  line-height: 1.62;
+  letter-spacing: 0.01em;
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--folio-rule);
+}
+#app #shelf-body #shelf-reading-results .story-lead .story-foot {
+  margin: 0;
+  padding: 0;
+}
+#app #shelf-body #shelf-reading-results .story-lead .story-date {
+  font: 500 13px/1.5 var(--font-ui);
+  color: var(--color-ink-2);
+}
+#app #shelf-body #shelf-reading-results .story-lead .story-instrument {
+  font-family: var(--font-ui);
+  color: var(--color-ink-2);
+}
+#app #shelf-body #shelf-reading-results .story-lead .story-instrument .level-chip {
+  min-height: 24px;
+  border-radius: 1px;
+  color: var(--folio-sign);
+}
+@media (min-width: 900px) {
+  #app #shelf-body #shelf-reading-results .story-lead .shelf-open:has(.story-picture) {
+    grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
+  }
+  #app #shelf-body #shelf-reading-results .story-lead .shelf-head { padding-block: 30px; gap: 14px; }
+}
+#app #shelf-body #shelf-reading-results #page-light-fresh {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 14px 0;
+  color: var(--color-ink);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--folio-rule);
+  align-items: center;
+  font: 500 18px/1.45 var(--font-reading);
+  letter-spacing: 0.01em;
+}
+#app #shelf-body #page-light-fresh .page-light-fresh-mark {
+  background: var(--folio-sign);
+  color: var(--folio-sign);
+  margin-inline: 5px;
+}
+#app #shelf-body #page-light-fresh .page-light-fresh-arrow { margin-left: auto; color: var(--folio-sign); }
+
+/* A gallery for the daily set. Keep the rest easy to scan with smaller prints. */
+#app #shelf-body #shelf-reading-results > .shelf-sec {
+  max-width: none;
+  margin-top: clamp(22px, 3.6vw, 44px);
+}
+#app #shelf-body #shelf-reading-results .shelf-sec-head {
+  align-items: center;
+  border-top: 3px double var(--color-ink);
+  padding: 14px 0 0;
+  margin-bottom: 12px;
+}
+#app #shelf-body #shelf-reading-results .shelf-sec-title {
+  font: 800 clamp(22px, 2.2vw, 30px)/1.3 var(--font-headword);
+  color: var(--color-ink);
+  text-transform: none;
+  letter-spacing: 0;
+}
+#app #shelf-body #shelf-reading-results .shelf-sheet {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#app #shelf-body #shelf-reading-results .story-row .shelf-open.shelf-row {
+  gap: 16px;
+  padding: 16px 0;
+}
+#app #shelf-body #shelf-reading-results .story-row .shelf-row-thumb { border-radius: 0; }
+#app #shelf-body #shelf-reading-results .story-row .shelf-head { gap: 6px; }
+#app #shelf-body #shelf-reading-results .story-row .shelf-row-meta { color: var(--color-ink-2); }
+#app #shelf-body #shelf-reading-results .shelf-row-meta .level-chip { color: var(--folio-sign); }
+#app #shelf-body #shelf-reading-results .story-row .shelf-title { font-size: 21px; line-height: 1.4; }
+#app #shelf-body #shelf-reading-results .story-row .shelf-title-en {
+  font: 400 15px/1.5 var(--font-reading);
+  -webkit-line-clamp: 3;
+}
+@media (max-width: 520px) {
+  #app #shelf-body #shelf-levels { justify-content: space-between; gap: 0; }
+  #app #shelf-body #shelf-levels .shelf-level-chip { padding-inline: 3px; }
+}
+#app #shelf-body #shelf-reading-results .shelf-level-chip[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--folio-sign);
+  background: var(--folio-paper);
+}
+@media (min-width: 760px) {
+  #app #shelf-body #shelf-reading-results :is(.shelf-articles, .shelf-continue) .shelf-sheet,
+  #app #shelf-body #shelf-today {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--folio-gap);
+    align-items: start;
+  }
+  #app #shelf-body #shelf-reading-results .story-row { border-top: 1px solid var(--folio-rule); }
+  #app #shelf-body #shelf-today { row-gap: 24px; }
+  #app #shelf-body #shelf-today .story-row .shelf-open.shelf-row { display: flex; flex-direction: column; padding: 0; }
+  #app #shelf-body #shelf-today .story-row .shelf-row-thumb { width: 100%; }
+  #app #shelf-body #shelf-today .story-row .shelf-row-thumb .story-hero-kanji { font-size: 36cqw; }
+  #app #shelf-body #shelf-today .story-row .shelf-title { font-size: 24px; }
+  #app #shelf-body #shelf-today .story-row .shelf-title-en { font-size: 16px; }
+}
+@media (min-width: 960px) {
+  #app #shelf-body #shelf-today { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Match the one-time lookup hint to the existing reader tools. */
+html[data-room='reader'] #app .reader-head #reader-show-word:has(.ui-icon) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  min-width: 48px;
+  text-decoration: none;
+}
+html[data-room='reader'] body:not(.ui-bi) #app main:has(> #reader) .reader-card :is(.tool-word, .version-choice .l-ja) {
+  font-size: 18px;
+}
+html[data-room='reader'] #app main:has(> #reader) .reader-card .reader-head button:enabled:hover {
+  background-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
+}
+
+/* A narrow typographic measure and a shorter title page preserve the first
+   sentence and its ruby. Leave the landscape and text-settings layouts alone. */
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card {
+  box-shadow: none;
+  border-radius: 0;
+}
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card h1.view-title {
+  font-size: clamp(28px, 2.5vw, 36px);
+  line-height: 1.34;
+  letter-spacing: 0;
+  text-wrap: balance;
+  text-shadow: none;
+}
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card .view-title-en {
+  font: 400 clamp(15px, 1.25vw, 18px)/1.5 var(--font-reading);
+  margin: 6px 0 0;
+  text-wrap: pretty;
+}
+@media (min-height: 541px) {
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) {
+    border-radius: 0;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero[data-full-print='false'] {
+    height: clamp(116px, 16svh, 220px);
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero + .reader-card {
+    padding-block: 14px 6px;
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 359px) and (max-height: 700px) {
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero[data-full-print='false'] {
+    height: 80px;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero + .reader-card {
+    padding: 8px 12px 0;
+  }
+  html[data-room='reader'] #app main:has(> #reader) .reader-card h1.view-title { text-wrap: pretty; }
+}
+/* The original title sheet becomes a facing leaf on larger displays. Returning
+   from an expanded print or opening Text restores the one-column flow. */
+@media (min-width: 1000px) and (min-height: 680px) {
+  html[data-room='reader'] body[data-view='reader']:not(.zen) #app main:has(> #reader):has(> .reader-hero[data-full-print='false'] + .reader-card):not(:has(> .dials)) {
+    display: grid;
+    grid-template-columns: minmax(0, 46%) minmax(0, 54%);
+    width: min(94vw, 1120px);
+    max-width: none;
+    padding: 0 0 96px;
+  }
+  html[data-room='reader'] #app main:has(> #reader):has(> .reader-hero[data-full-print='false'] + .reader-card):not(:has(> .dials)) > :is(#reader, #record-reading-places, .article-footer, #reader-source-back, #source-entry-return) {
+    grid-column: 1 / -1;
+    width: min(100%, 688px);
+    justify-self: center;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero[data-full-print='false']:has(+ .reader-card) {
+    height: auto;
+    min-height: 300px;
+    margin: 0;
+    align-self: stretch;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero[data-full-print='false'] + .reader-card {
+    justify-content: center;
+    min-width: 0;
+    padding: 26px 32px;
+    margin: 0;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero[data-full-print='false'] + .reader-card .reader-head {
+    margin: 18px 0 0;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader):not(:has(> .dials)) > .reader-hero[data-full-print='false'] + .reader-card h1.view-title {
+    font-size: clamp(28px, 2.4vw, 34px);
+    line-height: 1.45;
+  }
+  html[data-room='reader'] #app main:has(> .reader-hero[data-full-print='false']) #reader.reader { padding-top: 28px; }
+}
+/* The language switch belongs to the title paper. Keep the selected and
+   unselected text legible in both inks, including when Text is open. */
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card .version-toggle {
+  padding: 0;
+  border-radius: 0;
+  border-block: 1px solid color-mix(in srgb, var(--color-ink) 32%, transparent);
+  box-shadow: none;
+  background: transparent;
+}
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card .version-toggle :is(.version-choice, .version-help > summary) {
+  color: var(--color-ink);
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border: 0;
+}
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card .version-toggle .version-choice[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
+  box-shadow: inset 0 -2px 0 currentColor;
+}
+html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card .version-choice span {
+  color: inherit;
+}
+html[data-room='reader'] #app main:has(> #reader) .reader-card .version-toggle :is(summary, button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+@media (max-height: 670px) and (max-width: 430px) {
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card h1.view-title {
+    font-size: 28px;
+    line-height: 1.2;
+    text-wrap: auto;
+  }
+  html[data-room='reader'] body[data-view='reader'] #app main:has(> #reader) .reader-card .view-title-en {
+    line-height: 1.3;
+    margin-block: 3px;
+  }
+}

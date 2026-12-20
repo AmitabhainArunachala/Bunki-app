@@ -686,3 +686,171 @@ html[data-room='me'] .me-home-surface { font-size: max(28px, var(--type-section)
   html[data-room='me'] .me-home { grid-template-columns: minmax(0, auto) minmax(36px, 1fr); row-gap: var(--space-1); }
   html[data-room='me'] .me-home-when { grid-column: 1 / -1; display: flex; gap: var(--space-3); flex-wrap: wrap; }
 }
+
+/* A yearbook with four index entries. Keep the learner's own statistics on
+   unprinted paper and the decorative mountain outside the reading order. */
+html[data-live-depth][data-room='me'] body:not(.zen) #app > main:has(.me-book) {
+  --year-gutter: clamp(18px, 4vw, 38px);
+  padding-inline: 0;
+  padding-top: 0;
+  max-width: 980px;
+  background: var(--color-page, var(--color-ground));
+}
+html[data-live-depth][data-room='me'] body:not(.zen) #app main .me-book {
+  margin: 0;
+  padding: 0 var(--year-gutter) 32px;
+  box-shadow: none;
+  background: none;
+  border-radius: 0;
+  border: 0;
+}
+html[data-room='me'] .me-book :is(.me-spine,.me-edges) { display: none; }
+html[data-room='me'] #app .me-head { margin: 0; padding: 0; border: 0; }
+html[data-room='me'] #app .me-cover {
+  --year-print: url('../data/articles/pictures/aozora-049966-2.webp');
+  margin: 0 calc(-1 * var(--year-gutter));
+  padding: 20px var(--year-gutter) 22px;
+  min-height: clamp(254px, 37vw, 348px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: start;
+  background:
+    linear-gradient(0deg, #091725 0%, rgb(9 23 37 / 82%) 26%, rgb(9 23 37 / 56%) 54%, transparent 88%),
+    var(--year-print) center 40% / cover no-repeat, #1b3143;
+  color: #fffaf0;
+}
+html:is([data-theme='yoru'],[data-theme='kaku'],[data-theme='nami'],[data-theme='rokusho'],[data-theme='hakuu'])[data-room='me'] #app .me-cover {
+  --year-print: url('../data/articles/pictures/bunki-essay-n1-cosmic-analogy.webp');
+}
+html[data-room='me'] #app .me-edition {
+  margin-bottom: auto;
+  padding: 5px 10px;
+  font: 600 14px/1.25 var(--font-ui);
+  color: #fff9ee;
+  letter-spacing: .13em;
+  background: #a53023;
+}
+html[data-room='me'] #app .me-head .view-title {
+  color: inherit;
+  margin: 18px 0 6px;
+  max-width: 21ch;
+  font: 700 clamp(34px,5vw,56px)/1.13 var(--font-display);
+  text-shadow: 0 1px 8px #07132570;
+}
+html[data-room='me'] #app .me-head .me-dateline,
+html[data-room='me'] #app .me-head .me-dateline b {
+  font-size: max(15px, .94rem);
+  line-height: 1.52;
+  font-family: var(--font-ui);
+  letter-spacing: .005em;
+  text-transform: none;
+  color: inherit;
+}
+html[data-room='me'] #app .me-contents {
+  padding: 0;
+  margin: 2px 0 0;
+  border: 0;
+}
+html[data-room='me'] #app .me-contents .me-part-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html[data-room='me'] #app .me-contents .me-doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  gap: 0 20px;
+}
+html[data-room='me'] body.v-depth-layered #app .me-contents .me-doors .foundation-door {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  min-height: 48px;
+  min-width: 0;
+  white-space: normal;
+  font-size: max(14px, .875rem);
+  font-weight: 550;
+  border-bottom: 1px solid var(--color-line);
+}
+html[data-room='me'] body.v-depth-layered #app .me-contents .me-doors .foundation-door::after {
+  position: static;
+  flex: none;
+  margin-right: 4px;
+  color: var(--frame-seal);
+}
+html[data-room='me'] #app .me-horizons { padding-top: 0; border: 0; }
+html[data-room='me'] #app .me-book :is(.me-hz-group, .me-part-head h2.eyebrow),
+html[data-room='settings'] #app main .settings-sheet-label {
+  font: 700 max(21px, 1.3rem)/1.4 var(--font-display);
+  text-transform: none;
+  letter-spacing: .005em;
+  color: var(--color-ink);
+}
+html[data-room='me'] #app .me-hz-group { margin-top: 28px; }
+html[data-room='me'] #app .me-hz-note { font: 400 max(15px,.93rem)/1.5 var(--font-ui); }
+html[data-room='me'] #app .me-hz.not-begun .me-hz-n { display: none; }
+html[data-room='me'] #app .me-hz-name { font-size: max(18px,1.125rem); }
+html[data-room='me'] #app .me-book .me-n1:not(.me-goal-ask) {
+  padding: 18px;
+  border-radius: 0;
+  box-shadow: none;
+  border: 0;
+  border-inline-start: 3px solid #bf4937;
+  background: linear-gradient(110deg, #0a1d32 20%, #233954 100%);
+  color: #fcf6e9;
+}
+html[data-room='me'] #app .me-n1 .me-n1-count { margin: 12px 0 6px; gap: 12px; }
+html[data-room='me'] #app .me-n1 .me-n1-days { font-size: clamp(50px,8vw,76px); color: #ffda9d; text-shadow: none; }
+html[data-room='me'] #app .me-n1 .me-n1-seal { background: #ffda9d; color: #17283b; border-radius: 0; }
+html[data-room='me'] #app .me-n1-head .me-goal-link { min-width: 44px; color: #fff; text-underline-offset: 5px; }
+html[data-room='me'] body:not(.ui-bi) #app :is(.me-goal-link, .me-doors .foundation-door) .l-ja,
+html[data-room='me'] body:not(.ui-bi) #app .me-goal-link {
+  font-size: max(18px,1.125rem);
+  line-height: 1.5;
+}
+@media (min-width: 800px) {
+  html[data-room='me'] #app .me-contents .me-doors { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  html[data-room='me'] .me-book .me-part { max-width: none; }
+  html[data-room='me'] #app .me-book .me-n1:not(.me-goal-ask) {
+    display: grid;
+    column-gap: 6%;
+    padding: 24px 32px;
+    grid-template-columns: 44% 50%;
+  }
+  html[data-room='me'] #app .me-n1:not(.me-goal-ask) > :not(.me-hz) { grid-column: 1; }
+  html[data-room='me'] #app .me-n1:not(.me-goal-ask) .me-hz {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: center;
+    margin: 0;
+    border-top: 0;
+    padding: 0;
+  }
+}
+
+/* Settings and progress share the index's typography and ruled sections. */
+html:is([data-room='settings'],[data-room='progress'],[data-room='saved']) #app main > .view-title {
+  font-size: clamp(34px,5vw,48px);
+  padding-bottom: 16px;
+  border-bottom: 3px double currentColor;
+  margin-bottom: 24px;
+}
+html[data-room='settings'] #app main .settings-sheet-label { margin: 0 0 10px; }
+html[data-room='settings'] #app main .settings-sheet-body {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding-inline: 0;
+  border-block: 1px solid var(--color-line);
+  border-radius: 0;
+}
+html[data-room='settings'] #app main .settings-row-note { font-size: max(14px,.875rem); }
+html[data-room='settings'] #app main .settings-row-name { font-size: max(17px,1.063rem); }
+html[data-room='settings'] body:not(.ui-bi) #app main :is(.settings-row-name,.settings-sheet-body button) {
+  font-size: max(18px,1.125rem);
+}

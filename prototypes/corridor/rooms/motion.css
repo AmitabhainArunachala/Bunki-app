@@ -166,3 +166,44 @@ html[data-room-hero][data-room-transition] #app > main[data-room-arrival] {
 @keyframes kairo-room-arrive { from { opacity: 0; } }
 @keyframes kairo-room-arrive-from-right { from { opacity: 0; transform: translateX(24px); } }
 @keyframes kairo-room-arrive-from-left { from { opacity: 0; transform: translateX(-24px); } }
+
+/* When hardware 3D is unavailable the existing moving, tappable word field
+   floats over a painted Kyoto still. It is never placed over the WebGL scene
+   or a dive. Keep the light and dark inks and the level control independent. */
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 var(--nav-clearance,64px);
+  pointer-events: none;
+  background: linear-gradient(#041425a6, #08182985 47%, #041123ae),
+    url('../data/articles/pictures/bunki-read-n1-kukai-sanskrit.webp') center / cover no-repeat, #102439;
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #sky .word {
+  --print-deep: #fff5e0;
+  --print-white: #fff5e0;
+  font-family: var(--font-display);
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #sky .word :is(.base,.yomi,.gloss) {
+  color: #fff5e0 !important;
+  text-shadow: 0 1px 4px #051422, 0 0 14px #041226;
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #sky .word:is(.center,.unfolded,.glossed,:hover,:focus-visible) .base {
+  color: #ffd18a !important;
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #sky .word .base {
+  font-size: max(18px, 1em);
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #sky .word[data-wisp]::before {
+  content: none;
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #hint.first-cue {
+  opacity: 1 !important;
+  color: #fff4dd !important;
+}
+html[data-room='door']:not([data-bunki-sky]) body.ginga:not(.drift-dived) #drift-layer.active #lvl {
+  --ink: #fff7eb;
+  --faint: #ffe5a8;
+  --plaque: #07172b;
+  --pig1: #ffd08a;
+}

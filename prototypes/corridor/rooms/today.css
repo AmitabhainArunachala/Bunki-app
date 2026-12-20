@@ -26,6 +26,9 @@ html:is([data-room='tray'], [data-room='list'], [data-room='browse']) body:not([
    ========================================================================================== */
 html[data-room='tray'] body:not([data-view='drift']) {
   --today-sky-ink: var(--color-accent);
+  --today-letter: color-mix(in srgb, var(--color-accent) 42%, var(--color-ink));
+  --today-stamp: var(--color-signal, var(--red));
+  --today-rule: color-mix(in srgb, var(--color-ink) 27%, transparent);
   --today-halo: var(--color-page);
   --today-roof: color-mix(in srgb, var(--color-accent) 7%, transparent);
   --today-win: transparent;
@@ -39,21 +42,23 @@ html[data-room='tray'] body:not([data-view='drift']) {
   --today-lamp: var(--color-signal);
 }
 
-/* ---- the hero: full-bleed under the chrome, the sky behind, the word in the middle ---- */
+/* Today: current work first. On wide pages the reading and word share a spread. */
 html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
+  /* Asynchronous deck promotion must leave the restored scroll offset intact. */
+  overflow-anchor: none;
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'head' 'first' 'second' 'fresh' 'scene' 'then' 'word' 'sky' 'up' 'status' 'later';
+  grid-template-areas: 'head' 'first' 'second' 'scene' 'then' 'fresh' 'word' 'sky' 'up' 'status' 'later';
   margin: -24px -18px 0;
-  padding: 24px 18px 8px;
+  padding: 18px 18px 8px;
 }
 html[data-room='tray'] body:not([data-view='drift']) #app .today-hero > .today-head { grid-area: head; }
 html[data-room='tray'] .today-hero > .today-fresh { grid-area: fresh; }
 html[data-room='tray'] .today-hero > .today-fresh:empty { display: none; }
 html[data-room='tray'] body:not([data-view='drift']) #app .today-hero > .today-line { display: contents; }
-html[data-room='tray'] .today-hero > .today-sky { grid-area: sky; margin-top: var(--space-6, 32px); }
+html[data-room='tray'] .today-hero > .today-sky { grid-area: sky; margin-top: var(--space-5, 24px); }
 html[data-room='tray'] .today-hero > .today-universe { grid-area: up; justify-self: start; }
 html[data-room='tray'] body:not([data-view='drift']) #app .today-hero > .today-dayword { grid-area: word; }
 
@@ -62,10 +67,11 @@ html[data-room='tray'] .today-scene {
   grid-area: scene;
   display: block;
   width: 100%;
-  margin: var(--space-5, 24px) 0 0;
+  align-self: start;
+  margin: 16px 0 0;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 0;
   background: none;
   overflow: hidden;
   cursor: pointer;
@@ -78,25 +84,88 @@ html[data-room='tray'] .today-print.is-kanji { display: grid; place-items: cente
 html[data-room='tray'] .today-print .story-hero-kanji { font: 800 120px/1 var(--font-headword); color: var(--color-ink); }
 
 @media (min-width: 521px) {
-  html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero { margin: 0; padding: 8px 8px 8px; }
+  html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero { margin: 0; padding: 0 0 8px; }
 }
 @media (min-width: 860px) {
-  html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero {
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  /* Only pair the columns when both the daily word and a print exist. */
+  html[data-room='tray'] body:not([data-view='drift']) #app > main > .today-hero:has(> .today-dayword):has(> .today-scene:not(.is-empty)) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-rows: auto auto auto auto auto 1fr auto auto auto auto;
-    grid-template-areas: 'head head' 'first first' 'second second' 'fresh fresh' 'scene word' 'then word' 'sky sky' 'up up' 'status status' 'later later';
-    column-gap: 40px;
+    grid-template-areas: 'head head' 'first first' 'second second' 'scene word' 'then word' 'fresh word' 'sky sky' 'up up' 'status status' 'later later';
+    column-gap: clamp(24px, 3vw, 44px);
   }
-  html[data-room='tray'] .today-hero:has(> .today-scene.is-empty) > .today-dayword { grid-column: 1 / -1; }
+  html[data-room='tray'] .today-scene { margin-top: 24px; }
+  html[data-room='tray'] .today-fresh { align-self: start; }
   html[data-room='tray'] .today-sky:not([hidden]) { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); column-gap: 40px; }
 }
-html[data-room='tray'] .today-head { position: relative; z-index: 3; align-self: flex-start; }
-html[data-room='tray'] .today-head .today-date { margin: 0 0 4px; }
-html[data-room='tray'] .today-head .view-title {
+/* The date is the imprint opposite the title. The little rising sun sits on the
+   same baseline in either language and does not add a spoken label. */
+html[data-room='tray'] .today-head {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap-reverse;
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--today-letter);
+}
+html[data-room='tray'] #app .today-head .today-date {
   margin: 0;
-  font: 800 var(--type-headword)/1.02 var(--font-headword);
-  letter-spacing: 0.005em;
-  color: var(--color-ink);
+  order: 1;
+  font: 500 var(--type-caption)/1.4 var(--font-data);
+  letter-spacing: .065em;
+  color: var(--today-letter);
+  text-transform: uppercase;
+}
+html[data-room='tray'] #app .today-head .view-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: .21em;
+  font: 800 clamp(36px, 9vw, 56px)/1.05 var(--font-headword);
+  letter-spacing: -.025em;
+  color: var(--today-letter);
+}
+html[data-room='tray'] .today-head .view-title::before {
+  content: '';
+  width: .72em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--today-stamp);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 0 60%, 0 67%, 100% 67%, 100% 78%, 0 78%, 0 85%, 100% 85%, 100% 100%, 0 100%);
+}
+html[data-room='tray'] .today-line .today-level {
+  margin-inline-start: auto;
+  color: var(--today-letter);
+  font: 600 var(--type-control)/1.25 var(--font-data);
+  white-space: nowrap;
+  letter-spacing: .01em;
+}
+html[data-room='tray'] #today-fresh .page-light-fresh {
+  margin: 0;
+  align-items: center;
+  color: var(--color-ink-2);
+  font: 500 var(--type-control)/1.45 var(--font-ui);
+  border-top: 1px solid var(--today-rule);
+  letter-spacing: .01em;
+}
+html[data-room='tray'] #today-fresh .page-light-fresh-mark {
+  margin-inline: 3px;
+  color: var(--today-stamp);
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent);
+  transform: none;
+}
+html[data-room='tray'] #today-fresh .page-light-fresh-arrow { font-size: 18px; margin-inline-start: auto; }
+@media (max-width: 360px) {
+  html[data-room='tray'] #app .today-head { column-gap: 8px; }
+  html[data-room='tray'] #app .today-head .view-title { font-size: 31px; }
+  html[data-room='tray'] #app .today-head .today-date { letter-spacing: .01em; }
+}
+html[data-room='tray'] .today-words {
+  padding-block-start: 16px;
+  border-top: 1px solid var(--today-rule);
 }
 
 /* ---- the words round the day (sprint 2026-12-17): they stand still on the page under the reason they are here. No box
@@ -106,7 +175,7 @@ html[data-room='tray'] .today-sky[hidden] { display: none; }
 html[data-room='tray'] .today-words-l::first-letter { text-transform: uppercase; }
 html[data-room='tray'] .today-words-k { font: 500 18px/1 var(--font-reading); color: var(--color-ink); }
 html[data-room='tray'] .today-words-l { margin: 0 0 6px; font: 600 var(--type-caption)/1.3 var(--font-ui); color: var(--color-muted); }
-html[data-room='tray'] .today-words-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 26px; }
+html[data-room='tray'] .today-words-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 clamp(16px, 5vw, 26px); }
 html[data-room='tray'] .today-star {
   position: relative;
   display: inline-flex;
@@ -114,8 +183,10 @@ html[data-room='tray'] .today-star {
   align-items: flex-start;
   justify-content: flex-start;
   min-width: 44px;
-  /* the reading a first tap sets over the word has its room already, so nothing moves under the finger */
-  min-height: 56px;
+  /* WebKit needs 60px for a 24px word plus ruby and the bottom inset.
+     Reserve it before the first tap and scale the allowance with the word. */
+  --today-reading-space: max(64px, calc(2.3em + 8px));
+  min-height: var(--today-reading-space);
   padding: 0 0 8px;
   border: 0;
   background: none;
@@ -132,7 +203,7 @@ html[data-room='tray'] .today-star {
 }
 html[data-room='tray'] .today-star[hidden] { display: none; }
 /* his own words carry their own reason under them; the others share the line above */
-html[data-room='tray'] .today-star.is-his { min-height: calc(60px + 1.3 * var(--type-caption)); }
+html[data-room='tray'] .today-star.is-his { min-height: calc(var(--today-reading-space) + 4px + 1.3 * var(--type-caption)); }
 html[data-room='tray'] .today-star.is-his::before {
   content: attr(data-why);
   margin-top: 4px;
@@ -284,13 +355,78 @@ html:is([data-room='tray'], [data-room='search']) :is(.dw-go, .today-then, .toda
   text-shadow: 0 0 24px color-mix(in srgb, var(--color-gold) 30%, transparent);
 }
 
-/* on Today the word stands beside its print, read from the left like the page it came from */
-html[data-room='tray'] .today-dayword { align-items: flex-start; max-width: none; margin: var(--space-6, 32px) 0 0; padding: 0; text-align: left; }
+/* One letterpress specimen. The measure comes from this column, including when
+   the second half of a spread is narrower than a phone. Long forms can wrap. */
+html[data-room='tray'] .today-dayword {
+  container-type: inline-size;
+  min-width: 0;
+  max-width: none;
+  margin: 24px 0 0;
+  padding: 0;
+  text-align: start;
+  align-items: stretch;
+}
 html[data-room='tray'] .today-dayword::before { content: none; }
-html[data-room='tray'] .dw-word { align-items: flex-start; padding: 0; text-align: left; }
-html[data-room='tray'] .dw-m { margin: 12px 0 0; font: 400 var(--type-body)/1.45 var(--font-ui); color: var(--color-ink); }
-html[data-room='tray'] .dw-place { min-height: 96px; margin: 16px 0 0; }
-html[data-room='tray'] .dw-sentence { margin: 0; font: 500 var(--type-lead)/1.75 var(--font-reading); color: var(--color-ink-2); }
+html[data-room='tray'] .today-dayword .dw-label,
+html[data-room='tray'] .today-line .today-then-l {
+  color: var(--today-letter);
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html[data-room='tray'] :is(.today-dayword .dw-label, .today-line .today-then-l)::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 1em;
+  background: var(--today-stamp);
+}
+html[data-room='tray'] .today-dayword .dw-label::after {
+  content: '';
+  flex: auto;
+  height: 1px;
+  background: var(--today-rule);
+}
+html[data-room='tray'] .dw-why { margin: 4px 0 0 16px; line-height: 1.45; }
+html[data-room='tray'] .dw-word {
+  width: 100%;
+  margin-block-start: 16px;
+  padding: 0;
+  color: var(--today-letter);
+}
+html[data-room='tray'] .dw-word .dw-glyph {
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  font-size: clamp(28px, 94cqi / var(--n, 2), 92px);
+  text-shadow: none;
+}
+html[data-room='tray'] .dw-r {
+  margin-top: 10px;
+  color: var(--today-letter);
+  font: 500 max(18px, var(--type-lead))/1.45 var(--font-reading);
+  overflow-wrap: anywhere;
+}
+html[data-room='tray'] .dw-m {
+  margin: 4px 0 0;
+  font: 500 var(--type-body)/1.45 var(--font-reading);
+  color: var(--color-ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+html[data-room='tray'] .dw-place {
+  margin-top: 18px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--today-rule);
+}
+html[data-room='tray'] .dw-sentence {
+  margin: 0;
+  font: 500 max(18px, var(--type-lead))/1.8 var(--font-reading);
+  color: var(--color-ink-2);
+}
 /* plain gold read 2.6 to 4.3 to 1 on the day looks: the word is written in gold ink and the gold itself runs under it */
 html[data-room='tray'] .dw-here {
   background: none;
@@ -300,10 +436,25 @@ html[data-room='tray'] .dw-here {
   text-underline-offset: 0.28em;
 }
 html[data-room='tray'] .dw-there { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); cursor: pointer; }
-html[data-room='tray'] .dw-hook { max-width: none; margin-top: 10px; text-wrap: pretty; }
+html[data-room='tray'] .dw-hook {
+  max-width: none;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--today-rule);
+  text-wrap: pretty;
+}
+html[data-room='tray'] .dw-go { margin: 0; }
+html[data-room='tray'] .dw-pk { color: var(--today-letter); font-size: max(28px, var(--type-title)); }
 /* Japanese a learner reads is never under 18 px, also inside an English line */
 html[data-room='tray'] .dw-hook .japanese-lookup-word { font-size: 18px; }
-@media (min-width: 860px) { html[data-room='tray'] .today-dayword { margin-top: var(--space-5, 24px); } }
+/* Keep the word and kana close enough to the article that the connection
+   is visible on a phone. The full print is available in the story. */
+@media (max-width: 520px) {
+  html[data-room='tray'] .today-print:not(.is-kanji) { aspect-ratio: 16 / 9; }
+  html[data-room='tray'] .today-dayword { margin-top: 18px; }
+  html[data-room='tray'] .dw-word { margin-top: 10px; }
+  html[data-room='tray'] .dw-word .dw-glyph { font-size: clamp(28px, 94cqi / var(--n, 2), 80px); }
+}
 html[data-room='tray'] .today-line > :is(.today-then, .today-resume):not(#\#) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'l l' 't t' 'n n' 'g a'; row-gap: 4px; }
 html[data-room='tray'] .today-line > :is(.today-then, .today-resume):not(#\#) > .today-arrow { grid-area: a; align-self: center; justify-self: start; margin: 4px 0 0; }
 html[data-room='tray'] .today-go { grid-area: g; align-self: center; margin-top: 4px; font: 600 var(--type-control)/1.3 var(--font-ui); color: var(--color-accent); white-space: nowrap; }
@@ -381,8 +532,23 @@ html[data-room='tray'] .today-line:has(> .today-deck-door[data-stage-deck]) > .t
 /* A saved word can coexist with an empty queue and a deck chooser. Each needs its own row. */
 html[data-room='tray'] .today-line > #review-start.quiet { grid-area: status; }
 html[data-room='tray'] .today-line > .today-deck-door:not([data-stage-deck]) { grid-area: later; }
-html[data-room='tray'] .today-line > .today-then { grid-area: then; align-self: start; border-top: 0; }
-html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck]) { margin-top: var(--space-3, 12px); min-height: 76px; }
+html[data-room='tray'] .today-line > .today-then {
+  grid-area: then;
+  align-self: start;
+  border-block: 0;
+  padding: 14px 0 8px;
+}
+html[data-room='tray'] .today-line > :is(.today-resume, #review-start:not(.quiet), .today-deck-door[data-stage-deck]) {
+  border-top: 0;
+  border-bottom: 1px solid var(--today-rule);
+  color: var(--today-letter);
+}
+html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck]) .today-arrow {
+  color: var(--today-stamp);
+}
+html[data-room='tray'] .today-then .today-go { display: inline-flex; align-items: center; min-height: 32px; }
+html[data-room='tray'] .today-then:hover .today-then-title { color: var(--color-accent); }
+html[data-room='tray'] .today-line > :is(#review-start:not(.quiet), .today-deck-door[data-stage-deck]) { margin-top: 0; min-height: 76px; }
 html[data-room='tray'] .today-deck-door[data-stage-deck] .today-deck-label,
 html[data-room='tray'] .today-line #review-start:not(.quiet) > .l-ja { font: 700 var(--type-section)/1.25 var(--font-headword); }
 html[data-room='tray'] .today-resume-title { grid-area: t; min-width: 0; display: block; word-break: keep-all; overflow-wrap: anywhere; font: 600 max(18px, var(--type-body))/1.4 var(--font-reading); color: var(--color-ink); }
@@ -399,14 +565,24 @@ html[data-room='tray'] .today-then-title {
   grid-area: t;
   min-width: 0;
   overflow: visible;
-  /* the day's reading is named whole, up to two lines, never cut to a fragment, and its Japanese breaks only between
+  /* the day's reading is named whole, never cut to a fragment. Its Japanese breaks between
      phrases (todayPhrases gives the break points) */
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   display: block;
-  text-wrap: balance;
-  font: 600 max(18px, var(--type-lead))/1.4 var(--font-reading);
+  text-wrap: wrap;
+  font: 800 clamp(20px, 5.4vw, 25px)/1.5 var(--font-headword);
   color: var(--color-ink);
+}
+/* Give quoted words a single inline box. Balancing the headline can break
+   inside the quote on a narrow sheet even when the span says nowrap. */
+html:is([data-room='tray'], [data-room='review']) :is(.today-then-title, .today-resume-title, .review-next-title) .ja-unit[data-ja-quote] {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  vertical-align: baseline;
 }
 html[data-room='tray'] .today-then-n {
   grid-area: n;
@@ -414,6 +590,57 @@ html[data-room='tray'] .today-then-n {
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
 }
+
+/* The front and back are one sheet. Keep the cloze free of picture clues. */
+html[data-room='review'] body.zen #app .review-face {
+  border-radius: var(--radius-seal);
+  box-shadow:
+    inset 0 2px var(--card-red),
+    0 16px 36px -14px var(--zen-stage-deep);
+}
+html[data-room='review'] body.zen #app .review-face .review-cloze {
+  font-family: var(--font-reading);
+  text-align: start;
+  text-wrap: pretty;
+  line-break: strict;
+}
+html[data-room='review'] body.zen #app .review-front:is([data-len='1'], [data-len='2']) {
+  letter-spacing: .1em;
+  padding-left: .1em;
+}
+html[data-room='review'] body.zen #app .review-face .review-sense {
+  font: 500 max(18px, var(--type-lead))/1.6 var(--font-reading);
+}
+html[data-room='review'] body.zen #app #reveal {
+  min-height: 50px;
+  font-size: max(18px, var(--type-lead));
+  border-radius: var(--radius-seal);
+}
+html[data-room='review'] body.zen #app .grade-row .grade.anki {
+  border-inline: 0;
+  border-bottom: 0;
+  border-radius: 0;
+}
+html[data-room='review'] body.zen #app .grade-row .grade.anki .g-label { font-size: max(18px, var(--type-body)); }
+html[data-room='review'] body.zen #app .grade-row .grade.anki :is(.g-when, .g-sub) {
+  color: var(--zen-text);
+  font-weight: 400;
+}
+html[data-room='review'] body.zen #app .grade-row .grade.anki.g-good {
+  background: color-mix(in srgb, var(--kx-green-lit) 12%, var(--zen-stage));
+}
+
+/* Preserve reading size on the Japanese interface as well as inside the English one. */
+html[data-room='tray'] body:not(.ui-bi) #app .today-hero :is(
+  .today-date, .today-then-l, .today-level, .today-go, .dw-label, .dw-why, .dw-there, .dw-hook,
+  .dw-go, .dw-go-l, .today-words-l, .today-universe-l, .today-deck-label, .today-deck-title,
+  .today-deck-due, .page-light-fresh-label, .today-then-n, .review-start-min
+) { font-size: max(18px, var(--type-control)); letter-spacing: .02em; }
+html[data-room='tray'] body:not(.ui-bi) #app .today-hero .today-deck-door[data-stage-deck] .today-deck-label {
+  font-size: max(22px, var(--type-section));
+}
+html[data-room='tray'] body:not(.ui-bi) #app .today-hero .today-date { font-family: var(--font-reading); }
+html[data-room='tray'] .today-hero button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* ---- the deck room, folded under the line: mono numbers on hairlines ---- */
 html[data-room='tray'] .today-detail { margin: 30px 0 8px; }
@@ -625,6 +852,8 @@ html[data-room='review'] #app #review-ahead {
 html[data-room='review'] body:not(.zen) .view-title:has(.review-clear) { margin-bottom: 18px; }
 html[data-room='review'] .review-clear {
   display: block;
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--color-card-accent);
   font: 800 var(--type-hero)/1.15 var(--font-headword);
   color: var(--color-ink);
   text-wrap: balance;
@@ -648,7 +877,7 @@ html[data-room='review'] .review-rise {
   padding: 0 4px;
 }
 html[data-room='review'] .review-rise-w {
-  font: 600 var(--type-reading)/1.2 var(--font-reading);
+  font: 600 max(28px, var(--type-reading))/1.2 var(--font-reading);
   color: var(--color-muted);
   opacity: 0.62;
   animation: review-rise var(--motion-sheet) var(--ease-ink) min(240ms, calc(var(--i, 0) * 40ms)) backwards;
@@ -683,21 +912,20 @@ html[data-room='review'] .review-summary .sum-n {
 html[data-room='review'] .review-next { margin: 0 0 10px; }
 html[data-room='review'] .review-next-door {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: minmax(96px, 35%) minmax(0, 1fr);
   align-items: center;
-  column-gap: 14px;
-  row-gap: 14px;
+  gap: 14px;
   width: 100%;
-  padding: 14px;
-  border: var(--stroke-relief) solid var(--color-edge-strong);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--elevation-card);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--color-ink);
   text-align: left;
   cursor: pointer;
 }
-html[data-room='review'] .review-next-door .review-next-pic { width: 112px; aspect-ratio: 3 / 2; height: auto; border-radius: var(--radius-card); overflow: hidden; }
+html[data-room='review'] .review-next-door .review-next-pic { width: 100%; aspect-ratio: 3 / 2; height: auto; border-radius: 0; overflow: hidden; }
 html[data-room='review'] .review-next-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 html[data-room='review'] .review-next-l {
   font: 600 var(--type-caption)/1 var(--font-ui);
@@ -706,11 +934,8 @@ html[data-room='review'] .review-next-l {
   color: var(--color-muted);
 }
 html[data-room='review'] .review-next-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font: 600 var(--type-lead)/1.35 var(--font-reading);
+  text-wrap: pretty;
+  font: 800 max(18px, var(--type-lead))/1.45 var(--font-headword);
 }
 html[data-room='review'] .review-next-n {
   font: 400 var(--type-caption)/1 var(--font-data);
@@ -743,7 +968,7 @@ html[data-room='review'] .review-tomorrow-l {
   color: var(--color-muted);
 }
 html[data-room='review'] .review-tomorrow-w {
-  font: 800 var(--type-section)/1.2 var(--font-headword);
+  font: 800 max(28px, var(--type-section))/1.2 var(--font-headword);
   color: var(--color-ink);
   -webkit-mask-image: linear-gradient(180deg, #000 68%, rgb(0 0 0 / 35%) 100%);
   mask-image: linear-gradient(180deg, #000 68%, rgb(0 0 0 / 35%) 100%);

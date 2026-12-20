@@ -144,3 +144,126 @@ html:not(#\#):not(#\#) body .reference-library .reference-button { padding: 0 va
 .reference-related .row-glyph { overflow-wrap: anywhere; }
 
 .reference-library[data-view='collection'] .reference-title { font-size: var(--type-display); line-height: 1.15; }
+
+/* Reference shares the dictionary's reading measure. Start on the index
+   instead of spending a third of a phone screen on a list of destinations. */
+html[data-room='reference']:not(#\#):not(#\#):not(#\#) body:not([data-view='drift']):not(.zen) #app > main {
+  max-width: 880px;
+  padding-top: var(--space-2);
+  border-radius: 0;
+  box-shadow: none;
+}
+#reference-library .reference-navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-2);
+  margin-bottom: var(--space-2);
+}
+#reference-library .reference-other-rooms { display: contents; }
+#reference-library .reference-navigation .reference-text-button {
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+#reference-library .reference-heading {
+  padding: var(--space-4) 0 0;
+  border-top: 2px solid var(--color-signal);
+}
+#reference-library .reference-eyebrow {
+  color: var(--color-signal);
+  letter-spacing: .14em;
+}
+#reference-library .reference-title {
+  font-size: clamp(28px, 6vw, 48px);
+  line-height: 1.25;
+  color: var(--color-ink);
+}
+#reference-library[data-view='collection'] .reference-title {
+  font-size: clamp(26px, 4vw, 38px);
+}
+#reference-library .reference-intro { max-width: 56ch; }
+#reference-library .reference-collection-meta { color: var(--color-muted); }
+#reference-library .reference-family h2 {
+  font: 800 var(--type-section)/1.25 var(--font-headword);
+  text-transform: none;
+  letter-spacing: .015em;
+  color: var(--color-ink);
+}
+#reference-library .reference-tab[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--color-signal);
+  color: var(--color-signal);
+}
+#reference-library .reference-level { gap: var(--space-2); }
+#reference-library .reference-level-name { color: var(--color-accent); overflow-wrap: anywhere; }
+#reference-library .reference-level-count { font-family: var(--font-data); }
+#reference-library .reference-level-study { line-height: 1.4; }
+#reference-library .reference-results-header { flex-wrap: wrap; gap: var(--space-2); }
+#reference-library .reference-results-count { flex: 1 1 110px; }
+#reference-library .reference-search-line input {
+  min-height: 48px;
+  font: 500 max(18px, 1.125rem)/1.4 var(--font-reading);
+  padding-inline: 4px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px var(--color-edge-strong);
+}
+#reference-library .reference-search-line input::placeholder {
+  font: 400 var(--type-control)/1.4 var(--font-ui);
+  text-overflow: ellipsis;
+}
+#reference-library .reference-entry { padding-block: var(--space-3); }
+#reference-library .reference-entry-content { gap: 4px; }
+#reference-library .reference-entry-headword {
+  font-size: max(28px, 1.75rem);
+  color: var(--color-accent);
+}
+#reference-library .reference-entry-reading {
+  font-size: max(18px, 1.125rem);
+  color: var(--color-ink);
+}
+#reference-library .reference-entry-meaning { font-size: var(--type-chrome); line-height: 1.55; }
+@media (min-width: 720px) {
+  #reference-library .reference-navigation {
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    column-gap: var(--space-4);
+  }
+  #reference-library .reference-level-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+  #reference-library .reference-entry-content {
+    width: 100%;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    column-gap: var(--space-5);
+  }
+  #reference-library .reference-entry-content > * { grid-column: 1; overflow-wrap: anywhere; }
+  #reference-library .reference-entry-meaning { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 380px) {
+  #reference-library .reference-level-study { max-width: 7em; }
+  #reference-library .reference-navigation { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+}
+
+/* Legible Japanese controls and a visible keyboard focus without changing
+   the width available to long headwords or the native clear control. */
+#reference-library .reference-search-line input { text-overflow: ellipsis; }
+#reference-library .reference-search-line input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 0;
+}
+#reference-library .reference-page-controls { flex-wrap: wrap; max-width: 100%; }
+#reference-library .reference-family-heading,
+#reference-library .reference-sort-group { min-width: 0; }
+#reference-library .reference-sort-group select { max-width: 100%; }
+html:not(#\#) body:not(.ui-bi) #reference-library.reference-library :is(.reference-text-button:not(:where(#reference-study)),.reference-tab,.reference-button,summary,select) {
+  font-size: max(18px, 1.125rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+html:not(#\#) body:not(.ui-bi) #reference-library.reference-library .reference-button { padding-inline: 6px; }
+@media (max-width: 420px) {
+  #reference-library .reference-search-line input::placeholder { font-size: 13px; }
+  #reference-library .reference-page-controls { justify-content: space-between; }
+}

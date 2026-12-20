@@ -259,3 +259,163 @@ html[data-room='deckplay'] body:has(#app > main > [data-shared-study='ready']) #
     display: none;
   }
 }
+/* A deck opens like a bound volume. Keep the artwork on the title page and never
+   near a recall prompt. The four coloured counts share one ruled baseline. */
+html[data-room='deckplay'] #app .kp :is(.kp-home, .kp-list, .kp-settings) > .kp-top {
+  gap: 10px;
+  border-bottom: 3px double var(--kp-line);
+  padding: 4px 40px 10px 0;
+}
+html[data-room='deckplay'] #app .kp :is(.kp-home, .kp-list, .kp-settings) .kp-title {
+  font: 800 clamp(26px, 6.8vw, 40px)/1.25 var(--font-headword);
+  color: color-mix(in srgb, var(--kp-cyan) 36%, var(--kp-ink));
+  letter-spacing: -.015em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+html[data-room='deckplay'] #app .kp[lang='ja'] .kp-home .kp-title { font-size: clamp(22px, 6.8vw, 40px); }
+html[data-room='deckplay'] #app .kp-home { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+html[data-room='deckplay'] #app .kp-home > .kp-top + .kp-sub {
+  font-size: var(--type-control);
+  font-weight: 500;
+  text-wrap: pretty;
+}
+html[data-room='deckplay'] #app .kp-home > .kp-top + .kp-sub::after {
+  content: '';
+  display: block;
+  margin-block-start: 16px;
+  height: clamp(128px, 25svh, 256px);
+  background: url('../data/articles/pictures/bunki-essay-n2-rain-600.webp') center 68% / cover, var(--kp-panel-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kp-ink) 12%, transparent);
+}
+@media (max-height: 35rem) {
+  html[data-room='deckplay'] #app .kp-home > .kp-top + .kp-sub::after { content: none; }
+}
+html[data-room='deckplay'] #app .kp-home .kp-tiles {
+  border-block: 1px solid var(--kp-line);
+  padding-block: 8px;
+  gap: 0;
+}
+html[data-room='deckplay'] #app .kp-home .kp-tile {
+  min-height: 58px;
+  padding: 2px;
+  gap: 4px;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-room='deckplay'] #app .kp-home .kp-tile + .kp-tile { border-inline-start: 1px solid var(--kp-line); }
+html[data-room='deckplay'] #app .kp-home .kp-tile b {
+  font-family: var(--font-headword);
+  font-size: clamp(19px, 5.6vw, 29px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+html[data-room='deckplay'] #app .kp-home .kp-tile span { font-weight: 500; line-height: 1.4; }
+html[data-room='deckplay'] #app .kp-home #kp-start {
+  min-height: 56px;
+  border-radius: var(--radius-seal);
+  box-shadow: none;
+  font-size: max(18px, var(--type-lead));
+  letter-spacing: .015em;
+}
+html[data-room='deckplay'] #app .kp-home .kp-foot { gap: 24px; }
+html[data-room='deckplay'] #app .kp-home .kp-link { text-underline-offset: .35em; }
+html[data-room='deckplay'] #app .kp :is(.kp-rows, .kp-groups) { gap: 0; }
+html[data-room='deckplay'] #app .kp :is(.kp-row, .kp-group) {
+  padding: 14px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--kp-line);
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+html[data-room='deckplay'] #app .kp .kp-rw b {
+  color: var(--kp-ink);
+  font: 800 max(22px, var(--type-section))/1.4 var(--font-headword);
+}
+html[data-room='deckplay'] #app .kp .kp-rw small { font-size: max(18px, var(--type-control)); overflow-wrap: anywhere; }
+html[data-room='deckplay'] #app .kp .kp-rm { font-size: var(--type-control); overflow-wrap: anywhere; }
+html[data-room='deckplay'] #app .kp .kp-settings .kp-h2 {
+  margin-block: 12px 4px;
+  font: 700 max(18px, var(--type-lead))/1.35 var(--font-headword);
+  letter-spacing: .01em;
+  color: var(--kp-ink);
+}
+html[data-room='deckplay'] #app .kp .kp-search {
+  border-radius: var(--radius-seal);
+  border: 1px solid var(--kp-line);
+  font-size: max(18px, var(--type-body));
+}
+html[data-room='deckplay'] #app .kp[lang='ja'] :is(.kp-home, .kp-list, .kp-settings) :is(
+  .kp-link, .kp-sub, .kp-tile span, .kp-gname b, .kp-seg button, .kp-row .kp-chip
+) { font-size: max(18px, var(--type-control)); }
+
+/* Keep the measure and line height identical through a turn. The split view's
+   two scroll panes and the phone's pinned grades keep their native geometry. */
+html[data-room='deckplay'] #app .kp-study .kp-card {
+  border-radius: var(--radius-seal);
+  border-top: 2px solid color-mix(in srgb, var(--kp-shu) 75%, var(--kp-ink));
+  background: color-mix(in srgb, var(--kp-panel) 84%, var(--kp-bg));
+}
+html[data-room='deckplay'] #app .kp-study .kp-eyebrow-t { letter-spacing: .04em; }
+html[data-room='deckplay'] #app .kp-study .kp-levelchip { font: 600 var(--type-label)/1 var(--font-data); }
+html[data-room='deckplay'] #app .kp-study .kp-word .kp-term {
+  font-family: var(--font-headword);
+  font-size: clamp(32px, 10vw, 54px);
+  color: color-mix(in srgb, var(--kp-cyan) 33%, var(--kp-ink));
+  overflow-wrap: anywhere;
+}
+html[data-room='deckplay'] #app .kp-study .kp-word .kp-reading {
+  color: var(--kp-ink-2);
+  font-size: max(18px, var(--type-body));
+}
+html[data-room='deckplay'] #app .kp-study .kp-def { font-family: var(--font-reading); }
+html[data-room='deckplay'] #app .kp-study .kp-folds {
+  margin-block-start: 12px;
+  border: 0;
+  border-block: 1px solid var(--kp-line);
+  border-radius: 0;
+  background: transparent;
+}
+html[data-room='deckplay'] #app .kp-study .kp-fold {
+  padding-inline: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--kp-line);
+}
+html[data-room='deckplay'] #app .kp-study .kp-fold:last-child { border-bottom: 0; }
+html[data-room='deckplay'] #app .kp-study .kp-fold > summary {
+  min-height: 44px;
+  color: var(--kp-ink);
+  font-size: var(--type-control);
+}
+html[data-room='deckplay'] #app .kp[lang='ja'] .kp-study :is(.kp-fold > summary, .kp-delete),
+html[data-room='deckplay'] #app .kp-study :is(.kp-note, .kp-fam, .kp-kj > span) {
+  font-size: max(18px, var(--type-body));
+  line-height: 1.6;
+}
+html[data-room='deckplay'] #app .kp .kp-study > .kp-reveal {
+  font-family: var(--font-reading);
+  font-size: max(18px, var(--type-lead));
+}
+html[data-room='deckplay'] #app .kp-study .kp-grade {
+  border-inline: 0;
+  border-bottom: 0;
+  border-top-width: 3px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--kp-grade-ink) 12%, var(--kp-dock));
+}
+html[data-room='deckplay'] #app .kp-study .kp-grade.kp-good {
+  background: color-mix(in srgb, var(--kp-grade-ink) 18%, var(--kp-dock));
+}
+html[data-room='deckplay'] #app .kp-study .kp-grade:active {
+  background: color-mix(in srgb, var(--kp-grade-ink) 24%, var(--kp-dock));
+}
+@media (hover: hover) {
+  html[data-room='deckplay'] #app .kp :is(.kp-row, .kp-group, .kp-fold summary):hover {
+    background: var(--kp-cyan-wash);
+  }
+}

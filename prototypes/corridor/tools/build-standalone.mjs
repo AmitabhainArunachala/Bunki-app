@@ -943,11 +943,11 @@ async function runCli(argv) {
   assert(fontAssets.size > 0, 'Standalone must carry the bundled fonts');
   assert.deepEqual(cssSiblingRefs(fontStyles), [], 'Standalone fonts must have no sibling references');
   assert.deepEqual(cssSiblingRefs(read('editorial.css')), [], 'Standalone editorial stylesheet gained a sibling reference');
-  // print/*.webp plates are served-build only (standalone forbids WebP payloads). Replace those
+  // Decorative paper, story, street and world plates are served-build only. Replace those
   // served plate URLs with a transparent CSS image layer so offline file:// documents never attempt
   // blocked local sibling loads in WebKit. A room stylesheet names the same plates one folder up.
   const withoutServedPlates = (css, prefix) => css.replace(
-    new RegExp(String.raw`url\(\s*['"]?${prefix}print\/[a-zA-Z0-9_-]+\.webp['"]?\s*\)`, 'gu'),
+    new RegExp(String.raw`url\(\s*['"]?${prefix}(?:(?:print|data\/articles\/pictures)\/[a-zA-Z0-9_-]+\.webp|sky\/street-still\.webp|living-world\/assets\/art\/[a-zA-Z0-9_-]+\.jpg)['"]?\s*\)`, 'gu'),
     'linear-gradient(transparent, transparent)',
   );
   const roomStyles = {};

@@ -7197,7 +7197,18 @@ function renderShelfBody(search = null) {
   title.append(dateline);
   // S · no provenance on the shelf (John, 2026-10-16: "and made by AI!! do not write that!!!!"): how a story was
   // made stays in its record (p.review, the source label) and in the export, never on the learner's page
-  masthead.append(title);
+  // Reach the live level selector without a second copy of its filter state.
+  const browse = el('button', 'shelf-browse', tx('レベル別', 'By level'));
+  browse.type = 'button';
+  browse.setAttribute('aria-controls', 'shelf-levels');
+  browse.addEventListener('click', () => {
+    const selected = document.querySelector('#shelf-levels [aria-pressed="true"]') ||
+      document.querySelector('#shelf-levels button');
+    if (!selected) return;
+    selected.focus({ preventScroll: true });
+    selected.closest('.shelf-sec').scrollIntoView({ block: 'start' });
+  });
+  masthead.append(title, browse);
   body.append(masthead);
   // the layout under test opens the bookshelf on today's reading (it stood on Today): the unread
   // article holding the most of the learner's own words, one tap from the top, before the magazine
@@ -7212,12 +7223,6 @@ function renderShelfBody(search = null) {
     setJaWords(todayLearning('span', 'shelf-today-read-t'), readingTitle(readPick.passage)), el('i', 'shelf-today-read-arrow'));
     todayRead.addEventListener('click', () => openPassage(readPick.passage.id));
     body.append(todayRead);
-  }
-  // One quiet invitation under today's reading, only while the field is blank (a search is
-  // not a fresh page). Me carries the same line, and Today carries it under the decks.
-  if (!String(S.query || '').trim()) {
-    const fresh = pageLightDoor(null, 'fresh');
-    if (fresh) main.append(fresh);
   }
   const filters = S.shelfFilters ||= { sort: 'today', topic: '', jlpt: '', grade: '', text: '' };
   const unfiltered = !filters.text && !filters.topic && !filters.jlpt && !filters.grade;
@@ -7574,6 +7579,9 @@ function renderShelfBody(search = null) {
   const definitions = matches.filter((p) => p.source === 'isa-yasashii-glossary');
   const lead = articles[0] || null;
   if (lead) grid.append(shelfCard(lead, 'lead'));
+  // Keep the fresh line beside the lead it follows. Dictionary searches returned above.
+  const fresh = pageLightDoor(null, 'fresh');
+  if (fresh) grid.append(fresh);
   const section = (cls, ja, en, count = 0) => {
     const sec = el('section', `shelf-sec ${cls}`);
     const head = el('div', 'shelf-sec-head');
@@ -7662,6 +7670,7 @@ function renderShelfBody(search = null) {
   const list = section('shelf-articles', '読み物', 'Articles');
   list.sec.dataset.shelfSection = 'articles';
   const strip = el('div', 'shelf-levels');
+  strip.id = 'shelf-levels';
   strip.setAttribute('role', 'group');
   strip.setAttribute('aria-label', tx('レベルで絞る', 'Show one level'));
   const levelCount = new Map();
@@ -7673,8 +7682,16 @@ function renderShelfBody(search = null) {
     const b = el('button', 'shelf-level-chip', tx(ja, en));
     b.type = 'button';
     b.dataset.level = value;
+    b.id = `shelf-level-${value || 'all'}`;
     b.setAttribute('aria-pressed', String((filters.jlpt || '') === value));
-    b.addEventListener('click', () => change('jlpt', (filters.jlpt || '') === value ? '' : value));
+    b.addEventListener('click', () => {
+      change('jlpt', (filters.jlpt || '') === value ? '' : value);
+      // Changing levels may remove the entire daily selection above us.
+      const current = document.getElementById(b.id);
+      if (!current) return;
+      current.focus({ preventScroll: true });
+      current.closest('.shelf-sec').scrollIntoView({ block: 'start' });
+    });
     strip.append(b);
   };
   chip('', 'すべて', 'All');
@@ -8761,7 +8778,8 @@ function renderPageLight(main, load = async () => Object.assign({},
   const close = () => {
     actionSerial += 1;
     if (!host.isConnected || S.view !== 'page-light') return;
-    visit ? back() : (S.view = 'shelf', render());
+    if (visit) back();
+    else { S.view = 'shelf'; render(); }
   };
   host.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented || S.navOpen || S.stack.length || worldPickerEls) return;
@@ -10236,7 +10254,8 @@ function demonstrateWordLadder(reader, holder) {
     readingVisits === readingVisit && reader.isConnected && !S.stack.length && !ladderVisit &&
     !wordLadderDemoSeen && freshWordLadderRecord();
   if (!mayDemonstrate() || !reader.querySelector('.tok.content')) return;
-  const guide = el('button', 'reader-show-word', tx('調べ方', 'Look up'));
+  const guide = el('button', 'reader-show-word');
+  guide.append(uiIcon('search'), el('span', 'tool-word', tx('調べ方', 'Look up')));
   guide.type = 'button';
   guide.id = 'reader-show-word';
   // A new reader owns the page. Demonstrate on one real word only on request.
@@ -30779,6 +30798,16 @@ function renderSentencePractice(main) {
       el('p', 'intro', saved ? tx('保存した文から選ぶ。', 'Choose a sentence you saved.')
         : tx('読んでいて気になった文を練習に使える。記事で語をひらき、「練習する」を選ぶと、ここに並ぶ。',
           'Sentences you practise from your reading appear here. Open a word in an article and choose Practice it.')));
+    if (!saved) {
+      const shelf = primaryTabs().find((tab) => tab.view === 'shelf');
+      if (shelf) {
+        const read = el('button', 'take', tx('本棚を開く', 'Open bookshelf'));
+        read.type = 'button';
+        read.id = 'sentence-practice-read';
+        read.addEventListener('click', () => roomTransition(() => enterTab(shelf, read, false)));
+        main.append(read);
+      }
+    }
     renderSentencePracticeLibrary(main, true); return;
   }
   main.classList.add('sentence-practice');
@@ -32934,7 +32963,7 @@ function pendingReviewFingerprint(value) {
 function pendingReviewText(value) {
   if (typeof value !== 'string' || value.length > 300) return null;
   const text = value.trim();
-  return text && text === value && !/[\u0000-\u001f\u007f]/.test(text) ? text : null;
+  return text && text === value && ![...text].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ? text : null;
 }
 function pendingReviewKey(value) {
   const key = pendingReviewText(value);
@@ -33039,10 +33068,10 @@ function pendingReviewClozeCandidates(item, matches, record) {
 function derivePendingCloze(item, promptMode, record) {
   if (!item || item.t !== 'word' || promptMode !== 'cloze' || !record) return null;
   if (typeof savedAnswerFor !== 'function' || typeof reviewTokenMatcher !== 'function') return null;
-  let answer = null;
+  let answer;
   try { answer = savedAnswerFor(item); } catch { answer = null; }
   if (answer?.status !== 'available') return null;
-  let matches = null;
+  let matches;
   try { matches = reviewTokenMatcher(item.id, answer); } catch { matches = null; }
   if (typeof matches !== 'function') return null;
   for (const candidate of pendingReviewClozeCandidates(item, matches, record)) {
@@ -33204,7 +33233,7 @@ function resumePendingReview(scope = null, { requireActive = false } = {}) {
     if (!saved.answerSig || typeof savedAnswerFor !== 'function' || typeof wordPresentationKey !== 'function') {
       clearPendingReview(); return null;
     }
-    let answer = null;
+    let answer;
     try { answer = savedAnswerFor(item); } catch { answer = null; }
     if (answer?.status !== 'available' || pendingReviewFingerprint(wordPresentationKey(item, answer)) !== saved.answerSig) {
       clearPendingReview(); return null;
@@ -33272,7 +33301,7 @@ async function preparePendingReviewOnBoot() {
   if (scope === undefined) return false;
   const now = new Date();
   if (pendingReviewDay(saved.savedAt) !== pendingReviewDay(now.getTime())) return false;
-  let today = null;
+  let today;
   try { today = todayQueue(now, Array.isArray(scope) ? scope : null, saved.early || saved.revealed ? saved.itemKey : null); } catch { return false; }
   const item = today ? [...today.order, ...today.ahead].find((it) => srsKey(it.t, it.id) === saved.itemKey) : null;
   if (!item || item.t !== 'word') return false;
@@ -45400,9 +45429,11 @@ function observePrimaryDocks() {
           const label = button.querySelector('.primary-tab-label');
           const counts = [...button.querySelectorAll('.station-due, .station-kept')]
             .reduce((width, count) => width + count.getBoundingClientRect().width + 8, 0);
-          return sum + Math.max(44, (label?.getBoundingClientRect().width || 0) + counts + 16);
+          // Equal tracks need the widest label in every cell. A count rides above the label beside the icon.
+          const title = (label?.getBoundingClientRect().width || 0) + 4;
+          return Math.max(sum, 44, title, counts + 24);
         }, 0);
-        const wrapped = String(required > available);
+        const wrapped = String(required * nav.querySelectorAll('.primary-tab').length > available);
         if (nav.dataset.wrapped !== wrapped) nav.dataset.wrapped = wrapped;
         // A sheet temporarily hides the bar; keep its last measured clearance
         // so opening the sheet does not move the room beneath it.
@@ -45443,6 +45474,24 @@ function primaryTabsShown(personal = false) {
   return S.variants.nav === 'tabs' && (S.ready || personal) &&
     ((S.ready && skyTabs()) || !['drift', 'entry'].includes(S.view)) && !document.body.classList.contains('zen');
 }
+// A small set of woodcut marks. Draw them as paths so missing fonts never turn a room into a square.
+function stationMark(id) {
+  const lines = {
+    today: 'M2 16h20M5 19h14M7 13a5 5 0 0 1 10 0M12 2v2M4 6l1.5 1.5M20 6l-1.5 1.5M2 12h2M20 12h2',
+    'study-room': 'M6 6.5 16 3l4 2M3 9l12-2 2.2 13-12 2zM7 12l5-.85M7.6 15.5l3-.5M19 8l2 10-1 .25',
+    read: 'M12 7Q8 3 2 5v14q5-2 10 1 5-3 10-1V5Q16 3 12 7v13',
+    learn: 'M4 16 17 3q3-2 4 2L8 18l-5 2zM14 6l4 4M4 15l4 4M13 20h8',
+    words: 'M4 4h12M10 2v2M6 7q1 4 5 6M13 5q-2 7-10 10M12 16a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0M20 19l3 3',
+    me: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21c.5-8 15.5-8 16 0',
+    tests: 'M6 3h12v18H6zM9 11l2 2 4-5M9 17h6',
+  };
+  const aliases = { review: 'today', bookshelf: 'read', dictionary: 'words', progress: 'me' };
+  const mark = wwSvg('svg', { class: 'station-mark', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+  mark.append(wwSvg('path', { d: lines[aliases[id] || id], fill: 'none', stroke: 'currentColor',
+    'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  return mark;
+}
+
 function buildPrimaryTabs(root, { personal = false } = {}) {
   observePrimaryDocks();
   // a sheet, the stroke page or a menu never takes the tabs' layout away: the body keeps its class and its
@@ -45472,7 +45521,14 @@ function buildPrimaryTabs(root, { personal = false } = {}) {
   const dueTab = placesLayout() ? 'review' : 'today';
   for (const tab of tabs) {
     const button = el('button', 'primary-tab');
-    button.append(el('span', 'primary-tab-label', tx(tab.ja, tab.en)));
+    const name = tx(tab.ja, tab.en);
+    const label = el('span', 'primary-tab-label', name);
+    // Keep the full name in speech and at wide sizes. The pocket label is measured by the same observer.
+    if (tab.id === 'study-room') {
+      button.setAttribute('aria-label', name);
+      label.replaceChildren(el('span', 'station-full', name), el('span', 'station-short', tx('学習', 'Study')));
+    }
+    button.append(stationMark(tab.id), label);
     button.type = 'button';
     // the first screen's Today tab is its one way down to Today, under the door's own name
     button.id = sky && tab.view === 'tray' ? 'home-review' : `tab-${tab.id}`;
@@ -46392,6 +46448,9 @@ function render() {
     if (!node || node === document.body || !$('#app').contains(node)) return null;
     if (node.dataset?.wordGlyphAnchor) return null; // the mounted sheet owns this exact occurrence
     if (resultDoor(node)) return { resultKey: resultDoor(node), view: S.view };
+    // The existing return handler targets the deck selector. A new toolbar Back
+    // would otherwise claim keyboard focus before that handler can restore it.
+    if (node.id === 'back' && lastRenderedView === 'dojo' && S.view === 'tray') return null;
     if (node.id) return { sel: `#${CSS.escape(node.id)}` };
     // Reader words share one action; their source index names the occurrence.
     if (node.matches('#reader .tok[data-index]')) return { sel: `#reader .tok[data-index="${CSS.escape(node.dataset.index)}"]` };

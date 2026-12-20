@@ -17,7 +17,6 @@
 .dojo-deck[data-deck='shared-grammar'] .dojo-deck-t::after, /* the grammar deck's row in the deck list */
 #kanji-world-door::after,                                   /* Rajōmon: the door on 門, and on 間 聞 問 開 閉 (held) */
 .lens-door::after,                                          /* night of 2026-11-23: the door into a painted place */
-.me-horizons > .me-part-head > .eyebrow::after,             /* night of 2026-11-23: the test a learner is working toward, on Me */
 #bunki-prototype-root .pl-new {
   content: var(--pl-new);
   display: inline-block;
@@ -707,25 +706,25 @@ html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-ro
     background-clip: border-box;
     background-origin: border-box;
   }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(.has-primary-tabs):not(:has(#sheet)):has(#app > .scale-thread)
     > :is(#bunki-prototype-root, #bunki-reports-root) :is(.pl-rail, .br-rail) {
     top: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px));
     bottom: auto; left: auto;
   }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(.has-primary-tabs):not(:has(#sheet)):has(#app > .scale-thread)
     > #bunki-prototype-root .pl-rail { right: 56px; }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(.has-primary-tabs):not(:has(#sheet)):has(#app > .scale-thread)
     > #bunki-reports-root .br-rail { right: 102px; }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(.has-primary-tabs):not(:has(#sheet)):has(#app > .scale-thread)
     > #bunki-reports-root .br-rail .br-bug { color: var(--bar-ink, var(--color-bar-ink, currentColor)); outline-color: currentColor; }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(.has-primary-tabs):not(:has(#sheet)):has(#app > .scale-thread)
     > #bunki-reports-root .br-rail .br-bug:is(:hover, :focus-visible)::before {
     background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: none;
   }
 }
 
 @media (max-width: 599px) {
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread) #bunki-look-seal[style*="top:"] { margin-top: -6px; }
+  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(.has-primary-tabs):not(:has(#sheet)):has(#app > .scale-thread) #bunki-look-seal[style*="top:"] { margin-top: -6px; }
   /* Keep all actions, trimming only the article title that is already on the cover below. */
   html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"] #app > .scale-thread:has(> .scale-current:nth-child(3) + .scale-in:last-child) {
     padding-inline: 0; gap: 1px;
@@ -739,4 +738,35 @@ html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-ro
   html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"] #app > .scale-thread > .scale-current:nth-child(3):has(+ .scale-in:last-child) {
     clip-path: inset(50%);
   }
+}
+
+/* Keep the trial and pigment controls in their measured cells. No label should
+   cross the line into the learner's page or compete with the navigation gate. */
+html body #bunki-prototype-root .pl-rail[data-pl-cell] #prototype-open {
+  font-size: 19px;
+  color: var(--frame-ink);
+}
+html body #bunki-prototype-root .pl-rail[data-pl-cell] #prototype-open::before {
+  background: none;
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
+  inset: 9px;
+  border-radius: 2px;
+}
+html body.ui-bi #bunki-prototype-root .pl-rail[data-pl-cell] #prototype-open,
+html body.ui-bi #bunki-look-seal[data-pl-cell] {
+  padding-bottom: 8px;
+}
+html body.ui-bi #bunki-prototype-root .pl-rail[data-pl-cell] #prototype-open::before,
+html body.ui-bi #bunki-look-seal[data-pl-cell]::after {
+  inset: 5px 10px 15px;
+}
+html body.ui-bi #bunki-prototype-root .pl-rail[data-pl-cell] #prototype-open > .seal-en,
+html body.ui-bi #bunki-look-seal[data-pl-cell] > .seal-en {
+  bottom: 3px;
+  font-size: 10px;
+  line-height: 10px;
+  letter-spacing: 0;
+  text-shadow: none;
+  color: var(--frame-ink);
 }

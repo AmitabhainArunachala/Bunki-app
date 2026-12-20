@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
+import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -201,7 +201,7 @@ function scaleThread() {
     // a bead is one ellipsized line (white-space: nowrap), so its label is set as text, never through the word rule's
     // <wbr>: Blink and WebKit break at a <wbr> even in a nowrap line (Q × G6, the merge: the article's title stood three
     // lines tall in the room's rail, and the reader under it jumped when the rail settled to one line)
-    button.textContent = bead.label;
+    button.textContent = current && scale === 'article' && gateFrame() ? scaleLabel('article') : bead.label;
     // M13 · in the English interface 宙 shows its English under it: a phone has no hover title
     if (bead.out && S.lang === 'bi') button.append(el('span', 'seal-en', 'Sky'));
     if (button.tagName === 'BUTTON') button.type = 'button';
@@ -235,7 +235,8 @@ function scaleThread() {
       });
     }
     thread.append(button);
-    if (bead.out && scale !== 'sky' && scale !== 'shelf') {
+    // The shared toolbar already has Home and the first bead goes straight to the sky.
+    if (bead.out && scale !== 'sky' && scale !== 'shelf' && !gateFrame()) {
       const home = skyHomeForVisit();
       if (!home) continue;
       const door = el('button', 'scale-home', tx('空へ', 'Home'));

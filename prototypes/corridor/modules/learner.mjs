@@ -1,6 +1,6 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
@@ -926,7 +926,7 @@ function meReviewEvidence(p, entryOf, now = Date.now()) {
     let e;
     try { e = entryOf(k); } catch { continue; }
     const ja = value => typeof value === 'string' && /[ぁ-ヿ一-龯]/u.test(value) &&
-      !/[\\/:<>{}\[\]\u0000-\u001f]|[A-Za-z0-9_-]{12,}/u.test(value);
+      !/[\\/:<>{}[\]]|[A-Za-z0-9_-]{12,}/u.test(value) && ![...value].some(c => c.charCodeAt(0) < 32);
     if (!e?.contentReady || e.manual || !e.player?.deckId || e.player.cardId !== task.passageId ||
       e.taskKey !== k || e.module !== task.module || e.noteGuid !== task.noteGuid || e.contractId !== task.contract ||
       e.passageId !== task.passageId || JSON.stringify([e.noteGuid, e.contractId, e.passageId]) !== k ||
@@ -1035,7 +1035,10 @@ function renderMe(main, shared, previous = null) {
   const { days, first } = meDays(decks, history?.times);
   const now = new Date();
   const head = el('header', 'me-head');
-  head.append(el('h1', 'view-title', tx(...ROOM_NAMES.rooms.me)));
+  const cover = el('div', 'me-cover');
+  cover.append(el('span', 'me-edition', tx(now.getFullYear() + ' 年', String(now.getFullYear()))),
+    el('h1', 'view-title', tx(...ROOM_NAMES.rooms.me)));
+  head.append(cover);
   const dateline = el('p', 'me-dateline');
   if (partial) {
     if (first) dateline.textContent = tx(`この端末のほかの記録 · ${meNum(days.size)}日`,
@@ -1056,7 +1059,7 @@ function renderMe(main, shared, previous = null) {
     dateline.classList.add('is-blank');
     flowText(dateline, tx('最初の札か記事から、この帳が始まる。', 'Your book begins with your first card or article.'));
   }
-  if (!partial || first) head.append(dateline);
+  if (!partial || first) cover.append(dateline);
   if (history) head.append(meReviewView(book, history, 'me'));
   const reading = meReadUnaided();
   if (reading) {
@@ -1103,7 +1106,8 @@ function renderMe(main, shared, previous = null) {
     foundationDoor('me-settings', '設定', 'Settings', 'settings'),
   );
   contents.append(doors);
-  book.append(contents);
+  // Keep the four exits within thumb reach even when the year's record is long.
+  head.after(contents);
   if (previous) previous.replaceWith(book);
   else main.append(book);
   if (shared) meBindings.set(book, { host: meHost(), shared, repaint: () => renderMe(main, shared, book) });

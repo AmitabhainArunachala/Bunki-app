@@ -300,3 +300,334 @@
   :root[data-room-skin] #app button,:root[data-room-skin] .room-sheet button{transition:none!important;transform:none!important}
 }
 @media(prefers-contrast:more){:root[data-room-skin]{--room-grain-opacity:0;--room-edge:var(--line-strong);--room-edge-strong:var(--secondary)}}
+
+/* Study • Evening at the lake. Keep the print in an empty pseudo-element
+   so it can never wash out a glyph or compete with a review. No network,
+   script or extra offline dependency. All type and controls use the
+   selected theme's inks, including contrast and user-defined room looks. */
+:root #app {
+  --paper-rule: color-mix(in srgb,var(--ink) 20%,var(--ground));
+  --display-face: var(--passageFont),Georgia,serif;
+  --lake-print: url("data:image/svg+xml,%3Csvg viewBox='0 0 900 450' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'%3E%3Cstyle%3E@media(prefers-color-scheme:light){%23sky stop:nth-child(1){stop-color:%236f939f}%23sky stop:nth-child(2){stop-color:%23c4c9bf}%23sky stop:nth-child(3){stop-color:%23fde1b5}%23sky stop:nth-child(4){stop-color:%23ffb981}%23moon{fill:%23e7643d}%23lake stop:nth-child(1){stop-color:%23ebc093}%23lake stop:nth-child(2){stop-color:%239eafb0}%23lake stop:nth-child(3){stop-color:%23476273}%23clouds{fill:%23fff9d4;opacity:.64}%23snow stop:nth-child(1){stop-color:%23fff6e2}%23snow stop:nth-child(2){stop-color:%23c9cdc8}%23ridge{fill:%238699a3}%23ridge2{fill:%235d7587}%23ridge3{fill:%23415c72}%23haze{fill:%23ffc77c;opacity:.07}}%3C/style%3E%3Cdefs%3E%3ClinearGradient id='sky' x2='0' y2='1'%3E%3Cstop stop-color='%230e1b33'/%3E%3Cstop offset='.35' stop-color='%23274567'/%3E%3Cstop offset='.64' stop-color='%238493a1'/%3E%3Cstop offset='.78' stop-color='%23d7ad86'/%3E%3Cstop offset='1' stop-color='%232e465e'/%3E%3C/linearGradient%3E%3CradialGradient id='light'%3E%3Cstop stop-color='%23fff0b1' stop-opacity='.8'/%3E%3Cstop offset='.33' stop-color='%23f5c479' stop-opacity='.35'/%3E%3Cstop offset='.53' stop-color='%23eab072' stop-opacity='.11'/%3E%3Cstop offset='1' stop-color='%23dfaa70' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='lake' x2='0' y2='1'%3E%3Cstop stop-color='%238d949a'/%3E%3Cstop offset='.32' stop-color='%23435c76'/%3E%3Cstop offset='1' stop-color='%230c1c31'/%3E%3C/linearGradient%3E%3ClinearGradient id='snow' x2='0' y2='1'%3E%3Cstop stop-color='%23e4c5ac'/%3E%3Cstop offset='1' stop-color='%2375829a'/%3E%3C/linearGradient%3E%3ClinearGradient id='beam' x2='0' y2='1'%3E%3Cstop stop-color='%23ffe6a9'/%3E%3Cstop offset='1' stop-color='%23d99855'/%3E%3C/linearGradient%3E%3Cpattern id='window' width='8' height='18' patternUnits='userSpaceOnUse'%3E%3Crect width='6' height='15' rx='.4' fill='url(%23beam)'/%3E%3Cpath d='M3 0v17M0 8h6' stroke='%23602f23' stroke-width='.7'/%3E%3C/pattern%3E%3Cpattern id='grain' width='150' height='150' patternUnits='userSpaceOnUse'%3E%3Crect width='150' height='150' opacity='.16' filter='url(%23paper)'/%3E%3C/pattern%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.58' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath id='pine' d='M-2 0v-14l-15 2 7-6-10 1 13-11-9 2 6-5-8 1 13-14-7 2 6-9-5 2 7-13-4 2 5-13-3 2L0-92l4 20-2-1 7 15-6-2 7 12-5-2 10 13-10-3 13 14-8-1 6 5-9-2 14 12-13-3 6 6-12-4V0Z'/%3E%3Cg id='wood'%3E%3Cuse xlink:href='%23pine' transform='scale(.5 .75)'/%3E%3Cuse xlink:href='%23pine' transform='translate(11) scale(.32 .6)'/%3E%3Cuse xlink:href='%23pine' transform='translate(20) scale(.44 .91)'/%3E%3Cuse xlink:href='%23pine' transform='translate(27) scale(.45 .66)'/%3E%3Cuse xlink:href='%23pine' transform='translate(38) scale(.35 .79)'/%3E%3C/g%3E%3Cg id='eave'%3E%3Cpath d='M-29 7h58v28h-58z' fill='%23121d31'/%3E%3Cpath d='M-21 14h41v14h-41z' fill='url(%23window)'/%3E%3Cpath d='M-52 30h104v3H-52zM-44 33h88l-8 3h-72zM-43 25v7m9-7v6m70-6v6m8-6v6M-48 26h96' stroke='%230b192b' fill='%230b192b' stroke-width='2'/%3E%3Cpath d='M-68 5Q-39 10 0-15Q39 10 68 5l-9 6H-59Z' fill='%230b192b'/%3E%3Cpath d='M-68 5Q-39 10 0-15' fill='none' stroke='%23ac876e' stroke-width='1.4'/%3E%3Cpath d='M-54 11H54l-14 4h-80Z' fill='%23452d2b'/%3E%3C/g%3E%3Cg id='house'%3E%3Cpath d='M-2 0h84v35H-2z' fill='%23111d2d'/%3E%3Crect x='4' y='7' width='67' height='14' fill='url(%23window)'/%3E%3Cpath d='M-10 3 4-11h60L83-1l8 4Z' fill='%230c1927'/%3E%3Cpath d='M-10 3 4-11h59' fill='none' stroke='%23c19c75'/%3E%3Cpath d='M11 6v17m24-16v14m21-15v19' stroke='%231c1920' stroke-width='4'/%3E%3C/g%3E%3Cpath id='bird' d='M-15-4Q-6-5 0 4 4-3 13-2 5-1 0 7-7-2-15-4' fill='%23102031'/%3E%3C/defs%3E%3Cpath fill='url(%23sky)' d='M0 0h900v450H0z'/%3E%3Ccircle cx='315' cy='138' r='208' fill='url(%23light)'/%3E%3Ccircle cx='315' cy='138' r='57' id='moon' fill='%23ffe7b0'/%3E%3Cg id='clouds' fill='%23f1d7ba' opacity='.29'%3E%3Cpath d='M0 93l217 2-217 4zm0 34 273 4L0 135zm149 19 313-2-64 3zm118 39 234-6 31 3zm412-89 221-8v9z'/%3E%3Cpath d='m140 153 190 2-211 2zm437-91 208-2-32 3z'/%3E%3C/g%3E%3Cpath id='ridge' fill='%23536884' d='M0 145 69 167l22-4 42 23 17 2 41 25 35-2 91 39 73-25 32-16 26-6 25-14 40 16 33 21 40 9 91 34 79-23 144-17v129H0Z'/%3E%3Cpath fill='url(%23snow)' opacity='.75' d='m392 225 30-16 26-6 25-14 40 16 33 21-41-12 14 12-35-20 14 24-27-26-20 29 5-23-31 15 10-12Z'/%3E%3Cpath id='ridge2' fill='%23394e69' d='M0 172 95 212l36-4 48 16 29 20 55 11 65 20 53-15 37-1 56 13 52-19 43-1 84-34 104-26 143-49v220H0Z'/%3E%3Cpath id='ridge3' fill='%23293f56' d='M0 197q100 15 197 65l58 5 74 20 81-5 178 31 109-69 133 4 70-14v119H0Z'/%3E%3Cuse xlink:href='%23bird' transform='translate(408 122) scale(.6)'/%3E%3Cuse xlink:href='%23bird' transform='translate(450 113) scale(.42)'/%3E%3Cuse xlink:href='%23bird' transform='translate(475 97) scale(.32)'/%3E%3Cg fill='%23172b41'%3E%3Cuse xlink:href='%23wood' transform='translate(75 278) scale(.76)'/%3E%3Cuse xlink:href='%23wood' transform='translate(50 277) scale(.9)'/%3E%3Cuse xlink:href='%23wood' transform='translate(115 286) scale(.56)'/%3E%3Cuse xlink:href='%23wood' transform='translate(551 329) scale(1.4)'/%3E%3Cuse xlink:href='%23wood' transform='translate(690 310) scale(1.6)'/%3E%3Cuse xlink:href='%23wood' transform='translate(720 296) scale(1.4)'/%3E%3Cuse xlink:href='%23wood' transform='translate(757 277) scale(2.2)'/%3E%3C/g%3E%3Cpath d='M0 238q178 53 371 73l104 8 152-30 273-92v168H0Z' fill='%23172b41'/%3E%3Cpath fill='url(%23lake)' d='M0 320h900v130H0z'/%3E%3Cg transform='translate(639 130)'%3E%3Cpath d='M-2 0 0-74 2 0Z' fill='%23131826'/%3E%3Cpath stroke='%23182133' stroke-width='2.5' d='M-6-18H6M-6-23H6M-5-28H5M-5-33H5M-5-38H5M-4-43H4M-4-48H4M-3-53H3M-3-58H3'/%3E%3Cuse xlink:href='%23eave' transform='scale(.81)'/%3E%3Cuse xlink:href='%23eave' transform='translate(0 32) scale(.89)'/%3E%3Cuse xlink:href='%23eave' transform='translate(0 68) scale(.97)'/%3E%3Cuse xlink:href='%23eave' transform='translate(0 107) scale(1.08)'/%3E%3Cuse xlink:href='%23eave' transform='translate(0 149) scale(1.19)'/%3E%3C/g%3E%3Cpath fill='%230c1928' d='M0 250 224 310l66 10H0zm900-4L654 281l-110 14-80 28-55 6 87 3 61 9 196 8 147 14Z'/%3E%3Cuse xlink:href='%23house' transform='translate(490 313) scale(.52)'/%3E%3Cuse xlink:href='%23house' transform='translate(535 305) scale(.76)'/%3E%3Cuse xlink:href='%23house' transform='translate(603 312) scale(.8)'/%3E%3Cuse xlink:href='%23house' transform='translate(697 297) scale(1.4)'/%3E%3Cuse xlink:href='%23house' transform='translate(820 313) scale(.8)'/%3E%3Cuse xlink:href='%23house' transform='translate(168 302) scale(.45)'/%3E%3Cuse xlink:href='%23house' transform='translate(107 295) scale(.6)'/%3E%3Cg fill='%23091827'%3E%3Cuse xlink:href='%23wood' transform='translate(654 337) scale(1.46)'/%3E%3Cuse xlink:href='%23wood' transform='translate(789 345) scale(2.8)'/%3E%3Cuse xlink:href='%23wood' transform='translate(2 355) scale(2.9)'/%3E%3Cuse xlink:href='%23wood' transform='translate(76 366) scale(1.5)'/%3E%3Cpath d='M0 321 133 358l97 9-38 5-116 3 100 13-176 17zm900 32-165 19 53 6 112-1z'/%3E%3C/g%3E%3Cg fill='%23fad8a2'%3E%3Cpath opacity='.7' d='m261 325 111-1-8 3-75 2zm38 8h50l-18 3zm-15 8 64-1-10 3zm-32 9 113-2-71 5zm56 9 48-1-21 3zm-44 6 68 4-53-1zm-21 17 147-7-123 9z'/%3E%3Cpath opacity='.45' d='m506 337 62-1-22 3zm35 7 57 3-47 2zm85 3 52 3-61 2zm60 7 123 1-59 4zm52 10 42 1-38 3zm-25 14 82 4-45-1zm-126-15 49-1-15 3zm-29 10 63-2-56 5zm-78-17 58-4-22 5zm-342-26 54-1-26 2z'/%3E%3C/g%3E%3Cpath stroke='%23d1dfeb' stroke-opacity='.4' d='M205 344h54m125 0h138m-381 44h150m205 10h265m-70-31h43m-389-11h98m-235 44h178m-131 20h193m60 3h153m-52-38h66m-167 3h51m-339-57h89'/%3E%3Cpath id='haze' opacity='0' d='M0 0h900v450H0z'/%3E%3Cpath fill='url(%23grain)' d='M0 0h900v450H0z'/%3E%3C/svg%3E");
+}
+:root:not([data-room-skin]) body { background-image:none }
+:root:not([data-room-skin]) #app .app-header {
+  min-height:74px; padding-block:12px; border-bottom:0; background:transparent;
+}
+:root:not([data-room-skin]) #app .brand {
+  display:flex; align-items:center; gap:12px; letter-spacing:0;
+}
+:root:not([data-room-skin]) #app .brand::before {
+  content:""; display:block; flex:none; width:36px; height:36px;
+  background:var(--vermilion); transform:rotate(-3deg); border-radius:6px 4px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='white' fill-rule='evenodd' d='M0 0h36v36H0zM7 16a11 11 0 0 1 22 0Zm-3 3h28v2H4zm5 5h19v2H9zm4 5h10v2H13z'/%3E%3C/svg%3E") center/contain;
+}
+:root:not([data-room-skin]) #app .brand>span:first-child {
+  display:inline; color:var(--ink); font:600 23px/1.3 var(--display-face);
+  text-transform:none; letter-spacing:.02em;
+}
+:root:not([data-room-skin]) #app .brand>span+span {letter-spacing:.12em;color:var(--secondary)}
+:root:not([data-room-skin]) #app .header-controls { gap:12px }
+:root:not([data-room-skin]) #app .header-controls select {
+  background:var(--ground); border-radius:4px; font-size:14px;
+}
+:root:not([data-room-skin]) #app>.qa-banner {
+  background:var(--surface); color:var(--secondary); text-align:center; padding:6px 18px;
+  border:0; font-size:13px;
+}
+:root:not([data-room-skin]) #app>nav {
+  background:var(--ground); border-block:1px solid var(--paper-rule);
+  box-shadow:none; padding-inline:clamp(12px,calc((100% - 1024px)/2),40vw); gap:6px;
+}
+:root:not([data-room-skin]) #app>nav button {
+  min-height:50px; padding:10px clamp(12px,2vw,30px); font-weight:500;
+}
+:root:not([data-room-skin]) #app>nav [aria-current=page] {
+  font-weight:650; color:var(--ink); border-color:var(--accent);
+}
+:root:not([data-room-skin]) #app>.shared-status {
+  width:min(100%,1088px); padding:9px 32px; color:var(--secondary); text-align:right;
+}
+:root:not([data-room-skin]) #app:not(:has([data-focus],[data-finish]))>main {
+  width:min(100%,1088px); margin:auto; padding:20px 32px 72px;
+}
+:root #app .screen-head, :root #app section:has(>.word-list)>h1 {
+  border:0; margin:0; padding:0 0 22px; gap:8px;
+}
+:root #app .screen-head h1, :root #app section:has(>.word-list)>h1,
+:root #app .finish-screen h1 {
+  font:600 clamp(34px,3.4vw,46px)/1.32 var(--display-face);
+  color:var(--ink); letter-spacing:.01em;
+}
+:root #app .screen-head.stacked p { font-size:15px }
+:root #app .sheet, :root #app :is([data-native-sync-controls],[data-legacy-history]) {
+  background:transparent; border:0; border-top:1px solid var(--paper-rule);
+  margin-top:0; padding:28px 0 34px; border-radius:0; box-shadow:none;
+}
+:root #app .sheet h2, :root #app :is([data-native-sync-controls],[data-legacy-history])>h2 {
+  font:600 clamp(22px,2.2vw,28px)/1.4 var(--display-face);
+}
+:root #app .sheet .sheet-head, :root #app .sheet>h2 {border:0;padding:0;margin:0 0 20px}
+:root #app .sheet-head {gap:9px}
+:root #app .sheet-head .kicker {color:var(--accent);font-size:13px;letter-spacing:.14em}
+:root #app .sheet-desc {font-size:15px;line-height:1.75}
+:root #app .settings .sheet .swipe-grading-setting+label {margin-bottom:14px}
+:root #app .settings .sheet label:has(+ label) {line-height:1.8}
+:root #app .settings label:has(input[type=checkbox]) {padding-block:4px}
+:root #app .settings .sheet .secondary:first-of-type {margin-top:6px}
+:root #app .record-summary {grid-template-columns:repeat(3,minmax(0,1fr))}
+:root #app .words-tabs .quiet {font-size:14px}
+:root #app .word-row .secondary {font-size:14px}
+:root #app .word-row .row-actions {gap:10px}
+:root #app .word-row .row-actions button {font-size:14px;padding-inline:16px}
+@media(min-width:740px) {
+  :root #app :is(.settings,.record)>.screen-head,
+  :root #app section:has(>.word-list)>h1 {position:relative;padding-right:25%}
+  :root #app :is(.settings,.record)>.screen-head::after,
+  :root #app section:has(>.word-list)>h1::after {
+    content:""; position:absolute; right:0; top:0; width:min(24%,236px); height:70px;
+    background:var(--secondary); pointer-events:none;
+    mask:url("data:image/svg+xml,%3Csvg viewBox='0 0 236 70' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 62q57-10 92-27l28-17 22 11q49 22 94 26-47-2-102-26l-14-9-13 9Q59 56 0 62zm26 2q45-4 88-34Q86 57 26 64zm104-33q18 19 87 31-55-6-87-31zm-25-2 15-9 13 8-9-3 4 5-8-6-8 8 3-6zM50 12q10 0 15 6 5-9 14-8-9 2-14 12-6-8-15-10zm-21 6q8 0 12 5 3-6 10-5-7 2-10 9-5-7-12-9zM4 32q6 0 9 3 3-5 9-4-7 2-9 7-4-5-9-6z'/%3E%3Ccircle cx='168' cy='20' r='12'/%3E%3C/svg%3E") right top/contain no-repeat;
+  }
+}
+:root #app .today>.screen-head {align-items:baseline;justify-content:space-between;padding-bottom:24px}
+:root #app .today>.screen-head>p, :root #app .finish-date {
+  color:var(--secondary); font-weight:500; font-size:14px; letter-spacing:.035em;
+}
+:root #app .today .today-plan {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr); gap:12px;
+  border:0; padding:0 0 32px; margin:0; background:none; box-shadow:none;
+}
+:root #app .today .today-plan::before, :root #app .finish-screen::before {
+  content:""; display:block; width:100%; aspect-ratio:2/1; pointer-events:none;
+  margin:0 0 9px; background:var(--lake-print) center/cover no-repeat;
+  box-shadow:inset 0 0 0 1px rgb(255 238 205 / .13);
+}
+:root #app .today .today-counts {
+  font:600 clamp(27px,2.8vw,39px)/1.35 var(--display-face);
+  letter-spacing:.005em; color:var(--ink); font-variant-numeric:tabular-nums;
+}
+:root #app .today-plan .secondary {font-size:15px;line-height:1.7;max-width:62ch}
+:root #app .today-plan .today-actions {margin:8px 0;gap:10px}
+:root #app .today .today-plan>.text-link {justify-self:start;text-align:start;padding:0;min-height:44px}
+:root #app .primary:not(:disabled),
+:root #app .primary:hover:not(:disabled) {
+  min-height:52px; border:1px solid var(--accent); border-radius:5px;
+  background:var(--accent); color:var(--on-accent); font-size:17px; font-weight:600;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .14),0 2px 0 color-mix(in srgb,var(--accent) 54%,var(--ground));
+}
+:root #app .today .today-actions .primary {
+  display:flex; justify-content:space-between; align-items:center;
+  gap:14px; min-height:58px; min-width:min(100%,260px); max-width:100%; padding:12px 20px;
+}
+:root #app .today-actions .primary::after {
+  content:""; width:26px; height:16px; flex:none; background:currentColor;
+  clip-path:polygon(0 46%,88% 46%,65% 8%,70% 0,100% 50%,70% 100%,65% 92%,88% 55%,0 55%);
+}
+:root #app .text-link { text-underline-offset:.26em; text-decoration-thickness:1px }
+:root #app .today>details.fold {
+  border:0; border-top:1px solid var(--paper-rule); border-radius:0;
+  background:none; box-shadow:none; padding:0; margin:0;
+}
+:root #app .today>details.fold>summary {
+  font-size:17px; font-weight:500; padding:18px 0; color:var(--ink);
+}
+:root #app .today>details.fold[open] { padding-bottom:22px }
+:root #app .library-sheet .library {gap:0;border:0}
+:root #app .library-sheet .library .module {
+  padding:20px 16px; border:0; border-top:1px solid var(--line-strong);
+  border-radius:0; background:transparent; box-shadow:none;
+}
+:root #app .library-sheet .library .module.selected {
+  background:var(--surface); box-shadow:inset 4px 0 0 var(--accent);
+}
+:root #app .library-sheet .module-name {font:600 23px/1.4 var(--display-face)}
+:root #app .module-description {font-size:15px}
+:root #app .module-count {font-size:17px;font-variant-numeric:tabular-nums}
+:root #app .words-tabs {gap:6px}
+:root #app .words-tabs button {border-radius:4px}
+:root #app .words-tabs .active {background:var(--ink);color:var(--surface);border-color:var(--ink)}
+:root #app .word-list {background:transparent;box-shadow:none;border:0;border-radius:0;padding:0}
+:root #app .word-list .word-row {
+  background:transparent; padding:22px 0; border:0; border-top:1px solid var(--paper-rule);
+}
+:root #app .word-row strong {font:600 28px/1.45 var(--display-face)}
+:root #app .word-row .reading {font-size:17px;color:var(--secondary)}
+:root #app .row-actions button, :root #app .settings :is(select,input,textarea) {border-radius:4px}
+:root #app .settings .control-grid {gap:20px}
+:root #app .settings .setting-row {margin-top:20px}
+:root #app .stat-sheet .record-summary {gap:0}
+:root #app .stat-sheet .record-summary>div {
+  border:0; border-radius:0; background:transparent; padding:8px clamp(8px,2vw,24px);
+}
+:root #app .stat-sheet .record-summary>div+div {border-left:1px solid var(--paper-rule)}
+:root #app .stat-sheet .record-summary>div:first-child {padding-left:0}
+:root #app .record-summary strong {font:600 clamp(32px,4.6vw,56px)/1.35 var(--display-face)}
+:root #app .record-summary span {font-size:14px;color:var(--secondary)}
+:root #app .record .stat-sheet {padding-block:20px}
+:root #app .finish-screen::before {max-width:420px;margin:0 auto 24px}
+:root #app .finish-screen>:is(.finish-date,h1,.finish-ack,[data-finish-sync]) {text-align:center}
+:root #app .finish-screen>h1::before {content:none}
+:root #app .finish-screen h1 {margin-block:10px 16px}
+:root #app .finish-screen .sheet {margin-top:24px}
+
+/* The card is a single reading surface. Front and back share the same line
+   measure, padding and type. Preserve the reserved ruby and grade geometry. */
+:root #app:has([data-focus]) {background:var(--ground)}
+:root #app [data-focus] .study-heading {margin-bottom:0}
+:root #app [data-focus] .study-remaining {
+  font-size:14px; color:var(--secondary); letter-spacing:.035em; font-weight:500;
+}
+:root #app [data-focus] .study-actions .study-icon {color:var(--ink)}
+:root #app [data-focus] .study-card,
+:root #app [data-focus][data-study=front] .study-card {
+  border:0; border-block:1px solid var(--line-strong); border-radius:0;
+  padding:clamp(32px,7dvh,68px) 16px calc(var(--decision-height,0px) + 32px);
+  background:var(--surface); box-shadow:none; mask-image:none; -webkit-mask-image:none;
+}
+:root #app [data-focus][data-study=front] .study-card:has(>.first-card-hint) {padding-bottom:24px}
+:root #app [data-focus] [data-passage=passage] {
+  font-size:20px; line-height:48px; max-width:29em;
+  font-family:var(--passageFont); letter-spacing:0;
+}
+:root #app [data-focus] [data-passage=passage] [data-target-token] {
+  color:var(--accent); text-shadow:none; font-size:max(28px,1em);
+}
+:root #app [data-focus] .study-card>.first-card-hint {
+  color:var(--secondary); padding:16px; border-top:1px solid var(--paper-rule);
+  font-size:14px; letter-spacing:.025em;
+}
+:root #app [data-focus] .study-card .term-block {
+  margin-top:clamp(24px,4dvh,40px); padding-top:24px; border-top:1px solid var(--paper-rule);
+}
+:root #app [data-focus] .study-card .term-block h1 {
+  font:600 clamp(32px,3.7vw,44px)/1.35 var(--display-face); letter-spacing:.025em;
+}
+:root #app [data-focus] .term-block .reading {font-size:18px;color:var(--secondary)}
+:root #app [data-focus] .definition .passage {font-size:18px;line-height:1.85}
+:root #app [data-focus] .study-card .english {font-size:18px;line-height:1.65;color:var(--secondary)}
+:root #app [data-focus] .usage-note {font-size:16px;line-height:1.8}
+:root #app [data-focus] .study-card details.fold {border-color:var(--paper-rule)}
+:root #app [data-focus] .decision-panel {
+  background:var(--ground); border:0; border-top:1px solid var(--paper-rule); border-radius:0;
+  box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+:root #app [data-focus] .grade-bar button {
+  border:1px solid var(--line-strong); border-radius:6px; background:var(--surface);
+  box-shadow:inset 0 -3px 0 currentColor; min-height:58px; padding:8px 2px 10px; font-weight:600;
+}
+:root #app [data-focus] .grade-bar button .grade-hints {color:var(--secondary)}
+:root #app [data-focus] .grade-bar button:active {background:var(--raised);box-shadow:inset 0 -1px currentColor}
+:root #app [data-focus] .study-help, :root #app .word-popover {border-radius:8px}
+@media (hover:hover) {
+  :root #app .primary:hover:not(:disabled) {box-shadow:inset 0 0 0 2px var(--on-accent),0 2px 0 var(--accent)}
+  :root #app .library-sheet .library .module:hover, :root #app .word-row:focus-within {background:var(--raised)}
+  :root #app [data-focus] .grade-bar button:hover:not(:disabled) {border-color:currentColor;background:var(--raised)}
+}
+@media(min-width:840px) {
+  :root:not([data-room-skin]) #app .today .today-plan {
+    padding-right:54%; min-height:300px; align-content:center; padding-bottom:28px;
+  }
+  :root:not([data-room-skin]) #app .today .today-plan::before {
+    position:absolute; right:0; top:0; bottom:28px; width:50%; aspect-ratio:auto; margin:0;
+  }
+  :root:not([data-room-skin]) #app .settings>.sheet:has(>.sheet-head) {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);
+    column-gap:clamp(24px,6vw,80px); align-items:start;
+  }
+  :root:not([data-room-skin]) #app .settings>.sheet>.sheet-head {grid-column:1;grid-row:1 / span 50}
+  :root:not([data-room-skin]) #app .settings>.sheet:has(>.sheet-head)>:not(.sheet-head) {grid-column:2;min-width:0}
+}
+@media(max-width:840px) {
+  :root:not([data-room-skin]) #app .brand>span+span {display:none}
+  :root:not([data-room-skin]) #app .header-controls label>span {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  :root:not([data-room-skin]) #app .app-header {
+    gap:8px; padding:10px 16px; flex-wrap:nowrap; min-height:64px;
+  }
+  :root:not([data-room-skin]) #app .header-controls {flex-wrap:nowrap; gap:6px}
+  :root:not([data-room-skin]) #app .header-controls select {font-size:13px; padding:6px; max-width:29vw}
+  :root:not([data-room-skin]) #app>.shared-status {text-align:center;padding:8px 16px}
+  :root:not([data-room-skin]) #app:not(:has([data-focus],[data-finish]))>main {padding:16px 20px 60px}
+  :root:not([data-room-skin]) #app>nav {justify-content:space-between;gap:0;padding-inline:6px}
+  :root:not([data-room-skin]) #app>nav button {min-width:0;padding:8px 6px;font-size:14px;flex:1}
+  :root #app .today>.screen-head {flex-direction:column-reverse;gap:4px;padding-bottom:18px}
+  :root #app .today>.screen-head>p {font-size:13px}
+  :root #app .today .today-plan {gap:10px}
+  :root #app .today-plan .today-actions {margin:10px 0}
+  :root #app .today-plan .secondary {font-size:14px}
+  :root #app .today .today-plan>.text-link {justify-self:center}
+  :root #app .sheet {padding-block:24px}
+}
+@media(max-width:570px) {
+  :root:not([data-room-skin]) #app .brand>span:first-child {display:none}
+  :root:not([data-room-skin]) #app .brand {border:2px solid var(--accent); border-radius:6px 4px; transform:rotate(-3deg)}
+  :root:not([data-room-skin]) #app .brand::before {width:32px;height:32px;transform:none;border-radius:0;background:var(--accent)}
+  :root #app .words-tabs button {padding-inline:8px}
+  :root #app .words-tabs .quiet {font-size:13px}
+  :root #app .library-sheet .library .module {padding:16px 10px}
+}
+@media(max-width:365px) {
+  :root:not([data-room-skin]) #app .app-header {padding-inline:10px}
+  :root:not([data-room-skin]) #app .header-controls select {max-width:26vw}
+  :root #app [data-focus] .decision-panel {padding-inline:8px}
+  :root #app [data-focus] .grade-bar button {font-size:14px}
+}
+
+/* In the host, preserve the focused toolbar, custom appearance picker,
+   condensed counts and expandable controls. Never unhide a gated action. */
+:root[data-room-skin] #app .today>.screen-head {
+  flex-direction:column-reverse; align-items:center; padding:12px 0 22px; gap:6px;
+}
+:root[data-room-skin] #app .today>.screen-head h1 {
+  font:600 clamp(31px,3.4vw,40px)/1.3 var(--display-face); color:var(--ink); letter-spacing:.02em;
+}
+:root[data-room-skin] #app .today>.screen-head>p {
+  font-size:13px; color:var(--secondary); letter-spacing:.08em; text-transform:none;
+}
+:root[data-room-skin] #app .today .today-plan {
+  padding-top:0; gap:10px; margin:0 auto; width:min(100%,660px); justify-items:center;
+}
+:root[data-room-skin] #app .today .today-plan::before {
+  content:""; position:static; transform:none; opacity:1; z-index:auto;
+  width:min(100%,64dvh); margin:0 0 16px;
+}
+:root[data-room-skin] #app .today .today-counts {font:500 19px/1.4 var(--uiFont);color:var(--secondary)}
+:root[data-room-skin] #app .today .today-counts .room-num {
+  text-shadow:none; font:600 clamp(36px,5vw,56px)/1.08 var(--display-face); color:var(--ink);
+}
+:root[data-room-skin] #app .today .today-counts.room-single .room-num {font-size:clamp(58px,8.4dvh,84px)}
+:root[data-room-skin] #app .today .today-plan .today-actions {margin:15px auto 0}
+:root[data-room-skin] #app .today .today-plan>.text-link {justify-self:center}
+:root[data-room-skin] #app [data-focus] .study-card,
+:root[data-room-skin] #app [data-focus][data-study=front] .study-card {
+  border-radius:4px; background:var(--surface); padding-top:clamp(32px,7dvh,68px);
+  box-shadow:none; -webkit-mask-image:none; mask-image:none;
+}
+:root[data-room-skin] #app [data-focus] [data-passage=passage] {font-size:20px;line-height:48px;letter-spacing:0}
+:root[data-room-skin] #app [data-focus] [data-passage=passage] [data-target-token] {text-shadow:none}
+:root[data-room-skin] #app [data-focus] .decision-panel {border-radius:0;background:var(--ground);box-shadow:none}
+:root[data-room-skin] #app [data-focus] .grade-bar button {
+  border:1px solid var(--room-edge-strong); border-radius:6px; background:var(--surface);
+  color:var(--g); box-shadow:inset 0 -3px 0 var(--g);
+}
+/* Integer line boxes and the native 20/30px body sizes keep WebKit's
+   inline ruby and lookup buttons aligned down to the subpixel on reveal. */
+@media(min-width:720px) {
+  :root #app [data-focus] .study-card,
+  :root #app [data-focus][data-study=front] .study-card {padding-inline:48px}
+}
+@media(min-width:900px) {
+  :root #app [data-focus] [data-passage=passage],
+  :root[data-room-skin] #app [data-focus] [data-passage=passage] {font-size:30px;line-height:60px}
+}
+@media(max-height:690px) {
+  :root[data-room-skin] #app .today .today-plan::before {width:min(100%,49dvh);margin-bottom:6px}
+  :root[data-room-skin] #app .today .today-counts.room-single .room-num {font-size:48px}
+  :root #app [data-focus] .study-card,:root #app [data-focus][data-study=front] .study-card {padding-top:24px}
+}
+@media (forced-colors:active) {
+  :root #app .today .today-plan::before, :root #app .finish-screen::before {display:none}
+  :root #app [data-focus] .grade-bar button {border:1px solid ButtonText}
+}

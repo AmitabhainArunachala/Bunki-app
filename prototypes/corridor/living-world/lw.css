@@ -1016,3 +1016,99 @@ button.lw-row:focus-visible { outline: 2px solid currentColor; outline-offset: -
 }
 .lw-dialog .lw-group-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .lw-dialog .lw-group-link:active { opacity: 0.8; }
+
+/* Let the painted world run behind the two characters. A seam of light connects
+   the pair to their word. Keep this entirely off recall and the stroke grid. */
+.lw-dialog[data-view='scene'] .lw-eq {
+  position: relative;
+  isolation: isolate;
+  padding-block: 22px;
+  background: radial-gradient(ellipse closest-side, #020f20bf, #06152991 64%, transparent 118%);
+}
+.lw-dialog[data-view='scene'] .lw-eq::before {
+  content: '';
+  position: absolute;
+  height: 1px;
+  left: 7%;
+  right: 7%;
+  top: 50%;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, #94e6ed 26%, #fcd093 52%, #94e6ed 74%, transparent);
+  box-shadow: 0 0 8px #6dede8aa;
+}
+.lw-dialog[data-view='scene'] .lw-eq :is(.lw-eq-node,.lw-eq-mid) {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  color: #fff7df;
+  background: radial-gradient(ellipse closest-side, #041225ee, #06172ba8 60%, transparent 120%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  text-shadow: 0 1px 3px #020c19, 0 0 10px #010914;
+}
+.lw-dialog[data-view='scene'] .lw-eq-node .lw-eq-k {
+  font-size: clamp(44px,13vw,100px);
+  font-weight: 800;
+  color: #faf3df;
+  text-shadow: 1px 1px 0 #a3967c, 2px 3px 1px #041328, 0 4px 16px #020914, 0 0 24px #73cad9b0;
+}
+.lw-dialog[data-view='scene'] .lw-eq .lw-eq-word {
+  font-size: clamp(30px,8vw,54px);
+  color: #ffe2aa;
+}
+.lw-dialog[data-view='scene'] .lw-eq .lw-eq-read { color: #fed283; }
+.lw-dialog[data-view='scene'] .lw-eq :is(.lw-eq-r,.lw-eq-mean) {
+  font-size: max(13px,.8125rem);
+  opacity: 1;
+}
+.lw-dialog[data-view='scene'] .lw-eq .lw-eq-node:is(:hover,:focus-visible) .lw-eq-k { color: #a7f5f8; }
+.lw-dialog[data-view='scene'] .lw-scene-dock {
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid #e2bd7eaa;
+  background: linear-gradient(110deg, #061321f2, #04101ce3);
+}
+.lw-dialog[data-view='scene'] .lw-scene-dock .lw-scene-story { line-height: 1.5; }
+.lw-dialog[data-view='scene'] :is(.lw-cta, .lw-tool, .lw-tab) {
+  min-height: 44px;
+}
+.lw-dialog[data-view='scene'] .lw-tier-tag { border-radius: 2px; }
+@media (max-width: 395px) {
+  .lw-dialog[data-view='scene'] .lw-eq { gap: 6px; }
+  .lw-dialog[data-view='scene'] .lw-eq :is(.lw-eq-node, .lw-eq-mid) { padding-inline: 2px; }
+}
+.lw-dialog[data-view='scene'] .lw-eq .lw-eq-k:has(svg) {
+  position: relative;
+  color: transparent;
+  text-shadow: none;
+  font-size: clamp(54px, 17vw, 116px);
+}
+.lw-dialog[data-view='scene'] .lw-eq-k svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  fill: none;
+  stroke: #b0f3fc;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+  filter: drop-shadow(1px 2px 1px #010916) drop-shadow(0 0 6px #42d8f575);
+}
+.lw-dialog[data-view='scene'] .lw-lit-radical {
+  stroke: #ff745c;
+  stroke-width: 5;
+}
+@media (forced-colors: active) {
+  .lw-dialog[data-view='scene'] .lw-eq .lw-eq-k:has(svg) { color: ButtonText; }
+  .lw-dialog[data-view='scene'] .lw-eq-k svg { display: none; }
+}
+.lw-dialog [data-el='watch-ico']:empty {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-block: .36em solid transparent;
+  border-inline-start: .58em solid currentColor;
+}

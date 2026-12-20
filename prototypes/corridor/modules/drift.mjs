@@ -2,7 +2,7 @@ import { shapeLabelsFor } from './shape-labels.mjs';
 import { articleVocabulary } from './article-vocabulary-host.mjs';
 /** drift seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
+import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { kanjiReferenceRows, loadReferenceExtra, declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode, tokenReading } from './dictionary.mjs';
 import { learnerLevel, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
@@ -672,13 +672,19 @@ function renderTodayWord(pick) {
 function renderTodayLine(door, read, deckDoor) {
   const line = el('section', 'today-line');
   line.setAttribute('aria-label', tx('今日', 'Today'));
+  const readingLabel = (passage, label) => {
+    const node = el('span', 'today-then-l', label);
+    const { level, authored } = storyLevel(passage);
+    if (level) node.append(el('span', 'today-level', authored ? level : tx(`${level} 程度`, `≈ ${level}`)));
+    return node;
+  };
   if (deckDoor) line.append(deckDoor);
   if (door) line.append(door);
   const unfinished = todayUnfinished();
   if (unfinished && unfinished.id !== read?.passage?.id) {
     const on = el('button', 'today-resume');
     on.type = 'button';
-    on.append(el('span', 'today-then-l', tx('読みかけ', 'Continue reading')),
+    on.append(readingLabel(unfinished, tx('読みかけ', 'Continue reading')),
       todayPhrases(todayLearning('span', 'today-resume-title'), readingTitle(unfinished)),
       el('span', 'today-go', tx('続きから読む', 'Go on reading')), el('i', 'today-arrow'));
     on.todayReading = { place: 'continue', row: unfinished };
@@ -688,7 +694,7 @@ function renderTodayLine(door, read, deckDoor) {
   if (read) {
     const then = el('button', 'today-then');
     then.type = 'button';
-    then.append(el('span', 'today-then-l', unfinished?.id === read.passage.id ? tx('読みかけ', 'Continue reading') : tx('今日の読み物', "Today's reading")),
+    then.append(readingLabel(read.passage, unfinished?.id === read.passage.id ? tx('読みかけ', 'Continue reading') : tx('今日の読み物', "Today's reading")),
       todayPhrases(todayLearning('span', 'today-then-title'), readingTitle(read.passage)));
     if (read.count) then.append(el('span', 'today-then-n', tx(`あなたの語 ${read.count}`, `${read.count} of your words`)));
     then.append(el('span', 'today-go', unfinished?.id === read.passage.id ? tx('続きから読む', 'Go on reading') : tx('読む', 'Start reading')), el('i', 'today-arrow'));

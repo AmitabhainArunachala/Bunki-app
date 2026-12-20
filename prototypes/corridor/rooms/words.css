@@ -308,7 +308,6 @@ html:is([data-room='search'], [data-room='word-web']) .ww-lg-st { width: auto; h
 /* the centre's reading and gloss break the ring line behind them, like lettering on a drawing */
 html:is([data-room='search'], [data-room='word-web']) :is(.ww-c-r, .ww-c-m) { position: relative; padding: 0 4px; background: var(--ww-solid); }
 
-
 /* ---- round 3 (r3-rooms): the legend is a key, not a caption in capitals: the shapes as the
    plate draws them, "·" between, and one real stroke number set the way the plate sets it ---- */
 html:is([data-room='search'], [data-room='word-web']) .ww-legend {
@@ -988,7 +987,6 @@ html:not(#\#) #sheet .kj-book .kj-practice > :last-child,
 html:not(#\#) #sheet .kj-book .kj-practice .study-fold:last-child > .fold-head:last-child { border-bottom: 0; }
 html #sheet .kj-stroke-missing-en { margin: var(--space-2) 0 0; font: 400 var(--type-label)/1.5 var(--font-reading); color: var(--color-muted); }
 
-
 /* ==========================================================================
    Words · the page standard (Me's bound page, Learn's one focal block): one raised sheet on the look's ground,
    a small-caps kicker, one subject, labelled sections of hairline rows. The search room, the finder, grammar,
@@ -1056,20 +1054,33 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) .words-book > .search-page-b
 /* the focal block: the field, large and calm, then one quiet row of mode chips, then the mode's own panel */
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input {
-  box-sizing: border-box; width: 100%; min-height: 64px; padding: 0 var(--space-4);
-  border: 0; border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--color-ink) 4%, var(--tone-raised));
-  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-line);
-  font: 700 var(--type-section)/1.2 var(--font-headword);
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  padding: 4px 2px 4px 40px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px var(--color-edge-strong);
+  font: 700 max(28px, 1.75rem)/1.2 var(--font-headword);
   color: var(--color-ink);
+  caret-color: var(--color-signal);
 }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input:focus { background: var(--tone-raised); box-shadow: inset 0 0 0 1.5px var(--color-ink); outline: none; }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input::placeholder { font: 500 var(--type-lead)/1.2 var(--font-reading); color: var(--color-muted); opacity: 1; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input:focus {
+  box-shadow: inset 0 -2px var(--color-accent);
+  outline: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .nav-search-input::placeholder {
+  font: 500 max(18px, 1.125rem)/1.2 var(--font-reading);
+  color: var(--color-muted);
+  opacity: 1;
+}
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .search-page-hint { margin: var(--space-2) 0 0; font: 400 var(--type-caption)/1.5 var(--font-ui); color: var(--color-muted); }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page:not(.search-page-busy) .search-page-hint { display: none; }
 
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses {
-  display: flex; flex-wrap: nowrap; gap: 2px; margin: var(--space-2) 0 0; padding: 0;
+  display: flex; flex-wrap: nowrap; gap: 2px; margin: 2px 0 0; padding: 0;
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity;
   /* a lens comes to rest right after the ‹ mark, never under it (the mark's 22 px) */
   scroll-padding-inline: 22px;
@@ -1090,15 +1101,15 @@ html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.sea
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses[data-more~='left']::before,
 html[data-room='search']:not(#\#):not(#\#):not(#\#) .search-page .kdx-lenses.search-lenses[data-more~='right']::after { display: flex; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens {
-  flex: none; display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0 var(--space-3);
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 10px;
   border: 0; border-radius: var(--radius-seal); background: none; box-shadow: none; opacity: 1;
 }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens { scroll-snap-align: start; transition: opacity var(--motion-quick, 120ms) linear; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens[data-out] { opacity: 0; pointer-events: none; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens:last-child { margin-right: 52px; }
 html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens .l-ja { font: 600 var(--type-control)/1 var(--font-ui); color: var(--color-muted); }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on { background: none; box-shadow: inset 0 -2px 0 var(--color-ink); border-radius: 0; }
-html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on .l-ja { color: var(--color-ink); font-weight: 800; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on { background: none; box-shadow: inset 0 -2px 0 var(--color-signal); border-radius: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#) body .search-page .kdx-lens.on .l-ja { color: var(--color-signal); font-weight: 800; }
 
 /* results and every list of words: one row, the word in the headword serif, its reading, a short gloss */
 html:not(#\#):not(#\#):not(#\#):is([data-room='search']) body .search-page-results {
@@ -1242,7 +1253,6 @@ html:not(#\#):not(#\#):not(#\#)[data-room='kanji'] body #app > main .kdx-lens.on
 html[data-room='search'] body:not([data-view='drift']) { --today-halo: var(--color-page); }
 html[data-room='search'] #app > main > .today-dayword { margin: var(--space-6, 32px) auto 0; }
 html[data-room='search'] #app > main > .search-page.search-page-busy ~ .today-dayword { display: none; }
-
 
 /* =====================================================================================================================
    The word page (the sheet that opens for one word): one page of the same book as Me.
@@ -2411,3 +2421,369 @@ html:not(#\#):not(#\#) body #kdx-shape-list[data-readings='true'] .kdx-grid butt
 }
 #kdx-shape-list .shape-on { font-weight: 750; }
 #kdx-shape-list .shape-outside { font: 500 var(--type-control)/1.4 var(--font-ui); }
+
+/* Dictionary. The street is a frontispiece. The field stays at the same
+   height as the query changes, including when the soft keyboard opens. */
+html[data-room='search']:not(#\#):not(#\#) #app > main {
+  max-width: 1080px;
+  padding-block-start: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+html[data-room='search']:not(#\#):not(#\#) #app > main > .words-book {
+  --book-edge: clamp(16px, 3vw, 32px);
+  --words-book-pad: var(--book-edge);
+  max-width: 880px;
+  min-height: calc(100svh - 145px);
+  margin-top: 0;
+  padding: 0 var(--book-edge) var(--space-6);
+  border-radius: 0;
+  background: url('../print/washi-soft.webp') center top / 2200px auto, var(--tone-raised);
+  background-blend-mode: multiply;
+  box-shadow: none;
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) #app .words-book > p.eyebrow {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0 calc(-1 * var(--book-edge));
+  padding: var(--space-4) var(--book-edge);
+  min-height: clamp(92px, 22vw, 140px);
+  background:
+    linear-gradient(90deg, rgb(5 13 24 / 84%), rgb(5 13 24 / 55%) 36%, transparent 70%),
+    url('../sky/street-still.webp') center 46% / cover,
+    var(--color-lacquer);
+  box-sizing: border-box;
+  font: 800 clamp(30px, 5vw, 44px)/1.2 var(--font-headword);
+  text-transform: capitalize;
+  letter-spacing: .01em;
+  color: var(--color-lacquer-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#) #app .words-book > p.eyebrow::before {
+  content: '辞書' / '';
+  writing-mode: vertical-rl;
+  font: 800 18px/1.35 var(--font-headword);
+  letter-spacing: .08em;
+  padding: 4px 1px;
+  color: #fffaeb;
+  background: #a13023;
+  box-shadow: inset 0 0 0 2px #a13023, inset 0 0 0 3px #fffaeb, inset 0 0 0 2em #a13023;
+  transform: rotate(-3deg);
+}
+html[data-room='search']:not(#\#):not(#\#) #app .search-page {
+  position: relative;
+  padding-top: var(--space-3);
+}
+html[data-room='search']:not(#\#):not(#\#) #app .search-page::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--space-3) + 18px);
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  background: var(--color-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.8' stroke-linecap='round' fill='none'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15L21 21'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+html[data-room='search'] #app .words-book .ws-inbox-tab.is-active { color: var(--color-signal); }
+html[data-room='search'] #app .words-book .ws-inbox-tab.is-active { border-color: currentColor; }
+html[data-room='search']:not(#\#) body:not(.ui-bi) #app #search-lenses .kdx-lens .l-ja,
+html[data-room='search']:not(#\#):not(#\#) body:not(.ui-bi) #app .words-book :is(.ws-inbox-tab,.words-door-text .l-ja) { font-size: max(18px, 1.125rem); }
+html[data-room='search']:not(#\#) body #app #search-skip-results .nav-search-row {
+  padding-block: 14px;
+  gap: 6px var(--space-4);
+}
+html[data-room='search']:not(#\#) #app #search-skip-results .nav-search-row .nsr-glyph {
+  font-size: clamp(28px, 4vw, 36px);
+  color: var(--color-accent);
+}
+html[data-room='search']:not(#\#) #app #search-skip-results .nav-search-row .nsr-read {
+  color: var(--color-ink);
+  font: 600 max(18px, 1.125rem)/1.4 var(--font-reading);
+}
+html[data-room='search']:not(#\#) #app #search-skip-results .nav-search-row .nsr-gloss { font-size: var(--type-chrome); }
+html[data-room='search']:not(#\#):not(#\#) #app .words-book :is(h2.eyebrow, summary.eyebrow) {
+  font: 700 var(--type-lead)/1.4 var(--font-headword);
+  text-transform: none;
+  letter-spacing: .015em;
+  color: var(--color-ink);
+}
+html[data-room='search']:not(#\#):not(#\#) #app .words-book > :is(.ws-inbox,.saved-shelf,.ww) {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-color: var(--color-line);
+}
+html[data-room='search'] #app .words-book :is(.saved-shelf-note,.ws-inbox-empty,.words-door-sub) {
+  color: var(--color-muted);
+  font-size: var(--type-chrome);
+  line-height: 1.55;
+}
+html[data-room='search'] #app .words-book .ws-inbox-tab { padding-inline: 8px; }
+html[data-room='search'] #app .words-book .ws-inbox-panel { margin-top: var(--space-2); }
+html[data-room='search'] #app .words-book .ww-why { margin-inline-start: auto; }
+html:is([data-room='search'],[data-room='word-web']):not(#\#) #app .ww-plate {
+  padding-top: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--color-lacquer-2) 50%, transparent), transparent),
+    url('../print/konshi.webp') center / cover,
+    var(--color-lacquer);
+}
+
+/* The empty desk opens across a spread. When typing or using a lens the
+   search takes the whole measure, exactly as it does on a small screen. */
+@media (min-width: 960px) {
+  html[data-room='search'] #app .words-book:has(> .ww):not(:has(> .search-page-busy)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: var(--space-6);
+  }
+  html[data-room='search'] #app .words-book > * { grid-column: 1; }
+  html[data-room='search'] #app .words-book > p.eyebrow { grid-column: 1 / -1; }
+  html[data-room='search']:not(#\#):not(#\#) #app .words-book > .ww {
+    grid-column: 2;
+    grid-row: 2 / -1;
+    min-width: 0;
+    border-top: 0;
+  }
+}
+
+/* The entry is a single specimen above a rail of readings and related
+   characters. A scene only appears when that exact Living World exists.
+   The dark wash survives both a failed fetch and a cold offline start. */
+#sheet:has(> .entry-facts [data-living-world='清水']) { --entry-scene: url('../living-world/assets/art/shimizu.jpg'); }
+#sheet:has(> .entry-facts [data-living-world='晴天']) { --entry-scene: url('../living-world/assets/art/seiten.jpg'); }
+#sheet:has(> .entry-facts [data-living-world='感情']) { --entry-scene: url('../living-world/assets/art/kanjou.jpg'); }
+#sheet:has(> .entry-facts [data-living-world='精神']) { --entry-scene: url('../living-world/assets/art/seishin.jpg'); }
+#sheet:has(> .entry-facts [data-living-world='静か']) { --entry-scene: url('../living-world/assets/art/shizuka.jpg'); }
+#sheet:has(> .entry-facts [data-living-world='組織']) { --entry-scene: url('../living-world/assets/art/soshiki-bridge.jpg'); }
+#sheet:has(> .entry-facts [data-living-world='職業']) { --entry-scene: url('../living-world/assets/art/mimi-ear.jpg'); }
+#sheet:has(> .entry-facts :is([data-living-world='知識'],[data-living-world='意識'])) { --entry-scene: url('../living-world/assets/art/gen-speech.jpg'); }
+
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > h2.headword {
+  position: relative;
+  isolation: isolate;
+  /* The speaker owns the last track. Continue the painting underneath it. */
+  grid-column: 1;
+  margin-inline-end: -44px;
+  padding: var(--space-5) 48px var(--space-2) var(--word-pad);
+  font-size: clamp(38px, 12vw, 72px);
+  border-radius: 0;
+  background:
+    linear-gradient(to right, var(--color-lacquer), color-mix(in srgb, var(--color-lacquer) 60%, transparent)),
+    url('../print/konshi.webp') center / cover,
+    var(--color-lacquer);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):has(> .entry-facts [data-living-tier='2']) > h2.headword {
+  padding-block-start: clamp(32px, 7vw, 76px);
+  font-size: clamp(52px, 15vw, 92px);
+  background:
+    linear-gradient(90deg, var(--color-lacquer), color-mix(in srgb, var(--color-lacquer) 86%, transparent) 31%, transparent 80%),
+    linear-gradient(0deg, var(--color-lacquer), transparent 57%),
+    var(--entry-scene, none) 58% 46% / cover,
+    var(--color-lacquer);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .voice-say[data-voice-say='entry-headword'] {
+  align-self: start;
+  grid-column: 2;
+  z-index: 1;
+  block-size: 44px;
+  width: 44px;
+  margin: var(--space-3) 0 0;
+  border-radius: 0;
+  color: var(--color-lacquer-ink);
+  background: color-mix(in srgb, var(--color-lacquer) 80%, transparent);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword):not(:has(> .voice-say[data-voice-say='entry-headword'])) > h2.headword {
+  margin-inline-end: 0;
+  grid-column: 1 / -1;
+  padding-inline-end: var(--word-pad);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.reading {
+  color: var(--color-lacquer-ink);
+  letter-spacing: .12em;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.word-lead {
+  font-family: var(--font-reading);
+  line-height: 1.3;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.entry-facts {
+  padding-top: var(--space-1);
+  row-gap: 0;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.depth-basis {
+  padding-block: var(--space-2) var(--space-3);
+  border-radius: 0;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet :is(p.entry-facts,.kj-facts) > .lens-door {
+  min-height: 44px;
+  padding: 6px 12px;
+  margin-block: 0;
+  border-radius: 2px;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-family: var(--font-reading);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet p.entry-facts > .lens-door[data-living-tier='2'] {
+  color: #181b22;
+  background: #f3d8a0;
+  border-color: #f3d8a0;
+}
+html #sheet .lens-door .lens-door-mark { order: 1; }
+html #sheet .lens-door:hover .lens-door-label { text-decoration: underline; text-underline-offset: .2em; }
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec] {
+  font: 700 var(--type-lead)/1.25 var(--font-headword);
+  text-transform: capitalize;
+  letter-spacing: .01em;
+  color: var(--color-ink);
+  border-radius: 0;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-rows .entry-row .row-glyph:has(+ .word-kanji-detail) {
+  font-size: max(28px, 1.75rem);
+  border-radius: 0;
+  background: var(--color-lacquer);
+  color: var(--color-lacquer-ink);
+}
+
+
+/* Keep both levels of action reachable without obscuring the entry. */
+#sheet .ws-footer-frame > [data-word-sheet-footer] {
+  background: var(--tone-raised);
+  border-top: 1px solid var(--color-edge-strong);
+}
+#sheet .ws-footer-frame > [data-word-sheet-footer] :is(.ws-fam-btn,.ws-act-btn) {
+  border-radius: 2px;
+  border-style: solid;
+}
+#sheet .ws-footer-frame > [data-word-sheet-footer] .ws-fam-btn {
+  border-color: transparent;
+  background: var(--color-accent-wash);
+}
+#sheet .ws-footer-frame > [data-word-sheet-footer] .ws-fam-btn.is-active {
+  color: var(--color-ink);
+  box-shadow: inset 0 -3px 0 var(--color-signal);
+  background: var(--color-signal-wash);
+}
+#sheet .ws-footer-frame > [data-word-sheet-footer] .ws-act-btn:not(.ws-act-undo) {
+  flex-grow: 1;
+}
+@media (min-width: 840px) {
+  #sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] {
+    flex-flow: row wrap;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #sheet[data-sheet-frame] > .ws-footer-frame > [data-word-sheet-footer] > .ws-footer-row {
+    max-width: 100%;
+  }
+  #sheet .ws-footer-frame .ws-footer-status { padding-inline-start: 8px; }
+}
+
+#app .ww-plate .ww-node:is(.ww-n-passage,.ww-n-grammar) .ww-g { font-size: 18px; max-width: 100%; min-width: 0; }
+#app .ww-plate .ww-node:is(.ww-n-passage,.ww-n-grammar) .ww-nb { width: clamp(66px, calc(36cqw - 18px), 110px); grid-template-columns: minmax(0, 1fr); }
+#app .ww-plate .ww-reading-door.ww-c-r { font-size: 16px; letter-spacing: .04em; }
+body:not(.ui-bi) #sheet .ws-footer-frame .ws-sticky-footer :is(.ws-fam-btn, .ws-act-btn) {
+  font-size: max(18px, 1.125rem);
+  line-height: 1.35;
+  padding-inline: 4px;
+}
+@media (max-width: 440px) {
+  body:not(.ui-bi) #sheet .ws-footer-frame .ws-sticky-footer .ws-footer-row { column-gap: 2px; }
+  body:not(.ui-bi) #sheet .ws-footer-frame .ws-sticky-footer { padding-inline: 2px; }
+  body:not(.ui-bi) #sheet .ws-footer-frame .ws-sticky-footer .ws-fam-btn { flex: 4 1 0; border: 0; padding-inline: 1px; }
+  body:not(.ui-bi) #sheet .ws-footer-frame .ws-sticky-footer .ws-fam-known { flex-grow: 5; }
+  html[data-room='search'] body:not(.ui-bi) #app .words-book .ws-inbox-tab { padding-inline: 2px; }
+  html[data-room='search'] body:not(.ui-bi) #app .words-book .ws-inbox-tabs { justify-content: space-between; }
+}
+html[data-room='search'] #app #search-finder input[type='search'],
+html[data-room='search'] #app #search-finder input[type='text'] { font-size: 18px; }
+html[data-room='search']:not(#\#):not(#\#) #app .words-book .search-page .nav-search-input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 -3px var(--color-accent);
+}
+
+
+/* One writing desk. The stroke controls have a single row whenever six
+   44px targets fit, with the same geometry for the static fallback. */
+html #sheet .kj-book.canonical-kanji-sheet {
+  padding-top: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--tone-raised);
+}
+html #sheet .kj-book.canonical-kanji-sheet .kj-hero {
+  margin-inline: calc(-1 * var(--space-4));
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    linear-gradient(112deg, var(--color-lacquer) 10%, color-mix(in srgb, var(--color-lacquer) 65%, transparent)),
+    url('../print/konshi.webp') center / cover,
+    var(--color-lacquer);
+}
+html:not(#\#) #sheet .kj-book .kj-hero.has-brush > .kj-write { border-radius: 0; }
+@container kj-page (max-width: 660px) {
+  html:not(#\#) #sheet .kj-book .kj-hero.has-brush {
+    padding-block-start: 0;
+    --brush-type: min(calc(100cqi + 2 * var(--space-4) - 2 * var(--space-3)), 380px);
+  }
+  html:not(#\#) #sheet .kj-book .kj-hero.has-brush > .kj-write {
+    margin-inline: calc(-1 * var(--space-4));
+    padding: var(--space-3);
+  }
+}
+html #sheet .kj-book .kj-write .sp-ctrls .sp-btn {
+  border: 0;
+  border-radius: 2px;
+  font-weight: 600;
+  color: var(--color-ink);
+  background: var(--color-accent-wash);
+}
+html #sheet .kj-book .kj-write .sp-ctrls .sp-btn:is(:hover:not(:disabled), [aria-pressed='true']) {
+  box-shadow: inset 0 -2px var(--color-signal);
+  background: var(--color-signal-wash);
+}
+html #sheet .kj-book .kj-write .sp-ctrls .sp-btn:first-child:not(:disabled),
+html #sheet .kj-book .kj-write .kj-stroke-practice-btn {
+  border: 0;
+  border-radius: 2px;
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+html #sheet .kj-book .kj-write .kj-stroke-practice-btn > * { color: inherit; }
+html #sheet .kj-book .kj-hero .kj-mean {
+  font: 700 clamp(21px, 2vw, 28px)/1.35 var(--font-headword);
+}
+html #sheet .kj-book .kj-sec:not(.kj-write) > h2.kj-label {
+  font: 700 var(--type-lead)/1.25 var(--font-headword);
+  text-transform: capitalize;
+  color: var(--color-ink);
+  letter-spacing: .02em;
+}
+html #sheet .kj-book .kj-sec .row-reading { font-size: max(18px, 1.125rem); }
+
+/* Opening a painting keeps the entry's ivory type and warm metal highlights.
+   Restrict these treatments to the story stage. The practice page and
+   demonstration animations own their own contrast and transitions. */
+html[data-lens-open] .lw-dialog:not([data-on-page]) .lw-scene {
+  --lw-serif: var(--font-headword);
+}
+html[data-lens-open] .lw-dialog:not([data-on-page]) .lw-scene :is(.lw-tier-tag,.lw-pill,.lw-cta,.lw-eq-node,.lw-eq-mid,.lw-scene-dock) {
+  border-radius: 3px;
+}
+html[data-lens-open] .lw-dialog:not([data-on-page]) .lw-scene .lw-scene-dock {
+  border: 0;
+  border-top: 1px solid var(--lw-gold);
+  background: rgb(7 13 22 / 89%);
+}
+html[data-lens-open] .lw-dialog:not([data-on-page]) .lw-scene-acts .lw-cta {
+  background: #f3d8a0;
+  color: #181b22;
+  border-color: transparent;
+}
+html[data-lens-open] .lw-dialog:not([data-on-page]) .lw-scene-acts :is(.lw-cta,.lw-pill):hover {
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
