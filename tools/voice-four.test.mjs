@@ -208,7 +208,7 @@ test('planted faults: two voices swapped in the roster, or another hash, and the
 test("the voice key check and the seed are Nihongo Study's own, key for key", () => {
   const keys = [
     'card:nsrs-v-a4c123b1612d',
-    'card:nsrs-v-A4C123B1612D',
+    'card:nsrs-v-A4c123b1612d',
     'card:x',
     'word:猫',
     'word:',

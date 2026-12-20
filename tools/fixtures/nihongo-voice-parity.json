@@ -302,318 +302,318 @@
     },
     {
       "kind": "card-guid",
-      "cardGuid": "nsrs-w-149174721577",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-k-4455c7be3a28",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-r-f327d4d1567e",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-v-fb6d30169040",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-g-f21678abc177",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-w-062cc0bf30ac",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-k-5b293e92d963",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-r-7f02538d63e1",
+      "cardGuid": "nsrs-w-4455c7be3a28",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-guid",
-      "cardGuid": "nsrs-v-49dd688227b9",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-g-42e39d63c493",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-w-89743527d975",
+      "cardGuid": "nsrs-k-f327d4d1567e",
       "voice": "hV5AJXCCNGT56GPYPLiG"
     },
     {
       "kind": "card-guid",
-      "cardGuid": "nsrs-k-0c8d53c0253c",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-r-06a47e783d13",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-v-6c9cc51ea15f",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-g-565ead76588a",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-w-74342f9118d2",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-k-4088af2652f9",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-r-7e7f2d40c95d",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-v-c74db9813ea2",
+      "cardGuid": "nsrs-r-fb6d30169040",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-guid",
-      "cardGuid": "nsrs-g-bb085a3da549",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-guid",
-      "cardGuid": "nsrs-w-596c31e4e7c7",
+      "cardGuid": "nsrs-v-f21678abc177",
       "voice": "ngvNHfiCrXLPAHcTrZK1"
     },
     {
       "kind": "card-guid",
-      "cardGuid": "nsrs-k-c64d3cb7c28e",
+      "cardGuid": "nsrs-g-062cc0bf30ac",
       "voice": "ngvNHfiCrXLPAHcTrZK1"
     },
     {
       "kind": "card-guid",
-      "cardGuid": "nsrs-r-d977b098ca5d",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-w-2ba7bd798d77",
+      "cardGuid": "nsrs-w-5b293e92d963",
       "voice": "ngvNHfiCrXLPAHcTrZK1"
     },
     {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-k-6121882980c5",
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-7f02538d63e1",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-49dd688227b9",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-42e39d63c493",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-89743527d975",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-r-f00940e1c95d",
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-0c8d53c0253c",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-06a47e783d13",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-6c9cc51ea15f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-565ead76588a",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-74342f9118d2",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-4088af2652f9",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-7e7f2d40c95d",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-c74db9813ea2",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-v-bb085a3da549",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-g-596c31e4e7c7",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-w-c64d3cb7c28e",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-k-d977b098ca5d",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-guid",
+      "cardGuid": "nsrs-r-2ba7bd798d77",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-v-8b1b89b16054",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
+      "voiceKey": "card:nsrs-w-6121882980c5",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-g-f0f80f3eef26",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-w-88c03121dd6d",
+      "voiceKey": "card:nsrs-k-f00940e1c95d",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-k-70531d730b0c",
+      "voiceKey": "card:nsrs-r-8b1b89b16054",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-f0f80f3eef26",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-r-741d46b59dfa",
+      "voiceKey": "card:nsrs-g-88c03121dd6d",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-70531d730b0c",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-741d46b59dfa",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-55ffda193e7f",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-de9776204c78",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-b556fcc5fc30",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-v-55ffda193e7f",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-g-de9776204c78",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-w-b556fcc5fc30",
+      "voiceKey": "card:nsrs-w-5e57aebda744",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-k-5e57aebda744",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-r-25894e0bfab3",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-v-d731a0b5eef0",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-g-ecde27cd647f",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-w-90f31aee3e0d",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-k-0f6fa7075c5c",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-r-4f411d689342",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-v-8f0f3e579a82",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-g-ad820b6e1e5f",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-w-784ff1ca3db3",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-k-a0e84ba063b4",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-r-f0f18e235378",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-v-83d5bd38fa28",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-g-3fa99d198c4e",
+      "voiceKey": "card:nsrs-k-25894e0bfab3",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-w-e8562a2bcfd7",
+      "voiceKey": "card:nsrs-r-d731a0b5eef0",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-k-93383535a7e7",
+      "voiceKey": "card:nsrs-v-ecde27cd647f",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-r-5138687e6f83",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-v-70f9be204c36",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-g-96a44cc69c13",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-w-1b6a3c151432",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-k-651188ceb9a8",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-r-200dacf08375",
-      "voice": "EGPLqH9Wz2tNLu58EJVR"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-v-5c2a41f671c1",
+      "voiceKey": "card:nsrs-g-90f31aee3e0d",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-g-03f25ec0be27",
+      "voiceKey": "card:nsrs-w-0f6fa7075c5c",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-4f411d689342",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-w-14d38fdae5d4",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-k-afa969a73307",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-r-2b48da01575b",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "card-key",
-      "voiceKey": "card:nsrs-v-23496c9b349f",
+      "voiceKey": "card:nsrs-r-8f0f3e579a82",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-key",
-      "voiceKey": "card:nsrs-g-da1f41a88aab",
+      "voiceKey": "card:nsrs-v-ad820b6e1e5f",
       "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-784ff1ca3db3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-a0e84ba063b4",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-f0f18e235378",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-83d5bd38fa28",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-3fa99d198c4e",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-e8562a2bcfd7",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-93383535a7e7",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-5138687e6f83",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-70f9be204c36",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-96a44cc69c13",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-1b6a3c151432",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-651188ceb9a8",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-200dacf08375",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-5c2a41f671c1",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-03f25ec0be27",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-14d38fdae5d4",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-w-afa969a73307",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-k-2b48da01575b",
+      "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-r-23496c9b349f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-v-da1f41a88aab",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "card-key",
+      "voiceKey": "card:nsrs-g-5ce825deaedf",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "card-guid",
@@ -737,107 +737,102 @@
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.5ce825d.12aa9c",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.2b69af9.3ad4c4",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.e650822.4f0509",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.322f9e4.3d6be9",
-      "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.4fac55a.7e0e32",
+      "voiceKey": "word:card.12aa9c1.2b69af",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.357afdc.302e2a",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
+      "voiceKey": "word:card.3ad4c47.e65082",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.80dd34f.afecc6",
+      "voiceKey": "word:card.4f05094.322f9e",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.3d6be97.4fac55",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.9f1cc34.3b390c",
-      "voice": "EGPLqH9Wz2tNLu58EJVR"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.107fcfc.05179d",
+      "voiceKey": "word:card.7e0e32b.357afd",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.9371e37.5404d5",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.bd9affe.5807a8",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
-    },
-    {
-      "kind": "word-key",
-      "voiceKey": "word:card.5a31cfb.88ce04",
+      "voiceKey": "word:card.302e2ae.80dd34",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.ea8e625.10625b",
+      "voiceKey": "word:card.afecc6c.9f1cc3",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.b35b32d.46133b",
+      "voiceKey": "word:card.3b390cb.107fcf",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.05179de.9371e3",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.5404d53.bd9aff",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.5807a82.5a31cf",
       "voice": "ngvNHfiCrXLPAHcTrZK1"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.2f6acf3.62bf4d",
+      "voiceKey": "word:card.88ce042.ea8e62",
       "voice": "hV5AJXCCNGT56GPYPLiG"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.6049c67.55a737",
+      "voiceKey": "word:card.10625bf.b35b32",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.46133bc.2f6acf",
       "voice": "ngvNHfiCrXLPAHcTrZK1"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.14cb9f4.e94b06",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
+      "voiceKey": "word:card.62bf4d2.6049c6",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.8c726af.6a963c",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
+      "voiceKey": "word:card.55a7379.14cb9f",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.0bae416.940935",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
+      "voiceKey": "word:card.e94b06f.8c726a",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:card.6b67c52.1b090e",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
+      "voiceKey": "word:card.6a963c5.0bae41",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "word-key",
-      "voiceKey": "word:ear.reader.1af1ef2db9",
+      "voiceKey": "word:card.9409359.6b67c5",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
+    },
+    {
+      "kind": "word-key",
+      "voiceKey": "word:card.1b090e3.1af1ef",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
@@ -886,6 +881,11 @@
       "voice": "ngvNHfiCrXLPAHcTrZK1"
     },
     {
+      "kind": "word-key",
+      "voiceKey": "word:ear.reader.888ea57c6a",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
+    },
+    {
       "kind": "article-key",
       "voiceKey": "article:jawiki:5294446",
       "voice": "EGPLqH9Wz2tNLu58EJVR"
@@ -899,11 +899,6 @@
       "kind": "article-key",
       "voiceKey": "article:bunki-read-n3-transistor-class",
       "voice": "GKDaBI8TKSBJVhsCLD6n"
-    },
-    {
-      "kind": "article-key",
-      "voiceKey": "article:jawiki:143190615",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
     },
     {
       "kind": "article-key",
@@ -1036,9 +1031,9 @@
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
-      "kind": "conv-key",
-      "voiceKey": "conv:tutor-5c8c848d",
-      "voice": "hV5AJXCCNGT56GPYPLiG"
+      "kind": "article-key",
+      "voiceKey": "article:jawiki:97044552",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "conv-key",
@@ -1086,14 +1081,14 @@
       "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
-      "kind": "record-key",
-      "voiceKey": "record:selection",
-      "voice": "EGPLqH9Wz2tNLu58EJVR"
+      "kind": "conv-key",
+      "voiceKey": "conv:tutor-5c5db944",
+      "voice": "GKDaBI8TKSBJVhsCLD6n"
     },
     {
       "kind": "record-key",
-      "voiceKey": "record:5c5db94485b599cb",
-      "voice": "ngvNHfiCrXLPAHcTrZK1"
+      "voiceKey": "record:selection",
+      "voice": "EGPLqH9Wz2tNLu58EJVR"
     },
     {
       "kind": "record-key",
@@ -1114,6 +1109,11 @@
       "kind": "record-key",
       "voiceKey": "record:8eb159391b170ce0",
       "voice": "ngvNHfiCrXLPAHcTrZK1"
+    },
+    {
+      "kind": "record-key",
+      "voiceKey": "record:4b39ca7fcfc93d28",
+      "voice": "hV5AJXCCNGT56GPYPLiG"
     },
     {
       "kind": "plain",

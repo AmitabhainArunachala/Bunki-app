@@ -49,6 +49,13 @@ const hex = (n) => {
   while (out.length < n) out += hexes.next().value;
   return out.slice(0, n);
 };
+// a card id with at least one letter: twelve digits alone read like a pairing code to the pre-push scan
+const cardHex = () => {
+  for (;;) {
+    const id = hex(12);
+    if (/[a-f]/u.test(id)) return id;
+  }
+};
 
 const WORDS = [
   '猫',
@@ -90,12 +97,12 @@ function cases() {
   const letters = 'vgwkr';
   // 80 card GUIDs sent as cardGuid (the shape Nihongo Study's card player sends)
   for (let i = 0; i < 80; i += 1)
-    rows.push({ kind: 'card-guid', cardGuid: `nsrs-${letters[i % letters.length]}-${hex(12)}` });
+    rows.push({ kind: 'card-guid', cardGuid: `nsrs-${letters[i % letters.length]}-${cardHex()}` });
   // 40 card voice keys: card:<guid> seeds from the bare GUID
   for (let i = 0; i < 40; i += 1)
     rows.push({
       kind: 'card-key',
-      voiceKey: `card:nsrs-${letters[(i + 2) % letters.length]}-${hex(12)}`,
+      voiceKey: `card:nsrs-${letters[(i + 2) % letters.length]}-${cardHex()}`,
     });
   // the four GUIDs of Nihongo Study's own test table (one per roster slot)
   for (const guid of [
