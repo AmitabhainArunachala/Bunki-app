@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en" data-look="hiru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bunki · particles · 02 Hanga</title>
+<link rel="stylesheet" href="/fonts.css">
+<style>
+/* Direction 02, Hanga 版: every use is a printed plate in its own pigment, and the plates are a deck you pull through.
+   Mockup on the real particle content. */
+:root {
+  --font-ui: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', system-ui, sans-serif;
+  --font-display: 'Shippori Mincho B1', 'Noto Serif JP', 'Hiragino Mincho ProN', serif;
+  --font-serif: 'Noto Serif JP', 'Noto Serif', 'Hiragino Mincho ProN', serif;
+  --font-data: 'Roboto Mono', ui-monospace, Menlo, monospace;
+  --bar: 52px; --pad: clamp(18px, 4.4vw, 76px); --margin: 96px;
+  --seal: #cf4129; --seal-ink: #fff3e2;
+  --washi: url(../art/washi-soft.webp); --konshi: url(../art/konshi.webp); --block: url(../art/bokashi-block.webp);
+  --c: #1f4a86; --c-n: #7fa9e6; --c-deep: #12294f;
+}
+html[data-look='hiru'] { --paper: var(--c-deep); --paper-img: var(--washi); --ink: #fbf6ea; --dim: rgba(251, 246, 234, 0.82); --rule: rgba(251, 246, 234, 0.6); --glyph: var(--c); --glyph-blend: multiply; --bar-bg: #f3ead6; --bar-ink: #14161c; --mark: #ffe7a3; --chip: #fbf6ea; --chip-ink: var(--c-deep); }
+html[data-look='yoru'] { --chip: var(--seal); --chip-ink: var(--seal-ink); --paper: #0a101d; --paper-img: var(--konshi); --ink: #f7f0dd; --dim: rgba(247, 240, 221, 0.7); --rule: rgba(233, 197, 108, 0.7); --glyph: var(--c-n); --glyph-blend: normal; --bar-bg: #d9b25a; --bar-ink: #1b1406; --mark: var(--c-n); }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 500 15px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--seal); outline-offset: 3px; }
+.mono { font: 500 11px/1 var(--font-data); letter-spacing: 0.16em; text-transform: uppercase; }
+
+.bar { position: relative; z-index: 30; height: var(--bar); display: flex; align-items: center; gap: 18px; padding: 0 var(--pad); color: var(--bar-ink); background-color: var(--bar-bg); background-image: var(--washi); background-size: 900px; background-blend-mode: multiply; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+.bar a, .bar .t { font: 700 14px/1 var(--font-ui); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.bar a.back::before { content: ''; width: 8px; height: 8px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.bar .t { font: 800 17px/1 var(--font-display); letter-spacing: 0.04em; }
+.bar .t small { font: 500 11px/1 var(--font-data); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.7; }
+.bar .sp { flex: 1; }
+.seg { display: inline-flex; padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28); }
+.seg button { min-width: 40px; height: 30px; padding: 0 10px; border-radius: 7px; font: 700 12.5px/1 var(--font-ui); opacity: 0.66; }
+.seg button[aria-pressed='true'] { background: var(--bar-ink); color: var(--bar-bg); opacity: 1; }
+.ear { width: 34px; height: 34px; border-radius: 8px; font: 800 17px/1 var(--font-display); box-shadow: inset 0 0 0 1.5px currentColor; opacity: 0.6; }
+.ear[aria-pressed='true'] { opacity: 1; background: var(--seal); color: var(--seal-ink); box-shadow: none; }
+
+.deck { position: relative; height: calc(100vh - var(--bar)); height: calc(100svh - var(--bar)); overflow: hidden; }
+.sheet { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background-color: var(--paper); background-image: var(--paper-img); background-size: 1100px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+html[data-look='hiru'] .sheet { background-color: var(--c-deep); background-image: linear-gradient(180deg, color-mix(in srgb, var(--c-deep) 78%, transparent) 0%, color-mix(in srgb, var(--c-deep) 40%, transparent) 36%, transparent 64%), var(--block), var(--washi); background-size: 100% 100%, 100% 100%, 1000px; background-blend-mode: normal, overlay, multiply; transition: background-color 260ms ease; }
+html[data-look='hiru'] .sheet .band { opacity: 0; height: 70%; background: var(--c); mix-blend-mode: screen; }
+html[data-look='hiru'] .sheet .band::after { mix-blend-mode: multiply; transform: rotate(180deg); }
+/* the night sheet under a cover: it comes up through the pigment, so a cover never cuts in */
+.night { position: absolute; z-index: -4; inset: 0; background: #0a101d var(--konshi) center / cover; opacity: 0; transition: opacity 380ms ease; pointer-events: none; }
+.sheet[data-kind='cover'] .night { opacity: 1; }
+html[data-look='yoru'] .night { display: none; }
+html[data-look='yoru'] .sheet { background-size: cover; }
+/* the gradation along the top edge, printed in the plate's pigment */
+.band { position: absolute; z-index: -3; left: 0; right: 0; top: 0; height: 44%; background: var(--c); isolation: isolate; mix-blend-mode: multiply; transition: opacity 380ms ease; }
+.band::after { content: ''; position: absolute; inset: 0; background: var(--block) center / 100% 100%; mix-blend-mode: screen; }
+html[data-look='yoru'] .band { mix-blend-mode: screen; background: var(--c-deep); opacity: 0.9; }
+html[data-look='yoru'] .band::after { mix-blend-mode: multiply; transform: rotate(180deg); }
+.sheet canvas.dust { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+.glyph { position: absolute; z-index: -2; left: -0.03em; bottom: calc(var(--margin) + 0.03em); font: 800 min(80vh, 42vw)/0.86 var(--font-display); color: var(--glyph); mix-blend-mode: var(--glyph-blend); pointer-events: none; white-space: nowrap; transform: translate(calc(var(--mx, 0) * 10px), calc(var(--my, 0) * 8px)); }
+html[data-look='hiru'] .sheet[data-kind='use'] .glyph { mix-blend-mode: normal; color: #fbf6ea; background-image: var(--washi), linear-gradient(180deg, #fffdf6 8%, color-mix(in srgb, var(--c-n) 46%, #fffdf6) 96%); background-size: 520px, 100% 100%; background-blend-mode: multiply; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0.006em 0 rgba(0, 0, 0, 0.3)) drop-shadow(0 0.04em 0.07em rgba(0, 0, 0, 0.3)); }
+.title { position: absolute; z-index: 3; left: 46vw; right: calc(var(--sw, 0px) + 40px); top: clamp(104px, 13vh, 140px); margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 24px; color: #fff; }
+.title b { font: 800 clamp(40px, 4.4vw, 80px)/1.1 var(--font-display); letter-spacing: 0.05em; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.28); }
+.title span { font: italic 500 clamp(18px, 1.7vw, 30px)/1.1 var(--font-serif); opacity: 0.92; }
+.title small { flex: 0 0 100%; order: -1; font: 500 12px/1 var(--font-data); letter-spacing: 0.2em; opacity: 0.8; margin-bottom: 10px; }
+.sheet[data-kind='cover'] .title { display: none; }
+@media (min-width: 761px) { .cart { display: none; } .kline .uw { display: none; } }
+.body, .cart, .kline, .title { transition: opacity 200ms ease; }
+.glyph { transition: opacity 220ms ease; }
+.sheet.out .body, .sheet.out .cart, .sheet.out .kline, .sheet.out .title { opacity: 0; transition-duration: 130ms; }
+.sheet.out-g .glyph { opacity: 0; transition-duration: 130ms; }
+.glyph[data-len='2'] { writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl; left: 3vw; font-size: min(40vh, 22vw); line-height: 1; letter-spacing: -0.08em; bottom: calc(var(--margin) + 3vh); }
+.ticks { position: absolute; z-index: 3; left: var(--pad); right: calc(var(--sw, 0px) + 136px); top: 22px; display: flex; gap: 6px; }
+/* on a cover and at night the strip of uses stands on a dark head-band, clear of the paper's gold */
+.sheet[data-kind='cover'] .ticks::before, html[data-look='yoru'] .ticks::before { content: ''; position: absolute; z-index: -1; left: -100vw; right: -100vw; top: -24px; bottom: -78px; background: linear-gradient(180deg, rgba(5, 9, 18, 0.9) 0%, rgba(5, 9, 18, 0.78) 46%, rgba(5, 9, 18, 0) 100%); pointer-events: none; }
+.ticks button { flex: 1; min-width: 0; display: grid; gap: 8px; text-align: left; color: #fff; opacity: 0.66; }
+.ticks button i { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.36); }
+.ticks button.on i { background: #fff; }
+.ticks button[aria-current='true'] { opacity: 1; }
+.ticks button.cv { flex: 0 0 34px; }
+.ticks button span { font: 700 12.5px/1.5 var(--font-ui); letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.ticks button span[lang='ja'] { font: 800 14px/1.4 var(--font-display); letter-spacing: 0.08em; }
+.ticks button:hover { opacity: 1; }
+.kline { position: absolute; z-index: 3; left: var(--pad); top: 66px; margin: 0; color: #fff; display: flex; gap: 14px; align-items: center; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.kline b { font-weight: 500; }
+.cart { position: absolute; z-index: 4; right: calc(var(--sw, 0px) + 28px); top: 0; padding: 30px 13px 20px; writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl; background: var(--chip); color: var(--chip-ink); font: 800 clamp(20px, 1.9vw, 32px)/1 var(--font-display); letter-spacing: 0.26em; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3), 0 18px 26px -14px rgba(0, 0, 0, 0.6); min-height: 150px; }
+.cart small { display: block; margin-right: 10px; font: 600 10px/1 var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.92; }
+.body { position: absolute; z-index: 3; left: 46vw; right: calc(var(--sw, 0px) + 40px); top: 52%; transform: translateY(-42%); }
+.sent { text-wrap: balance; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.22); margin: 0 0 0.86em; font: 800 clamp(31px, 4.5vw, 82px)/1.42 var(--font-display); letter-spacing: 0.03em; color: var(--ink); }
+.cell { display: inline-block; white-space: nowrap; }
+.w.mk { box-shadow: inset 0 -0.1em 0 var(--mark); }
+.w.sc { background: linear-gradient(90deg, var(--mark) 50%, transparent 0) 0 100% / 0.22em 0.07em repeat-x; }
+.w.pt { display: inline-block; margin: 0 0.12em; padding: 0 0.07em; line-height: 1.22; color: var(--chip-ink); background: var(--chip); border-radius: 0.07em; box-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.3); }
+.en { margin: 0; font: 400 clamp(16px, 1.55vw, 27px)/1.5 var(--font-serif); color: var(--ink); opacity: 0.94; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+.hear { margin-top: clamp(14px, 2.4vh, 28px); display: inline-flex; align-items: center; gap: 12px; padding: 5px 20px 5px 5px; border-radius: 999px; background: var(--ink); color: var(--paper); font: 700 13px/1 var(--font-ui); letter-spacing: 0.14em; text-transform: uppercase; transition: transform 120ms; }
+.hear .ring { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; }
+html[data-look='yoru'] .hear .ring { background: var(--c-n); color: #10131d; }
+.hear svg { width: 20px; height: 20px; }
+.hear:active { transform: scale(0.97); }
+.hear[data-state='loading'] .ring { animation: spin 0.9s linear infinite; background: conic-gradient(var(--c) 70%, transparent 0); }
+.hear[data-state='playing'] .ring { animation: beat 0.5s ease-in-out infinite alternate; }
+.hear[data-state='error'] { box-shadow: 0 0 0 2px var(--seal); }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes beat { to { transform: scale(1.12); } }
+.cover { display: none; }
+.cover .role { margin: 0; font: 800 clamp(34px, 5vw, 92px)/1.05 var(--font-display); letter-spacing: 0.005em; text-wrap: balance; }
+.cover .role-ja { margin: 14px 0 0; font: 700 clamp(14px, 1.3vw, 21px)/1.3 var(--font-ui); letter-spacing: 0.26em; opacity: 0.9; }
+.cover .feel { margin: 12px 0 0; font: 700 clamp(19px, 1.9vw, 33px)/1.3 var(--font-serif); text-wrap: balance; }
+.cover .exp { margin: clamp(16px, 2.6vh, 30px) 0 0; font: 400 clamp(16px, 1.5vw, 25px)/1.6 var(--font-serif); max-width: 30em; text-wrap: pretty; }
+.cover .exp-ja { margin: 14px 0 0; font: 500 clamp(14px, 1.2vw, 20px)/1.85 var(--font-serif); opacity: 0.86; max-width: 34em; }
+.cover .jp { font-family: var(--font-display); font-weight: 800; white-space: nowrap; }
+.cover .jp .pc { font-family: var(--font-serif); font-weight: 400; margin-left: -0.16em; }
+
+/* the cover of a particle: the whole sheet printed in its pigment */
+html .sheet[data-kind='cover'] { color: #f7f0dd; }
+html[data-look='yoru'] .sheet[data-kind='cover'] { background: #0a101d var(--konshi) center / cover; }
+html .sheet[data-kind='cover'] .band { height: 70%; background: var(--c); mix-blend-mode: screen; opacity: 0.85; }
+.band { -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, #000 24%, #000 34%, transparent 100%); mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, #000 24%, #000 34%, transparent 100%); }
+html .sheet[data-kind='cover'] .band::after { mix-blend-mode: multiply; transform: rotate(180deg); }
+.sheet[data-kind='cover'] .cart, .sheet[data-kind='cover'] .sent, .sheet[data-kind='cover'] .en, .sheet[data-kind='cover'] .hear { display: none; }
+.sheet[data-kind='cover'] .cover { display: block; }
+.sheet[data-kind='cover'] .glyph { color: #f0cd72; mix-blend-mode: normal; text-shadow: 0 2px 0 #fbeab5, 0 7px 0 #8f6416, 0 22px 34px rgba(0, 0, 0, 0.55); }
+.sheet[data-kind='cover'] .margin { background: none; color: #fbf6ea; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.sheet[data-kind='cover'] .knot { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.sheet[data-kind='cover'] .knot[aria-current='true'] { background: #ecc766; color: #1b1406; }
+.sheet[data-kind='cover'] .step.fwd { background: #ecc766; color: #1b1406; }
+.sheet[data-kind='cover'] .step.fwd i { background: var(--seal); color: var(--seal-ink); }
+
+/* the sheet's bottom margin: where you are, and the pull onward */
+.margin { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: var(--margin); display: flex; align-items: center; gap: clamp(12px, 2vw, 34px); padding: 0 var(--pad); box-shadow: inset 0 2px 0 var(--rule); }
+.rail { display: flex; gap: 5px; flex: none; }
+.knot { position: relative; width: 38px; height: 38px; border-radius: 5px; display: grid; place-items: center; font: 800 19px/1 var(--font-display); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5); opacity: 0.86; transition: transform 200ms, background-color 200ms; }
+.knot[data-len='2'] { font-size: 12.5px; letter-spacing: -0.04em; }
+.knot:hover { transform: translateY(-3px); opacity: 1; }
+.knot.seen::after { content: ''; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 2px; background: var(--dot, var(--seal)); box-shadow: 0 0 0 1.5px #fbf6ea; }
+html[data-look='hiru'] .sheet[data-kind='use'] .knot.seen::after { background: var(--c-deep); }
+.knot[aria-current='true'] { background: var(--ink); color: var(--paper); opacity: 1; transform: translateY(-4px) scale(1.14); box-shadow: none; }
+.margin .sp { flex: 1; }
+.step { display: inline-flex; align-items: center; gap: 14px; min-height: 58px; border-radius: 30px; text-align: left; }
+.step.back { width: 58px; height: 58px; justify-content: center; box-shadow: inset 0 0 0 1.5px currentColor; flex: none; }
+.step.back svg { transform: scaleX(-1); }
+.step svg { width: 22px; height: 22px; }
+.step.fwd { padding: 7px 8px 7px 26px; background: var(--ink); color: var(--paper); max-width: min(46vw, 640px); transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+.step.fwd:hover { transform: translateX(6px); }
+.step.fwd .lb { display: grid; min-width: 0; }
+.step.fwd .lb small { font: 500 10px/1 var(--font-data); letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.72; }
+.step.fwd .lb b { margin-top: 5px; font: 700 14px/1.25 var(--font-serif); text-wrap: balance; }
+.step.fwd .lb b span { font-family: var(--font-display); font-weight: 800; }
+.step.fwd i { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--seal); color: var(--seal-ink); }
+/* the plates still to come, seen edge on: each strip is one use in its own pigment */
+.stack { position: absolute; z-index: 6; right: 0; top: 0; bottom: var(--margin); display: flex; }
+.stack i { width: var(--strip, 12px); height: 100%; background-image: var(--washi); background-size: 600px; background-blend-mode: multiply; box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.4); transition: width 220ms cubic-bezier(.2, .8, .2, 1); }
+.stack:hover i:first-child, .stack:focus-visible i:first-child { width: calc(var(--strip, 12px) * 3); }
+@media (max-width: 760px) {
+  :root { --bar: 48px; --margin: 132px; }
+  .bar { gap: 10px; }
+  .bar a.home, .bar .t small { display: none; }
+  .seg button { min-width: 34px; padding: 0 8px; height: 28px; }
+  .band { height: 40%; }
+  .glyph { left: -0.04em; top: 58px; bottom: auto; font-size: 78vw; line-height: 1; }
+  .glyph[data-len='2'] { writing-mode: horizontal-tb; -webkit-writing-mode: horizontal-tb; left: -0.04em; letter-spacing: 0; font-size: 44vw; top: 70px; bottom: auto; }
+  .sheet { --strip: 4px; }
+  .ticks { right: calc(var(--sw, 0px) + 14px); top: 16px; }
+  .ticks button span { display: none; }
+  .ticks button.cv { flex: 0 0 22px; }
+  .kline { top: 32px; }
+  .title { display: none; }
+  .cart { top: auto; bottom: calc(var(--margin) + 14px); right: calc(var(--sw, 0px) + 12px); min-height: 0; padding: 14px 9px 12px; font-size: 18px; }
+  .cart small { display: none; }
+  .body { left: var(--pad); right: calc(var(--sw, 0px) + 58px); top: auto; bottom: calc(var(--margin) + 18px); transform: none; }
+  .sheet[data-kind='cover'] .body { right: calc(var(--sw, 0px) + 16px); }
+  .sent { font-size: clamp(27px, 8.4vw, 36px); }
+  .cover .exp-ja { display: none; }
+  .margin { flex-wrap: wrap; align-content: center; gap: 10px; padding: 0 var(--pad); }
+  .rail { order: 2; flex: 0 0 100%; overflow-x: auto; scrollbar-width: none; padding: 5px 0 0; }
+  .rail::-webkit-scrollbar { display: none; }
+  .knot { flex: none; }
+  .margin .sp { display: none; }
+  .step { min-height: 52px; }
+  .step.back { width: 52px; height: 52px; }
+  .step.fwd { flex: 1; max-width: none; min-width: 0; justify-content: space-between; }
+  .rail { -webkit-mask-image: linear-gradient(90deg, #000 80%, transparent 99%); mask-image: linear-gradient(90deg, #000 80%, transparent 99%); }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="/index.html?room=search" data-t="back">Words</a>
+  <a class="home" href="/index.html"><span lang="ja">宙</span> <span data-t="home">Home</span></a>
+  <span class="sp"></span>
+  <span class="t"><span lang="ja">助詞</span> <small>Particles</small></span>
+  <span class="sp"></span>
+  <button class="ear" type="button" id="ear" aria-pressed="false" lang="ja" title="Speak each example as it opens">耳</button>
+  <div class="seg" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="ja" lang="ja">日本語</button></div>
+  <div class="seg" role="group" aria-label="Look"><button type="button" data-look="hiru" lang="ja" title="Day">昼</button><button type="button" data-look="yoru" lang="ja" title="Night">夜</button></div>
+</header>
+<main class="deck">
+  <section class="sheet" id="sheet" data-kind="use" aria-live="polite">
+    <div class="night"></div>
+    <div class="band"></div>
+    <canvas class="dust"></canvas>
+    <div class="glyph" id="glyph" lang="ja" aria-hidden="true"></div>
+    <nav class="ticks" id="ticks" aria-label="Uses" data-keep></nav>
+    <p class="kline mono" id="kline" data-keep></p>
+    <h2 class="title" id="title" data-keep></h2>
+    <div class="cart" id="cart" lang="ja" data-keep></div>
+    <div class="body">
+      <p class="sent" lang="ja" id="sent"></p>
+      <p class="en" id="en" data-keep></p>
+      <div class="cover" data-keep><h1 class="role" id="c-role"></h1><p class="role-ja" id="c-roleja"></p><p class="feel" id="c-feel"></p><p class="exp" id="c-exp"></p><p class="exp-ja" id="c-expja" lang="ja"></p></div>
+      <button class="hear" type="button" id="hear" data-state="idle" data-keep><span class="ring"></span><span data-t="listen">Listen</span></button>
+    </div>
+    <button class="stack" type="button" id="stack" aria-label="Next plate"></button>
+    <div class="margin">
+      <button class="step back" type="button" id="prev" aria-label="Previous plate"></button>
+      <nav class="rail" id="rail" aria-label="All particles"></nav>
+      <span class="sp"></span>
+      <button class="step fwd" type="button" id="next"><span class="lb"><small id="n-k"></small><b id="n-b"></b></span><i></i></button>
+    </div>
+  </section>
+</main>
+<script src="../lib/data.js"></script>
+<script src="../lib/design.js"></script>
+<script src="../lib/dust.js"></script>
+<script src="../lib/stage.js"></script>
+<script src="../lib/voice.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = window.BUNKI_DESIGN, q = new URLSearchParams(location.search), root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var SPEAKER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+  var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  var T = { en: { back: 'Words', home: 'Home', listen: 'Listen', next: 'Next plate', nextP: 'Next particle', cover: 'Cover', begin: 'Begin' }, ja: { back: 'ことば', home: 'ホーム', listen: '聴く', next: '次の版', nextP: '次の助詞', cover: '表紙', begin: '始める' } };
+  // u: -1 is the particle's cover, 0.. its uses
+  var st = { id: D.map[q.get('p')] ? q.get('p') : 'ni', u: q.has('u') ? parseInt(q.get('u'), 10) : -1, lang: q.get('lang') === 'ja' ? 'ja' : 'en', look: q.get('look') === 'yoru' ? 'yoru' : 'hiru', ear: false };
+  var still = q.get('still') === '1', reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(max-width: 760px)');
+  var seen = {};
+  try { (sessionStorage.getItem('design.particles.seen') || '').split(',').forEach(function (k) { if (D.map[k]) seen[k] = 1; }); } catch (_) {}
+  var two = function (n) { return (n < 10 ? '0' : '') + n; };
+  var L = function (pair) { return pair[st.lang === 'ja' ? 1 : 0]; };
+  var sheet = $('sheet'), stage = new BunkiStage(sheet, { count: phone.matches ? 620 : 1300, palette: 'foam', still: still, scale: phone.matches ? 0.72 : 1, src: '.glyph' });
+  $('hear').querySelector('.ring').innerHTML = SPEAKER; $('prev').innerHTML = ARROW; $('next').querySelector('i').innerHTML = ARROW;
+
+  function tones(pg, cover) {
+    if (st.look === 'yoru' || cover) stage.field.setPalette('gold', ['#f6e3a1', '#e9c56c', '#d9a93f', '#b9872c', '#fff6d6', pg.n, pg.n], pg.n);
+    else stage.field.setPalette('foam', ['#ffffff', '#fbf6ea', '#fff3c4', '#ffe7a3', pg.n, '#ffffff'], '#ffe7a3');
+  }
+  function after(id, u) { var p = D.map[id]; return u < p.ex.length - 1 ? { id: id, u: u + 1 } : { id: p.next, u: -1 }; }
+  function before(id, u) { var p = D.map[id]; return u > -1 ? { id: id, u: u - 1 } : { id: p.prev, u: D.map[p.prev].ex.length - 1 }; }
+  function pigOf(id, u) { var p = D.map[id]; return D.pig[u < 0 ? p.pig : p.ex[u].pig]; }
+  function expHtml(text) { return esc(text).replace(/([\u3040-\u30ff\u3400-\u9fff]+)([,.;:!?]?)/g, function (m, j, pc) { return '<span class="jp" lang="ja">' + j + (pc ? '<span class="pc">' + pc + '</span>' : '') + '</span>'; }); }
+
+  function render() {
+    var p = D.map[st.id], t = T[st.lang], cover = st.u < 0, ex = cover ? null : p.ex[st.u], pg = pigOf(st.id, st.u);
+    seen[p.id] = 1;
+    try { sessionStorage.setItem('design.particles.seen', Object.keys(seen).join(',')); } catch (_) {}
+    root.lang = st.lang; root.dataset.look = st.look;
+    root.style.setProperty('--c', pg.d); root.style.setProperty('--c-n', pg.n); root.style.setProperty('--c-deep', pg.deep);
+    document.title = 'Bunki · ' + p.p + (ex ? ' · ' + ex.use[1] : ' · ' + p.role);
+    document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = t[e.dataset.t]; });
+    document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === st.lang)); });
+    document.querySelectorAll('[data-look]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.look === st.look)); });
+    sheet.dataset.kind = cover ? 'cover' : 'use';
+    var g = $('glyph'); g.textContent = p.p; g.dataset.len = p.p.length;
+    $('ticks').innerHTML = '<button type="button" class="cv on" data-u="-1"' + (cover ? ' aria-current="true"' : '') + ' aria-label="' + t.cover + '"><i></i><span lang="ja">' + p.p + '</span></button>' + p.ex.map(function (x, i) { return '<button type="button" data-u="' + i + '"' + (i <= st.u ? ' class="on"' : '') + (i === st.u ? ' aria-current="true"' : '') + ' aria-label="' + esc(x.use[1]) + '"><i></i><span lang="' + st.lang + '">' + esc(x.use[st.lang === 'ja' ? 0 : 1]) + '</span></button>'; }).join('');
+    $('kline').innerHTML = '<b>' + two(p.n) + ' / 18</b><span lang="ja">' + p.p + '</span><span>' + (cover ? t.cover : two(st.u + 1) + ' / ' + two(p.ex.length) + '<span class="uw"> · ' + esc(ex.use[1]) + '</span>') + '</span>';
+    $('title').innerHTML = cover ? '' : '<small>' + two(st.u + 1) + ' / ' + two(p.ex.length) + '</small><b lang="ja">' + esc(ex.use[0]) + '</b><span>' + esc(ex.use[1]) + '</span>';
+    $('rail').innerHTML = D.list.map(function (x) { return '<button type="button" class="knot' + (seen[x.id] ? ' seen' : '') + '" data-p="' + x.id + '" data-len="' + x.p.length + '" lang="ja" aria-label="' + x.p + ' ' + esc(x.role) + '"' + (x.id === p.id ? ' aria-current="true"' : '') + '>' + x.p + '</button>'; }).join('');
+    var cur = $('rail').querySelector('[aria-current]'); if (cur && phone.matches) $('rail').scrollLeft = cur.offsetLeft - $('rail').clientWidth / 2;
+    var nx = after(st.id, st.u), np = D.map[nx.id], np2 = D.map[p.next];
+    $('n-k').textContent = nx.u < 0 ? t.nextP + ' · ' + two(np.n) + ' / 18' : (cover ? t.begin : t.next) + ' · ' + two(nx.u + 1) + ' / ' + two(np.ex.length);
+    $('n-b').innerHTML = nx.u < 0 ? '<span lang="ja">' + np.p + '</span>　' + esc(L(p.pull)) : '<span lang="ja">' + esc(np.ex[nx.u].use[0]) + '</span>　' + esc(np.ex[nx.u].use[1]);
+    var left = p.ex.map(function (x, i) { return i; }).filter(function (i) { return i > st.u; });
+    $('stack').innerHTML = left.map(function (i) { return '<i style="background-color:' + D.pig[p.ex[i].pig].d + '"></i>'; }).join('') + '<i style="background-color:' + D.pig[np2.pig].deep + '"></i>';
+    sheet.style.setProperty('--sw', ((left.length + 1) * (phone.matches ? 4 : 12)) + 'px');
+    tones(pg, cover);
+    if (cover) {
+      $('c-role').textContent = st.lang === 'ja' ? p.roleJa : p.role; $('c-roleja').textContent = st.lang === 'ja' ? p.role : p.roleJa; $('c-feel').textContent = L(p.feel);
+      $('c-exp').innerHTML = expHtml(st.lang === 'ja' ? (p.expJa || p.exp) : p.exp); $('c-expja').textContent = st.lang === 'ja' ? '' : (p.expJa || '');
+      // the dust circles the particle itself
+      stage.ex = null; $('sent').textContent = '';
+      requestAnimationFrame(function () {
+        stage.field.resize(); var cr = stage.canvas.getBoundingClientRect(), r = g.getBoundingClientRect(), ix = r.width * 0.16, iy = r.height * 0.2;
+        var box = { x0: r.left - cr.left + ix, y0: r.top - cr.top + iy, x1: r.right - cr.left - ix, y1: r.bottom - cr.top - iy };
+        var kr = sheet.querySelector('.cover').getBoundingClientRect();
+        stage.field.set('arena', { F: { x0: 0, y0: 0, x1: cr.width, y1: cr.height }, A: { x0: -900, y0: -900, x1: -800, y1: -890 }, P: box, S: box, fs: 30, keep: [{ x0: kr.left - cr.left - 8, y0: kr.top - cr.top - 4, x1: kr.right - cr.left + 8, y1: kr.bottom - cr.top + 4 }] });
+        if (still) stage.field.still();
+      });
+    } else {
+      $('cart').innerHTML = esc(ex.use[0]) + '<small lang="en">' + esc(ex.use[1]) + '</small>';
+      $('en').textContent = ex.en; $('hear').dataset.state = 'idle';
+      stage.show(ex);
+      if (st.ear) say();
+    }
+    try { history.replaceState(null, '', '?p=' + p.id + '&u=' + st.u + (st.lang === 'ja' ? '&lang=ja' : '') + (st.look === 'yoru' ? '&look=yoru' : '') + (BunkiVoice.muted ? '&mute=1' : '') + (still ? '&still=1' : '')); } catch (_) {}
+  }
+  function say() { var p = D.map[st.id]; if (st.u >= 0) BunkiVoice.speak(p.ex[st.u].ja, function (s) { $('hear').dataset.state = s; }); }
+  var busy = false;
+  function go(to, dir) {
+    if (busy || !D.map[to.id]) return;
+    BunkiVoice.stop();
+    var swap = function () { st.id = to.id; st.u = to.u; render(); };
+    if (reduce || still) return swap();
+    busy = true;
+    // the words fade where they stand, the plate takes the next pigment and the dust flows on into the next force
+    var turn = to.id !== st.id || (to.u < 0) !== (st.u < 0);
+    sheet.classList.add('out'); if (turn) sheet.classList.add('out-g');
+    setTimeout(function () {
+      swap(); void sheet.offsetWidth;
+      sheet.classList.remove('out'); sheet.classList.remove('out-g');
+      setTimeout(function () { busy = false; }, 160);
+    }, 140);
+  }
+  $('next').addEventListener('click', function () { go(after(st.id, st.u), 1); });
+  $('ticks').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) go({ id: st.id, u: parseInt(b.dataset.u, 10) }, parseInt(b.dataset.u, 10) < st.u ? -1 : 1); });
+  $('stack').addEventListener('click', function () { go(after(st.id, st.u), 1); });
+  $('prev').addEventListener('click', function () { go(before(st.id, st.u), -1); });
+  $('rail').addEventListener('click', function (e) { var k = e.target.closest('.knot'); if (k) go({ id: k.dataset.p, u: -1 }, 1); });
+  $('hear').addEventListener('click', say); $('sent').addEventListener('click', say);
+  document.querySelector('.bar').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.lang) { st.lang = b.dataset.lang; render(); }
+    if (b.dataset.look) { st.look = b.dataset.look; render(); }
+    if (b.id === 'ear') { st.ear = !st.ear; b.setAttribute('aria-pressed', String(st.ear)); if (st.ear) say(); else BunkiVoice.stop(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); go(after(st.id, st.u), 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(before(st.id, st.u), -1); }
+    else if (e.key === ' ') { e.preventDefault(); say(); }
+  });
+  var sx = 0, sy = 0, tracking = false;
+  sheet.addEventListener('pointermove', function (e) { var r = sheet.getBoundingClientRect(); sheet.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3)); sheet.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3)); });
+  sheet.addEventListener('touchstart', function (e) { tracking = e.touches.length === 1 && !e.target.closest('.rail'); if (tracking) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  sheet.addEventListener('touchend', function (e) {
+    if (!tracking) return; tracking = false;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) go(dx < 0 ? after(st.id, st.u) : before(st.id, st.u), dx < 0 ? 1 : -1);
+  }, { passive: true });
+  window.__particles = { go: function (id, u) { st.id = id; st.u = u == null ? -1 : u; render(); }, use: function (u) { st.u = u; render(); }, state: st, stages: { hero: stage } };
+  if (st.u >= D.map[st.id].ex.length) st.u = -1;
+  render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (st.u < 0) render(); else { stage.place(true); if (still) stage.field.still(); } });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Particle pages: two directions</title><style>
+:root{--bg:#101216;--panel:#181b21;--line:#2b2f38;--ink:#ece7dc;--mute:#a09b90;--hot:#ee5a3a;--gold:#dfae4f}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--gold)}
+.bar{position:sticky;top:0;z-index:5;height:44px;display:flex;align-items:center;gap:28px;padding:0 28px;background:rgba(16,18,22,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+.bar b{font-size:15px;letter-spacing:.01em}.bar nav{display:flex;gap:6px}.bar nav a{color:var(--ink);text-decoration:none;padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px}
+.bar nav a:hover{border-color:var(--gold);color:var(--gold)}.bar .spend{margin-left:auto;color:var(--mute);font-size:13px}.bar .spend b{color:var(--gold);font-size:13px}
+.intro{display:grid;grid-template-columns:1fr 1fr 1fr;gap:36px;max-width:1672px;margin:0 auto;padding:22px 28px 6px}
+.intro h1{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 6px;font-weight:600}
+.intro p{margin:0;font-size:15px;line-height:1.55}.intro q{quotes:none;color:var(--mute);font-style:italic}
+.art{max-width:1672px;margin:0 auto;padding:14px 28px 0;scroll-margin-top:44px}
+.head{display:grid;grid-template-columns:auto minmax(0,.8fr) minmax(0,1.4fr);gap:22px;align-items:center;min-height:86px;border-top:1px solid var(--line);padding-top:12px}
+.num{font:600 54px/1 "Hiragino Mincho ProN","Yu Mincho",Georgia,serif;color:var(--hot)}.num small{font-size:20px;color:var(--mute);font-weight:400}
+.titles h2{margin:0;font:600 25px/1.3 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+.titles .en{margin:3px 0 0;color:var(--mute);font-size:13.5px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);border:1px solid var(--line);border-radius:3px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.tag.hot{color:var(--hot);border-color:var(--hot);margin:0 10px 0 0}
+.moment{margin:0;font-size:16.5px;line-height:1.45}
+h3{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin:26px 0 10px;font-weight:600}h3 span{color:var(--mute);letter-spacing:.02em;text-transform:none;font-weight:400;margin-left:10px;font-size:13px}
+.live{position:relative;border:1px solid #7c3324;border-radius:4px;overflow:hidden;background:#000}
+.live iframe{display:block;width:100%;height:940px;border:0}
+.go{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;align-items:center}
+.go span{color:var(--mute);font-size:13px;margin-right:6px}
+.go a{display:inline-grid;place-items:center;min-width:38px;height:34px;padding:0 9px;border:1px solid #3a3f4a;border-radius:5px;background:#22262e;color:var(--ink);text-decoration:none;font:600 16px/1 "Hiragino Mincho ProN","Yu Mincho",serif}
+.go a:hover{border-color:var(--gold);color:var(--gold)}.go a.wide{font:500 13.5px/1 -apple-system,BlinkMacSystemFont,sans-serif;padding:0 13px;border-color:#7c3324}
+figure{margin:0;position:relative}img{display:block;max-width:100%;height:auto;background:#000;cursor:zoom-in;border:1px solid var(--line);border-radius:4px}
+.top{display:block;height:22px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.new>.top{color:var(--hot);font-weight:700}.new>img{border-color:#7c3324}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}
+.phones{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}.phones>div{display:flex;gap:10px;justify-content:center}.phones figure{flex:0 1 195px}
+.more3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.more3 figcaption,.long figcaption{color:var(--mute);font-size:13.5px;margin-top:6px}
+.long{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;align-items:start}.long img{max-height:560px;object-fit:cover;object-position:top;width:100%}
+.cols{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:36px;margin:26px 0 34px;padding:18px 22px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+h4{margin:0 0 10px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.btns{display:flex;gap:8px;flex-wrap:wrap}button{font:inherit;font-size:14px;color:var(--ink);background:#22262e;border:1px solid #3a3f4a;border-radius:5px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--gold)}button[data-v=yes]{border-color:#7c3324}button:disabled{opacity:.5;cursor:default}
+textarea{width:100%;margin-top:10px;background:#0d0f12;color:var(--ink);border:1px solid #3a3f4a;border-radius:5px;padding:9px 10px;font:inherit;font-size:14px;resize:vertical}
+.saved{min-height:20px;margin:8px 0 0;font-size:13.5px;color:var(--gold)}.saved.bad{color:var(--hot)}
+.said{list-style:none;margin:6px 0 0;padding:0;font-size:13px;color:var(--mute)}.said li{padding:5px 0;border-top:1px solid var(--line)}.said b{color:var(--ink);font-weight:600}.said em{color:var(--gold);font-style:normal}
+table.marks{border-collapse:collapse;width:100%;font-size:14px}.marks th,.marks td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}
+.marks tbody th,.marks thead th:first-child{text-align:left;font-weight:400;color:var(--ink)}.marks thead th{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.marks .n{color:var(--hot)}.marks td.n{font-weight:700;color:#ff9a7f}.marks .sum th,.marks .sum td{border-bottom:0;font-weight:700}
+.fine{font-size:13px;color:var(--mute);margin:10px 0 0}.wrong{margin:0;padding-left:18px;font-size:14px}.wrong li{margin-bottom:5px}
+.foot{max-width:1672px;margin:0 auto;padding:10px 28px 60px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;border-top:1px solid var(--line)}
+.foot ul{margin:0;padding-left:18px;font-size:14px}.foot li{margin-bottom:6px}
+#lb{position:fixed;inset:0;z-index:20;background:rgba(6,7,9,.94);display:none;align-items:flex-start;justify-content:center;cursor:zoom-out;overflow:auto;padding:3vh 0}
+#lb.on{display:flex}#lb img{max-width:96vw;cursor:zoom-out;background:none;box-shadow:0 20px 80px #000;border:0}
+@media (max-width:900px){.intro,.cols,.foot{grid-template-columns:1fr}.head{grid-template-columns:auto 1fr}.head .moment{grid-column:1/-1}.pairs{grid-template-columns:1fr}.phones{grid-template-columns:1fr 1fr}.more3{grid-template-columns:1fr}.long{grid-template-columns:1fr 1fr}.live iframe{height:780px}.bar nav{display:none}}
+</style></head><body>
+<div class="bar"><b>Particle pages</b><nav><a href="#d1">1 · Sunago, the dust obeys</a><a href="#d2">2 · Hanga, a deck of plates</a><a href="#rest">What is not done</a></nav>
+<span class="spend">18 particles · 53 examples · 44 motions · <b>$0.00 spent</b></span></div>
+<div class="intro">
+  <div><h1>Why</h1><p>Your word on the particle pages in B and C: <q>needs more visual pop. whole design just sucks … we have to make particles SEXY, ADDICTIVE, ALLURING, HYPNOTIC</q>, and before that <q>it all just blends together and comes boring. same color scheme</q>. Two directions, both live, both on the app's own particle text. Nothing in any build has been changed.</p></div>
+  <div><h1>The idea under both</h1><p>A particle is a force on the words beside it, so the page shows the force. The gold dust already in the app's indigo paper moves the way the particle works: it pours out of the big に and heaps up under 学校 (a destination), goes over the other words as one thin line onto a sight on 食べ (a purpose), spreads a stage after は, points rays at one thing for が, circles a ground for で. Each of the 53 examples has its own motion, and the dust flows from one into the next when you change use or particle.</p></div>
+  <div><h1>How to read it</h1><p>Each direction: the live page (run a finger through the dust, press arrow keys, tap a sentence to hear it), then the page as it is now beside the new one at 1728 × 1000 and at 390 × 844, then the marks from a separate judge. Click any picture to enlarge. The three buttons under each direction reach the lead at once.</p></div>
+</div>
+
+<section class="art" id="d1" data-slug="1-sunago" data-title="Sunago">
+  <header class="head">
+    <div class="num">1<small>/2</small></div>
+    <div class="titles"><h2><span lang="ja">砂子</span> Sunago: the dust obeys the particle</h2><p class="en">Night indigo paper with gold, repainted in a new pigment by every use; a full-colour day look on the 昼 button <span class="tag">scrolling page</span></p></div>
+    <p class="moment"><span class="tag hot">What pulls you on</span>One stage per particle, and every use repaints it: the disc behind the particle, the wash across the head of the sheet and the dust take that use's pigment (ochre, purple, crimson, indigo, vermilion, green), so no two uses look alike. The use chips re-flow the dust; a red thread at the foot carries all 18 with a seal on each one you have felt; the next particle stands as a coloured door at the right edge with one line of contrast (“に is where you end up. で is where you do it.”). Below the stage: a gold band in plain words, every use as a printed plate, the particle side by side with its nearest rival, and a full-width band into the next one.</p>
+  </header>
+  <h3>Live <span>the real page, here. Arrow keys: next use, then next particle. Space: hear it.</span></h3>
+  <div class="live"><iframe src="1-sunago/?p=ni" title="Sunago, live" loading="lazy"></iframe></div>
+  <div class="go" data-dir="1-sunago"><span>Open full size:</span></div>
+  <h3>Now and new, 1728 × 1000 <span>left: build C today (B is the same sheet) · right: the same particle in this direction</span></h3>
+  <div class="pairs" data-pairs="1-sunago"></div>
+  <h3>Now and new, 390 × 844</h3>
+  <div class="phones" data-phones="1-sunago"></div>
+  <h3>Further down, and the other look</h3>
+  <div class="long">
+    <figure class="new"><span class="top">The whole page, に</span><img loading="lazy" src="shots/new/1-sunago-mac-ni-f-full.png" data-full="shots/new/1-sunago-mac-ni-f-full.png" alt="The whole Sunago page for に"><figcaption>Stage, plain words, nine use plates, に beside で, the band into で, all eighteen.</figcaption></figure>
+    <figure class="new"><span class="top">The whole page, は</span><img loading="lazy" src="shots/new/1-sunago-mac-wa-f-full.png" data-full="shots/new/1-sunago-mac-wa-f-full.png" alt="The whole Sunago page for は"><figcaption>は beside が, and 象は鼻が長い with both forces at once.</figcaption></figure>
+    <figure class="new"><span class="top">Day look, に</span><img loading="lazy" src="shots/new/1-sunago-mac-ni-hiru.png" data-full="shots/new/1-sunago-mac-ni-hiru.png" alt="Sunago in the day look"><figcaption>The 昼 button: the whole stage printed in the use's pigment, white spray in place of gold.</figcaption></figure>
+    <figure class="new"><span class="top">All nine uses of に</span><img loading="lazy" src="shots/matrix/1-sunago-02.png" data-full="shots/matrix/1-sunago-02.png" alt="Nine motions of に"><figcaption>Each use has its own motion: land, aim, rest, tick, pass, before, span, limit, near.</figcaption></figure>
+  </div>
+  <div class="cols">
+    <div class="say">
+      <h4>Your word on this one</h4>
+      <div class="btns"><button data-v="yes">Yes, this direction</button><button data-v="closer">Closer, not there</button><button data-v="no">No</button></div>
+      <textarea rows="3" placeholder="What is off, in your words (optional)"></textarea>
+      <p class="saved" aria-live="polite"></p>
+      <ul class="said"></ul>
+    </div>
+    <div data-marks="1-sunago"></div>
+    <div data-wrong="1-sunago"></div>
+  </div>
+</section>
+
+<section class="art" id="d2" data-slug="2-hanga" data-title="Hanga">
+  <header class="head">
+    <div class="num">2<small>/2</small></div>
+    <div class="titles"><h2><span lang="ja">版</span> Hanga: a deck of printed plates</h2><p class="en">Every plate printed edge to edge in its own pigment; covers in indigo and gold; a night look on the 夜 button <span class="tag">no scrolling</span></p></div>
+    <p class="moment"><span class="tag hot">What pulls you on</span>Every use is one full plate printed edge to edge in its own pigment, with its name as the headline, so the whole screen changes colour each time you go on: ochre, purple, crimson, indigo, vermilion, green. The uses are named along the top and can be tapped; the plates still to come show as coloured edges down the right side. The giant particle is cut from paper on every plate and the dust leaves from it. One button, one arrow key or one swipe turns the plate where it stands: the pigment changes, the words fade and the dust flows from the old force into the new one; after the last use, the next particle's cover comes in with its one line of contrast. Nothing to scroll, nothing to choose: you just keep pulling.</p>
+  </header>
+  <h3>Live <span>the real page, here. Arrow keys or the white button: next plate. Space: hear it.</span></h3>
+  <div class="live"><iframe src="2-hanga/?p=ni" title="Hanga, live" loading="lazy"></iframe></div>
+  <div class="go" data-dir="2-hanga"><span>Open full size:</span></div>
+  <h3>Now and new, 1728 × 1000 <span>left: build C today · right: the same particle, first use plate</span></h3>
+  <div class="pairs" data-pairs="2-hanga"></div>
+  <h3>Now and new, 390 × 844</h3>
+  <div class="phones" data-phones="2-hanga"></div>
+  <h3>Covers, and the other look</h3>
+  <div class="more3">
+    <figure class="new"><span class="top">Cover of に</span><img loading="lazy" src="shots/new/2-hanga-mac-ni-u-1.png" data-full="shots/new/2-hanga-mac-ni-u-1.png" alt="Hanga cover for に"><figcaption>Each particle opens on a cover in indigo and gold, with its own pigment as the sky.</figcaption></figure>
+    <figure class="new"><span class="top">に, fifth plate</span><img loading="lazy" src="shots/new/2-hanga-mac-ni-u4.png" data-full="shots/new/2-hanga-mac-ni-u4.png" alt="Hanga, fifth plate of に"><figcaption>The same particle five plates on: a new pigment, a new motion (the key is handed across).</figcaption></figure>
+    <figure class="new"><span class="top">Night look, に</span><img loading="lazy" src="shots/new/2-hanga-mac-ni-yoru.png" data-full="shots/new/2-hanga-mac-ni-yoru.png" alt="Hanga in the night look"><figcaption>The 夜 button: the same plates on the indigo paper.</figcaption></figure>
+  </div>
+  <div class="cols">
+    <div class="say">
+      <h4>Your word on this one</h4>
+      <div class="btns"><button data-v="yes">Yes, this direction</button><button data-v="closer">Closer, not there</button><button data-v="no">No</button></div>
+      <textarea rows="3" placeholder="What is off, in your words (optional)"></textarea>
+      <p class="saved" aria-live="polite"></p>
+      <ul class="said"></ul>
+    </div>
+    <div data-marks="2-hanga"></div>
+    <div data-wrong="2-hanga"></div>
+  </div>
+</section>
+
+<div class="foot" id="rest">
+  <div><h4>Not done</h4><ul id="notdone"></ul></div>
+  <div><h4>Voice</h4><ul id="voice"></ul></div>
+  <div><h4>What was checked</h4><ul id="checked"></ul></div>
+</div>
+<div id="lb"><img alt=""></div>
+<script src="judge/marks.js"></script>
+<script>
+(function(){
+  var P=[['ni','に'],['wa','は'],['ga','が'],['de','で']];
+  var ALL=[['wa','は'],['ga','が'],['wo','を'],['ni','に'],['de','で'],['e','へ'],['kara','から'],['made','まで'],['yori','より'],['to','と'],['ya','や'],['mo','も'],['no','の'],['ka','か'],['ne','ね'],['yo','よ'],['ba','ば'],['shi','し']];
+  function fig(cls,label,src,alt){return '<figure'+(cls?' class="'+cls+'"':'')+'><span class="top">'+label+'</span><img loading="lazy" src="'+src+'" data-full="'+src+'" alt="'+alt+'"></figure>';}
+  document.querySelectorAll('[data-pairs]').forEach(function(box){var d=box.dataset.pairs;
+    box.innerHTML=P.map(function(p){return fig('','Now · '+p[1],'shots/old/C-mac-'+p[0]+'.png','The '+p[1]+' page as it is now')+fig('new','New · '+p[1],'shots/new/'+d+'-mac-'+p[0]+'.png','The '+p[1]+' page in this direction');}).join('');});
+  document.querySelectorAll('[data-phones]').forEach(function(box){var d=box.dataset.phones;
+    box.innerHTML=P.map(function(p){return '<div>'+fig('','Now · '+p[1],'shots/old/C-phone-'+p[0]+'.png','The '+p[1]+' page as it is now, phone')+fig('new','New · '+p[1],'shots/new/'+d+'-phone-'+p[0]+'.png','The '+p[1]+' page in this direction, phone')+'</div>';}).join('');});
+  document.querySelectorAll('.go').forEach(function(box){var d=box.dataset.dir;
+    box.insertAdjacentHTML('beforeend',ALL.map(function(p){return '<a lang="ja" href="'+d+'/?p='+p[0]+'" target="_blank" rel="noopener">'+p[1]+'</a>';}).join('')+'<a class="wide" href="'+d+'/?p=ni&lang=ja" target="_blank" rel="noopener">日本語</a><a class="wide" href="'+d+'/?p=ni&look='+(d==='1-sunago'?'hiru':'yoru')+'" target="_blank" rel="noopener">'+(d==='1-sunago'?'Day look':'Night look')+'</a>');});
+  var M=window.PARTICLE_MARKS||{};
+  function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  document.querySelectorAll('[data-marks]').forEach(function(box){var m=(M.dirs||{})[box.dataset.marks];
+    if(!m){box.innerHTML='<h4>Marks, 1 to 10</h4><p class="fine">The judge has not marked this yet.</p>';return;}
+    box.innerHTML='<h4>Marks, 1 to 10, by the judge</h4><table class="marks"><thead><tr><th></th><th>Now</th><th class="n">New</th></tr></thead><tbody>'+
+      M.rows.map(function(r,i){return '<tr'+(i===M.rows.length-1?' class="sum"':'')+'><th>'+esc(r)+'</th><td>'+esc(M.now[i])+'</td><td class="n">'+esc(m.marks[i])+'</td></tr>';}).join('')+
+      '</tbody></table><p class="fine">'+esc(M.who)+' Its words on this one: “'+esc(m.words)+'”</p>';});
+  document.querySelectorAll('[data-wrong]').forEach(function(box){var m=(M.dirs||{})[box.dataset.wrong];
+    box.innerHTML='<h4>Still wrong with this one</h4><ul class="wrong">'+((m&&m.wrong)||['Not judged yet.']).map(function(w){return '<li>'+esc(w)+'</li>';}).join('')+'</ul>';});
+  ['notdone','voice','checked'].forEach(function(k){document.getElementById(k).innerHTML=((M.foot||{})[k]||[]).map(function(w){return '<li>'+esc(w)+'</li>';}).join('');});
+
+  var lb=document.getElementById('lb'), big=lb.querySelector('img');
+  document.addEventListener('click',function(ev){
+    var t=ev.target;
+    if(t.tagName==='IMG'&&t.dataset.full){big.src=t.dataset.full;lb.classList.add('on');lb.scrollTop=0;}
+    else if(lb.classList.contains('on')){lb.classList.remove('on');big.removeAttribute('src');}
+  });
+  document.addEventListener('keydown',function(ev){if(ev.key==='Escape'){lb.classList.remove('on');big.removeAttribute('src');}});
+  var WORD={yes:'Yes, this direction',closer:'Closer, not there',no:'No'};
+  function show(){
+    fetch('/__feedback',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+      document.querySelectorAll('.art').forEach(function(sec){
+        var mine=(d.items||[]).filter(function(i){return i.target==='particles:'+sec.dataset.slug;});
+        sec.querySelector('.said').innerHTML=mine.map(function(i){
+          return '<li><b>'+esc(WORD[i.verdict]||i.verdict||'note')+'</b> '+esc((i.ts||'').slice(11,16))+(i.note?' · '+esc(i.note):'')+(i.reply?'<br><em>Reply: '+esc(i.reply)+'</em>':'')+'</li>';
+        }).join('');
+      });
+    }).catch(function(){});
+  }
+  document.querySelectorAll('.art').forEach(function(sec){
+    var saved=sec.querySelector('.saved'), note=sec.querySelector('textarea');
+    sec.querySelectorAll('.btns button').forEach(function(b){
+      b.addEventListener('click',function(){
+        var v=b.dataset.v, n=note.value.trim();
+        saved.className='saved';saved.textContent='Saving…';
+        fetch('/__feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          text:'[particle pages] '+sec.dataset.title+': '+WORD[v]+(n?'. '+n:''),route:'/design/particles/',heading:'Particle pages · '+sec.dataset.title,
+          target:'particles:'+sec.dataset.slug,verdict:v,note:n,viewport:innerWidth+'x'+innerHeight})})
+        .then(function(r){return r.json();}).then(function(d){
+          if(!d.ok) throw new Error(d.message||d.error||'refused');
+          saved.textContent='Saved: '+WORD[v]+'. It has reached the lead.';note.value='';show();
+        }).catch(function(err){saved.className='saved bad';saved.textContent='Not saved ('+err.message+'). Open this page at http://127.0.0.1:18903/design/particles/';});
+      });
+    });
+  });
+  show();
+})();
+</script>
+</body></html>

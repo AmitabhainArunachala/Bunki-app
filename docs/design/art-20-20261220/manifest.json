@@ -1,0 +1,850 @@
+{
+ "_about": "New opening pictures for the first 20 articles of build C plus one extra. For each article id: the files to copy into the site and the picture row for data/articles/index.json. Same names, sizes and format as the pictures they replace. Paths under \"files\" are relative to this folder; paths under \"install_as\" are relative to the site root.",
+ "made": "2026-12-20 01:49 JST",
+ "articles": {
+  "bunki-read-n2-japan-us-chip-fab": {
+   "n": 1,
+   "in_first_20": true,
+   "title": "日本のお金でニューヨークに半導体工場――「成熟ノード」と「2ナノ」",
+   "slug": "bunki-read-n2-japan-us-chip-fab",
+   "files": {
+    "src": "final/bunki-read-n2-japan-us-chip-fab.webp",
+    "srcSmall": "final/bunki-read-n2-japan-us-chip-fab-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-japan-us-chip-fab.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-japan-us-chip-fab.webp",
+    "alt": "In a corridor of a chip plant a Japanese engineer in a navy work jacket laughs and holds up a red daruma doll, beside an American engineer in a plaid shirt who points through the glass at an amber wafer pod coming down from the ceiling rail; outside the far window, red maples and a crane over a new steel frame.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 270346,
+    "srcSmall": 80098
+   },
+   "replaces_bytes": {
+    "src": 140026,
+    "srcSmall": 45126
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-japan-us-chip-fab__gpt-image-2.6-sunburst__r7.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/bunki-read-n2-japan-us-chip-fab__r7.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7.0
+   }
+  },
+  "bunki-read-n2-shoten-ganesha": {
+   "n": 2,
+   "in_first_20": true,
+   "title": "象の神に大根を――ガネーシャと日本の聖天",
+   "slug": "bunki-read-n2-shoten-ganesha",
+   "files": {
+    "src": "final/bunki-read-n2-shoten-ganesha.webp",
+    "srcSmall": "final/bunki-read-n2-shoten-ganesha-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-shoten-ganesha.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-shoten-ganesha-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-shoten-ganesha.webp",
+    "alt": "At a temple festival a girl in a yellow cap lifts one mitten high and puffs her cheeks, copying a thick column of steam that curls like an elephant's trunk above an iron cauldron of simmering radish; a woman in white lifts a slice into a bowl with chopsticks, radishes tied in pairs with straw lie piled at the left, and a grandmother sips with her eyes closed.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-shoten-ganesha-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 266440,
+    "srcSmall": 78868
+   },
+   "replaces_bytes": {
+    "src": 151116,
+    "srcSmall": 50148
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-shoten-ganesha__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n2-shoten-ganesha__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  },
+  "bunki-read-n2-icecube-nobel": {
+   "n": 3,
+   "in_first_20": true,
+   "title": "南極の氷で宇宙を見る――ノーベル物理学賞にハルツェン氏",
+   "slug": "bunki-read-n2-icecube-nobel",
+   "files": {
+    "src": "final/bunki-read-n2-icecube-nobel.webp",
+    "srcSmall": "final/bunki-read-n2-icecube-nobel-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-icecube-nobel.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-icecube-nobel-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-icecube-nobel.webp",
+    "alt": "Two polar workers in red parkas lie on the snow, laughing, and lower a glass sensor sphere down a hole; below them the ice is shown cut open, deep blue, with a streak of blue light crossing it; a station stands on the horizon.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-icecube-nobel-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 159510,
+    "srcSmall": 46160
+   },
+   "replaces_bytes": {
+    "src": 44712,
+    "srcSmall": 13234
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-icecube-nobel__gpt-image-2.6-sunburst__r9.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/bunki-read-n2-icecube-nobel__r9.txt",
+    "crop_x0_y0_fraction": [
+     0.09,
+     0.0,
+     0.77
+    ]
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  },
+  "aozora:058059-1": {
+   "n": 4,
+   "in_first_20": true,
+   "title": "僧堂教育論（抄）",
+   "slug": "aozora-058059-1",
+   "files": {
+    "src": "final/aozora-058059-1.webp",
+    "srcSmall": "final/aozora-058059-1-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-058059-1.webp",
+    "srcSmall": "data/articles/pictures/aozora-058059-1-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-058059-1.webp",
+    "alt": "At sunrise a young monk screws up his face and rubs it with one wet hand, a tiny bamboo dipper in the other, while a cat on the rim of the stone basin washes its face with its paw in the same way; spring water pours from a bamboo pipe between them.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-058059-1-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 295266,
+    "srcSmall": 81442
+   },
+   "replaces_bytes": {
+    "src": 165936,
+    "srcSmall": 41772
+   },
+   "source": {
+    "candidate": "candidates/aozora-058059-1__gpt-image-2.6-sunburst__r7.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/aozora-058059-1__r7.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7.5
+   }
+  },
+  "bunki-read-n3-rule-of-72": {
+   "n": 5,
+   "in_first_20": true,
+   "title": "お金が2倍になるのは何年後？――「72の法則」を株価指数で試す",
+   "slug": "bunki-read-n3-rule-of-72",
+   "files": {
+    "src": "final/bunki-read-n3-rule-of-72.webp",
+    "srcSmall": "final/bunki-read-n3-rule-of-72-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n3-rule-of-72.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n3-rule-of-72-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n3-rule-of-72.webp",
+    "alt": "In a Venetian printing shop a friar with a sly half smile holds up a printed sheet bearing a large red 72 in a woodcut border and sets a coin on the tallest of five piles of gold coins, each twice the height of the last, on a red cloth; a pressman strains at the press behind him, printed sheets hang to dry, and a gondola passes the window.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n3-rule-of-72-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 208680,
+    "srcSmall": 59082
+   },
+   "replaces_bytes": {
+    "src": 76698,
+    "srcSmall": 18070
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n3-rule-of-72__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n3-rule-of-72__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  },
+  "global-voices:2026-08-03-65560": {
+   "n": 6,
+   "in_first_20": true,
+   "title": "インドの野生動物を守る女性警備隊（抄）",
+   "slug": "global-voices-2026-08-03-65560",
+   "files": {
+    "src": "final/global-voices-2026-08-03-65560.webp",
+    "srcSmall": "final/global-voices-2026-08-03-65560-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/global-voices-2026-08-03-65560.webp",
+    "srcSmall": "data/articles/pictures/global-voices-2026-08-03-65560-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/global-voices-2026-08-03-65560.webp",
+    "alt": "A young forest guard, finger to her lips, looks out through a door held slightly open; on the grass outside in the dawn a tiger lies looking straight at her and another yawns behind it, with a rhinoceros in the mist and two langurs in a bare tree.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/global-voices-2026-08-03-65560-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 232014,
+    "srcSmall": 65080
+   },
+   "replaces_bytes": {
+    "src": 101568,
+    "srcSmall": 28322
+   },
+   "source": {
+    "candidate": "candidates/global-voices-2026-08-03-65560__gpt-image-2.6-sunburst__r7.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/global-voices-2026-08-03-65560__r7.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  },
+  "bunki-read-n1-kukai-sanskrit": {
+   "n": 7,
+   "in_first_20": true,
+   "title": "訳さずに伝える――空海が唐から持ち帰った梵字",
+   "slug": "bunki-read-n1-kukai-sanskrit",
+   "files": {
+    "src": "final/bunki-read-n1-kukai-sanskrit.webp",
+    "srcSmall": "final/bunki-read-n1-kukai-sanskrit-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n1-kukai-sanskrit.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n1-kukai-sanskrit-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n1-kukai-sanskrit.webp",
+    "alt": "An old Indian monk in an orange robe, smiling, cups a hand beside his open mouth and points to a palm leaf written with five large black letters; a young Japanese monk holding the leaf copies the sound, round-mouthed and wide-eyed; palm-leaf bundles lie on the desk and a barred window shows tiled roofs, a pagoda and plum blossom.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n1-kukai-sanskrit-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 215632,
+    "srcSmall": 59946
+   },
+   "replaces_bytes": {
+    "src": 139438,
+    "srcSmall": 36014
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n1-kukai-sanskrit__gpt-image-2.6-sunburst__r11.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n1-kukai-sanskrit__r11.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 3,
+    "new": 7
+   }
+  },
+  "global-voices:2026-07-28-65374": {
+   "n": 8,
+   "in_first_20": true,
+   "title": "AIにおける言語格差（抄）",
+   "slug": "global-voices-2026-07-28-65374",
+   "files": {
+    "src": "final/global-voices-2026-07-28-65374.webp",
+    "srcSmall": "final/global-voices-2026-07-28-65374-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/global-voices-2026-07-28-65374.webp",
+    "srcSmall": "data/articles/pictures/global-voices-2026-07-28-65374-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/global-voices-2026-07-28-65374.webp",
+    "alt": "Under a neem tree in a south Indian town a young woman in a magenta sari holds up her phone with a wry look and an open hand; on its screen Tamil letters lie broken and scattered in a speech bubble; an old petition writer looks at it over his glasses with a small smile, hands on his typewriter with its neatly typed page; a temple tower stands beyond.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/global-voices-2026-07-28-65374-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 271020,
+    "srcSmall": 82558
+   },
+   "replaces_bytes": {
+    "src": 133668,
+    "srcSmall": 29436
+   },
+   "source": {
+    "candidate": "candidates/global-voices-2026-07-28-65374__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/global-voices-2026-07-28-65374__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 3,
+    "new": 7.5
+   }
+  },
+  "govonline:202403-entry-5920-column": {
+   "n": 9,
+   "in_first_20": true,
+   "title": "偽・誤情報に惑わされてしまうのは心理現象？AIなどの最新技術の影響？",
+   "slug": "govonline-202403-entry-5920-column",
+   "files": {
+    "src": "final/govonline-202403-entry-5920-column.webp",
+    "srcSmall": "final/govonline-202403-entry-5920-column-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/govonline-202403-entry-5920-column.webp",
+    "srcSmall": "data/articles/pictures/govonline-202403-entry-5920-column-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/govonline-202403-entry-5920-column.webp",
+    "alt": "A grandmother at a low table, her face lit blue by a phone on which her grandson begs with folded hands, holds her name seal over a bank slip; behind her the real grandson, the same face, leans in at the door pointing at himself, snow on his hood.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/govonline-202403-entry-5920-column-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 244066,
+    "srcSmall": 67366
+   },
+   "replaces_bytes": {
+    "src": 107430,
+    "srcSmall": 24424
+   },
+   "source": {
+    "candidate": "candidates/govonline-202403-entry-5920-column__gpt-image-2.6-sunburst__r8.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/govonline-202403-entry-5920-column__r8.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 3,
+    "new": 7.5
+   }
+  },
+  "mext:b_menu-hakusho-html-hpaa202601-1421221_00020-column2-3": {
+   "n": 10,
+   "in_first_20": true,
+   "title": "AI国家戦略最前線",
+   "slug": "mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3",
+   "files": {
+    "src": "final/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3.webp",
+    "srcSmall": "final/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3.webp",
+    "srcSmall": "data/articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3.webp",
+    "alt": "In a small metal-spinning workshop an old craftsman smiles and lays his hand over the wrist of a white robot arm that presses a steel lever against a spinning bowl; the bowl mirrors his face and the robot's two lenses, and a young woman in a suit crouches to film them with a tablet.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 294692,
+    "srcSmall": 84808
+   },
+   "replaces_bytes": {
+    "src": 104802,
+    "srcSmall": 25808
+   },
+   "source": {
+    "candidate": "candidates/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3__gpt-image-2.6-sunburst__r7.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3__r7.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2,
+    "new": 7
+   }
+  },
+  "aozora:002359-1": {
+   "n": 11,
+   "in_first_20": true,
+   "title": "科学者とあたま（抄）",
+   "slug": "aozora-002359-1",
+   "files": {
+    "src": "final/aozora-002359-1.webp",
+    "srcSmall": "final/aozora-002359-1-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-002359-1.webp",
+    "srcSmall": "data/articles/pictures/aozora-002359-1-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-002359-1.webp",
+    "alt": "A climber with round spectacles, a moustache and a felt hat smiles in astonishment, notebook in hand, at the shadow of Mount Fuji lying as a great blue triangle across a pink sea of cloud; far below a train draws a thread of white steam across the plain, and one of two pilgrims on the path stoops to pick something up.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-002359-1-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 155844,
+    "srcSmall": 45218
+   },
+   "replaces_bytes": {
+    "src": 79602,
+    "srcSmall": 21348
+   },
+   "source": {
+    "candidate": "candidates/aozora-002359-1__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/aozora-002359-1__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 3,
+    "new": 7.5
+   }
+  },
+  "aozora:004668-1": {
+   "n": 12,
+   "in_first_20": true,
+   "title": "津浪と人間（抄）",
+   "slug": "aozora-004668-1",
+   "files": {
+    "src": "final/aozora-004668-1.webp",
+    "srcSmall": "final/aozora-004668-1-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-004668-1.webp",
+    "srcSmall": "data/articles/pictures/aozora-004668-1-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-004668-1.webp",
+    "alt": "Beside a stone carved with the words 此処より下に家を建てるな, a woman with a basket of kelp on her back presses a hand to her chest and looks down the hill to the beach, where a new house frame is going up among cherry blossom in the morning sun.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-004668-1-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 269084,
+    "srcSmall": 80746
+   },
+   "replaces_bytes": {
+    "src": 92138,
+    "srcSmall": 25394
+   },
+   "source": {
+    "candidate": "candidates/aozora-004668-1__gpt-image-2.6-sunburst__r12.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/aozora-004668-1__r12.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2,
+    "new": 7
+   }
+  },
+  "bunki-read-n2-carson-nobel": {
+   "n": 13,
+   "in_first_20": true,
+   "title": "怪物を主人公にした詩人――ノーベル文学賞にアン・カーソン氏",
+   "slug": "bunki-read-n2-carson-nobel",
+   "files": {
+    "src": "final/bunki-read-n2-carson-nobel.webp",
+    "srcSmall": "final/bunki-read-n2-carson-nobel-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-carson-nobel.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-carson-nobel-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-carson-nobel.webp",
+    "alt": "A small boy in a red sweater with real crimson wings rolls his eyes upward, hugging a lunch box, while his kneeling mother smooths the feathers with both hands; the shadow of the screen door falls on the turquoise wall, and through the open kitchen door a yellow school bus waits.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-carson-nobel-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 224088,
+    "srcSmall": 67498
+   },
+   "replaces_bytes": {
+    "src": 82602,
+    "srcSmall": 11816
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-carson-nobel__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n2-carson-nobel__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 3,
+    "new": 7.5
+   }
+  },
+  "aozora:053224-1": {
+   "n": 14,
+   "in_first_20": true,
+   "title": "指導者としての寺田先生（抄）",
+   "slug": "aozora-053224-1",
+   "files": {
+    "src": "final/aozora-053224-1.webp",
+    "srcSmall": "final/aozora-053224-1-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-053224-1.webp",
+    "srcSmall": "data/articles/pictures/aozora-053224-1-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-053224-1.webp",
+    "alt": "On a sunny veranda a professor in a patterned indigo jacket kneels and holds a furious tortoiseshell cat at arm's length over a sweet box filled with soil; three students in caps peep round the door, hands over their mouths.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-053224-1-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 256186,
+    "srcSmall": 74256
+   },
+   "replaces_bytes": {
+    "src": 73558,
+    "srcSmall": 21850
+   },
+   "source": {
+    "candidate": "candidates/aozora-053224-1__gpt-image-2.6-sunburst__r11.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/aozora-053224-1__r11.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  },
+  "bunki-read-n2-imf-outlook": {
+   "n": 15,
+   "in_first_20": true,
+   "title": "0.7％の中身――IMFの世界経済見通しを読む",
+   "slug": "bunki-read-n2-imf-outlook",
+   "files": {
+    "src": "final/bunki-read-n2-imf-outlook.webp",
+    "srcSmall": "final/bunki-read-n2-imf-outlook-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-imf-outlook.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-imf-outlook-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-imf-outlook.webp",
+    "alt": "From a small blue boat an old fisherman points, smiling, and a young one stares up at a gull sitting on a nest built in the anchor chain of a red and black tanker; a line of anchored tankers stretches to the mountains across turquoise water.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-imf-outlook-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 214332,
+    "srcSmall": 61970
+   },
+   "replaces_bytes": {
+    "src": 80804,
+    "srcSmall": 26426
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-imf-outlook__gpt-image-2.6-sunburst__r11.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n2-imf-outlook__r11.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2,
+    "new": 6.5
+   }
+  },
+  "aozora:049966-1": {
+   "n": 16,
+   "in_first_20": true,
+   "title": "チベット旅行記　入蔵決心の次第（抄）",
+   "slug": "aozora-049966-1",
+   "files": {
+    "src": "final/aozora-049966-1.webp",
+    "srcSmall": "final/aozora-049966-1-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-049966-1.webp",
+    "srcSmall": "data/articles/pictures/aozora-049966-1-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-049966-1.webp",
+    "alt": "A young monk at a red lacquer desk holds two slips of paper side by side before his face, one with the character 有 ringed in red and the other with 無, and frowns from one to the other; behind him shelves of printing blocks run to a bright doorway on tea fields, where a pilgrim's hat and staff lean.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-049966-1-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 210898,
+    "srcSmall": 60530
+   },
+   "replaces_bytes": {
+    "src": 99622,
+    "srcSmall": 31396
+   },
+   "source": {
+    "candidate": "candidates/aozora-049966-1__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/aozora-049966-1__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  },
+  "aozora:049966-2": {
+   "n": 17,
+   "in_first_20": true,
+   "title": "チベット旅行記　語学の研究（抄）",
+   "slug": "aozora-049966-2",
+   "files": {
+    "src": "final/aozora-049966-2.webp",
+    "srcSmall": "final/aozora-049966-2-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-049966-2.webp",
+    "srcSmall": "data/articles/pictures/aozora-049966-2-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-049966-2.webp",
+    "alt": "A girl with red-tied plaits points into her wide-open mouth to show a Japanese monk a sound; he sticks out his tongue, her mother, little brother and an old lama laugh out loud, a snow mountain fills the window, and a slate shows Tibetan letters.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-049966-2-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 265012,
+    "srcSmall": 73546
+   },
+   "replaces_bytes": {
+    "src": 81918,
+    "srcSmall": 25802
+   },
+   "source": {
+    "candidate": "candidates/aozora-049966-2__gpt-image-2.6-sunburst__r11.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/aozora-049966-2__r11.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2,
+    "new": 7.5
+   }
+  },
+  "bunki-read-n2-pillay-peace-nobel": {
+   "n": 18,
+   "in_first_20": true,
+   "title": "平和には正義が要る――ノーベル平和賞にナビ・ピレイ氏",
+   "slug": "bunki-read-n2-pillay-peace-nobel",
+   "files": {
+    "src": "final/bunki-read-n2-pillay-peace-nobel.webp",
+    "srcSmall": "final/bunki-read-n2-pillay-peace-nobel-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-pillay-peace-nobel.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-pillay-peace-nobel-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-pillay-peace-nobel.webp",
+    "alt": "A young woman in a sky-blue sari, a black gown over her arm, screws a brass plate reading N. PILLAY ATTORNEY to the wall beside a green door; an old man with a folder looks down, worried, a mother hushes her sleeping baby, and a boy grins up holding out a box of screws; a mosque's domes rise down the street.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-pillay-peace-nobel-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 203434,
+    "srcSmall": 61882
+   },
+   "replaces_bytes": {
+    "src": 140878,
+    "srcSmall": 37168
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-pillay-peace-nobel__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n2-pillay-peace-nobel__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 6.5
+   }
+  },
+  "bunki-read-n1-suzuki-zen": {
+   "n": 19,
+   "in_first_20": true,
+   "title": "禅を英語で語った人――鈴木大拙と、その本の前書き",
+   "slug": "bunki-read-n1-suzuki-zen",
+   "files": {
+    "src": "final/bunki-read-n1-suzuki-zen.webp",
+    "srcSmall": "final/bunki-read-n1-suzuki-zen-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n1-suzuki-zen.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n1-suzuki-zen-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n1-suzuki-zen.webp",
+    "alt": "At a seminar table a small old man with large white eyebrows keeps speaking calmly while everyone else looks up at a silver propeller airliner passing low outside the window.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n1-suzuki-zen-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 214790,
+    "srcSmall": 55084
+   },
+   "replaces_bytes": {
+    "src": 184574,
+    "srcSmall": 47768
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n1-suzuki-zen__gpt-image-2.6-sunburst__r3.png",
+    "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+    "prompt": "prompts/bunki-read-n1-suzuki-zen__r3.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2,
+    "new": 7.0
+   }
+  },
+  "bunki-read-n2-grit-checked": {
+   "n": 20,
+   "in_first_20": true,
+   "title": "「やり抜く力」は確かめられたか――グリット研究のその後",
+   "slug": "bunki-read-n2-grit-checked",
+   "files": {
+    "src": "final/bunki-read-n2-grit-checked.webp",
+    "srcSmall": "final/bunki-read-n2-grit-checked-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/bunki-read-n2-grit-checked.webp",
+    "srcSmall": "data/articles/pictures/bunki-read-n2-grit-checked-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/bunki-read-n2-grit-checked.webp",
+    "alt": "A new cadet in a sweat-soaked white T-shirt salutes, jaw clenched, nose sunburnt, as a cadet in a white cap and a red sash lifts his saluting arm at the wrist to correct it; other new cadets wait in line before grey stone barracks, and at the far gate a young man with a duffel bag walks away, looking back.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/bunki-read-n2-grit-checked-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 244582,
+    "srcSmall": 72624
+   },
+   "replaces_bytes": {
+    "src": 85310,
+    "srcSmall": 21082
+   },
+   "source": {
+    "candidate": "candidates/bunki-read-n2-grit-checked__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/bunki-read-n2-grit-checked__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2,
+    "new": 7.0
+   }
+  },
+  "aozora:046605": {
+   "n": 21,
+   "in_first_20": false,
+   "title": "やまなし",
+   "slug": "aozora-046605",
+   "files": {
+    "src": "final/aozora-046605.webp",
+    "srcSmall": "final/aozora-046605-600.webp"
+   },
+   "install_as": {
+    "src": "data/articles/pictures/aozora-046605.webp",
+    "srcSmall": "data/articles/pictures/aozora-046605-600.webp"
+   },
+   "picture": {
+    "src": "articles/pictures/aozora-046605.webp",
+    "alt": "On the bed of a moonlit stream three river crabs fling up their claws, one tipped on its back, at a golden speckled pear ringed by a small rainbow that sinks with a trail of bubbles; the moon shows through the rippled surface above.",
+    "w": 1200,
+    "h": 800,
+    "srcSmall": "articles/pictures/aozora-046605-600.webp",
+    "wSmall": 600
+   },
+   "bytes": {
+    "src": 233288,
+    "srcSmall": 64560
+   },
+   "replaces_bytes": {
+    "src": 131162,
+    "srcSmall": 28984
+   },
+   "source": {
+    "candidate": "candidates/aozora-046605__gpt-image-2.6-sunburst__r10.png",
+    "model": "openai/gpt-image-2.6/sunburst/edit",
+    "prompt": "prompts/aozora-046605__r10.txt",
+    "crop_x0_y0_fraction": null
+   },
+   "judge_overall": {
+    "now": 2.5,
+    "new": 7
+   }
+  }
+ }
+}
