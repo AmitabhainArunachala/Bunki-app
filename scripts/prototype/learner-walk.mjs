@@ -57,13 +57,21 @@ if (inside(realpathSync(ROOT), SHOTS)) {
 }
 mkdirSync(SHOTS, { recursive: true });
 
-// With --site the walk serves the built folder itself, on the repository's own static host and a free port.
+// With --site the walk serves the built folder itself, on the repository's own static host and a free port, with the
+// app's own voice route in front (services/voice/): its provider is a stand-in that hands back a silent MP3, so the
+// voice the app asks for answers as it would on a real server, and nothing reaches the paid provider or reads a key.
 let host = null;
 if (SITE) {
   const { startStaticHost } = createRequire(import.meta.url)(
     '../../prototypes/bunki-desktop/lib/static-host.cjs',
   );
-  host = await startStaticHost({ site: resolve(SITE), port: 0 });
+  const { createNodeVoice } = await import('../../services/voice/node.mjs');
+  const { stubSynthesize } = await import('../../services/voice/test-support.mjs');
+  const voice = createNodeVoice({
+    falKey: 'learner-walk-stand-in',
+    synthesize: stubSynthesize().synthesize,
+  });
+  host = await startStaticHost({ site: resolve(SITE), port: 0, voice });
 } else if (!process.argv.includes('--base')) {
   console.error(
     'Name the built site (--site <dir> or KAIRO_SITE_DIR) or an address that is already served (--base <url>).',
@@ -847,8 +855,7 @@ async function soundWalk(browser) {
     await press('#mini-review');
     await sleep(page, 900);
     await toTab(session, 'today');
-    // keeping a word leaves it unstarted; only its own Start press schedules it
-    await press(page.locator('button[data-srs-start]'));
+    // a saved word is a card at once (M6): it waits in today's review with no Start press
     await press('#review-start');
     await page.locator('#reveal').waitFor();
     await press('#reveal');

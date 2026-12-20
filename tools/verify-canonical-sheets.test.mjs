@@ -3078,7 +3078,8 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
         expect(saved.taken).toEqual([
           expect.objectContaining({ t: 'word', id: term, label: term }),
         ]);
-        expect(saved.taken[0].started).toBeUndefined();
+        // M6: the keep is a card at once (started), with no schedule written by the keep itself
+        expect(Number.isFinite(saved.taken[0].started)).toBe(true);
         expect(saved.srs).toEqual({});
         expect(saved.revlog).toEqual([]);
 
@@ -3222,8 +3223,9 @@ describe('5. Packaged standalone `file://` & warmed offline PWA canonical sheet 
       expect(await room.locator('[data-el="s3-word"]').innerText()).toBe('清水');
       await input.fill('しみず');
       await input.press('Enter');
-      // The summary is populated only after the real report has settled.
+      // The summary's word is drawn before the real report settles; its badge only after it, so wait for the badge.
       await room.locator('[data-el="s4-summary"]').filter({ hasText: '清水' }).waitFor();
+      await room.locator('[data-el="s4-fsrs-badge"]').filter({ hasText: /\S/ }).waitFor();
       const add = room.locator('[data-act="enroll-srs"]');
       expect(await add.isVisible(), 'Add must be offered for the stranded word').toBe(true);
       expect(await add.innerText()).toContain('清水');

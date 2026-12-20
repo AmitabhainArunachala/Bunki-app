@@ -402,7 +402,7 @@ const cases = {
     const s = await open({ engine: ENGINE, width: WIDTH, ui: UI, voicePort: PORT + 1, clipSeconds: () => 0.8 });
     const { page, press, context } = s;
     const keptKeys = () => page.evaluate(() => new Promise((done) => {
-      const req = indexedDB.open('bunki-voice-clips-v1');
+      const req = indexedDB.open('bunki-voice-clips-v2');
       req.onsuccess = () => { const db = req.result; try { const r = db.transaction(['index'], 'readonly').objectStore('index').getAllKeys(); r.onsuccess = () => { done(r.result.map(String)); db.close(); }; } catch (e) { done([]); } };
       req.onerror = () => done([]);
     }));

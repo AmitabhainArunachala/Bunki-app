@@ -1,6 +1,18 @@
-/** Bunki's client for the voice server: the three speak routes of the Nihongo Worker, client contract v1 (speech
- * team, 2026-11-10). It pairs once, keeps the speak-only token on this device, sends one sentence a request and
- * names every failure by the contract's own code. It decides nothing about fallback; modules/voice-seam.mjs does.
+/** Bunki's client for the voice server, client contract v1 (speech team, 2026-11-10): one sentence a request, every
+ * failure named by the contract's own code. It decides nothing about fallback; modules/voice-seam.mjs does.
+ *
+ * Where speech is asked (VOICE.NOPAIR, 2026-12-19; John: "this should not be a requirement at all... it should just
+ * play no matter what or where"): the app's own origin, `POST /v1/audio/speak`, with no pairing and no token. The
+ * server that serves the app holds the provider key (services/voice/: the local preview, the phone copy's Worker).
+ * appVoiceEndpoint() names that place, and createVoiceClient({ endpoint }) asks it. Before its first sentence it reads
+ * `api/voice-route.json` once: a server with the voice answers it; a host that only serves files serves the build's
+ * own copy, `voice: false`, and the app stays quiet there with no failed request (under api/, so the service worker
+ * always asks the network). The endpoint is the one interface a provider or an in-app sign-in replaces later:
+ * `origin` is where the route is, `available()` whether it answers, `credential()` what an Authorization header would
+ * carry (nothing today).
+ *
+ * Without an endpoint the client below is the older token client (a pairing kept on this device); no screen of the
+ * app reaches it any more.
  *
  * The request is built with the speech team's own functions, carried unchanged in ./nihongo-speech (SOURCE.json):
  * `createSpeechInput` computes the input key, `SPEAK_PROFILE` is the one approved profile, and the text and voice-key
@@ -198,10 +210,130 @@ export function createDeviceTokenStore(env = globalThis) {
   };
 }
 
+export const VOICE_ROUTE_FILE = 'api/voice-route.json';
+
+/** Where this page's speech is made: its own origin, or null where the page has no http(s) origin (a file, the
+ * single-file build), which has no server to ask. { origin, available, known, credential }: available() resolves
+ * whether the origin has the voice (asked once; a lost connection is asked again next time), known() is that answer or
+ * null before it, credential() the Authorization value a server wants, or null (none does today). */
+export function appVoiceEndpoint(env = globalThis) {
+  let origin = '';
+  try { origin = String(env.location?.origin || ''); } catch { origin = ''; }
+  if (!/^https?:\/\/[^/\s]+$/u.test(origin)) return null;
+  let base = `${origin}/`;
+  try { base = new URL('.', env.document?.baseURI || env.location?.href || base).href; } catch { /* the origin's root */ }
+  if (!base.startsWith(`${origin}/`)) base = `${origin}/`;
+  const fetchFn = typeof env.fetch === 'function' ? env.fetch.bind(env) : null;
+  let known = null;
+  let asking = null;
+  const available = () => {
+    if (known !== null) return Promise.resolve(known);
+    if (!fetchFn) return Promise.resolve(false);
+    return (asking ||= (async () => {
+      try {
+        const response = await fetchFn(new URL(VOICE_ROUTE_FILE, base).href,
+          { cache: 'no-store', credentials: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer' });
+        let body = null;
+        try { body = await response.json(); } catch { body = null; }
+        known = response.ok && body?.voice === true;
+      } catch { /* a lost connection says nothing about the host: asked again next time */ }
+      finally { asking = null; }
+      return known === true;
+    })());
+  };
+  return Object.freeze({ origin, available, known: () => known, credential: async () => null });
+}
+
+/** The answers that mean "this origin has no voice route" (a host whose api/voice-route.json said otherwise): asked once,
+ * then the page stops asking (the seam's not-in-release keeps the server off for the page). */
+const NO_ROUTE = new Set([404, 405, 501]);
+
+/** The client of an endpoint: always ready, nothing to pair, nothing kept. The same shape as the token client, so the
+ * seam and the screens need no second path. */
+function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
+  const origin = endpoint.origin;
+  async function ask(path, init, signal) {
+    if (typeof fetchFn !== 'function') throw new VoiceError('server-missing');
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    if (signal?.aborted) controller.abort();
+    else signal?.addEventListener('abort', stop, { once: true });
+    let late = false;
+    const cancel = after(timeoutMs, () => { late = true; controller.abort(); });
+    try {
+      return await fetchFn(`${origin}${path}`, { ...init, signal: controller.signal, credentials: 'same-origin', cache: 'no-store', referrerPolicy: 'no-referrer' });
+    } catch {
+      if (signal?.aborted && !late) { const aborted = new Error('aborted'); aborted.name = 'AbortError'; throw aborted; }
+      throw new VoiceError(late ? 'voice-timeout' : 'network-failed');
+    } finally {
+      cancel();
+      signal?.removeEventListener('abort', stop);
+    }
+  }
+  // a host that said it has no voice is not asked (the line says no voice server answers this copy)
+  const hasVoice = async () => (typeof endpoint.available === 'function' ? endpoint.available() : true);
+  return {
+    configured: () => endpoint.known?.() !== false,
+    origin: () => origin,
+    ready: () => Promise.resolve(),
+    /** Asks whether this origin has the voice (Settings asks as it is drawn); resolves the answer. */
+    discover: hasVoice,
+    /** True: the voice needs no pairing (the seam asks this before it asks the server). */
+    paired: () => true,
+    ended: () => false,
+    scope: () => null,
+    durable: () => true,
+    forget: async () => {},
+    check: async () => ({ ok: false, code: 'not-needed' }),
+    pair: async () => ({ ok: false, code: 'not-needed' }),
+    async speak({ text, voiceKey, signal } = {}) {
+      let normal = null;
+      try { normal = normaliseSpeechText(text); } catch { /* not a string */ }
+      if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
+        throw new VoiceError('not-speakable');
+      // a host that said no is not asked; one not reached yet (offline) is a lost connection, not "no server"
+      if (!(await hasVoice())) throw new VoiceError(endpoint.known?.() === false ? 'not-configured' : 'network-failed');
+      const input = createSpeechInput({ segments: [{ language: 'ja', text: normal, pronunciationDirectives: [] }], profile: SPEAK_PROFILE });
+      const headers = { 'Content-Type': 'application/json' };
+      let credential = null;
+      try { credential = await endpoint.credential?.(); } catch { credential = null; }
+      if (typeof credential === 'string' && credential) headers.Authorization = credential;
+      const response = await ask('/v1/audio/speak', { method: 'POST', headers,
+        body: JSON.stringify({ format: input.format, version: input.version, inputKey: input.inputKey, segments: input.segments, profile: input.profile, voiceKey }) }, signal);
+      if (response.status !== 200) {
+        // a host with no voice route; a refusal of this request (no pairing exists to end, so a 401 or 403 is the
+        // server's refusal, never "pair again"); otherwise the contract's own code
+        const fallback = NO_ROUTE.has(response.status) ? 'not-in-release' : response.status === 426 ? 'upgrade-required' : 'speak-failed';
+        let code = fallback;
+        if (!NO_ROUTE.has(response.status) && response.status !== 401 && response.status !== 403) {
+          let body = null;
+          try { body = await response.json(); } catch { /* not JSON */ }
+          if (typeof body?.error === 'string' && SPEAK_CODES.has(body.error) && body.error !== 'authentication-required') code = body.error;
+        }
+        throw new VoiceError(code, response.status);
+      }
+      const contentType = response.headers.get('Content-Type') || '';
+      let bytes;
+      try { bytes = new Uint8Array(await response.arrayBuffer()); } catch {
+        if (signal?.aborted) { const aborted = new Error('aborted'); aborted.name = 'AbortError'; throw aborted; }
+        throw new VoiceError('network-failed');
+      }
+      if (!/^audio\//i.test(contentType) || !bytes.length) throw new VoiceError('invalid-response', 200);
+      return { bytes, contentType, voiceId: response.headers.get('X-NSRS-Audio-Voice-Id') || null, inputKey: input.inputKey };
+    },
+    /** No ceiling (John, 2026-12-19: "this can be unlimited"): there is no budget to read. */
+    async budget() { throw new VoiceError('budget-unavailable'); },
+    toJSON: () => ({ configured: endpoint.known?.() !== false, paired: true }),
+  };
+}
+
 /** `after(ms, run)` is the clock of the request's deadline (timeoutMs) and returns a cancel; the reader's page gives one
- * that a hidden page's held timers cannot hold (reader-pocket.mjs, pageTimer; L1 fix round 1). */
+ * that a hidden page's held timers cannot hold (reader-pocket.mjs, pageTimer; L1 fix round 1). `endpoint`
+ * (appVoiceEndpoint) asks that place with no pairing; without one, the older token client. */
 export function createVoiceClient({ fetch: fetchFn = globalThis.fetch?.bind(globalThis), store = createMemoryTokenStore(), timeoutMs = 20000,
-  after = (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); } } = {}) {
+  after = (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); }, endpoint = null } = {}) {
+  if (endpoint && typeof endpoint.origin === 'string' && /^https?:\/\/[^/\s]+$/u.test(endpoint.origin))
+    return createEndpointClient({ endpoint, fetchFn, timeoutMs, after });
   let server = '';  // the voice server's origin, once a pairing line has brought it
   let pairing;      // undefined = not read yet · null = unpaired · { token, scope }
   let reading = null;

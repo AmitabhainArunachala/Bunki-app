@@ -275,7 +275,7 @@ function app(latest = {}, lang = 'bi') {
     };
     const safelySyncStoreAlert = () => state.alerts.push(S.storeError);
     const noop = () => {}, revalidateTutorRequests = noop, invalidateRecordNoteViews = noop, closeRecordSync = noop;
-    const note = noop, meGoal = noop, applyAssessmentV2 = noop, assessmentMediaBlob = noop, assessmentMediaBytes = noop,
+    const note = noop, learnerLevel = noop, setLearnerLevel = noop, applyAssessmentV2 = noop, assessmentMediaBlob = noop, assessmentMediaBytes = noop,
       officialAssessmentEntry = noop, officialAssessmentPages = noop, importPrivateAssessmentPack = noop,
       removePrivateAssessmentPack = noop, openAssessmentSensei = noop, appendJapaneseLookup = noop,
       assessmentLeaveVisit = noop, leaveAssessmentDoor = noop;

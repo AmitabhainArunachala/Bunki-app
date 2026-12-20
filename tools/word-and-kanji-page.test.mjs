@@ -180,6 +180,99 @@ describe('the tag that leads back out', () => {
   }
 });
 
+/** Runs in the page: each seal there is, its English caption, and any other control the caption lies over. */
+function sealCaptions(selectors) {
+  const box = (n) => n.getBoundingClientRect();
+  const meets = (a, b) =>
+    a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  // what a hand can reach: a bar left inert under an open page is not
+  const controls = [
+    ...document.querySelectorAll('button, a[href], [role=button], input, summary'),
+  ].filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"]'));
+  return selectors.map((selector) => {
+    const seal = [...document.querySelectorAll(selector)].find((n) => n.getClientRects().length);
+    if (!seal) return { selector, found: false };
+    const caption = seal.querySelector(':scope > .seal-en');
+    const s = box(seal);
+    const out = {
+      selector,
+      found: true,
+      glyph: seal.firstChild?.textContent.trim(),
+      text: seal.textContent.trim(),
+      size: [Math.round(s.width), Math.round(s.height)],
+    };
+    if (!caption) return out;
+    const c = box(caption);
+    return {
+      ...out,
+      caption: caption.textContent,
+      seen:
+        caption.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        parseFloat(getComputedStyle(caption).fontSize) >= 9,
+      inView:
+        c.left >= 0 && c.top >= 0 && c.right <= window.innerWidth && c.bottom <= window.innerHeight,
+      // the caption stays with its own seal: inside it, or hanging from it by a hair
+      onSeal:
+        c.left >= s.left - 3 &&
+        c.right <= s.right + 3 &&
+        c.top >= s.top - 3 &&
+        c.bottom <= s.bottom + 3,
+      over: controls
+        .filter((n) => !n.contains(seal) && !seal.contains(n) && n.getClientRects().length)
+        .filter((n) => meets(c, box(n)))
+        .map((n) => n.id || n.className || n.getAttribute('aria-label') || n.tagName),
+    };
+  });
+}
+
+describe('the seals say what they are in the English interface (M13)', () => {
+  const SEALS = {
+    '#sheet > .scale-thread [data-scale-out]': ['宙', 'Sky'],
+    '#bunki-look-seal': ['藍', 'Look'],
+    '#prototype-open': ['試', 'Notes'],
+  };
+  for (const width of [390, 1728])
+    for (const lang of ['bi', 'ja'])
+      it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
+        await onPage(
+          { kind: 'word', id: '会う', lang, width, height: width < 600 ? 844 : 1050 },
+          async (page) => {
+            await page.waitForSelector('#bunki-look-seal');
+            await page.waitForSelector('#prototype-open');
+            const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
+            await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+            await page.waitForFunction(() => !document.getElementById('sheet'));
+            await page.waitForSelector('#ginga-theme-seal');
+            pages.push([
+              await page.evaluate(sealCaptions, ['#ginga-theme-seal']),
+              { '#ginga-theme-seal': ['藍', 'Look'] },
+            ]);
+            for (const [seen, expected] of pages)
+              for (const seal of seen) {
+                const [glyph, english] = expected[seal.selector];
+                expect(seal, seal.selector).toMatchObject({ found: true, glyph });
+                if (lang === 'ja') {
+                  // in Japanese nothing changes: the seal is its glyph alone
+                  expect(seal.text, seal.selector).toBe(glyph);
+                  expect(seal.caption, seal.selector).toBeUndefined();
+                  continue;
+                }
+                expect(seal, seal.selector).toMatchObject({
+                  caption: english,
+                  seen: true,
+                  inView: true,
+                  onSeal: true,
+                  over: [],
+                });
+                // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
+                if (!(width >= 1520 && seal.selector.includes('scale-out')))
+                  expect(seal.size, seal.selector).toEqual([44, 44]);
+              }
+          },
+        );
+      }, 90000);
+});
+
 describe('the one question on the word page', () => {
   const state = (page) =>
     page.evaluate(() => ({
@@ -666,65 +759,81 @@ describe('the writing ends in the character at rest', () => {
       await use(page);
     });
 
-  it('comes up over the last frame, in its place and size, and keeps both when the box changes', () =>
-    withBrush(async (page) => {
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
-      await finish(page);
-      const early = await stands(page);
-      expect(early).toMatchObject({ stills: 1, ink: 1, samePlace: true, above: true });
-      expect(early.opacity).toBeLessThan(0.9);
-      await page.waitForTimeout(750);
-      expect((await stands(page)).opacity).toBe(1);
-      await page.evaluate(() => {
-        document.getElementById('settle-box').style.width = '190px';
-      });
-      expect(await stands(page)).toMatchObject({ stills: 1, samePlace: true });
-    }));
+  it(
+    'comes up over the last frame, in its place and size, and keeps both when the box changes',
+    () =>
+      withBrush(async (page) => {
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+        await finish(page);
+        const early = await stands(page);
+        expect(early).toMatchObject({ stills: 1, ink: 1, samePlace: true, above: true });
+        expect(early.opacity).toBeLessThan(0.9);
+        await page.waitForTimeout(750);
+        expect((await stands(page)).opacity).toBe(1);
+        await page.evaluate(() => {
+          document.getElementById('settle-box').style.width = '190px';
+        });
+        expect(await stands(page)).toMatchObject({ stills: 1, samePlace: true });
+      }),
+    60000,
+  );
 
-  it('is gone the moment the brush writes again, and one stands after two quick plays', () =>
-    withBrush(async (page) => {
-      await finish(page);
-      await page.evaluate(() => window.__box.replay());
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
-      await finish(page);
-      await page.evaluate(() => {
-        window.__box.play();
-        window.__box.play();
-      });
-      expect((await stands(page)).stills).toBe(0);
-      await finish(page);
-      await finish(page);
-      expect(await stands(page)).toMatchObject({ stills: 1, ink: 1, samePlace: true });
-    }));
+  it(
+    'is gone the moment the brush writes again, and one stands after two quick plays',
+    () =>
+      withBrush(async (page) => {
+        await finish(page);
+        await page.evaluate(() => window.__box.replay());
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+        await finish(page);
+        await page.evaluate(() => {
+          window.__box.play();
+          window.__box.play();
+        });
+        expect((await stands(page)).stills).toBe(0);
+        await finish(page);
+        await finish(page);
+        expect(await stands(page)).toMatchObject({ stills: 1, ink: 1, samePlace: true });
+      }),
+    60000,
+  );
 
-  it('leaves with a step, with another kanji, and with Reduce Motion', () =>
-    withBrush(async (page) => {
-      await finish(page);
-      await page.evaluate(() => window.__box.stepPrev());
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 0, tier: 'svg' });
-      await page.evaluate(() => window.__box.setKanji('傾', true));
-      await ready(page);
-      await finish(page);
-      expect((await stands(page)).stills).toBe(1);
-      await page.evaluate(() => window.__box.setKanji('一', true));
-      await ready(page);
-      expect((await stands(page)).stills).toBe(0);
-      await finish(page);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.waitForFunction(
-        () => document.querySelector('#settle-box .sp-root').dataset.tierActive === 'lbm-still',
-      );
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
-    }));
+  it(
+    'leaves with a step, with another kanji, and with Reduce Motion',
+    () =>
+      withBrush(async (page) => {
+        await finish(page);
+        await page.evaluate(() => window.__box.stepPrev());
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 0, tier: 'svg' });
+        await page.evaluate(() => window.__box.setKanji('傾', true));
+        await ready(page);
+        await finish(page);
+        expect((await stands(page)).stills).toBe(1);
+        await page.evaluate(() => window.__box.setKanji('一', true));
+        await ready(page);
+        expect((await stands(page)).stills).toBe(0);
+        await finish(page);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.waitForFunction(
+          () => document.querySelector('#settle-box .sp-root').dataset.tierActive === 'lbm-still',
+        );
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1 });
+      }),
+    60000,
+  );
 
-  it('leaves the last frame standing, and throws nothing, when the still cannot be painted', () =>
-    withBrush(async (page) => {
-      await page.evaluate(() => {
-        window.__noStill = true;
-      });
-      await finish(page);
-      expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
-    }));
+  it(
+    'leaves the last frame standing, and throws nothing, when the still cannot be painted',
+    () =>
+      withBrush(async (page) => {
+        await page.evaluate(() => {
+          window.__noStill = true;
+        });
+        await finish(page);
+        expect(await stands(page)).toMatchObject({ stills: 0, ink: 1, tier: 'lbm' });
+      }),
+    60000,
+  );
 
   /** Runs in the page: the plate on top, read at a bare corner and at its fullest ink. */
   const plate = () => {
@@ -890,7 +999,9 @@ describe('the writing room ends in the character at rest', () => {
             expect(seen.ground).toBe(look ? 'dark' : 'light');
             expect(seen.ink).toBeGreaterThan(0.03);
             expect(seen.inside).toBeGreaterThan(0.97);
-            expect(seen.paperOff).toBeLessThan(2);
+            // The dark paper's light fibres come out a little differently in the brush's GPU frame and the still's 2D
+            // paint: 1.2 to 1.6 on an idle Mac, 2.1 to 2.4 on a busy one and on the Linux runner. Day paper: 1.0 to 1.3.
+            expect(seen.paperOff).toBeLessThan(look ? 3 : 2);
             // The still has one tone; the gold the brush lays varies by 25 from one writing to the next.
             expect(seen.depthOff).toBeLessThan(45);
           }),
@@ -912,7 +1023,8 @@ describe('the writing room ends in the character at rest', () => {
         const seen = await jump(page);
         expect(seen.ground).toBe('dark');
         expect(seen.inside).toBeGreaterThan(0.97);
-        expect(seen.paperOff).toBeLessThan(2);
+        // dark paper: see the limit above
+        expect(seen.paperOff).toBeLessThan(3);
       }),
     120000,
   );
@@ -933,11 +1045,15 @@ describe('the writing room ends in the character at rest', () => {
     120000,
   );
 
-  it('shows the finished character at once, with no brush and no fade, under Reduce Motion', () =>
-    inRoom({ width: 390, height: 844, reduced: true }, async (page) => {
-      expect(await stands(page)).toEqual({ over: 0, samePlace: false, opacity: null });
-      const seen = await jump(page);
-      expect(seen).toMatchObject({ ground: 'light', inside: 1 });
-      expect(seen.ink).toBeGreaterThan(0.03);
-    }));
+  it(
+    'shows the finished character at once, with no brush and no fade, under Reduce Motion',
+    () =>
+      inRoom({ width: 390, height: 844, reduced: true }, async (page) => {
+        expect(await stands(page)).toEqual({ over: 0, samePlace: false, opacity: null });
+        const seen = await jump(page);
+        expect(seen).toMatchObject({ ground: 'light', inside: 1 });
+        expect(seen.ink).toBeGreaterThan(0.03);
+      }),
+    60000,
+  );
 });

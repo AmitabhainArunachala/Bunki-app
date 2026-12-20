@@ -1,10 +1,11 @@
 // The voice's one vocabulary on the page (speech lane, 2026-11-13): a press that finds no voice says the true cause beside
 // the control, in the ruled words (modules/voice-lines.mjs, held to the lead's ruling by tools/voice-lines.test.mjs); the
 // line goes after about four seconds or at the next press; a slow answer and a busy server are two causes; an upgrade
-// answer (426) says to update; the ear names a pairing the server ended "pair again" on its label as in its line.
+// answer (426) says to update; the ear names a refused request on its label as in its line.
 //
-// Served from the source folder, Chromium only, silent (--mute-audio, media muted, speech stubbed), against the
-// repository's silent stand-in voice server on this machine. Waits for the page, never for a fixed time.
+// Served from the source folder, Chromium only, silent (--mute-audio, media muted, speech stubbed), with the
+// repository's silent stand-in voice server answering on the page's own origin, as the app's own voice route does
+// (VOICE.NOPAIR, 2026-12-19: nothing to pair). Waits for the page, never for a fixed time.
 //   node --test prototypes/corridor/tools/voice-lines-page.test.mjs
 // The lane's proof runs it with the processor slowed (the throttle is Chromium's):
 //   VOICE_LINES_RATE=12 node --test prototypes/corridor/tools/voice-lines-page.test.mjs
@@ -34,6 +35,7 @@ const en = (pair) => pair[1];
 let server, base, fake, browser, context;
 before(async () => {
   server = createServer((request, response) => {
+    if ((request.url || '').startsWith('/v1/') || (request.url || '').split('?')[0] === '/api/voice-route.json') { fake.handle(request, response); return; }
     const path = decodeURIComponent((request.url || '/').split('?')[0]);
     const file = resolve(CORRIDOR, path === '/' ? 'index.html' : path.replace(/^\/+/, ''));
     if (!file.startsWith(CORRIDOR) || !existsSync(file) || statSync(file).isDirectory()) { response.writeHead(404); response.end(); return; }
@@ -42,7 +44,7 @@ before(async () => {
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   base = `http://127.0.0.1:${server.address().port}/`;
-  fake = await startFakeVoiceServer({ origins: [base.slice(0, -1)], missesPerMinute: 100000 });
+  fake = await startFakeVoiceServer({ origins: [base.slice(0, -1)], missesPerMinute: 100000, open: true });
   browser = await chromium.launch({ headless: true, args: ['--mute-audio'] });
   context = await browser.newContext({ viewport: { width: 1728, height: 1050 }, locale: 'en-US', timezoneId: 'Asia/Tokyo', serviceWorkers: 'block' });
   await silenceBrowserAudio(context);
@@ -55,14 +57,6 @@ before(async () => {
   });
   // nothing leaves this machine
   await context.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
-  // paired once, through the app's own Settings: the pairing outlives each page of this context
-  const page = await open('?ui=bi&room=me', '#me-settings');
-  await page.locator('#me-settings').click();
-  await page.locator('#voice-connect').click(); // LEAN (2026-11-22): the pairing form stands behind Connect
-  await page.locator('#voice-pair-learner').fill(`Bunki voice code: ${fake.issue({ learner: 'test-learner' })} (10 minutes) · learner: test-learner · server: ${fake.origin}`);
-  await page.locator('#voice-pair-submit').click();
-  await page.waitForFunction(() => document.getElementById('settings-voice-server')?.dataset.paired === 'true', null, { timeout: 60000 });
-  await page.close();
 });
 after(async () => {
   await context?.close().catch(() => {});
@@ -71,7 +65,7 @@ after(async () => {
   await new Promise((done) => server?.close(done) ?? done());
 });
 
-/** A page of the paired context, the processor slowed as asked, once the app and its voice layer stand. */
+/** A page of the context, the processor slowed as asked, once the app and its voice layer stand. */
 async function open(address, wait) {
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
@@ -162,10 +156,10 @@ test('an upgrade answer (426) says to update the app, with no tap advice; the ne
   await page.close();
 });
 
-test('a pairing the server ended (401): the ear says "pair again" on its label as in its line', async () => {
+test('a refused request (403): the ear says the cause on its label as in its line, and never "pair again"', async () => {
   const page = await open(WORD, '#sheet > .sheet-bar > .bar-gate + .ear-spot .ear-mark');
   fake.clearNext();
-  fake.failNext({ status: 401, error: 'authentication-required' });
+  fake.failNext({ status: 403, error: 'authentication-required' });
   await page.locator('#sheet > .sheet-bar > .bar-gate + .ear-spot .ear-mark').click();
   await page.waitForFunction(() => document.documentElement.dataset.ear === 'armed');
   await page.locator('#sheet > h2.headword').click();
@@ -174,8 +168,12 @@ test('a pairing the server ended (401): the ear says "pair again" on its label a
     const why = spot?.querySelector('.ear-why');
     return why && !why.hidden && why.textContent ? [why.textContent, spot.querySelector('.ear-mark').getAttribute('aria-label')] : null;
   });
-  assert.equal(line, en(voiceLineOf('authentication-required')));
-  assert.equal(label, en(voiceEarLabel('novoice', 'authentication-required')));
+  assert.equal(line, en(voiceLineOf('speak-failed')));
+  assert.equal(label, en(voiceEarLabel('novoice', 'speak-failed')));
+  assert.doesNotMatch(`${line} ${label}`, /pair/iu);
+  // the app asked its own origin, with no token
+  assert.ok(fake.speaks().length > 0);
+  assert.ok(fake.speaks().every((row) => !row.sentAuthorization && (row.origin === null || row.origin === base.slice(0, -1))));
   assert.deepEqual(page.errors, []);
   await page.close();
 });

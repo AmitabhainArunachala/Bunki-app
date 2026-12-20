@@ -172,6 +172,28 @@ function meSetGoal(goal) {
   } catch { /* no storage: the choice lasts for this page only */ }
 }
 
+/* ---- the learner's level: one setting for the whole app (M10: "The level slider changes the content of the whole app:
+ * the universe, the Wall, the articles, the tests"). The first screen's slider and the tests' level cards write it; the
+ * sky, the article shelf, today's reading and the tests read it. The key is the one the tests' room already kept its
+ * choice under, so a level chosen there before still counts. Before any choice, the test he is working toward (Me). */
+const LEVEL_KEY = 'kairo-exam-level-v1';
+let levelHere = null; // no storage: the choice lasts for this page only
+
+function learnerLevel() {
+  try {
+    const value = localStorage.getItem(LEVEL_KEY);
+    if (ME_LEVELS.includes(value)) return value;
+  } catch { /* no storage: the page's own choice, else the goal */ }
+  return levelHere || meGoal()?.level || null;
+}
+
+function setLearnerLevel(level) {
+  if (!ME_LEVELS.includes(level)) return false;
+  levelHere = level;
+  try { localStorage.setItem(LEVEL_KEY, level); } catch { /* kept for this page only */ }
+  return true;
+}
+
 /** Whole days from today to a date: 0 on the day, negative once it has passed. */
 function meDaysTo(date, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1218,10 +1240,10 @@ function renderWritingChoice() {
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),
-    // off unless he turns it on (a fresh device is silent): an answer shown and an opened word play once by themselves
-    // only from a recording already available, and automatic reveal makes no new synthesis (corridor.js, WORD_VOICE);
-    // the row is named in the one vocabulary's words for Bunki, where it covers both
-    ...(voiceServer?.dataset?.voiceMode === 'manual' ? [] : [row('settings-voice', ...VOICE_WORDS.speakOnReveal, '録音があるときだけ、自動で読みます', 'Only when a recording is available',
+    // on unless he turns it off (John, 2026-11-10 "on reveal"; his must M16, 2026-12-19): an answer shown and an opened
+    // word say themselves once (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for Bunki, where
+    // it covers both
+    ...(voiceServer?.dataset?.voiceMode === 'manual' ? [] : [row('settings-voice', ...VOICE_WORDS.speakOnReveal, '答えを見たとき、語を開いたとき', 'When you reveal an answer or open a word',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value))]),
     // on unless he turns it off (John, 2026-11-11: "the option to have no highlighting at all"): nothing is drawn over a
@@ -1229,7 +1251,7 @@ function renderWritingChoice() {
     row('settings-highlight', '読んでいる文をハイライト', 'Highlight what is being read', '読み上げ中の文に印をつける', 'Mark the sentence as it is read aloud',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordHighlight(), (value) => setReadHighlight(value)));
-  // Voice: one row, connected or not; the pairing form (Connect) or the status and budget (Details) stand behind it
+  // Voice: one row, on or why not; the status and the last sentence (Details) stand behind it. Nothing to pair.
   if (voiceServer) body.append(voiceServer);
   return section;
 }
@@ -1277,4 +1299,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

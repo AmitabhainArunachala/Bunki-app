@@ -4177,6 +4177,21 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
   background: color-mix(in srgb, var(--ground-0, #f6f1e6) 88%, transparent);
   z-index: -1;
 }
+/* M13 · in the English interface a seal shows its English under its tile (a phone has no hover title): one small line
+   inside the seal's own 44 px, so nothing beside it moves at 390 or 1728 wide. Japanese mode draws none. */
+.ginga-seal > .seal-en,
+.scale-thread > [data-scale-out] > .seal-en {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  font: 600 9px/9px var(--font-ui, system-ui, sans-serif);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ginga-seal > .seal-en { text-shadow: 0 0 2px var(--ground-0, #f6f1e6), 0 0 2px var(--ground-0, #f6f1e6); }
+.scale-thread > [data-scale-out]:has(> .seal-en) { padding-block: 6px 14px; }
 html[data-room='door'] body.ginga #ginga-search.ginga-search {
   width: 44px;
   height: 44px;

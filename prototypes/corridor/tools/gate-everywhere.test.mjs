@@ -338,6 +338,15 @@ test('the menu is one panel: at most 560 px and centred under the gate on a wide
 
 test('over a word page the menu stands above the page, and closing it keeps the page', async () => {
   const { page } = await open(PHONE, `?read=${ARTICLE}&word=開催`, { wait: '#sheet' });
+  // the page finishes drawing first (its examples arrive a moment after it opens): a later change of height above the
+  // reading place moves the scroll by itself, which is not the menu's doing
+  await page.waitForFunction(() => {
+    const sheet = document.getElementById('sheet'), h = sheet?.scrollHeight || 0;
+    const w = (window.__sheetSettle ||= { h: -1, n: 0 });
+    w.n = h === w.h ? w.n + 1 : 0;
+    w.h = h;
+    return w.n >= 5;
+  }, null, { polling: 100, timeout: 15000 });
   await page.evaluate(() => { document.getElementById('sheet').scrollTop = 260; });
   await page.waitForTimeout(300);
   const before = await page.evaluate(() => ({ node: document.getElementById('sheet').dataset.node, top: document.getElementById('sheet').scrollTop }));
@@ -359,7 +368,9 @@ test('over a word page the menu stands above the page, and closing it keeps the 
     node: document.getElementById('sheet')?.dataset.node, top: document.getElementById('sheet')?.scrollTop,
     focus: document.activeElement?.id, inert: document.getElementById('sheet')?.inert,
   }));
-  assert.deepEqual(after, { ...before, focus: 'sheet-gate', inert: false });
+  // the place is kept to the pixel the layout allows (one device pixel of anchoring on another engine's fonts)
+  assert.ok(Math.abs(after.top - before.top) <= 1, `closing keeps the scroll: ${before.top} -> ${after.top}`);
+  assert.deepEqual({ ...after, top: before.top }, { ...before, focus: 'sheet-gate', inert: false });
 });
 
 test('the look moves into the menu and opens the same picker', async () => {

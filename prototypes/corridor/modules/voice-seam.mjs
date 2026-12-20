@@ -10,7 +10,8 @@
  *      plain words (unpaired, offline, out of budget, the server refusing).
  * The store never breaks speech: an error from it is a miss; a wait over 1.5 seconds is a miss and switches the store
  * off for the rest of the page, so no later sentence waits for it.
- * A sentence the server would not take as Japanese is passed over without a word and the read goes on.
+ * Only a sentence's Japanese is asked for, its English left out (spokenText below); a sentence with no Japanese in it is
+ * passed over without a word and the read goes on.
  *
  * The contract's error codes each have one behaviour here (speech team's contract v1):
  *   401 authentication-required   the client drops the token; the status says "pair again"
@@ -81,6 +82,118 @@ export function voiceKeyOf(kind, id) {
 /** Text as sentences the server takes: canonical form, at most 400 code points each. */
 export function sentencesOf(text) {
   try { return splitSentences(normaliseSpeechText(String(text ?? ''))).map((piece) => ({ text: piece.text })); } catch { return []; }
+}
+
+/* What the voice says of a line (M3, M14: "every line's Japanese is read"; "no English is ever voiced"). One rule for
+ * every surface, applied here to every sentence before it is asked for:
+ *   - web and mail addresses are left out;
+ *   - a run of Latin words (with the digits and joining marks inside it) is left out when it holds an English word:
+ *     a run of four or more letters that is not a capital abbreviation;
+ *   - what stays is what a Japanese voice reads as Japanese: a single letter (Tシャツ, X線, ビタミンC), a short form
+ *     of up to three letters (Web, pH, km), a capital abbreviation of up to five letters (AI, NHK, JAXA, SDGs, G7), a
+ *     number with its unit (5km, 500kcal), and every number;
+ *   - brackets and quotes left empty, and the commas, colons and dashes that only joined the English, go with it;
+ *   - should the line still be too little Japanese for the server, every Latin letter is left out; a line with no
+ *     Japanese left, or only one kana left from among English words (a particle being talked about), is not read.
+ * A line with no English word is sent exactly as it stands. */
+const LATIN = 'A-Za-zＡ-Ｚａ-ｚ';
+const ALNUM = `${LATIN}0-9０-９`;
+const TOKEN = `[${ALNUM}](?:[${ALNUM}'’&+.\\-/_]*[${ALNUM}+])?`;
+const LATIN_PHRASE = new RegExp(`${TOKEN}(?:\\s+${TOKEN})*`, 'gu');
+const LATIN_TOKEN = new RegExp(TOKEN, 'gu');
+const HAS_LATIN = new RegExp(`[${LATIN}]`, 'u');
+const ADDRESS = /(?:https?:\/\/|www\.)[!-~]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu;
+const KANA_OR_KANJI = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu;
+const CUT = '\uE000';
+const JOINERS = '\\s:：;；,，、\\-–—/／&＆+＋|・·';
+const OPENERS = '「『（(【［〔〈《“‘';
+const CLOSERS_JA = '」』）)】］〕〉》”’';
+const escaped = (text) => text.replace(/[\\^$.*+?()[\]{}|/-]/gu, '\\$&');
+const EMPTY_PAIR = new RegExp(['「」', '『』', '（）', '()', '【】', '［］', '〔〕', '〈〉', '《》', '“”', '‘’', '""', "''"]
+  .map(([a, b]) => `${escaped(a)}[\\s、，,。・:：;；]*${escaped(b)}`).join('|'), 'gu');
+const TIDY = [
+  [new RegExp(`${CUT}\\s*[.!?]+`, 'gu'), CUT],
+  [new RegExp(`\\s*${CUT}\\s*`, 'gu'), CUT],
+  [new RegExp(`${CUT}(?:[${JOINERS}]*${CUT})+`, 'gu'), CUT],
+  [new RegExp(`[${JOINERS}]+${CUT}(?=$|[${OPENERS}${CLOSERS_JA}。！？!?、，,.])`, 'gu'), CUT],
+  [new RegExp(`(^|[${OPENERS}])${CUT}[${JOINERS}]+`, 'gu'), (_, before) => before + CUT],
+  [new RegExp(`([:：;；,，、・·/／|])${CUT}[${JOINERS}]+`, 'gu'), (_, before) => before + CUT],
+];
+const AFTER = [
+  [/（\s*（([^（）]*)）\s*）/gu, (_, inner) => `（${inner}）`],
+  [/\(\s*\(([^()]*)\)\s*\)/gu, (_, inner) => `(${inner})`],
+  [new RegExp(`[、，,]+(?=[${CLOSERS_JA}。！？!?])`, 'gu'), ''],
+  [new RegExp(`([${OPENERS}])[、，,。・]+`, 'gu'), (_, opener) => opener],
+  [/([、，,])[、，,]+/gu, (_, mark) => mark],
+  [/^[\s、，,。・:：;；]+/u, ''],
+];
+/** A Latin word a Japanese voice says as Japanese: a number, short letters, a capital abbreviation, a number's unit. */
+function spokenAsJapanese(token) {
+  const plain = token.normalize('NFKC');
+  if (/^[0-9][0-9.,]*[A-Za-z]{1,4}$/u.test(plain)) return true;
+  return (plain.match(/[A-Za-z]+/gu) || []).every((run) => run.length <= 3 || /^[A-Z]{1,5}s?$/u.test(run));
+}
+/** Where `raw` goes unsaid, as [start, end) ranges. `all` leaves out every Latin word, not only the English ones. */
+function unsaid(raw, all) {
+  const cuts = [];
+  let masked = raw;
+  for (const match of raw.matchAll(ADDRESS)) {
+    const length = match[0].replace(/[.,;:!?'")\]]+$/u, '').length;
+    cuts.push([match.index, match.index + length]);
+    masked = masked.slice(0, match.index) + ' '.repeat(length) + masked.slice(match.index + length);
+  }
+  for (const match of masked.matchAll(all ? LATIN_TOKEN : LATIN_PHRASE)) {
+    if (!HAS_LATIN.test(match[0])) continue;
+    if (!all && (match[0].match(LATIN_TOKEN) || []).every(spokenAsJapanese)) continue;
+    // a number that ends the English and leads straight into a kanji counts with that kanji (KABUTO ONE 4階: the floor stays)
+    const end = match.index + match[0].length;
+    const counted = /\p{Script=Han}/u.test(raw[end] || '') ? match[0].match(/(?<=[^0-9０-９])[0-9０-９]+$/u) : null;
+    cuts.push([match.index, end - (counted ? counted[0].length : 0)]);
+  }
+  return cuts.sort((a, b) => a[0] - b[0]);
+}
+/** `raw` without its cuts, and without what only joined them to the rest. */
+function withoutCuts(raw, cuts) {
+  let text = '', at = 0;
+  for (const [a, b] of cuts) {
+    if (a >= at) text += raw.slice(at, a) + CUT;
+    at = Math.max(at, b);
+  }
+  text += raw.slice(at);
+  for (const [pattern, to] of TIDY) text = text.replace(pattern, to);
+  text = text.replaceAll(CUT, '');
+  for (let before = ''; before !== text;) { before = text; text = text.replace(EMPTY_PAIR, ''); }
+  for (const [pattern, to] of AFTER) text = text.replace(pattern, to);
+  return text;
+}
+function spokenPlan(text) {
+  const raw = String(text ?? '');
+  const none = { text: '', cuts: raw ? [[0, raw.length]] : [] };
+  let said = '';
+  try { said = normaliseSpeechText(raw); } catch { return none; }
+  if (!(said.match(KANA_OR_KANJI) || []).length) return none;
+  if (!HAS_LATIN.test(said)) return isJapaneseEnough(said) ? { text: said, cuts: [] } : none;
+  for (const all of [false, true]) {
+    const cuts = unsaid(raw, all);
+    said = normaliseSpeechText(cuts.length ? withoutCuts(raw, cuts) : raw);
+    const japanese = said.match(KANA_OR_KANJI) || [];
+    if (!japanese.length || (cuts.length && japanese.length === 1 && !/\p{Script=Han}/u.test(japanese[0]))) return none;
+    if (isJapaneseEnough(said)) return { text: said, cuts };
+  }
+  return none;
+}
+/** The words of one line the voice says (the rule above), in canonical form; '' when nothing in it is to be said. */
+export function spokenText(text) {
+  return spokenPlan(text).text;
+}
+/** The parts of a line the voice leaves out, as [start, end) offsets into `text` as given: what the read-along light leaves
+ * alone. The whole line when nothing in it is said. */
+export function unspokenRanges(text) {
+  return spokenPlan(text).cuts;
+}
+/** Text as the sentences the voice says: each sentence by the rule above, and none with nothing in it to say. */
+export function spokenSentences(text) {
+  return sentencesOf(text).map((sentence) => ({ text: spokenText(sentence.text) })).filter((sentence) => sentence.text);
 }
 
 /** `gapSleep` is the pause between two sentences of a read (the queue's `sleep`); the page gives one that does not wait
@@ -376,10 +489,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     if (sentence.recorded && typeof recorded === 'function') return { recorded: sentence.recorded, source: 'recorded' };
     // a manual capability that went away mid-read stops the read before it asks or plays anything more
     if (owner.manual && !manualCapability()) throw silence('not-paired');
-    let text = '';
-    try { text = normaliseSpeechText(sentence.text); } catch { /* not text */ }
-    // what the server would refuse as not Japanese (a line of Latin letters in an article) is passed over, never sent
-    if (!text || !isJapaneseEnough(text)) return { skip: true, source: 'none', reason: 'not-japanese' };
+    // only the sentence's Japanese is asked for (spokenText); a line with none (a line of Latin letters in an article) is
+    // passed over, never sent
+    const text = typeof sentence.text === 'string' ? spokenText(sentence.text) : '';
+    if (!text) return { skip: true, source: 'none', reason: 'not-japanese' };
     const key = `${voiceKey}|${text}`;
     // a clip this device has kept plays at once, with no request, online or offline (B3): this page's memory, then the store
     const kept = await keptClip(key, signal, owner.press && !owner.manual && isVoiceKey(voiceKey) && voiceKey.startsWith('article:'));
@@ -606,7 +719,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // A saved read is local only. Validate every sentence before playing any of them. Old unbound
     // WAVs and clips from another voice roster, conversation or line cannot enter the player.
     const bound = (clips) => conversation && Array.isArray(clips) && clips.length === sentences.length &&
-      sentences.every(({ text }, i) => isJapaneseEnough(text) && clips[i]?.key === `${voiceKey}|${text}` &&
+      sentences.every(({ text }, i) => !!spokenText(text) && clips[i]?.key === `${voiceKey}|${spokenText(text)}` &&
         clips[i].bytes instanceof Uint8Array && clips[i].bytes.length > 0 && /^audio\/[a-z0-9.+-]+(?:;|$)/iu.test(clips[i].contentType));
     /* A sentence of this read that met the short wait (its own request lost the connection or ran out of time, or the
      * wait held it back) before the read came to it is held, not failed at once (the re-review's F1, rule 8). When the
@@ -762,9 +875,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   async function warm({ text, voiceKey, signal = null } = {}) {
     // No warm, speculative fetch or background charge in manual QA.
     if (manualCapability()) return false;
-    let normal = '';
-    try { normal = normaliseSpeechText(String(text ?? '')); } catch { return false; }
-    if (!normal || !isJapaneseEnough(normal) || !isVoiceKey(voiceKey)) return false;
+    const normal = spokenText(text);
+    if (!normal || !isVoiceKey(voiceKey)) return false;
     const key = `${voiceKey}|${normal}`;
     if (cache.has(key) || (storeOn() && store.has?.(key))) return true;
     if (serverSkips(voiceKey)) return false;
@@ -789,8 +901,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     cannot: (voiceKey = 'word:bunki', text = null, { press = false } = {}) => {
       const why = serverSkips(voiceKey, press);
       if (!why || text == null) return why;
-      let normal = '';
-      try { normal = normaliseSpeechText(String(text)); } catch { /* not text */ }
+      const normal = spokenText(text);
       const key = `${voiceKey}|${normal}`;
       let kept = false;
       try { kept = !!normal && (cache.has(key) || (storeOn() && !!store.has?.(key))); } catch { kept = false; }

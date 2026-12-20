@@ -202,6 +202,8 @@ function scaleThread() {
     // <wbr>: Blink and WebKit break at a <wbr> even in a nowrap line (Q × G6, the merge: the article's title stood three
     // lines tall in the room's rail, and the reader under it jumped when the rail settled to one line)
     button.textContent = bead.label;
+    // M13 · in the English interface 宙 shows its English under it: a phone has no hover title
+    if (bead.out && S.lang === 'bi') button.append(el('span', 'seal-en', 'Sky'));
     if (button.tagName === 'BUTTON') button.type = 'button';
     button.dataset.scaleBead = bead.scale;
     button.title = bead.description || bead.label;

@@ -14,6 +14,7 @@ const { createVoiceSeam } = await load('modules/voice-seam.mjs');
 const { LiveVoiceBridge } = await load('modules/live-voice-bridge.mjs');
 const { LwAudio } = await load('living-world/lw-foley.mjs');
 const { isVoiceKey } = await load('modules/nihongo-speech/audio/speech-text.mjs');
+const { CLIP_STORE_VERSION } = await load('modules/voice-clip-store.mjs');
 const url = 'http://127.0.0.1:19844/next/';
 const turn = () => new Promise((done) => setImmediate(done));
 const noop = () => {};
@@ -247,7 +248,17 @@ test('a bound Saved room replay never asks a provider, mismatched clip identity 
   const f = install(t),
     r = rig(f, { online: false }),
     voiceKey = 'conv:room';
-  const saved = { version: 1, clips: [{ key: voiceKey + '|' + a, ...clip() }] };
+  const saved = { version: CLIP_STORE_VERSION, clips: [{ key: voiceKey + '|' + a, ...clip() }] };
+  // a line kept under an older voice set is refused whole, before anything is asked or played
+  r.run([a], {
+    room: true,
+    saved: { ...saved, version: CLIP_STORE_VERSION - 1 },
+    voiceKey,
+    press: false,
+  });
+  await turn();
+  assert.equal(r.states.at(-1).code, 'current-source-required');
+  assert.equal(r.heard.length, 0);
   const one = r.run([a], { room: true, saved, voiceKey, press: false });
   await turn();
   assert.equal(one.state, 'done');
