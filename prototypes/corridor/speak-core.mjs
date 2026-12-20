@@ -6,52 +6,37 @@
  * public), the planted-word order, the per-turn prompt and response schema, the fail-closed parser, the furigana
  * aligner, the kana/mora check, the pitch tracker, the resampler and WAV writer, the cost meter and the notebook fold.
  */
+import { sha256 } from './modules/nihongo-speech/schema/event.mjs';
 import { parseTeacherContext } from './teacher-context.mjs';
 
-/* ---------------------------------------------------------------- the voice lock
- * Slice V's audio/voice-lock.json is the one value (V, 8ca5bfd2): render.model is the TTS model every Kore clip is
- * made with (the lead's 10-17 decision on John's "for now just anything decent and we can swap later"), Kore is the
- * main voice and Charon the second, for speaker-b only. The room is a pipeline: Kore's turns are TTS in render.model,
- * the same Kore as every clip in the app, and it never calls the lock's separate, unapproved `live` slot.
+/* ---------------------------------------------------------------- the lock
+ * Slice V's audio/voice-lock.json gives the room two things only: the endpoint its ears and brain call, and the
+ * render model the cost meter still prices. The lock's own voices and its `live` slot are retired (2026-12-20): the
+ * room reads neither, and no voice in this file has a name. The tutor speaks through the app's own voice route in
+ * one of the four agreed voices (Sakura, Asahi, Aki, Takumi), chosen by the server from the line's voice key, by
+ * Nihongo Study's rule; tutorVoiceKey and secondVoiceKey below say which key.
  * The room reads the lock the app carries (corridor.js's generated VOICE_LOCK mirror, through host.voiceLock()).
- * VOICE_LOCK_FILE below is a fallback only, a copy of V's file that test-speak-core holds equal to the file whenever
- * the file is in the tree. approvedReference is what John heard on 09-29; Google shuts it down on 2026-11-17. */
+ * VOICE_LOCK_FILE below is a fallback only, a copy of those fields of V's file that test-speak-core holds equal to
+ * the file whenever the file is in the tree. approvedReference is what was heard on 09-29, by model and day only. */
 export const VOICE_LOCK_FILE = Object.freeze({
   v: 1,
   provider: 'Google Generative Language API',
   endpoint: 'https://generativelanguage.googleapis.com/v1beta',
   render: Object.freeze({ model: 'gemini-3.8-flash-tts' }),
-  live: Object.freeze({ model: 'gemini-3.8-live', approved: false }),
-  voices: Object.freeze({
-    main: Object.freeze({ id: 'kore', prebuilt: 'Kore', roles: Object.freeze(['narrator', 'word', 'example']) }),
-    second: Object.freeze({ id: 'charon', prebuilt: 'Charon', roles: Object.freeze(['speaker-b']) }),
-  }),
   approvedReference: Object.freeze({ model: 'gemini-3.1-flash-tts-preview', heardOn: '2026-09-29' }),
 });
 
 const ENDPOINT_RE = /^https:\/\//u;
 const nonEmpty = (value) => typeof value === 'string' && value.trim().length > 0 && value.length < 120;
-/** The room's view of a lock, from any of its three shapes: V's file (render.model, voices.main/second), corridor.js's
- * generated mirror (model, voices {id: Prebuilt}, main, second) or the room's own (model, mainVoice, secondaryVoice).
- * Anything malformed is refused (null): silence is better than a wrong voice. */
+/** The room's view of a lock, from any of its three shapes: V's file (render.model), corridor.js's generated mirror
+ * (model) or the room's own (model). Voices in any of them are not read. Anything malformed is refused (null). */
 function lockView(candidate) {
   if (!candidate || typeof candidate !== 'object') return null;
-  let model = null, main = null, second = null;
-  if (candidate.render && candidate.voices?.main) {
-    model = candidate.render.model; main = candidate.voices.main; second = candidate.voices.second;
-  } else if (typeof candidate.main === 'string' && candidate.voices && typeof candidate.voices === 'object') {
-    model = candidate.model;
-    main = { id: candidate.main, prebuilt: candidate.voices[candidate.main] };
-    second = { id: candidate.second, prebuilt: candidate.voices[candidate.second] };
-  } else {
-    model = candidate.model; main = candidate.mainVoice; second = candidate.secondaryVoice;
-  }
+  const model = candidate.render && typeof candidate.render === 'object' ? candidate.render.model : candidate.model;
   const endpoint = candidate.endpoint || VOICE_LOCK_FILE.endpoint;
-  if (!nonEmpty(model) || !ENDPOINT_RE.test(endpoint) || !nonEmpty(main?.prebuilt) || !nonEmpty(second?.prebuilt) || main.prebuilt === second.prebuilt) return null;
+  if (!nonEmpty(model) || !ENDPOINT_RE.test(endpoint)) return null;
   return Object.freeze({
     v: 1, endpoint, model,
-    mainVoice: Object.freeze({ id: String(main.id || 'main'), prebuilt: main.prebuilt }),
-    secondaryVoice: Object.freeze({ id: String(second.id || 'second'), prebuilt: second.prebuilt }),
     // what he heard, by model and day only; the mirror carries none, so the file's own (or the fallback's) stands
     approvedReference: Object.freeze({
       model: nonEmpty(candidate.approvedReference?.model) ? candidate.approvedReference.model : VOICE_LOCK_FILE.approvedReference.model,
@@ -68,14 +53,48 @@ export function voiceLockFrom(candidate) {
   return lockView(candidate) || VOICE_LOCK;
 }
 
-/** The voice a line is said in: Kore for every line, Charon only for the second character of a two-person scene.
- * There is no third answer: a missing voice is silence with a visible line, never a stand-in and never the device. */
-export function voiceFor(speaker, scene, lock = VOICE_LOCK) {
-  if (speaker === 'second') return scene?.second ? lock.secondaryVoice.prebuilt : null;
-  return lock.mainVoice.prebuilt;
+/* ---------------------------------------------------------------- the tutor's voice key
+ * The tutor (先生) has no voice of its own here and no name: each line goes to the app's voice route with a voice key,
+ * and the server says it in one of the four agreed voices, chosen from that key by Nihongo Study's rule. These keys
+ * are those of the written tutor, so the tutor sounds the same in the Speak room as in the tutor's own room: a talk
+ * that continues a tutor context keeps that context's key (conv:tutor-<context id>); every other talk is
+ * conv:tutor-open. The key depends on the scene only, so one talk keeps one voice, and the same tutor comes back the
+ * next time. A missing voice is silence with a visible line, never a stand-in and never the device. */
+export const TUTOR_OPEN_KEY = 'conv:tutor-open';
+const VOICE_KEY_RE = /^conv:[^\s\p{Cc}]{1,120}$/u;
+const VOICE_SLOTS = 4;
+
+/** The slot (0 to 3) the server gives a conversation key: the first eight hex of its SHA-256, modulo the four voices
+ * (services/voice/speak.mjs, voiceSeed and VOICE_ROSTER; a conv: key seeds from the whole key and is never recorded).
+ * It names no voice; it lets two speakers of one talk be told apart. */
+export function voiceSlot(key) {
+  if (typeof key !== 'string' || !VOICE_KEY_RE.test(key)) return null;
+  return parseInt(sha256(key).slice(0, 8), 16) % VOICE_SLOTS;
 }
 
-/** The ears-and-brain model: one call per turn hears him and writes Kore's reply as JSON. LIVE-1 may move the ears
+/** The tutor's voice key for a scene. */
+export function tutorVoiceKey(sc) {
+  if (sc?.kind === 'inquiry' && typeof sc.contextRef === 'string') {
+    const key = `conv:tutor-${sc.contextRef}`;
+    if (VOICE_KEY_RE.test(key)) return key;
+  }
+  return TUTOR_OPEN_KEY;
+}
+
+/** A scene's second person speaks in a different voice of the four, never the tutor's: the first of
+ * conv:tutor-second-1, conv:tutor-second-2, ... whose slot differs from the tutor key's. A scene without a second
+ * person has no second key. */
+export function secondVoiceKey(sc, tutorKey = tutorVoiceKey(sc)) {
+  if (!sc?.second) return null;
+  const tutorSlot = voiceSlot(tutorKey);
+  for (let n = 1; n <= 64; n += 1) {
+    const key = `conv:tutor-second-${n}`;
+    if (voiceSlot(key) !== tutorSlot) return key;
+  }
+  return null;
+}
+
+/** The ears-and-brain model: one call per turn hears him and writes the tutor's reply as JSON. A live run may move the ears
  * up one model; the voice model is never a setting. */
 export const EARS_MODELS = Object.freeze(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
 export const EARS_MODEL = EARS_MODELS[0];
@@ -142,13 +161,13 @@ export function spendAllows(spend, when = new Date()) {
   return used < cap;
 }
 
-/** §3.4's hour, recomputed from the rates: 25 min of his speech, 25 min of Kore's, 100 turns. */
+/** §3.4's hour, recomputed from the rates: 25 min of his speech, 25 min of the tutor's, 100 turns. */
 export function hourEstimate(voiceModel = VOICE_LOCK.model, earsModel = EARS_MODEL, when = new Date()) {
   const ears = rateRow(earsModel, when), voice = rateRow(voiceModel, when);
   if (!ears || !voice) return null;
   const hisAudio = 1500 * AUDIO_TOKENS_PER_SECOND_IN, context = 100 * 3000, json = 100 * 350;
-  const koreAudio = 1500 * AUDIO_TOKENS_PER_SECOND_OUT, ttsText = 8000;
-  return (hisAudio * ears.audioIn + context * ears.textIn + json * ears.out + koreAudio * voice.audioOut + ttsText * voice.textIn) / 1e6;
+  const tutorAudio = 1500 * AUDIO_TOKENS_PER_SECOND_OUT, ttsText = 8000;
+  return (hisAudio * ears.audioIn + context * ears.textIn + json * ears.out + tutorAudio * voice.audioOut + ttsText * voice.textIn) / 1e6;
 }
 
 /* ---------------------------------------------------------------- scenes
@@ -165,7 +184,7 @@ export const SCENE_KINDS = Object.freeze({
 });
 const scene = (value) => Object.freeze(value);
 export const SCENE_TEMPLATES = Object.freeze([
-  scene({ id: 'free', kind: 'free', title: { ja: '今日の話', en: 'Today' }, role: { ja: 'Kore', en: 'herself' }, register: 'polite',
+  scene({ id: 'free', kind: 'free', title: { ja: '今日の話', en: 'Today' }, role: { ja: '先生', en: 'the tutor' }, register: 'polite',
     brief: 'Free conversation about whatever the learner wants to talk about today.' }),
   scene({ id: 'field-memory', kind: 'field', title: { ja: '忘却曲線は、本当は何を測ったのか', en: 'What the forgetting curve measured' },
     role: { ja: '「一日で67％忘れる」と信じている友人', en: 'a friend who believes we forget 67% in a day' }, register: 'casual',
@@ -196,7 +215,7 @@ export const SCENE_TEMPLATES = Object.freeze([
     brief: 'The architect and the carpenter talk with the learner about the height and material of one shelf. The architect speaks most lines; the carpenter adds a practical point now and then.' }),
 ]);
 
-/** The scene for an article he just read: Kore plays someone the article's world makes natural to talk to. */
+/** The scene for an article he just read: the tutor plays someone the article's world makes natural to talk to. */
 export function articleScene(article) {
   if (!article?.id) return null;
   const level = /^N[1-5]$/u.test(String(article.level || '')) ? article.level : null;
@@ -233,7 +252,7 @@ export function inquiryScene(rawContext, { question, history = [] } = {}) {
   const rows = [];
   for (const row of Array.isArray(history) ? history : []) {
     if (!row || row.contextRef !== context.id || row.systemMessage === true) continue;
-    const who = row.role === 'user' ? 'me' : row.role === 'tutor' || row.role === 'assistant' ? 'kore' : null;
+    const who = row.role === 'user' ? 'me' : row.role === 'tutor' || row.role === 'assistant' ? 'tutor' : null;
     if (!who) continue;
     const text = typeof row.text === 'string' ? row.text.slice(0, INQUIRY_HISTORY_TEXT_LIMIT) : '';
     if (!text) continue;
@@ -313,13 +332,13 @@ const REGISTER_TEXT = Object.freeze({
 
 export function buildSystemInstruction({ scene: sc, plants = [], notes = [], avoidOpenings = [], level = null } = {}) {
   if (!sc) throw new Error('scene-required');
-  const role = sc.role?.ja || 'Kore';
+  const role = sc.role?.ja || '先生';
   // Only an explicit N1..N5 is a learner level. An article's own difficulty is not evidence about the learner, and an
   // arbitrary string must never become instruction text.
   const explicitLevel = typeof level === 'string' && /^N[1-5]$/u.test(level) ? level : null;
   const levelText = explicitLevel ? explicitLevel : 'at an unknown level (not provided)';
   const lines = [
-    'You are Kore, a calm Japanese conversation partner inside a learner\'s study app. You speak Japanese.',
+    'You are the tutor (先生), a calm Japanese conversation partner inside a learner\'s study app. You speak Japanese.',
     `ROLE: In this scene you play ${role}${sc.second ? `, and a second person, ${sc.second.ja}, speaks now and then (speaker "second")` : ''}. ${sc.brief || ''}`.trim(),
     `REGISTER: ${REGISTER_TEXT[sc.register] || REGISTER_TEXT.polite}`,
     `LEVEL: The learner reads ${levelText}. Keep each reply short: one or two sentences, at most 70 characters, at most one question. Follow up on what he said.`,
@@ -348,7 +367,7 @@ export function buildSystemInstruction({ scene: sc, plants = [], notes = [], avo
   return lines.join('\n');
 }
 
-/** The request body for one turn of ears and brain. history: the recent turns as { who: 'me'|'kore', text }. A typed
+/** The request body for one turn of ears and brain. history: the recent turns as { who: 'me'|'tutor', text }. A typed
  * line (the microphone refused) stands where the audio would: he wrote it, so it is what was heard. */
 export function buildTurnRequest({ system, history = [], mode = 'talk', wavBase64 = null, typed = null, target = null, nudge = null } = {}) {
   if (!TURN_MODES.includes(mode)) throw new Error('unknown-mode');
@@ -356,7 +375,7 @@ export function buildTurnRequest({ system, history = [], mode = 'talk', wavBase6
   for (const turn of history.slice(-8)) {
     const text = String(turn.text || '').slice(0, 400);
     if (!text) continue;
-    contents.push({ role: turn.who === 'kore' ? 'model' : 'user', parts: [{ text }] });
+    contents.push({ role: turn.who === 'tutor' ? 'model' : 'user', parts: [{ text }] });
   }
   const parts = [];
   if (wavBase64) parts.push({ inlineData: { mimeType: 'audio/wav', data: wavBase64 } });
@@ -373,14 +392,6 @@ export function buildTurnRequest({ system, history = [], mode = 'talk', wavBase6
       temperature: 0.7,
       thinkingConfig: { thinkingBudget: 0 },
     },
-  };
-}
-
-/** The request body for one sentence of a voice: the model and voice come from the lock only. */
-export function buildVoiceRequest(text, voiceName) {
-  return {
-    contents: [{ role: 'user', parts: [{ text }] }],
-    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } },
   };
 }
 
@@ -757,7 +768,7 @@ export function base64ToBytes(text) {
 }
 
 /* ---------------------------------------------------------------- the notebook and the openings
- * Kore's notebook is a log in his archive ({op:'add'|'remove', id, text}); the notes are its fold. Removal is a row,
+ * The tutor's notebook is a log in his archive ({op:'add'|'remove', id, text}); the notes are its fold. Removal is a row,
  * never a deletion: the next session's prompt reads the fold. */
 export function foldNotes(rows) {
   const notes = new Map();
@@ -796,7 +807,7 @@ export function pastSessions(rows) {
       try { const data = JSON.parse(row.content); if (data?.scene && !s.scene) s.scene = data.scene; } catch { /* a quiet row */ }
       continue;
     }
-    s.lines.push({ who: row.role === 'user' ? 'me' : 'kore', text: row.content, ts: row.ts });
+    s.lines.push({ who: row.role === 'user' ? 'me' : 'tutor', text: row.content, ts: row.ts });
     s.ts = Math.max(s.ts, row.ts);
   }
   return [...sessions.values()].filter((s) => s.lines.length).sort((a, b) => b.ts - a.ts);
