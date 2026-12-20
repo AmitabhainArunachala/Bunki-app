@@ -111,8 +111,7 @@
 
 /* ---------- Study's own chrome goes; the room bar (room-skin.mjs) takes its place ---------- */
 :root[data-room-skin] #app>:is(.app-header,.qa-banner,nav,footer){display:none!important}
-:root[data-room-skin] #app>.shared-status{background:transparent!important}
-:root[data-room-skin] #app>.shared-status:not(:has([data-study-sync=attention])):not(:has([data-offline-status]:not([hidden]))){display:none}
+:root[data-room-skin] #app>.shared-status{display:none!important}
 :root[data-room-skin] #app:not(:has([data-focus])):not(:has([data-finish])){padding-top:var(--room-bar)}
 :root[data-room-skin] #app:not(:has([data-focus])):not(:has([data-finish]))>main{width:min(100%,640px);margin-inline:auto;padding:12px 20px 48px}
 :root[data-room-skin] #app>.notice:not(:empty){width:min(calc(100% - 32px),600px);margin:8px auto 0;padding:10px 14px;border-radius:12px;background:var(--raised);box-shadow:var(--room-lift-sm);font-size:14px}
@@ -135,6 +134,8 @@
 .room-title i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 18%,transparent),0 0 14px var(--accent)}
 .room-tools{justify-self:end;display:flex;align-items:center}
 .room-swatch{width:44px}
+.room-menu{position:relative}
+.room-menu[data-attention]::after{content:'';position:absolute;top:11px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--hard);box-shadow:0 0 0 2px var(--ground)}
 .room-swatch span{display:block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in oklab,var(--accent),#fff 35%),var(--accent) 60%);
   box-shadow:0 0 0 1.5px var(--ground),0 0 0 3px color-mix(in oklab,var(--accent) 45%,transparent),0 2px 8px color-mix(in oklab,var(--accent) 45%,transparent)}
 
@@ -172,6 +173,9 @@
 .room-accent-custom[data-selected]{--sw:var(--accent)}
 .room-classic{display:inline-flex;margin-top:12px!important;min-height:44px;padding:0!important;border:0!important;background:transparent!important;color:var(--secondary)!important;font-size:15px!important;text-decoration:underline;text-decoration-color:var(--room-edge-strong);text-underline-offset:.25em}
 .room-classic[aria-pressed=true]{color:var(--accent)!important;text-decoration-color:var(--accent)}
+.room-status{display:flex;align-items:flex-start;gap:10px;margin:2px 4px 12px;font-size:14px;line-height:1.5;color:var(--secondary)}
+.room-status::before{content:'';flex:none;width:7px;height:7px;margin-top:.5em;border-radius:50%;background:var(--good)}
+.room-status[data-attention]::before{background:var(--hard)}
 .room-visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .room-rows{display:grid;margin:0 -4px}
 .room-rows+.room-rows{margin-top:10px;padding-top:10px;border-top:1px solid var(--room-edge)}
@@ -227,7 +231,7 @@
 :root[data-room-skin] #app .today-plan>[data-study-estimate]{margin:-4px 0 0;font-size:15px;color:var(--muted)}
 :root[data-room-skin] #app .today-plan .today-actions{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:min(100%,340px);margin:26px auto 0}
 :root[data-room-skin] #app .today-plan .today-actions button{width:100%}
-:root[data-room-skin] #app .today-plan .today-actions .text-link{align-self:center;width:auto}
+:root[data-room-skin] #app .today-plan .today-actions :is(.text-link,[data-undo]){align-self:center;width:auto;min-height:44px;border:0;background:transparent;box-shadow:none;color:var(--secondary);font-size:15px}
 :root[data-room-skin] #app .today[data-today-state=finished]>.screen-head h1{font-size:30px;font-weight:650;color:var(--ink);letter-spacing:-.02em}
 /* the rest of Today waits behind one quiet toggle */
 :root[data-room-skin]:not([data-room-more]) #app .today-plan>p.secondary:not([data-study-estimate]):not([data-study-scope]),
@@ -268,6 +272,8 @@
 :root[data-room-skin] #app [data-focus] .grade-bar button.rating-4{--g:var(--easy)}
 :root[data-room-skin] #app [data-focus] .grade-bar button :is(small,.answer-time,.grade-hint){color:var(--muted);font-weight:500}
 :root[data-room-skin] #app [data-focus] .grade-bar button:active{transform:scale(.96);box-shadow:inset 0 2px 0 var(--g),var(--room-press)}
+:root[data-room-skin]:not([data-room-look=classic]) #app .study-menu-group:has(>.study-menu-label[data-interface-ja="色"]){display:none}
+:root[data-room-skin] #app .ear-mark{font-size:18px}
 :root[data-room-skin] #app [data-focus] .study-help{border:0;border-radius:18px;background:linear-gradient(180deg,var(--room-top),var(--raised));box-shadow:var(--room-lift)}
 :root[data-room-skin] #app .word-popover{border:0;border-radius:20px;background:linear-gradient(180deg,var(--room-top),var(--raised) 140px);box-shadow:var(--room-lift)}
 :root[data-room-skin] #app .study-toast{border:0;border-radius:999px;box-shadow:var(--room-lift-sm)}

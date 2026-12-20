@@ -82,7 +82,7 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
   let barKey='';
   function paintBar(){
     const now=screen(),key=`${now}|${language()}`;
-    if(key===barKey)return;barKey=key;
+    if(key===barKey)return;barKey=key;lastAttention=null;
     const home=now==='today';
     back.replaceChildren(icon(CHEVRON),el('span',{},home?'Bunki':say(...SCREENS.today)));
     back.setAttribute('aria-label',home?say('Bunkiに戻る','Back to Bunki'):say('今日に戻る','Back to Today'));
@@ -105,7 +105,8 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
       const parts=document.createDocumentFragment();let inside=0;
       for(const part of node.nodeValue.split(/(\d[\d,]*)/)){
         if(!part)continue;
-        if(/^\d/.test(part)&&inside===0)parts.append(el('b',{class:'room-num'},part));
+        // a zero stays in the words: "0 due" is not a number worth standing up
+        if(/^\d/.test(part)&&inside===0&&!/^0+$/.test(part))parts.append(el('b',{class:'room-num'},part));
         else{parts.append(part);inside+=(part.match(/[(（]/g)||[]).length-(part.match(/[)）]/g)||[]).length;}
       }
       node.replaceWith(parts);
@@ -137,6 +138,21 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     toggle.setAttribute('aria-expanded',String(open));
   }
 
+  // ---- Study's save and sync line: out of the room's screens, into its menu (a dot on ⋯ when it needs a look) ----
+  function syncStatus(){
+    const offline=root.querySelector('[data-offline-status]:not([hidden])')?.textContent.trim()||'';
+    const saved=root.querySelector('[data-save-status]')?.textContent.trim()||'';
+    const attention=!!offline||!!root.querySelector('[data-study-sync=attention]');
+    return {text:[offline,saved].filter(Boolean).join(' '),attention};
+  }
+  let lastAttention=null;
+  function paintAttention(){
+    const {attention}=syncStatus();
+    if(attention===lastAttention)return;lastAttention=attention;
+    if(attention)menu.dataset.attention='';else delete menu.dataset.attention;
+    menu.setAttribute('aria-label',attention?say('メニュー（保存の状態を確認）','Menu (check saving)'):say('メニュー','Menu'));
+  }
+
   // ---- Keeping the room in step with Study ----
   let lastGround='',lastScheme='';
   function sync(){
@@ -144,7 +160,7 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     if(sch!==lastScheme){lastScheme=sch;html.dataset.roomScheme=sch;}
     const ground=getComputedStyle(html).getPropertyValue('--ground').trim();
     if(ground&&ground!==lastGround){lastGround=ground;port.setGround?.(ground);const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=ground;}
-    paintBar();
+    paintBar();paintAttention();
   }
   let queued=false;
   const tick=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;if(screen()!=='today'&&'roomMore' in html.dataset)delete html.dataset.roomMore;enhanceToday();sync();refreshSheet();});};
@@ -202,9 +218,11 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     const row=(label,onclick,extra={})=>el('button',{type:'button',class:'room-row',onclick,...extra},el('span',{},label));
     const go=Object.entries(SCREENS).filter(([id])=>id!==now).map(([id,words])=>row(say(...words),()=>{close();app.navigate(id);window.scrollTo(0,0);}));
     const tools=(port.tools?.list?.()||[]).map(tool=>row(say(tool.ja,tool.en),()=>{close();port.tools.open(tool.id);},{'data-tool':tool.id}));
+    const status=syncStatus();
     return [
       el('div',{class:'room-grab','aria-hidden':'true'}),
       el('h2',{id:'room-sheet-title',class:'room-visually-hidden'},say('メニュー','Menu')),
+      status.text?el('p',{class:'room-status','data-attention':status.attention||null,role:'status'},status.text):null,
       el('div',{class:'room-rows',role:'group','aria-label':say('移動','Go to')},...go),
       tools.length?el('div',{class:'room-rows room-rows-quiet'},...tools):null,
       el('div',{class:'room-rows'},el('button',{type:'button',class:'room-row room-exit',onclick:()=>{close();port.leave?.();}},icon(CHEVRON),el('span',{},say('Bunkiに戻る','Back to Bunki')))),
@@ -215,7 +233,7 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
   let sheetKey='';
   function refreshSheet(){
     if(!sheet)return;
-    const key=`${sheetMode}|${lookId()}|${html.style.getPropertyValue('--room-accent')}|${language()}|${screen()}`;
+    const key=`${sheetMode}|${lookId()}|${html.style.getPropertyValue('--room-accent')}|${language()}|${screen()}|${sheetMode==='menu'?syncStatus().text:''}`;
     if(key===sheetKey)return;sheetKey=key;
     const focused=document.activeElement,index=[...sheet.querySelectorAll('button,input')].indexOf(focused),scroll=sheet.scrollTop;
     const picking=focused?.type==='color';
