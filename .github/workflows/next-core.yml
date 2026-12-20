@@ -13,9 +13,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A new push cancels the run in progress. A re-run of an older run does not: it waits instead.
+# 2026-12-21: batches of re-runs of old attempts were cancelling the newer runs on the same pull
+# requests, so no run lasted long enough to finish. The group was renamed at the same time, so
+# re-runs of runs made before then (which still carry the old name and cancel) cannot reach it.
 concurrency:
-  group: next-core-${{ github.ref }}
-  cancel-in-progress: true
+  group: next-core-2-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 jobs:
   core:
     name: next / core
