@@ -28,6 +28,7 @@ function fixture(edit={}) {
     rows[0]=[[t,period],'First',0]; rows[1]=[[alt,period],'',1];
     book.rows[form][0][1]=book.rows[form][1][1]=0;
   }
+  if (edit.unlisted) { rows[2][2]=3; book.rows[form][2][7]=3; }
   if(edit.recoverSeventh) {
     const more=book.rows[form]; rows.length=more.length=0;
     for(let i=0;i<7;i++){
@@ -86,6 +87,12 @@ test('cold result has exact reading, spelling, credit and the second occurrence 
   assert.equal(before,print(f.article));
   a.exact[2].tokens[2].s='changed';
   assert.equal((await f.lookup(base)).exact[2].tokens[2].s,form);
+});
+test('a bank line whose source the manifest does not list is withheld and marks the result incomplete',async()=>{
+  const f=fixture({unlisted:true});
+  const out=await f.lookup(base);
+  assert.equal(out.complete,false);
+  assert.deepEqual(out.exact.map(r=>[r.passage||r.sid,r.targetOffset]),[['public',2],['public',0],[0,2]]);
 });
 test('the learner’s selected sequence and sense cannot widen while waiting',async()=>{
   const f=fixture();

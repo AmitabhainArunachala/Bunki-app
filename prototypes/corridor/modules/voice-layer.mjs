@@ -19,7 +19,7 @@ import { createAudioPlayer } from './nihongo-speech/audio/speech-player.mjs';
 import { readingTitle } from './reader-english.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isNormalSpeechText, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
-import { answerReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
+import { answerReads, deckFrontReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
 import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaOf, toneFor } from './ear.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
@@ -93,17 +93,26 @@ export function japaneseSentences(text) {
   return spokenSentences(text);
 }
 
+const PASSAGE_SKIP = '.kp-blank, .sentence-gap, .phonetic-annotation, .sentence-response, .sentence-response-text, ' +
+  '.cd-gap, .cd-sizer, .cd-footnote, ' +
+  '.kp-def, .kp-note-passage, .kp-choices, .review-definition, .voice-note, form, ' +
+  // A prose token may carry role="button" for its keyboard lookup affordance; real <button> elements and control
+  // buttons without prose-token classes stay unread.
+  '[role="button"]:not(.kp-tok):not(.tok):not(.sentence-tok)';
 /** Read the printed passage, including folded context. Only the renderer identifies a reading or a gap. */
 export function passageSentences(node) {
   if (node?.dataset?.clozeWithheld === '1') return [];
   const question = node?.closest('.review-face')?.dataset.cardFace === 'question';
-  const skip = '.kp-blank, .sentence-gap, .phonetic-annotation, .sentence-response, .sentence-response-text, ' +
-    '.cd-gap, .cd-sizer, .cd-footnote, ' +
-    '.kp-def, .kp-note-passage, .kp-choices, .review-definition, .voice-note, form, ' +
-    // A prose token may carry role="button" for its keyboard lookup affordance; real <button> elements and control
-    // buttons without prose-token classes stay unread.
-    '[role="button"]:not(.kp-tok):not(.tok):not(.sentence-tok)';
-  return japaneseSentences(shownText(node, question ? skip + ', .sentence-answer' : skip).replace(/＿+/gu, ''));
+  return japaneseSentences(shownText(node, question ? PASSAGE_SKIP + ', .sentence-answer' : PASSAGE_SKIP).replace(/＿+/gu, ''));
+}
+const GAP = '\uE000';
+/** A deck card's question face as it prints its passage, in runs cut where a gap (.kp-blank) stands: what the gap hides
+ * is never in them, and neither is the gap's own cue. The card's front control reads them (deckFrontReads). */
+export function frontPassagePieces(node) {
+  if (!node || node.dataset?.clozeWithheld === '1') return [];
+  const copy = node.cloneNode(true);
+  for (const gap of copy.querySelectorAll('.kp-blank')) gap.replaceWith(copy.ownerDocument.createTextNode(GAP));
+  return shownText(copy, PASSAGE_SKIP).replace(/＿+/gu, GAP).split(GAP).filter((piece) => piece.trim());
 }
 
 /** Keep one narrator across a card's faces without putting its id or answer in the voice key. */
@@ -1585,7 +1594,7 @@ export function installVoiceLayer(host) {
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('conv', `coach-${sheetNode(node).id || host.view()}`) }) },
     { id: 'speak-line', find: '.speak-script > li.speak-line:not([data-who="me"]) .speak-said', at: 'append',
       read: (node) => ({ sentences: japaneseSentences(shownText(node.querySelector('.speak-text'))),
-        voiceKey: voiceKeyOf('conv', node.closest('.speak-script')?.dataset.session || 'speak') }) },
+        voiceKey: speakLineKey(node.closest('.speak-line')?.dataset.voiceKey, node.closest('.speak-script')?.dataset.session || 'speak') }) },
   ];
   function makeMark(rule, passage) {
     const mark = el('button', 'play-mark voice-say');
@@ -1697,10 +1706,16 @@ export function installVoiceLayer(host) {
 
   /* ------------------------------------------------------------------ the Speak room's lines (B4) */
   let roomRead = null;
+  /** A Speak line's voice key: the conversation key the room gave the line (the tutor's for the whole talk, a second
+   * person's for theirs), else the old per-talk key, which a line saved before lines carried one is bound to. */
+  function speakLineKey(voiceKey, conversation) {
+    return typeof voiceKey === 'string' && voiceKey.startsWith('conv:') && voiceKeyOf('conv', voiceKey.slice(5)) === voiceKey
+      ? voiceKey : voiceKeyOf('conv', conversation);
+  }
   /** Her line in the Speak room (speak.js, speakThenListen), said through the seam before the room listens: her
    * Japanese, through a kept clip or the voice server, otherwise nothing. Resolves { state, code, line } when the read
    * ends ('done', 'stopped' or 'error'); `line` is the plain line saying why no voice was had, for the room to show. */
-  function sayLine({ sentences = [], conversation = 'speak', rate = 1, node = null, saved = undefined } = {}) {
+  function sayLine({ sentences = [], conversation = 'speak', voiceKey = null, rate = 1, node = null, saved = undefined } = {}) {
     return new Promise((resolve) => {
       let session = null;
       let line = '';
@@ -1718,7 +1733,7 @@ export function installVoiceLayer(host) {
       mountMarks(doc);
       if (manualPassage && (!saved || typeof saved !== 'object')) { line = tapListen(); end('error', 'not-started'); return; }
       const mark = node?.isConnected ? markOf(node, 'append') : null;
-      session = speakFrom(mark, { sentences, room: true, saved, voiceKey: voiceKeyOf('conv', conversation), rate, toggle: false,
+      session = speakFrom(mark, { sentences, room: true, saved, voiceKey: speakLineKey(voiceKey, conversation), rate, toggle: false,
         onNote: (text) => { if (text) line = text; }, onDone: end });
       if (!session) { end('error', 'not-started'); return; }
       if (!settled) roomRead = session;
@@ -1831,6 +1846,7 @@ export function installVoiceLayer(host) {
     }
     const face = () => ({ kind: card.dataset.kind, printed: !!card.querySelector('.kp-sentence .kp-target'), blanked: !!card.querySelector('.kp-blank'),
       choices: !!card.querySelector('.kp-choices') });
+    if (!manualPassage) { mountWholeFront(card, face); return; }
     const have = card.querySelector('#kp-listen-front');
     const id = card.dataset.card;
     const current = says => says && says.voiceKey === cardVoiceKey(card) &&
@@ -1878,6 +1894,41 @@ export function installVoiceLayer(host) {
     }).catch(() => { /* no reading to be had: no control */ }).finally(() => {
       if (isStoredPreview && pendingFront.get(card) === ticket) pendingFront.delete(card);
     });
+  }
+  /** In the app the question side's one control reads the whole front as it prints it, sentence after sentence, with the
+   * answer side's own turn: a second press stops it, the control drawn again takes the read over, and a word tap on the
+   * front leaves it alone (only the control stops it, or the answer being shown). Where the front hides the answer the
+   * gap is a pause and what it hides is never asked for (frontPassagePieces). A character card keeps no control
+   * (deckFrontReads). The ear on the marked word still says that word by its stored reading (frontSays), as before. */
+  function mountWholeFront(card, face) {
+    const reads = () => deckFrontReads({ kind: card.dataset.kind, pieces: frontPassagePieces(card.querySelector('.kp-sentence')) }, japaneseSentences);
+    const have = card.querySelector('#kp-listen-front');
+    const id = card.dataset.card;
+    if (have) {
+      if (!reads()) { if (spoken?.button === have) seam.stop(); dropMark(have); }
+      return;
+    }
+    if (!id || !reads() || card.dataset.voiceFront === id) return;
+    card.dataset.voiceFront = id;
+    const stand = ([reading, term]) => {
+      const row = card.querySelector('.kp-eyebrow');
+      if (!row || !card.isConnected || card.dataset.card !== id || card.querySelector('.kp-answer') || card.querySelector('#kp-listen-front') || !reads()) return;
+      // the answer side's key (the word's dictionary form), so the passage's clips are the back's own
+      const key = voiceKeyOf('word', (host.deckWordTerm ? term : shownText(card.querySelector('.kp-sentence .kp-target'))) || id);
+      const control = cardMark('kp-listen-front');
+      control.setAttribute('aria-label', tx(...VOICE_WORDS.listen));
+      const word = reading ? deckFrontVoice({ ...face(), reading }) : null;
+      if (word) frontSays.set(control, { text: word.text, voiceKey: key });
+      control.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (!control.isConnected || card.querySelector('.kp-answer')) return;
+        speakFrom(control, { sentences: reads() || [], voiceKey: key,
+          onNote: (line) => { control.title = line || ''; noteBeside(control, line); } });
+      });
+      row.append(control);
+    };
+    // no reading or form to be had: the control still stands (the word's ear stays closed, the key falls back)
+    Promise.all([host.deckWordReading?.(id), host.deckWordTerm?.(id)]).then(stand, () => stand([null, null]));
   }
   /* ------------------------------------------------------------------ the ear (modules/ear.mjs, 2026-11-11) */
   // one gesture that speaks any Japanese on any screen, through this seam and nothing else; its mark stands beside every

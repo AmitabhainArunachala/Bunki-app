@@ -7,9 +7,9 @@
  *   POST /v1beta/models/<model>:streamGenerateContent  the voice, streamed (server-sent events)
  * with CORS for the page's origin, exactly as a browser meets the real endpoint (a preflight for x-goog-api-key).
  *
- * Canned turns are keyed by the clip that was "said" (the verifier plays a shipped Kore clip into the room's microphone
- * and names it here with set({ clip })). Kore's reply audio is cut from the same shipped clips, decoded once with
- * ffmpeg: test fixtures only — the 3.8 clips never play as the partner in the product. Every request is recorded
+ * Canned turns are keyed by the clip that was "said" (the verifier plays one of the six legacy narration clips into the
+ * room's microphone and names it here with set({ clip })). The tutor's reply audio is cut from the same clips, decoded
+ * once with ffmpeg: test fixtures only — those retired-voice clips never play to a learner in the product. Every request is recorded
  * (path, model, origin, headers seen, the body, the WAV it carried) so the verifier can assert the model and voice,
  * the key's absence from URLs, kana forcing, and where text went.
  *
@@ -41,7 +41,7 @@ const OPENINGS = {
   article: line('「', ['決断', 'けつだん'], 'と', ['挑戦', 'ちょうせん'], '、', ['実行', 'じっこう'], 'の', ['内閣', 'ないかく'], '」', 'って', ['名前', 'なまえ'], '、', 'どう', ['思', 'おも', '思う'], 'います', 'か', '？'),
   two: line('お', ['世話', 'せわ'], 'に', 'なっ', 'て', 'おり', 'ます', '。', ['棚', 'たな'], 'の', ['高', 'たか', '高い'], 'さ', 'の', ['件', 'けん'], 'です', 'ね', '。'),
 };
-/** Each clip's canned turn: what was heard, Kore's reply, the red pen, what he reached for, what he used. */
+/** Each clip's canned turn: what was heard, the tutor's reply, the red pen, what he reached for, what he used. */
 const TURNS = {
   '000': { heard: '第2次高市改造内閣は、2026年に成立した日本の内閣です。',
     reply: line(['令和', 'れいわ'], ['8', 'はち'], ['年', 'ねん'], 'の', ['秋', 'あき'], 'です', 'ね', '。', ['覚', 'おぼ', '覚える'], 'えて', 'い', 'ます', 'か', '？') },
@@ -92,7 +92,7 @@ const KNOWN_LINES = [...Object.values(OPENINGS), ...Object.values(TURNS).flatMap
 function findFfmpeg() {
   return [process.env.FFMPEG, '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', 'ffmpeg'].find((path) => path && (path === 'ffmpeg' || existsSync(path)));
 }
-/** Kore's reply audio: each shipped clip decoded once to 24 kHz mono 16-bit PCM (test fixtures only). */
+/** The tutor's reply audio (test fixtures): each legacy clip decoded once to 24 kHz mono 16-bit PCM (test fixtures only). */
 function decodeClips(corridorDir) {
   const ffmpeg = findFfmpeg();
   const out = {};
@@ -298,5 +298,5 @@ export const MOCK_LINES = Object.freeze({ OPENINGS, TURNS, BRIDGE, BRIDGE_KANA, 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const at = process.argv.indexOf('--port');
   const mock = await startMockPartner({ port: at > 0 ? Number(process.argv[at + 1]) : 8787 });
-  console.log(JSON.stringify({ status: 'ready', endpoint: mock.endpoint, note: 'test only: canned turns, Kore clips as reply audio, no key, no spend' }));
+  console.log(JSON.stringify({ status: 'ready', endpoint: mock.endpoint, note: 'test only: canned turns, legacy clips as reply audio, no key, no spend' }));
 }

@@ -807,16 +807,14 @@ describe('a wait Settings shows tells its listeners once when it ends (the first
     expect(r.told.length).toBe(before + 1);
     expect(r.told.at(-1).blocked).toBe(null);
   });
-  it('today’s limit: the listener is told at the server’s new day (00:00 UTC)', async () => {
+  it('a refusal for the day keeps no wait (M18): no timer is left and nothing shows as blocked', async () => {
     const r = rig();
     const ended = r.read();
     await tick(5);
     r.refuse(0, 'day-budget');
     expect(await ended).toBe('error:day-budget');
-    expect(r.live()).toHaveLength(1);
-    expect(r.live()[0].due).toBe(Date.parse('2026-11-13T00:00:00Z'));
-    r.fire(r.live()[0]);
-    expect(r.told.at(-1).blocked).toBe(null);
+    expect(r.live()).toHaveLength(0);
+    expect(r.seam.status().blocked).toBe(null);
   });
   it('repaired() (the pairing changed) clears it: no timer is left', async () => {
     const r = rig();
