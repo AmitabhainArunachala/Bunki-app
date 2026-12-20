@@ -26,10 +26,17 @@
  *   return   a word the sky's search opened goes back, at one step, to the view from before the search: the eye's place, its width of view and turn, and the
  *            touched star; and a word that was open and nearer before the search comes back as near and in the same place.
  *   trail    an earlier step of the trail comes back as he left it: a word as near and where it stood under the hand, a whole family with its zoom.
- * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag|ret|trail plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
+ *   fork     (21 Dec, the design handoff "言語 · A fork, then a change of sound") the deeper word view at 1728 x 1117, at N2: a character of 言語 opens
+ *            both its families (step 2), both heads, eight rows a side, each reading over its word and its meaning beside it, "All 11 with 言" and "All 14
+ *            with 語", 言葉 named "Near in meaning" and 文化 "Same theme", every line by meaning ending at its name; 伝言 opens step 3, two groups by position with
+ *            their counts, げん → ごん with ごん in gold, 伝言お願いできますか。 with its English; 言付ける and 言い付ける two rows; no word, reading or meaning cut
+ *            off; a drag that ends on the empty sky keeps step 3; one click on the empty sky goes back to step 2, one more to the word, the view as it was.
+ *   fork on glass  the same at 390 x 844 by touch: three rows a side, nothing wider than the screen, a tap on the empty sky one step back each time.
+ * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag|ret|trail|merge|leap|unlabel plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
  * taken out, the folded words placed without regard to the writing already there, the sky's nearest family written behind the word again, the empty sky's
  * click taken out, every lift over the empty sky taken for a click, however far the hand went, the search's return address dropped, the trail opening a
- * step afresh) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
+ * step afresh, 言付ける and 言い付ける taken for one word, the empty sky of step 3 closing every step at once, a line by meaning drawn without its name) by
+ * rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
  * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
  * skipped with that said. */
 import { createServer } from 'node:http';
@@ -107,6 +114,17 @@ const FAULTS = {
     'web.pend = null; web.backing = true; try { open(t.kind, t.id); } finally { web.backing = false; }',
     'open(t.kind, t.id);',
   ],
+  merge: [
+    'star6/sky-web.js',
+    "const key = D.words[wi][0] + '|' + D.words[wi][1];",
+    "const key = D.words[wi][0].replace(/[\\u3040-\\u309f]/g, '');",
+  ],
+  leap: [
+    'star6/sky-web.js',
+    'S.t - deep.t0 < 0.7) return; deepBack(); });',
+    'S.t - deep.t0 < 0.7) return; deepTo(0); });',
+  ],
+  unlabel: ['star6/sky-web.js', "el('span', 'lab ' + tone, semLab(x.rel))", "el('span', 'lab ' + tone, '')"],
 };
 
 function silence() {
@@ -194,7 +212,7 @@ afterAll(async () => {
     rmSync(resolveCorridorEvidence(), { recursive: true, force: true }); // the assembled site's run folder (about 0.5 GB), as in sky-first-screen.test.mjs
 });
 
-async function sky({ size = MAC, touch = false } = {}) {
+async function sky({ size = MAC, touch = false, level = '' } = {}) {
   const ctx = await browser.newContext({
     viewport: size,
     deviceScaleFactor: touch ? 2 : 1,
@@ -203,6 +221,14 @@ async function sky({ size = MAC, touch = false } = {}) {
     locale: 'en-US',
   });
   await ctx.addInitScript(silence);
+  if (level)
+    await ctx.addInitScript((l) => {
+      try {
+        localStorage.setItem('kairo-exam-level-v1', l);
+      } catch {
+        /* no storage */
+      }
+    }, level); // the learner's level, as the app stores it
   await ctx.route('**/v1/audio/**', (route) =>
     route.request().method() === 'POST' ? route.abort() : route.continue(),
   ); // the walks are silent: no voice is asked for
@@ -1408,6 +1434,230 @@ describe('the word view: one view from every way in, the column view\u2019s type
       expect(fz2.cur, 'the trail\u2019s family').toBe('r' + gi);
       expect(Math.abs(fz2.k - fz.k), 'with the zoom he left it at').toBeLessThan(0.05);
       expect(Math.hypot(fz2.ox - fz.ox, fz2.oy - fz.oy), 'where it stood').toBeLessThan(12);
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  }, 150000);
+
+  /* (21 Dec) the deeper word view: what the overlay shows, measured on the screen once the fonts are in */
+  const deepNow = (page) =>
+    w(
+      page,
+      `const d = W.web.deep(), dv = R.querySelector('.deep'), wb = A.wrap.getBoundingClientRect(), box = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return { x0: r.left - wb.left, y0: r.top - wb.top, x1: r.right - wb.left, y1: r.bottom - wb.top }; };
+      const rows = [...dv.querySelectorAll('.row')].filter((r) => r.getClientRects().length).map((r) => ({ wi: +r.dataset.wi, side: r.dataset.side, word: (r.querySelector('.dw') || {}).textContent, rd: (r.querySelector('.dr') || {}).textContent, gl: (r.querySelector('.gl') || {}).textContent, dw: box(r.querySelector('.dw')), dr: box(r.querySelector('.dr')), glb: box(r.querySelector('.gl')), on: r.classList.contains('on') }));
+      const sems = [...dv.querySelectorAll('.sem')].map((b) => ({ wi: +b.dataset.wi, rel: b.dataset.rel, word: b.querySelector('.dw').textContent, label: b.querySelector('.lab').textContent.trim(), lab: box(b.querySelector('.lab')) }));
+      const semPaths = [...dv.querySelectorAll('svg path[data-k^="sem:"]')].map((p) => { const L = p.getTotalLength(), e = p.getPointAtLength(L), sv = p.ownerSVGElement.getBoundingClientRect(); return { k: p.dataset.k, cls: p.getAttribute('class'), end: { x: e.x + sv.left - wb.left, y: e.y + sv.top - wb.top } }; });
+      const parts = (n) => [...n.children].map((c) => c.textContent.trim()).filter(Boolean).join(' '), heads = [...dv.querySelectorAll('.dh, .hd')].filter((n) => !n.classList.contains('sub')).map(parts);
+      const links = [...dv.querySelectorAll('.lk')].map((n) => n.textContent.replace(/\\s+/g, ' ').trim());
+      const cmp = dv.querySelector('.cmp'), gold = cmp && cmp.querySelector('b');
+      const ds = dv.querySelector('.ds'), jp = ds && ds.querySelector('.jp'), en = ds && ds.querySelector('.en');
+      const cut = []; for (const n of dv.querySelectorAll('.dw, .dr, .gl, .dk, .dg, .lab, .jp, .en, .hd, .lk, .da')) { if (!n.getClientRects().length) continue; const t = n.textContent; if (/\\u2026|\\.\\.\\./.test(t)) cut.push(t + ' (an ellipsis)'); const cs = getComputedStyle(n); if (cs.textOverflow === 'ellipsis' && n.scrollWidth > n.clientWidth + 1) cut.push(t + ' (cut by its box)');
+        const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.width > 0 && (q.left - wb.left < -1 || q.right - wb.left > S.W + 1)) { cut.push(t.trim().slice(0, 20) + ' (past the screen: ' + Math.round(q.left - wb.left) + '..' + Math.round(q.right - wb.left) + ')'); break; } }
+      return { depth: d.depth, steps: d.steps, scroll: d.scroll, rows, sems, semPaths, heads, links, cmp: cmp ? parts(cmp) : null, gold: gold ? { t: gold.textContent, c: getComputedStyle(gold).color } : null, jp: jp ? jp.textContent : null, en: en ? en.textContent : null, cut, wide: { sw: dv.scrollWidth, cw: dv.clientWidth, doc: document.scrollingElement.scrollWidth, iw: innerWidth }, trail: [...R.querySelectorAll('.trail button')].map((b) => b.textContent.trim()) };`,
+    );
+  /* the empty sky of a step: points of the overlay itself, at least \`room\` px from every piece of its writing, every control, the trail and the app's buttons */
+  const deepEmpty = (page, room) =>
+    w(
+      page,
+      `const dv = R.querySelector('.deep'), wb = A.wrap.getBoundingClientRect(), boxes = [];
+      for (const n of dv.querySelectorAll('button, .ink, .dw, .dr, .gl, .lab, .dk, .dg')) { const r = n.getBoundingClientRect(); if (r.width > 0 && r.height > 0) boxes.push([r.left - wb.left, r.top - wb.top, r.right - wb.left, r.bottom - wb.top]); }
+      for (const n of R.querySelectorAll('.ui .trail button, .ui .tools *')) { const r = n.getBoundingClientRect(); if (r.width > 0 && r.height > 0) boxes.push([r.left - wb.left, r.top - wb.top, r.right - wb.left, r.bottom - wb.top]); }
+      for (const c of S.clear || []) if (Array.isArray(c)) boxes.push([c[0], c[1], c[0] + c[2], c[1] + c[3]]);
+      const out = []; for (let y = 90; y < S.H - S.foot - 20; y += 12) for (let x = 20; x < S.W - 20; x += 12) { let d = 1e9; for (const b of boxes) d = Math.min(d, Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]))); if (d < arg) continue; const at = R.elementFromPoint(x + wb.left, y + wb.top); if (!at || !(at === dv || (at.classList && at.classList.contains('dp')))) continue; out.push({ x, y, d }); }
+      out.sort((a, b) => b.d - a.d); return out.slice(0, 12);`,
+      room,
+    );
+  const fontsIn = (page) =>
+    page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 700))));
+
+  test('fork: a character of 言語 opens both its families at N2 (step 2); 伝言 opens step 3, its sound changing in gold; the empty sky closes one step at a time, to the view as it was', async () => {
+    if (!live()) {
+      console.log('fork: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && !['merge', 'leap', 'unlabel'].includes(PLANT)) return;
+    const { ctx, page, errors } = await sky({ level: 'N2' });
+    try {
+      await openByDoor(page, '言語');
+      await settle(page);
+      const before = await where(page);
+      expect(before.word).toBe('言語');
+      /* a click on its character 言: step 2, that side first */
+      const hub = await w(
+        page,
+        "const b = W.web.typeBoxes().find((x) => x.k === 'kanji' && W.D.kanji[x.id][0] === '言'); return b ? { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } : null;",
+      );
+      expect(hub, 'the character 言 of the open word').toBeTruthy();
+      await clickAt(page, hub);
+      await page.waitForFunction(() => window.__SKY__.W.web.deep().depth === 1, null, { timeout: 4000 });
+      await fontsIn(page);
+      const two = await deepNow(page);
+      const L2 = two.rows.filter((r) => r.side === 'L'),
+        R2 = two.rows.filter((r) => r.side === 'R');
+      console.log(
+        'fork: step 2',
+        JSON.stringify({ steps: two.steps, heads: two.heads, links: two.links, left: L2.map((r) => r.word + ' ' + r.rd + ' ' + r.gl), right: R2.map((r) => r.word + ' ' + r.rd + ' ' + r.gl), sems: two.sems.map((x) => x.label + ' ' + x.word), paths: two.semPaths.map((p) => p.k + ' ' + p.cls), cut: two.cut, trail: two.trail }),
+      );
+      expect(two.steps[0]).toMatchObject({ step: 2, wi: 1847, side: 0 });
+      expect(two.heads.some((h) => h.includes('言')), 'the head 言').toBe(true);
+      expect(two.heads.some((h) => h.includes('語')), 'the head 語').toBe(true);
+      expect(L2.length, 'eight rows under 言').toBe(8);
+      expect(R2.length, 'eight rows under 語').toBe(8);
+      for (const r of two.rows) {
+        expect(r.rd, 'a reading for ' + r.word).toBeTruthy();
+        expect(r.gl, 'a meaning for ' + r.word).toBeTruthy();
+        expect(r.dr.y1, r.word + ': its reading over it').toBeLessThanOrEqual(r.dw.y0 + 4);
+        expect(Math.min(r.dr.x1, r.dw.x1) - Math.max(r.dr.x0, r.dw.x0), r.word + ': its reading over the word itself').toBeGreaterThan(0);
+        const beside = r.side === 'L' ? r.glb.x1 <= r.dw.x0 : r.glb.x0 >= r.dw.x1;
+        expect(beside, r.word + ': its meaning beside it').toBe(true);
+        expect(Math.min(r.glb.y1, r.dw.y1) - Math.max(r.glb.y0, r.dw.y0), r.word + ': its meaning on its line').toBeGreaterThan(0);
+      }
+      expect(two.links).toContain('All 11 with 言 ›');
+      expect(two.links).toContain('All 14 with 語 ›');
+      const kotoba = two.sems.find((x) => x.word === '言葉'),
+        bunka = two.sems.find((x) => x.word === '文化');
+      expect(kotoba && kotoba.label, '言葉, named').toBe('Near in meaning');
+      expect(bunka && bunka.label, '文化, named').toBe('Same theme');
+      expect(two.semPaths.length, 'a line to each link by meaning').toBe(two.sems.length);
+      for (const p of two.semPaths) {
+        const s = two.sems.find((x) => 'sem:' + x.wi === p.k);
+        expect(s && s.label, 'the line ' + p.k + ' ends at a name').toBeTruthy();
+        expect(Math.hypot(p.end.x - (s.lab.x0 + s.lab.x1) / 2, p.end.y - s.lab.y0), 'the line ' + p.k + ' ends at its name').toBeLessThan(40);
+      }
+      expect(two.cut, 'nothing cut off').toEqual([]);
+      /* 伝言: step 3 */
+      const den = await w(
+        page,
+        "const r = R.querySelector('.deep .row[data-wi=\"2871\"]'), wb = A.wrap.getBoundingClientRect(), b = r.getBoundingClientRect(); return { x: b.left - wb.left + b.width / 2, y: b.top - wb.top + b.height / 2 };",
+      );
+      await clickAt(page, den);
+      await page.waitForFunction(() => window.__SKY__.W.web.deep().depth === 2, null, { timeout: 4000 });
+      await fontsIn(page);
+      const three = await deepNow(page);
+      console.log(
+        'fork: step 3',
+        JSON.stringify({ steps: three.steps, heads: three.heads, cmp: three.cmp, gold: three.gold, jp: three.jp, en: three.en, rows: three.rows.map((r) => r.side + ' ' + r.word + ' ' + r.rd), cut: three.cut, trail: three.trail }),
+      );
+      expect(three.steps[1]).toMatchObject({ step: 3, wi: 1847, ki: 33, sel: 2871, group: 'pos' });
+      expect(three.heads.some((h) => /^Starts with 言 7$/.test(h)), 'Starts with 言 7').toBe(true);
+      expect(three.heads.some((h) => /^Ends in 言 4$/.test(h)), 'Ends in 言 4').toBe(true);
+      expect(three.cmp).toBe('言語 げん → ごん');
+      expect(three.gold && three.gold.t, 'ごん in gold').toBe('ごん');
+      expect(three.gold.c).toBe('rgb(255, 218, 140)');
+      expect(three.jp).toBe('伝言お願いできますか。');
+      expect(three.en, 'with its English').toBe('Can I leave a message?');
+      const a = three.rows.find((r) => r.wi === 3454),
+        b = three.rows.find((r) => r.wi === 3061);
+      expect(a && a.word, '言付ける, a row of its own').toBe('言付ける');
+      expect(b && b.word, '言い付ける, a row of its own').toBe('言い付ける');
+      expect(a.rd).toBe('ことづける');
+      expect(b.rd).toBe('いいつける');
+      expect(three.rows.length, 'every word of 言 at N2 on its two sides').toBe(11);
+      expect(three.trail.slice(-2)).toEqual(['言語', '言']);
+      expect(three.cut, 'nothing cut off').toEqual([]);
+      /* a drag that ends on the empty sky keeps step 3 */
+      const spots = await deepEmpty(page, 30);
+      expect(spots.length, 'empty sky in step 3').toBeGreaterThan(1);
+      const [p0] = spots,
+        p1 = spots.find((q) => Math.hypot(q.x - p0.x, q.y - p0.y) > 120) || spots[1];
+      await page.waitForTimeout(800);
+      await page.mouse.move(p0.x, p0.y);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i += 1) await page.mouse.move(p0.x + ((p1.x - p0.x) * i) / 10, p0.y + ((p1.y - p0.y) * i) / 10);
+      await page.mouse.up();
+      await page.waitForTimeout(800);
+      expect((await w(page, 'return W.web.deep().depth;')), 'a drag that ends on the empty sky keeps step 3').toBe(2);
+      /* one click on the empty sky: step 2, as he left it; one more: the word, as it was */
+      const [e1] = await deepEmpty(page, 30);
+      await clickAt(page, e1);
+      await page.waitForTimeout(900);
+      const back2 = await deepNow(page),
+        at2 = await where(page);
+      console.log('fork: empty sky at', JSON.stringify(e1), '->', JSON.stringify({ steps: back2.steps, scroll: back2.scroll }));
+      expect(back2.depth, 'one click on the empty sky of step 3: step 2').toBe(1);
+      expect(back2.steps[0]).toMatchObject({ step: 2, wi: 1847, side: 0, mark: 2871 });
+      expect(back2.scroll).toBe(two.scroll);
+      expect(back2.rows.map((r) => r.wi)).toEqual(two.rows.map((r) => r.wi));
+      expect(back2.rows.find((r) => r.wi === 2871).on, '伝言, the last chosen, still marked').toBe(true);
+      for (const v of [at2]) {
+        expect(v.cur).toBe(before.cur);
+        expect(v.k).toBe(before.k);
+        expect(v.sel).toBe(before.sel);
+        expect(Math.hypot(...v.eye.map((q, i) => q - before.eye[i])), 'the sky\u2019s eye where it was').toBeLessThan(0.5);
+      }
+      const [e2] = await deepEmpty(page, 30);
+      await clickAt(page, e2);
+      await page.waitForTimeout(900);
+      const at1 = await where(page);
+      expect(await w(page, 'return W.web.deep().depth;'), 'one more: the word').toBe(0);
+      expect(at1.cur, 'the word open as it was').toBe(before.cur);
+      expect(at1.trail).toEqual(before.trail);
+      expect(at1.k).toBe(before.k);
+      expect(at1.ox).toBe(before.ox);
+      expect(at1.oy).toBe(before.oy);
+      expect(at1.sel, 'the same star touched').toBe(before.sel);
+      expect(Math.hypot(...at1.eye.map((q, i) => q - before.eye[i])), 'the sky\u2019s eye where it was').toBeLessThan(0.5);
+      expect(await w(page, "return getComputedStyle(R.querySelector('.cap.wvmap')).visibility;"), 'the word\u2019s own notes again').toBe('visible');
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  }, 150000);
+
+  test('fork on glass: at 390 x 844 by touch, three rows a side, nothing wider than the screen; a tap on the empty sky goes back one step each time', async () => {
+    if (!live()) {
+      console.log('fork on glass: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && !['leap', 'unlabel'].includes(PLANT)) return;
+    const { ctx, page, client, errors } = await sky({ size: PHONE, touch: true, level: 'N2' });
+    const tap = async (q) => {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: q.x, y: q.y, id: 7 }] });
+      await page.waitForTimeout(60);
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(900);
+    };
+    const centre = (sel) =>
+      w(
+        page,
+        'const n = R.querySelector(arg); if (!n) return null; const wb = A.wrap.getBoundingClientRect(), b = n.getBoundingClientRect(); return { x: b.left - wb.left + b.width / 2, y: b.top - wb.top + b.height / 2 };',
+        sel,
+      );
+    try {
+      await openByDoor(page, '言語');
+      await settle(page);
+      const before = await where(page);
+      await tap(await centre('[data-door=families]'));
+      expect(await w(page, 'return W.web.deep().depth;'), 'the named door: step 2').toBe(1);
+      await fontsIn(page);
+      const two = await deepNow(page);
+      console.log('fork on glass: step 2', JSON.stringify({ left: two.rows.filter((r) => r.side === 'L').map((r) => r.word), right: two.rows.filter((r) => r.side === 'R').map((r) => r.word), sems: two.sems.map((x) => x.label + ' ' + x.word), wide: two.wide, cut: two.cut }));
+      expect(two.rows.filter((r) => r.side === 'L').length, 'three rows under 言').toBe(3);
+      expect(two.rows.filter((r) => r.side === 'R').length, 'three rows under 語').toBe(3);
+      expect(two.wide.sw, 'nothing scrolls sideways').toBeLessThanOrEqual(two.wide.cw);
+      expect(two.wide.doc).toBeLessThanOrEqual(two.wide.iw);
+      expect(two.cut, 'nothing past the screen or cut off').toEqual([]);
+      for (const s of two.sems) expect(s.label, s.word + ', named').toBeTruthy();
+      await tap(await centre('.deep [data-k="head:0"]'));
+      await fontsIn(page);
+      const three = await deepNow(page);
+      console.log('fork on glass: step 3', JSON.stringify({ steps: three.steps, cmp: three.cmp, jp: three.jp, rows: three.rows.map((r) => r.word), wide: three.wide, cut: three.cut }));
+      expect(three.depth).toBe(2);
+      expect(three.steps[1]).toMatchObject({ step: 3, ki: 33, sel: 2871 });
+      expect(three.cmp).toBe('言語 げん → ごん');
+      expect(three.wide.sw, 'nothing scrolls sideways').toBeLessThanOrEqual(three.wide.cw);
+      expect(three.cut, 'nothing past the screen or cut off').toEqual([]);
+      await page.waitForTimeout(500);
+      const [e1] = await deepEmpty(page, 18);
+      expect(e1, 'empty sky in step 3 on the phone').toBeTruthy();
+      await tap(e1);
+      expect(await w(page, 'return W.web.deep().depth;'), 'a tap on the empty sky of step 3: step 2').toBe(1);
+      const [e2] = await deepEmpty(page, 18);
+      await tap(e2);
+      const at1 = await where(page);
+      expect(await w(page, 'return W.web.deep().depth;'), 'one more: the word').toBe(0);
+      expect(at1.cur).toBe(before.cur);
       expect(errors).toEqual([]);
     } finally {
       await ctx.close();

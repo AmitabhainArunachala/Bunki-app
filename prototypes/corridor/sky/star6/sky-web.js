@@ -420,6 +420,156 @@
   .sfind .snone { padding: 9px 16px 11px; font-size: 13px; letter-spacing: 0.08em; opacity: 0.7; }
   @media (max-width: 719px) { .sfind { top: 54px; } .sfind .sres b { font-size: 19px; } .sfind .sres button { padding: 9px 14px 10px; } }
   `);
+  window.BunkiSky.css(`
+  .deep { position: absolute; inset: 0; z-index: 3; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; touch-action: pan-y; cursor: default; color: #FFF8E8; opacity: 0; transition: opacity 280ms ease-out;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; -webkit-user-select: none; user-select: none;
+    background: linear-gradient(180deg, rgba(4, 13, 34, 0.95) 0%, rgba(4, 13, 34, 0.92) 72%, rgba(4, 13, 34, 0.62) 88%, rgba(4, 13, 34, 0.2) 100%); }
+  .deep::-webkit-scrollbar { display: none; }
+  .deep[hidden] { display: none; }
+  .deep.on { opacity: 1; }
+  .ui.deep-on .trail { z-index: 5; }
+  .ui.deep-on .sfind { z-index: 6; }
+  .ui.deep-on > .cap, .ui.deep-on > .tip, .ui.deep-on > .hint, .ui.deep-on > .legend, .ui.deep-on > .ring, .ui.deep-on > .wcard, .ui.deep-on > .skey { visibility: hidden !important; }
+  .deep .dp { position: relative; width: 100%; min-height: 100%; pointer-events: none; --k: 1; }
+  .deep .dp * { pointer-events: none; }
+  .deep .dp button, .deep .dp .ink { pointer-events: auto; }
+  .deep .dp button * { pointer-events: none; }
+  .deep button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; -webkit-tap-highlight-color: transparent; }
+  .deep button:focus-visible { outline: 1.5px solid #FFDA8C; outline-offset: 5px; border-radius: 2px; }
+  .deep .dk, .deep .dw { font-family: 'Shippori Mincho B1', 'Noto Serif JP', serif; font-weight: 800; color: #FFF8E8; line-height: 1.1; white-space: nowrap; }
+  .deep .dr { font-family: 'Noto Serif JP', 'Shippori Mincho B1', serif; color: #CBDCEF; letter-spacing: 0.12em; line-height: 1.3; white-space: nowrap; }
+  .deep .dw b, .deep .dk b, .deep .dr b, .deep .jp b { font-weight: inherit; color: #FFDA8C; }
+  .deep .dg { font-family: 'Noto Serif', 'Shippori Mincho B1', serif; color: #FFF8E8; line-height: 1.25; }
+  .deep .gl { font-size: calc(18px * var(--k)); line-height: 1.3; color: #FFF8E8; opacity: 0.94; white-space: normal; overflow-wrap: normal; }
+  .deep svg.dl { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .deep svg.dl path, .deep svg.dl circle { fill: none; }
+  .deep svg.dl .stem { stroke: #FF6343; stroke-width: 2.5; stroke-linecap: round; }
+  .deep svg.dl .gold { stroke: #FFCF77; stroke-width: 1.05; opacity: 0.8; }
+  .deep svg.dl .gold.on { stroke: #FFDA8C; stroke-width: 2.1; opacity: 1; }
+  .deep svg.dl .jade { stroke: #8CF4CF; stroke-width: 1.4; stroke-dasharray: 7 6; }
+  .deep svg.dl .glacier { stroke: #9BCEFF; stroke-width: 1.7; stroke-dasharray: 0.1 5; stroke-linecap: round; }
+  .deep svg.dl .pair { stroke: #FFF8E8; stroke-width: 1.2; stroke-dasharray: 3 5; opacity: 0.7; }
+  .deep svg.dl .sp { fill: #FFF4D8; stroke: none; }
+  .deep svg.dl .sp.dim { fill: #FFCF77; opacity: 0.9; }
+  .deep svg.dl .dot { fill: #FFCF77; stroke: none; }
+  .deep .lab { font-size: calc(16px * var(--k)); font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; }
+  .deep .lab.jade { color: #8CF4CF; } .deep .lab.glacier { color: #9BCEFF; } .deep .lab.pair { color: #FFF8E8; }
+  .deep .sem .dw.jade { color: #8CF4CF; } .deep .sem .dw.glacier { color: #9BCEFF; }
+  .deep .da { display: inline-flex; align-items: center; gap: 9px; font-size: calc(17px * var(--k)); font-weight: 600; padding: 6px 4px 9px; border-bottom: 1px solid rgba(255, 248, 232, 0.72); white-space: nowrap; }
+  .deep .da.gold { color: #FFDA8C; border-bottom-color: rgba(255, 218, 140, 0.8); }
+  .deep .da .ja { font-family: 'Shippori Mincho B1', serif; font-weight: 800; }
+  .deep .da svg { width: 1em; height: 1em; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .deep .lk { font-size: calc(17px * var(--k)); font-weight: 600; color: #FFDA8C; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+  .deep .lk .ja { font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 1.15em; }
+  .deep .lk.plain { color: #FFF8E8; }
+  .deep .ds { text-align: center; }
+  .deep .ds .jp { font-family: 'Shippori Mincho B1', 'Noto Serif JP', serif; font-weight: 600; margin: 0; line-height: 1.45; pointer-events: auto; }
+  .deep .ds .en { font-family: 'Noto Serif', serif; margin: 0; line-height: 1.4; color: #FFF8E8; opacity: 0.95; pointer-events: auto; }
+  .deep .ds .pg { display: inline-flex; align-items: center; gap: 18px; font-size: 15px; font-weight: 600; color: #CBDCEF; }
+  .deep .ds .pg button { font-size: 20px; padding: 2px 10px; color: #CBDCEF; }
+  .deep .tabs { display: flex; gap: 22px; justify-content: center; }
+  .deep .tabs button { font-size: calc(16px * var(--k)); font-weight: 600; color: #CBDCEF; padding: 4px 2px 8px; border-bottom: 2px solid transparent; }
+  .deep .tabs button[aria-pressed='true'] { color: #FFDA8C; border-bottom-color: #FFDA8C; }
+  .deep .row { display: grid; align-items: center; column-gap: calc(22px * var(--k)); }
+  .deep .row .stk { display: flex; flex-direction: column; }
+  .deep .row.on .dw { text-decoration: underline 2px #FFDA8C; text-underline-offset: 7px; }
+  .deep .hd { display: flex; align-items: baseline; gap: calc(10px * var(--k)); white-space: nowrap; }
+  .deep .hd .hl { font-size: calc(18px * var(--k)); font-weight: 600; }
+  .deep .hd .hn { font-size: calc(15px * var(--k)); color: #CBDCEF; font-weight: 600; }
+  .deep .mac .abs { position: absolute; }
+  .deep .mac .row.L { grid-template-columns: auto var(--sw, auto); }
+  .deep .mac .row.L .stk { align-items: flex-end; text-align: right; }
+  .deep .mac .row.L .gl { text-align: right; }
+  .deep .mac .row.R { grid-template-columns: var(--sw, auto) auto; }
+  .deep .mac .row.R .stk { align-items: flex-start; }
+  .deep .mac .row .dr { font-size: calc(17px * var(--k)); }
+  .deep .mac .row .dw { font-size: calc(30px * var(--k)); }
+  .deep .mac .dh, .deep .mac .dc, .deep .mac .dtop { display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); }
+  .deep .mac .dh .dr { font-size: calc(19px * var(--k)); height: calc(52px * var(--k)); display: flex; align-items: flex-end; }
+  .deep .mac .dh .dk { font-size: calc(91px * var(--k)); line-height: 1; margin-top: calc(8px * var(--k)); }
+  .deep .mac .dh .dg, .deep .mac .dc .dg, .deep .mac .dtop .dg { font-size: calc(26px * var(--k)); margin-top: calc(16px * var(--k)); }
+  .deep .mac .dc .dr { font-size: calc(22px * var(--k)); height: calc(40px * var(--k)); display: flex; align-items: flex-end; }
+  .deep .mac .dc .dw { font-size: calc(111px * var(--k)); line-height: 1; margin-top: calc(10px * var(--k)); color: #FFDA8C; }
+  .deep .mac .dtop .dk { font-size: calc(111px * var(--k)); line-height: 1; color: #FFDA8C; }
+  .deep .mac .mid { transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .deep .mac .mid .ds .jp { font-size: calc(28px * var(--k)); }
+  .deep .mac .mid .ds .en { font-size: calc(20px * var(--k)); margin-top: calc(18px * var(--k)); }
+  .deep .mac .mid .ds .pg { margin-top: calc(20px * var(--k)); }
+  .deep .mac .acts { display: flex; gap: calc(36px * var(--k)); justify-content: center; }
+  .deep .mac .sems { display: flex; justify-content: center; gap: calc(150px * var(--k)); }
+  .deep .mac .sem { display: flex; flex-direction: column; align-items: center; min-width: calc(150px * var(--k)); }
+  .deep .mac .sem .dr { font-size: calc(18px * var(--k)); margin-top: calc(30px * var(--k)); }
+  .deep .mac .sem .dw { font-size: calc(46px * var(--k)); }
+  .deep .mac .sem .gl { margin-top: calc(6px * var(--k)); }
+  .deep .mac .dsel { display: flex; flex-direction: column; align-items: center; }
+  .deep .mac .dsel .dr { font-size: calc(23px * var(--k)); }
+  .deep .mac .dsel .dw { font-size: calc(68px * var(--k)); }
+  .deep .mac .dsel .dg { font-size: calc(26px * var(--k)); margin-top: calc(6px * var(--k)); }
+  .deep .cmp { font-family: 'Shippori Mincho B1', 'Noto Serif JP', serif; font-weight: 600; letter-spacing: 0.08em; display: inline-flex; gap: 0.7em; align-items: baseline; white-space: nowrap; }
+  .deep .cmp b { color: #FFDA8C; font-weight: inherit; }
+  .deep .mac .cmp { font-size: calc(26px * var(--k)); }
+  .deep .mac .hd .hk { font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: calc(46px * var(--k)); line-height: 1; }
+  .deep .mac .hd .hk.small { font-size: calc(30px * var(--k)); }
+  .deep .mac .sub { font-size: calc(15px * var(--k)); color: #CBDCEF; font-weight: 600; white-space: nowrap; }
+  .deep .pairtop { display: flex; align-items: center; gap: calc(28px * var(--k)); transform: translateX(-50%); }
+  .deep .pairtop .one { display: flex; flex-direction: column; align-items: center; }
+  .deep .pairtop .dw { font-size: calc(64px * var(--k)); }
+  .deep .pairtop .dr { font-size: calc(19px * var(--k)); }
+  .deep .pairtop .rel { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(220px * var(--k)); text-align: center; }
+  .deep .pairtop .rel .nt { font-family: 'Noto Serif', serif; font-style: italic; font-size: calc(16px * var(--k)); opacity: 0.9; white-space: normal; }
+  .deep .ph { padding: 96px 14px 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; }
+  .deep .ph .pc { display: flex; flex-direction: column; align-items: center; align-self: center; }
+  .deep .ph .pc .dr { font-size: 15px; }
+  .deep .ph .pc .dw { font-size: 54px; color: #FFDA8C; line-height: 1.05; }
+  .deep .ph .pc .dg { font-size: 19px; margin-top: 2px; }
+  .deep .ph .two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 44px; }
+  .deep .ph .two > * { min-width: 0; }
+  .deep .ph .dh { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
+  .deep .ph .dh .dr { font-size: 14px; }
+  .deep .ph .dh .dk { font-size: 41px; line-height: 1.05; }
+  .deep .ph .dh .dg { font-size: 16px; }
+  .deep .ph .col { display: flex; flex-direction: column; align-items: stretch; margin-top: 26px; gap: 12px; }
+  .deep .ph .col .row { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .deep .ph .col .row .dr { font-size: 14px; }
+  .deep .ph .col .row .dw { font-size: 24px; }
+  .deep .ph .col .row .gl { font-size: 14px; }
+  .deep .ph .col .lk { align-self: center; margin-top: 6px; font-size: 15px; }
+  .deep .ph .sems { margin-top: 34px; }
+  .deep .ph .sem { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .deep .ph .sem .lab { font-size: 14px; }
+  .deep .ph .sem .dr { font-size: 14px; margin-top: 2px; }
+  .deep .ph .sem .dw { font-size: 24px; }
+  .deep .ph .sem .gl { font-size: 14px; }
+  .deep .ph .acts { display: flex; justify-content: center; gap: 26px; margin-top: 22px; flex-wrap: wrap; }
+  .deep .ph .da { font-size: 15px; border-bottom: 0; padding: 8px 2px; }
+  .deep .ph .ds { margin-top: 16px; }
+  .deep .ph .ds .jp { font-size: 21px; }
+  .deep .ph .ds .en { font-size: 16px; margin-top: 10px; }
+  .deep .ph .ds .pg { margin-top: 8px; }
+  .deep .ph .tabs { margin-top: -6px; }
+  .deep .ph .tabs button { font-size: 15px; }
+  .deep .ph .dsel { display: flex; flex-direction: column; align-items: center; margin-top: 20px; }
+  .deep .ph .dsel .dr { font-size: 16px; }
+  .deep .ph .dsel .dw { font-size: 48px; }
+  .deep .ph .dsel .dg { font-size: 19px; margin-top: 2px; }
+  .deep .ph .cmp { font-size: 19px; align-self: center; margin-top: 18px; }
+  .deep .ph .grp { display: flex; justify-content: center; gap: 22px; margin-top: 26px; flex-wrap: wrap; }
+  .deep .ph .grp button { font-size: 15px; font-weight: 600; color: #CBDCEF; display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 0; }
+  .deep .ph .grp button .ja { font-family: 'Shippori Mincho B1', serif; font-weight: 800; font-size: 16px; }
+  .deep .ph .grp button[aria-pressed='true'] { color: #FFDA8C; }
+  .deep .ph .rows { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding-left: 28px; }
+  .deep .ph .rows .row { grid-template-columns: auto 1fr; }
+  .deep .ph .rows .row .dr { font-size: 14px; }
+  .deep .ph .rows .row .dw { font-size: 23px; }
+  .deep .ph .rows .row .gl { font-size: 14px; text-align: right; }
+  .deep .ph .lk.end { align-self: center; margin-top: 18px; font-size: 15px; }
+  .deep .ph .pair { display: flex; justify-content: center; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; margin-top: 12px; }
+  .deep .ph .pair .dw { font-size: 20px; }
+  .deep .ph .pair .nt { font-family: 'Noto Serif', serif; font-style: italic; opacity: 0.9; }
+  .deep .dp.fwd { animation: deepIn 300ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  @keyframes deepIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .deep, .deep .dp.fwd { transition: none; animation: none; } }
+  `);
 
   // Shape evidence only. The app owns its record, answer, example and review.
   function skyWordPrint(S, W, v, wrap) {
@@ -498,6 +648,7 @@
     const reach = el('div', 'reach'); reach.setAttribute('role', 'group'); reach.setAttribute('aria-label', L.reach); ui.append(reach);
     const ring = el('div', 'ring'); ui.append(ring);
     const say = el('div', 'say'); say.setAttribute('aria-live', 'polite'); ui.append(say);
+    const deep = { stack: [], t0: -9, wheelAt: -9, sig: '', down: null, lines: null };   // (21 Dec) the steps of the deeper word view over an open word: see THE DEEPER WORD VIEW
     let reachSig = '', focused = null;
     const rdS = (i) => (W.rdS || W.rd)[i] || '';   // (round 2) the reading that is shown for a word: composed from the checked table where it can be, never the stored reading of an inflected form (sky-world.js readShown)
     const glossOf = (i) => (W.glossFix && W.glossFix[i]) || W.D.words[i][2] || '';   // (truth round) a word's meaning: the corrected one where the file has one (sky-stars.json gloss), as the open word and the ring show it
@@ -941,7 +1092,7 @@
           const restW = fam.slice(shown.length);   /* (20 Dec) the rest of the kanji's words, folded until the eye comes near; ringPlace gives each its place and its nearness */
           restW.forEach((wi, r) => { folded.push(add({ key: 'w' + wi, kind: 'w', id: wi, text: D.words[wi][0], font: 'w', role: 'fam', q: shown.length + r, qq: shown.length + r, kIn: 9, col: null, tx: hx, ty: hy, size: 20, depth: 610, marks: wordMarks(wi, ch), delay: 0.3, from: hub, hub })); });
           shown.forEach((wi, q) => { const it = items.find((o) => o.key === 'w' + wi); if (it) { it.hub = hub; it.qq = q; } });
-          if (fam.length > shown.length) { const r = 392, pin = add({ key: 'a' + h, kind: 'a', id: h, text: '', font: 'w', role: 'fam', tx: hx + (up ? 300 : Math.cos(dir) * r), ty: hy + (up ? -150 : Math.sin(dir) * r - 8), size: 12, depth: 610, delay: 0.9, mo: { all: fam.length, shown: shown.length, ch, hub } }); caps.push({ of: pin, dy: -8, cls: 'cap more', build: (n2) => { const b = el('button', '', moreGo(pin.mo.all - pin.mo.shown, ch)); pin.mo.btn = b; b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); open('k', ki); }); n2.append(b); } }); } });
+          if (fam.length > shown.length) { const r = 392, pin = add({ key: 'a' + h, kind: 'a', id: h, text: '', font: 'w', role: 'fam', tx: hx + (up ? 300 : Math.cos(dir) * r), ty: hy + (up ? -150 : Math.sin(dir) * r - 8), size: 12, depth: 610, delay: 0.9, mo: { all: fam.length, shown: shown.length, ch, hub } }); caps.push({ of: pin, dy: -8, cls: 'cap more', build: (n2) => { const b = el('button', '', moreGo(pin.mo.all - pin.mo.shown, ch)); pin.mo.btn = b; b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); if (!deepDoor(ki, true)) open('k', ki); }); n2.append(b); } }); } });   /* (21 Dec) "more": straight to that character's family (step 3) */
         /* two characters of one word that share a meaning part: say so */
         for (let a = 0; a < hubItems.length; a += 1) for (let b = a + 1; b < hubItems.length; b += 1) { const A = hubItems[a], B = hubItems[b]; if (A.kind !== 'k' || B.kind !== 'k') continue; const ro = W.radicalOrder(), gi = ro.groupOfK[A.id]; if (gi !== ro.groupOfK[B.id] || ro.groups[gi].none) continue; const ca = W.radForm(A.id), cb = W.radForm(B.id);   // (the same radical group, each in the form the character carries)
           lines.push({ a: A, b: B, kind: 'bond', delay: 0.5, bow: -150 }); centre.bondTop = cs * 0.60 + 112; const g = opt.lang === 'ja' ? ro.groups[gi].nameJa : ro.groups[gi].gloss; caps.push({ of: centre, dy: -cs * 0.60 - 96, cls: 'cap bond', build: (n2) => n2.append(document.createTextNode(L.both(ca === cb ? ca : ca + ' ・ ' + cb) + (g ? '　·　' + g : ''))) }); }
@@ -1149,7 +1300,7 @@
     function keepView() {
       const tc = web.cur && web.trail[web.trail.length - 1]; if (!tc || tc.kind !== web.cur.kind || tc.id !== web.cur.id) return;
       if (fam.on) tc.fz = { k: fz.k, ox: fz.ox, oy: fz.oy, z: fam.zTo };
-      else if (wordView()) tc.wz = wz.back ? { k: 1, ox: 0, oy: 0, yaw: rot.toYaw, pitch: rot.toPitch } : { k: wz.k, ox: wz.ox, oy: wz.oy, yaw: rot.toYaw, pitch: rot.toPitch };
+      else if (wordView()) { tc.wz = wz.back ? { k: 1, ox: 0, oy: 0, yaw: rot.toYaw, pitch: rot.toPitch } : { k: wz.k, ox: wz.ox, oy: wz.oy, yaw: rot.toYaw, pitch: rot.toPitch }; tc.deep = deepSnap(); }   /* (21 Dec) and the steps of the deeper view over it, for "This word's sky" and one step back */
     }
     /* (21 Dec) A RETURN ADDRESS FOR THE SEARCH. A word (a family, a part) reached by the search flies the sky away first, and one step back from it used to close it where the search had
      * flown. Before the search goes, the view it leaves is kept: the sky's eye, its nearness, its turn and the touched star (sky-world.js W.starSnap), and whatever was open, with its own
@@ -1158,7 +1309,7 @@
     function goRet(r) { if (r.star && W.starRestore) W.starRestore(r.star); const t = r.trail; if (!t || !t.length) return; const last = t[t.length - 1]; web.trail = t; web.backing = true; try { open(last.kind, last.id); } finally { web.backing = false; } }
     function open(kind, id, samePlace) {
       if (!W.ready) return;
-      keepView();
+      keepView(); if (deepOn()) { deep.stack = []; deepDraw(false, null, true); }
       if (kind === 'r') { const g = W.radicalOrder().groups[id]; if (!g || g.none) return;   // (the arc of words with no character, or of characters with no radical, is not a family)
         if (g.chars.length === 1) { kind = 'k'; id = g.chars[0]; }   // a family of one is its one character
         else if (g.words.length && !(web.cur && web.cur.kind === 'r' && web.cur.id === id)) W.goRadical(id); }   // a family is a place: the eye goes there, and the family opens in its own light
@@ -1166,6 +1317,7 @@
       rot.toYaw = 0; rot.toPitch = 0; W.signFocus = -1; W.overFocus = -1; if (wz.k !== 1 || wz.ox || wz.oy) { wzReset(); wz.back = false; }   /* (20 Dec) a word opened from a zoomed one starts whole; the one it was keeps its place on the screen and the new one grows from there */
       const c = build(kind, id), next = new Map(); fam.on = !!c.fam; if (c.fam) W.famG = kind === 'r' ? id : -1;
       { const sv = c.fam && web.backing ? (web.trail.find((t) => t.kind === kind && t.id === id) || {}).fz : null; fzReset(); if (sv) { fz.k = sv.k; fz.ox = sv.ox; fz.oy = sv.oy; fam.z.x = fam.zTo = sv.z; fam.z.v = 0; } }   // (19 Dec) back in a family: as he left it
+      const deepBackTo = kind === 'w' && !c.fam && web.backing ? (web.trail.find((t) => t.kind === kind && t.id === id) || {}).deep : null;
       { const sv = kind === 'w' && !c.fam && web.backing ? (web.trail.find((t) => t.kind === kind && t.id === id) || {}).wz : null; if (sv) { wz.k = sv.k; wz.ox = sv.ox; wz.oy = sv.oy; wz.at = S.t; rot.toYaw = sv.yaw; rot.toPitch = sv.pitch; } }   /* (21 Dec) back in a word: as he left it */
       for (const it of c.items) { start(it, prev); next.set(it.key, it); }
       for (const [key, it] of prev) if (!next.has(key)) { it.leavingAt = S.t; web.leaving.push(it); }
@@ -1183,16 +1335,17 @@
       for (const cp of web.caps) if (cp.of.role === 'hub' && !cp.left && S.W >= 720) cp.of.capH = cp.node.offsetHeight / scaleU() + 6;   // a line to a word below a character starts under that character's note, never through it
       refreshReach(); { const hubs = c.items.filter((it) => it.role === 'hub').map((it) => it.text + (it.sayAs ? ' ' + it.sayAs : it.kind === 'k' && kGl(it.id) ? ' ' + kGl(it.id) : '')).join(', '), nRel = c.items.filter((it) => it.kind === 'w' && it.role !== 'centre').length; say.textContent = kind === 'r' || kind === 'p' ? L.sayOpenFam(kind === 'r' ? W.radicalOrder().groups[id].label + ' ' + W.radicalOrder().groups[id].name : label, c.count) : L.sayOpen(label + (kind === 'w' && glossOf(id) ? ' (' + glossOf(id) + ')' : ''), hubs, nRel); }
       if (opt.onState) opt.onState({ open: true, kind, id, label });
+      if (deepBackTo && deepBackTo.length) { deep.stack = deepBackTo.map((e) => Object.assign({}, e)); deep.t0 = S.t; deepDraw(false, null, true); }
     }
     /* (19 Dec, John: "currently, when you click you just get pushed back out to a previous layer") ONE LAYER PER STEP. Escape, or a click on the empty sky of a word or a character, goes
      * back one step along the trail: from a character opened out of a whole family, to that family as he left it (its zoom kept); from the first layer, back to the sky. */
-    function back() { if (!web.cur) return false; web.pend = null; const n = web.trail.length; if (n > 1) { const t = web.trail[n - 2]; web.backing = true; try { open(t.kind, t.id); } finally { web.backing = false; } return true; } const r = web.trail[0] && web.trail[0].ret; close(); if (r) goRet(r); return true; }   /* (21 Dec) the first step of what the search opened goes back to the view from before the search */
+    function back() { if (!web.cur) return false; web.pend = null; if (deepBack()) return true; const n = web.trail.length; if (n > 1) { const t = web.trail[n - 2]; web.backing = true; try { open(t.kind, t.id); } finally { web.backing = false; } return true; } const r = web.trail[0] && web.trail[0].ret; close(); if (r) goRet(r); return true; }   /* (21 Dec) the first step of what the search opened goes back to the view from before the search */
     /* (19 Dec) Enter a constellation from the sky: the eye flies to frame it (starFrame), and when it has come there, its whole family opens, laid out in the middle of the view. */
     function enterCon(ci) { const st = W.star, c = st && st.ok ? st.cons[ci] : null; if (!c) return false; const gi = W.radicalOrder().groups.findIndex((g) => g.key === c.key && !g.none);
       hideWordCard(); if (web.cur) close(); W.starFrame(ci); if (gi >= 0) web.pend = { t0: S.t, fn: () => { open('r', gi); web.fromStar = !!web.cur; } }; return true; }
     web.enterCon = enterCon;
     function close() {
-      if (!web.cur) return; wzReset(); wz.back = false; for (const it of web.items.values()) { it.leavingAt = S.t; it.home = true; web.leaving.push(it); }
+      if (!web.cur) return; deepShut(); wzReset(); wz.back = false; for (const it of web.items.values()) { it.leavingAt = S.t; it.home = true; web.leaving.push(it); }
       web.takenG = new Set(); web.items = new Map(); for (const l of web.lines) web.linesOut.push(l); web.lines = []; fam.on = false; fzReset(); web.pend = null; W.signFocus = -1; W.overFocus = -1; for (const cap of web.caps) cap.node.remove(); web.caps = []; web.cur = null; web.trail = []; if (web.fromStar) { web.fromStar = false; if (W.lens !== 'star' && W.star && W.star.ok) W.setLens('star'); } /* (builder 4: a family opened from its title among the stars closes back among the stars) */ drawTrail(); legend.classList.remove('on'); tools.classList.remove('away');
       reachSig = ''; refreshReach(true); say.textContent = L.sayBack;
       finishWallVisit();
@@ -1214,7 +1367,9 @@
         finish(); return; }
       if (!web.trail.length) { trailEl.classList.remove('on'); return; }
       const home = el('button', '', L.sky); home.type = 'button'; home.title = L.back; home.addEventListener('click', (e) => { e.stopPropagation(); close(); }); trailEl.append(el('span', 'knot'), home);
-      web.trail.forEach((t, n) => { trailEl.append(el('span', 'sep')); const b = el('button', '', t.label); b.type = 'button'; if (n === web.trail.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); web.pend = null; web.backing = true; try { open(t.kind, t.id); } finally { web.backing = false; } }); trailEl.append(b); });   /* (21 Dec) an earlier step of the trail comes back as he left it, a family with its zoom, a word with its nearness and turn (keepView), as one step back does */
+      const dsteps = deepOn() ? deep.stack.map((e, q) => ({ e, q })).filter((x) => x.e.step === 3) : [];
+      web.trail.forEach((t, n) => { trailEl.append(el('span', 'sep')); const b = el('button', '', t.label), last = n === web.trail.length - 1; b.type = 'button'; if (last && !dsteps.length) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (e) => { e.stopPropagation(); if (last && deepOn()) { deepBack(); return; } web.pend = null; web.backing = true; try { open(t.kind, t.id); } finally { web.backing = false; } }); trailEl.append(b); });
+      dsteps.forEach(({ e, q }, n) => { trailEl.append(el('span', 'sep')); const b = el('button', '', e.pair ? W.D.words[e.pair.w2][0] : W.D.kanji[e.ki][0]); b.type = 'button'; if (n === dsteps.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', (ev) => { ev.stopPropagation(); deepTo(q + 1); }); trailEl.append(b); });   /* (21 Dec) the deeper view's step 3 has its crumb (言語 > 言, as the design draws it); step 2 lies under the word's own */   /* (21 Dec) an earlier step of the trail comes back as he left it, a family with its zoom, a word with its nearness and turn (keepView), as one step back does */
       finish();
     }
     const target = (kind, id) => (kind === 'g' ? { kind: 'grammar' } : kind === 'w' ? { kind: 'word', word: W.D.words[id][0], reading: W.D.words[id][1] } : { kind: 'kanji', char: W.D.kanji[id][0] });
@@ -1246,14 +1401,15 @@
       if (h.t === 'g') { open('g', h.i); return; }
       if (h.t === 'r') { open('r', h.i); return; }   // the sign of a radical group
       if (h.t === 'h') { open('k', h.i); return; }   // the head of a family: its character
-      if (h.t === 'i') { const it = h.item; if (it.role === 'centre') { if (it.kind === 'w' || it.kind === 'k') openPage(it.kind, it.id); return; } if (it.kind === 'x') return; open(it.kind, it.id); }
+      if (h.t === 'i') { const it = h.item; if (it.role === 'centre') { if (it.kind === 'w' || it.kind === 'k') openPage(it.kind, it.id); return; } if (it.kind === 'x') return; if (it.role === 'hub' && it.kind === 'k' && deepDoor(it.id)) return; /* (21 Dec) a character of the open word: both its families (the deeper view's step 2), that side first */ open(it.kind, it.id); }
     };
-    web.pick = (px, py, slop) => { if (fam.on && web.cur) for (const h of web.wsHits) if (Math.abs(px - h.x) <= h.w / 2 + Math.min(slop, 4) && Math.abs(py - h.y) <= h.h / 2 + Math.min(slop, 2)) return { t: 'fw', i: h.wi, x: h.x, y: h.y, s: h.s, id: 'fw' + h.wi };   // (19 Dec) a word listed under a character of a whole family
+    web.pick = (px, py, slop) => { if (deepOn()) return null; if (fam.on && web.cur) for (const h of web.wsHits) if (Math.abs(px - h.x) <= h.w / 2 + Math.min(slop, 4) && Math.abs(py - h.y) <= h.h / 2 + Math.min(slop, 2)) return { t: 'fw', i: h.wi, x: h.x, y: h.y, s: h.s, id: 'fw' + h.wi };   // (19 Dec) a word listed under a character of a whole family
       let best = null; for (const it of web.items.values()) { if (it.a.x < 0.5 || it.kind === 'a' || it.kind === 'l' || it.kind === 'x' && it.role !== 'centre') continue; if (Math.abs(px - it.x.x) <= it.w / 2 + slop && Math.abs(py - it.y.x) <= it.s.x * 0.62 + slop) { if (!best || it.zz < best.zz) best = it; } } return best ? { t: 'i', item: best, id: best.key } : null; };
 
     /* ---------------------------------------------------------------- frame */
     web.update = (dt) => {
       if (!W.ready) return;
+      if (deepOn() && deep.sig !== S.W + 'x' + S.H) deepDraw(false, null, true);
       if (web.pend && (!W.star || !W.star.fly || S.t - web.pend.t0 > 2.8)) { const f = web.pend.fn; web.pend = null; f(); }   /* (19 Dec) what was to follow a flight (an entered family, a found word): once the eye has come there */
       const u = scaleU(), [cx, cy] = centreXY(), t = web.cur ? S.t - web.cur.t0 : 0, pk = 0.35 * S.F;
       const wv = wordView() && !fam.on, wzOn = wv && wz.k > 1.02; if (wv) { wzStep(dt); wz.x0 = Infinity; wz.x1 = -Infinity; wz.y0 = Infinity; wz.y1 = -Infinity; } if (wzOn) { rot.toYaw = 0; rot.toPitch = 0; }   /* (20 Dec) the word's own zoom (wz); while it is nearer it does not turn and does not sway */
@@ -1329,6 +1485,7 @@
       const mk = el('div', 'mk'); if (w[3]) mk.append(el('span', 'tag', 'N' + w[3])); if (cut >= 0) mk.append(document.createTextNode(line.slice(cut + 3))); if (mk.firstChild) node.append(mk);   // (a word with no level carries no tag; one with no line of how it is made has no such line)
       const row = el('div'); row.style.cssText = 'display:inline-flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;';
       if (canOpen('w', wi)) { const b = el('button', 'act', L.open + '  →'); b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); openPage('w', wi); }); row.append(b); }
+      if (deepKs(wi).length) { const fb = el('button', 'act', (opt.lang === 'ja' ? '言葉の家族' : 'Word families') + '  →'); fb.type = 'button'; fb.dataset.door = 'families'; fb.addEventListener('click', (e) => { e.stopPropagation(); deepDoor(null); }); row.append(fb); }   /* (21 Dec) the named door into the deeper view */
       const lw = el('button', 'act', opt.lang === 'ja' ? '中に入る  →' : 'Step inside  →'); lw.type = 'button';
       lw.addEventListener('click', (e) => { e.stopPropagation(); const skyWord = hand ? mapWordPrint(wi) : null;   /* (D's hand-off, kept: the letters of the word the sky holds, the one it was entered through, and where they stand) */
         if (skyWord) lw.dispatchEvent(new CustomEvent('bunki:sky-dive', { bubbles: true, composed: true, detail: { text: w[0], skyWord } })); else window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); });
@@ -1393,7 +1550,7 @@
       if (kind === 'mouse' && !S.reduced) { wz.q += dz; wz.qx = x; wz.qy = y; return true; }
       wz.qx = x; wz.qy = y; wzMove(wzSoft(Math.exp(dz)), x, y, 0, 0); return true; };   /* (past the nearest it springs back about the hand, not the middle) */
     web.wordPan = (dx, dy) => { if (!wordView() || wz.k <= 1.02) return false; wz.at = S.t; const rx = wzBound(0), ry = wzBound(1); wzMove(1, 0, 0, dx * (rx && Math.sign(dx) !== Math.sign(rx) ? 0.35 : 1), dy * (ry && Math.sign(dy) !== Math.sign(ry) ? 0.35 : 1)); return true; };
-    web.wordBack = () => { if (!wordView() || wz.k <= 1.02) return false; wz.back = true; wz.at = -9; return true; };   /* Escape: from nearer back to the whole word first; once there, the next one closes it */
+    web.wordBack = () => { if (deepOn()) return deepBack(); if (!wordView() || wz.k <= 1.02) return false; wz.back = true; wz.at = -9; return true; };   /* Escape: from nearer back to the whole word first; once there, the next one closes it */
     web.wordZoomed = () => ({ k: wz.k, ox: wz.ox, oy: wz.oy });
     /* (21 Dec, John: "clicking empty sky no longer closes open a word. There's no reason to not keep that. We should always be able to click and open sky and go back to an open word, or
      * go back one layer at any point ... Escape also as an option is great, but to click out of it also is great") THE EMPTY SKY OF AN OPEN WORD IS ONE STEP BACK, as Escape is: from nearer
@@ -1474,8 +1631,248 @@
       const box = W.pushLabel(it.x.x, it.y.x, it.s.x, sp, 0, col, a, rmk ? pal.cord : pal.mark, a, 0, null, rest); if (box) it.w = box.w - 24 * it.s.x / sp.px; void D;
       if (it.kind === 'w' && wordView() && !it.leavingAt) { if (it.role === 'fam') famType(it, a); else if (it.a.x > 0.5) tb(it.x.x, it.y.x, it.w, it.s.x * 0.92, 'word', it.id); } else if (it.kind === 'k' && wordView() && !it.leavingAt && it.a.x > 0.5) tb(it.x.x, it.y.x, it.s.x * 0.94, it.s.x * 0.94, 'kanji', it.id);
     }
+    /* ---------------------------------------------------------------- (21 Dec, design handoff "言語 · A fork, then a change of sound") THE DEEPER WORD VIEW
+     * Two steps beyond the open word, and no more (the designer: "I would stop at three depths"). 2, both families: the word between its two characters, a column of
+     * each character's words (the reading over the word, its meaning beside it), the word's sentence, and its links by meaning, each named. 3, one family: the character
+     * in the middle, its words on two sides by where it stands in them (or by its reading, or by level), one word chosen with the change of its sound in gold and a sentence
+     * that uses it. Both lie over the sky as one more layer: a click on their empty sky, Escape, the trail's previous step or "Back" closes the uppermost only, and what
+     * was under it comes back as he left it (the open word behind them is never touched). The words are the sky's own (W.star.words: the stars' lists, without the hidden
+     * and the doubled), at the learner's level (its stored N1 to N5; with none, every word), with a meaning that is whole: a gloss the data cut short is left out, never
+     * shown cut. A reading is split over a character only where the data splits it (W.readShown); otherwise it is written whole and nothing is gilded. */
+    const DJ = opt.lang === 'ja';
+    const DT = DJ ? { fam: '言葉の家族', all: (n, ch) => ch + 'の言葉 ' + n + '語', backSky: '宙へ戻る', backTo: (w) => w + ' へ戻る', dict: '辞書', inside: (w) => w + ' の中へ', sky: 'この言葉の宙', tabs: ['位置', '読み', 'レベル'], none: 'このレベルの言葉はまだありません', prev: '前の文', next: '次の文', view: '言葉の家族',
+      starts: ['', 'で始まる'], ends: ['', 'で終わる'], mid: ['', 'が中ほど'], read: ['読み', ''], whole: ['一語の読み', ''], lv: ['', ''] }
+      : { fam: 'Word families', all: (n, ch) => 'All ' + n + ' with ', backSky: 'Back to the sky', backTo: (w) => 'Back to ', dict: 'Dictionary', inside: (w) => 'Inside ', sky: 'This word\u2019s sky', tabs: ['Position', 'Reading', 'Level'], none: 'No words at this level yet', prev: 'Previous sentence', next: 'Next sentence', view: 'Word families',
+      starts: ['Starts with', ''], ends: ['Ends in', ''], mid: ['Middle', ''], read: ['Read', ''], whole: ['Read as a whole', ''], lv: ['', ''] };
+    const relName = (r) => { const s = L.rel[r] || r; return DJ ? s : s.charAt(0).toUpperCase() + s.slice(1); };
+    const REL_TONE = { syn: 'jade', reg: 'jade', thm: 'glacier', col: 'glacier', fam: 'glacier', ant: 'pair' };
+    const SVGNS = 'http://www.w3.org/2000/svg', SRC = { '-1': 'SNOW T15 / T23', '-2': 'Tanaka Corpus', '-3': 'ja.wikinews' };
+    function deepOn() { return deep.stack.length > 0; }
+    function deepTop() { return deep.stack[deep.stack.length - 1]; }
+    const dv = el('div', 'deep'); dv.hidden = true; dv.setAttribute('role', 'region'); dv.setAttribute('aria-label', DT.view); ui.prepend(dv);
+    function lvSel() { try { const m = /^N([1-5])$/.exec(localStorage.getItem('kairo-exam-level-v1') || ''); return m ? +m[1] : 0; } catch (_) { return 0; } }
+    function glShort(wi) { const g = String(glossOf(wi) || '').trim(); if (!g || g.indexOf('\u2026') >= 0 || g.indexOf('...') >= 0) return ''; const a = g.split(/\s*;\s*/)[0]; return a.length <= 24 ? a : a.split(/\s*,\s*/)[0]; }
+    function okWord(wi) { const w = W.D.words[wi], sel = lvSel(); return !!w && (!sel || w[3] >= sel) && !!glShort(wi); }
+    /* a character's words: the root left out, each word once (its form and reading together: 言付ける and 言い付ける are two), the easier first, else in the sky's own order */
+    function famList(ki, root) { const D = W.D, seen = new Set(), out = []; for (const wi of (W.star && W.star.words && W.star.words[ki]) || W.fam[ki] || []) { if (wi === root || !okWord(wi)) continue; const key = D.words[wi][0] + '|' + D.words[wi][1]; if (seen.has(key)) continue; seen.add(key); out.push(wi); }
+      return out.map((wi, n) => [wi, n]).sort((a, b) => (D.words[b[0]][3] || 0) - (D.words[a[0]][3] || 0) || a[1] - b[1]).map((x) => x[0]); }
+    const deepKs = (wi) => { const out = []; for (const c of Array.from(W.D.words[wi][0])) { const k = W.byKanji.get(c); if (k != null && !out.includes(k) && W.fam[k]) out.push(k); } return out; };
+    /* the kana over each character, only where the data splits the reading and the pieces make the whole again */
+    function kanaOf(wi) { const r = W.readShown ? W.readShown(wi) : null; if (!r || !r.whole) return null; if (r.kind !== 'split') return { whole: r.whole, parts: null }; const parts = []; let ok = true;
+      Array.from(W.D.words[wi][0]).forEach((c, i) => { const p = r.per.find((q) => q.i === i); if (p) parts.push({ t: p.text, ch: c }); else if (HAN.test(c)) ok = false; else parts.push({ t: c, ch: null }); });
+      return ok && parts.map((p) => p.t).join('') === r.whole ? { whole: r.whole, parts } : { whole: r.whole, parts: null }; }
+    const kanaAt = (wi, ch) => { const k = kanaOf(wi), p = k && k.parts ? k.parts.find((q) => q.ch === ch) : null; return p ? p.t : ''; };
+    const kindAt = (wi, ch) => { const r = W.readIn && W.readIn[wi], p = r && r[1] ? r[1].find((q) => q[0] === ch) : null; return p ? p[2] : ''; };
+    function wordEl(wi, ch, cls) { const n = el('span', cls || 'dw'); for (const c of Array.from(W.D.words[wi][0])) { if (ch && c === ch) n.append(el('b', '', c)); else n.append(document.createTextNode(c)); } return n; }
+    function readEl(wi, ch) { const n = el('span', 'dr'), k = kanaOf(wi); if (!k) return n; if (!ch || !k.parts) { n.textContent = k.whole; return n; } for (const p of k.parts) { if (p.ch === ch) n.append(el('b', '', p.t)); else n.append(document.createTextNode(p.t)); } return n; }
+    /* the first word of a family worth choosing: one whose reading of the character is new (the same kind of reading first: 言 of 言語 is げん, so 伝言, ごん) */
+    function firstNew(wi, ki, list) { const ch = W.D.kanji[ki][0], mine = kanaAt(wi, ch), kind = kindAt(wi, ch); if (!list.length) return -1; if (!mine) return list[0]; const diff = list.filter((x) => { const t = kanaAt(x, ch); return t && t !== mine; }), same = diff.find((x) => kindAt(x, ch) === kind); return same != null ? same : diff.length ? diff[0] : list[0]; }
+    function semOf(wi) { return (W.sem.get(wi) || []).filter((x) => x.w !== wi && okWord(x.w)).slice().sort((a, b) => REL_ORDER[a.rel] - REL_ORDER[b.rel]); }
+    /* a sentence of the app's reading that holds the word, in its own order, less the ones that read it otherwise; first the one where it does work of its own (not after an honorific お or ご) */
+    function sentList(wi) { const C = W.ctx, all = C && C.wordSent ? C.wordSent[wi] : null; if (!all || !all.length) return []; const skip = W.sentSkip && W.sentSkip[wi], at = C.wordSentAt ? C.wordSentAt[wi] : null, out = []; all.forEach((si, q) => { const row = C.sentences[si]; if (row && !(skip && skip.includes(si))) out.push({ row, m: at ? at[q] : null }); }); return out; }
+    function sentFirst(list, w) { const n = list.findIndex((s) => { const t = s.row[1], p = s.m ? s.m[0] : t.indexOf(w); return p >= 0 && !/[おご御]$/.test(t.slice(0, p)); }); return n >= 0 ? n : 0; }
+    function enTidy(s) { let t = String(s || '').replace(/\s+/g, ' ').trim(); if (!t) return ''; t = t.replace(/\s+([?.!,;:%])/g, '$1').replace(/\s+(n't|'s|'re|'m|'ll|'ve|'d)\b/gi, '$1').replace(/(^|[\s"(])i(?=[\s.,?!']|$)/g, '$1I'); return t.charAt(0).toUpperCase() + t.slice(1); }   // (one source keeps its English in lower case, in pieces: put together as written, never reworded)
+    function sentEl(wi, e) { const list = sentList(wi); if (!list.length) return null; const box = el('div', 'ds'), w = W.D.words[wi][0]; if (e.sentAt == null || e.sentAt >= list.length) e.sentAt = sentFirst(list, w);
+      const show = () => { box.textContent = ''; const s = list[e.sentAt], t = s.row[1], k = s.m ? s.m[0] : t.indexOf(w), len = s.m ? s.m[1] : w.length, jp = el('p', 'jp ink');
+        if (k < 0) jp.textContent = t; else jp.append(document.createTextNode(t.slice(0, k)), el('b', '', t.slice(k, k + len)), document.createTextNode(t.slice(k + len)));
+        const art = s.row[0] >= 0 && W.ctx.articles ? W.ctx.articles[s.row[0]] : null; jp.title = L.seenIn + '　' + (art ? art[1] : SRC[String(s.row[0])] || ''); box.append(jp); const en = enTidy(s.row[2]); if (en) { const p = el('p', 'en ink', en); p.title = String(s.row[2]); box.append(p); }
+        if (list.length > 1) { const pg = el('div', 'pg'), a = el('button', '', '\u2039'), b = el('button', '', '\u203a'); a.type = b.type = 'button'; a.setAttribute('aria-label', DT.prev); b.setAttribute('aria-label', DT.next);
+          a.addEventListener('click', (ev) => { ev.stopPropagation(); e.sentAt = (e.sentAt + list.length - 1) % list.length; show(); deepRelines(); }); b.addEventListener('click', (ev) => { ev.stopPropagation(); e.sentAt = (e.sentAt + 1) % list.length; show(); deepRelines(); }); pg.append(a, el('span', '', (e.sentAt + 1) + ' / ' + list.length), b); box.append(pg); } };
+      show(); return box; }
+    function dive(wi, btn) { const w = W.D.words[wi], skyWord = hand ? mapWordPrint(wi) : null; if (skyWord) btn.dispatchEvent(new CustomEvent('bunki:sky-dive', { bubbles: true, composed: true, detail: { text: w[0], skyWord } })); else window.dispatchEvent(new CustomEvent('bunki:sky-dive', { detail: { text: w[0] } })); }
+    const BOOK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h7.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12z"/><path d="M3 12a1.5 1.5 0 0 1 1.5-1.5H12"/></svg>';
+    function btn(cls, kids, fn, key) { const b = el('button', cls); b.type = 'button'; for (const k of [].concat(kids)) if (k) b.append(typeof k === 'string' ? document.createTextNode(k) : k); if (key) b.dataset.k = key; b.addEventListener('click', (ev) => { ev.stopPropagation(); if (S.t - deep.t0 < 0.05) return; fn(b); }); return b; }
+    function jaSpan(t) { return el('span', 'ja', t); }
+    function actsFor(wi, second, phone) { const row = el('div', 'acts'), w = W.D.words[wi][0];
+      if (canOpen('w', wi)) { const b = btn('da', [], () => openPage('w', wi), 'dict'); b.insertAdjacentHTML('beforeend', phone ? '' : BOOK); b.append(document.createTextNode(DT.dict + (phone ? '  \u2197' : ''))); row.append(b); }
+      if (second === 'in') row.append(btn('da gold', DJ ? [jaSpan(w), ' の中へ  \u2197'] : [DT.inside(w), jaSpan(w), '  \u2197'], (b) => dive(wi, b), 'inside'));
+      else row.append(btn('da gold', [DT.sky + (phone ? '  \u2192' : '  \u2197')], () => deepReroot(wi), 'sky'));
+      return row; }
+    const semLab = (r) => (r === 'ant' ? '\u21c4 ' : '') + relName(r);   // (a genuine opposite: a labelled pair with opposing arrows, not another hue)
+    function semBtn(wi, x) { const tone = REL_TONE[x.rel] || 'glacier', b = btn('sem', [el('span', 'lab ' + tone, semLab(x.rel)), readEl(x.w, null), wordEl(x.w, null, 'dw ' + tone), el('span', 'gl', glShort(x.w))], () => deepPush({ step: 3, wi, ki: -1, pair: { w2: x.w, rel: x.rel, note: x.note || '' }, group: 'rel', sel: x.w, pick: -1, sentAt: null, scroll: 0 }, 'sem:' + x.w), 'sem:' + x.w);
+      b.dataset.rel = x.rel; b.dataset.wi = String(x.w); if (x.note) b.title = x.note; return b; }
+    function allLink(n, ki, fn, key) { const ch = W.D.kanji[ki][0]; return btn('lk', DJ ? [jaSpan(ch), 'の言葉 ' + n + '語  \u203a'] : [DT.all(n, ch), jaSpan(ch), '  \u203a'], fn, key); }
+
+    /* the steps: 2 { wi, ks, side }, 3 { wi, ki, group, sel } or, from a link by meaning, 3 { wi, pair: { w2, rel, note }, sel } */
+    function s3(wi, ki, sel) { const list = famList(ki, wi); return { step: 3, wi, ki, pair: null, group: 'pos', sel: sel != null ? sel : firstNew(wi, ki, list), pick: -1, sentAt: null, scroll: 0 }; }
+    function deepDoor(ki, direct) { if (!wordView() || fam.on || !web.cur) return false; const wi = web.cur.id, ks = deepKs(wi); if (!ks.length) return false; if (ki == null) ki = ks[0]; else if (!ks.includes(ki)) return false;
+      hideWordCard(); setTip(null); if (direct || ks.length !== 2) deepPush(s3(wi, ki), null); else deepPush({ step: 2, wi, ks: ks.slice(0, 2), side: ks.indexOf(ki), mark: -1, sentAt: null, sent: false, scroll: 0 }, null); return true; }
+    function deepPush(e, from) { const t = deepTop(); if (t) { t.scroll = dv.scrollTop; t.from = from || null; } deep.stack.push(e); deep.t0 = S.t; deepDraw(true); }
+    function deepBack() { if (!deepOn()) return false; const was = deep.stack.pop(); const t = deepTop(); if (t && t.step === 2 && was.step === 3 && was.sel >= 0) t.mark = was.sel; deep.t0 = S.t; deepDraw(false, was); return true; }
+    function deepTo(n) { while (deep.stack.length > n) deepBack(); }
+    function deepShut() { if (!deepOn()) return; deep.stack = []; deepDraw(false); }
+    function deepSnap() { if (!deepOn()) return null; deepTop().scroll = dv.scrollTop; return deep.stack.map((e) => Object.assign({}, e, { ks: e.ks ? e.ks.slice() : e.ks, pair: e.pair ? Object.assign({}, e.pair) : null })); }
+    function deepReroot(wi) { if (!deepOn()) return; deepTop().scroll = dv.scrollTop; open('w', wi); }   // (the steps are kept in the trail's step of the word they lie over: keepView; one step back comes back to them)
+    /* a change in place (a tab, a chosen word, the other family): no new step */
+    function deepSet(fn) { const e = deepTop(); if (!e) return; e.scroll = dv.scrollTop; fn(e); deepDraw(false, null, true); }
+
+    function deepDraw(fwd, was, inPlace) {
+      const e = deepTop(); deep.down = null;
+      if (!e) { dv.classList.remove('on'); dv.hidden = true; dv.textContent = ''; deep.lines = null; ui.classList.remove('deep-on'); drawTrail(); if (web.cur && web.trail.length) say.textContent = web.trail[web.trail.length - 1].label; return; }
+      const ae = dv.getRootNode().activeElement, keep = inPlace && ae && dv.contains(ae) ? ae.dataset.k : null, inUi = !!(ae && ui.contains(ae));
+      ui.classList.add('deep-on'); dv.hidden = false; const phone = S.W < 720, pg = el('div', 'dp ' + (phone ? 'ph' : 'mac') + (fwd && !S.reduced ? ' fwd' : ''));
+      const k = phone ? 1 : clamp(Math.min(S.W / 1728, (S.H - (S.foot || 0)) / 1050), 0.72, 1.15); pg.style.setProperty('--k', String(k));
+      const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'dl'); pg.append(svg); dv.textContent = ''; dv.append(pg);
+      const draw = (phone ? (e.step === 2 ? ph2 : ph3) : (e.step === 2 ? mac2 : mac3))(e, pg, k);
+      deep.lines = () => { if (!pg.isConnected) return; fitCols(pg, phone); if (phone) phClear(pg); svg.textContent = ''; const b = pg.getBoundingClientRect(); svg.setAttribute('width', String(Math.round(b.width))); svg.setAttribute('height', String(Math.round(pg.scrollHeight)));
+        const at = (n) => { const a = n.getBoundingClientRect(); return { x0: a.left - b.left, y0: a.top - b.top, x1: a.right - b.left, y1: a.bottom - b.top, cx: (a.left + a.right) / 2 - b.left, cy: (a.top + a.bottom) / 2 - b.top }; }; draw(svg, at); };
+      deep.lines(); dv.scrollTop = e.scroll || 0; requestAnimationFrame(() => { if (deep.lines) deep.lines(); dv.scrollTop = e.scroll || 0; }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (deep.lines && pg.isConnected) deep.lines(); });
+      if (!dv.classList.contains('on')) requestAnimationFrame(() => dv.classList.add('on'));
+      deep.sig = S.W + 'x' + S.H; drawTrail();
+      if (keep) { const f = pg.querySelector('[data-k="' + keep + '"]'); if (f) f.focus({ preventScroll: true }); }
+      if (!inPlace) { const key = was ? e.from : null, f = key ? pg.querySelector('[data-k="' + key + '"]') : pg.querySelector('[data-first]'); if (f && (was || inUi)) f.focus({ preventScroll: true });
+        const D = W.D; say.textContent = e.step === 2 ? D.words[e.wi][0] + ': ' + e.ks.map((x) => D.kanji[x][0] + ' ' + famList(x, e.wi).length).join(', ') : e.pair ? D.words[e.wi][0] + ' \u00b7 ' + D.words[e.pair.w2][0] : D.kanji[e.ki][0] + ' \u00b7 ' + (e.sel >= 0 ? D.words[e.sel][0] : ''); }
+    }
+    function deepRelines() { if (deep.lines) requestAnimationFrame(() => deep.lines && deep.lines()); }
+    /* the widest word of a column sets where every meaning of that column ends, so they stand in one line */
+    function fitCols(pg, phone) { if (phone) return; for (const side of ['L', 'R']) { const rows = pg.querySelectorAll('.row.' + side); let m = 0; for (const r of rows) { const s = r.querySelector('.stk'); if (s) { s.style.width = ''; m = Math.max(m, s.getBoundingClientRect().width); } } for (const r of rows) r.style.setProperty('--sw', Math.ceil(m) + 'px'); }
+      let bottom = 0; for (const n of pg.children) { if (n.tagName === 'svg') continue; const r = n.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom - pg.getBoundingClientRect().top); } pg.style.height = Math.max(S.H, Math.ceil(bottom + 40 + (S.foot || 0))) + 'px'; }
+    const put = (n, x, y, anchor) => { n.classList.add('abs'); n.style.top = Math.round(y) + 'px'; if (anchor === 'right') n.style.right = Math.round(S.W - x) + 'px'; else n.style.left = Math.round(x) + 'px'; return n; };
+    function spark(svg, x, y, r, cls) { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`); p.setAttribute('class', 'sp ' + (cls || '')); svg.append(p); }
+    function dot(svg, x, y, r) { const c = document.createElementNS(SVGNS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', r); c.setAttribute('class', 'dot'); svg.append(c); }
+    function path(svg, d, cls, key) { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); if (key) p.dataset.k = key; svg.append(p); return p; }
+    /* a row: one target that holds the word, its reading over it and its meaning beside it */
+    function rowEl(wi, ch, side, opts) { const o = opts || {}, b = btn('row ' + side + (o.on ? ' on' : ''), [], o.fn, 'row:' + wi), stk = el('span', 'stk'); b.dataset.wi = String(wi); b.dataset.side = side;
+      stk.append(readEl(wi, o.gold ? ch : null), wordEl(wi, ch)); const g = el('span', 'gl', glShort(wi)); b.title = W.D.words[wi][0] + '　' + (W.D.words[wi][1] || '') + '　' + String(glossOf(wi) || '');
+      if (side === 'L') b.append(g, stk); else b.append(stk, g); return b; }
+
+    /* ---- 2 on a wide screen: the plate 02-fork-mac at 1728 x 1117 ---- */
+    function mac2(e, pg, k) {
+      const D = W.D, wi = e.wi, Hd = S.H - (S.foot || 0), Y = (v) => v * Hd / 1045, X = (f) => f * S.W, ks = e.ks, chs = ks.map((x) => D.kanji[x][0]);
+      const sems = semOf(wi).slice(0, 2), semW = sems.map((x) => x.w), fams = ks.map((x) => famList(x, wi)), nRows = Math.max(3, Math.min(8, Math.floor((Y(905) - Y(367)) / (75 * k)) + 1));
+      const cw = el('div', 'dc ink'); cw.append(readEl(wi, null), wordEl(wi, null), el('span', 'dg', glShort(wi) || glossOf(wi) || '')); put(cw, X(0.5), Y(78)); 
+      const heads = [], cols = [[], []], order = e.side === 1 ? [1, 0] : [0, 1];
+      for (const h of order) { const ki = ks[h], ch = chs[h], side = h === 0 ? 'L' : 'R', hb = btn('dh', [el('span', 'dr', kanaAt(wi, ch)), el('span', 'dk', ch), el('span', 'dg', kGl(ki))], () => deepPush(s3(wi, ki), 'head:' + h), 'head:' + h); if (h === order[0]) hb.dataset.first = '1';
+        put(hb, X(h === 0 ? 0.275 : 0.725), Y(96)); heads[h] = hb; pg.append(hb);
+        const list = fams[h].filter((x) => !semW.includes(x)).slice(0, nRows), inner = X(h === 0 ? 0.232 : 0.768);
+        list.forEach((x, q) => { const r = rowEl(x, ch, side, { gold: x === e.mark, on: x === e.mark, fn: () => deepPush(s3(wi, ki, x), 'row:' + x) }); put(r, inner, Y(367) + q * 75 * k - 36 * k, side === 'L' ? 'right' : 'left'); if (side === 'R') r.style.maxWidth = Math.round(S.W - 86 - inner) + 'px'; else r.style.maxWidth = Math.round(inner - 24) + 'px'; cols[h].push(r); pg.append(r); });
+        if (!list.length) { const none = el('div', 'gl ink', DT.none); put(none, inner + (side === 'L' ? -260 : 20) * k, Y(360)); pg.append(none); }
+        const lk = allLink(fams[h].length, ki, () => deepPush(s3(wi, ki), 'all:' + h), 'all:' + h); put(lk, X(h === 0 ? 0.167 : 0.833), Y(932)); lk.style.transform = 'translateX(-50%)'; pg.append(lk); }
+      pg.append(cw);
+      const mid = el('div', 'mid'); put(mid, X(0.5), Y(383)); mid.style.width = Math.round(X(0.36)) + 'px'; const se = sentEl(wi, e); if (se) mid.append(se);
+      const acts = actsFor(wi, 'in', false); acts.style.marginTop = Math.round(56 * k) + 'px'; mid.append(acts);
+      let semEls = []; if (sems.length) { const row = el('div', 'sems'); row.style.marginTop = Math.round(104 * k) + 'px'; semEls = sems.map((x) => { const b = semBtn(wi, x); row.append(b); return b; }); mid.append(row); }
+      pg.append(mid);
+      const bk = btn('lk plain', [DT.backSky + '  \u2197'], () => deepBack(), 'back'); put(bk, X(0.488), Y(940)); bk.style.transform = 'translateX(-50%)'; pg.append(bk);
+      return (svg, at) => {
+        const c = at(cw.querySelector('.dw'));
+        for (const h of [0, 1]) { const hk = at(heads[h].querySelector('.dk')), L0 = h === 0, x0 = L0 ? c.x0 - 18 * k : c.x1 + 18 * k, y0 = c.cy + 4 * k, x1 = L0 ? hk.x1 + 26 * k : hk.x0 - 26 * k, y1 = hk.cy;
+          path(svg, `M${x0} ${y0}C${(x0 * 2 + x1) / 3} ${y0 - 6 * k} ${(x0 + x1 * 2) / 3} ${y1 - 14 * k} ${x1} ${y1}`, 'stem'); spark(svg, x0, y0, 7 * k); spark(svg, x1, y1, 8 * k);
+          const hg = at(heads[h].querySelector('.dg')), bx = hg.cx, by = hg.y1 + 12 * k, n = cols[h].length, sgn = L0 ? 1 : -1;
+          cols[h].forEach((r, q) => { const s = at(r.querySelector('.stk')), dx = L0 ? s.x1 + 23 * k : s.x0 - 23 * k, dy = at(r.querySelector('.dw')).cy, t = n > 1 ? q / (n - 1) : 0, d = 170 * k * (0.32 + 0.68 * t);
+            path(svg, `M${bx} ${by}C${bx + sgn * d * 0.35} ${by + (dy - by) * 0.42} ${dx + sgn * d} ${dy - (dy - by) * 0.08} ${dx} ${dy}`, 'gold' + (r.classList.contains('on') ? ' on' : ''));
+            if (q === 0 || q === n - 1 || r.classList.contains('on')) spark(svg, dx, dy, 7 * k); else dot(svg, dx, dy, 2.6 * k); }); }
+        if (semEls.length) { const m = at(semEls[0]).y0 - 66 * k, cx = c.cx; spark(svg, cx, m, 9 * k, 'dim'); semEls.forEach((b) => { const lb = at(b.querySelector('.lab')), tone = REL_TONE[b.dataset.rel] || 'glacier', ex = lb.cx, ey = lb.y0 - 24 * k, left = ex < cx;
+          path(svg, `M${cx + (left ? -26 : 26) * k} ${m + 4 * k}C${cx + (left ? -90 : 90) * k} ${m} ${ex} ${m + 8 * k} ${ex} ${ey}`, tone, 'sem:' + b.dataset.wi); dot(svg, ex, ey, 2.6 * k); }); }
+      };
+    }
+
+    /* the groups of step 3: by where the character stands, by its reading, by level; from a link by meaning, the second word's own links, by their names */
+    function groupsOf(e) { const D = W.D;
+      if (e.pair) { const by = new Map(); for (const x of semOf(e.pair.w2)) { if (x.w === e.wi) continue; if (!by.has(x.rel)) by.set(x.rel, []); if (!by.get(x.rel).includes(x.w)) by.get(x.rel).push(x.w); } return [...by.entries()].map(([r, m]) => ({ key: r, pre: relName(r), big: '', post: '', tone: REL_TONE[r], members: m })); }
+      const ch = D.kanji[e.ki][0], list = famList(e.ki, e.wi), G = (key, lab, big, members) => ({ key, pre: lab[0], big, post: lab[1], members });
+      if (e.group === 'read') { const by = new Map(), whole = []; for (const wi of list) { const t = kanaAt(wi, ch); if (!t) { whole.push(wi); continue; } if (!by.has(t)) by.set(t, []); by.get(t).push(wi); } const out = [...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([t, m]) => G('r:' + t, DT.read, t, m)); if (whole.length) out.push(G('whole', DT.whole, '', whole)); return out; }
+      if (e.group === 'lv') { const out = []; for (const l of [5, 4, 3, 2, 1, 0]) { const m = list.filter((wi) => (D.words[wi][3] || 0) === l); if (m.length) out.push(G('lv:' + l, DT.lv, l ? 'N' + l : L.noLevel, m)); } return out; }
+      const st = [], en = [], mi = []; for (const wi of list) { const a = Array.from(D.words[wi][0]); if (a[0] === ch) st.push(wi); else if (a[a.length - 1] === ch) en.push(wi); else mi.push(wi); }
+      return [G('st', DT.starts, ch, st), G('en', DT.ends, ch, en), G('mi', DT.mid, ch, mi)].filter((g) => g.members.length); }
+    function headEl(g, cls) { const n = el('div', 'hd ink ' + (cls || '')); if (g.pre) n.append(el('span', 'hl', g.pre)); if (g.big) n.append(el('span', 'hk' + (g.big.length > 2 ? ' small' : ''), g.big)); if (g.post) n.append(el('span', 'hl', g.post)); n.append(el('span', 'hn', String(g.members.length))); return n; }
+    function selBlock(e, cls) { const D = W.D, s = e.sel, ch = e.ki >= 0 ? D.kanji[e.ki][0] : null, box = el('div', 'dsel ink ' + (cls || '')); if (s < 0) return box; box.append(readEl(s, ch), wordEl(s, ch), el('span', 'dg', glShort(s))); box.title = String(glossOf(s) || ''); return box; }
+    function cmpEl(e) { const D = W.D; if (e.pair || e.sel < 0) return null; const ch = D.kanji[e.ki][0], a = kanaAt(e.wi, ch), b = kanaAt(e.sel, ch); if (!a || !b) return null; const n = el('div', 'cmp ink'); n.append(el('span', '', D.words[e.wi][0]), el('span', '', a), el('span', '', '\u2192'), a === b ? el('span', '', b) : el('b', '', b)); return n; }
+    function otherFam(e) { if (e.pair) return null; const ks = deepKs(e.wi); if (ks.length < 2) return null; return ks[(ks.indexOf(e.ki) + 1) % ks.length]; }
+    function pairTop(e, k) { const D = W.D, p = e.pair, tone = REL_TONE[p.rel] || 'glacier', n = el('div', 'pairtop ink'), one = (wi) => { const o = el('div', 'one'); o.append(readEl(wi, null), wordEl(wi, null, 'dw' + (wi === p.w2 ? ' ' + tone : ''))); return o; }, rel = el('div', 'rel');
+      rel.append(el('span', 'lab ' + tone, semLab(p.rel))); if (p.note) rel.append(el('span', 'nt', p.note)); n.append(one(e.wi), rel, one(p.w2)); return n; }
+
+    /* ---- 3 on a wide screen: the plate 03-voice-mac ---- */
+    function mac3(e, pg, k) {
+      const D = W.D, wi = e.wi, Hd = S.H - (S.foot || 0), Y = (v) => v * Hd / 1045, X = (f) => f * S.W, groups = groupsOf(e), ch = e.ki >= 0 ? D.kanji[e.ki][0] : null;
+      if (!e.pair) { const all = groups.flatMap((g) => g.members); if (!all.includes(e.sel)) e.sel = all.length ? firstNew(wi, e.ki, all) : -1; }
+      let top; if (e.pair) { top = pairTop(e, k); put(top, X(0.5), Y(92)); } else { top = el('div', 'dtop ink'); top.append(el('span', 'dk', ch), el('span', 'dg', kGl(e.ki))); put(top, X(0.5), Y(98)); }
+      pg.append(top);
+      const sides = [[groups[0]].filter(Boolean), [groups[1]].filter(Boolean)]; for (const g of groups.slice(2)) { const n0 = sides[0].reduce((t, x) => t + x.members.length + 1, 0), n1 = sides[1].reduce((t, x) => t + x.members.length + 1, 0); sides[n1 < n0 ? 1 : 0].push(g); }
+      const heads = [null, null], rowsBy = new Map(), subs = []; let lowest = Y(880);
+      [0, 1].forEach((h) => { const side = h === 0 ? 'L' : 'R', inner = X(h === 0 ? 0.236 : 0.764), gs = sides[h]; if (!gs.length) return;
+        const hd = headEl(gs[0], h === 0 ? 'hdL' : 'hdR'); put(hd, X(h === 0 ? 0.275 : 0.722), Y(176) - 20 * k); hd.style.transform = 'translateX(-50%)'; if (gs[0].tone) hd.classList.add(gs[0].tone); heads[h] = hd; pg.append(hd);
+        const slots = gs.reduce((t, g, q) => t + g.members.length + (q ? 1 : 0), 0), pitch = slots <= 7 ? 85 * k : Math.max(72 * k, (Y(880) - Y(330)) / Math.max(1, slots - 1)); let q = 0;
+        gs.forEach((g, gi) => { if (gi) { const sb = headEl(g, 'sub'); put(sb, inner, Y(330) + q * pitch - 14 * k, side === 'L' ? 'right' : 'left'); subs.push({ el: sb, side, g }); pg.append(sb); q += 1; }
+          for (const x of g.members) { const r = rowEl(x, ch, side, { gold: x === e.sel, on: x === e.sel, fn: () => deepSet((t) => { t.sel = x; t.sentAt = null; }) }); put(r, inner, Y(330) + q * pitch - 36 * k, side === 'L' ? 'right' : 'left'); r.style.maxWidth = Math.round(side === 'L' ? inner - 24 : S.W - 86 - inner) + 'px'; r.dataset.g = g.key; if (x === e.sel) r.dataset.first = '1'; rowsBy.set(r, gi ? subs[subs.length - 1].el : hd); pg.append(r); lowest = Math.max(lowest, Y(330) + q * pitch + 40 * k); q += 1; } }); });
+      if (!groups.length) { const none = el('div', 'gl ink', DT.none); put(none, X(0.5), Y(400)); none.style.transform = 'translateX(-50%)'; pg.append(none); }
+      if (!e.pair) { const tabs = el('div', 'tabs'); ['pos', 'read', 'lv'].forEach((g, q) => { const b = btn('', [DT.tabs[q]], () => deepSet((t) => { t.group = g; }), 'tab:' + g); b.setAttribute('aria-pressed', String(e.group === g)); tabs.append(b); }); put(tabs, X(0.5), Y(282)); tabs.style.transform = 'translateX(-50%)'; pg.append(tabs); }
+      const mid = el('div', 'mid'); put(mid, X(0.5), Y(e.pair ? 300 : 362)); mid.style.width = Math.round(X(0.36)) + 'px'; mid.append(selBlock(e));
+      const cm = cmpEl(e); if (cm) { cm.style.marginTop = Math.round(34 * k) + 'px'; mid.append(cm); }
+      if (e.sel >= 0) { const se = sentEl(e.sel, e); if (se) { se.style.marginTop = Math.round(64 * k) + 'px'; mid.append(se); } const a = actsFor(e.sel, 'sky', false); a.style.marginTop = Math.round(64 * k) + 'px'; mid.append(a); }
+      pg.append(mid);
+      const yb = Math.max(Y(945), lowest + 24 * k), bk = btn('lk', DJ ? [jaSpan(D.words[wi][0]), ' へ戻る  \u2197'] : [DT.backTo(), jaSpan(D.words[wi][0]), '  \u2197'], () => deepBack(), 'back'); put(bk, X(0.165), yb); bk.style.transform = 'translateX(-50%)'; pg.append(bk);
+      const ok2 = otherFam(e); if (ok2 != null) { const lk = allLink(famList(ok2, wi).length, ok2, () => deepSet((t) => { const n = s3(wi, ok2); t.ki = ok2; t.sel = n.sel; t.group = 'pos'; t.sentAt = null; t.scroll = 0; }), 'other'); put(lk, X(0.83), yb); lk.style.transform = 'translateX(-50%)'; pg.append(lk); }
+      return (svg, at) => {
+        const c = at(top.querySelector(e.pair ? '.rel' : '.dk'));
+        [0, 1].forEach((h) => { if (!heads[h]) return; const hk = at(heads[h].querySelector('.hk') || heads[h]), L0 = h === 0, x0 = L0 ? c.x0 - 22 * k : c.x1 + 22 * k, y0 = c.cy, x1 = L0 ? at(heads[h]).x1 + 34 * k : at(heads[h]).x0 - 34 * k, y1 = hk.cy;
+          path(svg, `M${x0} ${y0}C${(x0 * 2 + x1) / 3} ${y0 - 4 * k} ${(x0 + x1 * 2) / 3} ${y1 + 2 * k} ${x1} ${y1}`, e.pair ? 'stem' : 'stem'); spark(svg, x0, y0, 7 * k); spark(svg, x1, y1, 8 * k); });
+        const bySide = { L: [], R: [] }; for (const [r] of rowsBy) bySide[r.dataset.side].push(r);
+        for (const side of ['L', 'R']) { const rs = bySide[side], L0 = side === 'L', sgn = L0 ? 1 : -1; rs.forEach((r) => { const src = rowsBy.get(r), sib = rs.filter((x) => rowsBy.get(x) === src), q = sib.indexOf(r), n = sib.length, a = at(src.querySelector('.hk') || src), bx = src.classList.contains('sub') ? (L0 ? a.x1 + 14 * k : a.x0 - 14 * k) : a.cx, by = src.classList.contains('sub') ? a.cy : a.y1 + 16 * k;
+            const s = at(r.querySelector('.stk')), w = at(r.querySelector('.dw')), dx = L0 ? s.x1 + 23 * k : s.x0 - 23 * k, dy = w.cy, t = n > 1 ? q / (n - 1) : 0, d = (src.classList.contains('sub') ? 60 : 170) * k * (0.32 + 0.68 * t), on = r.classList.contains('on');
+            path(svg, `M${bx} ${by}C${bx + sgn * d * 0.35} ${by + (dy - by) * 0.42} ${dx + sgn * d} ${dy - (dy - by) * 0.08} ${dx} ${dy}`, 'gold' + (on ? ' on' : '')); if (q === 0 || q === n - 1 || on) spark(svg, dx, dy, (on ? 9 : 7) * k, on ? '' : 'dim'); else dot(svg, dx, dy, 2.6 * k); }); }
+      };
+    }
+
+    /* ---- 2 on a phone: the plate 02-fork-phone ---- */
+    function ph2(e, pg) {
+      const D = W.D, wi = e.wi, ks = e.ks, chs = ks.map((x) => D.kanji[x][0]), sems = semOf(wi).slice(0, 2), semW = sems.map((x) => x.w), fams = ks.map((x) => famList(x, wi));
+      phPad(pg);
+      const cw = btn('pc', [readEl(wi, null), wordEl(wi, null), el('span', 'dg', glShort(wi) || glossOf(wi) || '')], () => deepSet((t) => { t.sent = !t.sent; }), 'centre'); pg.append(cw);
+      if (e.sent) { const se = sentEl(wi, e); if (se) pg.append(se); }
+      const hr = el('div', 'two'), cr = el('div', 'two'), heads = [], cols = [[], []];
+      [0, 1].forEach((h) => { const ki = ks[h], ch = chs[h], hb = btn('dh', [el('span', 'dr', kanaAt(wi, ch)), el('span', 'dk', ch), el('span', 'dg', kGl(ki))], () => deepPush(s3(wi, ki), 'head:' + h), 'head:' + h); if (h === e.side) hb.dataset.first = '1'; heads[h] = hb; hr.append(hb);
+        const col = el('div', 'col'); for (const x of fams[h].filter((y) => !semW.includes(y)).slice(0, 3)) { const r = btn('row ' + (h ? 'R' : 'L') + (x === e.mark ? ' on' : ''), [readEl(x, x === e.mark ? ch : null), wordEl(x, ch), el('span', 'gl', glShort(x))], () => deepPush(s3(wi, ki, x), 'row:' + x), 'row:' + x); r.dataset.wi = String(x); r.dataset.side = h ? 'R' : 'L'; col.append(r); cols[h].push(r); }
+        if (!cols[h].length) col.append(el('div', 'gl ink', DT.none)); col.append(allLink(fams[h].length, ki, () => deepPush(s3(wi, ki), 'all:' + h), 'all:' + h)); cr.append(col); });
+      pg.append(hr, cr);
+      let semEls = []; if (sems.length) { const sr = el('div', 'two sems'); semEls = sems.map((x) => { const b = semBtn(wi, x); sr.append(b); return b; }); pg.append(sr); }
+      pg.append(actsFor(wi, 'in', true));
+      return (svg, at) => { const c = at(cw.querySelector('.dw')), mx = S.W / 2;
+        [0, 1].forEach((h) => { const hk = at(heads[h].querySelector('.dk')), L0 = h === 0, x0 = L0 ? c.x0 - 8 : c.x1 + 8, y0 = c.cy, x1 = hk.cx + (L0 ? 22 : -22), y1 = hk.y0 - 4;
+          path(svg, `M${x0} ${y0}C${x0 + (L0 ? -14 : 14)} ${y0 + 20} ${x1 + (L0 ? 14 : -14)} ${y1 - 30} ${x1} ${y1}`, 'stem'); spark(svg, x0, y0, 5); spark(svg, x1, y1, 5);
+          const hg = at(heads[h].querySelector('.dg')), bx = hg.cx, by = hg.y1 + 6, gx = mx + (L0 ? -10 : 10);
+          cols[h].forEach((r, q) => { const w = at(r.querySelector('.dw')), dx = L0 ? Math.max(w.x1 + 12, gx - 14) : Math.min(w.x0 - 12, gx + 14), dy = w.cy; path(svg, `M${bx} ${by}C${bx} ${by + 26} ${gx} ${by + 10} ${gx} ${by + 40 + q * 6}L${gx} ${dy - 18}Q${gx} ${dy} ${dx} ${dy}`, 'gold' + (r.classList.contains('on') ? ' on' : '')); spark(svg, dx, dy, 4.5); }); });
+        if (semEls.length) { const t0 = at(semEls[0]).y0 - 14; semEls.forEach((b) => { const lb = at(b.querySelector('.lab')), tone = REL_TONE[b.dataset.rel] || 'glacier', L0 = lb.cx < mx; path(svg, `M${mx + (L0 ? -12 : 12)} ${t0}Q${(mx + lb.cx) / 2} ${t0 - 8} ${lb.cx} ${lb.y0 - 6}`, tone, 'sem:' + b.dataset.wi); dot(svg, lb.cx, lb.y0 - 6, 2); }); }
+      };
+    }
+    /* ---- 3 on a phone: the plate 03-voice-phone ---- */
+    function ph3(e, pg) {
+      const D = W.D, wi = e.wi, groups = groupsOf(e), ch = e.ki >= 0 ? D.kanji[e.ki][0] : null;
+      if (!e.pair && (e.sel < 0 || !groups.some((g) => g.members.includes(e.sel)))) { const all = groups.flatMap((g) => g.members); e.sel = all.length ? firstNew(wi, e.ki, all) : -1; }
+      phPad(pg);
+      if (!e.pair) { const tabs = el('div', 'tabs'); ['pos', 'read', 'lv'].forEach((g, q) => { const b = btn('', [DT.tabs[q]], () => deepSet((t) => { t.group = g; t.pick = -1; }), 'tab:' + g); b.setAttribute('aria-pressed', String(e.group === g)); tabs.append(b); }); pg.append(tabs); }
+      else { const p = el('div', 'pair ink'), tone = REL_TONE[e.pair.rel] || 'glacier'; p.append(wordEl(wi, null), el('span', 'lab ' + tone, semLab(e.pair.rel)), wordEl(e.pair.w2, null, 'dw ' + tone)); if (e.pair.note) p.append(el('span', 'nt', e.pair.note)); pg.append(p); }
+      const sb = selBlock(e); pg.append(sb); const cm = cmpEl(e); if (cm) pg.append(cm);
+      if (e.sel >= 0) { const se = sentEl(e.sel, e); if (se) pg.append(se); pg.append(actsFor(e.sel, 'sky', true)); }
+      let pick = e.pick >= 0 && e.pick < groups.length ? e.pick : Math.max(0, groups.findIndex((g) => g.members.includes(e.sel)));
+      const gr = el('div', 'grp'); groups.forEach((g, q) => { const b = btn('', [g.pre ? g.pre + ' ' : '', g.big ? jaSpan(g.big) : '', g.post ? g.post + ' ' : '', '  ' + g.members.length], () => deepSet((t) => { t.pick = q; }), 'grp:' + g.key); b.setAttribute('aria-pressed', String(q === pick)); if (g.tone) b.classList.add(g.tone); gr.append(b); }); pg.append(gr);
+      const rows = el('div', 'rows'), rs = []; for (const x of (groups[pick] ? groups[pick].members : []).filter((y) => y !== e.sel)) { const r = rowEl(x, ch, 'P', { fn: () => deepSet((t) => { t.sel = x; t.sentAt = null; }) }); r.dataset.g = groups[pick].key; r.classList.remove('P'); rows.append(r); rs.push(r); } pg.append(rows);
+      if (!groups.length) pg.append(el('div', 'gl ink', DT.none));
+      const ok2 = otherFam(e); if (ok2 != null) { const lk = allLink(famList(ok2, wi).length, ok2, () => deepSet((t) => { const n = s3(wi, ok2); t.ki = ok2; t.sel = n.sel; t.group = 'pos'; t.pick = -1; t.sentAt = null; t.scroll = 0; }), 'other'); lk.classList.add('end'); pg.append(lk); }
+      return (svg, at) => { if (!rs.length) return; const pts = rs.map((r) => { const w = at(r.querySelector('.dw')), s = at(r.querySelector('.stk')); return [s.x0 - 14, w.cy]; }); const x0 = pts[0][0];
+        for (let q = 0; q + 1 < pts.length; q += 1) { const [ax, ay] = pts[q], [bx2, by2] = pts[q + 1]; path(svg, `M${ax} ${ay}C${x0 - 9} ${ay + (by2 - ay) * 0.3} ${x0 - 9} ${ay + (by2 - ay) * 0.7} ${bx2} ${by2}`, 'gold'); } pts.forEach(([x, y]) => dot(svg, x, y, 3)); };
+    }
+    function phClear(pg) { const wb = wrap.getBoundingClientRect(), fixed = (S.clear || []).filter((q) => Array.isArray(q) && q[1] > S.H * 0.45 && q[1] < S.H - (S.foot || 0)); if (!fixed.length) return;
+      const units = []; for (const n of pg.children) { if (n.tagName === 'svg') continue; if (n.classList.contains('two') && n.querySelector(':scope > .col')) { for (const c of n.children) units.push(...c.children); } else if (n.classList.contains('rows')) units.push(...n.children); else units.push(n); }
+      for (const n of units) if (n.dataset.clear) { n.style.marginTop = ''; delete n.dataset.clear; }
+      for (let round = 0; round < 6; round += 1) { let moved = false; for (const n of units) { const r = n.getBoundingClientRect(), x0 = r.left - wb.left, x1 = r.right - wb.left, top = r.top - wb.top + dv.scrollTop, bot = top + r.height; if (!r.height || n.dataset.clear) continue;
+        const q = fixed.find((f) => bot > f[1] - 8 && top < f[1] + f[3] + 8 && x1 > f[0] - 8 && x0 < f[0] + f[2] + 8); if (!q) continue; const m = parseFloat(getComputedStyle(n).marginTop) || 0; n.style.marginTop = Math.round(m + q[1] + q[3] + 12 - top) + 'px'; n.dataset.clear = '1'; moved = true; break; } if (!moved) break; } }   // (on a phone, at rest, no writing of a step stands under the app's own floating buttons: what would is set just below them)
+    function phPad(pg) { const lim = (S.clear || []).filter(Array.isArray).reduce((y, q) => (q[1] > S.H * 0.55 && q[1] - 12 < y ? q[1] - 12 : y), S.H - (S.foot || 0) - 8); pg.style.paddingBottom = Math.max(24, Math.round(S.H - lim + 16)) + 'px'; }
+
+    /* the empty sky of a step: one clean click (or tap) closes it, as Escape does; never a drag, a second finger, the wheel, a double click, or in its first 0.7 s */
+    const voidAt = (t) => t === dv || (t && t.classList && t.classList.contains('dp'));
+    dv.addEventListener('pointerdown', (ev) => { if (deep.down && deep.down.id !== ev.pointerId) { deep.down.multi = true; return; } deep.down = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, type: ev.pointerType, empty: voidAt(ev.target), moved: false, multi: false }; });
+    dv.addEventListener('pointermove', (ev) => { const d = deep.down; if (!d || ev.pointerId !== d.id) return; const s = d.type === 'touch' ? 10 : d.type === 'pen' ? 6 : 4; if (Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > s) d.moved = true; });
+    dv.addEventListener('pointercancel', () => { if (deep.down) deep.down.moved = true; });
+    dv.addEventListener('scroll', () => { if (deep.down) deep.down.moved = true; }, { passive: true });
+    dv.addEventListener('click', (ev) => { const d = deep.down; deep.down = null; if (!d || ev.detail > 1 || d.moved || d.multi || !d.empty || !voidAt(ev.target)) return; if (performance.now() - deep.wheelAt < 350 || S.t - deep.t0 < 0.7) return; deepBack(); });
+    dv.addEventListener('wheel', (ev) => { deep.wheelAt = performance.now(); if (deep.down) deep.down.moved = true; ev.stopPropagation(); if (ev.ctrlKey || dv.scrollHeight <= dv.clientHeight + 1) ev.preventDefault(); }, { passive: false });
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) dv.addEventListener(g, (ev) => { ev.preventDefault(); ev.stopPropagation(); deep.wheelAt = performance.now(); });
+    web.deep = () => ({ depth: deep.stack.length, steps: deep.stack.map((e) => ({ step: e.step, wi: e.wi, ki: e.ki, sel: e.sel, pair: e.pair ? e.pair.w2 : -1, group: e.group, mark: e.mark, side: e.side })), scroll: dv.scrollTop });
+    web.deepOpen = deepOn; web.deepBack = deepBack;
     web.draw = () => {
       const pal = S.pal; web.wsHits.length = 0; famMore.length = 0; TBp.length = 0; for (const b of TB) TBp.push(b); TB.length = 0; tbMute = false;
+      if (deepOn() && S.t - deep.t0 > 0.3) return;   // (21 Dec) under the deeper word view the open word waits, unseen and untouched, as he left it
       for (const it of web.leaving) drawItem(it);
       for (const l of web.linesOut.concat(web.lines)) { if (l.p.x < 0.01) continue; const A = l.a, B = l.b, al = Math.min(A.a.x, B.a.x);
         if (l.drop) { const U2 = scaleU(), top = B.y.x - B.s.x * 0.62, by = top - 20 * U2; W.pushLine(B.x.x, by, B.x.x, top - 5 * U2, 0, 1.5, pal.cord, 0.9 * al, l.p.x);   // a narrow screen, a character: one stem, one bar, one equal drop to each part
