@@ -976,6 +976,85 @@ describe.each(engines.filter(([name]) => requested.includes(name)))(
       await page.close();
     });
 
+    it('aborts a late first upgrade so the next open can create a usable store', async () => {
+      const { page, database } = await pageFor();
+      const result = await page.evaluate(async (name) => {
+        await window.fixture.close();
+        // Queue the first open of a new database behind a blocked deletion of
+        // the synthetic fixture. No upgrade transaction exists at the deadline.
+        const blocker = await window.fixture.rawOpen(name);
+        const deletion = indexedDB.deleteDatabase(name);
+        await new Promise<void>((resolve, reject) => {
+          deletion.onblocked = () => resolve();
+          deletion.onerror = () => reject(deletion.error);
+        });
+        let code = '';
+        try {
+          await window.fixture.open(name, 'late', { openTimeoutMs: 100 });
+        } catch (error) {
+          code = (error as Error).message;
+        } finally {
+          blocker.close();
+        }
+        // IndexedDB processes opens for this name in order. The timed-out open
+        // will receive its upgradeneeded event before this retry can proceed.
+        await window.fixture.open(name);
+        const receipt = await window.fixture.commit(window.fixture.local());
+        await window.fixture.close();
+        return { code, revision: receipt.committedRevision };
+      }, database);
+      expect(result.code).toContain('reopen-required');
+      expect(result.revision).toBe(1);
+      await page.reload();
+      await page.waitForFunction(() => !!window.fixture);
+      await page.evaluate((name) => window.fixture.open(name), database);
+      const recovered = await page.evaluate(() => window.fixture.snapshot());
+      expect(recovered.revision).toBe(1);
+      expect(recovered.documents).toHaveLength(1);
+      await page.close();
+    });
+
+    it('opens a migrated store without provisioning a missing scope or actor', async () => {
+      const { page, database } = await pageFor();
+      const result = await page.evaluate(async (name) => {
+        const f = window.fixture;
+        await f.commit(f.local());
+        await f.close();
+        const rows = async () => {
+          const db = await f.rawOpen(name);
+          try {
+            return await new Promise<unknown[]>((resolve, reject) => {
+              const tx = db.transaction('kairo_replication_rows', 'readonly');
+              const request = tx.objectStore('kairo_replication_rows').getAll();
+              tx.oncomplete = () => resolve(request.result);
+              tx.onabort = () => reject(tx.error);
+            });
+          } finally {
+            db.close();
+          }
+        };
+        const before = await rows();
+        const failures = [];
+        for (const change of [
+          { actor: { ...f.ACTOR, incarnationId: 'other-installation' } },
+          { policy: { ...f.POLICY, binding: { ...f.POLICY.binding, learnerId: 'other-learner' } } },
+        ]) {
+          try {
+            await f.open(name, 'unbound', { existingOnly: true, ...change });
+          } catch (error) {
+            failures.push((error as Error).message);
+          }
+        }
+        await f.open(name, 'main', { existingOnly: true });
+        return { failures, before, after: await rows(), snapshot: await f.snapshot() };
+      }, database);
+      expect(result.failures).toEqual(Array(2).fill('Replication store: corrupt-store'));
+      expect(result.after).toEqual(result.before);
+      expect(result.snapshot.revision).toBe(1);
+      expect(result.snapshot.documents).toHaveLength(1);
+      await page.close();
+    });
+
     it('refuses an unrelated schema without upgrading or resetting it', async () => {
       const { page, database } = await pageFor();
       const alien = `${database}-unrelated`;
