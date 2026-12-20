@@ -416,6 +416,7 @@ function paintRoomScaleThread(root) {
   const bareSky = room === 'sky' && !(S.driftDepth > 0);
   const bareShelf = room === 'shelf' && gateFrame() && !placesLayout();
   const thread = room && !bareSky && !bareShelf ? scaleThread() : null;
+  slipArrives(thread, room);
   if (!thread) { old?.remove(); return; }
   thread.dataset.scaleRoom = '';
   if (old) old.replaceWith(thread);
@@ -425,6 +426,22 @@ function paintRoomScaleThread(root) {
     else root.prepend(thread);
   }
   revealMountedScaleCurrent(thread);
+}
+
+/** The room's slip drops in from the top margin when its room is entered (depth.css: the desk moves once), and only
+ * then. The room is drawn again whenever its data moves (the record arriving, the library loading), and each drawing
+ * mounts a new slip: one drawn again while the first is still falling carries on that fall where it was, and one drawn
+ * after it has landed stands. A room left (no slip) is entered afresh next time. */
+const SLIP_DROP_MS = 480; // depth.css, desk-slip-drop
+let roomSlipArrival = null;
+function slipArrives(thread, room) {
+  if (!thread) { roomSlipArrival = null; return; }
+  const key = [room, S.view, S.passageId ?? ''].join('|'), now = performance.now();
+  if (roomSlipArrival?.key !== key) roomSlipArrival = { key, at: now };
+  const fallen = now - roomSlipArrival.at;
+  if (fallen >= SLIP_DROP_MS) return;
+  thread.dataset.slipArrives = '';
+  if (fallen > 0) thread.style.animationDelay = `${-Math.round(fallen)}ms`;
 }
 
 function backupCounts(record, turns, journal) {
