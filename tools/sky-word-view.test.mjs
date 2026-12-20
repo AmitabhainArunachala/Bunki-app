@@ -264,7 +264,7 @@ async function sky({ size = MAC, touch = false, level = '' } = {}) {
   if (level)
     await ctx.addInitScript((l) => {
       try {
-        localStorage.setItem('kairo-exam-level-v1', l);
+        window.localStorage.setItem('kairo-exam-level-v1', l);
       } catch {
         /* no storage */
       }
@@ -1495,7 +1495,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
       const parts = (n) => [...n.children].map((c) => c.textContent.trim()).filter(Boolean).join(' '), heads = [...dv.querySelectorAll('.dh, .hd')].filter((n) => !n.classList.contains('sub')).map(parts);
       const links = [...dv.querySelectorAll('.lk')].map((n) => n.textContent.replace(/\\s+/g, ' ').trim());
       const cmp = dv.querySelector('.cmp'), gold = cmp && cmp.querySelector('b');
-      const bare = (n) => { const c = n.cloneNode(true); for (const t of c.querySelectorAll('rt')) t.remove(); return c.textContent.replace(/\s+/g, ''); };
+      const bare = (n) => { const c = n.cloneNode(true); for (const t of c.querySelectorAll('rt')) t.remove(); return c.textContent.replace(/\\s+/g, ''); };
       const sound = cmp ? [...cmp.querySelectorAll('.rf')].map((f) => ({ word: bare(f), reading: [...f.querySelectorAll('rt')].map((t) => t.textContent).join(''), marked: [...f.querySelectorAll('b')].filter((b) => !b.closest('rt')).map((b) => b.textContent), markedKana: [...f.querySelectorAll('rt b')].map((b) => b.textContent) })) : null;
       const soundGold = cmp ? [...new Set([...cmp.querySelectorAll('b')].map((b) => getComputedStyle(b).color))] : null;
       const ds = dv.querySelector('.ds'), jp = ds && ds.querySelector('.jp'), en = ds && ds.querySelector('.en');
