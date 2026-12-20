@@ -21,6 +21,12 @@
  * sense. No change of spelling, token cut or reading is allowed. Existing rows
  * needing a correction go back through content review. Reject stale proofs.
  * Never feed --review output back as --proof. It is an audit, not authority.
+ *
+ * A bank row may carry a fourth field, as the app's bank reader honours it:
+ * 'x' (crude) and 'w' (doubtful translation) rows are withheld; 'g' (sensitive
+ * factual context) rows rank after every unflagged row. A token may carry a
+ * seventh field, a pinned sequence. It is withheld; the runtime reads only
+ * six-field tokens, and a pin is not a reviewed proof.
  */
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -29,7 +35,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   exampleBoundRoles, exampleEmbeddedNoun, exampleFit, exampleIndexShard, exampleLemma,
-  exampleOccurrenceDecision, exampleReading, exampleTarget,
+  exampleOccurrenceDecision, exampleReading, exampleSourceCredited, exampleTarget,
 } from '../modules/example-evidence.mjs';
 
 const check = (value, message) => { if (!value) throw new Error(message); };
@@ -50,6 +56,7 @@ const checkAbort = signal => signal?.throwIfAborted();
 const han = value => (value.match(/\p{Script=Han}/gu) || []).join('');
 const admits = (scope, key) => Array.isArray(scope) && (scope.includes('*') || scope.includes(key));
 const ownership = (a, b) => cmp(a[0], b[0]) || cmp(a[1], b[1]);
+const BANK_FLAGS = Object.freeze({ x: 'held', w: 'held', g: 'late' });
 
 // Read each detail shard exactly once. Retain compact restrictions, never the
 // full gloss records. A spelling shared between sequences stays ambiguous even
@@ -268,7 +275,7 @@ function chooseUses(candidates, key, rank, stats) {
     const same = positions.get(sid);
     const blockers = same === undefined ? chosen : [chosen[same]];
     const describe = row => ({ sid: row.item[0], offset: row.item[1], base: row.item[2],
-      confirmed: row.confirmed, translated: rank[row.item[0]][0] === 0 });
+      confirmed: row.confirmed, translated: rank[row.item[0]][0] % 2 === 0 });
     const reasons = new Set();
     for (const prior of blockers) {
       if (prior.confirmed && !use.confirmed) reasons.add('preserve-review');
@@ -293,8 +300,8 @@ export function createExampleIndex({
   const { sentsPerShard: per, sentenceShards: packCount } = manifest?.sharding || {};
   const total = manifest?.coverage?.sentences;
   check(nonempty(pin) && nonempty(dictionaryPin.licence) && nonempty(dictionaryPin.edrdgLicenceUrl), 'missing dictionary pin/credit');
-  check(manifest.v === 1 && Array.isArray(sources) && sources.length === 3 &&
-    sources.every(s => nonempty(s.name) && nonempty(s.licence) && nonempty(s.attribution)) &&
+  check(manifest.v === 1 && Array.isArray(sources) && sources.length > 0 &&
+    sources.every(s => nonempty(s?.name) && exampleSourceCredited(s)) &&
     uint(per) && per && uint(total) && total && packCount === Math.ceil(total / per), 'unsupported example manifest');
   check(Array.isArray(shelfForms) || shelfForms instanceof Set, 'shelf forms must be an array or set');
   const shelf = new Set(shelfForms);
@@ -303,7 +310,8 @@ export function createExampleIndex({
   const approved = ledger(proofs, pin, sources.length);
   const groups = new Map(), rank = [], packHashes = [];
   const prior = census(), available = census(), selected = census();
-  const rejected = Object.create(null), sourceRows = [0, 0, 0], sourceHits = [0, 0, 0];
+  const rejected = Object.create(null), sourceRows = sources.map(() => 0), sourceHits = sources.map(() => 0);
+  const flaggedRows = Object.create(null);
   let seen = 0, content = 0, positive = 0, withheld = 0, confirmed = 0, kanaResolvedByPOS = 0;
   for (const rows of packs) {
     checkAbort(signal);
@@ -312,17 +320,21 @@ export function createExampleIndex({
     for (const row of rows) {
       checkAbort(signal);
       const sid = seen++;
-      check(Array.isArray(row) && row.length === 3 && Array.isArray(row[0]) && row[0].length &&
+      check(Array.isArray(row) && (row.length === 3 || (row.length === 4 && Object.hasOwn(BANK_FLAGS, row[3]))) &&
+        Array.isArray(row[0]) && row[0].length &&
         typeof row[1] === 'string' && uint(row[2]) && row[2] < sources.length, 'malformed bank row ' + sid);
-      const [tokens, english, source] = row;
+      const [tokens, english, source, flag] = row;
+      const held = BANK_FLAGS[flag] === 'held';
       sourceRows[source]++;
+      if (flag) count(flaggedRows, flag);
       const ja = tokens.map(token => {
-        check(Array.isArray(token) && token.length === 6 && typeof token[0] === 'string' &&
+        check(Array.isArray(token) && (token.length === 6 || (token.length === 7 && /^[1-9][0-9]*$/u.test(token[6]))) &&
+          typeof token[0] === 'string' &&
           typeof token[1] === 'string' && typeof token[2] === 'string' && (token[3] === 0 || token[3] === 1), 'bad token at ' + sid);
         return token[0];
       }).join('');
       const jaHash = hex(ja);
-      rank.push([english.trim() ? 0 : 1, [...ja].length, tokens.length, sid]);
+      rank.push([(BANK_FLAGS[flag] === 'late' ? 2 : 0) + (english.trim() ? 0 : 1), [...ja].length, tokens.length, sid]);
       let cursor = 0;
       for (let offset = 0; offset < tokens.length; offset++) {
         const token = tokens[offset];
@@ -344,6 +356,12 @@ export function createExampleIndex({
           checkAbort(signal);
         };
         if (proof?.action === 'withhold') { reject('reviewed-withhold'); continue; }
+        if (held) { reject('bank-withheld'); continue; }
+        if (token.length === 7) {
+          check(!proof, 'a proof cannot yet index a token with a pinned sequence: ' + proof?.id);
+          reject('pinned-sequence');
+          continue;
+        }
         const { owner, sense, reason } = exampleOccurrenceDecision(options, contenders, {
           reading, pos: token[4], proof,
           embeddedNoun: exampleEmbeddedNoun(token[4], tokens[offset - 1]?.[4], tokens[offset + 1]?.[4]),
@@ -429,7 +447,7 @@ export function createExampleIndex({
     if (exampleTarget(books[exampleIndexShard(form)], form, { reading: row.r })) retrievable.add(form);
   }
   const metrics = {
-    scanned: { rows: seen, sourceRows, content, positive, confirmed, withheld, rejected, sourceHits, totalSequences, kanaResolvedByPOS },
+    scanned: { rows: seen, sourceRows, flaggedRows, content, positive, confirmed, withheld, rejected, sourceHits, totalSequences, kanaResolvedByPOS },
     shelfCoverage, inflections,
     oldNominal: { forms: oldIndex.size, links: [...oldIndex.values()].reduce((sum, sids) => sum + sids.length, 0) },
     oldEligible: measure(prior, n, retrievable), allEligible: measure(available, n, retrievable),
@@ -445,6 +463,7 @@ export function createExampleIndex({
       byUnambiguousCoreReading: 'core spelling with its reading and no supplied sequence or POS can identify one owner',
       links: 'lookup-form to accepted occurrence, including written variants',
       oldEligible: 'old links expanded to actual occurrences under exactly the new evidence policy',
+      flaggedRows: 'bank rows by fourth field: x and w withheld, g ranked after unflagged rows',
       sourceOrder: sources.map(s => s.name),
     },
   };
