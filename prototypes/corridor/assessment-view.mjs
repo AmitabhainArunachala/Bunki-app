@@ -628,6 +628,8 @@ export function createAssessmentView(host) {
     return shown.find(entry => entry.availability.ready && !progress.latest.has(entry)) || null;
   }
   function renderCatalog(main) {
+    // the room stands at the learner's one level, wherever he last moved it (the first screen's slider, or a card here)
+    level = host.initialLevel?.() || level;
     const heading = node('h1', 'view-title', tx('JLPT 模試・練習', 'JLPT tests & practice')); heading.lang = host.english() ? 'en' : 'ja';
     main.append(heading);
     main.append(node('p', 'exam-intro', tx('級と長さを選んで、今できることを確かめよう。', 'Choose your level and how much time you have.')));

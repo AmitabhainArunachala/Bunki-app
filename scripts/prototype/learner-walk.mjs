@@ -855,8 +855,7 @@ async function soundWalk(browser) {
     await press('#mini-review');
     await sleep(page, 900);
     await toTab(session, 'today');
-    // keeping a word leaves it unstarted; only its own Start press schedules it
-    await press(page.locator('button[data-srs-start]'));
+    // a saved word is a card at once (M6): it waits in today's review with no Start press
     await press('#review-start');
     await page.locator('#reveal').waitFor();
     await press('#reveal');
