@@ -213,11 +213,11 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   // the 15 s wait after a request that ran out of time or lost the connection keeps its cause's name (L1 fix round 2, the
   // re-check's F3); neither is shown as blocked. It holds back only what would start by itself: his press ends it and
   // asks, and a press that fails again starts it again from that failure (the ruling's rule 8, 2026-11-14). The minute's
-  // wait and the day's are the ones a line names, and a press does not end them.
-  let blockedUntil = { 'day-budget': 0, 'request-rate-limit': 0, 'network-failed': 0, 'voice-timeout': 0 };
+  // wait is the one a line names, and a press does not end it. A refusal for money holds nothing back (note, below).
+  let blockedUntil = { 'request-rate-limit': 0, 'network-failed': 0, 'voice-timeout': 0 };
   const WAITS = new Set(['network-failed', 'voice-timeout']);
   const endWaits = () => { for (const wait of WAITS) blockedUntil[wait] = 0; };
-  let off = null;            // 'not-in-release' | 'budget-exhausted' for this page
+  let off = null;            // 'not-in-release' for this page (a host with no voice route)
   let pairAgain = false;
   let budget = null;
   let limits = null;         // { dayCapCents?, capCents? } a refusal named in its own words
@@ -284,15 +284,15 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     if (!online()) return 'offline';
     return null;
   }
-  /** What a refusal means for the sentences after it. */
+  /** What a refusal means for the sentences after it. A refusal for money belongs to the press it answered and to
+   * nothing after it (M18, the owner, 2026-12-19: no voice spending ceiling): the read it ended says why, and the next press
+   * asks the server again. The page never keeps a day's or a total's ceiling of its own. */
   function note(code) {
     const at = now();
     if (code === 'authentication-required') pairAgain = true;
-    else if (code === 'budget-exhausted' || code === 'not-in-release') off = code;
-    else if (code === 'day-budget') {
-      blockedUntil['day-budget'] = (Math.floor(at / DAY) + 1) * DAY;
-      endsLater(code);
-      // the line that says so names the server's own day ceiling: its figures are read (free) when it refuses
+    else if (code === 'not-in-release') off = code;
+    else if (code === 'day-budget' || code === 'budget-exhausted') {
+      // the line that says so names the server's own ceiling: its figures are read (free) when it refuses
       void refreshBudget();
     }
     else if (code === 'request-rate-limit') { blockedUntil['request-rate-limit'] = at + 60000; endsLater(code); }
@@ -860,7 +860,6 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       await client.ready();
       if (!client.configured() || !client.paired()) { budget = null; return null; }
       budget = await client.budget();
-      if (off === 'budget-exhausted' && budget.remainingCents > 0) off = null;
     } catch (error) {
       if (error?.code === 'authentication-required') pairAgain = true;
       budget = null;
@@ -914,6 +913,6 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
         rate, press: true, keptOnly: true, prefetch: 0, gapMs: 0 });
     },
     /** Pairing changed (paired, or the token was dropped): what was blocked is asked again. */
-    repaired() { pairAgain = false; off = null; silent = null; blockedUntil = { 'day-budget': 0, 'request-rate-limit': 0, 'network-failed': 0, 'voice-timeout': 0 }; clearWaitTimers(); tell(); },
+    repaired() { pairAgain = false; off = null; silent = null; blockedUntil = { 'request-rate-limit': 0, 'network-failed': 0, 'voice-timeout': 0 }; clearWaitTimers(); tell(); },
   };
 }

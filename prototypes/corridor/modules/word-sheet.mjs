@@ -1866,6 +1866,7 @@ function renderWordsInboxTabs(container, opts = {}, deps = {}) {
             deps.onIntentAction?.({
               type: 'card-request',
               surface: row.surface,
+              lemma: row.lemma,
               reading: row.reading,
               contextTaskKey: row.contextTaskKey,
               contextSentence: row.contextSentence,
