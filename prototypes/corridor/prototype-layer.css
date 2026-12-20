@@ -126,11 +126,11 @@ body:has(.nav-scrim) #bunki-prototype-root .pl-rail { display: none !important; 
   box-shadow: inset 0 0 0 2px var(--pl-ink), inset 0 0 0 3px color-mix(in srgb, var(--pl-paper) 55%, transparent), 0 1px 4px rgb(0 0 0 / 18%);
 }
 #bunki-prototype-root .pl-open:is(:hover, :focus-visible)::before { inset: 5px; }
-/* M13 · in the English interface the seal shows its English under its tile (a phone has no hover title) */
-#bunki-prototype-root .pl-open > .seal-en {
+/* M13, A64 · the seal shows its name under its tile in the interface's language (a phone has no hover title) */
+#bunki-prototype-root .pl-open > .seal-caption {
   position: absolute;
   left: 50%;
-  bottom: -2px;
+  bottom: -1px;
   transform: translateX(-50%);
   color: var(--pl-ink);
   font: 600 9px / 9px var(--sans, system-ui, sans-serif);

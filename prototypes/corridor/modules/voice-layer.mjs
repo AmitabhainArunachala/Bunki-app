@@ -1895,7 +1895,7 @@ export function installVoiceLayer(host) {
   // A recorded-only guest has no arbitrary selection voice. The ear installs its own
   // gesture listeners and 読む chip, so keep it out of that guest entirely.
   const ear = isStoredPreview ? null : installEar({
-    doc, tx,
+    doc, tx, sealCaption: host.sealCaption,
     // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
     speak: (unit, done, press = false) => {
       if (unit.element?.isConnected === false || contextQuestion(unit.element) || (manualPassage && !press)) {

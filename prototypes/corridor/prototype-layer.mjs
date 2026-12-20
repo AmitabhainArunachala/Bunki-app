@@ -1367,15 +1367,14 @@ function paintWords() {
   ok.setAttribute('aria-label', t('わかった、案内を閉じる', 'OK, dismiss hint'));
   opener.setAttribute('aria-label', t('試作版：新しいものの一覧と、気になるところのメモ', 'Prototype: what is new, and your notes'));
   opener.title = t('試作版', 'Prototype');
-  // M13 · in the English interface the seal shows its English under its tile: a phone has no hover title
-  let caption = opener.querySelector(':scope > .seal-en');
-  if (lang() === 'ja') caption?.remove();
-  else if (!caption) { caption = h('span', 'seal-en', 'Notes'); opener.append(caption); }
+  // M13, A64 · the seal shows its name under its tile in the interface's language (the app's one rule): a phone has no
+  // hover title
+  host.sealCaption?.(opener, 'notes');
 }
 
 export function installPrototypeLayer(options) {
   if (typeof document === 'undefined' || document.getElementById(ROOT_ID)) return;
-  host = { state: options.state, tx: options.tx, served: options.served };
+  host = { state: options.state, tx: options.tx, sealCaption: options.sealCaption, served: options.served };
   const link = document.createElement('link');
   link.rel = 'stylesheet'; link.id = 'prototype-layer-styles';
   link.href = new URL('./prototype-layer.css', import.meta.url).href;

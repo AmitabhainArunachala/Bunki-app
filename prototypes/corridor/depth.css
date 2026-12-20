@@ -1996,9 +1996,9 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     letter-spacing: 0.08em;
     flex: 0 0 auto;
   }
-  /* M13 · on the slip 宙's English runs on down the cord after it, as the other beads read */
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > [data-scale-out] > .seal-en,
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > [data-scale-out] > .seal-en {
+  /* M13, A64 · on the slip 宙's name runs on down the cord after it, as the other beads read */
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > [data-scale-out] > .seal-caption,
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > [data-scale-out] > .seal-caption {
     position: static;
     transform: none;
     margin-inline-start: 0.35em;
