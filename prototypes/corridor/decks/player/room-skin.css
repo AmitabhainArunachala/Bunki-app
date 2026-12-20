@@ -257,7 +257,7 @@
   padding-inline:22px;-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
 :root[data-room-skin] #app [data-focus][data-study=front] .study-card{padding-top:28px}
 :root[data-room-skin] #app [data-focus] [data-passage=passage]{font-size:22px;line-height:48px;letter-spacing:.01em}
-:root[data-room-skin] #app [data-focus] [data-passage=passage] [data-target-token]{font-size:28px;color:var(--accent);text-shadow:0 0 24px color-mix(in oklab,var(--accent) 35%,transparent)}
+:root[data-room-skin] #app [data-focus] [data-passage=passage] [data-target-token]{font-size:max(28px,1em);color:var(--accent);text-shadow:0 0 24px color-mix(in oklab,var(--accent) 35%,transparent)}
 :root[data-room-skin] #app [data-focus] .first-card-hint{font-size:14px;letter-spacing:.02em;color:var(--muted)}
 :root[data-room-skin] #app [data-focus] .study-card .term-block h1{font-size:32px;font-weight:600;letter-spacing:.01em}
 :root[data-room-skin] #app [data-focus] .decision-panel{left:0;right:0;margin-inline:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));border:0;border-radius:20px;
@@ -278,6 +278,17 @@
 :root[data-room-skin] #app .word-popover{border:0;border-radius:20px;background:linear-gradient(180deg,var(--room-top),var(--raised) 140px);box-shadow:var(--room-lift)}
 :root[data-room-skin] #app .study-toast{border:0;border-radius:999px;box-shadow:var(--room-lift-sm)}
 :root[data-room-skin] .finish-screen .sheet{background:transparent!important;box-shadow:none!important}
+/* the end of a sitting: one calm mark, the day's words centred, the sitting's counts large */
+:root[data-room-skin] .finish-screen>:is(.finish-date,h1,.finish-ack,[data-finish-sync]){text-align:center}
+:root[data-room-skin] .finish-screen>h1{margin-top:20px;font-size:32px;line-height:1.25;letter-spacing:-.01em}
+:root[data-room-skin] .finish-screen>h1::before{content:'';display:block;width:54px;height:54px;margin:0 auto 20px;border-radius:50%;
+  border:1.5px solid var(--accent);box-shadow:0 0 28px color-mix(in oklab,var(--accent) 35%,transparent),inset 0 0 14px color-mix(in oklab,var(--accent) 22%,transparent)}
+:root[data-room-skin] .finish-screen>.finish-ack{font-size:17px;color:var(--secondary)}
+:root[data-room-skin] .finish-screen>[data-finish-sync]{font-size:13px;color:var(--muted)}
+:root[data-room-skin] .finish-screen h2{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+:root[data-room-skin] .finish-screen [data-session-totals]{font-size:16px;color:var(--secondary)}
+:root[data-room-skin] .finish-screen [data-session-totals] .room-num{font-size:30px;font-weight:600;letter-spacing:-.03em;color:var(--ink);margin-inline-end:.12em;font-feature-settings:"tnum" 1}
+:root[data-room-skin] .finish-screen .forecast-strip{opacity:.85}
 :root[data-room-skin] .finish-done{background:color-mix(in oklab,var(--ground) 80%,transparent);border-top:0;box-shadow:0 -1px 0 var(--room-edge);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 
 @media(min-width:900px){

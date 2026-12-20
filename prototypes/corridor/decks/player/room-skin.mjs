@@ -102,12 +102,15 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     while(walker.nextNode())nodes.push(walker.currentNode);
     for(const node of nodes){
       if(node.parentElement?.closest('.room-num,.interface-secondary')||!/\d/.test(node.nodeValue))continue;
-      const parts=document.createDocumentFragment();let inside=0;
-      for(const part of node.nodeValue.split(/(\d[\d,]*)/)){
+      const parts=document.createDocumentFragment();let inside=0,afterNumber=false;
+      for(let part of node.nodeValue.split(/(\d[\d,]*)/)){
         if(!part)continue;
         // a zero stays in the words: "0 due" is not a number worth standing up
-        if(/^\d/.test(part)&&inside===0&&!/^0+$/.test(part))parts.append(el('b',{class:'room-num'},part));
-        else{parts.append(part);inside+=(part.match(/[(（]/g)||[]).length-(part.match(/[)）]/g)||[]).length;}
+        if(/^\d/.test(part)&&inside===0&&!/^0+$/.test(part)){parts.append(el('b',{class:'room-num'},part));afterNumber=true;continue;}
+        // a number keeps its word on its line ("1 min" never breaks after the 1)
+        if(afterNumber)part=part.replace(/^ /,'\u00a0');
+        afterNumber=false;
+        parts.append(part);inside+=(part.match(/[(（]/g)||[]).length-(part.match(/[)）]/g)||[]).length;
       }
       node.replaceWith(parts);
     }
@@ -118,6 +121,8 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     line.classList.toggle('room-single',!!lead&&!before.trim());
   }
   function enhanceToday(){
+    // the sitting's own counts stand up on the finish screen too
+    for(const line of root.querySelectorAll('.finish-screen [data-session-totals]'))wrapNumbers(line);
     const today=root.querySelector('section.today');
     if(!today)return;
     for(const line of today.querySelectorAll('.today-counts'))wrapNumbers(line);
