@@ -313,9 +313,12 @@ for (const engine of engines) {
         description: 'Remove took the item out of the record',
       });
       await expect
-        .poll(() => page.evaluate((k) => (window.__KAIRO_SRS__?.today?.().keys || []).includes(k), key), {
-          timeout: 5000,
-        })
+        .poll(
+          () => page.evaluate((k) => (window.__KAIRO_SRS__?.today?.().keys || []).includes(k), key),
+          {
+            timeout: 5000,
+          },
+        )
         .toBe(false);
       await expect
         .poll(() => page.locator('#sheet-take').first().innerText(), { timeout: 3000 })
@@ -324,7 +327,9 @@ for (const engine of engines) {
 
     async function cardsWaiting(page, said) {
       await page.goto(`${origin}/?room=tray&ui=bi`);
-      await expect.poll(() => page.locator('#review-start').innerText(), { timeout: 15000 }).toMatch(said);
+      await expect
+        .poll(() => page.locator('#review-start').innerText(), { timeout: 15000 })
+        .toMatch(said);
     }
 
     test('a word saved from its own page (search, word web, Today’s word, the skies) is a started card in Today', async () => {
@@ -338,7 +343,9 @@ for (const engine of engines) {
         const { record, saveMs } = await savePageToReview(page, (r) =>
           r.taken.find((row) => row.t === 'word' && row.id === '学校'),
         );
-        console.log(`[card-and-level] ${engine} word page Review press to started card: ${saveMs} ms`);
+        console.log(
+          `[card-and-level] ${engine} word page Review press to started card: ${saveMs} ms`,
+        );
         // a started card, not a graded one: no schedule and no review written by the save
         expect(record.srs).toEqual({});
         expect(record.revlog).toEqual([]);
@@ -364,12 +371,19 @@ for (const engine of engines) {
         await page.goto(`${origin}/?room=shelf&ui=bi`);
         await page.locator('#shelf-tools-toggle:visible').first().click({ timeout: 30000 });
         await page.locator('#grammar-link:visible').first().click({ timeout: 10000 });
-        await page.locator('#app button.entry-row.compound:visible').first().click({ timeout: 20000 });
-        const { record } = await savePageToReview(page, (r) => r.taken.find((row) => row.t === 'grammar'));
-        expect(record.taken.filter((row) => Number.isFinite(row.started)).map((row) => row.t).sort()).toEqual([
-          'grammar',
-          'kanji',
-        ]);
+        await page
+          .locator('#app button.entry-row.compound:visible')
+          .first()
+          .click({ timeout: 20000 });
+        const { record } = await savePageToReview(page, (r) =>
+          r.taken.find((row) => row.t === 'grammar'),
+        );
+        expect(
+          record.taken
+            .filter((row) => Number.isFinite(row.started))
+            .map((row) => row.t)
+            .sort(),
+        ).toEqual(['grammar', 'kanji']);
         await cardsWaiting(page, /2 cards waiting/u);
       } finally {
         await context.close();
@@ -407,7 +421,9 @@ for (const engine of engines) {
       const { context, page } = await learner();
       try {
         await tapWord(page);
-        const word = (await page.locator('#mini .mini-word').first().innerText()).trim().split(/\s+/u)[0];
+        const word = (await page.locator('#mini .mini-word').first().innerText())
+          .trim()
+          .split(/\s+/u)[0];
         // the look-up is written after the slip opens: Words lists it once it is kept
         await page.waitForFunction(
           (w) =>
@@ -428,7 +444,10 @@ for (const engine of engines) {
           async () => {
             record = await waitForAppRecord(
               page,
-              (r) => Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === word)?.started),
+              (r) =>
+                Number.isFinite(
+                  r.taken.find((row) => row.t === 'word' && row.id === word)?.started,
+                ),
               { timeout: TAP_TO_CARD_MS, description: 'Make a card started the word as a card' },
             );
           },
@@ -437,11 +456,12 @@ for (const engine of engines) {
         expect(saveMs).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         expect(record.srs).toEqual({});
         // the dictionary's own word asks for no draft: the shared journal holds no card request for it
-        const requests = await page.evaluate(() =>
-          window.__BUNKI_STUDY_BRIDGE__
-            .getBridge()
-            .intentJournal.readEntries()
-            .filter((entry) => entry.type === 'card-request').length,
+        const requests = await page.evaluate(
+          () =>
+            window.__BUNKI_STUDY_BRIDGE__
+              .getBridge()
+              .intentJournal.readEntries()
+              .filter((entry) => entry.type === 'card-request').length,
         );
         expect(requests).toBe(0);
         const words = await wordsRow(page, word);
