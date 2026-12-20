@@ -782,7 +782,7 @@ void main(){
     let hover = -1, hoverKind = '', grabbed = false, pullBack = 0; const openK = { x: 0, v: 0 }, famS = { x: 0, v: 0 };
     const pinch = { ids: new Map(), d0: 0, mx: null, my: null, fresh: false, anc: null };
     const hand = { anc: null, kind: '', gx: 0, gy: 0, px: 0, py: 0, rx: 0, ry: 0, t: 0, va: 0, vp: 0, sp: 0, free: 0 };   // (the hold, 2026-11-25) what the hand has taken hold of among the stars; where that must stand in this frame (gx, gy); for two fingers on a trackpad the pointer's place (px, py), how far the fingers have gone that the eye has not yet shown (rx, ry) and how fast the sky passes under the pointer (sp, px a second); when the hand last moved; how fast the eye is being turned and tilted (va, vp); free: frames in which the planes may be decided although the hand holds
-    const wh = { t: 0, kind: '', anc: null, po: 0, pp: 0, m: 0, fresh: true, mute: false, gs: 1 };   // (the hand, 2026-11-24) the stream of the wheel: when its last step came, what sends it, what it holds, how large the last step was
+    const wh = { t: 0, kind: '', anc: null, po: 0, pp: 0, m: 0, fresh: true, mute: false, gs: 1, at: -1e9 };   // (the hand, 2026-11-24) the stream of the wheel: when its last step came, what sends it, what it holds, how large the last step was
     const view = S.view = { eye: [0, 0, RE], fwd: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], over: 0 };
     W.cam = cam; W.tgt = tgt;
     W.famLift = () => (S.small ? 0.15 : 0.105);   // a whole family opened: the eye looks up this much, so the family stands in the sky above the horizon and the sea of clouds, not in them
@@ -3632,6 +3632,7 @@ void main(){
     const onMove = (e) => {
       const [x, y] = local(e); pt.x = x; pt.y = y; pt.inside = true;
       { const v = star.wv; if (v && v.tap && !v.tap.touch && Math.hypot(x - v.tap.x, y - v.tap.y) > 24) v.tap = null; }   // (round 2) the pointer has left the spot where the click that opened the word landed: that spot is live again (see wordHeld)
+      if (pt.wTap && !pt.wTap.touch && Math.hypot(x - pt.wTap.x, y - pt.wTap.y) > 24) pt.wTap = null;   /* (21 Dec) the same for the page layer's word view (see onUp) */
       // A press captures its pointer on wrap. The second finger ends the
       // single drag but both canvas contacts still belong to this pinch.
       if (e.target !== canvas && !pt.down && !(pinch.ids.size === 2 && pinch.ids.has(e.pointerId))) { pt.inside = false; setHover(null); return; }   // over a seal or a caption the pointer belongs to that control, not to the word behind it
@@ -3692,7 +3693,7 @@ void main(){
         pinch.anc = W.lens === 'star' && star.ok && star.kk > 0.5 && star.fzTo <= 1e-3 && !(W.web && W.web.isOpen()) && handTake('zoom', handPick(pinch.mx, pinch.my), pinch.mx, pinch.my) ? hand.anc : null;   // (among the stars the two fingers take hold of what stands between them now, before either has moved: taken at their first movement, it was already a step behind them)
         return; }
       pt.multi = false; star.glide = null; star.hold = null; handDrop(); pt.hist = null; pt.grab = handPick(x, y); if (pt.grab && handTake('drag', pt.grab, x, y)) pt.grab = null;   /* (a press takes hold at once: what is pressed floats no farther under a pointer that rests, and nothing has to be caught up when the pointer first moves. A press that never moves is still a touch: onUp lets go and chooses) */
-      pt.anc = W.lens === 'star' && star.ok && star.kk > 0.5 ? starAnchor(x, y) : null; pt.down = true; pt.id = e.pointerId; pt.moved = 0; pt.sx = pt.lx = x; pt.sy = pt.ly = y; pt.lt = performance.now(); vel.a = vel.yaw = vel.pitch = 0; try { (roseHold?.pin || wrap).setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } };
+      pt.anc = W.lens === 'star' && star.ok && star.kk > 0.5 ? starAnchor(x, y) : null; pt.down = true; pt.id = e.pointerId; pt.moved = 0; pt.sx = pt.lx = x; pt.sy = pt.ly = y; pt.lt = pt.t0 = performance.now(); vel.a = vel.yaw = vel.pitch = 0; try { (roseHold?.pin || wrap).setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ } };
     const onUp = (e) => { const two = pinch.ids.size >= 2; pinch.ids.delete(e.pointerId); pinch.mx = null; if (two && hand.anc && hand.kind === 'zoom') zoomDown(e.type === 'pointercancel');   /* (two fingers on glass lift: what they held is set down as after a drag) */ if (!pt.down || e.pointerId !== pt.id) return;
       if (roseHold) {
         const up = e.type === 'pointerup';
@@ -3720,14 +3721,19 @@ void main(){
         if (d[1] < -1e-3) { const t = -view.eye[1] / d[1], hx = view.eye[0] + d[0] * t, hz = view.eye[2] + d[2] * t, rr = Math.hypot(hx, hz); if (rr > 1500 && rr < 7600) cam.aTo = Math.atan2(hx, hz); } setOver(false); return; }
       /* (round 2) see wordHeld: a double click is one click; the empty sky waits 0.7 s after a word opened; the click that opens a word leaves its place with the word */
       const inStar = W.lens === 'star' && star.ok && !(W.web && W.web.isOpen()), now = performance.now(), touch = e.pointerType === 'touch', lt = pt.lastTap; pt.lastTap = { x, y, t: now };
-      if (inStar && (pt.multi || (touch && lt && now - lt.t < 350 && Math.hypot(x - lt.x, y - lt.y) < 30))) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
+      const dbl = pt.multi || (touch && lt && now - lt.t < 350 && Math.hypot(x - lt.x, y - lt.y) < 30), wordP = () => !!(W.web && W.web.wordOpen && W.web.wordOpen());
+      if (inStar && dbl) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
       const h = pick(x, y, touch ? 14 : 8);
       if (inStar && !h && wordFresh()) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
-      const v0 = star.wv; if (W.web) W.web.tap(h, e);
-      if (inStar && h && h.t !== 'vv' && star.wv && star.wv !== v0) star.wv.tap = { x, y, t: now, touch }; };
+      /* (21 Dec) the empty sky of the page layer's open word is one step back (sky-web.js wordEmpty), at one clean click: never the second click of a double click, never the spot whose
+       * click opened the word (until the pointer has left it; for a finger, 2.5 s), never a press in which the wheel or a pinch moved the view. (A drag never comes here: see was, above) */
+      if (wordP() && !h && (dbl || wh.at > pt.t0 - 150 || (pt.wTap && pt.wTap.cur === W.web.cur && Math.hypot(x - pt.wTap.x, y - pt.wTap.y) <= 24 && (!pt.wTap.touch || now - pt.wTap.t < 2500)))) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
+      const v0 = star.wv, c0 = W.web && W.web.cur; if (W.web) W.web.tap(h, e);
+      if (inStar && h && h.t !== 'vv' && star.wv && star.wv !== v0) star.wv.tap = { x, y, t: now, touch };
+      if (h && wordP() && W.web.cur !== c0) pt.wTap = { x, y, t: now, touch, cur: W.web.cur }; };
     const onMouseDown = (e) => { if (e.detail > 1) pt.multi = true; };   // (the browser's own count of clicks: 2 for the second click of a double click. It comes after pointerdown and before pointerup)
     const onLeave = () => { pt.inside = false; S.par.x = 0; S.par.y = 0; setHover(null); };
-    const onWheel = (e) => { e.preventDefault(); const kind = wheelKind(e), u = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? S.H : 1, dx = e.deltaX * u, dy = e.deltaY * u, [x, y] = local(e);
+    const onWheel = (e) => { e.preventDefault(); wh.at = performance.now(); /* (21 Dec: a press the wheel moved is no click, see onUp) */ const kind = wheelKind(e), u = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? S.H : 1, dx = e.deltaX * u, dy = e.deltaY * u, [x, y] = local(e);
       if (wh.mute) { if (!wh.fresh) return; wh.mute = false; }   // (the eye is on a way he asked for with a touch: the glide of the stroke before it does not take it back. A new stroke does)
       if (e.altKey && !e.ctrlKey && handOrbit(x, y, dx, dy, wh.fresh || !(hand.anc && hand.kind === 'orb'))) { if (W.onTouch) W.onTouch('turn'); return; }   // (star7) Option held: the view swings about what the pointer rests on
       if (kind === 'pad') { handPan(x, y, -dx, -dy, wh.fresh); if (W.onTouch) W.onTouch('turn'); return; }
@@ -3735,7 +3741,7 @@ void main(){
       zIn.p = kind === 'pinch'; zIn.t = e.timeStamp || 0;
       handZoom(kind === 'pinch' ? clamp(-dy / 100, -1.5, 1.5) /* (star7: a trackpad's pinch as the browser reports it: e to the power of a hundredth of the step is the fingers' spread) */ : -Math.sign(dy) * clamp(0.1 + Math.abs(dy) * 0.0016, 0.1, 0.5), x, y); if (W.onTouch) W.onTouch('fly'); };
     /* Safari on a Mac sends a pinch on the trackpad as gesture events and no wheel steps; unanswered, it enlarges the whole page. (On glass the two fingers are read as pointers, above.) */
-    const onGesture = (e) => { e.preventDefault(); if (pinch.ids.size) return; if (e.type === 'gesturestart') { wh.gs = 1; return; } if (e.type !== 'gesturechange') return;
+    const onGesture = (e) => { e.preventDefault(); wh.at = performance.now(); if (pinch.ids.size) return; if (e.type === 'gesturestart') { wh.gs = 1; return; } if (e.type !== 'gesturechange') return;
       const sc = e.scale > 0 ? e.scale : 1, dz = clamp(Math.log(sc / wh.gs), -1.5, 1.5); wh.gs = sc; if (wh.mute) { wh.mute = false; } const r = wrap.getBoundingClientRect(), has = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && (e.clientX || e.clientY);
       zIn.p = true; zIn.t = e.timeStamp || 0;
       handZoom(dz, has ? e.clientX - r.left : pt.x, has ? e.clientY - r.top : pt.y); if (W.onTouch) W.onTouch('fly'); };

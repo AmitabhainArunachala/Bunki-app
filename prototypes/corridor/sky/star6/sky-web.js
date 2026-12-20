@@ -1145,6 +1145,7 @@
     function open(kind, id, samePlace) {
       if (!W.ready) return;
       if (web.cur && fam.on) { const tc = web.trail[web.trail.length - 1]; if (tc && tc.kind === web.cur.kind && tc.id === web.cur.id) tc.fz = { k: fz.k, ox: fz.ox, oy: fz.oy, z: fam.zTo }; }   // (19 Dec) a family left for one of its pieces keeps its zoom for the way back
+      if (web.cur && wordView() && !fam.on) { const tc = web.trail[web.trail.length - 1]; if (tc && tc.kind === web.cur.kind && tc.id === web.cur.id) tc.wz = wz.back ? { k: 1, ox: 0, oy: 0, yaw: rot.toYaw, pitch: rot.toPitch } : { k: wz.k, ox: wz.ox, oy: wz.oy, yaw: rot.toYaw, pitch: rot.toPitch }; }   /* (21 Dec, design handoff: "A return restores the precise view and selected word") a word left for another keeps its nearness, its place under the hand and its turn for the way back */
       if (kind === 'r') { const g = W.radicalOrder().groups[id]; if (!g || g.none) return;   // (the arc of words with no character, or of characters with no radical, is not a family)
         if (g.chars.length === 1) { kind = 'k'; id = g.chars[0]; }   // a family of one is its one character
         else if (g.words.length && !(web.cur && web.cur.kind === 'r' && web.cur.id === id)) W.goRadical(id); }   // a family is a place: the eye goes there, and the family opens in its own light
@@ -1152,6 +1153,7 @@
       rot.toYaw = 0; rot.toPitch = 0; W.signFocus = -1; W.overFocus = -1; if (wz.k !== 1 || wz.ox || wz.oy) { wzReset(); wz.back = false; }   /* (20 Dec) a word opened from a zoomed one starts whole; the one it was keeps its place on the screen and the new one grows from there */
       const c = build(kind, id), next = new Map(); fam.on = !!c.fam; if (c.fam) W.famG = kind === 'r' ? id : -1;
       { const sv = c.fam && web.backing ? (web.trail.find((t) => t.kind === kind && t.id === id) || {}).fz : null; fzReset(); if (sv) { fz.k = sv.k; fz.ox = sv.ox; fz.oy = sv.oy; fam.z.x = fam.zTo = sv.z; fam.z.v = 0; } }   // (19 Dec) back in a family: as he left it
+      { const sv = kind === 'w' && !c.fam && web.backing ? (web.trail.find((t) => t.kind === kind && t.id === id) || {}).wz : null; if (sv) { wz.k = sv.k; wz.ox = sv.ox; wz.oy = sv.oy; wz.at = S.t; rot.toYaw = sv.yaw; rot.toPitch = sv.pitch; } }   /* (21 Dec) back in a word: as he left it */
       for (const it of c.items) { start(it, prev); next.set(it.key, it); }
       for (const [key, it] of prev) if (!next.has(key)) { it.leavingAt = S.t; web.leaving.push(it); }
       for (const cap of web.caps) cap.node.remove();
@@ -1210,9 +1212,9 @@
     /* a whole family opened: the wheel (or the arrow keys) flies in along the field, as far as its farthest row */
     web.fly = (d) => { if (!web.cur || !fam.on) return false; fam.zTo = clamp(fam.zTo + d * 0.9, 0, fam.zMax); if (S.reduced) { fam.z.x = fam.zTo; fam.z.v = 0; } return true; };
     let conTap = { ci: -1, t: 0 };
-    web.tap = (h) => {
+    web.tap = (h, e) => {
       web.pend = null;   // (19 Dec) a touch of his own ends a way the search or an entered family was still to finish
-      if (!h) { hideWordCard(); if (web.cur) { if (wordView()) return; /* (20 Dec) an open word stays where it is, at rest or nearer: a touch beside its writing does not close it (Escape and the trail go back) */ if (!fam.on) back(); } else if (W.lens === 'star' && W.star && W.star.ok) { if (W.star.wv) W.starBack(); else W.starLetGo(); } return; }   // (19 Dec, John: "when you click you just get pushed back out to a previous layer with zero connection at all to the click") a click on the empty sky of a whole family does nothing: the family stays where it is. In a word or a character opened from it, it is one step back, to the family as he left it   // a touch on the empty sky lets go of what was touched (star6: with a word open it is one step back, as Escape is; round 2: not in the first 0.7 s after the word opened, not where the click that opened it landed, and never by the second click of a double click: sky-world.js wordHeld, onUp)
+      if (!h) { hideWordCard(); if (web.cur) { if (wordView()) { wordEmpty(e); return; } /* (21 Dec) the empty sky of an open word: one step back, as Escape is (see wordEmpty) */ if (!fam.on) back(); } else if (W.lens === 'star' && W.star && W.star.ok) { if (W.star.wv) W.starBack(); else W.starLetGo(); } return; }   // (19 Dec, John: "when you click you just get pushed back out to a previous layer with zero connection at all to the click") a click on the empty sky of a whole family does nothing: the family stays where it is. In a word or a character opened from it, it is one step back, to the family as he left it   // a touch on the empty sky lets go of what was touched (star6: with a word open it is one step back, as Escape is; round 2: not in the first 0.7 s after the word opened, not where the click that opened it landed, and never by the second click of a double click: sky-world.js wordHeld, onUp)
       if (h.t === 'fw') { web.from = { key: 'w' + h.i, x: h.x, y: h.y, s: h.s }; open('w', h.i); return; }   // (19 Dec) a word listed under a character of a whole family opens where it stood: it grows from there into the middle
       if (h.t === 'sb') { enterCon(h.i); return; }   // (19 Dec) the body of a constellation: enter it
       if (h.t === 'vv') return;   // (star6) the open word itself: no door (its page is opened by the small door under it)
@@ -1379,6 +1381,27 @@
     web.wordPan = (dx, dy) => { if (!wordView() || wz.k <= 1.02) return false; wz.at = S.t; const rx = wzBound(0), ry = wzBound(1); wzMove(1, 0, 0, dx * (rx && Math.sign(dx) !== Math.sign(rx) ? 0.35 : 1), dy * (ry && Math.sign(dy) !== Math.sign(ry) ? 0.35 : 1)); return true; };
     web.wordBack = () => { if (!wordView() || wz.k <= 1.02) return false; wz.back = true; wz.at = -9; return true; };   /* Escape: from nearer back to the whole word first; once there, the next one closes it */
     web.wordZoomed = () => ({ k: wz.k, ox: wz.ox, oy: wz.oy });
+    /* (21 Dec, John: "clicking empty sky no longer closes open a word. There's no reason to not keep that. We should always be able to click and open sky and go back to an open word, or
+     * go back one layer at any point ... Escape also as an option is great, but to click out of it also is great") THE EMPTY SKY OF AN OPEN WORD IS ONE STEP BACK, as Escape is: from nearer
+     * to the whole word, from the whole word one step along the trail, from the first word to the sky. On 20 Dec a click there did nothing, for the reason of 19 Dec ("when you click you
+     * just get pushed back out to a previous layer with zero connection at all to the click": a click on writing the sky could not pick counted as empty sky). So only the empty sky is a
+     * way back: a click on any of the word's writing (its words and kanji, a reading or a meaning on the canvas, a note, the key, the hint) leaves it where it is; a drag, a pinch or the
+     * wheel is no click, nor is the second click of a double click, nor the spot whose click opened the word (sky-world.js onUp); and for 0.7 s after a word opens or a step is taken the
+     * empty sky waits, so two quick clicks take one step. */
+    let emptyT = -9;
+    function onWriting(x, y, m) {
+      const inB = (b) => x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m, wb = wrap.getBoundingClientRect(), inR = (r) => r.width > 0 && inB({ x0: r.left - wb.left, y0: r.top - wb.top, x1: r.right - wb.left, y1: r.bottom - wb.top });
+      for (const b of TB) if (inB(b)) return true; for (const b of TBp) if (inB(b)) return true;   /* the canvas's type, this frame and the one before */
+      for (const cp of web.caps) { if (!cp.node.isConnected || +cp.node.style.opacity < 0.3) continue; for (const c of (cp.part === 'body' ? cp.node.children : [cp.node])) if (inR(c.getBoundingClientRect())) return true; }   /* the notes */
+      const lit = (n) => shown(n) && +getComputedStyle(n).opacity > 0.3 && !!n.textContent.trim();
+      if (lit(legend)) for (const n of legend.children) if (lit(n) && inR(n.getBoundingClientRect())) return true; if (lit(hint) && inR(hint.getBoundingClientRect())) return true;   /* the key and the hint */
+      return false;
+    }
+    function wordEmpty(e) {
+      if (!wordView() || S.t - Math.max(web.cur.t0, emptyT) < 0.7) return false;
+      if (e && Number.isFinite(e.clientX)) { const r = wrap.getBoundingClientRect(); if (onWriting(e.clientX - r.left, e.clientY - r.top, e.pointerType === 'touch' ? 10 : 5)) return false; }   /* (where the lift came, as sky-world.js local reads it) */
+      emptyT = S.t; if (web.wordBack && web.wordBack()) return true; back(); return true;
+    }
     function wzStep(dt) {
       if (wz.q) { let st = wz.q * (1 - Math.exp(-dt / 0.06)); if (Math.abs(wz.q) < 3e-3) st = wz.q; wz.q -= st; wzMove(wzSoft(Math.exp(st)), wz.qx, wz.qy, 0, 0); }
       if (wz.back) { const e = S.reduced ? 1 : 1 - Math.exp(-dt * 9); wzMove(Math.exp(-Math.log(wz.k) * e), 0, 0, -wz.ox * e, -wz.oy * e); if (wz.k < 1.003 && Math.abs(wz.ox) + Math.abs(wz.oy) < 0.5) { wzMove(1 / wz.k, 0, 0, -wz.ox, -wz.oy); wz.back = false; } return; }

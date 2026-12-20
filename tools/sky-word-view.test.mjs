@@ -17,8 +17,15 @@
  *            tools and the app's buttons, measured on the screen).
  *   behind   behind an open word the sky writes nothing and draws no figure (John's pictures of 20 Dec: 家 いえ 室 教室 寝る under 言語 on the
  *            phone, 語 話 読 計 警 誰 behind it on the Mac), read from the sky's own count of what it wrote (W.starStats); closed, the sky writes again.
- * SKY_PLANT=split|gloss|unfold|overlap|ghost plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
- * taken out, the folded words placed without regard to the writing already there, the sky's nearest family written behind the word again) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
+ *   back     (John, 21 Dec 00:10: "clicking empty sky no longer closes open a word. There's no reason to not keep that ... to click out of it also is
+ *            great") one clean click or tap on the empty sky goes back one layer, as Escape does: from a word opened out of another, to that word as he
+ *            left it (its nearness kept); from nearer, to the whole word; from the first word, to the sky as it stood. A click on the word's writing (a
+ *            note, a meaning or a reading on the canvas) stays; a double click is one step; on glass a tap does the same.
+ *   held     a drag with a trackpad's jitter, a trackpad's two-finger stroke, a pinch, the wheel, and a press the wheel moved, each ending over the
+ *            empty sky, close nothing; on glass a finger's drag and two fingers neither.
+ * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
+ * taken out, the folded words placed without regard to the writing already there, the sky's nearest family written behind the word again, the empty sky's
+ * click taken out, every lift over the empty sky taken for a click, however far the hand went) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
  * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
  * skipped with that said. */
 import { createServer } from 'node:http';
@@ -75,6 +82,16 @@ const FAULTS = {
     'star7/sky-world.js',
     'st.wvP = !!(W.web && W.web.wordOpen && W.web.wordOpen());',
     'st.wvP = false;',
+  ],
+  click: [
+    'star6/sky-web.js',
+    'if (wordView()) { wordEmpty(e); return; }',
+    'if (wordView()) return;',
+  ],
+  drag: [
+    'star7/sky-world.js',
+    "const pointerSlop = type => type === 'touch' ? 10 : type === 'pen' ? 6 : 4;",
+    'const pointerSlop = () => 1e9;',
   ],
 };
 
@@ -172,6 +189,9 @@ async function sky({ size = MAC, touch = false } = {}) {
     locale: 'en-US',
   });
   await ctx.addInitScript(silence);
+  await ctx.route('**/v1/audio/**', (route) =>
+    route.request().method() === 'POST' ? route.abort() : route.continue(),
+  ); // the walks are silent: no voice is asked for
   if (PLANT) {
     const [file, from, to] = FAULTS[PLANT];
     await ctx.route('**/sky/' + file, async (route) => {
@@ -323,6 +343,63 @@ const shut = async (page) => {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(900);
   }
+};
+
+/* where the open word stands: which piece, its trail, its nearness, and the sky's eye and touched star beneath it */
+const where = (page) =>
+  w(
+    page,
+    "const c = W.web.cur; return { cur: c ? c.kind + ':' + c.id : null, word: c && c.kind === 'w' ? W.D.words[c.id][0] : null, trail: (W.web.trail || []).map((t) => t.label), k: W.web.wordZoomed().k, ox: W.web.wordZoomed().ox, oy: W.web.wordZoomed().oy, eye: [W.star.E[0].x, W.star.E[1].x, W.star.E[2].x], sel: W.star.sel, dropped: W.tapsDropped || 0 };",
+  );
+/* empty sky, measured on the screen and not asked of the sky: points at least `room` px from every piece of the view's type (web.typeBoxes), from every
+ * visible piece of the sky's own layer (notes, buttons, the trail, the key, the tools) and from the app's buttons (S.clear), where the canvas itself is
+ * under the pointer and no piece of the view is picked there. The farthest from everything first. */
+const emptySky = (page, room) =>
+  w(
+    page,
+    `const wb = A.wrap.getBoundingClientRect(), H = S.H - (S.foot || 0), boxes = [];
+  for (const b of W.web.typeBoxes()) boxes.push(b);
+  const seen = (n) => { for (let q = n; q && q !== R; q = q.parentNode) { if (!(q instanceof Element)) continue; const cs = getComputedStyle(q); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return false; } return true; };
+  for (const n of R.querySelectorAll('.ui *')) { if (n.children.length && !n.matches('button')) continue; if (!n.textContent.trim() && !n.matches('button')) continue; if (!seen(n)) continue; const r = n.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue; boxes.push({ x0: r.left - wb.left, y0: r.top - wb.top, x1: r.right - wb.left, y1: r.bottom - wb.top }); }
+  for (const c of S.clear || []) if (Array.isArray(c)) boxes.push({ x0: c[0], y0: c[1], x1: c[0] + c[2], y1: c[1] + c[3] });
+  const out = []; for (let y = 90; y < H - 40; y += 18) for (let x = 30; x < S.W - 30; x += 18) { let d = 1e9; for (const b of boxes) { const dx = Math.max(b.x0 - x, 0, x - b.x1), dy = Math.max(b.y0 - y, 0, y - b.y1); d = Math.min(d, Math.hypot(dx, dy)); } if (d < arg) continue;
+    const at = R.elementFromPoint(x + wb.left, y + wb.top); if (!at || at.tagName !== 'CANVAS' || W.web.pick(x, y, 14)) continue; out.push({ x, y, d }); }
+  return out.sort((a, b) => b.d - a.d).slice(0, 40);`,
+    room,
+  );
+/* a point inside a piece of the open word's writing that nothing picks: a line of its note (a DOM note the pointer passes through), or a meaning or a
+ * reading the canvas draws under or over a fanned word */
+const onWriting = (page) =>
+  w(
+    page,
+    `const wb = A.wrap.getBoundingClientRect(), H = S.H - (S.foot || 0), out = {};
+  const gl = R.querySelector('.cap.wvmap .gl'); if (gl) { const r = gl.getBoundingClientRect(); out.note = { x: r.left - wb.left + r.width / 2, y: r.top - wb.top + r.height / 2, text: gl.textContent.trim() }; }
+  for (const b of W.web.typeBoxes()) { if ((b.k !== 'gl' && b.k !== 'rd') || out[b.k]) continue; const y = (b.y0 + b.y1) / 2; if (y < 90 || y > H - 30) continue; for (let x = b.x0 + 4; x <= b.x1 - 4; x += 5) { if (x < 40 || x > S.W - 90 || W.web.pick(x, y, 26)) continue; const at = R.elementFromPoint(x + wb.left, y + wb.top); if (!at || at.tagName !== 'CANVAS') continue; out[b.k] = { x, y, id: b.id }; break; } }   // (clear of every word's own door by more than the map's sway)
+  return out;`,
+  );
+/* a mouse's drag with a trackpad-like hand: small jitter at the start, uneven steps, a sideways tremble all the way */
+async function noisyDrag(page, a, b, steps = 14) {
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280) * 2 - 1;
+  for (const j of [1, -1, 2]) {
+    await page.mouse.move(a.x + j, a.y - j);
+    await page.waitForTimeout(12);
+  }
+  for (let i = 1; i <= steps; i += 1) {
+    const t = Math.pow(i / steps, 0.8);
+    await page.mouse.move(a.x + (b.x - a.x) * t + rnd() * 3, a.y + (b.y - a.y) * t + rnd() * 3);
+    await page.waitForTimeout(10 + Math.round(Math.abs(rnd()) * 14));
+  }
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.up();
+}
+/* the first empty spot, and another at least `apart` px from it */
+const twoApart = (spots, apart) => {
+  const a = spots[0],
+    b = spots.find((q) => Math.hypot(q.x - a.x, q.y - a.y) >= apart);
+  return [a, b];
 };
 
 describe('the word view: one view from every way in, the column view\u2019s type in the map, two layers of depth', () => {
@@ -857,4 +934,264 @@ describe('the word view: one view from every way in, the column view\u2019s type
       }
     }
   }, 150000);
+  test('back: one clean click on the empty sky goes back one layer, as Escape does, to the view as he left it; writing stays; a double click is one step; a tap on glass too', async () => {
+    if (!live()) {
+      console.log('back: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && PLANT !== 'click') return;
+    const { ctx, page, client, errors } = await sky();
+    try {
+      /* 言語 from the sky's search ("/", gengo, Enter): the eye flies there and the word opens */
+      await page.keyboard.press('/');
+      await page.keyboard.type('gengo', { delay: 40 });
+      await page.waitForTimeout(150);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(
+        () => {
+          const W = window.__SKY__.W;
+          return W.web.cur && W.web.cur.kind === 'w' && !W.web.pend && !W.star.fly;
+        },
+        null,
+        { timeout: 8000 },
+      );
+      await settle(page);
+      const opened = await where(page);
+      expect(opened.word, 'the search opens 言語').toBe('言語');
+      expect(opened.trail).toEqual(['言語']);
+      /* a click on its writing leaves it where it is (19 Dec: never pushed back "with zero connection at all to the click") */
+      const ink = await onWriting(page);
+      console.log('back: writing clicked', JSON.stringify(ink));
+      expect(ink.note, 'the word\u2019s meaning, a note under it').toBeTruthy();
+      expect(ink.gl || ink.rd, 'a meaning or a reading the canvas draws').toBeTruthy();
+      for (const q of [ink.note, ink.gl, ink.rd].filter(Boolean)) {
+        await page.mouse.move(q.x, q.y);
+        await page.mouse.click(q.x, q.y);
+        await page.waitForTimeout(900);
+        expect((await where(page)).cur, 'a click on its writing at ' + JSON.stringify(q)).toBe(
+          opened.cur,
+        );
+      }
+      /* nearer by a pinch, then a word unfolded there, clicked: it opens */
+      const hub = await w(
+        page,
+        "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return { x: Math.round((b.x0 + b.x1) / 2), y: Math.round((b.y0 + b.y1) / 2) };",
+      );
+      await wheel(page, client, { x: hub.x, y: hub.y, dy: -5, steps: 24, ctrl: true });
+      await page.waitForTimeout(900);
+      const near = await where(page);
+      expect(near.k, 'nearer').toBeGreaterThan(1.5);
+      const next = await w(
+        page,
+        "const tb = W.web.typeBoxes(); for (const f of W.web.fanWords()) { if (f.out || f.a < 0.9) continue; const b = tb.find((x) => x.k === 'word' && x.id === f.id); if (b && b.x0 > 30 && b.x1 < S.W - 90 && b.y0 > 90 && b.y1 < S.H - S.foot - 30) return { id: f.id, word: W.D.words[f.id][0], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; } return null;",
+      );
+      expect(next, 'a word of 言語\u2019s kanji to open').toBeTruthy();
+      await page.mouse.move(next.x, next.y);
+      await page.mouse.click(next.x, next.y);
+      await settle(page);
+      const deeper = await where(page);
+      expect(deeper.word, 'it opens').toBe(next.word);
+      expect(deeper.trail).toEqual(['言語', next.word]);
+      /* one click on the empty sky: back to 言語, as he left it (as near, and in the same place under the hand) */
+      const [e1] = await emptySky(page, 40);
+      expect(e1, 'empty sky on the screen').toBeTruthy();
+      await page.mouse.move(e1.x, e1.y);
+      await page.mouse.click(e1.x, e1.y);
+      await page.waitForTimeout(1200);
+      const back1 = await where(page);
+      console.log(
+        'back: 言語 nearer',
+        JSON.stringify({ k: near.k, ox: near.ox, oy: near.oy }),
+        '->',
+        next.word,
+        '-> empty sky at',
+        JSON.stringify(e1),
+        '->',
+        JSON.stringify({
+          cur: back1.cur,
+          trail: back1.trail,
+          k: back1.k,
+          ox: back1.ox,
+          oy: back1.oy,
+        }),
+      );
+      expect(back1.cur, 'one click on the empty sky: one layer back, to 言語').toBe(opened.cur);
+      expect(back1.trail).toEqual(['言語']);
+      expect(Math.abs(back1.k - near.k), 'as near as he left it').toBeLessThan(0.05);
+      expect(
+        Math.hypot(back1.ox - near.ox, back1.oy - near.oy),
+        'and where he left it under the hand',
+      ).toBeLessThan(12);
+      /* a double click on the empty sky is one step: from nearer to the whole word, still open */
+      const [e2] = await emptySky(page, 40);
+      await page.mouse.move(e2.x, e2.y);
+      await page.mouse.dblclick(e2.x, e2.y);
+      await page.waitForTimeout(1200);
+      const whole = await where(page);
+      console.log(
+        'back: double click at',
+        JSON.stringify(e2),
+        '->',
+        JSON.stringify({ cur: whole.cur, k: whole.k }),
+      );
+      expect(whole.cur, 'a double click is one step, not two').toBe(opened.cur);
+      expect(whole.k, 'back to the whole word').toBeLessThan(1.01);
+      /* one more click: from the first word to the sky, as it stood when the word opened (the eye, the touched star) */
+      const [e3] = await emptySky(page, 40);
+      await page.mouse.move(e3.x, e3.y);
+      await page.mouse.click(e3.x, e3.y);
+      await page.waitForTimeout(1500);
+      const sky0 = await where(page);
+      const moved = Math.hypot(...sky0.eye.map((v, i) => v - opened.eye[i]));
+      console.log(
+        'back: from the first word to the sky',
+        JSON.stringify({ cur: sky0.cur, sel: [opened.sel, sky0.sel], eyeMoved: moved }),
+      );
+      expect(sky0.cur, 'from the first word: the sky').toBeNull();
+      expect(moved, 'the eye where it stood').toBeLessThan(1);
+      expect(sky0.sel, 'the same star touched as before').toBe(opened.sel);
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+    /* on glass at a phone's size: a tap on the word's note stays; a tap on the empty sky goes back one layer */
+    const ph = await sky({ size: PHONE, touch: true });
+    try {
+      await openByDoor(ph.page, '言語');
+      await settle(ph.page);
+      const tap = async (q) => {
+        await ph.client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x: q.x, y: q.y, id: 9 }],
+        });
+        await ph.page.waitForTimeout(60);
+        await ph.client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await ph.page.waitForTimeout(1200);
+      };
+      const open = await where(ph.page),
+        ink = await onWriting(ph.page);
+      expect(open.word).toBe('言語');
+      if (ink.note) {
+        await tap(ink.note);
+        expect((await where(ph.page)).cur, 'a tap on its note stays').toBe(open.cur);
+      }
+      const spots = await emptySky(ph.page, 26);
+      console.log('back on glass: empty sky', JSON.stringify(spots.slice(0, 3)));
+      expect(spots.length, 'empty sky on the phone').toBeGreaterThan(0);
+      await tap(spots[0]);
+      expect(
+        (await where(ph.page)).cur,
+        'a tap on the empty sky: one layer back, to the sky',
+      ).toBeNull();
+    } finally {
+      await ph.ctx.close();
+    }
+  }, 180000);
+
+  test('held: a drag, a trackpad stroke, a pinch or the wheel that ends over the empty sky closes nothing, at rest or nearer; on glass neither', async () => {
+    if (!live()) {
+      console.log('held: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && PLANT !== 'drag') return;
+    const { ctx, page, client, errors } = await sky();
+    try {
+      await openByDoor(page, '言語');
+      await settle(page);
+      const open = await where(page);
+      expect(open.word).toBe('言語');
+      const still = async (label, k) => {
+        await page.waitForTimeout(900);
+        const now = await where(page);
+        console.log(
+          'held:',
+          label,
+          JSON.stringify({ cur: now.cur, k: now.k, dropped: now.dropped }),
+        );
+        expect(now.cur, label + ': the word stays open').toBe(open.cur);
+        if (k != null)
+          expect(Math.abs(now.k - k), label + ': as near as it was').toBeLessThan(0.08);
+        return now;
+      };
+      /* at rest: a drag with a trackpad's jitter, from empty sky to empty sky */
+      let [a, b] = twoApart(await emptySky(page, 40), 160);
+      expect(a && b, 'two spots of empty sky').toBeTruthy();
+      await noisyDrag(page, a, b);
+      await still('a jittery drag at rest');
+      /* a trackpad pinch about an empty spot, ending there */
+      [a, b] = twoApart(await emptySky(page, 40), 160);
+      await wheel(page, client, { x: a.x, y: a.y, dy: -5, steps: 24, ctrl: true });
+      const near = await still('a pinch over the empty sky');
+      expect(near.k, 'it came nearer').toBeGreaterThan(1.5);
+      /* nearer: a jittery drag moves it and closes nothing; nor does it step back to the whole word */
+      [a, b] = twoApart(await emptySky(page, 30), 120);
+      expect(a && b, 'two spots of empty sky nearer').toBeTruthy();
+      await noisyDrag(page, a, b, 10);
+      await still('a jittery drag nearer', near.k); // (where the drag leaves it depends on the edge it springs back from; that it stays open and near is the point)
+      /* a trackpad's two-finger stroke over the empty sky */
+      [a] = await emptySky(page, 30);
+      await wheel(page, client, { x: a.x, y: a.y, dy: 6, steps: 18 });
+      await still('a two-finger stroke', near.k);
+      /* a press the wheel moved, released where it went down */
+      [a] = await emptySky(page, 30);
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await wheel(page, client, { x: a.x, y: a.y, dy: -2, steps: 8, ctrl: true });
+      await page.mouse.up();
+      await still('a press with a pinch in it');
+      /* the wheel's notches back out, ending over the empty sky */
+      [a] = await emptySky(page, 30);
+      await wheel(page, client, { x: a.x, y: a.y, dy: 100, steps: 14, mouse: true, ms: 40 });
+      const out = await still('the wheel back out');
+      expect(out.k, 'back to the whole word').toBeLessThan(1.05);
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+    const ph = await sky({ size: PHONE, touch: true });
+    try {
+      await openByDoor(ph.page, '言語');
+      await settle(ph.page);
+      const open = await where(ph.page),
+        [a, b] = twoApart(await emptySky(ph.page, 24), 90);
+      expect(a && b, 'two spots of empty sky on the phone').toBeTruthy();
+      /* a finger's drag from empty sky to empty sky */
+      await ph.client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: a.x, y: a.y, id: 4 }],
+      });
+      for (let i = 1; i <= 12; i += 1)
+        await ph.client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [
+            {
+              x: a.x + ((b.x - a.x) * i) / 12 + (i % 2 ? 2 : -2),
+              y: a.y + ((b.y - a.y) * i) / 12,
+              id: 4,
+            },
+          ],
+        });
+      await ph.client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await ph.page.waitForTimeout(900);
+      expect((await where(ph.page)).cur, 'a finger\u2019s drag on glass closes nothing').toBe(
+        open.cur,
+      );
+      /* two fingers spread over the empty sky */
+      await glassPinch(ph.page, ph.client, {
+        x: Math.round(a.x),
+        y: Math.round(a.y),
+        d0: 60,
+        k: 1.8,
+      });
+      await ph.page.waitForTimeout(900);
+      const pinched = await where(ph.page);
+      console.log(
+        'held on glass: after two fingers',
+        JSON.stringify({ cur: pinched.cur, k: pinched.k }),
+      );
+      expect(pinched.cur, 'two fingers on glass close nothing').toBe(open.cur);
+    } finally {
+      await ph.ctx.close();
+    }
+  }, 180000);
 });
