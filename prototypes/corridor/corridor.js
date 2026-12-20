@@ -2311,6 +2311,9 @@ function recordFailure(reason, protectedState = false, protectedMessage = '') {
     S.storeError = tx('記録がこの版で保存できる大きさに達した。この変更は保存していない。それまでの記録は残っている。',
       'Your record has reached the size this version can save. This change was not saved; everything saved before it is kept.');
   }
+  if (protectedState && ['binding-missing', 'custody-unavailable', 'corrupt-store', 'unsupported-schema'].includes(reason))
+    S.storeError = tx('学習記録を確認できません。元のブラウザーとプロフィールを確認してください。サイトデータは消さないでください。',
+      'Your study record could not be verified. Check the browser and profile you used before. Keep this site’s data.');
   if (protectedState && protectedMessage) S.storeError = protectedMessage;
   S.lastRecordFailure = { message: S.storeError };
   safelySyncStoreAlert();
@@ -2380,8 +2383,10 @@ async function openAppRecord() {
       assert: (captured) => assertOwner() && recordInstallation.assertCurrent() === true &&
         captured.ownerId === ownerId && captured.epoch === epoch && captured.sessionId === binding.sessionId,
     };
+    // A migrated installation can have its browser settings restored without
+    // the matching IndexedDB. Never create a new record behind that pointer.
     recordController = await controllerModule.createRecordController({ databaseName, actor, writer, requireDrift: true,
-      policy });
+      existingOnly: !legacyMode, policy });
     let outcome = await recordController.resume();
     if (outcome.status === 'legacy') {
       const source = await controllerModule.captureLegacySource(writer, { includeDrift: true });
