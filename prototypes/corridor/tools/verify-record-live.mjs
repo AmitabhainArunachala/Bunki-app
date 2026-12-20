@@ -225,7 +225,16 @@ async function reload(page) {
 
 async function openCapture(page) {
   await openShelfDoor(page, '#thesaurus-link');
-  const head = page.locator('.thes-head').filter({ has: page.locator('.thes-word', { hasText: '時間' }) }).first();
+  // Word web pages the groups by reading. Reach the same exact fixture
+  // through Show more even when it has moved past the first twelve groups.
+  const heads = page.locator('.thes-head');
+  await heads.first().waitFor();
+  const head = page.locator('.thes-head[data-thes="時間"]');
+  while (!(await head.count())) {
+    const shown = await heads.count();
+    await page.locator('#thes-show-more').click();
+    await heads.nth(shown).waitFor();
+  }
   await head.click();
   // S · the page keeps through its one Save in the bar (#sheet-take); the foot's 覚える (#take) this pinned is gone
   await page.locator('#sheet #sheet-take').waitFor();
@@ -475,6 +484,62 @@ try {
       }
     }
     try {
+      await test('fresh-reload-recovers-one-transient-open-and-retains-identity', async ({ page, details }) => {
+        await page.goto(origin + '/index.html');
+        await ready(page);
+        const before = await disk(page);
+        assert.equal(before.migration?.phase, 'active');
+        assert.equal(await page.locator('#store-alert').isVisible(), false);
+        // Fail only the next attempt to open this installation. All successful
+        // opens, snapshots, record data and transactions use real IndexedDB.
+        await page.addInitScript((database) => {
+          const open = IDBFactory.prototype.open;
+          IDBFactory.prototype.open = function (name, ...args) {
+            if (name !== database || sessionStorage.getItem('open-failed')) return open.call(this, name, ...args);
+            sessionStorage.setItem('open-failed', 'yes');
+            const failed = { error: new DOMException('temporary', 'UnknownError') };
+            setTimeout(() => failed.onerror(), 0);
+            return failed;
+          };
+        }, before.installation.databaseName);
+        for (let i = 0; i < 2; i++) {
+          const after = await reload(page);
+          assert.equal(await page.evaluate(() => sessionStorage.getItem('open-failed')), 'yes');
+          assert.equal(after.migration.phase, 'active');
+          assert.equal(after.installationText, before.installationText);
+          assert.equal(after.legacyText, before.legacyText);
+          assert.equal(after.driftText, before.driftText);
+          assert.deepEqual(after.record.taken, before.record.taken);
+          assert.deepEqual(after.record.revlog, before.record.revlog);
+        }
+        details.reloads = 2;
+      });
+
+      await test('restored-pointers-without-the-record-stay-protected', async ({ page, newPage }) => {
+        const original = await boot(page);
+        const copy = await newPage();
+        await copy.goto(origin + '/record-live-setup');
+        // Model a browser that restored localStorage without the databases.
+        // The original context stays open with its own intact record.
+        const pointers = [
+          [BINDING_KEY, original.installationText], [LEGACY_KEY, original.legacyText], [DRIFT_KEY, original.driftText],
+        ];
+        await copy.evaluate((rows) => {
+          for (const [key, text] of rows) localStorage.setItem(key, text);
+        }, pointers);
+        await copy.goto(origin + '/index.html?ui=bi');
+        await ready(copy);
+        assert.match(await copy.locator('#store-alert').innerText(), /record could not be verified/u);
+        assert.equal(await copy.locator('#record-band').isVisible(), true);
+        assert.deepEqual(await copy.evaluate((rows) => rows.map(([key]) => [key, localStorage.getItem(key)]), pointers), pointers);
+        const absent = await copy.evaluate(async (name) => {
+          const databases = await indexedDB.databases();
+          return !databases.some(db => db.name === name);
+        }, original.installation.databaseName);
+        assert.equal(absent, true, 'No empty store created under a migrated identity');
+        preserved(await disk(page));
+      });
+
       await test('legacy-record-archive-and-drift-migrate-through-app-boot', async ({ page, details }) => {
         const before = await boot(page, { entry: 'drift' });
         preserved(before);
