@@ -1,4 +1,4 @@
-/* global URL */
+/* global URL, setTimeout */
 /** Today's word comes from his own study and says why (John, 2026-11-10: "how is the word connected to the user or the
  * study or progress? … it should be INSTRUCTIVE but accurate"). The actual todayWordOfDay and the why line are lifted
  * from the corridor and run over fixture records at a fixed clock; the first rule that yields a word wins:
@@ -80,7 +80,10 @@ const PASSAGE = {
 };
 
 /** One run of the actual pick at a clock, over one record, in one interface language. */
-function run(record, { now = at(10, 9), read = PASSAGE, deck = null, ja = false } = {}) {
+function run(
+  record,
+  { now = at(10, 9), read = PASSAGE, deck = null, ja = false, level = null } = {},
+) {
   const NOW = now;
   class FixedDate extends Date {
     constructor(...args) {
@@ -114,6 +117,7 @@ function run(record, { now = at(10, 9), read = PASSAGE, deck = null, ja = false 
     }),
     todayDeckNext: () => deck,
     todayQueue: () => ({ order: [], new: [], learn: [], review: [], held: 0 }),
+    learnerLevel: () => level,
   });
   vm.runInContext(source, context);
   const pick = vm.runInContext('todayWordOfDay(null)', context);
@@ -282,5 +286,59 @@ describe("Today's word from his own study", () => {
       revlog: [[at(10, 8), 'word:遺産', 3, 0]],
     };
     expect(run(studied)).toMatchObject({ word: '絶滅', why: 'You saved this on 1 Nov.' });
+  });
+});
+
+/** M10 (John, 2026-12-20: "LEVEL SLIDER IS SUPPOSSED TO ADJUST TNE ENTIRETY OF ALL THE CONTENTS"): the slider's level
+ * (learnerLevel) picks today's word from the reading, nearest the level first, and the deck it falls back to is the one
+ * at the level; below the decks (N3 to N5) there is none. With no level chosen the pick is as it was. */
+describe("Today's word follows the learner's level", () => {
+  const level = (w) =>
+    Number(D.words[w]?.jlpt) || Number(String(D.dict[w]?.jlpt || '').slice(1)) || null;
+
+  test('the reading’s word nearest the level: N4 at N5 (the reading has no N5 word), N3 at N3, N1 at N1', () => {
+    expect(run({}, { level: 'N5' })).toMatchObject({ word: '世界', from: 'read' });
+    expect(level(run({}, { level: 'N3' }).word)).toBe(3);
+    expect(level(run({}, { level: 'N1' }).word)).toBe(1);
+    // the level moves the word; no level keeps N1 and N2 first
+    expect(run({}, { level: 'N5' }).word).not.toBe(run({}, { level: 'N1' }).word);
+    expect([1, 2]).toContain(level(run({}).word));
+  });
+
+  const deckSource = corridorDeclarations('corridor.js', ['todayDeckAsk', 'todayDeckNext']);
+  async function deckAsk(levelNow) {
+    const asked = [];
+    const context = vm.createContext({
+      window: {},
+      localStorage: { getItem: () => null },
+      sharedStudyActive: () => false,
+      dayKey: () => '2026-11-10',
+      LEARN_STAGE_DECKS: [
+        ['n2', 'N2', 'N2'],
+        ['n1', 'N1', 'N1'],
+        ['senmon', '専門', 'Fields'],
+      ],
+      learnerLevel: () => levelNow,
+      loadDeckPlayer: () =>
+        Promise.resolve({
+          nextNewWord: (ids) => {
+            asked.push(ids);
+            return null;
+          },
+        }),
+      todayDrawLateWord: () => {},
+    });
+    vm.runInContext(deckSource, context);
+    vm.runInContext('todayDeckNext()', context);
+    await new Promise((done) => setTimeout(done, 0));
+    return asked;
+  }
+
+  test('the deck it falls back to is the deck at the level; none below N2; all three with no level', async () => {
+    expect(await deckAsk('N1')).toEqual([['n1']]);
+    expect(await deckAsk('N2')).toEqual([['n2']]);
+    expect(await deckAsk('N5')).toEqual([]);
+    expect(await deckAsk('N3')).toEqual([]);
+    expect(await deckAsk(null)).toEqual([['n2', 'n1', 'senmon']]);
   });
 });
