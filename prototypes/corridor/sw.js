@@ -44,6 +44,10 @@ const DICT_V2_MAX_CORE_CHUNK_JSON = 1200000;
 const DICT_V2_ASSET_PATH_RE =
   /^data\/shared-study\/dictionary-v2\/(?:manifest\.json|(?:core|shards)\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\.json\.gz)$/;
 const STAMPED = assetVersion !== undefined;
+// Candidate previews (r2.dev, never the live site) keep no copy: each open shows the latest push.
+// A worker that finds itself there drops every generation of this scope, lets go, and reloads the
+// windows an older worker was serving, so a phone that saved an earlier build is freed by one visit.
+const PREVIEW_HOST = /\.r2\.dev$/i.test(new URL(SCOPE).hostname);
 const IDENTITY_PATH = 'build-identity.json';
 const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 const MAX_MANIFEST_FILES = 100000;
@@ -226,6 +230,9 @@ const SHELL = [
   'decks/player/shared-mount.mjs',
   'decks/player/shared-frame.html',
   'decks/player/shared-frame.mjs',
+  // the Study Room's skin installs with its frame: a phone on one generation never asks the network for another's
+  'decks/player/room-skin.mjs',
+  'decks/player/room-skin.css',
   'shared-study-content.mjs',
   // index.html loads the study pairing's page-start module before corridor.js: a paired device must find it offline
   // too, or its Learn routes would fall back to the old player unseen. The parent-window shared-study mount, host,
@@ -911,7 +918,21 @@ async function handleActivateUpdate(data, source) {
   };
 }
 
+async function retirePreviewWorker() {
+  const ours = (await caches.keys()).filter((key) => key.includes(`:${SCOPE}`));
+  await Promise.all(ours.map((key) => caches.delete(key)));
+  await self.clients.claim();
+  await self.registration.unregister();
+  if (!ours.length) return; // nothing was saved here, so no window shows an old build
+  const windows = await self.clients.matchAll({ type: 'window' });
+  await Promise.all(windows.map((client) => client.navigate(client.url).catch(() => {})));
+}
+
 self.addEventListener('install', (event) => {
+  if (PREVIEW_HOST) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     (async () => {
       if (!STAMPED) {
@@ -1097,6 +1118,10 @@ async function carryForwardPreservedAssets(names) {
 }
 
 self.addEventListener('activate', (event) => {
+  if (PREVIEW_HOST) {
+    event.waitUntil(retirePreviewWorker());
+    return;
+  }
   const activated = otherGenerations()
     .then(async (keys) => {
       if (STAMPED) await carryForwardPreservedAssets(keys).catch(() => {});
@@ -1993,6 +2018,7 @@ async function warmSharedStudyRuntime() {
 }
 
 self.addEventListener('message', (event) => {
+  if (PREVIEW_HOST) return;
   const data = event.data;
   if (!data || typeof data !== 'object') return;
   if (data.type === UPDATE_CHANNEL) {
@@ -2051,6 +2077,7 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (PREVIEW_HOST) return;
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);

@@ -21,6 +21,21 @@ if(room){
   const app=document.createElement('div');app.id='app';
   const status=document.createElement('p');status.setAttribute('role','status');status.textContent='学習内容を確認しています…';app.append(status);
   document.body.replaceChildren(skip,app);
+  // Focus mode (owner, 2026-12-20): the room wears its own skin over Study's stylesheet, with its own looks and one way
+  // back to Bunki. Study's files stay as they are; the skin only adds a sheet and a small bar beside #app.
+  document.documentElement.dataset.roomSkin='';
+  // the saved look and accent before the first paint, so the room never opens in one colour and turns to another
+  try{
+    const look=localStorage.getItem(ROOM_PREFIX+'room-look'),accent=localStorage.getItem(ROOM_PREFIX+'room-accent');
+    if(look&&/^[a-z]{2,12}$/.test(look))document.documentElement.dataset.roomLook=look;
+    if(accent&&/^#[0-9a-f]{6}$/i.test(accent)){
+      const [r,g,b]=[1,3,5].map(i=>parseInt(accent.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+      document.documentElement.style.setProperty('--room-accent',accent);
+      document.documentElement.style.setProperty('--room-on-accent',.2126*r+.7152*g+.0722*b>.3?'#0b0b0c':'#ffffff');
+    }
+  }catch{/* storage unavailable: the default look */}
+  const skin=document.createElement('link');skin.rel='stylesheet';skin.href=new URL('./room-skin.css',import.meta.url).href;
+  document.head.append(skin);
 }
 const root=document.querySelector('#app');
 let roomLanguage=null;
@@ -479,6 +494,7 @@ try {
   }
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
+  if(room)import('./room-skin.mjs').then(skin=>skin.mountRoomSkin({app,root,port,themes,storagePrefix:ROOM_PREFIX}),()=>{/* the room still works in Study's own chrome */});
   // Hand the authenticated BUILD and canonical grammar records to the parent
   // observer after a render opportunity so its ~4.8 MB structuredClone never
   // blocks first paint or initial interaction.
