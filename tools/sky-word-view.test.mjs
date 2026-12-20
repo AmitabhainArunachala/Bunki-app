@@ -23,9 +23,13 @@
  *            note, a meaning or a reading on the canvas) stays; a double click is one step; on glass a tap does the same.
  *   held     a drag with a trackpad's jitter, a trackpad's two-finger stroke, a pinch, the wheel, and a press the wheel moved, each ending over the
  *            empty sky, close nothing; on glass a finger's drag and two fingers neither.
- * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
+ *   return   a word the sky's search opened goes back, at one step, to the view from before the search: the eye's place, its width of view and turn, and the
+ *            touched star; and a word that was open and nearer before the search comes back as near and in the same place.
+ *   trail    an earlier step of the trail comes back as he left it: a word as near and where it stood under the hand, a whole family with its zoom.
+ * SKY_PLANT=split|gloss|unfold|overlap|ghost|click|drag|ret|trail plants that walk's own fault (the column view put back among the stars, the meanings dropped, the unfolding
  * taken out, the folded words placed without regard to the writing already there, the sky's nearest family written behind the word again, the empty sky's
- * click taken out, every lift over the empty sky taken for a click, however far the hand went) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
+ * click taken out, every lift over the empty sky taken for a click, however far the hand went, the search's return address dropped, the trail opening a
+ * step afresh) by rewriting the served script, so each walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/
  * walks a running preview instead of the assembled site. Where the browser cannot draw on a graphics card the sky never mounts, and the walks are
  * skipped with that said. */
 import { createServer } from 'node:http';
@@ -92,6 +96,16 @@ const FAULTS = {
     'star7/sky-world.js',
     "const pointerSlop = type => type === 'touch' ? 10 : type === 'pen' ? 6 : 4;",
     'const pointerSlop = () => 1e9;',
+  ],
+  ret: [
+    'star6/sky-web.js',
+    'const r = web.trail[0] && web.trail[0].ret; close(); if (r) goRet(r);',
+    'close();',
+  ],
+  trail: [
+    'star6/sky-web.js',
+    'web.pend = null; web.backing = true; try { open(t.kind, t.id); } finally { web.backing = false; }',
+    'open(t.kind, t.id);',
   ],
 };
 
@@ -942,6 +956,7 @@ describe('the word view: one view from every way in, the column view\u2019s type
     if (PLANT && PLANT !== 'click') return;
     const { ctx, page, client, errors } = await sky();
     try {
+      const before = await where(page);
       /* 言語 from the sky's search ("/", gengo, Enter): the eye flies there and the word opens */
       await page.keyboard.press('/');
       await page.keyboard.type('gengo', { delay: 40 });
@@ -1036,20 +1051,21 @@ describe('the word view: one view from every way in, the column view\u2019s type
       );
       expect(whole.cur, 'a double click is one step, not two').toBe(opened.cur);
       expect(whole.k, 'back to the whole word').toBeLessThan(1.01);
-      /* one more click: from the first word to the sky, as it stood when the word opened (the eye, the touched star) */
+      /* one more click: from the first word to the sky, as it stood before the search flew it away (21 Dec: the search's return address; the eye, the touched star) */
       const [e3] = await emptySky(page, 40);
       await page.mouse.move(e3.x, e3.y);
       await page.mouse.click(e3.x, e3.y);
-      await page.waitForTimeout(1500);
+      await page.waitForFunction(() => !window.__SKY__.W.star.fly, null, { timeout: 6000 });
+      await page.waitForTimeout(600);
       const sky0 = await where(page);
-      const moved = Math.hypot(...sky0.eye.map((v, i) => v - opened.eye[i]));
+      const moved = Math.hypot(...sky0.eye.map((v, i) => v - before.eye[i]));
       console.log(
         'back: from the first word to the sky',
-        JSON.stringify({ cur: sky0.cur, sel: [opened.sel, sky0.sel], eyeMoved: moved }),
+        JSON.stringify({ cur: sky0.cur, sel: [before.sel, sky0.sel], eyeFromBefore: moved }),
       );
       expect(sky0.cur, 'from the first word: the sky').toBeNull();
-      expect(moved, 'the eye where it stood').toBeLessThan(1);
-      expect(sky0.sel, 'the same star touched as before').toBe(opened.sel);
+      expect(moved, 'the eye where it stood before the search').toBeLessThan(1);
+      expect(sky0.sel, 'the same star touched as before the search').toBe(before.sel);
       expect(errors).toEqual([]);
     } finally {
       await ctx.close();
@@ -1194,4 +1210,207 @@ describe('the word view: one view from every way in, the column view\u2019s type
       await ph.ctx.close();
     }
   }, 180000);
+
+  /* (21 Dec) the sky's search with its return address, and the trail's steps as he left them */
+  const eyeNow = (page) =>
+    w(
+      page,
+      "const c = W.web.cur; return { cur: c ? c.kind + ':' + c.id : null, word: c && c.kind === 'w' ? W.D.words[c.id][0] : null, eye: [W.star.E[0].x, W.star.E[1].x, W.star.E[2].x], a: W.cam.a + W.cam.yaw.x, p: W.tgt.pitch, lf: W.star.lf.x, sel: W.star.sel, lens: W.lens, k: W.web.wordZoomed().k, ox: W.web.wordZoomed().ox, oy: W.web.wordZoomed().oy };",
+    );
+  const still = (page) =>
+    page
+      .waitForFunction(() => !window.__SKY__.W.star.fly && !window.__SKY__.W.web.pend, null, {
+        timeout: 9000,
+      })
+      .then(() => page.waitForTimeout(700));
+  async function search(page, typed, word) {
+    await page.keyboard.press('/');
+    await page.keyboard.type(typed, { delay: 40 });
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(
+      (word) => {
+        const W = window.__SKY__.W, c = W.web.cur;
+        return !!c && c.kind === 'w' && W.D.words[c.id][0] === word && !W.web.pend && !W.star.fly;
+      },
+      word,
+      { timeout: 9000 },
+    );
+    await settle(page);
+  }
+  const clickAt = async (page, q) => {
+    await page.mouse.move(q.x, q.y);
+    await page.mouse.click(q.x, q.y);
+  };
+
+  test('return: a word the sky\u2019s search opened goes back at one step to the view from before the search (the eye, its width and turn, the touched star; a word open before, as near)', async () => {
+    if (!live()) {
+      console.log('return: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && PLANT !== 'ret') return;
+    const { ctx, page, client, errors } = await sky();
+    try {
+      /* a star touched (neither of 言語's kanji), so the view before the search is not the sky at rest */
+      const star = await w(
+        page,
+        'const st = W.star, own = W.D.words[1847][4]; let best = null; for (const k of st.hits) { const x = st.sx[k] + st.dx[k], y = st.sy[k] + st.dy[k]; if (own.includes(k) || !(st.ss[k] > 0) || x < 300 || x > S.W - 300 || y < 180 || y > S.H - 260) continue; if (!best || st.cs[k] > best.s) best = { k, x, y, s: st.cs[k] }; } return best;',
+      );
+      await clickAt(page, star);
+      await still(page);
+      const before = await eyeNow(page);
+      expect(before.sel, 'a star is touched').toBeGreaterThanOrEqual(0);
+      await search(page, 'gengo', '言語');
+      const there = await eyeNow(page);
+      console.log('return: touched', JSON.stringify(star), 'before', JSON.stringify(before), 'searched', JSON.stringify(there));
+      expect(
+        Math.hypot(...there.eye.map((v, i) => v - before.eye[i])) > 20 || there.sel !== before.sel,
+        'the search flew the sky away',
+      ).toBe(true);
+      const [e1] = await emptySky(page, 40);
+      await clickAt(page, e1);
+      await still(page);
+      const after = await eyeNow(page);
+      const moved = Math.hypot(...after.eye.map((v, i) => v - before.eye[i]));
+      console.log(
+        'return: before',
+        JSON.stringify(before),
+        'searched',
+        JSON.stringify({ eye: there.eye, sel: there.sel }),
+        'one step back',
+        JSON.stringify(after),
+      );
+      expect(after.cur, 'one step back from the found word: the sky').toBeNull();
+      expect(after.sel, 'the star touched before the search').toBe(before.sel);
+      expect(moved, 'the eye where it stood before the search').toBeLessThan(2);
+      expect(Math.abs(after.a - before.a), 'turned as before').toBeLessThan(0.003);
+      expect(Math.abs(after.p - before.p), 'tilted as before').toBeLessThan(0.003);
+      expect(Math.abs(after.lf - before.lf), 'as wide a view as before').toBeLessThan(0.003);
+      /* a word open and nearer before the search: one step back from the found word is that word, as near and where it stood under the hand */
+      await openByDoor(page, '生活');
+      await settle(page);
+      const hub = await w(
+        page,
+        "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return { x: Math.round((b.x0 + b.x1) / 2), y: Math.round((b.y0 + b.y1) / 2) };",
+      );
+      await wheel(page, client, { x: hub.x, y: hub.y, dy: -5, steps: 24, ctrl: true });
+      await page.waitForTimeout(900);
+      const near = await eyeNow(page);
+      expect(near.k, '生活 nearer').toBeGreaterThan(1.5);
+      await search(page, 'gengo', '言語');
+      const [e2] = await emptySky(page, 40);
+      await clickAt(page, e2);
+      await page.waitForTimeout(1400);
+      const back = await eyeNow(page);
+      console.log(
+        'return: 生活 nearer',
+        JSON.stringify({ k: near.k, ox: near.ox, oy: near.oy }),
+        '-> search 言語 -> one step back',
+        JSON.stringify({ cur: back.cur, word: back.word, k: back.k, ox: back.ox, oy: back.oy }),
+      );
+      expect(back.word, 'one step back from the found word: the word open before the search').toBe(
+        '生活',
+      );
+      expect(Math.abs(back.k - near.k), 'as near as he left it').toBeLessThan(0.05);
+      expect(Math.hypot(back.ox - near.ox, back.oy - near.oy), 'where it stood').toBeLessThan(12);
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  }, 150000);
+
+  test('trail: an earlier step of the trail comes back as he left it, a word as near and where it stood, a whole family with its zoom', async () => {
+    if (!live()) {
+      console.log('trail: no graphics card here; walk skipped');
+      return;
+    }
+    if (PLANT && PLANT !== 'trail') return;
+    const { ctx, page, client, errors } = await sky();
+    const crumb = (label) =>
+      w(
+        page,
+        "const wb = A.wrap.getBoundingClientRect(), b = [...R.querySelectorAll('.trail button')].find((n) => n.textContent.trim() === arg); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left - wb.left + r.width / 2, y: r.top - wb.top + r.height / 2 };",
+        label,
+      );
+    try {
+      /* 言語 nearer, a word unfolded there opened, then one of that word's: three steps */
+      await openByDoor(page, '言語');
+      await settle(page);
+      const hub = await w(
+        page,
+        "const b = W.web.typeBoxes().find((x) => x.k === 'kanji'); return { x: Math.round((b.x0 + b.x1) / 2), y: Math.round((b.y0 + b.y1) / 2) };",
+      );
+      await wheel(page, client, { x: hub.x, y: hub.y, dy: -5, steps: 24, ctrl: true });
+      await page.waitForTimeout(900);
+      const near = await eyeNow(page);
+      expect(near.k, 'nearer').toBeGreaterThan(1.5);
+      const fanned = () =>
+        w(
+          page,
+          "const tb = W.web.typeBoxes(); for (const f of W.web.fanWords()) { if (f.out || f.a < 0.9) continue; const b = tb.find((x) => x.k === 'word' && x.id === f.id); if (b && b.x0 > 30 && b.x1 < S.W - 90 && b.y0 > 90 && b.y1 < S.H - S.foot - 30) return { id: f.id, word: W.D.words[f.id][0], x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; } return null;",
+        );
+      const w2 = await fanned();
+      await clickAt(page, w2);
+      await settle(page);
+      const w3 = await fanned();
+      await clickAt(page, w3);
+      await settle(page);
+      const three = await w(page, 'return W.web.trail.map((t) => t.label);');
+      expect(three, 'three steps').toEqual(['言語', w2.word, w3.word]);
+      const c1 = await crumb('言語');
+      await clickAt(page, c1);
+      await page.waitForTimeout(1400);
+      const back = await eyeNow(page);
+      console.log(
+        'trail: 言語 nearer',
+        JSON.stringify({ k: near.k, ox: near.ox, oy: near.oy }),
+        '->',
+        w2.word,
+        '->',
+        w3.word,
+        '-> the trail\u2019s 言語',
+        JSON.stringify({ cur: back.cur, k: back.k, ox: back.ox, oy: back.oy }),
+      );
+      expect(back.word, 'the trail\u2019s first step').toBe('言語');
+      expect(Math.abs(back.k - near.k), 'as near as he left it').toBeLessThan(0.05);
+      expect(Math.hypot(back.ox - near.ox, back.oy - near.oy), 'where it stood').toBeLessThan(12);
+      /* a whole family brought nearer by the wheel, a word listed in it opened, then the trail's step for the family */
+      await shut(page);
+      const gi = await w(
+        page,
+        "return W.radicalOrder().groups.findIndex((g) => g.key === '口' && !g.none);",
+      );
+      await w(page, 'W.web.openFamily(arg);', gi);
+      await page.waitForFunction(() => !window.__SKY__.W.star.fly, null, { timeout: 8000 });
+      await page.waitForTimeout(1800);
+      const ch = await w(
+        page,
+        "const ks = [...W.web.items.values()].filter((it) => it.kind === 'k' && !it.out && it.a.x > 0.9 && it.x.x > 200 && it.x.x < S.W - 260 && it.y.x > 160 && it.y.x < S.H - 200).sort((a, b) => b.s.x - a.s.x); const it = ks[1]; return { x: Math.round(it.x.x), y: Math.round(it.y.x) };",
+      );
+      await page.mouse.move(ch.x, ch.y);
+      await wheel(page, client, { x: ch.x, y: ch.y, dy: -100, steps: 3, mouse: true, ms: 60 });
+      await page.waitForTimeout(900);
+      const fz = await w(page, 'return W.web.famZoom();');
+      expect(fz.k, 'the family nearer').toBeGreaterThan(1.5);
+      const label = await w(page, 'return W.web.trail[W.web.trail.length - 1].label;');
+      const lw = await w(
+        page,
+        'const h = W.web.wsHits.filter((q) => q.x > 200 && q.x < S.W - 260 && q.y > 140 && q.y < S.H - 160)[0]; return h ? { x: h.x, y: h.y, wi: h.wi } : null;',
+      );
+      expect(lw, 'a listed word on the screen').toBeTruthy();
+      await clickAt(page, lw);
+      await settle(page);
+      expect(await w(page, 'return W.web.cur.kind + W.web.cur.id;')).toBe('w' + lw.wi);
+      await clickAt(page, await crumb(label));
+      await page.waitForTimeout(1400);
+      const fz2 = await w(page, 'return { cur: W.web.cur.kind + W.web.cur.id, ...W.web.famZoom() };');
+      console.log('trail: family', label, JSON.stringify(fz), '-> a word -> the trail\u2019s family', JSON.stringify(fz2));
+      expect(fz2.cur, 'the trail\u2019s family').toBe('r' + gi);
+      expect(Math.abs(fz2.k - fz.k), 'with the zoom he left it at').toBeLessThan(0.05);
+      expect(Math.hypot(fz2.ox - fz.ox, fz2.oy - fz.oy), 'where it stood').toBeLessThan(12);
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  }, 150000);
 });

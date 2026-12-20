@@ -3201,7 +3201,25 @@ void main(){
       let best = -1, ba = 1e12; for (let c = 0; c < nc; c += 1) { if (cb.n[c] < 3) continue; const pad = 22, w = cb.x1[c] - cb.x0[c], h = cb.y1[c] - cb.y0[c]; if (w * h < 900) continue; if (px < cb.x0[c] - pad || px > cb.x1[c] + pad || py < cb.y0[c] - pad || py > cb.y1[c] + pad) continue; const ar = (w + 2 * pad) * (h + 2 * pad); if (ar < ba) { ba = ar; best = c; } }
       return best;
     }
-    W.starGo = starGo; W.starFrame = starFrame; W.starBack = starBack; W.starCon = (ci) => { star.con1 = star.con1 === ci ? -1 : ci; starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; if (W.onStar) W.onStar(); };
+    /* (21 Dec) THE VIEW BEFORE A SEARCH, kept and given back (sky-web.js retNow, goRet): where the eye stands and looks, its width of view and nearness (eyeGoal), the touched star with
+     * the steps that were open at it, the way he came (places) and where he stood before the first touch (rest), the framed family, the order and the view from above. Given back, the
+     * eye flies there as one step back does, and the touched star is touched again as he left it. */
+    const viewCopy = (v) => (v ? Object.assign({}, v, v.E ? { E: v.E.slice() } : null) : v);
+    W.starSnap = () => ({ lens: W.lens, view: eyeGoal(), sel: star.sel, open: star.lay ? star.lay.open : 1, why: star.why, places: star.places.map((p) => Object.assign({}, p, { view: viewCopy(p.view) })), rest: viewCopy(star.rest), con1: star.con1, over: tgt.ov > 0.5, tgt: { yaw: tgt.yaw, pitch: tgt.pitch, offY: tgt.offY, offZ: tgt.offZ }, a: cam.a + cam.yaw.x });
+    W.starRestore = (s) => {
+      if (!s || !star.ok) return false;
+      if (s.lens && s.lens !== 'star') { if (W.lens !== s.lens) setLens(s.lens); if (s.over !== tgt.ov > 0.5) setOver(s.over); Object.assign(tgt, s.tgt); cam.aTo = s.a; return true; }
+      if (W.lens !== 'star') setLens('star'); if (tgt.ov > 0.5) setOver(false);
+      if (s.sel >= 0 && star.con[s.sel] >= 0) {
+        const pl = s.places.map((p) => Object.assign({}, p, { view: viewCopy(p.view) })); let at = -1; for (let q = pl.length - 1; q >= 0; q -= 1) if (pl[q].k === s.sel) { at = q; break; }
+        if (at < 0) { pl.push({ k: s.sel, open: s.open, why: s.why, via: -1, view: null }); at = pl.length - 1; }
+        pl.length = at + 1; Object.assign(pl[at], { view: viewCopy(s.view), open: s.open, why: s.why }); star.places = pl; star.rest = viewCopy(s.rest);
+        starGo(s.sel, { back: at }); star.places[at].view = viewCopy(s.view); star.con1 = s.con1; starFlyTo(s.view.E, s.view.a, s.view.p, s.view.lf, s.view.fz || 0, { tr: true, arc: true });   /* (starGo keeps the eye of the star he leaves in that star's place: if the search had flown to this very star, that was the searched view, so the kept one is flown to after it) */
+        if (W.onStar) W.onStar(); return true; }
+      W.starLetGo(true); star.places.length = 0; star.rest = viewCopy(s.rest); star.con1 = s.con1 >= 0 && star.cons[s.con1] ? s.con1 : -1;
+      starFlyTo(s.view.E, s.view.a, s.view.p, s.view.lf, s.view.fz || 0, { tr: true, touch: true, arc: true }); if (W.onStar) W.onStar(); return true;
+    };
+    W.starGo = starGo; W.starFrame = starFrame; W.starBack = starBack; W.starCon =(ci) => { star.con1 = star.con1 === ci ? -1 : ci; starDrop(); star.trail = []; star.places.length = 0; star.rest = null; star.thread = null; if (W.onStar) W.onStar(); };
     W.starAlong = (wi, k) => { if (k >= 0) return starGo(k, { via: wi }); return false; };   // a lit word touched: the eye travels along it to the partner star
     /* one more touch of the touched star: its next layer of words. A first touch of a lit word: the word says why it exists (see the margin line); the second flies along it. */
     W.starMore = () => { const lay = star.lay; if (!lay) return false; if (W.nightChart?.fanned?.lay === lay) return W.nightChart.fanned.next(); while (lay.open < lay.steps) { lay.open += 1; if (lay.items.some((it) => it.placed && it.step === lay.open - 1)) { if (W.onStar) W.onStar(); return true; } } return false; };   // (a step that found no room, on a small screen, is passed over: a touch always brings words or says there are no more)
@@ -3721,7 +3739,7 @@ void main(){
         if (d[1] < -1e-3) { const t = -view.eye[1] / d[1], hx = view.eye[0] + d[0] * t, hz = view.eye[2] + d[2] * t, rr = Math.hypot(hx, hz); if (rr > 1500 && rr < 7600) cam.aTo = Math.atan2(hx, hz); } setOver(false); return; }
       /* (round 2) see wordHeld: a double click is one click; the empty sky waits 0.7 s after a word opened; the click that opens a word leaves its place with the word */
       const inStar = W.lens === 'star' && star.ok && !(W.web && W.web.isOpen()), now = performance.now(), touch = e.pointerType === 'touch', lt = pt.lastTap; pt.lastTap = { x, y, t: now };
-      const dbl = pt.multi || (touch && lt && now - lt.t < 350 && Math.hypot(x - lt.x, y - lt.y) < 30), wordP = () => !!(W.web && W.web.wordOpen && W.web.wordOpen());
+      const dbl = pt.multi || (touch && lt && now - lt.t < 350 && Math.hypot(x - lt.x, y - lt.y) < 30), wordP = () => !!(W.web && ((W.web.wordOpen && W.web.wordOpen()) || (W.web.famOpen && W.web.famOpen())));   /* (21 Dec: a whole family's empty sky is a step back too, by the same rules) */
       if (inStar && dbl) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
       const h = pick(x, y, touch ? 14 : 8);
       if (inStar && !h && wordFresh()) { W.tapsDropped = (W.tapsDropped || 0) + 1; return; }
