@@ -10808,6 +10808,10 @@ function ladderGlossRung(visit) {
   const undo = visit.gloss();
   visit.clearGloss = typeof undo === 'function' ? undo : null;
   visit.onGloss?.();
+  // M12 · the English now under the word stays on the glass: on the screen's last line it stood under the tab bar, and
+  // the word's next tap, for its card, landed on the bar (し of タイアップします). Read through typeof: a suite that lifts
+  // the ladder alone has no layersOnGlass.
+  if (typeof layersOnGlass === 'function' && visit.anchor.isConnected) layersOnGlass(visit.anchor);
   return 'gloss';
 }
 function removeMini({ keep = null } = {}) {
