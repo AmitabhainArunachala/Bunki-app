@@ -198,6 +198,14 @@ function setLearnerLevel(level) {
  * dictionary's, else its hardest kanji's Kanken band (10-9 N5 · 8-7 N4 · 6-5 N3 · 4-3 N2 · pre-2 and beyond N1); null
  * when nothing says. */
 const KANKEN_BAND = { '10級': 5, '9級': 5, '8級': 4, '7級': 4, '6級': 3, '5級': 3, '4級': 2, '3級': 2 };
+/** A Kanken grade on the slider's scale (pre-2 and beyond are N1); null without a grade. */
+function kankenLevelNumber(kk) {
+  return kk ? KANKEN_BAND[kk] ?? 1 : null;
+}
+/** A kanji on the slider's scale: its Kanken grade's band; null when it has none. */
+function kanjiLevelNumber(c) {
+  return kankenLevelNumber(D.kanji?.[c]?.kk);
+}
 function wordLevelNumber(word) {
   const w = String(word || '');
   const own = Number(D.words?.[w]?.jlpt);
@@ -206,10 +214,25 @@ function wordLevelNumber(word) {
   if (core) return Number(core[1]);
   let hardest = null;
   for (const c of w) {
-    const kk = D.kanji?.[c]?.kk;
-    if (kk) hardest = Math.min(hardest ?? 5, KANKEN_BAND[kk] ?? 1);
+    const n = kanjiLevelNumber(c);
+    if (n != null) hardest = Math.min(hardest ?? 5, n);
   }
   return hardest;
+}
+
+/** How far a level number lies from the learner's level (M10: what is nearest the level comes first): 0 at the level,
+ * 9 for something with no level, and 0 for everything while no level is chosen, so a stable sort keeps its order. */
+function levelDistance(n, level = learnerLevel()) {
+  const want = Number(String(level || '').slice(1));
+  if (!want) return 0;
+  return n == null ? 9 : Math.abs(n - want);
+}
+
+/** The items nearest the learner's level first, as a stable sort: nothing is removed, and items as near as each other
+ * keep their order. levelOf gives an item's level number (5 the easiest, 1 the hardest) or null. */
+function nearLevelFirst(items, levelOf, level = learnerLevel()) {
+  return [...items].map((item) => [item, levelDistance(levelOf(item), level)])
+    .sort((a, b) => a[1] - b[1]).map(([item]) => item);
 }
 
 /** A word harder than the learner's level (M10: the reader's "on touch" dial shows its reading). No level, none is. */
@@ -1325,4 +1348,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

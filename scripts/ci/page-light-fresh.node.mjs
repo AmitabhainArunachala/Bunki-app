@@ -549,7 +549,8 @@ test('a general opening follows a real goal or a finished volume, never a made-u
   for (const how of ['new', 'N3', 'N4', 'finished', 'removed', 'denied']) {
     const x = fixture('shelf');
     x.ctx.D.passages = [station, book, river, essay];
-    if (how === 'N3' || how === 'N4') x.ctx.meGoal = () => ({ level: how });
+    // M10 · the learner's one level (learnerLevel: the slider's, else the Me goal) chooses the opening
+    if (how === 'N3' || how === 'N4') x.ctx.learnerLevel = () => how;
     if (how === 'finished' || how === 'removed') x.S.readDone = { [river.id]: 1200 };
     if (how === 'removed') x.ctx.D.libraryDiscoverable = (r) => r.id !== river.id;
     if (how === 'denied') x.ctx.D.passages = [station, { ...book, private: true }];

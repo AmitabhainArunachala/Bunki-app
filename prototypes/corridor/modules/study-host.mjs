@@ -1,6 +1,6 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
 import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
-import { learnerLevel, meReviewPanel } from './learner.mjs';
+import { kanjiLevelNumber, learnerLevel, levelDistance, meReviewPanel } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
@@ -706,9 +706,12 @@ function focusPool(mode) {
     for (const i of S.taken) {
       if (i.t === 'kanji' && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
     }
+    // M10 · the drill starts at the learner's level's Kanken grades and goes outward from them; with no level chosen, at 一
+    const level = learnerLevel();
+    const far = (k) => levelDistance(kanjiLevelNumber(k.c), level);
     const deck = Object.values(D.kanji)
       .filter((k) => D.kmeta?.[k.c]?.jlpt)
-      .sort((a, b) => jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt) || a.st - b.st);
+      .sort((a, b) => far(a) - far(b) || jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt) || a.st - b.st);
     for (const k of deck) {
       if (!seen.has(k.c)) { seen.add(k.c); out.push(focusKanjiItem(k.c)); }
     }
