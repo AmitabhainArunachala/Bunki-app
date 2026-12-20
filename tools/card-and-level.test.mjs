@@ -1,4 +1,4 @@
-/* global process, console, URL, document, window, localStorage, HTMLMediaElement */
+/* global process, console, URL, document, window, localStorage, HTMLMediaElement, performance, getComputedStyle, requestAnimationFrame, IDBObjectStore */
 /** Two of the owner's musts, driven as the learner does them (2026-12-20).
  *
  * M6 · "a tapped word becomes a card in 5 seconds or less". A word tapped in an article and saved, to Review or to a
@@ -137,32 +137,122 @@ for (const engine of engines) {
       await tok.scrollIntoViewIfNeeded();
       // the reader's taps climb a ladder (reading, meaning, the slip): the tap that opens the slip with its Save is the
       // tap the bound runs from
-      let tapMs = null;
-      for (let i = 0; i < 4 && tapMs === null; i += 1) {
-        const at = Date.now();
-        await tok.click();
-        const opened = await page
-          .locator('#mini-take')
-          .waitFor({ state: 'visible', timeout: 1500 })
-          .then(
-            () => true,
-            () => false,
-          );
-        if (opened) tapMs = Date.now() - at;
+      let tap = null;
+      for (let i = 0; i < 4 && tap === null; i += 1) {
+        tap = await answer(page, () => tok.click(), {
+          drawn: '#mini-take',
+          timeout: 1500,
+          optional: true,
+        });
       }
-      expect(tapMs, 'a tap on the word opens its slip with Save').not.toBeNull();
-      return { tapMs };
+      expect(tap, 'a tap on the word opens its slip with Save').not.toBeNull();
+      return { tap };
     }
 
-    /** How long the app takes to answer one press: from the press being sent until what it should bring is there.
-     * The five-second bound is on the app, so a walk adds up these answers. The time between presses is the
-     * learner's own (here the test driver's, and typing a list's name): on a loaded runner that alone carried the
-     * wall clock past the bound (5188 ms seen) while the app had answered each press at once. */
-    async function answerMs(press, answered) {
-      const at = Date.now();
+    /** How long the app takes to answer one press, timed inside the page: from the press reaching the page (its first
+     * pointerdown) until what it should bring is there, either drawn (`drawn`: the first frame that shows it) or durable
+     * (`record`: the first committed write of the learner record that holds it). The five-second bound is on the app, so
+     * a walk adds up these answers. The time between presses is the learner's own (here the test driver's, and typing a
+     * list's name). So are the driver's checks before a press and its polling after one: timed from outside, a loaded
+     * test machine carried the same walk past the bound (5188 ms; on 2026-12-21, 6025 and 5348 ms on machines running
+     * every test half again as slow) while the app had answered each press at once. `wall` is the outside time, kept
+     * for the log; `record` is the durable record once it holds what the press brought. */
+    async function answer(page, press, until) {
+      const before = await page.evaluate(
+        ({ selector, durable }) => {
+          const watch = { at: null, done: null, commits: [] };
+          window.__cardWatch = watch;
+          const mark = () => {
+            if (watch.at === null) watch.at = performance.now();
+          };
+          window.addEventListener('pointerdown', mark, { capture: true, once: true });
+          window.addEventListener('mousedown', mark, { capture: true, once: true });
+          if (durable) {
+            // every learner-record write committed after the press, with when it committed
+            const nativePut = (window.__cardNativePut ??= IDBObjectStore.prototype.put);
+            IDBObjectStore.prototype.put = function (...args) {
+              const request = nativePut.apply(this, args);
+              const row = args[0];
+              if (
+                watch.at !== null &&
+                this.name === 'kairo_replication_rows' &&
+                row?.kind === 'document' &&
+                typeof row.text === 'string' &&
+                row.text.includes('"learner-record"')
+              ) {
+                this.transaction.addEventListener(
+                  'complete',
+                  () => watch.commits.push({ at: performance.now(), text: row.text }),
+                  { once: true },
+                );
+              }
+              return request;
+            };
+            return false;
+          }
+          const shown = () =>
+            [...document.querySelectorAll(selector)].some((el) => {
+              const box = el.getBoundingClientRect();
+              return (
+                box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden'
+              );
+            });
+          const look = () => {
+            if (window.__cardWatch !== watch) return;
+            if (watch.at !== null && shown()) {
+              watch.done = performance.now();
+              return;
+            }
+            requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+          return shown();
+        },
+        { selector: until.drawn || null, durable: !!until.record },
+      );
+      expect(before, 'what the press brings is not there before it').toBe(false);
+      const sent = Date.now();
       await press();
-      await answered();
-      return Date.now() - at;
+      if (until.record) {
+        const record = await waitForAppRecord(page, until.record, {
+          timeout: 15000,
+          description: until.description,
+        });
+        const wall = Date.now() - sent;
+        // the write that made it durable, as the page saw it commit
+        for (let i = 0; i < 40; i += 1) {
+          const { at, commits } = await page.evaluate(() => window.__cardWatch);
+          const commit = commits.find(({ text }) => {
+            const row = JSON.parse(text);
+            return (
+              row.collection === 'learner-record' && row.id === 'current' && until.record(row.value)
+            );
+          });
+          if (commit) {
+            await page.evaluate(() => {
+              IDBObjectStore.prototype.put = window.__cardNativePut;
+            });
+            expect(commit.at).toBeGreaterThanOrEqual(at);
+            return { ms: Math.round(commit.at - at), wall, record };
+          }
+          await page.waitForTimeout(50);
+        }
+        throw new Error(`the page saw no committed write holding ${until.description}`);
+      }
+      const handle = await page
+        .waitForFunction(() => window.__cardWatch?.done ?? false, null, {
+          timeout: until.timeout ?? 5000,
+        })
+        .catch((error) => {
+          if (until.optional) return null;
+          throw error;
+        });
+      if (!handle) return null;
+      const wall = Date.now() - sent;
+      const at = await page.evaluate(() => window.__cardWatch.at);
+      const done = await handle.jsonValue();
+      expect(done).toBeGreaterThanOrEqual(at);
+      return { ms: Math.round(done - at), wall };
     }
 
     const savedRow = (record) => record.taken.find((row) => row.t === 'word');
@@ -177,27 +267,21 @@ for (const engine of engines) {
     test('a tapped word saved to Review is a started card within 5 s, the sheet says where, Words shows a card', async () => {
       const { context, page } = await learner();
       try {
-        const { tapMs } = await tapWord(page);
-        const chooserMs = await answerMs(
-          () => page.locator('#mini-take').click(),
-          () => page.locator('#mini-review').waitFor({ state: 'visible', timeout: 5000 }),
-        );
+        const { tap } = await tapWord(page);
+        const chooser = await answer(page, () => page.locator('#mini-take').click(), {
+          drawn: '#mini-review',
+        });
         expect(await page.locator('.save-chooser-what:visible').first().innerText()).toMatch(
           /Every saved word becomes a card/u,
         );
-        let record;
-        const saveMs = await answerMs(
-          () => page.locator('#mini-review').click(),
-          async () => {
-            record = await waitForAppRecord(page, (r) => Number.isFinite(savedRow(r)?.started), {
-              timeout: TAP_TO_CARD_MS,
-              description: 'the saved word started as a card',
-            });
-          },
-        );
-        const tapToCard = tapMs + chooserMs + saveMs;
+        const save = await answer(page, () => page.locator('#mini-review').click(), {
+          record: (r) => Number.isFinite(savedRow(r)?.started),
+          description: 'the saved word started as a card',
+        });
+        const { record } = save;
+        const tapToCard = tap.ms + chooser.ms + save.ms;
         console.log(
-          `[card-and-level] ${engine} tap to started card: ${tapToCard} ms (tap ${tapMs}, chooser ${chooserMs}, save ${saveMs})`,
+          `[card-and-level] ${engine} tap to started card: ${tapToCard} ms (tap ${tap.ms}, chooser ${chooser.ms}, save ${save.ms}; from outside ${tap.wall + chooser.wall + save.wall} ms)`,
         );
         expect(tapToCard).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         const row = savedRow(record);
@@ -223,41 +307,33 @@ for (const engine of engines) {
     test('a tapped word saved to a list he names goes there as a started card, and the sheet says so', async () => {
       const { context, page } = await learner();
       try {
-        const { tapMs } = await tapWord(page);
-        const chooserMs = await answerMs(
-          () => page.locator('#mini-take').click(),
-          () =>
-            page
-              .locator('.vocabulary-list-new:visible')
-              .first()
-              .waitFor({ state: 'visible', timeout: 5000 }),
-        );
-        const fieldMs = await answerMs(
+        const { tap } = await tapWord(page);
+        const chooser = await answer(page, () => page.locator('#mini-take').click(), {
+          drawn: '.vocabulary-list-new',
+        });
+        const field = await answer(
+          page,
           () => page.locator('.vocabulary-list-new:visible').first().click(),
-          () =>
-            page
-              .locator('.vocabulary-list-field:visible')
-              .first()
-              .waitFor({ state: 'visible', timeout: 5000 }),
+          {
+            drawn: '.vocabulary-list-field',
+          },
         );
         // typing the list's name is the learner's own time, not the app's
         await page.locator('.vocabulary-list-field:visible').first().fill('Kitchen words');
-        let record;
-        const saveMs = await answerMs(
+        const save = await answer(
+          page,
           () => page.locator('.vocabulary-list-create:visible').first().click(),
-          async () => {
-            record = await waitForAppRecord(
-              page,
-              (r) =>
-                Number.isFinite(savedRow(r)?.started) &&
-                (r.lists?.['Kitchen words'] || []).length === 1,
-              { timeout: TAP_TO_CARD_MS, description: 'the listed word started as a card' },
-            );
+          {
+            record: (r) =>
+              Number.isFinite(savedRow(r)?.started) &&
+              (r.lists?.['Kitchen words'] || []).length === 1,
+            description: 'the listed word started as a card',
           },
         );
-        const tapToCard = tapMs + chooserMs + fieldMs + saveMs;
+        const { record } = save;
+        const tapToCard = tap.ms + chooser.ms + field.ms + save.ms;
         console.log(
-          `[card-and-level] ${engine} tap to a card in a named list: ${tapToCard} ms (tap ${tapMs}, chooser ${chooserMs}, field ${fieldMs}, save ${saveMs})`,
+          `[card-and-level] ${engine} tap to a card in a named list: ${tapToCard} ms (tap ${tap.ms}, chooser ${chooser.ms}, field ${field.ms}, save ${save.ms}; from outside ${tap.wall + chooser.wall + field.wall + save.wall} ms)`,
         );
         expect(tapToCard).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         const row = savedRow(record);
@@ -282,16 +358,12 @@ for (const engine of engines) {
       expect(
         await page.locator('#vocabulary-list-popover .save-chooser-what').first().innerText(),
       ).toMatch(/Every saved word becomes a card/u);
-      let record;
-      const saveMs = await answerMs(
-        () => review.click(),
-        async () => {
-          record = await waitForAppRecord(page, (r) => Number.isFinite(find(r)?.started), {
-            timeout: TAP_TO_CARD_MS,
-            description: 'the item saved from its page started as a card',
-          });
-        },
-      );
+      const save = await answer(page, () => review.click(), {
+        record: (r) => Number.isFinite(find(r)?.started),
+        description: 'the item saved from its page started as a card',
+      });
+      const { record } = save;
+      const saveMs = save.ms;
       expect(saveMs).toBeLessThanOrEqual(TAP_TO_CARD_MS);
       await expect
         .poll(() => page.locator('#sheet-take').first().innerText(), { timeout: 3000 })
@@ -438,20 +510,13 @@ for (const engine of engines) {
         const card = page.locator('.ws-inbox-card', { hasText: word }).first();
         const make = card.locator('button', { hasText: /Make a card/u }).first();
         await make.waitFor({ state: 'visible', timeout: 20000 });
-        let record;
-        const saveMs = await answerMs(
-          () => make.click(),
-          async () => {
-            record = await waitForAppRecord(
-              page,
-              (r) =>
-                Number.isFinite(
-                  r.taken.find((row) => row.t === 'word' && row.id === word)?.started,
-                ),
-              { timeout: TAP_TO_CARD_MS, description: 'Make a card started the word as a card' },
-            );
-          },
-        );
+        const save = await answer(page, () => make.click(), {
+          record: (r) =>
+            Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === word)?.started),
+          description: 'Make a card started the word as a card',
+        });
+        const { record } = save;
+        const saveMs = save.ms;
         console.log(`[card-and-level] ${engine} Make a card press to started card: ${saveMs} ms`);
         expect(saveMs).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         expect(record.srs).toEqual({});

@@ -25,7 +25,8 @@ const LEARNING_RECORD_FILE = fileURLToPath(new URL('verify-learning-record.mjs',
 // The controls run 38 children one after another: 186 s on an M5, and on a hosted runner 368 s
 // (next / core run 42767964278), then 586, 593 and 601 s (runs 42770473278, 42773527715 and
 // 42776971188). The last of those crossed the 600 s this test had and failed a run in which every
-// other test was green. The work is unchanged; the budget is now 900 s.
+// other test was green, so the budget went to 900 s. On 2026-12-21 a loaded test machine took 903 s with every other
+// test about 1.5 times slower than usual. The work is unchanged; the budget is now 1,500 s.
 test('the actual saved-answer controls run and every declared child is killed', async () => {
   const authored = readAuthoredCorridor(
     fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)),
@@ -207,4 +208,4 @@ test('the actual saved-answer controls run and every declared child is killed', 
     if (!owner && process.env.KAIRO_KEEP_TEST_EVIDENCE !== '1')
       rmSync(resolveCorridorEvidence(), { recursive: true, force: true });
   }
-}, 900_000);
+}, 1_500_000);
