@@ -1685,17 +1685,20 @@ function renderCanonicalKanjiSheet(sheet, node, deps = {}) {
   const alternates = (deps.D?.kanjiAltWords?.get?.(k.c) || []).filter(([id]) => !listedSet.has(id));
   const refWords =
     !coreWords.length && !alternates.length ? deps.kanjiReferenceRows?.()?.words?.get(k.c) || [] : [];
+  // M10 · within each group, the words nearest the learner's level first (the host's stable sort; nothing removed)
+  const nearFirst = (list) =>
+    typeof deps.nearLevelFirst === 'function' ? deps.nearLevelFirst(list, (item) => item.id) : list;
   const items = [
-    ...coreWords.map((id) => ({ id })),
-    ...alternates.map(([id, form]) => ({ id, form })),
-    ...refWords.map(([seq, form, reading, gloss, tags]) => ({
+    ...nearFirst(coreWords.map((id) => ({ id }))),
+    ...nearFirst(alternates.map(([id, form]) => ({ id, form }))),
+    ...nearFirst(refWords.map(([seq, form, reading, gloss, tags]) => ({
       id: form,
       form,
       seq: String(seq),
       reading,
       gloss,
       tags,
-    })),
+    }))),
   ];
 
   // Fallback to sky.json words containing this kanji if still empty

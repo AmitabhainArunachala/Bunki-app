@@ -29,7 +29,7 @@ import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWo
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
-import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
+import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, levelDistance, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
@@ -7320,7 +7320,7 @@ function renderShelfBody(search = null) {
   lanes.addEventListener('click', () => {
     readerTicketDeparture('levels');
     keepScroll();
-    pendingReferenceCollection = null;
+    pendingReferenceCollection = referenceLevelCollection();
     referenceLibrary?.reset();
     S.view = 'levels';
     render();
@@ -8615,8 +8615,9 @@ function pageLightDoor(source, intent) {
           globalThis.bunkiSharedStudyHost === paired &&
           (!paired || typeof isSharedHostClosed !== 'function' || !isSharedHostClosed(paired));
         visit.lines = page.lines;
-        const goal = typeof meGoal === 'function' ? meGoal()?.level : null;
-        if (['N1','N2','N3','N4','N5'].includes(goal)) visit.level = goal;
+        // M10 · the learner's level (the slider's; before any choice, the test he is working toward on Me)
+        const level = typeof learnerLevel === 'function' ? learnerLevel() : null;
+        if (['N1','N2','N3','N4','N5'].includes(level)) visit.level = level;
       }
       S.navigationReturns.at(-1).pageLight = visit;
       S.view = 'page-light'; render(); window.scrollTo(0, 0);
@@ -24860,6 +24861,12 @@ let referenceExtraError = null;
 let referenceExtraPending = false;
 let referenceExtraTask = null;
 let pendingReferenceCollection = null;
+/** M10 · a fresh visit to the reference library opens the JLPT vocabulary list at the learner's level (the slider's); with
+ * no level chosen it opens on the library's front page. Its Back still leads to that front page. */
+function referenceLevelCollection() {
+  const level = learnerLevel();
+  return level ? `jlpt:${level}` : null;
+}
 
 function loadReferenceExtra() {
   if (D.referenceExtra) return Promise.resolve(D.referenceExtra);
@@ -29169,9 +29176,11 @@ function renderGrammar(main) {
   main.append(sub);
 
   const levels = ['all', 'N5', 'N4', 'N3', 'N2', 'N1'];
+  // M10 · until he picks a level here, the patterns open at the learner's level (the slider's); none chosen: all
+  const shownLevel = S.grammarLevel || learnerLevel() || 'all';
   const chips = el('div', 'chips');
   for (const lv of levels) {
-    const active = (S.grammarLevel || 'all') === lv;
+    const active = shownLevel === lv;
     const chip = el('button', active ? 'chip wide on-list' : 'chip wide');
     chip.type = 'button';
     // the level shown is STATE, not only a colour (PR #77 f7cd297c)
@@ -29189,7 +29198,7 @@ function renderGrammar(main) {
 
   const rank = (g) => levels.indexOf(g.lv);
   const shown = all
-    .filter((g) => (S.grammarLevel || 'all') === 'all' || g.lv === S.grammarLevel)
+    .filter((g) => shownLevel === 'all' || g.lv === shownLevel)
     .map((g, i) => [g, i])
     .sort((a, b) => (rank(a[0]) - rank(b[0])) || a[1] - b[1])
     .map((x) => x[0]);
@@ -29199,7 +29208,7 @@ function renderGrammar(main) {
   const page = shown.slice(0, limit);
   const countIn = (lv) => shown.filter((g) => g.lv === lv).length;
   for (const g of page) {
-    if (g.lv !== lastLevel && (S.grammarLevel || 'all') === 'all') {
+    if (g.lv !== lastLevel && shownLevel === 'all') {
       lastLevel = g.lv;
       const head = el('h2', 'eyebrow list-section', g.lv);
       head.append(el('span', 'list-section-count', String(countIn(g.lv))));
@@ -35023,7 +35032,8 @@ function speakHost() {
       return out;
     },
     defaultReading: (word) => D.dict?.[word]?.r || '',
-    level: () => null,
+    // M10 · the learner's level, which the tutor is told (speak-core.mjs buildSystemInstruction); none chosen: unknown
+    level: () => learnerLevel(),
     sentence: speakSentence,
     // his own lines: every word a door that opens the slip and counts nothing (it is his own word)
     // G3 · a line is one roving paragraph: words set into a piece of it (a correction's right or wrong form, built before it
@@ -35316,7 +35326,7 @@ function studyHallDoors() {
     }],
     ['levels', ...levelsName, () => {
       readerTicketDeparture('levels');
-      keepScroll(); pendingReferenceCollection = null; referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
+      keepScroll(); pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
     }],
   ];
   const doors = {};
@@ -36127,8 +36137,8 @@ function buildYomiPool() {
   return pool;
 }
 
-/** One stratified batch: bands round-robin (hardest first), reading types
- * cycled within each band, no head kanji repeated within the batch. */
+/** One stratified batch: bands round-robin (the learner's level's bands first, then outward from them, M10; with no
+ * level chosen, hardest first), reading types cycled within each band, no head kanji repeated within the batch. */
 function drawYomiBatch(pool, drawn, n = FOCUS_BATCH) {
   const byBand = new Map();
   for (const it of pool) {
@@ -36136,7 +36146,8 @@ function drawYomiBatch(pool, drawn, n = FOCUS_BATCH) {
     if (!byBand.has(it.band)) byBand.set(it.band, { kr: it.kr, cell: [] });
     byBand.get(it.band).cell.push(it);
   }
-  const bands = [...byBand.entries()].sort((a, b) => b[1].kr - a[1].kr).map(([name]) => name);
+  const far = (band) => levelDistance(kankenLevelNumber(band));
+  const bands = [...byBand.entries()].sort((a, b) => far(a[0]) - far(b[0]) || b[1].kr - a[1].kr).map(([name]) => name);
   const usedHeads = new Set();
   const rtCycle = ['音', '訓', '混', '熟'];
   const out = [];

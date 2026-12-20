@@ -6,6 +6,7 @@ import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToke
 import { dayAge, dayKey } from './drift.mjs';
 import { describeRadical, radicalStandsLeft } from './kanji-parts.mjs';
 import { markStripMore } from './word-entry.mjs';
+import { kanjiLevelNumber, learnerLevel, levelDistance } from './learner.mjs';
 import { classicalRadicalHits, joyoOnNote, kanjiFactsState, kanjiFactsStatus, kanjiReference, kanjiReferenceView, mainParts, renderKanjiClassifications, storyLevel } from './worlds.mjs';
 
 function levelPhrase(grading) {
@@ -672,7 +673,10 @@ function renderRadicalPage(sheet, node) {
   }
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const level = (c) => D.kmeta?.[c]?.jlpt || '';
-  const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
+  // M10 · in each group the kanji nearest the learner's level (by Kanken grade) come first; nothing is removed
+  const learner = typeof learnerLevel === 'function' ? learnerLevel() : null;
+  const far = (c) => (learner ? levelDistance(kanjiLevelNumber(c), learner) : 0);
+  const order = (a, b) => far(a) - far(b) || (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
     (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
   const section = (ja, en, list, id) => {
     if (!list.length) return;
