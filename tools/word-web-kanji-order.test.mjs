@@ -150,6 +150,7 @@ test('a kanji’s level is its Kanken band; nearest the level first, nothing rem
 
 /** The app's own functions over the level helpers above, lifted with fakes for the rest. */
 const KMETA = json('data/share_alike/strokes.json').meta;
+let levelSource = null; // the lifted declarations: read and cut once, run in a fresh context per call
 function levelApp(level, extra = {}) {
   const context = vm.createContext({
     D: { ...D, kmeta: KMETA },
@@ -162,19 +163,17 @@ function levelApp(level, extra = {}) {
     speakSentence: () => null,
     ownSentenceExample: () => extra.own || null,
   });
-  vm.runInContext(
-    [
-      corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
-      corridorDeclarations('corridor.js', ['JLPT_RANK', 'jlptRank', 'drawYomiBatch', 'speakHost']),
-      corridorDeclarations('modules/study-host.mjs', ['focusPool']),
-      corridorDeclarations(
-        'modules/dictionary.mjs',
-        ['exampleOrder', 'exampleLevelFirst'],
-        ['exampleLevelFirst'],
-      ),
-    ].join('\n'),
-    context,
-  );
+  levelSource ??= [
+    corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
+    corridorDeclarations('corridor.js', ['JLPT_RANK', 'jlptRank', 'drawYomiBatch', 'speakHost']),
+    corridorDeclarations('modules/study-host.mjs', ['focusPool']),
+    corridorDeclarations(
+      'modules/dictionary.mjs',
+      ['exampleOrder', 'exampleLevelFirst'],
+      ['exampleLevelFirst'],
+    ),
+  ].join('\n');
+  vm.runInContext(levelSource, context);
   return (code) => vm.runInContext(code, context);
 }
 
@@ -193,17 +192,21 @@ test('the reading check starts at the level’s Kanken bands and goes outward; n
   expect(draw('N1')).toEqual(['1級', '準2級', '3級', '5級', '9級', '10級']);
 });
 
+// each call sorts the whole common deck (CI's runner took 9 s for the first version of this test), so it has 30 s
 test('the kanji-only drill starts at the level’s grades; his own kanji still come first; no level, at 一', () => {
   const first = (level, taken = []) =>
     levelApp(level, { S: { taken } })('focusPool("kanji").slice(0, 3).map((k) => k.id)');
-  const band = (c) => levelApp(null)(`kanjiLevelNumber(${JSON.stringify(c)})`);
+  const none = levelApp(null);
+  const band = (c) => none(`kanjiLevelNumber(${JSON.stringify(c)})`);
+  const n5 = first('N5');
+  const n1 = first('N1');
   expect(first(null)[0]).toBe('一');
-  expect(first('N5').map(band)).toEqual([5, 5, 5]);
+  expect(n5.map(band)).toEqual([5, 5, 5]);
   expect(first('N3').map(band)).toEqual([3, 3, 3]);
-  expect(first('N1').map(band)).toEqual([1, 1, 1]);
-  expect(first('N1')).not.toEqual(first('N5'));
+  expect(n1.map(band)).toEqual([1, 1, 1]);
+  expect(n1).not.toEqual(n5);
   expect(first('N5', [{ t: 'kanji', id: '鬱' }])[0]).toBe('鬱');
-});
+}, 30000);
 
 test('the Speak tutor is told the learner’s level (none chosen: none)', () => {
   expect(levelApp('N4')('speakHost().level()')).toBe('N4');
