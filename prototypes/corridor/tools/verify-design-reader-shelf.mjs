@@ -316,15 +316,15 @@ const SHELF40 = Object.freeze([
     "id": "aozora:049966-1",
     "picture": {
       "src": "articles/pictures/aozora-049966-1.webp",
-      "alt": "A lamplit study with tied scrolls, a travel bundle, straw hat and staff, and snow falling in the garden.",
+      "alt": "A young monk at a red lacquer desk holds two slips of paper side by side before his face, one with the character 有 ringed in red and the other with 無, and frowns from one to the other; behind him shelves of printing blocks run to a bright doorway on tea fields, where a pilgrim's hat and staff lean.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-049966-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "87a7b253f1e06ea158b2778a091b9e0dc1486ca41708da4e0569088b1b0e1332",
-      "928a9c13f1093a1751aabc9b055c1078e337d7ec893a4742c0859714c563db52"
+      "a45f8230baf1aedb77fd1784fc57c906bc1eb62c32759c2b6387ce7e4a89243e",
+      "5d185201ef858aca106c78ae13a8d7860a6ed3b2241df40f120afd8c3fab49fd"
     ]
   },
   {
@@ -436,15 +436,15 @@ const SHELF40 = Object.freeze([
     "id": "aozora:002359-1",
     "picture": {
       "src": "articles/pictures/aozora-002359-1.webp",
-      "alt": "A traveller in a straw hat stops on a mountain path to look at a wildflower, Mount Fuji above the mist.",
+      "alt": "A climber with round spectacles, a moustache and a felt hat smiles in astonishment, notebook in hand, at the shadow of Mount Fuji lying as a great blue triangle across a pink sea of cloud; far below a train draws a thread of white steam across the plain, and one of two pilgrims on the path stoops to pick something up.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-002359-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "4b2d8f4886dd0e3f3c0975f02235a41ee87f1f51a1927503d3f5d163b6ee53af",
-      "d6b1415da72af524b5111866a4b71d65d6047b8e397d20f7c524be4a297c5728"
+      "eaff7a19d37aca142633aac0a5c5f3aad21c7a1d607942512d66571d2b651d3a",
+      "72ce6bfdf42bb58425e6ab0cc69a3500c8d277b29a5cdd789245205469b8a5ae"
     ]
   },
   {
@@ -511,270 +511,270 @@ const SHELF40 = Object.freeze([
     "id": "bunki-read-n2-japan-us-chip-fab",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-japan-us-chip-fab.webp",
-      "alt": "A large white factory under construction on farmland, with tall cranes, trucks and red maples in front.",
+      "alt": "In a corridor of a chip plant a Japanese engineer in a navy work jacket laughs and holds up a red daruma doll, beside an American engineer in a plaid shirt who points through the glass at an amber wafer pod coming down from the ceiling rail; outside the far window, red maples and a crane over a new steel frame.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "f7abd227d47efa33ac584fbf827aea3dff72b4c82a12c7282697d7ea1fb0cd3a",
-      "7c8170c572cd873ef2fef9d177dad6bb51af0633b34f1edb9d9b457c5c5ac1b6"
+      "881ffdefd87299c6faeeaeedc8b66ef55b57d8d62d7ba03a57884328301b390e",
+      "cb1e21ede42059aa068aba609a16fd9251291fcfb0ba5894122903d4f82e8970"
     ]
   },
   {
     "id": "bunki-read-n2-shoten-ganesha",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-shoten-ganesha.webp",
-      "alt": "A red cable car climbs a forested slope toward a temple and pagoda, with white radishes on a stand in front.",
+      "alt": "At a temple festival a girl in a yellow cap lifts one mitten high and puffs her cheeks, copying a thick column of steam that curls like an elephant's trunk above an iron cauldron of simmering radish; a woman in white lifts a slice into a bowl with chopsticks, radishes tied in pairs with straw lie piled at the left, and a grandmother sips with her eyes closed.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-shoten-ganesha-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "2396bae24c5154b46e80199c963c80cebd4f65698feca172701855e817855d4c",
-      "29b0dbd3c1e0b71b5a8c01b660f60ecc20299c421b8f8ec7291d7da41240ffc3"
+      "4316b7d016a19f468b5e842db1900eaff5983d811fbdc6b1ffa47f34d46c246c",
+      "ea268d11f5242bdc2792aa594b40185cd1d42354a9314bab77d8f9abcc89e6d7"
     ]
   },
   {
     "id": "bunki-read-n2-icecube-nobel",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-icecube-nobel.webp",
-      "alt": "A two-storey lab on stilts on a white ice plain under a green aurora, with a few small figures nearby.",
+      "alt": "Two polar workers in red parkas lie on the snow, laughing, and lower a glass sensor sphere down a hole; below them the ice is shown cut open, deep blue, with a streak of blue light crossing it; a station stands on the horizon.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-icecube-nobel-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "e2ce0e87784ab2eb4862961b616dc0ec4248f9d8ea45860a6fb4548eecf22e69",
-      "5d822f0f0a4d3b3685fb0b20876f315194731dee2e310e5a7636ba8c05f4f9bc"
+      "18ccdb7363ddb349f0104d3d36a0273f56dd5b92364739d02d059956a936ef7d",
+      "33df78f06c0151090016eba3b09a5570d4263e9c21b5a4eb5ec55df64c96c366"
     ]
   },
   {
     "id": "aozora:058059-1",
     "picture": {
       "src": "articles/pictures/aozora-058059-1.webp",
-      "alt": "A monk crouches at a mossy stone basin to wash his face with a dipper, a frosty garden beside the veranda.",
+      "alt": "At sunrise a young monk screws up his face and rubs it with one wet hand, a tiny bamboo dipper in the other, while a cat on the rim of the stone basin washes its face with its paw in the same way; spring water pours from a bamboo pipe between them.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-058059-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "ce5f5974eb417b947c88e3d2df02b9d654f622f14b636f43d8ada409992eeba3",
-      "f26553c4c09a571bfa75fc09c107c73fcd28b591c33b580ff99c2637f12b64da"
+      "be9bea5a44d2518974ced2b9842614d9ba4b8c49c9f75ec1f8cb8de474fc1e75",
+      "cec42ce3716d70eeb8779e3bd4659b110c7039ad2ab3bd417002c91e5c064d44"
     ]
   },
   {
     "id": "bunki-read-n3-rule-of-72",
     "picture": {
       "src": "articles/pictures/bunki-read-n3-rule-of-72.webp",
-      "alt": "Two coin stacks, the right one twice as tall, beside an abacus and a passbook, city lights in the window.",
+      "alt": "In a Venetian printing shop a friar with a sly half smile holds up a printed sheet bearing a large red 72 in a woodcut border and sets a coin on the tallest of five piles of gold coins, each twice the height of the last, on a red cloth; a pressman strains at the press behind him, printed sheets hang to dry, and a gondola passes the window.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n3-rule-of-72-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "95a6d4c5b6e34e706c7f319a849c00ad093e39852e0d2bc0153b027676a7fe2d",
-      "255e53b61cb0406ff04023632ac0182256bdbd7af95ef0a7056b966bc4d6bc98"
+      "07efaa4b1e075450cb976b703d3030cf1845ba60ee6647633e13088c9e40c6e8",
+      "c9a7a1b7e6ace0605857535e204ee7f71c15c014063871f84b172eb9f346df42"
     ]
   },
   {
     "id": "global-voices:2026-08-03-65560",
     "picture": {
       "src": "articles/pictures/global-voices-2026-08-03-65560.webp",
-      "alt": "Two women forest guards in green uniforms walk a path through tall grass at dawn, a rhinoceros far ahead.",
+      "alt": "A young forest guard, finger to her lips, looks out through a door held slightly open; on the grass outside in the dawn a tiger lies looking straight at her and another yawns behind it, with a rhinoceros in the mist and two langurs in a bare tree.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/global-voices-2026-08-03-65560-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "077660ae797e7e577f105123cc7f62406298bfd7b0236c309715159ec455115e",
-      "4cc6c8d0b709c723fef9b0dc9f5f77fc74d217a816b3e6245958e32c5bc14241"
+      "10c926e99b8696d7f620b1d84232f652bc8c4656c4175774059813c157c0efd1",
+      "47b22e7338dd504bb09f8721c6451a2f7c1a432842e9e80601ee7f039ddefd5c"
     ]
   },
   {
     "id": "bunki-read-n1-kukai-sanskrit",
     "picture": {
       "src": "articles/pictures/bunki-read-n1-kukai-sanskrit.webp",
-      "alt": "A young monk carrying scrolls crosses a moonlit temple courtyard, with a great pagoda and willows behind.",
+      "alt": "An old Indian monk in an orange robe, smiling, cups a hand beside his open mouth and points to a palm leaf written with five large black letters; a young Japanese monk holding the leaf copies the sound, round-mouthed and wide-eyed; palm-leaf bundles lie on the desk and a barred window shows tiled roofs, a pagoda and plum blossom.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n1-kukai-sanskrit-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "8935c15d36c0b8f84d6d09a8a01a0695db92528c27e960d7081509292fd9546b",
-      "f2bdf99ca948ddc6888c47db3ea70905233ee01b9c9c1d5359d8e0c3b7f17211"
+      "9598f27748e9f3838452da360dde90720c303adcded0ef093f96fd3824b0e534",
+      "03b4c6c337e7f5d2fc730ee451c2fe7887356eda2d7b357ca973a9adad4c1fcf"
     ]
   },
   {
     "id": "global-voices:2026-07-28-65374",
     "picture": {
       "src": "articles/pictures/global-voices-2026-07-28-65374.webp",
-      "alt": "A hillside village of flat-roofed stone houses at dusk, one window glowing blue, a phone mast on the ridge.",
+      "alt": "Under a neem tree in a south Indian town a young woman in a magenta sari holds up her phone with a wry look and an open hand; on its screen Tamil letters lie broken and scattered in a speech bubble; an old petition writer looks at it over his glasses with a small smile, hands on his typewriter with its neatly typed page; a temple tower stands beyond.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/global-voices-2026-07-28-65374-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "17f1b0ee11a480e259cfb775da3cd9a8d861d7da080a9c881f626db7712ee91d",
-      "4800ac20f03d8a9627e39116b255f4a3aaa4f2bf604031c998971e583e07c3cf"
+      "20c07471fda0e8c1bc04aa109707f91064c888758052a7c7a35a8be7d9d06700",
+      "f13979e85dba48f56879057853c289143cf583620b55ba8c7ca4b97cf3c69798"
     ]
   },
   {
     "id": "govonline:202403-entry-5920-column",
     "picture": {
       "src": "articles/pictures/govonline-202403-entry-5920-column.webp",
-      "alt": "A woman holds a glowing phone in a lantern-lit hall of mirrors, her reflection repeating down the hall.",
+      "alt": "A grandmother at a low table, her face lit blue by a phone on which her grandson begs with folded hands, holds her name seal over a bank slip; behind her the real grandson, the same face, leans in at the door pointing at himself, snow on his hood.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/govonline-202403-entry-5920-column-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "7a70def8e88709d76cdd04b60838884cff8f5d7f07687657acde00cdb246eee3",
-      "66a9fc9a9856187b7620403fa662ddeeb4c4024286bee351d7ec7cde113f840f"
+      "8194165f2822b963d135f5038951270f1e5252776785525629453d79d044ae60",
+      "14e6d7a9dfbb973caf62e08bbc1865690f831f63973824384a23fad3723aa1b1"
     ]
   },
   {
     "id": "mext:b_menu-hakusho-html-hpaa202601-1421221_00020-column2-3",
     "picture": {
       "src": "articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3.webp",
-      "alt": "A white robot arm and a server rack in a lab at dusk, the National Diet Building seen through the window.",
+      "alt": "In a small metal-spinning workshop an old craftsman smiles and lays his hand over the wrist of a white robot arm that presses a steel lever against a spinning bowl; the bowl mirrors his face and the robot's two lenses, and a young woman in a suit crouches to film them with a tablet.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "5431f44df83943ec9686033d3b7ba2f5c83832d53c27591382ac9f736208c734",
-      "278bd28cbd2e21b3ef5bc7ea1d85cd59bb957e0ecf0983f2ed3c6e1c4f6793b0"
+      "b6796e054298a31922c1383d32c4cc47ef6e7f3a70646576897eeaa9e988bbd4",
+      "1345069988c9d9eaa055fc443c57077f5aa9f35cabb5157e8d389eea02ee68f3"
     ]
   },
   {
     "id": "aozora:004668-1",
     "picture": {
       "src": "articles/pictures/aozora-004668-1.webp",
-      "alt": "A fishing village below a steep green hill on a calm morning, boats on the beach, a stone marker on the slope.",
+      "alt": "Beside a stone carved with the words 此処より下に家を建てるな, a woman with a basket of kelp on her back presses a hand to her chest and looks down the hill to the beach, where a new house frame is going up among cherry blossom in the morning sun.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-004668-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "9393749d019846e0df6744c9092920e6bc9e5b4dd3b96e3a30c6346960b90cd1",
-      "464d0c71b89f07b76bf7b713c096bb01c44b3c008823f34469f1e26b008686d9"
+      "d1608ef6bfb62211e9409551c0335796c608dcc1255fe850cedb570468329df3",
+      "daa26e7c6c6cfc3efdbff7691068d1d0daabbc5d376feae145f8583332e42c48"
     ]
   },
   {
     "id": "bunki-read-n2-carson-nobel",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-carson-nobel.webp",
-      "alt": "A figure with red wings stands on black rocks by a dark sea at dusk, facing an island with faint lights.",
+      "alt": "A small boy in a red sweater with real crimson wings rolls his eyes upward, hugging a lunch box, while his kneeling mother smooths the feathers with both hands; the shadow of the screen door falls on the turquoise wall, and through the open kitchen door a yellow school bus waits.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-carson-nobel-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "dfeacd61020febcdac1498f397cf4108a5c477214ddcdc38743915eeb9855a26",
-      "2e5e986e3d89244826601b531345ff37603883fb07f8c3cd9ab1e838ce196d66"
+      "5ac63426fc8ea69fc3b663fbb4cd1d795c973bd62cb09158f25d9c7c7823c3bb",
+      "53fb29063031b8d28690f9392be0650d388e8c0b6d864f9523f32b002aa8624c"
     ]
   },
   {
     "id": "aozora:053224-1",
     "picture": {
       "src": "articles/pictures/aozora-053224-1.webp",
-      "alt": "A steam train with lit windows crosses a snowy field at night, its lights reflected in the flooded rice paddy.",
+      "alt": "On a sunny veranda a professor in a patterned indigo jacket kneels and holds a furious tortoiseshell cat at arm's length over a sweet box filled with soil; three students in caps peep round the door, hands over their mouths.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-053224-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "b946dfb655067cd2b1638d6f211aed6cb524b02ce47b3d44263fae7a1cb410a1",
-      "b27795a5b9ac49ae506aa411a976dc42860a5486eb17c3b0cdc432498ebc791c"
+      "58a7abb4ed268cda71a50e1c9e78d587035b36e0ab2f794af9536c8202e24eb3",
+      "58bb620d79c1cd69f1ef39ce6d890962ca762cb8e71124a9fc460f50a9d00e4b"
     ]
   },
   {
     "id": "bunki-read-n2-imf-outlook",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-imf-outlook.webp",
-      "alt": "Container ships at a misty quay under tall gantry cranes, stacked containers and a faint city skyline.",
+      "alt": "From a small blue boat an old fisherman points, smiling, and a young one stares up at a gull sitting on a nest built in the anchor chain of a red and black tanker; a line of anchored tankers stretches to the mountains across turquoise water.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-imf-outlook-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "c87483d2e6a87f8129d9b43965d243a7043e70c8804c9ba486f11de057d66052",
-      "222b80a8029f01493dea52449ef6278c56b0685dd9bc7d3e3b28a9794b9ecb16"
+      "6dadd290a20c7220cf65ca3fca2a860497d35a589e96767dec4d41a3aa63e5e1",
+      "0fc40c58c2342bd6e3d683f701316ada9033aa3a3e299b19b8a98b72742d2227"
     ]
   },
   {
     "id": "aozora:049966-2",
     "picture": {
       "src": "articles/pictures/aozora-049966-2.webp",
-      "alt": "A lone monk walks a ridge path between tea terraces toward a hilltop monastery under a wall of snow peaks.",
+      "alt": "A girl with red-tied plaits points into her wide-open mouth to show a Japanese monk a sound; he sticks out his tongue, her mother, little brother and an old lama laugh out loud, a snow mountain fills the window, and a slate shows Tibetan letters.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-049966-2-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "360886ce46850dbecf4166d23676f5fe204009077fa71696e9f316e7d5ec5916",
-      "af7be2952576ce7e15b71d22e17ddd35f6cec5cc38e7244d5552fee4260dbb06"
+      "9f13722fe3563ef67288e5716bd9cc933eb4319f897195c31fce24c24bf8f4b1",
+      "a2008478c5708307cd992aa93be5d61a029c924586cfe7e51790954204166c96"
     ]
   },
   {
     "id": "bunki-read-n2-pillay-peace-nobel",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-pillay-peace-nobel.webp",
-      "alt": "A red-brick palace with a tall clock tower behind a gate, autumn trees and umbrellas on a wet forecourt.",
+      "alt": "A young woman in a sky-blue sari, a black gown over her arm, screws a brass plate reading N. PILLAY ATTORNEY to the wall beside a green door; an old man with a folder looks down, worried, a mother hushes her sleeping baby, and a boy grins up holding out a box of screws; a mosque's domes rise down the street.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-pillay-peace-nobel-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "2a9b3f5ae50546ef3449761d871f9f3c31475756b9ef88ae883f6a151e70cb79",
-      "8a69ee49db910ea78516ae5f66a87b61c6349573e78d9550105b8acdc30d8ba6"
+      "61ac5de3fcdc964828fa12d4a28a96663f155dd6957302372f0109d9fb17555d",
+      "0e31e89a26f9c80d0b29e8ecf82bdc4b40fa5606419a4b10928351fab833e801"
     ]
   },
   {
     "id": "bunki-read-n1-suzuki-zen",
     "picture": {
       "src": "articles/pictures/bunki-read-n1-suzuki-zen.webp",
-      "alt": "A figure in dark kimono climbs stone steps to a two-storey temple gate among tall cedars, a jet trail above.",
+      "alt": "At a seminar table a small old man with large white eyebrows keeps speaking calmly while everyone else looks up at a silver propeller airliner passing low outside the window.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n1-suzuki-zen-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "154965f5a72c7962e5f0bc03d0bec26b4748cd2d6d7304fca51465871104cafd",
-      "0101616992b0bde1cf7a1698ff6d8a2c8433b9432653c8c9587898d70acf2935"
+      "8b5face02faddac76d29fd4e5b9d4808a769bc160d0529270225cf1d4cdddb43",
+      "fe2ae86baf950ac8fcf4188c7e57800dc62f6f018d28cdce2eca73198eebda1c"
     ]
   },
   {
     "id": "bunki-read-n2-grit-checked",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-grit-checked.webp",
-      "alt": "A long file of cadets jogs along a rainy river road below stone buildings, one runner trailing the rest.",
+      "alt": "A new cadet in a sweat-soaked white T-shirt salutes, jaw clenched, nose sunburnt, as a cadet in a white cap and a red sash lifts his saluting arm at the wrist to correct it; other new cadets wait in line before grey stone barracks, and at the far gate a young man with a duffel bag walks away, looking back.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-grit-checked-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "c4599caecb936dce11b75b22fcbcf84dd574995275f31ec65cd4fcdb9e7d84c3",
-      "a65b0ea016711af3a1e09495cf54f9af8891d19a66d029e59b34a564db91d761"
+      "a92fcc2b8d61dc4595f0530601099221d2919519527ea717630e507cd359587f",
+      "7e587be469788fddaaeb5f062ba9a7d1424b02ca80de6ecfb9a513e57e33a799"
     ]
   },
   {
