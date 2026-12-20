@@ -290,10 +290,11 @@ try {
     assert.equal(saved.taken.length, 1);
     [savedEncounter] = saved.taken;
     assert.equal(savedEncounter.from.passage, 'wikinews:1403');
-    assert.equal(savedEncounter.started, undefined);
+    // M6: the save is a card at once, waiting in today's review with no schedule written yet
+    assert.ok(Number.isFinite(savedEncounter.started), `the save did not start its card: ${JSON.stringify(savedEncounter)}`);
     assert.deepEqual(saved.srs, {});
     assert.deepEqual(saved.revlog, []);
-    assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.today().keys), []);
+    assert.deepEqual(await page.evaluate(() => window.__KAIRO_SRS__.today().keys), [`word:${savedEncounter.id}`]);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     await page.waitForTimeout(500);

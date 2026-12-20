@@ -206,7 +206,7 @@ for (const engine of engines) for (const width of sizes) {
     await page.locator('#vocabulary-list-popover.is-drawer #mini-review').click();
     await waitForAppRecord(page, (record) => record.taken.length === 1);
     const learned = await readAppRecordSnapshot(page), item = learned.record.taken[0];
-    assert.equal(item.started, undefined);
+    assert.ok(Number.isFinite(item.started), 'the save makes its card at once (M6)');
     assert.equal(item.id, '町');
     for (const key of ['srs', 'revlog', 'lists']) assert.deepEqual(learned.record[key], before.record[key]);
     if (process.env.KAIRO_EXPECT_SOURCE_LOSS === '1') {

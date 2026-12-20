@@ -1013,7 +1013,7 @@ async function walkVoice(browser, origin, shots) {
     await toSky();
     await page.locator('#home-review').click();
     await page.locator('#tab-today').click();
-    await page.locator('button[data-srs-start]').first().click();
+    // the saved word is a card at once (M6): today's review opens on it with no Start press
     await page.locator('#review-start').click();
     await page.locator('#reveal').waitFor();
     const from = await mark();

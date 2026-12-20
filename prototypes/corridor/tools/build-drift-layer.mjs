@@ -353,6 +353,11 @@ const patchSection = (start, end, replacement, label) => {
 // behavior; the normal Drift browser verifier still checks the generated code.
 patch('window.bunkiDriftDepth&&window.bunkiDriftDepth(stack.length);',
   'if(window.bunkiDriftDepth)window.bunkiDriftDepth(stack.length);', 'explicit host depth callback');
+// 段階の橋 (M10) — the host keeps the learner's one level; the slider says each level it is set to
+patch('if(window.bunkiDriftDepth)window.bunkiDriftDepth(stack.length);}catch{/* host must never break the water */}};',
+  'if(window.bunkiDriftDepth)window.bunkiDriftDepth(stack.length);}catch{/* host must never break the water */}};\n' +
+  'const hostLevel=lv=>{try{if(window.bunkiDriftLevel)window.bunkiDriftLevel("N"+lv);}catch{/* host must never break the water */}};',
+  'host level callback');
 patch('}catch(err){/* a query string never blocks the field */}',
   '}catch{/* a query string never blocks the field */}', 'unused query catch binding');
 patch('const NB=9, blobs=[], stains=[];', 'const NB=9, blobs=[];', 'unused stains array');
@@ -1012,6 +1017,9 @@ patch(`  lvlInfo.textContent=s.info;
   if(lvlLabels.firstChild) lvlLabels.firstChild.textContent=uiT("自","auto");
   if(commit){
     if(s.lv&&s.lv!==level){level=s.lv;tideChange();}
+    // the host keeps the one level the whole app reads (window.bunkiDriftLevel; M10): the shelf and the tests follow it,
+    // and the sky starts from it on the next visit (__DRIFT__.setLevel)
+    if(s.lv)hostLevel(s.lv);
     if(!s.lv){
       setHint(uiT("段階はまだ測っていない。N1〜N5 から選ぶ。","Your level isn't measured yet. Choose N1 to N5."));
       lvlSet(Math.max(0,STOPS.findIndex(x=>x.lv===level)),false);
@@ -1931,6 +1939,14 @@ window.__DRIFT__ = {
   setTheme(ix) {
     if (typeof ix !== 'number' || ix < 0 || ix >= THEMES.length) return;
     if (ix !== themeIx || groundFor(THEMES[ix]) !== THEMES[ix].ground) applyTheme(ix);
+  },
+  // the host's level ('N1'..'N5', M10): the one the learner chose last, on the slider or in the tests; the slider stands
+  // there and the sky takes that level's words. Said back to nobody: it is the host's own choice already
+  setLevel(value) {
+    const ix = STOPS.findIndex(s => s.lv && 'N' + s.lv === value);
+    if (ix < 0) return;
+    lvlSet(ix, false);
+    if (STOPS[ix].lv !== level) { level = STOPS[ix].lv; tideChange(); }
   },
 };
 })();

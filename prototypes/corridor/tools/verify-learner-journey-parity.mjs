@@ -563,9 +563,11 @@ const CASES = [
     },
   },
   {
-    id: 'lj-03-reader-save-defaults-unstarted',
+    id: 'lj-03-reader-save-makes-the-card',
     commit: '0f0e0d4ddf1ef4eb004393edfd57d9aae3dba5d2',
-    title: 'Plain reader/entry Save (toggleWordSave & keepWord) keeps word without starting review',
+    // M6 (the owner, 2026-11-10: "a tapped word becomes a card in 5 seconds or less") replaced 0f0e0d4dd's unstarted
+    // default: a plain Save starts its card at once; the private collection's host still keeps its saves unstarted
+    title: 'Plain reader/entry Save (toggleWordSave & keepWord) makes the card at once; a private-host Save stays unstarted',
     async run() {
       const { code, presentOptional } = liftProgram(
         ['captureStorePatch', 'commitCapture', 'toggleTaken', 'toggleWordSave', 'capturePending'],
@@ -580,32 +582,43 @@ const CASES = [
         ],
       );
       const node = { t: 'word', id: '郊外', from: { passage: 'wikinews:1403', index: 2 } };
+      const privateHost = { personalHost: { allowed: () => true, captureAccess: () => () => true } };
 
       // 1) Test toggleWordSave (reader / mini / personal save path)
-      const h1 = createStoreHarness();
-      const s1 = makeCoreSandbox({ S: h1.S, commitStorePatch: h1.commitStorePatch });
-      const { toggleWordSave } = vm.runInNewContext(`${code}\n({ toggleWordSave })`, s1);
-      const ok1 = await toggleWordSave(node, '郊外');
-      assert.equal(ok1, true, 'toggleWordSave succeeds');
-      assert.equal(h1.record.taken.length, 1, 'toggleWordSave saves 1 row');
-      assert.equal(
-        h1.record.taken[0].started,
-        undefined,
-        `Plain toggleWordSave must leave started undefined (got ${h1.record.taken[0].started})`,
-      );
+      for (const host of [{}, privateHost]) {
+        const h1 = createStoreHarness();
+        const s1 = makeCoreSandbox({ S: h1.S, commitStorePatch: h1.commitStorePatch, ...host });
+        const { toggleWordSave } = vm.runInNewContext(`${code}\n({ toggleWordSave })`, s1);
+        const ok1 = await toggleWordSave(node, '郊外');
+        assert.equal(ok1, true, 'toggleWordSave succeeds');
+        assert.equal(h1.record.taken.length, 1, 'toggleWordSave saves 1 row');
+        if (host.personalHost) {
+          assert.equal(h1.record.taken[0].started, undefined,
+            `A private-host toggleWordSave must leave started undefined (got ${h1.record.taken[0].started})`);
+        } else {
+          assert.ok(Number.isFinite(h1.record.taken[0].started),
+            `Plain toggleWordSave must start the card (got ${h1.record.taken[0].started})`);
+        }
+        assert.deepEqual(h1.record.revlog, [], 'Saving writes zero revlog rows');
+      }
 
       // 2) Test keepWord (the one-keep reader/sheet save path, when present on next)
       if (presentOptional.includes('keepWord')) {
-        const h2 = createStoreHarness();
-        const s2 = makeCoreSandbox({ S: h2.S, commitStorePatch: h2.commitStorePatch });
-        const { keepWord } = vm.runInNewContext(`${code}\n({ keepWord })`, s2);
-        const out2 = await keepWord(node, '郊外');
-        assert.equal(out2.status, 'created', 'keepWord creates the row');
-        assert.equal(
-          h2.record.taken[0].started,
-          undefined,
-          `Plain keepWord must leave started undefined (got ${h2.record.taken[0].started})`,
-        );
+        for (const host of [{}, privateHost]) {
+          const h2 = createStoreHarness();
+          const s2 = makeCoreSandbox({ S: h2.S, commitStorePatch: h2.commitStorePatch, ...host });
+          const { keepWord } = vm.runInNewContext(`${code}\n({ keepWord })`, s2);
+          const out2 = await keepWord(node, '郊外');
+          assert.equal(out2.status, 'created', 'keepWord creates the row');
+          if (host.personalHost) {
+            assert.equal(h2.record.taken[0].started, undefined,
+              `A private-host keepWord must leave started undefined (got ${h2.record.taken[0].started})`);
+          } else {
+            assert.ok(Number.isFinite(h2.record.taken[0].started),
+              `Plain keepWord must start the card (got ${h2.record.taken[0].started})`);
+          }
+          assert.deepEqual(h2.record.revlog, [], 'Saving writes zero revlog rows');
+        }
       }
     },
   },
