@@ -42666,10 +42666,20 @@ function composePage(node, path, wordOwner = null) {
     const savedNow = () => (capNode.t === 'word' ? wordCaptureState(capNode) === 'taken' : S.taken.some((t) => t.t === capNode.t && t.id === capNode.id));
     // M6 · the page's keep is the reader's one keep (keepWord): the item is a started card in Review at once, whichever
     // page it was saved from (word, kanji, grammar, idiom, particle, sentence); then the page is drawn again with it kept
-    const pageToggle = async () => {
+    const pageKeep = async () => {
       if (personalHost) return toggleWordSave(capNode, capLabel);
       const epoch = recordEpoch, currentSurface = retainActionSurface(document.getElementById('sheet-take'));
       const saved = ['created', 'already-kept'].includes((await keepWord(capNode, capLabel)).status);
+      if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
+      refreshSavedPage(capNode, capLabel);
+      return true;
+    };
+    // review's toggle still swings both ways: a saved item goes back out by the page's own removal, an unsaved one is kept
+    const pageToggle = async () => {
+      if (personalHost) return toggleWordSave(capNode, capLabel);
+      if (!savedNow()) return pageKeep();
+      const epoch = recordEpoch, currentSurface = retainActionSurface(document.getElementById('sheet-take'));
+      const saved = await toggleTaken(capNode, capLabel, { promote: false, start: false });
       if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
       refreshSavedPage(capNode, capLabel);
       return true;
@@ -42679,7 +42689,7 @@ function composePage(node, path, wordOwner = null) {
       data: { sheetSaveAction: capNode === node ? tx('保存', 'Save') : tx(`「${capNode.id}」を保存`, `Save ${capNode.id}`) },
       keep: async () => {
         // G5 · a Save never un-keeps: the toggle only ever takes here (its review row is the way back out)
-        const kept = savedNow() || await pageToggle();
+        const kept = savedNow() || await pageKeep();
         // the page was drawn again: its fresh Save opens the menu where the pressed one stood
         if (kept && savedNow()) document.getElementById('sheet-take')?.saveOneOpen?.();
         return kept;

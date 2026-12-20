@@ -6,7 +6,8 @@
  * went, and the Words room shows it as a card ("Not studied yet"), not "No card yet / Make a card", with no second
  * step. The bound runs from the tap on the word to the started card in the durable record. The same save stands behind
  * every page's Save (a word page reached from search, a kanji page, a grammar page) and behind Words' "Make a card" on a
- * word the dictionary has: each leaves a started card waiting in Today, with no draft to check (2026-12-21).
+ * word the dictionary has: each leaves a started card waiting in Today, with no draft to check, and the page's Save ▾
+ * → Remove takes it back out (2026-12-21).
  *
  * M10 · "the level slider changes the content of the whole app: the universe, the Wall, the articles, the tests". The
  * first screen's slider is the learner's one level: moved to N5 and then N1, the sky's words change, the article
@@ -298,6 +299,29 @@ for (const engine of engines) {
       return { record, saveMs };
     }
 
+    /** The page's Save ▾ on a saved item, then Remove: the item leaves the durable record and today's queue, and the
+     * Save reads Save again. */
+    async function removeFromPage(page, find, key) {
+      if (!(await page.locator('#vocabulary-list-popover[data-chooser="move"]').count())) {
+        await page.locator('#sheet-take:visible').first().click();
+      }
+      const remove = page.locator('#vocabulary-list-popover #save-chooser-remove:visible').first();
+      await remove.waitFor({ state: 'visible', timeout: 5000 });
+      await remove.click();
+      await waitForAppRecord(page, (r) => !find(r), {
+        timeout: TAP_TO_CARD_MS,
+        description: 'Remove took the item out of the record',
+      });
+      await expect
+        .poll(() => page.evaluate((k) => (window.__KAIRO_SRS__?.today?.().keys || []).includes(k), key), {
+          timeout: 5000,
+        })
+        .toBe(false);
+      await expect
+        .poll(() => page.locator('#sheet-take').first().innerText(), { timeout: 3000 })
+        .not.toMatch(/Saved in/u);
+    }
+
     async function cardsWaiting(page, said) {
       await page.goto(`${origin}/?room=tray&ui=bi`);
       await expect.poll(() => page.locator('#review-start').innerText(), { timeout: 15000 }).toMatch(said);
@@ -347,6 +371,33 @@ for (const engine of engines) {
           'kanji',
         ]);
         await cardsWaiting(page, /2 cards waiting/u);
+      } finally {
+        await context.close();
+      }
+    }, 150000);
+
+    test('a word and a kanji saved from their pages go back out with Save ▾ → Remove: not kept, no card in Today', async () => {
+      const { context, page } = await learner();
+      try {
+        const search = async (q) => {
+          await page.goto(`${origin}/?room=search&ui=bi`);
+          const box = page.locator('#nav-search-input:visible').first();
+          await box.waitFor({ state: 'visible', timeout: 30000 });
+          await box.fill(q);
+          await box.press('Enter');
+        };
+        const word = (r) => r.taken.find((row) => row.t === 'word' && row.id === '学校');
+        await search('学校');
+        await savePageToReview(page, word);
+        await removeFromPage(page, word, 'word:学校');
+
+        await search('遺産');
+        const kanjiRow = page.locator('#sheet button.entry-row:visible').first();
+        await kanjiRow.waitFor({ state: 'visible', timeout: 20000 });
+        await kanjiRow.click();
+        const kanji = (r) => r.taken.find((row) => row.t === 'kanji');
+        const { record } = await savePageToReview(page, kanji);
+        await removeFromPage(page, kanji, `kanji:${kanji(record).id}`);
       } finally {
         await context.close();
       }
