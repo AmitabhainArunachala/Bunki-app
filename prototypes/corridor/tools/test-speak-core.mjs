@@ -1,14 +1,15 @@
 /** 話す · Speak — the pure core's tests (DESIGN §5.3, "tools/test-speak-core.mjs (node)").
  *
  * Run: node prototypes/corridor/tools/test-speak-core.mjs
- * Needs ffmpeg for one case (the pitch tracker on the shipped Kore clip): FFMPEG names it, else /opt/homebrew/bin/ffmpeg,
+ * Needs ffmpeg for one case (the pitch tracker on a shipped legacy narration clip): FFMPEG names it, else /opt/homebrew/bin/ffmpeg,
  * else ffmpeg on PATH. Every case is a named row; the exit code is the count of failures.
  *
  * Claim boundary: these prove the pure functions on fixtures. They do not prove the room uses them correctly (that is
- * verify-speak.mjs), and nothing here measures a live model: forgiveness, latency and Kore's readings are LIVE-1's.
+ * verify-speak.mjs), and nothing here measures a live model: forgiveness, latency and the tutor's readings are a live run's.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,53 +31,73 @@ function test(name, fn) {
 const near = (actual, expected, tolerance, label) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not within ${tolerance} of ${expected}`);
 
-/* ---- the voice lock: V's audio/voice-lock.json is the one value; the room keeps a copy only as a checked fallback */
-const V_LOCK_8CA5BFD2 = { model: 'gemini-3.8-flash-tts', main: 'Kore', second: 'Charon', endpoint: 'https://generativelanguage.googleapis.com/v1beta',
-  approvedReference: 'gemini-3.1-flash-tts-preview', live: { model: 'gemini-3.8-live', approved: false } };
-test('lock · the fallback is V\'s lock as of 8ca5bfd2: 3.8 Flash TTS, Kore main, Charon second, 3.1 the approved reference', () => {
+/* ---- the lock: V's audio/voice-lock.json gives the room its ears' endpoint and the priced render model, nothing else.
+ * Its voices and its live slot are retired (2026-12-20): the room's copy carries neither, and no voice has a name here. */
+const V_LOCK_8CA5BFD2 = { model: 'gemini-3.8-flash-tts', endpoint: 'https://generativelanguage.googleapis.com/v1beta',
+  approvedReference: 'gemini-3.1-flash-tts-preview' };
+test('lock · the fallback is V\'s lock as of 8ca5bfd2 (3.8 Flash TTS priced, 3.1 the approved reference), with no voice and no live slot', () => {
   assert.equal(core.VOICE_LOCK.model, V_LOCK_8CA5BFD2.model);
-  assert.equal(core.VOICE_LOCK.mainVoice.prebuilt, V_LOCK_8CA5BFD2.main);
-  assert.equal(core.VOICE_LOCK.secondaryVoice.prebuilt, V_LOCK_8CA5BFD2.second);
   assert.equal(core.VOICE_LOCK.endpoint, V_LOCK_8CA5BFD2.endpoint);
   assert.equal(core.VOICE_LOCK.approvedReference.model, V_LOCK_8CA5BFD2.approvedReference);
-  assert.deepEqual({ ...core.VOICE_LOCK_FILE.live }, V_LOCK_8CA5BFD2.live, 'the live slot stays unapproved and is never the room\'s');
+  assert.deepEqual(Object.keys(core.VOICE_LOCK).sort(), ['approvedReference', 'endpoint', 'model', 'v'], 'the room\'s lock carries no voice');
+  assert.equal('voices' in core.VOICE_LOCK_FILE, false, 'the room\'s copy names no voice');
+  assert.equal('live' in core.VOICE_LOCK_FILE, false, 'the live slot is never the room\'s');
 });
-test('lock · the fallback equals V\'s audio/voice-lock.json whenever the file is in the tree', () => {
+test('lock · the fallback equals V\'s audio/voice-lock.json whenever the file is in the tree; the file marks its voices and live slot retired', () => {
   const file = resolve(CORRIDOR, 'audio/voice-lock.json');
   if (!existsSync(file)) return;
   const v = JSON.parse(readFileSync(file, 'utf8'));
   const pin = core.VOICE_LOCK_FILE;
   assert.equal(pin.render.model, v.render.model, 'rewrite VOICE_LOCK_FILE to V\'s render.model');
   assert.equal(pin.endpoint, v.endpoint);
-  for (const slot of ['main', 'second']) {
-    assert.equal(pin.voices[slot].id, v.voices[slot].id);
-    assert.equal(pin.voices[slot].prebuilt, v.voices[slot].prebuilt);
-  }
   assert.equal(pin.approvedReference.model, v.approvedReference?.model);
-  assert.deepEqual({ ...pin.live }, { model: v.live?.model, approved: v.live?.approved });
   assert.deepEqual(core.voiceLockFrom(v), core.VOICE_LOCK, 'the room reads the file exactly as its fallback');
+  assert.equal(v.voices?.status, 'retired', 'the render voices are marked retired');
+  if (v.live !== undefined) assert.equal(v.live.status, 'retired', 'the live slot is marked retired');
 });
 test('lock · the room reads V\'s lock in each of its shapes, and refuses a malformed one', () => {
-  const mirror = { model: 'gemini-3.8-flash-tts', voices: { kore: 'Kore', charon: 'Charon' }, main: 'kore', second: 'charon', roles: { 'speaker-b': 'charon' } };
+  const mirror = { model: 'gemini-3.8-flash-tts', voices: { a: 'A', b: 'B' }, main: 'a', second: 'b', roles: { 'speaker-b': 'b' } };
   assert.deepEqual(core.voiceLockFrom(mirror), core.VOICE_LOCK, 'corridor.js\'s generated mirror');
   assert.deepEqual(core.voiceLockFrom(core.VOICE_LOCK_FILE), core.VOICE_LOCK, 'the file shape');
   assert.equal(core.voiceLockFrom({ ...mirror, model: 'gemini-9-flash-tts' }).model, 'gemini-9-flash-tts', 'a swap in the lock is followed');
   assert.equal(core.voiceLockFrom(null), core.VOICE_LOCK);
-  assert.equal(core.voiceLockFrom({ model: 'x' }), core.VOICE_LOCK);
-  assert.equal(core.voiceLockFrom({ ...mirror, voices: { kore: 'Kore', charon: 'Kore' } }), core.VOICE_LOCK, 'one voice for both roles is refused');
+  assert.equal(core.voiceLockFrom({ model: '' }), core.VOICE_LOCK, 'no model is refused');
+  assert.equal(core.voiceLockFrom({ ...mirror, endpoint: 'http://example.invalid/v1beta' }), core.VOICE_LOCK, 'an endpoint that is not https is refused');
 });
-test('lock · a line\'s voice: Kore always; Charon only for a two-person scene\'s second character; nothing else', () => {
+test('voice key · the tutor: conv:tutor-open, or the tutor context\'s own key; one key per talk, from the scene alone', () => {
+  const free = core.SCENE_TEMPLATES.find((s) => s.id === 'free');
+  const two = core.SCENE_TEMPLATES.find((s) => s.kind === 'two');
+  const article = core.articleScene({ id: 'jawiki:5294446', title: '第2次高市改造内閣', text: '…' });
+  assert.equal(core.TUTOR_OPEN_KEY, 'conv:tutor-open');
+  for (const sc of [free, two, article, null]) assert.equal(core.tutorVoiceKey(sc), 'conv:tutor-open');
+  const inquiry = { kind: 'inquiry', contextRef: `teacher-context:${'a'.repeat(64)}` };
+  assert.equal(core.tutorVoiceKey(inquiry), `conv:tutor-teacher-context:${'a'.repeat(64)}`, 'the written tutor\'s key for the same context');
+  assert.equal(core.tutorVoiceKey({ kind: 'inquiry', contextRef: 'x'.repeat(200) }), 'conv:tutor-open', 'an overlong context id falls back');
+  assert.equal(core.tutorVoiceKey({ kind: 'inquiry', contextRef: 'has space' }), 'conv:tutor-open');
+});
+test('voice key · a second person speaks in another of the four voices, never the tutor\'s; slots follow the server\'s rule', () => {
+  const slotOf = (key) => parseInt(createHash('sha256').update(key).digest('hex').slice(0, 8), 16) % 4;
+  for (const key of ['conv:tutor-open', 'conv:tutor-second-1', 'conv:tutor-second-2', `conv:tutor-teacher-context:${'b'.repeat(64)}`])
+    assert.equal(core.voiceSlot(key), slotOf(key), key);
+  assert.equal(core.voiceSlot('word:x'), null, 'only a conversation key has a slot here');
   const two = core.SCENE_TEMPLATES.find((s) => s.kind === 'two');
   const one = core.SCENE_TEMPLATES.find((s) => s.kind === 'life');
-  assert.equal(core.voiceFor('main', one), 'Kore');
-  assert.equal(core.voiceFor('main', two), 'Kore');
-  assert.equal(core.voiceFor('second', two), 'Charon');
-  assert.equal(core.voiceFor('second', one), null, 'no Charon stand-in outside a two-person scene');
+  const second = core.secondVoiceKey(two);
+  assert.match(second, /^conv:tutor-second-\d+$/u);
+  assert.notEqual(core.voiceSlot(second), core.voiceSlot(core.tutorVoiceKey(two)));
+  assert.equal(core.secondVoiceKey(one), null, 'no second voice outside a two-person scene');
+  // whatever the tutor's key, the second differs from it
+  for (let n = 0; n < 40; n += 1) {
+    const tutorKey = `conv:tutor-teacher-context:${String(n).padStart(64, '0')}`;
+    assert.notEqual(core.voiceSlot(core.secondVoiceKey(two, tutorKey)), core.voiceSlot(tutorKey), tutorKey);
+  }
 });
 test('lock · the room names no model and no voice; corridor.js names no TTS model outside V\'s generated mirror', () => {
   const room = readFileSync(resolve(CORRIDOR, 'speak.js'), 'utf8');
   assert.ok(!/gemini-\d/u.test(room), 'speak.js names a model literally');
   assert.ok(!/['"]Charon['"]|['"]Kore['"]\s*[,}]/u.test(room), 'speak.js names a voice literally');
+  for (const [name, text] of [['speak.js', room], ['speak-core.mjs', readFileSync(resolve(CORRIDOR, 'speak-core.mjs'), 'utf8')]])
+    assert.deepEqual(text.match(/\b(?:kore|charon)\b/giu) || [], [], `${name} names a retired voice`);
   const hook = readFileSync(resolve(CORRIDOR, 'corridor.js'), 'utf8');
   const generated = /\/\* === VOICE_LOCK[\s\S]*?\/\* === end VOICE_LOCK === \*\//u.exec(hook)?.[0] || '';
   const outside = hook.replace(generated, '');
@@ -133,7 +154,7 @@ test('prompt · names each planted word with its reading, and the notebook; noth
   assert.ok(/Do not correct it/u.test(system), 'the ears are told to transcribe, not correct');
 });
 test('prompt · a turn request carries the take as 16 kHz WAV inline data, the mode, and JSON out with thinking off', () => {
-  const body = core.buildTurnRequest({ system: 'S', history: [{ who: 'kore', text: 'こんにちは' }, { who: 'me', text: 'はい' }], mode: 'talk', wavBase64: 'UklGRg==' });
+  const body = core.buildTurnRequest({ system: 'S', history: [{ who: 'tutor', text: 'こんにちは' }, { who: 'me', text: 'はい' }], mode: 'talk', wavBase64: 'UklGRg==' });
   assert.equal(body.contents.length, 3);
   assert.equal(body.contents[0].role, 'model');
   assert.equal(body.contents.at(-1).parts[0].inlineData.mimeType, 'audio/wav');
@@ -142,10 +163,12 @@ test('prompt · a turn request carries the take as 16 kHz WAV inline data, the m
   assert.equal(body.generationConfig.thinkingConfig.thinkingBudget, 0);
   assert.throws(() => core.buildTurnRequest({ system: 'S', mode: 'whatever' }));
 });
-test('prompt · a voice request names only the voice it is given', () => {
-  const body = core.buildVoiceRequest('こんにちは。', 'Kore');
-  assert.deepEqual(body.generationConfig.responseModalities, ['AUDIO']);
-  assert.equal(body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, 'Kore');
+test('prompt · the tutor is the tutor (先生), never a named voice; the core builds no voice request', () => {
+  const free = core.SCENE_TEMPLATES.find((s) => s.id === 'free');
+  const system = core.buildSystemInstruction({ scene: free });
+  assert.ok(system.startsWith('You are the tutor (先生),'), system.slice(0, 80));
+  assert.ok(system.includes('ROLE: In this scene you play 先生.'));
+  assert.equal(typeof core.buildVoiceRequest, 'undefined');
 });
 
 /* ---- the parser fails closed */

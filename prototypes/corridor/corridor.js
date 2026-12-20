@@ -34930,7 +34930,7 @@ function loadSpeakRoom() {
 /** The sensei mine's subject gate (aiMineObservations), copied whole so the speaking room keeps its law without an edit
  * to it: a subject counts only when the dictionary or his deck confirms it, a code only from SENSEI_OBS_CODES, at most
  * AI_MINE_MAX_ROWS rows per exchange. verify-speak asserts that the two gates agree on one fixture. */
-/** Kore's lines: each token she gave ({s, b, r, f}) becomes the door a sentence's word is everywhere
+/** The tutor's lines: each token the tutor gave ({s, b, r, f}) becomes the door a sentence's word is everywhere
  * (renderSentenceTokens: a tap writes 'tap' evidence under the conversation's id); a word the dictionary does not
  * confirm still opens, as a plain lookup door. Each door carries its word and reading for the top bar's Save. */
 /** The room's one door into the app: closures over the app's own lexicon, doors, Save, record and sound. */
@@ -34939,7 +34939,7 @@ function speakHost() {
     english: bi,
     isCurrent: () => S.view === 'speak',
     render: () => { if (S.view === 'speak') render(); },
-    // an article he read, for its scene: its title, its level and its text (a bounded excerpt is quoted to Kore)
+    // an article he read, for its scene: its title, its level and its text (a bounded excerpt is quoted to the tutor)
     article: async (id) => {
       const p = D.passages.find((x) => x.id === id);
       if (!p) return null;
@@ -35019,7 +35019,7 @@ function speakHost() {
     setKeep: ({ word, surface = '', reading = '' }) => {
       void (word ? { word, surface: surface || word, reading } : null);
     },
-    // one sound at a time: Kore's element becomes the app's one playback owner while she speaks
+    // one sound at a time: the tutor's element becomes the app's one playback owner while the tutor speaks
     ownAudio: (audioEl) => {
       retireCardSpeech();
       if (recAudioEl !== audioEl) stopRecAudio();
@@ -35271,7 +35271,7 @@ function studyHallDoors() {
         : tx('以前の練習', 'Earlier practice exercises'), openAssessmentDoor],
     ['guided', '案内つきの練習', 'Guided test practice', tx('解説と語の意味つき', 'Explanations and word meanings as you go'),
       () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
-    ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('Kore と、今日のことばで', 'with Kore, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
+    ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('先生と、今日のことばで', 'with the tutor, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
     ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), () => {
       keepScroll(); S.view = 'lessons'; render(); window.scrollTo(0, 0);
     }],

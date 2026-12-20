@@ -383,7 +383,7 @@ try {
       configurable:true,
     });
   }
-  // Bunki's origin serves none of Nihongo Study's Kore trial clips. A canonical screen whose host gives it no
+  // Bunki's origin serves none of Nihongo Study's trial clips. A canonical screen whose host gives it no
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
   const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});

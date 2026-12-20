@@ -1585,7 +1585,7 @@ export function installVoiceLayer(host) {
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: voiceKeyOf('conv', `coach-${sheetNode(node).id || host.view()}`) }) },
     { id: 'speak-line', find: '.speak-script > li.speak-line:not([data-who="me"]) .speak-said', at: 'append',
       read: (node) => ({ sentences: japaneseSentences(shownText(node.querySelector('.speak-text'))),
-        voiceKey: voiceKeyOf('conv', node.closest('.speak-script')?.dataset.session || 'speak') }) },
+        voiceKey: speakLineKey(node.closest('.speak-line')?.dataset.voiceKey, node.closest('.speak-script')?.dataset.session || 'speak') }) },
   ];
   function makeMark(rule, passage) {
     const mark = el('button', 'play-mark voice-say');
@@ -1697,10 +1697,16 @@ export function installVoiceLayer(host) {
 
   /* ------------------------------------------------------------------ the Speak room's lines (B4) */
   let roomRead = null;
+  /** A Speak line's voice key: the conversation key the room gave the line (the tutor's for the whole talk, a second
+   * person's for theirs), else the old per-talk key, which a line saved before lines carried one is bound to. */
+  function speakLineKey(voiceKey, conversation) {
+    return typeof voiceKey === 'string' && voiceKey.startsWith('conv:') && voiceKeyOf('conv', voiceKey.slice(5)) === voiceKey
+      ? voiceKey : voiceKeyOf('conv', conversation);
+  }
   /** Her line in the Speak room (speak.js, speakThenListen), said through the seam before the room listens: her
    * Japanese, through a kept clip or the voice server, otherwise nothing. Resolves { state, code, line } when the read
    * ends ('done', 'stopped' or 'error'); `line` is the plain line saying why no voice was had, for the room to show. */
-  function sayLine({ sentences = [], conversation = 'speak', rate = 1, node = null, saved = undefined } = {}) {
+  function sayLine({ sentences = [], conversation = 'speak', voiceKey = null, rate = 1, node = null, saved = undefined } = {}) {
     return new Promise((resolve) => {
       let session = null;
       let line = '';
@@ -1718,7 +1724,7 @@ export function installVoiceLayer(host) {
       mountMarks(doc);
       if (manualPassage && (!saved || typeof saved !== 'object')) { line = tapListen(); end('error', 'not-started'); return; }
       const mark = node?.isConnected ? markOf(node, 'append') : null;
-      session = speakFrom(mark, { sentences, room: true, saved, voiceKey: voiceKeyOf('conv', conversation), rate, toggle: false,
+      session = speakFrom(mark, { sentences, room: true, saved, voiceKey: speakLineKey(voiceKey, conversation), rate, toggle: false,
         onNote: (text) => { if (text) line = text; }, onDone: end });
       if (!session) { end('error', 'not-started'); return; }
       if (!settled) roomRead = session;
