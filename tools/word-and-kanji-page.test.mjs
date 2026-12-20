@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, NodeFilter, setTimeout, window */
+/* global document, getComputedStyle, NodeFilter, window */
 /** The word page and the kanji page as a reader meets them, in the running app (John, 2026-12-16: pages that looked broken
  * although their tests passed).
  *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
@@ -264,28 +264,32 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
       '#layers-mark': '層',
     },
   };
-  /** Every seal of the screen is drawn, and the page has come to rest: a page that opens drops its slip in from the top
-   * margin, and a seal read in the middle of that move stands above the window. */
-  const ready = async (page, screen) => {
-    await page.waitForFunction(
-      (selectors) =>
-        selectors.every((selector) =>
-          [...document.querySelectorAll(selector)].some((n) => n.getClientRects().length),
-        ),
+  /** Every seal of the screen is drawn and stands still, read each frame: a page that opens drops its slip in from the
+   * top margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any
+   * box around it plays a transition or an animation that ends. */
+  const ready = (page, screen) =>
+    page.waitForFunction(
+      (selectors) => {
+        const moving = (n) => {
+          for (let box = n; box; box = box.parentElement)
+            for (const a of box.getAnimations())
+              if (
+                a.playState === 'running' &&
+                Number.isFinite(a.effect?.getComputedTiming().endTime)
+              )
+                return true;
+          return false;
+        };
+        return selectors.every((selector) => {
+          const seal = [...document.querySelectorAll(selector)].find(
+            (n) => n.getClientRects().length,
+          );
+          return seal && !moving(seal);
+        });
+      },
       Object.keys(SCREENS[screen]),
+      { polling: 'raf' },
     );
-    await page.evaluate(() =>
-      Promise.race([
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
-            .map((a) => a.finished.catch(() => {})),
-        ),
-        new Promise((done) => setTimeout(done, 5000)),
-      ]),
-    );
-  };
   /** Every seal of the screen in the language `lang`; returns each seal's caption by its mark. */
   function inLanguage(seen, screen, lang, width, when = '') {
     const names = {};
