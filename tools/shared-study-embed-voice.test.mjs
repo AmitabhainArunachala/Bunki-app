@@ -957,7 +957,8 @@ test(
       const back = await enterRoom();
       const beforeStudy = voiceRoute.requests.length;
       await within(back.locator('[data-start]:not(:disabled)').click(), 'press Study now', 15000);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      // Study's preloader waits 3 s after the card's own clip before it asks for the next cards; probe after that.
+      await new Promise((resolve) => setTimeout(resolve, 5000));
       await within(
         page.evaluate(() => document.body.dataset.view),
         'the app page after Study now',
