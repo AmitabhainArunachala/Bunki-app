@@ -54,7 +54,7 @@ const tapWord = async (n) => {
   if (s.phone) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); else await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
 };
 const keptKeys = () => page.evaluate(() => new Promise((done) => {
-  const req = indexedDB.open('bunki-voice-clips-v1');
+  const req = indexedDB.open('bunki-voice-clips-v2');
   req.onsuccess = () => { const db = req.result; try { const r = db.transaction(['index'], 'readonly').objectStore('index').getAllKeys(); r.onsuccess = () => { done(r.result.map(String)); db.close(); }; } catch (e) { done([String(e)]); } };
   req.onerror = () => done(['open failed']);
 }));

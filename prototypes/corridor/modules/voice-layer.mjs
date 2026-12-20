@@ -1222,7 +1222,7 @@ export function installVoiceLayer(host) {
       // without a voice the note is the cause's short form; its title (below) the whole line
       let note;
       if (silent) note = reasonWords(silent);
-      else if (narrated) note = host.narrationVoiceName?.() || tx(...VOICE_SOURCES.recorded);
+      else if (narrated) note = host.narrationVoiceName?.(p) || tx(...VOICE_SOURCES.recorded);
       // where the read is, not which machine speaks (Settings names that)
       else if (active) note = `${reader.index + 1} / ${plan.length}`;
       else note = tx(`全${plan.length}文`, `${plan.length} sentence${plan.length === 1 ? '' : 's'}`);

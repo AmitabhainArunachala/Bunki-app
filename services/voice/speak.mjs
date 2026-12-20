@@ -8,8 +8,17 @@
  * serves the build's own copy of that file (`voice: false`), so the app stays quiet there with no
  * failed request. There is no pairing and no token:
  * the server that serves the app holds the provider key and answers its own pages. The order is
- * the kept clip first, then a new clip made once by fal (`elevenlabs/tts/eleven-v4`, the one
- * approved voice) and kept. A clip never changes once made, so a kept one is always current.
+ * the kept clip first, then a new clip made once by fal (`elevenlabs/tts/eleven-v4`) and kept. A clip
+ * never changes once made, so a kept one is always current.
+ *
+ * The voice (the owner's four, 2026-12-20: "isn't the whole point that the SRS Nihongo study engine is the
+ * SAME ENGINE AND SRS SETUP verbatim"): one of Sakura, Asahi, Aki and Takumi, chosen here by Nihongo Study's
+ * own rule (nihongo-srs sync/worker/speak-audio.mjs, voiceFor): the seed is the request's voice key (a card
+ * key seeds from its bare GUID), else its card GUID, else its input key; the voice is
+ * roster[first 32 bits of sha256(seed) mod 4], the roster in Nihongo Study's order. So a card sounds the same
+ * in Bunki's Study Room as in Nihongo Study, and one key (an article, a deck card, a word) keeps one voice.
+ * The client never names a voice: its profile must be the one approved profile. An article with a
+ * recording keeps the recording's voice (RECORDED_VOICES).
  *
  * This one file runs in two places, with web APIs only (fetch, Request, Response, crypto.subtle):
  *  - Node: services/voice/node.mjs puts it in front of the local preview's static host;
@@ -24,7 +33,18 @@
 /* global AbortController, Request, Response, URL, TextEncoder, TextDecoder, crypto, caches, console, setTimeout, clearTimeout */
 
 export const VOICE_MODEL = 'elevenlabs/tts/eleven-v4';
+/** The approved profile's voice (Sakura): the profile a client sends names it, and no other. */
 export const VOICE_ID = 'EGPLqH9Wz2tNLu58EJVR';
+/** The four voices, in Nihongo Study's roster order (its NSRS_AUDIO_VOICES): Sakura, Asahi, Aki, Takumi. */
+export const VOICE_ROSTER = Object.freeze([
+  'EGPLqH9Wz2tNLu58EJVR',
+  'GKDaBI8TKSBJVhsCLD6n',
+  'ngvNHfiCrXLPAHcTrZK1',
+  'hV5AJXCCNGT56GPYPLiG',
+]);
+/** An article read from a recording keeps the recording's voice for everything said in it (each key here is
+ * an article's voice key; audio/article-narration.json names its clips' voice, the lock that voice's id). */
+export const RECORDED_VOICES = Object.freeze({ 'article:jawiki:5294446': 'EGPLqH9Wz2tNLu58EJVR' });
 export const SPEAK_PATH = '/v1/audio/speak';
 /** Whether this host has the voice, and whether a key is loaded (never the key). */
 export const ROUTE_PATH = '/api/voice-route.json';
@@ -36,6 +56,59 @@ export const MAX_BODY = 512 * 1024;
 const PROVIDER_MS = 60 * 1000;
 const JAPANESE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f]/u;
 const KEY = /^[a-f0-9]{64}$/;
+const CARD = /^nsrs-[a-z]-[0-9a-f]{12}$/;
+const VOICE_KINDS = new Set(['card', 'word', 'conv', 'article', 'record']);
+const BAD_ID = /[\s\p{Cc}]/u;
+
+/** A `kind:id` voice key: Nihongo Study's own check (client/audio/speech-text.mjs, isVoiceKey). */
+export function isVoiceKey(value) {
+  if (typeof value !== 'string' || value.length > 128) return false;
+  const colon = value.indexOf(':');
+  if (colon <= 0) return false;
+  const kind = value.slice(0, colon);
+  const id = value.slice(colon + 1);
+  if (!VOICE_KINDS.has(kind) || id.length === 0) return false;
+  if (kind === 'card') return CARD.test(id);
+  const codepoints = [...id].length;
+  return codepoints >= 1 && codepoints <= 120 && !BAD_ID.test(id);
+}
+
+/** Cards seed from their bare GUID; every other valid key seeds from itself (speech-text.mjs, voiceSeed). */
+export function voiceSeed(key) {
+  if (!isVoiceKey(key)) throw new Error('invalid voice key');
+  return key.startsWith('card:') ? key.slice('card:'.length) : key;
+}
+
+/** The seed of a request, by Nihongo Study's order: its voice key, else its card GUID, else its input key. A body
+ * that carries a malformed one of them, or both a voice key and a card GUID, has none (Nihongo Study refuses it). */
+export function requestSeed(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const keyed = Object.hasOwn(body, 'voiceKey');
+  const carded = Object.hasOwn(body, 'cardGuid');
+  if (keyed && carded) return null;
+  if (keyed) return isVoiceKey(body.voiceKey) ? voiceSeed(body.voiceKey) : null;
+  if (carded)
+    return typeof body.cardGuid === 'string' && CARD.test(body.cardGuid) ? body.cardGuid : null;
+  return typeof body.inputKey === 'string' && KEY.test(body.inputKey) ? body.inputKey : null;
+}
+
+/** The voice for a seed: roster[first 32 bits of sha256(seed as UTF-8) mod the roster's length] (voiceFor). */
+export async function voiceForSeed(seed, roster = VOICE_ROSTER) {
+  const hash = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed)));
+  return roster[parseInt(hash.slice(0, 8), 16) % roster.length];
+}
+
+/** The voice a request is answered in: a recorded article's own voice, else the rule's. Null for no seed. */
+export async function voiceForRequest(
+  body,
+  { roster = VOICE_ROSTER, recorded = RECORDED_VOICES } = {},
+) {
+  const seed = requestSeed(body);
+  if (seed === null) return null;
+  const key = Object.hasOwn(body, 'voiceKey') ? body.voiceKey : null;
+  if (key && Object.hasOwn(recorded, key) && roster.includes(recorded[key])) return recorded[key];
+  return voiceForSeed(seed, roster);
+}
 
 /** Whether a path belongs to the voice route (everything else is the site's). */
 export const isVoicePath = (path) => path === ROUTE_PATH || path.startsWith('/v1/');
@@ -43,9 +116,10 @@ export const isVoicePath = (path) => path === ROUTE_PATH || path.startsWith('/v1
 const hex = (buffer) =>
   Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-/** The clip's name: sha256 of [text, voice, model]. The same text in the same voice is one clip. */
-export async function clipKey(text) {
-  const bytes = new TextEncoder().encode(JSON.stringify([text, VOICE_ID, VOICE_MODEL]));
+/** The clip's name: sha256 of [text, voice, model]. The same text in the same voice is one clip, and a clip kept in
+ * one voice is never the answer for another. */
+export async function clipKey(text, voiceId = VOICE_ID) {
+  const bytes = new TextEncoder().encode(JSON.stringify([text, voiceId, VOICE_MODEL]));
   return hex(await crypto.subtle.digest('SHA-256', bytes));
 }
 
@@ -80,9 +154,14 @@ export function speechText(body) {
   return { text };
 }
 
-/** One new clip from fal. Resolves { bytes, contentType }; a refusal carries `billed` (false when
- * fal said no before making anything). */
-export async function falSynthesize(text, { key, fetch: fetchFn = globalThis.fetch } = {}) {
+/** One new clip from fal in one of the four voices. Resolves { bytes, contentType }; a refusal carries `billed`
+ * (false when fal said no before making anything). */
+export async function falSynthesize(
+  text,
+  { key, voice = VOICE_ID, fetch: fetchFn = globalThis.fetch } = {},
+) {
+  if (!VOICE_ROSTER.includes(voice))
+    throw Object.assign(new Error('voice not approved'), { billed: false });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROVIDER_MS);
   const fail = (message, billed) => Object.assign(new Error(message), { billed });
@@ -92,7 +171,7 @@ export async function falSynthesize(text, { key, fetch: fetchFn = globalThis.fet
       redirect: 'manual',
       signal: controller.signal,
       headers: { Authorization: `Key ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language_code: 'ja', text, voice: VOICE_ID }),
+      body: JSON.stringify({ language_code: 'ja', text, voice }),
     });
     if (!post.ok) {
       try {
@@ -232,6 +311,7 @@ export function createSpeakRoute({
   inflight = new Map(),
   waitUntil = (promise) => promise,
   now = () => Date.now(),
+  recorded = RECORDED_VOICES,
 } = {}) {
   const keyNow = () => {
     try {
@@ -252,7 +332,7 @@ export function createSpeakRoute({
   // One new clip per sentence at a time: the work is registered before its first wait and held until the clip is
   // kept, so a second request for the same sentence (during the rate check, the provider call or the store write)
   // joins it and is never paid for twice. A refusal is shared as its parts; each caller builds its own answer.
-  function newClip(request, text, key, auto) {
+  function newClip(request, text, key, auto, voice) {
     if (inflight.has(key)) return inflight.get(key);
     let kept = Promise.resolve();
     const pending = (async () => {
@@ -277,10 +357,11 @@ export function createSpeakRoute({
         auto,
         ms: now() - t0,
         key: key.slice(0, 16),
+        voice,
         ...extra,
       });
       try {
-        const clip = await synthesize(text, { key: providerKey, fetch: fetchFn });
+        const clip = await synthesize(text, { key: providerKey, voice, fetch: fetchFn });
         kept = Promise.resolve()
           .then(() => store.put(key, clip))
           .catch(() => {});
@@ -343,6 +424,7 @@ export function createSpeakRoute({
         keyLoaded: !!keyNow(),
         model: VOICE_MODEL,
         voiceId: VOICE_ID,
+        voices: VOICE_ROSTER,
       });
     }
     if (url.pathname !== SPEAK_PATH) return json(404, { error: 'not-found' });
@@ -374,7 +456,9 @@ export function createSpeakRoute({
     }
     const parsed = speechText(body);
     if (parsed.error) return json(parsed.error[0], { error: parsed.error[1] });
-    const key = await clipKey(parsed.text);
+    const voice = await voiceForRequest(body, { recorded });
+    if (!voice) return json(400, { error: 'speech-input-invalid' });
+    const key = await clipKey(parsed.text, voice);
     let clip;
     let cache = 'hit';
     try {
@@ -385,7 +469,7 @@ export function createSpeakRoute({
     if (!clip?.bytes?.length) {
       cache = 'miss';
       // a read that starts by itself (cache=only) speaks too: "it should just play no matter what or where"
-      const made = await newClip(request, parsed.text, key, url.search === '?cache=only');
+      const made = await newClip(request, parsed.text, key, url.search === '?cache=only', voice);
       if (made.refused) return json(...made.refused);
       clip = made.clip;
     }
@@ -394,7 +478,7 @@ export function createSpeakRoute({
       headers: {
         'content-type': clip.contentType || 'audio/mpeg',
         ...NO_STORE,
-        'x-nsrs-audio-voice-id': VOICE_ID,
+        'x-nsrs-audio-voice-id': voice,
         'x-nsrs-audio-cache': cache,
       },
     });

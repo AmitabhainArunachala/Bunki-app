@@ -15687,7 +15687,10 @@ const VOICE_LOCK = {
   "narration": {
     "model": "fal elevenlabs/tts/eleven-v4",
     "voices": {
-      "sakura": "Sakura"
+      "sakura": "Sakura",
+      "asahi": "Asahi",
+      "aki": "Aki",
+      "takumi": "Takumi"
     }
   }
 };
@@ -15721,11 +15724,15 @@ function ensureArticleNarration() {
 }
 if (typeof window !== 'undefined') void ensureArticleNarration();
 /** The voice a narrated surface carries, named for the learner. It comes from the role law, not
- * from a manifest-wide field: v2 has no global voice, because each clip owns its own. */
-const narrationVoiceName = (role = 'narrator') => {
-  // the one voice the admitted manifest's clips are in, when they share one: the lock lists it, or
-  // the manifest would not have been admitted; otherwise, and before any manifest, the role law's
-  const voices = new Set(Object.values(articleNarration?.articles || {}).flatMap(article => article.clips.map(clip => clip.voice)));
+ * from a manifest-wide field: v2 has no global voice, because each clip owns its own. Given an
+ * article with a recording, the name is its own recording's voice (the voice he hears there: the
+ * voice route keeps a recorded article in its recording's voice), named from the lock's list. */
+const narrationVoiceName = (role = 'narrator', p = null) => {
+  // the one voice the article's own clips are in, else the one the admitted manifest's clips are in,
+  // when they share one: the lock lists it, or the manifest would not have been admitted; otherwise,
+  // and before any manifest, the role law's
+  const own = new Set((p ? narrationClips(p) : []).map(clip => clip.voice));
+  const voices = own.size ? own : new Set(Object.values(articleNarration?.articles || {}).flatMap(article => article.clips.map(clip => clip.voice)));
   const [only] = role === 'narrator' && voices.size === 1 ? voices : [];
   return (only && (VOICE_LOCK.narration?.voices[only] || NARRATION_VOICES[only])) || NARRATION_VOICES[voiceForRole(role)] || '';
 };
@@ -39890,7 +39897,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       stopRecorded: () => stopRecAudio(),
       rateRecorded: (rate) => { if (recAudioEl) recAudioEl.playbackRate = rate; },
       narration: (p) => narrationClips(p),
-      narrationVoiceName: () => narrationVoiceName(),
+      narrationVoiceName: (p) => narrationVoiceName('narrator', p || null),
       // The optional "Practice once" invitation at a reading's natural voiced end: one word deliberately opened at
       // two distinct source tokens in this visit, and a same-sense sentence printed in another already loaded article.
       articlePractice: {
