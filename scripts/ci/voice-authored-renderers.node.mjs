@@ -11,6 +11,8 @@ const code = (path) => readFileSync(resolve(root, path), 'utf8');
 const mod = (path) => import(pathToFileURL(resolve(root, path)));
 const voice = await mod('modules/voice-layer.mjs');
 const { voiceKeyOf } = await mod('modules/voice-seam.mjs');
+const { calendarExcerpt } = await mod('modules/calendar-context.mjs');
+const { calendarSlots, calendarView } = await mod('modules/calendar-display.mjs');
 const src = code('corridor.js'),
   worlds = code('modules/worlds.mjs'),
   words = code('modules/word-entry.mjs');
@@ -185,6 +187,7 @@ const S = { dials: { furigana: 2 }, stack: [] },
 const body = [
   fun(src, 'rubyNode'),
   fun(words, 'wordRow'),
+  fun(src, 'calendarPlanForSentence'),
   fun(src, 'renderSentenceTokens'),
   fun(worlds, 'kanjiFamilyControlId'),
   fun(src, 'renderFamilyExampleNode'),
@@ -203,6 +206,9 @@ const body = [
 const model = runInNewContext(body, {
   ...voice,
   voiceKeyOf,
+  calendarExcerpt,
+  calendarSlots,
+  calendarView,
   S,
   D: { passages: [] },
   document,
