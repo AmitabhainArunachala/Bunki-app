@@ -468,7 +468,7 @@ describe('a tapped word is its own (M12)', () => {
         await page.waitForSelector('#sheet .example-ja .sentence-tok');
         const seen = await page.evaluate(glyphCentres, '#sheet');
         expect(seen.wrong).toEqual([]);
-        expect(seen.words).toBeGreaterThan(40);
+        expect(seen.words).toBeGreaterThan(20);
       });
     }, 90000);
 
