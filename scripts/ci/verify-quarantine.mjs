@@ -28,12 +28,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../..');
 
 export const RETIRED_VERIFIER_SHA256 =
-  '5965b75f8cc37f4548c6c4c1b300bd4ffb50b6c880b42db13d916dc5c8e1b304';
+  'b50cd38827620e29100c62b0eb55698ba7509de765a8aa771836058530fd69c1';
 
 export const RETIRED_EXPECTED_PARITY_IDS = Object.freeze([
   'lj-01-unstarted-capture-rests-retained-schedule',
   'lj-02-tray-start-promotes-unstarted-row',
-  'lj-03-reader-save-defaults-unstarted',
+  'lj-03-reader-save-makes-the-card',
   'lj-04-reader-separate-save-and-start',
   'lj-05-tutor-cards-require-confirmation',
   'lj-06-tutor-proposal-clears-on-leave-and-recovers',

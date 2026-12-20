@@ -29,7 +29,7 @@ import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWo
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
-import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
+import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
@@ -3673,6 +3673,9 @@ window.bunkiDriftDepth = (depth) => {
     if (root) paintRoomScaleThread(root);
   }
 };
+// 段階 — the first screen's level slider is the learner's one level (M10): what it is set to is kept here, where the shelf
+// and the tests read it, and the sky starts from it when the app opens again (boot)
+window.bunkiDriftLevel = (value) => { setLearnerLevel(value); };
 addEventListener('pagehide', () => {
   readerTicketRevoke();
   if (mockClock && S.assessmentLibrary?.activeAttemptId && recordReady()) {
@@ -4607,6 +4610,8 @@ async function installLibraryCandidates() {
 
 async function boot() {
   configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
+  // the sky opens at the learner's one level (M10): the slider's last setting, or a level chosen in the tests
+  { const level = learnerLevel(); if (level) window.__DRIFT__?.setLevel?.(level); }
   const params = new URLSearchParams(location.search);
   // A reload cannot reconstruct the entry sheet until data has booted, so the
   // stroke room's marker goes: it names a room this boot cannot restore.
@@ -7505,6 +7510,12 @@ function renderShelfBody(search = null) {
   let dropCount = 0;
   while (dropCount < matches.length && leading.has(matches[dropCount].addedAt)) dropCount += 1;
   if (filters.sort === 'today' && unfiltered) matches = [...matches.slice(0, dropCount), ...shelfDailyOrder(matches.slice(dropCount), day)];
+  // M10 · the shelf leans to the learner's level (the first screen's slider): in today's order, the readings at that level
+  // stand first, then those one step away, and so on, each keeping its place among its own; a level picked in the filters
+  // or another order is his own choice and stands as it is
+  const lean = filters.sort === 'today' && !filters.jlpt ? learnerLevel() : null;
+  const leanStep = (p) => { const n = Number(storyLevel(p).step.slice(1)); return n ? Math.abs(n - Number(lean.slice(1))) : 5; };
+  if (lean) matches.sort((a, b) => leanStep(a) - leanStep(b));
   matches.push(...candidateMatches); // PROTOTYPE library110-20261110
 
   const count=el('p','shelf-results-count',shelfTallyText(matches));count.setAttribute('role','status');controls.append(count);
@@ -7591,6 +7602,8 @@ function renderShelfBody(search = null) {
       const j = x % (i + 1);
       [order[i], order[j]] = [order[j], order[i]];
     }
+    // the day's draw leans to his level too: nearest first, the day's own order among the equally near (M10)
+    if (lean) order.sort((a, b) => leanStep(pool[a]) - leanStep(pool[b]));
     const perBand = new Map();
     for (const ix of order) {
       if (picks.length >= 6) break;
@@ -10808,6 +10821,10 @@ function ladderGlossRung(visit) {
   const undo = visit.gloss();
   visit.clearGloss = typeof undo === 'function' ? undo : null;
   visit.onGloss?.();
+  // M12 · the English now under the word stays on the glass: on the screen's last line it stood under the tab bar, and
+  // the word's next tap, for its card, landed on the bar (し of タイアップします). Read through typeof: a suite that lifts
+  // the ladder alone has no layersOnGlass.
+  if (typeof layersOnGlass === 'function' && visit.anchor.isConnected) layersOnGlass(visit.anchor);
   return 'gloss';
 }
 function removeMini({ keep = null } = {}) {
@@ -11876,9 +11893,10 @@ async function toggleWordSave(node, label) {
   const answer = node.t === 'word' ? canonicalRecordJson(S.deepWords?.[node.id] ?? null) : null;
   let addition = null;
   let removedSuppressionInfo = null;
+  // M6 · a save here is a card at once, as the one keep's (keepWord); the private collection keeps its saves unstarted
   const saved = await toggleTaken(node, label, {
-    promote: false,
-    start: false,
+    promote: !personalHost,
+    start: !personalHost,
     expectedRemoval: existing,
     // Derive the inverse from the same record revision as the acknowledged Save.
     onCapture: (latest, patch) => {
@@ -12285,11 +12303,8 @@ function buildPlaceChooser({ node, label, current, kind = 'menu', more = [], onP
   const places = el('div', 'save-chooser-places');
   places.setAttribute('role', 'group');
   places.setAttribute('aria-labelledby', title.id);
-  const what = el('p', 'save-chooser-what', !current && bundledReaderListWord(node)
-    ? tx('リストには語と出典が残る。学習は「ことば」で「始める」を押す。',
-      'A list keeps the word and its source. To study it, press start in Words.')
-    : tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
-      'Every saved word becomes a card. A list is one more place for it.'));
+  const what = el('p', 'save-chooser-what', tx('保存した語はどれもカードになる。リストはもう一つの置き場。',
+    'Every saved word becomes a card. A list is one more place for it.'));
   what.id = `${ids.title}-what`;
   places.setAttribute('aria-describedby', what.id);
   head.append(what);
@@ -14284,9 +14299,13 @@ async function keepWord(node, label) {
   if (capturePending.has(key)) return { status: 'failed', key, reason: 'busy' };
   capturePending.add(key);
   let addition = null;
+  // M6 · a saved word is a card at once: it joins the Review sitting with no second step ("a tapped word becomes a card
+  // in 5 seconds or less"). A keep that completes a row kept before leaves that row as it was, and the private
+  // collection's host keeps its saves unstarted (personalCapturePatchAllowed)
+  const start = !personalHost && !completes;
   const write = commitCapture(node, label, Date.now(), {
-    promote: false,
-    start: false,
+    promote: start,
+    start,
     // the one keep may keep a word no dictionary at hand answers by the reading its door carries (wordCapturePlan)
     doorReading: true,
     onCapture: (latest, patch) => {
@@ -14488,7 +14507,8 @@ async function writeListMembership(node, label, listName, on) {
       if (neutral && !item) {
         if (!bundledReaderListWord(node)) throw declineWrite('reader-source-changed');
         if (wordCaptureState(node, latest) !== 'take') throw new Error('word-identity-conflict');
-        patch = captureStorePatch(latest, node, label, Date.now(), null, { start: false });
+        // M6 · on a list it is a card at once as well: the list is one more place for it, not a waiting room
+        patch = captureStorePatch(latest, node, label, Date.now(), null, { start: true });
         item = patch.taken.at(-1);
       } else {
         if (!item) throw new Error('captured-item-no-longer-available');
@@ -22190,13 +22210,9 @@ function createAssessmentRoom() {
     owned: recordWritable, recordState: recordRoomState,
     appendLookupText: (container, text, context) => appendJapaneseLookup(container, text, context),
     assistance: (selected, itemId) => assessmentV2Module.assessmentItemAssistanceV2(selected.attempt, itemId),
-    initialLevel: () => {
-      // the level last chosen in this room; before any choice here, the test the learner said they are working toward (Me)
-      try { const value = localStorage.getItem('kairo-exam-level-v1'); if (['N5', 'N4', 'N3', 'N2', 'N1'].includes(value)) return value; }
-      catch { /* no storage: the goal below, read the same way, answers null too */ }
-      return meGoal()?.level || null;
-    },
-    rememberLevel: (value) => { try { localStorage.setItem('kairo-exam-level-v1', value); } catch { /* a device preference only */ } },
+    // the learner's one level (M10): the first screen's slider moves it, and a level card here moves it for the whole app
+    initialLevel: () => learnerLevel(),
+    rememberLevel: (value) => { if (setLearnerLevel(value)) window.__DRIFT__?.setLevel?.(value); },
     olderSets: (level) => {
       if (D.mock) return { state: 'ready', sets: D.mock.filter((set) => set.level === level) };
       if (mockFailed('index')) return { state: 'failed', sets: [] };
@@ -26744,7 +26760,7 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
     };
   };
 
-  const readCaptures = (options) => {
+  const readStoredCaptures = (options) => {
     // Missing mirrors are normal in a local journal and in a replica.
     // Two present, contradictory claims cannot establish an occurrence.
     // Preserve malformed rows so they also continue to block duplicate ids.
@@ -26780,6 +26796,21 @@ function createBridgeForScope({ scopeKey, adapter = null, host = null, preview =
       } catch { /* fall back to in-memory copy */ }
     }
     return memCaptures.map(normalize);
+  };
+  // withCards (the Words rows and the word page's history): each look-up names the card the record holds for its word
+  // now. A word looked up before it was saved carries no card of its own (noteEncounter asks once, at the tap), so its
+  // row went on saying "No card yet" after Save had made the card (M6). Asked as the word page asks; nothing written back.
+  const readCaptures = (options) => {
+    const list = readStoredCaptures(options);
+    if (options?.withCards !== true) return list;
+    const asked = new Map();
+    return list.map((capture) => {
+      if (!capture || capture.targetTaskKey || !capture.surface) return capture;
+      const word = capture.lemma || capture.surface, reading = capture.reading || '';
+      const key = JSON.stringify([word, reading]);
+      if (!asked.has(key)) asked.set(key, resolveTargetTaskKeyFor(adapter, intentJournal, word, reading) || null);
+      return asked.get(key) ? { ...capture, targetTaskKey: asked.get(key) } : capture;
+    });
   };
 
   return {
@@ -39000,7 +39031,7 @@ function renderWordNode(sheet, node, owner = sheet) {
     const catalog = bridge.getCatalog();
     const intentProjection = bridge.intentJournal.readProjection();
     const drafts = typeof bridge.getDraftsWithRecovery === 'function' ? bridge.getDraftsWithRecovery() : projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
-    const captures = bridge.readCaptures();
+    const captures = bridge.readCaptures({ withCards: true });
     const encounters = !studyEngine ? [] : studyEngine.projectReadingEncounters({
       captures,
       intentProjection,
@@ -45980,7 +46011,7 @@ function mountWordsInboxSection(host, existingSection = null) {
   const drafts = typeof bridge.getDraftsWithRecovery === 'function'
     ? bridge.getDraftsWithRecovery()
     : projectDraftsWithIntent(bridge.intentJournal.readDrafts(), intentProjection);
-  const captures = bridge.readCaptures();
+  const captures = bridge.readCaptures({ withCards: true });
   const encounters = !studyEngine ? [] : studyEngine.projectReadingEncounters({
     captures,
     intentProjection,

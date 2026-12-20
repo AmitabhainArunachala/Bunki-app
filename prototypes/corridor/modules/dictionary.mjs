@@ -2047,111 +2047,270 @@ function normalizeGloss(s) {
   return bare;
 }
 
-/* A small, finite inflected-form fallback. It is not a tokenizer: for a
- * Japanese query it reads one known ending (polite, past, negative, te) and
- * proposes the dictionary spellings that ending can come from. Every proposed
- * spelling is then checked against the real dictionary rows; nothing here
- * creates an entry or claims which homograph the user meant. */
+/* A finite inflected-form fallback. It is not a tokenizer: for a Japanese
+ * query it undoes known endings by rule, one after another (出しかねません:
+ * ません → 出しかね, the stem of 出しかねる; かねる after a stem → 出し, the
+ * stem of 出す), and proposes the dictionary spellings the query can be built
+ * from, auxiliaries included (かねる). Every proposed spelling is then checked
+ * against the real dictionary rows; nothing here creates an entry or claims
+ * which homograph the user meant.
+ *
+ * A rule is [ending, replacement, the form kinds it applies to, the kind it
+ * makes, 'aux' when the ending is itself a dictionary word]. Kinds: any (the
+ * query as typed), v1 / v5 / vs / vk / adj (dictionary forms: ichidan, godan,
+ * する, 来る, i-adjective), n (the word a する verb is made on), masu (the
+ * stem before ます), neg (the stem before
+ * ない), te (a form ending て/で), ta (a form ending た/だ). */
 let INFLECTION_ROWS = null;
 const INFLECTION_RULES = [
-  ['くありませんでした', 'adjective'],
-  ['くありません', 'adjective'],
-  ['くなかった', 'adjective'],
-  ['ませんでした', 'polite'],
-  ['ていました', 'te'],
-  ['ていません', 'te'],
-  ['ています', 'te'],
-  ['ていない', 'te'],
-  ['ている', 'te'],
-  ['てください', 'te'],
-  ['ません', 'polite'],
-  ['ました', 'polite'],
-  ['ましょう', 'polite'],
-  ['ます', 'polite'],
-  ['たかった', 'polite'],
-  ['たくない', 'polite'],
-  ['くない', 'adjective'],
-  ['たい', 'polite'],
-  ['なかった', 'negative'],
-  ['ない', 'negative'],
-  ['かったです', 'adjective'],
-  ['いです', 'adjective'],
-  ['かった', 'adjective'],
-  ['くて', 'adjective'],
-  ['ければ', 'adjective'],
-  ['かろう', 'adjective'],
-  ['く', 'adjective'],
-  ['て', 'te'],
-  ['で', 'te'],
-  ['た', 'past'],
-  ['だ', 'past'],
+  // polite, wishing, while, imperative of respect: the stem before ます
+  ['ませんでした', '', 'any', 'masu'],
+  ['ません', '', 'any', 'masu'],
+  ['ました', '', 'any', 'masu'],
+  ['ましょう', '', 'any', 'masu'],
+  ['まして', '', 'any', 'masu'],
+  ['ます', '', 'any', 'masu'],
+  ['なさい', '', 'any', 'masu'],
+  ['ながら', '', 'any', 'masu'],
+  ['たい', '', 'any adj', 'masu'],
+  ['たがる', '', 'any v5', 'masu'],
+  // i-adjectives (and ない, たい, which inflect as they do)
+  ['くありませんでした', 'い', 'any', 'adj'],
+  ['くありません', 'い', 'any', 'adj'],
+  ['くなかった', 'い', 'any', 'adj'],
+  ['くない', 'い', 'any', 'adj'],
+  ['かったです', 'い', 'any', 'adj'],
+  ['かった', 'い', 'any ta', 'adj'],
+  ['くて', 'い', 'any te', 'adj'],
+  ['ければ', 'い', 'any', 'adj'],
+  ['かろう', 'い', 'any', 'adj'],
+  ['いです', 'い', 'any', 'adj'],
+  ['く', 'い', 'any', 'adj'],
+  // negative: the stem before ない
+  ['ない', '', 'any adj', 'neg'],
+  ['ないで', '', 'any', 'neg'],
+  ['ずに', '', 'any', 'neg'],
+  ['ず', '', 'any', 'neg'],
+  ['ぬ', '', 'any', 'neg'],
+  // passive, potential, causative: ichidan verbs made on another stem
+  ['させる', 'する', 'any v1', 'vs'],
+  ['させる', '', 'any v1', 'neg'],
+  ['せる', '', 'any v1', 'neg'],
+  ['される', '', 'any v1', 'neg'],
+  ['られる', '', 'any v1', 'neg'],
+  ['れる', '', 'any v1', 'neg'],
+  ['える', 'う', 'any v1', 'v5'],
+  ['ける', 'く', 'any v1', 'v5'],
+  ['げる', 'ぐ', 'any v1', 'v5'],
+  ['せる', 'す', 'any v1', 'v5'],
+  ['てる', 'つ', 'any v1', 'v5'],
+  ['ねる', 'ぬ', 'any v1', 'v5'],
+  ['べる', 'ぶ', 'any v1', 'v5'],
+  ['める', 'む', 'any v1', 'v5'],
+  ['れる', 'る', 'any v1', 'v5'],
+  // auxiliaries after the te-form: the te-form
+  ['ている', 'て', 'any v1', 'te'],
+  ['でいる', 'で', 'any v1', 'te'],
+  ['てる', 'て', 'any v1', 'te'],
+  ['ておく', 'て', 'any v5', 'te'],
+  ['でおく', 'で', 'any v5', 'te'],
+  ['とく', 'て', 'any v5', 'te'],
+  ['どく', 'で', 'any v5', 'te'],
+  ['てしまう', 'て', 'any v5', 'te'],
+  ['でしまう', 'で', 'any v5', 'te'],
+  ['ちゃう', 'て', 'any v5', 'te'],
+  ['じゃう', 'で', 'any v5', 'te'],
+  ['てみる', 'て', 'any v1', 'te'],
+  ['でみる', 'で', 'any v1', 'te'],
+  ['ていく', 'て', 'any v5', 'te'],
+  ['でいく', 'で', 'any v5', 'te'],
+  ['てくる', 'て', 'any vk', 'te'],
+  ['でくる', 'で', 'any vk', 'te'],
+  ['てある', 'て', 'any v5', 'te'],
+  ['てもらう', 'て', 'any v5', 'te'],
+  ['でもらう', 'で', 'any v5', 'te'],
+  ['てくれる', 'て', 'any v1', 'te'],
+  ['でくれる', 'で', 'any v1', 'te'],
+  ['てあげる', 'て', 'any v1', 'te'],
+  ['であげる', 'で', 'any v1', 'te'],
+  ['ていただく', 'て', 'any v5', 'te'],
+  ['でいただく', 'で', 'any v5', 'te'],
+  ['てほしい', 'て', 'any adj', 'te'],
+  ['でほしい', 'で', 'any adj', 'te'],
+  ['てください', 'て', 'any', 'te'],
+  ['でください', 'で', 'any', 'te'],
+  // past conditional and listing: the past
+  ['たら', 'た', 'any', 'ta'],
+  ['だら', 'だ', 'any', 'ta'],
+  ['たり', 'た', 'any', 'ta'],
+  ['だり', 'だ', 'any', 'ta'],
+  // te-form and past: the dictionary form
+  ['って', 'う', 'any te', 'v5'],
+  ['って', 'つ', 'any te', 'v5'],
+  ['って', 'る', 'any te', 'v5'],
+  ['って', 'く', 'any te', 'v5'],
+  ['いて', 'く', 'any te', 'v5'],
+  ['いで', 'ぐ', 'any te', 'v5'],
+  ['して', 'す', 'any te', 'v5'],
+  ['して', 'する', 'any te', 'vs'],
+  ['んで', 'む', 'any te', 'v5'],
+  ['んで', 'ぶ', 'any te', 'v5'],
+  ['んで', 'ぬ', 'any te', 'v5'],
+  ['きて', 'くる', 'any te', 'vk'],
+  ['て', 'る', 'any te', 'v1'],
+  ['った', 'う', 'any ta', 'v5'],
+  ['った', 'つ', 'any ta', 'v5'],
+  ['った', 'る', 'any ta', 'v5'],
+  ['った', 'く', 'any ta', 'v5'],
+  ['いた', 'く', 'any ta', 'v5'],
+  ['いだ', 'ぐ', 'any ta', 'v5'],
+  ['した', 'す', 'any ta', 'v5'],
+  ['した', 'する', 'any ta', 'vs'],
+  ['んだ', 'む', 'any ta', 'v5'],
+  ['んだ', 'ぶ', 'any ta', 'v5'],
+  ['んだ', 'ぬ', 'any ta', 'v5'],
+  ['きた', 'くる', 'any ta', 'vk'],
+  ['た', 'る', 'any ta', 'v1'],
+  // conditional and volitional
+  ['えば', 'う', 'any', 'v5'],
+  ['けば', 'く', 'any', 'v5'],
+  ['げば', 'ぐ', 'any', 'v5'],
+  ['せば', 'す', 'any', 'v5'],
+  ['てば', 'つ', 'any', 'v5'],
+  ['ねば', 'ぬ', 'any', 'v5'],
+  ['べば', 'ぶ', 'any', 'v5'],
+  ['めば', 'む', 'any', 'v5'],
+  ['れば', 'る', 'any', 'v1'],
+  ['れば', 'る', 'any', 'v5'],
+  ['しよう', 'する', 'any', 'vs'],
+  ['こよう', 'くる', 'any', 'vk'],
+  ['よう', 'る', 'any', 'v1'],
+  ['おう', 'う', 'any', 'v5'],
+  ['こう', 'く', 'any', 'v5'],
+  ['ごう', 'ぐ', 'any', 'v5'],
+  ['そう', 'す', 'any', 'v5'],
+  ['とう', 'つ', 'any', 'v5'],
+  ['のう', 'ぬ', 'any', 'v5'],
+  ['ぼう', 'ぶ', 'any', 'v5'],
+  ['もう', 'む', 'any', 'v5'],
+  ['ろう', 'る', 'any', 'v5'],
+  // a verb that follows a stem (出しかねる, 読み切る, 食べ過ぎる): the stem, and the verb itself
+  ['かねる', '', 'any v1', 'masu', 'aux'],
+  ['兼ねる', '', 'any v1', 'masu', 'aux'],
+  ['すぎる', '', 'any v1', 'masu', 'aux'],
+  ['過ぎる', '', 'any v1', 'masu', 'aux'],
+  ['はじめる', '', 'any v1', 'masu', 'aux'],
+  ['始める', '', 'any v1', 'masu', 'aux'],
+  ['つづける', '', 'any v1', 'masu', 'aux'],
+  ['続ける', '', 'any v1', 'masu', 'aux'],
+  ['おえる', '', 'any v1', 'masu', 'aux'],
+  ['終える', '', 'any v1', 'masu', 'aux'],
+  ['かける', '', 'any v1', 'masu', 'aux'],
+  ['掛ける', '', 'any v1', 'masu', 'aux'],
+  ['きれる', '', 'any v1', 'masu', 'aux'],
+  ['切れる', '', 'any v1', 'masu', 'aux'],
+  ['わすれる', '', 'any v1', 'masu', 'aux'],
+  ['忘れる', '', 'any v1', 'masu', 'aux'],
+  ['そびれる', '', 'any v1', 'masu', 'aux'],
+  ['あげる', '', 'any v1', 'masu', 'aux'],
+  ['上げる', '', 'any v1', 'masu', 'aux'],
+  ['つける', '', 'any v1', 'masu', 'aux'],
+  ['付ける', '', 'any v1', 'masu', 'aux'],
+  ['きる', '', 'any v5', 'masu', 'aux'],
+  ['切る', '', 'any v5', 'masu', 'aux'],
+  ['だす', '', 'any v5', 'masu', 'aux'],
+  ['出す', '', 'any v5', 'masu', 'aux'],
+  ['おわる', '', 'any v5', 'masu', 'aux'],
+  ['終わる', '', 'any v5', 'masu', 'aux'],
+  ['こむ', '', 'any v5', 'masu', 'aux'],
+  ['込む', '', 'any v5', 'masu', 'aux'],
+  ['あう', '', 'any v5', 'masu', 'aux'],
+  ['合う', '', 'any v5', 'masu', 'aux'],
+  ['なおす', '', 'any v5', 'masu', 'aux'],
+  ['直す', '', 'any v5', 'masu', 'aux'],
+  ['そこなう', '', 'any v5', 'masu', 'aux'],
+  ['損なう', '', 'any v5', 'masu', 'aux'],
+  ['まくる', '', 'any v5', 'masu', 'aux'],
+  ['ぬく', '', 'any v5', 'masu', 'aux'],
+  ['抜く', '', 'any v5', 'masu', 'aux'],
+  ['とおす', '', 'any v5', 'masu', 'aux'],
+  ['通す', '', 'any v5', 'masu', 'aux'],
+  ['つくす', '', 'any v5', 'masu', 'aux'],
+  ['尽くす', '', 'any v5', 'masu', 'aux'],
+  ['まわる', '', 'any v5', 'masu', 'aux'],
+  ['回る', '', 'any v5', 'masu', 'aux'],
+  ['あがる', '', 'any v5', 'masu', 'aux'],
+  ['上がる', '', 'any v5', 'masu', 'aux'],
+  ['かえす', '', 'any v5', 'masu', 'aux'],
+  ['返す', '', 'any v5', 'masu', 'aux'],
+  ['つく', '', 'any v5', 'masu', 'aux'],
+  ['付く', '', 'any v5', 'masu', 'aux'],
+  ['やすい', '', 'any adj', 'masu', 'aux'],
+  ['にくい', '', 'any adj', 'masu', 'aux'],
+  ['づらい', '', 'any adj', 'masu', 'aux'],
+  ['がたい', '', 'any adj', 'masu', 'aux'],
+  ['難い', '', 'any adj', 'masu', 'aux'],
+  // a する verb: the word before する (勉強する: 勉強)
+  ['する', '', 'any vs', 'n'],
+  // a stem: the dictionary form
+  ['い', 'う', 'masu', 'v5'],
+  ['き', 'く', 'masu', 'v5'],
+  ['ぎ', 'ぐ', 'masu', 'v5'],
+  ['し', 'す', 'masu', 'v5'],
+  ['ち', 'つ', 'masu', 'v5'],
+  ['に', 'ぬ', 'masu', 'v5'],
+  ['び', 'ぶ', 'masu', 'v5'],
+  ['み', 'む', 'masu', 'v5'],
+  ['り', 'る', 'masu', 'v5'],
+  ['し', 'する', 'masu', 'vs'],
+  ['き', 'くる', 'masu', 'vk'],
+  ['', 'る', 'masu', 'v1'],
+  ['わ', 'う', 'neg', 'v5'],
+  ['か', 'く', 'neg', 'v5'],
+  ['が', 'ぐ', 'neg', 'v5'],
+  ['さ', 'す', 'neg', 'v5'],
+  ['た', 'つ', 'neg', 'v5'],
+  ['な', 'ぬ', 'neg', 'v5'],
+  ['ば', 'ぶ', 'neg', 'v5'],
+  ['ま', 'む', 'neg', 'v5'],
+  ['ら', 'る', 'neg', 'v5'],
+  ['し', 'する', 'neg', 'vs'],
+  ['さ', 'する', 'neg', 'vs'],
+  ['せ', 'する', 'neg', 'vs'],
+  ['こ', 'くる', 'neg', 'vk'],
+  ['', 'る', 'neg', 'v1'],
 ];
 
 function dictionaryInflectionCandidates(query) {
   const q = String(query || '').trim();
   if (!q || q.length > 24 || !/[一-鿌぀-ゖァ-ヺ]/.test(q)) return [];
-  const hira = kataToHira(q);
-  const rows = INFLECTION_ROWS || (INFLECTION_ROWS = {
-    a: new Map(Object.entries(GODAN_ROW).map(([dictionary, row]) => [row[0], dictionary])),
-    i: new Map(Object.entries(GODAN_ROW).map(([dictionary, row]) => [row[1], dictionary])),
-  });
+  const rules = INFLECTION_ROWS || (INFLECTION_ROWS = INFLECTION_RULES.map(([ending, replacement, kinds, made, aux]) =>
+    ({ ending, replacement, kinds: new Set(kinds.split(' ')), made, aux: aux === 'aux' })));
+  const dictionaryKinds = new Set(['v1', 'v5', 'vs', 'vk', 'adj', 'n']);
   const out = new Set();
   const add = (value) => {
     const form = String(value || '');
     if (form.length >= 2 && form.length <= 24) out.add(form);
   };
-  const addKuru = (stem) => {
-    if (stem === 'き' || stem === 'こ') add('くる');
-    else if (stem.endsWith('来')) add(`${stem}る`);
-  };
-  const addFromPolite = (stem) => {
-    const last = stem.slice(-1);
-    const dictionary = rows.i.get(last);
-    if (dictionary) add(stem.slice(0, -1) + dictionary);
-    add(stem + 'る');
-    if (last === 'し') add(stem.slice(0, -1) + 'する');
-    addKuru(stem);
-  };
-  const addFromNegative = (stem) => {
-    const last = stem.slice(-1);
-    const dictionary = rows.a.get(last);
-    if (dictionary) add(stem.slice(0, -1) + dictionary);
-    add(stem + 'る');
-    if (last === 'し') add(stem.slice(0, -1) + 'する');
-    addKuru(stem);
-  };
-  const addFromTe = (stem) => {
-    const last = stem.slice(-1);
-    if (last === 'っ') {
-      for (const ending of ['う', 'つ', 'る', 'く']) add(stem.slice(0, -1) + ending);
-    } else if (last === 'ん') {
-      for (const ending of ['ぬ', 'ぶ', 'む']) add(stem.slice(0, -1) + ending);
-    } else if (last === 'い') {
-      add(stem.slice(0, -1) + 'く');
-      add(stem.slice(0, -1) + 'ぐ');
-      add(stem + 'る');
-    } else if (last === 'し') {
-      add(stem.slice(0, -1) + 'す');
-      add(stem.slice(0, -1) + 'する');
-      add(stem + 'る');
-    } else {
-      add(stem + 'る');
+  // breadth first, so the forms the fewest steps away come first; bounded so a long query cannot run away
+  const start = kataToHira(q);
+  const seen = new Set([`${start}|any`]);
+  const queue = [[start, 'any', 0]];
+  for (let at = 0; at < queue.length && seen.size < 600; at += 1) {
+    const [form, kind, depth] = queue[at];
+    if (dictionaryKinds.has(kind)) add(form);
+    if (depth >= 8) continue;
+    for (const rule of rules) {
+      if (!rule.kinds.has(kind) || !form.endsWith(rule.ending)) continue;
+      const stem = form.slice(0, form.length - rule.ending.length);
+      const next = stem + rule.replacement;
+      if (!next || (rule.aux && !stem)) continue;
+      if (rule.aux) add(rule.ending);
+      const key = `${next}|${rule.made}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      queue.push([next, rule.made, depth + 1]);
     }
-    addKuru(stem);
-  };
-  for (const [ending, kind] of INFLECTION_RULES) {
-    if (!hira.endsWith(ending)) continue;
-    const stem = hira.slice(0, -ending.length);
-    if (!stem) continue;
-    if (kind === 'adjective') {
-      add(stem + 'い');
-      // 分かった / わかった / かかった are godan-る pasts that wear the same
-      // かった ending as an i-adjective; 分かる comes from 分 + かる.
-      if (ending === 'かった') add(stem + 'かる');
-    } else if (kind === 'polite') addFromPolite(stem);
-    else if (kind === 'negative') addFromNegative(stem);
-    else addFromTe(stem);
-    break;
   }
   return [...out];
 }

@@ -5,7 +5,7 @@ import { readingTitle } from './reader-english.mjs';
 import { D, DEPTH_NAMES, DRIFT_THEME_BY_WORLD, ISO_DAY, KAGAMI_BAND_NAMES, KAGAMI_CLEAR, KAGAMI_LEVELS, KAGAMI_MIN_SEEN, KAGAMI_OOV, LEADING_DROP_DAYS, LEARN_STAGE_DECKS, MONTHS_EN, NODE_KIND, PART_WRITTEN, ROOM_NAMES, S, TODAY_JA_WORD, TODAY_SKY_CAP, TODAY_SKY_WORD, allAssessmentEvidence, bi, commitStorePatch, depthIndexMemo, depthNodeCache, el, finiteNumber, go, installScaleBridge, isLeech, kanaReadingKey, metReadable, nonEmptyString, notYetReleased, openAssessmentQuestionReview, openPassage, openSentencePractice, owns, plainRecord, readFrameRows, readHelpReadable, recordWritable, render, savedAnswerFor, setJaWords, setOwnRecordValue, shelfDay, srsKey, todaySky, trayItemPending, tx, uiIcon, withEn, wordCardIdentity } from '../corridor.js';
 import { kanjiReferenceRows, loadReferenceExtra, declineWrite, ensureArticle, recordEpoch, sameItem } from '../corridor.js';
 import { dictionaryAnsweredForm, dictionaryEpoch, dictionaryRowsReadAs, lookup, partMeaning, readerTokenAt, readerTokenNode, tokenReading } from './dictionary.mjs';
-import { meGoal, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
+import { learnerLevel, meLinePart, meReadUnaided, themeId, meReviewPanel } from './learner.mjs';
 import { articleReadChars, radicalInKanji, shelfDateLabel, shelfStories } from './library.mjs';
 import { learnerModel, learningItemNode, srsWhen } from './study-host.mjs';
 import { recordViewSurface } from './voice.mjs';
@@ -208,8 +208,9 @@ function todayReadPick() {
   const stories = shelfStories(curated);
   const unread = stories.filter((p) => p.source !== 'isa-yasashii-glossary' && !owns(S.readDone || {}, p.id));
   if (!unread.length) return null;
-  // a learner who has said which test they are working toward (Me) is handed readings at that level, while any are left
-  const level = meGoal()?.level;
+  // a learner who has chosen a level (the first screen's slider, the tests, else the test he is working toward in Me) is
+  // handed readings at that level, while any are left
+  const level = learnerLevel();
   const atLevel = level ? unread.filter((p) => storyLevel(p).step === level) : [];
   const pool = atLevel.length ? atLevel : unread;
   const dropDays = leadingDropDays(stories);

@@ -76,6 +76,94 @@ function context(query) {
 }
 const search = (query) => worker.ask('search', { context: context(query), matchingCoreIds: [] });
 
+/** The spellings a query can be built from, as the shipped search asks for them (modules/dictionary.mjs
+ * dictionaryInflectionCandidates, cut from the module and run as it is). */
+let inflectionCandidates;
+beforeAll(() => {
+  const source = read('modules/dictionary.mjs');
+  const from = source.indexOf('let INFLECTION_ROWS = null;');
+  const to = source.indexOf('function dictionarySearchContext(query) {');
+  if (from < 0 || to < from)
+    throw new Error('the inflection rules moved in modules/dictionary.mjs');
+  const corridorSource = read('corridor.js');
+  const rowAt = corridorSource.indexOf('const GODAN_ROW = {');
+  const rowEnd = corridorSource.indexOf('};', rowAt);
+  if (rowAt < 0 || rowEnd < 0) throw new Error('GODAN_ROW moved in corridor.js');
+  const box = {
+    kataToHira: (text) =>
+      String(text).replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)),
+  };
+  runInNewContext(
+    `${corridorSource.slice(rowAt, rowEnd + 2)}\n${source.slice(from, to)}\nout = dictionaryInflectionCandidates;`,
+    box,
+  );
+  inflectionCandidates = box.out;
+});
+
+/** M12 (his words, 2026-10-28: "出しかねません and there is no way to look it up"): a conjugated or compound form
+ * typed into the search reaches the entries it is built from, by rule — polite, negative, past, passive, causative,
+ * potential, conditional, volitional, te-form chains, and a verb after a stem (かねる, 切る, 過ぎる, 始める...). */
+describe('a conjugated or compound form reaches the entries it is built from', () => {
+  const cases = [
+    ['出しかねません', '出す', '兼ねる'],
+    ['分かりかねます', '分かる', '兼ねる'],
+    ['言いかねない', '言う', '兼ねる'],
+    ['食べました', '食べる'],
+    ['しませんでした', 'する'],
+    ['書かなかった', '書く'],
+    ['来なかった', '来る'],
+    ['高かった', '高い'],
+    ['高くない', '高い'],
+    ['飲みたくなかった', '飲む'],
+    ['行った', '行く'],
+    ['読んで', '読む'],
+    ['遊んだら', '遊ぶ'],
+    ['書かれました', '書く'],
+    ['行かせる', '行く'],
+    ['食べさせられた', '食べる'],
+    ['勉強させられた', '勉強'],
+    ['死なせた', '死ぬ'],
+    ['読めます', '読む'],
+    ['泳げば', '泳ぐ'],
+    ['帰ろう', '帰る'],
+    ['待ってください', '待つ'],
+    ['読んでしまいました', '読む'],
+    ['食べちゃった', '食べる'],
+    ['見ていませんでした', '見る'],
+    ['書いておきました', '書く'],
+    ['読み切った', '読む', '切る'],
+    ['食べ過ぎました', '食べる', '過ぎる'],
+    ['書き始めます', '書く', '始める'],
+    ['使い続けている', '使う', '続ける'],
+    ['忘れかけていた', '忘れる', '掛ける'],
+    ['走り出した', '走る', '出す'],
+    ['読みやすかった', '読む', '易い'],
+    ['住みつく', '住む', '付く'],
+    ['タイアップします', 'タイアップ'],
+  ];
+  it('at least twenty forms of different kinds, each with its words', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(20);
+  });
+  it.each(cases)('%s finds %s', async (query, ...words) => {
+    const result = await worker.ask('search', {
+      context: { ...context(query), inflections: inflectionCandidates(query) },
+      matchingCoreIds: [],
+    });
+    const found = result.results.map((item) => item.result.w);
+    for (const word of words) expect(found).toContain(word);
+    // every row it offers is a real entry the main thread can open by its sequence
+    const families = new Map(result.formRows);
+    for (const item of result.results)
+      expect(families.get(item.result.id)?.some((row) => row[0] === item.result.seq)).toBe(true);
+  });
+  it('a plain word or a short query proposes nothing it is not', () => {
+    expect(inflectionCandidates('')).toEqual([]);
+    expect(inflectionCandidates('jikan')).toEqual([]);
+    expect(inflectionCandidates('日本')).toEqual([]);
+    expect(inflectionCandidates('ます')).toEqual([]);
+  });
+});
+
 describe('near misses for a search that found nothing', () => {
   it('the index is the full one', () => {
     expect(JSON.parse(read('data/share_alike/dict-v2/index.json')).entries.length).toBe(70181);
@@ -109,6 +197,16 @@ describe('near misses for a search that found nothing', () => {
     const result = await search('としよかん');
     expect(result.results).toEqual([]);
     expect(result.nearMisses.map((item) => item.result.w)).toContain('図書館');
+  });
+
+  it('a conjugated query is no near miss: 出しかねません finds its words, so nothing is offered in their place', async () => {
+    const query = '出しかねません';
+    const result = await worker.ask('search', {
+      context: { ...context(query), inflections: inflectionCandidates(query) },
+      matchingCoreIds: [],
+    });
+    expect(result.results.length).toBeGreaterThan(0);
+    expect(result.nearMisses).toEqual([]);
   });
 
   it('nothing for a one- or two-character query, nothing when no word is close, nothing when the search found words', async () => {

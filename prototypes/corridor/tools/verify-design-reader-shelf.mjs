@@ -1996,7 +1996,7 @@ try {
       const after = await readAppRecord(page);
       const cards = cardsFor(after, '郊外');
       assert.equal(cards.length, 1, `the right-click made ${cards.length} 郊外 cards`);
-      assert.equal(cards[0].started, undefined, 'Save word leaves review pending');
+      assert.ok(Number.isFinite(cards[0].started), 'Save word makes its card at once (M6)');
       assert(cards[0].ctx?.scope === 'sent' && cards[0].ctx.p === ARTICLE && cards[0].ctx.i === SUBURB, `the card lost its sentence: ${JSON.stringify(cards[0])}`);
       // S · what the keep says, it says once and politely. SAVE (2026-11-11): it names the place the pick put it ("Saved in
       // Review ✓"; it said only "Saved" before the place was asked for)
