@@ -1,4 +1,4 @@
-/* global process, console, URL, document, window, localStorage, HTMLMediaElement */
+/* global process, console, URL, document, window, localStorage, HTMLMediaElement, getComputedStyle */
 /** Two of the owner's musts, driven as the learner does them (2026-12-20).
  *
  * M6 · "a tapped word becomes a card in 5 seconds or less". A word tapped in an article and saved, to Review or to a
@@ -13,12 +13,15 @@
  * first screen's slider is the learner's one level: moved to N5 and then N1, the sky's words change, the article
  * shelf leans to that level (the first twelve cards' mean level moves by at least one step), and the tests open on
  * it; a level card chosen in the tests moves the slider back; the level is still there after the app is opened again.
- * The Wall is not read here (its cells are a canvas).
+ * At N5 and N1 the reader's readings (words above the level show theirs on the "on touch" dial), today's word, Learn's
+ * next sitting, the word web's word of the day and the Me goal follow it too. The Wall is not read here (its cells are a
+ * canvas).
  *
  * The app runs as the production builder assembles it (KAIRO_SITE_DIR in CI, else assembled once for this file), at
  * the owner's window size, silent, as a fresh synthetic learner in its own browser context. Chromium by default;
  * KAIRO_BROWSER=webkit or =all runs WebKit as well. */
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { chromium, webkit } from 'playwright-core';
@@ -53,6 +56,34 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json',
 };
+
+/** A word's level as the musts' level check measures it (5 the easiest, 1 the hardest): words.json JLPT, else
+ * dict.json JLPT, else its hardest kanji's Kanken band on the slider's bands. */
+const DATA = new URL('../prototypes/corridor/data/share_alike/', import.meta.url);
+const sourceJson = (name) => JSON.parse(readFileSync(new URL(name, DATA), 'utf8'));
+const WORDS = sourceJson('words.json').words;
+const DICT = sourceJson('dict.json').words;
+const KANJI = sourceJson('kanji.json').kanji;
+const KANKEN_BAND = {
+  '10級': 5,
+  '9級': 5,
+  '8級': 4,
+  '7級': 4,
+  '6級': 3,
+  '5級': 3,
+  '4級': 2,
+  '3級': 2,
+};
+function wordLevel(word) {
+  const own = Number(WORDS[word]?.jlpt);
+  if (own >= 1 && own <= 5) return own;
+  const core = /^N([1-5])$/u.exec(String(DICT[word]?.jlpt || ''));
+  if (core) return Number(core[1]);
+  const bands = [...String(word || '')]
+    .filter((c) => KANJI[c]?.kk)
+    .map((c) => KANKEN_BAND[KANJI[c].kk] ?? 1);
+  return bands.length ? Math.min(...bands) : null;
+}
 
 /** No sound from tests: media muted before it can play, speech swallowed. */
 function silence() {
@@ -586,5 +617,104 @@ for (const engine of engines) {
         await context.close();
       }
     }, 180000);
+
+    // M10 · the owner on the change tour (2026-12-20): "LEVEL SLIDER IS SUPPOSSED TO ADJUST TNE ENTIRETY OF ALL THE
+    // CONTENTS, from artile, to kanji to words to sky to whatever!!!!!!"
+    test('the slider moves the reader’s readings, today’s word, Learn’s next sitting, the word web and the Me goal', async () => {
+      const { context, page } = await learner();
+      const slider = page.locator('#lvl');
+      const value = async () => Number(await slider.getAttribute('aria-valuenow'));
+      async function setLevel(index) {
+        await page.goto(`${origin}/?ui=bi`);
+        await slider.waitFor({ state: 'visible', timeout: 30000 });
+        await page.waitForTimeout(800);
+        await slider.focus();
+        for (let i = 0; i < 8 && (await value()) !== index; i += 1) {
+          await page.keyboard.press((await value()) < index ? 'ArrowDown' : 'ArrowUp');
+          await page.waitForTimeout(250);
+        }
+        await expect
+          .poll(() => page.evaluate(() => localStorage.getItem('kairo-exam-level-v1')), {
+            timeout: 5000,
+          })
+          .toBe(`N${index}`);
+      }
+      async function read(settled) {
+        // the reader on the "on touch" dial (the default): readings shown before any tap
+        await page.goto(`${origin}/?read=${encodeURIComponent(ARTICLE)}&ui=bi`);
+        await page.waitForFunction(
+          () =>
+            document.body.dataset.view === 'reader' &&
+            document.querySelectorAll('#reader .tok.content[data-word]').length > 8,
+          null,
+          { timeout: 30000 },
+        );
+        await page.waitForTimeout(500);
+        const readings = await page.evaluate(() => ({
+          dial: document.body.dataset.furigana,
+          shown: [...document.querySelectorAll('#reader rt')].filter(
+            (rt) =>
+              rt.getBoundingClientRect().height > 0 &&
+              getComputedStyle(rt).visibility !== 'hidden' &&
+              !rt.classList.contains('hidden-rt'),
+          ).length,
+        }));
+        await page.goto(`${origin}/?room=tray&ui=bi`);
+        const dayWord = page.locator('.today-dayword .dw-glyph').first();
+        await dayWord.waitFor({ state: 'attached', timeout: 20000 });
+        const word = await page.evaluate(() =>
+          [...document.querySelectorAll('.today-dayword .dw-glyph .dw-k')]
+            .map((e) => e.textContent)
+            .join(''),
+        );
+        await page.goto(`${origin}/?room=dojo&ui=bi`);
+        const card = page.locator('.learn-card-text').first();
+        await card.waitFor({ state: 'attached', timeout: 20000 });
+        // the decks' summaries arrive one by one after the first draw and the stage is drawn again with each: what it
+        // settles on is read (a stage that never reaches the level fails here)
+        await expect.poll(() => card.innerText(), { timeout: 20000 }).toMatch(settled);
+        const upNext = (await card.innerText()).replace(/\s+/gu, ' ');
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        const web = page.locator('section[data-ww-centre]').first();
+        await web.waitFor({ state: 'attached', timeout: 20000 });
+        const centre = String(await web.getAttribute('data-ww-centre'))
+          .split(':')
+          .slice(1)
+          .join(':');
+        await page.goto(`${origin}/?room=me&ui=bi`);
+        const seal = page.locator('.me-n1-seal').first();
+        await seal.waitFor({ state: 'attached', timeout: 20000 });
+        const goal = (await seal.innerText()).trim();
+        return { ...readings, word, upNext, centre, goal };
+      }
+      try {
+        await setLevel(5);
+        // at N5: the kanji course's unit, never an N2 or N1 deck; at N1: the N1 deck
+        const n5 = await read(/^(?![\s\S]*(N[12]|No saved words to review yet))/u);
+        await setLevel(1);
+        const n1 = await read(/N1/u);
+        console.log(
+          `[card-and-level] ${engine} M10 at N5 ${JSON.stringify(n5)}; at N1 ${JSON.stringify(n1)}`,
+        );
+        // reader: words above N5 show their readings; at N1 no word is above the level
+        expect(n5.dial).toBe('1');
+        expect(n5.shown).toBeGreaterThan(20);
+        expect(n1.shown).toBe(0);
+        // today's word: from the level's reading, nearest the level
+        expect(wordLevel(n5.word)).toBeGreaterThanOrEqual(4);
+        expect(wordLevel(n1.word)).toBeLessThanOrEqual(2);
+        // Learn's next sitting: the N1 deck at N1; below the decks, no N2 or N1 deck
+        expect(n1.upNext).toMatch(/N1/u);
+        expect(n5.upNext).not.toMatch(/N[12]/u);
+        // the word web's word of the day, at the level (nothing looked up in this profile)
+        expect(wordLevel(n5.centre)).toBe(5);
+        expect(wordLevel(n1.centre)).toBe(1);
+        // Me: no goal chosen, the plate shows the learner's level
+        expect(n5.goal).toBe('N5');
+        expect(n1.goal).toBe('N1');
+      } finally {
+        await context.close();
+      }
+    }, 240000);
   });
 }
