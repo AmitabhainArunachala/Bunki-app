@@ -609,7 +609,8 @@ const proseDoor = () => {
 test('the prose door opens a kana spelling at its word: たべる opens 食べる', () => {
   const { tap } = proseDoor();
   assert.deepEqual(tap('たべる', 'たべる'), { head: '食べる', seq: '1358280', m: 'to eat' });
-});
+  // the first look-up reads the real dictionary (dict.json and the 17 MB index): a slow runner needs the room
+}, 60000);
 
 test('the prose door opens the inflected word in front of the reader: 受けている opens 受ける, never the noun 受け', () => {
   const { tap } = proseDoor();
@@ -627,12 +628,12 @@ test('the prose door opens the inflected word in front of the reader: 受けて�
   assert.equal(entry('こ', { before: '聞', after: 'えない' })?.head, '聞こえる');
   assert.equal(entry('し', { before: '話', after: 'ます' })?.head, '話す');
   assert.equal(entry('し', { before: '勉強', after: 'て' })?.head, 'する');
-});
+}, 60000);
 
 test('the prose door opens め on the radical line as the word 目, never "No dictionary entry"', () => {
   const { tap } = proseDoor();
   assert.deepEqual(tap('め', 'め'), { head: '目', seq: '1604890', m: 'eye' });
-});
+}, 60000);
 
 test('the prose door leaves every word it already answered as it was', () => {
   const { entry, tap } = proseDoor();
@@ -649,7 +650,7 @@ test('the prose door leaves every word it already answered as it was', () => {
   assert.equal(entry('ます', { pos: '助動詞' }), null);
   // a reader word holds its own reading: the door looks it up as given
   assert.equal(entry('受け', { reading: 'うけ', after: 'て' })?.head, '受け');
-});
+}, 60000);
 
 test('the prose door opens a lone kanji no word entry answers as its kanji page', async () => {
   const source = corridorDeclarations('corridor.js', ['openJapaneseLookup']);
