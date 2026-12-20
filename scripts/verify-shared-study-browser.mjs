@@ -32,6 +32,28 @@ const receipt = {
   errors: [],
   sourceBuild: JSON.parse(readFileSync(resolve(site, 'build-identity.json'))).artifactSha256,
 };
+// The room ignores a move to another screen, and a tap on the card, while it is still saving or starting
+// (bunkiSharedStudy.app.read(): busy or pendingIntent). On a slow hosted machine the check acted in that moment
+// twice (2026-12-21: after the reload below, Today was never opened, and a Reveal tap was dropped) and then waited
+// 30 s for a screen nobody had opened. Wait until the room is idle, ask, then wait for the screen asked for.
+async function roomIdle(frame) {
+  await frame.waitForFunction(
+    () => {
+      const room = bunkiSharedStudy.app.read();
+      return !room.busy && !room.pendingIntent;
+    },
+    null,
+    { timeout: 60000 },
+  );
+}
+async function goToScreen(frame, screen) {
+  await roomIdle(frame);
+  await frame.evaluate((next) => bunkiSharedStudy.app.navigate(next), screen);
+  await frame.waitForFunction((next) => bunkiSharedStudy.app.read().screen === next, screen, {
+    timeout: 30000,
+  });
+}
+
 async function checkDictionaryPopup(frame, surface, label) {
   const prepared = await frame.evaluate((surface) => {
     const api = bunkiSharedStudy,
@@ -248,7 +270,7 @@ try {
       );
       // Use the shipped Words -> Extra practice -> Reveal flow in all labels.
       for (const language of ['ja', 'en', 'both']) {
-        await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('settings'));
+        await goToScreen(narrowFrame, 'settings');
         await narrowFrame.locator('select[data-interface-language]').first().selectOption(language);
         const practiceState = () =>
           narrowFrame.evaluate(async () => ({
@@ -256,7 +278,7 @@ try {
             stored: await bunkiSharedStudy.store.readState(),
           }));
         const beforePractice = await practiceState();
-        await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('words'));
+        await goToScreen(narrowFrame, 'words');
         await narrowFrame
           .locator('.word-row')
           .first()
@@ -264,6 +286,7 @@ try {
           .click();
         // A new touch reveal respects the previous card's 400ms click-through guard.
         await narrowPage.waitForTimeout(450);
+        await roomIdle(narrowFrame);
         await narrowFrame.locator('[data-card][data-reveal]').tap();
         const finish = narrowFrame.locator('[data-finish-practice]');
         await finish.waitFor({ state: 'visible' });
@@ -346,9 +369,10 @@ try {
       await narrowFrame.waitForFunction(() => !!window.bunkiSharedStudy, null, {
         timeout: 60000,
       });
-      await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('settings'));
+      await goToScreen(narrowFrame, 'settings');
       await narrowFrame.locator('select[data-interface-language]').first().selectOption('en');
-      await narrowFrame.evaluate(() => bunkiSharedStudy.app.navigate('today'));
+      await goToScreen(narrowFrame, 'today');
+      await roomIdle(narrowFrame);
       await narrowFrame.locator('[data-start]').tap();
       if (phase === 'carry375') {
         await narrowFrame.locator('[data-study=back]').waitFor();
@@ -356,6 +380,7 @@ try {
       } else {
         await narrowFrame.locator('[data-study=front]').waitFor();
         assert.equal(await narrowFrame.locator('[data-study=front]').count(), 1);
+        await roomIdle(narrowFrame);
         await narrowFrame.locator('[data-reveal]').tap();
       }
       await narrowFrame.locator('[data-study=back]').waitFor();
