@@ -1142,7 +1142,7 @@ function leaveStanding() {
 let switchEl = null;
 /** (21 Dec) the street button back under its own rules: a ground that goes takes with it whatever its deeper word view docked */
 function undockSwitch() {
-  if (!switchEl) return;
+  if (!switchEl || !switchEl.dataset || switchEl.dataset.dock !== 'deep') return;   // (only what the dock itself set)
   for (const side of ['top', 'right', 'bottom', 'left']) switchEl.style.removeProperty(side);
   delete switchEl.dataset.dock;
 }
