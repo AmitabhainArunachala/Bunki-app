@@ -54,6 +54,48 @@ async function goToScreen(frame, screen) {
   });
 }
 
+// The card turns over only on a clean tap: pointerdown, pointerup and click on the card with no scroll inside it in
+// between, no text selected and no popover or dialog open. On a slow hosted machine a Reveal tap was dropped while the
+// room was idle (2026-12-21), and the check waited 30 s for a back nobody had asked for. Tap again, as a learner
+// would, up to five times, and say each time a tap was dropped and what the room held. A card that never turns over
+// still fails.
+async function revealByTap(frame) {
+  const back = frame.locator('[data-study=back]');
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    if (await back.isVisible()) return;
+    if (!(await frame.locator('[data-card][data-reveal]').count())) break;
+    await roomIdle(frame);
+    await frame.evaluate(() => {
+      window.__revealScrolls = 0;
+      document
+        .querySelector('[data-card][data-reveal]')
+        ?.addEventListener('scroll', () => (window.__revealScrolls += 1));
+    });
+    await frame.locator('[data-card][data-reveal]').tap();
+    if (
+      await back.waitFor({ timeout: 5000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
+    const held = await frame.evaluate(() => {
+      const room = bunkiSharedStudy.app.read();
+      return {
+        busy: room.busy,
+        pendingIntent: !!room.pendingIntent,
+        screen: room.screen,
+        revealed: !!room.current?.revealed,
+        scrolls: window.__revealScrolls,
+        selected: String(window.getSelection() || '').length,
+        dialog: !!document.querySelector('dialog[open]'),
+      };
+    });
+    console.error(`A tap on the Study card was dropped (try ${attempt}): ${JSON.stringify(held)}`);
+  }
+  await back.waitFor();
+}
+
 async function checkDictionaryPopup(frame, surface, label) {
   const prepared = await frame.evaluate((surface) => {
     const api = bunkiSharedStudy,
@@ -380,8 +422,7 @@ try {
       } else {
         await narrowFrame.locator('[data-study=front]').waitFor();
         assert.equal(await narrowFrame.locator('[data-study=front]').count(), 1);
-        await roomIdle(narrowFrame);
-        await narrowFrame.locator('[data-reveal]').tap();
+        await revealByTap(narrowFrame);
       }
       await narrowFrame.locator('[data-study=back]').waitFor();
       assert.equal(await narrowFrame.locator('[data-grade]').count(), 4);
