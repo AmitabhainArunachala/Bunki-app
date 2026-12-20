@@ -205,6 +205,10 @@ async function boot(page, { fresh = false, entry = 'shelf' } = {}) {
   }, { fresh, recordText, driftText, rowsText: JSON.stringify(rows), providerText });
   await page.goto(`${origin}/index.html?entry=${entry}&ui=bi`);
   await ready(page);
+  // The first journey write lands after the screen becomes ready. Take the
+  // baseline after it, so each case measures only the changes it makes.
+  await waitForAppRecord(page, (value) => value.m4Journey?.revision >= 1,
+    { description: 'first journey write after boot' });
   const state = await disk(page);
   assert(state.installation, 'Rendered app must install its local record binding');
   assert.equal(state.migration?.phase, 'active', 'Actual app target migration must be active');

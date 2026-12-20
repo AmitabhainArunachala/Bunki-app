@@ -29,7 +29,7 @@ import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWo
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
-import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
+import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
@@ -10813,6 +10813,9 @@ function activateWordLadder(anchor, options) {
     const undo = options.reveal ? options.reveal(reading) : inlineWordReading(anchor, reading);
     visit.clearReveal = options.clearReveal || (typeof undo === 'function' ? undo : null);
     options.onReveal?.();
+    // M20 · in the reader this rung makes the word the current take, and the bookmark dock comes up with it: on the
+    // screen's last line it lay over the word, and the next tap landed on the dock (as ladderGlossRung)
+    if (typeof layersOnGlass === 'function' && anchor.isConnected) layersOnGlass(anchor);
     return 'reading';
   }
   if (climbing && options.gloss) return ladderGlossRung(visit);
@@ -15524,7 +15527,7 @@ function wireTokenGestures(span, token, index, p) {
     surface: displayPairs(token).map(pair => pair.t).join(''), reading: token.r, modality, restore, demo,
     reveal: () => { setReaderTake(token.b, index, p.id); markReaderReading(index); senseAhead(); },
     clearReveal: () => clearReaderReadings(),
-    readingVisible: () => S.dials.furigana === 2 || !!S.revealed?.has(index),
+    readingVisible: () => S.dials.furigana === 2 || !!S.revealed?.has(index) || (S.dials.furigana === 1 && aboveLearnerLevel(token.b)),
     onReveal: () => noteTap(1),
     // Ladder · the English under the word (the shared per-index state, so a repaint or a redraw keeps it)
     gloss: () => { setReaderTake(token.b, index, p.id); senseAhead(); return glossReaderToken(index); },
@@ -16442,12 +16445,14 @@ function dockLayersMark(mark, block, home = null, after = null) {
 }
 /** Hfix-1A · open layers stand wholly on the glass: a press anywhere folds them, so a phone can never scroll to their foot
  * (H1: the 意 line ran under the tab bar); the reading moves the least that brings the block up, never its top past the
- * frame. */
+ * frame. M20 · the reading's bookmark dock (#reader-place-here, shown once a word is the current take) is a floor too where
+ * it stands across the block: a solid bar over the tab bar where the margin is narrow (1627 px and below, every phone), a
+ * chip in the margin where it is wide, which leaves the reading alone. */
 function layersOnGlass(block) {
   const box = block.getBoundingClientRect();
-  const edge = (selector, side) => { const node = document.querySelector(selector); if (!node || !['fixed', 'sticky'].includes(getComputedStyle(node).position)) return null; const r = node.getBoundingClientRect(); return r.height ? r[side] : null; };
+  const edge = (selector, side, across = null) => { const node = document.querySelector(selector); if (!node || !['fixed', 'sticky'].includes(getComputedStyle(node).position)) return null; const r = node.getBoundingClientRect(); return r.height && (!across || (r.left < across.right && r.right > across.left)) ? r[side] : null; };
   const ceiling = Math.max(edge('#app > .chrome', 'bottom') ?? 0, edge('#app > .scale-thread', 'bottom') ?? 0) + 8;
-  const floor = Math.min(innerHeight, edge('#primary-tabs', 'top') ?? innerHeight, edge('.listen-row', 'top') ?? innerHeight) - 8;
+  const floor = Math.min(innerHeight, edge('#primary-tabs', 'top') ?? innerHeight, edge('.listen-row', 'top') ?? innerHeight, edge('.reader-place-dock', 'top', box) ?? innerHeight) - 8;
   const down = document.documentElement.scrollHeight - innerHeight - window.scrollY;
   const rise = Math.ceil(Math.min(box.bottom - floor, box.top - ceiling, down));
   if (rise > 0) window.scrollTo({ top: window.scrollY + rise, behavior: 'instant' });
@@ -16869,6 +16874,8 @@ function renderReader(main) {
   const learning = new Set();
   for (const t of S.taken) if (t.t === 'word') learning.add(t.id);
   const dueNow = new Date();
+  // M10 · on the "on touch" dial a word harder than the learner's level shows its reading from the start
+  const levelReadings = S.dials.furigana === 1 ? learnerLevel() : null;
   // N2 · whatever brought the text here, its te-form auxiliaries are marked before any of its words is drawn; R3 · and
   // every word's place in it (markSenseContext)
   markTeFormAuxiliaries(p.tokens);
@@ -16981,7 +16988,8 @@ function renderReader(main) {
         ? [{ t: token.s, r: particle.r }] : displayPairs(token), {
         // Off stays bare but for the occurrence a tap revealed (Ladder); on-touch owns only the current occurrence's reveal.
         furigana: S.dials.furigana === 0 && S.revealed?.has(index) ? 1 : S.dials.furigana,
-        revealed: S.dials.furigana === 2 || (S.revealed && S.revealed.has(index)),
+        revealed: S.dials.furigana === 2 || (S.revealed && S.revealed.has(index)) ||
+          (!!levelReadings && !!token.c && !calendar.has(index) && aboveLearnerLevel(token.b, levelReadings)),
       }),
     );
     if (!calendar.has(index) && token.c && S.glossed?.has(index)) {
@@ -18338,9 +18346,9 @@ function todayKnownWords(record = S) {
  * the user or the study or progress?"). The first rule that yields a word wins:
  *   missed  a word card due today whose latest answer was wrong, given before today: the latest such miss
  *   saved   the word he saved last, before today, and has not studied (no schedule, no review)
- *   read    a word of today's reading (todayReadPick) he has neither marked "I know this" nor saved: N1 and N2 words
- *           first, then N3, then the rest
- *   deck    the next new word of the deck he studies (todayDeckNext, read from the deck's own ledger)
+ *   read    a word of today's reading (todayReadPick) he has neither marked "I know this" nor saved: the words nearest
+ *           his level first (learnerLevel); with no level chosen, N1 and N2 words first, then N3, then the rest
+ *   deck    the next new word of the deck he studies at his level (todayDeckNext, read from the deck's own ledger)
  * Decided from the date and the record, never by chance: within a rule the word that ranks first by the day's hash
  * wins, so it holds all day, saving or studying another word leaves it standing, and saving or studying it moves the
  * next load on to the next candidate. Reads the record only; writes nothing. */
@@ -18387,8 +18395,11 @@ function todayWordOfDay() {
   const forms = articleVocabulary(todayReadPick()?.passage).forms;
   const known = todayKnownWords();
   const taken = new Set(S.taken.filter((item) => item.t === 'word').map((item) => item.id));
+  // M10 · nearest the learner's level first (the slider's); with no level chosen, N1 and N2 words first, then N3
+  const want = Number(String(learnerLevel() || '').slice(1));
   const tier = (w) => {
     const level = Number(D.words?.[w]?.jlpt) || Number(String(D.dict[w]?.jlpt || '').replace(/^N/u, '')) || 0;
+    if (want) return level ? Math.abs(level - want) : 9;
     return level === 1 || level === 2 ? 0 : level === 3 ? 1 : level ? 3 : 2;
   };
   let read = null;
@@ -18410,8 +18421,11 @@ function todayWordOfDay() {
 let todayDeckAsk = null;
 function todayDeckNext() {
   if (window.__CORRIDOR_STANDALONE__ === true || sharedStudyActive()) return null;
-  const ids = LEARN_STAGE_DECKS.map(([id]) => id);
-  let print = dayKey();
+  // M10 · with a level chosen, only the deck at that level (the decks reach N2 and N1; below them, none)
+  const level = learnerLevel();
+  const ids = LEARN_STAGE_DECKS.filter(([, , en]) => !level || en === level).map(([id]) => id);
+  if (!ids.length) return null;
+  let print = `${dayKey()}|${level || ''}`;
   try {
     for (const id of ids) {
       const raw = localStorage.getItem(`bunki-cloze:${id}`);
@@ -28172,6 +28186,8 @@ function wwWatchPassages(section, tries) {
 function renderWordWeb({ quiet = false, room = false } = {}) {
   if (!wwReady()) return null;
   if (wwTrail().length && !wwValid(wwTrail().at(-1))) wordWeb.trail = [];
+  // M10 · a walk that is only the word of the day is chosen again: the learner's level may have moved since
+  if (wwTrail().length === 1 && wwTrail()[0].why === 'day') wordWeb.trail = [];
   const centre = wwDefault();
   // the web room shows the learner's own last-looked-up (or saved) word, never an example word chosen for everyone
   if (room && (!centre || !wwValid(centre) || centre.why === 'day')) {
@@ -34952,7 +34968,7 @@ function loadSpeakRoom() {
 /** The sensei mine's subject gate (aiMineObservations), copied whole so the speaking room keeps its law without an edit
  * to it: a subject counts only when the dictionary or his deck confirms it, a code only from SENSEI_OBS_CODES, at most
  * AI_MINE_MAX_ROWS rows per exchange. verify-speak asserts that the two gates agree on one fixture. */
-/** Kore's lines: each token she gave ({s, b, r, f}) becomes the door a sentence's word is everywhere
+/** The tutor's lines: each token the tutor gave ({s, b, r, f}) becomes the door a sentence's word is everywhere
  * (renderSentenceTokens: a tap writes 'tap' evidence under the conversation's id); a word the dictionary does not
  * confirm still opens, as a plain lookup door. Each door carries its word and reading for the top bar's Save. */
 /** The room's one door into the app: closures over the app's own lexicon, doors, Save, record and sound. */
@@ -34961,7 +34977,7 @@ function speakHost() {
     english: bi,
     isCurrent: () => S.view === 'speak',
     render: () => { if (S.view === 'speak') render(); },
-    // an article he read, for its scene: its title, its level and its text (a bounded excerpt is quoted to Kore)
+    // an article he read, for its scene: its title, its level and its text (a bounded excerpt is quoted to the tutor)
     article: async (id) => {
       const p = D.passages.find((x) => x.id === id);
       if (!p) return null;
@@ -35041,7 +35057,7 @@ function speakHost() {
     setKeep: ({ word, surface = '', reading = '' }) => {
       void (word ? { word, surface: surface || word, reading } : null);
     },
-    // one sound at a time: Kore's element becomes the app's one playback owner while she speaks
+    // one sound at a time: the tutor's element becomes the app's one playback owner while the tutor speaks
     ownAudio: (audioEl) => {
       retireCardSpeech();
       if (recAudioEl !== audioEl) stopRecAudio();
@@ -35293,7 +35309,7 @@ function studyHallDoors() {
         : tx('以前の練習', 'Earlier practice exercises'), openAssessmentDoor],
     ['guided', '案内つきの練習', 'Guided test practice', tx('解説と語の意味つき', 'Explanations and word meanings as you go'),
       () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
-    ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('Kore と、今日のことばで', 'with Kore, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
+    ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('先生と、今日のことばで', 'with the tutor, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
     ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), () => {
       keepScroll(); S.view = 'lessons'; render(); window.scrollTo(0, 0);
     }],
@@ -38268,6 +38284,16 @@ function rememberWordPlace(sheet, next, same = new Map()) {
   };
 }
 
+/** The slip a refresh composes again is the mounted one when they differ only in the mounted one's inline style: a fresh
+ * slip carries none, and the notes layer measures the mounted slip in place (--pl-edge, --pl-bead). Kept, it does not
+ * drop in from the top margin again with every late row of the word's data (the desk moves once, depth.css). */
+function sameSlip(was, next) {
+  if (!was.hasAttribute('style') || next.hasAttribute('style')) return was.isEqualNode(next);
+  const bare = was.cloneNode(true);
+  bare.removeAttribute('style');
+  return bare.isEqualNode(next);
+}
+
 // Data arrived on the currently mounted word. Compose off-screen with the
 // same builder, retaining the actual dialog, scroll owner and live ratings.
 // Never transfer owners across stack objects, even for identical spellings.
@@ -38305,7 +38331,7 @@ function refreshMountedWord(sheet, node) {
   for (const cls of ['.sheet-bar', '.scale-thread']) {
     const was = sheet.querySelector(':scope > ' + cls), next = fresh.querySelector(':scope > ' + cls);
     if (was && next && sheet.dataset.uiContentValue === fresh.dataset.uiContentValue &&
-        (cls === '.sheet-bar' || was.isEqualNode(next)))
+        (cls === '.sheet-bar' || sameSlip(was, next)))
       same.set(next, was);
   }
   const dock = sheet.querySelector(':scope > .ws-footer-frame');

@@ -1,12 +1,13 @@
-/** 話す · Speak — a room where he talks out loud with Kore (track C, 2026-10-17; one-hand/SPEAK/DESIGN.md).
+/** 話す · Speak — a room where he talks out loud with the tutor, 先生 (track C, 2026-10-17; one-hand/SPEAK/DESIGN.md).
  *
  * John, 2026-10-17: "if we could have our own verion of jumpseak also in the app it would make it 10x better".
- * One call per turn hears him and writes Kore's reply as JSON (ears and brain); Kore's voice comes from the voice
- * lock, one request per sentence; his words, missed and due, are woven in; what he couldn't say becomes a card on his
- * tap; every word on the page is a door. Loaded with import() by corridor.js (loadSpeakRoom), which hands it one
+ * One call per turn hears him and writes the tutor's reply as JSON (ears and brain); the tutor's voice comes from the
+ * app's voice route, one request per sentence; his words, missed and due, are woven in; what he couldn't say becomes a
+ * card on his tap; every word on the page is a door. Loaded with import() by corridor.js (loadSpeakRoom), which hands it one
  * frozen host: the room never reaches into the app except through that host.
  *
- * Laws kept here: Kore main, Charon only as a two-person scene's second character, never a device voice; nothing
+ * Laws kept here: the tutor in one of the four agreed voices for the whole talk (the line's voice key, speak-core
+ * tutorVoiceKey), a two-person scene's second character in another of the four, never a device voice; nothing
  * is sent or plays before Start or an explicitly typed line; the microphone is on only while the ring listens, and
  * every take ends with every track stopped; the key lives on this device only and travels in a header, never a URL;
  * the record is written additively
@@ -218,7 +219,7 @@ export function createSpeakRoom(host) {
     // never archived again as if it had been said here.
     const inquiry = st.scene?.kind === 'inquiry' ? st.scene : null;
     const history = [...(inquiry?.history || []), ...s.lines.filter((line) => line.text)
-      .map((line) => ({ who: line.who === 'me' ? 'me' : 'kore', text: line.text }))];
+      .map((line) => ({ who: line.who === 'me' ? 'me' : 'tutor', text: line.text }))];
     const wavBase64 = wav ? core.bytesToBase64(wav) : null;
     const ask = async (nudge) => {
       // Every outbound inquiry request re-resolves the exact current source and needs the app's aiAllowed===true.
@@ -341,7 +342,10 @@ export function createSpeakRoom(host) {
     const saved = line.kind === 'saved' ? line.savedAudio ?? null : undefined;
     const conversation = line.kind === 'saved' ? line.conversation : st.session?.id || 'speak';
     line.heardAudio = null;
-    const said = await host.sayLine({ sentences, conversation, rate, node, saved });
+    // the line's own voice key: the tutor's for the whole talk (the second person's for theirs); a line saved before
+    // lines carried one has none, and the seam keeps its old conversation key, which its kept audio is bound to
+    const voiceKey = typeof line.voiceKey === 'string' ? line.voiceKey : null;
+    const said = await host.sayLine({ sentences, conversation, voiceKey, rate, node, saved });
     if (token !== st.playToken) return 'stopped';
     st.playing = null;
     if (said?.state === 'done') {
@@ -487,8 +491,12 @@ export function createSpeakRoom(host) {
       try { avoid = core.recentOpenings(await host.archive('speak')); } catch { avoid = []; }
     }
     if (epoch !== st.epoch) return;
+    // the talk's voices, fixed at its start from the scene alone: the tutor's key, and a second person's (another of
+    // the four voices, never the tutor's) where the scene has one
+    const tutorKey = core.tutorVoiceKey(scene);
     st.session = {
-      id, contextRef: `speak:${id}`, lines: [], plants: direct ? [] : core.selectPlants(learning), notes, avoid,
+      id, contextRef: `speak:${id}`, voices: { tutor: tutorKey, second: core.secondVoiceKey(scene, tutorKey) },
+      lines: [], plants: direct ? [] : core.selectPlants(learning), notes, avoid,
       level: direct ? null : host.level?.() || null,
       reached: [], bridges: [], used: new Set(), looked: new Set(), remember: [], cost: 0, xid: 0, ended: false, opened: false, savedNotes: [],
       notesFailed: null, firstTapDone: false,
@@ -536,7 +544,7 @@ export function createSpeakRoom(host) {
         if (st.phase === 'thinking') setPhase('rest');
         return false;
       }
-      const line = addLine({ who: answer.turn.reply.speaker === 'second' ? 'second' : 'kore', kind: 'opening', text: answer.turn.reply.text,
+      const line = addLine({ who: answer.turn.reply.speaker === 'second' && st.scene?.second ? 'second' : 'tutor', kind: 'opening', text: answer.turn.reply.text,
         tokens: answer.turn.reply.tokens, speaker: answer.turn.reply.speaker, englishNote: answer.englishNote });
       const xid = nextXid();
       const inquiryRef = st.scene?.kind === 'inquiry' ? st.scene.contextRef : null;
@@ -565,14 +573,16 @@ export function createSpeakRoom(host) {
   const row = (role, content, model, xid) => ({ surface: 'speak', role, content: String(content || ''), model, ts: Date.now(), xid, contextRef: st.session.contextRef });
   function addLine(line) {
     const s = st.session;
-    const full = { at: Date.now(), ...line, index: s.lines.length };
+    // one talk, one voice: every tutor line carries the talk's tutor key, a second person's line the second key
+    const voiceKey = line.who === 'me' ? null : line.who === 'second' && s.voices?.second ? s.voices.second : s.voices?.tutor || core.TUTOR_OPEN_KEY;
+    const full = { at: Date.now(), ...line, ...(voiceKey ? { voiceKey } : {}), index: s.lines.length };
     s.lines.push(full);
     for (const plant of s.plants) if (full.who !== 'me' && full.text.includes(plant.word)) s.used.add(`heard:${plant.word}`);
     paintScript();
     if (full.who !== 'me') announce(full.text);
     return full;
   }
-  /** Kore speaks; as she finishes the ring opens to listen on its own, if his last take or tap was within a minute. */
+  /** The tutor speaks; as the line finishes the ring opens to listen on its own, if his last take or tap was within a minute. */
   async function speakThenListen(line, options) {
     const mine = st.playToken + 1;
     const result = await playLine(line, options);
@@ -657,7 +667,7 @@ export function createSpeakRoom(host) {
     }
     const me = addLine({ who: 'me', kind: typed ? 'typed' : 'take', text: tr.heard, heardKana: tr.heardKana, corrections: tr.corrections });
     const replySpeaker = tr.reply.speaker === 'second' && st.scene.second ? 'second' : 'main';
-    const reply = addLine({ who: replySpeaker === 'second' ? 'second' : 'kore', kind: mode === 'bridge' ? 'bridge' : 'reply', text: tr.reply.text,
+    const reply = addLine({ who: replySpeaker === 'second' ? 'second' : 'tutor', kind: mode === 'bridge' ? 'bridge' : 'reply', text: tr.reply.text,
       tokens: tr.reply.tokens, speaker: replySpeaker, englishNote: answer.englishNote });
     for (const r of tr.reached) if (!s.reached.some((x) => x.word === r.word)) s.reached.push(r);
     const plantWords = new Set(s.plants.map((p) => p.word));
@@ -797,7 +807,7 @@ export function createSpeakRoom(host) {
     const line = st.shadow?.line;
     const epoch = st.epoch, shadow = st.shadow;
     if (!line) { setPhase('rest'); return; }
-    // the target's reading: its tokens' (the furigana he saw), else the reading Kore gave with this answer (a corrected
+    // the target's reading: its tokens' (the furigana he saw), else the reading the tutor gave with this answer (a corrected
     // line has no tokens); with neither, no mark is drawn — kana alone would call the kanji's sounds extra
     const tokened = Array.isArray(line.tokens) && line.tokens.length > 0;
     const targetKana = tokened ? readingOf(line) : tr.targetKana || '';
@@ -843,7 +853,7 @@ export function createSpeakRoom(host) {
     st.waitingForOpening = false;
     if (st.phase === 'thinking') setPhase('rest');
     st.mode = 'talk';
-    // Kore will remember what he said about himself — once the record has taken it (a second 了 tries again)
+    // the tutor will remember what he said about himself — once the record has taken it (a second 了 tries again)
     await saveNotes(s);
     if (s !== st.session) return;
     openLayer('lookback');
@@ -945,8 +955,9 @@ export function createSpeakRoom(host) {
     title.append(door);
     const role = el('p', 'speak-role');
     if (sc) {
-      const roleJa = sc.role?.ja || '話し相手', roleEn = sc.role?.en || 'herself';
-      role.textContent = t(`相手：${roleJa}${sc.second?.ja ? `・${sc.second.ja}` : ''}`, `Kore plays ${roleEn}${sc.second?.en ? `, with ${sc.second.en}` : ''}`);
+      const roleJa = sc.role?.ja || '先生', roleEn = sc.role?.en && sc.role.en !== 'the tutor' ? sc.role.en : null;
+      role.textContent = t(`相手：${roleJa}${sc.second?.ja ? `・${sc.second.ja}` : ''}`,
+        `${roleEn ? `The tutor plays ${roleEn}` : 'With the tutor'}${sc.second?.en ? `, with ${sc.second.en}` : ''}`);
     }
     header.append(kind, title, role);
     if (sc?.kind === 'inquiry' && !sc.fromReader) {
@@ -993,7 +1004,7 @@ export function createSpeakRoom(host) {
     enso.addEventListener('click', onRing);
     els.enso = enso;
     els.ensoLabel = label;
-    const shadow = footMark('shadow', '影', t('影 — あとについて言う', 'Shadow — say it after her'), () => onShadow());
+    const shadow = footMark('shadow', '影', t('影 — あとについて言う', 'Shadow — say it after the tutor'), () => onShadow());
     const end = footMark('end', '了', t('了 — 終えて振り返る', 'End — and look back'), () => void onEnd());
     const left = el('div', 'speak-foot speak-foot-left');
     left.append(bridge);
@@ -1053,7 +1064,7 @@ export function createSpeakRoom(host) {
       box.append(quote);
       if (direct && !st.session?.firstTapDone) box.append(el('p', 'speak-quiet-line speak-reader-notice',
         t('「はじめる」か入力した文の送信で、この文を相手に送ります。',
-          'Start or send a message to share this sentence with Kore.')));
+          'Start or send a message to share this sentence with the tutor.')));
     }
     if (question) {
       box.append(el('p', 'speak-quiet-line', t('先生への質問', 'Your question for the tutor')));
@@ -1098,12 +1109,13 @@ export function createSpeakRoom(host) {
     li.dataset.who = line.who;
     li.dataset.kind = line.kind;
     li.dataset.index = String(line.index);
-    const seal = el('span', 'speak-seal', line.who === 'me' ? '私' : line.who === 'second' ? '二' : line.kind === 'bridge' ? '橋' : '相');
+    if (line.who !== 'me' && typeof line.voiceKey === 'string') li.dataset.voiceKey = line.voiceKey;
+    const seal = el('span', 'speak-seal', line.who === 'me' ? '私' : line.who === 'second' ? '二' : line.kind === 'bridge' ? '橋' : '師');
     seal.setAttribute('aria-hidden', 'true');
     seal.lang = 'ja';
     const said = el('div', 'speak-said');
-    const partner = lockNow().mainVoice.prebuilt;
-    said.append(el('span', 'visually-hidden', line.who === 'me' ? t('あなた：', 'You: ') : `${t(st.scene?.role?.ja || partner, st.scene?.role?.en || partner)}: `));
+    const speaker = line.who === 'second' && st.scene?.second ? st.scene.second : st.scene?.role;
+    said.append(el('span', 'visually-hidden', line.who === 'me' ? t('あなた：', 'You: ') : `${t(speaker?.ja || '先生', speaker?.en || 'The tutor')}: `));
     const text = el('p', 'speak-text');
     text.lang = 'ja';
     text.dataset.japaneseLookup = 'true';
@@ -1119,7 +1131,7 @@ export function createSpeakRoom(host) {
     li.append(seal, said);
     return li;
   }
-  /** His line as Kore heard it, word for word, every word a door that counts nothing; 朱入れ: at most two red marks,
+  /** His line as the tutor heard it, word for word, every word a door that counts nothing; 朱入れ: at most two red marks,
    * each an underline in the world's red with the right form above it. */
   function paintHeard(container, line) {
     const text = line.text || '';
@@ -1223,9 +1235,9 @@ export function createSpeakRoom(host) {
     const box = el('div', 'speak-bridge');
     box.setAttribute('role', 'note');
     if (st.mode === 'bridge') {
-      box.append(el('p', 'speak-bridge-t', t('言いたいことを、英語でも日本語でも。Kore が自然な一文にします。', 'Say what you mean, in English or mixed. Kore gives you the natural line.')));
+      box.append(el('p', 'speak-bridge-t', t('言いたいことを、英語でも日本語でも。先生が自然な一文にします。', 'Say what you mean, in English or mixed. The tutor gives you the natural line.')));
     } else {
-      box.append(el('p', 'speak-bridge-t', t('言ってみる — Kore の一文を、声に出して。', 'Say it — Kore’s line, out loud.')));
+      box.append(el('p', 'speak-bridge-t', t('言ってみる — 先生の一文を、声に出して。', 'Say it — the tutor’s line, out loud.')));
       if (check) {
         const diff = el('p', 'speak-kana');
         diff.lang = 'ja';
@@ -1276,15 +1288,15 @@ export function createSpeakRoom(host) {
     els.ensoLabel.textContent = word;
     els.ensoLabel.lang = host.english() ? 'en' : 'ja';
     const startName = st.scene?.fromReader
-      ? t('はじめる — この文を送って Kore と話す', 'Start — share this sentence and talk with Kore')
+      ? t('はじめる — この文を送って先生と話す', 'Start — share this sentence and talk with the tutor')
       : st.scene?.kind === 'inquiry'
-      ? t('はじめる — 押すと Kore とのつながった会話が始まります。先生への質問も送られます。',
-        'Start — pressing starts a connected conversation with Kore; your question for the tutor is sent too.')
-      : t('はじめる — 押すと Kore とのつながった会話が始まります', 'Start — pressing starts a connected conversation with Kore');
+      ? t('はじめる — 押すと先生とのつながった会話が始まります。先生への質問も送られます。',
+        'Start — pressing starts a connected conversation with the tutor; your question is sent too.')
+      : t('はじめる — 押すと先生とのつながった会話が始まります', 'Start — pressing starts a connected conversation with the tutor');
     const name = phase === 'listening' && sayit ? t('言ってみる — 聞いています。言い終えたら押す', 'Say it — listening; tap when you’re done')
       : phase === 'listening' ? t('聞いています — 話し終えたら押す', 'Listening — tap when you’re done')
-      : phase === 'speaking' ? t('Kore が話しています — 押すと止めて話せる', 'Kore is speaking — tap to stop her and talk')
-      : phase === 'thinking' ? t('Kore が考えています', 'Kore is thinking')
+      : phase === 'speaking' ? t('先生が話しています — 押すと止めて話せる', 'The tutor is speaking — tap to stop and talk')
+      : phase === 'thinking' ? t('先生が考えています', 'The tutor is thinking')
       : startable ? startName
       : freshTalk || phase === 'open' ? t('話す — いまは使えない', 'Speak — not available now')
       : sayit ? t('言ってみる — 押して、一文を声に出す', 'Say it — tap, then say the line')
@@ -1300,7 +1312,7 @@ export function createSpeakRoom(host) {
   const STATUS = {
     offline: ['つながっていません。これまでの会話と保存した影は開けます。', 'Not connected. Past conversations and saved lines still open.'],
     // H2-fix (H2-7): first what Speak is, then what it needs; the app brings no keys of its own
-    'no-key': ['Kore と声で、日本語の会話ができます。それには Google の鍵が要りますが、この端末にはまだありません。', 'Speak is a spoken conversation in Japanese with Kore. It runs on a Google key, and this device has none yet.'],
+    'no-key': ['先生と声で、日本語の会話ができます。それには Google の鍵が要りますが、この端末にはまだありません。', 'Speak is a spoken conversation in Japanese with the tutor. It runs on a Google key, and this device has none yet.'],
     'no-cap': ['話す前に、月の上限を決めてください。', 'Set a monthly limit before you talk.'],
     cap: ['今月の上限に達しました。次の会話は上限を変えると始められます。', 'This month’s limit is reached. Raise it to talk again.'],
     record: ['記録の準備ができていません。少し待ってから、もう一度。', 'Your record is not ready yet. Try again in a moment.'],
@@ -1308,18 +1320,18 @@ export function createSpeakRoom(host) {
     'mic-missing': ['この端末ではマイクが使えません。文字で伝えられます。', 'No microphone here. You can type instead.'],
     interrupted: ['話す途中で止まりました。もう一度押すと続けられます。', 'Interrupted. Tap the ring to go on.'],
     'too-short': ['短すぎて聞き取れませんでした。もう一度。', 'Too short to hear. Try again.'],
-    busy: ['Kore は少し待ってほしいそうです。', 'Kore needs a moment.'],
-    unclear: ['Kore の返事がうまく届きませんでした。もう一度。', 'Kore’s answer didn’t come through. Try again.'],
+    busy: ['先生は少し待ってほしいそうです。', 'The tutor needs a moment.'],
+    unclear: ['先生の返事がうまく届きませんでした。もう一度。', 'The tutor’s answer didn’t come through. Try again.'],
     timeout: ['返事が遅すぎました。もう一度。', 'The answer took too long. Try again.'],
     key: ['Google がこの鍵を受けつけませんでした。', 'Google didn’t accept this key.'],
-    'ears-gone': ['Kore の耳のモデルが見つかりません。', 'Kore’s listening model isn’t available.'],
-    error: ['Kore と話せませんでした。言ったことは残っています。', 'Kore couldn’t answer. Nothing you said is lost.'],
-    'voice-replaced': ['Kore の声は入れ替えの途中です。文字はそのまま続きます。', 'Kore’s voice is being replaced. The words go on.'],
+    'ears-gone': ['先生の耳のモデルが見つかりません。', 'The tutor’s listening model isn’t available.'],
+    error: ['先生と話せませんでした。言ったことは残っています。', 'The tutor couldn’t answer. Nothing you said is lost.'],
+    'voice-replaced': ['先生の声は入れ替えの途中です。文字はそのまま続きます。', 'The tutor’s voice is being replaced. The words go on.'],
     'source-unavailable': ['この出典は声の会話にはまだ利用できません。共有が許可されていないか、出典が変わりました。文章と質問は残っています。',
       'This source is not available for the spoken conversation yet — sharing is not allowed for it, or the source changed. Your text and question are still here.'],
     'not-saved': ['この一往復は記録に残せませんでした。', 'This turn wasn’t saved to your record.'],
     accounting: ['この端末に費用を記録できませんでした。記録できるまで、次の一往復は始めません。', 'This device couldn’t record what the last turn cost. The next turn waits until it can.'],
-    'still-answering': ['Kore がまだ答えています。書いたことはそのまま残っています。', 'Kore is still answering. What you wrote is still here.'],
+    'still-answering': ['先生がまだ答えています。書いたことはそのまま残っています。', 'The tutor is still answering. What you wrote is still here.'],
   };
   function setStatus(kind, detail = {}) {
     st.status = kind ? { kind, ...detail } : null;
@@ -1350,7 +1362,7 @@ export function createSpeakRoom(host) {
     if (kind === 'offline') door('これまでの会話', 'Past conversations', () => openLayer('past'));
     if (kind === 'mic-denied' || kind === 'mic-missing' || typing) box.append(st.typedFormEl ||= typedForm());
   }
-  /** Never a dead end: with no microphone he can type what he means, and Kore answers as if he had said it. */
+  /** Never a dead end: with no microphone he can type what he means, and the tutor answers as if he had said it. */
   function typedForm() {
     const form = el('form', 'speak-type');
     const input = el('input', 'speak-type-input');
@@ -1366,7 +1378,7 @@ export function createSpeakRoom(host) {
       event.preventDefault();
       const typed = input.value.trim();
       if (!typed || !st.session) return;
-      // one turn at a time, decided by the shared entrypoint: while Kore answers, the line stays in the field unsent
+      // one turn at a time, decided by the shared entrypoint: while the tutor answers, the line stays in the field unsent
       const before = st.mode;
       if (!core.isJapaneseLine(typed)) st.mode = 'bridge';
       if (!startTurn({ typed })) { st.mode = before; setStatus('still-answering'); return; }
@@ -1451,7 +1463,7 @@ export function createSpeakRoom(host) {
       const acts = el('div', 'speak-acts');
       const listen = el('button', 'btn-tertiary speak-quiet', t('聞く', 'Listen'));
       listen.type = 'button';
-      const natLine = { who: 'kore', kind: 'natural', text: natural, tokens: null, speaker: 'main', index: -1 };
+      const natLine = { who: 'tutor', kind: 'natural', text: natural, tokens: null, speaker: 'main', index: -1, voiceKey: s.voices?.tutor || core.TUTOR_OPEN_KEY };
       listen.addEventListener('click', () => { primeInGesture(); void playLine(natLine).then(() => setPhase('rest')); });
       const shadow = el('button', 'btn-tertiary speak-quiet', t('影', 'Shadow'));
       shadow.type = 'button';
@@ -1478,8 +1490,8 @@ export function createSpeakRoom(host) {
       wl.append(item);
     }
     words.append(wl);
-    // Kore will remember: zero to three notes, each one he can take back
-    const notes = section(page, 'Kore が覚えておくこと', 'Kore will remember');
+    // the tutor will remember: zero to three notes, each one he can take back
+    const notes = section(page, '先生が覚えておくこと', 'The tutor will remember');
     if (s.notesFailed?.length) {
       // not remembered: the record did not take them; nothing claims otherwise, and one tap tries again
       for (const note of s.notesFailed) {
@@ -1509,7 +1521,7 @@ export function createSpeakRoom(host) {
     }
   }
   function paintConnect(page) {
-    pageTitle(page, 'Kore と話すために', 'To talk with Kore');
+    pageTitle(page, '先生と話すために', 'To talk with the tutor');
     page.append(el('p', 'speak-para', t('話すには Google AI Studio の鍵を使います。設定と鍵はこの端末だけに残り、学習の記録には入りません。鍵は設定した提供元にだけ送られます。',
       'Speaking uses a Google AI Studio key. Provider settings and keys stay on this device, outside your learning record. A key is sent only to its configured provider.')));
     page.append(el('p', 'speak-para', t('話した声は一回ごとに Google に送られます。有料の鍵なら、Google が製品の改善に使うことはありません。',
@@ -1589,7 +1601,7 @@ export function createSpeakRoom(host) {
       const b = el('button', 'study-door speak-scene');
       b.type = 'button';
       b.append(el('span', 'study-door-t', label || (sc.kind === 'article' ? `「${sc.title.ja}」` : t(sc.title.ja, sc.title.en))),
-        el('span', 'study-door-sub', t(`${core.SCENE_KINDS[sc.kind].ja} · 相手：${sc.role.ja}`, `${core.SCENE_KINDS[sc.kind].en} · Kore plays ${sc.role.en}`)));
+        el('span', 'study-door-sub', t(`${core.SCENE_KINDS[sc.kind].ja} · 相手：${sc.role.ja}`, `${core.SCENE_KINDS[sc.kind].en} · ${sc.role.en === 'the tutor' ? 'with the tutor' : `the tutor plays ${sc.role.en}`}`)));
       b.addEventListener('click', () => void chooseScene(sc.id));
       return b;
     };
@@ -1630,7 +1642,7 @@ export function createSpeakRoom(host) {
     for (const session of sessions.slice(0, 30)) {
       const b = el('button', 'study-door speak-past');
       b.type = 'button';
-      const first = session.lines.find((line) => line.who === 'kore')?.text || session.lines[0].text;
+      const first = session.lines.find((line) => line.who === 'tutor')?.text || session.lines[0].text;
       b.append(el('span', 'study-door-t', first.slice(0, 40)), el('span', 'study-door-sub', new Date(session.ts).toLocaleString(host.english() ? 'en' : 'ja')));
       b.addEventListener('click', () => { st.pastOpen = session; openLayer('past-session'); });
       page.append(b);
@@ -1644,7 +1656,7 @@ export function createSpeakRoom(host) {
     for (const line of session?.lines || []) {
       const li = el('li', 'speak-line');
       li.dataset.who = line.who;
-      const seal = el('span', 'speak-seal', line.who === 'me' ? '私' : '相');
+      const seal = el('span', 'speak-seal', line.who === 'me' ? '私' : '師');
       seal.setAttribute('aria-hidden', 'true');
       const text = el('p', 'speak-text');
       text.lang = 'ja';
@@ -1662,7 +1674,7 @@ export function createSpeakRoom(host) {
     const sh = st.shadow;
     const box = el('section', 'speak-shadow');
     box.setAttribute('aria-label', t('影', 'Shadowing'));
-    const title = el('h2', 'speak-page-title', t('影 · あとについて言う', 'Shadow · say it after her'));
+    const title = el('h2', 'speak-page-title', t('影 · あとについて言う', 'Shadow · say it after the tutor'));
     title.tabIndex = -1;
     title.dataset.layerTitle = '';
     box.append(title);
@@ -1674,8 +1686,8 @@ export function createSpeakRoom(host) {
       else host.words(target, sh.line.text);
       roving(target);
       box.append(target);
-      box.append(el('p', 'speak-quiet-line', t('輪を押すと Kore が言います。あとについて言い、終わったらもう一度押す。', 'Tap the ring: Kore says it. Say it after her, then tap again.')));
-      // a line is kept for 影 (her voice, on this device) by the one Save ▾, as everything is kept; its menu removes it
+      box.append(el('p', 'speak-quiet-line', t('輪を押すと先生が言います。あとについて言い、終わったらもう一度押す。', 'Tap the ring: the tutor says it. Say it after, then tap again.')));
+      // a line is kept for 影 (the tutor's voice, on this device) by the one Save ▾, as everything is kept; its menu removes it
       const slot = el('div', 'speak-keep-line');
       box.append(slot);
       void keptLines().then((kept) => {
@@ -1699,7 +1711,7 @@ export function createSpeakRoom(host) {
     if (result.his || result.hers) fig.append(pitchPicture(result));
     const times = el('figcaption', 'speak-times');
     const fmt = (s) => (s == null ? '—' : `${s.toFixed(1)} s`);
-    times.textContent = t(`あなた ${fmt(result.mySeconds)} · Kore ${fmt(result.herSeconds)}`, `You: ${fmt(result.mySeconds)} · Kore: ${fmt(result.herSeconds)}`);
+    times.textContent = t(`あなた ${fmt(result.mySeconds)} · 先生 ${fmt(result.herSeconds)}`, `You: ${fmt(result.mySeconds)} · The tutor: ${fmt(result.herSeconds)}`);
     fig.append(times);
     return fig;
   }
@@ -1717,7 +1729,7 @@ export function createSpeakRoom(host) {
       });
       return d ? svg('path', { d, class: cls }) : null;
     };
-    const pic = svg('svg', { viewBox: `0 0 ${w} ${h}`, class: 'speak-pitch', role: 'img', 'aria-label': t('声の高さの線：Kore と あなた', 'Pitch lines: Kore and you') });
+    const pic = svg('svg', { viewBox: `0 0 ${w} ${h}`, class: 'speak-pitch', role: 'img', 'aria-label': t('声の高さの線：先生とあなた', 'Pitch lines: the tutor and you') });
     const hersLine = line(hers && core.smoothPitch(hers), 'pitch-hers');
     const hisLine = line(his && core.smoothPitch(his), 'pitch-his');
     if (hersLine) pic.append(hersLine);
@@ -1777,9 +1789,10 @@ export function createSpeakRoom(host) {
     if (used + bytes > AUDIO_DB_MAX_BYTES) return refused();
     const db = await openAudioDb();
     if (!db) return refused();
-    // her voice as bytes, not Blobs: WebKit refuses Blobs in IndexedDB in a private (ephemeral) session; bytes keep anywhere
+    // the voice as bytes, not Blobs: WebKit refuses Blobs in IndexedDB in a private (ephemeral) session; bytes keep anywhere.
+    // The line's voice key is kept with it: its audio is bound to that key, and a replay asks for the same voice
     const item = { id: `${Date.now().toString(36)}`, text: line.text, tokens: line.tokens || null, bytes, ts: Date.now(),
-      conversation, savedAudio };
+      conversation, ...(typeof line.voiceKey === 'string' ? { voiceKey: line.voiceKey } : {}), savedAudio };
     const kept = await new Promise((resolve) => {
       let tx;
       try { tx = db.transaction('lines', 'readwrite'); tx.objectStore('lines').put(item); } catch { db.close(); resolve(false); return; }
@@ -1831,8 +1844,8 @@ export function createSpeakRoom(host) {
         host.words(text, item.text);
         const play = el('button', 'btn-tertiary speak-quiet', t('聞く', 'Listen'));
         play.type = 'button';
-        const savedLine = { who: 'kore', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1,
-          conversation: item.conversation, savedAudio: item.savedAudio };
+        const savedLine = { who: 'tutor', kind: 'saved', text: item.text, tokens: item.tokens, speaker: 'main', index: -1,
+          conversation: item.conversation, ...(typeof item.voiceKey === 'string' ? { voiceKey: item.voiceKey } : {}), savedAudio: item.savedAudio };
         play.addEventListener('click', async () => {
           primeInGesture();
           const token = st.playToken + 1;
@@ -1911,7 +1924,7 @@ export function createSpeakRoom(host) {
     st.phase = 'rest';
   }
 
-  /** A scene by id: an article he read (its bounded excerpt quoted to Kore), or one of the generic templates. */
+  /** A scene by id: an article he read (its bounded excerpt quoted to the tutor), or one of the generic templates. */
   async function resolveScene(id) {
     if (typeof id === 'string' && id.startsWith('article:')) {
       const article = await host.article(id.slice(8));
@@ -1919,7 +1932,7 @@ export function createSpeakRoom(host) {
     }
     return core.sceneById(id);
   }
-  /** Kore's tokens carry the corridor's furigana pairs before they become doors (the aligner, speak-core). */
+  /** The tutor's tokens carry the corridor's furigana pairs before they become doors (the aligner, speak-core). */
   const doorTokens = (tokens) => tokens.map((token) => ({ ...token, f: core.alignFurigana(token.s, token.r) }));
 
   /* ---------------------------------------------------------------- the host's handles */
