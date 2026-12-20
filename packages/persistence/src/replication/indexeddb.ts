@@ -65,6 +65,8 @@ export interface OpenIndexedDbReplicationStoreOptions {
   readonly actor: ActorIdentity;
   /** Bounded open, including browsers that never deliver a blocked event. */
   readonly openTimeoutMs?: number;
+  /** A migrated record must never be silently replaced by a new database or profile. */
+  readonly existingOnly?: boolean;
 }
 
 interface StoredRow {
@@ -256,6 +258,8 @@ export class IndexedDbReplicationStore implements ReplicationStore {
     assertLocalKey(options.databaseName);
     const policy = createReplica(options.policy).policy;
     const actor = parseActorIdentity(options.actor);
+    const { existingOnly = false } = options;
+    if (typeof existingOnly !== 'boolean') throw new ReplicationStoreError('invalid-request');
     const timeout = options.openTimeoutMs ?? 5000;
     if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 60_000)
       throw new ReplicationStoreError('invalid-request');
@@ -289,8 +293,15 @@ export class IndexedDbReplicationStore implements ReplicationStore {
           );
         request.onupgradeneeded = (event) => {
           try {
-            if (done || event.oldVersion !== 0)
-              throw new ReplicationStoreError('unsupported-schema');
+            // A queued open can time out before its upgrade transaction exists.
+            // fail() has already settled, so abort here or the browser commits
+            // a version-one database with no stores and every retry fails.
+            if (done) {
+              request.transaction?.abort();
+              return;
+            }
+            if (event.oldVersion !== 0) throw new ReplicationStoreError('unsupported-schema');
+            if (existingOnly) throw new ReplicationStoreError('corrupt-store');
             const opened = request.result;
             const rows = opened.createObjectStore(ROWS, {
               keyPath: ['accountId', 'learnerId', 'kind', 'id'],
@@ -323,9 +334,9 @@ export class IndexedDbReplicationStore implements ReplicationStore {
         [...db.objectStoreNames].sort().join() !== [META, ROWS].sort().join()
       )
         throw new ReplicationStoreError('unsupported-schema');
-      await store.#transaction('readwrite', (rows) => {
+      await store.#transaction(existingOnly ? 'readonly' : 'readwrite', (rows) => {
         if (!rows.get('profile', 'current')) {
-          if (KINDS.some((kind) => rows.all(kind).length))
+          if (existingOnly || KINDS.some((kind) => rows.all(kind).length))
             throw new ReplicationStoreError('corrupt-store');
           rows.put('profile', 'current', {
             revision: 0,
@@ -335,6 +346,7 @@ export class IndexedDbReplicationStore implements ReplicationStore {
         }
         store.#readPolicy(rows);
         if (!rows.get('actor', id(actor.deviceId, actor.incarnationId))) {
+          if (existingOnly) throw new ReplicationStoreError('corrupt-store');
           if (
             rows
               .all<SyncOperation>('operation')

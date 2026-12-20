@@ -66,6 +66,54 @@ export function decodeSharedContent(binding, decks, pin) {
   return {registry,catalog,pin};
 }
 
+// Revision 22 of Study delivered four personal cards with repeated, equally readable
+// targets and no primary mark. The offsets below are editorial choices in UTF-16,
+// keyed to the exact unmarked inputs, shared with Nihongo's occurrence review.
+// A re-tokenization, changed reading, new task or already marked delivery cannot
+// inherit a choice. The Study engine still decides eligibility and owns scheduling.
+const REVIEWED_TARGETS = {
+  // The equipment's function is introduced here: 温度を自動で調整する装置.
+  '8aa27dbd61973cbd9c96873046aa69191414ec0dde65aa146bc640016c1cddc4': 17,
+  // The scale is named independently of a number: 温度を摂氏で表す.
+  '2d5d4b565aa1549eff8f9fec2c27457b4a9a3a95113c0714498473e1e0b6e616': 7,
+  // The second occurrence, 周囲の人々, makes the people sense explicit.
+  'dfe392e65287d1213e822c226ad4fbc009fa78ff0737d6b0b48b0bdacf54e430': 69,
+  // The first mention defines the booklet: 地域の名所を紹介する冊子.
+  '683431f53619935624c8ec2746c5f3818b688c5de8104615ef19dd939ac7017f': 20,
+};
+
+function withReviewedTarget(entry, sha256) {
+  if (entry.factoryGenerated !== true || entry.manual || entry.module !== 'kotoba' ||
+      entry.player?.deckId !== GENERATED_DECK || entry.player.cardId !== entry.passageId ||
+      entry.contractId !== 'vocabulary.read.v1' ||
+      entry.taskKey !== JSON.stringify([entry.noteGuid,entry.contractId,entry.passageId]) ||
+      typeof entry.ja !== 'string' || sha256(entry.ja) !== entry.contentRevision) return entry;
+  const digest = sha256(JSON.stringify([entry.taskKey,entry.player.wordId,entry.term,entry.form,
+    entry.reading,entry.contentRevision,entry.rubySegments]));
+  if (!Object.hasOwn(REVIEWED_TARGETS, digest)) return entry;
+  const start = REVIEWED_TARGETS[digest];
+  let offset = 0;
+  const rubySegments = entry.rubySegments.map(row => {
+    const primary = offset === start && row[0] === entry.form && row[1] === entry.reading;
+    offset += row[0].length;
+    return primary ? [...row,1] : row;
+  });
+  return {...entry,rubySegments};
+}
+
+/** Give the frame and queue the same marks without rewriting the import or any learner row.
+ * The study adapter passes the engine's sha256: ordinary routes load this module, so it imports nothing. */
+export function withReviewedTargets(content, sha256) {
+  let reviewedCatalog;
+  content.catalog.forEach((entry,index) => {
+    const reviewed = withReviewedTarget(entry, sha256);
+    if (reviewed === entry) return;
+    reviewedCatalog ??= content.catalog.slice();
+    reviewedCatalog[index] = reviewed;
+  });
+  return reviewedCatalog ? {...content,catalog:reviewedCatalog} : content;
+}
+
 /** The release's frozen identities inside decoded content: what a study record held before any factory delivery. */
 export function frozenRegistry({registry,catalog}) {
   const added = new Set(catalog.filter(entry=>entry.factoryGenerated===true).map(entry=>entry.taskKey));
