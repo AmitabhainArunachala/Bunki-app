@@ -1,5 +1,5 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
@@ -672,7 +672,10 @@ function renderRadicalPage(sheet, node) {
   }
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const level = (c) => D.kmeta?.[c]?.jlpt || '';
-  const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
+  // M10 · in each group the kanji nearest the learner's level (by Kanken grade) come first; nothing is removed
+  const learner = typeof learnerLevel === 'function' ? learnerLevel() : null;
+  const far = (c) => (learner ? levelDistance(kanjiLevelNumber(c), learner) : 0);
+  const order = (a, b) => far(a) - far(b) || (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
     (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
   const section = (ja, en, list, id) => {
     if (!list.length) return;

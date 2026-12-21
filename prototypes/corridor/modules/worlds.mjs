@@ -11,7 +11,7 @@ import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.m
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
-import { aboveLearnerLevel, learnerLevel, themeIx, wordLevelNumber } from './learner.mjs';
+import { aboveLearnerLevel, learnerLevel, nearLevelFirst, themeIx, wordLevelNumber } from './learner.mjs';
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
@@ -2868,6 +2868,8 @@ function renderKanjiNode(sheet, node) {
     lookup,
     kanjiWordLabel,
     writtenFormNote,
+    // M10 · the words that use the kanji, nearest the learner's level first (a stable sort; nothing removed)
+    nearLevelFirst: (items, wordOf) => nearLevelFirst(items, (item) => wordLevelNumber(wordOf(item))),
     catalogChip,
     kankenGradeLabel,
     lensDoor,
