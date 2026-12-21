@@ -1,9 +1,9 @@
 // One supported origin. A missing event says nothing about prior reading.
 // Read-only. Consent, permission, text and records all come from the caller and stay in this call.
 import { articleOccurrences, resolveOccurrence } from './second-encounter.mjs';
-import { copyOriginal, hasSameMetadata, isAdmitted } from './encounter-library.mjs';
+import { copyOriginal, hasSameMetadata, isAdmitted, listedUnder } from './encounter-library.mjs';
 import { projectEncounterEvidence } from './encounter-evidence.mjs';
-import { readingStarts } from './encounter-pairs.mjs';
+import { partnerHints, readingStarts } from './encounter-pairs.mjs';
 import { readingLeaves } from './reading-leaves.mjs';
 import { automaticExampleLine } from './word-examples.mjs';
 
@@ -294,10 +294,28 @@ async function chooseInvitation(options) {
   if (options.includeOpening !== true || !live()) return null;
 
   // With no proven word route, a published reading can still be worthwhile.
-  // Prefer an authored origin in a book the learner finished, then one at
-  // the chosen level. Finishing a book says nothing about knowing this word.
+  // Prefer an authored origin in a book the learner finished, then (M10) one
+  // that can lead nearest the chosen level, since the line shown first comes
+  // from another story, then one at the chosen level. Finishing a book says
+  // nothing about knowing this word.
   const levels = ['N5','N4','N3','N2','N1'];
   const goal = levels.indexOf(level);
+  // How far another story lies from the level, as the library ranks them: the closest not harder, then one step
+  // harder; two steps harder, or outside the public catalogue, it is out of reach.
+  const far = levels.length + 1;
+  const storyFit = (passage) => {
+    const row = rows.get(passage);
+    const band = row && attempt(() => isPublic(row)) === true ? levels.indexOf(row.authorLevel) : -1;
+    const gap = band - goal;
+    return band < 0 || gap > 1 ? far : gap === 1 ? levels.length : -gap;
+  };
+  // Where a start can lead: its pair's other story and the stories the index lists under its word. A hint only.
+  const routes = goal < 0 ? null : await Promise.resolve(loadIndexOnce()).catch(() => null);
+  if (!live()) return null;
+  const reach = (hint) => Math.min(far, ...[
+    ...partnerHints(hint, 'explore').map(({ passage }) => passage),
+    ...listedUnder(routes, hint.word),
+  ].filter((passage) => passage !== hint.passage).map(storyFit));
   const seeds = [];
   for (const hint of readingStarts()) {
     if (!eligible(hint.passage) || !live()) continue;
@@ -307,9 +325,10 @@ async function chooseInvitation(options) {
     const band = levels.indexOf(hint.level);
     if (band < 0 || (goal >= 0 ? band > goal + 1 : !at && band > 0)) continue;
     const fit = goal < 0 ? band : (band > goal ? levels.length : goal - band);
-    seeds.push({ hint, at, fit, age: age(hint.quote) });
+    const near = goal < 0 ? 0 : reach(hint);
+    seeds.push({ hint, at, near, fit, age: age(hint.quote) });
   }
-  seeds.sort((a,b) => b.at - a.at || a.fit - b.fit || a.age - b.age);
+  seeds.sort((a,b) => b.at - a.at || a.near - b.near || a.fit - b.fit || a.age - b.age);
   let again = null;
   const opened = new Set();
   for (const { hint } of seeds) {

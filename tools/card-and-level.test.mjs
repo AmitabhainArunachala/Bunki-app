@@ -98,6 +98,12 @@ function textMean(text, skip = '') {
   );
   return levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
 }
+const CONTEXT_DECK = JSON.parse(
+  readFileSync(
+    new URL('../prototypes/corridor/decks/context-dense/deck.json', import.meta.url),
+    'utf8',
+  ),
+).cards;
 const ARTICLE_LEVEL = new Map(
   JSON.parse(
     readFileSync(
@@ -594,6 +600,179 @@ for (const engine of engines) {
       }
     }, 120000);
 
+    test('a classical radical’s page has the same Save: the radical is a started part card in Today', async () => {
+      const { context, page } = await learner();
+      try {
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        const box = page.locator('#nav-search-input:visible').first();
+        await box.waitFor({ state: 'visible', timeout: 30000 });
+        await box.fill('遺産');
+        await box.press('Enter');
+        const kanjiRow = page.locator('#sheet button.entry-row:visible').first();
+        await kanjiRow.waitFor({ state: 'visible', timeout: 20000 });
+        await kanjiRow.click();
+        const tile = page.locator('#sheet button.kj-part-tile:visible', { hasText: '辶' }).first();
+        await tile.waitFor({ state: 'visible', timeout: 20000 });
+        await tile.click();
+        await page.locator('#sheet.radical-page').waitFor({ state: 'attached', timeout: 20000 });
+        const { record, saveMs } = await savePageToReview(page, (r) =>
+          r.taken.find((row) => row.t === 'radical' && row.id === '辶'),
+        );
+        console.log(
+          `[card-and-level] ${engine} radical page Review press to started card: ${saveMs} ms`,
+        );
+        expect(record.srs).toEqual({});
+        await cardsWaiting(page, /1 card waiting/u);
+      } finally {
+        await context.close();
+      }
+    }, 120000);
+
+    test('a deck card’s own word the dictionary has gets the same Save, not “Already in this deck”: a started card in Today', async () => {
+      const { context, page } = await learner();
+      try {
+        await page.goto(`${origin}/?deck=n1&ui=bi`);
+        await page.locator('#kp-start:visible').first().click({ timeout: 30000 });
+        await page.locator('#kp-reveal:visible').first().click({ timeout: 15000 });
+        const own = page.locator('#kp-card .kp-sentence .kp-target.kp-tok').first();
+        await own.waitFor({ state: 'visible', timeout: 15000 });
+        await own.click();
+        await page.locator('#mini[data-from="deck"]').waitFor({ state: 'visible', timeout: 10000 });
+        expect(await page.locator('#mini .mini-note').count()).toBe(0);
+        // the band's word is drawn a character at a time (its innerText breaks between them): read its text
+        const word = ((await page.locator('#mini .mini-word').first().textContent()) || '').replace(
+          /\s+/gu,
+          '',
+        );
+        const take = page.locator('#mini-take:visible').first();
+        await take.waitFor({ state: 'visible', timeout: 5000 });
+        await take.click();
+        const review = page
+          .locator('#vocabulary-list-popover .save-place.is-review:visible')
+          .first();
+        await review.waitFor({ state: 'visible', timeout: 5000 });
+        const save = await answer(page, () => review.click(), {
+          record: (r) =>
+            Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === word)?.started),
+          description: 'the deck’s own word saved to Review started as a card',
+        });
+        console.log(
+          `[card-and-level] ${engine} deck’s own word Review press to started card: ${save.ms} ms`,
+        );
+        expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+        expect(save.record.srs).toEqual({});
+        await expect
+          .poll(() => page.locator('#mini-take').first().innerText(), { timeout: 3000 })
+          .toMatch(/Saved in Review/u);
+        await cardsWaiting(page, /1 card waiting/u);
+      } finally {
+        await context.close();
+      }
+    }, 120000);
+
+    test('the SRS Study Room’s Make a card and Unknown are started cards in Today at once; Undo takes the card back', async () => {
+      const { context, page } = await learner();
+      const today = () => page.evaluate(() => window.__KAIRO_SRS__?.today?.().keys || []);
+      try {
+        await page.goto(`${origin}/?room=tray&ui=bi`);
+        await page
+          .locator('#primary-tabs #tab-study-room:visible')
+          .first()
+          .click({ timeout: 30000 });
+        await expect
+          .poll(
+            () => page.frames().some((f) => /decks\/player\/shared-frame\.html/u.test(f.url())),
+            {
+              timeout: 20000,
+            },
+          )
+          .toBe(true);
+        const room = page.frames().find((f) => /decks\/player\/shared-frame\.html/u.test(f.url()));
+        await room.locator('[data-start]:visible').first().click({ timeout: 30000 });
+        await room.locator('section.study[data-study="front"]:visible').waitFor({ timeout: 15000 });
+        const reveal = room.locator('[data-card][data-reveal]:visible').first();
+        if (await reveal.count()) await reveal.click();
+        else await room.locator('body').press('Space');
+        await room.locator('section.study[data-study="back"]:visible').waitFor({ timeout: 15000 });
+        // the card back's words are split again once the room's dictionary is open: read them when they stand still
+        let words = [];
+        for (let i = 0; i < 20; i += 1) {
+          const now = await room
+            .locator('button.word[data-word]')
+            .evaluateAll((nodes) => nodes.map((node) => node.dataset.word));
+          if (now.length && now.join('|') === words.join('|')) break;
+          words = now;
+          await page.waitForTimeout(700);
+        }
+        const inDictionary = [...new Set(words)].filter(
+          (w) => w.length > 1 && DICT[w] && /\p{Script=Han}/u.test(w),
+        );
+        expect(inDictionary.length, 'two dictionary words on the card back').toBeGreaterThanOrEqual(
+          2,
+        );
+        const [made, unknown] = inDictionary;
+        const popover = room.locator('aside.word-popover:visible');
+        const openWord = async (w) => {
+          await room.locator(`button.word[data-word="${w}"]`).first().click();
+          await popover.waitFor({ timeout: 10000 });
+        };
+        const startedCard = (w) => (r) =>
+          Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === w)?.started);
+
+        // Make a card: the room's own press, timed from it to the started card in the durable record
+        await openWord(made);
+        const make = popover.locator('button[data-word-action="make-card"]').first();
+        await make.waitFor({ state: 'visible', timeout: 5000 });
+        const save = await answer(
+          page,
+          async () => {
+            await page.evaluate(() => {
+              if (window.__cardWatch.at === null) window.__cardWatch.at = performance.now();
+            });
+            await make.click();
+          },
+          {
+            record: startedCard(made),
+            description: 'the room’s Make a card started the word as a card',
+          },
+        );
+        console.log(
+          `[card-and-level] ${engine} Study Room Make a card press to started card: ${save.ms} ms`,
+        );
+        expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+        expect(save.record.srs).toEqual({});
+        await expect.poll(today, { timeout: 5000 }).toContain(`word:${made}`);
+        // the popover says the request is saved, not pending
+        await popover.locator('[data-intent-durability="durable"]').waitFor({ timeout: 5000 });
+
+        // Undo takes back the card that press made, and the popover offers Make a card again
+        await popover.locator('button[data-word-action="undo-intent"]').first().click();
+        await waitForAppRecord(page, (r) => !startedCard(made)(r), {
+          timeout: TAP_TO_CARD_MS,
+          description: 'the room’s Undo took the card back out',
+        });
+        await expect.poll(today, { timeout: 5000 }).not.toContain(`word:${made}`);
+        await popover.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
+
+        // Unknown asks for a card: it is a started card too, with no "still being connected"
+        await room.locator('body').press('Escape');
+        await openWord(unknown);
+        const summary = popover.locator('[data-capture-summary]').first();
+        if (await summary.count()) await summary.click();
+        await popover.locator('.capture-actions button').first().click({ timeout: 5000 });
+        await waitForAppRecord(page, startedCard(unknown), {
+          timeout: TAP_TO_CARD_MS,
+          description: 'the room’s Unknown started the word as a card',
+        });
+        await expect.poll(today, { timeout: 5000 }).toContain(`word:${unknown}`);
+        expect(await room.locator('body').innerText()).not.toMatch(
+          /still being connected|通信は準備中/u,
+        );
+      } finally {
+        await context.close();
+      }
+    }, 180000);
+
     test('the slider moves the sky, the shelf and the tests at once; a test level moves the slider; it is kept', async () => {
       const { context, page } = await learner();
       const slider = page.locator('#lvl');
@@ -970,6 +1149,116 @@ for (const engine of engines) {
         expect(textMean(n5.firstExample, '開催')).toBeGreaterThan(
           textMean(n1.firstExample, '開催'),
         );
+      } finally {
+        await context.close();
+      }
+    }, 300000);
+
+    // M10, the next batch (build plan items 15 and 16): the thesaurus, the idioms, the kanji finder, the kanji course and
+    // the context cards lead with what is nearest the level; nothing removed
+    test('the slider moves the thesaurus, the idioms, the kanji finder, the kanji course and the context cards', async () => {
+      const { context, page } = await learner();
+      const slider = page.locator('#lvl');
+      const value = async () => Number(await slider.getAttribute('aria-valuenow'));
+      async function setLevel(index) {
+        await page.goto(`${origin}/?ui=bi`);
+        await slider.waitFor({ state: 'visible', timeout: 30000 });
+        await page.waitForTimeout(800);
+        await slider.focus();
+        for (let i = 0; i < 8 && (await value()) !== index; i += 1) {
+          await page.keyboard.press((await value()) < index ? 'ArrowDown' : 'ArrowUp');
+          await page.waitForTimeout(250);
+        }
+        await expect
+          .poll(() => page.evaluate(() => localStorage.getItem('kairo-exam-level-v1')), {
+            timeout: 5000,
+          })
+          .toBe(`N${index}`);
+      }
+      /** Words → one of its rooms: waits for the room itself (the search room has lens buttons of its own) */
+      async function words(door, view, ready) {
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        await page.locator(door).click({ timeout: 20000 });
+        await page.waitForFunction((v) => document.body.dataset.view === v, view, {
+          timeout: 20000,
+        });
+        await page.locator(ready).first().waitFor({ state: 'attached', timeout: 20000 });
+      }
+      async function read() {
+        await words('#words-web', 'thesaurus', '.thes-head[data-thes]');
+        const thesaurus = await page.evaluate(() =>
+          [...document.querySelectorAll('.thes-head[data-thes]')].map((e) => e.dataset.thes),
+        );
+        await words('#words-idioms', 'yoji', '[data-yoji]');
+        const idioms = await page.evaluate(() =>
+          [...document.querySelectorAll('[data-yoji]')].slice(0, 20).map((e) => e.dataset.yoji),
+        );
+        await words('#words-kanji', 'kanjidex', '.kdx-lenses:not(#search-lenses) .kdx-lens');
+        const lens = (
+          await page
+            .locator('.kdx-lenses:not(#search-lenses) .kdx-lens[aria-pressed="true"]')
+            .innerText()
+        ).trim();
+        const grade = await page.evaluate(
+          () => document.querySelector('#app main [data-kk]')?.dataset.kk || null,
+        );
+        await page.goto(`${origin}/?room=dojo&ui=bi`);
+        await page.locator('button.study-door[data-study-door="lessons"]').first().click();
+        await page
+          .locator('[data-kanji-course-unit]')
+          .first()
+          .waitFor({ state: 'attached', timeout: 20000 });
+        const lessons = await page.evaluate(() => ({
+          front: [...document.querySelectorAll('[data-kanji-course-unit]')]
+            .filter((e) => !e.closest('[hidden]'))
+            .map((e) => e.dataset.kanjiCourseUnit),
+          all: document.querySelectorAll('[data-kanji-course-unit]').length,
+          toggle: document.getElementById('kanji-course-below-toggle')?.textContent.trim() || null,
+        }));
+        await page.goto(`${origin}/?deck=context&ui=bi`);
+        await page.locator('.cd-btn.cd-primary').first().click({ timeout: 30000 });
+        const card = page.locator('[data-voice-card]').first();
+        await card.waitFor({ state: 'attached', timeout: 20000 });
+        const id = (await card.getAttribute('data-voice-card')).replace(/^context-dense\./u, '');
+        const deckCard = CONTEXT_DECK.find((c) => c.id === id);
+        return { thesaurus, idioms, lens, grade, lessons, contextCard: deckCard?.target ?? id };
+      }
+      try {
+        await setLevel(5);
+        const n5 = await read();
+        await setLevel(3);
+        const n3 = await read();
+        await setLevel(1);
+        const n1 = await read();
+        const brief = (r) => ({
+          ...r,
+          thesaurus: r.thesaurus.slice(0, 4),
+          idioms: r.idioms.slice(0, 4),
+        });
+        console.log(
+          `[card-and-level] ${engine} M10 (15-16) at N5 ${JSON.stringify(brief(n5))}; at N3 ${JSON.stringify(brief(n3))}; at N1 ${JSON.stringify(brief(n1))}`,
+        );
+        // the thesaurus: the first group's head word at the level; the same groups at both
+        expect(wordLevel(n5.thesaurus[0])).toBe(5);
+        expect(wordLevel(n1.thesaurus[0])).toBe(1);
+        // the idioms: the first twenty at the level
+        expect(n5.idioms.map(wordLevel)).toEqual(Array(20).fill(5));
+        expect(n1.idioms.map(wordLevel)).toEqual(Array(20).fill(1));
+        // the kanji finder opens its level lens on the level's easiest grade
+        expect(n5.lens).toMatch(/level/iu);
+        expect(n5.grade).toBe('10級');
+        expect(n3.grade).toBe('6級');
+        expect(n1.grade).toBe('準2級');
+        // the kanji course: at N3 the units all below N3 wait behind one line; nothing removed; at N5 and N1 none waits
+        expect(n3.lessons.front).toEqual(['sound-clues', 'shiki-shoku']);
+        expect(n3.lessons.toggle).toMatch(/11 units easier than N3/u);
+        expect(n3.lessons.all).toBe(n5.lessons.all);
+        expect(n5.lessons.toggle).toBeNull();
+        expect(n1.lessons.toggle).toBeNull();
+        expect(n5.lessons.front.length).toBe(n5.lessons.all);
+        // the context cards: the first new card's word at (or nearest) the level
+        expect(wordLevel(n5.contextCard)).toBe(5);
+        expect(wordLevel(n1.contextCard)).toBe(1);
       } finally {
         await context.close();
       }

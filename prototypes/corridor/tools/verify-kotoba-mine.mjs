@@ -1493,8 +1493,8 @@ async function verifyTap(browser, base) {
     await page.waitForSelector('#mini[data-from="deck"]');
     const self = await page.evaluate(`(() => { const s = document.getElementById('mini'); const gloss = s.querySelector('.mini-gloss'); const word = s.querySelector('.mini-word'); return { key: s.dataset.key, term: word?.textContent, indeck: s.querySelector('.mini-note')?.textContent, take: s.querySelectorAll('#mini-take, #kp-take, #kp-chooser, .kp-take').length, door: word?.dataset.action === 'entry.open' && word.getAttribute('aria-label') === 'Open the full entry', ja: gloss?.lang === 'ja' ? gloss.textContent : '', toks: s.querySelectorAll('.kp-tok, [data-depth]').length }; })()`);
     check(
-      "K069", 'tap: the card’s own word (a word enrolled in this deck) shows its Japanese sense, 「Already in this deck」 in Save’s place and no Save; its band is the door into the dictionary’s entry; the slip holds no deeper chain of taps',
-      self.key === 'deck:km-109' && self.term === '金利' && self.indeck === 'Already in this deck' && self.take === 0 && self.door && self.ja.includes('利息') && self.toks === 0,
+      "K069", 'tap: the card’s own word (a word enrolled in this deck) shows its Japanese sense and the same Save as every word, not 「Already in this deck」; its band is the door into the dictionary’s entry; the slip holds no deeper chain of taps',
+      self.key === 'deck:km-109' && self.term === '金利' && !self.indeck && self.take === 1 && self.door && self.ja.includes('利息') && self.toks === 0,
       JSON.stringify(self),
     );
     // The same word again opens the dictionary; Back restores this stage without a new tap.

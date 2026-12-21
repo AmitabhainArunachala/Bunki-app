@@ -386,7 +386,11 @@ try {
   // Bunki's origin serves none of Nihongo Study's trial clips. A canonical screen whose host gives it no
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
-  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
+  // M6 · the room's card requests become Bunki cards: Unknown asks requestCard, Make a card writes to this journal
+  // (shared-mount roomCardRequest, roomCardJournal)
+  const roomCards=room&&typeof port.requestCard==='function'&&typeof port.intentJournal?.appendAsync==='function'
+    ?{requestCard:port.requestCard,intentJournal:port.intentJournal}:{};
+  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;
     const base=themes?.themes?.[next.baseTheme];
