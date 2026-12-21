@@ -743,7 +743,7 @@ export const KOTOBA_SITES = Object.freeze([
   {
     id: 'K069',
     phase: 'browser',
-    name: 'tap: the card’s own word (a word enrolled in this deck) shows its Japanese sense, 「Already in this deck」 in Save’s place and no Save; its band is the door into the dictionary’s entry; the slip holds no deeper chain of taps',
+    name: 'tap: the card’s own word (a word enrolled in this deck) shows its Japanese sense and the same Save as every word, not 「Already in this deck」; its band is the door into the dictionary’s entry; the slip holds no deeper chain of taps',
     dynamic: false,
   },
   {

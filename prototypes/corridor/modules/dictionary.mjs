@@ -2158,7 +2158,9 @@ function thesClusters() {
   // a paper thesaurus orders by reading, not by codepoint
   const key = (c) => lookup(c.w)?.r || c.w;
   out.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-  return out;
+  // M10 · the groups whose head word is nearest the learner's level first, in reading order within that (a stable
+  // sort; nothing removed; with no level chosen, reading order alone)
+  return typeof nearLevelFirst === 'function' ? nearLevelFirst(out, (c) => wordLevelNumber(c.w)) : out;
 }
 
 function renderThesaurus(main) {

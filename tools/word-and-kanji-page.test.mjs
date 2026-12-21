@@ -1248,7 +1248,8 @@ describe('the writing ends in the character at rest', () => {
         expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true });
         await page.locator('#sheet [data-sp-act="speed"]').click();
         await page.locator('#sheet [data-sp-act="replay"]').click();
-        await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 45000 });
+        // the replay is paced by the processor: a loaded runner took over 45 s (16× slowed, 48 s)
+        await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 120000 });
         await page.waitForTimeout(700);
         expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true, stills: 1 });
         await wear(page, '藍');
@@ -1256,7 +1257,7 @@ describe('the writing ends in the character at rest', () => {
         await rest();
         expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true, stills: 0 });
       }),
-    90000,
+    180000,
   );
 });
 

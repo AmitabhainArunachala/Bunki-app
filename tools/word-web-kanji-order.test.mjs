@@ -150,11 +150,15 @@ test('a kanji’s level is its Kanken band; nearest the level first, nothing rem
 
 /** The app's own functions over the level helpers above, lifted with fakes for the rest. */
 const KMETA = json('data/share_alike/strokes.json').meta;
+const SEM = json('data/proprietary_safe/sem.json').edges;
+/** The next batch's helpers (build plan items 15 and 16): optional, so a base without them fails on behaviour. */
+const BATCH3 = ['yojiInOrder', 'kanjiCourseEasier', 'kdxLevelGrade'];
 let levelSource = null; // the lifted declarations: read and cut once, run in a fresh context per call
 function levelApp(level, extra = {}) {
   const context = vm.createContext({
-    D: { ...D, kmeta: KMETA },
+    D: { ...D, kmeta: KMETA, sem: SEM },
     S: { taken: [], ...(extra.S || {}) },
+    lookup: (w) => D.dict[w] ?? null,
     learnerLevel: () => level,
     FOCUS_BATCH: 20,
     focusKanjiItem: (c) => ({ t: 'kanji', id: c }),
@@ -165,13 +169,18 @@ function levelApp(level, extra = {}) {
   });
   levelSource ??= [
     corridorDeclarations('modules/learner.mjs', LEVEL_NAMES, LEVEL_NAMES),
-    corridorDeclarations('corridor.js', ['JLPT_RANK', 'jlptRank', 'drawYomiBatch', 'speakHost']),
+    corridorDeclarations(
+      'corridor.js',
+      ['JLPT_RANK', 'jlptRank', 'drawYomiBatch', 'speakHost', 'THES_RELS', ...BATCH3],
+      BATCH3,
+    ),
     corridorDeclarations('modules/study-host.mjs', ['focusPool']),
     corridorDeclarations(
       'modules/dictionary.mjs',
-      ['exampleOrder', 'exampleLevelFirst'],
+      ['exampleOrder', 'exampleLevelFirst', 'thesClusters'],
       ['exampleLevelFirst'],
     ),
+    corridorDeclarations('modules/worlds.mjs', ['kankenLevels']),
   ].join('\n');
   vm.runInContext(levelSource, context);
   return (code) => vm.runInContext(code, context);
@@ -244,3 +253,128 @@ test('a word page’s sentences nearest the level first, behind his article’s 
   expect(order('N5', own)).toEqual(['own', 'easy', 'mid', 'hard', 'none']);
   expect(order('N1', own)[0]).toBe('own');
 });
+
+/** M10, the next batch (build plan items 15 and 16, and the line from another story): the thesaurus groups, the
+ * four-character idioms and the kanji course lead with what is nearest the learner's level, nothing removed; the kanji
+ * finder opens its 漢検 lens on the level's grade; with no level chosen every order is as it was. */
+let levelAt = null; // one context for every level read below
+const noLevel = () => (levelAt ??= levelApp(null));
+const levelOf = (word) => noLevel()(`wordLevelNumber(${JSON.stringify(word)})`);
+
+test('the thesaurus groups whose head word is nearest the level come first; nothing removed; no level, reading order', () => {
+  const heads = (level) => levelApp(level)('thesClusters().map((c) => c.w)');
+  const none = heads(null);
+  const n5 = heads('N5');
+  const n1 = heads('N1');
+  expect([...n5].sort()).toEqual([...none].sort());
+  expect([...n1].sort()).toEqual([...none].sort());
+  expect(levelOf(n5[0])).toBe(5);
+  expect(levelOf(n1[0])).toBe(1);
+  // at the level first, then outward, each step in reading order as before
+  const away = (want) => (w) => Math.abs((levelOf(w) ?? 9) - want);
+  expect(n1.map(away(1)).every((d, i, all) => !i || all[i - 1] <= d)).toBe(true);
+  expect(n1.filter((w) => levelOf(w) === 1)).toEqual(none.filter((w) => levelOf(w) === 1));
+  expect(n5).not.toEqual(none);
+});
+
+test('the idioms nearest the level first, in reading order within that; no level, reading order alone', () => {
+  const idioms = JSON.stringify(json('data/share_alike/idioms.json').idioms.filter((i) => i.yoji));
+  const order = (level) =>
+    levelApp(level)(`yojiInOrder(${idioms}, learnerLevel()).map((i) => i.w)`);
+  const none = order(null);
+  const reading = JSON.parse(idioms)
+    .sort((a, b) => (a.r < b.r ? -1 : a.r > b.r ? 1 : 0))
+    .map((i) => i.w);
+  expect(none).toEqual(reading);
+  const n5 = order('N5');
+  const n1 = order('N1');
+  expect([...n5].sort()).toEqual([...reading].sort());
+  expect(n5.slice(0, 20).map(levelOf)).toEqual(Array(20).fill(5));
+  expect(n1.slice(0, 20).map(levelOf)).toEqual(Array(20).fill(1));
+  expect(n5.filter((w) => levelOf(w) === 5)).toEqual(reading.filter((w) => levelOf(w) === 5));
+});
+
+let courseUnits = null; // the pilot kanji course, read once
+function units() {
+  if (!courseUnits) {
+    const context = vm.createContext({});
+    context.window = context;
+    context.globalThis = context;
+    vm.runInContext(readFileSync(new URL('kanji-course.js', CORRIDOR), 'utf8'), context);
+    courseUnits = JSON.stringify(context.BunkiKanjiCourse.listUnits());
+  }
+  return courseUnits;
+}
+
+test('at N3 the kanji course’s units all below the level wait after the rest; N2 and N1 fold none (all would); below N3 none', () => {
+  const easier = (level) =>
+    levelApp(level)(`[...kanjiCourseEasier(${units()}, learnerLevel())].sort()`);
+  const all = JSON.parse(units());
+  expect(all.length).toBe(13);
+  const n3 = easier('N3');
+  // the units with a kanji at N3 or harder stay in front: sound-clues (情) and shiki-shoku (職識織)
+  expect(all.filter((u) => !n3.includes(u.id)).map((u) => u.id)).toEqual([
+    'sound-clues',
+    'shiki-shoku',
+  ]);
+  expect(n3.length).toBe(11);
+  for (const id of n3) {
+    const unit = all.find((u) => u.id === id);
+    for (const t of unit.targets)
+      expect(noLevel()(`kanjiLevelNumber(${JSON.stringify(t.kanji)})`)).toBeGreaterThan(3);
+  }
+  // the pilot course reaches N3 at most: at N2 and N1 every unit is below, so none waits
+  expect(easier('N2')).toEqual([]);
+  expect(easier('N1')).toEqual([]);
+  expect(easier('N4')).toEqual([]);
+  expect(easier('N5')).toEqual([]);
+  expect(easier(null)).toEqual([]);
+});
+
+test('the kanji finder opens its 漢検 lens on the easiest grade of the level’s band; no level, none', () => {
+  const grade = (level) => levelApp(level)('kdxLevelGrade(learnerLevel())');
+  expect(grade('N5')).toBe('10級');
+  expect(grade('N4')).toBe('8級');
+  expect(grade('N3')).toBe('6級');
+  expect(grade('N2')).toBe('4級');
+  expect(grade('N1')).toBe('準2級');
+  expect(grade(null)).toBeNull();
+});
+
+/** The line from another story (Hold to the light) shows a line of the other story first: with a level chosen, the
+ * opening starts where it can lead nearest that level. Real stories, the real encounter index. */
+test('the line from another story comes from a story at the level (N5 to N1); no level, as before', async () => {
+  const { readingInvitation } = await import(
+    new URL('modules/reading-invitation.mjs', CORRIDOR).href
+  );
+  const catalog = json('data/articles/index.json').articles;
+  const index = json('data/encounter-index.json');
+  const levelOfStory = (id) => catalog.find((row) => row.id === id)?.authorLevel;
+  const shown = async (level) => {
+    const invited = await readingInvitation({
+      mode: 'explore',
+      personalHost: false,
+      catalog,
+      getArticle: async (id) => json(`data/articles/${catalog.find((row) => row.id === id).file}`),
+      getTaken: () => [],
+      getCaptures: () => [],
+      savedAnswerFor: () => null,
+      current: () => true,
+      allowed: (id) =>
+        !String(catalog.find((row) => row.id === id)?.file || '').startsWith('archive/'),
+      loadIndex: async () => index,
+      freshTarget: () => true,
+      level,
+      includeOpening: true,
+      disclosedAt: () => -1,
+      finishedAt: () => null,
+    });
+    return invited.leaves[0].target.passage;
+  };
+  expect(levelOfStory(await shown('N5'))).toBe('N5');
+  expect(levelOfStory(await shown('N4'))).toBe('N4');
+  expect(levelOfStory(await shown('N3'))).toBe('N3');
+  expect(levelOfStory(await shown('N1'))).toBe('N1');
+  // no level chosen: the opening it had (the station story's line in a nearby N4 story)
+  expect(await shown(undefined)).toBe('bunki-graded-n4-bicycle');
+}, 30000);
