@@ -613,6 +613,22 @@ function radicalDictionary(sheet, node, members) {
   if (state.open) { panel.open = true; mount(); }
 }
 
+/** The glyph a classical radical's page shows: the form its door named, else the radical's usual form as a part. */
+function radicalPageGlyph(rad, node) {
+  const atFoot = rad.foot && node.form === rad.foot.form;
+  return atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
+}
+
+/** M6 · what a classical radical's page saves: the radical as a part card, under the glyph the page shows when the
+ * parts record names it, else under another of its forms the record names. Null when the record names none of them. */
+function radicalPageCard(node) {
+  const row = D.radInfo?.[node?.value];
+  const rad = describeRadical(row);
+  if (!rad) return null;
+  const id = [radicalPageGlyph(rad, node), rad.glyph, row.c, row.var].find((glyph) => glyph && D.radicals?.[glyph]);
+  return id ? { t: 'radical', id } : null;
+}
+
 function renderRadicalPage(sheet, node) {
   const row = D.radInfo?.[node.value];
   const rad = describeRadical(row);
@@ -620,7 +636,7 @@ function renderRadicalPage(sheet, node) {
   sheet.classList.add('radical-page');
   const hero = el('div', 'radical-hero');
   const atFoot = rad.foot && node.form === rad.foot.form;
-  const shown = atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
+  const shown = radicalPageGlyph(rad, node);
   const glyph = el('div', 'radical-glyph', shown);
   glyph.lang = 'ja';
   const names = el('div', 'radical-names');
@@ -990,4 +1006,4 @@ function jinguFilm(id) {
   }
 }
 
-export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };

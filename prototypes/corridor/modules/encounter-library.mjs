@@ -168,6 +168,17 @@ function levelRank(level, learnerLevel) {
   return gap === 1 ? LEVELS.length : -gap;
 }
 
+/**
+ * The ids the index lists under a word, or [] when the index cannot be used. A routing hint (M10: which start can lead
+ * nearest a level), never evidence: every place is still opened and checked before anything is offered.
+ */
+export function listedUnder(index, word) {
+  if (!isObject(index) || index.v !== 1 || !isPassageList(index.p) || !isObject(index.r) || !isText(word)) return [];
+  const hash = hashLemma(word);
+  const bucket = Object.hasOwn(index.r, hash) ? index.r[hash] : null;
+  return isBucket(bucket, index.p.length) ? bucket.map((position) => index.p[position][0]) : [];
+}
+
 // The source's stamp and the ranked places worth opening, or null when the index cannot be used.
 // The source must be listed under its own word, otherwise the bucket says nothing about it.
 function planRoute(index, source, learnerLevel, only = null) {
