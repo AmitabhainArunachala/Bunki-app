@@ -562,11 +562,14 @@ test('a general opening follows a real goal or a finished volume, never a made-u
     }
     assert.ok(o.leaves.length > 0, how);
     assert.equal(o.personalized, false);
+    // with a level chosen, the line shown (from the other story) is at the level: its story is the one expected
+    const leveled = how === 'N3' || how === 'N4';
     const expected = how === 'N4' ? book : how === 'N3' || how === 'finished' ? river : station;
-    assert.equal(o.leaves[0].origin.passage, expected.id, how);
+    const [origin, target] = leveled ? ['target', 'origin'] : ['origin', 'target'];
+    assert.equal(o.leaves[0][origin].passage, expected.id, how);
     assert.equal(o.leaves[0].evidence.origin, null);
     assert.equal(o.leaves[0].evidence.target, null);
-    assert.notEqual(o.leaves[0].target.passage, expected.id);
+    assert.notEqual(o.leaves[0][target].passage, expected.id);
     assert.equal(Object.hasOwn(x.S.readDone || {}, o.leaves[0].target.passage), false);
     assert.ok(!o.state?.revealed);
     assert.deepEqual(x.heard, []);
