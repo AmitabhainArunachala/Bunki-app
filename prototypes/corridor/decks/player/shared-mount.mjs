@@ -219,7 +219,8 @@ export async function missedTerms(deckId,since) {
  * to another tab never reloads it: the room keeps its place the way a window does. */
 const ROOM_ID='srs-study-room';
 let room=null;
-// M6 · the host's keep for the room's card requests ({keep({surface,lemma,reading})}, from corridor.js); kept for retries
+// M6 · the host's keep for the room's card requests ({keep({surface,lemma,reading,sentence})}, from corridor.js); kept
+// for retries. sentence is the text the word stands in, from which a form on the card finds its dictionary form
 let roomCards=null;
 const CARD_KEPT=new Set(['created','already-kept']);
 
@@ -228,7 +229,7 @@ const CARD_KEPT=new Set(['created','already-kept']);
  * and a failed keep is thrown, so the engine offers the same request again. */
 function roomCardRequest(cards) {
   return async request=>{
-    const outcome=await cards.keep({surface:request?.surface||'',lemma:request?.lemma||'',reading:request?.reading||''});
+    const outcome=await cards.keep({surface:request?.surface||'',lemma:request?.lemma||'',reading:request?.reading||'',sentence:request?.context||''});
     if(CARD_KEPT.has(outcome?.status))return {captureEventId:request.captureEventId,status:'already-card'};
     if(outcome?.status==='held')return {captureEventId:request.captureEventId,status:'ignored'};
     throw Error('bunki-card-not-kept');
@@ -254,7 +255,7 @@ function roomCardJournal(journal,learner,cards) {
   }})).catch(()=>{}));
   const settle=async entry=>{
     if(entry?.type==='card-request'){
-      const outcome=await cards.keep({surface:entry.data?.surface||'',reading:entry.data?.reading||''});
+      const outcome=await cards.keep({surface:entry.data?.surface||'',reading:entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
       if(!CARD_KEPT.has(outcome?.status))return;
       if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
       await accept(entry.cmdId);
