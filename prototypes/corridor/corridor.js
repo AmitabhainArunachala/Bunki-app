@@ -31,7 +31,7 @@ import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animc
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
 import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
-import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
+import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
 
 // Search rows print a hit as the word guide captions it (resultCaption, resultGloss); the door keeps the entry it drew.
@@ -14409,6 +14409,28 @@ function dictionaryCardNode(action) {
     const facts = wordSaveFacts({ s: word, b: word, r: String(action.reading || '').trim() });
     return facts.held || facts.identityHeld ? null : facts.node;
   } catch { return null; }
+}
+/** M6 · Bunki's side of the SRS Study Room's card hook (its word popover's Make a card, its Unknown): a word the core
+ * dictionary has is kept by the one keep, so it is a started card in Today at once. The same fences as Words' Make a
+ * card (dictionaryCardNode): any other word is held. A card this keep made comes back with its undo, which takes back
+ * only that card, as a Save's toast Undo does. */
+async function keepStudyRoomWord({ surface = '', lemma = '', reading = '' } = {}) {
+  const node = dictionaryCardNode({ type: 'card-request', surface, lemma, reading });
+  if (!node) return { status: 'held' };
+  const label = nodeTitle(node), epoch = recordEpoch;
+  const outcome = await keepWord(node, label);
+  if (outcome.status !== 'created' && outcome.status !== 'already-kept') return { status: outcome.status };
+  refreshWordSaveControls(node, label, { refreshSheet: outcome.status === 'created' });
+  if (outcome.status !== 'created' || !outcome.addition) return { status: outcome.status };
+  const undo = async () => {
+    if (!recordWritable(epoch) || capturePending.has(outcome.key)) return false;
+    capturePending.add(outcome.key);
+    let ok;
+    try { ok = await undoAddedCapture(outcome.addition); } catch { ok = false; } finally { capturePending.delete(outcome.key); }
+    if (ok) refreshWordSaveControls(node, label, { refreshSheet: true });
+    return !!ok;
+  };
+  return { status: 'created', undo };
 }
 /** Remove: the one way a kept word goes out — the strip's Remove, a Save's toast Undo. Explicit only; its review history
  * stays whole (toggleTaken's removal), so keeping it again resumes the schedule. */
@@ -35609,7 +35631,8 @@ function renderStudyRoom(main) {
   const name = el('h1', 'study-room-name', tx(...ROOM_NAMES.rooms['study-room']));
   name.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   main.append(name);
-  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi() }); };
+  // M6 · the room's card requests reach Bunki's one keep (keepStudyRoomWord)
+  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord } }); };
   if (sharedDeckMount) { open(sharedDeckMount); return; }
   const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
   main.append(loading);
@@ -42692,12 +42715,15 @@ function composePage(node, path, wordOwner = null) {
   // button, top right corner, on every screen). The sentence page captures
   // the word it is built around — the sentence itself is not a card kind,
   // and its seal says whose it is. A catalog is a grouping, not a thing,
-  // and honestly carries none.
+  // and honestly carries none, except a classical radical's page (M6): it
+  // saves the radical itself, as a part card.
   const sentenceFrom = node.t === 'sent' && !node.familyExample ? sentenceSource(node.tokens, node.passage, node.start) : null;
   const sentenceTarget = node.t === 'sent' && !node.familyExample ? (Number.isInteger(node.targetOffset) ? node.targetOffset
     : node.tokens.findIndex((token) => token.b === node.target)) : -1;
   const capNode = NODE_KIND[node.t]
     ? node
+    : node.t === 'catalog' && node.by === 'classical-radical'
+      ? radicalPageCard(node)
     : node.t === 'sent' && node.readerView
       ? (sentenceFrom && node.readerView.entry?.t === 'word' && !node.readerView.entry.readerChoice
         ? node.readerView.entry : null)
@@ -47231,8 +47257,8 @@ function deckHost() {
         GRAMMARS().find((g) => g.id === id) || (pattern ? GRAMMARS().find((g) => norm(g.p) === norm(pattern)) : null) || null,
       open: (node) => go(node),
       // the card back's words open the app's one slip beside the tapped word (contract §1); the deck's own words
-      // say they are already in the deck where Save would stand; a word the dictionary lacks shows the deck's
-      // sense and has no door
+      // have the same Save (M6), or say they are already in the deck when the dictionary lacks them; a word the
+      // dictionary lacks shows the deck's sense and has no door
       openSlip: (node, options) => openSlip(node, options),
       installProseWords: (block, selector) => installProseWordRoving(block, selector),
       slipOpen: () => !!standingSlip(),

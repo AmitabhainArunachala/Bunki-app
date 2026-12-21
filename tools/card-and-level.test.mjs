@@ -594,6 +594,179 @@ for (const engine of engines) {
       }
     }, 120000);
 
+    test('a classical radical’s page has the same Save: the radical is a started part card in Today', async () => {
+      const { context, page } = await learner();
+      try {
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        const box = page.locator('#nav-search-input:visible').first();
+        await box.waitFor({ state: 'visible', timeout: 30000 });
+        await box.fill('遺産');
+        await box.press('Enter');
+        const kanjiRow = page.locator('#sheet button.entry-row:visible').first();
+        await kanjiRow.waitFor({ state: 'visible', timeout: 20000 });
+        await kanjiRow.click();
+        const tile = page.locator('#sheet button.kj-part-tile:visible', { hasText: '辶' }).first();
+        await tile.waitFor({ state: 'visible', timeout: 20000 });
+        await tile.click();
+        await page.locator('#sheet.radical-page').waitFor({ state: 'attached', timeout: 20000 });
+        const { record, saveMs } = await savePageToReview(page, (r) =>
+          r.taken.find((row) => row.t === 'radical' && row.id === '辶'),
+        );
+        console.log(
+          `[card-and-level] ${engine} radical page Review press to started card: ${saveMs} ms`,
+        );
+        expect(record.srs).toEqual({});
+        await cardsWaiting(page, /1 card waiting/u);
+      } finally {
+        await context.close();
+      }
+    }, 120000);
+
+    test('a deck card’s own word the dictionary has gets the same Save, not “Already in this deck”: a started card in Today', async () => {
+      const { context, page } = await learner();
+      try {
+        await page.goto(`${origin}/?deck=n1&ui=bi`);
+        await page.locator('#kp-start:visible').first().click({ timeout: 30000 });
+        await page.locator('#kp-reveal:visible').first().click({ timeout: 15000 });
+        const own = page.locator('#kp-card .kp-sentence .kp-target.kp-tok').first();
+        await own.waitFor({ state: 'visible', timeout: 15000 });
+        await own.click();
+        await page.locator('#mini[data-from="deck"]').waitFor({ state: 'visible', timeout: 10000 });
+        expect(await page.locator('#mini .mini-note').count()).toBe(0);
+        // the band's word is drawn a character at a time (its innerText breaks between them): read its text
+        const word = ((await page.locator('#mini .mini-word').first().textContent()) || '').replace(
+          /\s+/gu,
+          '',
+        );
+        const take = page.locator('#mini-take:visible').first();
+        await take.waitFor({ state: 'visible', timeout: 5000 });
+        await take.click();
+        const review = page
+          .locator('#vocabulary-list-popover .save-place.is-review:visible')
+          .first();
+        await review.waitFor({ state: 'visible', timeout: 5000 });
+        const save = await answer(page, () => review.click(), {
+          record: (r) =>
+            Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === word)?.started),
+          description: 'the deck’s own word saved to Review started as a card',
+        });
+        console.log(
+          `[card-and-level] ${engine} deck’s own word Review press to started card: ${save.ms} ms`,
+        );
+        expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+        expect(save.record.srs).toEqual({});
+        await expect
+          .poll(() => page.locator('#mini-take').first().innerText(), { timeout: 3000 })
+          .toMatch(/Saved in Review/u);
+        await cardsWaiting(page, /1 card waiting/u);
+      } finally {
+        await context.close();
+      }
+    }, 120000);
+
+    test('the SRS Study Room’s Make a card and Unknown are started cards in Today at once; Undo takes the card back', async () => {
+      const { context, page } = await learner();
+      const today = () => page.evaluate(() => window.__KAIRO_SRS__?.today?.().keys || []);
+      try {
+        await page.goto(`${origin}/?room=tray&ui=bi`);
+        await page
+          .locator('#primary-tabs #tab-study-room:visible')
+          .first()
+          .click({ timeout: 30000 });
+        await expect
+          .poll(
+            () => page.frames().some((f) => /decks\/player\/shared-frame\.html/u.test(f.url())),
+            {
+              timeout: 20000,
+            },
+          )
+          .toBe(true);
+        const room = page.frames().find((f) => /decks\/player\/shared-frame\.html/u.test(f.url()));
+        await room.locator('[data-start]:visible').first().click({ timeout: 30000 });
+        await room.locator('section.study[data-study="front"]:visible').waitFor({ timeout: 15000 });
+        const reveal = room.locator('[data-card][data-reveal]:visible').first();
+        if (await reveal.count()) await reveal.click();
+        else await room.locator('body').press('Space');
+        await room.locator('section.study[data-study="back"]:visible').waitFor({ timeout: 15000 });
+        // the card back's words are split again once the room's dictionary is open: read them when they stand still
+        let words = [];
+        for (let i = 0; i < 20; i += 1) {
+          const now = await room
+            .locator('button.word[data-word]')
+            .evaluateAll((nodes) => nodes.map((node) => node.dataset.word));
+          if (now.length && now.join('|') === words.join('|')) break;
+          words = now;
+          await page.waitForTimeout(700);
+        }
+        const inDictionary = [...new Set(words)].filter(
+          (w) => w.length > 1 && DICT[w] && /\p{Script=Han}/u.test(w),
+        );
+        expect(inDictionary.length, 'two dictionary words on the card back').toBeGreaterThanOrEqual(
+          2,
+        );
+        const [made, unknown] = inDictionary;
+        const popover = room.locator('aside.word-popover:visible');
+        const openWord = async (w) => {
+          await room.locator(`button.word[data-word="${w}"]`).first().click();
+          await popover.waitFor({ timeout: 10000 });
+        };
+        const startedCard = (w) => (r) =>
+          Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === w)?.started);
+
+        // Make a card: the room's own press, timed from it to the started card in the durable record
+        await openWord(made);
+        const make = popover.locator('button[data-word-action="make-card"]').first();
+        await make.waitFor({ state: 'visible', timeout: 5000 });
+        const save = await answer(
+          page,
+          async () => {
+            await page.evaluate(() => {
+              if (window.__cardWatch.at === null) window.__cardWatch.at = performance.now();
+            });
+            await make.click();
+          },
+          {
+            record: startedCard(made),
+            description: 'the room’s Make a card started the word as a card',
+          },
+        );
+        console.log(
+          `[card-and-level] ${engine} Study Room Make a card press to started card: ${save.ms} ms`,
+        );
+        expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+        expect(save.record.srs).toEqual({});
+        await expect.poll(today, { timeout: 5000 }).toContain(`word:${made}`);
+        // the popover says the request is saved, not pending
+        await popover.locator('[data-intent-durability="durable"]').waitFor({ timeout: 5000 });
+
+        // Undo takes back the card that press made, and the popover offers Make a card again
+        await popover.locator('button[data-word-action="undo-intent"]').first().click();
+        await waitForAppRecord(page, (r) => !startedCard(made)(r), {
+          timeout: TAP_TO_CARD_MS,
+          description: 'the room’s Undo took the card back out',
+        });
+        await expect.poll(today, { timeout: 5000 }).not.toContain(`word:${made}`);
+        await popover.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
+
+        // Unknown asks for a card: it is a started card too, with no "still being connected"
+        await room.locator('body').press('Escape');
+        await openWord(unknown);
+        const summary = popover.locator('[data-capture-summary]').first();
+        if (await summary.count()) await summary.click();
+        await popover.locator('.capture-actions button').first().click({ timeout: 5000 });
+        await waitForAppRecord(page, startedCard(unknown), {
+          timeout: TAP_TO_CARD_MS,
+          description: 'the room’s Unknown started the word as a card',
+        });
+        await expect.poll(today, { timeout: 5000 }).toContain(`word:${unknown}`);
+        expect(await room.locator('body').innerText()).not.toMatch(
+          /still being connected|通信は準備中/u,
+        );
+      } finally {
+        await context.close();
+      }
+    }, 180000);
+
     test('the slider moves the sky, the shelf and the tests at once; a test level moves the slider; it is kept', async () => {
       const { context, page } = await learner();
       const slider = page.locator('#lvl');

@@ -2,6 +2,7 @@
  * admission policy, or legacy-ledger writer is implemented in this module. */
 import {sharedStudyRuntime,sharedPresentationBinding} from '../../shared-study-runtime.mjs';
 import {openBunkiStudyVoice} from '../../modules/shared-study-voice.mjs';
+import {acceptIntentEntries} from '../../vendor/shared-study-engine/client/engine.mjs';
 let serial=0;
 const element=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
 
@@ -218,6 +219,58 @@ export async function missedTerms(deckId,since) {
  * to another tab never reloads it: the room keeps its place the way a window does. */
 const ROOM_ID='srs-study-room';
 let room=null;
+// M6 · the host's keep for the room's card requests ({keep({surface,lemma,reading})}, from corridor.js); kept for retries
+let roomCards=null;
+const CARD_KEPT=new Set(['created','already-kept']);
+
+/** M6 · Unknown in the room asks the platform's requestCard; Bunki keeps the word and answers in the engine's own
+ * terms (factory-status.mjs): a kept word already has its card, a word Bunki cannot keep is recorded as not made here,
+ * and a failed keep is thrown, so the engine offers the same request again. */
+function roomCardRequest(cards) {
+  return async request=>{
+    const outcome=await cards.keep({surface:request?.surface||'',lemma:request?.lemma||'',reading:request?.reading||''});
+    if(CARD_KEPT.has(outcome?.status))return {captureEventId:request.captureEventId,status:'already-card'};
+    if(outcome?.status==='held')return {captureEventId:request.captureEventId,status:'ignored'};
+    throw Error('bunki-card-not-kept');
+  };
+}
+
+/** M6 · the word popover's Make a card writes a card-request entry in the room's intent journal and asks nothing else.
+ * An unpaired room has no server to take it, so it read Pending forever. The room is given the same journal with one
+ * change: its appendAsync keeps a new card request by Bunki's keep before it answers, then accepts the entry the way a
+ * server does (acceptIntentEntries), so the popover redraws reading Saved. An Undo of such a request takes back only the
+ * card that request made, and is accepted too. Every other entry, and every other method, is the journal's own. */
+function roomCardJournal(journal,learner,cards) {
+  if(!['appendAsync','readEntries','sync'].every(name=>typeof journal?.[name]==='function'))return journal;
+  const undos=new Map();
+  let accepting=Promise.resolve();
+  // one acceptance at a time: each reads the serial numbers the one before it gave
+  const accept=cmdId=>(accepting=accepting.then(()=>journal.sync({syncIntents:async({entries=[]}={})=>{
+    const mine=entries.filter(entry=>entry?.cmdId===cmdId);
+    if(!mine.length)return {acks:[],entries:[],hasMore:false};
+    const durable=journal.readEntries().filter(entry=>entry?.durability==='durable');
+    const {acks,headServerSeq}=acceptIntentEntries(durable,mine,{learner});
+    return {acks,entries:[],hasMore:false,headServerSeq};
+  }})).catch(()=>{}));
+  const settle=async entry=>{
+    if(entry?.type==='card-request'){
+      const outcome=await cards.keep({surface:entry.data?.surface||'',reading:entry.data?.reading||''});
+      if(!CARD_KEPT.has(outcome?.status))return;
+      if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
+      await accept(entry.cmdId);
+    } else if(entry?.type==='undo'&&undos.has(entry.data?.targetCmdId)){
+      const undo=undos.get(entry.data.targetCmdId);undos.delete(entry.data.targetCmdId);
+      if(await undo())await accept(entry.cmdId);
+    }
+  };
+  return Object.freeze({...journal,async appendAsync(type,data) {
+    const entry=await journal.appendAsync(type,data);
+    // bounded: a keep that never answers leaves the entry as written (Pending) and the popover free
+    let timer;
+    await Promise.race([settle(entry).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,10000);})]).finally(()=>clearTimeout(timer));
+    return entry;
+  }});
+}
 
 function placeRoom(host) {
   const top=Math.max(0,Math.round(document.querySelector('.chrome')?.getBoundingClientRect().bottom??0));
@@ -268,7 +321,8 @@ export function hideRoom() {
   room?.voice?.stopAll?.();
 }
 
-export async function showRoom({english=true}={}) {
+export async function showRoom({english=true,cards=roomCards}={}) {
+  roomCards=typeof cards?.keep==='function'?cards:null;
   const host=roomHost();
   host.hidden=false;host.style.display='block';
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
@@ -309,7 +363,10 @@ export async function showRoom({english=true}={}) {
       if(signal?.aborted)throw new DOMException('Audio read aborted','AbortError');
       return bytes;
     },packState:packId=>capability.resources.packState(packId)}):null;
-  frame.bunkiStudyPort=Object.freeze({adapter,room:true,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{})});
+  // M6 · an unpaired room's card requests become Bunki cards; a paired room's go to its own server, as before
+  const keeper=!paired&&roomCards?roomCards:null;
+  frame.bunkiStudyPort=Object.freeze({adapter,room:true,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
+    ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{})});
   frame.src=url.href;
   host.replaceChildren(frame);host.dataset.studyRoom='ready';mine.state='ready';
   const unhear=paired?.onClosed?.(notice=>{
