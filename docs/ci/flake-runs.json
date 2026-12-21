@@ -1534,12 +1534,8 @@
     "startedAt": "2026-12-21T00:04:07Z"
   },
   "49090289262/23": {
-    "result": "retry",
-    "policy": "002dc875d95d7d62d63eaed04ff00e3c74fed894c7b0b9d4615572cf2957a401",
-    "startedAt": "2026-12-21T00:05:30Z",
-    "failures": 1,
-    "attemptedAt": "2026-12-21T00:13:10.024Z",
-    "reason": "Command failed: gh api --paginate --slurp repos/AmitabhainArunachala/Bunki-app/actions/runs/49090289262/attempts/23/jobs?per_page=100"
+    "result": "observed",
+    "startedAt": "2026-12-21T00:05:30Z"
   },
   "50438843338/6": {
     "result": "observed",
