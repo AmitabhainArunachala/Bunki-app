@@ -34,6 +34,8 @@ function voyage(view, { gate = true, places = false, depth = 0 } = {}) {
     gateFrame: () => gate,
     placesLayout: () => places,
     revealMountedScaleCurrent: (t) => mounted.push(t),
+    // whether the slip drops in is its own check (tools/word-and-kanji-page.test.mjs)
+    slipArrives: () => {},
   };
   c.scaleThread = () => {
     const scale = vm.runInContext('scaleName()', c) || (S.stack.length ? 'entry' : null);
