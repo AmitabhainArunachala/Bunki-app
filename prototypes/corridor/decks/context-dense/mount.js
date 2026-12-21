@@ -401,7 +401,9 @@ function paintHome(room, opts, state, look) {
   hero.append(h('p', 'cd-counts', parts.join(' · ')));
   const start = button(t('今日の札', 'Today’s cards'), 'cd-btn cd-primary', () => {
     const fresh = loadState(opts.storage);
-    ui.queue = studyQueue(deck, fresh, new Date()).queue;
+    // the host may order the cards not yet seen (the corridor: nearest the learner's level first); reviews keep their order
+    const order = typeof opts.newOrder === 'function' ? opts.newOrder(deck.cards) : null;
+    ui.queue = studyQueue(Array.isArray(order) ? { ...deck, cards: order } : deck, fresh, new Date()).queue;
     ui.index = 0;
     ui.phase = 'declare';
     ui.log = [];

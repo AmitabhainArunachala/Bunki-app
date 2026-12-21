@@ -98,6 +98,12 @@ function textMean(text, skip = '') {
   );
   return levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
 }
+const CONTEXT_DECK = JSON.parse(
+  readFileSync(
+    new URL('../prototypes/corridor/decks/context-dense/deck.json', import.meta.url),
+    'utf8',
+  ),
+).cards;
 const ARTICLE_LEVEL = new Map(
   JSON.parse(
     readFileSync(
@@ -970,6 +976,108 @@ for (const engine of engines) {
         expect(textMean(n5.firstExample, '開催')).toBeGreaterThan(
           textMean(n1.firstExample, '開催'),
         );
+      } finally {
+        await context.close();
+      }
+    }, 300000);
+
+    // M10, the next batch (build plan items 15 and 16): the thesaurus, the idioms, the kanji finder, the kanji course and
+    // the context cards lead with what is nearest the level; nothing removed
+    test('the slider moves the thesaurus, the idioms, the kanji finder, the kanji course and the context cards', async () => {
+      const { context, page } = await learner();
+      const slider = page.locator('#lvl');
+      const value = async () => Number(await slider.getAttribute('aria-valuenow'));
+      async function setLevel(index) {
+        await page.goto(`${origin}/?ui=bi`);
+        await slider.waitFor({ state: 'visible', timeout: 30000 });
+        await page.waitForTimeout(800);
+        await slider.focus();
+        for (let i = 0; i < 8 && (await value()) !== index; i += 1) {
+          await page.keyboard.press((await value()) < index ? 'ArrowDown' : 'ArrowUp');
+          await page.waitForTimeout(250);
+        }
+        await expect
+          .poll(() => page.evaluate(() => localStorage.getItem('kairo-exam-level-v1')), {
+            timeout: 5000,
+          })
+          .toBe(`N${index}`);
+      }
+      async function words(door, ready) {
+        await page.goto(`${origin}/?room=search&ui=bi`);
+        await page.locator(door).click({ timeout: 20000 });
+        await page.locator(ready).first().waitFor({ state: 'attached', timeout: 20000 });
+      }
+      async function read() {
+        await words('#words-web', '.thes-head[data-thes]');
+        const thesaurus = await page.evaluate(() =>
+          [...document.querySelectorAll('.thes-head[data-thes]')].map((e) => e.dataset.thes),
+        );
+        await words('#words-idioms', '[data-yoji]');
+        const idioms = await page.evaluate(() =>
+          [...document.querySelectorAll('[data-yoji]')].slice(0, 20).map((e) => e.dataset.yoji),
+        );
+        await words('#words-kanji', '.kdx-lens');
+        const lens = (await page.locator('.kdx-lens[aria-pressed="true"]').innerText()).trim();
+        const grade = await page.evaluate(
+          () => document.querySelector('#app main [data-kk]')?.dataset.kk || null,
+        );
+        await page.goto(`${origin}/?room=dojo&ui=bi`);
+        await page.locator('button.study-door[data-study-door="lessons"]').first().click();
+        await page
+          .locator('[data-kanji-course-unit]')
+          .first()
+          .waitFor({ state: 'attached', timeout: 20000 });
+        const lessons = await page.evaluate(() => ({
+          front: [...document.querySelectorAll('[data-kanji-course-unit]')]
+            .filter((e) => !e.closest('[hidden]'))
+            .map((e) => e.dataset.kanjiCourseUnit),
+          all: document.querySelectorAll('[data-kanji-course-unit]').length,
+          toggle: document.getElementById('kanji-course-below-toggle')?.textContent.trim() || null,
+        }));
+        await page.goto(`${origin}/?deck=context&ui=bi`);
+        await page.locator('.cd-btn.cd-primary').first().click({ timeout: 30000 });
+        const card = page.locator('[data-voice-card]').first();
+        await card.waitFor({ state: 'attached', timeout: 20000 });
+        const id = (await card.getAttribute('data-voice-card')).replace(/^context-dense\./u, '');
+        const deckCard = CONTEXT_DECK.find((c) => c.id === id);
+        return { thesaurus, idioms, lens, grade, lessons, contextCard: deckCard?.target ?? id };
+      }
+      try {
+        await setLevel(5);
+        const n5 = await read();
+        await setLevel(3);
+        const n3 = await read();
+        await setLevel(1);
+        const n1 = await read();
+        const brief = (r) => ({
+          ...r,
+          thesaurus: r.thesaurus.slice(0, 4),
+          idioms: r.idioms.slice(0, 4),
+        });
+        console.log(
+          `[card-and-level] ${engine} M10 (15-16) at N5 ${JSON.stringify(brief(n5))}; at N3 ${JSON.stringify(brief(n3))}; at N1 ${JSON.stringify(brief(n1))}`,
+        );
+        // the thesaurus: the first group's head word at the level; the same groups at both
+        expect(wordLevel(n5.thesaurus[0])).toBe(5);
+        expect(wordLevel(n1.thesaurus[0])).toBe(1);
+        // the idioms: the first twenty at the level
+        expect(n5.idioms.map(wordLevel)).toEqual(Array(20).fill(5));
+        expect(n1.idioms.map(wordLevel)).toEqual(Array(20).fill(1));
+        // the kanji finder opens its level lens on the level's easiest grade
+        expect(n5.lens).toMatch(/level/iu);
+        expect(n5.grade).toBe('10級');
+        expect(n3.grade).toBe('6級');
+        expect(n1.grade).toBe('準2級');
+        // the kanji course: at N3 the units all below N3 wait behind one line; nothing removed; at N5 and N1 none waits
+        expect(n3.lessons.front).toEqual(['sound-clues', 'shiki-shoku']);
+        expect(n3.lessons.toggle).toMatch(/11 units easier than N3/u);
+        expect(n3.lessons.all).toBe(n5.lessons.all);
+        expect(n5.lessons.toggle).toBeNull();
+        expect(n1.lessons.toggle).toBeNull();
+        expect(n5.lessons.front.length).toBe(n5.lessons.all);
+        // the context cards: the first new card's word at (or nearest) the level
+        expect(wordLevel(n5.contextCard)).toBe(5);
+        expect(wordLevel(n1.contextCard)).toBe(1);
       } finally {
         await context.close();
       }
