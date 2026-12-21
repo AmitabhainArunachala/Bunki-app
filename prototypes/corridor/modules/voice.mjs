@@ -149,10 +149,10 @@ function voicePendingNote(id) {
   pending.id = id;
   // a status label, like a button's: not prose, so no lookup doors (they were three Tab stops)
   pending.dataset.japaneseLookup = 'off';
-  // the two names come from the lock, never from a literal: one value decides what this says
-  const mainName = NARRATION_VOICES[VOICE_LOCK.main], secondName = NARRATION_VOICES[VOICE_LOCK.second];
-  pending.setAttribute('aria-description', tx(`音声は ${mainName}、第二話者は ${secondName} に固定されています。`,
-    `Approved voices: ${mainName} (main), ${secondName} (second).`));
+  // the names come from the lock's four agreed voices, never from a literal (the render pair is retired)
+  const names = Object.values(VOICE_LOCK.narration.voices);
+  pending.setAttribute('aria-description', tx(`承認済みの声: ${names.join('、')}。`,
+    `Approved voices: ${names.join(', ')}.`));
   const sentence = id === 'sentence-listening-pending';
   pending.append(uiIcon('speaker'), el('span', 'l-ja', sentence
     ? tx('この文の収録音声はありません', 'No recording for this sentence')

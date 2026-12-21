@@ -106,7 +106,7 @@ for (const engine of engines) {
     await page.locator('#sentence-practice-confirm').click();await page.locator('#sentence-production-text').waitFor();
     const pending=page.locator('#sentence-listening-pending');await pending.waitFor();
     assert.equal(await pending.innerText(),'No recording for this sentence');
-    assert.equal(await pending.getAttribute('aria-description'),'Approved voices: Kore (main), Charon (second).',
+    assert.equal(await pending.getAttribute('aria-description'),'Approved voices: Sakura, Asahi, Aki, Takumi.',
       'The pending sentence keeps the locked voice provenance in its accessible description');
     assert.equal(await page.locator('#sentence-add-listening, #sentence-listening-start, #sentence-listening-play').count(),0);
     const chosen=await snapshot('production-chosen-listening-pending');
