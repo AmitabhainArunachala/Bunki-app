@@ -587,7 +587,9 @@ for (const engine of engines) {
         const { record, saveMs } = await savePageToReview(page, (r) =>
           r.taken.find((row) => row.t === 'radical' && row.id === '辶'),
         );
-        console.log(`[card-and-level] ${engine} radical page Review press to started card: ${saveMs} ms`);
+        console.log(
+          `[card-and-level] ${engine} radical page Review press to started card: ${saveMs} ms`,
+        );
         expect(record.srs).toEqual({});
         await cardsWaiting(page, /1 card waiting/u);
       } finally {
@@ -607,18 +609,25 @@ for (const engine of engines) {
         await page.locator('#mini[data-from="deck"]').waitFor({ state: 'visible', timeout: 10000 });
         expect(await page.locator('#mini .mini-note').count()).toBe(0);
         // the band's word is drawn a character at a time (its innerText breaks between them): read its text
-        const word = ((await page.locator('#mini .mini-word').first().textContent()) || '').replace(/\s+/gu, '');
+        const word = ((await page.locator('#mini .mini-word').first().textContent()) || '').replace(
+          /\s+/gu,
+          '',
+        );
         const take = page.locator('#mini-take:visible').first();
         await take.waitFor({ state: 'visible', timeout: 5000 });
         await take.click();
-        const review = page.locator('#vocabulary-list-popover .save-place.is-review:visible').first();
+        const review = page
+          .locator('#vocabulary-list-popover .save-place.is-review:visible')
+          .first();
         await review.waitFor({ state: 'visible', timeout: 5000 });
         const save = await answer(page, () => review.click(), {
           record: (r) =>
             Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === word)?.started),
           description: 'the deck’s own word saved to Review started as a card',
         });
-        console.log(`[card-and-level] ${engine} deck’s own word Review press to started card: ${save.ms} ms`);
+        console.log(
+          `[card-and-level] ${engine} deck’s own word Review press to started card: ${save.ms} ms`,
+        );
         expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         expect(save.record.srs).toEqual({});
         await expect
@@ -635,11 +644,17 @@ for (const engine of engines) {
       const today = () => page.evaluate(() => window.__KAIRO_SRS__?.today?.().keys || []);
       try {
         await page.goto(`${origin}/?room=tray&ui=bi`);
-        await page.locator('#primary-tabs #tab-study-room:visible').first().click({ timeout: 30000 });
+        await page
+          .locator('#primary-tabs #tab-study-room:visible')
+          .first()
+          .click({ timeout: 30000 });
         await expect
-          .poll(() => page.frames().some((f) => /decks\/player\/shared-frame\.html/u.test(f.url())), {
-            timeout: 20000,
-          })
+          .poll(
+            () => page.frames().some((f) => /decks\/player\/shared-frame\.html/u.test(f.url())),
+            {
+              timeout: 20000,
+            },
+          )
           .toBe(true);
         const room = page.frames().find((f) => /decks\/player\/shared-frame\.html/u.test(f.url()));
         await room.locator('[data-start]:visible').first().click({ timeout: 30000 });
@@ -661,7 +676,9 @@ for (const engine of engines) {
         const inDictionary = [...new Set(words)].filter(
           (w) => w.length > 1 && DICT[w] && /\p{Script=Han}/u.test(w),
         );
-        expect(inDictionary.length, 'two dictionary words on the card back').toBeGreaterThanOrEqual(2);
+        expect(inDictionary.length, 'two dictionary words on the card back').toBeGreaterThanOrEqual(
+          2,
+        );
         const [made, unknown] = inDictionary;
         const popover = room.locator('aside.word-popover:visible');
         const openWord = async (w) => {
@@ -683,9 +700,14 @@ for (const engine of engines) {
             });
             await make.click();
           },
-          { record: startedCard(made), description: 'the room’s Make a card started the word as a card' },
+          {
+            record: startedCard(made),
+            description: 'the room’s Make a card started the word as a card',
+          },
         );
-        console.log(`[card-and-level] ${engine} Study Room Make a card press to started card: ${save.ms} ms`);
+        console.log(
+          `[card-and-level] ${engine} Study Room Make a card press to started card: ${save.ms} ms`,
+        );
         expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
         expect(save.record.srs).toEqual({});
         await expect.poll(today, { timeout: 5000 }).toContain(`word:${made}`);
