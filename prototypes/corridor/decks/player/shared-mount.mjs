@@ -268,13 +268,17 @@ export function hideRoom() {
   room?.voice?.stopAll?.();
 }
 
-export async function showRoom({english=true}={}) {
+export async function showRoom({english=true,voiceOnReveal=null}={}) {
   const host=roomHost();
   host.hidden=false;host.style.display='block';
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
   placeRoom(host);
-  if(room){room.voice?.setQuiet?.(false);room.frame?.focus?.();return;}
-  const disposers=new Set(),mine=room={state:'loading',frame:null,voice:null,disposers};
+  if(room){room.voice?.setQuiet?.(false);room.followVoice();room.frame?.focus?.();return;}
+  // Bunki's one voice switch is the room's "say answers aloud when shown" (his must M16): the room reads and writes it
+  // through its port, and a room left standing while the switch changed follows it when shown again.
+  const followers=new Set();
+  const followVoice=()=>{for(const follow of [...followers]){try{follow();}catch{/* the room keeps the value it has */}}};
+  const disposers=new Set(),mine=room={state:'loading',frame:null,voice:null,disposers,followVoice};
   const onResize=()=>{if(!host.hidden)placeRoom(host);};
   window.addEventListener('resize',onResize);disposers.add(()=>window.removeEventListener('resize',onResize));
   const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
@@ -309,7 +313,12 @@ export async function showRoom({english=true}={}) {
       if(signal?.aborted)throw new DOMException('Audio read aborted','AbortError');
       return bytes;
     },packState:packId=>capability.resources.packState(packId)}):null;
-  frame.bunkiStudyPort=Object.freeze({adapter,room:true,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{})});
+  const hostVoice=typeof voiceOnReveal?.read==='function'&&typeof voiceOnReveal?.write==='function'?Object.freeze({
+    read:()=>voiceOnReveal.read()===true,
+    write:on=>{voiceOnReveal.write(on===true);},
+    subscribe:follow=>{followers.add(follow);return ()=>{followers.delete(follow);};},
+  }):null;
+  frame.bunkiStudyPort=Object.freeze({adapter,room:true,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),...(hostVoice?{voiceOnReveal:hostVoice}:{})});
   frame.src=url.href;
   host.replaceChildren(frame);host.dataset.studyRoom='ready';mine.state='ready';
   const unhear=paired?.onClosed?.(notice=>{

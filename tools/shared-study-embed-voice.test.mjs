@@ -1,4 +1,4 @@
-/* global process, URL, Buffer, window, document, setTimeout, clearTimeout, bunkiSharedStudy */
+/* global process, URL, Buffer, window, document, setTimeout, clearTimeout, bunkiSharedStudy, localStorage */
 /** Embedded single-chrome mode, 11-look visual harmony, and the study voice on the app's own origin
  * with nothing paired (ENGINE-ONE.2 Slice 2 + ENGINE-ONE.6 + VOICE.NOPAIR). A stand-in voice route
  * on the loopback static host + muted browser only. */
@@ -994,6 +994,136 @@ test(
       await context.close();
     } finally {
       await within(Promise.resolve(browser?.close()), 'closing the browser', 15000).catch(() => {});
+      voiceRoute.close();
+      await host.close();
+    }
+  },
+);
+
+test(
+  "browser: Bunki's one voice switch governs the SRS Study Room's reveal (his must M16)",
+  { skip: !acceptance && !process.env.BUNKI_TEST_CHROME, timeout: 240000 },
+  async () => {
+    const { chromium } = createRequire(import.meta.url)('playwright-core');
+    const voiceRoute = mockVoiceRoute();
+    const host = await startStaticHost({ site: siteDir, port: 0, voice: voiceRoute });
+    let browser;
+    try {
+      browser = await chromium.launch({
+        headless: true,
+        args: ['--mute-audio'],
+        executablePath:
+          process.env.CHROMIUM_PATH ||
+          (!acceptance && process.env.BUNKI_TEST_CHROME !== '1'
+            ? process.env.BUNKI_TEST_CHROME
+            : undefined),
+      });
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 820 },
+        serviceWorkers: 'block',
+      });
+      await silenceBrowserAudio(context);
+      const enterRoom = async (page) => {
+        await page.locator('#tab-study-room').click();
+        await page.locator('#srs-study-room').waitFor({ state: 'visible', timeout: 60000 });
+        const element = page.locator('#srs-study-room [data-study-room-frame]');
+        await element.waitFor({ state: 'attached', timeout: 60000 });
+        const frame = await (await element.elementHandle()).contentFrame();
+        await frame.waitForFunction(
+          () => !!window.bunkiSharedStudy && typeof window.nihongoSpeak?.speak === 'function',
+          null,
+          { timeout: 60000 },
+        );
+        await frame.locator('[data-start]:visible').first().waitFor({ timeout: 30000 });
+        return frame;
+      };
+      // what Study itself would do on reveal, read from its own control on its Settings screen
+      const roomSpeaks = async (frame) => {
+        await frame.locator('[data-nav="settings"]:visible').first().click();
+        const box = frame.locator('input[data-speak-on-reveal]');
+        await box.waitFor({ state: 'attached', timeout: 10000 });
+        const checked = await box.isChecked();
+        await frame.locator('[data-nav="today"]:visible').first().click();
+        await frame.locator('[data-start]:visible').first().waitFor({ timeout: 10000 });
+        return checked;
+      };
+      const bunkiSwitch = async (page, value) => {
+        await page.locator('#tab-me').click();
+        await page.locator('#srs-study-room').waitFor({ state: 'hidden', timeout: 10000 });
+        await page.locator('#me-settings:visible').click();
+        const button = page.locator(`#settings-voice button[data-value="${value}"]:visible`);
+        await button.click();
+        assert.equal(await button.getAttribute('aria-pressed'), 'true');
+        assert.equal(
+          await page.evaluate(() => localStorage.getItem('kairo-voice-by-itself-v1')),
+          value,
+        );
+      };
+      const showCard = async (frame) => {
+        await frame.locator('[data-start]:visible').first().click();
+        await frame.locator('section.study[data-study="front"]').waitFor({ timeout: 15000 });
+      };
+      const reveal = async (frame) => {
+        await frame.locator('[data-card][data-reveal]').first().click();
+        await frame.locator('section.study[data-study="back"]').waitFor({ timeout: 15000 });
+      };
+      const toRest = async (frame) => {
+        await frame.locator('[data-nav="today"]:visible').first().click();
+        await frame.locator('[data-start]:visible').first().waitFor({ timeout: 15000 });
+      };
+
+      const page = await context.newPage();
+      await page.goto(`${host.origin}/?ui=bi`, { waitUntil: 'domcontentloaded' });
+      // Nothing set: the room speaks on reveal, as Bunki does.
+      let room = await enterRoom(page);
+      assert.equal(await roomSpeaks(room), true, 'with nothing set the room speaks on reveal');
+
+      // Bunki's switch turned off while the room stands: shown again, the room has it off, and a card's front and
+      // its reveal ask the voice for nothing.
+      await bunkiSwitch(page, 'off');
+      room = await enterRoom(page);
+      assert.equal(await roomSpeaks(room), false, "the room follows Bunki's switch: off");
+      const beforeOff = voiceRoute.requests.length;
+      await showCard(room);
+      await reveal(room);
+      await new Promise((resolve) => setTimeout(resolve, 4500));
+      assert.deepEqual(
+        voiceRoute.requests.slice(beforeOff).map((req) => req.body?.voiceKey || req.body?.cardGuid),
+        [],
+        'off in Bunki: a room card asks for no speech on its front or its reveal',
+      );
+      await room.locator('.grade-bar button.grade[data-grade="3"]').first().click();
+      await room.locator('section.study[data-study="front"]').waitFor({ timeout: 15000 });
+      await toRest(room);
+
+      // A room opened afresh takes the same switch, and keeps no value of its own.
+      const fresh = await context.newPage();
+      await fresh.goto(`${host.origin}/?ui=bi`, { waitUntil: 'domcontentloaded' });
+      assert.equal(await roomSpeaks(await enterRoom(fresh)), false, 'a fresh room reads off');
+      await fresh.close();
+
+      // Back on: the standing room speaks on reveal again.
+      await bunkiSwitch(page, 'on');
+      room = await enterRoom(page);
+      assert.equal(await roomSpeaks(room), true, "the room follows Bunki's switch: on");
+      const beforeOn = voiceRoute.requests.length;
+      await showCard(room);
+      await reveal(room);
+      await until(
+        () => voiceRoute.requests.length > beforeOn,
+        'on in Bunki: a room card asks for its answer',
+        8000,
+      );
+      assert.deepEqual(
+        await page.evaluate(() =>
+          Object.keys(localStorage).filter((key) => /speak-on-reveal/.test(key)),
+        ),
+        [],
+        'the room writes no switch of its own',
+      );
+      await context.close();
+    } finally {
+      await browser?.close();
       voiceRoute.close();
       await host.close();
     }
