@@ -1002,22 +1002,30 @@ for (const engine of engines) {
           })
           .toBe(`N${index}`);
       }
-      async function words(door, ready) {
+      /** Words → one of its rooms: waits for the room itself (the search room has lens buttons of its own) */
+      async function words(door, view, ready) {
         await page.goto(`${origin}/?room=search&ui=bi`);
         await page.locator(door).click({ timeout: 20000 });
+        await page.waitForFunction((v) => document.body.dataset.view === v, view, {
+          timeout: 20000,
+        });
         await page.locator(ready).first().waitFor({ state: 'attached', timeout: 20000 });
       }
       async function read() {
-        await words('#words-web', '.thes-head[data-thes]');
+        await words('#words-web', 'thesaurus', '.thes-head[data-thes]');
         const thesaurus = await page.evaluate(() =>
           [...document.querySelectorAll('.thes-head[data-thes]')].map((e) => e.dataset.thes),
         );
-        await words('#words-idioms', '[data-yoji]');
+        await words('#words-idioms', 'yoji', '[data-yoji]');
         const idioms = await page.evaluate(() =>
           [...document.querySelectorAll('[data-yoji]')].slice(0, 20).map((e) => e.dataset.yoji),
         );
-        await words('#words-kanji', '.kdx-lens');
-        const lens = (await page.locator('.kdx-lens[aria-pressed="true"]').innerText()).trim();
+        await words('#words-kanji', 'kanjidex', '.kdx-lenses:not(#search-lenses) .kdx-lens');
+        const lens = (
+          await page
+            .locator('.kdx-lenses:not(#search-lenses) .kdx-lens[aria-pressed="true"]')
+            .innerText()
+        ).trim();
         const grade = await page.evaluate(
           () => document.querySelector('#app main [data-kk]')?.dataset.kk || null,
         );
