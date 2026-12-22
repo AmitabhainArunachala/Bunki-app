@@ -14,7 +14,7 @@
     "prototypes/corridor/audio/voice-lock.json": "16c2ea339ad6bbe6dd19fe1266bae9b6686a8cac92fe713a67b3245a039e074e",
     "prototypes/corridor/tools/test-approved-voice.mjs": "8bcf3c20607461efc26b7e028abdc10681ac3969eecee330e80b0f9a7d028765",
     "scripts/ci/vh-voice-report-contracts.mjs": "22aa65f9dc1b6924c51e54f4c51971f06fb29d8cf7bc380bd59e1514169aef3a",
-    "scripts/ci/vh-voice-rosters.mjs": "cbc0d8241e1c09ef37a87923c153c5d8e295f569def046d7bbb3086a214bad88",
+    "scripts/ci/vh-voice-rosters.mjs": "9f8084161abf4f2fd871832a68b5b1508cbd573b43fd998afa4892fdd4e3ba58",
     "scripts/ci/verification-admission.mjs": "0172d5328d47ffefaa3f562066521ba620c743c387dc2b101bb090919c60d590"
   },
   "controls": [
