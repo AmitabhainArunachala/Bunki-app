@@ -4952,7 +4952,9 @@ async function boot() {
     }, () => {});
   }
   document.body.dataset.ready = '1';
-  const pendingRestored = !retryRouteRendered && !readRendered && !params.get('kanji') && !params.get('deck') && !params.get('room')
+  // an address that names its own place (one of the skies, the other layout, the candidates' shelf) opens it; the open card waits for the next plain visit
+  const namesPlace = ['kanji', 'deck', 'room', 'skydir', 'layout', 'pl'].some((name) => params.get(name));
+  const pendingRestored = !retryRouteRendered && !readRendered && !namesPlace
     ? restorePendingReviewOnBoot()
     : false;
   if (!retryRouteRendered && !readRendered && !pendingRestored) { if (S.view === 'deckplay' && sharedStudyActive() && sharedDeckSurfaceLive()) lastRenderedView = S.view; else render(); }
