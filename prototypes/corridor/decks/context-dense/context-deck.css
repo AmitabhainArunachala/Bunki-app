@@ -658,6 +658,8 @@ ruby.cd-ruby rt {
 }
 #app .cd-home .cd-row-t { font: 600 var(--type-control)/1.3 var(--font-ui); }
 #app .cd-home .cd-row-sub { font: 400 var(--type-label)/1.4 var(--font-ui); color: var(--color-muted); }
+#app .cd-home .cd-said-line { margin: 0; padding: var(--space-2) 0; line-height: 1.6; color: var(--color-ink); }
+#app .cd-home .cd-said-line + .cd-tools { padding: 0 0 var(--space-3); }
 #app .cd-home .cd-fold { border-top: var(--stroke-hairline) solid var(--color-line); }
 #app .cd-home .cd-paper > .cd-rows + .cd-fold { margin-top: 0; }
 #app .cd-home .cd-fold-t {
