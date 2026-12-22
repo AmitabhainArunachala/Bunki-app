@@ -130,8 +130,9 @@ const mark = (page, selector, pseudo = '::after') => page.evaluate(([selector, p
 /** where each Go must land, and the element that wears the mark there */
 const GO = {
   quests: { there: '#kanji-quest-door', wears: '#kanji-quest-door' },
-  worldcraft: { there: '#worldcraft-door', wears: '#worldcraft-door' },
-  passage: { there: '#passage-door', wears: '#passage-door' },
+  // the character pages' own door since November; it is not new, so it wears no mark
+  lens: { there: '.lens-door[data-lens="織"]', wears: null },
+  worldcraft: { there: '.lens-door[data-lens="職"]', wears: null },
   library: { there: '.shelf-item .library-candidate-tag', wears: '.shelf-item .library-candidate-tag', inView: true },
   sakura: { there: '#listen-open', wears: null, then: async ({ page, press }) => {
     if (await page.locator('#mini').waitFor({ timeout: 2500 }).then(() => true, () => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
@@ -215,8 +216,10 @@ await check('go', 'desktop', 'every Go lands on its new thing, which wears the m
     await page.locator(want.there).first().waitFor({ state: want.there.includes('iframe') ? 'attached' : 'visible', timeout: 30000 });
     const wears = want.then ? await want.then(session) : want.wears;
     await page.waitForTimeout(400);
-    const content = await mark(page, wears, want.pseudo);
-    must(/new/.test(content), `at "${id}" ${wears} wears ${content}`);
+    if (wears) {
+      const content = await mark(page, wears, want.pseudo);
+      must(/new/.test(content), `at "${id}" ${wears} wears ${content}`);
+    }
     if (want.inView) {
       const top = await page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().top, want.there);
       must(top > 0 && top < 800, `the first candidate is at ${Math.round(top)}px, not in view`);
@@ -255,7 +258,7 @@ for (const device of ['phone', 'desktop']) {
   await check('note', device, 'a note with a pointed-at element is sent, shows as Received, and a reply shows', server ? { base: server.base, dismissed: true } : { store, dismissed: true }, async ({ page, press, tapAt, open, openSheet, shot }) => {
     const text = `[check] The wording on this door is too long. (${device})`;
     await open(`?room=search&kanji=${encodeURIComponent('職')}`);
-    await page.locator('#worldcraft-door').waitFor();
+    await page.locator('.lens-door').first().waitFor();
     await openSheet('notes');
     await page.locator('#pl-text').fill(text);
     await press('[data-pl-action="point"]');

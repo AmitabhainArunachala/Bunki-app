@@ -47,6 +47,25 @@ describe('an address the app moves to', () => {
     }
   });
 
+  it('every Go opens its own place, also over a review left open', () => {
+    const boot = readFileSync(join(app, 'corridor.js'), 'utf8');
+    const names = JSON.parse(/const namesPlace = (\[[^\]]+\])/u.exec(boot)[1].replaceAll("'", '"'));
+    // an address with an article in it is opened before the open review is looked for
+    for (const { go } of listed())
+      expect(
+        [...new URLSearchParams(go).keys()].some((name) => name === 'read' || names.includes(name)),
+        go,
+      ).toBe(true);
+    expect(boot).toMatch(/!readRendered && !namesPlace\s+\? restorePendingReviewOnBoot\(\)/u);
+  });
+
+  it('a row that says which button to press names one the character pages have', () => {
+    const boot = readFileSync(join(app, 'corridor.js'), 'utf8');
+    expect(boot).toMatch(/name \|\| tx\('部品と練習', 'Parts and practice'\)/u);
+    for (const id of ['lens', 'worldcraft'])
+      expect(listed().find((item) => item.id === id).lineEn).toMatch(/press Parts and practice/u);
+  });
+
   it('no page or module of the app names its folder as an address', () => {
     const own = readdirSync(app, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.(?:html|m?js)$/u.test(entry.name))
