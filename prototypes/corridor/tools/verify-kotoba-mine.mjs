@@ -3131,7 +3131,8 @@ async function main() {
     const choices = await page.locator('.kp-choice').count();
     await page.click('.kp-choice');
     await page.waitForSelector('.kp-verdict');
-    check("K153", '4-choice mode: four words, one tap answers and grades', choices === 4 && (await ls('bunki-cloze:kotoba-mcd')).log.length === 2);
+    // the owner, 2026-12-22: four choices are practice that doesn't count, so the tap answers and the ledger stands still
+    check("K153", '4-choice mode: four words, one tap answers, and nothing in the ledger changes', choices === 4 && JSON.stringify(await ls('bunki-cloze:kotoba-mcd')) === JSON.stringify(kept));
     // one material (the one-hand pass): both decks stand on the world's own page, with no look of their own
     const MATERIAL = `(() => { const kp = document.querySelector('.kp'); const p = document.createElement('i'); document.body.append(p); p.style.color = 'var(--color-page)';
       const worldPage = getComputedStyle(p).color; p.remove(); return { deck: getComputedStyle(kp).backgroundColor, worldPage, look: kp.dataset.look ?? null, blank: document.querySelectorAll('#kp-card .kp-blank').length }; })()`;
