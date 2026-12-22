@@ -88,7 +88,8 @@ export function sentencesOf(text) {
  * every surface, applied here to every sentence before it is asked for:
  *   - web and mail addresses are left out;
  *   - a run of Latin words (with the digits and joining marks inside it) is left out when it holds an English word:
- *     a run of four or more letters that is not a capital abbreviation;
+ *     a run of four or more letters that is not a capital abbreviation, or two short words side by side with a small
+ *     one among them ("So you can say", "Go to"), which are English too however short each is;
  *   - what stays is what a Japanese voice reads as Japanese: a single letter (Tシャツ, X線, ビタミンC), a short form
  *     of up to three letters (Web, pH, km), a capital abbreviation of up to five letters (AI, NHK, JAXA, SDGs, G7), a
  *     number with its unit (5km, 500kcal), and every number;
@@ -133,6 +134,41 @@ function spokenAsJapanese(token) {
   if (/^[0-9][0-9.,]*[A-Za-z]{1,4}$/u.test(plain)) return true;
   return (plain.match(/[A-Za-z]+/gu) || []).every((run) => run.length <= 3 || /^[A-Z]{1,5}s?$/u.test(run));
 }
+/** Small letters that are no English word on their own: the units (a number may stand before them, or a list of units),
+ * and the names a Japanese line writes in small letters beside another word (NHK NEWS web, au PAY). */
+const SMALL_NOT_ENGLISH = new Set(['km', 'cm', 'mm', 'nm', 'kg', 'mg', 'ml', 'dl', 'kl', 'cc', 'ha', 'kw', 'hz', 'db', 'kb', 'mb',
+  'gb', 'tb', 'bps', 'dpi', 'rpm', 'ppm', 'ppb', 'cal', 'kcal', 'fps', 'px', 'pt', 'web', 'au']);
+/** English that is English even alone ("So 昨日は…", "the 森"); in capitals (IT) it is an abbreviation and stays. */
+const ALWAYS_ENGLISH = /^(?:the|an|and|or|but|so|if|is|are|was|it|its|we|you|he|she|can|not|yes|oh)$/u;
+const smallWord = (token) => {
+  const plain = token.normalize('NFKC');
+  return /^[a-z]{2,}$/u.test(plain) ? !SMALL_NOT_ENGLISH.has(plain) : /^[A-Za-z]+['’][a-z]+$/u.test(plain);
+};
+const shortWord = (token) => smallWord(token) || /^[A-Z][a-z]{1,2}$/u.test(token.normalize('NFKC'));
+/** Whether a run of Latin tokens is English for all its short words: two words or more, one of them small (or one word that is
+ * English even alone). A number and
+ * its unit are neither (5 km, 10 cm). */
+function shortEnglish(tokens) {
+  // B to B, Q and A: capitals joined into one abbreviation
+  if (tokens.length === 3 && /^[A-Z][a-z]+[A-Z]$/u.test(tokens.join('').normalize('NFKC')) && tokens[0].length === 1) return false;
+  if (tokens.length === 1) return ALWAYS_ENGLISH.test(tokens[0].normalize('NFKC').replace(/^[A-Z](?=[a-z])/u, (c) => c.toLowerCase()));
+  const words = tokens.filter((token, at) => /[A-Za-z]/u.test(token.normalize('NFKC')) &&
+    !(at > 0 && /^[0-9][0-9.,]*$/u.test(tokens[at - 1].normalize('NFKC')) && !smallWord(token)));
+  return words.length > 1 && words.some(smallWord);
+}
+/** The short English words that only a comma or a stop parts from more of them ("Yes, you can say"; "Oh, no"), as the
+ * indexes of `runs` ({ start, end, tokens, cut }). An abbreviation beside them stays (WHO). */
+function shortEnglishBeside(raw, runs) {
+  const more = [];
+  const word = (run) => run.tokens.length === 1 && shortWord(run.tokens[0]);
+  for (const [at, run] of runs.entries()) {
+    if (run.cut || !word(run)) continue;
+    const near = [[runs[at - 1], run], [run, runs[at + 1]]].flatMap(([a, b], side) =>
+      a && b && /^[\s,.;:!?'"…-]+$/u.test(raw.slice(a.end, b.start)) ? [side ? b : a] : []);
+    if (near.some((other) => other.cut || (word(other) && [run, other].some((one) => smallWord(one.tokens[0]))))) more.push(at);
+  }
+  return more;
+}
 /** Where `raw` goes unsaid, as [start, end) ranges. `all` leaves out every Latin word, not only the English ones. */
 function unsaid(raw, all) {
   const cuts = [];
@@ -142,13 +178,23 @@ function unsaid(raw, all) {
     cuts.push([match.index, match.index + length]);
     masked = masked.slice(0, match.index) + ' '.repeat(length) + masked.slice(match.index + length);
   }
+  const runs = [];
   for (const match of masked.matchAll(all ? LATIN_TOKEN : LATIN_PHRASE)) {
     if (!HAS_LATIN.test(match[0])) continue;
-    if (!all && (match[0].match(LATIN_TOKEN) || []).every(spokenAsJapanese)) continue;
-    // a number that ends the English and leads straight into a kanji counts with that kanji (KABUTO ONE 4階: the floor stays)
+    const tokens = match[0].match(LATIN_TOKEN) || [];
+    // half of a word with an accent in it (Pokémon GO) is no short English word
     const end = match.index + match[0].length;
-    const counted = /\p{Script=Han}/u.test(raw[end] || '') ? match[0].match(/(?<=[^0-9０-９])[0-9０-９]+$/u) : null;
-    cuts.push([match.index, end - (counted ? counted[0].length : 0)]);
+    const whole = !/\p{Script=Latin}/u.test((raw[match.index - 1] || '') + (raw[end] || ''));
+    runs.push({ start: match.index, end, text: match[0], tokens,
+      cut: all || (whole && shortEnglish(tokens)) || !tokens.every((token, at) => spokenAsJapanese(token) ||
+        (at > 0 && /^[0-9０-９][0-9０-９.,]*$/u.test(tokens[at - 1]) && SMALL_NOT_ENGLISH.has(token.normalize('NFKC')))) });
+  }
+  if (!all) for (const at of shortEnglishBeside(masked, runs)) runs[at].cut = true;
+  for (const run of runs) {
+    if (!run.cut) continue;
+    // a number that ends the English and leads straight into a kanji counts with that kanji (KABUTO ONE 4階: the floor stays)
+    const counted = /\p{Script=Han}/u.test(raw[run.end] || '') ? run.text.match(/(?<=[^0-9０-９])[0-9０-９]+$/u) : null;
+    cuts.push([run.start, run.end - (counted ? counted[0].length : 0)]);
   }
   return cuts.sort((a, b) => a[0] - b[0]);
 }
