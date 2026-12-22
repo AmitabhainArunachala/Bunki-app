@@ -548,6 +548,7 @@ const proseDoor = () => {
     'japaneseLookupChains',
     'japaneseLookupParticles',
     'japaneseLookupKanaRecord',
+    'japaneseLookupDictionaryForm',
   ];
   const source =
     corridorDeclarations('corridor.js', [
@@ -566,6 +567,7 @@ const proseDoor = () => {
       'PARTICLE_BY_SURFACE',
       'GODAN_ROW',
       'LEMMA_ONBIN',
+      'LEMMA_NIDAN',
     ]) +
     '\n' +
     corridorDeclarations(
@@ -582,14 +584,17 @@ const proseDoor = () => {
         'INFLECTION_RULES',
         'dictionaryInflectionCandidates',
         'japaneseLookupEntryRecord',
+        'japaneseLookupRecord',
+        'lemmaTakesForm',
         ...added,
       ],
       added,
     );
   const lifted = vm.runInNewContext(
     source +
-      ';({ entry: japaneseLookupEntryRecord, after: typeof japaneseLookupAfter === "function" ? japaneseLookupAfter : () => "" })',
-    { D, S: { deepWords: {} } },
+      ';({ entry: japaneseLookupEntryRecord, after: typeof japaneseLookupAfter === "function" ? japaneseLookupAfter : () => "", form: typeof japaneseLookupDictionaryForm === "function" ? japaneseLookupDictionaryForm : async () => null })',
+    // the rows the door reads are at hand here (the index above): nothing to fetch first
+    { D, S: { deepWords: {} }, ensureJapaneseLookupRows: async () => {} },
   );
   // the words of a printed line as the door splits them (Intl.Segmenter), each with the kana after it
   const tap = (line, text, context = {}) => {
@@ -650,6 +655,23 @@ test('the prose door leaves every word it already answered as it was', () => {
   assert.equal(entry('ます', { pos: '助動詞' }), null);
   // a reader word holds its own reading: the door looks it up as given
   assert.equal(entry('受け', { reading: 'うけ', after: 'て' })?.head, '受け');
+}, 60000);
+
+// M6 · the SRS Study Room's Make a card and Unknown hand over the form on the card, which may be no headword (聞い of
+// 聞いて): Bunki keeps the word the prose door opens for it, read with the kana after it in the card's sentence, when the
+// reading that came with it is one that word takes (japaneseLookupDictionaryForm). The sentence is the room's first card.
+test('a Study Room form that is no headword finds the word the prose door opens: 聞い of 聞いて is 聞く', async () => {
+  const { form } = proseDoor();
+  const sentence =
+    '読書会に博士号を持つ人が来ると聞いて、会う前から何を聞いても答えてくれそうだと期待したことがあるんだ。';
+  // the room sends the form's own reading or its dictionary form's: both are 聞く's
+  assert.equal((await form('聞い', { reading: 'きい', sentence }))?.head, '聞く');
+  assert.equal((await form('聞い', { reading: 'きく', sentence }))?.head, '聞く');
+  assert.equal((await form('聞い', { sentence }))?.head, '聞く');
+  // a reading the word it finds does not take is another word: none
+  assert.equal(await form('聞い', { reading: 'もん', sentence }), null);
+  // with no sentence to read the kana after it, 聞い has no dictionary form, and the room keeps it as it was (held)
+  assert.equal(await form('聞い', { reading: 'きい' }), null);
 }, 60000);
 
 test('the prose door opens a lone kanji no word entry answers as its kanji page', async () => {
