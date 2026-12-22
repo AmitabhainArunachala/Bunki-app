@@ -187,6 +187,9 @@ describe('M10 · the level slider changes the whole app: the universe, the Wall,
     expect(body(app, 'posterHost')).toMatch(/^\s+learnerLevel,/mu);
     expect(body(wall, 'open')).toMatch(/else followLevel\(\);/u);
   });
+  it.todo(
+    'the star sky’s own two walls light up at the level too (the sky is being reworked in #193)',
+  );
 });
 
 describe('M11 · every card back carries the whole front in English, furigana, an explanation, and English and Japanese definitions', () => {
@@ -299,6 +302,7 @@ describe('M16 · words and answers speak on reveal in both apps, with one switch
       /label:has\(> input\[data-speak-on-reveal\]\)\{display:none!important\}/u,
     );
   });
+  it.todo('a card turned in one of the six deck players follows the same switch');
 });
 
 it('the list is whole: sixteen musts, each with its own block', () => {
