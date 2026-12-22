@@ -7,6 +7,8 @@ import { openCorridorSourcePage } from './corridor-source-page.mjs';
 const controls = corridorDeclarations('corridor.js', [
   'barBack',
   'barHome',
+  'SEAL_WORDS',
+  'sealCaption',
   'barGate',
   'paintGate',
   'placeWords',

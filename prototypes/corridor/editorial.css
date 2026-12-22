@@ -4184,10 +4184,13 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
   background: color-mix(in srgb, var(--ground-0, #f6f1e6) 88%, transparent);
   z-index: -1;
 }
-/* M13 · in the English interface a seal shows its English under its tile (a phone has no hover title): one small line
-   inside the seal's own 44 px, so nothing beside it moves at 390 or 1728 wide. Japanese mode draws none. */
-.ginga-seal > .seal-en,
-.scale-thread > [data-scale-out] > .seal-en {
+/* M13, A64 · a seal shows its name under its tile in the interface's language, English or Japanese (a phone has no
+   hover title): one small line inside the seal's own 44 px, so nothing beside it moves at 390 or 1728 wide. Every seal
+   takes the same line (corridor.js sealCaption). */
+.ginga-seal > .seal-caption,
+#app > .chrome > button.theme-seal > .seal-caption,
+.scale-thread > [data-scale-out] > .seal-caption,
+:is(.bar-gate, .nav-symbol, .ear-mark, .layers-mark) > .seal-caption {
   position: absolute;
   left: 50%;
   bottom: 0;
@@ -4197,8 +4200,14 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
   white-space: nowrap;
   pointer-events: none;
 }
-.ginga-seal > .seal-en { text-shadow: 0 0 2px var(--ground-0, #f6f1e6), 0 0 2px var(--ground-0, #f6f1e6); }
-.scale-thread > [data-scale-out]:has(> .seal-en) { padding-block: 6px 14px; }
+.ginga-seal > .seal-caption,
+#app > .chrome > button.theme-seal > .seal-caption,
+:is(.bar-gate, .nav-symbol, .ear-mark, .layers-mark) > .seal-caption {
+  text-shadow: 0 0 2px var(--ground-0, #f6f1e6), 0 0 2px var(--ground-0, #f6f1e6);
+}
+/* the gate and the ear draw their hairline square 7 or 8 px in: the name hangs a hair under it, as the 藍 and 試 seals' do */
+:is(.bar-gate, .nav-symbol, .ear-mark) > .seal-caption { bottom: -1px; }
+.scale-thread > [data-scale-out]:has(> .seal-caption) { padding-block: 6px 14px; }
 html[data-room='door'] body.ginga #ginga-search.ginga-search {
   width: 44px;
   height: 44px;

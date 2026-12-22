@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
+import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, sealCaption, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -202,8 +202,8 @@ function scaleThread() {
     // <wbr>: Blink and WebKit break at a <wbr> even in a nowrap line (Q × G6, the merge: the article's title stood three
     // lines tall in the room's rail, and the reader under it jumped when the rail settled to one line)
     button.textContent = bead.label;
-    // M13 · in the English interface 宙 shows its English under it: a phone has no hover title
-    if (bead.out && S.lang === 'bi') button.append(el('span', 'seal-en', 'Sky'));
+    // M13, A64 · 宙 shows its name under it in the interface's language: a phone has no hover title
+    if (bead.out) sealCaption(button, 'sky');
     if (button.tagName === 'BUTTON') button.type = 'button';
     button.dataset.scaleBead = bead.scale;
     button.title = bead.description || bead.label;

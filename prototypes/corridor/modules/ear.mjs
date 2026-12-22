@@ -1020,7 +1020,7 @@ export function placeMarks(gates, marks, make) {
 /** Install the ear in `doc`. `speak(unit, done)` reads a unit through the voice seam and returns its handle;
  * `cannot(unit)` names why there is no voice right now; `context()` gives { view, articleOf, keyFor } for voice keys.
  * Returns { mount, stop, machine }: mount() places a mark beside every gate (call it when the page changes). */
-export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain = null, highlight = () => true }) {
+export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain = null, highlight = () => true, sealCaption = null }) {
   const view = doc.defaultView;
   const root = doc.documentElement;
   if (!doc.getElementById('ear-style')) {
@@ -1145,6 +1145,9 @@ export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain
     // write under body is a reason for the voice layer to look at the page again)
     setAttr(mark, 'aria-label', label);
     setAttr(mark, 'title', state === 'off' ? tx(...VOICE_EAR_HELP) : label);
+    // A64 · its name under the mark in the interface's language, by the app's one rule for every seal (it writes only
+    // what differs)
+    sealCaption?.(mark, 'ear');
     // struck by a read 読む asked for, the line stands by the chip instead (lineElsewhere); the mark still shows it is struck
     const struck = state === 'novoice' && !lineElsewhere(), line = struck ? noVoiceLine(machine.reason(), tx, plain) : '';
     if (why.textContent !== line) why.textContent = line;

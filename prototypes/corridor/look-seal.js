@@ -120,8 +120,8 @@
     // where a bar runs along the top (every room, every page) the seal stands on the bar's own line, as the app's
     // gate does in the middle of the same bar (editorial.css 5185: the first screen's mark, at the bar's top)
     '#' + ID + '[data-on-bar]{top:env(safe-area-inset-top, 0px)}' +
-    // (M13, 2026-12-20) the English under the tile, in the English interface only: inside the seal's own 44 px
-    '#' + ID + ' > .seal-en{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);font:600 9px/9px var(--font-ui,system-ui,sans-serif);' +
+    // (M13, A64) its name under the tile, in the interface's language: inside the seal's own 44 px
+    '#' + ID + ' > .seal-caption{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);font:600 9px/9px var(--font-ui,system-ui,sans-serif);' +
     'letter-spacing:.02em;white-space:nowrap;pointer-events:none;text-shadow:0 0 2px var(--ground-0,#f6f1e6),0 0 2px var(--ground-0,#f6f1e6)}' +
     '#' + ID + ':focus{outline:none}' +
     '#' + ID + ':focus-visible{outline:2px solid var(--bar-ink,var(--ai,currentColor));outline-offset:2px}' +
@@ -150,6 +150,13 @@
     ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach(function (t) { b.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     return b;
+  }
+
+  /* the seal's character is its first text; its caption after it stays */
+  function setGlyph(b, g) {
+    var head = b.firstChild;
+    if (!head || head.nodeType !== 3) b.insertBefore(document.createTextNode(g), head);
+    else if (head.nodeValue !== g) head.nodeValue = g;
   }
 
   /* the app's own seals: any of them, on the page now or taken off it, opens the app's own board */
@@ -181,13 +188,10 @@
       var on = wanted();
       if (on) {
         if (!seal) seal = makeSeal();
-        var g = glyph();
-        // (M13, 2026-12-20) in the English interface the seal shows its English under its tile: a phone has no hover title
-        var en = document.body.classList.contains('ui-bi') ? 'Look' : '';
-        if (seal.textContent !== g + en) {
-          seal.textContent = g;
-          if (en) { var cap = document.createElement('span'); cap.className = 'seal-en'; cap.textContent = en; seal.appendChild(cap); }
-        }
+        setGlyph(seal, glyph());
+        // (M13, A64) the seal shows its name under its tile in the interface's language (a phone has no hover title),
+        // through the app's one rule for every seal; it writes only what differs
+        if (window.__BUNKI_SEAL_CAPTION__) window.__BUNKI_SEAL_CAPTION__(seal, 'look');
         var label = document.body.classList.contains('ui-bi') ? 'Colour theme' : '配色を選ぶ';
         if (seal.getAttribute('aria-label') !== label) seal.setAttribute('aria-label', label);
         // is a bar of the app's under this corner?
@@ -358,7 +362,7 @@
     pendingGlyph = '';
     // the character changes in the same step as the look (round one changed it at the next look at the page, up to
     // 155 ms later)
-    if (seal) { var g = glyph(); if (seal.textContent !== g) seal.textContent = g; }
+    if (seal) setGlyph(seal, glyph());
     if (seal && seal.isConnected) { seal.classList.remove('awake'); requestAnimationFrame(function () { if (seal) seal.classList.add('awake'); }); }   /* (lead, 11-14, from the checker) no layout forced in the middle of the app's change of look */
     shelfSync();
     barSoon();
