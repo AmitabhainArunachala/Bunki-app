@@ -258,7 +258,7 @@ for (const device of ['phone', 'desktop']) {
   await check('note', device, 'a note with a pointed-at element is sent, shows as Received, and a reply shows', server ? { base: server.base, dismissed: true } : { store, dismissed: true }, async ({ page, press, tapAt, open, openSheet, shot }) => {
     const text = `[check] The wording on this door is too long. (${device})`;
     await open(`?room=search&kanji=${encodeURIComponent('職')}`);
-    await page.locator('.lens-door').first().waitFor();
+    await page.locator('#worldcraft-door').waitFor();
     await openSheet('notes');
     await page.locator('#pl-text').fill(text);
     await press('[data-pl-action="point"]');
