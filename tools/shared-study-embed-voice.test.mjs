@@ -1042,6 +1042,8 @@ test(
         await frame.locator('[data-nav="settings"]:visible').first().click();
         const box = frame.locator('input[data-speak-on-reveal]');
         await box.waitFor({ state: 'attached', timeout: 10000 });
+        // one switch, in Bunki's Settings: the room's own row for it is out of sight, and still tells what Study does
+        assert.equal(await box.isVisible(), false, 'the room shows no second voice switch');
         const checked = await box.isChecked();
         await frame.locator('[data-nav="today"]:visible').first().click();
         await frame.locator('[data-start]:visible').first().waitFor({ timeout: 10000 });
@@ -1067,8 +1069,9 @@ test(
         await frame.locator('[data-card][data-reveal]').first().click();
         await frame.locator('section.study[data-study="back"]').waitFor({ timeout: 15000 });
       };
+      // a card on screen hides Study's own navigation: the way out is the card's ×
       const toRest = async (frame) => {
-        await frame.locator('[data-nav="today"]:visible').first().click();
+        await frame.locator('[data-study-exit]:visible').first().click();
         await frame.locator('[data-start]:visible').first().waitFor({ timeout: 15000 });
       };
 

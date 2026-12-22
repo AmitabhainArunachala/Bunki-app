@@ -247,5 +247,72 @@ test('pinned Study selects manual passage on immutable web only, without authori
     }),
   ])
     assert.equal(mountVoice(port).manualPassage, undefined);
-  assert.doesNotMatch(frame, /nihongo\.speak-on-reveal/);
+});
+// Study's speak-on-reveal choice: the reader's and a deck's frame never names it, reads it or takes it from the host.
+// Only the SRS Study Room does, and there only through the port that Bunki's own switch stands behind (M16).
+test('a reader or deck frame has no speak-on-reveal choice of its own and never asks the host for one', () => {
+  const KEY = 'nihongo.speak-on-reveal.v1';
+  assert.equal(frame.split('nihongo.speak-on-reveal').length - 1, 1, 'the key is named once');
+  assert.ok(frame.includes(`const ROOM_HOST_VOICE_KEY='${KEY}';`));
+  assert.ok(
+    frame.includes(
+      "const hostVoice=room&&typeof port.voiceOnReveal?.read==='function'?port.voiceOnReveal:null;",
+    ),
+  );
+  const roomBranch = body(frame, 'const preferences=room?{', '  }:{\n');
+  const uses = (s) => s.split('ROOM_HOST_VOICE_KEY').length - 1;
+  assert.equal(uses(frame) - 1, uses(roomBranch), 'and used in the room’s preferences alone');
+  assert.equal(
+    roomBranch.split('hostVoice&&key===ROOM_HOST_VOICE_KEY').length - 1,
+    uses(roomBranch),
+  );
+  const code = body(frame, 'const hostVoice=', 'const corpus=');
+  const open = (room) => {
+    const asked = [],
+      styles = [],
+      stored = new Map();
+    const preferences = runInNewContext(
+      `const ROOM_HOST_VOICE_KEY='${KEY}',ROOM_PREFIX='room:',ROOM_OWN_KEYS=new Set(),prefix='deck:';` +
+        `let sessionLanguage=null,sessionTheme=null;${code};preferences`,
+      {
+        room,
+        port: {
+          voiceOnReveal: {
+            read: () => (asked.push('read'), true),
+            write: (on) => asked.push(on),
+          },
+        },
+        document: {
+          createElement: () => ({ dataset: {} }),
+          head: { append: (style) => styles.push(style.textContent) },
+        },
+        localStorage: {
+          getItem: (key) => stored.get(key) ?? null,
+          setItem: (key, value) => stored.set(key, value),
+        },
+      },
+    );
+    return { preferences, asked, styles, stored };
+  };
+  const deck = open(false);
+  assert.equal(deck.preferences.getItem(KEY), null);
+  assert.deepEqual(deck.asked, []);
+  assert.deepEqual(deck.styles, [], 'and its screen keeps every row');
+  const studyRoom = open(true);
+  assert.equal(studyRoom.preferences.getItem(KEY), 'true');
+  studyRoom.preferences.setItem(KEY, 'false');
+  assert.deepEqual(studyRoom.asked, ['read', false]);
+  assert.equal(studyRoom.stored.size, 0, 'the room keeps no choice of its own');
+  assert.deepEqual(studyRoom.styles, [
+    'label:has(> input[data-speak-on-reveal]){display:none!important}',
+  ]);
+});
+// The row that rule puts out of sight is the vendored screen's own: a label that directly holds the control.
+test('the Study screen still draws its speak-on-reveal row as a label around the control', () => {
+  const app = read('vendor/shared-study-engine/client/app/app.mjs');
+  assert.match(
+    app,
+    /revealSpeakToggle\?h\('label',\{class:'swipe-grading-setting'\},revealSpeakToggle,/u,
+  );
+  assert.match(app, /'data-speak-on-reveal':''/u);
 });

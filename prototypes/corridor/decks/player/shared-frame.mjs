@@ -308,6 +308,14 @@ try {
   // M16), never a store of its own. heardVoice is the value Study took at its start or set itself since.
   const hostVoice=room&&typeof port.voiceOnReveal?.read==='function'?port.voiceOnReveal:null;
   let heardVoice=null;
+  // One switch, in Bunki's Settings (M16): the room's own row for it is put out of sight. Study's control stays on its
+  // screen, because the room takes a change of Bunki's switch through it (followHostVoice).
+  if(hostVoice){
+    const oneSwitch=document.createElement('style');
+    oneSwitch.dataset.oneVoiceSwitch='';
+    oneSwitch.textContent='label:has(> input[data-speak-on-reveal]){display:none!important}';
+    document.head.append(oneSwitch);
+  }
   const preferences=room?{
     getItem:key=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){const on=hostVoice.read()===true;heardVoice??=on;return String(on);}
