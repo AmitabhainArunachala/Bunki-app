@@ -97,7 +97,7 @@ const names = new Set([
   'canonicalRecordJson',
   // D23: the saved word answer, the shown-answer binding both grade producers check, and the capture plan
   'reviewAnswerAvailable', 'reviewCardBack', 'savedAnswerFor', 'wordSelection', 'nonBlankMeanings', 'owns',
-  'wordPresentationKey', 'presentReviewAnswer', 'assertWordAnswerPresented',
+  'lessonFront', 'wordPresentationKey', 'presentReviewAnswer', 'assertWordAnswerPresented',
   'wordCapturePlan', 'wordCardIdentity', 'sameWordIdentity', 'wordAnswerIdentity', 'wordStudied',
   'roomTransition', 'withoutRoomTransition', 'roomTransitionUpdating', 'activeRoomTransition',
 ]);
@@ -180,6 +180,8 @@ function fixture(overrides = {}, options = {}) {
     isLeech: () => false, renderAiCoach: () => {},
     // D23: the revealed answer face is now rendered here; it reads no assessment context or source note
     assessmentReviewContext: () => null, renderLearningSource: () => {},
+    // the back's note line (M11) reads a file this suite does not carry, and grades nothing
+    appendReviewNotes: () => {},
     recManifest: null, // Explicit audio-unavailable fixture; this suite does not exercise audio.
     retireCardSpeech: () => {},
     // a DOM focus helper startReview calls after rendering; no scheduling effect
