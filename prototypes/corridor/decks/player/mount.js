@@ -3161,6 +3161,7 @@ async function commit(rating, { stay = false } = {}) {
   ui.pass = passAfter(ui.pass, id, rating);
   if (stay) {
     paint();
+    if (rating >= RATINGS.hard) leaveSoon();
     return;
   }
   next(rating >= RATINGS.hard ? 'good' : 'again');
@@ -3180,6 +3181,25 @@ function askToKeepStorage() {
   } catch {
     /* not offered here */
   }
+}
+
+/** 4択, a right answer: 「正解」 shows for this long, then the next card comes by itself. */
+const RIGHT_SHOWN_MS = 600;
+/** Nothing to press after a right answer. A learner who touches the answer in that moment (a word, a fold, the page) is
+ * reading it: it stays, and 次へ is there. A wrong answer always stays until 次へ. */
+function leaveSoon() {
+  const owner = ctx, queue = ui.queue, pos = ui.pos, box = ctx.root.querySelector('.kp-study');
+  if (!box) return;
+  const timer = setTimeout(() => {
+    stop();
+    if (ctx !== owner || ui.screen !== 'study' || ui.queue !== queue || ui.pos !== pos || !ui.revealed || !box.isConnected) return;
+    next('good');
+  }, RIGHT_SHOWN_MS);
+  const stop = () => {
+    clearTimeout(timer);
+    for (const type of ['pointerdown', 'keydown', 'wheel']) window.removeEventListener(type, stop, true);
+  };
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, stop, { capture: true, passive: true });
 }
 
 /** the next card. dir ('good' | 'again'): the answered card slides out that way while the
