@@ -139,7 +139,7 @@ async function closed(p) {
 
 assert.equal(
   hash(read('scripts/ci/voice-reader-order.node.mjs')),
-  '47b984de98c9a09bf5cc1df41448325c04207a6c422f799a056f282c84955b1d',
+  'fb5201be9f62444cfb8e03de8c7a9faf3f7371785df3f743bdfc69351627ad2f',
 );
 test('ordinary Arabic-number headings beginning a Japanese section are not Internet domains', async () => {
   const rows = ['1.開催概要', '２．募集の仕組みを紹介します。', '3.開催場所と日程です。'];
