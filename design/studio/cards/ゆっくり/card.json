@@ -1,0 +1,355 @@
+{
+  "word": "ゆっくり",
+  "reading": "ゆっくり",
+  "tier": "letter",
+  "state": "made",
+  "idea": "An act is done twice, once plainly and once with ゆっくり, and the second time the letters are no bigger but are given far more room and far more seconds.",
+  "acts": "The held っ gets a whole beat of empty page. A breath thins out down a column taller than the phone. Standing up takes ten steps. The eyelids close in six seconds, not a blink. The train is caught with half a page to spare. The learner hears the same request fast, then slow.",
+  "directions": [
+    {
+      "idea": "A snail or a tortoise crosses the page, perhaps with the Issa snail on Fuji",
+      "expected": 0.9,
+      "chosen": false,
+      "why": "The first thing anyone has. It shows a slow animal, not what the word does to a verb. The poem says そろそろ, not ゆっくり, and I didn’t open a scholarly source for it."
+    },
+    {
+      "idea": "The word fades in very slowly, letter by letter",
+      "expected": 0.75,
+      "chosen": false,
+      "why": "Put any word in it and it still works. It only makes the reader wait."
+    },
+    {
+      "idea": "ゆ っ く り set with huge even gaps on an empty page, calm and quiet",
+      "expected": 0.5,
+      "chosen": false,
+      "why": "It says calm, which is のんびり. It would teach the one thing the usage note warns about."
+    },
+    {
+      "idea": "An evening at an inn: a host’s ごゆっくり, a bath, a bed",
+      "expected": 0.45,
+      "chosen": false,
+      "why": "True to one sense only, and it would hide the pace of a deliberate movement, the main use. ごゆっくり stays as one section."
+    },
+    {
+      "idea": "One very long sentence that takes the whole page to read",
+      "expected": 0.3,
+      "chosen": false,
+      "why": "Slow for the reader, but 長い does the same. Without the quick twin beside it nothing shows that ゆっくり is the cause. One column of it survives in the sentence section."
+    },
+    {
+      "idea": "The same act done twice, plain and with ゆっくり, at one size of type, the second given far more room and time",
+      "expected": 0.2,
+      "chosen": true,
+      "why": "It is the grammar of the word: an adverb that leaves the act alone and changes how long it is given. さっと in its place turns every pair the wrong way round, and のんびり can’t close an eyelid."
+    }
+  ],
+  "moves": [
+    "done-twice",
+    "held-beat",
+    "the-edge-is-the-moment",
+    "lids"
+  ],
+  "grounds": [
+    "cold white",
+    "winter slate",
+    "tatami green",
+    "daylight between black lids",
+    "newsprint grey",
+    "indigo",
+    "pale platform",
+    "lamplight brown",
+    "bathwater green"
+  ],
+  "season": "",
+  "works": [],
+  "texts": [
+    "soseki-botchan-3"
+  ],
+  "lessons": [
+    "two-voices",
+    "japanese-sources",
+    "meaning-first",
+    "sentence-whole",
+    "lists-differ",
+    "subtract",
+    "columns-right-to-left",
+    "words-need-life"
+  ],
+  "wanted": [],
+  "wanted_why": "None. I searched the shelf for snails, ox carts, breath, eyelids, sleepers, dancers in sequence, people rising, mist, noren and boats. Each could show something slow. None shows one act twice at two speeds, which is the idea, so all would be illustration.",
+  "sections": [
+    {
+      "id": "open",
+      "role": "the word and its meaning",
+      "leads": "ゆっくり, one column, red, each character about 330u wide",
+      "ground": "cold white",
+      "colour": "#e6ebec, the air a breath shows in",
+      "height_u": 1400,
+      "holds": "ゆっくり (giant, red). Beside っ, in ink: ゆっくり at 40u / slowly, / in your own time (30u) / Adverb. Often ゆっくりと. (18u) / The small っ is held for a full beat. (18u)",
+      "layout": "Four cells, 330u each, from y 40: ゆ, っ, く, り. Every kana gets the same height of cell, so っ is a small mark at the upper right of a cell as tall as its neighbours. Place the four by hand: jv packs small kana to .62 and would kill the idea. The empty left of the っ cell (x 20 to 185, y about 400 to 690) holds the meaning. く is cut by the bottom of the first screen on purpose: the word can’t be finished without moving the page.",
+      "touch": "Touching the word says it.",
+      "still": "Complete as it stands. No movement.",
+      "changed_in_making": "The English sits a little higher and the letters 10u further right: っ is 215u wide and ran into the words “own time”."
+    },
+    {
+      "id": "breath",
+      "role": "use, with と: an act done twice",
+      "leads": "ゆっくりと息を吐く",
+      "ground": "winter slate",
+      "colour": "#17232c, a cold morning before light, in which breath is white",
+      "height_u": 940,
+      "holds": "息を吐く (いき, は): breathe out. ゆっくりと息を吐く (いき, は): breathe out slowly.",
+      "layout": "Two columns, both at 64u, white, ゆっくり in the red for dark grounds. Right, x about 300, y 40: the plain phrase, set tight, about 270u tall. Left, x about 130, y 40: the slow phrase, nine characters placed one by one, with the steps between them widening downwards: about 68, 68, 70, 76, 88, 104, 126, 152u. It ends about 815u down. The last two characters may be a little greyer, never under 3 to 1. English in the clear space at the right, under the plain phrase and low down.",
+      "touch": "Plain phrase: a paleness passes in half a second. Slow phrase: it goes down the column letter by letter for six seconds and rests. Once.",
+      "still": "The two lengths, 270u against 815u, tell it.",
+      "changed_in_making": "Ground darkened from #26343e: the red word was the faintest thing in its own section, and vanished in grey. The last letters stay white. The line “Touch one, then the other.” was added, because nothing on the page said that the phrases answer."
+    },
+    {
+      "id": "rise",
+      "role": "use: an act done twice",
+      "leads": "ゆっくりと立ち上がる",
+      "ground": "tatami green",
+      "colour": "#c3c996, new tatami, the floor you get up from",
+      "height_u": 800,
+      "holds": "立ち上がる (た, あ): stand up. ゆっくりと立ち上がる (た, あ): stand up slowly.",
+      "layout": "Both at 52u in ink, ゆっくり red. Plain phrase: one flat line at x 20, y 55, with its English under it. Slow phrase: read left to right, each of its ten characters about 62u higher and 33u further right than the one before, from x 20, y 710 up to x 317, y 152. Its English sits in the empty corner low on the right. No drawn steps or lines. Check that no character touches the next, and that る clears the English of the plain phrase.",
+      "touch": "Plain phrase: hops in under half a second. Slow phrase: each letter steps up from where the one before it stands, over five seconds.",
+      "still": "The flat line and the climb.",
+      "changed_in_making": "Ten letters at 52u are 520u long and can’t lie flat on a 390u floor, so they climb one after another instead."
+    },
+    {
+      "id": "eyes",
+      "role": "use: an act done twice, and what the word is for",
+      "leads": "ゆっくりと目を閉じる",
+      "ground": "daylight between black lids",
+      "colour": "lids #15110f, light #f4e7b8",
+      "height_u": 800,
+      "holds": "目を閉じる (め, と): close your eyes. ゆっくりと目を閉じる (め, と): slowly close your eyes.",
+      "layout": "The section is black with one full-width band of daylight, about y 340 to 600: an eye half shut. Straight edges, no drawn eye, no lashes. On the upper lid at 64u, pale: the plain phrase and its English. In the light, two lines at 64u, ink, ゆっくり red: ゆっくりと / 目を閉じる. Its English in pale type on the lower lid.",
+      "touch": "Plain phrase: the two lids meet and open in a third of a second, a blink. Slow phrase: they take six seconds to meet over the words, stay shut for one, and open. The lids are two black blocks above the words. The lids reach past the section, or daylight shows behind them as they close.",
+      "still": "Lids half down, the words in the light that is left."
+    },
+    {
+      "id": "ask",
+      "role": "the phrase a learner needs, and an answer to it",
+      "leads": "もう少しゆっくり話してください",
+      "ground": "newsprint grey",
+      "colour": "#d8d6d0. The novel came out in a magazine",
+      "height_u": 890,
+      "holds": "もう少しゆっくり話してください (すこ, はな): Please speak a little more slowly. Two buttons: at full speed / slowly. Then: 「早過ぎるなら、ゆっくり云ってやるが、おれは江戸っ子だから君等の言葉は使えない、分らなければ、分るまで待ってるがいい」 (はやす, い, えど, こ, きみら, ことば, つか, わか, わか, ま). If I’m too fast I’ll say it slowly, but I’m from Edo and can’t talk the way you do. If you don’t understand, wait until you do. / A new teacher to his class, in Natsume Sōseki’s Botchan, 1906.",
+      "layout": "Above, three lines at 50u: もう少し / ゆっくり / 話してください, ゆっくり red, with the buttons under them. Below, the teacher in vertical columns at 27u, starting from the right, one phrase to a column, ゆっくり red, English to the left or beneath. Set 分る as Sōseki spells it, with わか over 分. 云って is read いって.",
+      "touch": "The two buttons speak the same request at 1.15 and 0.6 of the voice’s speed, and a paleness runs along the letters at each speed.",
+      "still": "The buttons read as words.",
+      "changed_in_making": "Buttons name what they do. Teacher larger, broken at his own phrases, English beneath."
+    },
+    {
+      "id": "room",
+      "role": "sense: at ease, taking your time. What a host says, and the guest’s side",
+      "leads": "ごゆっくり",
+      "ground": "indigo",
+      "colour": "#14223a, the blue of a shop curtain",
+      "height_u": 856,
+      "holds": "ごゆっくり: Take your time. お食事はごゆっくり召し上がってください (しょくじ, め, あ): Please take your time over your meal. 家でゆっくりする (いえ): take it easy at home.",
+      "layout": "ごゆっくり in one column at 110u, x about 250, y 40, ご white and ゆっくり in the red for dark grounds. The left half beside it stays empty for its upper two thirds: that is what the host is giving. English, then the full request, low on the left. 家でゆっくりする alone at the foot, on one line. Don’t draw a curtain.",
+      "touch": "It speaks. No movement.",
+      "still": "The empty half.",
+      "changed_in_making": "Ground darkened from #1b2d49 and the request set at 26u, so the small red word can be read."
+    },
+    {
+      "id": "train",
+      "role": "sense: with time to spare",
+      "leads": "ゆっくり間に合う",
+      "ground": "pale platform",
+      "colour": "#cbcdca, with one yellow band #e8b81c, 34u high, at the foot: the edge of the platform",
+      "height_u": 840,
+      "holds": "ぎりぎり間に合う (ま, あ): only just make it. ゆっくり間に合う (ま, あ): make it with time to spare.",
+      "layout": "Two columns at 52u in ink, ゆっくり red. The yellow band is the moment the train goes. Right, read first: ぎりぎり間に合う, hung so that its last character stops 8u above the band. Left: ゆっくり間に合う, starting at y 50, so about 330u of nothing lie between it and the band. English beside the top of each column. Leave the space under the left column bare.",
+      "touch": "On touch the right column drops to its place at the last instant; the left is already there.",
+      "still": "8u against 330u."
+    },
+    {
+      "id": "sentence",
+      "role": "a sentence",
+      "leads": "今日は意味を決めず、ゆっくり三回読んだ。",
+      "ground": "lamplight brown",
+      "colour": "#3a2519, a page read at night",
+      "height_u": 920,
+      "holds": "今日は意味を決めず、ゆっくり三回読んだ。 (きょう over 今日, いみ over 意味, き, さんかい over 三回, よ). Today I didn’t try to settle what it meant. I just read it slowly, three times.",
+      "layout": "One unbroken column at 40u, warm white, ゆっくり in the red for dark grounds, x about 270, from y 40 nearly to the foot. English at the left, level with the second half. Nothing else.",
+      "touch": "It is read aloud three times, slowly, with a rest between.",
+      "still": "One column a whole screen tall."
+    },
+    {
+      "id": "mixup",
+      "role": "what it gets confused with",
+      "leads": "のんびり beside ゆっくり",
+      "ground": "bathwater green",
+      "colour": "#a9d0c6, a bath with the light on",
+      "height_u": 750,
+      "holds": "ゆっくり: how much time you give it. ゆっくり話す (はな): speak slowly. のんびり: how you feel. のんびり湯につかる (ゆ): soak in the bath without a care. ゆっくり also fits a tense moment. のんびり is always at ease.",
+      "layout": "ゆっくり upright at the right, about 74u, red, its four kana evenly spaced like a count. のんびり lower and to the left, the same size, ink, its kana lying loose at slightly different heights, as if afloat. Each has its line and phrase beside it. No waterline, no steam.",
+      "touch": "のんびり rocks by a few u, once, when touched. ゆっくり doesn’t.",
+      "still": "One column is counted out, the other lies about."
+    }
+  ],
+  "claims": [
+    {
+      "says": "ゆっくり is an adverb meaning slowly, unhurriedly, at one’s leisure, in good time; と is optional and common where the pace of a movement is described",
+      "source": "Bunki dictionary and word guide, ゆっくり (studio context); デジタル大辞泉 ゆっくり, https://kotobank.jp/word/%E3%82%86%E3%81%A4%E3%81%8F%E3%82%8A-3220034",
+      "kind": "fact"
+    },
+    {
+      "says": "The small っ is held for a full beat",
+      "source": "日本大百科全書 促音: その発音の構えをしたまま一拍分持続するもの, https://kotobank.jp/word/%E4%BF%83%E9%9F%B3-89839",
+      "kind": "fact"
+    },
+    {
+      "says": "ゆっくりと息を吐く, いき, は: breathe out slowly",
+      "source": "Bunki word guide, ゆっくり",
+      "kind": "reading"
+    },
+    {
+      "says": "ゆっくりと立ち上がる, た, あ: stand up slowly",
+      "source": "Bunki word guide, ゆっくり",
+      "kind": "reading"
+    },
+    {
+      "says": "ゆっくりと目を閉じる, め, と: slowly close your eyes",
+      "source": "Bunki word guide, ゆっくり",
+      "kind": "reading"
+    },
+    {
+      "says": "もう少しゆっくり話してください: please speak a little more slowly",
+      "source": "Erin’s Challenge (Japan Foundation), lesson 2, key phrases, https://www.erin.jpf.go.jp/materials/key-phrases/download/erin_lesson02_key-phrases_explanation.pdf",
+      "kind": "fact"
+    },
+    {
+      "says": "The teacher’s words in Botchan, quoted from 早過ぎるなら to 待ってるがいい, said after a student in his class asks him to go more slowly",
+      "source": "Aozora Bunko, 坊っちゃん, chapter 3, https://www.aozora.gr.jp/cards/000148/files/752_14964.html",
+      "kind": "fact"
+    },
+    {
+      "says": "Botchan is by Natsume Sōseki and came out in 1906, in the magazine Hototogisu",
+      "source": "https://www.aozora.gr.jp/cards/000148/card752.html",
+      "kind": "fact"
+    },
+    {
+      "says": "ごゆっくり is the polite form, said to invite someone to take their time; お食事はごゆっくり召し上がってください",
+      "source": "https://ono.jepang.org/en/entry/goyukkuri-2827483",
+      "kind": "fact"
+    },
+    {
+      "says": "家でゆっくりする: take it easy at home",
+      "source": "https://ono.jepang.org/en/entry/yukkuri-1013050, and sense 3 (風呂に入ってゆっくりする) at https://kotobank.jp/word/%E3%82%86%E3%81%A4%E3%81%8F%E3%82%8A-3220034",
+      "kind": "fact"
+    },
+    {
+      "says": "ゆっくり間に合う: be in time with room to spare",
+      "source": "デジタル大辞泉 ゆっくり, sense 2: 今から行けば電車にゆっくり間に合う, https://kotobank.jp/word/%E3%82%86%E3%81%A4%E3%81%8F%E3%82%8A-3220034",
+      "kind": "fact"
+    },
+    {
+      "says": "ぎりぎり: only just, at the very limit",
+      "source": "Bunki dictionary, ぎりぎり; https://kotobank.jp/word/%E9%99%90%E3%82%8A%E9%99%90%E3%82%8A-480189",
+      "kind": "fact"
+    },
+    {
+      "says": "今日は意味を決めず、ゆっくり三回読んだ。",
+      "source": "Bunki graded reader, sentence 287 (studio context). The English is ours: the bank has none.",
+      "kind": "fact"
+    },
+    {
+      "says": "のんびり is about a relaxed mood; ゆっくり can be the speed of a deliberate movement, even in a tense moment",
+      "source": "Bunki word guide, ゆっくり and のんびり; the usage note at https://kotobank.jp/word/%E3%82%86%E3%81%A4%E3%81%8F%E3%82%8A-3220034",
+      "kind": "fact"
+    },
+    {
+      "says": "のんびり湯につかる: soak in the bath without a care",
+      "source": "デジタル大辞泉 のんびり, https://kotobank.jp/word/%E3%81%AE%E3%82%93%E3%81%B3%E3%82%8A-597756",
+      "kind": "fact"
+    },
+    {
+      "says": "ゆっくり話す: speak slowly",
+      "source": "デジタル大辞泉 ゆっくり, sense 1, https://kotobank.jp/word/%E3%82%86%E3%81%A4%E3%81%8F%E3%82%8A-3220034",
+      "kind": "fact"
+    }
+  ],
+  "changed": "",
+  "adds": {
+    "people": [
+      {
+        "id": "soseki",
+        "name": "Natsume Sōseki",
+        "ja": "夏目漱石",
+        "lived": "1867-1916",
+        "does": "novelist",
+        "known_for": "Botchan, Kokoro, I Am a Cat"
+      }
+    ],
+    "works": [],
+    "texts": [
+      {
+        "id": "soseki-botchan-3",
+        "author": "soseki",
+        "where": "Botchan (坊っちゃん), chapter 3, 1906",
+        "original": "早過ぎるなら、ゆっくり云ってやるが、おれは江戸っ子だから君等の言葉は使えない、分らなければ、分るまで待ってるがいい",
+        "reading": "はやすぎるなら、ゆっくり いってやるが、おれは えどっこだから きみらの ことばは つかえない、わからなければ、わかるまで まってるがいい",
+        "sense": "If I’m too fast I’ll say it slowly, but I’m from Edo and can’t talk the way you do. If you don’t understand, wait until you do.",
+        "turns": "A student has just asked, in the local speech, for the lesson to go ゆるゆる. The teacher answers with ゆっくり.",
+        "words": [
+          "ゆっくり",
+          "早い",
+          "言葉",
+          "分かる",
+          "待つ",
+          "江戸っ子"
+        ],
+        "source": "https://www.aozora.gr.jp/cards/000148/files/752_14964.html",
+        "japanese": "A Japanese novelist, died 1916",
+        "state": "checked"
+      }
+    ],
+    "moves": [
+      {
+        "id": "done-twice",
+        "does": "One act is set twice at the same size of type, and only what the word changes is different.",
+        "how": "Put the plain phrase first and the phrase with the word second. Change one thing between them, here room and time, and never the size. Both answer a touch, each at its own pace.",
+        "state": "planned",
+        "seen_in": "目を閉じる is a blink, ゆっくりと目を閉じる takes six seconds",
+        "watch": "If the two differ in three ways, the reader can’t tell which one the word did."
+      },
+      {
+        "id": "held-beat",
+        "does": "A silent beat in the word gets as much page as the sounded ones.",
+        "how": "Give each kana a cell of equal height, small っ included, and leave the rest of its cell open or set the meaning there.",
+        "state": "planned",
+        "seen_in": "The っ of ゆっくり",
+        "watch": "For a word about haste the same gap would say the opposite."
+      },
+      {
+        "id": "the-edge-is-the-moment",
+        "does": "The foot of a section is a deadline, and the distance left above it is the time to spare.",
+        "how": "Hang two columns above one edge, one almost on it and one far off.",
+        "state": "planned",
+        "seen_in": "ぎりぎり間に合う and ゆっくり間に合う"
+      },
+      {
+        "id": "lids",
+        "does": "The ground itself closes over the words.",
+        "how": "Two blocks of dark, above and below, meet over a band of light.",
+        "state": "planned",
+        "seen_in": "目を閉じる",
+        "watch": "No drawn eye."
+      }
+    ]
+  },
+  "cost": {
+    "note": "Making only: three rounds of draw, look and mend. Time and tokens not measured.",
+    "rounds": 3
+  },
+  "not_checked": [
+    "Sound was not heard: the browser used here has no voice. The two speeds and the three readings were checked by code only, not by ear.",
+    "The paleness runs at a set speed, not in step with the voice.",
+    "Never opened on a real phone."
+  ]
+}

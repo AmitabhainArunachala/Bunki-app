@@ -1,0 +1,38 @@
+/* 迷う. Columns hang true. Only the word itself is ever out of line. */
+html,body{background:#15110d}
+#open{height:680u;background:#7fa9bf;color:#0d1420;--s:-60u}
+#open .h{color:#8a0d02;transform:translateX(var(--s));transition:transform 4.4s cubic-bezier(.4,.05,.25,1)}
+#open.true .h{transform:none}
+#open.back .h{transform:none;transition-duration:.7s}
+#meaning{height:292u;background:#ece4d3;color:#17120e}
+.say{position:absolute;left:20u;top:240u;min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
+.say::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+/* the slip: a third of the character, sideways, and its reading goes with it */
+.slip .h,.slip .rb:nth-last-child(-n+2){transform:translateX(-.36em)}
+#road{height:520u;background:#101010;color:#f6f1e6;--red:#ff5030}
+#road .slip .h,#road .slip .rb:nth-last-child(-n+2){transform:translateX(-19u)}
+#hat{height:384u;background:#3b1f3a;color:#f7eee6}
+#choice{height:1010u;background:#e5a11c;color:#1b1206;--red:#a01204}
+#choice .slip .h,#choice .slip .rb:nth-last-child(-n+2){transform:translateX(-16u)}
+#choice .m{transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
+#choice .m.r{transform:translateX(38u)}#choice .m.l{transform:translateX(-38u)}
+#poem{height:576u;background:#14202e;color:#efe9da;--red:#ff5030}
+.stray .h,.stray i:nth-child(6){transform:translateX(-25u)}
+#old{left:20u;top:392u;width:196u;height:124u}
+#old .rb{left:0;top:0;width:196u;font-size:20u;line-height:24u;letter-spacing:.9em;text-indent:.9em}
+#old .a,#old .b{top:26u;width:96u;font-size:96u;line-height:96u;font-weight:600}#old .a{left:0}#old .b{left:100u}
+.quiet{color:#b9b6ab}
+#mend{height:616u;background:#a89079;color:#120d09;--red:#850c02}
+#mend .slip .h,#mend .slip .rb{transform:translateX(-26u)}
+#kanji{height:560u;background:#1f3328;color:#f1ecdc;--red:#ff5030}
+.rr{font-family:JP,serif;font-size:21u;line-height:28u;font-weight:600}
+.rr em{font:italic 500 18u/20u GM,serif;margin:0 2u 0 4u}
+#maigo{left:192u;top:66u;width:92u;height:70u;font-weight:600}
+#maigo .rb{left:0;top:0;width:92u;font-size:17u;line-height:20u}
+#maigo .a,#maigo .b{top:23u;width:44u;font-size:44u;line-height:44u}#maigo .a{left:0}#maigo .b{left:46u}
+#child{right:12u;bottom:10u;font-size:76u;line-height:76u;font-weight:800}
+#sentence{height:560u;background:#efeadf;color:#17120e}
+#sentence .slip .h,#sentence .slip .rb:nth-last-child(-n+2),#sentence .stop i:nth-child(6){transform:translateX(-16u)}
+#others{height:452u;background:#27496b;color:#f4efe2;--red:#ff6a48}
+#others .slip .rb,#others .slip .h{transform:translateX(-22u)}
+#credits{color:#d9cfba}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal;color:#efe4c8}

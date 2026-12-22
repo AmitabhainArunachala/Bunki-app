@@ -1,0 +1,25 @@
+/* まで. Units are 1/390 of the phone’s width. Every section runs on until まで and stops there. */
+html,body{background:#1d2740}
+body{color:#1a1712}
+.red{color:var(--red)}
+#open{height:1191u;background:#1d2740;color:#f1ead9}
+#open img{width:206u;height:1191u}
+#open .h,#even .h,#made-ni .h{color:var(--red-on-dark)}
+.act{position:absolute;left:235u;top:162u}
+.act button{min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
+.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+#place{height:640u;background:#f0f2f1}
+#day{height:1032u;background:#16233f;color:#eef0ea}
+#sun{position:absolute;inset:0 0 auto;height:838u;background:#e8b83a;color:#1a1408}
+#sun.wait{clip-path:inset(0 0 100% 0)}
+#sun.fall{clip-path:inset(0);transition:clip-path 3.4s cubic-bezier(.35,.05,.5,1)}
+#marrow{height:594u;background:#cfe0e8;color:#15324f}
+.bone{left:0;top:4u;width:390u;text-align:center;font-size:390u;line-height:390u;font-weight:800}
+.in{left:0;width:390u;text-align:center;font-size:29u;line-height:36u;font-weight:800}
+#dog{height:621.7u}
+#even{height:280u;background:#2c1527;color:#f6e9e4}
+#made-ni{height:966u;background:#12402f;color:#eef1e2}
+.field{position:absolute;right:0;top:0;width:390u;height:318u;writing-mode:vertical-rl;font-size:35u;line-height:39u;overflow:hidden}
+.once{left:236u;top:590u;font-size:35u;line-height:39u;writing-mode:vertical-rl}
+#end{height:566u;background:#fbfaf6}
+#credits{color:#cfd3dc}#credits b{color:#fff;font-weight:600}#credits cite{font-style:normal;color:#f1ead9}

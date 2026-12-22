@@ -1,0 +1,33 @@
+# The card studio
+
+One phone page for one Japanese word, as good as the approved 水面 page, and different every time. This folder is what makes the next one better than the last.
+
+**To make a card, use the skill:** [`.agents/skills/make-word-card`](../../.agents/skills/make-word-card/SKILL.md). Claude Code: `/make-word-card 夕立`. Codex: `$make-word-card 夕立`. Any other agent: read that file and follow it.
+
+**What good looks like:** [`design/target/README.md`](../target/README.md) is the bar and the owner's words. [`cards/水面/`](cards/%E6%B0%B4%E9%9D%A2/) is the page itself, with its code, pictures, sources and scores.
+
+## What is here
+
+| | |
+| --- | --- |
+| `studio.mjs` | The one tool. Run it with nothing after it to see what it does. No install beyond the repository's own. |
+| `library/` | What has been checked: makers, works, poems, moves, lessons. One record a line, each with its source. Tended by one agent at a time. |
+| `shelf/works.tsv` | 18,947 open Japanese works nobody has looked at yet, from three museums' own catalogues. Search it, don't read it. |
+| `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
+| `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |
+| [`RESEARCH.md`](RESEARCH.md) | Why it is built like this, with the evidence for and against. |
+| [`ROAD.md`](ROAD.md) | The way to every word. |
+
+## How it compounds
+
+A maker reads one short pack (`studio.mjs context <word>`), not this folder. The pack holds what Bunki's dictionary knows, the ideas already taken, the moves that worked, and the lessons. The maker leaves behind the card, its sources and up to three things learned, all in its own folder, so any number can work at once and never edit the same file. The tender takes in only what two different words taught, or the owner said, and turns it into a check whenever a machine can see it. What proves wrong is retired and the cards that stood on it are judged again. Nothing is deleted or reworded.
+
+So the next maker starts with more works checked, more ideas ruled out, more ways to act out a word, and fewer rules to remember.
+
+## How things join
+
+There is no graph database, and none is needed at this size. Each record names what it touches (a work its maker, what it shows and the poem on it; a card its works, moves, texts and lessons), and `studio.mjs links <anything>` walks those joins: a kanji, a season, a painter, a poem, a move.
+
+## Where it meets the app
+
+This folder makes the **cards**. The app's word page makes the **room** they appear in, and the learning around them. They meet at `card.json` and `card.html`: a card stands on its own, asks for nothing from the internet, never writes to a learner's record and never counts as knowing. `lib/say.js` is where the app's recordings take over from the phone's voice.

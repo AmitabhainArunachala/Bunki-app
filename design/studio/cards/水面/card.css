@@ -1,0 +1,24 @@
+/* 水面. Units are 1/390 of the phone’s width. */
+html{background:#06101f;-webkit-text-size-adjust:100%}
+body{background:#06101f;color:#f4ead6;font-family:GM,GME,JP,"Hiragino Mincho ProN",Garamond,serif;font-weight:500;overflow-x:hidden}
+#s1{height:681.0u;background:#d3c7ab;color:#17120e}
+#s1 img,#s1 canvas{height:681.00u;width:390u;position:absolute;left:0;top:0}
+#s1 canvas{touch-action:pan-y;opacity:0}#s1.live canvas{opacity:1}
+.pa{background:#cfc2a7 url(art/paper.webp) 0 0/390u auto;color:#17120e}
+#s1b{height:226u}
+.act{position:absolute;left:20u;top:172u;display:flex;gap:26u}
+.act{margin-top:-10u}.act button{min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+#again{display:none}#s1.live~#s1b #again{display:block}
+#s2{height:929u;color:#150b04;background:#a57a3c}
+#s3{height:1474u;background:#181613;color:#f1ead6}
+#s4{height:659u;background:#6e6b69;color:#fffdf6}
+#s4b{height:776u;color:#100c0a;background:#939392}
+#s4c{height:176u;color:#f6eeda;background:#5b1a12}
+#s4d{height:966u;color:#1a1612;background:#cfc5b1}
+.rr{right:20u;font-family:JP,serif;font-size:21u;line-height:28u;font-weight:600;text-align:right}
+.rr em{font:italic 500 17.5u/20u GM,serif;opacity:1;margin:0 2u 0 8u}
+.ln1{background:currentColor;opacity:.75}
+#s5{height:563u;color:#0f0b0a}
+#s6{height:640u}
+.hw i{position:absolute;font-style:normal;text-align:center;white-space:nowrap}
+#credits{color:#dcd1b6}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal;color:#efe4c8}
