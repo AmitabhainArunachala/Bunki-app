@@ -6,6 +6,7 @@
  * folder that gate runs. A change that undoes a must fails under that must's own name. What is not met yet is written as
  * a `todo` under its must, so the list always says plainly what is still open. */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { URL } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
