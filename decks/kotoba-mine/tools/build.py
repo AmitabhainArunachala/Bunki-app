@@ -1546,7 +1546,8 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
                  "lazy shared-mount import")
     replace_once("const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));",
                  "const fsrsApi = window.__TSFSRS__;", "bundled TS-FSRS fallback")
-    assert mount.count("import.meta.url") == 4, "the player mount resolves four module URLs"
+    # the fifth is the words' explanations (word-notes.json): a standalone page carries its own bundle and never asks for it
+    assert mount.count("import.meta.url") == 5, "the player mount resolves five module URLs"
     mount = mount.replace("import.meta.url", "location.href")
     mount = re.sub(r"^export ", "", mount, flags=re.M)
     assert not re.search(r"^export\b", mount, flags=re.M), "the player mount exports nothing after inlining"
