@@ -146,7 +146,7 @@ const HINT_SITTINGS = 3;
 // still covers (engine nextInPass); early — the card on screen
 // came by that choice; pause — nothing else is left but cards in a learning step ({ count, words, at, canEarly });
 // shown — the card's stored record when it was put on screen (a grade refuses if another window changed it since)
-const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, pass: null, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
+const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], practised: new Set(), started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, pass: null, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
 let ctx = null; // { root, deck, deckKey, index, storage, onLeave, openEntry, host, tokenFile, gloss, state, ledgerText, scheduler, prefs, notice }
 let mountRequest = 0;
 let revealTok = 0;
@@ -1126,6 +1126,7 @@ function startSession() {
   ui.done = 0;
   ui.right = 0;
   ui.log = []; // this sitting's answers, [{ term, ok }]: the session close names them (never stored)
+  ui.practised = new Set(); // cards answered by four choices: still due, but not asked twice in one sitting
   ui.started = Date.now();
   ui.undo = null;
   ui.rail = 0;
@@ -1148,7 +1149,8 @@ function resetCard() {
 
 /** this sitting's learning and relearning cards (the deck's, in its topics and mode), each with its due */
 function learningCards(now) {
-  return learningSoon(ctx.deck, ctx.state, now, Infinity, { skip: skipFor(ctx.prefs.mode) }).map(({ id, t }) => ({ id, due: t }));
+  return learningSoon(ctx.deck, ctx.state, now, Infinity, { skip: skipFor(ctx.prefs.mode) })
+    .filter(({ id }) => !ui.practised.has(id)).map(({ id, t }) => ({ id, due: t }));
 }
 /**
  * Put the sitting's next card at the cursor, by srs-core's rule (Anki's order): a learning step that is due now;
@@ -1163,7 +1165,7 @@ function settle() {
   // a word answered on another surface since the sitting began rests too (its 字 cards and learning steps stay)
   const rests = buriedToday(ctx.storage, ctx.deck.id, now);
   for (const id of ui.queue.slice(ui.pos)) {
-    if (waiting.includes(id) || isSuspended(ctx.state, id) || !ctx.index.cards.has(id)) continue;
+    if (waiting.includes(id) || ui.practised.has(id) || isSuspended(ctx.state, id) || !ctx.index.cards.has(id)) continue;
     const s = ctx.state.cards[id];
     if (!servable(s, now) || (s && s.state !== 2 && s.state !== 0)) continue;
     const { card, word } = ctx.index.cards.get(id);
@@ -1209,6 +1211,25 @@ function reviewAhead() {
   settle();
   resetCard();
   paintResponse({ resetScroll: true, front: true });
+}
+
+/* The owner's word (2026-12-22): four choices stay "as practice that doesn't count". A pick can be a guess, so it
+ * writes nothing: no grade, no due date, no rest for the word. The card waits, as due as it was, for a plain recall. */
+const PRACTICE_JA = '練習です。復習の予定は変わりません。';
+const PRACTICE_EN = 'Practice only. Your review schedule stays as it was.';
+/** one four-choice answer: it is shown and counted in this sitting, and the card is not asked again in it */
+function practise(ok) {
+  const id = ui.queue[ui.pos];
+  if (!id || !ctx?.root?.isConnected) return;
+  const word = ctx.index.cards.get(id)?.word;
+  ui.practised.add(id);
+  ui.toast = '';
+  ui.undo = null; // nothing was written, so there is nothing to take back
+  ui.done++;
+  if (ok) ui.right++;
+  if (word) ui.log.push({ term: word.term, ok, word: word.id, practice: true });
+  paint();
+  if (ok) leaveSoon();
 }
 
 /** the answer mode for the card on screen. 4択 offers whole words, and the rest
@@ -1315,7 +1336,7 @@ function studyScreen() {
             ui.picked = w.id;
             ui.seen = !!ctx.state.cards[id];
             ui.revealed = true;
-            commit(w.id === word.id ? RATINGS.good : RATINGS.again, { stay: true });
+            practise(w.id === word.id);
           }, { 'data-choice': w.id }),
         );
       }
@@ -1345,11 +1366,7 @@ function studyScreen() {
     if (mode === 'choice') {
       const ok = ui.picked === word.id;
       box.append(el('p', `kp-verdict ${ok ? 'kp-c-known' : 'kp-c-hard'}`, ok ? t("正解") : t(`不正解 — 正しくは ${word.term}`, `Incorrect — the answer is ${word.term}`)));
-      const after = ctx.state.cards[id];
-      if (after && (after.state === 1 || after.state === 3)) {
-        const back = fmtWait(Math.max(0, new Date(after.due).getTime() - Date.now()));
-        box.append(el('p', 'kp-stepnote', t(`学習中：${back}後にもう一度出ます。`, `Learning: it comes back in ${back}.`)));
-      }
+      box.append(el('p', 'kp-stepnote', t(PRACTICE_JA, PRACTICE_EN)));
       box.append(btn('kp-next', t("次へ →"), () => next(), { id: 'kp-next' }));
     } else {
       box.append(gradeBar(id));
@@ -1362,7 +1379,7 @@ function studyScreen() {
         ui.picked = null;
         ui.seen = !!ctx.state.cards[id];
         ui.revealed = true;
-        commit(RATINGS.again, { stay: true });
+        practise(false);
       }, { id: 'kp-dunno' }),
       footBand(),
     );
@@ -3109,7 +3126,7 @@ function retireRule() {
   if (storePrefs(prefs)) ctx.prefs = prefs;
 }
 
-async function commit(rating, { stay = false } = {}) {
+async function commit(rating) {
   const id = ui.queue[ui.pos];
   if (!id || !ctx || !ctx.root?.isConnected || ui.committing === ctx) return;
   const owner = ctx, request = mountRequest, queue = ui.queue, pos = ui.pos, shown = ui.shown;
@@ -3154,25 +3171,17 @@ async function commit(rating, { stay = false } = {}) {
   }
   if (result === 'no-shared-admission' || result === 'mark-unavailable') {
     // practice continues: the card stays, and one plain line says the answer did not change its schedule
-    if (cardMode() === 'choice') {
-      ui.revealed = false;
-      ui.picked = null;
-    }
     ui.toast = refusalWords(result, 'ja');
     paint();
     return;
   }
   if (result === 'failed') {
     // not stored: the same card stays, ready to answer again
-    if (cardMode() === 'choice') {
-      ui.revealed = false;
-      ui.picked = null;
-    }
     saveFailed();
     return;
   }
   askToKeepStorage();
-  if (cardMode() !== 'choice') retireRule();
+  retireRule();
   ui.toast = '';
   ui.undo = { change: changeOf(r.before, r.state), sitting };
   ui.done++;
@@ -3181,11 +3190,6 @@ async function commit(rating, { stay = false } = {}) {
   // the close counts these: the word, where the card was in its schedule before this answer, and whether it came early
   if (answered) ui.log.push({ term: answered.term, ok: rating >= RATINGS.hard, word: answered.id, before: r.before.cards[id]?.state ?? null, rating, early: ui.early });
   ui.pass = passAfter(ui.pass, id, rating);
-  if (stay) {
-    paint();
-    if (rating >= RATINGS.hard) leaveSoon();
-    return;
-  }
   next(rating >= RATINGS.hard ? 'good' : 'again');
 }
 
@@ -3416,7 +3420,8 @@ function doneScreen() {
   }
   const now = new Date();
   const lang = ctx.english === false ? 'ja' : 'en';
-  const tally = sittingTally(ui.log.map((x) => ({ word: x.word ?? x.term, before: x.before ?? null, rating: x.rating ?? (x.ok ? RATINGS.good : RATINGS.again), early: !!x.early })), { startedAt: ui.started || null, now });
+  const graded = ui.log.filter((x) => !x.practice);
+  const tally = sittingTally(graded.map((x) => ({ word: x.word ?? x.term, before: x.before ?? null, rating: x.rating ?? (x.ok ? RATINGS.good : RATINGS.again), early: !!x.early })), { startedAt: ui.started || null, now });
   const pct = ui.done ? Math.round((ui.right / ui.done) * 100) : 0;
   const secs = tally.seconds;
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -3424,7 +3429,8 @@ function doneScreen() {
   // what happened, only what is true: every number is a count of this sitting's answers
   if (ui.log.length) {
     const said = el('div', 'kp-done-said');
-    for (const line of closeLines(tally, lang)) said.append(el('p', 'kp-done-line', line));
+    if (graded.length) for (const line of closeLines(tally, lang)) said.append(el('p', 'kp-done-line', line));
+    if (ui.practised.size) said.append(el('p', 'kp-done-line', t(PRACTICE_JA, PRACTICE_EN)));
     box.append(said);
   }
   if (!ctx.focusRoom) box.append(el('div', 'kp-tally', cell(t("思い出せた", "Recalled"), String(ui.right), 'kp-tally-kept'), cell(t("もう一度"), String(ui.done - ui.right), 'kp-tally-again'), cell(t("時間", "Time"), clock, 'kp-tally-time')));
@@ -3544,7 +3550,9 @@ function settingsScreen() {
     return wrap;
   };
   box.append(seg(t("一日の新しいカード"), 'newPerDay', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']]));
-  box.append(seg(t("答え方"), 'mode', [['read', t("読んで思い出す")], ['self', t("穴埋め")], ['choice', t("4択")]]));
+  const answering = seg(t("答え方"), 'mode', [['read', t("読んで思い出す")], ['self', t("穴埋め")], ['choice', t("4択")]]);
+  if (ctx.prefs.mode === 'choice') answering.append(el('p', 'kp-sub', t(PRACTICE_JA, PRACTICE_EN)));
+  box.append(answering);
   box.append(seg(t("英語の意味（答えの「英語」）"), 'gloss', [['tap', t("タップで開く")], ['show', t("いつも開いておく")]]));
   box.append(suspendedField());
 
