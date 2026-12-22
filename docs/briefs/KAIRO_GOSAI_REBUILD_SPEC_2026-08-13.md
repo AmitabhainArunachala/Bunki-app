@@ -1,5 +1,7 @@
 # 回廊・五彩 REBUILD SPEC — the build contract (2026-08-13)
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins.
+
 **What this is.** The operator locked five nihonga worlds from the
 living-ink design round and ordered a full end-to-end rebuild: _"use 5 of
 those color themes through the app on every single surface possible"_ —

@@ -1,5 +1,7 @@
 # The KAIRO Excellence Spec — from working prototype to superb product
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins.
+
 > **STATUS: DRAFT — open for comment.** This document is meant to be
 > argued with, tested against, and revised. Comments, corrections and
 > counter-proposals belong on the tracking issue (see §8) or as PR review

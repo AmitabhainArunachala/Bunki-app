@@ -1,5 +1,7 @@
 # Bunki: the vision on one page
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins. What it says about learning still holds.
+
 *Your 10-08 brief, held whole. Your words in quotes; the rest is our reading. Full: `VISION.md`.*
 
 ## One sentence

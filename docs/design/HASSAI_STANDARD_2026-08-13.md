@@ -1,5 +1,7 @@
 # 八彩 HASSAI — the locked colour standard (operator lock, 2026-08-13)
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../design/target/README.md). Kept as the record of the colour lock. "One red" carries on in the target; the roster is what the picker offers today.
+
 Supersedes 五彩 (`GOSAI_STANDARD_2026-08-12.md`). The operator reviewed the
 thirteen-world carousel (`design/gosai-carousel.html` — the five 五彩
 nihonga worlds, five 北斎 print worlds, three 電脳 neon worlds) and locked

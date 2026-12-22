@@ -1,5 +1,7 @@
 # Bunki / KAIRO development and releases
 
+> **Look:** [`design/target/README.md`](design/target/README.md) is the visual target for every screen, set by the owner on 2026-12-22. Read it first; it outranks every older look in this repository. New designs and experiments are welcome above that floor, and borrowed art and texts must be Japanese.
+>
 > **Design Law:** Read [`DESIGN-LAW.md`](DESIGN-LAW.md) before changing any learner-facing UI, copy, layout, or visual surface.
 > Never ship raw internal IDs/paths, legalistic disclaimers, redundant component lists, broken preview buttons, or generic SaaS boxes on live screens.
 > Keep every interaction recursive, frontier-aware, tactile, and legible (primary kanji >= 28px, interactive secondary kanji >= 18px).

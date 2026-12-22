@@ -6,6 +6,9 @@ candidate is. This file says how to work on them. It is the same on all four can
 
 Last updated: 19 December 2026, night.
 
+How Bunki should look is set by [`design/target/README.md`](../../design/target/README.md) (the owner, 22 December
+2026), for every candidate and every new screen.
+
 ## The job in one paragraph
 
 Four candidates (A, B, C, D) compete to become the next release. The owner tries each one on a

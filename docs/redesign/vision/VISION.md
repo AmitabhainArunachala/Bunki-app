@@ -1,5 +1,7 @@
 # Bunki: the vision
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins. What it says about learning still holds.
+
 *The holistic vision for the 10-08 redesign, written 2026-10-08 for designers, builders and judges, and for John. It reframes THE BRIEF (message 1 of `JOHN_10-08_VERBATIM.md`) using everything he has said since July: the three banks (`bank-look.md`, `bank-learning.md`, `bank-founding.md`), the four lens drafts (`draft-journey.md`, `draft-engine.md`, `draft-world.md`, `draft-market.md`), the research (`../research/SURFACE.md`, `../research/INSPO.md`), Sol's foundation (`../FOUNDATION.md`) and today's screens (`../reference/*.png`).*
 
 ## How to read this
