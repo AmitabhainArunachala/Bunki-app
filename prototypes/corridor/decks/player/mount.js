@@ -54,6 +54,7 @@ import {
   wordStatus,
 } from './engine.js';
 import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';
+import { quickAnswers } from './quick-answer.js';
 const sharedPlayer = () => import('./shared-mount.mjs');
 
 const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));
@@ -476,7 +477,7 @@ const UI_EN = {
   "出典": "Source",
   "もう一度": "Again",
   "思い出せた": "Recalled",
-  "← もう一度　　スワイプ　　正解 →": "← Again　　Swipe　　Good →",
+  "← もう一度　　左右をタップ・スワイプ　　正解 →": "← Again　　Tap a side or swipe　　Good →",
   "このヒントを閉じる": "Dismiss this hint",
   "この札は別のウィンドウで答えました。次の札へ進みます。": "This card was answered in another window. On to the next one.",
   "別のウィンドウで答えが変わったので、戻せませんでした。": "The answer changed in another window, so it could not be undone.",
@@ -2521,7 +2522,7 @@ function gradeBar(id) {
   if ((!st || st.state !== 2) && pv.good < DAY) bar.append(el('p', 'kp-stepnote', t(`学習中：正解でも ${fmtWait(pv.good)}後にもう一度出ます。`, `Learning: Good brings it back in ${fmtWait(pv.good)}.`)));
   // the gesture is explained once: on the first back of the deck's first sitting (help never sits in the
   // pads' way after that)
-  if (swipeHintOn()) bar.append(el('p', 'kp-swipehint', t("← もう一度　　スワイプ　　正解 →")));
+  if (swipeHintOn()) bar.append(el('p', 'kp-swipehint', t("← もう一度　　左右をタップ・スワイプ　　正解 →")));
   // The old ruleSeen preference belonged to the previous hint; returning decks get this coach once too.
   if (!ctx.prefs.againCoachSeen) {
     const rule = el('p', 'kp-rule', el('span', null, t(RULE)));
@@ -3671,6 +3672,18 @@ function restoreButton(ta, msg) {
   return b;
 }
 
+/** The turned card a fast answer may grade now (quick-answer.js), or null: never behind an open slip or popover, never a
+ * four-choice card, never while a grade is being saved. The same gates onKey keeps. */
+function turnedCard() {
+  if (!ctx?.root?.isConnected || ui.screen !== 'study' || !ui.revealed || ui.pop || ui.committing === ctx || cardMode() === 'choice') return null;
+  if (ctx.root.closest('[inert], [aria-hidden="true"], [hidden]')) return null;
+  if ((ctx.host && document.querySelector('#sheet, #stroke-page')) || document.querySelector('dialog[open]')) return null;
+  if (ctx.host && safely(() => !!ctx.host.slipOpen?.(), false)) return null;
+  const surface = ctx.root.querySelector('.kp-study');
+  // the dock is the four grades' own: a tap that slips between two pads is not an answer
+  return surface ? { key: ui.queue[ui.pos], surface, avoid: '.kp-grades, .kp-top, .kp-tok' } : null;
+}
+
 function onKey(e) {
   // A retained card still has this document listener while a full entry owns the keys.
   if (e.defaultPrevented || !ctx?.root?.isConnected || ui.screen !== 'study'
@@ -3780,6 +3793,7 @@ export async function render(main, { deckId, storage = window.localStorage, onLe
   }
   if (!keyBound) {
     document.addEventListener('keydown', onKey);
+    quickAnswers(document, { turned: turnedCard, answer: (side) => commit(RATINGS[side]) });
     window.addEventListener('storage', onStorage);
     window.addEventListener('scroll', () => ui.pop && placePop(), { passive: true });
     keyBound = true;

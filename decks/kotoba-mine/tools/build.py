@@ -1539,6 +1539,12 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
 
     mount, n = re.subn(r"import\s*\{([^}]*)\}\s*from\s*'\./engine\.js';", r"const {\1} = __KP_ENGINE__;", mount)
     assert n == 1, "the player mount imports engine once"
+    # the fast answers (a side tap grades the turned card), an import-free leaf the mount reads once
+    quick = (player / "quick-answer.js").read_text("utf-8")
+    assert not re.search(r"^import\b", quick, flags=re.M), "the quick answers import nothing"
+    quick_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", quick, flags=re.M)
+    quick_js = "const __KP_QUICK__ = (() => {\n" + re.sub(r"^export ", "", quick, flags=re.M) + "\nreturn { " + ", ".join(quick_names) + " };\n})();"
+    replace_once("import { quickAnswers } from './quick-answer.js';", "const { quickAnswers } = __KP_QUICK__;", "quick-answer import")
     replace_once("import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';",
                  "const {isSharedDeck,isSharedStudyMode} = __KP_SHARED_CONTENT__;", "shared-study-content import")
     replace_once("const sharedPlayer = () => import('./shared-mount.mjs');",
@@ -1551,7 +1557,7 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
     mount = mount.replace("import.meta.url", "location.href")
     mount = re.sub(r"^export ", "", mount, flags=re.M)
     assert not re.search(r"^export\b", mount, flags=re.M), "the player mount exports nothing after inlining"
-    code = "\n".join([fsrs_js, core_js, ui_copy_js, engine_js, _shared_selectors_js(CORRIDOR), mount])
+    code = "\n".join([fsrs_js, core_js, ui_copy_js, engine_js, quick_js, _shared_selectors_js(CORRIDOR), mount])
     page = (HERE / "study-shell.html").read_text("utf-8")
     render_call = "render(document.getElementById('app'), { deckId: 'kotoba-mine' });"
     assert page.count(render_call) == 1, "the study shell renders one standalone player"
