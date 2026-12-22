@@ -31943,13 +31943,21 @@ function srsReviewLogRow(key, before, after, rating, now, schedNow = now) {
 }
 
 function advanceReviewSession(rv, item, next, entry) {
-  if ((next.state === 1 || next.state === 3) && next.scheduled_days < 1) {
+  // a timed block asks a card again after a short step, but never one just answered Good: it was remembered
+  if ((next.state === 1 || next.state === 3) && next.scheduled_days < 1 && !(S.focus && entry.key === 'good')) {
     // A short step inside a timed block is another practice pass for this
     // card. Keep the exact queue entry so Undo removes only this insertion.
     entry.reinserted = S.focus ? { ...item, drillPass: true } : item;
     rv.queue.push(entry.reinserted);
   }
   entry.item = item; entry.queueIndex = rv.ix;
+  // "review now" covers the cards that were waiting when it was pressed: only Again keeps (or puts) a card in that pass,
+  // so one just answered Good waits for its step. Undo restores the pass as it was.
+  if (rv.aheadPass) {
+    entry.aheadPass = new Set(rv.aheadPass);
+    if (entry.key === 'again') rv.aheadPass.add(srsKey(item.t, item.id));
+    else rv.aheadPass.delete(srsKey(item.t, item.id));
+  }
   rv.history.push(entry);
   rv.done[entry.key] += 1;
   rv.ix += 1;
@@ -33768,6 +33776,8 @@ function renderReview(main) {
         ahead.addEventListener('click', () => {
           if (S.review !== rv) return;
           rv.ahead = true;
+          // the choice covers the cards waiting now, each until it is remembered (advanceReviewSession)
+          rv.aheadPass = new Set(rv.queue.slice(rv.ix).map((i) => srsKey(i.t, i.id)));
           render();
           if (S.review === rv && rv.early) persistPendingReview(rv);
         });
@@ -34256,7 +34266,7 @@ function renderReview(main) {
         prevSuspended = latest.suspended[key];
         return { suspended: { ...latest.suspended, [key]: now } };
       }, () => {
-        rv.history.push({ key: 'suspend', prevSuspended, afterSuspended: now, item, queueIndex: rv.ix });
+        rv.history.push({ key: 'suspend', prevSuspended, afterSuspended: now, item, queueIndex: rv.ix, ...(rv.aheadPass ? { aheadPass: new Set(rv.aheadPass) } : {}) });
         rv.ix += 1;
         rv.revealed = false;
         rv.declared = null;
@@ -34683,7 +34693,8 @@ let reviewPauseTimer = null;
 /**
  * The review's next card by srs-core's rule (Anki's order). Of the cards still in the sitting (rv.queue from rv.ix):
  * a learning step that is due now; else the next waiting card that may be answered now; else, by the learner's choice
- * at the close (rv.ahead), a step due within the learn-ahead limit, marked early. The chosen card moves to rv.ix (the
+ * at the close (rv.ahead), a step due within the learn-ahead limit, marked early — only for the cards that were waiting
+ * when it was pressed (rv.aheadPass), and none of them again once remembered. The chosen card moves to rv.ix (the
  * answered part of the queue never moves, so undo's indexes hold); a waiting card that is no longer due (a duplicate
  * row, a grade from another window) leaves the sitting. Returns srs-core's step: { show } | { pause } | { done }.
  */
@@ -34698,7 +34709,7 @@ function reviewNextStep(rv, now = new Date()) {
     const rec = S.srs[key];
     if (rec && srsCore.isLearning(rec)) {
       keys.add(key);
-      learning.push({ id: k, due: Date.parse(rec.due) });
+      learning.push({ id: k, key, due: Date.parse(rec.due) });
     } else if (srsCore.servable(rec, now)) {
       keys.add(key);
       waiting.push(k);
@@ -34708,7 +34719,10 @@ function reviewNextStep(rv, now = new Date()) {
   const chosen = rv.early && rv.earlyItem === rest[0] && learning.find((l) => l.id === 0);
   let step = chosen && chosen.due > now.getTime() && chosen.due <= now.getTime() + SRS_LEARN_AHEAD_MS
     ? srsCore.nextStep({ now, learning: [chosen], ahead: true })
-    : srsCore.nextStep({ now, queue: waiting, learning, ahead: !!rv.ahead });
+    : srsCore.nextStep({ now, queue: waiting, learning: learning.filter((l) => !rv.aheadPass || rv.aheadPass.has(l.key) || l.due <= now.getTime()), ahead: !!rv.ahead });
+  // the pass is over: the cards left out of it are still counted, and the close waits for the learner's next choice
+  if (step.show === undefined && learning.length) step = srsCore.nextStep({ now, learning });
+  if (step.pause) { rv.ahead = false; rv.aheadPass = null; }
   // once the close has paused on the steps, it stays until the learner chooses ("they will wait for you"): a step
   // that falls due meanwhile reads "due now" there instead of turning the close into a card by itself
   if (step.pause) rv.closed = true;
@@ -34781,6 +34795,7 @@ function renderReviewUndo(main, rv) {
         if (tail > previousIndex) rv.queue.splice(tail, 1);
       }
     }
+    if (last.aheadPass) { rv.ahead = true; rv.aheadPass = last.aheadPass; }
     rv.ix = previousIndex;
     rv.revealed = false;
     rv.declared = null;

@@ -284,7 +284,7 @@ const MUTANTS = {
   'stale-whole-write': () => mutant('decks/player/mount.js', `  if (text !== ctx.ledgerText) {`, `  if (false) {`),
   'context-frozen-queue': () => mutant('decks/context-dense/mount.js', `  ui.index += 1;\n  settle(next, now);`, `  ui.index += 1;\n  ui.screen = ui.index >= ui.queue.length ? 'done' : 'card';`),
   // the deck claims the grade stored but never writes it: the bounded ledger wait must turn the scenario red
-  'context-never-writes': () => mutant('decks/context-dense/mount.js', `    storage.setItem(storageKey, JSON.stringify(state));\n    return true;`, `    return true;`),
+  'context-never-writes': () => mutant('decks/context-dense/engine.js', `    storage.setItem(key, JSON.stringify(state));\n    return true;`, `    return true;`),
   'corridor-silent-ahead': () => mutant('corridor.js', `ahead: !!rv.ahead });`, `ahead: true });`),
   'lookup-stale-save': () => mutant('decks/player/mount.js', `  writeLedger((fresh) => logLookup(fresh, { cardId, where, surface: frame.surface, key: frame.key, depth }, new Date()));\n`,
     `  { const next = logLookup(ctx.state, { cardId, where, surface: frame.surface, key: frame.key, depth }, new Date()); if (save(next)) ctx.state = next; }\n`),
