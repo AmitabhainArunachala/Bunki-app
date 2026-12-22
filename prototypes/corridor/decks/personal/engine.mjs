@@ -97,7 +97,8 @@ export function createEngine(data, api, pin) {
     const paused = c => pauses.get(c.id)===true || ((failureCount.get(c.id)||0)>=6 && (lastFailure.get(c.id)||0)>(resumes.get(c.id)||0));
     return {states,first,familyLast,paused,grades,failureCount,undone};
   }
-  /** ahead: the learner chose, with nothing else left, to review learning steps due within the learn-ahead limit */
+  /** ahead: the learner chose, with nothing else left, to review learning steps due within the learn-ahead limit: true
+   * for any of them, or the Set of card ids that choice still covers (passOf when it is made, passAfter each answer) */
   function queue(ledger,now=Date.now(),{ahead=false}={}) {
     const d=derive(ledger), today=day(now,ledger.timezone);
     const startedToday=[...d.first.values()].filter(at=>day(Date.parse(at),ledger.timezone)===today).length;
@@ -120,11 +121,25 @@ export function createEngine(data, api, pin) {
     // only by the learner's choice with nothing else left, a step due within the learn-ahead limit; else a pause
     const learning=[...due.filter(c=>isStep(d.states.get(c.id))).map(c=>({id:c.id,due:d.states.get(c.id).due.getTime()})),
       ...waiting.filter(x=>isStep(d.states.get(x.card.id))).map(x=>({id:x.card.id,due:x.at}))];
-    const step=srsCore.nextStep({now:new Date(now),queue:[...due.filter(c=>!isStep(d.states.get(c.id))).map(c=>c.id),...selectedNew.map(c=>c.id)],learning,ahead});
+    let step=srsCore.nextStep({now:new Date(now),queue:[...due.filter(c=>!isStep(d.states.get(c.id))).map(c=>c.id),...selectedNew.map(c=>c.id)],learning});
+    const early=step.pause&&ahead?srsCore.nextStep({now:new Date(now),learning:ahead instanceof Set?learning.filter(l=>ahead.has(l.id)):learning,ahead:true}):null;
+    if(early?.show)step=early;
     return {...d,due,newCards:selectedNew,availableNew:newCards.length,startedToday,buried,pausedCount:paused,
       next:step.show?cardMap.get(step.show):null,early:!!step.early,
       pause:step.pause?{...step,words:new Set(learning.map(l=>cardMap.get(l.id).family)).size}:null,
       nextAt:waiting.length?Math.min(...waiting.map(x=>x.at)):null};
+  }
+  /** the learning steps a "review now" covers: those waiting when it is pressed */
+  function passOf(ledger) {
+    const d=derive(ledger);
+    return new Set(cards.filter(c=>isStep(d.states.get(c.id))).map(c=>c.id));
+  }
+  /** …and after an answer: only Again keeps (or puts) a card in it, so one just answered Good waits for its step */
+  function passAfter(pass,cardId,rating) {
+    if(!(pass instanceof Set))return pass;
+    const left=new Set(pass);
+    if(rating===1)left.add(cardId);else left.delete(cardId);
+    return left;
   }
   function append(ledger,payload,id,now=Date.now()) {
     const out=copy(ledger), previous=out.events.length?Date.parse(out.events.at(-1).at):-Infinity;
@@ -162,5 +177,5 @@ export function createEngine(data, api, pin) {
     const s=derive(ledger).states.get(cardId)||api.createEmptyCard(new Date(now));
     return [1,2,3,4].map(r=>scheduler.next(s,new Date(now),r).card.due.getTime()-now);
   }
-  return {PIN,cards,cardMap,lessonMap,fresh,validate,validateSettings,derive,queue,grade,undo,pause,previewImport,intervals,day};
+  return {PIN,cards,cardMap,lessonMap,fresh,validate,validateSettings,derive,queue,passOf,passAfter,grade,undo,pause,previewImport,intervals,day};
 }

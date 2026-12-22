@@ -29,6 +29,25 @@ export const RATINGS = { again: 1, hard: 2, good: 3, easy: 4 };
 /** the sitting rule and the close, from the app's one schedule owner (srs-core.mjs) */
 export const nextStep = srsCore.nextStep;
 export const servable = srsCore.servable;
+/**
+ * The sitting's next card when the learner chose, at the close, to review the learning steps now (ahead). The choice
+ * covers `pass`: the cards that were waiting when it was pressed. A card leaves the pass once it is remembered (passAfter),
+ * so an answer of Good is never followed by the same card; it comes back when its step falls due.
+ */
+export function nextInPass({ now, queue = [], learning = [], ahead = false, pass = null }) {
+  const step = srsCore.nextStep({ now, queue, learning });
+  if (!step.pause || !ahead) return step;
+  const early = srsCore.nextStep({ now, learning: pass ? learning.filter((l) => pass.has(l.id)) : learning, ahead: true });
+  return early.show === undefined ? step : early;
+}
+/** the pass after an answer: only Again keeps (or puts) a card in it */
+export function passAfter(pass, id, rating) {
+  if (!pass) return pass;
+  const left = new Set(pass);
+  if (rating === RATINGS.again) left.add(id);
+  else left.delete(id);
+  return left;
+}
 export const sittingTally = srsCore.sittingTally;
 export const closeLines = srsCore.closeLines;
 export function pauseWords(pause, lang = 'en', now = new Date()) {

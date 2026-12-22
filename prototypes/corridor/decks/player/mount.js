@@ -35,8 +35,9 @@ import {
   LEARN_AHEAD_MS,
   learningSoon,
   logLookup,
-  nextStep,
+  nextInPass,
   normalizeState,
+  passAfter,
   pauseWords,
   preview,
   refusalWords,
@@ -129,10 +130,11 @@ export function hostAdapter() {
 const PREFS_DEFAULT = { newPerDay: 15, mode: 'read', gloss: 'tap', zoom: 'auto', againCoachSeen: false, sittings: 0 };
 /** 「タップして答えを見る」 and the swipe hint show for this many sittings per deck, then retire */
 const HINT_SITTINGS = 3;
-// the sitting (srs-core's rule): ahead — the learner chose to review learning steps early; early — the card on screen
+// the sitting (srs-core's rule): ahead — the learner chose to review learning steps early; pass — the cards that choice
+// still covers (engine nextInPass); early — the card on screen
 // came by that choice; pause — nothing else is left but cards in a learning step ({ count, words, at, canEarly });
 // shown — the card's stored record when it was put on screen (a grade refuses if another window changed it since)
-const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
+const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, pass: null, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
 let ctx = null; // { root, deck, deckKey, index, storage, onLeave, openEntry, host, tokenFile, gloss, state, ledgerText, scheduler, prefs, notice }
 let mountRequest = 0;
 let revealTok = 0;
@@ -1116,6 +1118,7 @@ function startSession() {
   ui.undo = null;
   ui.rail = 0;
   ui.ahead = false;
+  ui.pass = null;
   ui.passFrom = 0;
   ui.buried = q.buried;
   settle();
@@ -1160,7 +1163,7 @@ function settle() {
   }
   const queued = new Set(waiting);
   const learning = learningCards(now).filter((l) => !queued.has(l.id));
-  const step = nextStep({ now, queue: waiting, learning, ahead: ui.ahead });
+  const step = nextInPass({ now, queue: waiting, learning, ahead: ui.ahead, pass: ui.pass });
   ui.queue = [...ui.queue.slice(0, ui.pos), ...waiting];
   ui.early = false;
   ui.pause = null;
@@ -1189,6 +1192,7 @@ function refreshPause() {
 /** the close's choice: review the cards in a learning step now (early, when they are not due yet) */
 function reviewAhead() {
   ui.ahead = true;
+  ui.pass = new Set(learningCards(new Date()).map((l) => l.id));
   ui.passFrom = ui.pos;
   settle();
   resetCard();
@@ -1230,7 +1234,7 @@ function studyScreen() {
   const mode = cardMode();
   // the early pass chosen at the close counts its own cards: those answered in it, this one, and the steps still to come
   const from = ui.ahead ? ui.passFrom : 0;
-  const total = ui.ahead ? ui.pos - from + new Set([id, ...learningCards(new Date()).map((l) => l.id), ...ui.queue.slice(ui.pos + 1)]).size : ui.queue.length;
+  const total = ui.ahead ? ui.pos - from + new Set([id, ...learningCards(new Date()).map((l) => l.id).filter((x) => !ui.pass || ui.pass.has(x)), ...ui.queue.slice(ui.pos + 1)]).size : ui.queue.length;
   const top = el('header', 'kp-top kp-top-study');
   // the house's one top bar (one hand): this is its instance while a card is up — 44, one back glyph (drawn by the
   // frame), its own middle (the rail and the count)
@@ -2362,7 +2366,7 @@ function leechLadder(card, word) {
 
 /** this sitting's place, for one undo step */
 function sittingNow() {
-  return { queue: [...ui.queue], pos: ui.pos, done: ui.done, right: ui.right, log: [...ui.log], ahead: ui.ahead, passFrom: ui.passFrom, early: ui.early, shown: ui.shown };
+  return { queue: [...ui.queue], pos: ui.pos, done: ui.done, right: ui.right, log: [...ui.log], ahead: ui.ahead, pass: ui.pass, passFrom: ui.passFrom, early: ui.early, shown: ui.shown };
 }
 /** adopt a ledger change made on the card on screen (change: fresh ledger → changed ledger, via writeLedger): stored
  * first, then one undo step that takes back only what it touched */
@@ -3154,6 +3158,7 @@ async function commit(rating, { stay = false } = {}) {
   const answered = indexed?.word;
   // the close counts these: the word, where the card was in its schedule before this answer, and whether it came early
   if (answered) ui.log.push({ term: answered.term, ok: rating >= RATINGS.hard, word: answered.id, before: r.before.cards[id]?.state ?? null, rating, early: ui.early });
+  ui.pass = passAfter(ui.pass, id, rating);
   if (stay) {
     paint();
     return;
@@ -3268,6 +3273,7 @@ function undo() {
   ui.right = sitting.right;
   ui.log = sitting.log || [];
   ui.ahead = sitting.ahead;
+  ui.pass = sitting.pass ?? null;
   ui.passFrom = sitting.passFrom ?? 0;
   ui.early = sitting.early;
   ui.pause = null;
