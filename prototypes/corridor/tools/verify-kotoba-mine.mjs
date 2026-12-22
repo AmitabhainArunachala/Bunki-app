@@ -1735,8 +1735,8 @@ async function verifyBack(browser, base) {
       JSON.stringify({ card: c.id, src: b.src?.text, link: b.srcLink }),
     );
     check(
-      "K085", 'c) 英訳 is the target sentence only (not the passage); 漢字 closed on a 語 card; 類語 absent on a new card; other passages are titles only',
-      b.en?.text === c.enTarget && c.enTarget !== c.en && b.kanji && !b.kanji.open && !b.sem && b.others?.summary === `Other passages for this word (${sibs.length})` && !b.others.open && sibs.every((x) => !b.others.text.includes(x.ja.slice(0, 10))),
+      "K085", 'c) 英訳 is the whole passage with the target sentence marked in it (the owner’s must M11); 漢字 closed on a 語 card; 類語 absent on a new card; other passages are titles only',
+      b.en?.text === c.en && c.enTarget !== c.en && b.kanji && !b.kanji.open && !b.sem && b.others?.summary === `Other passages for this word (${sibs.length})` && !b.others.open && sibs.every((x) => !b.others.text.includes(x.ja.slice(0, 10))),
       JSON.stringify({ en: b.en?.text?.slice(0, 50), kanji: b.kanji?.open, sem: !!b.sem, others: b.others?.summary }),
     );
     const zoom = async () =>
@@ -1789,7 +1789,7 @@ async function verifyBack(browser, base) {
     await o.page.click('#kp-reveal');
     await o.page.waitForSelector('.kp-grade');
     const b = await o.page.evaluate(BACK);
-    check("K091", 'c) a passage with no matched sentence (km-109-m05) keeps the 英訳 fold in its place, saying 未対応, never the whole translation', c.id === 'km-109-m05' && c.enTarget == null && b.summaries[1] === 'Translation' && b.en?.text.includes('unavailable') && !b.en.text.includes(c.en.slice(0, 20)) && inOrder(b.summaries), JSON.stringify({ id: c.id, summaries: b.summaries, en: b.en?.text }));
+    check("K091", 'c) a passage with no matched sentence (km-109-m05) keeps the 英訳 fold in its place, with the whole translation (M11)', c.id === 'km-109-m05' && c.enTarget == null && b.summaries[1] === 'Translation' && b.en?.text === c.en && inOrder(b.summaries), JSON.stringify({ id: c.id, summaries: b.summaries, en: b.en?.text }));
     await close(o);
   }
 

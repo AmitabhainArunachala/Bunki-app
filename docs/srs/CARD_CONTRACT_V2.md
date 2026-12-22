@@ -45,7 +45,8 @@ Tier two, one tap each, in this order:
 
 5. English gloss of the target (short, muted). A per-deck "always show" switch keeps the
    earlier request (PR #116) available; the N2/N1 default is behind the tap.
-6. Full-sentence translation of the target sentence only. Never the whole passage.
+6. Translation of the whole passage, with the target sentence marked in it (the owner's must M11,
+   2026-12-22; it was the target sentence only).
 7. 漢字の形と意味: the target's kanji with components and the learner's own words that
    share a kanji or a reading (the JPMN/Kiku model), not etymology or mnemonics.
 8. 類語・対義語: only dictionary cross-references and words already in the learner's

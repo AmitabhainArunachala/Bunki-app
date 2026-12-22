@@ -314,8 +314,8 @@ describe('the control on the face', () => {
   });
 });
 
-// The context deck's own speakers stand in the private preview only for now; the rule that would read its question face
-// already leaves the hidden word out, on every card of the deck.
+// The rule that reads a context card's question face (voice-layer.mjs, context-front) leaves the hidden word out, on every
+// card of the deck. scripts/ci/voice-context.node.mjs presses the controls themselves.
 describe('a context card’s question face', () => {
   it('all 323 cards: the paragraph in two runs, cut at the gap, without the word that sizes it', () => {
     const deck = JSON.parse(

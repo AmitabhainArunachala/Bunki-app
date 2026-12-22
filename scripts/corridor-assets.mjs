@@ -159,6 +159,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/context-dense/context-deck.css',
   'decks/context-dense/standalone.html',
   'decks/context-dense/basic.tsv',
+  'decks/context-dense/english.json',
   'decks/player/engine.js',
   'decks/player/mount.js',
   'decks/player/shared-mount.mjs',
@@ -185,6 +186,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/senmon/tokens.json',
   'decks/kotoba-master/deck.json',
   'decks/kotoba-master/tokens.json',
+  'decks/word-notes.json',
   'data',
   'vendor',
 ];

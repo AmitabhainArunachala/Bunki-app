@@ -13,6 +13,11 @@ const deck = await fetch(new URL('./deck.json', import.meta.url)).then((response
   if (!response.ok) throw new Error('context deck could not be read');
   return response.json();
 });
+// Must M11: the whole front in English, one paragraph for each card (english.json). A copy without the file still opens.
+const fullEnglish = await fetch(new URL('./english.json', import.meta.url))
+  .then((response) => (response.ok ? response.json() : null))
+  .then((file) => file?.cards || {})
+  .catch(() => ({}));
 const pin = await fetch(new URL('../../data/fsrs-pin.json', import.meta.url)).then((response) => {
   if (!response.ok) throw new Error('scheduler pin could not be read');
   return response.json();
@@ -131,7 +136,8 @@ function settle(state, now = new Date()) {
 }
 
 function loadLook(storage) {
-  const base = { theme: 'kinari', vertical: null, english: false };
+  // M11: the English definition shows from the start in the English interface; the button still hides it
+  const base = { theme: 'kinari', vertical: null, english };
   try {
     return { ...base, ...JSON.parse(storage.getItem(lookKey) || '{}') };
   } catch {
@@ -379,6 +385,8 @@ function paint(host, opts, state) {
   else if (ui.screen === 'index') paintIndex(room, opts, state);
   else if (ui.screen === 'preview') paintPreview(room, opts, look);
   host.append(room);
+  // a turned card's Japanese opens its words like any other text in the app (M12); a question face never does
+  if (ui.screen === 'preview' || (ui.screen === 'card' && ui.phase === 'answer')) opts.onAnswer?.(room);
   paintedTurn = turn;
   // A new page or card starts below the app header, even after a long index.
   if (resetScroll) window.scrollTo(0, 0);
@@ -585,13 +593,13 @@ function paintCard(room, opts, state, look) {
   readingLine.lang = 'ja';
   page.column.append(readingLine);
   page.column.append(h('p', 'cd-gloss', card.glossJa));
-  if (look.english) page.column.append(h('p', 'cd-en', card.glossEn));
+  if (look.english) page.column.append(...englishLines(card));
   if (card.note) page.column.append(h('p', 'cd-note', card.note));
   if (card.seeAlso?.length) {
     const names = card.seeAlso.map((id) => cardById(id)?.target).filter(Boolean);
     if (names.length) {
       const meta = h('p', 'cd-meta');
-      meta.append(h('span', 'cd-pair', '同'));
+      meta.append(h('span', 'cd-pair', t('同', 'See also ')));
       meta.append(document.createTextNode(names.join('、')));
       page.column.append(meta);
     }
@@ -633,6 +641,14 @@ function paintCard(room, opts, state, look) {
     );
   }
   room.append(grades);
+}
+
+/** the word's English and the whole paragraph's: shown and hidden together by the deck's own English button */
+function englishLines(card) {
+  const lines = [h('p', 'cd-en', card.glossEn)];
+  if (fullEnglish[card.id]) lines.push(h('p', 'cd-en cd-en-full', fullEnglish[card.id]));
+  for (const line of lines) line.lang = 'en';
+  return lines;
 }
 
 function paintDone(room, opts) {
@@ -718,7 +734,7 @@ function paintPreview(room, opts, look) {
   room.append(page.wrap);
   page.column.append(h('p', 'cd-readings', readingsOf(card).join('・')));
   page.column.append(h('p', 'cd-gloss', card.glossJa));
-  if (look.english) page.column.append(h('p', 'cd-en', card.glossEn));
+  if (look.english) page.column.append(...englishLines(card));
   room.append(button(t('目次へ', 'To contents'), 'cd-btn', () => {
     ui.screen = 'index';
     paint(opts.host, opts, loadState(opts.storage));

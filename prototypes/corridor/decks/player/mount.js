@@ -100,6 +100,18 @@ function loadTokens(deckId, deck) {
   return tokenFiles.get(deckId);
 }
 
+/* The words' explanations (decks/word-notes.json, scripts/build-word-notes.mjs): every deck's words in one file, fetched
+ * once when a sitting starts. Must M11: a card back always has an explanation. */
+let wordNotes = null;
+let wordNotesLoading = null;
+function loadWordNotes() {
+  if (wordNotes || window.__CORRIDOR_BUNDLE__ || window.__KP_DECKS__) return Promise.resolve(wordNotes);
+  return (wordNotesLoading ||= fetchJson(new URL('../word-notes.json', import.meta.url))
+    .then((file) => (wordNotes = new Map(file.rows.map(([term, reading, , note]) => [`${term}|${reading}`, note]))))
+    .catch(() => { wordNotesLoading = null; return null; })); // a failed fetch is retried on the next sitting
+}
+const wordNote = (word) => wordNotes?.get(`${word.term}|${word.reading}`) || '';
+
 /** one card's tokens [{ s, b, r, k, ref, at, p? }] (engine cardTokens), or null when the deck has none */
 export async function tokensFor(deckId, cardId) {
   const { deck, index } = await loadDeck(deckId);
@@ -1529,7 +1541,17 @@ function fold(cls, title, open, ...kids) {
   return d;
 }
 
-const EN_NONE = 'この文だけの英訳は未対応です（全文の英訳と文の区切りが合いません）';
+/** the whole front in English; where the target sentence's own English is known it stands out inside the rest */
+function passageEnglish(card) {
+  const line = el('p', 'kp-en');
+  line.lang = 'en';
+  const whole = card.en || card.enTarget;
+  const at = card.type && card.enTarget && card.enTarget !== whole ? whole.indexOf(card.enTarget) : -1;
+  if (at < 0) line.append(whole);
+  else line.append(whole.slice(0, at), el('strong', 'kp-en-target', card.enTarget), whole.slice(at + card.enTarget.length));
+  return line;
+}
+
 const SEM_REL = { syn: '類語', ant: '対義語', fam: '同じ字', reg: '言い換え', col: 'よく一緒に', thm: '関連' };
 
 /**
@@ -1537,7 +1559,7 @@ const SEM_REL = { syn: '類語', ant: '対義語', fam: '同じ字', reg: '言�
  * its reading and part of speech (pitch only when the deck has it), the passage above with
  * a reading over every kanji, the Japanese definition, a Japanese usage note when there is
  * one. Tier two, one tap each, in this order: 英語 (the gloss; open when 設定 says always),
- * 英訳 of the target sentence only, 漢字の形と意味 (open on a 字 card), 類語 (only with
+ * 英訳 of the whole passage with the target sentence marked (M11), 漢字の形と意味 (open on a 字 card), 類語 (only with
  * entries, and only once the card is in review), the word's other passages (titles only),
  * then 出典: the author or 書き下ろし, the site, the licence (§3.10).
  */
@@ -1552,8 +1574,9 @@ function answerBlock(card, word) {
   a.append(defLine(card, word));
   // a usage note in Japanese stays in tier one (§3 item 4): the passage's own note (tipJa) when it
   // has one, else the word's; the deck's English notes go behind 英語
-  const jaNote = word.tip && !/[A-Za-z]/.test(word.tip);
-  const note = (typeof card.tipJa === 'string' && card.tipJa) || (jaNote ? word.tip : '');
+  const wordTip = word.tip || (card.tipJa ? '' : wordNote(word));
+  const jaNote = wordTip && !/[A-Za-z]/.test(wordTip);
+  const note = (typeof card.tipJa === 'string' && card.tipJa) || (jaNote ? wordTip : '');
   if (note) a.append(answerWords(el('p', `kp-note${note === card.tipJa ? ' kp-note-passage' : ''}`), note));
   // a leech's repair ladder (§4) sits after tier one and before the folds, so the word, its
   // reading and the definition stay pinned under the passage on every card (learning-design L1)
@@ -1567,17 +1590,15 @@ function answerBlock(card, word) {
     return n;
   };
   const gloss = fold('kp-f-gloss', t("英語"), ctx.prefs.gloss === 'show', english('p', 'kp-gloss', word.meaning));
-  if (word.tip && !jaNote) {
+  if (wordTip && !jaNote) {
     const label = el('span', 'kp-tip-label', t("注 "));
     label.lang = ctx.english === false ? 'ja' : 'en';
-    gloss.append(el('p', 'kp-tip', label, english('span', null, word.tip)));
+    gloss.append(el('p', 'kp-tip', label, english('span', null, wordTip)));
   }
   folds.append(gloss);
-  // a passage translates only the sentence holding the target (enTarget, from build.py), never
-  // the whole passage; when its sentences could not be matched the fold says so, so the slot
-  // stays in the same place on every card
-  const en = card.type ? card.enTarget : card.en;
-  if (en || card.type) folds.append(fold('kp-f-en', t("英訳"), false, en ? english('p', 'kp-en', en) : el('p', 'kp-en kp-en-none', t(EN_NONE))));
+  // must M11 (the owner, 2026-12): "a full English translation of the whole front". The front shows the whole
+  // passage, so the fold carries all of its English, with the target sentence (enTarget, from build.py) marked in it
+  if (card.en || card.enTarget) folds.append(fold('kp-f-en', t("英訳"), false, passageEnglish(card)));
   const anatomy = kanjiAnatomy(word);
   if (anatomy) folds.append(fold('kp-f-kanji', t("漢字の形と意味"), card.type === 'kanji', anatomy, kanjiFamily(word)));
   // see-also and grammar from the deck, as one link line after the kanji fold; no data, no line
@@ -1734,6 +1755,7 @@ function glossFor(deckId, deck) {
 /** with a host: fetch the deck's tokens once a sitting starts (never at the deck home) and, if
  * the card on screen is already turned over, give its back its tap targets */
 function wantTokens() {
+  loadWordNotes();
   if (!ctx.host || ctx.tokenFile || typeof ctx.deck.tokens !== 'string') return;
   const { deck, deckKey } = ctx;
   loadTokens(deckKey, deck).then((file) => {

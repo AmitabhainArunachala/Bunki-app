@@ -7076,6 +7076,7 @@ function renderContextDeck(main) {
     // M10 · the day's new cards nearest the learner's level first, by the level of the card's word (a stable sort;
     // nothing removed; with no level chosen, the deck's own order)
     newOrder: (cards) => nearLevelFirst(cards, (card) => wordLevelNumber(card.target)),
+    onAnswer: (room) => enhanceJapaneseProse(room),
     onLeave() {
       S.view = 'dojo';
       render();
@@ -11670,7 +11671,8 @@ function waitForLookupNameReadings(wrapper, text, context, block) {
 function enhanceJapaneseProse(root) {
   // The assessment room owns assistance and test conditions; review-card fronts
   // likewise must remain a recall prompt until the learner reveals the answer.
-  if (['mock', 'review', 'probe', 'aiquiz'].includes(S.view) || (S.view === 'lessons' && S.lessonRun?.phase !== 'learn')) return;
+  // Turned over, a card's Japanese opens its words like any other text (must M12).
+  if (['mock', 'probe', 'aiquiz'].includes(S.view) || (S.view === 'review' && !S.review?.revealed) || (S.view === 'lessons' && S.lessonRun?.phase !== 'learn')) return;
   const parents = root.querySelectorAll('p, blockquote, dd, li, h1, h2, h3, .view-title, .meaning, .publisher-body, .dictionary-forms, .review-face, .gs-passage');
   for (const parent of parents) {
     // The writing room's own hints are room chrome above the popup's layer, not text to study.
@@ -33696,6 +33698,47 @@ function appendReviewSentence(line, example, item, offset, ix) {
   line.append(sentenceDoor(example, item.id, offset));
 }
 
+/** Must M11: the back carries the English of the whole front. The example bank's sentences hold their own; an
+ * article's comes from the article's own English, fetched once when a back first shows it. */
+function appendReviewEnglish(face, example) {
+  const line = el('p', 'review-english reveal r-1');
+  line.lang = 'en';
+  const p = example.passage && example.passage !== 'bank' ? D.passages.find((row) => row.id === example.passage) : null;
+  const english = () => example.en || (p && Number.isInteger(example.start) ? articleEnglish(p, example.start, example.tokens.length) : '');
+  line.textContent = english();
+  line.hidden = !line.textContent;
+  face.append(line);
+  if (!line.hidden || !p?.file) return;
+  void ensureArticleEnglish(p).then(() => {
+    if (!line.isConnected) return;
+    line.textContent = english();
+    line.hidden = !line.textContent;
+  });
+}
+
+/** Must M11: a saved word's Japanese definition and explanation, from the words the decks define
+ * (decks/word-notes.json). Asked for once, when the first back shows; a word no deck defines shows neither. */
+let deckWordNotes = null;
+function ensureDeckWordNotes() {
+  if (window.__CORRIDOR_BUNDLE__ || window.__CORRIDOR_STANDALONE__ === true) return Promise.resolve(null);
+  return (deckWordNotes ||= fetchData('decks/word-notes.json')
+    .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+    .then((file) => new Map(file.rows.map(([word, reading, defJa, note]) => [`${word}|${reading}`, { defJa, note }])))
+    .catch(() => { deckWordNotes = null; return null; }));
+}
+function appendReviewNotes(face, item, reading) {
+  const box = el('div', 'review-notes reveal r-2');
+  box.hidden = true;
+  face.append(box);
+  void ensureDeckWordNotes().then((notes) => {
+    const row = notes?.get(`${item.id}|${reading || ''}`);
+    if (!row || !box.isConnected) return;
+    if (row.defJa) { const line = el('p', 'review-def-ja', row.defJa); line.lang = 'ja'; box.append(line); }
+    if (row.note) { const line = el('p', 'review-note', row.note); line.lang = /[ぁ-んァ-ン一-龠]/u.test(row.note.slice(0, 12)) ? 'ja' : 'en'; box.append(line); }
+    box.hidden = !box.childNodes.length;
+  });
+}
+
 function renderReview(main) {
   if (sharedStudyActive()) { sharedStudyFence(main); return; }
   // A reused main leaves its completion material when a new card is drawn.
@@ -34121,6 +34164,7 @@ function renderReview(main) {
     } else {
       if (rv.revealed) appendReviewSentence(line, cloze, item, cloze.targetOffset ?? cloze.tokens.findIndex(matches), rv.ix);
       face.append(line);
+      if (rv.revealed) appendReviewEnglish(face, cloze);
       if (rv.revealed) {
         const front = el('div', 'review-front reveal r-0', item.label);
         front.dataset.len = wordLen;
@@ -34200,6 +34244,7 @@ function renderReview(main) {
       if (senses.length > 1)
         face.append(el('div', 'review-sense-rest reveal r-3', senses.slice(1, 3).join(' · ')));
     }
+    if (item.t === 'word') appendReviewNotes(face, item, backc.reading);
     // 例文 — the word in the wild waits one NAMED fold away (operator,
     // 2026-08-20: the back was crowded and confusing; the sentences are
     // never absent — the fold counts them, one tap opens them, and the
@@ -40918,6 +40963,7 @@ function posterHost() {
   return {
     loadRadicalIndex, openRadical: radicalVisits.openRadical,
     loadKanjiStructure,
+    learnerLevel, // M10: the level slider moves the Wall too
     getAllKanji() {
       const index = kanjiReferenceRows()?.classical;
       return Object.fromEntries(Object.entries(D.kanji || {}).map(([ch, rec]) => {

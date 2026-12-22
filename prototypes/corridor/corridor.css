@@ -6372,6 +6372,18 @@ body.zen .review-sense-primary {
   color: var(--card-ink);
   max-width: 34ch;
 }
+/* the whole front in English, the Japanese definition and the explanation (must M11): under the answer, in reading size */
+body.zen .review-english,
+body.zen .review-def-ja,
+body.zen .review-note {
+  font: 400 var(--type-control)/1.6 var(--font-ui);
+  color: var(--card-ink-2);
+  max-width: 38ch;
+  margin: 0 auto;
+}
+body.zen .review-def-ja { font-family: 'Noto Serif JP', Georgia, serif; font-size: var(--type-body); color: var(--card-ink); }
+body.zen .review-notes { display: grid; gap: 8px; margin-top: 12px; }
+body.zen .review-notes[hidden] { display: none; }
 body.zen .review-sense-rest {
   font-family: 'Noto Serif', 'Noto Serif JP', Georgia, serif;
   font-size: var(--type-chrome);

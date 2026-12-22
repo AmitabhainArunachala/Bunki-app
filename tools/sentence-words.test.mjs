@@ -667,6 +667,9 @@ test('a Study Room form that is no headword finds the word the prose door opens:
   // the room sends the form's own reading or its dictionary form's: both are 聞く's
   assert.equal((await form('聞い', { reading: 'きい', sentence }))?.head, '聞く');
   assert.equal((await form('聞い', { reading: 'きく', sentence }))?.head, '聞く');
+  // the room's own data reads the phrase, 聞いて as きいて, and sends that with the form
+  assert.equal((await form('聞い', { reading: 'きいて', sentence }))?.head, '聞く');
+  assert.equal(await form('聞い', { reading: 'もんて', sentence }), null);
   assert.equal((await form('聞い', { sentence }))?.head, '聞く');
   // a reading the word it finds does not take is another word: none
   assert.equal(await form('聞い', { reading: 'もん', sentence }), null);

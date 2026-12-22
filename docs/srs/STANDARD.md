@@ -1106,3 +1106,11 @@ stored interval against its pad, a two-button ledger taking a Hard), verify-rede
 pads' hit areas above the tab bar) and tools/contrast-kotoba.mjs (each hue on its pad). Why: the
 2026-10-08 tour, D1: "Four (Again · Hard · Good · Easy) — and color coded"; CARD_CONTRACT_V2 §4,
 amendment 2026-10-09.
+
+**A54 (2026-12-22, the owner's must M11; amends CARD_CONTRACT_V2 §3 items 5 and 6 and A29's 英訳 line).** Every
+card back carries "a full English translation of the whole front, furigana, an explanation, and English and
+Japanese definitions". So 英訳 holds the English of the whole passage, with the target sentence marked inside
+it, where it used to hold that sentence alone or a line saying it had none. A word whose deck row has no
+usage note shows the Study Room's note for the same word (`decks/word-notes.json`, written by
+`scripts/build-word-notes.mjs`): a Japanese note in tier one, an English one under 英語. What stays: tier one
+has no English, and each fold opens on one tap. Held by tools/musts.test.mjs.

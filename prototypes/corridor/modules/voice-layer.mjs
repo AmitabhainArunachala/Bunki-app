@@ -1678,6 +1678,12 @@ export function installVoiceLayer(host) {
         if (!reading || reading.includes('・')) return null;
         return { sentences: japaneseSentences(reading), voiceKey: cardVoiceKey(node), single: true };
       } },
+    // In the app both sides of a context card speak (the owner's musts M2 and M3): the question's paragraph with a pause
+    // where the word is hidden, and the whole paragraph once the card is turned.
+    { id: 'context-front', find: '.cd-sheet p.cd-front', at: 'append', appOnly: true, whole: true, onCard: true,
+      read: (node) => ({ sentences: frontPassagePieces(node).flatMap((piece) => japaneseSentences(piece)), voiceKey: cardVoiceKey(node) }) },
+    { id: 'context-back', find: '.cd-sheet p.cd-backline', at: 'append', appOnly: true, whole: true, onCard: true,
+      read: (node) => ({ sentences: passageSentences(node), voiceKey: cardVoiceKey(node) }) },
     // The other sentences, opened under the fold (more), keep a quiet mark at their line's end, beside the ▷.
     { id: 'card-example', find: '.review-face p.review-example', at: 'append',
       when: () => host.cardRevealed(),

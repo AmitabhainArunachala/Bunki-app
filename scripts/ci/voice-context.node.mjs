@@ -16,7 +16,7 @@ const code = (p) => read(prefix + p),
 const voice = code('modules/voice-layer.mjs'),
   mount = code('decks/context-dense/mount.js');
 const deckBytes = code('decks/context-dense/deck.json');
-assert.equal(digest(deckBytes), '8fc2fbc7424c5c13a8631ccbc57c35bdabecb994dd9d486f44bbeb020f022d79');
+assert.equal(digest(deckBytes), 'e7abcddb734eb845fe22bbee334a65c8e08fb041968f0ca60bc263ef380a13f2');
 const deck = JSON.parse(deckBytes);
 const { paragraphOf, validateDeck, codePoints } = await load('decks/context-dense/engine.js');
 const { cardVoiceKey, japaneseSentences } = await load('modules/voice-layer.mjs');
@@ -335,9 +335,34 @@ test('a different hidden target, reading and hint cannot become spoken or select
   assert.equal(play(f, 'context-passage', '北へ。の中です。終わりです。'), expectedKey(c));
   assert.equal(findUnit(gap, { context: f.session.ear.context() }), CLOSED);
 });
-test('the absent preview or a plain unmarked paragraph never gains a Context control', async () => {
+// Changed 2026-12-22 for the owner's musts M2 ("every card side") and M3 ("front included, and the button is always
+// there"): this used to assert that the app itself shows no Context control. Now it asserts exactly one on each face, and
+// that the question's never says the hidden word.
+test('in the app each face of every Context card has one control, and the question never says the hidden word', async () => {
   const off = await mounted(false);
-  for (const flag of [true, false]) assert.equal(off(deck.cards[0], flag).marks().length, 0);
+  // a mark of punctuation left alone beside the gap is no sentence, so the words are compared
+  const bare = (line) => line.replace(/[\p{P}\s]/gu, '');
+  for (const card of deck.cards) {
+    const text = card.sentences.join('');
+    const at = text.indexOf(card.target);
+    const said = (f, id) => {
+      const marks = f.marks();
+      assert.deepEqual(
+        marks.map((m) => m.dataset.voiceSay),
+        [id],
+      );
+      assert.equal(marks[0].getAttribute('aria-label'), 'Listen to the whole passage');
+      marks[0].click();
+      return Array.from(f.session.reads.at(-1).sentences, (one) => one.text).join('');
+    };
+    assert.equal(
+      bare(said(off(card, false), 'context-front')),
+      bare(text.slice(0, at) + text.slice(at + card.target.length)),
+    );
+    assert.equal(bare(said(off(card, true), 'context-back')), bare(text));
+  }
+});
+test('a plain unmarked paragraph never gains a Context control', async () => {
   const s = rehearse();
   await s.flush();
   const plain = h('p', 'cd-front', '別の文です。');

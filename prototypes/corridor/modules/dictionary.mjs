@@ -926,7 +926,15 @@ async function japaneseLookupDictionaryForm(surface, { reading = '', sentence = 
   const around = { after: japaneseLookupAfter(segments, -1) };
   await ensureJapaneseLookupRows(text, around).catch(() => {});
   const record = japaneseLookupRecord(text, around);
-  if (!record?.head || (reading && !lemmaTakesForm(record.r, reading))) return null;
+  if (!record?.head) return null;
+  // the room may send the reading of the whole phrase the form stands in (きいて, for 聞い of 聞いて): the kana that follow
+  // the form in the sentence are not part of its own reading
+  const spoken = kataToHira(String(reading || ''));
+  const readings = [spoken];
+  for (let n = 1; n < spoken.length && n <= rest.length; n += 1) {
+    if (spoken.endsWith(kataToHira(rest.slice(0, n)))) readings.push(spoken.slice(0, -n));
+  }
+  if (spoken && !readings.some((one) => lemmaTakesForm(record.r, one))) return null;
   return record;
 }
 

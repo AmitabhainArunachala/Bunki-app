@@ -1305,8 +1305,6 @@ export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain
   chip.type = 'button';
   chip.className = 'ear-chip';
   chip.setAttribute('data-ear-own', '');
-  chip.setAttribute('lang', 'ja');
-  chip.textContent = '読む';
   chip.hidden = true;
   let picked = null; // { text, node }
   chip.addEventListener('pointerdown', (event) => event.preventDefault());
@@ -1347,6 +1345,9 @@ export function installEar({ doc, tx, speak, cannot, context = () => ({}), plain
       picked = { text, node, range };
       chip.setAttribute('aria-label', tx(...VOICE_WORDS.selection));
       chip.title = tx(...VOICE_WORDS.selection);
+      // the chip's own word follows the interface language, as the seals' captions do (M13)
+      chip.textContent = tx('読む', 'Listen');
+      chip.lang = chip.textContent === 'Listen' ? 'en' : 'ja';
       chip.hidden = false;
       const width = chip.offsetWidth || 48, height = chip.offsetHeight || 32;
       const left = Math.max(8, Math.min(view.innerWidth - width - 8, box.right + 6));
