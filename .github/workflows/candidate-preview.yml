@@ -47,6 +47,14 @@ jobs:
           echo "letter=$letter" >> "$GITHUB_OUTPUT"
       - name: Build the site with the production builder
         run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site"
+      - name: Start a home-screen copy at the page itself
+        # An r2.dev address serves files, never a folder: "." as the start address answers 404 there. The release keeps ".".
+        run: |
+          node -e '
+            const fs = require("node:fs"), file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            manifest.start_url = "index.html";
+            fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+          ' "$RUNNER_TEMP/site/manifest.webmanifest"
       - name: Upload to the candidate's bucket
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
