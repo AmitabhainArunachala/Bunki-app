@@ -264,5 +264,10 @@ describe('the two rooms', () => {
     assert.match(player, /\['hard', '難しい'[\s\S]{0,200}\['easy', '簡単'/u);
     assert.match(player, /fmtWait\(pv\[name\]\)/u);
     for (const source of [player, corridor]) assert.match(source, /左右をタップ・スワイプ/u);
+    // the review room is dark in every look, so its line takes the room's own light ink, as the buttons' times do
+    assert.match(
+      read('corridor.css'),
+      /body\.zen \.review-quick \{ color: color-mix\(in srgb, var\(--zen-text\)/u,
+    );
   });
 });
