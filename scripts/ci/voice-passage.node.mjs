@@ -493,7 +493,7 @@ test('late voiceLayer arrival cleans manual Settings, refreshes Page Light, and 
     const sandbox={
       voiceLayer:null,S:{view:'reader'},D:{},
       window:{},document:{getElementById:id=>id==='settings-writing'?writing:null,body:{}},
-      console:{warn(){}},tx:(ja,en)=>en,el:()=>{},uiIcon:()=>{},wordVoice:()=>'off',wordHighlight:()=>'on',
+      console:{warn(){}},tx:(ja,en)=>en,el:()=>{},uiIcon:()=>{},sealCaption:()=>{},reviewAskedAnswer:()=>'',wordVoice:()=>'off',wordHighlight:()=>'on',
       deckCardReading:()=>{},passage:()=>null,stopRecAudio:()=>{},stopSentenceListening:()=>{},retireCardSpeech:()=>{},
       playRecClip:()=>{},narrationClips:()=>{},narrationVoiceName:()=>'',readingVisits:0,readingToken:()=>{},
       findExamples:()=>{},launchUngradedPracticeOnce:()=>{},readerEntryNode:()=>{},refreshListenRow:()=>{readerRefreshed+=1},

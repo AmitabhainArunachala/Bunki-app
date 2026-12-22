@@ -519,6 +519,7 @@ test('related words on the wall, kanji page and web use the same meanings withou
     loadRadicalIndex: () => null,
     radicalVisits: { openRadical: () => {} },
     loadKanjiStructure: () => null,
+    learnerLevel: () => null,
   };
   const wall = vm.runInNewContext(
     corridorDeclarations('corridor.js', ['posterHost']) + ';posterHost()',
