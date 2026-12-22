@@ -1,3 +1,4 @@
+/* global document, getComputedStyle, innerWidth, matchMedia */
 // One act, twice: the plain phrase is quick, the phrase with ゆっくり takes its time. Nothing moves until it is touched.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = (s) => document.querySelector(s);
@@ -41,42 +42,37 @@ on(climb, () => play('rise', () => letters(climb).map((el, n) =>
     { duration: 900, delay: n * 480, easing: ease, fill: 'backwards' },
   ))), 0.6);
 
-// Eyes: the two lids meet in the middle of the light
-const plainEyes = $('#eyes .quick');
-const close = (frames, duration) => () =>
-  [['#upper', 113], ['#lower', -113]].map(([id, by]) => $(id).animate(frames(`translateY(${by * u}px)`), { duration }));
-on(plainEyes, () => play('eyes', close((to) => [{ transform: 'none' }, { transform: to, offset: 0.45 }, { transform: 'none' }], 330)), 1.15);
-document.querySelectorAll('#eyes .slow').forEach((el) => on(el, () => play('eyes', close((to) => [
-  { transform: 'none', easing: ease }, { transform: to, offset: 0.72 }, { transform: to, offset: 0.84, easing: 'ease-out' }, { transform: 'none' },
+// Eyes: every opening on the page shuts to one line, the upper lid doing most of the way
+const eyes = [...document.querySelectorAll('.eye')];
+const shut = `inset(${199.6 * u}px ${-30 * u}px ${100.4 * u}px ${-30 * u}px round ${225 * u}px / ${0.5 * u}px)`;
+const lids = (frames, duration) => () => [eyes.map((el) => el.animate(frames(getComputedStyle(el).clipPath), { duration }))];
+on($('#eyes .quick'), () => play('eyes', lids((open) => [{ clipPath: open }, { clipPath: shut, offset: 0.45 }, { clipPath: open }], 330)), 1.15);
+document.querySelectorAll('#wide .slow').forEach((el) => on(el, () => play('eyes', lids((open) => [
+  { clipPath: open, easing: ease }, { clipPath: shut, offset: 0.72 }, { clipPath: shut, offset: 0.84, easing: 'ease-out' }, { clipPath: open },
 ], 8300)), 0.6));
 
-// The request, at two speeds
+// The request, at two speeds. At full speed the four letters lose their room; slowly, they have it.
 const request = [...document.querySelectorAll('#ask .req')].flatMap(letters);
-on($('#fast'), () => play('ask', () => [pass(request, 1300)]));
+const given = letters($('#given'));
+const packed = [0, -75, -149, -224];
+on($('#fast'), () => play('ask', () => [
+  pass(request, 1300),
+  given.map((el, n) => el.animate([{ transform: 'none', easing: 'ease-out' }, { transform: `translateX(${packed[n] * u}px)`, offset: 0.1 }, { transform: `translateX(${packed[n] * u}px)`, offset: 0.55, easing: ease }, { transform: 'none' }], { duration: 2600 })),
+]));
 on($('#slower'), () => play('ask', () => [pass(request, 5200)]));
+
+// The host's word is said at the pace it offers
+const host = $('#host');
+on(host, () => play('room', () => [pass(letters(host), 5000)]), 0.6);
 
 // The train: down at the last instant
 const late = $('#train .quick');
 on(late, () => play('train', () => [late.animate([{ transform: `translateY(${-300 * u}px)`, easing: 'cubic-bezier(.6,0,.9,.6)' }, { transform: 'none' }], { duration: 520 })]), 1.15);
 
-// The sentence is read three times, with a rest between. Each reading is an ordinary touch, so the app's own voice can take it.
-{
-  const col = $('#read .v');
-  col.dataset.rate = 0.7;
-  let left = 0, again = false, timer;
-  const next = () => {
-    if (window.speechSynthesis?.speaking) return void (timer = setTimeout(next, 300));
-    timer = setTimeout(() => { again = true; col.click(); again = false; }, 900);
-  };
-  on(col, () => {
-    clearTimeout(timer);
-    left = again ? left - 1 : 2;
-    play('read', () => [pass(letters(col), 5200)]);
-    if (left > 0) timer = setTimeout(next, 5600);
-  });
-}
+// The sentence is read at its own pace, both columns, wherever it is touched
+const early = [...document.querySelectorAll('#early .v')];
+early.forEach((el) => on(el, () => play('train', () => [pass(early.flatMap(letters), 5200)]), 0.7));
 
-// のんびり floats. ゆっくり doesn't.
+// のんびり drifts, level and all of a piece. ゆっくり doesn't.
 const float = $('#float');
-on(float, () => play('float', () => letters(float).map((el, n) =>
-  el.animate([{ transform: 'none' }, { transform: `translateY(${(n % 2 ? 7 : -7) * u}px) rotate(${n % 2 ? 4 : -4}deg)` }, { transform: `translateY(${(n % 2 ? -4 : 4) * u}px) rotate(${n % 2 ? -2 : 2}deg)` }, { transform: 'none' }], { duration: 3600, delay: n * 160, easing: 'ease-in-out' }))));
+on(float, () => play('float', () => [float.animate([{ transform: 'none' }, { transform: `translateX(${-9 * u}px)` }, { transform: `translateX(${7 * u}px)` }, { transform: 'none' }], { duration: 6000, easing: 'ease-in-out' })]));

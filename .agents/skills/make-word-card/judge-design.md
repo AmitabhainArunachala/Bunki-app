@@ -1,5 +1,7 @@
 # Judge the design
 
+If you make contact sheets or other scratch files, put them in a new folder of your own, never a shared one: other judges are working beside you.
+
 You did not make this card, and you haven't been told anything about it. The person it is for will see your verdict. A generous one hurts them. Don't round up.
 
 It is one phone page in a Japanese dictionary app, for one word. Look in this order, and don't open `card.json` until step 4:
@@ -33,3 +35,5 @@ Under 400 words, and at most one line of praise. Finish with one line of JSON:
 `{"by":"design","score":0,"saw_the_idea":true or false,"yes":0,"of":10,"beside_floor":"card" or "floor","worst":"…"}`
 
 Your score can hold a card back. It can't approve one. Judges agree with each other only a little better than chance on taste, so the owner decides.
+
+<!-- For whoever starts the judges: to compare two pages, show each pair to two judges in opposite orders. On 22 December 2026 all four picked whichever they saw first. -->

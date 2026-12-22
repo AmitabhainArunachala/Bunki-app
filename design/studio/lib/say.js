@@ -1,3 +1,4 @@
+/* global SpeechSynthesisUtterance, clearTimeout, document, setTimeout, speechSynthesis, window */
 // Tap a word to hear it, with the phone's own Japanese voice. The app swaps in its recordings.
 {
   const synth = 'speechSynthesis' in window ? speechSynthesis : null;

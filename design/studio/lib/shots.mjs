@@ -1,3 +1,4 @@
+/* global document, scrollTo, scrollY */
 // The pictures a judge looks at: phone screens in order, a 3x zoom of each section, and the page shrunk to 120 px in grey.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

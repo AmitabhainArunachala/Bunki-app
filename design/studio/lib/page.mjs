@@ -27,7 +27,7 @@ export function credits(card, lib) {
 
 export function pageHtml(card, lib, { fonts, still = false } = {}) {
   const dir = card.dir;
-  const body = setType(read(join(dir, 'card.html'))).replace('<credits></credits>', credits(card, lib));
+  const body = setType(read(join(dir, 'card.html')), card.spacing).replace('<credits></credits>', credits(card, lib));
   const css = units(read(join(HOME, 'lib/base.css')).replaceAll('FONTS', fonts)) + units(read(join(dir, 'card.css')));
   const js = still ? '' : `<script>${read(join(HOME, 'lib/say.js'))}</script><script type="module">${read(join(dir, 'card.js'))}</script>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${card.word}</title><style>${css}</style></head><body>${units(body)}${js}</body></html>`;

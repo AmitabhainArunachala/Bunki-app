@@ -1,8 +1,9 @@
 #!/usr/bin/env node
+/* global Buffer, console, fetch, process */
 // The card studio's one tool. Run "node design/studio/studio.mjs" to see what it does.
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { HOME, REPO, cardDir, kanjiOf, library } from './lib/store.mjs';
+import { REPO, cardDir, kanjiOf, library } from './lib/store.mjs';
 import { wordFacts } from './lib/words.mjs';
 import { find, place, shelf } from './lib/shelf.mjs';
 import { lint, tend } from './lib/lint.mjs';

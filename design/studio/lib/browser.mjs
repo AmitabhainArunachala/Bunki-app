@@ -1,3 +1,4 @@
+/* global document, process */
 // One browser for pictures and checks. Uses the repository's own Playwright; set CHROMIUM to use another Chromium.
 import { pathToFileURL } from 'node:url';
 

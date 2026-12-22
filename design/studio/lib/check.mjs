@@ -1,3 +1,4 @@
+/* global Image, NodeFilter, document, getComputedStyle, innerWidth, scrollY */
 // The checks a machine can make for certain. Every message says what to do about it. Taste is not checked here.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';

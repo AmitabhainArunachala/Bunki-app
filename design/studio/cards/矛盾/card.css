@@ -13,23 +13,29 @@ html,body{background:#141311;color:#f3f4f2}
 #open.apart .down{opacity:0}
 #open.noa .a>*,#open.nob .b>*{opacity:0}
 #open.still *{transition:none}
-#read{height:760u;background:#43564b;color:#f6f3e8}
-.act{position:absolute;left:20u;top:156u;display:flex;gap:26u}
+#read{height:806u;background:#43564b;color:#f6f3e8}
+.act{position:absolute;left:20u;top:168u;display:flex;gap:26u}
 .act button{min-height:46u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
-#say{height:646u;background:#e4eaee;color:#14171a}
-#demon{height:1364u;background:#1a1816;color:#f1e8d6}
+#say{height:762u;background:#e4eaee;color:#14171a}
+#demon{height:1248u;background:#1a1816;color:#f1e8d6}
 #demon .h{color:var(--red-on-dark)}
-#demon .v[data-say^="この"],.tag,.tag+.p{color:#0f0b08}
+#demon .v[data-say^="矛盾"],#demon img~.p:nth-of-type(1),.tag,.tag+.p{color:#0f0b08}
 .tag{position:absolute;width:30u;height:48u;transform-origin:0 100%;transition:transform .35s ease}
+#oni{transform-origin:100% 100%}
 .tag.up{transform:scale(1.35)}
 .hz{position:absolute}
-#hoko{height:1042u;background:#43564b;color:#f6f3e8}
-#hoko img{width:200u}
+/* The real spear stands where 矛 stood in the opening: on white, point on the edge, 盾 right under it on black. */
+#hoko{height:976u;background:#f3f4f2;color:#141311}
+#hoko img{position:absolute;left:51u;top:176u;width:104.3u;height:800u}
 .rr{font-size:21u;line-height:28u}.rr span{font-family:JP,serif;font-weight:600}
-.rr em{font:italic 500 18u/20u GM,serif;margin:0 1u 0 6u}.rr em:first-child{margin-left:0}
-#tate{height:980u;background:#141311;color:#f3f4f2}
-#sentence{height:790u;background:#abaca9;color:#121211}
-#near{height:890u;background:#dfd0ac;color:#1d160c}
-.wall{position:absolute;inset:0;background:#c5ae80;clip-path:polygon(0 66u,50% 66u,50% 640u,100% 640u,100% 100%,0 100%)}
+.rr em{font:italic 500 18u/20u GM,serif;margin:0 1u 0 6u}.rr em:first-child,.rr br+em{margin-left:0}
+#tate{height:540u;background:#141311;color:#f3f4f2}
+#near{height:650u;background:#dfd0ac;color:#1d160c}
+.wall{position:absolute;inset:0;background:#c5ae80;clip-path:polygon(0 66u,50% 66u,50% 376u,100% 376u,100% 100%,0 100%)}
+#sentence{height:920u;background:#f3f4f2;color:#141311}
+.edge{position:absolute;left:0;right:0;top:372u;bottom:0;background:#141311}
+#sentence .v:nth-child(4),#sentence .v:nth-child(5),#sentence .p{color:#f3f4f2}
+#sentence .k{font-size:18u;line-height:20u;color:#141311}#sentence .k.w{color:#f3f4f2}
+#sentence .v:nth-child(4) .h{color:var(--red-on-dark)}
 @media (prefers-reduced-motion:reduce){.half *,.b,.tag{transition:none!important}}
 .gm .jp{line-height:0}

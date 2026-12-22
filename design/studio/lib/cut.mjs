@@ -1,3 +1,4 @@
+/* global Buffer, Image, btoa, document */
 // Picture work, done in the browser so it runs anywhere: crop, size, turn one brushed character red, lift ink off paper.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';

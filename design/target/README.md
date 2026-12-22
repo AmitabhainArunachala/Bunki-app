@@ -86,6 +86,11 @@ The learning laws, the ban list and the legibility floors in [`DESIGN-LAW.md`](.
 touch targets, reading sizes and every existing check. Nothing here loosens a check. Where a check holds an older look
 in place, bring the change and the check to the owner together.
 
+## Making pages to this bar
+
+The page for one word is a card. [`design/studio/`](../studio/README.md) holds the works, sources, techniques and lessons behind
+this look, the tool that checks a card, and the skill that makes one.
+
 ## What this replaces
 
 Each file marked "note" opens with a line that points here. The others are kept word for word, so they are marked only

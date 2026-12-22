@@ -1,3 +1,4 @@
+/* global Image, document */
 // Is this card too like one we have? Compares what the page looks like and what it does, against every other card.
 import { openCard } from './browser.mjs';
 

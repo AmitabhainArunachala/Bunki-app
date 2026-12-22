@@ -2,9 +2,9 @@
   "word": "矛盾",
   "reading": "むじゅん",
   "tier": "picture",
-  "state": "made",
+  "state": "judged",
   "idea": "Two boasts, each sound by itself, take their places one above the other, and their first characters, read down, turn into 矛盾.",
-  "acts": "The first line stands alone in ink, and nothing is wrong. The second arrives under it, and only then do the two heads, 矛 and 盾, go red and read as one word. Cover either line and the red goes out, because one statement alone can’t be 矛盾. Further down, the spear meets a real one, made for ceremony and not for battle, and a demon goes about dressed as a priest.",
+  "acts": "The first line stands alone in ink, and nothing is wrong. The second arrives under it, and only then do the two heads, 矛 and 盾, go red and read as one word. Cover either line and the red goes out, because one statement alone can’t be 矛盾. Further down the same picture comes back twice: a real spear stands on white where 矛 stood, its point on the black edge and 盾 right under it; and in Sōseki’s sentence 矛 and 盾 grow until the other columns have to make way, still one on white and one on black.",
   "directions": [
     {
       "idea": "A spear and a shield face each other, or the spear strikes the shield",
@@ -46,19 +46,20 @@
   "moves": [
     "heads-spell-the-word",
     "cover-to-undo",
-    "thing-answers-boast",
+    "real-thing-takes-its-place",
     "touch-to-point-out",
-    "columns-slip"
+    "columns-slip",
+    "press-in"
   ],
   "grounds": [
     "white over black",
     "bronze green",
     "cool white",
     "old painting paper",
-    "spear photograph beside bronze green",
-    "black",
-    "grey between the white and the black",
-    "two earth walls out of step"
+    "white under the real spear",
+    "black under it",
+    "two earth walls out of step",
+    "white over black again, running on into the credits"
   ],
   "season": "none",
   "works": [
@@ -101,7 +102,7 @@
     {
       "id": "read",
       "role": "reading and meaning, and the question",
-      "leads": "矛盾 in print, about 84u",
+      "leads": "その矛で over その盾を, 89u, so that 矛 stands right above 盾 with almost no gap",
       "ground": "bronze green, flat, taken by eye from the patina of the real spear further down",
       "text": [
         "矛盾",
@@ -109,18 +110,18 @@
       ],
       "readings": "矛(む)盾(じゅん) / その 矛(ほこ) で、その 盾(たて) を 突(つ)いたら？",
       "english": [
-        "a contradiction: two things that can’t both be true",
+        "a contradiction: two things that can’t both be true, or don’t fit together",
         "Noun. With する, to contradict.",
         "The word comes from an old story. One man sold spears and shields and praised them both. Then he was asked:",
         "What if that spear strikes that shield?",
         "He had no answer."
       ],
-      "how": "MADE: the story’s set-up comes before the question, or a reader who doesn’t know it can’t follow. Then the question, about 180u of nothing, and “He had no answer.” alone at the foot."
+      "how": "MENDED, s1: the question is the largest thing here. Both lines begin その, so 矛 and 盾 fall one above the other and nearly touch: the word again, inside the question. Readings above the upper line and below the lower one, so nothing comes between them. Then a short gap and “He had no answer.”"
     },
     {
       "id": "say",
       "role": "use: と",
-      "leads": "と, about 120u",
+      "leads": "前の発言と矛盾する, 60u, with a remark pressed against each side",
       "ground": "cool white",
       "text": [
         "きのうは、一日じゅう家にいた。",
@@ -133,32 +134,30 @@
         "“I met a friend at the station yesterday.”",
         "contradicts what was said before"
       ],
-      "how": "Vertical. One speaker, two remarks: the first in the rightmost column, the second in the leftmost. Between them the phrase, broken so that the large と stands exactly between the two remarks: と is what puts them side by side. Red on 矛盾 in the phrase only."
+      "how": "MENDED, s1: と is back at the size of its phrase. One speaker, two remarks, the first on the right and the second on the left, both drawn in from the edges until only their readings part them from the phrase. The sides are left empty. Red on 矛盾 in the phrase only."
     },
     {
       "id": "demon",
-      "role": "use: に…がある and を指摘する",
+      "role": "use: を指摘する and に…がある",
       "leads": "the demon in the priest’s robe",
       "ground": "old painting paper, the work’s own, then the black of the robe",
       "text": [
-        "この姿には矛盾がある",
-        "説明に矛盾がある",
-        "矛盾を指摘する"
+        "矛盾を指摘する",
+        "説明に矛盾がある"
       ],
-      "readings": "この 姿(すがた)には 矛盾(むじゅん)がある / 説明(せつめい)に 矛盾(むじゅん)がある / 矛盾(むじゅん)を 指摘(してき)する",
+      "readings": "矛盾(むじゅん)を 指摘(してき)する / 説明(せつめい)に 矛盾(むじゅん)がある",
       "english": [
-        "There is a contradiction in this figure.",
-        "there’s an inconsistency in the explanation",
-        "to point out a contradiction"
+        "to point out a contradiction",
+        "there’s an inconsistency in the explanation"
       ],
-      "caption": "A demon goes about as a priest, saying prayers and asking for alms. The picture is said to mock people who do good only for show.",
-      "how": "MADE: the whole painting with its printed border and a sliver of mount, 970u tall. この姿には矛盾がある is on the empty paper at the top, in ink: the page’s red is only 2.2 to 1 on this paper. The other two phrases stand on black below, in red. 鬼 and 僧 stand small beside horns and shoulder with their English and grow by a third when touched; more would run into the line above. No drawn lines or circles."
+      "caption": "Touch the horns, then the robe: a demon who goes about as a priest, saying prayers and asking for alms. Such pictures are said to mock people who do good only for show.",
+      "how": "MENDED, s1: この姿には矛盾がある was written for the card and is gone. 矛盾を指摘する stands on the empty paper, in ink because the page’s red is only 2.2 to 1 there, and the reader does it by touching 鬼 at the horns and 僧 at the robe. 説明に矛盾がある is on black below, in red."
     },
     {
       "id": "hoko",
       "role": "矛",
-      "leads": "the bronze spearhead, point up, the full 1,042u of the section",
-      "ground": "the museum’s photograph on the left half, bronze green on the right",
+      "leads": "the bronze spearhead, cut out along its edge, point down, 800u",
+      "ground": "the opening’s white",
       "text": [
         "矛",
         "矛先",
@@ -170,13 +169,13 @@
         "the point of a spear; where an attack is aimed",
         "to stop fighting"
       ],
-      "caption": "Goes through any shield? This one was made for ceremony, not for battle. Bronze, probably 1st or 2nd century.",
-      "how": "MADE: the photograph is 200u wide and not extended; its hard edge meets the green taken from the bronze. The section is taller than the phone, so the spear has to be travelled. 矛先 stands level with the point, 矛を収める by the socket."
+      "caption": "Goes through any shield? The museum calls this one ceremonial. Bronze, probably 1st or 2nd century.",
+      "how": "MENDED, s1: the real spear takes the place 矛 had in the opening. 矛 in type stands above its socket, its point rests exactly on the black edge, and the 盾 of the next section stands right under the point. All words hang on one line at 222u: 矛を収める by the socket, 矛先 by the point. The page doesn’t say whether it goes through."
     },
     {
       "id": "tate",
       "role": "盾",
-      "leads": "盾 in type, 326u, from side to side",
+      "leads": "盾 in type, 200u, under the point of the spear",
       "ground": "black, the 盾 half of the opening",
       "text": [
         "盾",
@@ -189,22 +188,7 @@
         "to use the rules as a shield",
         "someone who backs you"
       ],
-      "how": "MADE in type: the only photograph of the clay shield shows it nearly edge-on, so the work is dropped. The giant 盾 stands in its own phrase: 規則を above it, に取る below, so the reader comes to the shield where the word does."
-    },
-    {
-      "id": "sentence",
-      "role": "a sentence",
-      "leads": "the sentence, vertical",
-      "ground": "the grey halfway between the opening’s white and black, for 融和",
-      "text": [
-        "たといこの矛盾を融和する事が不可能にしても、それを説明する事はできるはずだ。"
-      ],
-      "readings": "たとい この 矛盾(むじゅん)を 融和(ゆうわ)する 事(こと)が 不可能(ふかのう)にしても、それを 説明(せつめい)する 事(こと)は できるはずだ。",
-      "english": [
-        "Even if this contradiction can’t be reconciled, it should still be possible to explain it."
-      ],
-      "caption": "Natsume Sōseki, in a talk at Gakushūin, 1914. He means the gap between what the critics in England said and what he thought himself. たとい means the same as たとえ.",
-      "how": "Three or four columns from the right, nothing else beside them, red on 矛盾. The first half large, the second the same: no emphasis of ours in his sentence. Say-button beside the English."
+      "how": "MENDED, s1: one 盾, not two. It heads its own section, its reading and meaning on the spear’s column line. 規則を盾に取る runs the full width; 後ろ盾 is larger and stands to the right."
     },
     {
       "id": "near",
@@ -212,24 +196,35 @@
       "leads": "食い違い, set as two giant columns, the left one half a character lower",
       "ground": "two flat earth colours whose edge steps by the same half character",
       "text": [
-        "「三時に着いた。」",
-        "「三時半に着いた。」",
         "食い違い",
         "彼は矛盾している。"
       ],
-      "readings": "三時(さんじ)に 着(つ)いた。 / 三時半(さんじはん)に 着(つ)いた。 / 食(く)い 違(ちが)い",
+      "readings": "食(く)い 違(ちが)い / 彼(かれ)は 矛盾(むじゅん)している。",
       "english": [
-        "“He got there at three.”",
-        "“He got there at half past three.”",
-        "食い違い: accounts, views or figures that don’t match. 矛盾: two things that can’t be reconciled, even in one person.",
+        "Easy to confuse: 食い違い, when accounts, views or figures don’t match. The two overlap, but 矛盾 says they can’t be reconciled. It can be said of one person:",
         "He isn’t consistent with himself."
       ],
-      "how": "MADE: 食い on the right wall, 違い on the left, slipped by half a character with its wall. One witness hangs under each. The step comes back level at the foot, where 彼は矛盾している。 closes the page."
+      "how": "MENDED, s1: the two witnesses are gone, because 矛盾 can be said of them too. 食い on the right wall, 違い on the left, slipped by half a character with its wall. The step comes back level where 彼は矛盾している。 stands."
+    },
+    {
+      "id": "sentence",
+      "role": "a sentence",
+      "leads": "矛 and 盾, 162u each, inside the sentence",
+      "ground": "white over black, as in the opening, and on into the credits",
+      "text": [
+        "たといこの矛盾を融和する事が不可能にしても、それを説明する事はできるはずだ。"
+      ],
+      "readings": "たとい この 矛盾(むじゅん)を 融和(ゆうわ)する 事(こと)が 不可能(ふかのう)にしても、それを 説明(せつめい)する 事(こと)は できるはずだ。",
+      "english": [
+        "Even if this contradiction can’t be reconciled, it should still be possible to explain it."
+      ],
+      "caption": "Natsume Sōseki, in a talk at Gakushūin, 1914. He means the gap between what the critics in England said and what he thought himself. たとい means the same as たとえ. 融和する takes を here; it usually doesn’t.",
+      "how": "MENDED, s1, and moved to the end: the grey, halfway between the two, had already reconciled them. Now 矛 is on white and 盾 on black, unmixed, and they are so large that the other three columns have to keep to the left and to the white. The explaining is done beside them on the black."
     }
   ],
   "claims": [
     {
-      "says": "矛盾 is read むじゅん and means a contradiction, an inconsistency; noun, and with する an intransitive verb",
+      "says": "矛盾 is read むじゅん and means a contradiction, an inconsistency (on the page: two things that can’t both be true, or don’t fit together); noun, and with する an intransitive verb",
       "source": "Bunki dictionary, `studio context 矛盾`",
       "kind": "reading"
     },
@@ -279,13 +274,8 @@
       "kind": "fact"
     },
     {
-      "says": "This spearhead is ceremonial, Japanese, bronze, probably 1st to 2nd century",
+      "says": "The museum calls this spearhead ceremonial. Japanese, bronze, probably 1st to 2nd century",
       "source": "https://www.metmuseum.org/art/collection/search/27612",
-      "kind": "fact"
-    },
-    {
-      "says": "Most bronze spears made in Japan were ritual objects, removed from practical use",
-      "source": "デジタル大辞泉, 銅鉾: 日本製の多くは実用から離れた祭器, https://kotobank.jp/word/%E9%8A%85%E9%89%BE-104192",
       "kind": "fact"
     },
     {
@@ -324,8 +314,8 @@
       "kind": "fact"
     },
     {
-      "says": "食い違い is a mismatch between accounts, views or figures; 矛盾 is for claims or actions that can’t be reconciled",
-      "source": "Bunki dictionary, `studio context 矛盾`, “not the same”",
+      "says": "食い違い is a mismatch between accounts, views or figures. It overlaps with 矛盾, which says they can’t be reconciled",
+      "source": "Bunki dictionary, `studio context 矛盾`, “not the same”. The overlap: デジタル大辞泉 gives 二人の話が矛盾する under 矛盾 (as the facts judge read it, round s1), https://kotobank.jp/word/矛盾-140478",
       "kind": "fact"
     },
     {
@@ -347,122 +337,33 @@
       "says": "盾 is たて, a shield",
       "source": "Bunki dictionary, `studio context 盾`",
       "kind": "fact"
+    },
+    {
+      "says": "鬼 is read おに: a demon, an ogre",
+      "source": "Bunki dictionary, `studio context 鬼`",
+      "kind": "reading"
+    },
+    {
+      "says": "僧 is read そう: a Buddhist monk or priest",
+      "source": "Bunki dictionary, `studio context 僧`",
+      "kind": "reading"
+    },
+    {
+      "says": "The two remarks 「きのうは、一日じゅう家にいた。」 and 「きのう、駅で友だちに会った。」 can’t both be true of one speaker. They are our own examples, not quotations",
+      "source": "Written for this card to go with 前の発言と矛盾する (Bunki dictionary, `studio context 矛盾`); see not_checked",
+      "kind": "fact"
+    },
+    {
+      "says": "融和する usually takes no を; Sōseki’s sentence has 矛盾を融和する",
+      "source": "Bunki dictionary, `studio context 融和`: intransitive verb; the sentence itself, 7568",
+      "kind": "fact"
     }
   ],
   "wanted": [],
   "if_pictures_fail": "",
-  "changed": "the scroll is cropped to the painting and a little of its mount. The spearhead’s photograph is turned point up.",
+  "changed": "the scroll is cropped to the painting and a little of its mount. The spearhead is cut out of its photograph along its edge and turned point down.",
   "adds": {
-    "people": [],
-    "works": [
-      {
-        "id": "met-27612",
-        "title": "Ceremonial Spearhead (Hoko)",
-        "maker": "unknown",
-        "date": "probably 1st–2nd century",
-        "holder": "The Metropolitan Museum of Art",
-        "number": "2018.833.25",
-        "page": "https://www.metmuseum.org/art/collection/search/27612",
-        "image": "https://images.metmuseum.org/CRDImages/aa/original/LC-L_2004_41_31-002.JPG",
-        "terms": "Public Domain. \"public domain images are available for unrestricted commercial and noncommercial use\" (museum page, read 2026-12-22)",
-        "credit": "Gift of Etsuko O. Morris and John H. Morris Jr., 2018. Public domain",
-        "japanese": "Culture given as Japanese; Yayoi period by its date",
-        "state": "checked",
-        "shows": [
-          "spear",
-          "bronze",
-          "weapon",
-          "ceremony"
-        ],
-        "season": "",
-        "acts": "A 矛 that was never meant to go through anything.",
-        "crop": "The whole photograph, point up, 200u wide beside a flat ground. Don’t go wider than about 250u.",
-        "px": "762 x 3970 as turned; the photograph is a little soft at full size"
-      },
-      {
-        "id": "cma-1999.170",
-        "title": "Haniwa in the Form of a Shield",
-        "maker": "unknown",
-        "date": "c. 500",
-        "holder": "Cleveland Museum of Art",
-        "number": "1999.170",
-        "page": "https://www.clevelandart.org/art/1999.170",
-        "image": "https://openaccess-cdn.clevelandart.org/1999.170/1999.170_print.jpg",
-        "terms": "Public Domain. \"You can copy, modify, and distribute this work, all without asking permission.\" (museum page, read 2026-12-22)",
-        "credit": "Public domain",
-        "japanese": "Japan, Kofun period",
-        "state": "refused",
-        "shows": [
-          "shield",
-          "clay",
-          "tomb",
-          "quiver",
-          "warrior"
-        ],
-        "season": "",
-        "acts": "A 盾 of clay, made for a tomb and not for a fight.",
-        "crop": "",
-        "px": "2627 x 3400; the 50 other views 2000 x 3400",
-        "why": "The photograph shows the shield nearly edge-on, and no square view was found. The object and its terms are fine; try again only with a front view."
-      },
-      {
-        "id": "cma-1982.26",
-        "title": "Demon Intoning the Name of the Buddha",
-        "ja": "鬼の念仏図",
-        "maker": "unknown",
-        "date": "1700s",
-        "holder": "Cleveland Museum of Art",
-        "number": "1982.26",
-        "page": "https://www.clevelandart.org/art/1982.26",
-        "image": "https://openaccess-cdn.clevelandart.org/1982.26/1982.26_print.jpg",
-        "terms": "Public Domain. \"You can copy, modify, and distribute this work, all without asking permission.\" (museum page, read 2026-12-22)",
-        "credit": "Purchase from the J. H. Wade Fund. Public domain",
-        "japanese": "Japan, Edo period, an Ōtsu souvenir painting",
-        "state": "checked",
-        "shows": [
-          "demon",
-          "priest",
-          "robe",
-          "gong",
-          "prayer",
-          "horns",
-          "subscription book"
-        ],
-        "season": "",
-        "acts": "One figure that contradicts itself: horns above, a priest’s robe below.",
-        "crop": "190,520,1048,2608: the painting, its printed border and a sliver of mount",
-        "px": "1410 x 3400 with the mount; the painting alone is about 920 wide"
-      }
-    ],
-    "texts": [
-      {
-        "id": "soseki-mujun",
-        "author": "soseki",
-        "where": "私の個人主義, a talk at Gakushūin, 25 November 1914",
-        "original": "たといこの矛盾を融和する事が不可能にしても、それを説明する事はできるはずだ。",
-        "reading": "たとい この むじゅんを ゆうわする ことが ふかのうに しても、それを せつめいする ことは できる はずだ。",
-        "sense": "Even if this contradiction can’t be reconciled, it should still be possible to explain it.",
-        "words": [
-          "矛盾",
-          "融和",
-          "不可能",
-          "説明"
-        ],
-        "source": "https://www.aozora.gr.jp/cards/000148/files/772_33100.html",
-        "japanese": "A Japanese author",
-        "state": "checked"
-      }
-    ],
     "moves": [
-      {
-        "id": "heads-spell-the-word",
-        "does": "The first characters of the lines, read down, are the word.",
-        "how": "Only where each character of the word can truly head a statement of its own and the word is what those statements make together. Giant heads, one exact left edge, lines broken alike.",
-        "state": "trial",
-        "code": "cards/矛盾/card.js",
-        "seen_in": "矛盾: two boasts, one above the other",
-        "watch": "An acrostic for its own sake is a puzzle. The lines must mean the word, not just start with it."
-      },
       {
         "id": "cover-to-undo",
         "does": "Hold a finger over one part and the word stops being true.",
@@ -473,13 +374,13 @@
         "watch": "The page must say all this without a touch."
       },
       {
-        "id": "thing-answers-boast",
-        "does": "A claim in type is answered by the real object beside it.",
-        "how": "The claim as a short question, the object huge, one plain fact. No joke in the type.",
+        "id": "real-thing-takes-its-place",
+        "does": "A real object comes back in exactly the place its character had on the first screen.",
+        "how": "Same grounds, same edge, same neighbour in type. Cut the object out along its own edge and touch nothing else in it.",
         "state": "trial",
-        "code": "cards/矛盾/card.html",
-        "seen_in": "矛盾: a ceremonial spear, a clay shield",
-        "watch": "The fact has to come from the holder or a dictionary."
+        "code": "cards/矛盾/card.css",
+        "seen_in": "矛盾: the bronze spear stands on the edge above 盾",
+        "watch": "Say only what the holder says of the object."
       },
       {
         "id": "touch-to-point-out",
@@ -497,18 +398,40 @@
         "code": "cards/矛盾/card.css",
         "seen_in": "食い違い",
         "watch": "Half a character exactly, or it looks like a mistake."
+      },
+      {
+        "id": "press-in",
+        "does": "Two statements are drawn in from the sides until they press on the word between them.",
+        "how": "All three columns close together in the middle, only their readings between, and the sides left empty.",
+        "state": "trial",
+        "code": "cards/矛盾/card.html",
+        "seen_in": "矛盾: two remarks against 前の発言と矛盾する",
+        "watch": "Readings must still have clear air."
       }
     ]
   },
   "cost": {
-    "plan": "one agent, one pass; tokens and minutes not measured",
-    "make": "one agent, one pass and one round of mending; tokens and minutes not measured"
+    "tokens_thousands": {
+      "plan": 279,
+      "make": 312,
+      "judge_1": 696,
+      "mend": 298,
+      "judge_2": 546
+    },
+    "total_thousands": 2131,
+    "minutes_end_to_end": 27,
+    "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
   },
   "not_checked": [
     "The word’s origin is a Chinese story. The page says so in one line, quotes none of it, and rests on a Japanese dictionary. The owner’s sourcing rule leaves dictionary facts alone, but this is the owner’s to say.",
-    "The two remarks in say, the two in near, and この姿には矛盾がある were written for this card. A native reader should confirm they sound natural.",
-    "Whether this very spearhead was sharpened is not known. The page says ceremony, never “blunt”.",
+    "The two remarks in say were written for this card. A native reader should confirm they sound natural.",
+    "Whether this very spearhead was sharpened or used is not known. The page says only what the museum calls it.",
     "A verse is often quoted with the demon. No source for it could be opened, so it is left out.",
     "Aozora could not be opened by the maker. The Sōseki sentence is as in the sentence bank (7568) and the planner’s reading of the talk."
+  ],
+  "plan_changes": [
+    "s1: near goes before sentence, so the page ends as it began, white over black, and runs on into the credits.",
+    "s1: この姿には矛盾がある and the two witnesses are cut (facts judge).",
+    "s1: the spear’s photograph is no longer shown with its pink wall; the spear is cut out along its edge and stands on white."
   ]
 }

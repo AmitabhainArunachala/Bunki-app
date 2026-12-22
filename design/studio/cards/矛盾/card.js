@@ -1,3 +1,4 @@
+/* global clearTimeout, document, matchMedia, scrollTo, scrollY, setTimeout */
 // The first boast stands alone, the second arrives, and only then are the two heads one word. Once.
 const open = document.getElementById('open');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

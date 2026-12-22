@@ -23,7 +23,7 @@ Run everything from the repository root. `studio` below means `node design/studi
 2. **Plan:** follow [plan.md](plan.md). End with `design/studio/cards/<word>/card.json` filled in. No drawing yet.
 3. **Make:** follow [make.md](make.md). Then `studio check <word>` until it passes, `studio same <word>`, and `studio shot <word>`. Look at every picture it makes.
 4. **Judge:** give each file to its own fresh agent that hasn't seen your work or reasons: [judge-facts.md](judge-facts.md) and [judge-design.md](judge-design.md). Paste the file whole and name the card. Save what they say as lines in `verdicts.jsonl`.
-5. **Mend:** fix the facts first, then the one worst spot. Judge again. Two rounds without a real gain means change the idea, not the details.
+5. **Mend:** fix the facts first, then the weakest spots, from the foot of the page up. Judge again. Two rounds without a real gain means change the idea, not the details.
 6. **Pass it on:** write what you learned in the card's own `learned.jsonl`, as [make.md](make.md) says. Never edit `design/studio/library/`: one person tends it, by [tend.md](tend.md).
 7. **Stop there.** Copy the best stills in, set `state` to `judged`, and open a draft pull request. Only the owner makes a card `approved`. Don't merge.
 

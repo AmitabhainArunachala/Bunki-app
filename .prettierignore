@@ -109,3 +109,9 @@ scripts/ci/voice-reader-order.node.mjs
 # sky-handoff slice night-chart; sky-reading slices star-words): reformatting them breaks those tests.
 scripts/ci/night-chart.node.mjs
 scripts/ci/star-words.node.mjs
+
+# Word cards and their library: hand-set pages, one record a line, a catalogue table and measured tables. Agents write
+# many cards at once, and reformatting would hide what changed.
+design/studio/
+.agents/skills/make-word-card/
+.claude/skills/

@@ -1,3 +1,4 @@
+/* global IntersectionObserver, document, matchMedia, performance, requestAnimationFrame */
 // The edge of the rain crosses the horse once and stops in the middle of its back. It follows a finger, then settles.
 // The three columns of 立つ stand up once. Under reduced motion both simply are where they belong.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

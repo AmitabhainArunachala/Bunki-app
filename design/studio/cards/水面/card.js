@@ -1,3 +1,4 @@
+/* global Image, IntersectionObserver, addEventListener, devicePixelRatio, document, matchMedia, performance, requestAnimationFrame, setTimeout */
 // The sea: one real picture, bent by a small shader. The letters’ ink, its order of writing and the sea’s mask are in tex/aux.webp.
 {const cv=document.getElementById('cv'),s1=document.getElementById('s1');
 const FR=`precision highp float;
@@ -47,4 +48,4 @@ let held=0;const at=e=>{const r=cv.getBoundingClientRect();drop((e.clientX-r.lef
 cv.addEventListener('pointerdown',at);cv.addEventListener('pointermove',e=>{if(e.buttons&&performance.now()-held>170){held=performance.now();at(e)}});
 cv.addEventListener('webglcontextlost',()=>{s1.classList.remove('live');on=false});
 draw(performance.now());if(gl.getError()===gl.NO_ERROR){s1.classList.add('live');go();if(!calm)setTimeout(()=>{drop(213,544);go()},900)}
-}catch(e){s1.classList.remove('live')}})();}
+}catch {s1.classList.remove('live')}})();}

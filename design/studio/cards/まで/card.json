@@ -2,10 +2,10 @@
   "word": "まで",
   "reading": "まで",
   "tier": "picture",
-  "state": "made",
+  "state": "judged",
   "plain": "X まで: go on through everything up to X, and stop there. X is inside. The verb is what keeps going. X can be a place, an hour, a depth, or the last one you'd expect (even the dog). With nothing after it, まで closes: this much and no more.",
-  "idea": "A letter hangs down the page from the woman reading it to the one hidden under the floor, and every section runs on until まで and stops dead there, as Japanese letters themselves can.",
-  "acts": "Place: the letter unrolls past the bottom of the first screen and the giant まで waits where it ends. Hour: the day’s colour comes down the section and stops at the foot of まで. Depth: まで sits in the marrow of a giant 骨. Even: the letter gets as far as the dog. まで against までに: 待つ repeats right up to the hour, 帰る happens once somewhere before it. The end: the page’s last word before the credits is まで.",
+  "idea": "A letter hangs down the page from the woman reading it to the one hidden under the floor, and what each section shows runs on as far as its まで: a day, a chill, an hour of waiting, a letter read even by the dog.",
+  "acts": "Place: the letter unrolls past the bottom of the first screen and the giant まで waits where it ends. Hour: the day’s colour comes down the section and stops at the foot of まで. Depth: the sentence goes down through a giant 骨 and まで lies in its last hollow. Even: in the play’s own scene the letter reaches the spy under the floor; below it, the dog. まで against までに: one edge, seven o’clock, across both halves; 待つ runs right up to it, 帰る happens once above it. The end: the page’s last word before the credits is まで.",
   "directions": [
     {
       "idea": "A line or arrow runs from から to まで",
@@ -29,7 +29,7 @@
       "idea": "Depth from type alone: skin, bone, marrow, each line lower, まで at the bottom",
       "expected": 0.3,
       "chosen": false,
-      "why": "One sense out of four, and sinking belongs to 水面下. Turned inside out for one section: まで sits inside the bone."
+      "why": "One sense out of four, and sinking belongs to 水面下. Turned inside out for one section: the sentence goes down inside the bone."
     },
     {
       "idea": "A letter let down from hand to hidden reader: it reaches the place (as far as), reaches someone it shouldn’t (even), and ends on the word letters can end on (まずはお礼まで)",
@@ -82,7 +82,7 @@
     {
       "id": "cma-1985.360",
       "for": "dog",
-      "crop": "Full width, from just above the man’s head to the ground under the veranda. It must show the letter in his hands, the edge of the floor and the dog beneath, all whole. Leave out the balcony. The _print.jpg is 2333 x 3400; use 1985.360, not its alt files."
+      "crop": "See adds.works: two crops of the one print."
     },
     {
       "id": "met-55582",
@@ -112,45 +112,47 @@
     {
       "id": "place",
       "role": "reading, meaning, first use",
-      "leads": "空港まで, one line, 88u a character",
+      "leads": "空港まで, one line, 97u a character",
       "ground": "cool white #f0f2f1",
-      "lay": "空港まで 88u from margin to margin, 送るよ。 42u ending under で, English at its left. The entry. 大阪までの切符 34u, English under it. 一時から at the left margin and 三時まで at the right on one line, with the hours between them left empty."
+      "lay": "空港まで 97u from margin to margin, 送るよ。 42u ending under で, English at its left. The entry. 大阪までの切符 34u, English under it. 一時から at the left margin and 三時まで at the right on one line, with the hours between them left empty."
     },
     {
       "id": "day",
       "role": "until (an hour)",
-      "leads": "昼は日の暮るるまで, one vertical column, about 78u a character",
+      "leads": "昼は日の暮るるまで, two vertical columns, 128u a character",
       "ground": "day yellow #e8b83a, cut hard at the foot of で to night blue #16233f",
-      "lay": "The poem's column is 94u, at the right. Changed from the plan: the modern 日が暮れるまで, 46u, stands in the same yellow at the left, and both まで end on the same edge, where the yellow stops. Each has its English under it in the night blue, then two facts.",
-      "move": "Once, when the section comes in: the yellow, with the words on it, comes down over the night blue in 3.4 s and stops at まで. Without script or with reduced motion it is already there."
+      "lay": "昼は日の stands at the right, 暮るるまで hangs lower at the left, and the yellow stops 16u under で. The English stands on the same edge. In the night blue: where the line is from, today’s form of the verb, and one whole modern sentence with a plain verb before まで, 私は死ぬまで戦う。 38u.",
+      "move": "Once, when the section comes in: 昼は is lit from the first frame, then the yellow comes down over the night blue in 3.4 s and stops at まで. Without script or with reduced motion it is already there."
     },
     {
       "id": "marrow",
       "role": "to (a depth or degree)",
-      "leads": "one 骨, 390u, weight 800",
-      "ground": "ice #cfe0e8",
-      "lay": "骨 390u, whole. の髄 in the upper closed room of its lower half and まで, red, in the one below, 29u (32u touched the strokes). Under it the whole sentence with readings, 40u, the English, and ‘髄 is the marrow.’"
+      "leads": "one 骨, 620u, weight 800, wider than the phone",
+      "ground": "ice #cfe0e8, then the bone’s own blue #15324f",
+      "lay": "The sentence is one column with the giant 骨 as its first character: の and 髄 in its two closed rooms, まで, red, in the hollow between its legs. The bone’s feet run into the ground of the same blue, so that hollow is closed: まで is the bottom. The column stands 24u left of the middle, where the hook of the right leg leaves room for で. 冷えた。 goes on below, with the English at its left and 骨 and 髄 explained at its right.",
+      "move": "Once: the whole bone is seen first, then it grows to 620u from its feet in 3.2 s, in as far as the marrow. Still, it is already there."
     },
     {
-      "id": "dog",
+      "id": "even",
       "role": "even",
-      "leads": "the Utamaro print, full width",
-      "ground": "the Utamaro print, then a plum band #2c1527",
-      "lay": "The print is 390u x 622u, not 390u x 400u. The crop stops at the pillar on the right, which leaves out nearly all of the woman's robe and lets the whole length of the letter fall to the dog. No text on it. In card.html the picture is section dog and the plum band is section even: 犬にまで読まれた。 41u, ‘Even the dog read it.’, and the two notes."
+      "leads": "the Utamaro print, full width and 792u tall",
+      "ground": "plum #2c1527, then the print",
+      "lay": "At the top left the same print’s small inset, 236u, the play’s own scene: the letter reaches the spy under the floor, with the two notes at its right. Then 犬にまで読まれた。 46u and ‘Even the dog read it.’ The plum steps down over the lower edge of the inset, so the print below begins with the whole signature 歌麿筆, and the section ends on the dog."
     },
     {
       "id": "made-ni",
       "role": "what it gets confused with: までに",
-      "leads": "待つ, repeated until it fills its half",
-      "ground": "bottle green #12402f",
-      "lay": "One green, two halves. Above: 待つ in vertical columns, 35u, edge to edge for 318u, then the whole sentence 七時まで待つ。 44u and its English. Below: an equal space, empty but for one 帰る at 35u, then 七時までに帰る。 at the same size. Changed from the plan: whole sentences stand at the foot of each half, not 七時まで and 七時までに alone, so each example stays in one piece. The field and the lone 帰る are aria-hidden."
+      "leads": "七時, 180u, under one edge that crosses both halves",
+      "ground": "bottle green #12402f before seven, pale green #dbe5d3 from seven on",
+      "lay": "Time runs down. Right half: 待つ in four columns, 44u, down to the edge. Left half: one 帰る at 44u, well above it. The edge is seven o’clock, and 七時 stands under it across both halves. Below, each half has its whole sentence as a column, 40u, with its English at its left. The field, the lone 帰る and the large 七時 are aria-hidden.",
+      "move": "Once: the waiting comes down a row at a time in 4.4 s until seven; 帰る appears once on the way. Still, all of it is there."
     },
     {
       "id": "end",
       "role": "the last sense, and the end of the page",
       "leads": "まずはお礼まで。, one vertical column",
       "ground": "plain letter white #fbfaf6",
-      "lay": "566u. The column, 75u a character, stands at the right and its 。 sits on the section's foot. English at upper left, then the more formal sentence on two lines, 27u."
+      "lay": "626u. The column, 82u a character, stands at the right and ends near the section’s foot. English at upper left, then the full, more polite sentence on two lines, 30u."
     }
   ],
   "claims": [
@@ -175,8 +177,8 @@
       "kind": "fact"
     },
     {
-      "says": "More formal for thanks: まずは、お礼申し上げます",
-      "source": "@IT, https://atmarkit.itmedia.co.jp/ait/articles/1412/18/news001.html",
+      "says": "Ending on まで leaves the end of the sentence out; the more polite form is まずはお礼申し上げます",
+      "source": "Mynavi News, https://news.mynavi.jp/article/20210908-1946548/ (it says this of 取り急ぎお礼まで)",
       "kind": "fact"
     },
     {
@@ -210,124 +212,28 @@
       "kind": "fact"
     },
     {
-      "says": "Both prints make fun of Act VII of the play Chūshingura, where a spy under the veranda reads the hero’s letter",
+      "says": "Both prints make fun of Act VII of the play Chūshingura, where a spy under the veranda reads the hero’s letter; Utamaro’s inset shows that scene",
       "source": "https://www.metmuseum.org/art/collection/search/55118 ; https://www.clevelandart.org/art/1985.360",
       "kind": "story"
     },
     {
       "says": "In Utamaro’s print the spy has become a dog: both can be called inu",
-      "source": "https://www.clevelandart.org/art/1985.360",
+      "source": "https://www.clevelandart.org/art/1985.360 ; 犬 as a spy: Digital Daijisen and Seisenban Nihon Kokugo Daijiten, https://kotobank.jp/word/%E7%8A%AC-435259",
+      "kind": "fact"
+    },
+    {
+      "says": "私は死ぬまで戦う。 I will fight to the last breath.",
+      "source": "Bunki example bank, sentence 4294",
+      "kind": "fact"
+    },
+    {
+      "says": "暮れる is く・る (attributive 暮るる) in the classical language",
+      "source": "Headword note ［文］く・る［ラ下二］, https://www.weblio.jp/content/%E6%9A%AE%E3%82%8C%E3%82%8B",
       "kind": "fact"
     }
   ],
-  "changed": "The pillar print is shown whole, with its worn edges trimmed. The Utamaro print is cropped to the man, the letter and the dog.",
+  "changed": "The pillar print is shown almost whole: a thin strip is trimmed at the sides. The Utamaro print is shown in two parts: its small inset picture, and the man, the letter and the dog. The woman on the balcony is left out.",
   "adds": {
-    "people": [
-      {
-        "id": "kiyonaga",
-        "name": "Torii Kiyonaga",
-        "ja": "鳥居清長",
-        "lived": "1752-1815",
-        "does": "print designer",
-        "known_for": "tall figures, and pillar prints that use the whole height"
-      },
-      {
-        "id": "utamaro",
-        "name": "Kitagawa Utamaro",
-        "ja": "喜多川歌麿",
-        "lived": "about 1754-1806",
-        "does": "print designer",
-        "known_for": "women seen close, and jokes on famous plays"
-      },
-      {
-        "id": "okamoto",
-        "name": "The Okamoto sovereign",
-        "ja": "岡本天皇",
-        "lived": "600s; either Emperor Jomei or Empress Saimei",
-        "does": "sovereign and poet",
-        "known_for": "Man’yōshū 485 to 487"
-      }
-    ],
-    "works": [
-      {
-        "id": "met-55118",
-        "title": "The Love Letter",
-        "maker": "kiyonaga",
-        "date": "late 1700s",
-        "holder": "The Metropolitan Museum of Art",
-        "number": "JP1210",
-        "page": "https://www.metmuseum.org/art/collection/search/55118",
-        "terms": "Public Domain. \"public domain images are available for unrestricted commercial and noncommercial use without permission or fee\" (museum page, read 2026-12-22)",
-        "credit": "Public domain. Rogers Fund, 1920",
-        "japanese": "Japanese print designer; a joke on a Japanese play",
-        "state": "checked",
-        "shows": [
-          "letter",
-          "veranda",
-          "courtesan",
-          "mirror",
-          "hidden reader",
-          "under the floor",
-          "man on a balcony"
-        ],
-        "season": "",
-        "acts": "The letter unrolls from the reader’s hands to someone hidden below. The print itself is five and a half times as tall as it is wide.",
-        "crop": "Whole, but the sheet is bowed: a straight crop with no mount showing (box 38,42,659,3810) loses up to 20 px, about 3%, at the sides.",
-        "px": "729 x 3888 with its mount; the print itself about 680 x 3810"
-      },
-      {
-        "id": "cma-1985.360",
-        "title": "Act VII from the series The Storehouse of Loyal Retainers",
-        "maker": "utamaro",
-        "date": "about 1801-2",
-        "holder": "Cleveland Museum of Art",
-        "number": "1985.360",
-        "page": "https://www.clevelandart.org/art/1985.360",
-        "image": "https://openaccess-cdn.clevelandart.org/1985.360/1985.360_print.jpg",
-        "terms": "Public Domain. \"You can copy, modify, and distribute this work, all without asking permission.\" (museum page, read 2026-12-22)",
-        "credit": "CC0. The Kelvin Smith Collection, given by Mrs. Kelvin Smith",
-        "japanese": "Japanese print designer; a joke on a Japanese play",
-        "state": "checked",
-        "shows": [
-          "letter",
-          "dog",
-          "veranda",
-          "man",
-          "courtesan",
-          "balcony",
-          "fan",
-          "insect cage"
-        ],
-        "season": "a warm night",
-        "acts": "The letter reaches even the dog under the floor.",
-        "crop": "Box 32,60,1290,2056 in raw/cma-1985.360-lower.png: the man, the letter, the floor’s edge, the dog, up to the pillar. The last character of the signature, 筆, stays in; the rest of it is above the crop.",
-        "px": "2333 x 3400 whole; the lower part we hold is 2260 x 2160"
-      }
-    ],
-    "texts": [
-      {
-        "id": "okamoto-manyo-485",
-        "author": "okamoto",
-        "where": "Man’yōshū 485, from a long poem",
-        "original": "昼は日の暮るるまで 夜は夜の明くる極み",
-        "reading": "ひるは ひの くるるまで よるは よの あくる きわみ",
-        "sense": "All day, until the day grows dark; all night, to the very end, when the night grows light.",
-        "turns": "まで and 極み stand in matching lines: the end reached, and the furthest point.",
-        "words": [
-          "まで",
-          "昼",
-          "日",
-          "暮れる",
-          "夜",
-          "明ける",
-          "極み"
-        ],
-        "season": "",
-        "source": "https://kotobank.jp/word/%E8%BF%84-635186",
-        "japanese": "A Japanese sovereign, in the oldest Japanese anthology",
-        "state": "checked"
-      }
-    ],
     "moves": [
       {
         "id": "stops-on-the-word",
@@ -338,38 +244,39 @@
         "watch": "Only for words that mean a limit. Elsewhere it is a coloured block."
       },
       {
-        "id": "whole-length-object",
-        "does": "A long thing is shown whole at its own shape, longer than the screen, so the reader has to travel it.",
-        "how": "A pillar print or a scroll at half the phone’s width, with one line waiting at its far end.",
-        "state": "trial",
-        "seen_in": "まで: the letter from the veranda to the one under the floor",
-        "watch": "The word’s meaning must already stand at the top."
-      },
-      {
-        "id": "inside-the-character",
-        "does": "The rest of the phrase is set inside the closed spaces of its own giant first character.",
-        "how": "Measure the counters in the font first. Horizontal type only, one short piece to a space.",
-        "state": "trial",
-        "seen_in": "骨の髄まで: まで in the hollow of 骨",
-        "watch": "Only when the phrase means inside. Set it at about three quarters of the room’s height."
-      },
-      {
         "id": "fill-against-once",
-        "does": "Two look-alikes share one frame: one is repeated until it fills it, the other happens once.",
-        "how": "Same height, same foot. The empty half must be really empty.",
+        "does": "Two look-alikes share one edge: one is repeated right up to it, the other happens once before it.",
+        "how": "Halves side by side over one hard edge, with the limit itself large under it. The empty half must be really empty.",
         "state": "trial",
-        "seen_in": "七時まで待つ and 七時までに帰る"
+        "seen_in": "七時まで待つ and 七時までに帰る",
+        "watch": "Without a visible limit the repeated word is only a pattern."
       }
     ]
   },
   "cost": {
-    "note": "Plan: one agent, one pass, not measured. Making: one agent, four rounds of shots; tokens and minutes not visible to the maker.",
-    "rounds": 4
+    "tokens_thousands": {
+      "plan": 269,
+      "make": 312,
+      "judge_1": 680,
+      "mend": 294,
+      "judge_2": 534
+    },
+    "total_thousands": 2089,
+    "minutes_end_to_end": 27,
+    "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
   },
   "not_checked": [
     "The kana reading of 夜は夜の明くる極み has no source we opened. Only 昼は日の暮るるまで goes on the page. Its furigana (ひる, ひ, く) are ordinary readings, but were not found printed for this poem.",
-    "犬にまで読まれた。, 七時まで待つ。, 七時までに帰る。 and 日が暮れるまで are the planner’s own, on dictionary patterns. A Japanese reader should confirm them.",
     "The maker looked at both pictures: the letter can be followed to the woman under the floor, and the dog is plain to see. The maker did not open the museum pages or the dictionary sources again.",
-    "Whether a man in a loincloth, seen from the side, suits every reader of the app is the owner’s call."
+    "Whether a man in a loincloth, seen from the side, suits every reader of the app is the owner’s call.",
+    "七時まで待つ。 and 七時までに帰る。 are the planner’s own, on the Japan Foundation’s pattern."
+  ],
+  "ask": [
+    "犬にまで読まれた。 for ‘Even the dog read it.’: is it natural, said by the one whose letter it is? Built on 子供にまでばかにされる (Digital Daijisen, 迄, sense 4)."
+  ],
+  "plan_changes": [
+    "Round s1 mend: 日が暮れるまで dropped (exact phrase not sourced); 私は死ぬまで戦う。 from the example bank shows the plain verb instead.",
+    "The sections dog and even are one, and the print’s inset, the scene from the play, was brought in.",
+    "まで against までに now shares one seven o’clock edge."
   ]
 }

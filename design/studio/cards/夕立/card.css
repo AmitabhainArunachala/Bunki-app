@@ -4,28 +4,38 @@ body { color: #17181a; }
 #open { height: 633u; background: #2d2d2d; }
 .big { font-weight: 800; }
 .big i { width: 152u; font-size: 152u; line-height: 152u; color: #17181a; }
-.big .in { color: #f0ead9; }
+.big .in { width: 196u; font-size: 196u; line-height: 196u; color: #f0ead9; }
 #meaning { height: 288u; background: #e9e0cc; }
 .say { position: absolute; left: 20u; top: 228u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#caught { height: 802u; background: #312e2f; color: #f0ead9; }
-#title { height: 274u; background: #20263f; color: #f0ead9; }
-#caught .h, #title .h, #poem .h, .wet .h { color: var(--red-on-dark); }
-#after { height: 323u; background: #d5c1a2; }
+#caught { height: 826u; background: #312e2f; color: #f0ead9; }
+#title { height: 280u; background: #d9c4a2; }
+#caught .h, #sentence .h, #poem .h, .wet .h { color: var(--red-on-dark); }
+#after { height: 770u; background: #2d2d2d; }
+.ridge { pointer-events: none; }
+#sun .rb:last-child { margin-top: -52u; }
 #edge { height: 600u; background: #d9bd7a; touch-action: pan-y; }
 .side { position: absolute; inset: 0; }
 .dry { background: #d9bd7a; color: #17181a; }
 .wet { background: #2b3238; color: #f0ead9; clip-path: inset(0 calc(390u - var(--edge, 203u)) 0 0); }
 .horse { position: absolute; left: 48u; top: 18u; width: 310u; text-align: center; font: 800 310u/310u JP, 'Hiragino Mincho ProN', serif; }
 .hit { left: 0; top: 18u; width: 390u; height: 390u; cursor: pointer; }
-#yuu { height: 578u; background: #c9682f; }
 #tatsu { height: 640u; background: #dfe0dc; }
 .grow { position: absolute; left: 0; width: 390u; }
-#sentence { height: 540u; background: #9fb08a; }
+#sentence { height: 896u; background: #d9bd7a; }
+/* The sentence goes under the cloud at 夕立 and into the rain at 遭った. */
+.cloud { position: absolute; left: 0; top: 284u; width: 390u; height: 180u; background: #312e2f; }
+#sentence > img { top: 430u; }
+#said i:nth-child(9) { font-weight: 600; }
+.pale, #said i:nth-child(8), #said .rb:nth-child(-n+16) { color: #f0ead9; }
+#said i:nth-child(n+6) { margin-top: 13u; }
+#said i:nth-child(n+9):not(.rb), #said i.rb:nth-child(17) { margin-top: 30u; color: #000; }
 #poem { height: 676u; background: #1d2a4a; color: #f0ead9; }
 /* The columns stand up from the floor, once. */
 .wait .grow { transform: translateY(460u); }
 .up .grow { transition: transform 1.1s cubic-bezier(.2,.7,.25,1); }
 .up .g2 { transition-delay: .25s; } .up .g3 { transition-delay: .5s; }
-#credits { color: #35312a; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }
-.g1 { top: 263.2u; } .g2 { top: 407.7u; } .g3 { top: 475.2u; }
+#credits { color: #35312a; font-family: GME, GM, JP, serif; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }
+.g1 { top: 263.2u; } .g2 { top: 403.2u; } .g3 { top: 470.2u; }
+/* あ stands between two of the print’s rain lines. */
+#said i.rb:nth-child(17) { margin-top: 34u; }

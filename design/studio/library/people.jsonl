@@ -9,3 +9,9 @@
 {"id": "shitago", "name": "Minamoto no Shitagō", "ja": "源順", "lived": "911-983", "does": "poet, scholar"}
 {"id": "ienaga", "name": "Minamoto no Ienaga", "ja": "源家長", "lived": "died 1234", "does": "poet"}
 {"id": "unknown", "name": "A maker whose name is lost", "does": ""}
+{"id": "toshiyori", "name": "Minamoto no Toshiyori", "ja": "源俊頼", "lived": "about 1055-1129", "does": "poet", "known_for": "compiler of the Kin’yōshū"}
+{"id": "soseki", "name": "Natsume Sōseki", "ja": "夏目漱石", "lived": "1867-1916", "does": "novelist", "known_for": "Botchan, Kokoro, I Am a Cat"}
+{"id": "daijisen", "name": "Digital Daijisen", "ja": "デジタル大辞泉", "does": "dictionary, published by Shogakukan"}
+{"id": "kiyonaga", "name": "Torii Kiyonaga", "ja": "鳥居清長", "lived": "1752-1815", "does": "print designer", "known_for": "tall figures, and pillar prints that use the whole height"}
+{"id": "utamaro", "name": "Kitagawa Utamaro", "ja": "喜多川歌麿", "lived": "about 1754-1806", "does": "print designer", "known_for": "women seen close, and jokes on famous plays"}
+{"id": "okamoto", "name": "The Okamoto sovereign", "ja": "岡本天皇", "lived": "600s; either Emperor Jomei or Empress Saimei", "does": "sovereign and poet", "known_for": "Man’yōshū 485 to 487"}

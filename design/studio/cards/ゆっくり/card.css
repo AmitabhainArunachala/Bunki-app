@@ -1,8 +1,9 @@
 /* ゆっくり. Each act is set twice at one size. Only the room and the time change. */
 html,body{background:#e6ebec;color:#17191b}
 .dark{color:#f3f1ea}.dark .v .h{color:var(--red-on-dark)}
+.jp .kana{font-size:1em}
 .tsu{writing-mode:vertical-rl}
-.quick.on i,.slow.on i,.req.on i,#read .on i,#float.on i{opacity:1}
+.quick.on i,.slow.on i,.req.on i,#early .on i,#host.on i,#float.on i{opacity:1}
 .act{position:absolute;left:20u;display:flex;gap:26u}
 .act button{min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
 .act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
@@ -11,7 +12,7 @@ html,body{background:#e6ebec;color:#17191b}
 #giant{left:40u;top:40u;width:330u;height:1320u;font-weight:600}
 #giant i{left:0;width:330u;height:330u;font-size:330u;line-height:330u}#giant .tsu{left:14u}
 
-#breath{height:940u;background:#17232c}
+#breath{height:940u;background:#111b23}
 #exhale{left:92u;top:44u;width:64u;height:800u;font-weight:600}
 #exhale i{left:0;width:64u;font-size:62u;line-height:64u}
 #exhale .rb{left:69u;width:20u;font-size:20u;line-height:20u}
@@ -19,21 +20,18 @@ html,body{background:#e6ebec;color:#17191b}
 #rise{height:800u;background:#c3c996;color:#14160c}
 #climb{left:20u;top:152u;width:350u;height:610u;font-weight:600;pointer-events:none}
 #climb i{width:52u;font-size:52u;line-height:52u;pointer-events:auto}
-#climb b{position:absolute;left:0;top:-17u;width:52u;font-size:17u;line-height:17u}
+#climb b{position:absolute;left:6u;top:-17u;width:17u;font-size:17u;line-height:17u}
 
-#eyes{height:800u;background:#f4e7b8;color:#17120a}
-.lid{position:absolute;left:0;width:390u;background:#15110f}
-#upper{top:-120u;height:460u}#lower{top:566u;height:354u}
+/* One eye, three times down the page: wide, half, a slit. --t and --b are where the upper and lower lid stand, --p and --q how far each is bowed. */
+#eyes{height:760u;background:#15110f;color:#17120a}
 .lit{color:#f3ead0}
+.eye{position:absolute;left:0;width:390u;height:300u;background:#f4e7b8;clip-path:inset(var(--t) -30u var(--b) -30u round 225u / var(--p) var(--p) var(--q) var(--q))}
+#wide{top:182u;--t:0u;--b:38u;--p:152u;--q:110u}#half{top:386u;--t:88u;--b:94u;--p:68u;--q:50u}#slit{top:448u;--t:178u;--b:92u;--p:17u;--q:13u}
 
-#ask{height:890u;background:#d8d6d0}#ask .act{top:288u}
+#ask{height:1024u;background:#d8d6d0}#ask .act{top:296u}
 
-#room{height:856u;background:#14223a}
-#train{height:840u;background:#cbcdca}
-#edge{position:absolute;left:0;bottom:0;width:390u;height:34u;background:#e8b81c}
-#sentence{height:920u;background:#3a2519;color:#f6ead8}
-.kyou{position:absolute;left:317u;top:58u;width:15u;font:600 15u/19u JP,serif;writing-mode:vertical-rl;letter-spacing:3u}
-#mixup{height:750u;background:#a9d0c6;color:#0d1a17}
-#float{left:20u;top:400u;width:330u;height:100u;font-weight:600}
-#float i{width:76u;font-size:76u;line-height:76u}
+#room{height:880u;background:#0c1629}
+#train{height:1010u;background:#cbcdca}
+#edge{position:absolute;left:0;bottom:0;width:390u;height:46u;background:#e8b81c}
+#mixup{height:976u;background:#8abbae;color:#0a1512}
 #credits{background:#e6ebec}
