@@ -172,7 +172,9 @@ function retireScaleTransients() {
   clearWordLadder();
   clearReaderReadings();
   clearReaderSummons();
-  stopReadAloud();
+  // a move between the scales of one article (word, kanji, sentence) leaves its read going: only pause stops it (M7).
+  // Leaving the article ends it where it is left: openPassage for another passage, render for another room
+  stopReadAloud({ keepArticle: S.view === 'reader' });
   stopSentenceListening();
 }
 
