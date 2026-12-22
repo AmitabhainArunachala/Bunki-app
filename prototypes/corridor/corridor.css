@@ -7506,6 +7506,7 @@ body.zen .review-reveal {
 /* the fast answers (decks/player/quick-answer.js): a sideways swipe belongs to the card, a scroll stays the page's */
 .review-face:not([data-card-face='question']) { touch-action: pan-y; }
 .review-quick { margin: 0 0 8px; text-align: center; font: 500 var(--type-caption)/1.5 var(--sans); color: var(--ink-2); }
+body.zen .review-quick { color: color-mix(in srgb, var(--zen-text) 72%, transparent); }
 .grade.anki.g-again { border-top-color: var(--srs-learn); }
 .grade.anki.g-again .g-label { color: var(--srs-learn); }
 .grade.anki.g-hard { border-top-color: var(--srs-hard); }
