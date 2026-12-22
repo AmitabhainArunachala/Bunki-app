@@ -222,6 +222,7 @@ const SHELL = [
   // 単語帳 opens offline from install, like the context deck
   // 集中道場 › デッキ opens offline from install
   'decks/player/engine.js',
+  'decks/player/quick-answer.js',
   'decks/player/mount.js',
   'decks/player/shared-mount.mjs',
   'decks/player/shared-frame.html',

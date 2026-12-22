@@ -227,6 +227,7 @@ describe('sw.js shell', () => {
     for (const path of [
       'decks/player/mount.js',
       'decks/player/engine.js',
+      'decks/player/quick-answer.js',
       'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
       'vendor/shared-study-engine/client/vendor/srs-core.mjs',
       'modules/srs-ui-copy.mjs',
