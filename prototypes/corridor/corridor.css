@@ -7437,12 +7437,13 @@ body.zen .anki-counts .c-learn { color: #ec9a86; }
 body.zen .anki-counts .c-due { color: #9fd59c; }
 .anki-undo-slot {
   position: fixed;
-  top: calc(6px + env(safe-area-inset-top));
+  /* the same line and height as the two controls beside it (.zen-exit, .zen-more) */
+  top: calc(4px + env(safe-area-inset-top));
   left: 52px;
   z-index: 6;
 }
 .anki-undo-slot .review-undo {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
   font-size: var(--type-label);
 }
@@ -8076,7 +8077,7 @@ body.ginga[data-view='drift'] #drift-layer #sky {
 }
 .ws-encounter-practice-btn {
   align-self: flex-start;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 10px;
   border: 1px solid var(--color-rule, var(--line));
   border-radius: var(--radius-control, 6px);
