@@ -227,6 +227,7 @@ try {
     'decks/context-dense/engine.js',
     'decks/context-dense/mount.js',
     'decks/player/engine.js',
+    'decks/player/quick-answer.js',
     'decks/player/mount.js',
     'decks/personal/engine.mjs',
     'decks/personal/mount.mjs',

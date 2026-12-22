@@ -12,6 +12,7 @@ import { createPublicExamples } from './modules/public-examples.mjs';
 import { automaticExample, discoveryArticle } from './modules/word-examples.mjs';
 import { bindArticleBody } from './modules/article-source.mjs';
 import { registerFurtherEditions } from './modules/further-english.mjs';
+import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
@@ -34485,6 +34486,10 @@ function renderReview(main) {
     note.setAttribute('role', 'status');
     main.append(note);
   }
+  // the fast answers, said once: on the first card of a sitting that offers both sides
+  if (rv.ix === 0 && !rv.history.length && !notRecalled) {
+    main.append(el('p', 'review-quick', tx('← もう一度　　左右をタップ・スワイプ　　ふつう →', '← Again　　Tap a side or swipe　　Good →')));
+  }
   main.append(row);
   // rest · undo · the full entry live behind the … mark — the zen glass
   // holds only the card and the four honest buttons
@@ -34707,6 +34712,26 @@ function reviewKeys(ev) {
   if (grade) press(document.querySelector(`.grade-row .grade.g-${grade}`));
 }
 document.addEventListener('keydown', reviewKeys);
+
+/* The fast answers in the review room (the owner, 2026-12-22): the turned card's right side, or a swipe right, presses
+ * Good; its left side, or a swipe left, presses Again. They press the row's own buttons, so every law the buttons keep
+ * (a check that must repeat offers no Good, a drill schedules nothing, a window that cannot save grades nothing) holds
+ * here too. Never under an open sheet, dialog or picker, as reviewKeys. */
+function reviewTurnedCard() {
+  const rv = S.review;
+  if (S.view !== 'review' || !rv?.revealed || rv.pending || S.stack.length || S.strokes || worldPickerEls) return null;
+  if (document.querySelector('dialog[open], #sheet, #mini, [data-word-sheet-footer], [data-practice-once-modal]')) return null;
+  const surface = document.querySelector('.review-face');
+  return surface && document.querySelector('.grade-row .grade') ? { key: rv.queue[rv.ix], surface, avoid: '.tok, .japanese-lookup-word' } : null;
+}
+quickAnswers(document, {
+  turned: reviewTurnedCard,
+  swipe: true,
+  answer: (side) => {
+    const button = document.querySelector(`.grade-row .grade.g-${side}`);
+    if (button && !button.disabled) button.click();
+  },
+});
 /** The optional break between cards (srsPrefs.pauseEvery). Nothing is hidden: the queue
  * waits whole, and leaving to the lists keeps today's number on the 復習する button. */
 function renderReviewBreak(main, rv, graded) {

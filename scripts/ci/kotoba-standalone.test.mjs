@@ -167,6 +167,7 @@ function fixture(directory) {
   for (const rel of [
     'decks/player/mount.js',
     'decks/player/engine.js',
+    'decks/player/quick-answer.js',
     'decks/player/player.css',
     'decks/player/shared-mount.mjs',
     'modules/srs-ui-copy.mjs',
