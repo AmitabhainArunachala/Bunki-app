@@ -35726,7 +35726,13 @@ function renderStudyRoom(main) {
   name.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   main.append(name);
   // M6 · the room's card requests reach Bunki's one keep (keepStudyRoomWord)
-  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord } }); };
+  // the room's "say answers aloud when shown" is Bunki's one voice switch (his must M16): it reads and writes the same
+  // device choice, so off in Settings is off in the room too
+  const voiceOnReveal = {
+    read: () => wordVoice() !== 'off',
+    write: (on) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, on ? 'on' : 'off'),
+  };
+  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal }); };
   if (sharedDeckMount) { open(sharedDeckMount); return; }
   const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
   main.append(loading);
