@@ -135,10 +135,12 @@ function listen() {
 }
 
 /** The sky draws on a graphics card and stands aside for the old first screen where there is none, as on a test machine.
- * A phone has one. So, on the sky's own address only, the machine's software drawing is let through: what is judged is
+ * A phone has one, and its first screen is this same sky. So, on the sky's own address only, the machine's software drawing is let through: what is judged is
  * the sky, not the screen that replaces it. */
 function drawTheSky() {
   if (!new window.URLSearchParams(window.location.search).has('skydir')) return;
+  // the app keeps its older first screen for a browser that says it is driven; a person's browser never says so
+  Object.defineProperty(window.Navigator.prototype, 'webdriver', { get: () => false });
   const canvas = window.HTMLCanvasElement.prototype;
   const getContext = canvas.getContext;
   canvas.getContext = function (kind, options) {
