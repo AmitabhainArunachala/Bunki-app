@@ -27,7 +27,7 @@ import { homedir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
-import { voiceLineOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
+import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -376,41 +376,56 @@ async function visit(name, context) {
     return 'Today, Read, Learn, Words and Me all have something on them';
   });
 
-  await check(
-    'speaker',
-    name,
-    context,
-    '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
-    async ({ page }) => {
-      const speaker = page.locator('#sheet .voice-say:visible').first();
-      await speaker.waitFor();
-      await page.waitForTimeout(1200); // the slip has landed
-      await page.evaluate(() => (window.__sound = []));
-      await speaker.tap();
-      const [, why] = voiceLineOf('not-paired');
-      const heard = await page
-        .waitForFunction(
-          (line) =>
-            window.__sound.length
-              ? 'sound'
-              : document.body.innerText.includes(line)
-                ? 'line'
-                : false,
-          why,
-          { timeout: 15000 },
-        )
-        .then((handle) => handle.jsonValue());
-      must(
-        heard === (voice ? 'sound' : 'line'),
-        voice ? 'the address has a voice, and the speaker stayed silent' : 'no line',
+  /** A speaker, pressed, is heard; where the address has no voice it says so on the screen, in plain words. */
+  const pressed = async (page, speaker) => {
+    await page.evaluate(() => (window.__sound = []));
+    await speaker.tap();
+    const lines = [voiceLineOf('not-paired')[1], voiceShortOf('not-paired')[1]];
+    const heard = await page
+      .waitForFunction(
+        (lines) =>
+          window.__sound.length
+            ? 'sound'
+            : lines.find((line) => document.body.innerText.includes(line)) || false,
+        lines,
+        { timeout: 15000 },
+      )
+      .then(
+        (handle) => handle.jsonValue(),
+        () => '',
       );
-      if (heard === 'line') {
-        const line = page.getByText(why).first();
-        must(await line.isVisible(), 'the line is not on the screen');
-      }
-      return heard === 'sound' ? 'a voice was asked to play' : `it says "${why}"`;
-    },
-  );
+    must(heard, 'the speaker was pressed, and nothing was heard and nothing said');
+    if (heard === 'sound') return 'a voice was asked to play';
+    must(!voice, 'the address has a voice, and the speaker stayed silent');
+    must(await page.getByText(heard).first().isVisible(), 'the line is not on the screen');
+    return `it says "${heard}"`;
+  };
+  const READING = '?read=bunki-essay-n1-city';
+  await check('speaker', name, context, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
+    const speaker = page.locator('#sheet .voice-say:visible').first();
+    await speaker.waitFor();
+    await page.waitForTimeout(1200); // the slip has landed
+    return pressed(page, speaker);
+  });
+  await check('speaker-in-a-box', name, context, READING, async ({ page }) => {
+    const word = page.locator('.reader .tok.content').first();
+    await word.waitFor();
+    // a new record's first box opens by itself, as a demonstration
+    const box = page.locator('#mini');
+    await box.waitFor({ timeout: 2500 }).catch(() => word.tap());
+    await box.waitFor();
+    await page.waitForTimeout(800);
+    return pressed(page, page.locator('#mini-voice'));
+  });
+  await check('read-aloud', name, context, READING, async ({ page }) => {
+    await page.locator('.reader .tok.content').first().waitFor();
+    await page.waitForTimeout(2500);
+    await page.keyboard.press('Escape'); // the demonstration box, if it opened
+    const bar = page.locator('#listen-open');
+    await bar.scrollIntoViewIfNeeded();
+    await bar.tap();
+    return pressed(page, page.locator('#listen-toggle'));
+  });
 
   await check('note', name, context, '', async ({ page }) => {
     await openList(page, 'notes');

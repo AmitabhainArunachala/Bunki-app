@@ -28,8 +28,8 @@ const RULED = {
   'not-paired': [
     'There is no voice at this address, so nothing is read aloud here.',
     'このアドレスには声がないため、読み上げられません。',
-    'no server',
-    'サーバーなし',
+    'no voice here',
+    'ここは声なし',
   ],
   'pair-again': [
     'The voice server refused. Try again in a moment.',
@@ -153,13 +153,13 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
     expect(said).not.toMatch(/耳|\bear\b/iu);
     expect(Object.keys(lines).filter((name) => /ear(?:_|label)/iu.test(name))).toEqual([]);
   });
-  it('Settings’ last tap names a refusal "refused", and a page with no server "no server"', () => {
+  it('Settings’ last tap names a refusal "refused", and an address with no voice "no voice here"', () => {
     expect(
       lines.VOICE_SETTINGS.lastTap(lines.voiceShortOf('authentication-required'), '10:12'),
     ).toEqual(['最後のタップ：声なし（拒否、10:12）', 'Last tap: no voice (refused), at 10:12.']);
     expect(lines.VOICE_SETTINGS.lastTap(lines.voiceShortOf('not-paired'), '10:12')).toEqual([
-      '最後のタップ：声なし（サーバーなし、10:12）',
-      'Last tap: no voice (no server), at 10:12.',
+      '最後のタップ：声なし（ここは声なし、10:12）',
+      'Last tap: no voice (no voice here), at 10:12.',
     ]);
   });
   it('C8 without a time is its first sentence alone', () => {
