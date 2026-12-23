@@ -8,6 +8,10 @@ The phone product is `prototypes/corridor/`, deployed at
 https://amitabhainarunachala.github.io/Bunki-app/. Older prototypes and provider
 branches are implementation history, not separate production authorities.
 
+**The plan:** [`docs/master-plan/README.md`](docs/master-plan/README.md) says where the app is going, in which order it is built
+and how each step is proven. Read part 1, then the step you were given and its ticket. Work starts from `next` and goes back into
+`next`; `main` is the owner's alone. Where a line below still says `main`, it is older; ticket 0.3-10 puts it right.
+
 - Start from current `main` on a task branch. Preserve unrelated worktrees and edits.
 - Read `docs/operator/VERSIONING_AND_RELEASES.md` before changing release behavior.
   `release.json` owns the product version; `Me → Settings` must identify the
