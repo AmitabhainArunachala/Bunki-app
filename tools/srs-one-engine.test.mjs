@@ -82,6 +82,16 @@ describe('no surface has a scheduler of its own', () => {
     expect(having(/createUtcDayScheduler/u)).toEqual(['decks/personal/engine.mjs', DOOR]);
   });
 
+  it('no surface decides by its own clock that a card is due, or files the day’s counts under the calendar’s midnight', () => {
+    const own =
+      /(?:new Date|Date\.parse)\(\w+\??\.due\)(?:\.getTime\(\))?\s*<=?\s*(?:now|Date)|S\.stats\[\s*dayKey/gu;
+    const found = [...files].flatMap(([rel, text]) =>
+      (code(text).match(own) ?? []).map((hit) => `${rel}: ${hit}`),
+    );
+    // the one rule itself, for the moment before the scheduler has loaded
+    expect(found).toEqual(['corridor.js: Date.parse(rec.due) <= now']);
+  });
+
   it('settings come from one pin, and no surface names weights, steps or a retention of its own to a scheduler', () => {
     const read = (path) => JSON.parse(readFileSync(join(CORRIDOR, path), 'utf8'));
     expect(read(`${VENDOR}/fsrs-pin.json`)).toEqual(read('data/fsrs-pin.json'));

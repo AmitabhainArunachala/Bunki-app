@@ -340,6 +340,7 @@ function book() {
     Date: Clock,
     localStorage,
     dayKey,
+    studyDayKey: dayKey,
     finiteNumber: Number.isFinite,
     ME_DECKS: ['n1', 'n2', 'senmon', 'kotoba-master', 'kotoba-mcd', 'kotoba-mine'].map((id) => ({
       id,

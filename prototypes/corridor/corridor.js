@@ -36571,7 +36571,7 @@ function renderStudyFold(sheet, node, variantTarget) {
     }
     const due = srs.due ? new Date(srs.due) : null;
     if (due && !Number.isNaN(due.getTime())) {
-      facts.push(tx(`つぎ — ${dayKey(due)}`, `next due ${dayKey(due)}`));
+      facts.push(tx(`つぎ — ${studyDayKey(due)}`, `next due ${studyDayKey(due)}`));
     }
   }
   const enc = (S.obslog || []).filter((r) => r[2] === key);

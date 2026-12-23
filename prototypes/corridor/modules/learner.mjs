@@ -3,6 +3,7 @@ import { readingTitle } from './reader-english.mjs';
 import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
+import { studyDayKey } from './study-day.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
 
 function mergeGrammar(harvested) {
@@ -427,7 +428,7 @@ function meDays(decks, sharedTimes = null) {
   let first = Infinity;
   const mark = (t, kind) => {
     if (!finiteNumber(t) || t <= 0) return;
-    const key = dayKey(new Date(t));
+    const key = studyDayKey(new Date(t)); // the study day, as the counts in S.stats are filed
     const day = days.get(key) || { cards: false, read: false };
     day[kind] = true;
     days.set(key, day);
@@ -582,7 +583,7 @@ function meCameHome(decks, examples = []) {
       if (before === 2 || pending.has(key)) pending.set(key, at);
     } else if ([2, 3].includes(before) && [3, 4].includes(grade) && pending.has(key)) {
       const miss = pending.get(key);
-      if (at > miss && dayKey(new Date(miss)) !== dayKey(new Date(at))) {
+      if (at > miss && studyDayKey(new Date(miss)) !== studyDayKey(new Date(at))) {
         homes.set(key, { lapsed: miss, home: at, grade, saved: true });
         pending.delete(key);
       }
@@ -610,7 +611,7 @@ function meCameHome(decks, examples = []) {
       const answers = log.get(cardId) || [];
       let lapsed = null;
       for (const [t, g] of answers) if (g === 1) lapsed = t;
-      const home = lapsed == null ? null : answers.find(([t, g]) => [3, 4].includes(g) && t <= Date.now() && t > lapsed && dayKey(new Date(t)) !== dayKey(new Date(lapsed)));
+      const home = lapsed == null ? null : answers.find(([t, g]) => [3, 4].includes(g) && t <= Date.now() && t > lapsed && studyDayKey(new Date(t)) !== studyDayKey(new Date(lapsed)));
       const w = d.index.cards.get(cardId);
       if (home && w) rows.push({ surface: w.term, reading: w.reading, lapsed, home: home[0], grade: home[1] });
     }

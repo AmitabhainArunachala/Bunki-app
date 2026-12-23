@@ -4,7 +4,7 @@ For any agent, in the cloud or on the owner's computer, that helps carry the fou
 candidates to the owner's vote. Read [CANDIDATES.md](../../CANDIDATES.md) first: it says what each
 candidate is. This file says how to work on them. It is the same on all four candidate branches.
 
-Last updated: 19 December 2026, night.
+Last updated: 23 December 2026 (the list of open drafts). The rest is from 19 December 2026.
 
 ## The job in one paragraph
 
@@ -13,6 +13,30 @@ phone and a computer and votes on its draft pull request. Our job is to make eac
 and easy to judge: green checks where the product is right, a clear list where it is not, and the
 differences between candidates described in plain words. We fix and describe. We never choose,
 merge or delete.
+
+## Open drafts, and which files each one owns (23 December 2026)
+
+Look here before you start, so two agents don't change the same files. All are drafts, and only the owner merges. The
+state of a draft is on the draft itself; this list says what each is for.
+
+| Draft  | Branch                               | What it does                                                                   | Files it owns                                                                                                                                                                                                               |
+| ------ | ------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #224   | `claude/gate-any-day-20261222`       | The required check gives the same answer whatever day it runs                  | `tools/one-clock.mjs`, the test clock                                                                                                                                                                                       |
+| #223   | `claude/design-target-20261222`      | One look every screen is built toward                                          | `design/target/`                                                                                                                                                                                                            |
+| #225   | `claude/word-card-studio-20261223`   | The card studio: making word pages in that look                                | `design/studio/`, `.agents/skills/make-word-card/`                                                                                                                                                                          |
+| #222   | `claude/go-links-20261222`           | Go buttons open their pages on the previews                                    | `prototypes/corridor/prototype-layer.mjs`, `prototype.html`                                                                                                                                                                 |
+| timing | `claude/srs-anki-days-20261223`      | Every card timed by one scheduler, on Anki's study day                         | `prototypes/corridor/modules/srs-days.mjs`, `modules/study-day.mjs`, `tools/srs-anki-parity.test.mjs`, `tools/srs-one-engine.test.mjs`, `tools/fixtures/anki/`, the due and day rules in `corridor.js` and `decks/*/engine` |
+| #218   | `claude/musts-locked-20261222`       | The owner's 16 musts, with a check for each                                    | `tools/musts.test.mjs`, the card fronts and backs                                                                                                                                                                           |
+| #219   | `claude/choice-is-practice-20261222` | Four-choice answers are practice that doesn't count (built on #218)            | the four-choice mode in `decks/player/mount.js`                                                                                                                                                                             |
+| #221   | `claude/fast-answers-20261222`       | Tap or swipe right for known, left for not (built on #218)                     | `decks/player/quick-answer.js`                                                                                                                                                                                              |
+| #220   | `claude/quiet-eight-20261222`        | Eight article pictures go back to the quieter ones                             | those eight pictures                                                                                                                                                                                                        |
+| #226   | `claude/slip-fall-seen-20261223`     | The article's slip is always seen to drop, so its test stops failing by chance | the slip in `corridor.js`                                                                                                                                                                                                   |
+| #217   | `claude/clear-breaks-20261222`       | Parked. A look the owner turned down, kept for its page structure              | nothing; take ideas, not the look                                                                                                                                                                                           |
+
+**If you work on scheduling, review or due dates**, read [ADR-006](../adr/ADR-006-one-scheduler-anki-days.md) first. Every
+surface asks `modules/srs-days.mjs` for a date, and a surface that works one out for itself turns the required check red.
+The shared Study Room is the exception: it runs the engine from the nihongo-srs repository, and its day rule has to be
+changed there.
 
 ## Hard rules
 

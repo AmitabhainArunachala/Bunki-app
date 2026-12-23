@@ -89,6 +89,7 @@ test('90 local calendar days, one review per applied event, no grammar/manual om
   assert.equal(v.examples[0].home, stamp(1));
   const md = vm.runInNewContext('(' + fn('meDays') + ')', {
     dayKey,
+    studyDayKey: dayKey,
     finiteNumber: Number.isFinite,
     S: { obslog: [[stamp(1), 'tap']] },
     meRevoked: () => new Set(),
@@ -189,6 +190,7 @@ test('a later saved-card miss clears a previous return, an undo restores it, sus
     },
     finiteNumber: Number.isFinite,
     dayKey,
+    studyDayKey: dayKey,
     srsKey: (t, id) => t + ':' + id,
     savedAnswerFor: () => ({ status: 'available', reading: entry.reading }),
   });

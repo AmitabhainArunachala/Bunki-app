@@ -1564,6 +1564,7 @@ test('UX11 raise-limit write remains independent: exit succeeds, one extra persi
   c.todayQueue = () => ({ held: 3 });
   c.srsReviewsPerDay = () => 20;
   c.dayKey = () => '2026-10-28';
+  c.studyDayKey = () => '2026-10-28';
   let starts = 0;
   c.startReview = () => {
     starts++;

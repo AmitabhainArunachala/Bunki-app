@@ -4,9 +4,9 @@ import { kanjiLevelNumber, learnerLevel, levelDistance, meReviewPanel } from './
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
-import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
+import { kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
-import { studyDayKey } from './study-day.mjs';
+import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
 import { GRAMMARS } from './worlds.mjs';
 
@@ -437,7 +437,8 @@ function srsWhen(item) {
   if (ms <= 0 || srsDueNow(rec, now)) return tx('いま', 'due now');
   const mins = Math.round(ms / 60000);
   if (mins < 60) return tx(`${mins} 分後`, `in ${mins} min`);
-  const dayGap = Math.round((startOfDay(due) - startOfDay(now)) / 86400000);
+  // days are study days, 04:00 to 04:00, the days the scheduler counts
+  const dayGap = Math.round((startOfDay(studyClock(due)) - startOfDay(studyClock(now))) / 86400000);
   if (dayGap === 0) return tx(`${Math.round(mins / 60)} 時間後`, `in ${Math.round(mins / 60)} h`);
   if (dayGap === 1) return tx('明日', 'tomorrow');
   return tx(`${dayGap} 日後`, `in ${dayGap} d`);
@@ -446,10 +447,10 @@ function srsWhen(item) {
 function srsForecast(now = new Date()) {
   const f = { today: 0, tomorrow: 0, week: 0, fresh: 0, unstarted: 0 };
   const DAY = 86400000;
-  // Calendar buckets, the way a person counts: everything due before tonight's
-  // midnight is TODAY (a card due in three hours is not 明日), tomorrow is
-  // tomorrow's calendar day, and the week is the six days after that.
-  const endToday = startOfDay(now) + DAY;
+  // Study-day buckets, the days the queue opens cards by: everything due before
+  // this study day ends (04:00) is TODAY (a card due in three hours is not
+  // 明日), tomorrow is the study day after, and the week is the six after that.
+  const endToday = endOfStudyDay(now) + 1;
   const endTomorrow = endToday + DAY;
   const endWeek = endToday + 7 * DAY;
   for (const item of S.taken) {
@@ -656,19 +657,21 @@ function renderSrsStats(main, shared = null) {
   };
   // calendar days, never fixed 24-hour blocks: where the clocks change a day is 23 or 25 hours,
   // and stepping by 24 h skipped a day (or showed one twice); a DST-free zone is unchanged
+  // each is a study day, 04:00 to 04:00, as the counts were filed
+  const studyDate = studyClock(now);
   const pastDays = [];
   const pastLabels = [];
   for (let i = 29; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    pastDays.push(S.stats[dayKey(d)]?.n || 0);
+    const d = new Date(studyDate.getFullYear(), studyDate.getMonth(), studyDate.getDate() - i);
+    pastDays.push(S.stats[studyDayKeyBefore(i, now)]?.n || 0);
     pastLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
   }
   bars('この30日', 'reviews, last 30 days', pastDays, pastLabels, 'past', tx('この30日、復習はまだない。', 'No reviews in the last 30 days.'));
   const ahead = new Array(14).fill(0);
   const aheadLabels = [];
-  const base = startOfDay(now);
+  const base = startOfDay(studyDate);
   for (let i = 0; i < 14; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const d = new Date(studyDate.getFullYear(), studyDate.getMonth(), studyDate.getDate() + i);
     aheadLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
   }
   for (const item of S.taken) {
@@ -677,7 +680,7 @@ function renderSrsStats(main, shared = null) {
     if (!rec || S.suspended[key]) continue;
     // two midnights can be 23 or 25 hours apart: round, as srsWhen does — floor put a card due the
     // day after spring-forward one day early
-    const i = Math.max(0, Math.round((startOfDay(new Date(rec.due)) - base) / DAY));
+    const i = Math.max(0, Math.round((startOfDay(studyClock(new Date(rec.due))) - base) / DAY));
     if (i < 14) ahead[i] += 1;
   }
   bars('これから14日', 'due, next 14 days', ahead, aheadLabels, 'ahead', tx('これから14日に期日の札はない。', 'Nothing is due in the next 14 days.'));
