@@ -1,5 +1,7 @@
 # CLOUD MISSION: Bunki, the best Japanese-learning app in the world
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins.
+
 You're running in an Anthropic cloud environment. The repo AmitabhainArunachala/Bunki-app is checked out at branch `claude/redesign-20261008`. Use `gh`, or the GitHub tools, if either is available and authenticated; §6 says what to do if neither is.
 
 The quotes in this file are lightly typo-corrected so they read easily. `vision/JOHN_10-08_VERBATIM.md` is the authority, with his typos kept.
