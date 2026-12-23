@@ -295,9 +295,9 @@ describe('M15 · a card graded Good never comes back within seconds or minutes',
   );
 });
 
-// M16 as he ruled it on 2026-12-19 was the other way round (words and answers spoke on reveal). His word of 2026-12-22, "I do
-// not want the voice to play automatically but only when I push the speaker button", replaces it.
-describe('M16 · nothing speaks by itself: a sound comes when he presses a speaker button', () => {
+// Changed on 2026-12-22: the first ruling (2026-12-19) had words and answers speak on reveal. The owner has since asked for the
+// opposite, so nothing plays until a speaker is pressed, and this must reads that way in every list of the musts.
+describe('M16 · nothing speaks by itself: a sound comes when a speaker is pressed', () => {
   guardedBy('shared-study-embed-voice.test.mjs', 'legacy-audio-disabled.test.mjs');
   it('Bunki’s one switch for a voice on reveal is off until he turns it on', () => {
     const at = app.indexOf('const WORD_VOICE = Object.freeze(');

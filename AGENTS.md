@@ -33,3 +33,9 @@ branches are implementation history, not separate production authorities.
 - Report what was tested and distinguish automated browser evidence from a test
   on the user's physical phone. Do not claim owner-only repository protections
   are enabled unless the GitHub settings confirm them.
+
+## Before you show the owner a build
+
+Read "Before anyone sends the owner a build" in [docs/candidates/agent-handoff.md](docs/candidates/agent-handoff.md). In short:
+no link goes to the owner until `scripts/prototype/preview-gate.mjs` has passed on that exact address, and every commit that changes
+the app ends with a line `Whats-new: <row id>` or `Whats-new: none, <why nobody can see it>`.
