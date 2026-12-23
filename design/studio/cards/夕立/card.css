@@ -2,9 +2,6 @@
 html, body { background: #e9e0cc; }
 body { color: #17181a; }
 #open { height: 633u; background: #2d2d2d; }
-.big { font-weight: 800; }
-.big i { width: 152u; font-size: 152u; line-height: 152u; color: #17181a; }
-.big .in { width: 196u; font-size: 196u; line-height: 196u; color: #f0ead9; }
 #meaning { height: 310u; background: #e9e0cc; }
 .say { position: absolute; left: 20u; top: 252u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
@@ -16,22 +13,13 @@ body { color: #17181a; }
 .wet { background: #2b3238; color: #f0ead9; clip-path: inset(0 calc(390u - var(--edge, 203u)) 0 0); }
 .horse { position: absolute; left: 48u; top: 18u; width: 310u; text-align: center; font: 800 310u/310u JPC, JP, 'Hiragino Mincho ProN', serif; }
 .hit { left: 0; top: 18u; width: 390u; height: 390u; cursor: pointer; }
-#tatsu { height: 652u; background: #dfe0dc; }
-.grow { position: absolute; left: 0; width: 390u; }
 /* The black under the runners is the black band of cloud at the top of the same print. */
 #sentence { height: 784u; background: #1b1d19; color: #f0ead9; }
-#thunder { height: 932u; background: #d4b892; }
-/* The ground is the red of the print’s own title box, without its ink. */
-#evening { height: 890u; background: #c4745f; }
-#evening > img { top: 338u; }
-#poem { height: 713u; background: #ad9c74; }
-/* The red is a shade deeper on this silk, so that small type stays readable. */
-#poem .h { color: #8a0f02; }
-/* The columns stand up from the floor, once. */
-.wait .grow { transform: translateY(460u); }
-.up .grow { transition: transform 1.1s cubic-bezier(.2,.7,.25,1); }
-.up .g2 { transition-delay: .25s; } .up .g3 { transition-delay: .5s; }
+#thunder { height: 880u; background: #d4b892; }
 #credits { color: #35312a; font-family: GME, GM, JP, serif; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }
-.g1 { top: 263.2u; } .g2 { top: 403.2u; } .g3 { top: 470.2u; }
 /* せ stands on the wet side, so the edge doesn’t cut so small a letter. */
 #edge .v i:nth-child(10) { margin-left: -13u; }
+#after { height: 770u; background: #2d2d2d; }
+.ridge { pointer-events: none; }
+#sun .rb:last-child { margin-top: -52u; }
+.pale { color: #f0ead9; }

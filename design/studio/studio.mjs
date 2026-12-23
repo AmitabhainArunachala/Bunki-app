@@ -3,12 +3,11 @@
 // The card studio's one tool. Run "node design/studio/studio.mjs" to see what it does.
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { HOME, REPO, cardDir, chosen, kanjiOf, library } from './lib/store.mjs';
+import { HOME, REPO, cardDir, chosen, kanjiOf, library, readLines } from './lib/store.mjs';
 import { wordFacts } from './lib/words.mjs';
 import { find, place, shelf } from './lib/shelf.mjs';
 import { PER_SHEET, pick, sheet, tagCounts, wall } from './lib/wall.mjs';
 import { lint, tend } from './lib/lint.mjs';
-import { RULES } from './lib/craft.mjs';
 import { refsFor } from './lib/refs.mjs';
 import { STATES, findings } from './lib/findings.mjs';
 
@@ -190,18 +189,34 @@ const commands = {
     mkdirSync(join(dir, 'art'), { recursive: true });
     const f = wordFacts(word);
     const card = {
-      word, reading: f.reading, rules: RULES, tier: '', state: 'planned', idea: '', acts: '',
+      word, reading: f.reading, tier: '', state: 'planned', idea: '', acts: '',
       directions: [{ idea: '', expected: 0, chosen: false, why: '' }],
       moves: [], grounds: [], season: '', works: [], texts: [], lessons: [],
       refs: { far: [{ id: '', take: '', leave: '' }] },
-      strips: [{ name: '', direction: 1, chosen: false, why: '', sections: [{ id: 'open', kind: 'picture-and-type', lead: '', size: 0, height: 0, ground: '#', strength: 5, work: '', box: [0, 0, 1, 1], lines: 0 }] }],
-      sections: [{ id: 'open', role: '', feeling: '', leads: '', ground: '', ground_from: '', works: [], shows: '', text: [], layout: '', moves: '' }],
-      teaches: { rule: '', section: '', not: '' }, kept_back: { what: '', until: '' }, joins: [{ above: '', below: '', how: '', what: '' }], keep_clear: [], breaks_habit: { section: '', habit: '' }, ending: '',
+      openings: [{ work: '', hand: '', chosen: false, why: '' }],
+      sections: [{ id: 'open', role: '', works: [], text: [] }],
       claims: [{ says: '', source: '', kind: 'fact' }],
       wanted: [{ id: '', for: '', must_show: '' }], changed: '', not_checked: [], adds: { people: [], works: [], texts: [], moves: [] }, cost: {},
     };
     writeFileSync(join(dir, 'card.json'), `${JSON.stringify(card, null, 2)}\n`);
     say(`Started ${short(dir)}/card.json. Fill it in before you draw anything.`, `${lib.cards.filter((c) => c.idea).length} cards have an idea so far.`);
+  },
+
+  /** The characters Japanese masters wrote, cut out and ready to lay on a picture. */
+  hands() {
+    const wanted = [...(args.join('').normalize('NFC') || '')].filter((c) => c.trim());
+    const rows = readLines(join(HOME, 'library/hands.jsonl'));
+    if (!wanted.length) {
+      say(`${rows.length} hands. The sheet of them all: ${short(join(HOME, 'library/hands/sheet.webp'))}`);
+      for (const r of rows) say(`  ${r.id}: ${r.name} ${r.ja}, ${r.style}, ${r.feel}: ${Object.keys(r.chars).join('')}`);
+      return;
+    }
+    for (const c of wanted) {
+      const has = rows.filter((r) => r.chars[c]);
+      say(has.length ? `${c}: ${has.length} hands. Open them and choose by eye.` : `${c}: nobody yet. Look for it, or use a licensed brush typeface.`);
+      for (const r of has) say(`  ${short(join(HOME, `library/hands/${r.id}-${c}.webp`))}  ${r.name}, ${r.style}, ${r.feel}${{ soft: ' (hard to read alone)', small: ' (small: not for an opening)' }[r.chars[c]] ?? ''}`);
+    }
+    say('', 'Credit the hand on the page: name, work, holder and number are in library/hands.jsonl.');
   },
 
   /** Puts a museum's picture in the card's raw folder, which git leaves out. */
@@ -349,6 +364,7 @@ if (!commands[command]) {
     'To make a card',
     '  context <word>        what is known, what is taken, what works: read this first',
     '  see <words>           look at works that do something: see rain run',
+    '  hands <characters>    the same character by several Japanese masters: hands 夕立',
     '  refs <word>           what to look at, once you have four directions',
     '  find "<picture>"      search every open Japanese work on the shelf by title',
     '  links <id or name>    one record in full and everything joined to it',
@@ -356,7 +372,7 @@ if (!commands[command]) {
     '  fetch <word> <id>     bring a museum picture into the card’s raw folder',
     '  cut <from> <to>       crop, size, turn one brushed character red, lift ink',
     '  crops <word> <id>     twelve ways to frame one work',
-    '  strip <word>          your three plans of the page, drawn small, side by side',
+    '  strip <word>          plans of the page, drawn small, side by side (optional)',
     '  plan <word>           is the record whole, before drawing',
     '  build <word>          one page you can open',
     '  shot <word>           the pictures a judge looks at',

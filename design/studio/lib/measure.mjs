@@ -184,7 +184,8 @@ export async function measureCraft(browser, card, path) {
     .catch(() => []);
   await live.page.close().catch(() => {});
   if (long.length) bad.push(`Something in ${[...new Set(long)].join(', ')} starts by itself and is still moving after five seconds. Let it run once and rest, or wait for a touch.`);
-  return card.rules >= 2 ? { bad, note } : { bad: [], note: [...note, ...bad.map((b) => `newer cards must mend this: ${b}`)] };
+  // Measurements are something to look at, never a reason to change a page that looks right.
+  return { bad: [], note: [...note, ...bad.map((b) => `look at this: ${b}`)] };
 }
 
 /** Each section's text in reading order, with size, weight and spacing, so a judge never has to guess them from a picture. */

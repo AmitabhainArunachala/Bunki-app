@@ -1,6 +1,6 @@
 # The card studio
 
-> **State, 23 December 2026: being reworked after the owner's review.** The approved 水面 page is the bar: big characters in a real brush hand that a learner can read at a glance, over one strong work, with little text. Its pictures are in [`design/target/stills`](../target/stills). None of the other cards here has been approved. Don't copy them, and don't treat the judges' verdicts on them as proof.
+> **State, 23 December 2026.** The approved 水面 page is the bar: big characters in a real brush hand that a learner can read at a glance, over one strong work, with little text. Its pictures are in [`design/target/stills`](../target/stills). 夕立, 迷う and 矛盾 were reworked after the owner's review and wait for the owner. 五つ, ゆっくり and まで are **not good enough and are held back**: don't copy them. The judges' verdicts in the older cards are no proof, since the owner disagreed with them.
 
 One phone page for one Japanese word, as good as the approved 水面 page, and different every time. This folder is what makes the next one better than the last.
 
@@ -14,6 +14,7 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | --- | --- |
 | `studio.mjs` | The one tool. Run it with nothing after it to see what it does. No install beyond the repository's own. |
 | `library/` | What has been checked: makers, works, poems, moves, lessons. One record a line, each with its source. Tended by one agent at a time. |
+| `library/hands.jsonl`, `library/hands/` | The brush: 166 characters by 34 Japanese calligraphers, from the 700s to 1900s, plus print titles, a sign book, a metal type and one brush typeface. Cut out, ready to lay on a picture, each with its terms and credit. See them all in [`sheet.webp`](library/hands/sheet.webp), or run `hands 夕立`. Most life years come from general knowledge, not from the item's page. |
 | `library/findings.jsonl` | 141 findings about how people raise craft, and what became of each. `findings` counts them, `lint` checks that the ones in use still are. |
 | `library/picks.jsonl` | Pairs the owner was shown, what each answer would change, and what was kept. These outrank every lesson. |
 | `library/refs.jsonl`, `library/judge-tests.jsonl` | What a maker looks at before drawing, and how the judges did when faults were planted. |

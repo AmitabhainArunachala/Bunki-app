@@ -1,561 +1,385 @@
 {
-  "word": "夕立",
-  "reading": "ゆうだち",
-  "tier": "picture",
-  "state": "judged",
-  "line": "Rain breaks out of a summer afternoon with no warning and with an edge: here it pours, a step away it is dry, and soon it is over.",
-  "idea": "The shower has an edge, and the page crosses it: outside it, caught in it, then the edge itself down the middle of a horse. People run, the thunder that belongs to the first screen’s lightning arrives, and then it is over: an evening street, and at last the shower seen from far off, over someone else’s town.",
-  "acts": "夕 stands in the clear sky over Fuji and 立 in the storm at its foot, on the lightning. 夕立にあう stands in the black cloud above people caught on a bridge. The word 馬 is half in the rain and half in the dry, as in the proverb. The lightning of the first screen gets its thunder only near the end, as thunder comes after a flash. 夕立のあと hangs in a clear evening sky over people out walking. In the last poem the rain falls on another town, and 天のかぐ山 stands on the hill with its 山 at the summit.",
-  "directions": [
-    {
-      "idea": "Hiroshige’s bridge full screen, the word over it, rain lines falling",
-      "expected": 0.95,
-      "chosen": false,
-      "why": "It illustrates rain. 大雨 or 梅雨 could stand there just as well. The print stays, but only for 夕立にあう."
-    },
-    {
-      "idea": "The type itself is rain: phrases fall as thin vertical columns and pool at the foot",
-      "expected": 0.7,
-      "chosen": false,
-      "why": "Any rain word works in it. It says nothing about sudden or short."
-    },
-    {
-      "idea": "Something stands up at evening: 立 rises from the foot of the page, all at once",
-      "expected": 0.4,
-      "chosen": false,
-      "why": "True to how the word was made, but it teaches the kanji and not the shower. Kept as the act of the 立 section."
-    },
-    {
-      "idea": "The page is dry until you stop scrolling, then a shower interrupts what you are reading and goes",
-      "expected": 0.35,
-      "chosen": false,
-      "why": "Sudden and short, but it needs drawn rain and hides the dictionary, and the still page would show nothing."
-    },
-    {
-      "idea": "Everyone runs both ways: the words scatter to the edges of the screen for shelter",
-      "expected": 0.3,
-      "chosen": false,
-      "why": "Funny once. 地震 or 火事 would do the same to people."
-    },
-    {
-      "idea": "The shower has an edge, and the page crosses it",
-      "expected": 0.15,
-      "chosen": true,
-      "why": "It comes from the proverb 夕立は馬の背を分ける. It breaks with 梅雨, 小雨 or 大雨, which have no edge. It places 降る, にあう and のあと where they happen, and a real print does exactly this: clear summit, storm below."
-    }
-  ],
+ "word": "夕立",
+ "reading": "ゆうだち",
+ "tier": "picture",
+ "state": "reworked, waiting for the owner",
+ "line": "Rain breaks out of a summer afternoon with no warning and with an edge: here it pours, a step away it is dry, and soon it is over.",
+ "idea": "The shower has an edge, and the page crosses it: outside it, caught in it, out in the evening after it, then the edge itself down the middle of a horse.",
+ "acts": "夕 stands in the clear sky over Fuji and 立 in the storm at its foot. People are caught on a bridge. Then the evening after the rain: 夕日 sinks behind the ridge. 馬 is half in the rain and half in the dry, and the thunder god comes near the end.",
+ "directions": [
+  {
+   "idea": "Hiroshige’s bridge full screen, the word over it, rain lines falling",
+   "expected": 0.95,
+   "chosen": false,
+   "why": "It illustrates rain. 大雨 or 梅雨 could stand there just as well. The print stays, but only for 夕立にあう."
+  },
+  {
+   "idea": "The type itself is rain: phrases fall as thin vertical columns and pool at the foot",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "Any rain word works in it. It says nothing about sudden or short."
+  },
+  {
+   "idea": "Something stands up at evening: 立 rises from the foot of the page, all at once",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "True to how the word was made, but it teaches the kanji and not the shower. Kept as the act of the 立 section."
+  },
+  {
+   "idea": "The page is dry until you stop scrolling, then a shower interrupts what you are reading and goes",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Sudden and short, but it needs drawn rain and hides the dictionary, and the still page would show nothing."
+  },
+  {
+   "idea": "Everyone runs both ways: the words scatter to the edges of the screen for shelter",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Funny once. 地震 or 火事 would do the same to people."
+  },
+  {
+   "idea": "The shower has an edge, and the page crosses it",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "It comes from the proverb 夕立は馬の背を分ける. It breaks with 梅雨, 小雨 or 大雨, which have no edge. It places 降る, にあう and のあと where they happen, and a real print does exactly this: clear summit, storm below."
+  }
+ ],
+ "moves": [
+  "hard-edge-flip",
+  "stand-on-the-floor",
+  "far-is-small",
+  "bare-ground",
+  "one-giant",
+  "flash-then-thunder"
+ ],
+ "grounds": [
+  "Fuji, clear above and black below",
+  "warm paper",
+  "black cloud into grey rain",
+  "slate and straw, split down the middle",
+  "grey rain over the print’s own black",
+  "cool stone",
+  "black cloud on bare paper",
+  "the red of a title box, then a cream evening sky",
+  "old silk with thin ink hills"
+ ],
+ "season": "summer",
+ "works": [
+  "cma-1940.1002",
+  "cma-1921.318",
+  "chsdm-1941-31-180",
+  "nmaa-F1900.47"
+ ],
+ "texts": [],
+ "lessons": [
+  "real-untouched",
+  "no-text-on-detail",
+  "no-vector-among-paint",
+  "lists-differ",
+  "words-need-life",
+  "columns-right-to-left",
+  "sentence-whole",
+  "scan-size",
+  "props-are-facts",
+  "printed-form-too"
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "cma-1940.1002"
+   ],
+   "text": [
+    "夕立"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "夕立"
+   ]
+  },
+  {
+   "id": "caught",
+   "role": "use: in the shower",
+   "works": [
+    "cma-1921.318"
+   ],
+   "text": [
+    "夕立にあう",
+    "夕立が降る"
+   ]
+  },
+  {
+   "id": "after",
+   "role": "夕, and use: after the shower",
+   "works": [
+    "cma-1940.1002"
+   ],
+   "text": [
+    "夕日",
+    "夕立のあと",
+    "夕焼け",
+    "夕方"
+   ]
+  },
+  {
+   "id": "edge",
+   "role": "the proverb",
+   "works": [],
+   "text": [
+    "夕立は馬の背を分ける"
+   ]
+  },
+  {
+   "id": "thunder",
+   "role": "what comes with it",
+   "works": [
+    "nmaa-F1900.47"
+   ],
+   "text": [
+    "雷"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-180"
+   ],
+   "text": [
+    "ついさっき夕立に遭った。",
+    "にわか雨"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "夕立: a sudden, heavy shower on a summer afternoon or evening, often with thunder",
+   "source": "JMdict 夕立, in Bunki dictionary, studio context 夕立; デジタル大辞泉 at https://kotobank.jp/word/%E5%A4%95%E7%AB%8B-144804",
+   "kind": "fact"
+  },
+  {
+   "says": "It is usually over within an hour or two",
+   "source": "改訂新版 世界大百科事典, 夕立 (1～2時間の短時間にやむ), https://kotobank.jp/word/%E5%A4%95%E7%AB%8B-144804",
+   "kind": "fact"
+  },
+  {
+   "says": "The 立 of 夕立 is read だち",
+   "source": "JMdict 夕立 ゆうだち",
+   "kind": "reading"
+  },
+  {
+   "says": "In Hokusai’s print the summit is clear and the storm is all below",
+   "source": "https://www.metmuseum.org/art/collection/search/36492 and https://www.brooklynmuseum.org/opencollection/objects/53572. Seen in the Cleveland impression too.",
+   "kind": "fact"
+  },
+  {
+   "says": "夕立にあう get caught in a shower; 夕立が降る a shower falls; 夕立のあと after the shower",
+   "source": "Bunki dictionary, studio context 夕立, usage notes; 降る is fall, of rain (JMdict 降る)",
+   "kind": "fact"
+  },
+  {
+   "says": "People cross Hiroshige’s bridge both ways in the sudden rain, under umbrellas, in a round hat, and one with a cloth over the head",
+   "source": "https://www.clevelandart.org/art/1921.318",
+   "kind": "fact"
+  },
+  {
+   "says": "夕立は馬の背を分ける is a proverb: the rain can wet one side of a horse’s back and leave the other dry, so small is the place it falls on",
+   "source": "デジタル大辞泉, quoted at https://oggi.jp/7851404; https://weathernews.jp/news/202606/070241/; reading at https://kaikki.org/dictionary/All languages combined/meaning/夕/夕立/夕立は馬の背を分ける.html",
+   "kind": "fact"
+  },
+  {
+   "says": "背 is read せ in 馬の背",
+   "source": "Bunki dictionary, studio context 馬 (馬の背にまたがる, うまのせにまたがる)",
+   "kind": "reading"
+  },
+  {
+   "says": "夕日 ゆうひ the setting sun; 夕焼け ゆうやけ the red sky at sunset; 夕方 ゆうがた late afternoon, early evening",
+   "source": "Bunki dictionary, studio context 夕日, 夕焼け and 夕方",
+   "kind": "fact"
+  },
+  {
+   "says": "A 夕立 can come well before sunset",
+   "source": "Bunki dictionary, studio context 夕立, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "ついさっき夕立に遭った。 I was caught in a shower just now.",
+   "source": "example bank, sentence 7662",
+   "kind": "fact"
+  },
+  {
+   "says": "遭う is あう for bad things you run into",
+   "source": "Bunki dictionary, studio context 遭う",
+   "kind": "fact"
+  },
+  {
+   "says": "にわか雨 is any sudden, short rain",
+   "source": "気象庁 予報用語, にわか雨, https://www.jma.go.jp/jma/kishou/know/yougo_hp/kousui.html; https://hugkum.sho.jp/200573",
+   "kind": "fact"
+  },
+  {
+   "says": "The weather agency (気象庁) uses 夕立 only of summer",
+   "source": "気象庁 予報用語, 夕立, 備考: 夏期のみに用いる, https://www.jma.go.jp/jma/kishou/know/yougo_hp/kousui.html (read 2026-12-22)",
+   "kind": "fact"
+  },
+  {
+   "says": "降る is read ふる in 夕立が降る",
+   "source": "Bunki dictionary, studio context 夕立, usage notes",
+   "kind": "reading"
+  },
+  {
+   "says": "夕 is evening, ゆう",
+   "source": "Bunki dictionary, studio context 夕",
+   "kind": "fact"
+  },
+  {
+   "says": "夕立 is a noun",
+   "source": "JMdict 夕立",
+   "kind": "fact"
+  },
+  {
+   "says": "The title box of the bridge print ends in 夕立",
+   "source": "Seen in the print; the title 大はしあたけの夕立 is at https://www.metmuseum.org/art/collection/search/36461 (another impression)",
+   "kind": "fact"
+  },
+  {
+   "says": "雷 かみなり means thunder, and also the god of thunder",
+   "source": "Bunki dictionary, studio context 雷",
+   "kind": "fact"
+  },
+  {
+   "says": "The thunder god beats the drums carried on his back during storms",
+   "source": "National Museum of Asian Art’s description of F1900.47, in design/studio/shelf/works.tsv; the drums and sticks are seen in the painting",
+   "kind": "fact"
+  },
+  {
+   "says": "The flash of lightning comes before the sound of thunder",
+   "source": "example bank, sentence 5205 (稲光は雷の音に先行する。)",
+   "kind": "fact"
+  }
+ ],
+ "changed": "All the pictures are cropped. The brushed characters come from a copybook and are laid over the print of Fuji.",
+ "wanted": [],
+ "adds": {
   "moves": [
-    "hard-edge-flip",
-    "stand-on-the-floor",
-    "far-is-small",
-    "bare-ground",
-    "one-giant",
-    "flash-then-thunder"
+   {
+    "id": "stand-on-the-floor",
+    "does": "Columns of different heights all stand on the lower edge of the section.",
+    "how": "Line up the feet, not the heads, and draw no line.",
+    "state": "trial",
+    "seen_in": "立つ: wind, smoke and anger that stand up",
+    "watch": "The feet must touch the edge exactly, or it looks like a mistake."
+   },
+   {
+    "id": "far-is-small",
+    "does": "In a poem, what is far away is set small and what is near is set large.",
+    "how": "Two sizes at least 2.5 times apart; the far words still 24u.",
+    "state": "trial",
+    "seen_in": "Toshiyori: the shower in another town, the mountain here",
+    "watch": "Line order and columns stay as the poem has them."
+   },
+   {
+    "id": "flash-then-thunder",
+    "does": "Something shown on the first screen gets its answer only near the end, after the delay the real thing has.",
+    "how": "The answer names the first screen, so the reader looks back.",
+    "state": "trial",
+    "seen_in": "夕立: lightning under 立, the thunder god six sections later",
+    "watch": "The answer must be as strong as the first screen."
+   }
   ],
-  "grounds": [
-    "Fuji, clear above and black below",
-    "warm paper",
-    "black cloud into grey rain",
-    "slate and straw, split down the middle",
-    "grey rain over the print’s own black",
-    "cool stone",
-    "black cloud on bare paper",
-    "the red of a title box, then a cream evening sky",
-    "old silk with thin ink hills"
-  ],
-  "season": "summer",
   "works": [
-    "cma-1940.1002",
-    "cma-1921.318",
-    "chsdm-1941-31-180",
-    "nmaa-F1900.47",
-    "chsdm-1941-31-193",
-    "nmaa-F1904.371"
-  ],
-  "texts": [
-    "toshiyori-shinkokin-266"
-  ],
-  "lessons": [
-    "real-untouched",
-    "no-text-on-detail",
-    "no-vector-among-paint",
-    "lists-differ",
-    "words-need-life",
-    "columns-right-to-left",
-    "sentence-whole",
-    "scan-size",
-    "props-are-facts",
-    "printed-form-too"
-  ],
-  "rules_for_the_maker": [
-    "Draw no rain. The only rain lines on the page are Hiroshige’s. Everywhere else wet is a dark ground and dry is a light one.",
-    "Everything here is type in the page’s mincho. The brushed 夕立 stays where it is, in the title box on the bridge print.",
-    "Only section edge moves. The opening is still: 水面 already has the moving picture.",
-    "Red is --red on light grounds and --red-on-dark on dark ones, on 夕立 or its two characters only. Under 24u use it only where it reaches 4.5 to 1.",
-    "Both files were opened and looked at before the crops were set."
-  ],
-  "sections": [
-    {
-      "id": "open",
-      "role": "the word",
-      "leads": "夕 above the storm, 立 inside it",
-      "ground": "Fuji, clear above and black below",
-      "height": "633u",
-      "sets": [
-        "夕 152u, weight 800, ink #17181a, in the clear sky left of the summit",
-        "立 196u, below it, pale #f0ead9, in the black slope, the right end of its foot on the lightning",
-        "No other text"
-      ],
-      "how": "One vertical word, one character on each side of the storm’s edge. 立 is the larger, as the storm is, and is placed so that the bolt runs into its foot.",
-      "alt": "Hokusai’s Mount Fuji: a clear sky at the summit, a black storm and lightning at the foot",
-      "made": "Smaller than the 190u planned: the clear sky left of the summit holds 152u before the slope begins.",
-      "strength": 5
-    },
-    {
-      "id": "meaning",
-      "role": "reading and meaning",
-      "leads": "夕立 in print, with ゆう over 夕 and だち over 立",
-      "ground": "warm paper #e9e0cc",
-      "height": "310u",
-      "sets": [
-        "夕立, 76u, red, with the meaning beside it",
-        "Noun. Often with thunder. Usually over within an hour or two. Above, the summit is clear and the storm is all below. The weather agency uses the word only of summer.",
-        "Hear it"
-      ],
-      "strength": 2
-    },
-    {
-      "id": "caught",
-      "role": "use: in the shower",
-      "leads": "夕立にあう",
-      "ground": "black cloud into grey rain",
-      "height": "856u",
-      "sets": [
-        "On flat black: 夕立にあう, 84u, get caught in a shower; 夕立が降る, 27u, a shower falls",
-        "The print’s title, at the right, ends in 夕立: 19u, just above the title box, in place of the old panel",
-        "Below, straight on, the whole width of the print, nothing written on it"
-      ],
-      "how": "The black above is plain colour matched to the black cloud at the top of the print, with the print’s paper border cropped away, so the words stand in the cloud and the people are under it. にあう: the shower is something you run into, marked with に.",
-      "alt": "Hiroshige’s Shin-Ōhashi bridge in hard rain: people cross both ways, some under umbrellas, one in a round hat, one with a mat held over the head",
-      "strength": 4
-    },
-    {
-      "id": "edge",
-      "role": "the proverb",
-      "leads": "one 馬, about 290u, cut down the middle by the edge of the rain",
-      "ground": "left slate #2b3238 (wet), right straw #d9bd7a (dry), one hard vertical edge at x = 203u",
-      "height": "600u",
-      "sets": [
-        "馬 310u, cut at x = 203u: pale on slate, ink on straw",
-        "夕立は馬の背を分ける, 36u, the edge through the middle of 背",
-        "Left: A shower splits the horse’s back. A proverb for how small a place the rain falls on. Right: One side wet, the other dry."
-      ],
-      "how": "Two copies of the whole section, one over the other in the two sets of colours, the upper one clipped at the edge; the second is aria-hidden. A touch or drag brings the edge slowly to the finger, so the rain crosses the horse, and it settles back to the middle in about 2.5 s. Once, on first view, it may come in from the left and stop there. Still under reduced motion. No picture of a horse.",
-      "strength": 5
-    },
-    {
-      "id": "sentence",
-      "role": "a sentence, and the word it gets confused with",
-      "strength": 4,
-      "leads": "the bearers and the man in the straw cape, 350u across",
-      "ground": "grey rain, then the darkest ink of the same print",
-      "height": "784u",
-      "sets": [
-        "ついさっき / 夕立に遭った。 two lines, one ground, one screen, directly under the runners",
-        "I was caught in a shower just now. 遭う is あう for bad things you run into.",
-        "にわか雨 28u, any sudden, short rain"
-      ],
-      "how": "Cropped to the left group only, so the men are big. The sentence stands whole in one place, as the caption of what they are doing.",
-      "alt": "Hiroshige’s Shōno: bearers with a covered litter and a man in a straw cape hurry uphill, bent under slanting rain, with trees blown dark behind them"
-    },
-    {
-      "id": "tatsu",
-      "role": "立",
-      "leads": "風が立つ",
-      "ground": "cool stone #dfe0dc",
-      "height": "640u",
-      "sets": [
-        "立つ たつ, stand up, rise",
-        "Wind, smoke and a temper stand up too. The だち in 夕立 is this 立つ.",
-        "Three columns, feet on the section’s lower edge, tallest at the right: 風が立つ 100u, 煙が立つ 62u, 腹が立つ 44u. Every 立 red, each English over the head of its column"
-      ],
-      "how": "On first view the columns grow up from the floor once, right to left, in under 2 s. No line is drawn for the floor: the edge of the ground is the floor.",
-      "strength": 3
-    },
-    {
-      "id": "thunder",
-      "role": "what comes with it",
-      "strength": 5,
-      "leads": "Hokusai’s red thunder god",
-      "ground": "black cloud on bare paper, the whole painting inside its mount",
-      "height": "932u",
-      "sets": [
-        "雷 168u on the bare paper below the curl of cloud, thunder",
-        "and the god who beats it out on his drums",
-        "The flash came first. It is on the first screen, under 立."
-      ],
-      "how": "The opening promises this with its lightning and the page keeps it back until now. Nothing is written on the god or the cloud.",
-      "alt": "Hokusai’s thunder god: a red figure with a ring of drums on his back twists down through black cloud, a drumstick in each hand, over a curl of cloud and bare paper"
-    },
-    {
-      "id": "evening",
-      "role": "夕, and use: after the shower",
-      "strength": 4,
-      "leads": "夕 196u, ink on the red of the print’s title box",
-      "ground": "title-box red #c4745f, then the print’s evening sky",
-      "height": "878u",
-      "sets": [
-        "夕方, 夕日, 夕焼け, 30u, one column of three at the right, each English straight under its word",
-        "evening. But a 夕立 can come well before.",
-        "In the clear sky, beside the title box: 夕立のあと, after the shower"
-      ],
-      "how": "The flat red meets the rose band at the top of the print, so the colour block reads as the upper sky. The print’s own title has the same 夕 in the same ink on the same red.",
-      "alt": "Hiroshige’s wide street in Edo at evening: a yellow glow where the street meets the sky, a line of birds, and people out walking"
-    },
-    {
-      "id": "poem",
-      "role": "a poem: the shower seen from outside",
-      "strength": 4,
-      "leads": "天のかぐ山, its 山 on the summit of the hill",
-      "ground": "one sheet of old silk #ad9c74",
-      "height": "713u",
-      "sets": [
-        "Columns from the right: とをちには, 夕立すらし, 久方の, all 24u and high up; 天のかぐ山 60u over the hill; 雲がくれゆく 34u, going down into the mist at the left",
-        "English 21u, the poet and his dates, that とをち is the old spelling of とおち, and whose hills these are"
-      ],
-      "how": "Distance by size: the rain is in another town, so its words are small. The hills are cropped clear of the other poem written on the painting. Nothing moves.",
-      "alt": "Kano Tan’yū’s hills: one low round hill in thin ink, mist over its foot, a few small trees, and bare silk above and below"
-    }
-  ],
-  "claims": [
-    {
-      "says": "夕立: a sudden, heavy shower on a summer afternoon or evening, often with thunder",
-      "source": "JMdict 夕立, in Bunki dictionary, studio context 夕立; デジタル大辞泉 at https://kotobank.jp/word/%E5%A4%95%E7%AB%8B-144804",
-      "kind": "fact"
-    },
-    {
-      "says": "It is usually over within an hour or two",
-      "source": "改訂新版 世界大百科事典, 夕立 (1～2時間の短時間にやむ), https://kotobank.jp/word/%E5%A4%95%E7%AB%8B-144804",
-      "kind": "fact"
-    },
-    {
-      "says": "The 立 of 夕立 is read だち",
-      "source": "JMdict 夕立 ゆうだち",
-      "kind": "reading"
-    },
-    {
-      "says": "In Hokusai’s print the summit is clear and the storm is all below",
-      "source": "https://www.metmuseum.org/art/collection/search/36492 and https://www.brooklynmuseum.org/opencollection/objects/53572. Seen in the Cleveland impression too.",
-      "kind": "fact"
-    },
-    {
-      "says": "夕立にあう get caught in a shower; 夕立が降る a shower falls; 夕立のあと after the shower",
-      "source": "Bunki dictionary, studio context 夕立, usage notes; 降る is fall, of rain (JMdict 降る)",
-      "kind": "fact"
-    },
-    {
-      "says": "People cross Hiroshige’s bridge both ways in the sudden rain, under umbrellas, in a round hat, and one with a cloth over the head",
-      "source": "https://www.clevelandart.org/art/1921.318",
-      "kind": "fact"
-    },
-    {
-      "says": "夕立は馬の背を分ける is a proverb: the rain can wet one side of a horse’s back and leave the other dry, so small is the place it falls on",
-      "source": "デジタル大辞泉, quoted at https://oggi.jp/7851404; https://weathernews.jp/news/202606/070241/; reading at https://kaikki.org/dictionary/All languages combined/meaning/夕/夕立/夕立は馬の背を分ける.html",
-      "kind": "fact"
-    },
-    {
-      "says": "背 is read せ in 馬の背",
-      "source": "Bunki dictionary, studio context 馬 (馬の背にまたがる, うまのせにまたがる)",
-      "kind": "reading"
-    },
-    {
-      "says": "夕日 ゆうひ the setting sun; 夕焼け ゆうやけ the red sky at sunset; 夕方 ゆうがた late afternoon, early evening",
-      "source": "Bunki dictionary, studio context 夕日, 夕焼け and 夕方",
-      "kind": "fact"
-    },
-    {
-      "says": "A 夕立 can come well before sunset",
-      "source": "Bunki dictionary, studio context 夕立, usage notes",
-      "kind": "fact"
-    },
-    {
-      "says": "立つ is said of wind and smoke that rise, and 腹が立つ is to get angry",
-      "source": "デジタル大辞泉 立つ, senses 2, 6 and 12, https://kotobank.jp/word/%E7%AB%8B%E3%81%A4-561151; はらがたつ at https://eleschool-compass.com/contents/kotoba/kanyoku/hara-ga-tatsu.php",
-      "kind": "fact"
-    },
-    {
-      "says": "The だち of 夕立 is 立つ, said of something in nature that can plainly be seen to move",
-      "source": "精選版 日本国語大辞典, 夕立, 語誌, https://kotobank.jp/word/%E5%A4%95%E7%AB%8B-144804",
-      "kind": "fact"
-    },
-    {
-      "says": "ついさっき夕立に遭った。 I was caught in a shower just now.",
-      "source": "example bank, sentence 7662",
-      "kind": "fact"
-    },
-    {
-      "says": "遭う is あう for bad things you run into",
-      "source": "Bunki dictionary, studio context 遭う",
-      "kind": "fact"
-    },
-    {
-      "says": "にわか雨 is any sudden, short rain",
-      "source": "気象庁 予報用語, にわか雨, https://www.jma.go.jp/jma/kishou/know/yougo_hp/kousui.html; https://hugkum.sho.jp/200573",
-      "kind": "fact"
-    },
-    {
-      "says": "The weather agency (気象庁) uses 夕立 only of summer",
-      "source": "気象庁 予報用語, 夕立, 備考: 夏期のみに用いる, https://www.jma.go.jp/jma/kishou/know/yougo_hp/kousui.html (read 2026-12-22)",
-      "kind": "fact"
-    },
-    {
-      "says": "とをち is Tōchi, a place in what is now Kashihara, Nara; the poem is Shinkokinshū 266, by Minamoto no Toshiyori, about 1055 to 1129",
-      "source": "https://www.asahi-net.or.jp/~sg2h-ymst/yamatouta/sennin/tosiyori.html",
-      "kind": "fact"
-    },
-    {
-      "says": "天のかぐ山 is read あまのかぐやま",
-      "source": "https://micropoetryjp.substack.com/p/in-the-distant-tochi (amanokaguyama); https://jti.lib.virginia.edu/japanese/hyakunin/hyakua.html, poem 2, the same mountain",
-      "kind": "reading"
-    },
-    {
-      "says": "とをち is the old spelling of とおち",
-      "source": "https://micropoetryjp.substack.com/p/in-the-distant-tochi (writes とをち and reads it Tōchi); the poem’s reading as given in https://www.asahi-net.or.jp/~sg2h-ymst/yamatouta/sennin/tosiyori.html, which names the place 十市",
-      "kind": "reading"
-    },
-    {
-      "says": "降る is read ふる in 夕立が降る",
-      "source": "Bunki dictionary, studio context 夕立, usage notes",
-      "kind": "reading"
-    },
-    {
-      "says": "夕 is evening, ゆう",
-      "source": "Bunki dictionary, studio context 夕",
-      "kind": "fact"
-    },
-    {
-      "says": "夕立 is a noun",
-      "source": "JMdict 夕立",
-      "kind": "fact"
-    },
-    {
-      "says": "久方 is read ひさかた in the poem",
-      "source": "https://micropoetryjp.substack.com/p/in-the-distant-tochi (hisakatano)",
-      "kind": "reading"
-    },
-    {
-      "says": "雲 is read くも in 雲がくれゆく",
-      "source": "https://micropoetryjp.substack.com/p/in-the-distant-tochi (kumogakureyuku)",
-      "kind": "reading"
-    },
-    {
-      "says": "The title box of the bridge print ends in 夕立",
-      "source": "Seen in the print; the title 大はしあたけの夕立 is at https://www.metmuseum.org/art/collection/search/36461 (another impression)",
-      "kind": "fact"
-    },
-    {
-      "says": "雷 かみなり means thunder, and also the god of thunder",
-      "source": "Bunki dictionary, studio context 雷",
-      "kind": "fact"
-    },
-    {
-      "says": "The thunder god beats the drums carried on his back during storms",
-      "source": "National Museum of Asian Art’s description of F1900.47, in design/studio/shelf/works.tsv; the drums and sticks are seen in the painting",
-      "kind": "fact"
-    },
-    {
-      "says": "The flash of lightning comes before the sound of thunder",
-      "source": "example bank, sentence 5205 (稲光は雷の音に先行する。)",
-      "kind": "fact"
-    },
-    {
-      "says": "The hills are Kano Tan’yū’s, painted in 1665",
-      "source": "National Museum of Asian Art’s record of F1904.371, in design/studio/shelf/works.tsv. The painting is signed 探幽 and gives his age as 64.",
-      "kind": "fact"
-    }
-  ],
-  "changed": "All six works are cropped. Type lies over parts of four of them.",
-  "wanted": [],
-  "adds": {
-    "moves": [
-      {
-        "id": "stand-on-the-floor",
-        "does": "Columns of different heights all stand on the lower edge of the section.",
-        "how": "Line up the feet, not the heads, and draw no line.",
-        "state": "trial",
-        "seen_in": "立つ: wind, smoke and anger that stand up",
-        "watch": "The feet must touch the edge exactly, or it looks like a mistake."
-      },
-      {
-        "id": "far-is-small",
-        "does": "In a poem, what is far away is set small and what is near is set large.",
-        "how": "Two sizes at least 2.5 times apart; the far words still 24u.",
-        "state": "trial",
-        "seen_in": "Toshiyori: the shower in another town, the mountain here",
-        "watch": "Line order and columns stay as the poem has them."
-      },
-      {
-        "id": "flash-then-thunder",
-        "does": "Something shown on the first screen gets its answer only near the end, after the delay the real thing has.",
-        "how": "The answer names the first screen, so the reader looks back.",
-        "state": "trial",
-        "seen_in": "夕立: lightning under 立, the thunder god six sections later",
-        "watch": "The answer must be as strong as the first screen."
-      }
+   {
+    "id": "chsdm-1941-31-180",
+    "title": "Rain Storm (Shōno, from the Fifty-three Stations of the Tōkaidō)",
+    "ja": "東海道五拾三次之内 庄野 白雨",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "dated 1797–1858 by the museum",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-180",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74625",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is the title, signature and seals",
+    "state": "checked",
+    "shows": [
+     "rain",
+     "people running",
+     "litter",
+     "straw cape",
+     "hats",
+     "trees in wind",
+     "slope"
     ],
-    "works": [
-      {
-        "id": "chsdm-1941-31-180",
-        "title": "Rain Storm (Shōno, from the Fifty-three Stations of the Tōkaidō)",
-        "ja": "東海道五拾三次之内 庄野 白雨",
-        "maker": "hiroshige",
-        "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
-        "date": "dated 1797–1858 by the museum",
-        "holder": "Cooper Hewitt, Smithsonian Design Museum",
-        "number": "1941-31-180",
-        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74625",
-        "terms": "CC0 in Smithsonian Open Access",
-        "credit": "CC0",
-        "japanese": "Japanese print designer; the only text is the title, signature and seals",
-        "state": "checked",
-        "shows": [
-          "rain",
-          "people running",
-          "litter",
-          "straw cape",
-          "hats",
-          "trees in wind",
-          "slope"
-        ],
-        "acts": "A sudden shower catches everyone on a slope, going both ways.",
-        "crop": "The left group: box 737,748,1601,1886. Clear of the title and the publisher’s seal.",
-        "px": "4601 across",
-        "watch": "A very dark impression. The museum titles it only Rain Storm; 庄野 and the red seal 白雨 are read from the print. chsdm-1948-134-46 is a lighter impression of the same design.",
-        "season": "summer"
-      },
-      {
-        "id": "nmaa-F1900.47",
-        "title": "Thunder god",
-        "maker": "hokusai",
-        "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
-        "date": "1847",
-        "holder": "National Museum of Asian Art, Smithsonian",
-        "number": "F1900.47",
-        "page": "https://asia.si.edu/object/F1900.47/",
-        "terms": "CC0 in Smithsonian Open Access",
-        "credit": "CC0",
-        "japanese": "Japanese painter; no text used",
-        "state": "checked",
-        "shows": [
-          "thunder god",
-          "drums",
-          "cloud",
-          "lightning",
-          "paper"
-        ],
-        "acts": "Thunder with a body: he comes down out of the cloud with both sticks raised.",
-        "crop": "The whole painting inside its mount: box 640,2915,2205,5270.",
-        "px": "3506 across with the mount",
-        "watch": "The lower third is bare paper and holds type. The signature is at the lower left."
-      },
-      {
-        "id": "chsdm-1941-31-193",
-        "title": "A street Scene of Edo (evening view of Kasumigaseki)",
-        "ja": "東都名所 霞ヶ関 夕景",
-        "maker": "hiroshige",
-        "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
-        "date": "dated 1797–1858 by the museum",
-        "holder": "Cooper Hewitt, Smithsonian Design Museum",
-        "number": "1941-31-193",
-        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74639",
-        "terms": "CC0 in Smithsonian Open Access",
-        "credit": "CC0",
-        "japanese": "Japanese print designer; the only text is the title and signature",
-        "state": "checked",
-        "shows": [
-          "evening",
-          "street",
-          "people",
-          "birds",
-          "sunset glow",
-          "the character 夕 in brush writing, in the title box"
-        ],
-        "acts": "A street full of people under a clear evening sky.",
-        "crop": "The middle: box 1200,304,1800,2546, inside the frame line at the top.",
-        "px": "4451 across",
-        "watch": "The title is read from the red box. Nothing in it says that it has rained."
-      },
-      {
-        "id": "nmaa-F1904.371",
-        "title": "Evergreens on distant hills",
-        "maker": "tanyu",
-        "maker_as_given": "Kano Tan'yu 狩野探幽 (1602-1674)",
-        "date": "1665",
-        "holder": "National Museum of Asian Art, Smithsonian",
-        "number": "F1904.371",
-        "page": "https://asia.si.edu/object/F1904.371/",
-        "terms": "CC0 in Smithsonian Open Access",
-        "credit": "CC0",
-        "japanese": "Japanese painter; the poem written on the painting is not shown",
-        "state": "checked",
-        "shows": [
-          "hill",
-          "mist",
-          "trees",
-          "bare silk"
-        ],
-        "acts": "A low hill with its foot already gone in mist.",
-        "crop": "Upright, round the hill: box 1359,70,2241,4100, which leaves out the poem at the upper right.",
-        "px": "6300 across",
-        "watch": "The writing on it is another poem, about autumn. Keep it out of the crop."
-      }
+    "acts": "A sudden shower catches everyone on a slope, going both ways.",
+    "crop": "The left group: box 737,748,1601,1886. Clear of the title and the publisher’s seal.",
+    "px": "4601 across",
+    "watch": "A very dark impression. The museum titles it only Rain Storm; 庄野 and the red seal 白雨 are read from the print. chsdm-1948-134-46 is a lighter impression of the same design.",
+    "season": "summer"
+   },
+   {
+    "id": "nmaa-F1900.47",
+    "title": "Thunder god",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1847",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1900.47",
+    "page": "https://asia.si.edu/object/F1900.47/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "thunder god",
+     "drums",
+     "cloud",
+     "lightning",
+     "paper"
     ],
-    "people": [
-      {
-        "id": "tanyu",
-        "name": "Kano Tan’yū",
-        "ja": "狩野探幽",
-        "lived": "1602-1674",
-        "does": "painter",
-        "known_for": "hills and mist in a few thin washes, with most of the silk left bare"
-      }
-    ]
-  },
-  "cost": {
-    "first": {
-      "tokens_thousands": {
-        "plan": 290,
-        "make": 318,
-        "judge_1": 683,
-        "mend": 314,
-        "judge_2": 576
-      },
-      "total_thousands": 2181,
-      "minutes_end_to_end": 31,
-      "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
-    },
-    "lift": {
-      "tokens_thousands": {
-        "plan_and_make": 339,
-        "design_judge": 167
-      },
-      "minutes": 7.7,
-      "note": "One agent planned and made. The facts judge and the four blind comparisons were not counted by the workspace."
-    }
-  },
-  "not_checked": [
-    "The proverb’s wording in デジタル大辞泉 was read as quoted by another site.",
-    "The card has been drawn and photographed in Chromium only, never on a phone.",
-    "The two halves of the proverb section are hidden from the contrast check, so they were worked out by hand: at least 4.1 to 1 on straw and 3.3 to 1 (red, 34u) on slate.",
-    "The museums’ own web pages for the four new works weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
-    "The titles 庄野 白雨 and 霞ヶ関 夕景 were read from the prints by the maker. The meaning of 白雨 isn’t on the page, because no dictionary entry for it could be opened."
-  ],
-  "plan_changes": [
-    "Mend after round s1: the empty sky and the orange 夕 section became one, on the left side of the Hokusai, after the horse. The orange had 夕 four times and 日 stranded.",
-    "The green sentence section became dry ground, black cloud and Hiroshige’s rain. にわか雨 went to half its size.",
-    "The title box stands on its own pale paper, so three dark edges no longer meet.",
-    "Lift of 2026-12-23: from two works to six. Dropped: the 夕日 screen on the second crop of the Hokusai, the tan title-box panel (now one line above the print’s own title box), the sentence over three grounds, the second use of the bridge print, the flat navy under the poem.",
-    "The sentence moved up, before 立, so that pictures and type alternate.",
-    "Shōno: the darker of two impressions was used, because it stays strong next to slate and straw."
+    "acts": "Thunder with a body: he comes down out of the cloud with both sticks raised.",
+    "crop": "The whole painting inside its mount: box 640,2915,2205,5270.",
+    "px": "3506 across with the mount",
+    "watch": "The lower third is bare paper and holds type. The signature is at the lower left."
+   }
   ]
+ },
+ "cost": {
+  "first": {
+   "tokens_thousands": {
+    "plan": 290,
+    "make": 318,
+    "judge_1": 683,
+    "mend": 314,
+    "judge_2": 576
+   },
+   "total_thousands": 2181,
+   "minutes_end_to_end": 31,
+   "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
+  },
+  "lift": {
+   "tokens_thousands": {
+    "plan_and_make": 339,
+    "design_judge": 167
+   },
+   "minutes": 7.7,
+   "note": "One agent planned and made. The facts judge and the four blind comparisons were not counted by the workspace."
+  }
+ },
+ "not_checked": [
+  "The proverb’s wording in デジタル大辞泉 was read as quoted by another site.",
+  "The card has been drawn and photographed in Chromium only, never on a phone.",
+  "The two halves of the proverb section are hidden from the contrast check, so they were worked out by hand: at least 4.1 to 1 on straw and 3.3 to 1 (red, 34u) on slate.",
+  "The museums’ own web pages for the four new works weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The titles 庄野 白雨 and 霞ヶ関 夕景 were read from the prints by the maker. The meaning of 白雨 isn’t on the page, because no dictionary entry for it could be opened."
+ ],
+ "spacing": "eye",
+ "hands": [
+  "azuma-yoshisada"
+ ]
 }

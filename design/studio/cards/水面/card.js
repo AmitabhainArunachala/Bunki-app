@@ -5,7 +5,7 @@ const FR=`precision highp float;
 uniform vec2 R; uniform float px,T,W; uniform sampler2D S,A; uniform vec3 Q[6];
 float h1(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
-float ax(vec2 p,float k){vec2 u=clamp(p/R,vec2(.002),vec2(.998));float c=mod(k,2.),r=floor(k/2.);return texture2D(A,vec2(u.x+c,u.y+r)*.5).r;}
+float ax(vec2 p,float k){vec2 u=clamp(p/R,vec2(.002),vec2(.998));return texture2D(A,vec2(u.x,(u.y+k)/3.)).r;}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));} vec3 enc(vec3 c){return pow(c,vec3(1./2.2));}
 
 vec2 whirl(vec2 p,vec2 c,vec2 r,float a){vec2 q=(p-c)/r;float d=length(q);if(d>=1.)return p;float f=1.-d;f=f*f*(3.-2.*f);float t=a*f;float s=sin(t),k=cos(t);q=mat2(k,s,-s,k)*q;return c+q*r;}
@@ -20,8 +20,8 @@ void main(){
   
   float ph=T*.42; vec3 c=lin(texture2D(S,clamp((flow(p,sin(ph)*.62)+d)/R,.001,.999)).rgb); c*=1.+cr*.16;
   float o=ax(p,1.),on=W>=1.05?1.:1.-smoothstep(W-.006,W+.006,o),al=ax(p,0.)*on;
-  vec3 t=clamp(c/vec3(.62,.55,.40),0.,1.3);float dn=ax(p,3.);vec3 ink=vec3(.0152,.0116,.0103)*(.55+2.3*pow(1.-dn,1.25))*(.8+.2*min(t,vec3(1.1)));
-  float wet=exp(-pow((o-W)*22.,2.))*step(o,W)*step(W,1.05);ink+=wet*vec3(.018,.019,.02);
+  vec3 t=clamp(c/vec3(.62,.55,.40),0.,1.3);vec3 ink=vec3(.0152,.0116,.0103)*(.62+.38*min(t,vec3(1.1)));
+  float wet=exp(-pow((o-W)*22.,2.))*step(o,W)*step(W,1.05);ink+=wet*vec3(.05,.055,.06);
   c=mix(c,ink,al); gl_FragColor=vec4(enc(c),1.);
 }
 `;const TX=['tex/sea.webp','tex/aux.webp'];

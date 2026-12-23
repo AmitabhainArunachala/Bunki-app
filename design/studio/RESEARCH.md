@@ -26,20 +26,16 @@ arXiv, OpenAI and YC pages were read through a tool that returns extracts, and B
 
 | | Count, with one of our own |
 | --- | --- |
-| The tool refuses a card that breaks it, or does it by itself | 53 |
+| The tool refuses a card that breaks it, or does it by itself | 33 |
 | The tool measures it and shows the number | 2 |
-| A required step in the skill | 36 |
-| A sentence in a guide, nothing more | 14 |
-| Weighed and left out, with why | 14 |
+| A required step in the skill | 26 |
+| A sentence in a guide, nothing more | 3 |
+| Weighed and left out, with why | 55 |
 | Not done yet | 22 |
 
-`studio.mjs findings` counts them, and `studio.mjs lint` fails if one says it is in use and the line that does it is gone. The ones that changed the most:
+`studio.mjs findings` counts them, and `studio.mjs lint` fails if one says it is in use and the line that does it is gone. 
 
-- **Three whole pages drawn small before any CSS.** People who made three and compared them did better than people who mended one. [Parallel prototyping](https://hci.stanford.edu/publications/2010/parallel-prototyping/ParallelPrototyping2010-submitted.pdf), and Irma Boom’s [tiny books](https://www.designersandbooks.com/blog/book-builder-conversation-irma-boom).
-- **Own ideas first, then examples that are far from the word.** `refs` refuses until four directions are written.
-- **Giant words set by the edges that face each other**, not by their squares, as type cutters did it.
-- **Eyes and faces are boxes no stroke may enter.** Kōetsu left a character unfinished rather than touch a crane’s eye.
-- **Judges choose between two pages and give no score.**
+**What happened when we used them.** 53 had become rules in the tool and 36 more were required steps. Pages made under them won blind comparisons between AI judges. Then the owner looked, turned down both sides of most pairs, and asked for the earlier, plainer pages back. So 41 findings went out in one afternoon. What stayed is what the owner's own eye confirms: a real hand that can be read, a work that is the word, few words, whole pages. The lesson is bigger than any rule: agreement between judges was never evidence of beauty here, and a finding from a good book still has to win on a real page before it becomes a rule.
 
 Still out of reach: four university repositories that didn’t answer, books that exist only in print, and calligraphers describing a two-character sheet step by step. Nobody has filmed or watched work for this.
 

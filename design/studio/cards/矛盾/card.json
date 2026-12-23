@@ -1,529 +1,236 @@
 {
-  "word": "矛盾",
-  "reading": "むじゅん",
-  "tier": "picture",
-  "state": "judged",
-  "idea": "A real spear comes down on a real shield and stops dead on it, and where neither gives way 矛 and 盾 meet and become one word.",
-  "acts": "In the opening the bronze point rests on the clay shield and goes no further; 矛 stands on that same edge and 盾 hangs under it, and only when the spear has stopped do both go red. The clash comes back with two men pulling at one piece of armour, with two halves of two masks that make one face at odds with itself, and with a demon in a priest’s robe. At the end Sōseki says what can still be done with a 矛盾: explain it.",
-  "directions": [
-    {
-      "idea": "A spear and a shield face each other, or the spear strikes the shield",
-      "expected": 0.9,
-      "chosen": false,
-      "why": "Drawn, it only illustrates the old story. It was turned down for that, and came back when the real spear and the real shield were both to hand: see the last direction."
-    },
-    {
-      "idea": "The two characters crash, crack or overlap until neither can be read",
-      "expected": 0.6,
-      "chosen": false,
-      "why": "衝突 or 対立 would do as well. A 矛盾 isn’t a crash: both statements stay perfectly readable, and that is the trouble."
-    },
-    {
-      "idea": "An impossible figure or endless stair, the kind the eye can’t settle",
-      "expected": 0.5,
-      "chosen": false,
-      "why": "Says “paradox” in any language, needs a drawn figure, and the famous ones are not Japanese."
-    },
-    {
-      "idea": "The page says something about itself, breaks it further down, and waits for the reader to catch it",
-      "expected": 0.35,
-      "chosen": false,
-      "why": "Lively, but 嘘 would fit it too, and a dictionary page that tells untruths about itself costs trust. What is good in it, the reader pointing at the fault, is kept in the demon section."
-    },
-    {
-      "idea": "A demon in a priest’s robe leads the whole page",
-      "expected": 0.2,
-      "chosen": false,
-      "why": "A real Japanese picture of it, but 偽善 could take the page. It works as one use of the word, not as the idea."
-    },
-    {
-      "idea": "Two boasts, each sound alone, stand one above the other, and their first characters read down as 矛盾. Take either away and the word is gone.",
-      "expected": 0.12,
-      "chosen": false,
-      "why": "Chosen for the first page and dropped: the two boasts are the Chinese story itself, and the page is to rest on Japanese things."
-    },
-    {
-      "idea": "A real bronze spear comes down on a real clay shield and is stopped dead, and the two characters meet as one word on the very edge where it stops",
-      "expected": 0.35,
-      "chosen": true,
-      "why": "Two Japanese objects do it, nothing is drawn, and the outcome is held open: the spear doesn’t get through and the shield doesn’t push it back. Only this word has these two things in it."
-    }
-  ],
-  "moves": [
-    "spear-stops-dead",
-    "two-halves-one-face",
-    "object-fills-the-wall",
-    "columns-slip",
-    "touch-to-point-out"
-  ],
-  "grounds": [
-    "white",
-    "the shield’s own dark photograph",
-    "cream from a robe in the painting",
-    "the dark paper of a stencil",
-    "the clay of the shield",
-    "the masks’ own black",
-    "old painting paper, then the black of the robe",
-    "white"
-  ],
-  "season": "none",
-  "works": [
-    "met-27612",
-    "cma-1999.170",
-    "nmaa-F1902.251",
-    "chsdm-1976-103-94",
-    "nmaa-F1902.88",
-    "nmaa-F1905.314",
-    "cma-1982.26"
-  ],
-  "texts": [
-    "soseki-mujun"
-  ],
-  "lessons": [
-    "real-untouched",
-    "no-made-brush",
-    "story-not-origin",
-    "japanese-sources",
-    "meaning-first",
-    "columns-right-to-left",
-    "sentence-whole",
-    "lists-differ"
-  ],
-  "sections": [
-    {
-      "id": "open",
-      "role": "the word, reading and meaning",
-      "leads": "the bronze spear, entering from the top edge, its point on the clay shield; beside them 矛 on 盾, red",
-      "strength": 5,
-      "ground": "white over the shield’s own photograph",
-      "text": [
-        "矛盾"
-      ],
-      "english": [
-        "a contradiction",
-        "two things that can’t both be true, or that don’t fit together",
-        "Noun. With する, to contradict."
-      ],
-      "how": "The spear is cut out and only its front half shows. The shield keeps its photograph and runs down a second screen, with the plain facts in the space beside it.",
-      "moves": "The spear drops once and stops; then 矛 and 盾 go red. Strike again: the same, and it stops at the same place. Reduced motion: at rest from the start."
-    },
-    {
-      "id": "say",
-      "role": "use: と",
-      "leads": "two men pulling at one piece of armour",
-      "strength": 4,
-      "ground": "the painting, then cream from a robe in it",
-      "text": [
-        "前の発言と矛盾する",
-        "きのうは、一日じゅう家にいた。",
-        "きのう、駅で友だちに会った。"
-      ],
-      "english": [
-        "contradicts what was said before",
-        "“I was at home all day yesterday.”",
-        "“I met a friend at the station yesterday.”"
-      ],
-      "how": "The two remarks press on the phrase from both sides, under two men who do the same to the armour."
-    },
-    {
-      "id": "hoko",
-      "role": "矛",
-      "leads": "a stencil crowded with helmets, swords and arrows",
-      "strength": 3,
-      "ground": "the stencil’s dark paper",
-      "text": [
-        "矛",
-        "矛先",
-        "矛を収める"
-      ],
-      "english": [
-        "a spear",
-        "the point of a spear; where an attack is aimed",
-        "to stop fighting"
-      ],
-      "how": "矛を収める, to stop fighting, is the largest phrase, under all those weapons."
-    },
-    {
-      "id": "tate",
-      "role": "盾",
-      "leads": "盾 in type, 288u",
-      "strength": 3,
-      "ground": "the clay of the shield in the opening",
-      "text": [
-        "盾",
-        "規則を盾に取る",
-        "後ろ盾"
-      ],
-      "english": [
-        "a shield",
-        "to use the rules as a shield",
-        "someone who backs you"
-      ],
-      "how": "The one screen that is type alone. The origin is one plain sentence at its foot."
-    },
-    {
-      "id": "face",
-      "role": "a sentence of one person, and what it gets confused with",
-      "leads": "half a calm mask and half a demon mask, meeting as one face",
-      "strength": 5,
-      "ground": "the masks’ own black",
-      "text": [
-        "彼は矛盾している。",
-        "食い違い"
-      ],
-      "english": [
-        "He isn’t consistent with himself.",
-        "Easy to confuse: accounts, views or figures don’t match. The two overlap, but 矛盾 often says they can’t be reconciled."
-      ],
-      "how": "The two photographs were taken at the same scale, so the eyes stand level. 食い and 違い are out of step by half a character."
-    },
-    {
-      "id": "demon",
-      "role": "use: を指摘する and に…がある",
-      "leads": "the demon in the priest’s robe, nothing on him",
-      "strength": 5,
-      "ground": "old painting paper, then the black of the robe",
-      "text": [
-        "鬼",
-        "僧",
-        "矛盾を指摘する",
-        "説明に矛盾がある"
-      ],
-      "english": [
-        "demon",
-        "priest",
-        "to point out a contradiction",
-        "there’s an inconsistency in the explanation"
-      ],
-      "how": "All type has moved off the painting. 鬼 and 僧 stand under it, side by side."
-    },
-    {
-      "id": "sentence",
-      "role": "a sentence",
-      "leads": "矛盾, 128u, inside Sōseki’s sentence",
-      "strength": 4,
-      "ground": "white, one ground from edge to edge",
-      "text": [
-        "たといこの矛盾を融和する事が不可能にしても、それを説明する事はできるはずだ。"
-      ],
-      "english": [
-        "Even if this contradiction can’t be reconciled, it should still be possible to explain it."
-      ],
-      "how": "One screen, one ground. The credits begin on black after a hard edge."
-    }
-  ],
-  "claims": [
-    {
-      "says": "矛盾 is read むじゅん and means a contradiction, an inconsistency (on the page: two things that can’t both be true, or don’t fit together); noun, and with する an intransitive verb",
-      "source": "Bunki dictionary, `studio context 矛盾`",
-      "kind": "reading"
-    },
-    {
-      "says": "前の発言と矛盾する: to contradict an earlier statement. と marks what it conflicts with",
-      "source": "Bunki dictionary, `studio context 矛盾`, usage note",
-      "kind": "fact"
-    },
-    {
-      "says": "説明に矛盾がある: there’s an inconsistency in the explanation. に marks the thing it is inside",
-      "source": "Bunki dictionary, `studio context 矛盾`, usage note",
-      "kind": "fact"
-    },
-    {
-      "says": "矛盾を指摘する: to point out a contradiction",
-      "source": "Bunki dictionary, `studio context 矛盾`, usage note",
-      "kind": "fact"
-    },
-    {
-      "says": "The picture shows a demon dressed as a priest, chanting the nenbutsu and asking for alms, and is said to mock good deeds done for show without mercy",
-      "source": "https://www.city.otsu.lg.jp/material/files/group/36/gazou04.pdf (Otsu City Museum of History): 慈悲のない心にもかかわらず、形だけの善行を積む偽善の風刺といわれています. Same subject as our scroll, not the same scroll.",
-      "kind": "fact"
-    },
-    {
-      "says": "This scroll is a demon intoning the name of the Buddha, an Ōtsu-e, 1700s",
-      "source": "https://www.clevelandart.org/art/1982.26",
-      "kind": "fact"
-    },
-    {
-      "says": "矛 is ほこ, a double-edged blade on a shaft, for thrusting",
-      "source": "デジタル大辞泉, 矛, https://kotobank.jp/word/%E7%9F%9B-132877",
-      "kind": "fact"
-    },
-    {
-      "says": "The museum calls this spearhead ceremonial. Japanese, bronze, probably 1st to 2nd century",
-      "source": "https://www.metmuseum.org/art/collection/search/27612",
-      "kind": "fact"
-    },
-    {
-      "says": "矛先: the point of a spear; an attack, or where it is aimed",
-      "source": "デジタル大辞泉, https://kotobank.jp/word/%E7%9F%9B%E5%85%88-629721",
-      "kind": "fact"
-    },
-    {
-      "says": "矛を収める: to stop fighting or attacking",
-      "source": "デジタル大辞泉: 争いや攻撃をやめる, https://kotobank.jp/word/%E7%9F%9B%E3%82%92%E5%8F%8E%E3%82%81%E3%82%8B-629686",
-      "kind": "fact"
-    },
-    {
-      "says": "規則を盾に取る: to use the rules as a shield",
-      "source": "Bunki dictionary, `studio context 盾`; 盾に取る in デジタル大辞泉, https://kotobank.jp/word/%E7%9B%BE%E3%81%AB%E5%8F%96%E3%82%8B-561482",
-      "kind": "fact"
-    },
-    {
-      "says": "後ろ盾, read うしろだて: a backer, support",
-      "source": "Bunki dictionary, `studio context 後ろ盾`",
-      "kind": "reading"
-    },
-    {
-      "says": "On-readings ム (矛) and ジュン (盾), kun ほこ and たて",
-      "source": "Bunki dictionary, `studio context 矛盾`",
-      "kind": "reading"
-    },
-    {
-      "says": "The sentence is Sōseki’s, from a talk given on 25 November 1914 at Gakushūin",
-      "source": "sentence 7568; 私の個人主義, https://www.aozora.gr.jp/cards/000148/files/772_33100.html",
-      "kind": "fact"
-    },
-    {
-      "says": "The contradiction he means is between English critics’ judgement and his own",
-      "source": "the same page, the sentences just before (sentence 11064 is one of them)",
-      "kind": "fact"
-    },
-    {
-      "says": "食い違い is a mismatch between accounts, views or figures. It overlaps with 矛盾, which says they can’t be reconciled",
-      "source": "Bunki dictionary, `studio context 矛盾`, “not the same”. The overlap: デジタル大辞泉 gives 二人の話が矛盾する under 矛盾 (as the facts judge read it, round s1), https://kotobank.jp/word/矛盾-140478",
-      "kind": "fact"
-    },
-    {
-      "says": "彼は矛盾している。 He isn’t consistent with himself.",
-      "source": "example bank, sentence 7567",
-      "kind": "fact"
-    },
-    {
-      "says": "たとい means the same as たとえ",
-      "source": "デジタル大辞泉, たとい and たとえ (「たとい（仮令）1」に同じ), https://kotobank.jp/word/%E4%BB%AE%E4%BB%A4-491149",
-      "kind": "fact"
-    },
-    {
-      "says": "盾 is たて, a shield",
-      "source": "Bunki dictionary, `studio context 盾`",
-      "kind": "fact"
-    },
-    {
-      "says": "鬼 is read おに: a demon, an ogre",
-      "source": "Bunki dictionary, `studio context 鬼`",
-      "kind": "reading"
-    },
-    {
-      "says": "僧 is read そう: a Buddhist monk or priest",
-      "source": "Bunki dictionary, `studio context 僧`",
-      "kind": "reading"
-    },
-    {
-      "says": "The two remarks 「きのうは、一日じゅう家にいた。」 and 「きのう、駅で友だちに会った。」 can’t both be true of one speaker. They are our own examples, not quotations",
-      "source": "Written for this card to go with 前の発言と矛盾する (Bunki dictionary, `studio context 矛盾`); see not_checked",
-      "kind": "fact"
-    },
-    {
-      "says": "融和する usually takes no を; Sōseki’s sentence has 矛盾を融和する",
-      "source": "Bunki dictionary, `studio context 融和`: intransitive verb; the sentence itself, 7568",
-      "kind": "fact"
-    },
-    {
-      "says": "The word comes from an old Chinese story of a man who sold both, as the Japanese dictionary Daijisen tells it",
-      "source": "デジタル大辞泉, 矛盾 sense 2 (「韓非子」難一の故事から), https://kotobank.jp/word/矛盾-140478, opened by the first planner. One line only; nothing is quoted.",
-      "kind": "story"
-    },
-    {
-      "says": "The clay shield is Japanese, about 500",
-      "source": "https://www.clevelandart.org/art/1999.170 (Haniwa in the Form of a Shield, c. 500), read 2026-12-22 for library/works.jsonl",
-      "kind": "fact"
-    },
-    {
-      "says": "The painting is a scene from the Soga plays; two men pull at one piece of armour One man carries off the armour and the other tries to hold him back",
-      "source": "https://asia.si.edu/object/F1902.251/ : the museum's label says Asahina tries to restrain Goro, in a scene that grew from a struggle over the armor",
-      "kind": "fact"
-    }
-  ],
-  "wanted": [],
-  "if_pictures_fail": "",
-  "changed": "the front half of the spearhead is cut out of its photograph and turned point down. The shield, the painting, the stencil and the scroll are cropped. The face is two masks: the left half of the first and the right half of the second, side by side.",
-  "adds": {
-    "moves": [
-      {
-        "id": "touch-to-point-out",
-        "does": "Touching a part of the picture names it.",
-        "how": "The names stand large under the picture. Touch a part and its name is spoken while the other goes quiet. Nothing is laid on the work.",
-        "state": "trial",
-        "code": "cards/矛盾/card.js",
-        "seen_in": "矛盾を指摘する: horns, robe"
-      },
-      {
-        "id": "columns-slip",
-        "does": "Two columns that should line up are out of step.",
-        "how": "Drop one by half a character and nothing else.",
-        "state": "trial",
-        "code": "cards/矛盾/card.css",
-        "seen_in": "食い違い",
-        "watch": "Half a character exactly, or it looks like a mistake."
-      },
-      {
-        "id": "spear-stops-dead",
-        "does": "A real object comes in from the edge of the screen and is stopped by another real object.",
-        "how": "Cut one out along its edge, leave the other on its own photograph, and let the join of the two grounds be the line where it stops. The characters meet on the same line.",
-        "state": "trial",
-        "code": "cards/矛盾/card.js",
-        "seen_in": "矛盾: the spear on the shield",
-        "watch": "The point must touch, not hover and not go in."
-      },
-      {
-        "id": "two-halves-one-face",
-        "does": "Half of one face and half of another stand together as a single face.",
-        "how": "Two masks photographed from the front at the same scale on the same black, each cut at the middle of its nose, eyes level. Say so in the credits.",
-        "state": "trial",
-        "code": "cards/矛盾/card.html",
-        "seen_in": "彼は矛盾している。",
-        "watch": "Only for objects. Never do it with a real person’s face."
-      }
-    ],
-    "works": [
-      {
-        "id": "nmaa-F1902.251",
-        "title": "The armor-pulling scene from a Soga play",
-        "maker": "unknown",
-        "date": "1615–1868",
-        "holder": "National Museum of Asian Art, Smithsonian",
-        "number": "F1902.251",
-        "page": "https://asia.si.edu/object/F1902.251/",
-        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-5599_01.jpg",
-        "terms": "CC0 1.0. \"You can copy, modify, and distribute this work without contacting the Smithsonian.\" (Smithsonian Open Access terms; this work is marked CC0 in the shelf’s catalogue)",
-        "credit": "CC0",
-        "japanese": "Japanese painter, Edo period; a kabuki scene from the Soga brothers’ story",
-        "state": "checked",
-        "shows": [
-          "armour",
-          "actors",
-          "pull",
-          "fight",
-          "red"
-        ],
-        "season": "",
-        "acts": "Two men pull one piece of armour two ways.",
-        "crop": "The whole painting without its mount, full width.",
-        "px": "1329 x 2537",
-        "maker_as_given": "Unidentified painter, seal reading 鳥居 (Torii)",
-        "watch": "The seal was read from the photograph; the museum names no painter."
-      },
-      {
-        "id": "chsdm-1976-103-94",
-        "title": "Helmets, Swords, Bows and Arrows",
-        "maker": "unknown",
-        "date": "1780–1830",
-        "holder": "Cooper Hewitt, Smithsonian Design Museum",
-        "number": "1976-103-94",
-        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155977",
-        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-CHD4301.jpg",
-        "terms": "CC0 1.0. \"You can copy, modify, and distribute this work without contacting the Smithsonian.\" (Smithsonian Open Access terms; this work is marked CC0 in the shelf’s catalogue)",
-        "credit": "CC0",
-        "japanese": "Japanese stencil on persimmon-treated mulberry paper",
-        "state": "checked",
-        "shows": [
-          "stencil",
-          "helmet",
-          "sword",
-          "arrow",
-          "bow"
-        ],
-        "season": "",
-        "acts": "Weapons and helmets so crowded that nothing can move.",
-        "crop": "The lower middle of the pattern, full width.",
-        "px": "3000 x 1939; grainy, fine at half size"
-      },
-      {
-        "id": "nmaa-F1902.88",
-        "title": "Gyodo mask",
-        "maker": "unknown",
-        "date": "17th century or earlier",
-        "holder": "National Museum of Asian Art, Smithsonian",
-        "number": "F1902.88",
-        "page": "https://asia.si.edu/object/F1902.88/",
-        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-5996_01.jpg",
-        "terms": "CC0 1.0. \"You can copy, modify, and distribute this work without contacting the Smithsonian.\" (Smithsonian Open Access terms; this work is marked CC0 in the shelf’s catalogue)",
-        "credit": "CC0",
-        "japanese": "Japanese carver; a mask for a Buddhist procession, by the museum’s title",
-        "state": "checked",
-        "shows": [
-          "mask",
-          "calm",
-          "face",
-          "closed eyes"
-        ],
-        "season": "",
-        "acts": "A calm face with its eyes closed; on a black ground, so half of it can stand against another.",
-        "crop": "Its left half, to the middle of the nose.",
-        "px": "2016 x 2537"
-      },
-      {
-        "id": "nmaa-F1905.314",
-        "title": "Mask",
-        "maker": "unknown",
-        "date": "1615–1868",
-        "holder": "National Museum of Asian Art, Smithsonian",
-        "number": "F1905.314",
-        "page": "https://asia.si.edu/object/F1905.314/",
-        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-5998_06.jpg",
-        "terms": "CC0 1.0. \"You can copy, modify, and distribute this work without contacting the Smithsonian.\" (Smithsonian Open Access terms; this work is marked CC0 in the shelf’s catalogue)",
-        "credit": "CC0",
-        "japanese": "Japanese carver, Edo period; a demon, by the museum’s note",
-        "state": "checked",
-        "shows": [
-          "mask",
-          "demon",
-          "teeth",
-          "face",
-          "rage"
-        ],
-        "season": "",
-        "acts": "All eye and jaw, on the same black and at the same size as the calm mask F1902.88.",
-        "crop": "Its right half, from the middle of the nose. A paper label under the chin is left out.",
-        "px": "1993 x 2537"
-      }
-    ]
+ "word": "矛盾",
+ "reading": "むじゅん",
+ "tier": "picture",
+ "state": "reworked, waiting for the owner",
+ "idea": "A face that looks frightening is made of kind men: two things that can’t both be true, in one picture.",
+ "acts": "Kuniyoshi’s scowling giant fills the screen under the brushed word. His own title says it: he looks scary, but he’s a really good man. Then the spear that goes through anything and the shield nothing goes through, each alone and large.",
+ "directions": [
+  {
+   "idea": "A spear and a shield face each other, or the spear strikes the shield",
+   "expected": 0.9,
+   "chosen": false,
+   "why": "Drawn, it only illustrates the old story. It was turned down for that, and came back when the real spear and the real shield were both to hand: see the last direction."
   },
-  "cost": {
-    "first": {
-      "tokens_thousands": {
-        "plan": 279,
-        "make": 312,
-        "judge_1": 696,
-        "mend": 298,
-        "judge_2": 546
-      },
-      "total_thousands": 2131,
-      "minutes_end_to_end": 27,
-      "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
-    },
-    "lift": {
-      "tokens_thousands": {
-        "plan_and_make": 310,
-        "design_judge": 166
-      },
-      "minutes": 8.7,
-      "note": "One agent planned and made. The facts judge and the four blind comparisons were not counted by the workspace."
-    }
+  {
+   "idea": "The two characters crash, crack or overlap until neither can be read",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "衝突 or 対立 would do as well. A 矛盾 isn’t a crash: both statements stay perfectly readable, and that is the trouble."
   },
-  "not_checked": [
-    "The two remarks in say were written for this card. A native reader should confirm they sound natural.",
-    "Whether this very spearhead was sharpened or used is not known. The page says only what the museum calls it.",
-    "A verse is often quoted with the demon. No source for it could be opened, so it is left out.",
-    "Aozora could not be opened by the maker. The Sōseki sentence is as in the sentence bank (7568) and the planner’s reading of the talk.",
-    "The origin is one line now, from a Japanese dictionary; nothing of the story is acted out.",
-    "The museum pages of the four Smithsonian works were not opened by this maker. Title, date and CC0 are from the shelf’s catalogue.",
-    "The clay object is a shield by the museum’s title. The photograph shows it from the side, and no front view was to hand."
-  ],
-  "plan_changes": [
-    "s1: near goes before sentence, so the page ends as it began, white over black, and runs on into the credits.",
-    "s1: この姿には矛盾がある and the two witnesses are cut (facts judge).",
-    "s1: the spear’s photograph is no longer shown with its pink wall; the spear is cut out along its edge and stands on white.",
-    "lift, 2026-12-23: the two boasts, the question screen and “cover a line” are gone, because they were the Chinese story. The spear moved to the opening and now meets a real clay shield. Added: the Soga painting, the stencil, two masks. 食い違い lost its tan walls. The Sōseki sentence stands whole on one ground."
-  ]
+  {
+   "idea": "An impossible figure or endless stair, the kind the eye can’t settle",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Says “paradox” in any language, needs a drawn figure, and the famous ones are not Japanese."
+  },
+  {
+   "idea": "The page says something about itself, breaks it further down, and waits for the reader to catch it",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Lively, but 嘘 would fit it too, and a dictionary page that tells untruths about itself costs trust. What is good in it, the reader pointing at the fault, is kept in the demon section."
+  },
+  {
+   "idea": "A demon in a priest’s robe leads the whole page",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "A real Japanese picture of it, but 偽善 could take the page. It works as one use of the word, not as the idea."
+  },
+  {
+   "idea": "Two boasts, each sound alone, stand one above the other, and their first characters read down as 矛盾. Take either away and the word is gone.",
+   "expected": 0.12,
+   "chosen": false,
+   "why": "Chosen for the first page and dropped: the two boasts are the Chinese story itself, and the page is to rest on Japanese things."
+  },
+  {
+   "idea": "A real bronze spear comes down on a real clay shield and is stopped dead, and the two characters meet as one word on the very edge where it stops",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "Made twice. It is a museum case, and the owner turned it down."
+  },
+  {
+   "idea": "Somebody who looks like one thing and is the opposite, seen in one glance",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Kuniyoshi drew exactly this and wrote the contradiction on it himself."
+  }
+ ],
+ "moves": [
+  "object-fills-the-wall",
+  "hard-edge-flip"
+ ],
+ "grounds": [
+  "the print’s own blue",
+  "warm paper",
+  "the print’s own orange",
+  "the wall behind the spear",
+  "the dark behind the shield",
+  "warm paper"
+ ],
+ "season": "none",
+ "works": [
+  "commons-kuniyoshi-mikake",
+  "met-27612",
+  "cma-1999.170"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "readable-hand",
+  "real-untouched",
+  "japanese-sources"
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "commons-kuniyoshi-mikake"
+   ],
+   "text": [
+    "矛盾"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "矛盾"
+   ]
+  },
+  {
+   "id": "title",
+   "role": "why the picture is the word",
+   "works": [
+    "commons-kuniyoshi-mikake"
+   ],
+   "text": [
+    "見かけは怖いが、とんだいい人だ。"
+   ]
+  },
+  {
+   "id": "hoko",
+   "role": "矛",
+   "works": [
+    "met-27612"
+   ],
+   "text": [
+    "矛"
+   ]
+  },
+  {
+   "id": "tate",
+   "role": "盾",
+   "works": [
+    "cma-1999.170"
+   ],
+   "text": [
+    "盾"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [],
+   "text": [
+    "話が矛盾している。",
+    "矛盾だらけ"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "矛盾 is read むじゅん and means a contradiction, an inconsistency (on the page: two things that can’t both be true, or don’t fit together); noun, and with する an intransitive verb",
+   "source": "Bunki dictionary, `studio context 矛盾`",
+   "kind": "reading"
+  },
+  {
+   "says": "矛 is ほこ, a double-edged blade on a shaft, for thrusting",
+   "source": "デジタル大辞泉, 矛, https://kotobank.jp/word/%E7%9F%9B-132877",
+   "kind": "fact"
+  },
+  {
+   "says": "The museum calls this spearhead ceremonial. Japanese, bronze, probably 1st to 2nd century",
+   "source": "https://www.metmuseum.org/art/collection/search/27612",
+   "kind": "fact"
+  },
+  {
+   "says": "On-readings ム (矛) and ジュン (盾), kun ほこ and たて",
+   "source": "Bunki dictionary, `studio context 矛盾`",
+   "kind": "reading"
+  },
+  {
+   "says": "盾 is たて, a shield",
+   "source": "Bunki dictionary, `studio context 盾`",
+   "kind": "fact"
+  },
+  {
+   "says": "The word comes from an old Chinese story of a man who sold both, as the Japanese dictionary Daijisen tells it",
+   "source": "デジタル大辞泉, 矛盾 sense 2 (「韓非子」難一の故事から), https://kotobank.jp/word/矛盾-140478, opened by the first planner. One line only; nothing is quoted.",
+   "kind": "story"
+  },
+  {
+   "says": "The clay shield is Japanese, about 500",
+   "source": "https://www.clevelandart.org/art/1999.170 (Haniwa in the Form of a Shield, c. 500), read 2026-12-22 for library/works.jsonl",
+   "kind": "fact"
+  },
+  {
+   "says": "The print’s title means: he looks scary, but he’s a really good man. みかけハこハゐがとんだいゝ人だ is 見かけは怖いが、とんだいい人だ in modern spelling",
+   "source": "https://commons.wikimedia.org/wiki/File:At_first_glance_he_looks_very_fiarce,_but_he_s_really_a_nice_person.jpg",
+   "kind": "reading"
+  }
+ ],
+ "changed": "the print’s writing at the left is covered with its own plain blue, and its sky is carried up to hold the word. The title box is shown close. The brushed characters are a typeface, laid over the pictures. The shield is cropped.",
+ "cost": {
+  "first": {
+   "tokens_thousands": {
+    "plan": 279,
+    "make": 312,
+    "judge_1": 696,
+    "mend": 298,
+    "judge_2": 546
+   },
+   "total_thousands": 2131,
+   "minutes_end_to_end": 27,
+   "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
+  },
+  "lift": {
+   "tokens_thousands": {
+    "plan_and_make": 310,
+    "design_judge": 166
+   },
+   "minutes": 8.7,
+   "note": "One agent planned and made. The facts judge and the four blind comparisons were not counted by the workspace."
+  }
+ },
+ "not_checked": [
+  "The museum’s number for this impression of the print.",
+  "話が矛盾している。 was written on a dictionary pattern. A native reader should see it.",
+  "矛盾だらけ, full of contradictions: common, but its dictionary entry wasn’t opened."
+ ],
+ "spacing": "eye",
+ "hands": [
+  "yuji-boku"
+ ],
+ "openings": [
+  {
+   "work": "commons-kuniyoshi-mikake",
+   "hand": "yuji-boku",
+   "chosen": true,
+   "why": "You stop, you laugh, and you have the word. It stands up beside the approved page."
+  },
+  {
+   "work": "met-27612 against cma-1999.170",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Two museum objects side by side say spear and shield, not contradiction. Kept lower down for the two kanji."
+  },
+  {
+   "work": "cma-1982.26",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "A demon dressed as a priest is a hypocrite first and a contradiction second."
+  }
+ ]
 }

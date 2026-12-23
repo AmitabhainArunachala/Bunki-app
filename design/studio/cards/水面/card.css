@@ -10,11 +10,9 @@ body{background:#06101f;color:#f4ead6;font-family:GM,GME,JP,"Hiragino Mincho Pro
 .act{margin-top:-10u}.act button{min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
 #again{display:none}#s1.live~#s1b #again{display:block}
 #s2{height:929u;color:#150b04;background:#a57a3c}
-#s3{height:1474u;background:#181613;color:#f1ead6}
+#s3{height:1260u;background:#181613;color:#f1ead6}
 #s4{height:659u;background:#6e6b69;color:#fffdf6}
-#s4b{height:776u;color:#100c0a;background:#939392}
-#s4c{height:176u;color:#f6eeda;background:#5b1a12}
-#s4d{height:966u;color:#1a1612;background:#cfc5b1}
+#s4c{height:500u;color:#f6eeda;background:#5b1a12}
 .rr{right:20u;font-family:JP,serif;font-size:21u;line-height:28u;font-weight:600;text-align:right}
 .rr em{font:italic 500 17.5u/20u GM,serif;opacity:1;margin:0 2u 0 8u}
 .ln1{background:currentColor;opacity:.75}

@@ -15,8 +15,8 @@ A plan for the owner to say yes or no to. Nothing beyond six trial cards has bee
 ## Three kinds of page
 
 - **Every word, from the first day: `plain`.** Reading, meaning, use and sentences, finely set by the app from data it already has. No agent, no cost for each word, no made-up idea. This is the app’s own word page.
-- **Words with an idea but no picture: `letter`.** Type alone acts the meaning out, as ゆっくり does. The likely home of most verbs, adverbs, grammar and abstract words. It scored lowest in the trial, so it needs the most work before it is made in numbers.
-- **Words a real Japanese work acts out: `picture`.** まで, 迷う, 矛盾 and 夕立. A guess, not a count: several hundred of the 2,600 leads, perhaps a thousand.
+- **Words with an idea but no picture: `letter`.** Type alone acts the meaning out, as ゆっくり tries to. The likely home of most verbs, adverbs, grammar and abstract words. It scored lowest in the trial, so it needs the most work before it is made in numbers.
+- **Words a real Japanese work acts out: `picture`.** 迷う, 矛盾 and 夕立. A guess, not a count: several hundred of the 2,600 leads, perhaps a thousand.
 
 A word moves up when someone has an idea for it. It never waits blank, and it never gets a filler picture.
 
@@ -30,7 +30,7 @@ A word moves up when someone has an idea for it. It never waits blank, and it ne
 | **One card** | **about 2.1 million, measured** | **about 0.7 million, partly estimated** |
 | Blind comparison with another page | not done | about 330,000 more for two judges |
 
-The second round started from words that already had a plan. 五つ, a new word, took 369,000 tokens and 14 minutes to plan and make, and 311,000 for its facts judge, so a new word comes to about 0.85 million with a design judge. One mending by an agent would add up to 0.3 million. Quality didn’t fall: the cheaper versions won every blind comparison with the dearer ones.
+The second round started from words that already had a plan. 五つ, a new word, took 369,000 tokens and 14 minutes to plan and make, and 311,000 for its facts judge, so a new word comes to about 0.85 million with a design judge. One mending by an agent would add up to 0.3 million. The cheaper versions won every blind comparison between AI judges, and the owner still preferred an earlier page, so cost is measured here and quality isn't.
 
 About 0.17 to 0.2 million of each agent's count is what this workspace loads before any work starts. A lean terminal should spend far less, and that is the first thing to measure there. Pictures come from the shelf with `studio.mjs fetch`, or by hand in a browser where a museum’s picture host is closed to the workspace.
 
@@ -38,7 +38,7 @@ At this price every word would still come to more than 5 billion tokens. So not 
 
 ## The order
 
-1. **Done: the owner looked at the five.** 夕立, 迷う and 矛盾 looked good and were lifted once more. The next thing to try is an opening with the word in a real brushed hand.
+1. **Now: the owner looks at three whole pages** beside 水面: 夕立, 迷う and 矛盾, all after the review of 23 December. 五つ, ゆっくり and まで are held back until each has a picture that says the word.
 2. **Ten.** Chosen to be unlike each other, from words learners meet first. In a lean terminal, with one facts judge and one design judge. Measures the true price of a new word.
 3. **Fifty.** N5 and N4 words with the strongest leads, a quarter of them `letter`. Halfway, remake five without the library and let the owner compare blind, in both orders. If the library doesn't win, fix it before going on.
 4. **Two hundred.** Then decide from what the numbers say.

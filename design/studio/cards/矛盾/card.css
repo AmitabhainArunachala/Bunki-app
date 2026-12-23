@@ -1,34 +1,14 @@
 /* 矛盾. Units are 1/390 of the phone’s width. */
-html,body{background:#141311;color:#f3f4f2}
-/* The real spear comes down and stops on the real shield. 矛 stands on the same edge, 盾 hangs under it. */
-#open{height:1219u;background:#141311;color:#f3f4f2}
-.pale{position:absolute;left:0;top:0;width:390u;height:500u;background:#f3f4f2}
-#open>.haniwa{top:500u}
-#open>.spear{left:51u;top:-28u;width:168.6u}
-#open .pale~en,#open .p{color:#f3f4f2}
-#open .p:nth-of-type(-n+2),#open .up{color:#141311}
-#open .down .h{color:var(--red-on-dark)}
-#open .h{transition:color .4s ease}
-#open.apart .up .h{color:#141311}
-#open.apart .down .h{color:#f3f4f2}
-#open.up .spear{transform:translateY(-190u)}
-.act{position:absolute;left:214u;top:1142u;white-space:nowrap}
-.act button{display:inline-block;min-height:46u;margin-right:14u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}.act button+button{margin:0}.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
-.hz{position:absolute}
-/* Cream from the flowers on the upper man’s robe. */
-#say{height:1250u;background:#e6dac4;color:#17130f}
-#hoko{height:766u;background:#26242a;color:#eeecee}
-.rr{font-size:21u;line-height:28u}.rr span{font-family:JP,serif;font-weight:600}
-.rr em{font:italic 500 18u/20u GM,serif;margin:0 1u 0 6u}.rr em:first-child,.rr br+em{margin-left:0}
-/* The clay of the shield in the opening. */
-#tate{height:712u;background:#cb8350;color:#15100b}
-#face{height:858u;background:#000;color:#efe9de}
-#face>.l{width:190.3u}#face>.r{left:190.3u;width:199.7u}
-#face .h{color:var(--red-on-dark)}
-#demon{height:1512u;background:#1a1816;color:#f1e8d6}
-#demon .h{color:var(--red-on-dark)}
-#oni i,#sou i{transition:color .3s ease}
-#demon.sou #oni i,#demon.oni #sou i{color:#6d665b}
-#sentence{height:860u;background:#f3f4f2;color:#141311}
-.gm .jp{line-height:0}
-@media (prefers-reduced-motion:reduce){#open *,#demon *{transition:none!important}#again{display:none}}
+html,body{background:#141311;color:#17120e}
+#open{height:700u;background:#4a6ba0}
+#meaning{height:262u;background:#e6dac4}
+.say{position:absolute;left:20u;top:204u;min-height:45u;padding:9u 0 0;font:540 19u/23u GM,GME,serif}
+.say::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+/* The orange of the title box. */
+#title{height:846u;background:#e2703c;color:#17120e}
+#hoko{height:820u;background:#c9b9ae}
+.rr{font-family:JP,serif;font-size:21u;line-height:28u;font-weight:600}
+.rr em{font:italic 500 17.5u/20u GM,serif;margin:0 2u 0 8u}.rr em:first-child{margin-left:0}
+#tate{height:719u;background:#26242a;color:#f2eada}
+#sentence{height:722u;background:#e6dac4}
+#credits{color:#dcd1b6}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal}

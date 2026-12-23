@@ -86,9 +86,9 @@ describe('the library', () => {
 describe('what we learned gets used', () => {
   it('every finding in use points at the code or the step that uses it', () => {
     const list = rows('design/studio/library/findings.jsonl');
-    const count = (state) => list.filter((f) => f.state === state).length;
     expect(list.length).toBeGreaterThan(130);
-    expect(count('check')).toBeGreaterThan(45);
+    // No quota for rules: more of them made worse pages. What went out has to say why.
+    for (const f of list.filter((x) => x.state === 'dropped')) expect(f.why, f.id).toBeTruthy();
     for (const f of list.filter((x) => ['check', 'shown', 'step', 'advice'].includes(x.state))) {
       const [file, ...words] = f.where.split('#');
       expect(read(file), f.id).toContain(words.join('#'));
@@ -111,16 +111,32 @@ describe('what we learned gets used', () => {
       expect(pack.includes(`- ${l.id}: `), l.id).toBe(l.state !== 'retired');
   });
 
-  it('a new card is refused until its plan holds what the lessons ask for, and an old card isn’t', () => {
-    const all = library().cards;
-    const five = all.find((c) => c.id === '五つ');
-    expect(checkCraft(five)).toEqual([]);
-    expect(checkCraft({ ...five, teaches: undefined }).join()).toContain('teaches');
-    expect(checkCraft({ ...five, strips: five.strips.slice(0, 1) }).join()).toContain(
-      'three whole pages',
-    );
-    expect(checkCraft({ ...five, joins: [] }).join()).toContain('two places');
-    expect(checkCraft(all.find((c) => c.id === '水面'))).toEqual([]);
+  it('what the owner said comes before what judges said', () => {
+    const lessons = rows('design/studio/library/lessons.jsonl');
+    const owner = lessons.filter((l) => l.seen.some((x) => x.by === 'owner')).map((l) => l.id);
+    expect(owner).toContain('readable-hand');
+    expect(lessons[0].id).toBe('readable-hand');
+  });
+
+  it('a picture page that stands on one work is asked for another', () => {
+    const page = { tier: 'picture', state: 'made', works: ['a'] };
+    expect(checkCraft(page).join()).toContain('stands on 1 works');
+    expect(checkCraft({ ...page, works: ['a', 'b'] })).toEqual([]);
+  });
+
+  it('every hand on the shelf has its letters, its terms and a credit', () => {
+    const hands = rows('design/studio/library/hands.jsonl');
+    expect(hands.length).toBeGreaterThan(30);
+    for (const hand of hands) {
+      for (const field of ['name', 'work', 'holder', 'page', 'terms', 'credit'])
+        expect(hand[field], `${hand.id} ${field}`).toBeTruthy();
+      for (const c of Object.keys(hand.chars))
+        expect(
+          existsSync(at(`design/studio/library/hands/${hand.id}-${c}.webp`)),
+          `${hand.id} ${c}`,
+        ).toBe(true);
+    }
+    expect(studio('hands', '夕')).toContain('Azuma Yoshisada');
   });
 });
 
@@ -142,9 +158,9 @@ describe('the cards', () => {
     }
   });
 
-  it('only the owner approves a card, so the trial cards are not marked approved', () => {
+  it('only the owner approves a card, so no other card says it is approved', () => {
     for (const word of cards.filter((name) => name !== '水面'))
-      expect(card(word).state).toBe('judged');
+      expect(card(word).state).not.toContain('approved');
   });
 });
 

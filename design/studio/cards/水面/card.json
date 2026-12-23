@@ -1,195 +1,168 @@
 {
-  "spacing": "eye",
-  "word": "水面",
-  "reading": "すいめん",
-  "tier": "picture",
-  "state": "look approved",
-  "owner": "2026-12-22: the look of this page is the floor for every card. The two poems and two masks came after and are waiting for the owner’s eye.",
-  "idea": "The word stands in a sea that moves and answers a touch, and each phrase does to the water what it says.",
-  "acts": "Whirlpools wind and unwind. A touch sends ripples. 水面下 sinks below the waterline. 水平 rests on a level line. Water falls into the sentence about falling water.",
-  "directions": [
-    {
-      "idea": "The word as a reflection, upside down in still water",
-      "expected": 0.7,
-      "chosen": false,
-      "why": "The first thing anyone draws for this word."
-    },
-    {
-      "idea": "The word drawn by an engine as pale lines on dark water",
-      "expected": 0.4,
-      "chosen": false,
-      "why": "Tried as round one. It read as an inverted photograph."
-    },
-    {
-      "idea": "The gold sea of Sōtatsu turned blue, with the word standing on it",
-      "expected": 0.5,
-      "chosen": false,
-      "why": "Tried in rounds two to four. Every recoloured version read as a filter."
-    },
-    {
-      "idea": "Real brushed characters standing in a real moving sea, and every phrase placed where its meaning puts it",
-      "expected": 0.2,
-      "chosen": true,
-      "why": "Seven rounds led here."
-    }
-  ],
-  "moves": [
-    "living-picture",
-    "letters-from-a-poem",
-    "written-before-you",
-    "bare-ground",
-    "sink-below",
-    "one-red-in-old-ink",
-    "one-giant",
-    "level-rule",
-    "object-fills-the-wall",
-    "picture-runs-on"
-  ],
-  "grounds": [
-    "print blue",
-    "pale paper",
-    "gold leaf",
-    "black",
-    "cool grey wall",
-    "dark red",
-    "manuscript paper",
-    "waterfall"
-  ],
-  "season": "autumn, by the poem",
-  "works": [
-    "cma-1930.183",
-    "nmaa-F1906.231-232",
-    "tnm-B-1333-18",
-    "cma-1972.70",
-    "tnm-C-1484",
-    "tnm-B-3059-44",
-    "cma-1916.1137"
-  ],
-  "texts": [
-    "shunne-senzai-1011",
-    "shitago-minomo"
-  ],
-  "lessons": [
-    "real-untouched",
-    "japanese-sources",
-    "story-not-origin",
-    "printed-form-too"
-  ],
-  "sections": [
-    {
-      "id": "s1",
-      "role": "the word",
-      "leads": "水面, brushed",
-      "ground": "print blue"
-    },
-    {
-      "id": "s1b",
-      "role": "reading and meaning",
-      "leads": "水面 in print",
-      "ground": "pale paper"
-    },
-    {
-      "id": "s2",
-      "role": "use",
-      "leads": "水面下",
-      "ground": "gold leaf"
-    },
-    {
-      "id": "s3",
-      "role": "水",
-      "leads": "洪水",
-      "ground": "black"
-    },
-    {
-      "id": "s4",
-      "role": "面",
-      "leads": "the demon",
-      "ground": "cool grey wall"
-    },
-    {
-      "id": "s4c",
-      "role": "more of 面",
-      "leads": "表面 and 場面",
-      "ground": "dark red"
-    },
-    {
-      "id": "s4b",
-      "role": "面白い",
-      "leads": "the smiling mask",
-      "ground": "cool grey wall"
-    },
-    {
-      "id": "s4d",
-      "role": "the poem the letters came from",
-      "leads": "the sheet",
-      "ground": "manuscript paper"
-    },
-    {
-      "id": "s5",
-      "role": "the falls",
-      "leads": "the waterfall",
-      "ground": "waterfall"
-    },
-    {
-      "id": "s6",
-      "role": "a sentence and a look-alike",
-      "leads": "the sentence",
-      "ground": "pale paper"
-    }
-  ],
-  "claims": [
-    {
-      "says": "水面 is also read みなも in poems and songs",
-      "source": "JMdict 水面",
-      "kind": "reading"
-    },
-    {
-      "says": "In Noh a mask is called おもて",
-      "source": "JAANUS, omote",
-      "kind": "fact"
-    },
-    {
-      "says": "This mask is a ko-beshimi, a demon with clamped lips",
-      "source": "https://www.clevelandart.org/art/1972.70 and JAANUS, kobeshimi",
-      "kind": "fact"
-    },
-    {
-      "says": "This mask is a manbi, a young woman",
-      "source": "https://colbase.nich.go.jp/collection_items/tnm/C-1484 and JAANUS, manbi",
-      "kind": "fact"
-    },
-    {
-      "says": "The gods cry あなおもしろし when they see each other’s faces lit again",
-      "source": "Kogo shūi (807), Katō and Hoshino translation, https://www.sacred-texts.com/shi/kgsh/kgsh4.htm",
-      "kind": "story"
-    },
-    {
-      "says": "すまず means both no longer clear and no longer living there",
-      "source": "https://www.asahi-net.or.jp/~sg2h-ymst/yamatouta/sennin/syune.html",
-      "kind": "fact"
-    }
-  ],
-  "changed": "the great characters were lifted out of the poem, enlarged about four and a half times and laid over the whirlpools. In the poem a の stands between them. The whirlpools were set moving. The gold was lit evenly, and the plain paper grown from Hiroshige’s sky. In the two poems the word was turned from black ink to red. All were cropped.",
-  "adds": {},
-  "cost": {
-    "note": "Not measured. Eight rounds in one day by one agent, with three judges a round."
+ "spacing": "eye",
+ "word": "水面",
+ "reading": "すいめん",
+ "tier": "picture",
+ "state": "look approved",
+ "owner": "2026-12-22: the look of this page is the floor for every card. 2026-12-23: the brushed opening came back, because it reads at a glance and is still a master’s hand.",
+ "idea": "The word stands in a sea that moves and answers a touch, and each phrase does to the water what it says.",
+ "acts": "Whirlpools wind and unwind. A touch sends ripples. 水面下 sinks below the waterline. 水平 rests on a level line. Water falls into the sentence about falling water.",
+ "directions": [
+  {
+   "idea": "The word as a reflection, upside down in still water",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The first thing anyone draws for this word."
   },
-  "not_checked": [
-    "A reader of old hands has not confirmed the two transcriptions.",
-    "Not seen by us on a real phone."
-  ],
-  "known": [
-    {
-      "has": "The pictures weigh",
-      "why": "2.6 MB with the moving sea. The owner approved it as it stands. A new card has no such reason."
-    },
-    {
-      "has": "at 10",
-      "why": "The red 水 on gold is 92 units high, on the page the owner approved."
-    },
-    {
-      "has": "at 11",
-      "why": "The red 面 on gold, the same."
-    }
-  ]
+  {
+   "idea": "The word drawn by an engine as pale lines on dark water",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Tried as round one. It read as an inverted photograph."
+  },
+  {
+   "idea": "The gold sea of Sōtatsu turned blue, with the word standing on it",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Tried in rounds two to four. Every recoloured version read as a filter."
+  },
+  {
+   "idea": "Real brushed characters standing in a real moving sea, and every phrase placed where its meaning puts it",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Seven rounds led here."
+  }
+ ],
+ "moves": [
+  "living-picture",
+  "written-before-you",
+  "bare-ground",
+  "sink-below",
+  "one-giant",
+  "level-rule",
+  "object-fills-the-wall",
+  "picture-runs-on"
+ ],
+ "grounds": [
+  "print blue",
+  "pale paper",
+  "gold leaf",
+  "black",
+  "cool grey wall",
+  "dark red",
+  "waterfall"
+ ],
+ "season": "",
+ "works": [
+  "cma-1930.183",
+  "waseda-chi06-00503",
+  "nmaa-F1906.231-232",
+  "cma-1972.70",
+  "cma-1916.1137"
+ ],
+ "texts": [],
+ "lessons": [
+  "real-untouched",
+  "japanese-sources",
+  "printed-form-too"
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "role": "the word",
+   "leads": "水面, brushed",
+   "ground": "print blue"
+  },
+  {
+   "id": "s1b",
+   "role": "reading and meaning",
+   "leads": "水面 in print",
+   "ground": "pale paper"
+  },
+  {
+   "id": "s2",
+   "role": "use",
+   "leads": "水面下",
+   "ground": "gold leaf"
+  },
+  {
+   "id": "s3",
+   "role": "水",
+   "leads": "水 in the hand of the opening, then 河 and 海 with 水 inside them",
+   "ground": "black"
+  },
+  {
+   "id": "s4",
+   "role": "面",
+   "leads": "the demon",
+   "ground": "cool grey wall"
+  },
+  {
+   "id": "s4c",
+   "role": "more of 面",
+   "leads": "面白い",
+   "ground": "dark red"
+  },
+  {
+   "id": "s5",
+   "role": "the falls",
+   "leads": "the waterfall",
+   "ground": "waterfall"
+  },
+  {
+   "id": "s6",
+   "role": "a sentence and a look-alike",
+   "leads": "the sentence",
+   "ground": "pale paper"
+  }
+ ],
+ "claims": [
+  {
+   "says": "水面 is also read みなも in poems and songs",
+   "source": "JMdict 水面",
+   "kind": "reading"
+  },
+  {
+   "says": "In Noh a mask is called おもて",
+   "source": "JAANUS, omote",
+   "kind": "fact"
+  },
+  {
+   "says": "This mask is a ko-beshimi, a demon with clamped lips",
+   "source": "https://www.clevelandart.org/art/1972.70 and JAANUS, kobeshimi",
+   "kind": "fact"
+  },
+  {
+   "says": "The gods cry あなおもしろし when they see each other’s faces lit again",
+   "source": "Kogo shūi (807), Katō and Hoshino translation, https://www.sacred-texts.com/shi/kgsh/kgsh4.htm",
+   "kind": "story"
+  },
+  {
+   "says": "On the left of a character 水 is written as three drops, 氵, as in 河 and 海",
+   "source": "KANJIDIC2 and Kangxi radical 85, 水 with its left-hand form 氵",
+   "kind": "fact"
+  }
+ ],
+ "changed": "the word was laid over the whirlpools, with one stroke end and two torn tips mended. The whirlpools were set moving. The gold was lit evenly. In 河 and 海 the three drops were turned red. The plain paper was grown from Hiroshige’s sky.",
+ "adds": {},
+ "cost": {
+  "note": "Not measured. Eight rounds in one day by one agent, with three judges a round."
+ },
+ "not_checked": [
+  "Not seen by us on a real phone."
+ ],
+ "known": [
+  {
+   "has": "The pictures weigh",
+   "why": "2.6 MB with the moving sea. The owner approved it as it stands. A new card has no such reason."
+  },
+  {
+   "has": "at 10",
+   "why": "The red 水 on gold is 92 units high, on the page the owner approved."
+  },
+  {
+   "has": "at 11",
+   "why": "The red 面 on gold, the same."
+  }
+ ]
 }
