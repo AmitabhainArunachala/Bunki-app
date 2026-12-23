@@ -25,7 +25,7 @@ interface Note<B> {
   learner: Id
   epoch: number                   // goes up when a device loses its right to write
   base: number                    // the last server position this device had seen
-  seen: NoteId[]                  // what else it rested on
+  seen: NoteId[]                  // what else it rested on; an answer by its attempt (section 5)
   at: Ms; zone: string            // the device's clock, right or wrong, and its zone
   rules: Id                       // the day rule and formula in force
   kind: 'encounter' | 'judgment' | 'control'
@@ -113,7 +113,7 @@ Tried on 24 December with the real server and both apps: three notes, the middle
 | a look-up, with its place | the engine's list, as today (section 4) | no |
 | everything else: a choice at the tea stand, a line heard, a page read, which help was open, what a judge said | the list beside it | it can't. The engine never sees it |
 
-**A note and its answer.** The note is written first and names the attempt it belongs to: the device's letter *and* the attempt's own number, because after a copy two phones can hold the same number. Then comes the answer. *That* there was help stands in the answer itself, since only that keeps the date still. *Which* help it was stands in the note. If the app dies in between, there's a note without a grade, and that's what happened. The two lists have no common order, so a note that leans on another one, or on an answer, names it (`seen`).
+**A note and its answer.** The note is written first and names the attempt it belongs to: the device's letter *and* the attempt's own number, because after a copy two phones can hold the same number. Then comes the answer. *That* there was help stands in the answer itself, since only that keeps the date still. *Which* help it was stands in the note. If the app dies in between, there's a note without a grade, and that's what happened. The two lists have no common order, so a note that leans on another one, or on an answer, names it (`seen`). It names an answer by its attempt, never by its running number. Until an answer has been sent, that number can still change: a phone put back from a copy goes on behind what the server already holds.
 
 **The list isn't ready for rooms yet.** Five things come first (ticket [1 · 04](tickets/1-04-a-drawer-for-the-notes.md)):
 
