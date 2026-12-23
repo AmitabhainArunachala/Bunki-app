@@ -692,7 +692,7 @@ try {
   assert.match(await frame.locator('[data-today-counts]').innerText(), /20 new cards/);
   assert.equal(
     await frame.evaluate(() => frameElement.bunkiStudyPort.adapter.platform.canRequestNewCards()),
-    false,
+    true, // the unpaired trial record gives itself each day's cards (shared-study-runtime.mjs, grantPreviewDay)
   );
   assert.equal(
     await frame.evaluate(() => frameElement.bunkiStudyPort.adapter.platform.presentation),
@@ -1095,8 +1095,9 @@ try {
       presentation: 'phone',
       storageKind: 'bunki-shared',
       paired: false,
-      canRequest: false,
-      requestBound: false,
+      // the trial record hands itself a new day's cards, and asks no server for them
+      canRequest: true,
+      requestBound: true,
     },
   );
   const phoneBefore = await onlineFrame.evaluate(() => ({

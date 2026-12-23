@@ -825,6 +825,14 @@ test(
       );
 
       // a tap on the passage opens the word and says nothing: a sound comes from a speaker button only
+      // (one press of the card's speaker reads the card sentence by sentence, each its own request: the tap is judged
+      // only once that reading has asked for its last)
+      let asks = -1;
+      for (const end = Date.now() + 60000; asks !== voiceRoute.requests.length;) {
+        assert(Date.now() < end, 'the reading of the card never ended');
+        asks = voiceRoute.requests.length;
+        await page.waitForTimeout(2500);
+      }
       const beforeTap = voiceRoute.requests.length;
       await frame.locator('[data-passage=passage] [data-word]').first().click();
       await page.waitForTimeout(1500);
@@ -936,6 +944,11 @@ test(
         );
         return frame;
       };
+      // the room fills the page and covers Bunki's tabs: its own way back is how anyone leaves it
+      const leaveRoom = async (frame) => {
+        await frame.locator('.room-back:visible').click();
+        await roomHost.waitFor({ state: 'hidden', timeout: 10000 });
+      };
       const speak = (frame, voiceKey, text) =>
         within(
           frame.evaluate(
@@ -947,12 +960,11 @@ test(
         );
 
       const room = await enterRoom();
-      // Leaving by another tab still cuts a request that is travelling.
+      // Leaving the room still cuts a request that is travelling.
       voiceRoute.setHoldVoiceKey('word:退室確認');
       const held = speak(room, 'word:退室確認', '退室確認');
       await until(() => asked('word:退室確認'), 'the held request to reach the route', 15000);
-      await page.locator('#primary-tabs > button:visible:not(#tab-study-room)').first().click();
-      await roomHost.waitFor({ state: 'hidden', timeout: 10000 });
+      await leaveRoom(room);
       assert.deepEqual(await held, { ok: false, error: 'aborted' });
       await until(() => voiceRoute.heldAborted >= 1, 'the held request to be cut', 5000);
 
@@ -966,7 +978,7 @@ test(
       const back = await enterRoom();
       const beforeStudy = voiceRoute.requests.length;
       await within(back.locator('[data-start]:not(:disabled)').click(), 'press Study now', 15000);
-      // Study's preloader waits 3 s after the card's own clip before it asks for the next cards; probe after that.
+      // Long enough for anything that would speak, or fetch a clip, by itself.
       await new Promise((resolve) => setTimeout(resolve, 5000));
       await within(
         page.evaluate(() => document.body.dataset.view),
@@ -979,7 +991,16 @@ test(
         ),
         'study',
       );
-      // The room's own voice works again: Study asks the route for the cards it is about to show.
+      // Nothing speaks by itself, and the room's own voice works again: the card's speaker, pressed, asks the route.
+      await within(
+        back.locator('[data-card][data-reveal]').first().click(),
+        'turn the card',
+        15000,
+      );
+      await back.locator('section.study[data-study="back"]').waitFor({ timeout: 15000 });
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      assert.equal(voiceRoute.requests.length, beforeStudy, 'a turned card asks for no speech');
+      await back.locator('[data-card-audio="answer"]:visible').first().click();
       await until(
         () => voiceRoute.requests.length > beforeStudy,
         'a request from the room after the return',
@@ -1036,19 +1057,26 @@ test(
       };
       // what Study itself would do on reveal, read from its own control on its Settings screen
       const roomSpeaks = async (frame) => {
-        await frame.locator('[data-nav="settings"]:visible').first().click();
+        // Study's own row of screens is out of sight in the room: its menu goes to Settings, its way back to Today
+        await frame.locator('.room-menu:visible').click();
+        await frame.locator('.room-sheet .room-row', { hasText: /^Settings$/ }).click();
         const box = frame.locator('input[data-speak-on-reveal]');
         await box.waitFor({ state: 'attached', timeout: 10000 });
         // one switch, in Bunki's Settings: the room's own row for it is out of sight, and still tells what Study does
         assert.equal(await box.isVisible(), false, 'the room shows no second voice switch');
         const checked = await box.isChecked();
-        await frame.locator('[data-nav="today"]:visible').first().click();
+        await frame.locator('.room-back:visible').click();
         await frame.locator('[data-start]:visible').first().waitFor({ timeout: 10000 });
         return checked;
       };
       const bunkiSwitch = async (page, value) => {
-        await page.locator('#tab-me').click();
+        // the room covers Bunki's tabs: leave it by its own way back first
+        await page
+          .frameLocator('#srs-study-room [data-study-room-frame]')
+          .locator('.room-back:visible')
+          .click();
         await page.locator('#srs-study-room').waitFor({ state: 'hidden', timeout: 10000 });
+        await page.locator('#tab-me').click();
         await page.locator('#me-settings:visible').click();
         const button = page.locator(`#settings-voice button[data-value="${value}"]:visible`);
         await button.click();

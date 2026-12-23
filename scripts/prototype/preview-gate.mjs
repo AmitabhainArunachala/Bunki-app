@@ -134,9 +134,31 @@ function listen() {
   };
 }
 
+/** The sky draws on a graphics card and stands aside for the old first screen where there is none, as on a test machine.
+ * A phone has one. So, on the sky's own address only, the machine's software drawing is let through: what is judged is
+ * the sky, not the screen that replaces it. */
+function drawTheSky() {
+  if (!new window.URLSearchParams(window.location.search).has('skydir')) return;
+  const canvas = window.HTMLCanvasElement.prototype;
+  const getContext = canvas.getContext;
+  canvas.getContext = function (kind, options) {
+    return kind === 'webgl2'
+      ? getContext.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false })
+      : getContext.call(this, kind, options);
+  };
+  const gl = window.WebGL2RenderingContext?.prototype;
+  if (!gl) return;
+  const getParameter = gl.getParameter;
+  gl.getParameter = function (name) {
+    const said = getParameter.call(this, name);
+    return name === 0x9246 || name === this.RENDERER ? 'preview gate' : said;
+  };
+}
+
 async function profile(browser) {
   const context = await browser.newContext(PHONE);
   await context.addInitScript(listen);
+  await context.addInitScript(drawTheSky);
   return context;
 }
 async function openPage(context, query = '') {
@@ -169,6 +191,16 @@ const place = (page, land) => (land.room ? room(page) : page).locator(land.see).
 /** the notes are asked for at /__feedback, and an address without them answers 404: that is not a fault of a screen */
 const faults = (log) =>
   log.filter((line) => !/__feedback/.test(line) && !/^console: Failed to load resource/.test(line));
+
+/** How far the page, and the Study Room in it, runs past the side of the screen, in pixels. */
+const pastTheSide = (page) =>
+  page.evaluate((wide) => {
+    const inner = document.querySelector('iframe[data-study-room-frame]')?.contentDocument;
+    return [document, inner]
+      .filter((doc) => doc?.scrollingElement)
+      .map((doc) => doc.scrollingElement.scrollWidth - wide)
+      .reduce((most, one) => Math.max(most, one), 0);
+  }, PHONE.viewport.width);
 
 async function openList(page, tab = 'new') {
   await page.locator('#prototype-open').tap();
@@ -217,6 +249,8 @@ async function check(name, visit, context, query, run) {
     row.detail = String((await run(session)) || '');
     const found = faults(session.log);
     must(!found.length, `${found.length} error(s) on the way: ${found[0]}`);
+    const past = await pastTheSide(session.page);
+    must(past <= 1, `the screen runs ${past} px past the side of the phone`);
     row.pass = true;
   } catch (error) {
     row.detail = `${row.detail ? `${row.detail}; ` : ''}${String(error.message || error)
@@ -277,6 +311,15 @@ async function visit(name, context) {
       await up(page);
       const thing = place(page, row.land);
       await thing.waitFor({ state: 'visible', timeout: 60000 });
+      if (row.land.see === '#bunki-sky')
+        await page
+          .waitForFunction(() => window.__bunkiSkyApp?.state === 'mounted', null, {
+            timeout: 60000,
+          })
+          .catch(async () => {
+            const sky = await page.evaluate(() => JSON.stringify(window.__bunkiSkyApp || null));
+            throw new Error(`the sky did not come up: ${sky}`);
+          });
       const words = row.land.room
         ? await room(page).locator('body').innerText()
         : await seenWords(page);
