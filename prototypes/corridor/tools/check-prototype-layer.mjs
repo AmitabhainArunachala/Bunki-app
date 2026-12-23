@@ -226,6 +226,7 @@ for (const device of ['phone', 'desktop']) {
     await open(`?room=search&kanji=${encodeURIComponent('職')}`);
     const thing = page.locator('.lens-door').first();
     await thing.waitFor();
+    await page.waitForTimeout(1200); // the page is drawn again as its own files arrive
     await thing.scrollIntoViewIfNeeded();
     await openSheet('notes');
     await page.locator('#pl-text').fill(text);

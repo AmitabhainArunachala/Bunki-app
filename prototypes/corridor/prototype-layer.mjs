@@ -76,7 +76,7 @@ function visibleHeading(dialog) {
   const found = pick(dialog) || pick(document.querySelector('#sheet')) || pick(document.querySelector('#app')) || pick(document.body);
   if (!found) return '';
   // a kanji page is named by its character and its meaning
-  const glyph = found.classList.contains('hero-mean') ? found.closest('.hero')?.querySelector('.hero-glyph')?.textContent.trim() : '';
+  const glyph = found.classList.contains('hero-mean') ? found.closest('.hero, .kj-hero')?.querySelector('.hero-glyph')?.textContent.trim() : '';
   return `${glyph ? `${glyph} · ` : ''}${found.textContent.replace(/\s+/g, ' ').trim()}`.slice(0, 120);
 }
 function snapshot() {

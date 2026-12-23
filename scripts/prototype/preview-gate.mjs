@@ -410,12 +410,24 @@ async function visit(name, context) {
   await check('speaker-in-a-box', name, context, READING, async ({ page }) => {
     const word = page.locator('.reader .tok.content').first();
     await word.waitFor();
-    // a new record's first box opens by itself, as a demonstration
+    await page.waitForTimeout(1500);
     const box = page.locator('#mini');
-    await box.waitFor({ timeout: 2500 }).catch(() => word.tap());
-    await box.waitFor();
-    await page.waitForTimeout(800);
-    return pressed(page, page.locator('#mini-voice'));
+    let taps = 0;
+    while (taps < 3 && !(await box.isVisible())) {
+      await word.tap();
+      taps += 1;
+      await page.waitForTimeout(900);
+    }
+    if (!(await box.isVisible())) {
+      const stands = await page.evaluate(() => {
+        const at = document.querySelector('.reader .tok.content')?.getBoundingClientRect();
+        const top = at && document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+        const open = [...document.querySelectorAll('#sheet, dialog[open], [role="dialog"]')];
+        return `on the word: ${top?.id || top?.className || top?.tagName}; open: ${open.map((one) => one.id || one.className).join(', ') || 'nothing'}`;
+      });
+      throw new Error(`a tap on a word opened no box (${stands})`);
+    }
+    return `${await pressed(page, page.locator('#mini-voice'))}, after ${taps} tap(s) on the word`;
   });
   await check('read-aloud', name, context, READING, async ({ page }) => {
     await page.locator('.reader .tok.content').first().waitFor();
