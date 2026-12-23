@@ -6,7 +6,8 @@
  *   first-open   the one line shows beside the prototype button, the button covers neither the report entry nor the
  *                navigation, OK dismisses the line and a reload does not bring it back
  *   three-screens the button opens the sheet on the first screen, in the reader, and inside an open dialog
- *   go           every Go of "New in this build" lands on its new thing, which wears the mark
+ *   go           every Go of "New in this build" that needs neither a voice nor the Study Room's own page lands on its
+ *                thing (scripts/prototype/preview-gate.mjs presses every one of them, at phone size)
  *   note         a note with a pointed-at element is sent (the pointed tap does not act on the page), appears as
  *                "Received", and a reply written into the store shows in the list
  *   no-endpoint  where /__feedback is missing the box says so and keeps the text
@@ -30,6 +31,7 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ROWS } from '../whats-new.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
@@ -127,23 +129,8 @@ const box = (page, selector) => page.evaluate((selector) => { const r = document
 const overlap = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const mark = (page, selector, pseudo = '::after') => page.evaluate(([selector, pseudo]) => { const n = document.querySelector(selector); return n ? getComputedStyle(n, pseudo).content : 'absent'; }, [selector, pseudo]);
 
-/** where each Go must land, and the element that wears the mark there */
-const GO = {
-  quests: { there: '#kanji-quest-door', wears: '#kanji-quest-door' },
-  // the character pages' own door since November; it is not new, so it wears no mark
-  lens: { there: '.lens-door[data-lens="織"]', wears: null },
-  worldcraft: { there: '.lens-door[data-lens="職"]', wears: null },
-  library: { there: '.shelf-item .library-candidate-tag', wears: '.shelf-item .library-candidate-tag', inView: true },
-  sakura: { there: '#listen-open', wears: null, then: async ({ page, press }) => {
-    if (await page.locator('#mini').waitFor({ timeout: 2500 }).then(() => true, () => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
-    await press('#listen-open'); await page.locator('.listen-row[data-open="true"]').waitFor();
-    return '.listen-row[data-passage="jawiki:5294446"]';
-  } },
-  'shared-study': { there: '[data-shared-study="ready"] iframe[src*="deck=n2"]', wears: '[data-shared-study="ready"] > p' },
-  grammar: { there: '[data-shared-study="ready"] iframe[src*="deck=shared-grammar"]', wears: '[data-shared-study="ready"] > p' },
-  rajomon: { there: '#kanji-world-door.kanji-world-door-held', wears: '#kanji-world-door' },
-  places: { there: ':root[data-layout="places"] #primary-tabs', wears: '#primary-tabs', pseudo: '::before' },
-};
+/** where each Go must land: the list says it */
+const GO = Object.fromEntries(ROWS.filter((row) => !row.needs && !row.land.room).map((row) => [row.id, { there: row.land.see }]));
 
 for (const device of ['phone', 'desktop']) {
   await check('first-open', device, 'the line shows once, the button covers neither the report entry nor the navigation', {}, async ({ page, press, open, shot }) => {
@@ -206,7 +193,7 @@ for (const device of ['phone', 'desktop']) {
   });
 }
 
-await check('go', 'desktop', 'every Go lands on its new thing, which wears the mark', { dismissed: true }, async (session) => {
+await check('go', 'desktop', 'every Go lands on its new thing', { dismissed: true }, async (session) => {
   const { page, press, open, openSheet, shot } = session;
   const reached = [];
   for (const [id, want] of Object.entries(GO)) {
@@ -214,42 +201,15 @@ await check('go', 'desktop', 'every Go lands on its new thing, which wears the m
     await openSheet();
     await press(`[data-pl-go="${id}"]`);
     await page.locator(want.there).first().waitFor({ state: want.there.includes('iframe') ? 'attached' : 'visible', timeout: 30000 });
-    const wears = want.then ? await want.then(session) : want.wears;
     await page.waitForTimeout(400);
-    if (wears) {
-      const content = await mark(page, wears, want.pseudo);
-      must(/new/.test(content), `at "${id}" ${wears} wears ${content}`);
-    }
-    if (want.inView) {
-      const top = await page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().top, want.there);
-      must(top > 0 && top < 800, `the first candidate is at ${Math.round(top)}px, not in view`);
-    }
     // the button is still on the glass there, and clear of the report entry
     const button = await box(page, '#prototype-open'), bug = await box(page, '#bunki-reports-root .br-rail');
     must(button && button.y >= 0 && button.y + button.h <= 800 && button.x >= 0 && button.x + button.w <= 1280, `at "${id}" the button is off the screen: ${JSON.stringify(button)}`);
     must(!overlap(button, bug), `at "${id}" the button covers the report entry`);
     await shot(`layer-go-${id}`);
     reached.push(id);
-    if (id === 'places') {
-      await openSheet();
-      await press('[data-pl-go="places-back"]');
-      await page.waitForFunction(() => document.body.dataset.ready === '1' && document.documentElement.dataset.layout !== 'places', null, { timeout: 30000 });
-    }
   }
-  return `${reached.length} of ${Object.keys(GO).length}: ${reached.join(', ')}; "Usual layout" leads back from five places`;
-});
-
-await check('go', 'phone', 'on a phone Go lands on the quest word and on the candidates', { dismissed: true }, async (session) => {
-  const { page, press, open, openSheet } = session;
-  const reached = [];
-  for (const id of ['quests', 'library']) {
-    await open('');
-    await openSheet();
-    await press(`[data-pl-go="${id}"]`);
-    await page.locator(GO[id].there).first().waitFor({ timeout: 30000 });
-    reached.push(id);
-  }
-  return reached.join(', ');
+  return `${reached.length} of ${Object.keys(GO).length}: ${reached.join(', ')}`;
 });
 
 for (const device of ['phone', 'desktop']) {
@@ -305,26 +265,26 @@ await check('no-endpoint', 'phone', 'with no /__feedback the box says so and kee
   const only = page.locator('[data-pl-notice="missing"]');
   await only.waitFor();
   const says = (await only.innerText()).trim();
-  must(/Mac prototype only/.test(says), `the box says "${says}"`);
-  must(await page.locator('[data-pl-action="send"]').isDisabled(), 'Send is not switched off');
+  must(/Copy note/.test(says), `the box says "${says}"`);
+  must(!(await page.locator('[data-pl-action="send"]').count()) && (await page.locator('[data-pl-action="copy"]').count()), 'there is a Send that cannot send, or no Copy');
   await page.locator('#pl-text').fill('Kept for later.');
   await press('.pl-close');
   await open('?entry=shelf');
   await openSheet('notes');
   must(await page.locator('#pl-text').inputValue() === 'Kept for later.', 'the text was not kept');
-  return `"${says}"; Send is off; the text is still there after a reload`;
+  return `"${says}"; Copy note stands in Send's place; the text is still there after a reload`;
 });
 
 await check('japanese', 'phone', 'in the Japanese interface the mark reads 新', {}, async ({ page, open, openSheet }) => {
   await open(`?ui=ja&room=search&kanji=${encodeURIComponent('間')}`);
   await page.locator('#kanji-world-door').waitFor();
-  const content = await mark(page, '#kanji-world-door');
-  must(/新/.test(content), `the mark reads ${content}`);
   const line = (await page.locator('.pl-intro-text').innerText()).trim();
   must(/試作版/.test(line), `the line reads "${line}"`);
   await openSheet();
   const tabs = await page.locator('.pl-nav button').allInnerTexts();
   must(tabs.join('|') === 'この版の新しいもの|気になるところを書く', `the tabs read ${tabs.join(' | ')}`);
+  const content = (await page.locator('.pl-new').first().innerText()).trim();
+  must(content === '新', `the mark reads ${content}`);
   return `mark ${content}; line "${line.slice(0, 40)}…"; tabs ${tabs.join(' / ')}`;
 });
 

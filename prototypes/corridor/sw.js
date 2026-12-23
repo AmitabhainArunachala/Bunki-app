@@ -318,6 +318,7 @@ const SHELL = [
   'vendor/shared-study-engine/client/vendor/engine.js',
   'vendor/shared-study-engine/client/vendor/fsrs-pin.json',
   'prototype-layer.mjs',
+  'whats-new.mjs',
   'prototype-layer.css',
   'print/washi-soft.webp',
   'print/konshi.webp',

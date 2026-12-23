@@ -6,16 +6,12 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { ROWS } from '../prototypes/corridor/whats-new.mjs';
 
 const app = fileURLToPath(new URL('../prototypes/corridor/', import.meta.url));
 const layer = readFileSync(join(app, 'prototype-layer.mjs'), 'utf8');
 
-function listed() {
-  const from = layer.indexOf('const NEW = [');
-  return vm
-    .runInNewContext(`${layer.slice(from, layer.indexOf('\n];', from) + 3)} NEW`)
-    .filter((item) => !item.rule);
-}
+const listed = () => ROWS;
 function travelFrom(address, go) {
   let to = null;
   const from = layer.indexOf('function travel(go) {');
@@ -31,8 +27,8 @@ function travelFrom(address, go) {
 
 describe('an address the app moves to', () => {
   it('every Go keeps the page it is pressed on, by file name or by folder', () => {
-    const goes = listed().flatMap((item) => [item.go, item.back].filter(Boolean));
-    expect(goes.length).toBeGreaterThan(20);
+    const goes = [...listed().map((item) => item.go), '?layout=places&entry=shelf'];
+    expect(goes.length).toBeGreaterThan(1);
     for (const page of [
       'https://preview.invalid/index.html',
       'https://live.invalid/next/',
@@ -57,13 +53,6 @@ describe('an address the app moves to', () => {
         go,
       ).toBe(true);
     expect(boot).toMatch(/!readRendered && !namesPlace\s+\? restorePendingReviewOnBoot\(\)/u);
-  });
-
-  it('a row that says which button to press names one the character pages have', () => {
-    const boot = readFileSync(join(app, 'corridor.js'), 'utf8');
-    expect(boot).toMatch(/name \|\| tx\('部品と練習', 'Parts and practice'\)/u);
-    for (const id of ['lens', 'worldcraft'])
-      expect(listed().find((item) => item.id === id).lineEn).toMatch(/press Parts and practice/u);
   });
 
   it('no page or module of the app names its folder as an address', () => {

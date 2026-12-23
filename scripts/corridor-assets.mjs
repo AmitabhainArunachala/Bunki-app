@@ -28,6 +28,8 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'prototype.html',
   // everything-on prototype: the layer inside the app (the first-open line, the 新 marks, the prototype button and its sheet)
   'prototype-layer.mjs',
+  // what "New in this build" lists, tied to its commits by scripts/prototype/whats-new.mjs
+  'whats-new.mjs',
   'prototype-layer.css',
   'apple-touch-icon.png',
   'manifest.webmanifest',

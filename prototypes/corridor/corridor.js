@@ -41139,7 +41139,8 @@ async function openStillDoor(which) {
 }
 
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
-  void import('./prototype-layer.mjs').then((layer) => layer.installPrototypeLayer({ state: S, tx, sealCaption, served: maintenanceServedBuild }))
+  void import('./prototype-layer.mjs').then((layer) => layer.installPrototypeLayer({ state: S, tx, sealCaption, served: maintenanceServedBuild,
+    openWall: () => bootKanjiPoster()?.then((wall) => wall?.open()) }))
     .catch((err) => console.warn('prototype layer unavailable', err));
 }
 
