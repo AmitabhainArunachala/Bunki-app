@@ -1,5 +1,7 @@
 # The card studio
 
+> **State, 23 December 2026: being reworked after the owner's review.** The approved 水面 page is the bar: big characters in a real brush hand that a learner can read at a glance, over one strong work, with little text. Its pictures are in [`design/target/stills`](../target/stills). None of the other cards here has been approved. Don't copy them, and don't treat the judges' verdicts on them as proof.
+
 One phone page for one Japanese word, as good as the approved 水面 page, and different every time. This folder is what makes the next one better than the last.
 
 **To make a card, use the skill:** [`.agents/skills/make-word-card`](../../.agents/skills/make-word-card/SKILL.md). Claude Code: `/make-word-card 夕立`. Codex: `$make-word-card 夕立`. Any other agent: read that file and follow it.
