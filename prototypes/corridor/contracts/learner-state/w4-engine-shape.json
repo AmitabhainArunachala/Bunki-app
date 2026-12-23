@@ -1,15 +1,15 @@
 {
   "generatedBy": "prototypes/corridor/contracts/learner-state/build-engine-shape.mjs",
   "engine": {
-    "sourceCommit": "84d2ad08d27d042871bddc7f7ec67e689ce1be42",
+    "sourceCommit": "5d85dd5f2d483c5867ddd0c5f16b8c58bb5e7e7c",
     "sourceRepository": "nihongo-srs",
     "api": "nihongo-study-engine/v1",
     "eventVersion": 4,
     "policyId": "nsrs-policy-v1",
     "reducerPin": "642ca6b",
     "reducerSha256": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
-    "closureSha256": "f2d42931769ca8a78494a33df1c575cb634e12bd89e4de223643ff1658a9aef1",
-    "sharedFiles": 358
+    "closureSha256": "94d1e59d892d32df84d1efa34f990cc0991d30cea033deb8585e20999754839c",
+    "sharedFiles": 357
   },
   "scheduler": {
     "parameterSetId": "bunki-fsrs6-r090-defaults-v1",
@@ -230,7 +230,7 @@
     "client/schema/event.mjs": "cc0204a7f93ae29312b77e13bab68719b14f489f5d4c2e78f84162659ec4928e",
     "client/replay.mjs": "642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686",
     "client/engine.mjs": "418fa127d1d93392f7d712bd0f31ed8764b9a0c2c240f954773eb51b0519df7d",
-    "engine-manifest.json": "4553146ca3f582437cca2f38dd37325a12ee3549934acab8a657963e0e93ecf4",
+    "engine-manifest.json": "782f05e9bb8a1d6d78565c1d257c9f77c02f341ea8ba6f4de6b491d5f088e7a8",
     "data/fsrs-pin.json": "550f96c24b706b834938f772dc8ac28d93a4d8a578a8cd62f72cbf61c847bda0",
     "client/vendor/srs-core.mjs": "e3814b711abc517421674514320d30bf3efd62fdadb68cf6592f71d6a3a3ae9a"
   }

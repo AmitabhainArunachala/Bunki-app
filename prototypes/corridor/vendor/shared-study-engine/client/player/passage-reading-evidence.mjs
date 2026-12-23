@@ -96,6 +96,27 @@ function publishedCompound(entry,reviewed,rows,start,end) {
  }
  return null;
 }
+// Four pre-marker factory cards. Native delivery forbids rewriting installed
+// catalog rows. These reviewed UTF-16 positions apply only to the exact task,
+// source, form, reading and full ruby evidence. No passage is embedded here.
+const reviewedFactoryStarts=new Map([
+ ['8aa27dbd61973cbd9c96873046aa69191414ec0dde65aa146bc640016c1cddc4',17],
+ ['2d5d4b565aa1549eff8f9fec2c27457b4a9a3a95113c0714498473e1e0b6e616',7],
+ ['dfe392e65287d1213e822c226ad4fbc009fa78ff0737d6b0b48b0bdacf54e430',69],
+ ['683431f53619935624c8ec2746c5f3818b688c5de8104615ef19dd939ac7017f',20],
+]);
+function reviewedFactoryStart(entry,rows,reviewed) {
+ if(entry.factoryGenerated!==true||entry.module!=='kotoba'||entry.player?.deckId!=='kotoba-generated'||
+    entry.contractId!=='vocabulary.read.v1'||entry.passageId!==entry.player.cardId||
+    entry.taskKey!==JSON.stringify([entry.noteGuid,entry.contractId,entry.passageId])||
+    entry.contentRevision!==textDigest(entry)||entry.term!==entry.form)return null;
+ const key=sha256(JSON.stringify([entry.taskKey,entry.player.wordId,entry.term,entry.form,
+  entry.reading,entry.contentRevision,entry.rubySegments]));
+ const start=reviewedFactoryStarts.get(key);
+ if(start===undefined||!entry.ja.startsWith(entry.form,start))return null;
+ const proof=witnessed({start,end:start+entry.form.length},rows,reviewed);
+ return proof.voice===foldVoice(entry.reading)?start:null;
+}
 export function vocabularyOccurrence(entry) {
  const text=entry?.ja,form=entry?.form||entry?.term;
  if(typeof text!=='string'||typeof form!=='string'||!form)return withheld('missing-form');
@@ -152,6 +173,10 @@ export function vocabularyOccurrence(entry) {
   // own. Only independent evidence for one exact alternate may repair it.
  }
  if(!compare)return marker?embedded(marker.start,reviewed,rows,'no-surface-reading'):withheld('no-surface-reading');
+ if(!marker&&entry.factoryGenerated===true){
+  const start=reviewedFactoryStart(entry,rows,reviewed);
+  if(start!==null)return bound(start,'reviewed-factory-primary');
+ }
  const matches=[];let examined=0;
  for(let at=first;at!==-1;at=text.indexOf(form,at+1)){
   if(++examined>256)return withheld('occurrence-limit');
