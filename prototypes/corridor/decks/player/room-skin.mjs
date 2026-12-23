@@ -39,12 +39,12 @@ const rgbOf=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const hexOf=rgb=>'#'+rgb.map(c=>Math.round(c).toString(16).padStart(2,'0')).join('');
 const blend=(a,b,share)=>a.map((c,i)=>c*share+b[i]*(1-share));
 const contrast=(a,b)=>{const [x,y]=[luminance(hexOf(a)),luminance(hexOf(b))].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
-/** The accent as text. Any colour may be picked for the room, so words written in it (the asked word above all, on its
- * own 12% wash) take as much of it as still reads at 7:1, and the rest from the ink. */
+/** The accent as text. Any colour may be picked for the room, so words written in it (the asked word above all) take as
+ * much of it as still reads at 7:1, and the rest from the ink. */
 export function readableAccent({accent,ink,surface}) {
   if(![accent,ink,surface].every(value=>HEX.test(value)))return null;
-  const [a,i,s]=[accent,ink,surface].map(rgbOf),wash=blend(a,s,.12);
-  for(let share=.7;share>0;share-=.05){const text=blend(a,i,share);if(contrast(text,wash)>=7&&contrast(text,s)>=7)return hexOf(text);}
+  const [a,i,s]=[accent,ink,surface].map(rgbOf);
+  for(let step=20;step>0;step-=1){const text=hexOf(blend(a,i,step/20));if(contrast(rgbOf(text),s)>=7)return text;}
   return ink;
 }
 /** The saved look, by today's names: Study's own colours were "classic" before the lake look took their place. */

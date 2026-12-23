@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "5d85dd5f2d483c5867ddd0c5f16b8c58bb5e7e7c",
+    "commit": "16d01c81bb7193116da308b137a21d954ec2ad5d",
     "mode": "committed",
     "changedFiles": []
   },
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 97476,
-      "sha256": "0ccfc1fb4037ae2a3e15cc25a847cf831f7683e5bea7c9bdcfe4ca81f38f1654"
+      "bytes": 97099,
+      "sha256": "9dd83f5bcab4d5eafc2e30e994413be4d3db54453ef5a337899b5cd4e1b05c76"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 393767,
-      "sha256": "052ccfcbe47f40936895e8bdef109e03f25ed0d981fab2f65db3b1225ddda424"
+      "bytes": 395913,
+      "sha256": "fdcf04fb13e4d15dac3a69ce91c6b91e7d612f1e4f0b27991d2c36848c09aedf"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -1827,5 +1827,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "94d1e59d892d32df84d1efa34f990cc0991d30cea033deb8585e20999754839c"
+  "closureSha256": "d7dd6ae33a16e7cee68f5983ed3ce11bed699b14515f8fd55272a92e7011226a"
 }

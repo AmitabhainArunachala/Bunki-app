@@ -337,7 +337,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   let sharedActivity=activityTracker.snapshot(),boundaryQueue=[],boundaryNotice=null,lastSharedActivityKey=null;
   const observeSharedActivity=()=>{sharedActivity=activityTracker.observe(backend.readSharedActivity?.(activityTracker.cursor),backend.readProjection());};
   const customOptions={mode:'review-ahead',aheadDays:1,size:20,untilDone:false,filters:{level:'',module:'all',tag:'',recentlyFailed:false,order:'due'}};
-  let customRun=null,customBusy=false,pausedStudy=null,parkedStudy=null,scheduledPage=0,sessionShown=0,boundaryPreparation=null;
+  let customRun=null,customBusy=false,pausedStudy=null,parkedStudy=null,interruptedStudy=null,scheduledPage=0,sessionShown=0,boundaryPreparation=null;
   const sessionPreferences=preferences&&typeof preferences.setItem==='function'?{
     getItem:key=>preferences.getItem(key),
     setItem(key,value){const result=preferences.setItem(key,value);trackPreferencePromise(result);return result;},
@@ -800,7 +800,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if (busy || typedBusy || customBusy || pendingIntent) return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     pendingStart++;
     if(screen==='study'&&current)return pauseStudy(next);
-    boundaryPreparation=null;current?.timer.dispose();current?.hesitation?.dispose(); current = null; customRun=null; activeSession=null;finishState=null;win.clearTimeout(finishGuardTimer);screen = next; closePopover(); render();
+    boundaryPreparation=null;current?.timer.dispose();current?.hesitation?.dispose(); current = null; customRun=null; activeSession=null;finishState=null;win.clearTimeout(finishGuardTimer);screen = next; if(next==='today')endExtraPractice(); closePopover(); render();
   }
   // Live per-attempt hesitation-v2 heartbeat tracker: tracks monotonic + wall clock
   // continuity incrementally in O(1) memory (~500ms heartbeat + visibilitychange/pagehide),
@@ -881,23 +881,41 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!current||current.committed||boundaryPreparation)return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     savePendingScroll();
     stopTrialAudio();stopSpeakReader();stopWordSpeech();setStudyMenu(false);closePopover();current.timer.pause();if(!current.revealed)current.hesitation?.markSuspended();
-    parkedStudy={current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module,scroll:main.querySelector('[data-card]')?.scrollTop??0};
-    current=null;customRun=null;activeSession=null;screen=next;render();main.focus({preventScroll:true});
+    parkedStudy={current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module,interrupted:interruptedStudy,scroll:main.querySelector('[data-card]')?.scrollTop??0};
+    current=null;customRun=null;activeSession=null;interruptedStudy=null;screen=next;if(next==='today')endExtraPractice();render();main.focus({preventScroll:true});
+  }
+  // One extra practice card opened from inside a session is a detour. The session it interrupted
+  // waits beside it, untouched, and comes back when the practice ends. A practice run is a session of its own.
+  function extraPracticeCard(saved){return saved?.current?.attempt?.mode==='practice'&&!saved.customRun;}
+  function studyStillStands({current:card,customRun:run}){
+    const {attempt,entry}=card,practice=attempt.mode==='practice';
+    try{return !!backend.restoreAttempt(attempt,{practice,learnAhead:attempt.learnAhead,taskKey:entry.taskKey,session:run?.options??null})
+      &&(!!run||!!pendingScoredEntry({taskKey:entry.taskKey,learnAhead:attempt.learnAhead}));}catch{return false;}
+  }
+  function disposeStudy(saved){saved?.current.timer.dispose();saved?.current.hesitation?.dispose();}
+  // Practice is never the session to continue, so Today must not be left holding its card.
+  function endExtraPractice(){
+    if(!extraPracticeCard(parkedStudy))return;
+    const saved=parkedStudy,{attempt,entry}=saved.current;
+    disposeStudy(saved);clearPendingAttempt(entry.taskKey,attempt.id);parkedStudy=saved.interrupted??null;
+    if(parkedStudy&&!studyStillStands(parkedStudy)){disposeStudy(parkedStudy);parkedStudy=null;}
+    if(!validParkedScoredAttempt())pendingScoredDetour();
   }
   function studyDay(){const at=now(),today=backend.todayAllowance?.()??dayBounds(at,backend.readProjection().settings.learnerTimezone);return {day:today.day,timezone:today.timezone};}
   function parkedDayEnded(){if(!parkedStudy)return false;const today=studyDay(),started=parkedStudy.current.studyDay;return started.day!==today.day||started.timezone!==today.timezone;}
-  function retireParkedStudy(next){
+  function retireParkedStudy(next,keep=null){
     if(updateBoundary?.held)return;
     if(!parkedStudy)return next();
     if(busy||typedBusy||customBusy||pendingIntent)return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     // A lookup records an observation; leaving its card never schedules it.
-    parkedStudy.current.timer.dispose();parkedStudy.current.hesitation?.dispose();parkedStudy=null;pausedStudy=null;
+    for(const saved of [parkedStudy,parkedStudy.interrupted])if(saved&&saved!==keep)disposeStudy(saved);
+    parkedStudy=null;pausedStudy=null;
     return next();
   }
   function restoreStudy(){
     if(!parkedStudy)return null;const saved=parkedStudy;parkedStudy=null;
     ({current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module}=saved);
-    current.timer.resume();screen='study';return saved;
+    interruptedStudy=saved.interrupted??null;current.timer.resume();screen='study';return saved;
   }
   function resumeStudy(){
     if(updateBoundary?.held)return;
@@ -920,7 +938,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     const saved=restoreStudy();if(!saved)return;render();const card=main.querySelector('[data-card]');if(card)card.scrollTop=saved.scroll;focusStudyCard();
   }
-  function endStudy(){navigate('today');}
+  function endStudy(){
+    const practice=extraPracticeCard({current,customRun});navigate('today');
+    // Finishing the detour goes straight back to the card it left, not to another start.
+    if(practice&&screen==='today'&&parkedStudy)resumeStudy();
+  }
   function availableUndo(){
     expireLastReview();const p=backend.readProjection(),task=lastReview&&p.tasks[lastReview.entry.taskKey];
     return !!(task&&p.effects[task.head]?.root===lastReview.eventId);
@@ -1121,10 +1143,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const endFlight=beginFlight('begin');
     try{
       if(parkedStudy){
-        if(size===null&&!reviewsOnly&&!newSession&&parkedStudy.current?.attempt?.mode==='practice'){
-          if(validParkedScoredAttempt()||pendingScoredDetour())retireParkedStudy(()=>{});
-          else return resumeStudy();
-        }else{if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));return resumeStudy();}
+        if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));
+        endExtraPractice();
+        if(parkedStudy)return resumeStudy();
       }
       if(pausedStudy&&!reviewsOnly){const paused=pausedStudy;pausedStudy=null;if(paused.run)return paused.run.newOnly?beginNewSession(paused.run.taskKeys):beginCustomSession(paused.run.options,paused.run.taskKeys);const entry=backend.queue({module}).find(entry=>entry.taskKey===paused.taskKey);if(entry)return start(entry,false,false,null,{source});}
       const fromSlot=pendingSlot();
@@ -1582,7 +1603,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const storage=pendingAttemptStorage();
     if(disposed||!storage?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey||c.attempt.taskKey!==c.entry.taskKey)return;
     // The same-window slot belongs to the valid parked scored attempt; explicit practice must not replace it.
-    if(c.attempt.mode==='practice'&&validParkedScoredAttempt())return;
+    if(c.attempt.mode==='practice'&&(interruptedStudy||validParkedScoredAttempt()))return;
     try{
       const ordinary=c.revealed&&!customRun&&c.attempt.mode==='scored'&&!c.attempt.learnAhead&&c.attempt.session==null
         &&backend.readProjection().introductions?.[c.entry.taskKey]&&boundaryQueue.includes(c.entry.taskKey);
@@ -1650,7 +1671,16 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(entry.contractId==='vocabulary.read.v1'&&!entry.manual&&!vocabularyOccurrence(entry).span)
       return message('本文でこの語の位置を確認できないため、採点を保留しています。');
     stopTrialAudio();stopSpeakReader();stopWordSpeech();
-    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt,expectedSlot}));
+    if(parkedStudy){
+      const waiting=practice&&!session?(extraPracticeCard(parkedStudy)?parkedStudy.interrupted:parkedStudy):null;
+      return retireParkedStudy(()=>{
+        interruptedStudy=waiting;
+        start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt,expectedSlot});
+        // The practice card could not open, so the session is still the one to return to.
+        if(waiting&&!current){parkedStudy=waiting;interruptedStudy=null;render();}
+      },waiting);
+    }
+    if(interruptedStudy&&(!practice||session)){disposeStudy(interruptedStudy);interruptedStudy=null;}
     try {
       const slot=pendingSlot();
       if(expectedSlot!==undefined&&!samePendingSlot(expectedSlot,slot))return render();
@@ -2772,7 +2802,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   function invalidateDownloadedAudio(){
     stopTrialAudio();
-    for(const c of [current,parkedStudy?.current]){
+    for(const c of [current,parkedStudy?.current,(interruptedStudy??parkedStudy?.interrupted)?.current]){
       if(!c)continue;
       c.audioGeneration=(c.audioGeneration??0)+1;
       c.audioResult=null;c.audioResolverKey=null;c.audioPromise=null;c.audioStatus='preparation-failed';
@@ -2783,7 +2813,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!sharedAudioDeclared)return;
     stopSharedAudioRoot();
     if(['offline','integrity'].includes(sharedAudioRootState))sharedAudioRootState='idle';
-    for(const c of [current,parkedStudy?.current]){
+    for(const c of [current,parkedStudy?.current,(interruptedStudy??parkedStudy?.interrupted)?.current]){
       if(!c)continue;
       const failed=['offline-missing','integrity-invalid','preparation-failed','cancelled'].includes(c.audioStatus);
       const resolving=c.audioResult?.status!=='ready'&&(c.audioPromise||c.audioSourcePromise);

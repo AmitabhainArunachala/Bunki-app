@@ -857,15 +857,9 @@ dialog.key-sheet kbd{font:500 12px/1 system-ui;border:1px solid var(--line-stron
   font-size:22px; line-height:40px; max-width:29em; font-weight:500;
   font-family:var(--passageFont); letter-spacing:0;
 }
-/* The asked word is one highlighted, bolder word at the size of its sentence. Its colour leans to the ink so that it keeps
-   7:1 on its own wash in every theme. */
+/* The asked word is marked by its colour, whole, in bold and at the size of its sentence. No line and no wash. */
 :root #app [data-focus] [data-passage=passage] [data-target-token] {
-  color:color-mix(in srgb,var(--accent) 70%,var(--ink)); font-weight:700; text-shadow:none;
-  background:color-mix(in srgb,var(--accent) 12%,transparent); border-radius:0;
-}
-:root #app [data-focus] [data-passage=passage] [data-target-token] rt,
-:root #app [data-focus] [data-passage=passage] ruby:has([data-target-token]) rt {
-  color:color-mix(in srgb,var(--accent) 70%,var(--ink));
+  color:var(--accent); font-weight:700; text-shadow:none;
 }
 :root #app [data-focus] .study-card>.first-card-hint {
   color:var(--secondary); padding:16px; border-top:1px solid var(--paper-rule);

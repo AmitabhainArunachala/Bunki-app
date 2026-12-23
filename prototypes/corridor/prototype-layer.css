@@ -686,7 +686,7 @@ html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-ro
   }
 }
 
-/* The two small reader tools dock alongside the theme seal, off the prose and clear of the five primary tabs. */
+/* Notes docks beside the theme seal, off the prose. The report button keeps its own slot at the end of the tab bar. */
 @media (max-width: 599px) {
   html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)) #app > .scale-thread {
     border-inline-end: 148px solid transparent;
@@ -694,20 +694,12 @@ html[data-bunki-sky='1']:not([data-bunki-street]) body.ginga #bunki-prototype-ro
     background-origin: border-box;
   }
   html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
-    > :is(#bunki-prototype-root, #bunki-reports-root) :is(.pl-rail, .br-rail) {
+    > #bunki-prototype-root .pl-rail {
     top: calc(45px + env(safe-area-inset-top, 0px) + var(--save-drawer-push, 0px));
     bottom: auto; left: auto;
   }
   html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
     > #bunki-prototype-root .pl-rail { right: 56px; }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
-    > #bunki-reports-root .br-rail { right: 102px; }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
-    > #bunki-reports-root .br-rail .br-bug { color: var(--bar-ink, var(--color-bar-ink, currentColor)); outline-color: currentColor; }
-  html[data-prototype="everything-on"]:not([data-pl-ito="on"]) body[data-view="reader"]:not(:has(#sheet)):has(#app > .scale-thread)
-    > #bunki-reports-root .br-rail .br-bug:is(:hover, :focus-visible)::before {
-    background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: none;
-  }
 }
 
 @media (max-width: 599px) {
