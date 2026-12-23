@@ -23,7 +23,7 @@ What's new against the three plans it comes from:
 - Every speaker is counted before step 0.3 ends.
 - A step is done only when every line of the list that names it has its proof beside it.
 - Where the owner's 22 musts stand: at the last count, on 21 December, 10 were kept. The three plans didn't say so, and the first draft of this one didn't either. They're counted again on the joined draft and at the end of every step.
-- The tickets of steps 0.3 and 1 were tried on three readers who knew nothing, one after the other. The first could have started two, the second eight. The third got the seven that were new or mended by then and could have started three. What was missing is in them now. Seven of the mended ones were then read again by Kimi and GLM, who found twelve more points; those are in, too.
+- The tickets of steps 0.3 and 1 were tried on three readers who knew nothing, one after the other. The first could have started two, the second eight. The third got the seven that were new or mended by then and could have started three. What was missing is in them now. Seven of the mended ones were then read again by Kimi and GLM, who found fourteen more points; those are in, too.
 - A phone put back from its own backup can't sync any more once it had answered after that backup. Tried on 24 December with the study app's own parts; nobody had it on a list. It gets a letter of its own in step 2.
 - 31 tickets for steps 0.2 to 2, each with a test that has to fail first.
 
