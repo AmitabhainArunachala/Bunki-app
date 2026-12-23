@@ -22,6 +22,10 @@ docs/build-evidence/
 # verbatim file would be editing his words.
 docs/redesign/
 
+# The master plan's public edition is written by the plan's own tool and compared with its source byte
+# by byte. Reformatting it would show up there as a difference.
+docs/master-plan/
+
 # Preserved Sites v11 prototype snapshot — reformatting is editing; its bytes
 # are the historical baseline (docs/handoffs/BUNKI_SITES_V11_...HANDOFF).
 prototypes/
