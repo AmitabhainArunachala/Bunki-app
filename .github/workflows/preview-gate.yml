@@ -38,6 +38,12 @@ jobs:
         run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site"
       - name: Press every Go, study a card, press a speaker
         run: node scripts/prototype/preview-gate.mjs --site "$RUNNER_TEMP/site" --engine "${{ matrix.engine }}" --shots "$RUNNER_TEMP/gate"
+      - name: The button, its panel and a note, on a phone and on a computer
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -m http.server 18841 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > /dev/null 2>&1 &
+          for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:18841/build-identity.json && break; sleep 0.2; done
+          node prototypes/corridor/tools/check-prototype-layer.mjs --base http://127.0.0.1:18841/ --engine "${{ matrix.engine }}" --shots "$RUNNER_TEMP/gate"
       - name: Say whether it is ready
         if: ${{ !cancelled() }}
         run: cat "$RUNNER_TEMP/gate/summary.md" >> "$GITHUB_STEP_SUMMARY" || true

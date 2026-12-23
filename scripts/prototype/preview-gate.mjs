@@ -310,16 +310,19 @@ async function visit(name, context) {
       );
       await up(page);
       const thing = place(page, row.land);
-      await thing.waitFor({ state: 'visible', timeout: 60000 });
       if (row.land.see === '#bunki-sky')
         await page
-          .waitForFunction(() => window.__bunkiSkyApp?.state === 'mounted', null, {
-            timeout: 60000,
-          })
-          .catch(async () => {
-            const sky = await page.evaluate(() => JSON.stringify(window.__bunkiSkyApp || null));
-            throw new Error(`the sky did not come up: ${sky}`);
+          .waitForFunction(
+            () => ['mounted', 'gave-back', 'off'].includes(window.__bunkiSkyApp?.state),
+            null,
+            { timeout: 60000 },
+          )
+          .catch(() => null)
+          .then(async () => {
+            const sky = await page.evaluate(() => ({ ...window.__bunkiSkyApp }));
+            must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
           });
+      await thing.waitFor({ state: 'visible', timeout: 60000 });
       const words = row.land.room
         ? await room(page).locator('body').innerText()
         : await seenWords(page);
@@ -418,7 +421,11 @@ async function visit(name, context) {
   });
 }
 
-const browser = await playwright[ENGINE].launch({ headless: true });
+// (Chromium gives a machine without a graphics card no WebGL at all unless its software drawing is asked for)
+const browser = await playwright[ENGINE].launch({
+  headless: true,
+  ...(ENGINE === 'chromium' ? { args: ['--enable-unsafe-swiftshader'] } : {}),
+});
 try {
   const first = await profile(browser);
   await visit('first', first);

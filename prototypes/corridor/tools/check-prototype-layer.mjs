@@ -130,7 +130,8 @@ const overlap = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.
 const mark = (page, selector, pseudo = '::after') => page.evaluate(([selector, pseudo]) => { const n = document.querySelector(selector); return n ? getComputedStyle(n, pseudo).content : 'absent'; }, [selector, pseudo]);
 
 /** where each Go must land: the list says it */
-const GO = Object.fromEntries(ROWS.filter((row) => !row.needs && !row.land.room).map((row) => [row.id, { there: row.land.see }]));
+// (the sky stands aside where there is no graphics card, as here: preview-gate.mjs judges that row)
+const GO = Object.fromEntries(ROWS.filter((row) => !row.needs && !row.land.room && row.land.see !== '#bunki-sky').map((row) => [row.id, { there: row.land.see }]));
 
 for (const device of ['phone', 'desktop']) {
   await check('first-open', device, 'the line shows once, the button covers neither the report entry nor the navigation', {}, async ({ page, press, open, shot }) => {
@@ -162,8 +163,10 @@ for (const device of ['phone', 'desktop']) {
     const seen = [];
     await open('');
     if (touch) await openSheet(); else { await page.locator('#prototype-open').focus(); await page.keyboard.press('Enter'); await page.locator('#prototype-sheet[open]').waitFor(); }
-    must(await page.locator('.pl-item').count() === 17, `the first tab lists ${await page.locator('.pl-item').count()} new things`);
-    must(await page.locator('.pl-rest li').count() >= 5, 'the "not connected yet" list is missing');
+    const voice = await page.evaluate(async () => { try { return (await (await fetch('api/voice-route.json')).json()).voice === true; } catch { return false; } });
+    const wanted = ROWS.filter((row) => row.needs !== 'voice' || voice).length, listed = await page.locator('[data-pl-item]').count();
+    must(listed === wanted, `the first tab lists ${listed} new things, not ${wanted}`);
+    must(voice || await page.locator('.pl-not-here li').count() >= 1, 'it does not say what this address cannot do');
     await shot('layer-sheet-new');
     await page.keyboard.press('Escape');
     await page.locator('#prototype-sheet[open]').waitFor({ state: 'detached' }).catch(() => {});
