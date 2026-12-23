@@ -1,4 +1,4 @@
-/* global URL */
+/* global URL, URLSearchParams */
 // The app is opened as a file on a plain file host (the candidate previews: .../index.html). Such a host answers a folder
 // ("./", "./?room=me") with 404, so an address the app moves to must keep the page's own file name.
 import { readFileSync, readdirSync } from 'node:fs';
