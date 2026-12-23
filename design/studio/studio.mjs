@@ -3,9 +3,10 @@
 // The card studio's one tool. Run "node design/studio/studio.mjs" to see what it does.
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { REPO, cardDir, kanjiOf, library } from './lib/store.mjs';
+import { HOME, REPO, cardDir, kanjiOf, library } from './lib/store.mjs';
 import { wordFacts } from './lib/words.mjs';
 import { find, place, shelf } from './lib/shelf.mjs';
+import { PER_SHEET, pick, sheet, tagCounts, wall } from './lib/wall.mjs';
 import { lint, tend } from './lib/lint.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -66,7 +67,7 @@ const commands = {
     const trial = lib.lessons.filter((x) => x.state === 'trial');
     if (trial.length) out.push('On trial (seen once; doubt them and say if they were wrong):', ...trial.map((l) => `- ${l.id}: ${l.rule}`));
 
-    out.push('', '## Next', `Search the shelf: studio.mjs find "<what the picture would show>"   (${shelf().length.toLocaleString('en')} open Japanese works, none looked at)`);
+    out.push('', '## Next', `Look first: studio.mjs see <what it should do>   (${wall().length} works with pictures, chosen by eye: see with no words lists the tags)`, `Then search: studio.mjs find "<what the picture would show>"   (${shelf().length.toLocaleString('en')} open Japanese works, by title only)`);
     out.push('Checked works, texts and one record in full: studio.mjs links <id, name, kanji or word>');
     say(...out);
   },
@@ -82,6 +83,21 @@ const commands = {
     if (!hits.length) return say('Nothing. Try the thing itself in plain English: an object, animal, plant, place, weather, or a maker’s name.');
     for (const h of hits)
       say(`${h.id}  ${h.title.slice(0, 130)}`, `   ${[h.maker, h.date, h.kind, h.width && `${h.width} px wide`].filter(Boolean).join(' · ')}${h.subjects ? `\n   ${h.subjects.slice(0, 150)}` : ''}${used.has(h.id) ? `\n   ALREADY ON ${used.get(h.id)}` : ''}`);
+  },
+
+  /** Pictures, twelve to a sheet. Words can be a mood, a thing, a season or a maker; -word leaves one out. */
+  async see(lib) {
+    if (!args.length && !flags.all)
+      return say(`${wall().length} works, each with a picture. Ask for what the picture should do:`, tagCounts().filter(([, n]) => n > 2).map(([t, n]) => `${t} ${n}`).join(' · '), '', 'see rain run      see empty bird -gold      see hiroshige bridge --page 2');
+    const used = new Map(lib.cards.flatMap((c) => (c.works ?? []).map((w) => [w, c.word])));
+    const all = pick(args);
+    if (!all.length) return say('Nothing on the wall. Try a plainer word, or search the whole shelf: studio.mjs find');
+    const at = Number(flags.page ?? 1);
+    const list = all.slice((at - 1) * PER_SHEET, at * PER_SHEET);
+    if (!list.length) stop(`There are only ${Math.ceil(all.length / PER_SHEET)} pages.`);
+    const name = `${args.join('-').replace(/[^\p{L}\p{N}-]/gu, '') || 'all'}-${at}.jpg`;
+    const made = await withBrowser((b) => sheet(b, list, join(HOME, 'shelf/sheets', name)));
+    say(`Look at ${short(made)}   (${list.length} of ${all.length}, best match first)`, ...list.map((r) => `${r.id}  ${r.title.slice(0, 80)} · ${r.maker || 'maker unknown'} · ${r.date} · ${r.width} px\n   ${r.does}${used.has(r.id) ? `   ALREADY ON ${used.get(r.id)}` : ''}`));
   },
 
   /** A record in full, or everything joined to a name, a kanji, a word or a season. */
@@ -260,7 +276,8 @@ if (!commands[command]) {
     '',
     'To make a card',
     '  context <word>        what is known, what is taken, what works: read this first',
-    '  find "<picture>"      search 18,947 open Japanese works',
+    '  see <words>           look at works that do something: see rain run',
+    '  find "<picture>"      search every open Japanese work on the shelf by title',
     '  links <id or name>    one record in full and everything joined to it',
     '  new <word>            start the card folder',
     '  fetch <word> <id>     bring a museum picture into the card’s raw folder',

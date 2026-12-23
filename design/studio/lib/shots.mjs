@@ -1,6 +1,6 @@
 /* global document, scrollTo, scrollY */
 // The pictures a judge looks at: phone screens in order, a 3x zoom of each section, and the page shrunk to 120 px in grey.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCard, pieces } from './browser.mjs';
 
@@ -56,5 +56,30 @@ export async function shots(browser, card, path, folder = 'build/shots') {
   await small.screenshot({ path: join(out, 'grey-120.png'), fullPage: true });
   files.push('grey-120.png');
   await Promise.all([page.close(), zoom.page.close(), small.close()]);
+  files.push(...(await judgeSheets(browser, out, files)));
   return { out, files, height, errors };
+}
+
+/** What a judge opens: the same pictures on five or six large sheets, so one look costs one turn. */
+export async function judgeSheets(browser, folder, files) {
+  mkdirSync(join(folder, 'judge'), { recursive: true });
+  const named = (start) => files.filter((f) => f.startsWith(start));
+  const sheets = [];
+  const screens = named('page-');
+  for (let i = 0; i < screens.length; i += 3) sheets.push({ list: screens.slice(i, i + 3), wide: 780 });
+  const near = named('zoom-').filter((f) => !f.endsWith('-lower.jpg'));
+  for (let i = 0; i < near.length; i += 6) sheets.push({ list: near.slice(i, i + 6), wide: 780 });
+  sheets.push({ list: ['grey-120.png', ...named('moving-')], wide: 390 });
+  const made = [];
+  for (const [n, { list, wide }] of sheets.entries()) {
+    const page = await browser.newPage({ viewport: { width: Math.max(1, Math.min(wide === 390 ? 5 : 3, list.length)) * (wide + 24) - 24, height: 600 } });
+    const src = (f) => `data:image/${f.endsWith('png') ? 'png' : 'jpeg'};base64,${readFileSync(join(folder, f)).toString('base64')}`;
+    await page.setContent(`<body style="margin:0;background:#777;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">${list.map((f) => `<img style="${f.startsWith('grey') ? 'width:120px' : `width:${wide}px`}" src="${src(f)}">`).join('')}`);
+    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+    const name = `judge/${n + 1}.jpg`;
+    await page.screenshot({ path: join(folder, name), type: 'jpeg', quality: 88, fullPage: true });
+    await page.close();
+    made.push(name);
+  }
+  return made;
 }

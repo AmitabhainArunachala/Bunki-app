@@ -1,6 +1,6 @@
 # The road to every word
 
-A plan for the owner to say yes or no to. Nothing beyond the five trial cards has been made, and no batch starts without the owner's word.
+A plan for the owner to say yes or no to. Nothing beyond the five trial cards has been made, three of them twice, and no batch starts without the owner's word.
 
 ## How many words
 
@@ -22,24 +22,24 @@ A word moves up when someone has an idea for it. It never waits blank, and it ne
 
 ## What a card costs
 
-Measured on the five, each planned, made, judged, mended once and judged again:
-
-| | Tokens | Minutes |
+| | First round, five cards | Second round, three cards rebuilt |
 | --- | --- | --- |
-| Plan | 281,000 | 6 |
-| Make | 304,000 | 7 |
-| Judge, twice (three judges, then again) | 1,232,000 | 5 |
-| Mend | 308,000 | 11 |
-| **One card** | **about 2.1 million** | **about 29** |
+| Plan and make | 585,000 tokens, 13 minutes, two agents | 318,000 tokens, 8 minutes, one agent |
+| Judge | 1,232,000, three judges, twice | 166,000 for one design judge. The facts judge wasn’t counted; about 200,000 going by the first round |
+| Mend | 308,000, 11 minutes | by hand, not counted |
+| **One card** | **about 2.1 million, measured** | **about 0.7 million, partly estimated** |
+| Blind comparison with another page | not done | about 330,000 more for two judges |
 
-About 0.2 million of each agent's count is what this workspace loads before any work starts: judges who only looked at pictures counted 212,000. A lean terminal should spend far less, and that is the first thing to measure there. Pictures were extra: 387,000 for ten, once, by hand in a browser, because the museums' picture hosts were closed to the workspace.
+The second round started from words that already had a plan, so a new word may cost more. One mending by an agent would add up to 0.3 million. Quality didn’t fall: the cheaper versions won every blind comparison with the dearer ones.
 
-At this price every word would come to about 16 billion tokens. So not every word, and not at this price.
+About 0.17 to 0.2 million of each agent's count is what this workspace loads before any work starts. A lean terminal should spend far less, and that is the first thing to measure there. Pictures come from the shelf with `studio.mjs fetch`, or by hand in a browser where a museum’s picture host is closed to the workspace.
+
+At this price every word would still come to more than 5 billion tokens. So not every word gets a made page, only those with an idea.
 
 ## The order
 
-1. **Now: the owner looks at the five.** What is right and wrong with them goes in as the first new lessons.
-2. **Ten.** Chosen to be unlike each other, from words learners meet first. In a lean terminal, with one design judge, not two. Measures the true price.
+1. **Done: the owner looked at the five.** 夕立, 迷う and 矛盾 looked good and were lifted once more. The next thing to try is an opening with the word in a real brushed hand.
+2. **Ten.** Chosen to be unlike each other, from words learners meet first. In a lean terminal, with one facts judge and one design judge. Measures the true price of a new word.
 3. **Fifty.** N5 and N4 words with the strongest leads, a quarter of them `letter`. Halfway, remake five without the library and let the owner compare blind, in both orders. If the library doesn't win, fix it before going on.
 4. **Two hundred.** Then decide from what the numbers say.
 

@@ -21,6 +21,9 @@ const hotSpan = (t, hot) => {
   return (i) => from >= 0 && i >= from && i < from + [...hot].length;
 };
 
+// Giant type is set in the crisp cut. Pages spaced by eye keep the cut they were approved in.
+const crisp = (sz, w, spacing) => (sz >= 60 && Number(w) >= 800 && spacing !== 'eye' ? ' crisp' : '');
+
 export function column({ t, r, size, x = 0, y = 0, hot, w = 600, say, gap = 0.035, rs, cls = '', kana = 0.94, cell, spacing }) {
   const sz = Number(size);
   const read = readings(t, r);
@@ -56,7 +59,7 @@ export function column({ t, r, size, x = 0, y = 0, hot, w = 600, say, gap = 0.03
       out += `<i class="rb" style="left:${(sz * 1.07).toFixed(2)}u;top:${(p + (step - h) / 2 + q * s).toFixed(2)}u;width:${s.toFixed(2)}u;font-size:${s.toFixed(2)}u;line-height:${s.toFixed(2)}u">${z}</i>`;
     });
   });
-  return `<div class="v ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? t)}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${sz}u;height:${top.toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? t)}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${sz}u;height:${top.toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = '', kana = 0.95, spacing }) {
@@ -82,7 +85,7 @@ export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = ''
     }
     left += s * ('、。'.includes(c) ? 0.6 : wide);
   });
-  return `<div class="v ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? t)}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${left.toFixed(1)}u;height:${(sz + lead).toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? t)}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${left.toFixed(1)}u;height:${(sz + lead).toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 // Japanese inside an English line: kana sit in full squares and leave holes, so they are set closer and a touch smaller.

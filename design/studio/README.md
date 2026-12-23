@@ -12,7 +12,9 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | --- | --- |
 | `studio.mjs` | The one tool. Run it with nothing after it to see what it does. No install beyond the repository's own. |
 | `library/` | What has been checked: makers, works, poems, moves, lessons. One record a line, each with its source. Tended by one agent at a time. |
-| `shelf/works.tsv` | 18,947 open Japanese works nobody has looked at yet, from three museums' own catalogues. Search it, don't read it. |
+| `shelf/wall.tsv`, `shelf/wall/` | 507 works somebody has looked at: a small picture of each, tags for what it does, and a line on how. Look with `see`. |
+| `shelf/works.tsv` | 19,181 open Japanese works from four museums' own catalogues. Search it with `find`, don't read it. |
+| `shelf/left-out.tsv` | 43 works the museums list under Japan that were, or may have been, made elsewhere. They stay off the shelf. |
 | `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
 | `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |
 | [`RESEARCH.md`](RESEARCH.md) | Why it is built like this, with the evidence for and against. |

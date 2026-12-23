@@ -1,8 +1,10 @@
 // Keeps the library honest: every record has its source, every name it points to exists, and nothing grows without limit.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME, KINDS } from './store.mjs';
 import { checkRecord } from './check.mjs';
+import { shelf } from './shelf.mjs';
+import { WALL, wall } from './wall.mjs';
 
 export const MOST_RULES = 40; // past this, agents read less of it, not more
 
@@ -46,9 +48,27 @@ export function lint(lib) {
     if (l.state === 'confirmed' && !earned(l)) bad.push(`${l._at}: "confirmed" needs two different cards, three judges at once, or the owner's word.`);
     if (l.rule?.length > 220) bad.push(`${l._at}: the rule is ${l.rule.length} letters. Say it in 220.`);
   }
+  bad.push(...lintShelf());
   const active = lib.lessons.filter((l) => l.state !== 'retired').length;
   if (active > MOST_RULES) bad.push(`${active} active lessons, and the most is ${MOST_RULES}. Turn some into checks, join two, or retire the ones with least behind them.`);
   for (const card of lib.cards) for (const message of checkRecord(card, lib)) bad.push(`cards/${card.id}: ${message}`);
+  return bad;
+}
+
+/** The shelf holds works made in Japan, and everything on the wall is on the shelf with its picture. */
+export function lintShelf() {
+  const bad = [];
+  const ids = new Set(shelf().map((r) => r.id));
+  for (const line of readFileSync(join(HOME, 'shelf/left-out.tsv'), 'utf8').split('\n').slice(1).filter(Boolean)) {
+    const [id, , from] = line.split('\t');
+    if (ids.has(id)) bad.push(`shelf/works.tsv: ${id} is back, and it was left out: ${from}.`);
+  }
+  for (const r of shelf()) if (/\p{Script=Hangul}/u.test(r.title)) bad.push(`shelf/works.tsv: ${r.id} has a Korean title. Check where it was made.`);
+  for (const r of wall()) {
+    if (!ids.has(r.id)) bad.push(`shelf/wall.tsv: ${r.id} isn't on the shelf, so its terms and page are unknown.`);
+    if (!existsSync(join(WALL, `${r.id}.webp`))) bad.push(`shelf/wall.tsv: ${r.id} has no picture.`);
+    if (!r.does || !r.tags.length) bad.push(`shelf/wall.tsv: ${r.id} doesn't say what it does.`);
+  }
   return bad;
 }
 

@@ -176,7 +176,30 @@ export async function checkPage(browser, card, path, lib) {
         const [p, q] = [row(s.y - 3), row(s.y + 3)];
         return { above: sections[i].id, below: s.id, step: Math.hypot(...p.map((v, k) => v - q[k])) };
       });
-      return { low, joins };
+      // How much of each phone screen is plain colour: small squares with nothing going on in them, letters included.
+      const flat = [];
+      for (let y = 0; y + 420 < height; y += 844) {
+        const h = Math.min(844, height - y);
+        const d = ink.getImageData(0, y, width, h).data;
+        let still = 0;
+        let all = 0;
+        for (let by = 0; by + 13 <= h; by += 13)
+          for (let bx = 0; bx + 13 <= width; bx += 13) {
+            let lo = 765;
+            let hi = 0;
+            for (let py = 0; py < 13; py += 2)
+              for (let px = 0; px < 13; px += 2) {
+                const i = ((by + py) * width + bx + px) * 4;
+                const v = d[i] + d[i + 1] + d[i + 2];
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+              }
+            all++;
+            if (hi - lo < 12) still++;
+          }
+        flat.push(Math.round((100 * still) / all));
+      }
+      return { low, joins, flat };
     },
     {
       inked, bare, sections: facts.sections,
@@ -189,6 +212,12 @@ export async function checkPage(browser, card, path, lib) {
     const floor = t.size >= 24 ? 3 : 4.5;
     if (t.ratio < floor - 0.05) bad.push(`"${t.t}" at ${Math.round(t.y)} px down is hard to read: ${t.ratio.toFixed(1)} to 1 against what is behind it, and it needs ${floor}.`);
   }
+  note.push(`plain colour, screen by screen: ${measured.flat.map((n) => `${n}%`).join(' ')}`);
+  const bare2 = measured.flat.map((n, i) => [i + 1, n]).filter(([, n]) => n > 62);
+  if (card.tier === 'picture' && bare2.length > 1)
+    note.push(`Screens ${bare2.map(([i]) => i).join(', ')} are mostly plain colour. The approved page has none past 62%. One may rest. Give the others a work or a layout that carries them.`);
+  const sizes = [...new Set(facts.texts.filter((t) => !t.reading && !t.credit && !t.hidden).map((t) => Math.round(t.size)))].sort((a, b) => b - a);
+  note.push(`sizes of type, largest first: ${sizes.join(' ')}`);
   for (const j of measured.joins)
     if (j.step < 18) note.push(`${j.above} and ${j.below} meet softly (step ${j.step.toFixed(0)}). If they are different places, give them different grounds.`);
 

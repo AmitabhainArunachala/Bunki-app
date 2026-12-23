@@ -1,41 +1,34 @@
 /* 矛盾. Units are 1/390 of the phone’s width. */
 html,body{background:#141311;color:#f3f4f2}
-#open{height:640u;background:#f3f4f2}
-.half{position:absolute;left:0;width:390u;height:320u;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.a{top:0;color:#141311}
-.b{top:320u;background:#141311;color:#f3f4f2}
-.b .h{color:var(--red-on-dark)}
-.down{writing-mode:vertical-rl}
-.half .h,.half .v,.half .p{transition:color .5s ease,opacity .45s ease}
-.b{transition:transform 1.3s cubic-bezier(.3,0,.15,1)}
-#open.alone .b{transform:translateY(100%)}
-#open.apart .h{color:inherit}
-#open.apart .down{opacity:0}
-#open.noa .a>*,#open.nob .b>*{opacity:0}
-#open.still *{transition:none}
-#read{height:806u;background:#43564b;color:#f6f3e8}
-.act{position:absolute;left:20u;top:168u;display:flex;gap:26u}
-.act button{min-height:46u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
-#say{height:762u;background:#e4eaee;color:#14171a}
-#demon{height:1248u;background:#1a1816;color:#f1e8d6}
-#demon .h{color:var(--red-on-dark)}
-#demon .v[data-say^="矛盾"],#demon img~.p:nth-of-type(1),.tag,.tag+.p{color:#0f0b08}
-.tag{position:absolute;width:30u;height:48u;transform-origin:0 100%;transition:transform .35s ease}
-#oni{transform-origin:100% 100%}
-.tag.up{transform:scale(1.35)}
+/* The real spear comes down and stops on the real shield. 矛 stands on the same edge, 盾 hangs under it. */
+#open{height:1219u;background:#141311;color:#f3f4f2}
+.pale{position:absolute;left:0;top:0;width:390u;height:500u;background:#f3f4f2}
+#open>.haniwa{top:500u}
+#open>.spear{left:51u;top:-28u;width:168.6u}
+#open .pale~en,#open .p{color:#f3f4f2}
+#open .p:nth-of-type(-n+2),#open .up{color:#141311}
+#open .down .h{color:var(--red-on-dark)}
+#open .h{transition:color .4s ease}
+#open.apart .up .h{color:#141311}
+#open.apart .down .h{color:#f3f4f2}
+#open.up .spear{transform:translateY(-190u)}
+.act{position:absolute;left:214u;top:1142u;white-space:nowrap}
+.act button{display:inline-block;min-height:46u;margin-right:14u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}.act button+button{margin:0}.act button::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
 .hz{position:absolute}
-/* The real spear stands where 矛 stood in the opening: on white, point on the edge, 盾 right under it on black. */
-#hoko{height:976u;background:#f3f4f2;color:#141311}
-#hoko img{position:absolute;left:51u;top:176u;width:104.3u;height:800u}
+/* Cream from the flowers on the upper man’s robe. */
+#say{height:1250u;background:#e6dac4;color:#17130f}
+#hoko{height:766u;background:#26242a;color:#eeecee}
 .rr{font-size:21u;line-height:28u}.rr span{font-family:JP,serif;font-weight:600}
 .rr em{font:italic 500 18u/20u GM,serif;margin:0 1u 0 6u}.rr em:first-child,.rr br+em{margin-left:0}
-#tate{height:540u;background:#141311;color:#f3f4f2}
-#near{height:650u;background:#dfd0ac;color:#1d160c}
-.wall{position:absolute;inset:0;background:#c5ae80;clip-path:polygon(0 66u,50% 66u,50% 376u,100% 376u,100% 100%,0 100%)}
-#sentence{height:920u;background:#f3f4f2;color:#141311}
-.edge{position:absolute;left:0;right:0;top:372u;bottom:0;background:#141311}
-#sentence .v:nth-child(4),#sentence .v:nth-child(5),#sentence .p{color:#f3f4f2}
-#sentence .k{font-size:18u;line-height:20u;color:#141311}#sentence .k.w{color:#f3f4f2}
-#sentence .v:nth-child(4) .h{color:var(--red-on-dark)}
-@media (prefers-reduced-motion:reduce){.half *,.b,.tag{transition:none!important}}
+/* The clay of the shield in the opening. */
+#tate{height:712u;background:#cb8350;color:#15100b}
+#face{height:858u;background:#000;color:#efe9de}
+#face>.l{width:190.3u}#face>.r{left:190.3u;width:199.7u}
+#face .h{color:var(--red-on-dark)}
+#demon{height:1512u;background:#1a1816;color:#f1e8d6}
+#demon .h{color:var(--red-on-dark)}
+#oni i,#sou i{transition:color .3s ease}
+#demon.sou #oni i,#demon.oni #sou i{color:#6d665b}
+#sentence{height:860u;background:#f3f4f2;color:#141311}
 .gm .jp{line-height:0}
+@media (prefers-reduced-motion:reduce){#open *,#demon *{transition:none!important}#again{display:none}}

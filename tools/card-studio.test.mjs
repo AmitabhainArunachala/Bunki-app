@@ -53,6 +53,25 @@ describe('the library', () => {
     expect(pack.length).toBeLessThan(30_000);
   });
 
+  it('shows a picture for every work on the wall, and offers nothing it left out', () => {
+    const table = (path) =>
+      read(path)
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map((row) => row.split('\t'));
+    const wall = table('design/studio/shelf/wall.tsv');
+    const shelf = new Set(table('design/studio/shelf/works.tsv').map(([id]) => id));
+    expect(wall.length).toBeGreaterThan(400);
+    for (const [id, , , , tags, does] of wall) {
+      expect(existsSync(at(`design/studio/shelf/wall/${id}.webp`)), id).toBe(true);
+      expect(tags && does, id).toBeTruthy();
+      expect(shelf.has(id), id).toBe(true);
+    }
+    for (const [id] of table('design/studio/shelf/left-out.tsv'))
+      expect(shelf.has(id), id).toBe(false);
+  });
+
   it('keeps every lesson’s evidence, and why a retired one went', () => {
     for (const lesson of rows('design/studio/library/lessons.jsonl')) {
       expect(lesson.seen?.length, lesson.id).toBeGreaterThan(0);

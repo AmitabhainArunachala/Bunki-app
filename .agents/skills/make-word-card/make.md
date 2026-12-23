@@ -28,10 +28,14 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 
 ## Pictures
 
-`studio fetch <word> <id>` brings the museum's file into `raw/`. Open it and look, at full size, before you crop. Is it what the record says, in colour, and sharp at full size? Some museum files are old black-and-white or enlarged photographs. Then `studio cut raw… art/name.webp --box x,y,w,h --width 1170`. If a site won't give the picture, choose another work.
+`studio fetch <word> <id>` brings the museum's file into `raw/`. Works whose id starts with `nmaa` or `chsdm` come at full size from anywhere. Cleveland and the Met may turn a cloud computer away. Open it and look, at full size, before you crop. Is it what the record says, in colour, and sharp at full size? Some museum files are old black-and-white or enlarged photographs. Then `studio cut raw… art/name.webp --box x,y,w,h --width 1170`. If a site won't give the picture, choose another work.
 
 ## Setting it
 
+- From 60u up, `w="800"` sets the crisp cut of the typeface by itself. In your own CSS, use `font-family: JPC` for giant characters. The soft cut looks like rounded buttons at that size.
+- Take each ground from a work on the page: its silk, its paper, its darkest ink. Pick the colour from the file, not from your head.
+- `check` prints how much of each screen is plain colour. One screen may rest. Two in a row means the page has stopped.
+- A reading sits on its own character and nowhere near another word's English. A sentence is read in one place, in one go.
 - Reading text is 18u or more. Readings are 12u or more. The leading thing is three to eight times the reading text.
 - Vertical columns start from the right.
 - Movement comes from the meaning or a touch, is slow, runs once or rests, and stops under `prefers-reduced-motion`. The still page must make sense alone.

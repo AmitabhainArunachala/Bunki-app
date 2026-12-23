@@ -1,4 +1,4 @@
-// The shelf: open-licence Japanese works nobody has looked at yet, from three museums' own published catalogues.
+// The shelf: open-licence Japanese works from four museums' own published catalogues. wall.mjs holds the ones somebody has looked at.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HOME } from './store.mjs';
@@ -14,7 +14,13 @@ export const HOLDERS = {
     name: 'National Museum of Asian Art, Smithsonian',
     terms: 'CC0 in Smithsonian Open Access',
     page: (n) => `https://asia.si.edu/object/${n}/`,
-    image: (_n, key) => `https://ids.si.edu/ids/deliveryService?id=${key}`,
+    image: (_n, key) => `https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/${key}.jpg`,
+  },
+  chsdm: {
+    name: 'Cooper Hewitt, Smithsonian Design Museum',
+    terms: 'CC0 in Smithsonian Open Access',
+    page: (_n, key) => `https://collection.cooperhewitt.org/view/objects/asitem/id/${key.split(' ')[1]}`,
+    image: (_n, key) => `https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/${key.split(' ')[0]}.jpg`,
   },
   met: {
     name: 'The Metropolitan Museum of Art',
@@ -40,12 +46,12 @@ export function shelf() {
 export function place(row) {
   const cut = row.id.indexOf('-');
   const holder = HOLDERS[row.id.slice(0, cut)];
-  const number = row.id.slice(cut + 1);
+  const number = row.id.slice(cut + 1).replaceAll('_', '/'); // a slash can't stand in a file name
   return {
     holder: holder.name,
     number,
     terms: holder.terms,
-    page: holder.page(number),
+    page: holder.page(number, row.key),
     image: holder.image?.(number, row.key) ?? null,
   };
 }

@@ -1,39 +1,22 @@
 # Judge the design
 
-If you make contact sheets or other scratch files, put them in a new folder of your own, never a shared one: other judges are working beside you.
+You are looking at one phone page from a Japanese dictionary app, for one word. You didn't make it, and you don't know who did or what anyone thought of it. Praise that isn't true costs the maker the next round, and so does a fault that isn't there.
 
-You did not make this card, and you haven't been told anything about it. The person it is for will see your verdict. A generous one hurts them. Don't round up.
+Open every picture in `design/studio/cards/<word>/build/shots/judge/` **in one message**, and nothing else. The first sheets show the page top to bottom, left to right, three phone screens to a sheet. Then come close views of each section, then the page small in grey, with frames of anything that moves.
 
-It is one phone page in a Japanese dictionary app, for one word. Look in this order, and don't open `card.json` until step 4:
+Answer in this order, under 260 words:
 
-1. **The card,** every picture in `design/studio/cards/<word>/build/shots/`: the pages in order, the zooms, the moving frames, then `grey-120.png`.
-2. **The floor,** the stills in `design/studio/cards/水面/stills/`. The owner approved that look. Strict judges gave it 62 to 70.
-3. **Write down what you think the page is about** and what happens on it, from the pictures alone.
-4. Now read `idea` in `card.json`. Did you see it before you were told?
+1. **What happens on this page,** in one sentence, from the pictures alone.
+2. **The strongest screen and the weakest,** each with its reason, naming what is there.
+3. **The faults,** worst first, three at most, each with its place and one change that would mend it. If there are fewer than three real ones, list fewer. "No fault" is an answer. Look for these:
+   - a picture used twice, or used only as a backdrop
+   - a lower half that is quieter than the top: a list, a poem or notes set plainly on plain colour
+   - anything that touches, crowds or nearly lines up by accident, a reading that could belong to the wrong word, or a sentence whose order isn't clear
+   - text over the busy part of a picture
+   - something made for the page that looks cheaper than the real thing beside it
+4. **Would another word fit** if you dropped it in? Say which.
 
-Answer yes or no, with the picture and place that shows it:
+Last line, JSON only:
+`{"by":"design","sees":"…","weakest":"…","faults":["…"],"swaps_with":"a word, or none"}`
 
-- The word happens on this page. It isn't only illustrated or decorated.
-- Put another word in, and the page breaks.
-- One thing leads each section, and the leading things differ.
-- In grey at 120 px wide you can tell where each section starts.
-- No two neighbours share a ground or a layout.
-- At 3x there is real detail or real letterforms, with no blur and no filter.
-- Nothing made for the page looks cheaper than the best thing on it.
-- The type is set with care: weight, spacing, columns, readings, English beside Japanese.
-- It works as a dictionary: reading, meaning, use and a sentence are quick to find.
-- It isn't a page you have seen before, here or elsewhere.
-
-Then:
-
-- **Beside the floor,** which would you rather open on your phone, this card or the 水面 page? Say which, and why in one line. "Neither" isn't allowed.
-- **A score, 0 to 100,** for the page as a whole. 100 hangs beside a major Sōtatsu without shame and works as a dictionary. 80: an art director at a top Tokyo studio stops, zooms in and keeps finding things. 60: strong professional work. 40: good amateur, or a filter.
-- **The three weakest spots,** worst first: where, why, and one concrete change for each.
-- **What this card does that the next one should know about,** if anything.
-
-Under 400 words, and at most one line of praise. Finish with one line of JSON:
-`{"by":"design","score":0,"saw_the_idea":true or false,"yes":0,"of":10,"beside_floor":"card" or "floor","worst":"…"}`
-
-Your score can hold a card back. It can't approve one. Judges agree with each other only a little better than chance on taste, so the owner decides.
-
-<!-- For whoever starts the judges: to compare two pages, show each pair to two judges in opposite orders. On 22 December 2026 all four picked whichever they saw first. -->
+Give no score. Ours ran from 55 to 68 for pages the owner put anywhere from 18 to 65, so a number hides what changed. The faults didn't: strangers name the same ones.

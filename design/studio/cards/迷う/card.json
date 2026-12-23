@@ -5,7 +5,7 @@
   "state": "judged",
   "says": "You are between ways and none of them has you yet: に names the way you lose, and か leaves the question open in front of the verb.",
   "idea": "Every column on the page hangs straight like a thread in cloth, and wherever 迷う comes the thread slips out of its line, because that is what the word first meant.",
-  "acts": "In the opening 迷 drifts sideways off the line of う, dyed into real ramie cloth whose one seam runs down through the word and marks the line it left; う goes down among the irises and behind the bridge. A touch sends 迷 back into line and it drifts out again to the other side. Between 右か and 左か the word comes apart: 迷 is pulled to the left, う to the right. In each phrase the column runs true as far as に or か and slips exactly there. In the old poem まよひ strays at the shoulder, and under it a monk is mending his robe. In 迷子 the child has left its place, and the place is kept empty.",
+  "acts": "In the opening 迷 drifts sideways off the line of う, dyed into real ramie cloth whose one seam runs down through the word and marks the line it left; う goes down among the irises and behind the bridge. A touch sends 迷 back into line and it drifts out again to the other side. Between 右か and 左か the word comes apart: 迷 is pulled to the left, う to the right. In each phrase the column runs true as far as に or か and slips exactly there. In the old poem まよひ strays at the shoulder, and under it a monk is mending his robe. In 迷子 the child has left its place and stands at the far corner of a child’s mat. At the end 迷 is lost in crossing grass.",
   "directions": [
     {
       "idea": "A maze or a forked path with the word somewhere inside it",
@@ -48,23 +48,28 @@
     "slipped-thread",
     "between-two-lanes",
     "strays-off",
-    "object-fills-the-wall",
     "behind-the-stitching"
   ],
   "grounds": [
     "pale blue ramie, close",
-    "white lining",
-    "the robe on the museum’s dark wall",
+    "the stencil’s pale mount",
+    "evening blue",
     "signal amber",
-    "undyed white",
+    "dark green cotton",
     "old ink on paper",
-    "moss green",
-    "mid indigo"
+    "worn indigo patches",
+    "undyed white",
+    "cut grasses, then near-black"
   ],
   "season": "none in the word. The robe is for summer",
   "works": [
     "met-813665",
-    "cma-1962.163"
+    "chsdm-1948-128-48",
+    "chsdm-1951-166-8",
+    "chsdm-1975-82-2",
+    "cma-1962.163",
+    "chsdm-2017-15-1",
+    "chsdm-1976-103-35"
   ],
   "texts": [
     "manyo-7-1265"
@@ -81,7 +86,7 @@
     "scan-size",
     "check-the-part"
   ],
-  "rule_of_the_slip": "One law for the whole page. Straight columns share exact lanes. A slip is sideways only: never turned, faded, blurred or resized. In a phrase it moves the word about a third of its own width; at the largest size, between right and left, the word itself comes apart. Only 迷う is ever out of line. Two neighbours in the last section move down their own lanes, never out of them. The lane or the place it left stays empty. No thread, line or grid is drawn anywhere: the only real threads are in the photographs. Red marks what has slipped.",
+  "rule_of_the_slip": "One law for the whole page. Straight columns share exact lanes. A slip is sideways only: never turned, faded, blurred or resized. In a phrase it moves the word about a third of its own width; at the largest size, between right and left, the word itself comes apart. Only 迷う is ever out of line. In 迷子 it is the child that has gone, and so 子 alone leaves the line. The lane or the place it left stays empty. No thread, line or grid is drawn anywhere: the only real threads are in the photographs. Red marks what has slipped.",
   "sections": [
     {
       "id": "open",
@@ -91,40 +96,38 @@
       "height_u": 680,
       "layout": "The plain back of the robe, 1,040 px across. 迷う in one column at 196u, 迷 in red and 62u left of its lane, う dark in the lane. The type is multiplied into the cloth, so its weave and seam show through, and the robe’s own stitching, cut from the same photograph, lies over it: leaves, water lines and the bridge cross う.",
       "moves": "It opens in line. After one second 迷 drifts out over about four seconds, slowing, and stays. Touching the word says it, brings 迷 back into line, and it drifts to the other side. With reduced motion it is simply shown out of line. The cloth never moves.",
-      "why_changed": "The cloth from the 700s can’t be used. This also puts the cloth and the road in one picture."
+      "strength": 5,
+      "work": "met-813665"
     },
     {
       "id": "meaning",
       "role": "reading and meaning",
-      "leads": "迷う in print, with まよう over it",
-      "ground": "white lining",
+      "leads": "a stencil whose strips have slipped",
+      "ground": "the pale sheet the stencil is mounted on",
       "text": [
         "to lose your way; to be unable to choose",
-        "Verb. It began in cloth: when a weave wears thin, its threads slip out of line, and that was まよう. Then it was said of a mind that can’t settle, and of a road. Later it was mixed up with まどう, to be at a loss."
+        "Verb. It began in cloth: when a weave wears thin, its threads slip out of line, and that was まよう. Then it was said of a mind that can’t settle, and of a road. Later it was mixed up with まどう, to be at a loss.",
+        "A dyer’s stencil. On the left its strips have slipped."
       ],
-      "layout": "迷う level at 84u, reading over it, English beside it, the note under both."
+      "layout": "迷う level at 84u with the note under it. Below, one end of a striped paper stencil at full width: its cut corner opens into the same pale ground, and at the torn edge the strips have come loose and slipped sideways. The first sense of the word, seen.",
+      "height_u": 701,
+      "work": "chsdm-1948-128-48",
+      "strength": 3
     },
     {
       "id": "road",
       "role": "use: に",
-      "leads": "the robe",
-      "ground": "the robe on the museum’s dark wall",
+      "leads": "道に迷う, then the bending road",
+      "ground": "evening blue from the sky of the print",
       "text": [
         "道に迷う  lose your way",
-        "に marks the way you lose"
+        "に marks the way you lose",
+        "The road bends between water and pines. The red seal says 左富士, Fuji on the left."
       ],
-      "layout": "The whole photograph. The column hangs in the dark under the left sleeve, the English under the right. 迷う is heavier and brighter than 道に, so it leads in grey too."
-    },
-    {
-      "id": "hat",
-      "role": "the lost traveller",
-      "leads": "the black hat",
-      "ground": "the robe’s hem, very close",
-      "text": [
-        "A poet’s hat and fan. In the Tales of Ise no one knows the road."
-      ],
-      "layout": "Hat and fan fill well over half the width, one short line on the cloth. No strip under it.",
-      "why_changed": "Added once the picture was open. The museum says the hat and fan stand for the exiled poet, so the robe itself shows someone gone astray."
+      "layout": "The column hangs in the blue at the right, slipped exactly after に. The print fills the width below. Its 左 is answered by 右か左か in the next section.",
+      "height_u": 653,
+      "work": "chsdm-1951-166-8",
+      "strength": 4
     },
     {
       "id": "choice",
@@ -137,19 +140,24 @@
         "どれにするか迷う  can’t choose which one"
       ],
       "layout": "右か at the right edge, 左か at the left, で on the axis between them. Under them 迷 at 210u is pulled out to the left and う to the right and lower, so the word is torn. Then two everyday phrases at 46u, each straight as far as か, then out of line. English beside the head of its own column.",
-      "moves": "A touch on 右か draws 迷 part of the way right; on 左か it draws う part of the way left. It stops short and lets go."
+      "moves": "A touch on 右か draws 迷 part of the way right; on 左か it draws う part of the way left. It stops short and lets go.",
+      "strength": 5
     },
     {
       "id": "sentence",
       "role": "a sentence",
-      "leads": "the sentence",
-      "ground": "undyed white #efeadf",
+      "leads": "the sentence on an empty wrapping cloth",
+      "ground": "dark green cotton",
       "text": [
         "さんざん迷ったあげく、何も買わなかった。",
-        "After all that agonizing, I bought nothing."
+        "After all that agonizing, I bought nothing.",
+        "A wrapping cloth, nothing in it."
       ],
-      "layout": "Moved up, straight after the choices. Two columns at 50u from the right, broken at the comma. Only 迷った is out of its lane. The rest of the section is empty: nothing was bought.",
-      "moves": "A touch sends 迷った from side to side, and it ends where it began."
+      "layout": "The bare right side of the cloth carries the two columns at 47u; its dyed ribbons fly off in from the left. Only 迷った is out of its lane.",
+      "moves": "A touch sends 迷った from side to side, and it ends where it began.",
+      "height_u": 591,
+      "work": "chsdm-1975-82-2",
+      "strength": 4
     },
     {
       "id": "poem",
@@ -159,37 +167,58 @@
       "text": [
         "今年行く / 新防人が / 麻衣 / 肩のまよひは / 誰か取り見む",
         "This year’s new border guard, in his hempen robe: when the threads stray at the shoulder, who will see to it?",
-        "The poem is from a book put together in the 700s; the poet’s name is lost. まよひ is まよい in old spelling, written 間乱: a gap, a disorder.",
-        "The monk mending his robe: about 1350."
+        "From a book put together in the 700s. まよひ is まよい in old spelling. The monk mending his robe: about 1350."
       ],
-      "layout": "The whole scroll. The poem hangs in two columns at 38u in the empty paper above the monk, with its breaks where the pine branches come in. まよひ has strayed 20u. The last words, 誰か取り見む, stop just above the hand with the needle. The page says that poem and picture are from different times."
+      "layout": "The poem as before. Three short lines of note stand in the empty paper under the monk. The scroll is cropped above the grass, so there is no strip under it.",
+      "height_u": 858,
+      "work": "cma-1962.163",
+      "strength": 4
     },
     {
-      "id": "kanji",
-      "role": "迷子, and 迷 in other words",
-      "leads": "迷子",
-      "ground": "moss green #1f3328",
+      "id": "child",
+      "role": "迷子",
+      "leads": "迷, and 子 far away",
+      "ground": "worn indigo patches",
+      "height_u": 491,
+      "work": "chsdm-2017-15-1",
       "text": [
         "迷子 まいご  a lost child. A reading of its own",
-        "迷 alone is メイ or まよう",
-        "迷い まよい  hesitation; in Buddhism, a mind that hasn’t woken",
-        "迷惑 めいわく  trouble, bother",
-        "迷信 めいしん  superstition"
+        "A child’s sleeping mat"
       ],
-      "layout": "迷子 once, as one line at 120u: 迷, a place exactly one character wide left empty, and 子 at the far side with its own ご. The three others are quiet lines at 44u, in line.",
-      "moves": "Called with a touch, the child comes back to its place, and wanders off again."
+      "layout": "迷 at 156u at the top of the mat, its neighbour’s place left empty, 子 with its own ご at the far corner.",
+      "moves": "Called with a touch, the child comes back beside 迷, and wanders off again.",
+      "strength": 4
     },
     {
       "id": "others",
       "role": "what it gets confused with",
       "leads": "the three verbs side by side",
-      "ground": "mid indigo #27496b",
+      "ground": "undyed white #efeadf",
       "text": [
         "迷う  can’t choose, even what to order",
         "悩む なやむ  it weighs on you",
         "ためらう  you hold back from doing it"
       ],
-      "layout": "迷う and 悩む at 84u, ためらう at 72u. Each does something different: 迷う slips sideways, 悩む stands with its weight on the floor of the section, ためらう takes shorter and shorter steps and stops."
+      "layout": "The one plain screen in the lower half. Three verbs at one size hang from one line, each under its English. Only 迷う has slipped.",
+      "height_u": 448,
+      "strength": 2
+    },
+    {
+      "id": "kanji",
+      "role": "迷 alone and in other words",
+      "leads": "迷, lost in the grass",
+      "ground": "pale paper under cut grasses, then near-black",
+      "text": [
+        "迷 alone is メイ or まよう",
+        "迷い まよい  hesitation; in Buddhism, a mind that hasn’t woken",
+        "迷惑 めいわく  trouble, bother",
+        "迷信 めいしん  superstition"
+      ],
+      "layout": "迷 at 366u, printed into the paper of a grass stencil at full width, so the cut grasses cross in front of it. Under the stencil’s border three words hang as columns.",
+      "moves": "none",
+      "height_u": 816,
+      "work": "chsdm-1976-103-35",
+      "strength": 5
     }
   ],
   "claims": [
@@ -224,19 +253,9 @@
       "kind": "fact"
     },
     {
-      "says": "The hat and fan near the hem stand for the exiled poet of the Tales of Ise",
-      "source": "https://www.metmuseum.org/art/collection/search/813665 , “an exiled ninth-century poet—alluded to on this robe by a courtier’s hat and a fan near the hem” (read 2026-12-22)",
-      "kind": "fact"
-    },
-    {
       "says": "The robe shows Yatsuhashi from the Tales of Ise, is ramie, and was made in the mid-1800s",
       "source": "https://www.metmuseum.org/art/collection/search/813665",
       "kind": "fact"
-    },
-    {
-      "says": "In the Tales of Ise the travellers go on lost, with no one who knows the road, before they reach Yatsuhashi",
-      "source": "Tales of Ise 9, 道知れる人もなくて、まどひいきけり, https://www.asahi-net.or.jp/~sg2h-ymst/yamatouta/teika/t_siryou12.html . The story’s verb is まどふ, so the page must not say it uses 迷う",
-      "kind": "story"
     },
     {
       "says": "The poem: 今年行く新防人が麻衣肩のまよひは誰か取り見む, read ことしゆく にいさきもりが あさごろも かたのまよいは たれかとりみん",
@@ -246,11 +265,6 @@
     {
       "says": "In this poem まよひ is the slipping of worn threads in cloth",
       "source": "https://kotobank.jp/word/%E8%BF%B7%E3%83%BB%E7%B4%95-2084212 , 精選版 日本国語大辞典 sense 1, which quotes this poem",
-      "kind": "fact"
-    },
-    {
-      "says": "The poem writes まよひ as 間乱; the 新防人 we print is written 新嶋守 in the original",
-      "source": "https://manyoshu-japan.com/12313/ (original text 肩乃間乱者) and https://kotobank.jp/word/%E8%BF%B7%E3%83%BB%E7%B4%95-2084212",
       "kind": "fact"
     },
     {
@@ -272,11 +286,6 @@
       "says": "悩む stresses worry, ためらう holds back from an act, 迷う can’t choose, even over what to order",
       "source": "studio context 迷う (Bunki usage note)",
       "kind": "fact"
-    },
-    {
-      "says": "間乱 glossed as a gap, a disorder",
-      "source": "The plain senses of the two characters: 間 a gap, 乱 disorder. A gloss of the spelling, not a dictionary entry",
-      "kind": "reading"
     },
     {
       "says": "The Man’yōshū was put together in the 700s; the poet of 7.1265 is not named",
@@ -307,22 +316,49 @@
       "says": "さんざん迷ったあげく、何も買わなかった。 After all that agonizing, I bought nothing.",
       "source": "Bunki original, grammar entry 〜あげく, prototypes/corridor/data/original/sky-context.json, with its own English",
       "kind": "fact"
+    },
+    {
+      "says": "The striped sheet is a dyer’s paper stencil, and the strips at its torn left edge have come loose and slipped",
+      "source": "https://collection.cooperhewitt.org/view/objects/asitem/id/97843 , shelf record from Smithsonian Open Access (the page itself could not be opened from here), and the photograph: mulberry paper with persimmon tannin, listed under textile designs",
+      "kind": "fact"
+    },
+    {
+      "says": "In the print the road bends between water and pines, Mount Fuji stands at the left, and the red seal reads 左富士",
+      "source": "https://collection.cooperhewitt.org/view/objects/asitem/id/103995 , shelf record from Smithsonian Open Access (the page itself could not be opened from here), and the photograph: title Hidari Fuji. The page doesn’t say why Fuji is on the left",
+      "kind": "fact"
+    },
+    {
+      "says": "The green cloth is a wrapping cloth",
+      "source": "https://collection.cooperhewitt.org/view/objects/asitem/id/155368 , shelf record from Smithsonian Open Access (the page itself could not be opened from here), and the photograph: Wrapping cloth (furoshiki), cotton, 1800s",
+      "kind": "fact"
+    },
+    {
+      "says": "The patched cloth is a child’s sleeping mat",
+      "source": "https://collection.cooperhewitt.org/view/objects/asitem/id/289335 , shelf record from Smithsonian Open Access (the page itself could not be opened from here), and the photograph: Child’s sleeping mat (boro shikimono), indigo-dyed cotton, pieced and stitched, late 1800s",
+      "kind": "fact"
     }
   ],
-  "changed": "the pictures are cropped. The robe is shown three times: its back, whole, and its hem very close. In the first, the word is printed into the cloth and the robe’s own stitching is laid back over it. The poem and the scroll are two separate works, put together here.",
+  "changed": "the pictures are cropped. On the robe and on the grass stencil the word is printed into the picture. On the robe, its own stitching is laid back over the word. The poem and the scroll are two separate works, put together here.",
   "wanted": [],
   "if_the_pictures_fail": "If none of the three cloths shows its threads at 3x, don’t enlarge a blur. Open on plain undyed white, with the same slip, and say so here. The page still works. With no monk, 迷い joins the kanji section. If the robe has no quiet part, the column goes beside or under it. If neither the cloth nor the monk holds up, make it a letter card. If the poem follows on from amber too hard, change the ground, never the order of poem and monk.",
   "known": [
     {
       "has": "\"迷\" at -",
       "why": "The check reads the colour before it is multiplied into the blue cloth. What is seen is a dark red, about #7f1407 on #7fa9bf, over 4 to 1."
+    },
+    {
+      "has": "\"迷\" at 54",
+      "why": "The check averages the pale paper with the dark grasses. On the paper itself, which the red is printed into, it is about 3.9 to 1, at 366u."
     }
   ],
   "not_checked": [
     "The pictures have been seen by the maker on screen, not on a phone.",
     "新防人: original 新嶋守. It is read にひさきもり in two sources and にひしまもり (新島守) in the big dictionary. We follow the first.",
     "右か左かで迷う was not found word for word in a source.",
-    "kotobank.jp could not be opened in the mending round; the note on まどう was read at weblio."
+    "kotobank.jp could not be opened in the mending round; the note on まどう was read at weblio.",
+    "The Cooper Hewitt’s own pages could not be opened from here. Titles, dates, materials and terms of the five new works come from the shelf’s Smithsonian Open Access records.",
+    "左富士 on the seal was read from the photograph by the maker, and agrees with the museum’s title.",
+    "That the page no longer says that the original writes 新嶋守 for 新防人: it is only noted here."
   ],
   "adds": {
     "moves": [
@@ -335,7 +371,7 @@
       {
         "id": "strays-off",
         "does": "In a compound, one character has left its place and the place stays empty.",
-        "how": "Set the word as one line. Leave a gap exactly one character wide, the missing one at the far side, its own reading with it.",
+        "how": "Set the first character large, keep the place beside it empty, and put the missing one at the far corner with its own reading. A touch brings it back beside the first.",
         "state": "trial",
         "watch": "Only for a word where that character is the one that goes away: the child in 迷子."
       },
@@ -346,24 +382,163 @@
         "state": "trial",
         "watch": "Keep the character readable: let it lose no more than the tip of a stroke."
       }
+    ],
+    "works": [
+      {
+        "id": "chsdm-1948-128-48",
+        "title": "Striped Motif",
+        "maker": "unknown",
+        "date": "late 18th - early 19th century",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1948-128-48",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97843",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-CCADC947A4C22-000001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese dyer’s stencil of mulberry paper; no text used",
+        "state": "checked",
+        "shows": [
+          "stencil",
+          "stripe",
+          "torn"
+        ],
+        "season": "",
+        "acts": "Fine upright strips, most of them straight; at the torn left edge they have come loose and slipped.",
+        "crop": "The left end, with its cut corner and torn edge.",
+        "px": "5099 x 3212"
+      },
+      {
+        "id": "chsdm-1951-166-8",
+        "title": "Yoshiwara. Hidari Fuji (Yoshiwara with Mount Fuji), from the Tokaido Gojusan Tsugi",
+        "maker": "hiroshige",
+        "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+        "date": "1834",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1951-166-8",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/103995",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-1951-166-8MattFlynn.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese print designer; the only text is the title and its seal, 左富士",
+        "state": "checked",
+        "shows": [
+          "road",
+          "pine",
+          "horse",
+          "traveller",
+          "Fuji",
+          "water"
+        ],
+        "season": "",
+        "acts": "A road bends between leaning pines; Fuji is a pale shape at the left, behind the title.",
+        "crop": "Full height, from the red seal to the rider.",
+        "px": "3000 x 1861"
+      },
+      {
+        "id": "chsdm-1975-82-2",
+        "title": "Wrapping cloth (furoshiki)",
+        "maker": "unknown",
+        "date": "19th century",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1975-82-2",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155368",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-8542BBBAF6A02_01-000001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese cotton furoshiki; no text used",
+        "state": "checked",
+        "shows": [
+          "wrapping cloth",
+          "ribbon",
+          "flower"
+        ],
+        "season": "",
+        "acts": "Dyed ribbons fly off to every side of a flat, empty cloth.",
+        "crop": "The right side, which is mostly bare green.",
+        "px": "5556 x 6063"
+      },
+      {
+        "id": "chsdm-2017-15-1",
+        "title": "Child's sleeping mat (boro shikimono)",
+        "maker": "unknown",
+        "date": "late 19th century",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "2017-15-1",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/289335",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-289335_02-000001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese boro bedding; no text used",
+        "state": "checked",
+        "shows": [
+          "patch",
+          "stitch",
+          "mat",
+          "cloth"
+        ],
+        "season": "",
+        "acts": "Worn indigo patches held together by rows of stitches.",
+        "crop": "The upper right, darkest patches at the top.",
+        "px": "7254 x 4002"
+      },
+      {
+        "id": "chsdm-1976-103-35",
+        "title": "Network of Grasses",
+        "maker": "unknown",
+        "date": "mid 18th - early 19th century",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1976-103-35",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155912",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-C3AADE136E302-000001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese dyer’s stencil of mulberry paper; no text used",
+        "state": "checked",
+        "shows": [
+          "stencil",
+          "grass"
+        ],
+        "season": "",
+        "acts": "Long grasses bend and cross every way.",
+        "crop": "The middle, with the paper border at top and bottom.",
+        "px": "4256 x 3069"
+      }
     ]
   },
   "cost": {
-    "tokens_thousands": {
-      "plan": 292,
-      "make": 317,
-      "judge_1": 662,
-      "mend": 347,
-      "judge_2": 564
+    "first": {
+      "tokens_thousands": {
+        "plan": 292,
+        "make": 317,
+        "judge_1": 662,
+        "mend": 347,
+        "judge_2": 564
+      },
+      "total_thousands": 2182,
+      "minutes_end_to_end": 31,
+      "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
     },
-    "total_thousands": 2182,
-    "minutes_end_to_end": 31,
-    "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
+    "lift": {
+      "tokens_thousands": {
+        "plan_and_make": 304,
+        "design_judge": 165
+      },
+      "minutes": 8.7,
+      "note": "One agent planned and made. The facts judge and the four blind comparisons were not counted by the workspace."
+    }
   },
   "works_dropped": [
     {
       "id": "met-65115",
       "why": "Looked at full size and at 3x: small black and white photographs, enlarged and blurred, of torn scraps pinned on grey. No thread can be followed. The robe’s own plain ramie, in colour, does the same thing better, and its straight seam shows the lane."
+    },
+    {
+      "id": "chsdm-1976-103-97",
+      "why": "The zigzag bridge repeats the robe’s own bridges, and the page needed other things."
+    },
+    {
+      "id": "chsdm-1948-134-12",
+      "why": "Travellers in morning mist fit 消える or 霧 as well. The road that bends hands over to right and left."
     }
   ],
   "also_red": [
@@ -375,6 +550,7 @@
     "Round s1 mend: the poem moved from flat indigo onto the monk’s scroll, and 迷い went from the scroll to the kanji list.",
     "The sentence ただし、地図と土地を… was dropped, because it answers something the page never says. さんざん迷ったあげく… took its place, three sections higher.",
     "The purple strip under the hat is gone.",
-    "迷う between right and left now comes apart instead of hanging in the middle."
+    "迷う between right and left now comes apart instead of hanging in the middle.",
+    "Lift, 2026-12-23: five new works came in (two stencils, a print, a wrapping cloth, a child’s mat). The whole robe, its hem with the hat, the white sentence screen, the green list and the blue verbs are gone. The notes on the scroll went from seven lines to three."
   ]
 }

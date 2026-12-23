@@ -7,46 +7,49 @@ html,body{background:#15110d}
 #open.true .v .h{transform:none}
 #open.back .v .h{transform:none;transition-duration:.7s}
 #open>.front{top:233.33u;pointer-events:none}
-#meaning{height:318u;background:#ece4d3;color:#17120e}
-.say{position:absolute;left:20u;top:264u;min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
+/* the ground is the sheet the stencil is mounted on, so its cut corner opens into the page */
+#meaning{height:701u;background:#f3ebd7;color:#17120e}
+#meaning>img{top:274u}
+#meaning .p[style*="292"]{color:#f3ebd7}
+.say{position:absolute;z-index:1;left:20u;top:268u;min-height:45u;padding:10u 0 0;font:540 19u/23u GM,GME,serif}
 .say::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
 /* the slip: a third of the character, sideways, and its reading goes with it */
 .slip .h,.slip .rb:nth-last-child(-n+2){transform:translateX(-.36em)}
 .slip .h,.stray .h{font-weight:800}
-#road{height:520u;background:#101010;color:#f6f1e6;--red:#ff6a3a}
-#road .v{color:#8f8b80}
-#road .slip .h,#road .slip .rb:nth-last-child(-n+2){transform:translateX(-19u)}
-#road .slip .rb{color:#f6f1e6}
-#hat{height:406u;background:#7fa9bf;color:#0b1420}
-#hat .p{font-weight:640}
+/* the print's own evening blue, carried up from its sky */
+#road{height:653u;background:#2e4058;color:#f6efdc;--red:#ff7a4d}
+#road>img{top:282u}
+#road .slip .h,#road .slip .rb:nth-last-child(-n+2){transform:translateX(-24u)}
 #choice{height:1000u;background:#e5a11c;color:#1b1206;--red:#a01204}
 #choice .slip .h,#choice .slip .rb:nth-last-child(-n+2){transform:translateX(-17u)}
 #torn{left:0;top:0;width:390u;height:560u;pointer-events:none}
 #torn i{pointer-events:auto}
 #torn .de{left:20u;top:158u;width:64u;font-size:64u;line-height:64u;font-weight:800}
+#torn i{font-family:JPC,JP,serif}#torn .rb{font-family:JP,serif}
 #torn .m{left:84u;top:196u;width:210u;font-size:210u;line-height:210u;font-weight:800;transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
 #torn .u{left:186u;top:380u;width:200u;font-size:200u;line-height:200u;font-weight:800;transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
 #torn .rb{left:300u;top:212u;width:28u;font-size:28u;line-height:27u;transition:transform 1.5s cubic-bezier(.3,.1,.2,1)}
 #torn.r .m,#torn.r .rb{transform:translateX(20u)}#torn.l .u{transform:translateX(-20u)}
-#sentence{height:566u;background:#efeadf;color:#17120e}
-#sentence .slip .h{transform:translateX(-22u)}#sentence .slip .rb{transform:translateX(-22u)}
+#sentence{height:591u;background:#12403f;color:#f5ecd6;--red:#ff8052}
+#sentence .slip .h{transform:translateX(-20u)}#sentence .slip .rb{transform:translateX(-20u)}
 #sentence .sway .h,#sentence .sway .rb{animation:sway 5s ease-in-out}
-@keyframes sway{0%,100%{transform:translateX(-22u)}20%{transform:translateX(6u)}42%{transform:translateX(-26u)}64%{transform:translateX(4u)}}
-#poem{height:960u;background:#a89079;color:#120d09;--red:#7a0700}
+@keyframes sway{0%,100%{transform:translateX(-20u)}20%{transform:translateX(3u)}42%{transform:translateX(-23u)}64%{transform:translateX(2u)}}
+#poem{height:858u;background:#a89079;color:#120d09;--red:#7a0700}
 .stray .h{transform:translateX(-20u)}
-#kanji{height:544u;background:#1f3328;color:#f1ecdc;--red:#ff7d50}
-/* 迷, then a place kept exactly one character wide, then the child */
-#maigo{left:14u;top:18u;width:362u;height:150u;font-weight:800}
-#maigo .a,#maigo .b{width:120u;font-size:120u;line-height:120u;top:28u}
-#maigo .a{left:0}#maigo .b{left:242u;transition:transform 2.6s cubic-bezier(.4,.05,.25,1)}
-#maigo .rb{top:0;font-size:22u;line-height:26u}
-#maigo i.b:not(.rb){color:#a9ad99}
-#maigo.home .b{transform:translateX(-121u);transition-duration:.8s}
-#others{height:500u;background:#27496b;color:#f4efe2;--red:#ff8a60}
-#others .slip .rb,#others .slip .h{transform:translateX(-32u)}
-/* each step down is shorter than the last, and then it doesn't go on */
-#hold{left:20u;top:14u;width:72u;height:340u;font-weight:600}
-#hold i{left:0;width:72u;font-size:72u;line-height:72u}
-#hold i:nth-child(2){top:120u}#hold i:nth-child(3){top:203u}#hold i:nth-child(4){top:270u}
+#child{height:491u;background:#2b415c;color:#fbf4e2;--red:#ff8a5c}
+#child .p{font-weight:600}
+/* 迷 stays. Its place beside it is empty: the child is at the far corner of the mat */
+#maigo{left:0;top:0;width:390u;height:491u;pointer-events:none}
+#maigo i{pointer-events:auto;font-family:JPC;font-weight:800}
+#maigo .a,#maigo .b{width:156u;font-size:156u;line-height:156u;top:52u}
+#maigo .a{left:16u}#maigo .b{left:218u;top:306u;transition:transform 2.8s cubic-bezier(.4,.05,.25,1)}
+#maigo .rb{font-family:inherit;font-weight:600;top:20u;font-size:24u;line-height:28u}#maigo .rb.b{top:276u}
+#maigo.home .b{transform:translate(-44u,-254u);transition-duration:1s}
+#others{height:448u;background:#efeadf;color:#17120e}
+#others .slip .rb,#others .slip .h{transform:translateX(-22u)}
+#kanji{height:816u;background:#15110d;color:#f3e9d6;isolation:isolate}
+/* printed into the paper, so the cut grasses still cross in front of it */
+#lost{left:0;top:0;width:390u;height:500u}
+#lost .h{left:12u;top:74u;width:366u;font-size:366u;line-height:366u;font-family:JPC;font-weight:800;color:#f0200a;mix-blend-mode:multiply}
 #credits{color:#d9cfba}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal;color:#efe4c8}
 @media (prefers-reduced-motion:reduce){#w *{transition:none!important;animation:none!important}}

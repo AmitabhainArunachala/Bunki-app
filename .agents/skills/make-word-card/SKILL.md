@@ -20,10 +20,10 @@ Run everything from the repository root. `studio` below means `node design/studi
 ## The way through
 
 1. **Read:** `studio context <word>`. It holds the dictionary entry, how the word is used, sentences, the ideas already taken, the moves that worked and the lessons. Don't read the rest of the library. Open one record with `studio links <id>` when you need it.
-2. **Plan:** follow [plan.md](plan.md). End with `design/studio/cards/<word>/card.json` filled in. No drawing yet.
+2. **Plan:** follow [plan.md](plan.md). End with `design/studio/cards/<word>/card.json` filled in. No drawing yet. One agent plans and makes.
 3. **Make:** follow [make.md](make.md). Then `studio check <word>` until it passes, `studio same <word>`, and `studio shot <word>`. Look at every picture it makes.
-4. **Judge:** give each file to its own fresh agent that hasn't seen your work or reasons: [judge-facts.md](judge-facts.md) and [judge-design.md](judge-design.md). Paste the file whole and name the card. Save what they say as lines in `verdicts.jsonl`.
-5. **Mend:** fix the facts first, then the weakest spots, from the foot of the page up. Judge again. Two rounds without a real gain means change the idea, not the details.
+4. **Judge once:** give each file to its own fresh agent that hasn't seen your work or reasons: [judge-facts.md](judge-facts.md) and [judge-design.md](judge-design.md). Paste the file whole and name the card. Use the leanest agent you have: these only read. Save what they say as lines in `verdicts.jsonl`.
+5. **Mend once:** the facts first, then the faults, worst first. Keep the page you had. If you changed more than small things, let two judges choose between old and new by [judge-pair.md](judge-pair.md). The better page stays, even if it's the older. If mending gains nothing, change the idea, not the details.
 6. **Pass it on:** write what you learned in the card's own `learned.jsonl`, as [make.md](make.md) says. Never edit `design/studio/library/`: one person tends it, by [tend.md](tend.md).
 7. **Stop there.** Copy the best stills in, set `state` to `judged`, and open a draft pull request. Only the owner makes a card `approved`. Don't merge.
 
@@ -31,8 +31,8 @@ Run everything from the repository root. `studio` below means `node design/studi
 
 | `tier` | When | What it takes |
 | --- | --- | --- |
-| `picture` | A real Japanese work does what the word means | An idea, one to five works, all judges |
-| `letter` | Grammar words, sounds, abstract words, or when no picture earns its place | An idea acted out by type alone, all judges |
+| `picture` | A real Japanese work does what the word means | An idea, four to seven works, both judges |
+| `letter` | Grammar words, sounds, abstract words, or when no picture earns its place | An idea acted out by type alone, both judges |
 | `plain` | Nobody has an idea yet | The dictionary entry, finely set, by the app. No made-up idea, no filler picture |
 
 A plain page is honest. It waits for an idea. Never lift one by adding a picture that doesn't mean anything.

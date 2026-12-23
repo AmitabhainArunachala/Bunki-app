@@ -12,7 +12,8 @@ export function credits(card, lib) {
   const rows = (card.works ?? []).map((id) => {
     const w = lib.by.works.get(id);
     if (!w) throw new Error(`${card.id}: work "${id}" is in no works list. Add it to library/works.jsonl or card.json adds.works.`);
-    const maker = lib.by.people.get(w.maker)?.name ?? w.maker_as_given ?? 'Maker unknown';
+    const known = w.maker !== 'unknown' && lib.by.people.get(w.maker)?.name;
+    const maker = known || w.maker_as_given || lib.by.people.get('unknown')?.name || 'Maker unknown';
     return `<li><b>${maker}</b>, <cite>${w.title}</cite>, ${w.date}. ${w.holder}, ${w.number}. ${w.credit}.</li>`;
   });
   const texts = (card.texts ?? []).map((id) => {

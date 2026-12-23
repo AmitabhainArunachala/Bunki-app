@@ -1,6 +1,6 @@
 # Why the studio is built like this
 
-Read on 22 December 2026, from official docs and engineering posts, the people themselves, and papers. **Measured** means someone counted, often in one study. **Practice** means a credible person does it and didn't count. **Label** means a name with no evidence behind it.
+Read on 22 and 23 December 2026, from official docs and engineering posts, the people themselves, and papers. **Measured** means someone counted, often in one study. **Practice** means a credible person does it and didn't count. **Label** means a name with no evidence behind it.
 
 arXiv, OpenAI and YC pages were read through a tool that returns extracts, and Boris Cherny's posts on X through a public mirror, because X refused. Check the wording at the source before you quote it.
 
@@ -19,6 +19,26 @@ arXiv, OpenAI and YC pages were read through a tool that returns extracts, and B
 | Agents grade their own work too kindly, and a separate sceptic is easier to get right. The words "museum quality" made designs alike. [Harness design](https://www.anthropic.com/engineering/harness-design-long-running-apps) | Practice | Fresh judges, plain words in the brief. |
 | The smallest set of useful words, opened when needed. [Context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Practice | `SKILL.md` first, one file for each step, records on request. |
 | Turn a repeated mistake into a test, then a rule, and only last a note. [Compound engineering](https://every.to/guides/compound-engineering) | Practice | The tender tries `check.mjs` before writing a sentence. |
+
+## How people raise craft
+
+Read on 23 December, about fifty sources: design engineers, art directors, Japanese book and type designers, and papers on models that make and judge designs. Only findings that changed how a card is made or judged are here.
+
+| Finding | Kind | What we did |
+| --- | --- | --- |
+| In *Kaibutsuen* one procession runs over cover, endpapers and first page, after about seventeen trials of the joins. [Binding prize interview](https://www.jbpa.or.jp/zohon/pdf/54-kaibutuen.pdf) | Practice | A plan names the joins where something crosses an edge. |
+| Irma Boom makes tiny copies of a book to see how text and pictures fall. [Interview](https://www.designersandbooks.com/blog/book-builder-conversation-irma-boom) | Practice | The plan is one strip of the whole page, each section marked for strength. No two weak ones in a row. |
+| Pixar plans a film’s colour as one strip, stronger where the feeling is. [Lasseter at MoMA](https://www.moma.org/audio/playlist/192/2581) | Practice | The same strip. Something is held back for the last third. |
+| Large type needs its own spacing. [JLREQ](https://www.w3.org/TR/jlreq/) | Standard | Spacing by eye from 60u up. |
+| Our typeface was the ink-spread cut, whose corners are round at giant size. [Fontsource](https://fontsource.org/fonts/shippori-mincho-b1/about), and we drew both | Measured by us | A crisp cut for giant characters, chosen by the tool. |
+| A page picture beside the brief raised a model’s visual score from 65.5 to 77.2, while content slipped from 88.0 to 83.6. [AesCode](https://arxiv.org/abs/2610.18860) | Measured | `studio.mjs see` shows works before planning. Facts are judged last. |
+| A model judge moved toward a number it had been shown, even when told not to. [Infobip](https://arxiv.org/abs/2608.25869) | Measured, on text | No numbers in the judge’s guide, no mention of the owner’s view. |
+| Broken designs kept their score in over 80% of cases, but side by side a model picked the broken one 91% of the time. [AUV-Bench](https://arxiv.org/abs/2609.34854) | Measured | We compare two pages instead of scoring one. |
+| A model told to find faults flagged 80% of clean pages. [ScreenProof](https://arxiv.org/abs/2611.10234) | Measured | “At most three faults, none is a fine answer.” |
+| Pairs asked in both orders found better pictures than a line-up or single scores. [Swap-Pair](https://arxiv.org/abs/2611.38264) | Measured | [judge-pair.md](../../.agents/skills/make-word-card/judge-pair.md), always in both orders. |
+| The best of several rounds gained twice what the last one did. [Sansford et al.](https://arxiv.org/abs/2604.05839) | Measured | Keep every version, ship the best, mend once. |
+
+Not covered: anyone at work with a brush or a press, designers who don’t write about their work, and anything only in print. Several pages opened as extracts only.
 
 ## Boris Cherny
 
@@ -56,6 +76,19 @@ Five cards by agents who had only this folder, and two for the same words by age
 **With and without the library.** Four blind judges compared the first versions. All four preferred the page they were shown first, so on beauty there is **no proven gain**. All four said the card made with the library teaches better and is better made, but the other pages came without close-ups, which may explain the second. Mean score 62.5 with, 60.3 without.
 
 **Different, at least by machine.** No two cards came closer than 0.20 in looks, where 0.09 would be called too close.
+
+### The second round, 23 December
+
+夕立, 迷う and 矛盾 were planned and built again with the wall of 507 works, six or seven works each instead of two, and the crisp cut.
+
+| Blind, two judges in opposite orders | 夕立 | 迷う | 矛盾 |
+| --- | --- | --- | --- |
+| New against old: kept the new | 2 of 2 | 2 of 2 | 2 of 2 |
+| New against 水面: kept the new | 1 of 2 | 1 of 2 | 2 of 2 |
+
+Every choice was called slight. Beside 水面 all six said the new cards teach better and 水面 opens better, because its characters are really brushed. Against the old versions, 迷う taught better twice, 夕立 once, and 矛盾 not at all, because the new one had cut the old seller’s story. One sentence of it is back since. Small wording and spacing faults were mended after the comparisons.
+
+**The score is a poor ruler.** With the numbers taken out of the guide, one judge each gave an early 水面 that the owner had turned down 58, the approved 水面 67, 夕立 67, 迷う 67 and 矛盾 63. With the old guide 夕立 got 62 and the early page 55. So the numbers in the guide explain a few points at most: judges put everything between 55 and 67. We stopped asking for a score. Judges still see the same faults that others do, so we ask for those, and for a choice between two pages.
 
 ## What nobody knows
 
