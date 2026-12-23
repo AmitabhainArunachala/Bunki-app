@@ -231,6 +231,9 @@ const SHELL = [
   'decks/player/shared-mount.mjs',
   'decks/player/shared-frame.html',
   'decks/player/shared-frame.mjs',
+  // the Study Room's skin installs with its frame: a phone on one generation never asks the network for another's
+  'decks/player/room-skin.mjs',
+  'decks/player/room-skin.css',
   'shared-study-content.mjs',
   // index.html loads the study pairing's page-start module before corridor.js: a paired device must find it offline
   // too, or its Learn routes would fall back to the old player unseen. The parent-window shared-study mount, host,
