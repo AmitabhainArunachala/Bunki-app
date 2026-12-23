@@ -26,8 +26,8 @@ const en = (_ja, en_) => en_;
 const RULED = {
   // VOICE.NOPAIR (2026-12-19): the voice is the app's own, so C1 and C2 name no pairing
   'not-paired': [
-    'No voice server answers this copy of Bunki.',
-    'このBunkiに応える音声サーバーがありません。',
+    'There is no voice at this address, so nothing is read aloud here.',
+    'このアドレスには声がないため、読み上げられません。',
     'no server',
     'サーバーなし',
   ],

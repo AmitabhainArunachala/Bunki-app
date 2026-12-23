@@ -243,8 +243,16 @@
 :root[data-room-skin] #app .today-plan .today-actions button{width:100%}
 :root[data-room-skin] #app .today-plan .today-actions :is(.text-link,[data-undo]){align-self:center;width:auto;min-height:44px;border:0;background:transparent;box-shadow:none;color:var(--secondary);font-size:15px}
 :root[data-room-skin] #app .today[data-today-state=finished]>.screen-head h1{font-size:30px;font-weight:650;color:var(--ink);letter-spacing:-.02em}
+/* while the room opens, its one line stands in the middle of the screen */
+:root[data-room-skin] #app>[role=status]:only-child{box-sizing:border-box;display:grid;place-items:center;min-height:100dvh;margin:0;padding:72px 24px;font-size:18px;line-height:1.6;text-align:center;color:var(--secondary)}
+/* a day with nothing to start says why, with one thing to press */
+:root[data-room-skin] #app .today-plan>[data-day-condition]{max-width:34ch;margin:0;font-size:16px;line-height:1.55;color:var(--secondary)}
+:root[data-room-skin] #app .room-empty{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(100%,340px);margin:14px auto 0}
+:root[data-room-skin] #app .room-empty p{margin:0;max-width:34ch;font-size:16px;line-height:1.55;color:var(--secondary)}
+:root[data-room-skin] #app .room-empty button{width:100%;min-height:48px}
+:root[data-room-skin] #app .room-silent{max-width:34ch;margin:18px auto 0;font-size:14px;line-height:1.5;color:var(--muted)}
 /* the rest of Today waits behind one quiet toggle */
-:root[data-room-skin]:not([data-room-more]) #app .today-plan>p.secondary:not([data-study-estimate]):not([data-study-scope]),
+:root[data-room-skin]:not([data-room-more]) #app .today-plan>p.secondary:not([data-study-estimate]):not([data-study-scope]):not([data-day-condition]),
 :root[data-room-skin]:not([data-room-more]) #app .today-plan>.text-link,
 :root[data-room-skin]:not([data-room-more]) #app .today>:not(.screen-head):not(.today-plan):not(.room-more-toggle){display:none!important}
 .room-more-toggle{display:inline-flex!important;align-items:center;gap:8px;align-self:center;margin:auto 0 0!important;padding:28px 16px 8px!important;min-height:44px;

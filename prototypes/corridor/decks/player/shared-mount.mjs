@@ -402,9 +402,11 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}
   const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
   if(stopped){host.dataset.studyRoom='ended';roomMessage(host,english,stopped.line,stopped.code);return;}
   const opening=element('p',english?'Opening your study record…':'学習記録を開いています…');
-  opening.setAttribute('role','status');Object.assign(opening.style,{margin:'0',padding:'24px',font:'16px/1.6 system-ui, sans-serif',opacity:'.72'});
+  opening.setAttribute('role','status');
+  // it can stand for several seconds on a first visit, so it stands where the eye is, not in the corner
+  Object.assign(opening.style,{boxSizing:'border-box',display:'grid',placeItems:'center',height:'100%',margin:'0',padding:'72px 24px',font:'18px/1.6 system-ui, sans-serif',textAlign:'center'});
   host.replaceChildren(opening);
-  opening.style.paddingTop='72px';roomExit(host,english);
+  roomExit(host,english);
   let adapter,voice=null;
   try {[adapter,voice]=await Promise.all([sharedStudyRuntime({local:true}),openBunkiStudyVoice().catch(()=>null)]);}
   catch(error){
@@ -423,7 +425,7 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}
   frame.title=english?'SRS Study Room':'SRS学習室';frame.dataset.sharedStudyFrame='';frame.dataset.studyRoomFrame='';
   frame.allow='autoplay';
   Object.assign(frame.style,{display:'block',width:'100%',height:'100%',border:'0',margin:'0',padding:'0'});
-  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('room','1');
+  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('room','1');url.searchParams.set('bunki',english?'en':'ja');
   const capability=adapter.platform.audio;
   const audio=capability?Object.freeze({protocol:capability.protocol,release:structuredClone(capability.release),
     async read(ref,{signal}={}) {
@@ -441,6 +443,7 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}
   const keeper=!paired&&roomCards?roomCards:null;
   frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,barReady:()=>{if(room===mine)host.querySelector('[data-room-exit]')?.remove();},tools:roomTools,
     ...(typeof paired?.synchronize==='function'?{syncNow:async()=>{await paired.synchronize();}}:{}),binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
+    ...(!voice&&!audio?{silent:true}:{}),
     ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{}),
     ...(hostVoice?{voiceOnReveal:hostVoice}:{})});
   frame.src=url.href;

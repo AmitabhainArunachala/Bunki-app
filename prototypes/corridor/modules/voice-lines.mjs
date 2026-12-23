@@ -26,7 +26,7 @@ const voiceLineCause = (id, ja, en, shortJa = null, shortEn = null) =>
  * C12 (switched off) and C13 (a blanked answer) have no line; C11 (the browser refused to start the sound) reads as C10. */
 const VOICE_CAUSES = Object.freeze({
   // C1: no voice server answers this copy (opened from a file, or from a host that serves files only)
-  'not-paired': voiceLineCause('C1', 'このBunkiに応える音声サーバーがありません。', 'No voice server answers this copy of Bunki.', 'サーバーなし', 'no server'),
+  'not-paired': voiceLineCause('C1', 'このアドレスには声がないため、読み上げられません。', 'There is no voice at this address, so nothing is read aloud here.', 'サーバーなし', 'no server'),
   // C2: the server refused this request (a 401 or 403); there is no pairing to end
   'pair-again': voiceLineCause('C2', '音声サーバーに断られました。少し待って、もう一度お試しください。', 'The voice server refused. Try again in a moment.', '拒否', 'refused'),
   'no-connection': voiceLineCause('C3', '通信できません。ネットワークを確かめて、もう一度タップしてください。', 'No connection. Check your network, then tap again.', '通信なし', 'no connection'),

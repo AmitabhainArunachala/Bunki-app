@@ -397,7 +397,9 @@ describe('Bunki canonical shared study consumer', () => {
       expect(result.presentation).toBe(phone ? 'phone' : 'desktop');
       expect(queries).toEqual(['(max-width: 600px)']);
       expect(result.identity.learner).toBe('test-bunki-shared-preview');
-      expect(result.transport).toBeUndefined();
+      // the trial's own cards for each study day (tools/shared-study-preview-days.test.mjs), and no other authority
+      expect(Object.keys(result.transport)).toEqual(['reserveNewPermits']);
+      expect(result.canRequestNewCards).toBe(true);
       expect(result.isPaired).toBeUndefined();
     }
     for (const presentation of [undefined, 'phone', 'desktop']) {
@@ -405,6 +407,7 @@ describe('Bunki canonical shared study consumer', () => {
         bound = await mount({ host, phone: presentation !== 'phone' });
       expect(bound.result.presentation).toBe(presentation);
       expect(bound.result.identity).toBe(host.identity);
+      expect(bound.result.transport).toBeUndefined();
       expect(bound.queries).toEqual([]);
     }
     // The paired host returns a distinct frozen facade around the adapter

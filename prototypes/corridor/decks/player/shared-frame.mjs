@@ -42,8 +42,9 @@ if(room){
 const root=document.querySelector('#app');
 let roomLanguage=null;
 if(room){
-  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens.
-  roomLanguage='ja';
+  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens;
+  // with none saved the first lines are in the language Bunki is in.
+  roomLanguage=params.get('bunki')==='en'?'en':'ja';
   try{const stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');if(['ja','en','both'].includes(stored))roomLanguage=stored;}catch{/* storage unavailable */}
   const bootstrapUI=(node,text)=>renderInterfacePair(node,text,translateInterfaceText(text),roomLanguage,{inline:node.tagName==='BUTTON'});
   document.documentElement.lang=roomLanguage==='en'?'en':'ja';

@@ -3,7 +3,7 @@ import {attachSharedStudyAudioPreparation} from './shared-study-audio-preparatio
 import {loadSharedContent} from './shared-study-content.mjs';
 import {createContentHistory} from './shared-study-content-history.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
-import {dayBounds,payloadHash} from './vendor/shared-study-engine/client/engine.mjs';
+import {dayBounds,newCardLimit,payloadHash} from './vendor/shared-study-engine/client/engine.mjs';
 
 const runtimeByHost=new WeakMap();
 let previewRuntime=null;
@@ -24,6 +24,32 @@ async function openAdapter(options) {
   const adapter=await createBunkiStudyAdapter({...options,readPreviousRegistry:options.readPreviousRegistry??history?.readPreviousRegistry??null});
   history?.record();
   return adapter;
+}
+
+const PREVIEW_SCOPE='test-bunki-shared-preview',PREVIEW_LOCK='bunki-shared-study-preview-profile-v1';
+/** The unpaired trial's new cards for the study day `now` falls in. It was one grant at the first install, so from the
+ * second day on the room offered nothing at all. This tops the day up to the engine's own limit and is safe to ask for
+ * again: a day already filled gets nothing more. The day is the engine's (dayBounds), because the engine refuses a grant
+ * for any other. Only this device's own trial record may be given cards here; a paired record's come from its server. */
+export async function grantPreviewDay(store,{now=Date.now}={}) {
+  const scope=store?.scope;
+  if (scope?.learner!==PREVIEW_SCOPE||scope.environment!==PREVIEW_SCOPE||!String(scope.installation).startsWith('test-bunki-')) throw Error('preview-scope-required');
+  const state=await store.readState(),p=state.projection;
+  if (state.head!==state.appliedSeq||p.error||p.updateRequired) throw Error('preview-replay-blocked');
+  // the record's own clock never runs backwards, so a device whose clock was set back still gets a grant the engine takes
+  const rows=Object.values(state.canonical),ts=Math.max(now(),0,...rows.map(row=>row.rt)),settings={...p.settings};
+  for (const row of p.pendingSettings) if (row.effectiveAt<=ts) settings[row.key]=row.value;
+  const bounds=dayBounds(ts,settings.learnerTimezone);
+  const granted=p.permitGrants.filter(g=>g.startsAt<bounds.endsAt&&g.endsAt>bounds.startsAt).reduce((sum,g)=>sum+g.count,0);
+  const count=Math.max(0,newCardLimit(settings,ts)-granted);
+  if (!count) return {kind:'already-granted',count:0};
+  const dseq=Math.max(0,...rows.filter(row=>row.event.install==='@server').map(row=>row.event.dseq))+1;
+  const event={v:4,id:`@server:${dseq}`,learner:scope.learner,install:'@server',dseq,base:state.appliedSeq,ts,epoch:state.epoch,policy:'nsrs-policy-v1',type:'permit-grant',
+    data:{install:scope.installation,permitIds:Array.from({length:count},(_,i)=>`preview-intro-${bounds.day}-${granted+i+1}`),...bounds}};
+  const seq=state.head+1;
+  await store.reconcile({events:[{seq,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:seq});
+  if ((await store.readProjection()).outcomes[event.id]?.status!=='applied') throw Error('preview-grant-refused');
+  return {kind:'granted',count};
 }
 
 /** Only expose the content pins used to build this particular adapter. */
@@ -87,19 +113,16 @@ export function sharedStudyRuntime({local=false}={}) {
       return adapter;
     }
     if (!globalThis.navigator?.locks) throw Error('shared-preview-profile-lock-required');
-    return navigator.locks.request('bunki-shared-study-preview-profile-v1',async()=>{
+    return navigator.locks.request(PREVIEW_LOCK,async()=>{
       const key='bunki-shared-study:preview-install:v1';
       const existing=localStorage.getItem(key),installation=existing||`test-bunki-${crypto.randomUUID()}`;
-      const identity={learner:'test-bunki-shared-preview',environment:'test-bunki-shared-preview',installation,mode:existing?'open':'fresh'};
+      const identity={learner:PREVIEW_SCOPE,environment:PREVIEW_SCOPE,installation,mode:existing?'open':'fresh'};
       const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
       const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
-      const adapter=await openAdapter({content,storage,identity,presentation,initialize:async({store})=>{
-        if (existing) return;
-        if (store.scope.learner!=='test-bunki-shared-preview'||store.scope.environment!=='test-bunki-shared-preview'||!store.scope.installation.startsWith('test-bunki-')) throw Error('preview-scope-required');
-        const ts=Date.now(),event={v:4,id:'@server:1',learner:store.scope.learner,install:'@server',dseq:1,base:0,ts,epoch:0,policy:'nsrs-policy-v1',type:'permit-grant',
-          data:{install:store.scope.installation,permitIds:Array.from({length:20},(_,i)=>`preview-intro-${i+1}`),...dayBounds(ts,'Asia/Tokyo')}};
-        await store.reconcile({events:[{seq:1,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:1});
-      }});
+      // the day's cards on every opening, and again when the room asks (a page left open past midnight, a raised limit)
+      const adapter=await openAdapter({content,storage,identity,presentation,canRequestNewCards:true,
+        transport:{reserveNewPermits:({store})=>navigator.locks.request(PREVIEW_LOCK,()=>grantPreviewDay(store))},
+        initialize:({store})=>grantPreviewDay(store)});
       if (!existing) localStorage.setItem(key,installation);
       if (globalThis.bunkiSharedStudyHost) throw Error('shared-host-superseded');
       return prepare(adapter);

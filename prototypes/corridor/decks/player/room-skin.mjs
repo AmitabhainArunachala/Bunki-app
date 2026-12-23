@@ -153,8 +153,10 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     const today=root.querySelector('section.today');
     if(!today)return;
     for(const line of today.querySelectorAll('.today-counts'))wrapNumbers(line);
+    sayWhyEmpty(today);
+    sayWhySilent(today);
     const extra=[...today.children].filter(child=>!child.matches('.screen-head,.today-plan,.room-more-toggle'));
-    const hiddenHero=today.querySelector('.today-plan>p.secondary:not([data-study-estimate]):not([data-study-scope]),.today-plan>.text-link');
+    const hiddenHero=today.querySelector('.today-plan>p.secondary:not([data-study-estimate]):not([data-study-scope]):not([data-day-condition]),.today-plan>.text-link');
     let toggle=today.querySelector(':scope>.room-more-toggle');
     if(!extra.length&&!hiddenHero){toggle?.remove();return;}
     if(!toggle){
@@ -163,6 +165,37 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
       today.append(toggle);
     }
     paintToggle(toggle);
+  }
+  /** A Today with nothing to start never stands bare: Study's own reason stays on the first screen (room-skin.css), a line
+   * is written where Study gives none, and one button names the next thing to press. */
+  function sayWhyEmpty(today){
+    const plan=today.querySelector('.today-plan');
+    if(!plan)return;
+    const canGoOn=plan.querySelector('[data-start],[data-show-all-decks]');
+    let why=plan.querySelector(':scope>[data-room-empty]');
+    if(canGoOn){why?.remove();return;}
+    const reasons=[...plan.querySelectorAll('[data-day-condition]')],finished=today.dataset.todayState==='finished';
+    const needsSettings=reasons.some(line=>/設定|Settings/.test(line.textContent));
+    const line=reasons.length||finished?'':say('今、学習できるカードはありません。','There are no cards to study right now.');
+    const label=needsSettings?say('設定を開く','Open Settings'):finished?say('もっと練習する','Practise more'):say('学ぶ範囲を選ぶ','Choose what to study');
+    const key=`${line}|${label}`;
+    if(why?.dataset.roomEmpty===key&&(why===plan.lastElementChild||why.nextElementSibling?.matches('[data-room-silent]')))return;
+    why?.remove();
+    why=el('div',{class:'room-empty','data-room-empty':key},...(line?[el('p',{},line)]:[]),el('button',{type:'button',class:'primary',onclick:()=>{
+      if(needsSettings){app.navigate('settings');window.scrollTo(0,0);return;}
+      html.dataset.roomMore='';enhanceToday();
+      today.querySelector('[data-custom-session],.library-sheet')?.scrollIntoView({block:'start'});}},label));
+    plan.append(why);
+  }
+  /** Where the address has no voice, Study draws no speaker at all: the first screen says so once, so a silent card is no
+   * riddle. */
+  function sayWhySilent(today){
+    const plan=today.querySelector('.today-plan');
+    if(!plan||port.silent!==true)return;
+    const text=say('このアドレスには声がないため、カードは読み上げられません。','There is no voice at this address, so cards stay silent here.');
+    let line=plan.querySelector(':scope>[data-room-silent]');
+    if(line?.textContent===text&&line===plan.lastElementChild)return;
+    line?.remove();line=el('p',{class:'room-silent','data-room-silent':''},text);plan.append(line);
   }
   function paintToggle(toggle){
     const open='roomMore' in html.dataset,label=open?say('閉じる','Less'):say('その他の設定','More options');
