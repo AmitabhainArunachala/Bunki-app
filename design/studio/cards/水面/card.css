@@ -20,3 +20,6 @@ body{background:#06101f;color:#f4ead6;font-family:GM,GME,JP,"Hiragino Mincho Pro
 #s6{height:640u}
 .hw i{position:absolute;font-style:normal;text-align:center;white-space:nowrap}
 #credits{color:#dcd1b6}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal;color:#efe4c8}
+
+/* English beside a word never blocks the tap that speaks it. */
+.gm { pointer-events: none; }
