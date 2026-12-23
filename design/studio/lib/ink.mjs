@@ -1,3 +1,6 @@
+/* global URL */
+import { readFileSync } from 'node:fs';
+
 // Where the ink of each kana sits inside its square, in hundredths: left.top.right.bottom. Read from Shippori Mincho B1.
 // Kana are drawn in the middle of a full square, so ま and で drift apart at display sizes. This is what closes them up.
 const TABLE = `
@@ -31,3 +34,21 @@ export const INK = Object.fromEntries(
       return [c, rest];
     }),
 );
+
+// The crisp cut, for giants: every kanji in the sky and all kana. Besides the ink box it holds how wide the ink is at the top and
+// foot, how high at the left and right, and the area and middle of the shape a string pulled round the character would make.
+let table;
+export function crispInk(c) {
+  table ??= new Map(
+    readFileSync(new URL('ink-crisp.tsv', import.meta.url), 'utf8')
+      .split('\n')
+      .slice(1)
+      .filter(Boolean)
+      .map((row) => {
+        const [char, numbers] = row.split('\t');
+        const [l, t, r, b, top, foot, left, right, area, cx, cy] = numbers.split(' ').map((n) => Number(n) / 100);
+        return [char, { l, t, r, b, top, foot, left, right, area, cx, cy }];
+      }),
+  );
+  return table.get(c);
+}

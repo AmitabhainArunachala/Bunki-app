@@ -5,7 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { column, line } from '../design/studio/lib/type.mjs';
+import { checkCraft } from '../design/studio/lib/craft.mjs';
+import { whenMade } from '../design/studio/lib/dates.mjs';
+import { library } from '../design/studio/lib/store.mjs';
+import { column, facing, line, spoken } from '../design/studio/lib/type.mjs';
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(at(path), 'utf8');
@@ -80,6 +83,47 @@ describe('the library', () => {
   });
 });
 
+describe('what we learned gets used', () => {
+  it('every finding in use points at the code or the step that uses it', () => {
+    const list = rows('design/studio/library/findings.jsonl');
+    const count = (state) => list.filter((f) => f.state === state).length;
+    expect(list.length).toBeGreaterThan(130);
+    expect(count('check')).toBeGreaterThan(45);
+    for (const f of list.filter((x) => ['check', 'shown', 'step', 'advice'].includes(x.state))) {
+      const [file, ...words] = f.where.split('#');
+      expect(read(file), f.id).toContain(words.join('#'));
+    }
+  });
+
+  it('what one maker wrote down reaches the next one, before anybody has tended the library', () => {
+    const pack = studio('context', '帽子');
+    const fresh = library().cards.flatMap((c) =>
+      c.learned.filter((l) => !l.settled && l.kind !== 'against'),
+    );
+    expect(fresh.length).toBeGreaterThan(0);
+    expect(pack).toContain(fresh.at(-1).rule);
+    expect(pack).toContain('Not proven');
+  });
+
+  it('a retired lesson stops reaching anybody', () => {
+    const pack = studio('context', '帽子');
+    for (const l of rows('design/studio/library/lessons.jsonl'))
+      expect(pack.includes(`- ${l.id}: `), l.id).toBe(l.state !== 'retired');
+  });
+
+  it('a new card is refused until its plan holds what the lessons ask for, and an old card isn’t', () => {
+    const all = library().cards;
+    const five = all.find((c) => c.id === '五つ');
+    expect(checkCraft(five)).toEqual([]);
+    expect(checkCraft({ ...five, teaches: undefined }).join()).toContain('teaches');
+    expect(checkCraft({ ...five, strips: five.strips.slice(0, 1) }).join()).toContain(
+      'three whole pages',
+    );
+    expect(checkCraft({ ...five, joins: [] }).join()).toContain('two places');
+    expect(checkCraft(all.find((c) => c.id === '水面'))).toEqual([]);
+  });
+});
+
 describe('the cards', () => {
   const works = new Map(rows('design/studio/library/works.jsonl').map((work) => [work.id, work]));
 
@@ -111,6 +155,25 @@ describe('type set by its ink', () => {
     const [, , close] = lefts(line({ t: 'まで', size: 100 }));
     const [, , square] = lefts(line({ t: 'まで', size: 100, spacing: 'eye' }));
     expect(close).toBeLessThan(square - 10);
+  });
+
+  it('spaces giants by the edges that face each other, and keeps 一 and 日 from becoming 百', () => {
+    expect(facing(0.2, 0.2)).toBeLessThan(facing(0.9, 0.9));
+    const tops = [
+      ...column({ t: '一日', size: 100, w: 800, spacing: 'ink' }).matchAll(/top:(-?[\d.]+)u/gu),
+    ].map(([, n]) => Number(n));
+    expect(tops[2] - tops[1]).toBeGreaterThan(60);
+  });
+
+  it('gives the voice the reading on the page, not a kanji to guess at', () => {
+    expect(spoken('六つ', 'む|')).toBe('むつ');
+    expect(spoken('今日は', 'きょう|~|')).toBe('きょうは');
+  });
+
+  it('never prints a painter’s life or a whole period as the year of a work', () => {
+    expect(whenMade('1760-1849', '1760-1849')).toBe('undated');
+    expect(whenMade('1615–1868')).toBe('Edo period');
+    expect(whenMade('1857', '1797-1858')).toBe('1857');
   });
 
   it('never packs two kana of a column closer than a tenth of their size', () => {

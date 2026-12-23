@@ -32,8 +32,12 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 
 ## Setting it
 
-- From 60u up, `w="800"` sets the crisp cut of the typeface by itself. In your own CSS, use `font-family: JPC` for giant characters. The soft cut looks like rounded buttons at that size.
-- Take each ground from a work on the page: its silk, its paper, its darkest ink. Pick the colour from the file, not from your head.
+- From 60u up, `w="800"` sets the crisp cut by itself, brings the characters to one apparent size and spaces them by the edges that face each other. That is where a word starts, not where it ends: read it aloud, and open it where the meaning pauses or the picture needs it. In your own CSS, use `font-family: JPC` for giant characters.
+- If one pair sets badly, don't reword or shrink the line. Say so in `learned.jsonl` with both characters, so the shared spacing is mended for every card.
+- `x` is where a line's ink starts, so give Japanese and English the same `x` when they belong together. `check` lists what nearly lines up. Join each pair or move it well apart.
+- Take each ground from a work on the page: its bare silk or paper, its darkest ink. Pick the colour from the file. Never draw a gradient, and never paint, clone or stretch a picture that is too short: go on in one flat tone of its own bare ground.
+- Anything laid over a picture is caught by it somewhere: a branch or a roof passes in front, or its end runs under an edge. Hide it. If nothing else has to change, it was stuck on.
+- A lower section led by old lettering (a title box, a signature, a scroll) keeps the page from being one font all the way down. Put the printed form beside it.
 - `check` prints how much of each screen is plain colour. One screen may rest. Two in a row means the page has stopped.
 - A reading sits on its own character and nowhere near another word's English. A sentence is read in one place, in one go.
 - Reading text is 18u or more. Readings are 12u or more. The leading thing is three to eight times the reading text.
@@ -43,7 +47,7 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 
 ## Before a judge sees it
 
-Run `check`, `same` and `shot`. Open every picture in `build/shots/`, the 3x zooms and `grey-120.png` too. Ask what looks accidental: a word touching an edge, two things the same size, a gap that is nearly but not quite equal. Fix those yourself.
+Run `check`, `same` and `shot`. Open `turned.jpg` first: the page upside down and in negative, where you see weight and not words. Note where it is heavy or empty by accident. Then open every other picture in `build/shots/`, the 3x zooms and `grey-120.png` too. Ask what looks accidental: a word touching an edge, two things the same size, a gap that is nearly but not quite equal. Fix those yourself.
 
 ## What you leave for the next one
 

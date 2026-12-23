@@ -1,6 +1,6 @@
 # The road to every word
 
-A plan for the owner to say yes or no to. Nothing beyond the five trial cards has been made, three of them twice, and no batch starts without the owner's word.
+A plan for the owner to say yes or no to. Nothing beyond six trial cards has been made, and no batch starts without the owner's word.
 
 ## How many words
 
@@ -30,7 +30,7 @@ A word moves up when someone has an idea for it. It never waits blank, and it ne
 | **One card** | **about 2.1 million, measured** | **about 0.7 million, partly estimated** |
 | Blind comparison with another page | not done | about 330,000 more for two judges |
 
-The second round started from words that already had a plan, so a new word may cost more. One mending by an agent would add up to 0.3 million. Quality didn’t fall: the cheaper versions won every blind comparison with the dearer ones.
+The second round started from words that already had a plan. 五つ, a new word, took 369,000 tokens and 14 minutes to plan and make, and 311,000 for its facts judge, so a new word comes to about 0.85 million with a design judge. One mending by an agent would add up to 0.3 million. Quality didn’t fall: the cheaper versions won every blind comparison with the dearer ones.
 
 About 0.17 to 0.2 million of each agent's count is what this workspace loads before any work starts. A lean terminal should spend far less, and that is the first thing to measure there. Pictures come from the shelf with `studio.mjs fetch`, or by hand in a browser where a museum’s picture host is closed to the workspace.
 

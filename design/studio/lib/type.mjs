@@ -1,7 +1,7 @@
 // Setting type by hand. Vertical columns, headwords and lines with each reading over its own kanji.
 // A card writes <jv t="水面下" r="すい|めん|か" size="92" x="258" y="205" hot="水面"></jv> and this turns it into set type.
 
-import { INK } from './ink.mjs';
+import { INK, crispInk } from './ink.mjs';
 
 // How much height each kana takes in a column, set by eye on the approved page. Anything missing takes .95.
 const ADVANCE = {
@@ -15,6 +15,12 @@ const readings = (t, r) => {
   const list = (r ?? '').split('|');
   return [...t].map((_, i) => list[i] ?? '');
 };
+/** What the phone's voice is given. Left with kanji it guesses, and says むっつ for the hour むつ, so it gets the reading on the page. */
+export const spoken = (t, r) => {
+  if (!r) return t;
+  const read = readings(t, r);
+  return [...t].map((c, i) => (read[i] === '~' ? '' : read[i] || c)).join('');
+};
 const hotSpan = (t, hot) => {
   const at = hot ? t.indexOf(hot) : -1;
   const from = at < 0 ? -1 : [...t.slice(0, at)].length;
@@ -24,11 +30,76 @@ const hotSpan = (t, hot) => {
 // Giant type is set in the crisp cut. Pages spaced by eye keep the cut they were approved in.
 const crisp = (sz, w, spacing) => (sz >= 60 && Number(w) >= 800 && spacing !== 'eye' ? ' crisp' : '');
 
+// Giants on newer cards (spacing "ink") are set the way a type cutter sets a title: characters are brought to the same apparent
+// size, stood on one axis by their middle, and spaced from the edges that face each other, not from their squares.
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const byInk = (t, sz, w, spacing) => spacing === 'ink' && sz >= 60 && Number(w) >= 800 && [...t].every((c) => crispInk(c));
+
+/** The space between two facing edges, as a part of the size. Two narrow edges close up, a wide one or an unequal pair opens. */
+export const facing = (a, b) => {
+  const [small, large] = [Math.min(a, b), Math.max(a, b)];
+  if (large < 0.38) return 0.055;
+  if (small > 0.7) return 0.13;
+  return large > small * 2 ? 0.075 : 0.095;
+};
+
+/** How large each character is drawn so that a word looks even. Kanji are brought together, kana stay a step smaller. */
+export function evened(t) {
+  const list = [...t].map((c) => ({ c, ink: crispInk(c) }));
+  const kanji = list.filter(({ c }) => !isKana(c));
+  const mean = kanji.length ? Math.exp(kanji.reduce((n, { ink }) => n + Math.log(ink.area), 0) / kanji.length) : 0;
+  return list.map(({ c, ink }) => (isKana(c) ? 0.95 : clamp(Math.sqrt(mean / ink.area), 0.94, 1.08)));
+}
+
+function giant({ t, r, sz, hot, w, say, reading, cls, x, y, down }) {
+  const lit = hotSpan(t, hot);
+  const chars = [...t];
+  const read = readings(t, r);
+  const scale = evened(t);
+  const lead = down || !read.some(Boolean) ? 0 : reading * 1.25;
+  const place = [];
+  let at = 0;
+  let out = '';
+  chars.forEach((c, i) => {
+    const ink = crispInk(c);
+    const s = sz * scale[i];
+    if (i) {
+      const before = crispInk(chars[i - 1]);
+      at += sz * (down ? facing(before.foot * scale[i - 1], ink.top * scale[i]) : facing(before.right * scale[i - 1], ink.left * scale[i]) - 0.01);
+    }
+    // A flat character such as 一 keeps room around it. Packed by its ink alone, 一日 reads as 百.
+    const ownInk = down ? ink.b - ink.t : ink.r - ink.l;
+    const room = Math.max(0, 0.62 - ownInk) / 2;
+    const long = (ownInk + room * 2) * s;
+    const left = down ? sz / 2 - clamp(ink.cx, 0.44, 0.56) * s : at + (room - ink.l) * s;
+    const top = down ? at + (room - ink.t) * s : lead + (sz - s) / 2;
+    out += `<i${lit(i) ? ' class="h"' : ''} style="left:${left.toFixed(2)}u;top:${top.toFixed(2)}u;width:${s.toFixed(2)}u;font-size:${s.toFixed(2)}u;line-height:${s.toFixed(2)}u">${c}</i>`;
+    place.push([at, long]);
+    at += long;
+  });
+  read.forEach((word, i) => {
+    if (!word || word === '~') return;
+    let [p, long] = place[i];
+    for (let j = i + 1; read[j] === '~'; j++) long = place[j][0] + place[j][1] - p;
+    if (!down) {
+      out += `<i class="rb" style="left:${(p - 20).toFixed(2)}u;top:0;width:${(long + 40).toFixed(2)}u;font-size:${reading}u;line-height:${(reading * 1.15).toFixed(2)}u">${word}</i>`;
+      return;
+    }
+    const s = Math.min(reading, (long + sz * 0.18) / [...word].length);
+    [...word].forEach((z, q) => {
+      out += `<i class="rb" style="left:${(sz * 1.07).toFixed(2)}u;top:${(p + (long - s * [...word].length) / 2 + q * s).toFixed(2)}u;width:${s.toFixed(2)}u;font-size:${s.toFixed(2)}u;line-height:${s.toFixed(2)}u">${z}</i>`;
+    });
+  });
+  const [wide, high] = down ? [sz, at] : [at, sz + lead];
+  return `<div class="v crisp ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? spoken(t, r))}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${wide.toFixed(1)}u;height:${high.toFixed(1)}u;font-weight:${w}">${out}</div>`;
+}
+
 export function column({ t, r, size, x = 0, y = 0, hot, w = 600, say, gap = 0.035, rs, cls = '', kana = 0.94, cell, spacing }) {
   const sz = Number(size);
   const read = readings(t, r);
   const lit = hotSpan(t, hot);
   const reading = Number(rs ?? Math.max(12.5, sz * 0.36));
+  if (!cell && byInk(t, sz, w, spacing)) return giant({ t, r, sz, hot, w, say, reading, cls, x, y, down: true });
   let top = 0;
   let out = '';
   const place = [];
@@ -59,7 +130,7 @@ export function column({ t, r, size, x = 0, y = 0, hot, w = 600, say, gap = 0.03
       out += `<i class="rb" style="left:${(sz * 1.07).toFixed(2)}u;top:${(p + (step - h) / 2 + q * s).toFixed(2)}u;width:${s.toFixed(2)}u;font-size:${s.toFixed(2)}u;line-height:${s.toFixed(2)}u">${z}</i>`;
     });
   });
-  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? t)}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${sz}u;height:${top.toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? spoken(t, r))}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${sz}u;height:${top.toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = '', kana = 0.95, spacing }) {
@@ -67,8 +138,10 @@ export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = ''
   const read = readings(t, r);
   const lit = hotSpan(t, hot);
   const reading = Number(rs ?? Math.max(14.5, Math.min(sz * 0.36, 26)));
+  if (byInk(t, sz, w, spacing)) return giant({ t, r, sz, hot, w, say, reading, cls, x, y, down: false });
   const lead = read.some(Boolean) ? reading * 1.25 : 0;
-  let left = 0;
+  // On newer cards x is where the ink starts, so a line and the English under it share one edge without anybody nudging them.
+  let left = spacing === 'ink' ? -(crispInk([...t][0])?.l ?? 0) * (isKana([...t][0]) ? sz * Number(kana) : sz) : 0;
   let out = '';
   [...t].forEach((c, i) => {
     const s = isKana(c) ? sz * Number(kana) : sz;
@@ -85,7 +158,7 @@ export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = ''
     }
     left += s * ('、。'.includes(c) ? 0.6 : wide);
   });
-  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? t)}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${left.toFixed(1)}u;height:${(sz + lead).toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? spoken(t, r))}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${left.toFixed(1)}u;height:${(sz + lead).toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 // Japanese inside an English line: kana sit in full squares and leave holes, so they are set closer and a touch smaller.

@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCard, pieces } from './browser.mjs';
+import { typeTable } from './measure.mjs';
 
 export async function shots(browser, card, path, folder = 'build/shots') {
   const out = join(card.dir, folder);
@@ -57,6 +58,15 @@ export async function shots(browser, card, path, folder = 'build/shots') {
   files.push('grey-120.png');
   await Promise.all([page.close(), zoom.page.close(), small.close()]);
   files.push(...(await judgeSheets(browser, out, files)));
+  writeFileSync(join(out, 'judge/text.md'), `${await typeTable(browser, path)}\n`);
+  files.push('judge/text.md');
+  // For the maker alone: each screen upside down and in negative, where weight shows and words don't.
+  const turned = await browser.newPage({ viewport: { width: 1600, height: 600 } });
+  await turned.setContent(`<body style="margin:0;background:#777;display:flex;flex-wrap:wrap;gap:12px">${files.filter((f) => f.startsWith('page-')).map((f) => `<img style="width:300px;transform:rotate(180deg);filter:invert(1)" src="data:image/jpeg;base64,${readFileSync(join(out, f)).toString('base64')}">`).join('')}`);
+  await turned.waitForFunction(() => [...document.images].every((i) => i.complete));
+  await turned.screenshot({ path: join(out, 'turned.jpg'), type: 'jpeg', quality: 82, fullPage: true });
+  await turned.close();
+  files.push('turned.jpg');
   return { out, files, height, errors };
 }
 
@@ -66,10 +76,10 @@ export async function judgeSheets(browser, folder, files) {
   const named = (start) => files.filter((f) => f.startsWith(start));
   const sheets = [];
   const screens = named('page-');
-  for (let i = 0; i < screens.length; i += 3) sheets.push({ list: screens.slice(i, i + 3), wide: 780 });
+  for (let i = 0; i < screens.length; i += 3) sheets.push({ list: screens.slice(i, i + 3), wide: 740 }); // a wider sheet would be shrunk before a judge sees it
   const near = named('zoom-').filter((f) => !f.endsWith('-lower.jpg'));
-  for (let i = 0; i < near.length; i += 6) sheets.push({ list: near.slice(i, i + 6), wide: 780 });
-  sheets.push({ list: ['grey-120.png', ...named('moving-')], wide: 390 });
+  for (let i = 0; i < near.length; i += 6) sheets.push({ list: near.slice(i, i + 6), wide: 740 });
+  if (files.includes('grey-120.png')) sheets.push({ list: ['grey-120.png', ...named('moving-')], wide: 390 });
   const made = [];
   for (const [n, { list, wide }] of sheets.entries()) {
     const page = await browser.newPage({ viewport: { width: Math.max(1, Math.min(wide === 390 ? 5 : 3, list.length)) * (wide + 24) - 24, height: 600 } });

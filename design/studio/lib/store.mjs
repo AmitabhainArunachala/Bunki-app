@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 export const HOME = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const REPO = join(HOME, '..', '..');
 export const KINDS = ['people', 'works', 'texts', 'moves', 'lessons'];
+/** Pairs the owner was shown. A choice outranks every lesson. */
+export const picks = () => readLines(join(HOME, 'library/picks.jsonl'));
+export const chosen = () => picks().filter((p) => p.kept === 'a' || p.kept === 'b');
 
 export function readLines(path) {
   if (!existsSync(path)) return [];

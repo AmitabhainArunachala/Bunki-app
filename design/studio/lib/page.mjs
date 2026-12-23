@@ -1,6 +1,7 @@
 // Turns a card folder into one page you can open: type set, units worked out, credits written from the library.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { whenMade } from './dates.mjs';
 import { HOME } from './store.mjs';
 import { setType } from './type.mjs';
 
@@ -14,7 +15,7 @@ export function credits(card, lib) {
     if (!w) throw new Error(`${card.id}: work "${id}" is in no works list. Add it to library/works.jsonl or card.json adds.works.`);
     const known = w.maker !== 'unknown' && lib.by.people.get(w.maker)?.name;
     const maker = known || w.maker_as_given || lib.by.people.get('unknown')?.name || 'Maker unknown';
-    return `<li><b>${maker}</b>, <cite>${w.title}</cite>, ${w.date}. ${w.holder}, ${w.number}. ${w.credit}.</li>`;
+    return `<li><b>${maker}</b>, <cite>${w.title}</cite>, ${whenMade(w.date, w.maker !== 'unknown' && lib.by.people.get(w.maker)?.lived)}. ${w.holder}, ${w.number}. ${w.credit}.</li>`;
   });
   const texts = (card.texts ?? []).map((id) => {
     const t = lib.by.texts.get(id);
@@ -28,7 +29,7 @@ export function credits(card, lib) {
 
 export function pageHtml(card, lib, { fonts, still = false } = {}) {
   const dir = card.dir;
-  const body = setType(read(join(dir, 'card.html')), card.spacing).replace('<credits></credits>', credits(card, lib));
+  const body = setType(read(join(dir, 'card.html')), card.spacing ?? (card.rules >= 2 ? 'ink' : undefined)).replace('<credits></credits>', credits(card, lib));
   const css = units(read(join(HOME, 'lib/base.css')).replaceAll('FONTS', fonts)) + units(read(join(dir, 'card.css')));
   const js = still ? '' : `<script>${read(join(HOME, 'lib/say.js'))}</script><script type="module">${read(join(dir, 'card.js'))}</script>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${card.word}</title><style>${css}</style></head><body>${units(body)}${js}</body></html>`;

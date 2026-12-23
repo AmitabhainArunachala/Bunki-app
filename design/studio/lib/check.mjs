@@ -4,6 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCard, pieces } from './browser.mjs';
 import { shelf } from './shelf.mjs';
+import { checkCraft } from './craft.mjs';
 
 const TIERS = ['picture', 'letter', 'plain'];
 
@@ -45,6 +46,7 @@ export function checkRecord(card, lib) {
   for (const w of card.adds?.works ?? [])
     if (/^(?:cma|met|nmaa)-/u.test(w.id) && !open.has(w.id))
       bad.push(`Work ${w.id} is not on the shelf of open works, so its terms are not known to be open. Check its page.`);
+  bad.push(...checkCraft(card));
   return bad;
 }
 

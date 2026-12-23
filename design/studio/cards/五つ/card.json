@@ -1,0 +1,941 @@
+{
+  "word": "五つ",
+  "reading": "いつつ",
+  "rules": 2,
+  "tier": "picture",
+  "state": "judged",
+  "idea": "The page stops at four and the next thing that comes is 五つ: a handle hidden behind a jar, the fifth bad friend, a child nearly five; and in the last section a man counting coins hears “four” and says 五つ when he had already got to eight.",
+  "acts": "In the opening the four handles in view are counted one after another, round the jar, and 五つ rises from behind the neck, where the fifth handle is. The count is set as it sounds. In use, 五つ stands on one level in two phrases, once after the thing and once before it. Hokusai's five drummers are where it may not be used. もうすぐ五つ, then the fifth item of an old list, then the hour between six and four. In 四捨五入 four has dropped below the edge and five stands on it. Last, the same 五つ at the same size as in the opening, and now it is a mistake.",
+  "directions": [
+    {
+      "idea": "Five of something in a row, one numeral to each: a counting picture",
+      "expected": 0.9,
+      "chosen": false,
+      "why": "The first thing anyone draws. It works for every number and teaches only that five is five."
+    },
+    {
+      "idea": "A hand opens, one finger for each section, and the fifth is the thumb",
+      "expected": 0.6,
+      "chosen": false,
+      "why": "True of five, but a hand is 五本, not 五つ. It teaches the wrong counter."
+    },
+    {
+      "idea": "One whole picture is cut into five parts, wider and wider apart as you scroll: 五つに分ける",
+      "expected": 0.35,
+      "chosen": false,
+      "why": "Three or six cuts work as well. Kept as one phrase."
+    },
+    {
+      "idea": "The page is one evening: the bell of the fifth hour rings five times, and each stroke is a section",
+      "expected": 0.25,
+      "chosen": false,
+      "why": "It only teaches the lost sense, eight o'clock. Kept as one section."
+    },
+    {
+      "idea": "Wherever the page has counted to four, the next thing that comes is 五つ; and in the last section a man counting out coins asks the time, hears 'four', and goes on from there with 五つ though he had already got to eight",
+      "expected": 0.08,
+      "chosen": true,
+      "why": "五つ is a word said in a row, right after 四つ. The old comic story turns on exactly that habit, and on 五つ being both a count and an hour. No other number stands in that place."
+    }
+  ],
+  "moves": [
+    "counted-to-four",
+    "behind-the-object",
+    "same-word-now-wrong",
+    "sink-below",
+    "done-twice"
+  ],
+  "grounds": [
+    "pale grey photograph",
+    "dark jar foot",
+    "egg yolk",
+    "Hokusai's sketch paper",
+    "pale blue of the coat's flowers",
+    "near-black over old paper",
+    "night blue",
+    "white over black",
+    "sketch paper, greyer"
+  ],
+  "season": "none in the word",
+  "works": [
+    "nmaa-F1899.60",
+    "nmaa-F1904.239",
+    "chsdm-1956-64-14",
+    "nmaa-F1904.263",
+    "chsdm-1941-31-306",
+    "nmaa-F1904.268"
+  ],
+  "texts": [
+    "kenko-117"
+  ],
+  "lessons": [
+    "real-untouched",
+    "no-made-brush",
+    "story-not-origin",
+    "japanese-sources",
+    "several-works",
+    "idea-to-the-foot",
+    "ink-not-box",
+    "lists-differ",
+    "scan-size"
+  ],
+  "refs": {
+    "far": [
+      {
+        "id": "chsdm-1941-31-303",
+        "take": "One thing stands so near that it covers part of what is behind it, and that is what gives the depth: the word behind the jar.",
+        "leave": "The paper strips, the river and the title boxes."
+      },
+      {
+        "id": "chsdm-1948-134-13",
+        "take": "Upright things of different heights at uneven distances, so the eye steps across: the hours, each lower than the last.",
+        "leave": "The moon, the travellers and the river."
+      }
+    ]
+  },
+  "strips": [
+    {
+      "name": "Four, and then",
+      "direction": 5,
+      "chosen": true,
+      "why": "The only one where the first and last screens need each other, and where a reader learns that 五つ is said in a row. It is the longest, so each section must be a different kind of thing.",
+      "sections": [
+        {
+          "id": "open",
+          "kind": "picture-and-type",
+          "lead": "五つ",
+          "size": 190,
+          "height": 696,
+          "ground": "#e8e8e8",
+          "strength": 5,
+          "lines": 0,
+          "work": "nmaa-F1899.60",
+          "box": [
+            0.11,
+            0,
+            0.78,
+            0.94
+          ]
+        },
+        {
+          "id": "count",
+          "kind": "column",
+          "lead": "いつつ",
+          "size": 104,
+          "height": 520,
+          "ground": "#23312c",
+          "strength": 4,
+          "lines": 3
+        },
+        {
+          "id": "use",
+          "kind": "column",
+          "lead": "卵を五つ使う",
+          "size": 60,
+          "height": 576,
+          "ground": "#f3b52f",
+          "strength": 3,
+          "lines": 2
+        },
+        {
+          "id": "people",
+          "kind": "picture",
+          "lead": "五人",
+          "size": 170,
+          "height": 608,
+          "ground": "#cdb797",
+          "strength": 4,
+          "lines": 2,
+          "work": "nmaa-F1904.239",
+          "box": [
+            0.015,
+            0.02,
+            0.97,
+            0.96
+          ]
+        },
+        {
+          "id": "age",
+          "kind": "object",
+          "lead": "もうすぐ五つ",
+          "size": 74,
+          "height": 554,
+          "ground": "#a9c6cd",
+          "strength": 3,
+          "lines": 2,
+          "work": "chsdm-1956-64-14",
+          "box": [
+            0.08,
+            0,
+            0.84,
+            1
+          ]
+        },
+        {
+          "id": "friend",
+          "kind": "picture-and-type",
+          "lead": "五つには、",
+          "size": 66,
+          "height": 940,
+          "ground": "#17120e",
+          "strength": 5,
+          "lines": 4,
+          "work": "nmaa-F1904.263",
+          "box": [
+            0.03,
+            0,
+            0.94,
+            1
+          ]
+        },
+        {
+          "id": "hour",
+          "kind": "picture",
+          "lead": "五つ",
+          "size": 92,
+          "height": 1034,
+          "ground": "#12336a",
+          "strength": 4,
+          "lines": 2,
+          "work": "chsdm-1941-31-306",
+          "box": [
+            0.03,
+            0.04,
+            0.9,
+            0.93
+          ]
+        },
+        {
+          "id": "round",
+          "kind": "column",
+          "lead": "四捨五入",
+          "size": 100,
+          "height": 430,
+          "ground": "#f3efe4",
+          "strength": 3,
+          "lines": 3
+        },
+        {
+          "id": "story",
+          "kind": "giant",
+          "lead": "五つ",
+          "size": 190,
+          "height": 1090,
+          "ground": "#dcd7c4",
+          "strength": 5,
+          "lines": 4,
+          "work": "nmaa-F1904.268",
+          "box": [
+            0.19,
+            0.07,
+            0.79,
+            0.9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cut in five",
+      "direction": 3,
+      "chosen": false,
+      "why": "Strong at the top and then five separate illustrations. Any number could be cut that way. Its 四捨五入 section was better than mine and moved over.",
+      "sections": [
+        {
+          "id": "open",
+          "kind": "giant",
+          "lead": "五",
+          "size": 330,
+          "height": 640,
+          "ground": "#f3efe4",
+          "strength": 5,
+          "lines": 0
+        },
+        {
+          "id": "cut",
+          "kind": "picture",
+          "lead": "五つに分ける",
+          "size": 60,
+          "height": 700,
+          "ground": "#cdb797",
+          "strength": 4,
+          "lines": 2,
+          "work": "nmaa-F1904.239",
+          "box": [
+            0,
+            0,
+            0.2,
+            1
+          ]
+        },
+        {
+          "id": "age",
+          "kind": "object",
+          "lead": "五つ",
+          "size": 120,
+          "height": 420,
+          "ground": "#a9c6cd",
+          "strength": 3,
+          "lines": 2,
+          "work": "chsdm-1956-64-14",
+          "box": [
+            0.08,
+            0,
+            0.84,
+            1
+          ]
+        },
+        {
+          "id": "friend",
+          "kind": "picture",
+          "lead": "五つには",
+          "size": 66,
+          "height": 800,
+          "ground": "#17120e",
+          "strength": 4,
+          "lines": 3,
+          "work": "nmaa-F1904.263",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "id": "round",
+          "kind": "column",
+          "lead": "四捨五入",
+          "size": 90,
+          "height": 480,
+          "ground": "#16130f",
+          "strength": 4,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "name": "The fifth bell",
+      "direction": 4,
+      "chosen": false,
+      "why": "The best mood, but it opens on a sense nobody uses now. Its night screen went into the chosen one, just before the story that needs it.",
+      "sections": [
+        {
+          "id": "open",
+          "kind": "picture-and-type",
+          "lead": "五つ",
+          "size": 150,
+          "height": 800,
+          "ground": "#12336a",
+          "strength": 5,
+          "lines": 0,
+          "work": "chsdm-1941-31-306",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "id": "bell",
+          "kind": "object",
+          "lead": "五つ",
+          "size": 92,
+          "height": 560,
+          "ground": "#d9cdb4",
+          "strength": 3,
+          "lines": 2,
+          "work": "nmaa-F1898.135a",
+          "box": [
+            0.3,
+            0.2,
+            0.45,
+            0.45
+          ]
+        },
+        {
+          "id": "count",
+          "kind": "column",
+          "lead": "いつつ",
+          "size": 92,
+          "height": 480,
+          "ground": "#23312c",
+          "strength": 4,
+          "lines": 2
+        },
+        {
+          "id": "people",
+          "kind": "picture",
+          "lead": "五人",
+          "size": 150,
+          "height": 560,
+          "ground": "#cdb797",
+          "strength": 3,
+          "lines": 2,
+          "work": "nmaa-F1904.239",
+          "box": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "id": "story",
+          "kind": "giant",
+          "lead": "五つ",
+          "size": 182,
+          "height": 900,
+          "ground": "#dcd7c4",
+          "strength": 5,
+          "lines": 4,
+          "work": "nmaa-F1904.268",
+          "box": [
+            0.19,
+            0.07,
+            0.79,
+            0.9
+          ]
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "open",
+      "kind": "picture-and-type",
+      "role": "the word",
+      "feeling": "curious",
+      "leads": "五つ",
+      "ground": "#e8e8e8",
+      "ground_from": "nmaa-F1899.60",
+      "works": [
+        "nmaa-F1899.60"
+      ],
+      "shows": "Four handles are in view on a jar that has five, so the reader does what the word is for: counts, and goes on past what can be seen.",
+      "text": [],
+      "layout": "The jar as wide as the phone, its neck in front of the foot of 五つ at 190u. 一つ to 四つ at 22u beside the four handles, going round the jar.",
+      "moves": "Once, on opening: the four labels come one after another, then 五つ rises from behind. A touch does it again.",
+      "height_u": 696,
+      "strength": 5
+    },
+    {
+      "id": "count",
+      "kind": "column",
+      "role": "meaning, reading and sound",
+      "feeling": "brisk",
+      "leads": "いつつ",
+      "ground": "#23312c",
+      "ground_from": "nmaa-F1899.60",
+      "works": [],
+      "shows": "",
+      "text": [
+        "five, of a thing, a step, an idea",
+        "みっつ and よっつ have a small っ, いつつ has none"
+      ],
+      "layout": "Five kana columns stand on one level; いつつ is nearly twice the size.",
+      "moves": "none",
+      "height_u": 520,
+      "strength": 4
+    },
+    {
+      "id": "use",
+      "kind": "column",
+      "role": "use",
+      "feeling": "sunny",
+      "leads": "卵を五つ使う",
+      "ground": "#f3b52f",
+      "ground_from": "meaning: the eggs of 卵を五つ使う, yolk yellow",
+      "works": [],
+      "shows": "",
+      "text": [
+        "卵を五つ使う",
+        "五つのポイント"
+      ],
+      "layout": "Two columns that put 五つ on the same level, so its two places show.",
+      "moves": "none",
+      "height_u": 576,
+      "strength": 3
+    },
+    {
+      "id": "people",
+      "kind": "picture",
+      "role": "what it isn't for",
+      "feeling": "unruly",
+      "leads": "五人",
+      "ground": "#cdb797",
+      "ground_from": "nmaa-F1904.239",
+      "works": [
+        "nmaa-F1904.239"
+      ],
+      "shows": "Five of something you can see at a glance, and still not 五つ, because they are people.",
+      "text": [
+        "五人"
+      ],
+      "layout": "The whole sheet at full width, 五人 at 170u on its paper colour.",
+      "moves": "none",
+      "height_u": 608,
+      "strength": 4
+    },
+    {
+      "id": "age",
+      "kind": "object",
+      "role": "age",
+      "feeling": "tender",
+      "leads": "もうすぐ五つ",
+      "ground": "#a9c6cd",
+      "ground_from": "chsdm-1956-64-14",
+      "works": [
+        "chsdm-1956-64-14"
+      ],
+      "shows": "How small a person is who is counted in つ.",
+      "text": [
+        "もうすぐ五つ"
+      ],
+      "layout": "The coat cut out along its own edge, its sleeves running off both sides.",
+      "moves": "none",
+      "height_u": 554,
+      "strength": 3
+    },
+    {
+      "id": "friend",
+      "kind": "picture-and-type",
+      "role": "the fifth in a list",
+      "feeling": "fierce",
+      "leads": "五つには、",
+      "ground": "#17120e",
+      "ground_from": "meaning: ink, so the fifth steps out of the dark",
+      "works": [
+        "nmaa-F1904.263"
+      ],
+      "shows": "What the fifth friend is like when he comes: smiling, with a sword over his head.",
+      "text": [
+        "四つには、酒を好む人。",
+        "五つには、たけく勇める兵。"
+      ],
+      "layout": "Fourth small, fifth large, then the man himself at full width.",
+      "moves": "none",
+      "height_u": 940,
+      "strength": 5
+    },
+    {
+      "id": "hour",
+      "kind": "picture",
+      "role": "the old hour",
+      "feeling": "still",
+      "leads": "五つ",
+      "ground": "#12336a",
+      "ground_from": "chsdm-1941-31-306",
+      "works": [
+        "chsdm-1941-31-306"
+      ],
+      "shows": "What an evening at about that hour looks like: the moon is up and somebody is still there behind the paper door.",
+      "text": [
+        "六つ",
+        "五つ",
+        "四つ",
+        "九つ"
+      ],
+      "layout": "The print, then four hours stepping down from right to left.",
+      "moves": "none",
+      "height_u": 1034,
+      "strength": 4
+    },
+    {
+      "id": "round",
+      "kind": "column",
+      "role": "五 in another word",
+      "feeling": "dry",
+      "leads": "四捨五入",
+      "ground": "#f3efe4",
+      "ground_from": "meaning: kept above, thrown away below",
+      "works": [],
+      "shows": "",
+      "text": [
+        "四捨五入"
+      ],
+      "layout": "The edge between white and black runs under 五入 and over 四捨.",
+      "moves": "none",
+      "height_u": 430,
+      "strength": 3
+    },
+    {
+      "id": "story",
+      "kind": "giant",
+      "role": "the count goes wrong",
+      "feeling": "comic",
+      "leads": "五つ",
+      "ground": "#dcd7c4",
+      "ground_from": "nmaa-F1904.268",
+      "works": [
+        "nmaa-F1904.268"
+      ],
+      "shows": "The face and the open hands of a man who is pleased with himself.",
+      "text": [
+        "七つ、八つ、今なんどきだい",
+        "四つで",
+        "五つ、六つ、七つ…"
+      ],
+      "layout": "Speech in lines, the answer at the right, and 五つ exactly as large as in the opening.",
+      "moves": "none",
+      "height_u": 1090,
+      "strength": 5
+    }
+  ],
+  "kept_back": {
+    "what": "That 五つ after 四つ can be wrong",
+    "until": "story"
+  },
+  "joins": [
+    {
+      "above": "open",
+      "below": "count",
+      "how": "phrase",
+      "what": "The jar shows four handles; the line that tells where the fifth is comes under it."
+    },
+    {
+      "above": "hour",
+      "below": "round",
+      "how": "phrase",
+      "what": "Four follows five on the night’s ladder, and in the next section four and five part company."
+    }
+  ],
+  "keep_clear": [
+    {
+      "section": "friend",
+      "what": "the warrior’s face",
+      "box": [
+        80,
+        425,
+        90,
+        90
+      ]
+    },
+    {
+      "section": "story",
+      "what": "the two faces",
+      "box": [
+        60,
+        10,
+        240,
+        130
+      ]
+    }
+  ],
+  "breaks_habit": {
+    "section": "round",
+    "habit": "A word is always set on one ground or astride it. Here one word stands on two levels, half thrown out below the edge."
+  },
+  "ending": "五つ comes back at the very size it had behind the jar. There it was the right word after 四つ. Here it is said after 四つ and costs the man four coins.",
+  "claims": [
+    {
+      "says": "五つ is いつつ: five, five years of age, eight o'clock in the old system",
+      "source": "studio context 五つ; https://kotobank.jp/word/%E4%BA%94%E3%81%A4-434405 , デジタル大辞泉 senses 1 to 3",
+      "kind": "fact"
+    },
+    {
+      "says": "It is said of things, steps and ideas, and in a family of a small child's age",
+      "source": "studio context 五つ (usage note)",
+      "kind": "fact"
+    },
+    {
+      "says": "The count is ひとつ, ふたつ, みっつ, よっつ, いつつ",
+      "source": "studio context 五つ and 四つ; https://kotobank.jp/word/%E4%BA%94%E3%81%A4-434405",
+      "kind": "reading"
+    },
+    {
+      "says": "みっつ and よっつ have a small っ before つ and いつつ has none",
+      "source": "The readings themselves; よっつ is given as the 促音 form of よつ at https://kotobank.jp/word/%E5%9B%9B%E3%81%A4-654049",
+      "kind": "fact"
+    },
+    {
+      "says": "卵を五つ使う, use five eggs; 五つのポイント, five key points",
+      "source": "studio context 五つ",
+      "kind": "reading"
+    },
+    {
+      "says": "The number mostly comes after the thing (卵を五つ使う); before a noun it takes の",
+      "source": "The two phrases in studio context 五つ; the の pattern is in the usage note of studio context 四つ",
+      "kind": "fact"
+    },
+    {
+      "says": "The jar has five loop handles on its shoulder, and four are in the photograph",
+      "source": "https://asia.si.edu/object/F1899.60/ : five loop handles on shoulder. The four were counted in the photograph",
+      "kind": "fact"
+    },
+    {
+      "says": "People are counted with 人: 五人, ごにん",
+      "source": "studio context 四つ: for counting people, say 四人; studio context 五人: ～人, counter for people",
+      "kind": "fact"
+    },
+    {
+      "says": "The sheet shows five musicians with drums, by Hokusai",
+      "source": "https://asia.si.edu/object/F1904.239/",
+      "kind": "fact"
+    },
+    {
+      "says": "もうすぐ五つ: nearly five years old",
+      "source": "Our own phrase on sense 2 in デジタル大辞泉, 5歳, https://kotobank.jp/word/%E4%BA%94%E3%81%A4-434405",
+      "kind": "reading"
+    },
+    {
+      "says": "A child's cotton kimono, late 1700s",
+      "source": "https://collection.cooperhewitt.org/view/objects/asitem/id/115562 , shelf record from Smithsonian Open Access: Child's kimono, cotton, late 18th century (the page itself could not be opened from here)",
+      "kind": "fact"
+    },
+    {
+      "says": "Kenkō lists seven kinds of people who make bad friends. The fourth like drink, the fifth are fierce, brave soldiers: 四つには、酒を好む人。五つには、たけく勇める兵。",
+      "source": "https://tsurezuregusa.com/117dan/ . 精選版 日本国語大辞典 quotes the same line for 五つ, https://kotobank.jp/word/%E4%BA%94%E3%81%A4-434405",
+      "kind": "fact"
+    },
+    {
+      "says": "Tsurezuregusa is from around 1330",
+      "source": "https://kotobank.jp/word/%E4%BA%94%E3%81%A4-434405 : 徒然草（1331頃）",
+      "kind": "fact"
+    },
+    {
+      "says": "五つ was the hour about eight in the morning and evening",
+      "source": "https://kotobank.jp/word/%E4%BA%94%E3%81%A4-434405",
+      "kind": "fact"
+    },
+    {
+      "says": "六つ was about six, 四つ about ten, 九つ midnight, and the numbers went down",
+      "source": "https://kotobank.jp/word/%E5%85%AD%E3%81%A4-641232 , https://kotobank.jp/word/%E5%9B%9B%E3%81%A4-654049 and https://ja.wikipedia.org/wiki/%E5%8D%81%E4%BA%8C%E6%99%82%E8%BE%B0",
+      "kind": "fact"
+    },
+    {
+      "says": "As hours 六つ is むつ and 四つ is よつ",
+      "source": "https://kotobank.jp/word/%E5%85%AD%E3%81%A4-641232 (暮れむつ) and https://kotobank.jp/word/%E5%9B%9B%E3%81%A4-654049 (よつどき)",
+      "kind": "reading"
+    },
+    {
+      "says": "四捨五入 is ししゃごにゅう, rounding; 捨 is to throw away",
+      "source": "studio context 四捨五入",
+      "kind": "reading"
+    },
+    {
+      "says": "時そば: a man counts coins for noodles, asks the hour at eight, hears 九つ and goes on from ten, one coin saved. Another copies him too early, hears 四つ and goes on from 五つ",
+      "source": "https://ja.wikipedia.org/wiki/%E6%99%82%E3%81%9D%E3%81%B0 and https://wagei.deci.jp/wordpress/tokisoba/",
+      "kind": "story"
+    },
+    {
+      "says": "The second man pays four coins too many",
+      "source": "https://wagei.deci.jp/wordpress/tokisoba/ : 20 mon for a 16 mon bill. By count: eight, then five to sixteen, is twenty",
+      "kind": "story"
+    }
+  ],
+  "wanted": [],
+  "changed": "the pictures are cropped. The jar’s neck is laid over the word, and the child’s coat is cut out along its own edge. Hokusai’s men were not drawn for the texts they stand with here.",
+  "not_checked": [
+    "もうすぐ五つ is our own phrase.",
+    "The story’s lines vary from teller to teller. This is a short form of the usual words, set by us, and no native reader has seen it.",
+    "The Cooper Hewitt’s own pages could not be opened from here.",
+    "Seen by the maker on screen, not on a phone.",
+    "The hour names followed the sun, so the clock times are rough; the page says about."
+  ],
+  "adds": {
+    "people": [
+      {
+        "id": "kenko",
+        "name": "Yoshida Kenkō",
+        "ja": "兼好",
+        "dates": "about 1283 to after 1352",
+        "note": "Monk, writer of Tsurezuregusa"
+      }
+    ],
+    "works": [
+      {
+        "id": "nmaa-F1899.60",
+        "title": "Karatsu ware tea-leaf storage jar with five loop lugs",
+        "maker": "unknown",
+        "date": "1630-1660",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1899.60",
+        "page": "https://asia.si.edu/object/F1899.60/",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-7042_02.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Made in Saga prefecture; no text",
+        "state": "checked",
+        "shows": [
+          "jar",
+          "handle",
+          "green"
+        ],
+        "season": "",
+        "acts": "Four of its five handles can be seen.",
+        "crop": "Whole, from the neck to the foot.",
+        "px": "2453 x 3000"
+      },
+      {
+        "id": "nmaa-F1904.239",
+        "title": "Five musicians playing drums",
+        "maker": "hokusai",
+        "date": "1760-1849",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.239",
+        "page": "https://asia.si.edu/object/F1904.239/",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-F1904.239_001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese painter; no text",
+        "state": "checked",
+        "shows": [
+          "drum",
+          "musician",
+          "line"
+        ],
+        "season": "",
+        "acts": "Five drummers tumble over one sheet.",
+        "crop": "The whole sheet.",
+        "px": "9866 x 6849"
+      },
+      {
+        "id": "chsdm-1956-64-14",
+        "title": "Child’s kimono",
+        "maker": "unknown",
+        "date": "late 18th century",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1956-64-14",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/115562",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-115562_02-000001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese stencil-dyed cotton; no text",
+        "state": "checked",
+        "shows": [
+          "child",
+          "coat",
+          "flower"
+        ],
+        "season": "",
+        "acts": "A small coat with its arms spread.",
+        "crop": "Cut out along its edge.",
+        "px": "7189 x 4590"
+      },
+      {
+        "id": "nmaa-F1904.263",
+        "title": "A Warrior",
+        "maker": "hokusai",
+        "date": "1615-1868",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.263",
+        "page": "https://asia.si.edu/object/F1904.263/",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-5872_07.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese painter; no text",
+        "state": "checked",
+        "shows": [
+          "warrior",
+          "sword",
+          "line"
+        ],
+        "season": "",
+        "acts": "He swings the sword back over his head and steps forward, smiling.",
+        "crop": "Whole figure.",
+        "px": "1737 x 2537"
+      },
+      {
+        "id": "chsdm-1941-31-306",
+        "title": "Moon Cape (Tsuki-no-misaki), from One Hundred Famous Views of Edo",
+        "maker": "hiroshige",
+        "date": "1857",
+        "holder": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1941-31-306",
+        "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74766",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/chsdm/CHSDM-11D5EA1C13102-000001.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese print; the text is its title and signature",
+        "state": "checked",
+        "shows": [
+          "moon",
+          "room",
+          "boat",
+          "shadow"
+        ],
+        "season": "",
+        "acts": "A room after the guests have left it, with the moon up.",
+        "crop": "Whole picture without its margin.",
+        "px": "2912 x 4334"
+      },
+      {
+        "id": "nmaa-F1904.268",
+        "title": "Various Faces",
+        "maker": "hokusai",
+        "date": "ca. 1830",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.268",
+        "page": "https://asia.si.edu/object/F1904.268/",
+        "image": "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/fs/FS-6824_01.jpg",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese painter; no text used",
+        "state": "checked",
+        "shows": [
+          "face",
+          "laugh",
+          "hand"
+        ],
+        "season": "",
+        "acts": "A bald man throws both hands open while another leans in to look.",
+        "crop": "The two men, without the far left.",
+        "px": "3001 x 2171"
+      }
+    ],
+    "texts": [
+      {
+        "id": "kenko-117",
+        "author": "kenko",
+        "where": "Tsurezuregusa 117",
+        "original": "友とするに悪き者、七つあり。（略）四つには、酒を好む人。五つには、たけく、勇める兵。",
+        "reading": "ともとするに わろきもの ななつあり。よつには さけを このむ ひと。いつつには たけく いさめる つわもの",
+        "sense": "Seven kinds of people make bad friends. The fourth like drink. The fifth are fierce, brave soldiers.",
+        "source": "https://tsurezuregusa.com/117dan/",
+        "japanese": "A Japanese monk, about 1330",
+        "state": "checked"
+      }
+    ],
+    "moves": [
+      {
+        "id": "counted-to-four",
+        "does": "The page counts what can be seen, and the word is the next one, which can’t.",
+        "how": "Small numbers sit on the parts in view, one after another. The studied number comes last and largest, where the hidden part is.",
+        "state": "trial",
+        "watch": "Only for a number, and only if the object really has that many."
+      },
+      {
+        "id": "behind-the-object",
+        "does": "The word stands behind a real object, whose edge covers its foot.",
+        "how": "Set the type over the photograph and lay the object’s own near part, cut from the same file, back on top.",
+        "state": "trial",
+        "watch": "Hide no more than a tenth of the characters."
+      },
+      {
+        "id": "same-word-now-wrong",
+        "does": "The opening’s word comes back at the same size in the last section, and there it is a mistake.",
+        "how": "Same size, same place across the page, other ground; what stands above it has changed.",
+        "state": "trial"
+      }
+    ]
+  },
+  "cost": {
+    "tokens_thousands": {
+      "plan_and_make": 369,
+      "facts_judge": 311,
+      "pair_judges": 373
+    },
+    "minutes": 14.4,
+    "note": "From nothing, by one agent that had never seen the studio. Mended by hand after the facts judge."
+  },
+  "says": "You have said 四つ and there is one more. 五つ is the next word in a row: for things and steps, for a small child's years, and once for an hour.",
+  "also_red": [
+    "いつつ"
+  ],
+  "teaches": {
+    "rule": "Hokusai’s drummers are 五人, not 五つ.",
+    "section": "people",
+    "not": "五人: people have their own counter"
+  }
+}

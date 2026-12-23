@@ -12,6 +12,9 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | --- | --- |
 | `studio.mjs` | The one tool. Run it with nothing after it to see what it does. No install beyond the repository's own. |
 | `library/` | What has been checked: makers, works, poems, moves, lessons. One record a line, each with its source. Tended by one agent at a time. |
+| `library/findings.jsonl` | 141 findings about how people raise craft, and what became of each. `findings` counts them, `lint` checks that the ones in use still are. |
+| `library/picks.jsonl` | Pairs the owner was shown, what each answer would change, and what was kept. These outrank every lesson. |
+| `library/refs.jsonl`, `library/judge-tests.jsonl` | What a maker looks at before drawing, and how the judges did when faults were planted. |
 | `shelf/wall.tsv`, `shelf/wall/` | 507 works somebody has looked at: a small picture of each, tags for what it does, and a line on how. Look with `see`. |
 | `shelf/works.tsv` | 19,181 open Japanese works from four museums' own catalogues. Search it with `find`, don't read it. |
 | `shelf/left-out.tsv` | 43 works the museums list under Japan that were, or may have been, made elsewhere. They stay off the shelf. |
@@ -22,7 +25,7 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 
 ## How it compounds
 
-A maker reads one short pack (`studio.mjs context <word>`), not this folder. The pack holds what Bunki's dictionary knows, the ideas already taken, the moves that worked, and the lessons. The maker leaves behind the card, its sources and up to three things learned, all in its own folder, so any number can work at once and never edit the same file. The tender takes in only what two different words taught, or the owner said, and turns it into a check whenever a machine can see it. What proves wrong is retired and the cards that stood on it are judged again. Nothing is deleted or reworded.
+A maker reads one short pack (`studio.mjs context <word>`), not this folder. The pack holds what Bunki's dictionary knows, the ideas already taken, the moves that worked, the lessons, and what other makers wrote down that nobody has confirmed yet. The maker leaves behind the card, its sources and up to three things learned, all in its own folder, so any number can work at once and never edit the same file. The tender takes in as a lesson only what two different words taught, or the owner said, and turns it into a check whenever a machine can see it. What proves wrong is retired and the cards that stood on it are judged again. Nothing is deleted or reworded.
 
 So the next maker starts with more works checked, more ideas ruled out, more ways to act out a word, and fewer rules to remember.
 

@@ -1,8 +1,9 @@
 // Keeps the library honest: every record has its source, every name it points to exists, and nothing grows without limit.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { HOME, KINDS } from './store.mjs';
+import { HOME, KINDS, picks } from './store.mjs';
 import { checkRecord } from './check.mjs';
+import { lintFindings } from './findings.mjs';
 import { shelf } from './shelf.mjs';
 import { WALL, wall } from './wall.mjs';
 
@@ -48,7 +49,8 @@ export function lint(lib) {
     if (l.state === 'confirmed' && !earned(l)) bad.push(`${l._at}: "confirmed" needs two different cards, three judges at once, or the owner's word.`);
     if (l.rule?.length > 220) bad.push(`${l._at}: the rule is ${l.rule.length} letters. Say it in 220.`);
   }
-  bad.push(...lintShelf());
+  for (const p of picks()) if (!(p.asks && p.a && p.b && p.if_a && p.if_b) || ![null, 'a', 'b', 'none'].includes(p.kept)) bad.push(`${p._at}: a pick needs asks, a, b, what each would change (if_a, if_b), and kept: null, a, b or none.`);
+  bad.push(...lintShelf(), ...lintFindings());
   const active = lib.lessons.filter((l) => l.state !== 'retired').length;
   if (active > MOST_RULES) bad.push(`${active} active lessons, and the most is ${MOST_RULES}. Turn some into checks, join two, or retire the ones with least behind them.`);
   for (const card of lib.cards) for (const message of checkRecord(card, lib)) bad.push(`cards/${card.id}: ${message}`);

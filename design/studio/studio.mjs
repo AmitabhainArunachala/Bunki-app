@@ -3,11 +3,14 @@
 // The card studio's one tool. Run "node design/studio/studio.mjs" to see what it does.
 import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { HOME, REPO, cardDir, kanjiOf, library } from './lib/store.mjs';
+import { HOME, REPO, cardDir, chosen, kanjiOf, library } from './lib/store.mjs';
 import { wordFacts } from './lib/words.mjs';
 import { find, place, shelf } from './lib/shelf.mjs';
 import { PER_SHEET, pick, sheet, tagCounts, wall } from './lib/wall.mjs';
 import { lint, tend } from './lib/lint.mjs';
+import { RULES } from './lib/craft.mjs';
+import { refsFor } from './lib/refs.mjs';
+import { STATES, findings } from './lib/findings.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
 const flags = {};
@@ -62,12 +65,18 @@ const commands = {
     for (const m of lib.moves.filter((x) => x.state !== 'retired').sort((a, b) => count(a.id) - count(b.id)))
       out.push(`- ${m.id} (on ${count(m.id)}): ${m.does}`);
 
+    // Choices between two real screens say more about the owner's eye than any rule we wrote.
+    if (chosen().length) out.push('', '## What the owner chose. This outranks every lesson below.', ...chosen().map((p) => `- ${p.asks}: ${p[p.kept]}. ${p[`if_${p.kept}`]}`));
     out.push('', '## Lessons');
     for (const l of lib.lessons.filter((x) => x.state === 'confirmed')) out.push(`- ${l.id}: ${l.rule}`);
     const trial = lib.lessons.filter((x) => x.state === 'trial');
     if (trial.length) out.push('On trial (seen once; doubt them and say if they were wrong):', ...trial.map((l) => `- ${l.id}: ${l.rule}`));
 
-    out.push('', '## Next', `Look first: studio.mjs see <what it should do>   (${wall().length} works with pictures, chosen by eye: see with no words lists the tags)`, `Then search: studio.mjs find "<what the picture would show>"   (${shelf().length.toLocaleString('en')} open Japanese works, by title only)`);
+    // What other makers wrote down and nobody has confirmed yet. Without this a lesson waits for the tender before anyone hears it.
+    const fresh = lib.cards.filter((c) => c.id !== word.normalize('NFC')).flatMap((c) => c.learned.filter((l) => !l.settled && l.kind !== 'against').map((l) => ({ ...l, card: c.word, tier: c.tier })));
+    if (fresh.length) out.push('', '## Seen once by another maker. Not proven. If it helps you or misleads you, say so under the same tag in learned.jsonl.', ...fresh.slice(-10).map((l) => `- [${l.tag}, ${l.card}] ${l.rule}`));
+
+    out.push('', '## Next', `Write four directions of your own first. Then: studio.mjs refs ${word}   (what to look at, chosen for this word)`, `Look first: studio.mjs see <what it should do>   (${wall().length} works with pictures, chosen by eye: see with no words lists the tags)`, `Then search: studio.mjs find "<what the picture would show>"   (${shelf().length.toLocaleString('en')} open Japanese works, by title only)`);
     out.push('Checked works, texts and one record in full: studio.mjs links <id, name, kanji or word>');
     say(...out);
   },
@@ -100,6 +109,61 @@ const commands = {
     say(`Look at ${short(made)}   (${list.length} of ${all.length}, best match first)`, ...list.map((r) => `${r.id}  ${r.title.slice(0, 80)} · ${r.maker || 'maker unknown'} · ${r.date} · ${r.width} px\n   ${r.does}${used.has(r.id) ? `   ALREADY ON ${used.get(r.id)}` : ''}`));
   },
 
+  /** What to look at, once there are ideas to look with. */
+  async refs(lib) {
+    const card = cardNamed(lib, args[0]);
+    if ((card.directions ?? []).filter((d) => d.idea?.length > 20).length < 4)
+      stop('Write four directions of your own in card.json first. People who saw examples before they had ideas copied them.');
+    const { near, far, not } = refsFor(card.word, lib, wordFacts(card.word).meanings);
+    const made = await withBrowser((b) => sheet(b, far, join(card.dir, 'raw/far.jpg'), { cols: 2 }));
+    say(
+      `Open these. They are for how, not for what.`,
+      '', `1. A detail of a page that works: ${short(join(HOME, near.file))}`, `   take: ${near.take}`, `   leave: ${near.leave}`,
+      '', `2 and 3. Two works far from your word: ${short(made)}`, ...far.map((r) => `   ${r.id}  ${r.title.slice(0, 80)}. ${r.does}`), '   In card.json, "refs.far": what you take from each (an arrangement, a crop, a rhythm) and what you leave.',
+      '', `Not like this: ${short(join(HOME, not.file))}`, `   ${not.leave}`,
+    );
+  },
+
+  /** The three plans of the page, drawn small, side by side. */
+  async strip(lib) {
+    const { strips } = await import('./lib/strip.mjs');
+    const card = cardNamed(lib, args[0]);
+    if (!(card.strips ?? []).length) stop('card.json has no "strips" yet. plan.md says what goes in one.');
+    const { to, missing } = await withBrowser((b) => strips(b, card));
+    say(`Look at ${short(to)}. Red bars are strength. Ask of each: would you scroll on? Where does it go quiet twice? Which one could only be this word?`);
+    if (missing.length) say(`No picture here for ${missing.join(', ')}. Fetch them first: studio.mjs fetch ${card.word} <id>`);
+  },
+
+  /** Twelve ways to frame one work. */
+  async crops(lib) {
+    const { crops } = await import('./lib/strip.mjs');
+    const card = cardNamed(lib, args[0]);
+    const made = await withBrowser((b) => crops(b, card, args[1] ?? stop('crops <word> <work id>')));
+    if (!made) stop(`No picture of ${args[1]} here. studio.mjs fetch ${card.word} ${args[1]}`);
+    say(`Look at ${short(made.to)}. The work is ${made.w} by ${made.h}${made.fromWall ? ', the small one from the wall, so fetch the real one before you cut' : ''}.`, ...made.list.map((c, i) => `  ${i + 1}  ${c.name}  --box ${c.box.join(',')}`));
+  },
+
+  /** The approved page with one fault put in at a time, to test a judge or a new model before trusting it. */
+  async judgetest(lib) {
+    const { build } = await import('./lib/page.mjs');
+    const { FAULTS, broken } = await import('./lib/broken.mjs');
+    const card = cardNamed(lib, '水面');
+    const { out } = await withBrowser((b) => broken(b, card, build(card, lib)));
+    say(`In ${short(out)}: clean, and ${FAULTS.map((f) => f.id).join(', ')}.`, 'Give a fresh judge judge-pair.md with clean and one other, in names that say nothing, and the broken one first every second time.', 'A judge that keeps the broken page more than once in five is not fit to choose.');
+  },
+
+  findings() {
+    const list = findings();
+    const asked = args[0];
+    if (asked) {
+      const hits = list.filter((f) => f.state === asked || f.id === asked || JSON.stringify(f).toLowerCase().includes(asked.toLowerCase()));
+      return say(...hits.map((f) => `${f.id} [${f.state}; read ${f.read}; ${f.kind}]\n   ${f.finding}\n   so: ${f.change}\n   ${f.where ?? f.why}\n   ${f.who}. ${f.url}`));
+    }
+    const by = (key) => Map.groupBy(list, (f) => f[key]);
+    const pages = new Map(list.map((f) => [f.url, f.read]));
+    say(`${list.length} findings from ${pages.size} sources, ${new Set(list.filter((f) => f.read === 'whole').map((f) => f.url)).size} of them read whole.`, ...Object.entries(STATES).map(([s, what]) => `  ${String(by('state').get(s)?.length ?? 0).padStart(3)}  ${s}: ${what}`), 'One kind or one record: studio.mjs findings <state, id or word>');
+  },
+
   /** A record in full, or everything joined to a name, a kanji, a word or a season. */
   links(lib) {
     const q = args[0]?.normalize('NFC') ?? stop('Links of what? An id, a maker, a kanji, a word or a season.');
@@ -126,10 +190,13 @@ const commands = {
     mkdirSync(join(dir, 'art'), { recursive: true });
     const f = wordFacts(word);
     const card = {
-      word, reading: f.reading, tier: '', state: 'planned', idea: '', acts: '',
+      word, reading: f.reading, rules: RULES, tier: '', state: 'planned', idea: '', acts: '',
       directions: [{ idea: '', expected: 0, chosen: false, why: '' }],
       moves: [], grounds: [], season: '', works: [], texts: [], lessons: [],
-      sections: [{ id: 'open', role: '', leads: '', ground: '', text: [], layout: '', moves: '' }],
+      refs: { far: [{ id: '', take: '', leave: '' }] },
+      strips: [{ name: '', direction: 1, chosen: false, why: '', sections: [{ id: 'open', kind: 'picture-and-type', lead: '', size: 0, height: 0, ground: '#', strength: 5, work: '', box: [0, 0, 1, 1], lines: 0 }] }],
+      sections: [{ id: 'open', role: '', feeling: '', leads: '', ground: '', ground_from: '', works: [], shows: '', text: [], layout: '', moves: '' }],
+      teaches: { rule: '', section: '', not: '' }, kept_back: { what: '', until: '' }, joins: [{ above: '', below: '', how: '', what: '' }], keep_clear: [], breaks_habit: { section: '', habit: '' }, ending: '',
       claims: [{ says: '', source: '', kind: 'fact' }],
       wanted: [{ id: '', for: '', must_show: '' }], changed: '', not_checked: [], adds: { people: [], works: [], texts: [], moves: [] }, cost: {},
     };
@@ -213,7 +280,12 @@ const commands = {
     const card = cardNamed(lib, args[0]);
     if (!existsSync(join(card.dir, 'card.html'))) stop(`${card.word} has no card.html yet. To check the plan alone: studio.mjs plan ${card.word}`);
     const record = checkRecord(card, lib);
-    const page = await withBrowser((b) => checkPage(b, card, build(card, lib), lib));
+    const { measureCraft } = await import('./lib/measure.mjs');
+    const path = build(card, lib);
+    const page = await withBrowser(async (b) => {
+      const [one, two] = await Promise.all([checkPage(b, card, path, lib), measureCraft(b, card, path)]);
+      return { ...one, bad: [...one.bad, ...two.bad], note: [...one.note, ...two.note] };
+    });
     const known = (card.known ?? []).filter((k) => k.has && k.why);
     const all = [...record, ...page.bad];
     const bad = all.filter((b) => !known.some((k) => b.includes(k.has)));
@@ -277,11 +349,14 @@ if (!commands[command]) {
     'To make a card',
     '  context <word>        what is known, what is taken, what works: read this first',
     '  see <words>           look at works that do something: see rain run',
+    '  refs <word>           what to look at, once you have four directions',
     '  find "<picture>"      search every open Japanese work on the shelf by title',
     '  links <id or name>    one record in full and everything joined to it',
     '  new <word>            start the card folder',
     '  fetch <word> <id>     bring a museum picture into the card’s raw folder',
     '  cut <from> <to>       crop, size, turn one brushed character red, lift ink',
+    '  crops <word> <id>     twelve ways to frame one work',
+    '  strip <word>          your three plans of the page, drawn small, side by side',
     '  plan <word>           is the record whole, before drawing',
     '  build <word>          one page you can open',
     '  shot <word>           the pictures a judge looks at',
@@ -290,7 +365,9 @@ if (!commands[command]) {
     '',
     'To look after the library',
     '  ideas                 every idea taken',
+    '  findings [word]       what we read about craft, and what became of each',
     '  lint                  is every record whole and sourced',
+    '  judgetest             the approved page with planted faults, to test a judge',
     '  tend                  what to promote, turn into a check, rest or retire',
   );
   if (command) process.exitCode = 1;

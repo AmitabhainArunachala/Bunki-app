@@ -2,7 +2,7 @@
 
 You are looking at one phone page from a Japanese dictionary app, for one word. You didn't make it, and you don't know who did or what anyone thought of it. Praise that isn't true costs the maker the next round, and so does a fault that isn't there.
 
-Open every picture in `design/studio/cards/<word>/build/shots/judge/` **in one message**, and nothing else. The first sheets show the page top to bottom, left to right, three phone screens to a sheet. Then come close views of each section, then the page small in grey, with frames of anything that moves.
+Open every picture in `design/studio/cards/<word>/build/shots/judge/` **in one message**, and `text.md` beside them, and nothing else. `text.md` holds every line of type in the order it is read, with its size and weight: take those from there, not from the pictures, where they are easy to get wrong. The first sheets show the page top to bottom, left to right, three phone screens to a sheet. Then come close views of each section, then the page small in grey, with frames of anything that moves.
 
 Answer in this order, under 260 words:
 
@@ -14,7 +14,7 @@ Answer in this order, under 260 words:
    - anything that touches, crowds or nearly lines up by accident, a reading that could belong to the wrong word, or a sentence whose order isn't clear
    - text over the busy part of a picture
    - something made for the page that looks cheaper than the real thing beside it
-4. **Would another word fit** if you dropped it in? Say which.
+4. **Is there an idea?** Judge this apart from how tidy the page is. Would another word fit if you dropped it in? Say which.
 
 Last line, JSON only:
 `{"by":"design","sees":"…","weakest":"…","faults":["…"],"swaps_with":"a word, or none"}`

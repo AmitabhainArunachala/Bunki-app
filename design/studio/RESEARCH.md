@@ -22,23 +22,26 @@ arXiv, OpenAI and YC pages were read through a tool that returns extracts, and B
 
 ## How people raise craft
 
-Read on 23 December, about fifty sources: design engineers, art directors, Japanese book and type designers, and papers on models that make and judge designs. Only findings that changed how a card is made or judged are here.
+140 findings from 98 sources, 81 of them read from start to end: design engineers and studios, Japanese book, poster and type designers, papers on models that make and judge designs, and people at work with a brush, a block or a press. Reading the originals whole corrected 23 of our first notes. Each finding is one line in [`library/findings.jsonl`](library/findings.jsonl) with its source, how much of it was read, and what became of it:
 
-| Finding | Kind | What we did |
-| --- | --- | --- |
-| In *Kaibutsuen* one procession runs over cover, endpapers and first page, after about seventeen trials of the joins. [Binding prize interview](https://www.jbpa.or.jp/zohon/pdf/54-kaibutuen.pdf) | Practice | A plan names the joins where something crosses an edge. |
-| Irma Boom makes tiny copies of a book to see how text and pictures fall. [Interview](https://www.designersandbooks.com/blog/book-builder-conversation-irma-boom) | Practice | The plan is one strip of the whole page, each section marked for strength. No two weak ones in a row. |
-| Pixar plans a film’s colour as one strip, stronger where the feeling is. [Lasseter at MoMA](https://www.moma.org/audio/playlist/192/2581) | Practice | The same strip. Something is held back for the last third. |
-| Large type needs its own spacing. [JLREQ](https://www.w3.org/TR/jlreq/) | Standard | Spacing by eye from 60u up. |
-| Our typeface was the ink-spread cut, whose corners are round at giant size. [Fontsource](https://fontsource.org/fonts/shippori-mincho-b1/about), and we drew both | Measured by us | A crisp cut for giant characters, chosen by the tool. |
-| A page picture beside the brief raised a model’s visual score from 65.5 to 77.2, while content slipped from 88.0 to 83.6. [AesCode](https://arxiv.org/abs/2610.18860) | Measured | `studio.mjs see` shows works before planning. Facts are judged last. |
-| A model judge moved toward a number it had been shown, even when told not to. [Infobip](https://arxiv.org/abs/2608.25869) | Measured, on text | No numbers in the judge’s guide, no mention of the owner’s view. |
-| Broken designs kept their score in over 80% of cases, but side by side a model picked the broken one 91% of the time. [AUV-Bench](https://arxiv.org/abs/2609.34854) | Measured | We compare two pages instead of scoring one. |
-| A model told to find faults flagged 80% of clean pages. [ScreenProof](https://arxiv.org/abs/2611.10234) | Measured | “At most three faults, none is a fine answer.” |
-| Pairs asked in both orders found better pictures than a line-up or single scores. [Swap-Pair](https://arxiv.org/abs/2611.38264) | Measured | [judge-pair.md](../../.agents/skills/make-word-card/judge-pair.md), always in both orders. |
-| The best of several rounds gained twice what the last one did. [Sansford et al.](https://arxiv.org/abs/2604.05839) | Measured | Keep every version, ship the best, mend once. |
+| | Count, with one of our own |
+| --- | --- |
+| The tool refuses a card that breaks it, or does it by itself | 53 |
+| The tool measures it and shows the number | 2 |
+| A required step in the skill | 36 |
+| A sentence in a guide, nothing more | 14 |
+| Weighed and left out, with why | 14 |
+| Not done yet | 22 |
 
-Not covered: anyone at work with a brush or a press, designers who don’t write about their work, and anything only in print. Several pages opened as extracts only.
+`studio.mjs findings` counts them, and `studio.mjs lint` fails if one says it is in use and the line that does it is gone. The ones that changed the most:
+
+- **Three whole pages drawn small before any CSS.** People who made three and compared them did better than people who mended one. [Parallel prototyping](https://hci.stanford.edu/publications/2010/parallel-prototyping/ParallelPrototyping2010-submitted.pdf), and Irma Boom’s [tiny books](https://www.designersandbooks.com/blog/book-builder-conversation-irma-boom).
+- **Own ideas first, then examples that are far from the word.** `refs` refuses until four directions are written.
+- **Giant words set by the edges that face each other**, not by their squares, as type cutters did it.
+- **Eyes and faces are boxes no stroke may enter.** Kōetsu left a character unfinished rather than touch a crane’s eye.
+- **Judges choose between two pages and give no score.**
+
+Still out of reach: four university repositories that didn’t answer, books that exist only in print, and calligraphers describing a two-character sheet step by step. Nobody has filmed or watched work for this.
 
 ## Boris Cherny
 
@@ -90,6 +93,23 @@ Every choice was called slight. Beside 水面 all six said the new cards teach b
 
 **The score is a poor ruler.** With the numbers taken out of the guide, one judge each gave an early 水面 that the owner had turned down 58, the approved 水面 67, 夕立 67, 迷う 67 and 矛盾 63. With the old guide 夕立 got 62 and the early page 55. So the numbers in the guide explain a few points at most: judges put everything between 55 and 67. We stopped asking for a score. Judges still see the same faults that others do, so we ask for those, and for a choice between two pages.
 
+### Do the lessons help? One word, made twice
+
+五つ was drawn by a fixed rule from 1,073 words, not chosen. Two fresh agents made it with the same tool, pictures and typeface. One had the lessons, moves, references and craft rules. The other had none of them.
+
+| | With | Without |
+| --- | --- | --- |
+| Which page would an art director keep? Two blind judges, opposite orders | 2, both slight | 0 |
+| Which one teaches the word better? | 0 | 2 |
+| Wrong points found by a facts judge | 3 | 5, one of them the page’s main rule |
+| Tokens and minutes to plan and make | 369,000, 14 | 322,000, 12 |
+
+So the lessons made a handsomer page and not a better teacher, on one word. Nearly every lesson was about looks. Now a plan has to hold the one line that teaches the word and the case it doesn’t fit, and the tool looks for that line on the page. Two faults that facts judges had found on both cards, a painter’s life printed as the year of a work and kanji the phone’s voice could misread, are now settled by the tool for every card.
+
+### Can the judges be trusted?
+
+With five faults planted in the approved page, one at a time, five fresh judges out of five kept the clean page, were sure of it, and named the fault. Shown the same page twice, a sixth said it saw no difference. So they can find what is broken. Which of two sound pages is more beautiful stays with the owner. `studio.mjs judgetest` makes the pages, to run again when a new model arrives.
+
 ## What nobody knows
 
-No study we found measures a growing library for beautiful, varied design. The gains above come from code, games and questions with right answers. Whether this compounds is a bet, and [ROAD.md](ROAD.md) says how to find out before spending much on it.
+No study we found measures a growing library for beautiful, varied design. The gains above come from code, games and questions with right answers. One word is not proof that it compounds, and [ROAD.md](ROAD.md) says how to find out before spending much on it.
