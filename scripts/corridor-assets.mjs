@@ -133,6 +133,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'shared-study-content.mjs',
   'shared-study-storage.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-preview-day.mjs',
   'shared-study-content-history.mjs',
   'shared-study-audio-preparation.mjs',
   'shared-study-audio-packs.mjs',

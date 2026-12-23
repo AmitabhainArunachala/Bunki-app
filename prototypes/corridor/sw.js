@@ -245,6 +245,7 @@ const SHELL = [
   // remain lazy verified assets).
   'shared-study-boot.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-preview-day.mjs',
   'shared-study-content-history.mjs',
   'shared-study-presentation.mjs',
   'shared-study-storage.mjs',

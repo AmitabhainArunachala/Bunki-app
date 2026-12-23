@@ -2221,6 +2221,7 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
       'decks/player/shared-frame.html',
       'decks/player/shared-frame.mjs',
       'shared-study-runtime.mjs',
+      'shared-study-preview-day.mjs',
       'shared-study-sync.mjs',
       'modules/live-voice-bridge.mjs',
       'modules/voice-client.mjs',

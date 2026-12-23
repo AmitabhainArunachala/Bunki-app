@@ -692,7 +692,7 @@ try {
   assert.match(await frame.locator('[data-today-counts]').innerText(), /20 new cards/);
   assert.equal(
     await frame.evaluate(() => frameElement.bunkiStudyPort.adapter.platform.canRequestNewCards()),
-    true, // the unpaired trial record gives itself each day's cards (shared-study-runtime.mjs, grantPreviewDay)
+    true, // the unpaired trial record gives itself each day's cards (shared-study-preview-day.mjs)
   );
   assert.equal(
     await frame.evaluate(() => frameElement.bunkiStudyPort.adapter.platform.presentation),
@@ -996,6 +996,7 @@ try {
   const parentRoots = [
     'shared-study-paired-host.mjs',
     'shared-study-runtime.mjs',
+    'shared-study-preview-day.mjs',
     'decks/player/shared-mount.mjs',
     'vendor/shared-study-engine/client/app/browser-audio-pack-host.mjs',
     'vendor/shared-study-engine/client/app/accepted-audio-host.mjs',

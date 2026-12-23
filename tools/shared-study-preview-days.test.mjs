@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { SHARED_DECKS, decodeSharedContent } from '../prototypes/corridor/shared-study-content.mjs';
 import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-adapter.mjs';
-import { grantPreviewDay } from '../prototypes/corridor/shared-study-runtime.mjs';
+import { grantPreviewDay } from '../prototypes/corridor/shared-study-preview-day.mjs';
 import {
   createMemoryAdapter,
   dayBounds,

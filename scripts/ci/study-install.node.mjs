@@ -13,6 +13,7 @@ const pin = client + 'vendor/fsrs-pin.json';
 const boundaries = [
   'shared-study-paired-host.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-preview-day.mjs',
   'decks/player/shared-mount.mjs',
   // Explicit parent audio entry points. The Study UI stays lazy.
   client + 'app/browser-audio-pack-host.mjs',

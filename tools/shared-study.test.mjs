@@ -42,6 +42,10 @@ import {
   payloadHash,
   canonicalStringify,
 } from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
+import {
+  PREVIEW_SCOPE,
+  grantPreviewDay,
+} from '../prototypes/corridor/shared-study-preview-day.mjs';
 import { buildSharedStudyBinding } from '../scripts/shared-study-binding.mjs';
 const root = new URL('../prototypes/corridor/', import.meta.url),
   read = (p) => JSON.parse(readFileSync(new URL(p, root)));
@@ -347,7 +351,7 @@ describe('Bunki canonical shared study consumer', () => {
         },
         './shared-study-audio-preparation.mjs': { attachSharedStudyAudioPreparation: attach },
         './shared-study-content-history.mjs': { createContentHistory },
-        './vendor/shared-study-engine/client/engine.mjs': { dayBounds, payloadHash },
+        './shared-study-preview-day.mjs': { PREVIEW_SCOPE, grantPreviewDay },
       };
       const context = productModule('shared-study-runtime.mjs', imports, {
         bunkiSharedStudyHost: host,
