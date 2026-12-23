@@ -298,13 +298,27 @@ function setRoomGround(color) {
 function roomHost() {
   let host=document.getElementById(ROOM_ID);
   if(host)return host;
+  // the room opens in Study's day or night print, by the device; the frame then tells its own ground (setRoomGround)
+  const night=globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches===true;
   host=element('section');host.id=ROOM_ID;host.dataset.studyRoom='loading';
   // focus mode: the whole screen, above Bunki's bars and below its overlays; the room draws to the safe-area edges itself
   Object.assign(host.style,{position:'fixed',left:'0',right:'0',top:'0',bottom:'0',zIndex:'1000',
     margin:'0',padding:'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
-    boxSizing:'border-box',border:'0',background:'#08090b',color:'#ece8df',colorScheme:'dark',overflow:'hidden',overscrollBehavior:'contain'});
+    boxSizing:'border-box',border:'0',background:night?'#0b0d12':'#f4f7fa',color:night?'#edf0f4':'#0f1e2c',colorScheme:night?'dark':'light',overflow:'hidden',overscrollBehavior:'contain'});
   document.body.append(host);
   return host;
+}
+
+/** Bunki's own way out while the room opens. The frame's bar takes over once it is really on the screen; until then, and
+ * for good when the study materials never load, this one stands in the same corner. */
+function roomExit(host,english) {
+  host.querySelector('[data-room-exit]')?.remove();
+  const back=element('button','‹ Bunki');back.type='button';back.dataset.roomExit='';
+  back.setAttribute('aria-label',english?'Back to Bunki':'Bunkiに戻る');back.onclick=leaveRoom;
+  Object.assign(back.style,{position:'absolute',zIndex:'2',left:'calc(env(safe-area-inset-left) + 6px)',top:'calc(env(safe-area-inset-top) + 6px)',
+    minWidth:'44px',minHeight:'44px',margin:'0',padding:'0 12px',border:'0',borderRadius:'6px',background:host.style.background,color:'inherit',font:'500 17px/1 system-ui, sans-serif'});
+  host.append(back);
+  return back;
 }
 
 function roomMessage(host,english,line,code) {
@@ -390,6 +404,7 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}
   const opening=element('p',english?'Opening your study record…':'学習記録を開いています…');
   opening.setAttribute('role','status');Object.assign(opening.style,{margin:'0',padding:'24px',font:'16px/1.6 system-ui, sans-serif',opacity:'.72'});
   host.replaceChildren(opening);
+  opening.style.paddingTop='72px';roomExit(host,english);
   let adapter,voice=null;
   try {[adapter,voice]=await Promise.all([sharedStudyRuntime({local:true}),openBunkiStudyVoice().catch(()=>null)]);}
   catch(error){
@@ -424,11 +439,12 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}
   }):null;
   // M6 · an unpaired room's card requests become Bunki cards; a paired room's go to its own server, as before
   const keeper=!paired&&roomCards?roomCards:null;
-  frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,tools:roomTools,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
+  frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,barReady:()=>{if(room===mine)host.querySelector('[data-room-exit]')?.remove();},tools:roomTools,
+    ...(typeof paired?.synchronize==='function'?{syncNow:async()=>{await paired.synchronize();}}:{}),binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
     ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{}),
     ...(hostVoice?{voiceOnReveal:hostVoice}:{})});
   frame.src=url.href;
-  host.replaceChildren(frame);host.dataset.studyRoom='ready';mine.state='ready';
+  host.replaceChildren(frame);roomExit(host,english);host.dataset.studyRoom='ready';mine.state='ready';
   const unhear=paired?.onClosed?.(notice=>{
     unhear?.();if(room!==mine)return;
     closeRoom();const next=roomHost();next.dataset.studyRoom='ended';next.style.display='block';placeRoom(next);

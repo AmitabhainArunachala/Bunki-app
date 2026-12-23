@@ -1,10 +1,12 @@
 /** SRS Study Room · focus skin (owner, 2026-12-20).
  * One small bar in place of Study's header, QA strip and tabs: the way back to Bunki, a colour dot and a menu.
- * The dot opens the room's looks: six of its own, any accent colour, or Study's own eight themes (Classic, chosen in
- * Settings). The menu holds the other screens (Words, Record, Settings; language lives in Settings), the preview's notes
+ * It opens in the lake look (owner, 2026-12-22): Study's own day and night print and colours, which follow the phone or
+ * the theme the learner chose in Settings. The dot offers six looks of the room's own and any accent colour besides. The menu holds the other screens (Words, Record, Settings; language lives in Settings), the preview's notes
  * and bug buttons, and Back to Bunki. Study's files stay as they are: this module reads Study's public
  * app.read()/navigate() and sets Study's own pickers, as a tap on them would. */
 
+// 湖 is Study itself: its own theme (day and night by the phone unless the learner chose one), nothing painted over
+const LAKE='lake';
 const LOOKS=Object.freeze([
   {id:'sumi',ja:'墨',en:'Sumi',scheme:'night',base:'dark',ground:'#08090b',surface:'#15181c',ink:'#eeeae2',accent:'#e3b566'},
   {id:'ai',ja:'藍',en:'Ai',scheme:'night',base:'ai',ground:'#070a14',surface:'#121830',ink:'#e8ecf6',accent:'#8fb0ff'},
@@ -33,6 +35,20 @@ const el=(tag,props={},...children)=>{const node=document.createElement(tag);
   node.append(...children.filter(child=>child!=null&&child!==false));return node;};
 const luminance=(hex)=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
 const HEX=/^#[0-9a-f]{6}$/i;
+const rgbOf=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+const hexOf=rgb=>'#'+rgb.map(c=>Math.round(c).toString(16).padStart(2,'0')).join('');
+const blend=(a,b,share)=>a.map((c,i)=>c*share+b[i]*(1-share));
+const contrast=(a,b)=>{const [x,y]=[luminance(hexOf(a)),luminance(hexOf(b))].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
+/** The accent as text. Any colour may be picked for the room, so words written in it (the asked word above all, on its
+ * own 12% wash) take as much of it as still reads at 7:1, and the rest from the ink. */
+export function readableAccent({accent,ink,surface}) {
+  if(![accent,ink,surface].every(value=>HEX.test(value)))return null;
+  const [a,i,s]=[accent,ink,surface].map(rgbOf),wash=blend(a,s,.12);
+  for(let share=.7;share>0;share-=.05){const text=blend(a,i,share);if(contrast(text,wash)>=7&&contrast(text,s)>=7)return hexOf(text);}
+  return ink;
+}
+/** The saved look, by today's names: Study's own colours were "classic" before the lake look took their place. */
+export const roomLookOf=saved=>LOOKS.some(item=>item.id===saved)?saved:LAKE;
 
 export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room:'}) {
   const html=document.documentElement;
@@ -43,7 +59,7 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
   const state=()=>{try{return app.read();}catch{return {};}};
   const language=()=>state().interfaceLanguage||(html.lang==='en'?'en':'ja');
   const say=(ja,en)=>{const lang=language();return lang==='en'?en:lang==='both'?`${ja} · ${en}`:ja;};
-  const lookId=()=>html.dataset.roomLook||'sumi';
+  const lookId=()=>html.dataset.roomLook||LAKE;
   const look=()=>LOOKS.find(item=>item.id===lookId())||null;
   const scheme=()=>look()?.scheme||(html.style.colorScheme==='light'?'day':'night');
 
@@ -53,11 +69,20 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
     if(!select||select.value===value||![...select.options].some(option=>option.value===value))return;
     select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
   }
+  const ownTheme=()=>root.querySelector('select[data-theme-picker]')?.value||'auto';
   function applyLook(id,{save=true}={}){
     const chosen=LOOKS.find(item=>item.id===id);
-    if(!chosen&&id!=='classic')return;
-    html.dataset.roomLook=id;
-    if(chosen)setPicker('select[data-theme-picker]',chosen.base);
+    if(!chosen&&id!==LAKE)return;
+    // A look of the room's own borrows one of Study's themes for its base. The theme the learner has is kept apart, and
+    // the lake look gives it back.
+    if(chosen){
+      if(store.get('room-own-theme')===null&&lookId()===LAKE)store.set('room-own-theme',ownTheme());
+      html.dataset.roomLook=id;setPicker('select[data-theme-picker]',chosen.base);
+    } else {
+      html.dataset.roomLook=LAKE;
+      const own=store.get('room-own-theme');
+      if(own!==null){setPicker('select[data-theme-picker]',own);store.set('room-own-theme',null);}
+    }
     if(save)store.set('room-look',id);
     sync();
   }
@@ -112,7 +137,9 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
         afterNumber=false;
         parts.append(part);inside+=(part.match(/[(（]/g)||[]).length-(part.match(/[)）]/g)||[]).length;
       }
-      node.replaceWith(parts);
+      // no number stood up (a line of zeros): the text stays as Study wrote it, or each pass would write it again and wake
+      // the next one for as long as the room is open
+      if(parts.querySelector('.room-num'))node.replaceWith(parts);
     }
     // a lone number that leads its line stands above its words ("20 / new cards"); otherwise the line reads across
     // ("5 due · 20 new", "新規カード 20 枚")
@@ -160,7 +187,14 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
 
   // ---- Keeping the room in step with Study ----
   let lastGround='',lastScheme='';
+  function paintAccentText(){
+    const style=getComputedStyle(html),read=name=>style.getPropertyValue(name).trim();
+    const text=lookId()===LAKE?null:readableAccent({accent:html.style.getPropertyValue('--room-accent').trim()||look()?.accent||'',ink:read('--ink'),surface:read('--surface')});
+    if((html.style.getPropertyValue('--room-accent-text')||null)===text)return;
+    if(text)html.style.setProperty('--room-accent-text',text);else html.style.removeProperty('--room-accent-text');
+  }
   function sync(){
+    paintAccentText();
     const sch=scheme();
     if(sch!==lastScheme){lastScheme=sch;html.dataset.roomScheme=sch;}
     const ground=getComputedStyle(html).getPropertyValue('--ground').trim();
@@ -196,26 +230,27 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
   }
   function lookBody(){
     const current=lookId(),accent=html.style.getPropertyValue('--room-accent').trim().toLowerCase();
-    const looks=el('div',{class:'room-looks',role:'group','aria-label':say('色合い','Looks')},...LOOKS.map(item=>el('button',{
+    const lake=el('button',{type:'button',class:'room-look room-look-lake','aria-pressed':String(current===LAKE),'aria-label':say('湖（昼と夜）','Lake, day and night'),
+      onclick:()=>{applyAccent(null);applyLook(LAKE);}},el('b',{lang:'ja'},'湖'),el('small',{},'Lake'));
+    const looks=el('div',{class:'room-looks',role:'group','aria-label':say('色合い','Looks')},lake,...LOOKS.map(item=>el('button',{
       type:'button',class:'room-look','aria-pressed':String(current===item.id),'aria-label':`${item.ja} ${item.en}`,
       style:`--sw-ground:${item.ground};--sw-surface:${item.surface};--sw-ink:${item.ink};--sw-accent:${current===item.id&&accent?accent:item.accent}`,
       onclick:()=>{applyAccent(null);applyLook(item.id);}},el('b',{lang:'ja'},item.ja),el('small',{},item.en))));
     const palette=ACCENTS[scheme()]||ACCENTS.night,known=palette.some(([hex])=>hex===accent);
     const shown=accent||(look()?.accent??'');
     const custom=el('input',{type:'color',value:HEX.test(shown)?shown:'#e3b566','aria-label':say('好きな色','Any colour'),
-      oninput:event=>applyAccent(event.target.value,{save:false}),onchange:event=>applyAccent(event.target.value)});
+      oninput:event=>{if(lookId()===LAKE)applyLook(scheme()==='day'?'kiri':'sumi');applyAccent(event.target.value,{save:false});},onchange:event=>applyAccent(event.target.value)});
     const accents=el('div',{class:'room-accents',role:'group','aria-label':say('アクセント','Accent')},
       ...palette.map(([hex,ja,en])=>el('button',{type:'button',class:'room-accent','aria-label':say(ja,en),
-        'aria-pressed':String(current!=='classic'&&(accent?accent===hex:look()?.accent===hex)),style:`--sw:${hex};--room-check:${luminance(hex)>.3?'#111':'#fff'}`,
-        onclick:()=>{if(current==='classic')applyLook('sumi');applyAccent(hex===look()?.accent?null:hex);}})),
+        'aria-pressed':String(current!==LAKE&&(accent?accent===hex:look()?.accent===hex)),style:`--sw:${hex};--room-check:${luminance(hex)>.3?'#111':'#fff'}`,
+        onclick:()=>{if(current===LAKE)applyLook(scheme()==='day'?'kiri':'sumi');applyAccent(hex===look()?.accent?null:hex);}})),
       el('span',{class:'room-accent room-accent-custom','data-selected':!!accent&&!known||null},custom));
-    const classic=el('button',{type:'button',class:'room-classic','aria-pressed':String(current==='classic'),
-      onclick:()=>{applyAccent(null);applyLook('classic');}},current==='classic'?say('Study本来の色（設定で選ぶ）','Study’s own colours: choose in Settings'):say('Study本来の色にする','Use Study’s own colours'));
+    const note=current===LAKE?el('p',{class:'room-note'},say('昼と夜は端末の表示に合わせて変わります。ほかの色は「設定」で選べます。','Day and night follow your device. More colours are in Settings.')):null;
     return [
       el('div',{class:'room-grab','aria-hidden':'true'}),
       el('h2',{id:'room-sheet-title'},say('色','Colour')),
-      el('section',{class:'room-sec'},el('p',{class:'room-label'},say('色合い','Look')),looks),
-      el('section',{class:'room-sec'},el('p',{class:'room-label'},say('アクセント','Accent')),accents,classic),
+      el('section',{class:'room-sec'},el('p',{class:'room-label'},say('色合い','Look')),looks,note),
+      el('section',{class:'room-sec'},el('p',{class:'room-label'},say('アクセント','Accent')),accents),
     ];
   }
   function menuBody(){
@@ -262,18 +297,22 @@ export function mountRoomSkin({app,root,port,storagePrefix='bunki-srs-study-room
   }
 
   // a theme picked by hand in Study's own Settings is a choice of Study's colours: the room steps aside for it
-  const onPick=event=>{if(event.isTrusted&&event.target?.matches?.('select[data-theme-picker]')&&lookId()!=='classic'){applyAccent(null);applyLook('classic');}};
+  const onPick=event=>{if(event.isTrusted&&event.target?.matches?.('select[data-theme-picker]')&&lookId()!==LAKE){store.set('room-own-theme',null);applyAccent(null);applyLook(LAKE);}};
   root.addEventListener('change',onPick,true);
 
   // the preview's floating notes and bug buttons move into the menu while the room is open
   port.tools?.carry?.(true);
 
   // ---- First paint ----
-  const savedLook=store.get('room-look');
-  applyLook(savedLook&&(savedLook==='classic'||LOOKS.some(item=>item.id===savedLook))?savedLook:'sumi',{save:false});
+  const savedLook=roomLookOf(store.get('room-look'));
+  // a look kept from before the learner's theme was kept apart: what the picker shows now is the look's base, not a choice
+  if(savedLook!==LAKE&&store.get('room-own-theme')===null)store.set('room-own-theme','auto');
+  applyLook(savedLook,{save:false});
   const savedAccent=store.get('room-accent');
-  if(savedAccent&&HEX.test(savedAccent))applyAccent(savedAccent,{save:false});
+  if(savedLook!==LAKE&&savedAccent&&HEX.test(savedAccent))applyAccent(savedAccent,{save:false});
   enhanceToday();sync();
+  // the bar is up: the host may take its own way out away
+  port.barReady?.();
 
   return {
     close,
