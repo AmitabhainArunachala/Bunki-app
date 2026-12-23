@@ -8,7 +8,7 @@
  * three times in one day. No DOM here; the host supplies time and storage.
  */
 
-import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../../modules/srs-days.mjs';
 import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';
 
 export const DECK_FORMAT = 'bunki-cloze-deck';
@@ -114,13 +114,6 @@ export async function admitDeckGrade({ locks, storage, deckId, id, word, card, w
     },
   });
   return admitted.admitted ? { result, r, now: admitted.now } : { result: 'no-shared-admission', r: null, now: null };
-}
-
-export function dayKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 export function validateDeck(deck) {
@@ -480,9 +473,9 @@ function nextNewCard(word, state, unlockDays = UNLOCK_STABILITY_DAYS, skip = nul
 
 /** cards first shown today; with a deck, only that deck's cards count (orphans do not) */
 export function introducedToday(state, now, deck) {
-  const day = dayKey(now);
+  const day = srsCore.dayOf(now);
   const records = deck ? deck.words.flatMap((w) => w.cards.map((c) => state.cards[c.id]).filter(Boolean)) : Object.values(state.cards);
-  return records.filter((c) => c.introducedAt && dayKey(new Date(c.introducedAt)) === day).length;
+  return records.filter((c) => c.introducedAt && srsCore.dayOf(new Date(c.introducedAt)) === day).length;
 }
 
 /**
@@ -501,8 +494,7 @@ export function buildQueue(deck, state, now, newPerDay, { skip = null, buried = 
   const fresh = [];
   const busyWords = new Set();
   const swapped = swapDue(state);
-  const endOfDay = new Date(now);
-  endOfDay.setHours(23, 59, 59, 999);
+  const endOfDay = srsCore.endOfDay(now);
   const resting = new Set();
   let buriedCount = 0;
   for (const word of deck.words) {
@@ -516,10 +508,10 @@ export function buildQueue(deck, state, now, newPerDay, { skip = null, buried = 
         if (swapped.has(card.id)) due.push({ card, word, dueAt: swapped.get(card.id) });
         continue;
       }
-      if (stored.introducedAt && dayKey(new Date(stored.introducedAt)) === dayKey(now)) busyWords.add(word.id);
+      if (stored.introducedAt && srsCore.dayOf(new Date(stored.introducedAt)) === srsCore.dayOf(now)) busyWords.add(word.id);
       const learning = stored.state !== REVIEW;
       const dueAt = new Date(stored.due).getTime();
-      if (dueAt > (learning ? now.getTime() : endOfDay.getTime())) continue;
+      if (dueAt > (learning ? now.getTime() : endOfDay)) continue;
       if (rests && !learning && card.type !== 'kanji') {
         buriedCount++;
         continue;

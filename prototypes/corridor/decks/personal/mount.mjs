@@ -1,6 +1,6 @@
 import * as FSRS from '../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {createEngine} from './engine.mjs';
-import {pauseWords as canonicalPauseWords} from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import {pauseWords as canonicalPauseWords} from '../../modules/srs-days.mjs';
 import {formatCorridorPauseWords} from '../../modules/srs-ui-copy.mjs';
 
 // the pin every surface's scheduler is built from (srs-core.mjs)

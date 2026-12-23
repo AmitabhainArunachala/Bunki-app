@@ -52,7 +52,7 @@ import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { readAppRecord } from './record-test-support.mjs';
 import { restoreAppFixture } from './record-fixture-support.mjs';
 import { fixture as personalFixture } from './personal-fixture.mjs';
-import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../modules/srs-days.mjs';
 import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import * as player from '../decks/player/engine.js';
 import * as contextEngine from '../decks/context-dense/engine.js';
@@ -126,16 +126,16 @@ function nodePart() {
     ['no choice', {}], ['standard', { preset: 'standard' }], ['gentle', { preset: 'gentle', retention: 0.85 }], ['hardcore', { preset: 'hardcore' }],
     ['custom:gentle at 0.88', { preset: 'custom:gentle', retention: 0.88 }], ['fitted weights', { fsrs: { w: fittedW, source: 'optimizer', basedOnReviews: 400 } }],
   ];
-  const names = new Set(['pinnedSchedulerInput', 'srsSchedulePolicy', 'srsLearnerPolicy', 'srsParamsProblem', 'srsSchedulerInstant']);
+  const names = new Set(['buildSrsScheduler', 'srsSchedulePolicy', 'srsLearnerPolicy', 'srsParamsProblem', 'srsSchedulerInstant']);
   let corridor = null;
   for (let round = 0; round < 60 && !corridor; round += 1) {
     const program = ast.statements.filter((statement) => {
       const declared = ts.isFunctionDeclaration(statement) ? [statement.name?.text] : ts.isVariableStatement(statement) ? statement.declarationList.declarations.map((d) => d.name.getText(ast)) : [];
       return declared.some((name) => names.has(name));
     }).map((statement) => statement.getText(ast)).join('\n');
-    const sandbox = { S: { srsPrefs: {} }, D: { pin }, Math, JSON, Number, Array, Object, String };
+    const sandbox = { S: { srsPrefs: {} }, D: { pin }, fsrsApi, srsCore, scheduler: null, srsParams: null, srsCustom: null, Math, JSON, Number, Array, Object, String };
     try {
-      vm.runInNewContext(`${program}\n;globalThis.out = { pinnedSchedulerInput, srsSchedulePolicy, srsLearnerPolicy, srsParamsProblem, srsSchedulerInstant };`, sandbox);
+      vm.runInNewContext(`${program}\n;globalThis.out = { buildSrsScheduler, srsSchedulePolicy, srsLearnerPolicy, srsParamsProblem, srsSchedulerInstant };`, sandbox);
       // every construction path once, so a definition they lean on is found now, not mid-check
       for (const [, prefs] of cases) { sandbox.S.srsPrefs = prefs; sandbox.out.srsSchedulePolicy(pin, prefs); sandbox.out.srsLearnerPolicy(); if (prefs.fsrs) sandbox.out.srsParamsProblem(prefs.fsrs); }
       sandbox.out.srsSchedulerInstant({ last_review: new Date(1) }, new Date(0));
@@ -151,8 +151,8 @@ function nodePart() {
   for (const [label, prefs] of cases) {
     corridor.S.srsPrefs = prefs;
     const o = corridor.out;
-    const fitted = prefs.fsrs && !o.srsParamsProblem(prefs.fsrs) ? prefs.fsrs.w.slice() : null;
-    const own = fsrsApi.generatorParameters(o.pinnedSchedulerInput(pin, fitted, o.srsSchedulePolicy(pin, prefs)));
+    o.buildSrsScheduler(pin);
+    const own = corridor.scheduler.parameters;
     const learner = o.srsLearnerPolicy();
     const core = fsrsApi.generatorParameters(srsCore.schedulerInput(pin, learner));
     const deck = player.createScheduler(fsrsApi, pin, learner).parameters;
@@ -173,7 +173,7 @@ function nodePart() {
       const T0 = Date.parse('2026-10-19T07:00:00Z');
       const row = { t: 'word', id: '検証', label: '検証', ts: T0 - 9e8, started: T0 - 9e8 };
       const sandbox = { S: { taken: [row, { ...row }, { ...row, id: '実装', label: '実装' }], srs: { 'word:検証': { due: new Date(T0 - 60e3).toISOString(), state: 2 } }, suspended: {}, stats: {}, srsPrefs: {}, revlog: [] },
-        D: { pin, dict: {} }, srsCore, Math, JSON, Number, Array, Object, String, Set, Map, Date };
+        D: { pin, dict: {} }, srsCore, studyDayKey: srsCore.dayOf, Math, JSON, Number, Array, Object, String, Set, Map, Date };
       try {
         vm.runInNewContext(`${program}\n;globalThis.out = { todayQueue, srsDueItems };`, sandbox);
         const now = new Date(T0);
@@ -203,7 +203,9 @@ async function historyPart(corridor) {
     let ctxState = contextEngine.emptyState('demo');
     const deckScheduler = player.createScheduler(fsrsApi, pin, learner);
     const ctxScheduler = contextEngine.createScheduler(fsrsApi, pin, learner);
-    const corridorScheduler = fsrsApi.fsrs(fsrsApi.generatorParameters(corridor.out.pinnedSchedulerInput(pin, null, learner ? { retention: learner.retention, learningSteps: learner.learningSteps } : corridor.out.srsSchedulePolicy(pin, {}))));
+    corridor.S.srsPrefs = learner ? { preset: 'gentle', retention: learner.retention } : {};
+    corridor.out.buildSrsScheduler(pin);
+    const corridorScheduler = corridor.scheduler;
     let corridorCard = fsrsApi.createEmptyCard(new Date(T0));
     let at = T0;
     const rows = [];
@@ -1034,14 +1036,14 @@ for (const engine of ENGINES) {
         '/decks/player/engine.js', '/decks/context-dense/engine.js', '/decks/personal/engine.mjs', '/decks/personal/mount.mjs', '/corridor.js',
       ]);
       const positive = await scenario(`[${engine}] scheduler ownership probe`, () => probeSchedulerEngine(browser, BASE, pin));
-      check(`[${engine}] one owner · only srs-core.mjs and corridor.js construct the exercised schedulers`, observed.owners && positive?.owners, observed);
-      check(`[${engine}] one owner · every surface executes srs-core.mjs`, observed.delegated && positive?.delegated, observed.missing);
+      check(`[${engine}] one owner · only srs-core.mjs builds a scheduler, and only through srs-days.mjs`, observed.owners && positive?.owners, observed);
+      check(`[${engine}] one owner · every surface goes through srs-days.mjs`, observed.delegated && positive?.delegated, observed.missing);
       if (CONTROLS) {
         const aliased = mutant('decks/context-dense/engine.js', '  return srsCore.createScheduler(fsrsApi, pin, learner);',
           '  const { fsrs: construct, generatorParameters: parameters } = fsrsApi;\n  construct(parameters({}));\n  return srsCore.createScheduler(fsrsApi, pin, learner);');
         const second = await scenario(`[${engine}] aliased scheduler ownership control`, () => probeSchedulerEngine(browser, BASE, pin, aliased['decks/context-dense/engine.js']));
         control(`[${engine}] a second aliased scheduler construction (context engine)`, 'one owner', second?.owners === false && second.delegated && second.constructors > positive?.constructors, second);
-        const commentOnly = `// import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+        const commentOnly = `// import * as srsCore from '../../modules/srs-days.mjs';
           export function createScheduler(api) {
             const { fsrs: construct, generatorParameters: parameters } = api;
             return construct(parameters(${JSON.stringify(srsCore.schedulerInput(pin))}));

@@ -74,6 +74,7 @@ function scene() {
     recordEpoch: 6,
     recordReady: (t) => t === d.recordEpoch,
     dayKey: (t) => t.toDateString(),
+    studyDayKey: (t) => t.toDateString(),
     meRevoked: () => new Set(),
     preserveVisibleDrafts: () => true,
     teacherSourceError: () => 'Try again',

@@ -6,7 +6,7 @@
  * room, the standalone page, a test) supplies time, storage, and FSRS.
  */
 
-import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../../modules/srs-days.mjs';
 import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';
 
 export const DECK_FORMAT = 'bunki-srs-deck';
@@ -285,13 +285,6 @@ export function assembleDeck(cards, meta) {
   return deck;
 }
 
-export function dayKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 /** the scheduler, built by the app's one schedule owner (srs-core.mjs): the pin, with the learner's own policy when
  * the host passes it */
 export function createScheduler(fsrsApi, pin, learner = null) {
@@ -543,7 +536,7 @@ export function importLedger(storage, key, deck, text) {
 /** cards first shown on that day; with a deck, only that deck's cards count (orphans do not) */
 export function introducedOnDay(state, day, deck = null) {
   const records = deck ? deck.cards.map((card) => state.cards[card.id]).filter(Boolean) : Object.values(state.cards);
-  return records.filter((card) => card.introducedAt && dayKey(new Date(card.introducedAt)) === day).length;
+  return records.filter((card) => card.introducedAt && srsCore.dayOf(new Date(card.introducedAt)) === day).length;
 }
 
 /**
@@ -551,13 +544,13 @@ export function introducedOnDay(state, day, deck = null) {
  * Nothing is written: opening a queue is not a review.
  */
 export function studyQueue(deck, state, now) {
-  const day = dayKey(now);
+  const day = srsCore.dayOf(now);
   const room = Math.max(0, deck.newPerDay - introducedOnDay(state, day, deck));
   const due = [];
   for (const card of deck.cards) {
     const stored = state.cards[card.id];
     if (!stored) continue;
-    if (new Date(stored.due).getTime() <= now.getTime()) due.push(card);
+    if (srsCore.servable(stored, now)) due.push(card);
   }
   due.sort((a, b) => new Date(state.cards[a.id].due) - new Date(state.cards[b.id].due) || a.id.localeCompare(b.id));
   const fresh = [];

@@ -91,21 +91,16 @@ function assert(condition, code, message, details = {}) {
   if (!condition) throw new FsrsOptimizeError(code, message, details);
 }
 
-function utcCalendarDayDifference(previousTime, currentTime) {
-  const previous = new Date(previousTime);
-  const current = new Date(currentTime);
-  const previousUtcDay = Date.UTC(
-    previous.getUTCFullYear(),
-    previous.getUTCMonth(),
-    previous.getUTCDate(),
+/** The study day an instant falls on, as a day number: from 04:00 to 04:00 on this machine's clock, the rule the app's
+ * scheduler and Anki count days by (prototypes/corridor/modules/study-day.mjs). Run it in the learner's own time zone. */
+function studyDayNumber(time) {
+  const at = new Date(time);
+  return (
+    Date.UTC(at.getFullYear(), at.getMonth(), at.getDate() - (at.getHours() < 4 ? 1 : 0)) / DAY_MS
   );
-  const currentUtcDay = Date.UTC(
-    current.getUTCFullYear(),
-    current.getUTCMonth(),
-    current.getUTCDate(),
-  );
-  return Math.floor((currentUtcDay - previousUtcDay) / DAY_MS);
 }
+const studyDayDifference = (previousTime, currentTime) =>
+  studyDayNumber(currentTime) - studyDayNumber(previousTime);
 
 function validateGradeRow(row, index) {
   assert(Array.isArray(row), 'INVALID_REVLOG_ROW', `revlog[${index}] must be an array`);
@@ -363,14 +358,14 @@ export function reconstructReviewSequences(rawStore) {
         `Active non-initial grade revlog[${index}] has no elapsed value`,
         { key },
       );
-      // ts-fsrs 5.4.1 computes elapsed_days from UTC calendar dates, not by
-      // flooring the fractional wall-clock duration stored for audit. This is
-      // what makes every review on the same UTC date a short-term t=0 update.
+      // The scheduler counts whole study days (04:00 to 04:00, the learner's
+      // clock), not the fractional wall-clock duration stored for audit. This
+      // is what makes every review in one study day a short-term t=0 update.
       // Bunki's append-order-monotonic-clamp-v1 policy supplies FSRS with a
       // per-card nondecreasing scheduler instant while retaining `time` as raw
       // evidence. A clock rollback therefore becomes a t=0 transition rather
       // than an invalid row or a negative elapsed interval.
-      elapsedDays = utcCalendarDayDifference(previousEffectiveTime, effectiveTime);
+      elapsedDays = studyDayDifference(previousEffectiveTime, effectiveTime);
       shortTerm = elapsedDays === 0;
       if (shortTerm) sameDayReviews += 1;
       else longTermReviews += 1;
@@ -381,7 +376,7 @@ export function reconstructReviewSequences(rawStore) {
       // left boundary: condition on it, score this outcome, and continue the
       // candidate recurrence from there. The old last_review timestamp is not
       // exported; infer it from the logged three-decimal wall-clock interval,
-      // then apply the scheduler's UTC-calendar day rule.
+      // then apply the scheduler's study-day rule.
       assert(
         stateBefore >= 1 &&
           finite(sBefore) &&
@@ -394,7 +389,7 @@ export function reconstructReviewSequences(rawStore) {
         { key },
       );
       const inferredPriorTime = effectiveTime - elapsed * DAY_MS;
-      elapsedDays = utcCalendarDayDifference(inferredPriorTime, effectiveTime);
+      elapsedDays = studyDayDifference(inferredPriorTime, effectiveTime);
       shortTerm = elapsedDays === 0;
       leftCensored = true;
       leftCensoredCards += 1;
