@@ -169,20 +169,6 @@ body > #bunki-reports-root > .br-rail[data-pl-cell]::before { content: none !imp
 :is(#sheet, #app) > .scale-thread[data-pl-edge] > :is(.scale-bead, .scale-current, .scale-in):not([data-scale-out], [data-scale-home]) {
   max-width: var(--pl-bead);
 }
-/* Commands keep their labels and handlers. Only the decorative waves are
- * drawn inside the 44px ear target when the surrounding cells are occupied. */
-[data-pl-small-arcs] .ear-mark .ear-rings {
-  left: calc(100% - 8px);
-  right: auto;
-  transform-origin: left center;
-  transform: translateY(-50%) scaleX(.30);
-}
-@media (max-width: 640px) {
-  [data-pl-small-arcs] .ear-mark .ear-rings {
-    left: 0;
-    transform: translate(8px, -50%) scaleX(-.30);
-  }
-}
 @media (max-width: 520px) {
   /* The phone bar puts Search beside Back and gives Save the auto margin.
    * Wider bars give the auto margin to Search, ahead of Save and Close. */

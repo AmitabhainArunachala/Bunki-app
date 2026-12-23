@@ -71,11 +71,11 @@ function wallWorkbench(bar, stocks) {
   const room = () => {
     if (!owner) return;
     const top = bar.getBoundingClientRect().top;
-    // The native voice and look controls float above ordinary Atlas. Let
+    // The native look control floats above ordinary Atlas. Let
     // the tray scroll before its first action can slide underneath them.
     let edge = 0;
     if (!bar.closest('[data-fullscreen="1"]')) {
-      for (const node of bar.ownerDocument.querySelectorAll('#ginga-symbol + .ear-spot, body > #bunki-look-seal')) {
+      for (const node of bar.ownerDocument.querySelectorAll('body > #bunki-look-seal')) {
         const rect = node.getBoundingClientRect();
         if (rect.width && rect.height && rect.top < top) edge = Math.max(edge, rect.bottom);
       }

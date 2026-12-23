@@ -57,7 +57,7 @@ describe('M1 · every article can be heard: a recording, or speech made on deman
 });
 
 describe('M2 · every other surface speaks too: every card side, word page, example sentence, grammar point and tutor reply', () => {
-  guardedBy('voice-every-surface.test.mjs', 'ear.test.mjs');
+  guardedBy('voice-every-surface.test.mjs', 'read-selection.test.mjs');
   it('each kind of surface keeps its speaker', () => {
     for (const id of [
       'entry-headword',
@@ -260,14 +260,14 @@ describe('M13 · all navigation, guidance and explanation is available in Englis
   it('every seal is named in both languages', () => {
     const at = app.indexOf('const SEAL_WORDS');
     const words = vm.runInNewContext(`${app.slice(at, app.indexOf('});', at) + 3)};SEAL_WORDS`);
-    expect(Object.keys(words).length).toBeGreaterThanOrEqual(6);
+    expect(Object.keys(words).length).toBeGreaterThanOrEqual(5);
     for (const [key, [ja, en]] of Object.entries(words)) {
       expect(ja, key).toMatch(/[ぁ-んァ-ン一-龠]/u);
       expect(en, key).toMatch(/^[A-Za-z ]+$/u);
     }
   });
   it('the listen chip on a selection is named in both', () => {
-    expect(source('modules/ear.mjs')).toMatch(/tx\('読む', 'Listen'\)/u);
+    expect(source('modules/read-selection.mjs')).toMatch(/tx\('読む', 'Listen'\)/u);
   });
 });
 
@@ -295,12 +295,29 @@ describe('M15 · a card graded Good never comes back within seconds or minutes',
   );
 });
 
-describe('M16 · words and answers speak on reveal in both apps, with one switch to turn it off', () => {
+// M16 as he ruled it on 2026-12-19 was the other way round (words and answers spoke on reveal). His word of 2026-12-22, "I do
+// not want the voice to play automatically but only when I push the speaker button", replaces it.
+describe('M16 · nothing speaks by itself: a sound comes when he presses a speaker button', () => {
   guardedBy('shared-study-embed-voice.test.mjs', 'legacy-audio-disabled.test.mjs');
+  it('Bunki’s one switch for a voice on reveal is off until he turns it on', () => {
+    const at = app.indexOf('const WORD_VOICE = Object.freeze(');
+    expect(app.slice(at, app.indexOf(';', at))).toBe(
+      "const WORD_VOICE = Object.freeze(['off', 'on'])",
+    );
+    // a read that starts by itself asks that switch first, wherever it starts
+    expect(app).toMatch(/bySelf: \(\) => wordVoice\(\) === 'on'/u);
+    expect(app).not.toMatch(/wordVoice\(\) !== 'off'/u);
+  });
   it('the Study Room reads Bunki’s switch and shows no second one', () => {
     expect(frame).toMatch(
       /label:has\(> input\[data-speak-on-reveal\]\)\{display:none!important\}/u,
     );
+  });
+  it('the 耳 is on no screen: no mark, no gesture that turns a tap into speech', () => {
+    const shell = readFileSync(new URL('../prototypes/corridor/sw.js', import.meta.url), 'utf8');
+    expect(shell).not.toMatch(/modules\/ear\.mjs/u);
+    expect(app).not.toMatch(/\bear: \[/u);
+    expect(source('modules/voice-layer.mjs')).not.toMatch(/installEar|ear-mark|data-ear/u);
   });
   it.todo('a card turned in one of the six deck players follows the same switch');
 });

@@ -19,7 +19,7 @@ const doubles = {
   createClipStore: '() => ({ready:async()=>{}})',
   createAudioPlayer: '() => ({})',
   createPocketPlayer: '() => ({player:{}, onOutsidePause(){}})',
-  installEar: '() => { window.ears++; return {place(){}, mount(){}, refresh(){}, repaint(){}}; }',
+  installReadSelection: '() => { window.ears++; return {stop(){}}; }',
   createVoiceSeam: `() => ({
     status:()=>({last:{source:'none'}}), active:()=>null, cannot:()=>null, stop(){}, warm(){},
     read({voiceKey,sentences,press,prefetch}){

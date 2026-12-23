@@ -390,11 +390,11 @@ html[data-live-depth='1'] #sheet:has(> h2.headword):not(:has(.hero > .hero-glyph
    everything below stand where they stood; its 44 px box reaches 2 px up and 10 px down, clear of the reading at 320. */
 .kp .kp-word > .card-voice { align-self: baseline; align-items: start; margin: -2px -20px -10px -12px; padding: 5px 20px 0 0; justify-items: end; }
 /* One language of states for every voice control (the lead's ruling, 2026-11-12): the colours come from the ground the
-   control really stands on (ear.mjs toneFor, set by voice-layer.mjs as --vt-* on the control), never from a guess about
+   control really stands on (voice-tone.mjs toneFor, set by voice-layer.mjs as --vt-* on the control), never from a guess about
    the look. At rest it keeps its own quiet ink, lifted to the look's nearest ink only where that would sink under 3:1.
    Speaking, it is the seal (the look's own red, the first of its reds that stands 3:1 off the ground, with a paper glyph
    on it at 4.5:1) and the three arcs, the same sign everywhere the voice is speaking: a listen mark, a card's speaker,
-   the word box's 音, the play bar's mark (the 耳 draws its own, ear.mjs). Waiting, the ink fades toward its ground,
+   the word box's 音, the play bar's mark. Waiting, the ink fades toward its ground,
    never under 3:1. */
 :is(.voice-say, .mini-voice, .card-voice, .play-mark)[style*='--vt-ink']:not(.is-speaking):not([aria-busy='true']) { color: var(--vt-ink); }
 :is(.voice-say, .card-voice).is-speaking,

@@ -218,7 +218,7 @@ function rehearsal({url=local,secure=true,framed=false,manualPassage=true,auto=t
   };view.document=doc;
   const fakeClient=()=>({ready:async()=>{},paired:()=>false,configured:()=>true,speak:()=>assert.fail('real voice is never reached')});
   const production=fakeClient(),preview={...fakeClient(),manualPassage};
-  let chosen=null,ear=null,live=null;
+  let chosen=null,selection=null,live=null;
   const seam={
     stop(){touches.stops++;if(live)live.ended=true;live=null},
     read(opts){
@@ -235,7 +235,7 @@ function rehearsal({url=local,secure=true,framed=false,manualPassage=true,auto=t
     createDeviceTokenStore:()=>{touches.stores++;return {}},createVoiceClient:()=>{touches.constructed++;return production},
     createPocketPlayer:()=>({player:{},onOutsidePause:noop}),createClipStore:()=>({ready:async()=>{}}),
     createIndexedDbClipStorage:()=>({}),gapSleep:()=>noop,createVoiceSeam:o=>{chosen=o.client;return seam},
-    createBands:()=>({shown:false,hide:noop}),createReaderMediaSession:()=>({show:noop,clear:noop}),installEar:o=>{ear=o;return {place:noop,mount:noop,refresh:noop,repaint:noop}}
+    createBands:()=>({shown:false,hide:noop}),createReaderMediaSession:()=>({show:noop,clear:noop}),installReadSelection:o=>{selection=o;return {stop:noop}}
   };
   const install=runInNewContext(voice.replace(/^import [^\n]+$/gm,'').replace(/^export /gm,'')+'\ninstallVoiceLayer',sandbox);
   const host={tx,document:doc,bySelf:()=>auto,view:()=>cue?'review':'deck',passage:()=>null,
@@ -244,7 +244,7 @@ function rehearsal({url=local,secure=true,framed=false,manualPassage=true,auto=t
     ...(clientGiven?{previewVoiceClient:preview}:{})};
   const api=install(host);
   const flush=async()=>{for(const tick of timers.splice(0))tick();await new Promise(resolve=>setImmediate(resolve))};
-  return {api,doc,reads,warms,touches,chosen,preview,production,ear,flush};
+  return {api,doc,reads,warms,touches,chosen,preview,production,selection,flush};
 }
 test('manual preview requires exactly one secure opted-in local top-level HTTP origin with a non-default port',async()=>{
   for(const config of [{},{url:'http://127.0.0.1:18642/next/?deck=n2'}]){
@@ -262,7 +262,7 @@ test('off switch, absent adapter, nonloopback, subframe, wrong transport and ins
     assert.equal(s.reads.length,0)
   }
 });
-test('consent excludes implicit deck and review warming, automatic word and unsaved room, while allowing local saved room and deliberate Ear',async()=>{
+test('consent excludes implicit deck and review warming, automatic word and unsaved room, while allowing local saved room and a deliberate selection',async()=>{
   const fixture=mounted({front:true}),frontButton=element('button','card-voice');
   Object.assign(frontButton.dataset,{voiceText:'もり',voiceWord:'森'});
   const s=rehearsal({fixture,frontButton});await s.flush();
@@ -270,17 +270,16 @@ test('consent excludes implicit deck and review warming, automatic word and unsa
   s.api.sayWord({text:'もり',word:'森',automatic:true,button:frontButton});
   assert.equal(s.reads.length,0,'automatic reveal');assert.equal(s.api.canSay('もり','森'),false,'implicit speech should not claim old audio');
   const unit={sentences:[{text:'空です。'},{text:'青いです。'}],voiceKey:'word:unit'};
-  s.ear.speak(unit,noop,false);assert.equal(s.reads.length,0,'hover');
   const denied=await s.api.sayLine({sentences:unit.sentences,conversation:'room'});
   assert.notEqual(denied.state,'done');assert.equal(s.reads.length,0,'room auto');
   const saved={version:1,clips:unit.sentences.map(({text})=>({key:'conv:room|'+text,bytes:new Uint8Array([4]),contentType:'audio/wav'}))};
   await s.api.sayLine({sentences:unit.sentences,conversation:'room',saved});
   assert.equal(s.reads.length,1);assert.equal(s.reads[0].saved,saved);
-  s.ear.speak(unit,noop,true);assert.equal(s.reads.length,2);assert.equal(s.reads[1].press,true);
+  s.selection.speak(unit,noop);assert.equal(s.reads.length,2);assert.equal(s.reads[1].press,true);
   assert.equal(s.reads[1].prefetch,0);
 });
 
-test('actual marks deliver passage only on both deck faces, separate word actions and Ear keep one opaque card key, and re-tap stops',async()=>{
+test('actual marks deliver passage only on both deck faces, separate word actions and a selection keep one opaque card key, and re-tap stops',async()=>{
   const keys=[];
   for(const opts of [{front:true},{},{front:true,blank:true}]){
     const fixture=mounted({...opts,id:'qa-森-もり-01'}),s=rehearsal({fixture});
@@ -303,9 +302,8 @@ test('actual marks deliver passage only on both deck faces, separate word action
     assert(word);word.click();assert.equal(s.reads.length,3);assert.equal(joined(s.reads[2]),'もり');
     keys.push(s.reads[2].voiceKey);
     if(opts.front){
-      const ask=s.ear.context().cardQuestion(fixture.target);
-      assert.equal(ask.open,fixture.target);assert.equal(ask.say.text,'もり');keys.push(ask.say.voiceKey);
-    }else keys.push(s.ear.context().keyFor(fixture.target));
+      assert.equal(s.selection.context().onQuestion(fixture.target),true);
+    }else keys.push(s.selection.context().keyFor(fixture.target));
   }
   assert.equal(new Set(keys).size,1,keys.join(','));
   const other=mounted({id:'other-card'}),s=rehearsal({fixture:other});await s.flush();

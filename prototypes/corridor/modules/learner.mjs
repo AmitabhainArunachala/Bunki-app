@@ -1289,9 +1289,9 @@ function renderWritingChoice() {
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),
-    // on unless he turns it off (John, 2026-11-10 "on reveal"; his must M16, 2026-12-19): an answer shown and an opened
-    // word say themselves once (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for Bunki, where
-    // it covers both
+    // off unless he turns it on (his must M16, 2026-12-22: only when he presses the speaker button). On, an answer shown and
+    // an opened word say themselves once (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for
+    // Bunki, where it covers both
     ...(voiceServer?.dataset?.voiceMode === 'manual' ? [] : [row('settings-voice', ...VOICE_WORDS.speakOnReveal, '答えを見たとき、語を開いたとき', 'When you reveal an answer or open a word',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value))]),

@@ -692,7 +692,7 @@ test(
         banners: 0,
         navs: 0,
         footers: 0,
-        ears: 1,
+        ears: 0,
         hasSpeak: true,
         bunkiTheme: 'hokusai',
         baseTheme: 'washi',
@@ -769,7 +769,7 @@ test(
         },
       );
 
-      // --- 3: the study voice with nothing paired — speaker, speak-on-reveal, ear tap, abort on leave ---
+      // --- 3: the study voice with nothing paired — speaker buttons only, abort on leave ---
       assert.equal(
         await frame.evaluate(
           () =>
@@ -824,18 +824,15 @@ test(
         `Expected cardGuid or voiceKey in speak payload: ${JSON.stringify(firstSpeak.body)}`,
       );
 
-      const beforeEar = voiceRoute.requests.length;
-      await frame.locator('.ear-mark').click();
-      const targetWord = frame.locator('[data-passage=passage] [data-word]').first();
-      await targetWord.click();
-      const earSpeak = await until(() =>
-        voiceRoute.requests
-          .slice(beforeEar)
-          .find((req) => /^(?:card|word|record):/.test(req.body?.voiceKey || '')),
+      // a tap on the passage opens the word and says nothing: a sound comes from a speaker button only
+      const beforeTap = voiceRoute.requests.length;
+      await frame.locator('[data-passage=passage] [data-word]').first().click();
+      await page.waitForTimeout(1500);
+      assert.deepEqual(
+        voiceRoute.requests.slice(beforeTap).map((req) => req.body?.voiceKey),
+        [],
+        'a tap on a word of the passage asks for no speech',
       );
-      assert(earSpeak, 'Ear tap on passage word must invoke /v1/audio/speak with a voiceKey');
-      assert.equal(earSpeak.authorization, '');
-      assert.match(earSpeak.body?.voiceKey || '', /^(?:card|word|record):/);
 
       // Hold the next request for word:離脱確認 and click Back to Bunki -> the request in flight aborts cleanly.
       voiceRoute.setHoldVoiceKey('word:離脱確認');
@@ -1057,7 +1054,7 @@ test(
         await button.click();
         assert.equal(await button.getAttribute('aria-pressed'), 'true');
         assert.equal(
-          await page.evaluate(() => localStorage.getItem('kairo-voice-by-itself-v1')),
+          await page.evaluate(() => localStorage.getItem('kairo-voice-by-itself-v2')),
           value,
         );
       };
@@ -1077,9 +1074,16 @@ test(
 
       const page = await context.newPage();
       await page.goto(`${host.origin}/?ui=bi`, { waitUntil: 'domcontentloaded' });
-      // Nothing set: the room speaks on reveal, as Bunki does.
+      // Nothing set: the room says nothing by itself, as Bunki does (the owner, 2026-12-22).
       let room = await enterRoom(page);
-      assert.equal(await roomSpeaks(room), true, 'with nothing set the room speaks on reveal');
+      assert.equal(
+        await roomSpeaks(room),
+        false,
+        'with nothing set the room speaks on a press only',
+      );
+      await bunkiSwitch(page, 'on');
+      room = await enterRoom(page);
+      assert.equal(await roomSpeaks(room), true, "the room follows Bunki's switch: on");
 
       // Bunki's switch turned off while the room stands: shown again, the room has it off, and a card's front and
       // its reveal ask the voice for nothing.

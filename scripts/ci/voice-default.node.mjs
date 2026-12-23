@@ -14,7 +14,7 @@ function mount(saved, throwOnRead = false) {
     retireCardAudio() {},
     localStorage: {
       getItem(key) {
-        assert.equal(key, 'kairo-voice-by-itself-v1');
+        assert.equal(key, 'kairo-voice-by-itself-v2');
         if (throwOnRead) throw Error('private');
         return saved;
       },
@@ -30,18 +30,18 @@ function mount(saved, throwOnRead = false) {
   );
   return { sandbox, writes };
 }
-test('on unless he chose off, on when unset or inaccessible, no writes until the user chooses (M16)', () => {
+test('off unless he chose on, off when unset or inaccessible, no writes until the user chooses (M16)', () => {
   for (const value of ['on', 'off', null, 'anything', 'true', '']) {
     const { sandbox, writes } = mount(value);
-    assert.equal(sandbox.get(), value === 'off' ? 'off' : 'on');
+    assert.equal(sandbox.get(), value === 'on' ? 'on' : 'off');
     assert.deepEqual(writes, []);
   }
-  const { sandbox, writes } = mount('off', true);
-  assert.equal(sandbox.get(), 'on');
+  const { sandbox, writes } = mount('on', true);
+  assert.equal(sandbox.get(), 'off');
   assert.deepEqual(writes, []);
   sandbox.on();
   assert.equal(sandbox.get(), 'on');
-  assert.deepEqual(writes, [['kairo-voice-by-itself-v1', 'on']]);
+  assert.deepEqual(writes, [['kairo-voice-by-itself-v2', 'on']]);
 });
 test('settings name stays stable with a truthful bilingual explanation', () => {
   const row = read('modules/learner.mjs')

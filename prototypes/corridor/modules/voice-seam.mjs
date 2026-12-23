@@ -463,13 +463,13 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
 
   /* A sentence on its way to the server is one request, whoever asks for it while it travels (the re-check's R1, fr2).
    * Each asker waits for it, leaves it (its read stopped: a request nobody waits for and nobody kept is aborted, as
-   * before) or gives it up (its read was cut by the ear's own time limit: the request runs on, and its clip is kept so
+   * before) or gives it up (its read was cut by a selection's own time limit: the request runs on, and its clip is kept so
    * the next ask plays at once, the review's K3). Asking again while it travels joins it: never a second request.
    * A request its only asker gave up on belongs to nobody: however it ends, nothing is recorded against the server,
    * nothing is told and nothing else is paused. While anyone waits, its end is theirs, as it always was: a refusal is
    * recorded once and each asker's read ends with it. One end is not the joiner's: the time a request ran out of, or the
    * connection it lost, was its sender's; when the sender no longer waits, whoever joined it asks once on its own, now
-   * that the first is over, and that request's end is theirs (otherwise the ear's lost request ends the read that
+   * that the first is over, and that request's end is theirs (otherwise a selection's lost request ends the read that
    * reached its sentence: John, 2026-11-11, only pause stops a read). */
   const flights = new Map();   // transport key → { key, transport, askers, sender, kept, stop }
   const ON_THE_WAY = new Set(['voice-timeout', 'network-failed']);
@@ -734,7 +734,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
   /** Read sentences aloud. `sentences` is [{ text, recorded? }]; one read at a time: this one ends whatever was speaking.
    * `onSentence(index)` says which sentence starts; `onSource(source)` then says where it comes from ('recorded' or
    * 'server'). A read that cannot be voiced ends with onState('error', reason). Returns the read's own controls.
-   * `press`: the read is his press (a tap on a voice control, a tap the ear reads, play on the bar or the lock screen),
+   * `press`: the read is his press (a tap on a voice control, the Listen button beside a selection, play on the bar or the lock screen),
    * which ends the short wait after a lost connection or a slow answer and asks; a read that starts by itself does not.
    * Without `press` the server is only asked for its read-only cache; such a read never synthesizes. */
   function read({ sentences, voiceKey, from = 0, rate = 1, prefetch = 2, gapMs = 260, onSentence = () => {}, onState = () => {},
@@ -864,7 +864,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       },
       stop: () => { if (!owner.ended) queue.stop(); },
       /** The read ends now, as stop() does, but a sentence already asked of the server is still received and kept, so
-       * asking for it again plays at once (the ear's own time limit, the review's K3); if nobody else asks for it, its
+       * asking for it again plays at once (a selection's own time limit, the review's K3); if nobody else asks for it, its
        * end, whatever it is, is nobody's (the re-check's R1). */
       cut: () => { if (!owner.ended) { owner.keep = !owner.reader; queue.stop(); } },
       jump: (index) => {

@@ -369,12 +369,6 @@ function placeFramePins() {
   const plan = toolLayout({ left, right, top, occupied, tools: Object.keys(cells), path, compact });
   if (!plan) return clearFramePins();
   const nodes = Object.values(cells);
-  const ear = bar.querySelector('.ear-spot')?.getBoundingClientRect();
-  const narrow = viewport <= 640;
-  const arcs = ear?.width && [...occupied, ...Object.values(plan.targets).filter(t => t.row === 'bar')
-      .map(t => ({ left: t.x, right: t.x + CELL }))].some(r =>
-    narrow ? r.right <= ear.left && r.right > ear.left - 21 : r.left >= ear.right && r.left < ear.right + 21);
-  bar.toggleAttribute('data-pl-small-arcs', !!arcs || compact);
   if (!framePins || framePins.bar !== bar || framePins.thread !== thread ||
       framePins.controls.length !== controls.length || controls.some((node, i) => node !== framePins.controls[i]) ||
       framePins.cells.length !== nodes.length || nodes.some((node, i) => node !== framePins.cells[i])) {

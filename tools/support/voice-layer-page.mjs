@@ -45,7 +45,7 @@ export async function voicePage(host = {}) {
   doc.defaultView = view;
   const reads = [];
   let live = null;
-  let ear = null;
+  let selection = null;
   const end = (state) => {
     const was = live;
     if (!was || was.ended) return;
@@ -93,9 +93,9 @@ export async function voicePage(host = {}) {
     createReaderMediaSession: () => ({ show() {}, clear() {} }),
     createBands: () => ({ shown: false, hide() {}, show() {}, refresh() {} }),
     createVoiceSeam: () => seam,
-    installEar: (options) => {
-      ear = options;
-      return { place() {}, mount() {}, refresh() {}, repaint() {}, stop() {} };
+    installReadSelection: (options) => {
+      selection = options;
+      return { stop() {} };
     },
     pageTimer: () => () => () => {},
     gapSleep: () => async () => {},
@@ -108,7 +108,7 @@ export async function voicePage(host = {}) {
     html,
     el,
     reads,
-    ear: () => ear,
+    selection: () => selection,
     /** What is being said now, or null. */
     now: () => (live ? reads.find((one) => one.session === live) : null),
     finish: () => end('done'),

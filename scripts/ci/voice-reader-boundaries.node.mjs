@@ -17,7 +17,7 @@ const { isNormalSpeechText, isJapaneseEnough } = await load(
   'modules/nihongo-speech/audio/speech-text.mjs',
 );
 const fixture = read('scripts/ci/voice-passage.node.mjs');
-assert.equal(hash(fixture), 'cd4585f4e1c5b064c7ff6669afabd7331eb81c949f1e33ab50aec05edd178e06');
+assert.equal(hash(fixture), '86258bc631b2d3211aa488739cfb71c6b4e6e78c0b44c167d7405e3be00cb224');
 function part(s, start, end) {
   const from = s.indexOf(start),
     to = s.indexOf(end, from + start.length);
@@ -139,7 +139,7 @@ async function closed(p) {
 
 assert.equal(
   hash(read('scripts/ci/voice-reader-order.node.mjs')),
-  'fb5201be9f62444cfb8e03de8c7a9faf3f7371785df3f743bdfc69351627ad2f',
+  '308960fc9fdeb18a7153eba7c078f2c3194b9b295524ee7926535a32adee28f0',
 );
 test('ordinary Arabic-number headings beginning a Japanese section are not Internet domains', async () => {
   const rows = ['1.開催概要', '２．募集の仕組みを紹介します。', '3.開催場所と日程です。'];

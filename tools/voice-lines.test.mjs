@@ -2,7 +2,7 @@
  * One vocabulary for the voice (speech lane, 2026-11-13): Bunki says the true cause of a silence in the same words as
  * Nihongo Study. modules/voice-lines.mjs is the one place that holds the lines; these cases hold it to the lead's
  * ruling, string for string, and hold the app to it: the codes and the server's answers reach their true cause, the
- * ear's label names it as its line does, and no other source file keeps a voice line of its own.
+ * line beside a selection names it as every control's does, and no other source file keeps a voice line of its own.
  */
 /* global Response, setTimeout, URL */
 import { randomBytes } from 'node:crypto';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import * as ear from '../prototypes/corridor/modules/ear.mjs';
+import * as selection from '../prototypes/corridor/modules/read-selection.mjs';
 import {
   VoiceError,
   createMemoryTokenStore,
@@ -20,7 +20,6 @@ import {
 import * as lines from '../prototypes/corridor/modules/voice-lines.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
-const ja = (ja_) => ja_;
 const en = (_ja, en_) => en_;
 
 /** The ruling's table (VOICE-VOCABULARY-RULED.md, with its 16:32 amendments), typed out here on purpose. */
@@ -128,10 +127,6 @@ const WORDS = {
   pause: ['Pause', '一時停止'],
   resume: ['Resume', '続きを聞く'],
   stop: ['Stop', '止める'],
-  earOff: ['Ear: off', '耳：オフ'],
-  earArmed: ['Ear: reads your next tap', '耳：次のタップを読み上げます'],
-  earHeld: ['Ear: on', '耳：オン'],
-  earSpeaking: ['Ear: speaking', '耳：読み上げ中'],
   speed: ['Reading speed', '読む速さ'],
   selection: ['Read the selected Japanese', '選んだ日本語を読む'],
   // Bunki's switch also covers an opened word (the ruling's amendment, 2026-11-14)
@@ -145,7 +140,7 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
       expect(gotEn).toBe(line);
       expect(gotJa).toBe(lineJa);
       if (short !== null) expect(lines.voiceShortOf(cause)).toEqual([shortJa, short]);
-      // a Bunki-only cause is never on the bar or the ear's label; were it shown there, C17's short form stands in
+      // a Bunki-only cause is never on the bar; were it shown there, C17's short form stands in
       else expect(lines.voiceShortOf(cause)).toEqual(['音声エラー', 'voice error']);
     });
   }
@@ -153,11 +148,10 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
     for (const [word, [english, japanese]] of Object.entries(WORDS))
       expect([...lines.VOICE_WORDS[word]]).toEqual([japanese, english]);
   });
-  it('the ear’s tooltip while it is off (the ruling’s amendment, 2026-11-14)', () => {
-    expect([...lines.VOICE_EAR_HELP]).toEqual([
-      '耳：オフ。タップ：次にタップした日本語を読み上げます。長押し：耳をオンのままにします。',
-      'Ear: off. Tap: reads the next Japanese you tap. Hold: keeps the ear on.',
-    ]);
+  it('no word names the 耳: the owner had it taken off every screen (2026-12-22)', () => {
+    const said = JSON.stringify([lines.VOICE_WORDS, lines.VOICE_SETTINGS, lines.VOICE_NOTES]);
+    expect(said).not.toMatch(/耳|\bear\b/iu);
+    expect(Object.keys(lines).filter((name) => /ear(?:_|label)/iu.test(name))).toEqual([]);
   });
   it('Settings’ last tap names a refusal "refused", and a page with no server "no server"', () => {
     expect(
@@ -166,23 +160,6 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
     expect(lines.VOICE_SETTINGS.lastTap(lines.voiceShortOf('not-paired'), '10:12')).toEqual([
       '最後のタップ：声なし（サーバーなし、10:12）',
       'Last tap: no voice (no server), at 10:12.',
-    ]);
-  });
-  it('the ear: its five labels, the short form of the cause inside its no-voice label', () => {
-    expect(lines.voiceEarLabel('off')).toEqual(['耳：オフ', 'Ear: off']);
-    expect(lines.voiceEarLabel('armed')).toEqual([
-      '耳：次のタップを読み上げます',
-      'Ear: reads your next tap',
-    ]);
-    expect(lines.voiceEarLabel('held')).toEqual(['耳：オン', 'Ear: on']);
-    expect(lines.voiceEarLabel('speaking')).toEqual(['耳：読み上げ中', 'Ear: speaking']);
-    expect(lines.voiceEarLabel('novoice', 'authentication-required')).toEqual([
-      '耳：声なし（拒否）',
-      'Ear: no voice (refused)',
-    ]);
-    expect(lines.voiceEarLabel('novoice', 'ear-too-slow')).toEqual([
-      '耳：声なし（時間切れ）',
-      'Ear: no voice (too slow)',
     ]);
   });
   it('C8 without a time is its first sentence alone', () => {
@@ -230,7 +207,6 @@ describe('every cause, in both languages and both forms, exactly as ruled', () =
     const strings = [
       ...Object.values(lines.VOICE_CAUSES).flatMap((cause) => [cause.ja, ...(cause.short || [])]),
       ...Object.values(lines.VOICE_WORDS).flat(),
-      ...lines.VOICE_EAR_HELP,
       ...lines.VOICE_SETTINGS.heading,
       ...lines.VOICE_SETTINGS.note,
       ...lines.VOICE_SETTINGS.on,
@@ -360,29 +336,17 @@ describe('the codes reach their true cause', () => {
   });
 });
 
-describe('the ear names the cause in its label as in its line', () => {
+describe('the line beside a selection names the cause as every control does', () => {
   const plain = { line: (reason) => en(...lines.voiceLineOf(reason, { time: '09:00' })) };
-  it('a refusal (401) reads "refused" on the label as on the line', () => {
-    expect(ear.earLabel('novoice', 'authentication-required', en, plain)).toBe(
-      'Ear: no voice (refused)',
-    );
-    expect(ear.noVoiceLine('authentication-required', en, plain)).toBe(
+  it('a refusal (401)', () => {
+    expect(selection.noVoiceLine('authentication-required', en, plain)).toBe(
       'The voice server refused. Try again in a moment.',
     );
-    expect(ear.earLabel('novoice', 'authentication-required', ja, plain)).toBe(
-      '耳：声なし（拒否）',
-    );
   });
-  it('its own time limit is C5, in the line and in the label', () => {
-    expect(ear.earLabel('novoice', ear.EAR_SLOW, en, plain)).toBe('Ear: no voice (too slow)');
-    expect(ear.noVoiceLine(ear.EAR_SLOW, en, plain)).toBe(
+  it('its own time limit is C5', () => {
+    expect(selection.noVoiceLine(selection.VOICE_SLOW, en, plain)).toBe(
       'The voice took too long. Try again in a moment.',
     );
-  });
-  it('its states in the ruled words', () => {
-    expect(ear.earLabel('off', null, en, plain)).toBe('Ear: off');
-    expect(ear.earLabel('armed', null, ja, plain)).toBe('耳：次のタップを読み上げます');
-    expect(ear.earLabel('speaking', null, ja, plain)).toBe('耳：読み上げ中');
   });
 });
 
@@ -534,7 +498,7 @@ describe('one place: no other source file holds a voice line', () => {
   it('the voice files name the network 通信 or ネットワーク, never 接続', () => {
     for (const name of [
       'modules/voice-layer.mjs',
-      'modules/ear.mjs',
+      'modules/read-selection.mjs',
       'modules/voice-lines.mjs',
       'modules/learner.mjs',
       'speak.js',

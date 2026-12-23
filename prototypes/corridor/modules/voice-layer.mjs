@@ -8,8 +8,8 @@
  * that finds no voice makes no sound and says why in one plain line beside it. One sound at a time; a read ends when
  * its screen goes.
  *
- * On reveal (John, the same evening): a card's answer and an opened word say themselves once, unless the learner
- * switched that off (corridor.js, WORD_VOICE). A read that starts by itself is voiced by the server or not at all,
+ * On reveal: a card's answer and an opened word say themselves once only when the learner has switched that on
+ * (corridor.js, WORD_VOICE; off by his must of 2026-12-22, a sound comes when he presses a speaker button). A read that starts by itself is voiced by the server or not at all,
  * and when it cannot be voiced it shows nothing and stops nothing.
  *
  * The server is the app's own origin (VOICE.NOPAIR, 2026-12-19: "it should just play no matter what or where"): no
@@ -20,12 +20,13 @@ import { readingTitle } from './reader-english.mjs';
 import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isNormalSpeechText, normaliseSpeechText, splitSentences } from './nihongo-speech/audio/speech-text.mjs';
 import { sha256 } from './nihongo-speech/schema/event.mjs';
 import { answerReads, deckFrontReads, deckFrontVoice, reviewFrontVoice } from './card-audio.mjs';
-import { EAR_SLOW, FLOOR, applyTone, contrast, groundUp, installEar, over, rgbaOf, toneFor } from './ear.mjs';
+import { VOICE_SLOW, installReadSelection } from './read-selection.mjs';
 import { baseBoxes, createBands } from './voice-bands.mjs';
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
 import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
+import { FLOOR, applyTone, contrast, groundUp, over, rgbaOf, toneFor } from './voice-tone.mjs';
 import { SPEEDS, createVoiceSeam, resolveManualPassage, spokenSentences, spokenText, unspokenRanges, voiceKeyOf } from './voice-seam.mjs';
 
 export const READER_RATES = Object.freeze([1, 1.25, 0.75]);
@@ -821,7 +822,7 @@ export function installVoiceLayer(host) {
    * start the browser does not allow during the article's read is a pause instead (reader-pocket.mjs, L1). Today's
    * limit says when it resets: the server's new day. */
   const silenceLine = (reason) => tx(...voiceLineOf(told(reason), { time: newDay() }));
-  /** The same reasons in a few words (the short form): the reader's bar, the ear's label and Settings' last tap. */
+  /** The same reasons in a few words (the short form): the reader's bar and Settings' last tap. */
   const reasonWords = (reason) => tx(...voiceShortOf(reason));
   // reasons that pass by themselves or by his pairing: what is true now is what a control says
   const PASSING = new Set(['not-paired', 'not-configured', 'authentication-required', 'offline', 'network-failed', 'day-budget', 'budget-exhausted',
@@ -877,7 +878,7 @@ export function installVoiceLayer(host) {
   /** Whether `button` is saying a turn its own tap started (not a read that started by itself). */
   const tapSpeaking = (button) => !!button && spoken?.button === button && !spoken.automatic && !!spoken.session && !spoken.session.ended;
 
-  /** Whether something the learner pressed is still being said (a tutor's reply, an example, a card's back, the ear), the
+  /** Whether something the learner pressed is still being said (a tutor's reply, an example, a card's back, a selection), the
    * article's own read aside (readerBusy). A word that would say itself waits for none of these and cuts none of them: only
    * pause stops what a press started. A control whose screen has gone says nothing more (rescan ends it). */
   function pressedReadOn() {
@@ -1043,7 +1044,7 @@ export function installVoiceLayer(host) {
   }
   const stale = (sentence) => sentence.els.length > 0 && !sentence.els.some((node) => node.isConnected);
   /** The bands on the lit sentence: the lit words, their paragraph, the article and the page are watched, so a change of
-   * size of any of them moves the light (the ear's branch). */
+   * size of any of them moves the light (2026-11-12). */
   /** The lit words' boxes, each run of words the voice says in one breath a group of its own (bandLines). */
   const litBoxes = () => {
     const breaks = reader.sentences[reader.lit]?.breaks;
@@ -1170,8 +1171,8 @@ export function installVoiceLayer(host) {
     return sentences;
   }
   const readerActive = () => !!reader.session && !reader.session.ended;
-  /** How long the ear waits for its sentence to begin sounding before it gives up on it (the client's own wait is 20 s). */
-  const EAR_FIRST_CLIP_MS = 8000;
+  /** How long a selection waits for its first sentence to begin sounding before it is given up (the client's own wait is 20 s). */
+  const FIRST_CLIP_MS = 8000;
   const readerBusy = () => readerActive() || !!reader.yielding;
   let readSessions = 0;
   /** The player has just assigned this occurrence's blob. Only its audible start can admit the next sentence. */
@@ -1429,7 +1430,7 @@ export function installVoiceLayer(host) {
   // read is paused at its sentence, and the bar and the lock screen say so; nothing takes it up again by itself.
   pocket.onOutsidePause(() => {
     const y = reader.yielding;
-    // the read had given way to a word or the ear: that voice ends, and the read waits paused at its sentence for his play
+    // the read had given way to a word or a selection: that voice ends, and the read waits paused at its sentence for his play
     if (y) { if (y.resume) { y.resume = false; if (seam.active()) seam.stop(); barChanged(); } return; }
     if (!readerActive() || seam.active() !== reader.session) return;
     if (reader.session.state === 'playing' || reader.session.state === 'loading') reader.session.pause();
@@ -1881,7 +1882,7 @@ export function installVoiceLayer(host) {
     control.append(uiIcon('speaker'));
     return onlyItsOwn(control);
   };
-  /** What each deck card's question-side control says ({ text, voiceKey }): the ear says the same on the marked word. */
+  /** What each deck card's question-side control says ({ text, voiceKey }), so a control drawn again for the same word is kept. */
   const frontSays = new WeakMap();
   const answerSays = new WeakMap();
   const pendingFront = new WeakMap();
@@ -1989,7 +1990,6 @@ export function installVoiceLayer(host) {
       if (isStoredPreview && !hasRecording(key, [{ text: plan.text }])) return;
       const control = cardMark('kp-listen-front');
       control.setAttribute('aria-label', tx(...VOICE_WORDS.listen));
-      // what it says, the ear says on the marked word (one clip: the same text under the same voice key)
       const says = { text: plan.text, voiceKey: key };
       frontSays.set(control, says);
       control.addEventListener('click', (event) => {
@@ -2011,7 +2011,7 @@ export function installVoiceLayer(host) {
    * answer side's own turn: a second press stops it, the control drawn again takes the read over, and a word tap on the
    * front leaves it alone (only the control stops it, or the answer being shown). Where the front hides the answer the
    * gap is a pause and what it hides is never asked for (frontPassagePieces). A character card keeps no control
-   * (deckFrontReads). The ear on the marked word still says that word by its stored reading (frontSays), as before. */
+   * (deckFrontReads). */
   function mountWholeFront(card, face) {
     const reads = () => deckFrontReads({ kind: card.dataset.kind, pieces: frontPassagePieces(card.querySelector('.kp-sentence')) }, japaneseSentences);
     const have = card.querySelector('#kp-listen-front');
@@ -2039,12 +2039,12 @@ export function installVoiceLayer(host) {
       });
       row.append(control);
     };
-    // no reading or form to be had: the control still stands (the word's ear stays closed, the key falls back)
+    // no reading or form to be had: the control still stands (the key falls back)
     Promise.all([host.deckWordReading?.(id), host.deckWordTerm?.(id)]).then(stand, () => stand([null, null]));
   }
-  /* ------------------------------------------------------------------ the ear (modules/ear.mjs, 2026-11-11) */
-  // one gesture that speaks any Japanese on any screen, through this seam and nothing else; its mark stands beside every
-  // gate. A sentence of an article keeps the article's key, and text a listen mark reads keeps that mark's key.
+  /* ------------------------------------------------------------------ selected Japanese (modules/read-selection.mjs) */
+  // select Japanese on any screen and its Listen button says it, through this seam and nothing else. A sentence of an
+  // article keeps the article's key, and text a listen mark reads keeps that mark's key.
   const markKey = (node) => {
     const cardKey = manualPassage && cardVoiceKey(node);
     if (cardKey) return cardKey;
@@ -2055,38 +2055,33 @@ export function installVoiceLayer(host) {
   // Keep the bookmark puzzle and the first, unannotated encounter free of spoken clues too.
   const contextQuestion = (node) => (node?.nodeType === 3 ? node.parentElement : node)
     ?.closest?.('[inert], .paper-quest, .page-light .pl-first, .cd-sheet[data-card-face="question"], [data-practice-once-modal="true"]:not([data-practice-once-revealed="true"])');
-  // A recorded-only guest has no arbitrary selection voice. The ear installs its own
-  // gesture listeners and 読む chip, so keep it out of that guest entirely.
-  const ear = isStoredPreview ? null : installEar({
-    doc, tx, sealCaption: host.sealCaption,
-    // `press`: a tap the ear reads (armed, held on a phone, Option-click, the 読む chip); a resting pointer is not
-    speak: (unit, done, press = false) => {
-      if (unit.element?.isConnected === false || contextQuestion(unit.element) || (manualPassage && !press)) {
-        done('stopped'); return null;
-      }
-      // the ear is a deliberate act: a read of the article yields to it and takes itself up again at the same sentence
-      // when the ear's voice ends, as it does for the word box's 音 (John, 2026-11-11: only pause stops a read); a read he
-      // had paused yields too and stays paused
+  // A recorded-only guest has no arbitrary selection voice: neither its listeners nor its button belong there.
+  const selection = isStoredPreview ? null : installReadSelection({
+    doc, tx,
+    speak: (passage, done) => {
+      if (passage.element?.isConnected === false || contextQuestion(passage.element)) { done('stopped'); return null; }
+      // his press is a deliberate act: a read of the article yields to it and takes itself up again at the same sentence
+      // when this voice ends, as it does for the word box's 音 (John, 2026-11-11: only pause stops a read); a read he had
+      // paused yields too and stays paused
       const state = readerActive() ? reader.session.state : null;
       const yieldFrom = ['loading', 'playing', 'paused'].includes(state) ? { pid: reader.pid, index: reader.index, paused: state === 'paused' }
         : reader.yielding ? { pid: reader.yielding.pid, index: reader.yielding.index, paused: !reader.yielding.resume } : null;
       const marker = {};
       if (yieldFrom) { readerApi.stop(); reader.justStopped = null; }
       prime();
-      // the ear's own limit: a sentence that has not begun to sound in EAR_FIRST_CLIP_MS is given up (the struck mark and
-      // the plain line, which says the voice took too long: "busy" only when the server said so), and the read it took
-      // the place of goes on; giving up is the ear's alone and blocks no one. The cut lets the sentence on its way
-      // arrive and be kept, so the next tap on it plays at once (the review's K3)
+      // its own limit: a sentence that has not begun to sound in FIRST_CLIP_MS is given up (the plain line says the voice
+      // took too long: "busy" only when the server said so), and the read it took the place of goes on. The cut lets the
+      // sentence on its way arrive and be kept, so the next press on it plays at once (the review's K3)
       let timedOut = false;
-      const limit = view.setTimeout(() => { if (!marker.over && !marker.sounding) { timedOut = true; session.cut(); } }, EAR_FIRST_CLIP_MS);
-      const session = seam.read({ sentences: unit.sentences, voiceKey: unit.voiceKey,
-        prefetch: !manualPassage && unit.sentences.length > 1 ? 2 : 0, gapMs: 260, rate: reader.rate, press,
+      const limit = view.setTimeout(() => { if (!marker.over && !marker.sounding) { timedOut = true; session.cut(); } }, FIRST_CLIP_MS);
+      const session = seam.read({ sentences: passage.sentences, voiceKey: passage.voiceKey,
+        prefetch: !manualPassage && passage.sentences.length > 1 ? 2 : 0, gapMs: 260, rate: reader.rate, press: true,
         onState: (now, code) => {
           if (now === 'playing') { marker.sounding = true; view.clearTimeout(limit); }
           if (!['done', 'stopped', 'error'].includes(now)) return;
           view.clearTimeout(limit);
           marker.over = true;
-          if (timedOut && now === 'stopped') done('error', EAR_SLOW); else done(now, told(code));
+          if (timedOut && now === 'stopped') done('error', VOICE_SLOW); else done(now, told(code));
           yieldEnded(marker);
         } });
       if (yieldFrom) {
@@ -2097,47 +2092,25 @@ export function installVoiceLayer(host) {
       }
       return session;
     },
-    // the ear's line is a control's line (the ear's own label takes the short form from the same vocabulary)
     plain: { line: (reason) => silenceLine(reason) },
-    // the card audio's switch (Settings, 筆と声): off, the ear draws nothing on text either
-    highlight: () => highlighting(),
-    cannot: (unit, press = false) => {
-      if (manualPassage && !press) return null;
-      const why = seam.cannot(unit.voiceKey, null, { press });
+    cannot: (passage) => {
+      const why = seam.cannot(passage.voiceKey, null, { press: true });
       if (!why) return null;
-      // a unit whose every sentence this device keeps is a voice to be had, connection or not (the offline clips, B3)
-      const all = unit.sentences || [];
-      return all.length && all.every((one) => !seam.cannot(unit.voiceKey, one.text, { press })) ? null : told(why);
+      // a selection whose every sentence this device keeps is a voice to be had, connection or not (the offline clips, B3)
+      const all = passage.sentences || [];
+      return all.length && all.every((one) => !seam.cannot(passage.voiceKey, one.text, { press: true })) ? null : told(why);
     },
     context: () => ({ view: host.view(), keyFor: markKey,
       articleOf: (node) => (host.view() === 'reader' && node?.closest?.('#reader') ? host.passage()?.id || null : null),
-      // a study card's front (a review card before its answer, a deck card on its question side)
-      cardFront: (node) => {
-        if (contextQuestion(node)) return true;
-        if (node?.closest?.('.review-face')) return !host.cardRevealed();
-        const card = node?.closest?.('.kp .kp-card');
-        return !!card && !card.querySelector('.kp-answer');
-      },
       // a study card's question face (the lead's ruling after the combine's review, F1): the only voice there is the card's
       // own control. The review card marks its question faces (corridor.js: data-card-face="question", the reading
-      // probe's too); a deck card is on its question side until its answer is shown. There the ear may read only the
-      // asked word where the face's control stands (the review card's printed word, the deck card's marked word), or that
-      // control, and says what the control says; everywhere else on the face nothing (modules/ear.mjs, questionUnit)
-      cardQuestion: (node) => {
-        if (contextQuestion(node)) return { open: null, say: null };
+      // probe's too); a deck card is on its question side until its answer is shown
+      onQuestion: (node) => {
+        if (contextQuestion(node)) return true;
         const face = node?.closest?.('.review-face');
-        if (face) {
-          if (face.dataset.cardFace !== 'question') return null;
-          const control = face.querySelector('#card-say-front');
-          const open = control ? node.closest('#card-say-front, .review-front') : null;
-          return { open: open && face.contains(open) ? open : null,
-            say: control ? wordVoiceRequest(control.dataset.voiceText, control.dataset.voiceWord, manualPassage ? cardVoiceKey(face) : null) : null };
-        }
+        if (face) return face.dataset.cardFace === 'question';
         const card = node?.closest?.('.kp .kp-card');
-        if (!card || card.querySelector('.kp-answer')) return null;
-        const control = card.querySelector('#kp-listen-front');
-        const open = control ? node.closest('#kp-listen-front, .kp-sentence .kp-target') : null;
-        return { open: open && card.contains(open) ? open : null, say: control ? frontSays.get(control) || null : null };
+        return !!card && !card.querySelector('.kp-answer');
       } }),
   });
   let scan = 0;
@@ -2148,7 +2121,6 @@ export function installVoiceLayer(host) {
       mountMarks(doc);
       // the page drawn again (a word looked up, a box opened, a dial moved): the bands follow the sentence's new words
       if (readBands.shown) readBands.refresh();
-      ear?.refresh();
       // A read belongs to its control. The control drawn again (the same one, of the same word) takes the read over;
       // when the control's screen has gone, the read ends.
       if (spoken?.button && !spoken.button.isConnected) {
@@ -2168,29 +2140,19 @@ export function installVoiceLayer(host) {
           if (ink && contrast(over(ink, ground), ground) < FLOOR.rest) toneControl(control);
         } catch { /* its own ink stands */ }
       }
-      // the ear's marks come last: a mark that cannot be placed throws here, with the rest of the look already done
-      ear?.mount();
     }, 16);
   };
-  // the ear's own writes (its marks, their struck line, its bands: [data-ear-own]) are no reason to look at the page
-  // again; a rescan woken by them repaints the marks, whose writes would wake the next one
-  const earOwn = (node) => !!(node?.nodeType === 1 ? node : node?.parentElement)?.closest?.('[data-ear-own]');
-  const earsOnly = (change) => {
-    if (earOwn(change.target)) return true;
+  // the selection button's own writes ([data-read-selection]) are no reason to look at the page again
+  const ownWrite = (node) => !!(node?.nodeType === 1 ? node : node?.parentElement)?.closest?.('[data-read-selection]');
+  const ownOnly = (change) => {
+    if (ownWrite(change.target)) return true;
     const nodes = [...change.addedNodes, ...change.removedNodes];
-    return nodes.length > 0 && nodes.every((node) => node.nodeType === 1 && node.hasAttribute('data-ear-own'));
+    return nodes.length > 0 && nodes.every((node) => node.nodeType === 1 && node.hasAttribute('data-read-selection'));
   };
-  new doc.defaultView.MutationObserver((changes) => {
-    if (changes.every(earsOnly)) return;
-    // a bar the app has just drawn takes the ear's mark in the same turn, before the screen is painted: the mark is not
-    // missing from a bar between its drawing and the next look at the page (on a slow machine that was many frames,
-    // and the line's check on GitHub read the Learn bar inside them). A mark that cannot be placed must not cost the
-    // page its look at what changed: the look is asked for whatever the placement does, and the failure is still thrown
-    try { ear?.place(); } finally { rescan(); }
-  }).observe(doc.body, { childList: true, subtree: true });
-  ear?.place();
+  new doc.defaultView.MutationObserver((changes) => { if (!changes.every(ownOnly)) rescan(); })
+    .observe(doc.body, { childList: true, subtree: true });
   rescan();
-  /* One language of states for every voice control (ear.mjs toneFor): when a listen mark, a card's speaker, the word
+  /* One language of states for every voice control (voice-tone.mjs toneFor): when a listen mark, a card's speaker, the word
    * box's 音 or the play bar starts to speak or to wait, it takes the seal and the dimmed ink of the ground it really
    * stands on (tighten.css reads --vt-seal, --vt-seal-ink, --vt-wait). */
   const VOICE_CONTROL = '.card-voice, .mini-voice, .voice-say, .play-mark';
@@ -2292,7 +2254,7 @@ export function installVoiceLayer(host) {
     // The seam also calls quiet() as it starts a read. Only a real transition cancels gestures.
     if (!screenChanged) return;
     heldUntilShown = null;
-    ear.stop();
+    selection?.stop();
     if (!reading && !readerActive() && audio?.hasAttribute?.('src')) {
       // A pause leaves decoded bytes (and a saved line's data URL) resumable by the OS.
       audio.pause();
@@ -2372,7 +2334,6 @@ export function installVoiceLayer(host) {
     /** The switch "Highlight what is being read" was changed: a band that is drawn goes at once; with it on again the
      * sentence under way is lit again. */
     highlightChanged() {
-      ear?.repaint();
       if (!highlighting()) { readBands.hide(); return; }
       if (reader.lit >= 0 && readerActive()) paintLit();
     },

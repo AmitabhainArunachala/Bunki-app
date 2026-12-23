@@ -316,20 +316,17 @@ describe('every seal says what it is in the interface language (M13, A64)', () =
   const SCREENS = {
     'word page': {
       '#sheet > .sheet-bar > .bar-gate': '⛩',
-      '#sheet > .sheet-bar > .bar-gate + .ear-spot .ear-mark': '耳',
       '#sheet > .scale-thread [data-scale-out]': '宙',
       '#bunki-look-seal': '藍',
       '#prototype-open': '試',
     },
     'first screen': {
       '#ginga-symbol': '⛩',
-      '#ginga-symbol + .ear-spot .ear-mark': '耳',
       '#ginga-theme-seal': '藍',
       '#prototype-open': '試',
     },
     article: {
       '#app > .chrome > .bar-gate': '⛩',
-      '#app > .chrome > .bar-gate + .ear-spot .ear-mark': '耳',
       '#app > .scale-thread [data-scale-out]': '宙',
       '#bunki-look-seal': '藍',
       '#prototype-open': '試',

@@ -258,7 +258,8 @@ const SHELL = [
   'modules/voice-bands.mjs',
   'modules/voice-clip-store.mjs',
   'modules/card-audio.mjs',
-  'modules/ear.mjs',
+  'modules/read-selection.mjs',
+  'modules/voice-tone.mjs',
   'modules/reader-pocket.mjs',
   'modules/live-voice-bridge.mjs',
   'modules/nihongo-speech/audio/speak-keys.mjs',
@@ -421,7 +422,8 @@ const BOOT_DATA = [
   // and says in words why nothing else can be voiced, so it and everything it imports travel with the install. Offline it
   // also plays every clip this device has kept (voice-clip-store.mjs).
   'modules/voice-layer.mjs',
-  'modules/ear.mjs',
+  'modules/read-selection.mjs',
+  'modules/voice-tone.mjs',
   'modules/voice-bands.mjs',
   'modules/card-audio.mjs',
   'modules/save-places.mjs',

@@ -18,13 +18,13 @@ const box = (left, top, width, height) => ({
 const hits = (a, b) => a.right > b.left && a.left < b.right && a.top < b.bottom && a.bottom > b.top;
 // Real Today bar bounds on the private preview at 1x. Vary insets and obstacles as well.
 const sizes = [
-  [320, 46, 94, 138, 230],
-  [390, 64, 129, 173, 298],
-  [430, 64, 149, 193, 338],
-  [1280, 108, 662, 618, 1144],
+  [320, 46, 138, 230],
+  [390, 64, 173, 298],
+  [430, 64, 193, 338],
+  [1280, 108, 618, 1144],
 ];
 function fixture(
-  [w, back, ear, gate, search],
+  [w, back, gate, search],
   { room = 'tray', y = 0, modal = false, blocked = false } = {},
 ) {
   const h = w === 320 ? 568 : 844,
@@ -55,7 +55,6 @@ function fixture(
   const bar = make('chrome', box(0, y, w, 45), 'div');
   const beta = make('back', box(Math.max(0, back - 60), y, 60, y + 44 > 0 ? 44 : 0));
   if (w === 320) beta.getBoundingClientRect = () => box(2, y, 44, 44);
-  make('ear-mark', box(ear, y, 44, 44));
   make('bar-gate', box(gate, y, 44, 44));
   make('chrome-search', box(search, y, 44, 44));
   make('language', box(search + 44, y, 44, 44));

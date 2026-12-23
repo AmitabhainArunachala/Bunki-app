@@ -298,7 +298,7 @@ try {
         );
       };
       await assertWidth();
-      // Embedded single-chrome mode: host owns masthead, banner, outer nav and footer; ear stays mounted.
+      // Embedded single-chrome mode: host owns masthead, banner, outer nav and footer; no 耳 stands anywhere.
       assert.deepEqual(
         await narrowFrame.evaluate(() => ({
           embedded: document.documentElement.dataset.embedded,
@@ -308,7 +308,7 @@ try {
           footers: document.querySelectorAll('footer').length,
           ears: document.querySelectorAll('.ear-mark').length,
         })),
-        { embedded: '1', headers: 0, banners: 0, navs: 0, footers: 0, ears: 1 },
+        { embedded: '1', headers: 0, banners: 0, navs: 0, footers: 0, ears: 0 },
       );
       // Use the shipped Words -> Extra practice -> Reveal flow in all labels.
       for (const language of ['ja', 'en', 'both']) {

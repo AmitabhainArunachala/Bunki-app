@@ -4514,12 +4514,11 @@ function withEn(node, en) {
 }
 /** A64 (John, 2026-12-20: "This should depend on what mode"): each seal of the chrome has one name, and shows it under
  * its mark in the interface's one language, English in the English interface and Japanese in the Japanese one. Every
- * seal takes its caption here (the 試 notes, the gate, the 耳, the 藍 look, the slip's 宙, the reader's 層), so none
+ * seal takes its caption here (the 試 notes, the gate, the 藍 look, the slip's 宙, the reader's 層), so none
  * stands as a bare stamp beside a captioned one. Its accessible name stays its own label, in the same language. */
 const SEAL_WORDS = Object.freeze({
   notes: ['メモ', 'Notes'],
   gate: ['ナビ', 'Menu'],
-  ear: ['読み上げ', 'Ear'],
   look: ['配色', 'Look'],
   sky: ['空', 'Sky'],
   layers: ['読みと意味', 'Layers'],
@@ -8789,7 +8788,7 @@ function renderPageLight(main, load = async () => Object.assign({},
   };
   const stop = () => {
     actionSerial += 1;
-    // Next also retires a reading started with the ear or a text selection.
+    // Next also retires a reading started from a text selection.
     if (ownsAudio) {
       ownsAudio = false;
       try { if (typeof cancelExcerptPlayback === 'function') cancelExcerptPlayback(); } catch { /* already stopped */ }
@@ -16085,7 +16084,7 @@ function retireCardSpeech() {
   document.getElementById('card-say-front')?.classList.remove('is-speaking');
 }
 window.addEventListener('pagehide', () => { voiceLayer?.stop(); retireCardSpeech(); });
-// Hidden (the screen locked, another app, another tab): a card's speech, a word's 音, the tutor's line and the ear's voice
+// Hidden (the screen locked, another app, another tab): a card's speech, a word's 音, the tutor's line and a selection's voice
 // end as before (retireCardSpeech); an article read he started goes on, the reader's own to end (L1, 2026-11-12; John:
 // "when i hit play, the only thing that should stop that is hitting the pause button itself"). Leaving for good
 // (pagehide, above) still ends everything.
@@ -16252,8 +16251,6 @@ function appendReviewFrontVoice(face, item, { printed, blanked }) {
   // the decision is the voice layer's (modules/card-audio.mjs, loaded beside the app): without the layer there is no voice and no control
   const target = voiceLayer?.frontVoice?.({ kind: item.t, printed, blanked, label: item.label, reading, readings });
   if (!target) return;
-  // with this control on the face, the ear may read the printed word, and says there what this control says (the voice
-  // layer's cardQuestion; the lead's ruling after the combine's review, F1)
   const row = el('div', 'review-reading-row review-front-voice');
   const note = el('span', 'say-note');
   note.id = 'card-say-front-note'; note.setAttribute('role', 'status'); note.setAttribute('aria-live', 'polite');
@@ -16299,7 +16296,7 @@ function mountSettledFrontVoice(item) {
   const matches = reviewTokenMatcher(item.id, savedAnswerFor(item));
   if (saved?.tokens && takenContext(item, matches)) return;
   if ((S.srs[srsKey('word', item.id)]?.reps || 0) % 2 === 1 && (!exampleSearchSettled(item.id, matches) || findExamples(item.id, 1, null, matches).length)) return;
-  // settled printed: the control stands now, and with it the ear may read the printed word, saying what the control says
+  // settled printed: the control stands now
   appendReviewFrontVoice(face, item, { printed: true, blanked: false });
 }
 /** An article or the archive's index has arrived or failed to load: the review card face-down now, if it is a word's, may
@@ -34008,7 +34005,7 @@ function renderReview(main) {
     moreBtn.remove();
     const unavailable = el('div', 'review-face');
     unavailable.id = 'review-answer-unavailable';
-    // it prints the card's word with no answer and no control: closed to the ear, as a question face is (no reading guessed)
+    // it prints the card's word with no answer and no control: closed to a selection's Listen button, as a question face is (no reading guessed)
     unavailable.dataset.cardFace = 'question';
     // D23: a word whose saved answer is missing or contradicts its card is shown
     // honestly and never graded, in the same face as a kanji without its record
@@ -34185,8 +34182,8 @@ function renderReview(main) {
   if (face.dataset.printedPrompt === 'true' && faceSettled) {
     appendReviewFrontVoice(face, item, { printed: true, blanked: false });
   }
-  // on a question face the only voice is the card's own control (the lead's ruling after the combine's review, F1): the ear
-  // (modules/ear.mjs) reads only the printed word where that control stands, and says what it says; nothing else here
+  // on a question face the only voice is the card's own control (the lead's ruling after the combine's review, F1): a
+  // selection there gets no Listen button (modules/read-selection.mjs)
   if (!rv.revealed) face.dataset.cardFace = 'question';
   if (rv.revealed && !['sentence', 'question'].includes(item.t)) {
     const backc = reviewCardBack(item, presented?.answer) || { reading: '', senses: [] };
@@ -35847,9 +35844,9 @@ function renderStudyRoom(main) {
   main.append(name);
   // M6 · the room's card requests reach Bunki's one keep (keepStudyRoomWord)
   // the room's "say answers aloud when shown" is Bunki's one voice switch (his must M16): it reads and writes the same
-  // device choice, so off in Settings is off in the room too
+  // device choice, so off in Settings, as it is until he turns it on, is off in the room too
   const voiceOnReveal = {
-    read: () => wordVoice() !== 'off',
+    read: () => wordVoice() === 'on',
     write: (on) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, on ? 'on' : 'off'),
   };
   const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal }); };
@@ -36539,7 +36536,7 @@ function renderProbe(main) {
   main.append(progress);
 
   const face = el('div', 'review-face');
-  // the reading is the question: before it is shown the ear reads nothing on this face (it has no control of its own)
+  // the reading is the question: before it is shown a selection on this face gets no Listen button
   if (!pr.revealed) face.dataset.cardFace = 'question';
   face.append(el('div', 'review-front', it.w));
   const probeAnswer = it.r ? { status: 'available', head: it.w, reading: it.r, source: 'core' } : null;
@@ -40180,7 +40177,7 @@ const voiceLayerListeners = new Set();
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   void import(window.__KAIRO_VOICE_LAYER_URL__ || './modules/voice-layer.mjs').then((layer) => {
     voiceLayer = layer.installVoiceLayer({
-      tx, el, uiIcon, sealCaption,
+      tx, el, uiIcon,
       view: () => S.view,
       // on reveal: a card's answer and an opened word play themselves once from an available recording (off by default;
       // automatic reveal never synthesizes)
@@ -42523,14 +42520,14 @@ function renderStrokePage(root) {
  * stroke data (kana, a rare glyph) stands written from the first frame. */
 const WORD_BRUSH_KEY = 'kairo-word-brush-v1';
 const WORD_BRUSH = Object.freeze(['first', 'always', 'never']);
-/* 声 — on reveal. A card's answer and an opened word say themselves once, through the app's own voice (no pairing).
- * ON is the default and this one switch turns it off: John's own answer, 2026-11-10 ("On reveal, both apps"), and his
- * must of 2026-12-19 ("Words and answers speak on reveal in both apps, with one switch to turn it off"). The key is the
- * one that evening's switch wrote, and both explicit stored values are kept as they are: no migration, and nothing is
- * written by a read.
- * The older 'kairo-word-voice-v1' (from when the voice by itself was free device speech) is never read or written again. */
-const WORD_VOICE_KEY = 'kairo-voice-by-itself-v1';
-const WORD_VOICE = Object.freeze(['on', 'off']);
+/* 声 — on reveal. OFF is the default: a sound comes when he presses a speaker button and at no other time. His must of
+ * 2026-12-22 ("I do not want the voice to play automatically but only when I push the speaker button"), which reverses the
+ * one of 2026-12-19 (on reveal in both apps). This one switch can still turn it on, and then a card's answer and an
+ * opened word say themselves once, through the app's own voice (no pairing). Nothing is written by a read.
+ * The key is new with the ruling: an On kept under 'kairo-voice-by-itself-v1' was the old default's, and is never read or
+ * written again, and nor is 'kairo-word-voice-v1' before it (from when the voice by itself was free device speech). */
+const WORD_VOICE_KEY = 'kairo-voice-by-itself-v2';
+const WORD_VOICE = Object.freeze(['off', 'on']);
 /** A device choice (never the learner record), read once and kept for the session when storage cannot keep it — the
  * writing speed's own way. The first of `allowed` is the default. */
 function wordPref(key, field, allowed) {
@@ -42549,8 +42546,8 @@ function setWordPref(key, field, allowed, value) {
 }
 /** 筆 — when a word writes itself: 'first' (a first meeting: new or met), 'always', 'never'. */
 const wordBrush = () => wordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH);
-/** 声 — a card's answer and an opened word said once by themselves, through the app's own voice: 'on' unless he
- * turned it 'off'. */
+/** 声 — a card's answer and an opened word said once by themselves, through the app's own voice: 'off' unless he
+ * turned it 'on'. */
 const wordVoice = () => wordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE);
 /* 読んでいる文をハイライト — the read-along light on what is being read (John, 2026-11-11: "the option to have no highlighting
  * at all"). 'on' is the default and this one switch turns every band, tint and underline off, on this device only. The

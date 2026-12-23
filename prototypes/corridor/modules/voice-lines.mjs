@@ -2,9 +2,9 @@
  *
  * The owner's rule: real voices or silence, and when there is silence, one plain line that says why. This module is the
  * one place that holds those lines and the words on the voice controls, in Japanese and English, as [ja, en] pairs for
- * the app's tx(ja, en). A cause has its line and its short form (for the play bar, the ear's label and Settings' "Last
+ * the app's tx(ja, en). A cause has its line and its short form (for the play bar and Settings' "Last
  * tap", where a sentence does not fit). Every surface takes its words from here: the line beside a control and the
- * control's title, the play bar, the ear's line and label, Settings, the Speak room. No other file holds a voice line.
+ * control's title, the play bar, the line beside a selection, Settings, the Speak room. No other file holds a voice line.
  *
  * What a learner sees, and why:
  * - The same cause reads the same everywhere. A slow answer is "took too long", never "busy"; "busy" is the server
@@ -51,7 +51,7 @@ const VOICE_CODE_CAUSE = Object.freeze({
   'authentication-required': 'pair-again',
   'network-failed': 'no-connection',
   'offline': 'offline',
-  // the client's 20 s, the seam's 15 s wait after it, and the ear's own limit (ear.mjs EAR_SLOW) are all "too slow"
+  // the client's 20 s, the seam's 15 s wait after it, and a selection's own limit (read-selection.mjs VOICE_SLOW) are all "too slow"
   'voice-timeout': 'too-slow', 'ear-too-slow': 'too-slow',
   'voice-unavailable': 'busy',
   'request-rate-limit': 'wait-a-minute',
@@ -95,7 +95,7 @@ function voiceLineOf(code, { time = null } = {}) {
   if (cause === 'failed' && VOICE_NO_TAP.includes(code)) return [...VOICE_FAILED_NO_ACTION];
   return [ja, en];
 }
-/** The short form for a code, as [ja, en]: for the play bar, the ear's label and Settings' last tap. The two Bunki-only
+/** The short form for a code, as [ja, en]: for the play bar and Settings' last tap. The two Bunki-only
  * causes have none (they are never on those surfaces); C17's stands in. */
 function voiceShortOf(code) {
   if (code === 'recording-missing') return ['録音なし', 'No recording'];
@@ -110,27 +110,13 @@ const VOICE_WORDS = Object.freeze({
   pause: voiceLinePair('一時停止', 'Pause'),
   resume: voiceLinePair('続きを聞く', 'Resume'),
   stop: voiceLinePair('止める', 'Stop'),
-  earOff: voiceLinePair('耳：オフ', 'Ear: off'),
-  earArmed: voiceLinePair('耳：次のタップを読み上げます', 'Ear: reads your next tap'),
-  earHeld: voiceLinePair('耳：オン', 'Ear: on'),
-  earSpeaking: voiceLinePair('耳：読み上げ中', 'Ear: speaking'),
   speed: voiceLinePair('読む速さ', 'Reading speed'),
   selection: voiceLinePair('選んだ日本語を読む', 'Read the selected Japanese'),
   // Bunki's own row (the ruling's amendment, 2026-11-14): in Bunki the one switch also covers an opened word (corridor.js,
   // WORD_VOICE), so Nihongo Study's "Say answers aloud when shown" would be untrue here; the budget line stands beside it
   speakOnReveal: voiceLinePair('答えと開いた語を読み上げる', 'Say answers and opened words aloud'),
 });
-/** The ear's title while it is off: its state, then how it is used, true on a Mac (a held ear reads what the pointer rests
- * on) and on a phone (it reads every tap). */
-const VOICE_EAR_HELP = voiceLinePair('耳：オフ。タップ：次にタップした日本語を読み上げます。長押し：耳をオンのままにします。', 'Ear: off. Tap: reads the next Japanese you tap. Hold: keeps the ear on.');
-const VOICE_EAR_STATE = Object.freeze({ off: 'earOff', armed: 'earArmed', held: 'earHeld', speaking: 'earSpeaking' });
-/** The ear's label for its state, as [ja, en]; with no voice, the short form of the cause. */
-function voiceEarLabel(state, code = null) {
-  if (state === 'novoice') { const [ja, en] = voiceShortOf(code); return [`耳：声なし（${ja}）`, `Ear: no voice (${en})`]; }
-  return [...VOICE_WORDS[VOICE_EAR_STATE[state] || 'earOff']];
-}
-
-/** How long a line beside a control, or the ear's, stands when nothing else takes it away. */
+/** How long a line beside a control stands when nothing else takes it away. */
 const VOICE_LINE_STANDS_MS = 4000;
 
 /** Settings, Writing and voice: whether the voice is on, the last tap or sentence, and the limits' lines with the figure
@@ -165,4 +151,4 @@ const VOICE_NOTES = Object.freeze({
   answerUpdated: voiceLinePair('答えが更新されました。タップで聞けます。', 'Answer updated. Tap to listen.'),
 });
 
-export { VOICE_CAUSES, VOICE_CODE_CAUSE, VOICE_NO_TAP, VOICE_FAILED_NO_ACTION, voiceCauseOf, voiceLineOf, voiceShortOf, VOICE_WORDS, VOICE_EAR_HELP, voiceEarLabel, VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, voiceSettingsLine, VOICE_NOTES };
+export { VOICE_CAUSES, VOICE_CODE_CAUSE, VOICE_NO_TAP, VOICE_FAILED_NO_ACTION, voiceCauseOf, voiceLineOf, voiceShortOf, VOICE_WORDS, VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, voiceSettingsLine, VOICE_NOTES };

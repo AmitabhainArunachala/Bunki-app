@@ -247,10 +247,6 @@ html[data-room='deckplay'] body:has([data-shared-study='ready']) #bunki-look-sea
      The shared frame instead reserves this left slot in the host toolbar. */
   top: env(safe-area-inset-top, 0px) !important;
 }
-/* Avoid duplicate outer chrome ear mark while embedded Nihongo Study owns its own working ear inside the frame. */
-html[data-room='deckplay'] body:has(#app > main > [data-shared-study='ready']) #app > .chrome > .ear-spot {
-  display: none;
-}
 @media (max-width: 640px) {
   [data-shared-study='ready'] > .shared-study-back { margin-inline-start: 12px; padding-inline: 12px; }
   [data-shared-study='ready'] > p { margin-inline-end: 12px; padding: 5px 10px; }

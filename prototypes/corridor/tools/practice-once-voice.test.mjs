@@ -1,7 +1,7 @@
 /* global URL, document, localStorage, window */
 // Row 85 — Practice-once sentence speaker:
 // 1. Q10 rule: before Show answer, ZERO speaker button, ZERO automatic speech,
-//    and the Ear (耳) cannot speak inside the unrevealed Practice-once dialog.
+//    and a tap or a selection cannot speak inside the unrevealed Practice-once dialog.
 // 2. Approved-source playback: after Show answer on a bundled passage sentence,
 //    the quiet speaker mounts and plays through the existing voice seam on tap
 //    (verified end-to-end against the repository's offline fake voice server),
@@ -87,7 +87,7 @@ before(async () => {
       true,
     );
     try {
-      localStorage.setItem('kairo-voice-by-itself-v1', 'off');
+      localStorage.setItem('kairo-voice-by-itself-v2', 'off');
       localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
     } catch { /* ignore */ }
   });
@@ -99,7 +99,7 @@ before(async () => {
   const pairPage = await pairedContext.newPage();
   pairPage.setDefaultTimeout(20000);
   await pairPage.goto(`${base}?ui=bi&room=me`, { waitUntil: 'load' });
-  await pairPage.waitForFunction(() => document.body.dataset.ready === '1' && 'ear' in document.documentElement.dataset, null, { timeout: 30000 });
+  await pairPage.waitForFunction(() => document.body.dataset.ready === '1' && !!document.getElementById('read-selection-style'), null, { timeout: 30000 });
   await pairPage.locator('#me-settings').click();
   await pairPage.locator('#voice-connect').click();
   await pairPage.locator('#voice-pair-learner').fill(
@@ -128,7 +128,7 @@ async function openWordSheet({ lang = 'bi', query = `?read=${ARTICLE}&word=${enc
   page.on('pageerror', (err) => errors.push(String(err.message || err)));
   const qs = `${query}&ui=${lang === 'ja' ? 'ja' : 'bi'}`;
   await page.goto(base + qs, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.body.dataset.ready === '1' && 'ear' in document.documentElement.dataset, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.body.dataset.ready === '1' && !!document.getElementById('read-selection-style'), null, { timeout: 30000 });
   await page.locator('#sheet[data-node^="word:"]').waitFor();
   await page.locator('[data-practice-once="true"]').waitFor({ timeout: 15000 });
   await page.waitForTimeout(250);
@@ -171,15 +171,13 @@ test('Practice once enforces Q10 pre-reveal lock, plays approved bundled sentenc
     assert.equal(fake.speaks().length, speaksStart, 'zero voice requests before Show answer');
     assert.ok(preReveal.sentenceText.length > 0, 'practice sentence rendered');
 
-    // 2. Ear (耳) must NOT speak an unrevealed Practice-once sentence either (Q10!)
-    await page.evaluate(() => {
-      const earBtn = document.querySelector('#sheet .ear-mark, .ear-mark');
-      if (earBtn) earBtn.click();
-    });
-    await page.waitForTimeout(100);
+    // 2. A tap on the unrevealed sentence says nothing, and selecting it offers no Listen button (Q10!)
     await page.locator('.ws-practice-once-sentence').click();
-    await page.waitForTimeout(250);
-    assert.equal(fake.speaks().length, speaksStart, 'Ear must not voice unrevealed Practice-once sentence');
+    await page.evaluate(() => getSelection().selectAllChildren(document.querySelector('.ws-practice-once-sentence')));
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.read-selection:visible').count(), 0, 'no Listen button on an unrevealed sentence');
+    await page.evaluate(() => getSelection().removeAllRanges());
+    assert.equal(fake.speaks().length, speaksStart, 'the unrevealed Practice-once sentence stays silent');
 
     // 3. Reveal answer -> speaker appears for approved bundled sentence, still zero auto-speak
     await page.locator('[data-practice-once-reveal="true"]').click();

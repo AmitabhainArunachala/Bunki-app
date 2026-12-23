@@ -4190,7 +4190,7 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
 .ginga-seal > .seal-caption,
 #app > .chrome > button.theme-seal > .seal-caption,
 .scale-thread > [data-scale-out] > .seal-caption,
-:is(.bar-gate, .nav-symbol, .ear-mark, .layers-mark) > .seal-caption {
+:is(.bar-gate, .nav-symbol, .layers-mark) > .seal-caption {
   position: absolute;
   left: 50%;
   bottom: 0;
@@ -4202,11 +4202,11 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
 }
 .ginga-seal > .seal-caption,
 #app > .chrome > button.theme-seal > .seal-caption,
-:is(.bar-gate, .nav-symbol, .ear-mark, .layers-mark) > .seal-caption {
+:is(.bar-gate, .nav-symbol, .layers-mark) > .seal-caption {
   text-shadow: 0 0 2px var(--ground-0, #f6f1e6), 0 0 2px var(--ground-0, #f6f1e6);
 }
-/* the gate and the ear draw their hairline square 7 or 8 px in: the name hangs a hair under it, as the 藍 and 試 seals' do */
-:is(.bar-gate, .nav-symbol, .ear-mark) > .seal-caption { bottom: -1px; }
+/* the gate draws its hairline square 7 or 8 px in: the name hangs a hair under it, as the 藍 and 試 seals' do */
+:is(.bar-gate, .nav-symbol) > .seal-caption { bottom: -1px; }
 .scale-thread > [data-scale-out]:has(> .seal-caption) { padding-block: 6px 14px; }
 html[data-room='door'] body.ginga #ginga-search.ginga-search {
   width: 44px;
@@ -4638,9 +4638,6 @@ body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
   max-width: calc(50% - 130px);
 }
 body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
-@media (min-width: 641px) {
-  body #sheet > .sheet-bar > .bar-gate + .ear-spot { left: calc(50% + 23px); }
-}
 @media (max-width: 640px) {
   body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { max-width: calc(50% - 86px); }
 }
@@ -4672,7 +4669,7 @@ body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 /* a phone's page bar holds seven doors: they stand one after another, none centred over its neighbour. The narrowest
    phones leave the gate to the rooms' own bar; Home is beside Back on both */
 @media (max-width: 760px) {
-  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > :is(.bar-gate, .ear-spot) { position: relative; left: auto; top: auto; margin: 0; flex: none; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .bar-gate { position: relative; left: auto; top: auto; margin: 0; flex: none; }
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) { gap: 0; padding-inline: 4px; }
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .sheet-search { margin: 0; flex: none; }
 }

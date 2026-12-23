@@ -4,14 +4,12 @@
  * source folder) and the repository's silent stand-in voice server. No sound, no real voice server, no token or code.
  *
  *   node prototypes/corridor/tools/verify-voice-lines.mjs --site <dir> [--engine chromium|webkit] [--width 1728|390]
- *        [--lang en|ja] [--port 19602] [--only mark,bar,ear,settings,clears,controls] [--causes 503,401,...] [--shots <dir>]
+ *        [--lang en|ja] [--port 19602] [--only mark,bar,settings,clears,controls] [--causes 503,401,...] [--shots <dir>]
  *
  *  mark      the line beside a control (a word page's headword mark) and the control's title: exactly the cause's line;
  *            it goes after about four seconds; the next press does what the line says (it speaks once the cause has
  *            passed, or says the same again where nothing passes by itself, without asking the server)
  *  bar       the reader's play bar: its note is the short form, its title the line
- *  ear       the ear armed, a tap on the headword: the line under the ear, the label "Ear: no voice (short)"; it goes
- *            after about four seconds
  *  settings  the lasting causes, as Settings shows them while it is open (the dollar figure beside the limits)
  *  clears    a line goes at the next press, at once, and a success leaves none
  *  controls  every voice control pressed while the voice is busy: what appears, and where (a silent press is a fault)
@@ -35,7 +33,7 @@ const WIDTH = Number(arg('--width', '1728'));
 const LANG = arg('--lang', 'en');
 const PORT = Number(arg('--port', '19602'));
 const SHOTS = arg('--shots', '');
-const ONLY = new Set(arg('--only', 'mark,bar,ear,settings,clears').split(',').filter(Boolean));
+const ONLY = new Set(arg('--only', 'mark,bar,settings,clears').split(',').filter(Boolean));
 if (!SITE) { console.error('usage: verify-voice-lines.mjs --site <dir>'); process.exit(2); }
 if (!(PORT >= 19600 && PORT <= 19608)) { console.error(`port ${PORT} is not one of 19600-19608`); process.exit(2); }
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -80,7 +78,7 @@ async function freshPage({ paired = true } = {}) {
     if (window.speechSynthesis) { const proto = Object.getPrototypeOf(window.speechSynthesis); proto.speak = function () {}; proto.cancel = function () {}; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) { const connect = AudioNode.prototype.connect; AudioNode.prototype.connect = function (dest, ...rest) { if (dest instanceof AudioDestinationNode) { const gain = this.context.createGain(); gain.gain.value = 0; connect.call(this, gain); return connect.call(gain, dest, ...rest); } return connect.call(this, dest, ...rest); }; }
-    try { localStorage.setItem('kairo-voice-by-itself-v1', 'off'); localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'); } catch { /* storage blocked */ }
+    try { localStorage.setItem('kairo-voice-by-itself-v2', 'off'); localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'); } catch { /* storage blocked */ }
   });
   await context.route('**/*', (route) => { const u = new URL(route.request().url()); return ['127.0.0.1', 'localhost'].includes(u.hostname) || !/^https?:$/u.test(u.protocol) ? route.continue() : route.abort(); });
   const page = await context.newPage();
@@ -91,7 +89,7 @@ async function freshPage({ paired = true } = {}) {
   p.press = async (target) => { const l = typeof target === 'string' ? page.locator(target).first() : target; if (phone) await l.tap(); else await l.click(); };
   p.open = async (query, wait = null) => {
     await page.goto(`${ORIGIN}/?ui=${UI}${query ? `&${query}` : ''}`, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.body.dataset.ready === '1' && 'ear' in document.documentElement.dataset, null, { timeout: 90000 });
+    await page.waitForFunction(() => document.body.dataset.ready === '1' && !!document.getElementById('read-selection-style'), null, { timeout: 90000 });
     if (wait) await page.locator(wait).first().waitFor({ timeout: 60000 });
     await settled(page);
   };
@@ -107,11 +105,11 @@ async function freshPage({ paired = true } = {}) {
   if (paired) await p.pair();
   return p;
 }
-/** The page has stopped changing: nothing added or removed for 700 ms (the ear's own nodes apart). */
+/** The page has stopped changing: nothing added or removed for 700 ms (the selection button's own nodes apart). */
 async function settled(page) {
   await page.evaluate(() => new Promise((done) => {
     let last = performance.now();
-    const seen = new MutationObserver((records) => { if (records.some((r) => !(r.target.nodeType === 1 && r.target.closest?.('[data-ear-own]')))) last = performance.now(); });
+    const seen = new MutationObserver((records) => { if (records.some((r) => !(r.target.nodeType === 1 && r.target.closest?.('[data-read-selection]')))) last = performance.now(); });
     seen.observe(document.body, { childList: true, subtree: true });
     const tick = () => { if (performance.now() - last > 700) { seen.disconnect(); done(); } else setTimeout(tick, 100); };
     setTimeout(tick, 100);
@@ -300,34 +298,6 @@ async function barCase(cause) {
   await p.context.close();
 }
 
-async function earCase(cause) {
-  const p = await freshPage({ paired: cause.setup !== 'unpaired' });
-  const { page } = p;
-  await prepare(p, cause, WORD, HEAD_MARK);
-  const spot = '#sheet > .sheet-bar > .bar-gate + .ear-spot';
-  const near = { headword: '#sheet > h2.headword', mark: HEAD_MARK, ear: `${spot} .ear-mark`, next: '#sheet > h2.headword + *' };
-  const before = await where(page, near);
-  await p.press(`${spot} .ear-mark`);
-  await until(page, () => document.documentElement.dataset.ear === 'armed', null, 5000);
-  fake.failNext(cause.script || []);
-  await cut(p, cause);
-  await p.press('#sheet > h2.headword');
-  const read = (sel) => { const why = document.querySelector(`${sel} .ear-why`); return why && !why.hidden && why.textContent ? [why.textContent, document.querySelector(`${sel} .ear-mark`).getAttribute('aria-label')] : null; };
-  const seen = await until(page, read, spot, cause.slow ? 40000 : 20000);
-  p.cutOn = false;
-  const during = await where(page, near);
-  await shot(p, `ear-${cause.key}`);
-  const gone = seen ? await goneAfter(page, read, spot, 9000) : null;
-  const after = await where(page, near);
-  const quiet = cause.code === 'nothing-to-say';
-  row('ear', cause.key, quiet ? { 'a quiet end (nothing struck)': seen === null || JSON.stringify(seen) } : {
-    line: (seen && matches(seen[0], cause.code)) || `${JSON.stringify(seen?.[0])} ≠ ${JSON.stringify(lineOf(cause.code))}`,
-    label: (seen && seen[1] === T(L.voiceEarLabel('novoice', cause.code))) || `${JSON.stringify(seen?.[1])} ≠ ${JSON.stringify(T(L.voiceEarLabel('novoice', cause.code)))}`,
-    'goes after about 4 s': (gone !== null && gone >= 3000 && gone <= 6500) || `gone after ${gone} ms`,
-  }, { seen, goneAfterMs: gone, moved: { during: moved(before, during), after: moved(before, after) }, errors: p.errors.slice(0, 3) });
-  await p.context.close();
-}
-
 /** The lasting causes, as Settings shows them: caused by a press on Today (the ear on its Japanese), then Settings. */
 const LASTING = { 'not-paired': 'state', '401': 'state', minute: 'blocked', day: 'blocked', whole: 'blocked', 'no-new': 'blocked' };
 async function settingsCase(cause) {
@@ -405,7 +375,7 @@ async function clearsCase() {
 async function controlsCase() {
   const busy = () => { fake.clearNext(); fake.failNext(...Array.from({ length: 4 }, () => [{ status: 503, error: 'voice-unavailable' }, { status: 503, error: 'voice-unavailable' }])); };
   const want = lineOf('voice-unavailable');
-  /** What stands near `sel` after its press: the first line found (a note beside it, the ear's line, a status). */
+  /** What stands near `sel` after its press: the first line found (a note beside it, the selection button's line, a status). */
   const lineNear = (sel) => {
     const control = document.querySelector(sel);
     if (!control) return null;
@@ -414,7 +384,7 @@ async function controlsCase() {
       ['beside', control.nextElementSibling?.classList.contains('voice-note') ? control.nextElementSibling : null],
       ['in its row', control.parentElement?.querySelector(':scope > .say-note')],
       ['under the word', control.closest('.kp-word')?.nextElementSibling?.classList.contains('voice-note') ? control.closest('.kp-word').nextElementSibling : null],
-      ['under the ear', [...document.querySelectorAll('.ear-why')].find(shown)],
+      ['under the selection button', [...document.querySelectorAll('.read-selection-why')].find(shown)],
     ];
     for (const [where, node] of candidates) {
       if (shown(node)) {
@@ -429,9 +399,9 @@ async function controlsCase() {
       if (prepare) await prepare(p);
       const control = p.page.locator(sel).first();
       if (!(await control.count())) { row('controls', name, { 'the control stands here': 'not reached' }); return; }
-      // the 読む chip goes when the page scrolls, and Playwright's touch tap brings no click on it in headless WebKit (the
-      // lane's own ear check presses it the same way): its click, as a tap's
-      const chip = sel === '.ear-chip';
+      // the 読む chip goes when the page scrolls, and Playwright's touch tap brings no click on it in headless WebKit:
+      // its click, as a tap's
+      const chip = sel === '.read-selection';
       if (!chip) await control.scrollIntoViewIfNeeded().catch(() => {});
       busy();
       if (chip && phone) await control.dispatchEvent('click', { detail: 1 }); else await p.press(control);
@@ -466,9 +436,9 @@ async function controlsCase() {
       range.setStart(text, 0); range.setEnd(text, Math.min(text.nodeValue.length, 8));
       const s = getSelection(); s.removeAllRanges(); s.addRange(range);
     }, within);
-    await page.locator('.ear-chip').waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('.read-selection').waitFor({ state: 'visible', timeout: 5000 });
   };
-  await press(p, '読む on a selection (reader)', '.ear-chip', (q) => select(q, '#reader p.reader-prose'));
+  await press(p, '読む on a selection (reader)', '.read-selection', (q) => select(q, '#reader p.reader-prose'));
   // the play bar
   await p.open('read=wikinews:1403', '#listen-open');
   await closeBox(p);
@@ -477,7 +447,7 @@ async function controlsCase() {
   await p.press('#listen-toggle');
   const bar = await until(p.page, () => { const n = document.getElementById('listen-note'); return n?.title ? [n.textContent, n.title] : null; }, null, 20000);
   row('controls', 'play bar', { 'its short form, the line as its title': (bar && bar[0] === shortOf('voice-unavailable') && bar[1] === want) || JSON.stringify(bar) }, { seen: bar });
-  // a deck card: its question side's control, its answer's, and 読む on the answer (no ear mark stands on a card)
+  // a deck card: its question side's control, its answer's, and 読む on the answer
   await p.open('room=dojo', '.learn-go-deck');
   await p.press('.learn-go-deck');
   await p.page.locator('#kp-reveal').waitFor({ timeout: 30000 });
@@ -486,7 +456,7 @@ async function controlsCase() {
   await p.press('#kp-reveal').catch(() => {});
   await p.page.locator('#kp-listen-word').waitFor({ timeout: 20000 }).catch(() => {});
   await press(p, 'deck card, answer side', '#kp-listen-word');
-  await press(p, '読む on a selection (deck card answer)', '.ear-chip', (q) => select(q, '.kp-answer'));
+  await press(p, '読む on a selection (deck card answer)', '.read-selection', (q) => select(q, '.kp-answer'));
   await p.context.close();
 }
 
@@ -518,7 +488,6 @@ try {
   for (const cause of CAUSES.filter((c) => ONLY_CAUSES.has(c.key))) {
     if (ONLY.has('mark')) await markCase(cause).catch((e) => row('control line', cause.key, { ran: String(e.message || e).slice(0, 200) }));
     if (ONLY.has('bar')) await barCase(cause).catch((e) => row('play bar', cause.key, { ran: String(e.message || e).slice(0, 200) }));
-    if (ONLY.has('ear')) await earCase(cause).catch((e) => row('ear', cause.key, { ran: String(e.message || e).slice(0, 200) }));
     if (ONLY.has('settings')) await settingsCase(cause).catch((e) => row('Settings', cause.key, { ran: String(e.message || e).slice(0, 200) }));
   }
   if (ONLY.has('clears')) await clearsCase().catch((e) => row('control line', 'next press', { ran: String(e.message || e).slice(0, 200) }));

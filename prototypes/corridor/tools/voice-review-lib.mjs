@@ -1,9 +1,9 @@
-// The independent review of the ear (2026-11-11): a silent harness for its browser checks.
+// A silent harness for browser checks of the voice (from the review of 2026-11-11).
 // Chromium (--mute-audio) or WebKit (headless), loopback only, the stand-in voice server (silent WAVs, no provider, no
 // real token), every media element forced muted, the device voice swallowed, Web Audio through gain 0. The site is a
 // build of the head served on 127.0.0.1 (REVIEW_BASE); nothing leaves this machine and nothing makes a sound.
-import { chromium, webkit } from '../../../../node_modules/playwright-core/index.mjs';
-import { startFakeVoiceServer } from '../fake-voice-server.mjs';
+import { chromium, webkit } from '../../../node_modules/playwright-core/index.mjs';
+import { startFakeVoiceServer } from './fake-voice-server.mjs';
 
 export const BASE = process.env.REVIEW_BASE || 'http://127.0.0.1:19530/';
 export const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback; };
@@ -91,39 +91,11 @@ export const readState = (page) => page.evaluate(() => {
   const lit = [...document.querySelectorAll('#reader .tok[data-speaking]')];
   const row = document.querySelector('.listen-row');
   return { first: lit.length ? Number(lit[0].dataset.index) : -1, words: lit.length, state: row?.dataset.voiceState || '',
-    session: document.documentElement.dataset.readSession || '', ear: document.documentElement.dataset.ear || '',
-    earVoice: document.documentElement.hasAttribute('data-ear-voice'), readBands: document.querySelectorAll('.read-band').length,
-    earBands: document.querySelectorAll('.ear-band').length, box: !!document.getElementById('mini')?.getClientRects().length };
+    session: document.documentElement.dataset.readSession || '',
+    readBands: document.querySelectorAll('.read-band').length,
+    box: !!document.getElementById('mini')?.getClientRects().length };
 });
 
-/** The ear mark a person can see and reach on this screen. */
-export async function earMark(page) {
-  for (let i = 0; i < 20; i += 1) {
-    const n = await page.evaluate(() => {
-      let found = 0;
-      for (const mark of document.querySelectorAll('.ear-mark')) {
-        mark.removeAttribute('data-review-ear');
-        const r = mark.getBoundingClientRect();
-        if (r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ear-mark') === mark) { mark.setAttribute('data-review-ear', ''); found += 1; }
-      }
-      return found;
-    });
-    if (n) return page.locator('.ear-mark[data-review-ear]').first();
-    await page.waitForTimeout(100);
-  }
-  await page.evaluate(() => {
-    for (const mark of document.querySelectorAll('.ear-mark')) {
-      mark.removeAttribute('data-review-ear');
-      const r = mark.getBoundingClientRect();
-      if (r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ear-mark') === mark) mark.setAttribute('data-review-ear', '');
-    }
-  });
-  if (!(await page.locator('.ear-mark[data-review-ear]').count())) {
-    const where = await page.evaluate(() => [...document.querySelectorAll('.ear-mark')].map((m) => { const r = m.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return `${Math.round(r.left)},${Math.round(r.top)} ${r.width}x${r.height} hit=${hit ? hit.tagName + '.' + String(hit.className).slice(0, 40) + '#' + hit.id : 'none'}`; }));
-    throw new Error(`no reachable ear mark: ${where.join(' | ')}`);
-  }
-  return page.locator('.ear-mark[data-review-ear]').first();
-}
 /** The prototype's first-open line, answered as a person would (it stands over the lower screen until answered). */
 export async function dismissFirstLine(s) {
   const ok = s.page.locator('button', { hasText: /^(OK|わかった)$/ }).first();
@@ -133,41 +105,6 @@ export async function dismissFirstLine(s) {
     await s.sleep(400);
   }
 }
-export const earState = (page) => page.evaluate(() => document.documentElement.dataset.ear || '');
-
-/** A long press on the ear, as the builder's proof does it: a finger held on the glass through the browser's own touch
- * input (Chromium), or the mouse held down (a wide window). WebKit has no raw touch input here: its long press is the
- * pointer events the mark listens to, dispatched on the mark. */
-export async function holdOn(s) {
-  const { page } = s;
-  const mark = await earMark(page);
-  const box = await mark.boundingBox();
-  const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  if (s.phone && s.engine === 'chromium') {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    await s.sleep(700);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  } else if (s.phone) {
-    await page.evaluate(() => {
-      const mark = document.querySelector('.ear-mark[data-review-ear]');
-      mark.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch', button: 0 }));
-    });
-    await s.sleep(700);
-    await page.evaluate(() => {
-      const mark = document.querySelector('.ear-mark[data-review-ear]');
-      mark.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerType: 'touch', button: 0 }));
-      mark.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    });
-  } else {
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await s.sleep(700);
-    await page.mouse.up();
-  }
-  await page.waitForFunction(() => document.documentElement.dataset.ear === 'held', null, { timeout: 4000 });
-}
-
 export function reporter(tag) {
   const rows = [];
   const record = (name, problems, detail = '') => {

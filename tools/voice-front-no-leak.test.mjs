@@ -268,10 +268,10 @@ describe('the control on the face', () => {
     // a second press stops it
     page.mark('review-front-passage').click();
     expect(page.now()).toBe(null);
-    // and the ear stays closed on the face, as before
-    expect(
-      page.ear().context().cardQuestion(page.doc.querySelector('.review-cloze')),
-    ).toMatchObject({ open: null, say: null });
+    // and a selection on the face gets no Listen button
+    expect(page.selection().context().onQuestion(page.doc.querySelector('.review-cloze'))).toBe(
+      true,
+    );
   });
 
   it('no speaker on a withheld sentence, on a face with no hole, or on the answer side', async () => {
