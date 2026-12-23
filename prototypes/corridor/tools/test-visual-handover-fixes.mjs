@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../modules/srs-days.mjs';
 import { formatCorridorPauseWords } from '../modules/srs-ui-copy.mjs';
 
 const require = createRequire(import.meta.url);

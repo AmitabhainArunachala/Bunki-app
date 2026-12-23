@@ -1,4 +1,5 @@
-import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../../modules/srs-days.mjs';
+import { DAY_STARTS_AT_HOUR } from '../../modules/study-day.mjs';
 
 /** pin: data/fsrs-pin.json. The scheduler is built by the app's one schedule owner (srs-core.mjs) from it. PIN below is
  * this ledger format's name for that parameter set (the pin's own numbers since the first event), kept so every stored
@@ -7,7 +8,13 @@ import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-cor
 export function createEngine(data, api, pin) {
   const PIN = 'john-fsrs6-r090-ts541-v1';
   if (!pin || !Array.isArray(pin.w)) throw new Error('The scheduler pin is missing.');
-  const scheduler = srsCore.createScheduler(api, pin);
+  // This ledger keeps answers and works their dates out again each time. Answers given since the study day was put right
+  // carry `day: DAY_RULE` and are priced by it; every earlier one keeps the rule it was answered under, so no date the
+  // learner already has is moved. The zone is the ledger's own, Japan's.
+  const DAY_RULE = 'local-0400';
+  const zoneShift = () => (9 - DAY_STARTS_AT_HOUR) * 3600000;
+  const scheduler = srsCore.createScheduler(api, pin, null, zoneShift);
+  const earlier = srsCore.createUtcDayScheduler(api, pin);
   const isStep = state => !!state && (state.state === 1 || state.state === 3);
   const kinds = ['meaning','reading','grammar','apply'];
   const lessonMap = new Map(data.lessons.map(l => [l.id,l]));
@@ -25,9 +32,12 @@ export function createEngine(data, api, pin) {
     require(Number.isFinite(t) && iso(t) === value, 'Invalid event time.');
     return t;
   };
+  /** the study day of an instant, from 04:00 to 04:00 in the ledger's zone */
   const day = (ms,zone) => new Intl.DateTimeFormat('en-CA',{
     timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit'
-  }).format(new Date(ms));
+  }).format(new Date(ms-DAY_STARTS_AT_HOUR*3600000));
+  /** due now: a learning step from its minute, a review all through the study day it falls on */
+  const isDue = (state,now,zone) => state.due.getTime()<=now || (!isStep(state) && day(state.due.getTime(),zone)<=day(now,zone));
   function fresh(device) {
     return {format:'john-threads-progress',version:1,deck:data.id,content:data.contentDigest,
       scheduler:PIN,device,timezone:'Asia/Tokyo',events:[],settings:{newLimit:6,
@@ -60,6 +70,7 @@ export function createEngine(data, api, pin) {
       if(e.type==='grade') {
         require(cardMap.has(e.card),'A card in this backup is not in this edition.');
         require(Number.isInteger(e.rating) && e.rating>=1 && e.rating<=4,'Invalid review rating.');
+        require(e.day===undefined || e.day===DAY_RULE,'Unknown study day rule. Nothing was replaced.');
         require(Number.isFinite(e.durationMs) && e.durationMs>=0 && e.durationMs<=86400000,'Invalid review duration.');
       } else if(e.type==='undo') {
         require(seen.get(e.target)?.type==='grade' && !revoked.has(e.target),'Invalid undo event.');
@@ -86,7 +97,7 @@ export function createEngine(data, api, pin) {
       if(e.type!=='grade' || undone.has(e.id)) continue;
       const c=cardMap.get(e.card), at=new Date(e.at);
       const old=states.get(e.card)||api.createEmptyCard(at);
-      const result=scheduler.next(old,at,e.rating).card;
+      const result=(e.day===DAY_RULE?scheduler:earlier).next(old,at,e.rating).card;
       for (const k of ['stability','difficulty']) result[k]=Number(result[k].toFixed(8));
       states.set(e.card,result);
       if(!first.has(e.card))first.set(e.card,e.at);
@@ -110,7 +121,7 @@ export function createEngine(data, api, pin) {
       if(last && last.card!==c.id && day(Date.parse(last.at),ledger.timezone)===today){buried++;continue;}
       const state=d.states.get(c.id);
       if(!state)newCards.push(c);
-      else if(state.due.getTime()<=now)due.push(c);
+      else if(isDue(state,now,ledger.timezone))due.push(c);
       else waiting.push({card:c,at:state.due.getTime()});
     }
     due.sort((a,b)=>d.states.get(a.id).due-d.states.get(b.id).due||a.order-b.order);
@@ -137,7 +148,7 @@ export function createEngine(data, api, pin) {
     const q=queue(ledger,now,{ahead});
     require(q.due.some(c=>c.id===cardId)||q.newCards.some(c=>c.id===cardId)||(q.early&&q.next?.id===cardId),'This card is no longer eligible or is not due. Refresh the review.');
     require(Number.isInteger(rating)&&rating>=1&&rating<=4,'Choose a valid rating.');
-    return append(ledger,{type:'grade',card:cardId,rating,durationMs:Math.min(86400000,Math.max(0,durationMs))},id,now);
+    return append(ledger,{type:'grade',card:cardId,rating,day:DAY_RULE,durationMs:Math.min(86400000,Math.max(0,durationMs))},id,now);
   }
   function undo(ledger,id,now=Date.now()) {
     const latest=derive(ledger).grades.at(-1);

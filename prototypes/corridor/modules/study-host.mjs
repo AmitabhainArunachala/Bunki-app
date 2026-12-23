@@ -1,11 +1,12 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
+import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
 import { kanjiLevelNumber, learnerLevel, levelDistance, meReviewPanel } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
 import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
+import { studyDayKey } from './study-day.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
 import { GRAMMARS } from './worlds.mjs';
 
@@ -433,7 +434,7 @@ function srsWhen(item) {
   const now = new Date();
   const due = new Date(rec.due);
   const ms = due.getTime() - now.getTime();
-  if (ms <= 0) return tx('いま', 'due now');
+  if (ms <= 0 || srsDueNow(rec, now)) return tx('いま', 'due now');
   const mins = Math.round(ms / 60000);
   if (mins < 60) return tx(`${mins} 分後`, `in ${mins} min`);
   const dayGap = Math.round((startOfDay(due) - startOfDay(now)) / 86400000);
@@ -604,7 +605,7 @@ function renderSrsStats(main, shared = null) {
   main.append(sheet);
   const DAY = 86400000;
   const now = new Date();
-  const today = S.stats[dayKey(now)] || {};
+  const today = S.stats[studyDayKey(now)] || {};
   const todayN = today.n || 0;
   const todayAgain = today.again || 0;
   sheet.append(el('p', 'stats-today', todayN

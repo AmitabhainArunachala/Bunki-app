@@ -14,6 +14,7 @@ import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsF
 import { aboveLearnerLevel, learnerLevel, nearLevelFirst, themeIx, wordLevelNumber } from './learner.mjs';
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
+import { endOfStudyDay } from './study-day.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
 import { teacherSentence } from './teacher.mjs';
 import { openSlip, wordRow } from './word-entry.mjs';
@@ -1156,9 +1157,7 @@ function wwDueToday(w) {
   if (!S.taken.some((row) => row.t === 'word' && row.id === w)) return false;
   const rec = S.srs[srsKey('word', w)];
   if (!rec) return true;
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-  return Date.parse(rec.due) <= end.getTime();
+  return Date.parse(rec.due) <= endOfStudyDay();
 }
 
 function wwDefault() {

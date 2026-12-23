@@ -117,6 +117,9 @@ const SHELL = [
   // the one vocabulary of the voice: corridor.js imports it at boot too (its lines show with no voice layer as well)
   'modules/voice-lines.mjs',
   'modules/srs-ui-copy.mjs',
+  'modules/study-day.mjs',
+  // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
+  'modules/srs-days.mjs',
   // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
   'modules/host.mjs',
   'modules/kanji-parts.mjs',

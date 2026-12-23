@@ -341,8 +341,7 @@ test('A second Reader → Review must attach the return door when resuming an un
     await import('../prototypes/corridor/tools/corridor-fixture-source.mjs');
   const { readerTicketFixture } =
     await import('../prototypes/corridor/tools/srs-hooks-corridor-layer.mjs');
-  const core =
-    await import('../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs');
+  const core = await import('../prototypes/corridor/modules/srs-days.mjs');
   const fsrsApi =
     await import('../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs');
   const f = readerTicketFixture(fixtureSource('prototypes/corridor'), {

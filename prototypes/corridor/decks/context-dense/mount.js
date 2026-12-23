@@ -626,7 +626,7 @@ function paintIndex(room, opts, state) {
   const list = h('ol', 'cd-toc');
   deck.cards.forEach((card, index) => {
     const stored = state.cards[card.id];
-    const due = stored && new Date(stored.due).getTime() <= now.getTime();
+    const due = stored && servable(stored, now);
     const item = h('li', due ? 'cd-due' : stored ? 'cd-known' : 'cd-unseen');
     const open = button('', 'cd-toc-row', () => {
       ui.previewId = card.id;

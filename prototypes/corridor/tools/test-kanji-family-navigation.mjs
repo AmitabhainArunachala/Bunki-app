@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { readAuthoredCorridor } from './authored-corridor-source.mjs';
-import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../modules/srs-days.mjs';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');

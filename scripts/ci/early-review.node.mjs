@@ -8,10 +8,7 @@ const read = (path) => readFileSync('prototypes/corridor/' + path, 'utf8');
 const host = read('corridor.js'),
   me = read('modules/learner.mjs'),
   adapter = read('study-engine-adapter.mjs');
-const srsCore = await import(
-  'data:text/javascript;base64,' +
-    Buffer.from(read('vendor/shared-study-engine/client/vendor/srs-core.mjs')).toString('base64')
-);
+const srsCore = await import('../../prototypes/corridor/modules/srs-days.mjs');
 function cut(text, from, to) {
   const i = text.indexOf(from),
     j = text.indexOf(to, i + from.length);
@@ -60,8 +57,9 @@ function session(storage = new Map(), opt = {}) {
       'word:chosen': rec(10, opt.state ?? 1),
       'word:later': rec(17),
       'word:far': rec(21),
-      'word:ordinary': rec(6, 2),
-      'word:outside': rec(7, 0),
+      // known cards due on a later study day (04:00 to 04:00): not due today
+      'word:ordinary': rec(24 * 60, 2),
+      'word:outside': rec(25 * 60, 2),
     },
   };
   let now = T;
@@ -93,6 +91,8 @@ function session(storage = new Map(), opt = {}) {
     TextEncoder,
     srsKey: (t, id) => t + ':' + id,
     dayKey: () => 'fixed',
+    studyDayKey: () => 'fixed',
+    srsDueNow: (card, now) => srsCore.servable({ ...card, due: new Date(card.due) }, now),
     srsWordRests: () => false,
     srsNewCards: (rows) => rows,
     srsNewPerDay: () => 5,
@@ -150,6 +150,10 @@ test('due totals omit all future steps and respect scope, suspension, learning s
   assert.deepEqual(ids(q.order), []);
   assert.deepEqual(ids(q.learn), []);
   assert.deepEqual(ids(q.ahead), ['chosen', 'later']);
+  // a known card is due all through its study day, not only from the minute it was last answered
+  const sameDay = session();
+  sameDay.S.srs[key('ordinary')] = rec(6, 2);
+  assert.deepEqual(ids(sameDay.api.todayQueue().order), ['ordinary']);
   f.addDue();
   q = f.api.todayQueue();
   assert.deepEqual(ids(q.order), ['due']);

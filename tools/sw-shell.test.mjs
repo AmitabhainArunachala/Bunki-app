@@ -229,6 +229,8 @@ describe('sw.js shell', () => {
       'decks/player/engine.js',
       'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
       'vendor/shared-study-engine/client/vendor/srs-core.mjs',
+      'modules/srs-days.mjs',
+      'modules/study-day.mjs',
       'modules/srs-ui-copy.mjs',
       'data/fsrs-pin.json',
     ]) {
