@@ -174,7 +174,7 @@ export function inkOf(bits, w, h, book) {
   if (book.rules) {
     // the frame first, which is thicker than the lines between columns but runs the whole page
     clean = withoutRules(clean, w, h, { thick: Math.round(pw * book.rules * 2), tall: ph * 2, wide: pw * 1.6 }, found);
-    clean = withoutRules(clean, w, h, { thick: Math.round(pw * book.rules), tall: ph * 0.45, wide: pw * 0.6 }, found);
+    clean = withoutRules(clean, w, h, { thick: Math.round(pw * book.rules), tall: ph * (book.upright ?? 0.45), wide: pw * 0.6 }, found);
   }
   // A frame, a fold or the edge of the page is far longer than a character. Dust is far smaller than a dot.
   const dust = pw * ph * (book.dust ?? 0.0006);
@@ -374,9 +374,20 @@ export function strokesOf(square, { pad = 4, hole = 0, thin = 0, again = false }
     // Bits of the frame or of the fold's printed mark sit at the rim of the square, away from the character. A length of
     // the frame is straighter and flatter than any brushed line.
     const rim = (q) => Math.min(q.cx - bx, bx + bw - q.cx) < bw * 0.14 || Math.min(q.cy - by, by + bh - q.cy) < bh * 0.12;
-    const scrap = (q) => q.area < total * 0.25 && ((q.line && away(q) > reach * 0.2) || (q.area < total * 0.12 && rim(q) && away(q) > reach * 0.9));
-    const bar = (q) => q.y1 - q.y0 < (q.x1 - q.x0) * (q.line === 'level' ? 0.16 : 0.08) && q.x1 - q.x0 > bw * 0.12;
-    const hair = (q) => width(q) < brush * 0.55 && Math.max(q.x1 - q.x0, q.y1 - q.y0) > width(q) * 7; // the end of a ruled line
+    const flat = (q) => q.y1 - q.y0 < (q.x1 - q.x0) * (q.line === 'level' ? 0.16 : 0.08) && q.x1 - q.x0 > bw * 0.12;
+    // What lies inside the letter belongs to it, however straight: the bars of 言, the 耳 in 聞. Only its strokes say where
+    // the letter is: the frames of the squares beside it don't.
+    const outside = (q) => {
+      const rest = p.filter((o) => o !== q && !strip.has(o) && !flat(o) && o.area >= total * 0.025);
+      return !rest.some((o) => o.x0 <= q.cx) || !rest.some((o) => o.x1 >= q.cx) || !rest.some((o) => o.y0 <= q.cy) || !rest.some((o) => o.y1 >= q.cy);
+    };
+    const scrap = (q) => q.area < total * 0.25 && ((q.line && away(q) > reach * 0.2 && outside(q)) || (q.area < total * 0.12 && rim(q) && away(q) > reach * 0.9));
+    const bar = (q) => flat(q) && outside(q);
+    const hair = (q) => {
+      const long = Math.max(q.x1 - q.x0, q.y1 - q.y0);
+      // a thin bare line, the end of a ruled one, wherever it lies; a thin rough streak only outside the letter
+      return width(q) < brush * 0.55 && long > width(q) * 7 && (outside(q) || q.area < width(q) * long * 1.6);
+    };
     const kept = p.filter((q) => (again && q.area > total * 0.015) || (width(q) > brush * thin && !alone(q) && !hair(q) && !scrap(q) && !bar(q) && !(strip.has(q) && away(q) > reach * 0.3)));
     // a crumb can lean on another that has just gone, so look again, for crumbs only, until nothing more goes
     if (kept.length && kept.length < p.length) return strokesOf({ ...square, pieces: kept }, { pad, hole, thin, again: true });

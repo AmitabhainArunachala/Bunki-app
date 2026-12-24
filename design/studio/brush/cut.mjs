@@ -216,7 +216,10 @@ async function cut() {
     const near = { x: { at: mid((g) => g.x.at), pitch: mid((g) => g.x.pitch), gap: mid((g) => g.x.gap) }, y: o.grid.y.map((_, k) => ({ at: mid((g) => g.y[k].at), pitch: mid((g) => g.y[k].pitch) })) };
     Object.assign(o, cutOpening(o.ink, o.w, o.h, o.how, near));
     delete o.ink;
-    o.glyphs = o.squares.map((s) => strokesOf(s, { hole: Math.round(s.box[2] * s.box[3] * 0.00006), thin: 0.3 }));
+    const hole = (s) => Math.round(s.box[2] * s.box[3] * 0.00006);
+    o.glyphs = o.squares.map((s) => strokesOf(s, { hole: hole(s), thin: 0.3 }));
+    // everything in the square, for the few letters where the cleaning took a stroke for a scratch
+    o.whole = o.squares.map((s) => strokesOf(s, { hole: hole(s) }));
     o.gists = o.glyphs.map((g) => g && gist(g));
   }
   // Name them: which stretch of the text looks most like this opening?
@@ -251,7 +254,10 @@ async function cut() {
     o.glyphs.forEach((g, i) => {
       const t = o.at === null ? null : TEXT[o.read ? (o.read[i] ?? -1) : o.at + i];
       if (!g || (!book.text && !t)) return;
-      rows.push({ frame: o.n, square: i, place: t?.n ?? null, char: t?.char ?? null, like: t ? Number(Math.max(...model[t.n - 1].map((m) => alike(o.gists[i], m))).toFixed(3)) : null, x: Math.round(g.x), y: Math.round(g.y), w: g.w, h: g.h, ink: squeeze(g.bits) });
+      const all = o.whole[i];
+      const at = ({ x, y, w, h, bits }) => ({ x: Math.round(x), y: Math.round(y), w, h, ink: squeeze(bits) });
+      const more = all.bits.reduce((n, b) => n + b, 0) > g.bits.reduce((n, b) => n + b, 0);
+      rows.push({ frame: o.n, square: i, place: t?.n ?? null, char: t?.char ?? null, like: t ? Number(Math.max(...model[t.n - 1].map((m) => alike(o.gists[i], m))).toFixed(3)) : null, ...at(g), ...(more && { all: at(all) }) });
     });
   if (!book.text) {
     // a page scanned twice gives two cuts of one character: keep the one closer to what it should look like
@@ -321,11 +327,11 @@ async function sheets() {
 
 /**
  * The cuts as the repository keeps them: fifty to a sheet, every pixel as it was scanned, with a line in index.tsv for
- * each. seen.tsv holds what somebody saw by eye: a broken cut is left out, an unfamiliar shape is marked.
+ * each. seen.tsv holds what somebody saw by eye: a broken cut is left out, a small flaw or an unfamiliar shape is marked.
  */
 async function pack() {
   const rows = JSON.parse(readFileSync(join(RAW, `${book.id}.json`), 'utf8'));
-  const seen = new Map(lines(join(HERE, 'seen.tsv')).slice(1).map((l) => l.split('\t')).filter(([hand]) => hand === book.id).map(([, at, form, char, wipe]) => [at, { form: form || undefined, char, wipe: Number(wipe) }]));
+  const seen = new Map(lines(join(HERE, 'seen.tsv')).slice(1).map((l) => l.split('\t')).filter(([hand]) => hand === book.id).map(([, at, form, char, wipe]) => [at, { form: form || undefined, char, wipe }]));
   const named = book.text ? new Map(lines(join(HERE, book.text)).slice(1).map((l) => l.split('\t')).map(([at, char, modern]) => [at, { char, modern }])) : null;
   const kept = [];
   for (const r of rows) {
@@ -334,9 +340,11 @@ async function pack() {
     const mark = seen.get(named ? `${r.frame}.${r.square + 1}` : String(r.place));
     const form = mark?.form ?? (t.char === t.modern ? 'same' : 'old');
     if (form === 'broken') continue;
-    if (mark?.wipe) Object.assign(r, wiped(r, mark.wipe));
+    // "+0.01" goes back to everything that was in the square before it drops the specks
+    if (mark?.wipe) Object.assign(r, wiped(mark.wipe.startsWith('+') && r.all ? r.all : r, Number(mark.wipe)));
     // where the master didn't write the character the text has, seen.tsv says what he wrote
-    const [char, modern] = mark?.char ? [mark.char, form === 'same' ? mark.char : t.modern] : [form === 'same' ? t.modern : t.char, t.modern];
+    const known = form === 'same' || form === 'rough';
+    const [char, modern] = mark?.char ? [mark.char, known ? mark.char : t.modern] : [known ? t.modern : t.char, t.modern];
     kept.push({ ...r, char, modern, form });
   }
   const browser = await openBrowser();

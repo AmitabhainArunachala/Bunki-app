@@ -10,6 +10,7 @@ import {
   handsForWord,
   reach,
   sheetOf,
+  spells,
   written,
 } from '../design/studio/lib/brush.mjs';
 import {
@@ -100,6 +101,33 @@ describe('cutting', () => {
     expect(area(cut.bits)).toBe(letter);
   });
 
+  it('keeps a straight stroke that lies inside a letter', () => {
+    const p = paper(200, 200);
+    p.box(30, 30, 24, 150);
+    p.box(150, 30, 24, 150);
+    p.box(80, 60, 50, 3); // two level bars and an upright, as in 耳
+    p.box(80, 100, 50, 3);
+    p.box(80, 60, 5, 70);
+    p.box(95, 145, 34, 7); // and a short bar that touches nothing
+    const pieces = piecesOf(p.bits, 200, 200).map((q) => ({ ...q, line: 'level' }));
+    const cut = strokesOf({ box: [0, 0, 200, 200], pieces }, { thin: 0.1 });
+    expect(area(cut.bits)).toBe(area(p.bits));
+  });
+
+  it('drops the frame above a letter, also where the frame of the next square lies beside it', () => {
+    const p = paper(420, 200);
+    p.box(60, 60, 24, 120);
+    p.box(60, 100, 100, 24);
+    const letter = area(p.bits);
+    p.box(10, 20, 180, 9);
+    p.box(200, 16, 180, 9);
+    const cut = strokesOf(
+      { box: [0, 0, 200, 200], pieces: piecesOf(p.bits, 420, 200) },
+      { thin: 0.1 },
+    );
+    expect(area(cut.bits)).toBe(letter);
+  });
+
   it('knows a letter again at another size, and tells it from another', () => {
     const cross = (k) => {
       const p = paper(100 * k, 100 * k);
@@ -138,12 +166,14 @@ describe('the brush library', () => {
   });
 
   it('never offers an old or odd shape as a word’s own letter', () => {
-    for (const r of written()) if (r.form === 'same') expect(r.char, r.hand).toBe(r.modern);
+    for (const r of written()) if (spells(r)) expect(r.char, r.hand).toBe(r.modern);
     for (const h of handsForWord('国')) expect(h.has.get('国').form).toBe('same');
     expect(handsFor('国').some((r) => r.char === '國' && r.form === 'old')).toBe(true);
   });
 
   it('says honestly how far it reaches', () => {
     expect(reach(['天地', '𰻞'])).toMatchObject({ words: 2, lettered: 1, inOneHand: 1 });
+    // every master here wrote 國, so nobody can letter 国, whatever a file is called
+    expect(reach(['国'])).toMatchObject({ words: 1, lettered: 0 });
   });
 });

@@ -10,9 +10,13 @@ export const COLUMNS = ['hand', 'char', 'modern', 'form', 'sheet', 'x', 'y', 'w'
 /** What each form means to somebody choosing. */
 export const FORMS = {
   same: '',
+  rough: 'the right shape with a small flaw from the woodcut, a hair or a white fleck: look at it large before you use it',
   old: 'the old form: not for a word’s own letters, unless the page says so',
   variant: 'a brush variant a learner may not know: not for a word’s own letters',
 };
+
+/** A letter may spell the word when its shape is the one a learner knows. A small flaw is for the eye to judge. */
+export const spells = (row) => row?.form === 'same' || row?.form === 'rough';
 
 let all;
 export function written() {
@@ -33,19 +37,20 @@ export function handsFor(c) {
   return written().filter((r) => r.modern === c || r.char === c).map((r) => ({ ...r, form: r.char === c && r.modern !== c ? 'same' : r.form })).sort((a, b) => order.indexOf(a.form) - order.indexOf(b.form));
 }
 
-/** Who can write a whole word in one hand, with every letter in the shape a learner knows. */
+/** Who can write a whole word in one hand, with every letter in the shape a learner knows. The cleanest hands first. */
 export function handsForWord(word) {
   const chars = kanjiOf(word);
   const by = new Map();
-  for (const c of chars) for (const r of handsFor(c)) if (r.form === 'same') by.set(r.hand, new Map([...(by.get(r.hand) ?? []), ...(by.get(r.hand)?.has(c) ? [] : [[c, r]])]));
-  return [...by].map(([hand, has]) => ({ hand, has, whole: has.size === chars.length })).sort((a, b) => b.has.size - a.has.size);
+  for (const c of chars) for (const r of handsFor(c)) if (spells(r)) by.set(r.hand, new Map([...(by.get(r.hand) ?? []), ...(by.get(r.hand)?.has(c) ? [] : [[c, r]])]));
+  const flaws = (h) => [...h.has.values()].filter((r) => r.form === 'rough').length;
+  return [...by].map(([hand, has]) => ({ hand, has, whole: has.size === chars.length })).sort((a, b) => b.has.size - a.has.size || flaws(a) - flaws(b));
 }
 
 /** How much of a word list can be lettered by masters: in one hand, or by several. */
 export function reach(words) {
   const known = new Map();
-  for (const r of written()) if (r.form === 'same') known.set(r.modern, (known.get(r.modern) ?? new Set()).add(r.hand));
-  for (const h of readLines(join(HOME, 'library/hands.jsonl'))) if (h.style !== 'typeface') for (const c of Object.keys(h.chars)) known.set(c, (known.get(c) ?? new Set()).add(h.id));
+  for (const r of written()) if (spells(r)) known.set(r.modern, (known.get(r.modern) ?? new Set()).add(r.hand));
+  for (const h of readLines(join(HOME, 'library/hands.jsonl'))) if (h.style !== 'typeface') for (const c of Object.keys(h.chars)) if (h.chars[c] !== 'old form') known.set(c, (known.get(c) ?? new Set()).add(h.id));
   const kanji = words.map(kanjiOf).filter((k) => k.length);
   const every = kanji.filter((k) => k.every((c) => known.has(c)));
   const one = every.filter((k) => [...known.get(k[0])].some((h) => k.every((c) => known.get(c).has(h))));
@@ -113,8 +118,8 @@ export async function compare(browser, chars, names, to) {
   const hands = [...new Set(chars.flatMap((c) => handsFor(c).map((r) => r.hand)))];
   const rows = hands
     .map((hand) => ({ id: `${hand}  ${names.get(hand) ?? ''}`, cells: chars.map((c) => handsFor(c).find((r) => r.hand === hand)) }))
-    .sort((a, b) => b.cells.filter((r) => r?.form === 'same').length - a.cells.filter((r) => r?.form === 'same').length)
-    .map((r) => ({ ...r, cells: r.cells.map((c) => c && { ...cellOf(c), size: 260, form: c.form }) }));
+    .sort((a, b) => b.cells.filter(spells).length - a.cells.filter(spells).length || b.cells.filter((r) => r?.form === 'same').length - a.cells.filter((r) => r?.form === 'same').length)
+    .map((r) => ({ ...r, cells: r.cells.map((c) => c && { ...cellOf(c), size: 260, form: c.form, pale: !spells(c) }) }));
   const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
   const font = readFileSync(join(HOME, 'fonts/shippori-600.woff2')).toString('base64');
   const png = await page.evaluate(
@@ -139,7 +144,7 @@ export async function compare(browser, chars, names, to) {
         for (const [k, cell] of r.cells.entries()) {
           if (!cell) continue;
           const ink = await draw(cell);
-          g.globalAlpha = cell.form === 'same' ? 1 : 0.28;
+          g.globalAlpha = cell.pale ? 0.28 : 1;
           g.drawImage(ink, x + k * T + (T - ink.width) / 2, y + L + (T - ink.height) / 2);
           g.globalAlpha = 1;
           if (cell.form !== 'same') g.fillText(cell.form, x + k * T + 8, y + L + T - 6);

@@ -5,15 +5,15 @@ tried before. If it is about looks and it isn't here, this page links to it.
 
 ## Where to start
 
-| You want to                                        | Open                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Know how a screen must look                        | [`target/`](target/README.md): the approved look, set by the owner. It outranks every older look. |
-| See what the owner likes and turns down, in pictures | [`taste/`](taste/README.md): his own words, each with its picture where one is known. |
-| Make, judge or improve a word card                 | [`studio/`](studio/README.md): the card factory. Use the skill, `/make-word-card 夕立`.           |
-| Find a brush hand for a word                       | `node design/studio/studio.mjs hands 夕立` shows every master who wrote it, side by side. The whole library: [`studio/brush/`](studio/brush/README.md) |
-| Find a real Japanese work for a word               | `node design/studio/studio.mjs see rain night`, or `find 雨`                                      |
-| Run the older automatic checks on the world scenes | [`canon/`](canon/README.md)                                                                       |
-| See what was tried before, and why it was left     | [`archive/`](archive/README.md): history, not guidance                                            |
+| You want to                                          | Open                                                                                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Know how a screen must look                          | [`target/`](target/README.md): the approved look, set by the owner. It outranks every older look.                                                      |
+| See what the owner likes and turns down, in pictures | [`taste/`](taste/README.md): his own words, each with its picture where one is known.                                                                  |
+| Make, judge or improve a word card                   | [`studio/`](studio/README.md): the card factory. Use the skill, `/make-word-card 夕立`.                                                                |
+| Find a brush hand for a word                         | `node design/studio/studio.mjs hands 夕立` shows every master who wrote it, side by side. The whole library: [`studio/brush/`](studio/brush/README.md) |
+| Find a real Japanese work for a word                 | `node design/studio/studio.mjs see rain night`, or `find 雨`                                                                                           |
+| Run the older automatic checks on the world scenes   | [`canon/`](canon/README.md)                                                                                                                            |
+| See what was tried before, and why it was left       | [`archive/`](archive/README.md): history, not guidance                                                                                                 |
 
 [`DESIGN-LAW.md`](../DESIGN-LAW.md) stays at the top of the repository, because the app's checks read it there. It holds
 the learning laws, the ban list and the legibility floors, which no look may break.

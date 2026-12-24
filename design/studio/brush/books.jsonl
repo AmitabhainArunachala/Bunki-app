@@ -4,7 +4,7 @@
 {"id":"murata-kaiseki","pid":"853616","last":32,"cols":3,"rows":6,"pitch":[0.1345,0.1007],"rules":0.03}
 {"id":"maki-ryotan","pid":"853384","last":48,"cols":2,"rows":5,"pitch":[0.2024,0.1546],"rules":0.02,"parts":[{"from":12,"rows":[6,5],"pitch":[0.2024,0.1315]},{"from":13,"rows":6,"pitch":[0.2024,0.1315]}],"by_eye":{"46":"也"}}
 {"id":"hisanaga-kiei","pid":"853380","last":73,"cols":2,"rows":4,"pitch":[0.186,0.178],"rules":0.03}
-{"id":"maki-ryoko","pid":"853382","last":42,"cols":3,"rows":5,"pitch":[0.1326,0.152],"rules":0.03,"by_eye":{"37":"陋寡聞愚蒙等誚謂語助者焉哉乎也"}}
+{"id":"maki-ryoko","pid":"853382","last":42,"cols":3,"rows":5,"pitch":[0.1326,0.152],"rules":0.03,"upright":0.85,"by_eye":{"37":"陋寡聞愚蒙等誚謂語助者焉哉乎也"}}
 {"id":"nishikawa-shundo","pid":"853386","last":38,"cols":3,"rows":5,"pitch":[0.132,0.124],"rules":0.03}
 {"id":"sase-tokusho","pid":"853389","last":42,"cols":3,"rows":5,"pitch":[0.131,0.1473],"rules":0.03,"text":"sase.tsv"}
 {"id":"nakabayashi-gochiku","pid":"1119766","last":29,"cols":1,"rows":2,"pitch":[0.4,0.409],"by_eye":{"3":"〇〇天地","7":"列張秋收","27":"伐罪〇〇"}}

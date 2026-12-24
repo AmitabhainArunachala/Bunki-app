@@ -94,10 +94,10 @@ const commands = {
     const fresh = lib.cards.filter((c) => c.id !== word.normalize('NFC')).flatMap((c) => c.learned.filter((l) => !l.settled && l.kind !== 'against').map((l) => ({ ...l, card: c.word, tier: c.tier })));
     if (fresh.length) out.push('', '## Seen once by another maker. Not proven. If it helps you or misleads you, say so under the same tag in learned.jsonl.', ...fresh.slice(-10).map((l) => `- [${l.tag}, ${l.card}] ${l.rule}`));
 
-    const { handsFor, handsForWord } = await import('./lib/brush.mjs');
+    const { handsFor, handsForWord, spells } = await import('./lib/brush.mjs');
     if (f.kanji.length) {
       const whole = handsForWord(word).filter((h) => h.whole).map((h) => h.hand);
-      const none = f.kanji.map((k) => k.c).filter((c) => !handsFor(c).some((r) => r.form === 'same'));
+      const none = f.kanji.map((k) => k.c).filter((c) => !handsFor(c).some(spells));
       out.push('', '## Masters who wrote it', whole.length ? `The whole word in one hand, in shapes a learner knows: ${whole.join(', ')}.` : `No copybook has the whole word.${none.length ? ` Missing: ${none.join('')}.` : ' Every letter is there, in different hands.'}`, `See them side by side: studio.mjs hands ${word}`);
     }
     out.push('', '## What the owner likes and turns down', 'Look at both before you plan: design/taste/liked.webp and design/taste/turned-down.webp. His words, by subject: design/taste/README.md');
@@ -243,7 +243,7 @@ const commands = {
       if (typeof flags['no-hand'] !== 'string') stop('Say why no hand is used: --no-hand "why"');
       return looked(flags.for ?? args.join(''), 'hands', { none: flags['no-hand'] });
     }
-    const { BRUSH, FORMS, compare, handsFor, handsForWord, reach, take, written } = await import('./lib/brush.mjs');
+    const { BRUSH, FORMS, compare, handsFor, handsForWord, reach, spells, take, written } = await import('./lib/brush.mjs');
     const text = args.join('').normalize('NFC');
     const wanted = [...new Set([...text].filter((c) => c.trim()))];
     const rows = lib.hands;
@@ -278,9 +278,9 @@ const commands = {
     for (const c of wanted) {
       const has = rows.filter((r) => r.chars[c]);
       const books = handsFor(c);
-      const same = books.filter((r) => r.form === 'same');
+      const same = books.filter(spells);
       say(has.length + books.length ? `${c}: ${has.length} cut out already, ${same.length} more in the copybooks${books.length > same.length ? `, and ${books.length - same.length} in a shape a learner may not know` : ''}.` : `${c}: nobody yet. Look for it, or use a licensed brush typeface.`);
-      for (const r of has) say(`  ${short(join(HOME, `library/hands/${r.id}-${c}.webp`))}  ${r.name}, ${r.style}, ${r.feel}${{ soft: ' (hard to read alone)', small: ' (small: not for an opening)' }[r.chars[c]] ?? ''}`);
+      for (const r of has) say(`  ${short(join(HOME, `library/hands/${r.id}-${c}.webp`))}  ${r.name}, ${r.style}, ${r.feel}${{ soft: ' (hard to read alone)', small: ' (small: not for an opening)', 'old form': ` (the old form ${r.old_forms?.[c] ?? ''}: not for a word’s own letters)` }[r.chars[c]] ?? ''}`);
     }
     const whole = kanji.length ? handsForWord(text).filter((h) => h.whole) : [];
     if (!flags.list && kanji.some((c) => handsFor(c).length)) {
