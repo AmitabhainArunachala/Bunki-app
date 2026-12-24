@@ -104,5 +104,104 @@
     "number": "14.76.61.34"
    }
   ]
+ },
+ {
+  "name": "Doves over the rooftops",
+  "idea": "White doves go up from a rooftop, and the biggest one's wing passes in front of 飛.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "飛",
+    "hand": "Hisanaga Kiei",
+    "ja": "久永其頴",
+    "from": "Regular-script Thousand Characters",
+    "date": "1893 (明26.7)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853380"
+   },
+   {
+    "letter": "ぶ",
+    "hand": "Yuji Boku (open brush typeface)",
+    "note": "no master in the library wrote ぶ"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Seen from low on a rooftop: a flock of white pigeons bursts upward past the viewer, one bird huge and close with every wing feather sharply drawn, the rest shrinking into a wide open evening sky. Water tanks and aerials of a low, dense city far below. Strong diagonal rise. Keep open sky in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a.webp"
+  },
+  "doubt": "The big ぶ is a typeface. Doves can also say peace."
+ },
+ {
+  "name": "A heron at sunset",
+  "idea": "A white heron flies right across 飛, high over a deep city.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "飛",
+    "hand": "Hisanaga Kiei",
+    "ja": "久永其頴",
+    "from": "Regular-script Thousand Characters",
+    "date": "1893 (明26.7)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853380"
+   },
+   {
+    "letter": "ぶ",
+    "hand": "Yuji Boku (open brush typeface)",
+    "note": "no master in the library wrote ぶ"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. One great white heron flies up out of a canyon of colossal, ageing concrete towers at dusk, wings at full stretch across almost the whole width, neck and legs in one clean line, every flight feather drawn. It has just risen out of the shadow into the last light. Far below, tiny lit windows, cables and an elevated railway. Keep open glowing haze in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "The heron's neck covers a small part of 飛. The big ぶ is a typeface."
+ },
+ {
+  "name": "A swallow over rice fields",
+  "idea": "A swallow shoots low over rice fields under 飛ぶ.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "飛",
+    "hand": "Hisanaga Kiei",
+    "ja": "久永其頴",
+    "from": "Regular-script Thousand Characters",
+    "date": "1893 (明26.7)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853380"
+   },
+   {
+    "letter": "ぶ",
+    "hand": "Yuji Boku (open brush typeface)",
+    "note": "no master in the library wrote ぶ"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "bytedance/seedream/v5.5/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks. One swallow at full speed cuts across the picture in a steep rising curve, very large, wings swept back like blades, every primary feather a clean flat shape. Behind it, very small, bent rice fields and a line of telegraph poles tilt with its turn. Indigo black, warm white and one bright vermilion on the throat. Keep flat open sky in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "The field lines are busy at small size. The big ぶ is a typeface."
  }
 ]

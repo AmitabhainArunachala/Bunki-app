@@ -66,5 +66,56 @@
     "number": "JP1198"
    }
   ]
+ },
+ {
+  "name": "A drowned tower",
+  "idea": "A tower has sunk into a green sea with its lights still on, and む is under the water with it.",
+  "works": [],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. A drowned city at dusk. One great tower leans and sinks into a still dark sea, its last lit windows glowing on through the green water below the surface. The waterline crosses the picture at the middle, so half the scene is above and half below. A single small boat gives the size. Keep dusk sky in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a.webp"
+  },
+  "doubt": "The big む is a typeface, and it ripples a little."
+ },
+ {
+  "name": "A car sinks with its lights on",
+  "idea": "A car goes down into dark water and its bubbles rise past 沈む.",
+  "works": [],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Deep under water. A boxy 1980s car sinks slowly, nose down, through a vast blue-green sea with its headlights still on, two weak yellow beams pointing into the black below. A long column of silver bubbles streams up from it to the bright surface far above. The car is small in all that water. Nobody is inside. Keep pale green sunlit water in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "A sinking car is a sad picture for some people. The big む is a typeface."
+ },
+ {
+  "name": "The red sun goes down",
+  "idea": "A red sun goes into a black sea behind 沈, and む is already under the water.",
+  "works": [],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "google/nano-banana-3",
+   "date": "2026-12-25",
+   "prompt": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks. An enormous red sun sinks into a flat dark sea. It is already half gone, cut off dead straight by the horizon, and below the line its reflection breaks into wide, separate red bars that get thinner and fainter towards the bottom. One tiny black boat with a single rower crosses in front of it. Vermilion, indigo black and warm paper white. Keep flat pale evening sky in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "A red sun on white is close to the flag. The big む is a typeface."
  }
 ]

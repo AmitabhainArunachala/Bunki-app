@@ -99,5 +99,86 @@
     "number": "57.84"
    }
   ]
+ },
+ {
+  "name": "Two friends at the market",
+  "idea": "Two friends laugh out loud in the sun beside a vegetable stall.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "笑",
+    "who": "Maki Ryotan 巻菱潭",
+    "work": "Regular-script Thousand Characters, 1884",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853384"
+   },
+   {
+    "letter": "う",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original early-1980s Japanese city-pop illustration: clean airbrushed shapes, hard noon light, large calm areas of flat colour. A woman in her sixties, head thrown back, helpless with laughter, eyes shut, one hand on the arm of a friend who is laughing too, outside a small greengrocer’s in bright noon light. Warm, unposed, kind. Keep flat sky blue in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a.webp"
+  },
+  "doubt": "The two women are drawn close to life, so check that nobody reads them as real people."
+ },
+ {
+  "name": "Two old fishermen",
+  "idea": "Two old fishermen on a harbour wall laugh at a story.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "笑",
+    "who": "Maki Ryotan 巻菱潭",
+    "work": "Regular-script Thousand Characters, 1884",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853384"
+   },
+   {
+    "letter": "う",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Two old fishermen sit on a harbour wall in noon sun. One has just finished a story, hands still in the air. The other has cracked up completely, doubled over, eyes squeezed shut, slapping his own knee. White shirts, towels round their necks, glittering sea, small boats. Warm, kind, unposed. Keep bright summer sky in the upper half calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "Very close in colour to the market opening."
+ },
+ {
+  "name": "A noodle stall at dusk",
+  "idea": "Three people laugh at a noodle stall under big pipes, and the steam rises to 笑う.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "笑",
+    "who": "Maki Ryotan 巻菱潭",
+    "work": "Regular-script Thousand Characters, 1884",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853384"
+   },
+   {
+    "letter": "う",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "made": {
+   "by": "AI picture generator",
+   "model": "google/nano-banana-3",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. Early evening at a tiny noodle stall squeezed between giant pipes and towers of a crowded future city. The cook, a big man in a white headcloth, and two customers in work coveralls, a young woman and an old man, have all burst out laughing at the same moment, eyes shut, one of them holding on to the counter. Golden lamp light on their faces, clouds of white steam, warm and friendly, bright rather than dark. Keep soft lit steam and pale evening sky in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "The scene is small and full; the laugh is easier to see in the other two."
  }
 ]

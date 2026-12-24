@@ -4,7 +4,7 @@ Ten words, each with three or four finished first screens. The owner picks one, 
 
 Each word's folder holds:
 
-- `1.html` to `4.html`: the openings, drawn at 390 by 844. `npx playwright screenshot --viewport-size=390,844 1.html 1.png` takes the picture.
+- `1.html` to `7.html`: the openings, drawn at 390 by 844. `npx playwright screenshot --viewport-size=390,844 1.html 1.png` takes the picture.
 - `art/`: the pictures and letters those pages use, already in true colour (sRGB).
 - `notes.json`: the idea behind each opening, and its works and brush hands with their holders and numbers. Read each museum's terms again before a page is built.
 - `card.json`, `record.jsonl`: the card's start, as `studio new` made it.
@@ -15,6 +15,10 @@ Each word's folder holds:
 
 大きい 1 and 離れる 1 stand on the same gold screen, so one of them needs another before its page is built. 傾く 3 uses the painting that ながら opens with.
 
-**Next, a trial of new pictures:** [`trial.json`](trial.json) is the brief for six words in styles beyond old paintings.
+**The trial of new pictures (25 December 2026):** [`trial.json`](trial.json) was the brief for six words in styles beyond old paintings. 光, 飛ぶ, 笑う, 沈む, 静か and 登る now have openings 5, 6 and 7, each on a picture made by an AI generator, with the brush letters laid on top. Every one has its model, date, prompt and doubt in `notes.json` under `made`. They are on trial: none goes into a card until the owner has seen it and said yes. When you show them to him, leave the model names out.
+
+- 光 6 uses `new-b-letter.webp`, the same letter in two colours, dark over the light and light over the dark. If the picture or the letter moves, it has to be made again.
+- 飛ぶ 5, 6 and 7 lay the bird (`new-*-bird.webp`) over the letter, so the bird and the picture have to keep the same place and size.
+- `hisanaga-kiei-飛-filled.webp` is the same 飛 with two scan specks inside the strokes filled in.
 
 大きい 2, the red one, wasn't shown. At that size the letter turns into a blob.

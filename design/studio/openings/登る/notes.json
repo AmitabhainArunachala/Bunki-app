@@ -53,5 +53,56 @@
    "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
   },
   "doubt": "The word stands mostly on plain black beside the painting, not inside it. The dragon looks back down, so you see a dragon first and climbing second."
+ },
+ {
+  "name": "Up a ladder on a giant machine",
+  "idea": "A small worker climbs a ladder up a rusty tower that goes into the cloud.",
+  "works": [],
+  "hands": {
+   "登": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. A lone maintenance worker with a tool bag climbs a thin ladder up the face of a colossal machine-city, seen from far below. Pipes, cables, fans and rust run up out of sight into bright mist. Teal shadow and sodium orange, no neon signs. The climber is very small and exactly on the ladder. Keep misty light at the top calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-a.webp"
+  },
+  "doubt": "The climber is small, so the act is easy to miss on a phone."
+ },
+ {
+  "name": "A climber on a cliff",
+  "idea": "A climber reaches for the next hold, high above the clouds.",
+  "works": [],
+  "hands": {
+   "登": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette. A single rock climber high on an immense sheer cliff, one arm stretched to the next hold, the rope hanging free below into a sea of cloud. The wall fills the right side and runs up out of the picture. The climber is small but sharply drawn, orange jacket against cold blue-grey rock, first sun just touching the stone above. Keep pale empty dawn sky at the top left calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-b.webp"
+  },
+  "doubt": "る stands low beside the rope, and the lower half is only cliff and cloud."
+ },
+ {
+  "name": "An old woman on a long stair",
+  "idea": "An old woman with a yellow pack climbs a stone stair that has no end in sight.",
+  "works": [],
+  "hands": {
+   "登": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
+  },
+  "made": {
+   "by": "AI picture generator",
+   "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+   "date": "2026-12-25",
+   "prompt": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks. A stone stairway of hundreds of steps climbs dead straight up a mountain between two walls of giant black cedars and disappears into white mist. Seen from the bottom, looking up. One small old woman with a stick and a yellow rucksack is a third of the way up. Deep green-black, stone grey and one yellow. Keep white mist in the upper third calm and uncluttered. Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+   "art": "new-c.webp"
+  },
+  "doubt": "It could also stand for stairs."
  }
 ]
