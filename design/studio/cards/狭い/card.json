@@ -1,0 +1,440 @@
+{
+ "word": "狭い",
+ "reading": "せまい",
+ "made_by": "maker-狭い",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word is stuck in the gap: 狭 is jammed between two hillsides, with its feet behind the bushes on one and on the slope of the other, and い sits lower down where the gap closes. Every section after it is something with too little room.",
+ "acts": "狭い is wedged in the strip of sky over a mountain road. Three riders fill a road between pines, passengers lie packed in a boat, a mask leaves its wearer two holes to see by, 夹 is squeezed into 狭 and 峡 over a ravine, and on a road where nobody can pass unseen people meet.",
+ "directions": [
+  {
+   "idea": "The brushed word jammed in the V of sky between two hillsides, each character narrower",
+   "expected": 0.25,
+   "chosen": true,
+   "why": "The gap acts on the letters. Another word would not be stuck there."
+  },
+  {
+   "idea": "狭 in the gap and い down on the road between hedge and wall",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The word comes apart, with people between its halves, and い is dark on dark."
+  },
+  {
+   "idea": "The word between two pine trunks at Yoshiwara",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "It gets lost in twigs, and there is water behind it, not a narrow place."
+  },
+  {
+   "idea": "The word going through the hole in Hasui’s rock with the sail",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "狭 stands on the rock and only い goes through. It says hole before it says narrow."
+  },
+  {
+   "idea": "The word crammed in the frame with Ritsuō’s bent traveller",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "A stranger sees someone hauling a rope, not a frame that is too small."
+  }
+ ],
+ "moves": [
+  "wedged-in-the-gap",
+  "object-fills-the-wall",
+  "one-giant",
+  "far-is-small"
+ ],
+ "grounds": [
+  "yellow evening sky",
+  "dark road grey",
+  "straw sky over blue water",
+  "gold-brown wood",
+  "blank winter sky",
+  "deep water blue"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1948-134-22",
+  "chsdm-1948-134-15",
+  "chsdm-1948-134-32",
+  "chsdm-1952-76-2",
+  "nmaa-F1902.226",
+  "chsdm-1948-134-8"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1948-134-22",
+   "hand": "hidaka-chichibu-1904-b with kokutei-1920-3, wedged, tapering",
+   "chosen": true,
+   "why": "The gap squeezes the word."
+  },
+  {
+   "work": "chsdm-1948-134-22",
+   "hand": "the same hands, い on the road",
+   "chosen": false,
+   "why": "The word comes apart."
+  },
+  {
+   "work": "chsdm-1948-134-22",
+   "hand": "the same hands, い in the open sky",
+   "chosen": false,
+   "why": "い has all the room in the world."
+  },
+  {
+   "work": "chsdm-1948-134-22",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Smoother and less alive on this print."
+  },
+  {
+   "work": "chsdm-1948-134-15",
+   "hand": "hidaka-chichibu-1904-b with kokutei-1920-3, between the trunks",
+   "chosen": false,
+   "why": "Lost in the twigs."
+  },
+  {
+   "work": "chsdm-1960-68-3",
+   "hand": "the same hands",
+   "chosen": false,
+   "why": "Says hole, not narrow."
+  },
+  {
+   "work": "nmaa-F1904.38",
+   "hand": "the same hands, pale",
+   "chosen": false,
+   "why": "The word covers the figure and is only placed on it."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1948-134-22"
+   ],
+   "text": [
+    "狭い"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "狭い"
+   ]
+  },
+  {
+   "id": "road",
+   "role": "use: too little width",
+   "works": [
+    "chsdm-1948-134-15"
+   ],
+   "text": [
+    "狭い道"
+   ]
+  },
+  {
+   "id": "boat",
+   "role": "use: too little space inside",
+   "works": [
+    "chsdm-1948-134-32"
+   ],
+   "text": [
+    "船の中は狭い"
+   ]
+  },
+  {
+   "id": "mask",
+   "role": "use: a narrow outlook",
+   "works": [
+    "chsdm-1952-76-2"
+   ],
+   "text": [
+    "視野が狭い"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1902.226"
+   ],
+   "text": [
+    "狭",
+    "夹",
+    "峡谷"
+   ]
+  },
+  {
+   "id": "meet",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1948-134-8"
+   ],
+   "text": [
+    "世間は狭いですね。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "狭い せまい, adjective: narrow, cramped; too little width or too little space",
+   "source": "JMdict in Bunki dictionary, studio context 狭い, meaning and usage notes; デジタル大辞泉 狭い ①② 空間に余裕がない / 幅が小さい, https://kotobank.jp/word/%E7%8B%AD%E3%81%84-548694 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "A mind can be 狭い",
+   "source": "デジタル大辞泉 狭い ④, 心が狭い and 視野が狭い, https://kotobank.jp/word/%E7%8B%AD%E3%81%84-548694",
+   "kind": "fact"
+  },
+  {
+   "says": "狭い道 a narrow road",
+   "source": "JMdict in Bunki dictionary, studio context 狭い, common phrases; デジタル大辞泉 狭い ②, https://kotobank.jp/word/%E7%8B%AD%E3%81%84-548694",
+   "kind": "fact"
+  },
+  {
+   "says": "船の中は狭い it is cramped in the boat",
+   "source": "Written for this page on the pattern of 狭い部屋, JMdict in Bunki dictionary, studio context 狭い. 船 ふね and 中 なか are in the same dictionary",
+   "kind": "fact"
+  },
+  {
+   "says": "The print of Yoshiwara shows three people riding one horse on a road lined with trees",
+   "source": "https://hiroshige.org.uk/Stewart/Stewart_Chapter_10.htm, plate 15 (read 2026-12-24); seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "視野が狭い: to have a narrow outlook",
+   "source": "JMdict in Bunki dictionary, studio context 狭い, common phrases; デジタル大辞泉 狭い ④ ものの見方や考え方がかたよりがあって, https://kotobank.jp/word/%E7%8B%AD%E3%81%84-548694",
+   "kind": "fact"
+  },
+  {
+   "says": "視野 しや is the field of vision, all that you can see",
+   "source": "JMdict in Bunki dictionary, studio context 視野",
+   "kind": "fact"
+  },
+  {
+   "says": "The mask has two round holes in its eyes; a mask’s small eyeholes leave the wearer a very limited view",
+   "source": "Seen in the photograph; on Noh masks, https://nohcom3.sakura.ne.jp/en/world/mask.html (read 2026-12-24). The museum doesn’t say what this mask was made for, so the page doesn’t either",
+   "kind": "fact"
+  },
+  {
+   "says": "狭 is read キョウ, and せま in せまい",
+   "source": "JMdict in Bunki dictionary, studio context 狭い, kanji entry; https://kotobank.jp/word/%E7%8B%AD-477613",
+   "kind": "reading"
+  },
+  {
+   "says": "夹, 夾 in its old form, is a person with others held under the arms, and has the sense of narrow",
+   "source": "字通, 夾は腋下に人を挟む形で、狭の意がある, https://kotobank.jp/word/%E7%8B%AD-477613 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "夹 is also in 峡; 峡谷 きょうこく is a gorge",
+   "source": "JMdict in Bunki dictionary, studio context 峡谷, parts and meaning",
+   "kind": "fact"
+  },
+  {
+   "says": "世間は狭いですね。It’s a small world!",
+   "source": "JMdict in Bunki dictionary, studio context 狭い, example bank, sentence 503; 世間 せけん, studio context 世間, usage notes: people turn out to know each other",
+   "kind": "fact"
+  },
+  {
+   "says": "The print of Hiratsuka shows a runner passing others on the road",
+   "source": "https://hiroshige.org.uk/Stewart/Stewart_Chapter_10.htm, plate 8 (read 2026-12-24); seen in the print",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid into Hiroshige’s sky, with his trees and hillsides left in front of it. The great 狭 was laid on the sky of Hōgai’s ravine, its right half in red. Printed type lies on the boat, the mask and the ravine too.",
+ "not_checked": [
+  "船の中は狭い was written for this page and no native reader has seen it.",
+  "The museums’ own pages for the five prints and paintings weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The museum’s description of the mask speaks of a red face, which this one hasn’t got, so the page names no character.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "wedged-in-the-gap",
+    "does": "The brushed word is jammed in the narrowing gap between two masses in the picture, each character smaller, so that the place squeezes it.",
+    "how": "Pick out the bare sky, lay the letters a little wider than the gap, and put everything that isn’t sky back in front.",
+    "state": "trial",
+    "seen_in": "狭い: Hiroshige’s Mount Utsu",
+    "watch": "The strokes may go behind the edges only by their tips, or the word stops being readable."
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1948-134-22",
+    "title": "Okabe, Mount Utsu, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-22",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97952",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "road",
+     "gap",
+     "hillside",
+     "stream",
+     "travellers"
+    ],
+    "acts": "Two steep hillsides close on a strip of sky, a road and a stream.",
+    "crop": "1501,215,2050,3870: the gap and the road, clear of title and signature",
+    "px": "6601 across",
+    "watch": "The left tree hangs into the sky: keep it in front of the letters.",
+    "ja": "東海道五拾三次之内 岡部 宇津之山"
+   },
+   {
+    "id": "chsdm-1948-134-15",
+    "title": "Yoshiwara, Fuji, Rear View, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-15",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97944",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "road",
+     "pines",
+     "horse",
+     "riders"
+    ],
+    "acts": "Three riders on one horse fill the road between the pines.",
+    "crop": "1275,73,1260,1818",
+    "px": "3000 across",
+    "watch": "A centre fold runs down the left third.",
+    "ja": "東海道五拾三次之内 吉原 左富士"
+   },
+   {
+    "id": "chsdm-1948-134-32",
+    "title": "Arai Ferryboat, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-32",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97963",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "boat",
+     "passengers",
+     "sea",
+     "crew"
+    ],
+    "acts": "Passengers lie packed in the end of a boat and one stretches an arm up.",
+    "crop": "96,479,1200,1324",
+    "px": "3000 across",
+    "watch": "The title stands in the sky above: start the crop under it.",
+    "ja": "東海道五拾三次之内 荒井 渡舟ノ図"
+   },
+   {
+    "id": "chsdm-1952-76-2",
+    "title": "mask",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "possibly 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1952-76-2",
+    "page": "https://collections.si.edu/search/detail/edanmdm:chndm_1952-76-2",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "mask",
+     "eyes",
+     "wood"
+    ],
+    "acts": "Two small round holes are all the wearer looks through.",
+    "crop": "1152,1215,1994,2138: brow to nose",
+    "px": "4297 across",
+    "watch": "The museum’s description speaks of a red face, which this mask hasn’t got: name no character."
+   },
+   {
+    "id": "nmaa-F1902.226",
+    "title": "Winter landscape: a ravine",
+    "maker": "unknown",
+    "maker_as_given": "Kano Hogai 狩野芳崖 (1828-1888)",
+    "date": "1883",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.226",
+    "page": "https://asia.si.edu/object/F1902.226/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "ravine",
+     "rocks",
+     "trees",
+     "stream"
+    ],
+    "acts": "A stream runs deep between white rocks under a wide blank sky.",
+    "crop": "105,262,2125,4095",
+    "px": "2336 across",
+    "watch": "The signature stands at the right, a third of the way down."
+   },
+   {
+    "id": "chsdm-1948-134-8",
+    "title": "Nawate Highway (Hiratsuka), in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-8",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/98015",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text shown",
+    "state": "checked",
+    "shows": [
+     "road",
+     "runner",
+     "carriers",
+     "Fuji"
+    ],
+    "acts": "A runner meets two men on a road between fields of water.",
+    "crop": "855,79,1231,1825",
+    "px": "3000 across",
+    "watch": "The title stands at the right: stop before it.",
+    "ja": "東海道五拾三次之内 平塚 縄手道"
+   }
+  ]
+ },
+ "cost": {},
+ "line": "There isn’t enough room, and what is in there touches both sides.",
+ "hands": [
+  "hidaka-chichibu-1904-b",
+  "kokutei-1920-3",
+  "yuji-boku"
+ ],
+ "also_red": [
+  "夹"
+ ]
+}

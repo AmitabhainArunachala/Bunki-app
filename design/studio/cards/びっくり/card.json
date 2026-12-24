@@ -163,12 +163,12 @@
   },
   {
    "id": "price",
-   "role": "use: be shocked at something",
+   "role": "use: surprise somebody",
    "works": [
     "nmaa-F1904.215"
    ],
    "text": [
-    "値段を見てびっくりする"
+    "客をびっくりさせる"
    ]
   },
   {
@@ -219,8 +219,8 @@
    "kind": "reading"
   },
   {
-   "says": "値段を見てびっくりする be shocked at the price; read ねだんをみてびっくりする",
-   "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes",
+   "says": "客をびっくりさせる surprise a customer; read きゃくをびっくりさせる",
+   "source": "びっくりさせる with を: 彼のことをびっくりさせようと企画していたのに, Weblio日本語例文用例辞書, https://www.weblio.jp/content/%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A (read 2026-12-24); 客 きゃく, Bunki dictionary",
    "kind": "reading"
   },
   {
@@ -230,9 +230,9 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid on the black above the mask, and the mask and the letters move. Hokusai’s sheet of three men was turned half round so that this man sits upright, and his ink was lifted off the sheet onto one flat tone of its paper. The demon’s face was cut out and set behind the black box, and the wall above the box goes on in one flat tone. Type was laid on the painting of the peacock. The paper above the cloth merchant and above the rooster goes on in one flat tone, and the red mark over the rooster was added. The mark is from Yuji Boku. The word on the first screen is from Yuji Syuku, its sister face.",
+ "changed": "All the pictures are cropped. The word was laid on the black above the mask, and the mask and the letters move. Hokusai’s sheet of three men was turned half round so that this man sits upright, and his ink was lifted off the sheet onto one flat tone of its paper. The demon’s face was cut out, dulled a little, set behind the black box and shaded where it meets the lid, and the wall above the box goes on in one flat tone. Type was laid on the painting of the peacock. The paper above the cloth merchant and above the rooster goes on in one flat tone, and the red mark over the rooster was added. The mark is from Yuji Boku. The word on the first screen is from Yuji Syuku, its sister face.",
  "not_checked": [
-  "びっくりするほど長い was written for this page on a pattern in use, and 大きな音にびっくりした！ puts a dictionary example into the past. No native reader has seen either.",
+  "びっくりするほど長い and 客をびっくりさせる were written for this page on patterns in use, and 大きな音にびっくりした！ puts a dictionary example into the past. No native reader has seen them.",
   "Only the museum pages of the mask, the peacock, the cloth merchant and the box were opened. For the other three, holder, number, date and terms come from the published catalogue data on the shelf.",
   "Yuji Boku and Yuji Syuku are typefaces. Whose brush they came from isn’t confirmed at a source.",
   "The black box is a lacquer cabinet and never held a toy.",
@@ -458,5 +458,8 @@
  "hands": [
   "yuji-boku"
  ],
- "also_red": []
+ "also_red": [],
+ "plan_changes": [
+  "Mended: 値段を見てびっくりする stood over a smiling merchant. He is the one who does the surprising, so the phrase is now 客をびっくりさせる."
+ ]
 }

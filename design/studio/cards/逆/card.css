@@ -9,7 +9,7 @@ body { color: #17181a; }
 #man, #wood, #scroll { transition: transform 1s cubic-bezier(.5, 0, .2, 1); }
 #man.over, #scroll.over { transform: rotate(180deg); }
 #wood.over { transform: scaleX(-1); }
-#block { height: 779u; background: #23262a; color: #f4ead2; }
+#block { height: 779u; background: #211e1d; color: #f4ead2; }
 #block .h { color: var(--red-on-dark); } #fish .h { color: #ff6f4d; }
 #block .say { top: 711u; }
 #bridge { height: 690u; background: #f4eac6; }

@@ -1,0 +1,22 @@
+/* 髪. The black is the hair and the lacquer tub; every other ground is the picture itself. */
+html, body { background: #1d1c1c; }
+body { color: #1a1715; }
+#open { height: 638u; background: #cbbfae; }
+#meaning { height: 446u; background: #1d1c1c; color: #f3ead9; }
+#meaning .h, #cut .h { color: var(--red-on-dark); }
+.say { position: absolute; left: 20u; top: 382u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#long { height: 776u; background: #c9c5a6; }
+#boy { height: 442u; background: #e4ddd4; }
+#cut { height: 188u; background: #2a292b; color: #f3ead9; }
+#kanji { height: 680u; background: #e2cfa6; }
+#big { left: 205u; top: 4u; width: 178u; height: 150u; cursor: pointer; }
+#foot { left: 0; top: 568u; width: 390u; height: 112u; background: #1d1c1c; }
+#kanji en, #kanji .gm { color: #f3ead9; }
+#kanji .v .h { color: var(--red-on-dark); }
+#black { height: 498u; background: #8a6a32; }
+#black .v, #black .gm { color: #fbf6ea; }
+#white { height: 372u; background: #d0a988; }
+#ornament .h { color: #8a0f02; }
+#ornament { height: 774u; background: #b08447; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

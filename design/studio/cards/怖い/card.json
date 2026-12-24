@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "A grinning face leans slowly in from the edge of the sheet, and the word 怖い backs away from it into the corner. Every screen after it holds something to be afraid of, until the last, where a man says a cup of tea scares him.",
- "acts": "怖い tilts back from a horned face that leans in at the left. People cross a bridge far above the water, heads float round a man at night, travellers stop at a stone that weeps, a man throws up his hands, the hearts in 恐怖 burn red on a black mountain, and the last fear is a joke over a tea bowl.",
+ "acts": "怖い tilts back from a horned face that leans in at the left. People cross a bridge far above the water, loose heads float round a man, travellers stop at a stone that weeps, a man throws up his hands, the hearts in 恐怖 burn red on a black mountain, and the last fear is a joke over a tea bowl.",
  "directions": [
   {
    "idea": "The face leans in from the edge and the word backs away",
@@ -225,7 +225,7 @@
   },
   {
    "says": "怖がらないで: don’t be scared",
-   "source": "Negative request of 怖がる; the negative 怖がらない at https://www.kanshudo.com/word/怖がる/1496930 (read 2026-12-24)",
+   "source": "https://eikaiwa.dmm.com/uknow/questions/76571 (Don’t be afraid 「怖がらないで」; read 2026-12-24); Negative request of 怖がる; the negative 怖がらない at https://www.kanshudo.com/word/怖がる/1496930 (read 2026-12-24)",
    "kind": "fact"
   },
   {
@@ -255,10 +255,10 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid over Hokusai’s drawing of the spirit, and when the page opens the drawing slides in from the left. His man with raised hands is upside down on the sheet and was turned. 恐怖 was laid on Hiroshige’s black mountain, with the heart in each character red. Printed type stands on the sky of the bridge and of the mountain road.",
+ "changed": "All the pictures are cropped. The word was laid over Hokusai’s drawing of the spirit, and when the page opens the drawing slides in from the left. His man with raised hands is upside down on the sheet and was turned, the paper round him was evened to one tone, and the other figures near him were left out. 恐怖 was laid on Hiroshige’s black mountain, with the heart in each character red. Printed type stands on the sky of the bridge and of the mountain road.",
  "not_checked": [
   "怖がらないで。 and the short closing line お茶が怖い。 (cut from ここらで一杯お茶が怖い) have not been seen by a native reader.",
-  "The museum’s own pages for the drawings, the bridge, the night road and the bowl weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf. The catalogue gives only life years for the three Hokusai sheets and the bridge, so they are called undated.",
+  "The museum’s own pages for the drawings, the bridge, the night road and the bowl weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf. The catalogue gives only a span of years for the spirit, the man with raised hands and the bridge, so they are called undated.",
   "Whose brush the Yuji letters come from isn’t confirmed at a source.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
@@ -345,8 +345,8 @@
      "raised hands",
      "loose heads"
     ],
-    "acts": "A man holds up both hands while loose heads float round him.",
-    "crop": "1180,18,1750,2140",
+    "acts": "A man bares his teeth while loose heads float round him.",
+    "crop": "1262,18,1010,1232: the man’s face and the heads round it",
     "px": "3001 across",
     "watch": "A sketch sheet: every crop cuts some head."
    },
@@ -395,7 +395,7 @@
      "spread fingers"
     ],
     "acts": "A man on the ground throws up both hands.",
-    "crop": "640,1440,1550,1545 after turning the sheet upside down",
+    "crop": "640,1440,1536,1545 after turning the sheet upside down, paper evened, neighbours left out",
     "px": "2203 across",
     "watch": "He is upside down in the museum’s photograph."
    },
@@ -422,7 +422,7 @@
     "acts": "Small people climb beside a black mountain with a torch.",
     "crop": "240,900,2000,2900",
     "px": "3145 across",
-    "watch": "The signature box is at the left: keep letters above and right of it."
+    "watch": "The signature box is at the left: keep letters above it, and left of the tree on the slope."
    },
    {
     "id": "nmaa-F1897.19a-b",

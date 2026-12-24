@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "Everything on the first screen is upside down except the word. After that each picture is reversed in its own way: left for right, one way for the other, head for feet, against the stream, and at the end a picture hung the wrong way up that nobody noticed.",
- "acts": "逆 stands the right way up on the belly of a wrestler who is upside down. A printing block has its letters backwards, travellers on a bridge go opposite ways, a child stands on its hands above the upside-down person inside 逆, fish cross the current, and Mount Fuji hangs with its peak at the floor.",
+ "acts": "逆 stands the right way up on the belly of a wrestler who is upside down. A printing block has 水 cut backwards, travellers on a bridge go opposite ways, a child stands on its hands above the upside-down person inside 逆, fish cross the current, and Mount Fuji hangs with its peak at the floor.",
  "directions": [
   {
    "idea": "The print of a wrestler is turned upside down and the word stands the right way up on it",
@@ -29,7 +29,7 @@
    "idea": "The page is a mirror: the word printed backwards from a carved block",
    "expected": 0.35,
    "chosen": false,
-   "why": "A learner would take in a backwards character. Kept as its own section, with real old letters."
+   "why": "A learner would take in a backwards character. Kept as its own section, with a real old block."
   },
   {
    "idea": "Mount Fuji upside down with the word on its snow",
@@ -47,7 +47,7 @@
  ],
  "grounds": [
   "pale print skin and blue",
-  "black carved wood",
+  "dark carved wood",
   "cream evening sky",
   "tan paper",
   "white with dark brown paper",
@@ -56,7 +56,7 @@
  "season": "",
  "works": [
   "chsdm-1957-148-65",
-  "nmaa-F1904.110a-b",
+  "nmaa-F1904.104a-b",
   "chsdm-1948-134-27",
   "nmaa-F1904.213",
   "chsdm-1946-104-8",
@@ -137,10 +137,11 @@
    "id": "block",
    "role": "use: reversed in order or side",
    "works": [
-    "nmaa-F1904.110a-b"
+    "nmaa-F1904.104a-b"
    ],
    "text": [
-    "左右が逆"
+    "左右が逆",
+    "水"
    ]
   },
   {
@@ -202,13 +203,13 @@
    "kind": "fact"
   },
   {
-   "says": "A printing block is cut backwards, so that the print comes out right",
-   "source": "https://www.nippon.com/ja/views/b02306/ (read 2026-12-24): the drawing is laid face down on the block, and what is on the right on the block is on the left on the paper",
+   "says": "水, water, is cut backwards on this printing block, so it prints the right way",
+   "source": "Seen on the museum’s photograph of F1904.104a-b at full size, as it is and flipped: 水 on the tub and the signature are back to front, while the museum’s own label, 1221, reads the right way, so the photograph isn’t mirrored (2026-12-24). In general: https://www.nippon.com/ja/views/b02306/ (read 2026-12-24): the drawing is laid face down on the block, and what is on the right on the block is on the left on the paper",
    "kind": "fact"
   },
   {
-   "says": "The carved block is for a theatre bill",
-   "source": "Theatre bill, wood, https://asia.si.edu/object/F1904.110a-b/ (read 2026-12-24); the characters are seen backwards in the photograph",
+   "says": "The carved block shows a woman beside a tub with 水 on it",
+   "source": "The museum’s title, A woman’s figure, and its material, wood, on the shelf of open works, nmaa-F1904.104a-b; the tub and its 水 are seen in the photograph",
    "kind": "fact"
   },
   {
@@ -227,7 +228,7 @@
    "kind": "fact"
   },
   {
-   "says": "逆 is read ギャク, and さか and さか.らう",
+   "says": "逆 is read ギャク, and さか and さからう",
    "source": "JMdict in Bunki dictionary, studio context 逆, kanji entry; https://www.kanjipedia.jp/kanji/0001355000",
    "kind": "reading"
   },
@@ -253,16 +254,26 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The wrestler was turned upside down and the word laid on the print. The scroll of Mount Fuji was turned upside down. A great 逆, with one part in red, was laid on Hokusai’s sheet under the acrobats.",
+ "changed": "All the pictures are cropped. The wrestler was turned upside down and the word laid on the print. The photograph of the printing block was made lighter. The scroll of Mount Fuji was turned upside down. A great 逆, with one part in red, was laid on Hokusai’s sheet under the acrobats.",
  "not_checked": [
   "左右が逆 is a phrase set for this page, and no native reader has seen it.",
   "That the fish swim against a current is this page’s reading of the lines, not the museum’s.",
   "Whose brush the Yuji Boku letters come from isn’t confirmed at a source.",
-  "The museum pages of the wrestler, the bridge, the acrobats, the fish and the Fuji scroll weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "The museum pages of the wrestler, the block, the bridge, the acrobats, the fish and the Fuji scroll weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
  "adds": {
-  "people": [],
+  "people": [
+   {
+    "id": "toyokuni-ii",
+    "name": "Toyokuni II",
+    "ja": "",
+    "lived": "1777–1835",
+    "did": "print designer",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1904.104a-b"
+   }
+  ],
   "texts": [],
   "works": [
    {
@@ -291,27 +302,29 @@
     "watch": "The sheet is trimmed unevenly: stay inside the box."
    },
    {
-    "id": "nmaa-F1904.110a-b",
-    "title": "Theatre bill",
-    "maker": "unknown",
-    "maker_as_given": "Torii Kiyohiro",
-    "date": "1745-1770",
+    "id": "nmaa-F1904.104a-b",
+    "title": "A woman’s figure",
+    "ja": "",
+    "maker": "toyokuni-ii",
+    "maker_as_given": "Toyokuni II (1777-1835)",
+    "date": "undated",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.110a-b",
-    "page": "https://asia.si.edu/object/F1904.110a-b/",
+    "number": "F1904.104a-b",
+    "page": "https://asia.si.edu/object/F1904.104a-b/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese woodblock; the text is a theatre’s own bill, cut backwards",
+    "japanese": "Japanese woodblock; 水 on the tub and the signature are cut backwards",
     "state": "checked",
     "shows": [
      "printing block",
-     "actors",
-     "carved letters"
+     "woman",
+     "tub",
+     "carved 水"
     ],
-    "acts": "Every letter is cut backwards, so that it prints the right way round.",
-    "crop": "2860,1450,1000,1190: the lower right corner",
-    "px": "4200 across",
-    "watch": "The museum’s label is at the lower right corner."
+    "acts": "A big 水 stands back to front on a tub, so that it prints the right way round.",
+    "crop": "1597,1520,1160,1380: the tub, the hand and 水",
+    "px": "2919 across",
+    "watch": "The photograph is very dark: one curve lifts it. The last part of 水 is cut off by the edge of the design."
    },
    {
     "id": "chsdm-1948-134-27",
@@ -406,7 +419,7 @@
      "cord"
     ],
     "acts": "Photographed with its mounting, so it can hang upside down.",
-    "crop": "300,0,7816,14079, turned",
+    "crop": "983,2416,6491,11658 on the turned photograph: the painting at full width, down to the cord",
     "px": "8416 across",
     "watch": "The wall is nearly white."
    }

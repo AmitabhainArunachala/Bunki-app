@@ -1,0 +1,22 @@
+/* 失敗. Every ground is a tone of a work on the page. The word falls once, when the page opens or is touched. */
+html, body { background: #1c1b19; }
+body { color: #15130f; }
+#open { height: 730.3u; background: #b4ac97; overflow: hidden; }
+#open > #hai { left: 182u; top: 332.67u; width: 203.67u; }
+#drop { position: absolute; left: 176u; top: 10u; width: 210u; height: 530u; }
+#open.go > #hai { animation: falls 1.5s linear 1 both; }
+@keyframes falls {
+  0%, 30% { transform: translateY(-92u) rotate(-26deg); animation-timing-function: cubic-bezier(.5,0,.9,.5); }
+  68% { transform: translateY(8u) rotate(3deg); animation-timing-function: ease-out; }
+  82% { transform: translateY(-3u) rotate(-1deg); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+#meaning { height: 340u; background: #1c1b19; color: #f3ead6; --red: #ff5a3f; }
+#again { height: 634u; background: #a8b195; }
+#horse { height: 720u; background: #2c2620; color: #f6ecd6; --red: #ff5a3f; }
+#lose { height: 696.2u; background: #f1e6c0; }
+#shitsu { left: 6u; top: 36u; width: 146u; height: 150u; cursor: pointer; }
+#beat { height: 808.7u; background: #b39a6c; color: #050403; }
+#yabu { left: 10u; top: 14u; width: 200u; height: 186u; cursor: pointer; }
+#bucket { height: 705.6u; background: #b9b19b; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

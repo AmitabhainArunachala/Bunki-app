@@ -33,13 +33,13 @@ body { color: #16120f; }
 #story { height: 754u; background: #3b3a38; color: #f4e8cd; }
 #story > .v[aria-label*="話"], #story > p:first-of-type { color: #16120f; }
 #fear { height: 776u; background: #d5c8b0; }
-/* His neighbours on the sheet reach in at the top: only the sheet round his own head is shown there. */
-#fear > img { top: 236u; clip-path: polygon(0 135u, 34u 135u, 34u 66u, 104u 66u, 104u 0, 200u 0, 200u 16u, 100% 16u, 100% 100%, 0 100%); }
+/* The paper round him is evened to one tone, the same as this ground, so no edge shows. */
+#fear > img { top: 232u; }
 #dark { left: 0; top: 625u; width: 390u; height: 151u; background: #15120f; }
 #fear > .v[aria-label*="ない"], #fear > p:last-of-type { color: #efe5d2; }
 #kanji { height: 836u; background: #22272a; color: #efe6d4; --red: var(--red-on-dark); }
 #kanji .h { color: var(--red); }
-#big { left: 34u; top: 100u; width: 180u; height: 330u; cursor: pointer; }
+#big { left: 18u; top: 64u; width: 140u; height: 258u; cursor: pointer; }
 #tea { height: 1038u; background: #f0f1f0; --red: #9c1000; }
 #tea > img { top: 208u; }
 #foot { left: 0; top: 666u; width: 390u; height: 372u; background: #dddfde; }

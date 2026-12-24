@@ -1,0 +1,19 @@
+/* 捕まえる. Every ground is a tone of the work beside it. The word is laid on the silk under the hawk's own claws. */
+html, body { background: #1d1a16; }
+body { color: #1d1916; }
+#open { height: 712u; background: #dbcdb3; }
+#meaning { height: 270u; background: #dbcdb3; }
+.say { position: absolute; left: 20u; top: 206u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#oni { height: 786u; background: #26251c; }
+#oni .gm:last-child { color: #f0e6cc; }
+#bug { height: 388u; background: #c1bfc6; }
+#taxi { height: 742u; background: #243957; color: #fff6e2; }
+#kanji { height: 757u; background: #cb7355; }
+#big { left: 14u; top: 24u; width: 226u; height: 226u; cursor: pointer; }
+#big img { width: 226u; height: auto; display: block; }
+#pair .h { color: #ffd98a; }
+#pair { height: 636u; background: #3f5140; color: #fff6e2; }
+#hotaru { height: 946u; background: #7b5735; color: #fff3dc; }
+#hotaru .h { color: #ffd98a; }
+#credits { color: #cfc6b4; } #credits b { color: #f6ecd8; font-weight: 600; } #credits cite { font-style: normal; }

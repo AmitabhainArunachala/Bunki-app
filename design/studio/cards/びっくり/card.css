@@ -33,13 +33,14 @@ body { color: #15120f; --red: #a30f08; }
 #meaning { height: 332u; background: #000; color: #f3e9d2; --red: #ff5a3f; }
 .say { position: absolute; left: 20u; top: 256u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#man { height: 802u; background: #d5c8af; }
-#man > img { top: 415u; }
+#man { height: 826u; background: #d5c8af; }
+#man > img { top: 439u; }
 #box { height: 790u; background: #f6f7f9; overflow: hidden; }
-#box > .wall, #box > .front, #box > #imp { position: absolute; left: 0; width: 390u; }
+#box > .wall, #box > .front, #box > #imp, #box > #shade { position: absolute; left: 0; width: 390u; }
 #box > .wall { top: 335u; }
 #box > .front { top: 413.67u; }
-#box > #imp { left: 68u; width: 254u; top: 206u; }
+#box > #imp, #box > #shade { left: 68u; width: 254u; top: 206u; }
+#box.up > #shade { opacity: 0; }
 #lid { left: 0; top: 200u; width: 390u; height: 590u; cursor: pointer; }
 #box.up > .front { z-index: 2; }
 #box.up > #imp { z-index: 1; animation: springs 2.6s linear 1; }

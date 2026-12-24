@@ -1,0 +1,15 @@
+/* 暖かい. The grounds: the ink of the fire bowl, old silk, a snowy night, bark, a hazy sky, a maple-red robe, blossom pink. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 676u; background: #d2c7ab; }
+#meaning { height: 304u; background: #2a2724; color: #fbf1dc; } #meaning .h { color: #ff5b3c; }
+.say { position: absolute; left: 20u; top: 240u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#room { height: 884u; background: #73522e; color: #fffdf8; }
+#coat { height: 725u; background: #23262b; color: #fbf4e6; } #coat .h { color: #ff5b3c; }
+#fire { height: 680u; background: #46251a; color: #fff3df; } #fire .h { color: #ff7a54; }
+#sun { height: 555u; background: #b79674; color: #090807; }
+#big { left: 79u; top: 296u; width: 268u; height: 249u; cursor: pointer; }
+#sake { height: 640u; background: #5c1f1e; color: #fff1e0; }
+#spring { height: 812u; background: #efc4b7; } #spring .h { color: #a51208; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

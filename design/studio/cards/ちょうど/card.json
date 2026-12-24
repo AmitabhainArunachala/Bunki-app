@@ -1,0 +1,482 @@
+{
+ "word": "ちょうど",
+ "reading": "ちょうど",
+ "made_by": "maker-ちょうど",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word fits exactly: it runs from rim to rim down the blank face of a great archery target. Every section below holds something that is just there, just now or just enough.",
+ "acts": "ちょうど fills a round target from rim to rim. A sail passes a gap this very moment, five birds are exactly five, sake is just warm enough, a crane fits a circle, porters are about to leave, and Fuji stands right under the bridge.",
+ "directions": [
+  {
+   "idea": "The word fits the blank target from rim to rim",
+   "expected": 0.25,
+   "chosen": true,
+   "why": "The word does what it means: its length is the length of the round. A longer or shorter word would not fit."
+  },
+  {
+   "idea": "The word painted on the sail in the gap",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "The picture is the word, but the letters shrink and lean. The sail carries ちょうど今 instead."
+  },
+  {
+   "idea": "The word between the posts under the bridge",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "It fits, but small, and it covers Fuji. The bridge carries the sentence."
+  },
+  {
+   "idea": "The word in the sky above the bridge",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "Any word could stand there."
+  }
+ ],
+ "moves": [
+  "fits-the-rim",
+  "object-fills-the-wall",
+  "bare-ground",
+  "one-giant",
+  "far-is-small"
+ ],
+ "grounds": [
+  "the target’s blank cream",
+  "turquoise sky",
+  "dark sea",
+  "bare silk",
+  "white museum wall",
+  "teal ground",
+  "deep print blue"
+ ],
+ "season": "any",
+ "works": [
+  "chsdm-1941-31-267",
+  "chsdm-1960-68-3",
+  "nmaa-F1905.226",
+  "nmaa-F1904.131",
+  "chsdm-1936-4-314",
+  "chsdm-1948-134-48",
+  "chsdm-1941-31-115"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "printed-form-too",
+  "idea-to-the-foot",
+  "sentence-whole"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1941-31-267",
+   "hand": "kokutei-1918-2 and kokutei-1919-kana, one school copybook series",
+   "chosen": true,
+   "why": "Huge, black on blank cream, and it fits the round."
+  },
+  {
+   "work": "chsdm-1941-31-267",
+   "hand": "yuji-syuku",
+   "chosen": false,
+   "why": "A good fit too, but smoother; the copybook hand is a real brush."
+  },
+  {
+   "work": "chsdm-1960-68-3",
+   "hand": "the copybook hand, on the sail",
+   "chosen": false,
+   "why": "Letters in two leaning columns read slowly."
+  },
+  {
+   "work": "chsdm-1941-31-115",
+   "hand": "the copybook hand, between the posts",
+   "chosen": false,
+   "why": "Small, and it hides Fuji."
+  },
+  {
+   "work": "chsdm-1960-68-3",
+   "hand": "the copybook hand, in the sky",
+   "chosen": false,
+   "why": "The word only sits above the picture."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1941-31-267"
+   ],
+   "text": [
+    "ちょうど"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "meaning, with a time",
+   "works": [],
+   "text": [
+    "ちょうど",
+    "ちょうど三時"
+   ]
+  },
+  {
+   "id": "sail",
+   "role": "use: this very moment",
+   "works": [
+    "chsdm-1960-68-3"
+   ],
+   "text": [
+    "ちょうど今"
+   ]
+  },
+  {
+   "id": "birds",
+   "role": "use: an exact number",
+   "works": [
+    "nmaa-F1905.226"
+   ],
+   "text": [
+    "ちょうど五羽"
+   ]
+  },
+  {
+   "id": "sake",
+   "role": "use: just right",
+   "works": [
+    "nmaa-F1904.131"
+   ],
+   "text": [
+    "ちょうどいい温かさ"
+   ]
+  },
+  {
+   "id": "crane",
+   "role": "use: fits exactly",
+   "works": [
+    "chsdm-1936-4-314"
+   ],
+   "text": [
+    "円にちょうど収まる"
+   ]
+  },
+  {
+   "id": "seki",
+   "role": "use: just about to",
+   "works": [
+    "chsdm-1948-134-48"
+   ],
+   "text": [
+    "ちょうど出発するところ"
+   ]
+  },
+  {
+   "id": "bridge",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-115"
+   ],
+   "text": [
+    "ちょうど橋の下に、富士山が見える。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "ちょうど: exactly; just; just right",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context ちょうど",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょうど三時 exactly three o’clock",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context ちょうど",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょうど今 right now",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context ちょうど",
+   "kind": "fact"
+  },
+  {
+   "says": "A boat’s sail passes in front of the opening in the rock",
+   "source": "Title Zaimoku Island at Matsushia, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "The Hasui print is dated 1933",
+   "source": "The margin of the print itself, in the museum’s file: 昭和八年五月作; and https://vmfa.museum/wp-subsite/?p=372930, May 1933",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょうど五羽 exactly five birds; 五羽 is read ごわ",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context ちょうど: “Place it before a time or quantity to mark an exact match”; the birds were counted at full size",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょうどいい just the right",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context ちょうど: “With いい, it says the size, amount, or timing suits the situation”; example bank, sentence 4698, 煮え加減がちょうどよい",
+   "kind": "fact"
+  },
+  {
+   "says": "Three people warm sake over a fire of maple leaves",
+   "source": "Title Three gardeners of the Emperor Takakura heating sake over a fire of maple leaves, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "円にちょうど収まる fit exactly in a circle",
+   "source": "JMdict and usage notes in Bunki dictionary, studio context ちょうど, “exactly”, with everyday words",
+   "kind": "fact"
+  },
+  {
+   "says": "The crane is a sword guard",
+   "source": "Title Chrysanthemum crane, 17th century, iron and shakudo, design/studio/shelf/works.tsv; the slot for the blade is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょうど…ところ just at the point of",
+   "source": "example bank, sentences 8466 and 7168, in studio context ちょうど: ちょうど荷造りが終わったところです. With the plain present before ところ it is about to happen",
+   "kind": "fact"
+  },
+  {
+   "says": "People get ready to leave early",
+   "source": "Title Seki, Early Departure, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "ちょうど with a place: right under",
+   "source": "example bank, sentence 11075, in studio context ちょうど: 私の寝室はちょうどこの真上にある",
+   "kind": "fact"
+  },
+  {
+   "says": "Mount Fuji is seen under the bridge",
+   "source": "Title Under Mannen Bridge at Fukagawa, from Thirty-Six Views of Fuji, design/studio/shelf/works.tsv, the museum’s published title; the rest is seen in the picture",
+   "kind": "fact"
+  },
+  {
+   "says": "The bridge print is by Hokusai",
+   "source": "Signature on the print, 北斎改為一筆, and https://metmuseum.org/art/collection/search/56387",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over the blank face of Hiroshige’s target. No copybook page with ょ or ど was found, so ょ is the same copybook’s よ made small, and ど is its と with the two marks of its ず. Printed type lies on the sail print, the sake painting, the Seki print and, at its top edge, the bridge print.",
+ "not_checked": [
+  "ちょうど五羽, ちょうどいい温かさ, 円にちょうど収まる, ちょうど出発するところ and the bridge sentence are ours, built on the dictionary’s patterns; no native reader has seen this page.",
+  "The museums’ own pages were not all opened. Title, maker, number, date and terms come from their published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "hasui",
+    "name": "Kawase Hasui",
+    "ja": "川瀬巴水",
+    "lived": "1883-1957",
+    "does": "print designer",
+    "known_for": "snow, water and evening light in the modern landscape print"
+   },
+   {
+    "id": "yosai",
+    "name": "Kikuchi Yōsai",
+    "ja": "菊池容斎",
+    "lived": "1788-1878",
+    "does": "painter",
+    "known_for": "people from Japanese history"
+   },
+   {
+    "id": "koetsu",
+    "name": "Hon'ami Kōetsu",
+    "ja": "本阿弥光悦",
+    "lived": "1558-1637",
+    "does": "calligrapher, potter",
+    "known_for": "writing over painted grounds"
+   }
+  ],
+  "texts": [],
+  "works": [
+   {
+    "id": "chsdm-1941-31-267",
+    "title": "Takata Riding Grounds (Takata no baba), from the Series One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-267",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-267",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; title and signature stay outside the crop",
+    "state": "checked",
+    "shows": [
+     "target",
+     "arrow",
+     "tree",
+     "post"
+    ],
+    "acts": "A great round target hangs half hidden behind a tree.",
+    "crop": "426,1530,1180,2070",
+    "px": "2961 across",
+    "watch": "The red signature label sits on the trunk: start the crop right of it."
+   },
+   {
+    "id": "chsdm-1960-68-3",
+    "title": "Zaimoku Island at Matsushima (the museum writes Matsushia)",
+    "maker": "hasui",
+    "maker_as_given": "Kawase Hasui, 1883 – 1957",
+    "date": "1933",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1960-68-3",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1960-68-3",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the title 松島材木島 is in the margin, outside the crop; signature and seal at the lower right",
+    "state": "checked",
+    "shows": [
+     "rock",
+     "arch",
+     "sail",
+     "boat",
+     "sea"
+    ],
+    "acts": "A white sail passes right in front of the hole in a rock.",
+    "crop": "250,360,2785,4160",
+    "px": "3195 across",
+    "watch": "The museum’s data says May 8, 1920. The margin of this very print reads 昭和八年五月作, May 1933, and the Virginia Museum of Fine Arts dates the print May 1933."
+   },
+   {
+    "id": "nmaa-F1905.226",
+    "title": "Birds flying over waves",
+    "maker": "koetsu",
+    "maker_as_given": "Attributed to Hon'ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.226",
+    "page": "https://asia.si.edu/object/F1905.226/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; a faint seal mark on the sea",
+    "state": "checked",
+    "shows": [
+     "five birds",
+     "waves"
+    ],
+    "acts": "Five birds fly over a dark sea.",
+    "crop": "62,75,2330,2325",
+    "px": "2488 across",
+    "watch": "Two of the birds touch: count the legs and you get five."
+   },
+   {
+    "id": "nmaa-F1904.131",
+    "title": "Three gardeners of the Emperor Takakura heating sake over a fire of maple leaves",
+    "maker": "yosai",
+    "maker_as_given": "Kikuchi Yosai 菊池容斎 (1788-1878)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.131",
+    "page": "https://asia.si.edu/object/F1904.131/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; signature outside the crop",
+    "state": "checked",
+    "shows": [
+     "fire",
+     "maple leaves",
+     "pot",
+     "sake",
+     "three people"
+    ],
+    "acts": "Three people warm sake over burning maple leaves.",
+    "crop": "330,75,1130,1195",
+    "px": "1920 across",
+    "watch": ""
+   },
+   {
+    "id": "chsdm-1936-4-314",
+    "title": "Chrysanthemum crane (sword guard)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1936-4-314",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1936-4-314",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese metalwork; no text",
+    "state": "checked",
+    "shows": [
+     "crane",
+     "circle",
+     "iron"
+    ],
+    "acts": "A crane spreads its wings until it is the whole circle.",
+    "crop": "380,0,3200,3950",
+    "px": "3996 across",
+    "watch": "The museum files it under textiles; the object is a pierced iron sword guard, a tsuba."
+   },
+   {
+    "id": "chsdm-1948-134-48",
+    "title": "Seki, Early Departure, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-48",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1948-134-48",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; title and signature outside the crop",
+    "state": "checked",
+    "shows": [
+     "lantern",
+     "porters",
+     "gate",
+     "pointing"
+    ],
+    "acts": "Porters wait by lantern light and a man points to the gate.",
+    "crop": "530,300,1180,1475",
+    "px": "3000 across",
+    "watch": ""
+   },
+   {
+    "id": "chsdm-1941-31-115",
+    "title": "Under Mannen Bridge at Fukagawa (Fukagawa Manne-bashi no shita), from Thirty-Six Views of Fuji",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai, 1760–1849",
+    "date": "ca. 1830",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-115",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-115",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; title and signature outside the crop",
+    "state": "checked",
+    "shows": [
+     "bridge",
+     "Mount Fuji",
+     "boats",
+     "crowd"
+    ],
+    "acts": "Mount Fuji stands small and white under a high bridge.",
+    "crop": "935,296,1165,1740",
+    "px": "3000 across",
+    "watch": "Cooper Hewitt’s record names no maker. The signature on the print and the Met’s record of the same design say Hokusai."
+   }
+  ],
+  "moves": [
+   {
+    "id": "fits-the-rim",
+    "does": "The brushed word fills a blank round thing in the picture exactly from edge to edge.",
+    "how": "Measure the round, then size each character so that the first and last both stop just inside the rim.",
+    "state": "trial",
+    "seen_in": "ちょうど: the word down Hiroshige’s archery target",
+    "watch": "Following the curve pulls a word apart; one straight column down the longest chord holds together."
+   }
+  ]
+ },
+ "cost": {},
+ "line": "Neither more nor less, neither sooner nor later: it just fits.",
+ "hands": [
+  "kokutei-1918-2",
+  "kokutei-1919-kana"
+ ],
+ "also_red": []
+}

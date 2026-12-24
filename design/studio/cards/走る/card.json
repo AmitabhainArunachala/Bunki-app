@@ -1,0 +1,444 @@
+{
+ "word": "走る",
+ "reading": "はしる",
+ "made_by": "maker-走る",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word rides: 走 sits astride a galloping horse and the horse leaps over る. Every section after it shows something else on the run: people in rain, a ship, a foot, a month, a courier.",
+ "acts": "走 is the rider on Hokusai’s horse. Below, people run up and down a slope in the rain, a ship runs on the wind, the foot in 走 is as red as a pigeon’s foot, December is the month that runs, and a courier runs past two walkers.",
+ "directions": [
+  {
+   "idea": "走 astride the horse’s back, る under the belly",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "The character has two legs of its own and they fit the horse’s back. Another word laid there would only be a word on a horse."
+  },
+  {
+   "idea": "The word in the rain sky over the runners of Shōno",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "A label over a scene. 雨 or 急ぐ could stand there."
+  },
+  {
+   "idea": "The word running up the slope with the bearers of Shōno",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It hides the running legs, which tell the story."
+  },
+  {
+   "idea": "Type alone: the same character again and again across the screen, closer each time",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Clever, and nobody runs."
+  }
+ ],
+ "moves": [
+  "word-in-the-saddle",
+  "object-fills-the-wall",
+  "one-giant",
+  "heart-in-red"
+ ],
+ "grounds": [
+  "old paper with wet ink",
+  "the brown of the mane",
+  "grey rain",
+  "yellow sky and pale bay",
+  "bare paper",
+  "snow sky",
+  "gate red",
+  "dusk road"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.228",
+  "chsdm-1948-134-46",
+  "chsdm-1941-31-226",
+  "nmaa-F1904.222",
+  "chsdm-1960-68-1",
+  "chsdm-1948-134-8"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.228",
+   "hand": "kokutei-1921-4 走 and kokutei-1918-2 る, 走 turned nine degrees to sit on the back",
+   "chosen": true,
+   "why": "走 rides the horse, and both raised hoofs are in the picture."
+  },
+  {
+   "work": "nmaa-F1904.228",
+   "hand": "the same, upright, closer crop",
+   "chosen": false,
+   "why": "Bigger, but the front hoof is cut and 走 sinks into the dark back."
+  },
+  {
+   "work": "nmaa-F1904.228",
+   "hand": "hidaka-chichibu-1904-b 走 with Yuji Boku る",
+   "chosen": false,
+   "why": "This 走 runs its strokes together and has only one leg to sit with."
+  },
+  {
+   "work": "chsdm-1948-134-46",
+   "hand": "kokutei-1921-4 and kokutei-1918-2 in the rain sky",
+   "chosen": false,
+   "why": "A label over a scene."
+  },
+  {
+   "work": "chsdm-1948-134-46",
+   "hand": "kokutei-1921-4 and kokutei-1918-2 on the slope",
+   "chosen": false,
+   "why": "It covers the runners’ legs."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.228"
+   ],
+   "text": [
+    "走る"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "走る"
+   ]
+  },
+  {
+   "id": "rain",
+   "role": "use: people run, through a place with を",
+   "works": [
+    "chsdm-1948-134-46"
+   ],
+   "text": [
+    "雨の中を走る"
+   ]
+  },
+  {
+   "id": "ship",
+   "role": "use: a vessel moves",
+   "works": [
+    "chsdm-1941-31-226"
+   ],
+   "text": [
+    "船が走る"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1904.222"
+   ],
+   "text": [
+    "走"
+   ]
+  },
+  {
+   "id": "snow",
+   "role": "another word with 走",
+   "works": [
+    "chsdm-1960-68-1"
+   ],
+   "text": [
+    "師走"
+   ]
+  },
+  {
+   "id": "priest",
+   "role": "the story of 師走",
+   "works": [],
+   "text": [
+    "師",
+    "走"
+   ]
+  },
+  {
+   "id": "road",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1948-134-8"
+   ],
+   "text": [
+    "飛脚が道を走る"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "走る はしる: to run; also said of vehicles in motion; the route takes を",
+   "source": "JMdict in Bunki dictionary, studio context 走る, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "Trains, cars and ships 走る too",
+   "source": "デジタル大辞泉 走る, https://kotobank.jp/word/%E8%B5%B0%E3%82%8B-601314 (read 2026-12-24), sense 2, 乗り物などが進む, with モノレールが走っている and 風を受けてヨットが走る, and 船が走る in its usage note; JMdict in Bunki dictionary, studio context 走る, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "雨の中を走る run through the rain",
+   "source": "JMdict in Bunki dictionary, studio context 走る, 高速道路を走る: the place run through takes を; 雨 あめ in studio context 雨",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Shōno, people hurry both ways on a slope in sudden rain",
+   "source": "The museum’s title, Shono, Rainstorm, in design/studio/shelf/works.tsv; seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "船が走る a ship runs on the wind",
+   "source": "デジタル大辞泉 走る, https://kotobank.jp/word/%E8%B5%B0%E3%82%8B-601314 (read 2026-12-24), 船（オートバイ）が走る in the usage note and 風を受けてヨットが走る under sense 2",
+   "kind": "fact"
+  },
+  {
+   "says": "走 is read ソウ, and はし in はしる; it means run",
+   "source": "JMdict in Bunki dictionary, studio context 走る, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "The lower part of 走 was drawn as a foot and the upper part as a person running",
+   "source": "漢字／漢和／語源辞典, https://okjiten.jp/kanji214.html, 夭+止, 「走る人」の象形と「立ち止まる足」の象形 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "師走 しわす: the twelfth month, December",
+   "source": "JMdict in Bunki dictionary, studio context 師走; デジタル大辞泉 and 日本大百科全書, https://kotobank.jp/word/%E5%B8%AB%E8%B5%B0-522848 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "One old story: the month when even priests run",
+   "source": "語源由来辞典, https://gogen-yurai.jp/shiwasu/, 師匠の僧がお経をあげるために、東西を馳せる月, the best known of several explanations, the true origin unknown; 日本大百科全書 gives the same story, https://kotobank.jp/word/%E5%B8%AB%E8%B5%B0-522848 (both read 2026-12-24)",
+   "kind": "story"
+  },
+  {
+   "says": "In Hiroshige’s Hiratsuka a courier, 飛脚, runs along the road past bearers who walk",
+   "source": "東京富士美術館, https://www.fujibi.or.jp/collection/artwork/04328/, 先を急ぐ早飛脚; 知足美術館, https://chisoku.jp/tokaido/07_hiratsuka/, 目的地へ疾走する飛脚 (both read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "飛脚が道を走る the courier runs along the road",
+   "source": "Written for this page on the pattern of 高速道路を走る in JMdict in Bunki dictionary, studio context 走る",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. 走 was laid on the back of Hokusai’s horse, turned a little, and る under its belly. The great 走 was laid on the pigeon’s sheet, its lower part in red. Printed type lies on the rain, the bay, the pigeon’s sheet, the snow sky and the evening road.",
+ "not_checked": [
+  "飛脚が道を走る and 雨の中を走る were written for this page and no native reader has seen them.",
+  "The museums’ own pages for the six works weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The kokutei copybooks name no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "kunisada",
+    "name": "Utagawa Kunisada",
+    "ja": "歌川国貞",
+    "lived": "1786-1864",
+    "did": "print designer",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1957-148-65"
+   },
+   {
+    "id": "hidekuni",
+    "name": "Tenkōdō Hidekuni",
+    "ja": "",
+    "lived": "1825-1891",
+    "did": "metalworker",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1936-4-847"
+   },
+   {
+    "id": "hasui",
+    "name": "Kawase Hasui",
+    "ja": "川瀬巴水",
+    "lived": "1883-1957",
+    "did": "print designer",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1960-68-2"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "word-in-the-saddle",
+    "does": "A brushed character whose lower strokes spread like two legs sits astride the back of a running animal.",
+    "how": "Turn the character a few degrees until its long last stroke lies along the back, and let only the tips cross the body.",
+    "state": "trial",
+    "seen_in": "走る: 走 on Hokusai’s horse",
+    "watch": "On a dark body the stroke disappears: keep nearly all of it on the bare paper."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.228",
+    "title": "A Running horse",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.228",
+    "page": "https://asia.si.edu/object/F1904.228/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; its own writing stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "horse",
+     "gallop",
+     "mane",
+     "bare paper"
+    ],
+    "acts": "A horse in wet ink with its front hoofs off the ground and its mane blown back.",
+    "crop": "296,0,1770,2375: all but the end of the tail",
+    "px": "3300 across",
+    "watch": "The dark back swallows ink: keep letters on the paper."
+   },
+   {
+    "id": "chsdm-1948-134-46",
+    "title": "Shono, Rainstorm, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-46",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97978",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; its own writing stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "rain",
+     "running",
+     "umbrella",
+     "straw cape",
+     "slope"
+    ],
+    "acts": "Everyone runs from the rain, uphill and down.",
+    "crop": "816,100,1484,1764: right of the title",
+    "px": "3000 across",
+    "watch": "The sky under the dark band holds dark type."
+   },
+   {
+    "id": "chsdm-1941-31-226",
+    "title": "Maisaka from the series 53 Stations of Tokaido",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-226",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74677",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; its own writing stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "sail",
+     "boat",
+     "bay",
+     "hill",
+     "yellow sky"
+    ],
+    "acts": "Tall sails stand full over a wide pale bay.",
+    "crop": "548,420,1660,3570: between the signature and the title",
+    "px": "3201 across",
+    "watch": "The hill starts 150 units down: one line of type fits over it."
+   },
+   {
+    "id": "nmaa-F1904.222",
+    "title": "Pigeon",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.222",
+    "page": "https://asia.si.edu/object/F1904.222/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; its own writing stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "pigeon",
+     "red foot",
+     "grains",
+     "bare paper"
+    ],
+    "acts": "A pigeon pecks at grains on thin red feet.",
+    "crop": "1130,0,1570,2360",
+    "px": "3300 across",
+    "watch": "The upper third is bare and holds a great character."
+   },
+   {
+    "id": "chsdm-1960-68-1",
+    "title": "Snow scene at Gongen Temple of Nezu",
+    "maker": "hasui",
+    "maker_as_given": "Kawase Hasui",
+    "date": "ca. 1920",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1960-68-1",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/127571",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; its own writing stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "gate",
+     "umbrella",
+     "lantern"
+    ],
+    "acts": "Two people go by a red gate under one umbrella while it snows.",
+    "crop": "216,290,2380,4170: inside the margin, clear of the signature",
+    "px": "3248 across",
+    "watch": "The sky at the upper right holds pale type."
+   },
+   {
+    "id": "chsdm-1948-134-8",
+    "title": "Nawate Highway (Hiratsuka), in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-8",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/98015",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; its own writing stays outside the crop",
+    "state": "checked",
+    "shows": [
+     "courier",
+     "running",
+     "road",
+     "pines",
+     "round hill"
+    ],
+    "acts": "A courier runs along a road past two bearers who walk.",
+    "crop": "735,66,1170,1830: the courier, the hill and the two bearers",
+    "px": "3000 across",
+    "watch": "The sky over the hill is only 80 units high.",
+    "ja": "東海道五拾三次之内 平塚 縄手道"
+   }
+  ]
+ },
+ "cost": {},
+ "line": "Somebody or something goes fast: legs off the ground, or a hull along on the wind.",
+ "hands": [
+  "kokutei-1921-4",
+  "kokutei-1918-2"
+ ]
+}

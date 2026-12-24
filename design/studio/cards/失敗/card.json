@@ -1,0 +1,406 @@
+{
+ "word": "失敗",
+ "reading": "しっぱい",
+ "made_by": "maker-失敗",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word has slipped out of her hands: 失 is still in the air beside her, and 敗 tumbles after the bucket whose bottom has just broken out. On the last screen that same bucket turns out to be where understanding began.",
+ "acts": "A bucket has lost its bottom and the word falls with it. A man laughs at himself, a rider holds on to a kicking horse, a kite gets away on the end of 失, a demon is beaten under 敗, and the broken bucket comes back as the start of something good.",
+ "directions": [
+  {
+   "idea": "The word falls out of her hands toward the broken bucket",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a word for something going wrong can be dropped with the bucket. The picture is the moment itself."
+  },
+  {
+   "idea": "The word thrown off by a kicking horse",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "The rider is still on. It says danger, not failure. Kept for 失敗を恐れるな."
+  },
+  {
+   "idea": "The word broken around a beaten demon",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "That is 敗, losing to somebody, not 失敗. Kept for the kanji."
+  },
+  {
+   "idea": "Only the bucket, close, with the word above it",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Without her there is no one to whom it happens."
+  }
+ ],
+ "moves": [
+  "slips-from-the-hands",
+  "string-from-the-stroke",
+  "part-upside-down",
+  "object-fills-the-wall",
+  "one-giant",
+  "bare-ground"
+ ],
+ "grounds": [
+  "pale old paper",
+  "the black of her hair",
+  "cream paper with thick ink lines",
+  "sage green of the rider’s robe",
+  "dark horse brown",
+  "straw sky and blue water",
+  "smoky tan silk",
+  "pale old paper again"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1898.4a-b",
+  "nmaa-F1904.245",
+  "nmaa-F1901.191",
+  "chsdm-1948-134-27",
+  "nmaa-F1902.221"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1898.4a-b",
+   "hand": "yuji-boku, 失 upright by her head, 敗 tumbling under her hand",
+   "chosen": true,
+   "why": "The word is dropped with the bucket."
+  },
+  {
+   "work": "nmaa-F1898.4a-b",
+   "hand": "yuji-mai, the same places",
+   "chosen": false,
+   "why": "The two characters are drawn the same as in Yuji Boku."
+  },
+  {
+   "work": "nmaa-F1898.4a-b",
+   "hand": "yuji-boku, close on the bucket",
+   "chosen": false,
+   "why": "Nobody is there to whom it happens."
+  },
+  {
+   "work": "nmaa-F1901.191",
+   "hand": "yuji-boku, both characters thrown off to the right",
+   "chosen": false,
+   "why": "Dark on dark, and the rider has not failed."
+  },
+  {
+   "work": "nmaa-F1902.221",
+   "hand": "yuji-boku, one character at each end of the fight",
+   "chosen": false,
+   "why": "Splits the word too far, and it shows losing a fight."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1898.4a-b"
+   ],
+   "text": [
+    "失敗"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "失敗",
+    "料理に失敗する"
+   ]
+  },
+  {
+   "id": "again",
+   "role": "use: said of yourself",
+   "works": [
+    "nmaa-F1904.245"
+   ],
+   "text": [
+    "また失敗した"
+   ]
+  },
+  {
+   "id": "horse",
+   "role": "use: a sentence",
+   "works": [
+    "nmaa-F1901.191"
+   ],
+   "text": [
+    "失敗を恐れるな。"
+   ]
+  },
+  {
+   "id": "lose",
+   "role": "the first kanji",
+   "works": [
+    "chsdm-1948-134-27"
+   ],
+   "text": [
+    "失",
+    "失う"
+   ]
+  },
+  {
+   "id": "beat",
+   "role": "the second kanji",
+   "works": [
+    "nmaa-F1902.221"
+   ],
+   "text": [
+    "敗",
+    "鬼が敗れる"
+   ]
+  },
+  {
+   "id": "bucket",
+   "role": "the proverb",
+   "works": [
+    "nmaa-F1898.4a-b"
+   ],
+   "text": [
+    "失敗は成功のもと"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "失敗 しっぱい: failure, mistake; noun, and a verb with する",
+   "source": "JMdict in Bunki dictionary, studio context 失敗",
+   "kind": "fact"
+  },
+  {
+   "says": "What was attempted takes に: 料理に失敗する mess up a dish",
+   "source": "JMdict in Bunki dictionary, studio context 失敗, usage notes and example",
+   "kind": "fact"
+  },
+  {
+   "says": "また失敗した I messed up again.",
+   "source": "Written for this page from 失敗する and また; 失敗を繰り返す, make the same mistake again, is in JMdict in Bunki dictionary, studio context 失敗",
+   "kind": "fact"
+  },
+  {
+   "says": "失敗を恐れるな。 Don’t be afraid of failing.",
+   "source": "Example bank, sentence 2829, studio context 失敗",
+   "kind": "fact"
+  },
+  {
+   "says": "失 is read シツ, 失う うしなう to lose",
+   "source": "JMdict in Bunki dictionary, studio context 失敗, kanji entry; デジタル大辞泉 失, なくす。うしなう, https://kotobank.jp/word/%E5%A4%B1 (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "In Hiroshige’s Kakegawa the string of the small far kite has broken",
+   "source": "https://hub.catalogit.app/sander-calvin.edu/folder/entry/40cbf100-3828-11f0-8844-8f663248d7bf (read 2026-12-24); the loose string is seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "敗 is read ハイ, 敗れる やぶれる to be beaten; in 失敗 it is ぱい",
+   "source": "JMdict in Bunki dictionary, studio context 失敗, kanji entry; デジタル大辞泉 敗, 争い事にまける。やぶれる, https://kotobank.jp/word/%E6%95%97 (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "The left of 敗 is a shell, a thing of value, and the right strikes it",
+   "source": "字通 敗, 会意, 貝 and 攴, 貝は宝とすべきもの, struck and ruined, https://kotobank.jp/word/%E6%95%97 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "鬼が敗れる The demon is beaten",
+   "source": "Written for this page. The painting is Zhong Kui (Shoki) killing a demon, https://asia.si.edu/object/F1902.221/, title in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "失敗は成功のもと しっぱいはせいこうのもと: think about why you failed and it leads to the next success",
+   "source": "ホームことば大辞典 ことわざ, https://eleschool-compass.com/contents/kotoba/kotowaza/shippai-wa-seikou-no-moto.php (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "A legend: the bottom of Chiyono’s old bucket broke, the water was gone and the moon’s reflection with it, and at that she understood",
+   "source": "The Met on Okyo’s Lady Chiyono, 1773, https://www.metmuseum.org/art/collection/search/845157; https://sainsburymuseum.com/art-and-objects/857-chiyono-and-the-water-bucket/ (both read 2026-12-24). Both show this same scene by or after Okyo. The museum that holds this painting doesn’t name the girl, and the page doesn’t either",
+   "kind": "story"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid on the first painting, and 敗 moves there when the page opens. 失 was laid on the sky of the print so that its last stroke ends where the kite’s loose string begins. 敗 was laid on the silk above the two fighting figures, one half in red. Printed type lies on the print, the demon painting and the bucket. The man is one of several figures on his sheet.",
+ "not_checked": [
+  "また失敗した and 鬼が敗れる were written for this page. No native reader has seen them.",
+  "The museum calls the first painting A girl and an overturned water bucket and does not name her. That the scene is Chiyono’s comes from two other museums’ paintings of it.",
+  "The pages for the horse, the sheet of figures, the kite print and the demon were not opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Yuji Boku is a typeface. Whose brush it came from isn’t confirmed at a source.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "okyo",
+    "name": "Maruyama Okyo",
+    "ja": "円山応挙",
+    "lived": "1733-1795",
+    "did": "painter",
+    "japanese": true,
+    "source": "Smithsonian catalogue data for F1898.4a-b"
+   }
+  ],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1898.4a-b",
+    "title": "A girl and an overturned water bucket",
+    "ja": "",
+    "maker": "okyo",
+    "maker_as_given": "Attributed to Maruyama Okyo 円山応挙 (1733-1795)",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.4a-b",
+    "page": "https://asia.si.edu/object/F1898.4a-b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "woman",
+     "bucket",
+     "spilled water"
+    ],
+    "acts": "The bottom is out of the bucket and she can only look.",
+    "crop": "450,380,1880,3520: the whole figure and the bucket. At the end 1290,2120,1050,1900: the bucket and the bare paper over it.",
+    "px": "2436 across",
+    "watch": "The colour is faint. Signature and seals at the lower left are outside both crops."
+   },
+   {
+    "id": "nmaa-F1904.245",
+    "title": "Miscellaneous figures",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.245",
+    "page": "https://asia.si.edu/object/F1904.245/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "man",
+     "laughing",
+     "hand on head"
+    ],
+    "acts": "He laughs with a hand up at his own head.",
+    "crop": "236,1396,806,850: one man out of four figures",
+    "px": "1906 across",
+    "watch": "Enlarged about one and a half times."
+   },
+   {
+    "id": "nmaa-F1901.191",
+    "title": "Horse and Rider",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1901.191",
+    "page": "https://asia.si.edu/object/F1901.191/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text shown",
+    "state": "checked",
+    "shows": [
+     "horse",
+     "rider",
+     "kicking"
+    ],
+    "acts": "The horse kicks up behind and the rider holds on, bent flat.",
+    "crop": "560,85,1940,2030",
+    "px": "3300 across",
+    "watch": "Dark and low in contrast."
+   },
+   {
+    "id": "chsdm-1948-134-27",
+    "title": "Kakegawa, Mount Akiha, in The Fifty-Three Stations of the Tokaido Road",
+    "ja": "",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-27",
+    "page": "https://collection.cooperhewitt.org/search/?q=1948-134-27",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "kite",
+     "loose string",
+     "child",
+     "bridge",
+     "lantern"
+    ],
+    "acts": "The small kite has got away with its string trailing.",
+    "crop": "1528,132,885,1580: right of the fold",
+    "px": "3000 across",
+    "watch": "A brown fold runs down at about x 1505."
+   },
+   {
+    "id": "nmaa-F1902.221",
+    "title": "Zhong Kui (Shoki) killing a demon",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Attributed to Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.221",
+    "page": "https://asia.si.edu/object/F1902.221/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "Shoki",
+     "demon",
+     "raised arm"
+    ],
+    "acts": "One arm is up to strike and the demon is upside down in his grip.",
+    "crop": "60,40,1420,2945",
+    "px": "1504 across",
+    "watch": "Signature and seal at the lower left."
+   }
+  ],
+  "moves": [
+   {
+    "id": "slips-from-the-hands",
+    "does": "The word drops out of a figure’s hands: the first character is still level, the next tumbles at the tilt of the thing that fell.",
+    "how": "Keep the open hand clear between the two characters and give the falling one the tilt of the dropped object.",
+    "state": "trial",
+    "seen_in": "失敗: a girl and a broken bucket",
+    "watch": "Past about thirty degrees a learner no longer reads the character at a glance."
+   },
+   {
+    "id": "string-from-the-stroke",
+    "does": "A real line in the picture runs on from the end of a brushed stroke, so that the character holds or lets go of what is on the line.",
+    "how": "Find where the line begins and place the character so that its last stroke ends there.",
+    "state": "trial",
+    "seen_in": "失敗: a kite string from the foot of 失",
+    "watch": "Print scans have folds. Crop beside them."
+   }
+  ]
+ },
+ "cost": {},
+ "line": "You try something, and it goes wrong.",
+ "hands": [
+  "yuji-boku"
+ ]
+}

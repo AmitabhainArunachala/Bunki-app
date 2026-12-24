@@ -1,0 +1,18 @@
+/* まだ. Every section stands on a real picture. Only the reading has a ground of its own: the pale of the plum buds. */
+html, body { background: #1c2430; }
+body { color: #15120f; }
+#open { height: 701u; background: #87493d; }
+#meaning { height: 238u; background: #e6d6c0; }
+.say { position: absolute; left: 20u; top: 176u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#seki { height: 670u; background: #3f9a90; }
+#wait { height: 648u; background: #6f9c8b; }
+#ask { left: 8u; top: 20u; width: 370u; height: 185u; }
+#out { height: 632u; background: #2f8a80; }
+#notyet { height: 494u; background: #b9a88c; }
+#kanji { height: 626u; background: #a98a4c; }
+#big { left: 34u; top: 185u; width: 250u; height: 255u; }
+#snow { height: 565u; background: #8895a6; }
+.sc > img.flakes { left: 200u; top: 0; width: 190u; pointer-events: none; }
+#dawn { height: 731u; background: #e8d9b8; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

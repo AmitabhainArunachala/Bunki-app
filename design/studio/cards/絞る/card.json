@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "ready",
  "idea": "He wrings the word: 絞 stands behind his fists where the robe goes in, and る comes out under the wet cloth with the water running through it. Every screen after it shows something else being pressed, drawn in or bound tight.",
- "acts": "The word goes through a man’s fists and drips. An aim is drawn down to one white target, a head is scratched for an idea, a curtain is drawn in by its cord, a bundle is bound at the waist, bound cloths hang dyed, and wet cloth waits to be wrung.",
+ "acts": "The word goes through a man’s fists and drips. An aim is drawn down to one white target, a head is scratched for an idea, a curtain is drawn in by its cord, a bundle is bound at the waist, bound cloths hang dyed, and a washed cloth is stretched out to dry.",
  "directions": [
   {
    "idea": "The word in the fists of the man who wrings his robe, 絞 above them and る dripping below",
@@ -45,7 +45,7 @@
   "gold leaf",
   "dark blue cotton",
   "yellow sky",
-  "grey-brown silk"
+  "yellow-brown silk"
  ],
  "season": "",
  "works": [
@@ -55,7 +55,7 @@
   "nmaa-F1897.3",
   "chsdm-1975-82-2",
   "chsdm-1941-31-235",
-  "nmaa-F1904.204-205"
+  "nmaa-F1903.108"
  ],
  "texts": [],
  "lessons": [
@@ -186,7 +186,7 @@
    "id": "wash",
    "role": "a sentence",
    "works": [
-    "nmaa-F1904.204-205"
+    "nmaa-F1903.108"
    ],
    "text": [
     "洗った布をかたく絞って、干す。"
@@ -211,7 +211,7 @@
   },
   {
    "says": "The round thing at Takata is an archery target",
-   "source": "“a leather-faced target”, https://brooklynmuseum.org/opencollection/objects/121727 (read 2026-12-24, the same print)",
+   "source": "“three archers take aim at a leather-faced target to the left”, Brooklyn Museum on its impression of the same print, https://brooklynmuseum.org/opencollection/objects/121727 (read 2026-12-24)",
    "kind": "fact"
   },
   {
@@ -245,21 +245,33 @@
    "kind": "fact"
   },
   {
-   "says": "洗った布をかたく絞って、干す。 Wring the washed cloth hard, then hang it up.",
+   "says": "洗った布をかたく絞って、干す。 Wring the washed cloth hard, then dry it.",
    "source": "written for this page; see not_checked",
+   "kind": "fact"
+  },
+  {
+   "says": "The woman is stretching cloth to dry, and two children play",
+   "source": "The museum’s title, Woman stretching cloth to dry; two children at play, in design/studio/shelf/works.tsv",
    "kind": "fact"
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid over Hokusai’s drawing, and the man’s hands, his sleeve and the water were kept in front of it. Printed type was laid on the target, the seated figure, the curtain, Narumi and the two at the tub. The great 絞 was laid on a close crop of the same wrapping cloth.",
+ "changed": "All the pictures are cropped. The word was laid over Hokusai’s drawing, and the man’s hands, his sleeve and the water were kept in front of it. Printed type was laid on the target, the seated figure, the curtain, Narumi and the woman with the cloth. The great 絞 was laid on a close crop of the same wrapping cloth.",
  "not_checked": [
   "The last sentence was written for this page and no native reader has seen it.",
-  "The museums’ own pages weren’t opened; the page for the Six Tama Rivers failed to load. Titles, numbers, dates and terms come from their published catalogue data on the shelf.",
-  "What the two people at the tub are doing is told only as far as it can be seen.",
+  "The museums’ own pages weren’t opened. Titles, numbers, dates and terms come from their published catalogue data on the shelf.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
  "adds": {
-  "people": [],
+  "people": [
+   {
+    "id": "itcho",
+    "name": "Hanabusa Itchō",
+    "ja": "英一蝶",
+    "lived": "1652-1724",
+    "does": "painter"
+   }
+  ],
   "texts": [],
   "moves": [
    {
@@ -416,28 +428,28 @@
     "watch": "The title is upper right and the signature at the left edge."
    },
    {
-    "id": "nmaa-F1904.204-205",
-    "title": "Six Tama Rivers",
-    "maker": "hokusai",
-    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
-    "date": "1833",
+    "id": "nmaa-F1903.108",
+    "title": "Woman stretching cloth to dry; two children at play",
+    "maker": "itcho",
+    "maker_as_given": "Hanabusa Itcho 英一蝶 (1652-1724)",
+    "date": "late 17th-early 18th century",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.204-205",
-    "page": "https://asia.si.edu/object/F1904.204-205/",
+    "number": "F1903.108",
+    "page": "https://asia.si.edu/object/F1903.108/",
+    "japanese": "Japanese painter; the signature isn’t shown",
+    "shows": [
+     "woman",
+     "cloth",
+     "children",
+     "willow"
+    ],
+    "acts": "A long cloth is stretched out to dry over two children at play.",
+    "crop": "747,157,912,1187",
+    "px": "1983 across",
+    "watch": "The file is small: this crop is enlarged 1.3 times.",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painter; no text shown",
-    "state": "checked",
-    "shows": [
-     "cloth",
-     "tub",
-     "basket",
-     "clouds"
-    ],
-    "acts": "White cloth comes up over the rim of a tub under a wide pale sky.",
-    "crop": "The third panel from the left, 8704,2654,3094,7094",
-    "px": "24552 across",
-    "watch": "The file is very large: crop it before anything else."
+    "state": "checked"
    }
   ]
  },
@@ -454,5 +466,7 @@
   "絞って",
   "絞り"
  ],
- "plan_changes": []
+ "plan_changes": [
+  "Mended: Hokusai’s two at the tub (nmaa-F1904.204-205) were dropped, because nobody there wrings or dries. Itcho’s woman stretches a washed cloth to dry, which is what the last sentence says."
+ ]
 }

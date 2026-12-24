@@ -1,0 +1,19 @@
+/* 狭い. The word is jammed in the gap between two hillsides, and every ground is a tone of the print beside it. */
+html, body { background: #14181c; }
+body { color: #17181a; }
+#open { height: 736u; background: #3c4a52; }
+#meaning { height: 280u; background: #e2deb6; }
+.say { position: absolute; left: 20u; top: 218u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#road { height: 790u; background: #26272a; color: #f6efdc; }
+#road .h, #meet .h { color: #ff5a33; }
+#boat { height: 430u; background: #1f4d82; }
+#mask { height: 546u; background: #2b1c0f; color: #fffbf2; }
+#mask .p { color: #f8ecd6; }
+#kanji { height: 751u; background: #cfcabb; }
+#big { left: 22u; top: 52u; width: 264u; height: 232u; cursor: pointer; }
+.red { color: #9a1203; }
+#kanji [aria-label="峡谷"] i:first-child::after { content: "峡"; position: absolute; inset: 0; color: var(--red); clip-path: polygon(43.4% -5%, 105% -5%, 105% 110%, 28% 110%, 28% 90%, 41.1% 89.6%, 41.1% 31%, 43.4% 31%); }
+#meet { height: 884u; background: #123f55; color: #f6efdc; }
+#meet > img { top: 306u; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

@@ -1,0 +1,451 @@
+{
+ "word": "まだ",
+ "reading": "まだ",
+ "made_by": "maker-まだ",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word stands where the plum is still in bud: flowers have opened lower down, and the stem with its small round buds passes in front of the strokes.",
+ "acts": "まだ stands among plum buds on red. It is still dark at an inn gate, one plum garden is out and one twig isn’t, someone on a bench wants to know if it’s ready, 未 grows behind a fence like a tree, snow falls across the type, and at last the sky is red but no sun is up.",
+ "directions": [
+  {
+   "idea": "The word woven behind a budding plum stem, with the open flowers below it",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "The upper stem is not yet what the lower one is, and the word stands exactly there."
+  },
+  {
+   "idea": "A sour face on a bench under a huge まだ？",
+   "expected": 0.25,
+   "chosen": false,
+   "why": "Alive and funny, but the patterned wall fights the letters. Kept lower down."
+  },
+  {
+   "idea": "A bare plum screen with one twig reaching over the word",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "The expected one, quiet and pale. Kept lower down."
+  },
+  {
+   "idea": "Snow still falling in front of the word",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Beautiful, but 雪 could stand there just as well. Kept lower down."
+  }
+ ],
+ "moves": [
+  "behind-the-object",
+  "bare-ground",
+  "one-giant",
+  "object-fills-the-wall",
+  "done-twice"
+ ],
+ "grounds": [
+  "plum red",
+  "the pale of the buds",
+  "night over blue-green ground",
+  "patterned wall",
+  "pink sky and green ground",
+  "bare painted paper",
+  "gold leaf",
+  "snow sky",
+  "red dawn"
+ ],
+ "season": "early spring",
+ "works": [
+  "nmaa-F1909.365",
+  "chsdm-1948-134-48",
+  "chsdm-1955-111-87",
+  "chsdm-1941-31-305",
+  "nmaa-F1905.19",
+  "nmaa-F1902.21",
+  "chsdm-1960-68-1",
+  "chsdm-1941-31-269"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1909.365",
+   "hand": "kokutei-1918-2, pale, stem in front",
+   "chosen": true,
+   "why": "The strongest colour, read at once, and the picture says not yet."
+  },
+  {
+   "work": "chsdm-1955-111-87",
+   "hand": "yuji-boku, black, head in front",
+   "chosen": false,
+   "why": "The pattern on the wall fights the letters."
+  },
+  {
+   "work": "nmaa-F1905.19",
+   "hand": "kokutei-1918-2, black",
+   "chosen": false,
+   "why": "Quiet to the point of pale."
+  },
+  {
+   "work": "chsdm-1960-68-1",
+   "hand": "kagawa-shoseki-1911 and hidaka-chichibu-1905, black, flakes in front",
+   "chosen": false,
+   "why": "It says snow before it says still."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1909.365"
+   ],
+   "text": [
+    "まだ"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "まだ"
+   ]
+  },
+  {
+   "id": "seki",
+   "role": "use: still",
+   "works": [
+    "chsdm-1948-134-48"
+   ],
+   "text": [
+    "まだ暗い"
+   ]
+  },
+  {
+   "id": "out",
+   "role": "the opposite, もう",
+   "works": [
+    "chsdm-1941-31-305"
+   ],
+   "text": [
+    "もう咲いた"
+   ]
+  },
+  {
+   "id": "notyet",
+   "role": "use: not yet",
+   "works": [
+    "nmaa-F1905.19"
+   ],
+   "text": [
+    "まだ咲いていない"
+   ]
+  },
+  {
+   "id": "wait",
+   "role": "use: asked alone",
+   "works": [
+    "chsdm-1955-111-87"
+   ],
+   "text": [
+    "まだ？"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1902.21"
+   ],
+   "text": [
+    "未",
+    "未来"
+   ]
+  },
+  {
+   "id": "snow",
+   "role": "use: still going on",
+   "works": [
+    "chsdm-1960-68-1"
+   ],
+   "text": [
+    "まだ降っている"
+   ]
+  },
+  {
+   "id": "dawn",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-269"
+   ],
+   "text": [
+    "日の出はまだです。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "まだ: still; not yet. With a negative verb it means not yet",
+   "source": "JMdict in Bunki dictionary, studio context まだ, meaning and usage notes; デジタル大辞泉 まだ【未だ】, https://kotobank.jp/word/%E6%9C%AA%E3%81%A0-436041 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "まだ暗い still dark",
+   "source": "JMdict in Bunki dictionary, studio context 暗い; the pattern in studio context まだ, 外はまだ明るい, example bank, sentence 9",
+   "kind": "fact"
+  },
+  {
+   "says": "Seki shows an early departure, before light",
+   "source": "The museum’s title, Seki, Early Departure, in design/studio/shelf/works.tsv; the black sky and the lanterns are seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "まだ？ asked alone: aren’t you done yet?",
+   "source": "Written for this page from the sense not yet, デジタル大辞泉 まだ【未だ】, https://kotobank.jp/word/%E6%9C%AA%E3%81%A0-436041 (read 2026-12-24), which also lists まだ as a noun-like word for what isn’t realized yet",
+   "kind": "fact"
+  },
+  {
+   "says": "もう咲いた already out, まだ咲いていない not out yet",
+   "source": "Built on もう終わった and まだ終わっていない in JMdict in Bunki dictionary, studio context まだ, meaning and usage notes; 咲く さく to bloom, studio context 咲く",
+   "kind": "fact"
+  },
+  {
+   "says": "未 means not yet; on ミ, kun いま(だ), ま(だ)",
+   "source": "JMdict in Bunki dictionary, studio context 未来, kanji entry; https://okjiten.jp/kanji709.html (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "未来 みらい the future",
+   "source": "JMdict in Bunki dictionary, studio context 未来",
+   "kind": "fact"
+  },
+  {
+   "says": "まだ降っている it’s still snowing",
+   "source": "デジタル大辞泉 まだ【未だ】, https://kotobank.jp/word/%E6%9C%AA%E3%81%A0-436041 (read 2026-12-24) has 未だ雨が降っている; 雪が降っている it’s snowing, studio context 降る",
+   "kind": "fact"
+  },
+  {
+   "says": "日の出はまだです。 The sun isn’t up yet.",
+   "source": "Example bank, sentence 7288, studio context まだ",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. On the first screen the word was laid over the plum painting, with the plum’s own stems and buds kept in front of it and one flower behind it; its だ is the copybook’s た with the two marks of the same book’s が. The brushed まだ？ was laid on the wall of Kunisada’s print. The great 未 was set behind the fence and the twigs of the gold screen. In the snow print some of the printed flakes were laid again over the type. Printed type lies on Seki, the plum garden, the budding twig, the gold screen, the snow and the bridge.",
+ "not_checked": [
+  "まだ暗い, まだ？, もう咲いた, まだ咲いていない and まだ降っている as set here have not been seen by a native reader.",
+  "The works’ own museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The Hasui print is dated ca. 1920 by the museum; other sources may date it later.",
+  "The kokutei copybook names no writer.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [],
+  "works": [
+   {
+    "id": "nmaa-F1909.365",
+    "title": "Plum blossoms",
+    "maker": "unknown",
+    "maker_as_given": "Attributed to Hon'ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1909.365",
+    "page": "https://asia.si.edu/object/F1909.365/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese sheet; a seal at the lower right, outside the crop",
+    "state": "checked",
+    "shows": [
+     "plum",
+     "buds",
+     "blossom",
+     "red"
+    ],
+    "acts": "Lower down flowers have opened, higher up the stem the buds are still small and round.",
+    "crop": "75,62,1240,2230",
+    "px": "2545 across",
+    "watch": "The upper left is bare red and holds the word."
+   },
+   {
+    "id": "chsdm-1948-134-48",
+    "title": "Seki, Early Departure, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-48",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1948-134-48",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no title in the crop",
+    "state": "checked",
+    "shows": [
+     "night sky",
+     "lanterns",
+     "gate",
+     "people"
+    ],
+    "acts": "People are up and at work by lantern light under a black sky.",
+    "crop": "905,122,1030,1770",
+    "px": "3000 across",
+    "watch": "The lower part is bare blue-green and holds type.",
+    "ja": "東海道五拾三次之内 関 本陣早立"
+   },
+   {
+    "id": "chsdm-1955-111-87",
+    "title": "The actor Igoro Sawai",
+    "maker": "kunisada",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864",
+    "date": "ca. 1850",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1955-111-87",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1955-111-87",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the label is outside the crop",
+    "state": "checked",
+    "shows": [
+     "figure on a bench",
+     "checked robe",
+     "patterned wall"
+    ],
+    "acts": "Someone sits on a bench with the mouth turned down and looks up and away.",
+    "crop": "712,130,2296,3815",
+    "px": "3400 across",
+    "watch": "The label in the print reads 沢井役五郎, which is the role; it is outside the crop."
+   },
+   {
+    "id": "chsdm-1941-31-305",
+    "title": "Plum Garden, Kamata (Kamata no Umezono) From the Series One hundred Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-305",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-305",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; only the signature shows",
+    "state": "checked",
+    "shows": [
+     "plum trees",
+     "blossom",
+     "pink sky",
+     "people"
+    ],
+    "acts": "The whole garden is in blossom.",
+    "crop": "95,1100,1850,3000",
+    "px": "2859 across",
+    "watch": "The signature box stands on the left trunk.",
+    "ja": "名所江戸百景 蒲田の梅園"
+   },
+   {
+    "id": "nmaa-F1905.19",
+    "title": "A budding plum tree",
+    "maker": "unknown",
+    "maker_as_given": "Ogata Korin 尾形光琳 (1658-1716)",
+    "date": "late 17th-early 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.19",
+    "page": "https://asia.si.edu/object/F1905.19/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "plum twig",
+     "buds"
+    ],
+    "acts": "A twig with buds reaches up into bare paper.",
+    "crop": "4830,420,1120,1420",
+    "px": "7200 across",
+    "watch": "Fourth and fifth panels: keep clear of the seams."
+   },
+   {
+    "id": "nmaa-F1902.21",
+    "title": "Blossoming Plum and Camellia in a Garden Landscape",
+    "maker": "unknown",
+    "maker_as_given": "Kano Koi (active 1569-1636)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.21",
+    "page": "https://asia.si.edu/object/F1902.21/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "plum",
+     "bamboo fence",
+     "gold"
+    ],
+    "acts": "Plum twigs come up from behind a bamboo fence.",
+    "crop": "2950,100,1650,2650",
+    "px": "6301 across",
+    "watch": "The top edge of the fence is level and can hide a foot."
+   },
+   {
+    "id": "chsdm-1960-68-1",
+    "title": "Snow scene at Gongen Temple of Nezu",
+    "maker": "hasui",
+    "maker_as_given": "Kawase Hasui, 1883 – 1957",
+    "date": "ca. 1920",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1960-68-1",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1960-68-1",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; only the signature shows",
+    "state": "checked",
+    "shows": [
+     "snow",
+     "red gate",
+     "umbrella",
+     "two people"
+    ],
+    "acts": "Snow keeps coming down over a gate already white with it.",
+    "crop": "330,300,2760,4000",
+    "px": "3248 across",
+    "watch": "The signature is at the lower right."
+   },
+   {
+    "id": "chsdm-1941-31-269",
+    "title": "Sunrise on a Bridge",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-269",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-269",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the titles are outside the crop",
+    "state": "checked",
+    "shows": [
+     "red horizon",
+     "bridge",
+     "fields",
+     "people"
+    ],
+    "acts": "The horizon is red and no sun can be seen.",
+    "crop": "180,190,1600,3000",
+    "px": "2959 across",
+    "watch": "The title boxes at the upper right are outside the crop."
+   }
+  ]
+ },
+ "cost": {},
+ "line": "What is already so is still so, and what is expected isn’t there yet.",
+ "hands": [
+  "kokutei-1918-2",
+  "yuji-boku"
+ ],
+ "also_red": []
+}

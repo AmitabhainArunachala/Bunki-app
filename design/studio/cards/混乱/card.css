@@ -1,0 +1,23 @@
+/* 混乱. The word is caught in the thick of things: in a battle, among loose heads, under other drawings, in a tangle. Grounds come from the works: dark water, ink, stencil paper, the night sky. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 628u; background: #23282b; }
+#open img { cursor: pointer; }
+#meaning { height: 312u; background: #1d2a35; color: #f4ead6; }
+.say { position: absolute; left: 20u; top: 246u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#head { height: 826u; background: #21231f; color: #f4ead6; }
+#spread { height: 907u; background: #23211d; color: #040404; }
+#mix { height: 552u; background: #5a2a1c; color: #f8eedb; }
+#big1 { left: 4u; top: 112u; width: 168u; height: 166u; cursor: pointer; }
+#tangle { height: 800u; background: #2f221c; color: #f4ead6; }
+#big2 { left: 26u; top: 82u; width: 338u; height: 296u; cursor: pointer; }
+#crowd { height: 626u; background: #264f70; }
+#crowd > .p:last-child { color: #f8f0dd; }
+#which { height: 865u; background: #1d1c1a; color: #f4ead6; }
+#which > #sheet { top: 330u; transition: transform 1.1s cubic-bezier(.5, 0, .2, 1); }
+#sheet.over { transform: rotate(180deg); }
+#which .say { top: 264u; }
+#meaning .h, #head .h, #which .h { color: var(--red-on-dark); }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
+@media (prefers-reduced-motion: reduce) { #sheet { transition: none; } }

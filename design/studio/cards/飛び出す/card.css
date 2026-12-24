@@ -24,11 +24,13 @@ body { color: #17181a; }
 #meaning { height: 322u; background: #e8daba; }
 .say { position: absolute; left: 20u; top: 258u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#birds { height: 806u; background: #f0eada; }
+#birds { height: 694u; background: #2e2a21; color: #f3e6c8; }
+#birds .h { color: var(--red-on-dark); }
+#birds > img { top: 284.4u; }
 #leg { height: 796u; background: #dcbd5c; }
 #leg { --red: #a00f05; }
 #big { left: 192u; top: 172u; width: 150u; height: 164u; cursor: pointer; }
-#eyes { height: 553u; background: #c9c6c3; }
+#eyes { height: 542.6u; background: #c4c4cd; }
 #eyes { --red: #9c0c04; }
 #fish { height: 796u; background: #50463e; color: #f6efe2; }
 #fly { left: 30u; top: 50u; width: 330u; height: 420u; cursor: pointer; }
