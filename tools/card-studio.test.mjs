@@ -1,11 +1,13 @@
 /* global URL, process */
 // The card studio is the shared library and tool for word cards. This holds what an agent relies on when it opens the
 // repository: the way in works from both tools, the library is sound, and no picture is kept without its source.
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkCraft } from '../design/studio/lib/craft.mjs';
+import { profileOf } from '../design/studio/lib/cut.mjs';
 import { whenMade } from '../design/studio/lib/dates.mjs';
 import { library, picks } from '../design/studio/lib/store.mjs';
 import { column, facing, line, spoken } from '../design/studio/lib/type.mjs';
@@ -193,6 +195,23 @@ describe('type set by its ink', () => {
     expect(whenMade('1760-1849', '1760-1849')).toBe('undated');
     expect(whenMade('1615–1868')).toBe('Edo period');
     expect(whenMade('1857', '1797-1858')).toBe('1857');
+  });
+
+  it('sees which colour profile a museum picture carries, so none is cropped dull', () => {
+    const icc = Buffer.alloc(200);
+    icc.writeUInt32BE(1, 128); // one tag
+    icc.write('desc', 132, 'latin1');
+    icc.writeUInt32BE(150, 136); // where it stands
+    icc.write('desc', 150, 'latin1');
+    icc.writeUInt32BE(17, 158); // its length, with the closing zero
+    icc.write('Adobe RGB (1998)\0', 162, 'latin1');
+    const jpeg = Buffer.concat([
+      Buffer.from('ffd8ffe200d8', 'hex'),
+      Buffer.from('ICC_PROFILE\0\x01\x01', 'latin1'),
+      icc,
+    ]);
+    expect(profileOf(jpeg)).toBe('Adobe RGB (1998)');
+    expect(profileOf(Buffer.from('ffd8ffe0', 'hex'))).toBe('');
   });
 
   it('never packs two kana of a column closer than a tenth of their size', () => {

@@ -302,6 +302,12 @@ const commands = {
   async fetch(lib) {
     const [word, id] = args;
     if (!id) stop('fetch <word> <work id>');
+    if (process.env.HTTPS_PROXY && !process.env.NODE_USE_ENV_PROXY) {
+      // A cloud computer reaches the museums through its proxy, and Node only uses one when told to before it starts.
+      const { spawnSync } = await import('node:child_process');
+      const again = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, NODE_USE_ENV_PROXY: '1', NODE_NO_WARNINGS: '1' } });
+      process.exit(again.status ?? 1);
+    }
     const card = cardNamed(lib, word);
     const known = lib.by.works.get(id);
     const row = shelf().find((r) => r.id === id);
@@ -324,8 +330,10 @@ const commands = {
     } catch (error) {
       byHand(`Couldn't reach the museum from here (${error.cause?.code ?? error.message}).`);
     }
+    const { trueColour } = await import('./lib/cut.mjs');
+    const profile = await withBrowser((b) => trueColour(b, to));
     note(card.id, 'fetch', { work: id });
-    say(`${short(to)}, ${(statSync(to).size / 1e6).toFixed(1)} MB.`);
+    say(`${short(to)}, ${(statSync(to).size / 1e6).toFixed(1)} MB.${profile ? ` Turned from ${profile} into sRGB, so any crop keeps its colour.` : ''}`);
   },
 
   /** cut <from> <to.webp> --box x,y,w,h --width 1170 [--quality .84] [--red x,y,w,h --dark 60 --light 170] [--ink 60,170] */
