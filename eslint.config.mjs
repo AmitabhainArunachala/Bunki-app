@@ -332,7 +332,13 @@ export default tseslint.config(
     // A word card's own script runs in the page.
     files: ['design/studio/cards/*/card.js'],
     languageOptions: {
-      globals: { document: 'readonly', window: 'readonly', matchMedia: 'readonly' },
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+        matchMedia: 'readonly',
+        requestAnimationFrame: 'readonly',
+        setTimeout: 'readonly',
+      },
     },
     // Most of them name these globals in a comment as well.
     rules: { 'no-redeclare': ['error', { builtinGlobals: false }] },

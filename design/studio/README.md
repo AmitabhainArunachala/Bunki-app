@@ -10,10 +10,11 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 
 ## Where the cards stand, and who does what
 
-Newest state, the evening of 24 December 2026, and newer than the line at the top.
+Newest state, the morning of 25 December 2026, and newer than the line at the top.
 
 - **47 words from the list are `ready`:** each went through every locked step, with a judge who didn't make it. `ready` means it can be shown to the owner. It doesn't mean approved.
-- **No new word starts for now.** The branch `claude/design-factory-20261224` (#231) records that the owner wants to see ten cards in a row first: 飛ぶ, 光, 笑う, 静か, 沈む, 登る, 大きい, 同じ, 離れる and 傾く. That branch draws those ten. 大きい is also in `cards/` here, made before the note arrived. The owner's pick decides which one stays.
+- **No new word starts for now.** The branch `claude/design-factory-20261224` (#231) records that the owner wants to see ten cards in a row first: 飛ぶ, 光, 笑う, 静か, 沈む, 登る, 大きい, 同じ, 離れる and 傾く. On 25 December four of them are whole pages there: 大きい, 同じ, 離れる and 傾く. The other six have openings.
+- **Four of those ten are also in `plan-100.jsonl`:** 大きい (41), 静か (51), 光 (54) and 傾く (72). Leave 静か, 光 and 傾く to that branch. 大きい exists twice, so its folder clashes when the two are joined. The owner sees both and keeps one.
 - **怒る, びっくり, もったいない, 影 and 恥ずかしい have new openings,** after the owner's notes. What they taught is in `library/lessons.jsonl`: the picture acts the word out, a mask isn't the default for a strong feeling, one small movement is enough.
 - **A fuller middle is on trial** on 見下ろす and もったいない: writing samples, classic examples, edge uses. The trial pages aren't in this repository. The form stays off the other cards until the owner has chosen.
 
@@ -22,7 +23,7 @@ Newest state, the evening of 24 December 2026, and newer than the line at the to
 | **This branch** (#225) | The cards in `cards/`, their judges and locked steps, `plan-100.jsonl`, `library/`, `shelf/`. |
 | **`claude/design-factory-20261224`** (#231) | `brush/`, `openings/`, `design/taste/`, `design/archive/` and how `design/` is laid out. It goes in after this one. |
 
-A maker on #231 letters a card with `studio hands`, which there draws from ten masters' whole copybooks. `studio.mjs` is the one file both change. The two join without a conflict: keep both sides' commands and every locked step.
+A maker on #231 letters a card with `studio hands`, which there draws from ten masters' whole copybooks. `studio.mjs` is the one file both change. They join with one clash, the folder `cards/大きい`: keep both sides' commands and every locked step.
 
 ## What is here
 
