@@ -12,6 +12,10 @@ The owner's words, on a word page for 水面:
 > "Is the thousand character poem a Chinese or Japanese poem? If Chinese we have to cut it and go for Japanese
 > historical accuracy when using such sources. Also, mask is good idea but please find a better mask"
 
+And on 24 December 2026, asked whether single brush characters from Japanese masters' copies of that poem may stay:
+
+> "As long as the sources are all Japanese in one way, shape, or another, that's fine."
+
 It is a floor, not a finish. It approves a direction, not a merge or a release.
 
 **Our reading, not the owner's ruling:** the floor is a bar for quality. Rooms can still look different from each
@@ -66,8 +70,9 @@ The owner asked for "Japanese historical accuracy". For every borrowed picture, 
 things and write them in [SOURCES.md](SOURCES.md):
 
 1. **Who made it:** a Japanese maker, with the date and the holder.
-2. **Whose text it is:** a Japanese author. A Chinese text in a Japanese hand fails, and so do the Chinese poems inside
-   Japanese collections.
+2. **Whose text it is:** a Japanese author, for any line that is shown or read out. Single characters may come from a
+   Japanese master's copy of a Chinese text (the owner, 24 December 2026): the hand is Japanese, and none of the text's
+   lines are shown.
 3. **What it says:** from a source you can cite, not a guess. An old story is called a story, not a word's origin,
    unless a dictionary says so.
 4. **The terms:** the holder's own words on reuse. A photograph of a mask or another solid object has its own rights.
@@ -101,22 +106,22 @@ in this list.
 | `DESIGN-LAW.md` §1, §2 and §5                                    | `batch-r5` as the visual bar               | note   |
 | `design/canon/README.md`, `CRITIC-RUBRIC.md`                     | the critic's bar; its checks still run     | note   |
 | `docs/operator/BUNKI_CURRENT_PRODUCT_CONSTITUTION_2026-08-15.md` | §5, the palette roster as the whole look   | note   |
-| `docs/design/HASSAI_STANDARD_2026-08-13.md`                      | the locked colour standard                 | note   |
-| `docs/design/GOSAI_STANDARD_2026-08-12.md`                       | the first colour lock                      | note   |
-| `docs/redesign/plan/BUILD_BRIEF.md`                              | Living Shelf as the look                   | note   |
-| `docs/redesign/plan/STAGE2_PLAN.md`                              | the vision as the north star for looks     | note   |
-| `docs/redesign/concepts/JUDGEMENT.md`                            | the choice of Living Shelf                 | note   |
-| `docs/redesign/vision/VISION.md`, `VISION-ONE-PAGE.md`           | three Japans on every screen               | note   |
-| `docs/redesign/CLOUD_MISSION.md`, `research/INSPO.md`            | the same                                   | note   |
-| `docs/redesign/build/skin/TOKENS.md`                             | the Living Shelf skin                      | note   |
+| `design/archive/standards/HASSAI_STANDARD_2026-08-13.md`         | the locked colour standard                 | note   |
+| `design/archive/standards/GOSAI_STANDARD_2026-08-12.md`          | the first colour lock                      | note   |
+| `design/archive/redesign/plan/BUILD_BRIEF.md`                    | Living Shelf as the look                   | note   |
+| `design/archive/redesign/plan/STAGE2_PLAN.md`                    | the vision as the north star for looks     | note   |
+| `design/archive/redesign/concepts/JUDGEMENT.md`                  | the choice of Living Shelf                 | note   |
+| `design/archive/redesign/vision/VISION.md`, `VISION-ONE-PAGE.md` | three Japans on every screen               | note   |
+| `design/archive/redesign/CLOUD_MISSION.md`, `research/INSPO.md`  | the same                                   | note   |
+| `design/archive/redesign/build/skin/TOKENS.md`                   | the Living Shelf skin                      | note   |
 | `docs/prompts/KAIRO_EXCELLENCE_SPEC_2026-08-08.md`               | "the taste" as a standing prompt           | note   |
-| `docs/briefs/KAIRO_GOSAI_REBUILD_SPEC_2026-08-13.md`             | the colour rebuild                         | note   |
+| `design/archive/standards/KAIRO_GOSAI_REBUILD_SPEC_2026-08-13.md` | the colour rebuild                         | note   |
 | `docs/briefs/FABLE_HANDOFF_2026-08-13.md`                        | the same                                   | note   |
-| `docs/design/CONTINUITY_CONTRACT_2026-10-15.md`                  | "Keep his current look", colour tables     | here   |
+| `design/archive/standards/CONTINUITY_CONTRACT_2026-10-15.md`     | "Keep his current look", colour tables     | here   |
 | `docs/convergence/BUNKI_DESIGN_LANGUAGE_SESSION2_2026-08-05.md`  | one washi ground, two pigments, one accent | here   |
 | `docs/specs/BUNKI_DRIFT_FUSION_SPEC_2026-08-06.md`               | the Drift look                             | here   |
 
-Everything else about looks under `docs/briefs`, `docs/handoffs`, `docs/audits`, `docs/prototype` and `docs/redesign`
+Everything else about looks under `docs/briefs`, `docs/handoffs`, `docs/audits`, `docs/prototype` and `design/archive`
 is the record of how the app got here.
 
 ## The app today

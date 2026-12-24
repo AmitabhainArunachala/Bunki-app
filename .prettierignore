@@ -19,8 +19,9 @@ docs/build-evidence/
 
 # 2026-10-08 redesign: John's verbatim words (typos kept on purpose), the quote
 # banks, standalone concept prototypes and lane evidence. Reformatting the
-# verbatim file would be editing his words.
-docs/redesign/
+# verbatim file would be editing his words. It moved, with docs/design/, into
+# design/archive/ on 2026-12-24.
+design/archive/
 
 # Preserved Sites v11 prototype snapshot — reformatting is editing; its bytes
 # are the historical baseline (docs/handoffs/BUNKI_SITES_V11_...HANDOFF).
@@ -93,7 +94,6 @@ reports/
 docs/content/library-candidates-2026-10-03/
 
 # Governed source documents retain their reviewed text (FULL preflight ruling).
-docs/design/CONTINUITY_CONTRACT_2026-10-15.md
 docs/operator/VOICE_LOCK.md
 
 # Exact immutable historical sky test inputs; byte hashes are acceptance obligations.

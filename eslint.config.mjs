@@ -314,7 +314,7 @@ export default tseslint.config(
       'docs/build-evidence/**',
       // 2026-10-08 redesign: standalone concept prototypes, the evidence shooter
       // and room-lane screenshots, same class as prototypes/** and build evidence.
-      'docs/redesign/**',
+      'design/archive/**',
       '**/build/**',
       '**/coverage/**',
       '**/.expo/**',
