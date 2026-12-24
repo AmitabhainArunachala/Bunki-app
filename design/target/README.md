@@ -101,25 +101,25 @@ this look, the tool that checks a card, and the skill that makes one.
 Each file marked "note" opens with a line that points here. The others are kept word for word, so they are marked only
 in this list.
 
-| File                                                             | What it set                                | Marked |
-| ---------------------------------------------------------------- | ------------------------------------------ | ------ |
-| `DESIGN-LAW.md` §1, §2 and §5                                    | `batch-r5` as the visual bar               | note   |
-| `design/canon/README.md`, `CRITIC-RUBRIC.md`                     | the critic's bar; its checks still run     | note   |
-| `docs/operator/BUNKI_CURRENT_PRODUCT_CONSTITUTION_2026-08-15.md` | §5, the palette roster as the whole look   | note   |
-| `design/archive/standards/HASSAI_STANDARD_2026-08-13.md`         | the locked colour standard                 | note   |
-| `design/archive/standards/GOSAI_STANDARD_2026-08-12.md`          | the first colour lock                      | note   |
-| `design/archive/redesign/plan/BUILD_BRIEF.md`                    | Living Shelf as the look                   | note   |
-| `design/archive/redesign/plan/STAGE2_PLAN.md`                    | the vision as the north star for looks     | note   |
-| `design/archive/redesign/concepts/JUDGEMENT.md`                  | the choice of Living Shelf                 | note   |
-| `design/archive/redesign/vision/VISION.md`, `VISION-ONE-PAGE.md` | three Japans on every screen               | note   |
-| `design/archive/redesign/CLOUD_MISSION.md`, `research/INSPO.md`  | the same                                   | note   |
-| `design/archive/redesign/build/skin/TOKENS.md`                   | the Living Shelf skin                      | note   |
-| `docs/prompts/KAIRO_EXCELLENCE_SPEC_2026-08-08.md`               | "the taste" as a standing prompt           | note   |
+| File                                                              | What it set                                | Marked |
+| ----------------------------------------------------------------- | ------------------------------------------ | ------ |
+| `DESIGN-LAW.md` §1, §2 and §5                                     | `batch-r5` as the visual bar               | note   |
+| `design/canon/README.md`, `CRITIC-RUBRIC.md`                      | the critic's bar; its checks still run     | note   |
+| `docs/operator/BUNKI_CURRENT_PRODUCT_CONSTITUTION_2026-08-15.md`  | §5, the palette roster as the whole look   | note   |
+| `design/archive/standards/HASSAI_STANDARD_2026-08-13.md`          | the locked colour standard                 | note   |
+| `design/archive/standards/GOSAI_STANDARD_2026-08-12.md`           | the first colour lock                      | note   |
+| `design/archive/redesign/plan/BUILD_BRIEF.md`                     | Living Shelf as the look                   | note   |
+| `design/archive/redesign/plan/STAGE2_PLAN.md`                     | the vision as the north star for looks     | note   |
+| `design/archive/redesign/concepts/JUDGEMENT.md`                   | the choice of Living Shelf                 | note   |
+| `design/archive/redesign/vision/VISION.md`, `VISION-ONE-PAGE.md`  | three Japans on every screen               | note   |
+| `design/archive/redesign/CLOUD_MISSION.md`, `research/INSPO.md`   | the same                                   | note   |
+| `design/archive/redesign/build/skin/TOKENS.md`                    | the Living Shelf skin                      | note   |
+| `docs/prompts/KAIRO_EXCELLENCE_SPEC_2026-08-08.md`                | "the taste" as a standing prompt           | note   |
 | `design/archive/standards/KAIRO_GOSAI_REBUILD_SPEC_2026-08-13.md` | the colour rebuild                         | note   |
-| `docs/briefs/FABLE_HANDOFF_2026-08-13.md`                        | the same                                   | note   |
-| `design/archive/standards/CONTINUITY_CONTRACT_2026-10-15.md`     | "Keep his current look", colour tables     | here   |
-| `docs/convergence/BUNKI_DESIGN_LANGUAGE_SESSION2_2026-08-05.md`  | one washi ground, two pigments, one accent | here   |
-| `docs/specs/BUNKI_DRIFT_FUSION_SPEC_2026-08-06.md`               | the Drift look                             | here   |
+| `docs/briefs/FABLE_HANDOFF_2026-08-13.md`                         | the same                                   | note   |
+| `design/archive/standards/CONTINUITY_CONTRACT_2026-10-15.md`      | "Keep his current look", colour tables     | here   |
+| `docs/convergence/BUNKI_DESIGN_LANGUAGE_SESSION2_2026-08-05.md`   | one washi ground, two pigments, one accent | here   |
+| `docs/specs/BUNKI_DRIFT_FUSION_SPEC_2026-08-06.md`                | the Drift look                             | here   |
 
 Everything else about looks under `docs/briefs`, `docs/handoffs`, `docs/audits`, `docs/prototype` and `design/archive`
 is the record of how the app got here.
