@@ -12,7 +12,7 @@ A repeatable way to make thousands of Japanese word cards, each with its own art
 - The owner has picked an opening for each of the ten words. Picks and notes, word for word: [`openings/picks.jsonl`](openings/picks.jsonl). All ten in one picture: [`1224-ten-openings.webp`](../taste/pictures/1224-ten-openings.webp).
 - 飛ぶ, 沈む, 笑う and 光 got a fourth opening after those picks. The owner has not judged them yet.
 - The picture trial is done: eighteen new openings on AI pictures, three each for 光 飛ぶ 笑う 沈む 静か 登る, in `openings/`. The owner has been shown them and has not answered yet. Ask before spending more on pictures. The big question is open: may a card use an AI picture at all? Until there is a yes, none goes into a card.
-- 同じ, 大きい, 離れる and 傾く are built as whole pages in `cards/`. `studio ready <word>` says what each still lacks. 大きい now opens on Hiroshige's river, because 離れる keeps the gold screen. The owner has not judged any of the four.
+- 同じ, 大きい, 離れる and 傾く are built as whole pages in `cards/`. Each has passed its facts and design checks. The owner has a page to open and answer them on. 大きい now opens on Hiroshige's river, because 離れる keeps the gold screen. The owner has not judged any of the four.
 - The studio branch holds a different 大きい page, a 大 over a red temple gate. The owner has to see both when the branches are joined.
 - 23 of 26 whole pages from the other session got a quick yes. That says the look is right, not that a page is approved. 怒る, もったいない and 恥ずかしい have no answer.
 - The plan for 100 cards is on hold. No new cards beyond the ten.
@@ -30,6 +30,7 @@ A repeatable way to make thousands of Japanese word cards, each with its own art
 3. **True colours.** 86 of 95 checked pictures were duller than the museums' files, because a colour profile was dropped. `studio fetch` now keeps it. The 26 older pages still need fetching again.
 4. **Facts.** Nobody has fact-checked the 23 pages.
 5. Join the studio branch into this one when its session has stopped.
+6. **Credit the example sentences, before any card goes public.** Most cards use sentences from the example bank (`proprietary_safe/sky-context.json`). They come from the Tanaka Corpus (CC BY 2.0 FR) and SNOW (CC BY 4.0), and both ask for credit. The decks give it, in `decks/kotoba-mine/release/`; the cards don't. Do it once, in `credits()` in `lib/page.mjs`, for every card.
 
 ## Good to know
 
