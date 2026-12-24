@@ -1,0 +1,25 @@
+/* ぼんやり. Haze on every screen: each ground is the painting's own, the green is the robe of the man in the first one, the brown is the sash on the bench. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 816u; background: #a59880; }
+/* The word is sharp for a moment, then the haze takes it. Touch it and it comes back once more. */
+#clear { opacity: 0; animation: haze 5.5s ease-in-out .3s 1 both; }
+#clear.again { animation-name: haze2; }
+@keyframes haze { 0%, 18% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes haze2 { 0%, 18% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #clear { animation: none; } }
+.hit { left: 60u; top: 6u; width: 200u; height: 520u; cursor: pointer; }
+#meaning { height: 272u; background: #38452f; color: #f4ecd8; }
+#meaning .h { color: #f4ecd8; }
+#gaze { height: 571u; background: #a19a88; }
+#gaze .h, #dusk .h { color: #850d00; }
+#dream { color: #0c0c0d; }
+#dream .h { color: #640700; }
+#pines { height: 406u; background: #cfcbb9; }
+#far { color: #626766; }
+#moon { height: 421u; background: #40382f; color: #f6efdc; }
+#lit { color: #fffbee; }
+#dream { height: 540u; background: #ad8354; }
+#idle { height: 687u; background: #5c2c1a; color: #f7ecd6; }
+#dusk { height: 964u; background: #b0a184; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

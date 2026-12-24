@@ -4,26 +4,26 @@
  "made_by": "maker-恥ずかしい",
  "tier": "picture",
  "state": "ready",
- "idea": "The word hides: it stands behind the mosquito net, with the net’s own cords and flowers in front of its strokes, while the cat looks on. Further down it blushes in the ear and at last climbs into a hole.",
- "acts": "恥ずかしい stands behind a green net beside a bent head, watched by a cat. Then someone dances with the chin tucked in, someone bends over an old letter, the 耳 in 恥 turns red and so does the 耳 of 耳まで赤くなる, and 入りたい gets into a hole in black iron.",
+ "idea": "The word blushes: over a face that goes down behind its own sleeve, the ear in 恥 has turned red. Further down somebody sits curled up with the back to us, and at last the word climbs into a hole.",
+ "acts": "A sleeve comes up over the mouth and the eyes slide away; above it 恥ずかしい stands whole on the night sky with its 耳 gone red. Then a back turned and a head sunk out of sight, a head bent over an old letter, the 耳 in 恥 and in 耳まで赤くなる, and 入りたい inside a hole in black iron.",
  "directions": [
   {
-   "idea": "The word behind the mosquito net, its flowers and cords across the strokes, the cat looking",
+   "idea": "The word whole on the night sky over a face behind a sleeve, the ear in 恥 gone red",
    "expected": 0.2,
    "chosen": true,
-   "why": "The word does what the feeling does. 水面 or 直す behind that net would mean nothing."
+   "why": "The print does what the word means, and only this word has an ear in it to blush."
   },
   {
-   "idea": "Black word on the bare paper beside Hokusai’s figure with an arm raised",
-   "expected": 0.8,
+   "idea": "The word over a curled-up back, Hokusai",
+   "expected": 0.3,
    "chosen": false,
-   "why": "Readable, but a label beside a figure, and the face isn’t hidden."
+   "why": "It says wanting to vanish, but it is quieter. It became a section."
   },
   {
-   "idea": "The word peeping from under the cloth a merchant holds up",
-   "expected": 0.4,
+   "idea": "The word behind the mosquito net",
+   "expected": 0.3,
    "chosen": false,
-   "why": "The merchant is laughing, and the word lies on the busy lap."
+   "why": "The earlier opening. The figure is only seeing to the hair, and the kana sank into the net."
   },
   {
    "idea": "Type alone: the word shrinking into a hole",
@@ -33,24 +33,23 @@
   }
  ],
  "moves": [
-  "behind-the-net",
+  "ear-goes-red",
   "object-fills-the-wall",
   "one-giant",
   "inside-the-character"
  ],
  "grounds": [
-  "brown silk",
-  "pale silk",
-  "the red cloth of the first screen",
+  "night sky",
+  "the red of the sleeve",
   "Hokusai’s paper",
-  "silk and the blue of the sash",
+  "silk",
   "paper and indigo dye",
   "black iron"
  ],
  "season": "",
  "works": [
-  "nmaa-F1995.17",
-  "nmaa-F1904.422",
+  "chsdm-1955-111-83",
+  "nmaa-F1904.231",
   "nmaa-F1903.136",
   "nmaa-F1904.225",
   "chsdm-1936-4-1146-a_c"
@@ -67,34 +66,40 @@
  ],
  "openings": [
   {
+   "work": "chsdm-1955-111-83",
+   "hand": "yuji-syuku, pale, the 耳 of 恥 red",
+   "chosen": true,
+   "why": "Close on the face; every character is whole on bare sky."
+  },
+  {
+   "work": "chsdm-1955-111-83",
+   "hand": "yuji-syuku, all pale",
+   "chosen": false,
+   "why": "As readable, but the word does nothing."
+  },
+  {
+   "work": "chsdm-1955-111-83",
+   "hand": "yuji-boku, pale, the 耳 red",
+   "chosen": false,
+   "why": "The kana are thinner and か is harder to read."
+  },
+  {
+   "work": "chsdm-1955-111-83",
+   "hand": "yuji-syuku, pale, more of the street",
+   "chosen": false,
+   "why": "The face is small and the sky has to be lengthened with a flat tone."
+  },
+  {
+   "work": "nmaa-F1904.231",
+   "hand": "yuji-syuku, black, the 耳 red",
+   "chosen": false,
+   "why": "Strong and quiet; the paper has to be lengthened."
+  },
+  {
    "work": "nmaa-F1995.17",
    "hand": "yuji-boku, pale, behind the net",
-   "chosen": true,
-   "why": "The word hides in plain sight and reads at once."
-  },
-  {
-   "work": "nmaa-F1995.17",
-   "hand": "yuji-boku, black, in front of the net",
    "chosen": false,
-   "why": "It sits on the net like a stamp and the kana sink into the green."
-  },
-  {
-   "work": "nmaa-F1995.17",
-   "hand": "maki-ryotan 恥 with copybook kana, pale, behind the net",
-   "chosen": false,
-   "why": "Four hands in one word, and it shows."
-  },
-  {
-   "work": "nmaa-F1904.225",
-   "hand": "yuji-boku, black",
-   "chosen": false,
-   "why": "Clear and quiet: a label."
-  },
-  {
-   "work": "nmaa-F1904.215",
-   "hand": "yuji-boku, black, under the cloth",
-   "chosen": false,
-   "why": "The word is lost on the lap, and the merchant laughs."
+   "why": "The earlier opening."
   }
  ],
  "sections": [
@@ -102,7 +107,7 @@
    "id": "open",
    "role": "the word",
    "works": [
-    "nmaa-F1995.17"
+    "chsdm-1955-111-83"
    ],
    "text": [
     "恥ずかしい"
@@ -117,20 +122,14 @@
    ]
   },
   {
-   "id": "blush",
-   "role": "use: ～のが恥ずかしい",
-   "works": [],
-   "text": [
-    "人前で踊るのが恥ずかしい"
-   ]
-  },
-  {
-   "id": "dance",
-   "role": "the phrase, happening",
+   "id": "curled",
+   "role": "use: the phrase, happening",
    "works": [
-    "nmaa-F1904.422"
+    "nmaa-F1904.231"
    ],
-   "text": []
+   "text": [
+    "恥ずかしい思いをする"
+   ]
   },
   {
    "id": "letter",
@@ -139,15 +138,7 @@
     "nmaa-F1903.136"
    ],
    "text": [
-    "昔の手紙だ。"
-   ]
-  },
-  {
-   "id": "old",
-   "role": "the sentence ends",
-   "works": [],
-   "text": [
-    "恥ずかしいなぁ！"
+    "昔の手紙だ。恥ずかしいなぁ！"
    ]
   },
   {
@@ -181,18 +172,13 @@
    "kind": "fact"
   },
   {
-   "says": "人前で踊るのが恥ずかしい shy about dancing in front of others",
-   "source": "The pattern ～のが恥ずかしい and 人前で話すのが恥ずかしい are in studio context 恥ずかしい, usage notes; 踊る おどる in studio context 踊る",
+   "says": "恥ずかしい思いをする はずかしいおもいをする: go through an embarrassing experience",
+   "source": "studio context 恥ずかしい, usage notes",
    "kind": "fact"
   },
   {
-   "says": "人前 is read ひとまえ here",
-   "source": "人前で話すのが恥ずかしい (ひとまえではなすのがはずかしい), studio context 恥ずかしい, usage notes",
-   "kind": "reading"
-  },
-  {
-   "says": "The drawing shows a man dancing before an old woman",
-   "source": "The museum’s title, Old woman seated on bench before whom a man with fan dances, in design/studio/shelf/works.tsv",
+   "says": "On the first print a sleeve is held up over the mouth and chin; on Hokusai’s sheet the lower left figure is seen from behind with the head sunk forward",
+   "source": "seen in the full files, 1955-111-83 and F1904.231",
    "kind": "fact"
   },
   {
@@ -227,64 +213,66 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid into the painting of the mosquito net, with the net’s own cords and flowers kept in front of it. The great 恥 was laid on Hokusai’s sheet and its left half made red. Type also stands on the painting of the letter, on Hokusai’s sheet and on the iron.",
+ "changed": "All the pictures are cropped. The word was laid on the night sky of the first print, and the left half of its first character made red. The great 恥 was laid on Hokusai’s sheet with the indigo robe and its left half made red. Type also stands on Hokusai’s drawing of the curled-up figure, on the painting of the letter, on the sheet with the indigo robe and on the iron.",
  "not_checked": [
-  "人前で踊るのが恥ずかしい and 昔の手紙だ。 were written for this page, 耳まで赤くなる is shorter than the dictionary’s phrase, and no native reader has seen them.",
+  "昔の手紙だ。 was written for this page, 耳まで赤くなる is shorter than the dictionary’s phrase, and no native reader has seen them.",
+  "The museum calls the first print “Geisha”. Its label names a role, 三國小女郎; who is shown was not looked up.",
   "The museums’ own pages weren’t opened: holder, number, date and terms come from their published catalogue data on the shelf.",
   "The Cooper Hewitt’s title for the iron piece is “sheath”; what the photograph shows is a sword guard.",
-  "The calligrapher behind Yuji Boku is named from Google Fonts, not from the type foundry.",
+  "The calligrapher behind Yuji Syuku is named from Google Fonts, not from the type foundry.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
  "adds": {
   "people": [],
   "works": [
    {
-    "id": "nmaa-F1995.17",
-    "title": "Courtesan beneath a Mosquito Net",
+    "id": "chsdm-1955-111-83",
+    "title": "Geisha",
     "maker": "kunisada",
-    "maker_as_given": "Honda Jinzaburo (1781-1861); Utagawa Kunisada 歌川国貞 (1786-1865)",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864",
     "date": "1855",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1995.17",
-    "page": "https://asia.si.edu/object/F1995.17/",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1955-111-83",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/111385",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painter; no text shown but the signature",
+    "japanese": "Japanese print; its title and name labels are cropped off",
     "state": "checked",
     "shows": [
-     "mosquito net",
-     "cat",
-     "bent head",
-     "red cloth"
+     "sleeve over the mouth",
+     "sidelong look",
+     "night",
+     "red robe",
+     "hairpins"
     ],
-    "acts": "A bent head comes out from under a net, and a cat is already looking.",
-    "crop": "220,1525,1296,2394 and less at the foot: below the poem and its seals",
-    "px": "1579 across",
-    "watch": "A poem fills the top third and must stay out of the crop."
+    "acts": "A sleeve comes up over the mouth, and the eyes look away to the side.",
+    "crop": "484,101,1238,2470: left of the two labels, above the feet",
+    "px": "3371 across",
+    "watch": "The labels at the upper right name a role, 三國小女郎; the museum’s title is Geisha."
    },
    {
-    "id": "nmaa-F1904.422",
-    "title": "Old woman seated on bench before whom a man with fan dances",
+    "id": "nmaa-F1904.231",
+    "title": "Men dancing, and miscellaneous figures",
     "maker": "hokusai",
     "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
     "date": "1760-1849",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.422",
-    "page": "https://asia.si.edu/object/F1904.422/",
+    "number": "F1904.231",
+    "page": "https://asia.si.edu/object/F1904.231/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painter; no text shown but the signature",
+    "japanese": "Japanese painter; no text shown",
     "state": "checked",
     "shows": [
-     "dance",
-     "old woman",
-     "broom",
-     "audience of one"
+     "back",
+     "head down",
+     "curled up",
+     "paper"
     ],
-    "acts": "Someone dances on one leg with the chin tucked in, and an old woman stares.",
-    "crop": "24,24,2306,3230",
-    "px": "2356 across",
-    "watch": "Bare paper only at the lower right."
+    "acts": "Somebody sits with the back to us, bent so far that the head has nearly gone.",
+    "crop": "88,1634,802,1322: the lower left figure alone",
+    "px": "2213 across, 802 in the crop",
+    "watch": "Drawn small: the crop is enlarged by half. A foot above and a hand at the right must stay out."
    },
    {
     "id": "nmaa-F1903.136",
@@ -361,12 +349,12 @@
   "texts": [],
   "moves": [
    {
-    "id": "behind-the-net",
-    "does": "The word stands behind a see-through thing in the picture, whose own pattern passes in front of the strokes, so that the word hides and can still be read.",
-    "how": "Lay pale letters in, then multiply back the picture’s own local dark detail over them.",
+    "id": "ear-goes-red",
+    "does": "The part of the character that is a part of the body goes red the way that part does when the word is true.",
+    "how": "Take the printed-red part out as its own piece and lay it in the red of the picture; keep the rest pale.",
     "state": "trial",
-    "seen_in": "恥ずかしい: a green mosquito net",
-    "watch": "Hold the pattern back over thin kana, or the strokes break up."
+    "seen_in": "恥ずかしい: the 耳 of 恥 over a face behind a sleeve",
+    "watch": "Use a hand whose parts don’t touch."
    }
   ]
  },
@@ -375,15 +363,16 @@
   "minutes": 22,
   "tries": 3
  },
- "line": "You want to hide, and somebody is already looking.",
+ "line": "The sleeve hides the face. The ear gives it away.",
  "hands": [
-  "yuji-boku",
+  "yuji-syuku",
   "maki-ryotan"
  ],
  "also_red": [
   "耳"
  ],
  "plan_changes": [
-  "Mended after the judge: the crane, F1904.208, went, because its red face is its marking and nobody there is embarrassed. The flat panel with 恥をかく went. 耳まで赤くなる stands with the ear and the red 耳 instead."
+  "Mended after the judge: the crane, F1904.208, went, because its red face is its marking and nobody there is embarrassed. The flat panel with 恥をかく went. 耳まで赤くなる stands with the ear and the red 耳 instead.",
+  "New opening: the mosquito net, F1995.17, went, because the figure under it is only seeing to the hair and the kana were lost in the net. The dance, F1904.422, went with its flat red band, because nobody in it looks shy; Hokusai’s curled-up figure took its place. 恥ずかしいなぁ！ moved from a flat blue band into the painting of the letter."
  ]
 }

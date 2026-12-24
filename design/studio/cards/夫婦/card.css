@@ -1,0 +1,20 @@
+/* 夫婦. Every ground is a tone of the work beside it. The word stands behind the painted umbrella, one character over each head. */
+html, body { background: #15191d; }
+body { color: #17140f; --red-on-dark: #f0532f; }
+#open { height: 700u; background: #a88f64; }
+#meaning { height: 282u; background: #45232a; color: #fbf1de; }
+.say { position: absolute; left: 20u; top: 220u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#ducks { height: 576u; background: #b2976c; }
+#cups { height: 474u; background: #dccfc0; }
+#quarrel { height: 1051u; background: #1f1b17; color: #fbf1de; }
+#man { height: 805u; background: #b58a3a; }
+#woman { height: 700u; background: #37312c; color: #fbf1de; }
+#last { height: 936u; background: #15242b; color: #fbf1de; }
+#ducks { --red: #7e0d06; } #man { --red: #860d02; color: #0b0906; font-weight: 600; }
+#man en, #man .gm { font-weight: 640; }
+.big { cursor: pointer; }
+#b1 { left: 18u; top: 18u; width: 206u; height: 220u; }
+#b2 { left: 60u; top: 10u; width: 185u; height: 190u; }
+#quarrel .h, #woman .h, #last .h { color: var(--red-on-dark); }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

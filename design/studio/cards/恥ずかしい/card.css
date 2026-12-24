@@ -1,15 +1,13 @@
-/* 恥ずかしい. Every ground is a tone of the work on it. The word is laid behind the mosquito net. */
+/* 恥ずかしい. Every ground is a tone of the work on it. The page opens on a face behind a sleeve and goes red. */
 html, body { background: #17191a; }
 body { color: #17181a; }
-#open { height: 710u; background: #b38958; }
-#meaning { height: 292u; background: #e3d3b1; }
-.say { position: absolute; left: 20u; top: 232u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+#open { height: 770u; background: #33393a; }
+/* the red of the sleeve on the first screen */
+#meaning { height: 272u; background: #a92f2a; color: #fff6e6; --red: #fff6e6; }
+.say { position: absolute; left: 20u; top: 216u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-/* the page blushes, in the red of the cloth on the first screen */
-#blush { height: 318u; background: #b3171f; color: #fff6e6; --red: #fff6e6; }
-#dance { height: 546u; background: #cfc19e; }
+#curled { height: 642u; background: #d6c39e; }
 #letter { height: 782u; background: #c1b494; }
-#old { height: 226u; background: #26345c; color: #fbf4e6; --red: var(--red-on-dark); }
 #kanji { height: 431u; background: #cdc3ab; }
 #big { left: 8u; top: 20u; width: 206u; height: 180u; cursor: pointer; }
 #hole { height: 907u; background: #4a4646; color: #fbf4e6; }

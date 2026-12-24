@@ -1,0 +1,513 @@
+{
+ "word": "細かい",
+ "reading": "こまかい",
+ "made_by": "maker-細かい",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word is made of what it means: every stroke is hundreds of pinholes in a real dyer’s stencil, and they are pricked open one patch at a time. Each section after it is a thing whose parts are tiny.",
+ "acts": "細かい lights up out of the pinholes of a stencil. A dragon is stitched hair by hair, fine rain softens a river, thin lines run from a fisherman’s hands under 細 with its thread in red, a sword guard carries a whole scene, the smallest coins lie on black, and a kimono can be looked at closer and closer.",
+ "directions": [
+  {
+   "idea": "The word made of a stencil’s own pinholes",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a word for fineness can be made of grain. Seen near it is nothing but holes."
+  },
+  {
+   "idea": "The same grain with every hole lit and the word’s holes red",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Rich, but it takes longer to read."
+  },
+  {
+   "idea": "Black word in the sky of Hiroshige’s rain at Oiso",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "雨 or 寂しい could stand there, and the drawn lines are thin rather than fine."
+  },
+  {
+   "idea": "Black 細 on the stitched dragon",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It hides the very stitches it is about."
+  },
+  {
+   "idea": "Black word on the small pattern of a kimono",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "The pattern fights the letters."
+  }
+ ],
+ "moves": [
+  "made-of-its-grain",
+  "one-giant",
+  "object-fills-the-wall"
+ ],
+ "grounds": [
+  "dark brown stencil paper",
+  "old brown silk",
+  "black under coins",
+  "rust brown stitching",
+  "Hokusai’s blue",
+  "grey under iron",
+  "white under a kimono"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1972-74-1-b",
+  "nmaa-F1903.106",
+  "nmaa-F1907.757.17",
+  "nmaa-F1907.757.16",
+  "nmaa-F1907.757.18",
+  "chsdm-1964-24-30",
+  "chsdm-1941-31-117",
+  "chsdm-1936-4-774",
+  "chsdm-1941-46-1"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1972-74-1-b",
+   "hand": "yuji-syuku, in lit pinholes",
+   "chosen": true,
+   "why": "The word happens to its own letters, and it reads at once."
+  },
+  {
+   "work": "chsdm-1972-74-1-b",
+   "hand": "kokutei-1919, kagawa-shoseki-1911 and kokutei-1920-3, in lit pinholes at a larger scale",
+   "chosen": false,
+   "why": "Three hands, and too few holes to a stroke."
+  },
+  {
+   "work": "chsdm-1972-74-1-b",
+   "hand": "yuji-boku, red holes among white ones",
+   "chosen": false,
+   "why": "Slower to read."
+  },
+  {
+   "work": "chsdm-1948-134-9",
+   "hand": "yuji-boku, black in the sky",
+   "chosen": false,
+   "why": "A label on a rain print, over the signature."
+  },
+  {
+   "work": "chsdm-1964-24-30",
+   "hand": "kokutei-1919, black",
+   "chosen": false,
+   "why": "It covers the stitches."
+  },
+  {
+   "work": "chsdm-1941-46-1",
+   "hand": "kokutei-1919 and kagawa-shoseki-1911, black",
+   "chosen": false,
+   "why": "Too busy to read."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1972-74-1-b"
+   ],
+   "text": [
+    "細かい"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "細かい",
+    "小さい"
+   ]
+  },
+  {
+   "id": "dragon",
+   "role": "use: detail",
+   "works": [
+    "chsdm-1964-24-30"
+   ],
+   "text": [
+    "細かいところまで"
+   ]
+  },
+  {
+   "id": "rain",
+   "role": "use: fine grains",
+   "works": [
+    "nmaa-F1903.106"
+   ],
+   "text": [
+    "細かい雨"
+   ]
+  },
+  {
+   "id": "line",
+   "role": "the kanji, and its other word",
+   "works": [
+    "chsdm-1941-31-117"
+   ],
+   "text": [
+    "細",
+    "糸",
+    "細い糸"
+   ]
+  },
+  {
+   "id": "guard",
+   "role": "the kanji in a compound",
+   "works": [
+    "chsdm-1936-4-774"
+   ],
+   "text": [
+    "細工"
+   ]
+  },
+  {
+   "id": "money",
+   "role": "use: small sums, and careful with them",
+   "works": [
+    "nmaa-F1907.757.17",
+    "nmaa-F1907.757.16",
+    "nmaa-F1907.757.18"
+   ],
+   "text": [
+    "細かいお金",
+    "お金に細かい"
+   ]
+  },
+  {
+   "id": "robe",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-46-1"
+   ],
+   "text": [
+    "この着物は模様が細かい。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "細かい こまかい, an adjective: fine, tiny, detailed",
+   "source": "JMdict in Bunki dictionary, studio context 細かい; デジタル大辞泉, https://kotobank.jp/word/%E7%B4%B0%E3%81%8B%E3%81%84-504328 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "小さい is about small overall size, 細かい about tiny pieces, fine texture or details",
+   "source": "JMdict in Bunki dictionary, studio context 細かい, not the same: 小さい",
+   "kind": "fact"
+  },
+  {
+   "says": "The first picture is a paper stencil for dyeing cloth",
+   "source": "Medium in design/studio/shelf/works.tsv: mulberry paper treated with persimmon tannin; what such stencils are: https://www.cooperhewitt.org/2016/09/14/pattern-papers/ (read 2026-12-24). The holes are seen in the photograph",
+   "kind": "fact"
+  },
+  {
+   "says": "細かい雨 a fine rain",
+   "source": "デジタル大辞泉 has 細かい雨が降る, https://kotobank.jp/word/%E7%B4%B0%E3%81%8B%E3%81%84-504328; Bunki example bank, sentence 1327, 細かい雨が降っていた",
+   "kind": "fact"
+  },
+  {
+   "says": "The river painting shows rain",
+   "source": "The museum’s title, River landscape and temple in the rain, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "細かいお金 small change",
+   "source": "JMdict in Bunki dictionary, studio context 細かい, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "お金に細かい careful with money, to the last coin",
+   "source": "デジタル大辞泉 has 金に細かい奴, https://kotobank.jp/word/%E7%B4%B0%E3%81%8B%E3%81%84-504328; Bunki example bank, sentence 1326, 彼はひどく金に細かい",
+   "kind": "fact"
+  },
+  {
+   "says": "The three coins are two sen, ten sen and one sen",
+   "source": "Their own faces, 二銭 十銭 一銭; dates 1876, 1875 and 1877 in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "細かいところまで down to the smallest details",
+   "source": "JMdict in Bunki dictionary, studio context 細かい",
+   "kind": "fact"
+  },
+  {
+   "says": "The dragon is stitched in silk",
+   "source": "Couched embroidery, silk, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "細 is read サイ, ほそい and こまかい; its left half is 糸, thread",
+   "source": "JMdict in Bunki dictionary, studio context 細かい, kanji entry: parts 糸 田; 糸 thread in JMdict in Bunki dictionary, studio context 糸",
+   "kind": "reading"
+  },
+  {
+   "says": "細い糸 ほそいいと a thin thread, a thin line; 糸 is also a fishing line",
+   "source": "JMdict in Bunki dictionary, studio context 細い and 糸, and example bank sentence 7738, 漁師は釣り糸を水中に投げた; https://kotobank.jp/word/%E7%B4%B0%E3%81%84-504306 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "細工 さいく fine work done by hand",
+   "source": "デジタル大辞泉, 手先を使って細かい器物などを作ること, https://kotobank.jp/word/%E7%B4%B0%E5%B7%A5-507369 (read 2026-12-24); JMdict in Bunki dictionary, studio context 細工",
+   "kind": "fact"
+  },
+  {
+   "says": "この着物は模様が細かい。 The pattern on this kimono is fine.",
+   "source": "Written for this page; 着物 and 模様 in Bunki dictionary, studio context 着物 and 模様",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped but the kimono. On the first screen the stencil’s own pinholes were lit where the word’s strokes lie and darkened everywhere else. The three coins were cut out of their photographs, and are not to scale. A brushed 細 with its left half in red was laid in the sky of Hokusai’s print. Printed type lies on the rain painting and beside the sword guard.",
+ "not_checked": [
+  "この着物は模様が細かい, the last sentence, was written for this page and no native reader has seen it.",
+  "The museums’ own object pages were not opened (the one tried did not load). Title, date, number, medium and terms come from their published data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "made-of-its-grain",
+    "does": "The word is made of the smallest marks of a real work: the marks inside its strokes are lit and all the others go dark.",
+    "how": "Label every mark, keep a mark whole when most of it lies in a stroke, light those and dim the rest. A canvas of the dark sheet is cleared patch by patch in writing order.",
+    "state": "trial",
+    "seen_in": "細かい: pinholes of a dyer’s stencil",
+    "watch": "About ten marks to a stroke’s width, or it cannot be read."
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1972-74-1-b",
+    "title": "Flowers (stencil)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1972-74-1-b",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/149920",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "stencil",
+     "pinholes",
+     "small flowers"
+    ],
+    "acts": "Tens of thousands of pinholes run together into grain.",
+    "crop": "495,330,1655,2707",
+    "px": "3155 across",
+    "watch": "The holes are 7 px wide: under half size they melt."
+   },
+   {
+    "id": "nmaa-F1903.106",
+    "title": "River landscape and temple in the rain",
+    "maker": "unknown",
+    "maker_as_given": "Utagawa Hiroshige II 歌川広重 二世 (1826-1869)",
+    "date": "19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.106",
+    "page": "https://asia.si.edu/object/F1903.106/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature, cropped away",
+    "state": "checked",
+    "shows": [
+     "river",
+     "pines",
+     "boat",
+     "rain"
+    ],
+    "acts": "Rain so fine that the far trees go soft.",
+    "crop": "735,130,1065,1240",
+    "px": "1867 across",
+    "watch": "Stay inside the mount."
+   },
+   {
+    "id": "nmaa-F1907.757.17",
+    "title": "Coin (two sen)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1876",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.757.17",
+    "page": "https://asia.si.edu/object/F1907.757.17/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese coin; its text is its value",
+    "state": "checked",
+    "shows": [
+     "coin",
+     "two sen"
+    ],
+    "acts": "Fifty of them made one yen.",
+    "crop": "885,362,2498,2500",
+    "px": "4200 across",
+    "watch": "The black round the coin was masked by hand: cut the coin out."
+   },
+   {
+    "id": "nmaa-F1907.757.16",
+    "title": "Coin (ten sen)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1875",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.757.16",
+    "page": "https://asia.si.edu/object/F1907.757.16/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese coin; its text is its value",
+    "state": "checked",
+    "shows": [
+     "coin",
+     "ten sen",
+     "silver"
+    ],
+    "acts": "A small silver coin.",
+    "crop": "1070,562,2063,2077",
+    "px": "4200 across",
+    "watch": "Smaller than the copper coins in life."
+   },
+   {
+    "id": "nmaa-F1907.757.18",
+    "title": "Coin (one sen)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1877",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.757.18",
+    "page": "https://asia.si.edu/object/F1907.757.18/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese coin; its text is its value",
+    "state": "checked",
+    "shows": [
+     "coin",
+     "one sen"
+    ],
+    "acts": "A hundred of them made one yen.",
+    "crop": "871,392,2467,2468",
+    "px": "4200 across",
+    "watch": "As for the two sen."
+   },
+   {
+    "id": "chsdm-1964-24-30",
+    "title": "Hanging (couched embroidery in silk)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1964-24-30",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/136228",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese textile; no text",
+    "state": "checked",
+    "shows": [
+     "dragon",
+     "stitches",
+     "thread"
+    ],
+    "acts": "Every scale and hair of a dragon is laid in thread.",
+    "crop": "3150,5700,2700,3900",
+    "px": "6746 across",
+    "watch": "The dragon only reads when the crop holds the head."
+   },
+   {
+    "id": "chsdm-1941-31-117",
+    "title": "Kajikazawa in Kai Province, from the series Thirty-six Views of Mount Fuji",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai, 1760 – 1849; Eijudo",
+    "date": "1823–29",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-117",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74550",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; title and signature are cropped away",
+    "state": "checked",
+    "shows": [
+     "fisherman",
+     "line",
+     "rock",
+     "waves",
+     "fuji"
+    ],
+    "acts": "Thin lines run from the fisherman’s hands into the sea.",
+    "crop": "1200,200,1900,2550",
+    "px": "4577 across",
+    "watch": "Title and signature stand at the upper left."
+   },
+   {
+    "id": "chsdm-1936-4-774",
+    "title": "Tsuba (sword guard)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1936-4-774",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/55280",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese metalwork; no text",
+    "state": "checked",
+    "shows": [
+     "sword guard",
+     "bearded figure",
+     "demon",
+     "gold"
+    ],
+    "acts": "A whole scene, beard hair by beard hair, on a piece of iron.",
+    "crop": "900,0,3250,4600",
+    "px": "4899 across",
+    "watch": "The photograph’s grey grows darker towards the foot."
+   },
+   {
+    "id": "chsdm-1941-46-1",
+    "title": "Kimono",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-46-1",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74915",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese garment; no text",
+    "state": "checked",
+    "shows": [
+     "kimono",
+     "embroidery",
+     "pines",
+     "flowers",
+     "bird"
+    ],
+    "acts": "Hundreds of small pines and flowers over a whole robe.",
+    "crop": "whole",
+    "px": "2420 across",
+    "watch": "Under 2.5 times it stays sharp."
+   }
+  ]
+ },
+ "cost": {},
+ "line": "Something is made of very many very small parts.",
+ "hands": [
+  "yuji-syuku"
+ ],
+ "also_red": []
+}

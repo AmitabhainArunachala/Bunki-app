@@ -1,0 +1,405 @@
+{
+ "word": "掃除",
+ "reading": "そうじ",
+ "made_by": "maker-掃除",
+ "tier": "picture",
+ "state": "made",
+ "idea": "The word is worn by the one who does it: 掃除 is on the back of the coat of a man walking off with his broom and his cloth. After that the two characters do their halves of the job, one sweeping and one taking away, and the page ends on the great clean before New Year.",
+ "acts": "A man in a blue coat has 掃除 on his back, under the painter's own folds. A hermit leans on his broom beside a 掃 whose broom half is red. 除 is a hole in a paper stencil, where paper was taken away. A maid ties up her hair for the big clean, and then it's New Year.",
+ "directions": [
+  {
+   "idea": "掃除 on the back of the man's coat, folds running over the strokes, broom below",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "The word is his job and he wears it. No other word could stand on that back above that broom."
+  },
+  {
+   "idea": "A huge red 掃除 behind Hokusai's maid as she ties on her headcloth",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Striking, but the word is only behind her. The picture went to 大掃除, which is what she's getting ready for."
+  },
+  {
+   "idea": "Black word on the bare paper above the hermit and his broom",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "Clear and calm, but a label, and he isn't cleaning."
+  },
+  {
+   "idea": "The word huge behind the man, his body in front",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "He hides half of it and it can't be read."
+  },
+  {
+   "idea": "Type alone, half dusty and half wiped",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Dust would have to be invented."
+  }
+ ],
+ "moves": [
+  "worn-on-the-back",
+  "heart-in-red",
+  "cut-from-the-stencil",
+  "one-giant",
+  "whole-length-object",
+  "bare-ground"
+ ],
+ "grounds": [
+  "buff paper",
+  "brown paper",
+  "near-black stencil paper",
+  "cream sheet",
+  "pale paper",
+  "grey-brown paper"
+ ],
+ "season": "year's end, New Year",
+ "works": [
+  "nmaa-F1904.219",
+  "nmaa-F1904.382",
+  "chsdm-1948-128-61",
+  "nmaa-F1904.248",
+  "nmaa-F1902.178"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life",
+  "look-again-first"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.219",
+   "hand": "yuji-boku, red, on the coat, the painter's lines in front",
+   "chosen": true,
+   "why": "Happens to the person who does it, and red reads at once on the blue."
+  },
+  {
+   "work": "nmaa-F1904.219",
+   "hand": "yuji-boku, black, on the coat",
+   "chosen": false,
+   "why": "Sinks into the black folds."
+  },
+  {
+   "work": "nmaa-F1904.248",
+   "hand": "yuji-boku, red, behind the maid",
+   "chosen": false,
+   "why": "Beautiful, but the word only stands behind her."
+  },
+  {
+   "work": "nmaa-F1904.248",
+   "hand": "yuji-mai, blue, behind the maid",
+   "chosen": false,
+   "why": "The same, and quieter."
+  },
+  {
+   "work": "nmaa-F1904.382",
+   "hand": "yuji-boku, black, above the hermit",
+   "chosen": false,
+   "why": "A label over a man who isn't cleaning."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.219"
+   ],
+   "text": [
+    "掃除"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading, meaning, first use",
+   "works": [],
+   "text": [
+    "掃除",
+    "部屋を掃除する",
+    "する",
+    "掃除機",
+    "そうじき"
+   ]
+  },
+  {
+   "id": "sweep",
+   "role": "the first kanji, and use: skip it",
+   "works": [
+    "nmaa-F1904.382"
+   ],
+   "text": [
+    "掃",
+    "掃除をサボる",
+    "帚"
+   ]
+  },
+  {
+   "id": "cut",
+   "role": "the second kanji",
+   "works": [
+    "chsdm-1948-128-61"
+   ],
+   "text": [
+    "除",
+    "取り除く"
+   ]
+  },
+  {
+   "id": "big",
+   "role": "use: the big clean",
+   "works": [
+    "nmaa-F1904.248"
+   ],
+   "text": [
+    "大掃除"
+   ]
+  },
+  {
+   "id": "year",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1902.178"
+   ],
+   "text": [
+    "大掃除をして正月を迎える。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "掃除 そうじ: cleaning; a noun, and a verb with する",
+   "source": "JMdict in Bunki dictionary, studio context 掃除",
+   "kind": "fact"
+  },
+  {
+   "says": "部屋を掃除する へやをそうじする clean a room",
+   "source": "Bunki dictionary, studio context 掃除, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "掃除機 そうじき a vacuum cleaner",
+   "source": "JMdict in Bunki dictionary, studio context 掃除機",
+   "kind": "fact"
+  },
+  {
+   "says": "掃 sweep, read ソウ, and は in 掃く",
+   "source": "JMdict in Bunki dictionary, studio context 掃除, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "掃 is a hand, 扌, and a broom, 帚",
+   "source": "Parts 扌 帚 in Bunki dictionary, studio context 掃除; “Depicts using a hand (扌) sweeping with a broom (帚)”, https://dong-chinese.com/wiki/掃 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The figure is the hermit Jittoku, and Jittoku is shown with a broom",
+   "source": "Title Shide (Jittoku), https://asia.si.edu/object/F1904.382/; “Jittoku holds a kitchen broom”, of another painting, https://searchcollection.asianart.org/objects/10111/jittoku-shide (both read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "掃除をサボる skip the cleaning",
+   "source": "サボる: to slack off, to skip, studio context サボる; 怠けて休む with 講義をサボる, 大辞林, https://kotobank.jp/word/%E3%82%B5%E3%83%9C%E3%82%8B-275978 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "除 take away, read ジョ and ジ, and のぞ in 除く",
+   "source": "JMdict in Bunki dictionary, studio context 除く",
+   "kind": "reading"
+  },
+  {
+   "says": "取り除く とりのぞく to remove",
+   "source": "JMdict in Bunki dictionary, studio context 取り除く",
+   "kind": "fact"
+  },
+  {
+   "says": "大掃除 おおそうじ is the big year-end clean",
+   "source": "JMdict in Bunki dictionary, studio context 大掃除, and 年末の大掃除 in studio context 掃除",
+   "kind": "fact"
+  },
+  {
+   "says": "The maid is getting ready to clean",
+   "source": "The museum's title, A Maid preparing to dust, https://asia.si.edu/object/F1904.248/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "大掃除をして正月を迎える。 The big clean comes before the New Year is welcomed",
+   "source": "Written for this page on 正月を迎える, studio context 正月; the big clean gets the house ready for New Year, https://hugkum.sho.jp/163059 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The pine and bamboo are New Year decorations, and the two are entertainers",
+   "source": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1902.178 (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid on the coat in Hokusai’s painting, with the painter’s own black lines kept in front of it. A brushed 掃, its broom in red, was laid on the painting of the hermit, and a brushed 除 on the bare margin of the stencil, in the colour of its holes. Printed type lies on the hermit, the maid and the New Year painting.",
+ "not_checked": [
+  "大掃除をして正月を迎える。 and 掃除をサボる were put together for this page on dictionary patterns, and no native reader has seen them.",
+  "The hermit's tool is taken for a broom from who Jittoku is; the museum's page doesn't describe it.",
+  "The Cooper Hewitt page for the stencil wasn't opened. Holder, number, date and terms come from its published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "sadanobu",
+    "name": "Kano Sadanobu",
+    "ja": "狩野貞信",
+    "lived": "1596-1623",
+    "does": "painter"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "worn-on-the-back",
+    "does": "The brushed word is worn on the back of the figure who does it, like the lettering on a workman's coat.",
+    "how": "Lay the word on the widest plain cloth in the picture and put the painter's own dark lines back in front of it.",
+    "state": "trial",
+    "seen_in": "掃除: the blue coat of a man with a broom",
+    "watch": "Red holds against black folds; black sinks into them."
+   },
+   {
+    "id": "cut-from-the-stencil",
+    "does": "The character stands in the bare margin of a paper stencil in the colour of its holes, as if it had been cut out too.",
+    "how": "Crop so the margin fills the lower half, and take the colour from the holes.",
+    "state": "trial",
+    "seen_in": "除: the bare margin under a pattern of gourds",
+    "watch": "Keep it clear of the real holes."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.219",
+    "title": "Man with broom and cloth",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.219",
+    "page": "https://asia.si.edu/object/F1904.219/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "man",
+     "broom",
+     "cloth",
+     "coat",
+     "back"
+    ],
+    "acts": "A man goes off with a broom and a cloth, seen from behind.",
+    "crop": "399,86,1496,3167",
+    "px": "1945 across",
+    "watch": "The full sheet also shows the cloth in the left hand."
+   },
+   {
+    "id": "nmaa-F1904.382",
+    "title": "Shide (Jittoku)",
+    "maker": "sadanobu",
+    "maker_as_given": "Kano Sadanobu (1596-1623)",
+    "date": "early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.382",
+    "page": "https://asia.si.edu/object/F1904.382/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "hermit",
+     "broom",
+     "robe"
+    ],
+    "acts": "A hermit stands still and leans on a broom.",
+    "crop": "42,68,948,2345",
+    "px": "1034 across, enlarged a quarter",
+    "watch": "The signature and seal stand at the lower left."
+   },
+   {
+    "id": "chsdm-1948-128-61",
+    "title": "Abstract Gourd Motif",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-128-61",
+    "page": "https://collection.cooperhewitt.org/objects/1948-128-61/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "stencil",
+     "gourds",
+     "holes"
+    ],
+    "acts": "Small pale holes are scattered over dark paper.",
+    "crop": "1450,1150,1170,1874",
+    "px": "5194 across",
+    "watch": "The holes stop well above the lower edge."
+   },
+   {
+    "id": "nmaa-F1904.248",
+    "title": "A Maid preparing to dust",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.248",
+    "page": "https://asia.si.edu/object/F1904.248/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "maid",
+     "headcloth",
+     "broom"
+    ],
+    "acts": "A maid ties a cloth round her head, with a broom lying behind her.",
+    "crop": "52,46,1350,2088",
+    "px": "1587 across",
+    "watch": "The picture is cut at the top edge, through one hand."
+   },
+   {
+    "id": "nmaa-F1902.178",
+    "title": "Two Entertainers Strolling on the New Year",
+    "maker": "hokusai",
+    "maker_as_given": "Attributed to Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1798-1801",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.178",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1902.178",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text used",
+    "state": "checked",
+    "shows": [
+     "entertainers",
+     "pine",
+     "bamboo",
+     "dog",
+     "New Year"
+    ],
+    "acts": "Two entertainers walk past the New Year pine and bamboo.",
+    "crop": "66,60,1412,3110",
+    "px": "1542 across",
+    "watch": "Unsigned, and some give it to a pupil."
+   }
+  ]
+ },
+ "cost": {},
+ "line": "Something is dirty or out of place; you take broom and cloth to it, and it's gone.",
+ "hands": [
+  "yuji-boku"
+ ]
+}
