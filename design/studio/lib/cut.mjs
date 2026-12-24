@@ -3,6 +3,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
+export const dataUrl = (path) => `data:image/${{ '.png': 'png', '.webp': 'webp' }[extname(path).toLowerCase()] ?? 'jpeg'};base64,${readFileSync(path).toString('base64')}`;
+
 /**
  * box: [x, y, w, h] in the source picture. width: pixels wide in the result (1170 is three per phone unit).
  * red: { box, dark, light, poly } turns the ink inside from black to vermilion and keeps its tone.
@@ -10,8 +12,7 @@ import { extname } from 'node:path';
  */
 export async function cut(browser, from, to, { box, width, quality = 0.84, red, ink } = {}) {
   const page = await browser.newPage();
-  const type = { '.png': 'image/png', '.webp': 'image/webp' }[extname(from).toLowerCase()] ?? 'image/jpeg';
-  const src = `data:${type};base64,${readFileSync(from).toString('base64')}`;
+  const src = dataUrl(from);
   const result = await page.evaluate(
     async ({ src, box, width, quality, red, ink }) => {
       const img = new Image();
@@ -76,4 +77,14 @@ export async function cut(browser, from, to, { box, width, quality = 0.84, red, 
   await page.close();
   writeFileSync(to, Buffer.from(result.data, 'base64'));
   return { ...result, data: undefined, bytes: Buffer.byteLength(result.data, 'base64') };
+}
+
+/** A rough opening: cut letters laid over a picture, the paper's grain left showing. x, y and width are in phone units, 390 to the picture's width. */
+export async function lay(browser, from, to, letters) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  await page.setContent(`<body style="margin:0;position:relative"><img style="display:block;width:390px" src="${dataUrl(from)}">${letters.map((l) => `<img style="position:absolute;mix-blend-mode:multiply;left:${l.x}px;top:${l.y}px;width:${l.width}px" src="${dataUrl(l.path)}">`).join('')}`);
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  const height = await page.evaluate(() => Math.round(document.images[0].getBoundingClientRect().height));
+  await page.screenshot({ path: to, type: 'jpeg', quality: 88, fullPage: true, clip: { x: 0, y: 0, width: 390, height } });
+  await page.close();
 }

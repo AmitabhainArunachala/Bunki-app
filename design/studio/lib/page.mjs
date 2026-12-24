@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { whenMade } from './dates.mjs';
-import { HOME, readLines } from './store.mjs';
+import { HOME } from './store.mjs';
 import { setType } from './type.mjs';
 
 const units = (s) => s.replace(/(-?\d*\.?\d+)u\b/gu, 'calc($1*var(--u))');
@@ -22,7 +22,7 @@ export function credits(card, lib) {
     if (!t) throw new Error(`${card.id}: text "${id}" is in no texts list.`);
     return `<li><b>${lib.by.people.get(t.author)?.name ?? t.author}</b>, ${t.where}.</li>`;
   });
-  const written = readLines(join(HOME, 'library/hands.jsonl')).filter((h) => (card.hands ?? []).includes(h.id));
+  const written = lib.hands.filter((h) => (card.hands ?? []).includes(h.id));
   for (const h of written) rows.push(`<li><b>${h.name}</b>, the brushed characters, from <cite>${h.work}</cite>, ${h.date}. ${h.holder}${h.number ? `, ${h.number}` : ''}. ${h.credit}.</li>`);
   if (!rows.length && !texts.length) return '';
   const changed = card.changed ? `<p>What was changed: ${card.changed}</p>` : '';
