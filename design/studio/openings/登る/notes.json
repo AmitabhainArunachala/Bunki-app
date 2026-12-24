@@ -1,0 +1,57 @@
+[
+ {
+  "name": "White rats climb the word",
+  "idea": "White rats climb a stack of rice bales, and the first one is already climbing up the word.",
+  "works": [
+   {
+    "id": "nmaa-F1904.132",
+    "title": "Rats and rice bales",
+    "maker": "Katsushika Hokusai 葛飾北斎",
+    "date": "1843",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "登": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
+  },
+  "doubt": "The first rat covers a small part of the bottom stroke of 登. The photograph is 983 px wide, enlarged 1.2 times, and it holds up.",
+  "credit": "Hokusai’s picture is unchanged. Only the letter goes behind the first rat."
+ },
+ {
+  "name": "Two men on the mountain road",
+  "idea": "Two travellers climb a road past orange cliffs to the steps of a cave, and the word stands at the top.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-243",
+    "title": "Sakanoshita: The Kannon in the Cave (Sakanoshita, Gankutsu no Kannon), from the 53 Stations of the Tokaido",
+    "maker": "Utagawa (Ando) Hiroshige",
+    "date": "1797–1858 (the maker’s dates; the catalogue gives no year)",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": {
+   "登": "Kusakabe Meikaku 日下部鳴鶴, Regular-script Thousand Characters, 1884, National Diet Library, Japan",
+   "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
+  },
+  "doubt": "The travellers are small and stay below the word, so the climb takes a moment longer to see than the rats do. The colours are mid-tones: in grey the black letters carry it."
+ },
+ {
+  "name": "The dragon climbs the whole phone",
+  "idea": "A dragon climbs through black cloud from the bottom of the phone to the top, beside the word.",
+  "works": [
+   {
+    "id": "nmaa-F1904.190",
+    "title": "Ascending dragon",
+    "maker": "Katsushika Hokusai 葛飾北斎",
+    "date": "1760–1849 (the maker’s dates; the catalogue gives no year)",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "登": "Nishikawa Shundō 西川春洞, Regular-script Thousand Characters, 1890, National Diet Library, Japan",
+   "る": "Ministry of Education school copybook 文部省 国定教科書, 1918, Hiroshima University Library"
+  },
+  "doubt": "The word stands mostly on plain black beside the painting, not inside it. The dragon looks back down, so you see a dragon first and climbing second."
+ }
+]

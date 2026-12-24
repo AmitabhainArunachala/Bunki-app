@@ -1,0 +1,94 @@
+[
+ {
+  "name": "The word is the kite",
+  "idea": "飛 hangs in the evening sky like a big kite, with real kite strings and tails trailing from it, while a crowd stands in the street below.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-258",
+    "title": "Scene of Flying Kites",
+    "maker": "Utagawa (Ando) Hiroshige, 1797-1858",
+    "date": "not given; the record only has his life dates, 1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "飛",
+    "hand": "Hisanaga Kiei",
+    "ja": "久永其頴",
+    "from": "Regular-script Thousand Characters",
+    "date": "1893 (明26.7)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853380"
+   },
+   {
+    "letter": "ぶ",
+    "hand": "Yuji Boku (open brush typeface)",
+    "note": "no master in the library wrote ぶ"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "doubt": "The big ぶ is a typeface, thinner than the master's 飛. The crop leaves out the big kite the strings belong to, and 飛 covers one small red kite."
+ },
+ {
+  "name": "Red word in the dragonfly swarm",
+  "idea": "Dragonflies pour down the page and a huge red 飛 flies in the middle of them.",
+  "works": [
+   {
+    "id": "chsdm-1976-103-11",
+    "title": "Dragonflies (paper stencil for dyeing cloth)",
+    "maker": "unknown",
+    "date": "late 18th - early 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "飛",
+    "hand": "Hisanaga Kiei",
+    "ja": "久永其頴",
+    "from": "Regular-script Thousand Characters",
+    "date": "1893 (明26.7)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853380"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "doubt": "The busiest of the three. In grey the red and the brown come close, so it leans on its colour. Same hand as number 1."
+ },
+ {
+  "name": "White word, black birds, dark sea",
+  "idea": "Two black birds cross a worn sky and a white 飛 follows them low over a dark green sea.",
+  "works": [
+   {
+    "id": "nmaa-F1905.226",
+    "title": "Birds flying over waves",
+    "maker": "Attributed to Hon'ami Koetsu (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "飛",
+    "hand": "Nishikawa Shundō",
+    "ja": "西川春洞",
+    "from": "Regular-script Thousand Characters",
+    "date": "1890 (明23.10)",
+    "holder": "National Diet Library, Japan",
+    "number": "info:ndljp/pid/853386"
+   },
+   {
+    "letter": "printed word",
+    "hand": "Shippori Mincho (typeface)"
+   }
+  ],
+  "doubt": "The birds are worn dark shapes and take a moment to see as birds. The sky is a dull brown. The picture is enlarged 1.1 times."
+ }
+]

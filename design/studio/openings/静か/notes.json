@@ -1,0 +1,74 @@
+[
+ {
+  "name": "White herons on a rock",
+  "idea": "A row of white herons sits pressed together with heads down, and nothing moves.",
+  "works": [
+   {
+    "id": "nmaa-F1894.31",
+    "title": "White Herons",
+    "maker": "not known (a red seal is on the painting)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Hisanaga Kiei 久永其頴, regular-script Thousand Characters, 1893, National Diet Library, Japan, pid 853380"
+   },
+   {
+    "letter": "か",
+    "hand": "Ministry of Education school copybook 国定教科書, 1918, Hiroshima University Library, 4178. The book has が: its two voicing dots are left off, the strokes of か are as written"
+   }
+  ],
+  "doubt": "The silk is a warm tan and could remind the owner of the beige he is tired of. The painter is unknown, and the round red seal is a second bright spot."
+ },
+ {
+  "name": "Snow falling on a temple",
+  "idea": "Snow falls on an empty temple yard, two people walk away, and the word is as white as the snow.",
+  "works": [
+   {
+    "id": "chsdm-1960-68-1",
+    "title": "Snow scene at Gongen Temple of Nezu",
+    "maker": "Kawase Hasui 川瀬巴水 (1883-1957)",
+    "date": "ca. 1920",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Iwaya Ichiroku 巌谷一六, Thousand Characters (regular volume), 1881-82, National Diet Library, Japan, pid 853598"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "doubt": "It could also stand for \"snow\". White letters on grey-blue have less punch than black ones, and か is the weaker of the two."
+ },
+ {
+  "name": "A face with closed eyes",
+  "idea": "A carved face with lowered eyes and a shut mouth comes out of the black and says nothing.",
+  "works": [
+   {
+    "id": "nmaa-F1902.88",
+    "title": "Gyodo mask",
+    "maker": "not known",
+    "date": "17th century or earlier",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "静",
+    "hand": "Kusakabe Meikaku 日下部鳴鶴, regular-script Thousand Characters, 1884, National Diet Library, Japan, pid 853812"
+   },
+   {
+    "letter": "か",
+    "hand": "Kagawa Shoseki 香川松石, national school copybook, 1911, Hiroshima University Library, 4175"
+   }
+  ],
+  "doubt": "The mouth turns down, so some people may see sad or stern before quiet. The black round the mask is the photograph's own, and the page goes on in the same plain black above and below it."
+ }
+]

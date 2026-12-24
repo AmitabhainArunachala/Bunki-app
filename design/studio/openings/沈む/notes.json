@@ -1,0 +1,56 @@
+[
+ {
+  "name": "The fisherman lowers the word",
+  "idea": "A man on a rock holds lines that run down into the sea, and the word goes down with them into the waves.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-117",
+    "title": "Kajikazawa in Kei Province (Koshu Kajikazawa), from the series Thirty-six Views",
+    "maker": "Katsushika Hokusai",
+    "date": "1823–29",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum"
+   }
+  ],
+  "hands": {
+   "沈": "Sase Tokusho 佐瀬得所, Civilisation Thousand Characters, 1882, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "doubt": "It is black letters on a blue sea print, so it sits close to 水面. む stands on busy foam, so it is the least clear letter at small size."
+ },
+ {
+  "name": "The sun goes down behind it",
+  "idea": "A huge pale sun goes down into gold haze behind the black word.",
+  "works": [
+   {
+    "id": "nmaa-F1898.475",
+    "title": "An eagle on a snow-laden blossoming plum tree (the sun at the right of the screen)",
+    "maker": "Soga Nichokuan",
+    "date": "1568–1615",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "沈": "Hisanaga Kiei 久永其頴, Regular-script Thousand Characters, 1893, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "doubt": "The gold is soft and close to beige, so the letters and the dark strip carry the contrast. The fold of the screen runs down through the letter."
+ },
+ {
+  "name": "The last sun is half gone",
+  "idea": "Gold discs go down a strip of dark blue silk like a sun, the last one is already half gone, and the word goes down with them.",
+  "works": [
+   {
+    "id": "nmaa-F1916.641",
+    "title": "Brocade, silk. A sample",
+    "maker": "not known",
+    "date": "1615–1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "沈": "Maki Ryōtan 巻菱潭, Regular-script Thousand Characters, 1884, National Diet Library, Japan",
+   "む": "Yuji Boku, open brush typeface, The Yuji Project Authors, 2021, SIL Open Font License (no master in our copybooks wrote it)"
+  },
+  "doubt": "The discs are a woven pattern that reads as a sun; the museum does not call them suns. The last disc is cut by the real edge of the cloth, the top one by the edge of the phone. It is the second sun in the set, though nothing else about it is like opening 2."
+ }
+]

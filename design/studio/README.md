@@ -22,6 +22,7 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | `shelf/wall.tsv`, `shelf/wall/` | 507 works somebody has looked at: a small picture of each, tags for what it does, and a line on how. Look with `see`. |
 | `shelf/works.tsv` | 19,181 open Japanese works from four museums' own catalogues. Search it with `find`, don't read it. |
 | `shelf/left-out.tsv` | 43 works the museums list under Japan that were, or may have been, made elsewhere. They stay off the shelf. |
+| [`openings/`](openings/README.md) | Three first screens for each of the ten words, waiting for the owner to pick. Not cards yet. |
 | `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
 | `cards/<word>/record.jsonl` | What was really done for the card, written by the tool. Never by hand. |
 | `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |

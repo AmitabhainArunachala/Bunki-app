@@ -1,0 +1,89 @@
+[
+ {
+  "name": "Two friends laughing together",
+  "idea": "Two friends put their heads together under the huge word and laugh.",
+  "works": [
+   {
+    "id": "nmaa-F1902.227",
+    "title": "The Chinese Taoist Immortals, Han-shan and Shih-te (Kanzan and Jittoku)",
+    "maker": "Hashimoto Gaho 橋本雅邦 (1835-1908)",
+    "date": "1886",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.227"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "笑",
+    "who": "Hisanaga Kiei 久永其頴",
+    "work": "Regular-script Thousand Characters, 1893",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853380"
+   },
+   {
+    "letter": "う",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "doubt": "The silk is brown, so it is the least colourful of the three. The black letters and the black strip carry the contrast."
+ },
+ {
+  "name": "The man with a toad",
+  "idea": "A ragged man leans on his stick and laughs, with a toad sitting on his head.",
+  "works": [
+   {
+    "id": "nmaa-F1904.192",
+    "title": "Gama Sennin (Chinese Hou Xiansheng) and his three-legged toad",
+    "maker": "Soga Shohaku 曾我蕭白 (1730-1781)",
+    "date": "18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.192"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "笑",
+    "who": "Maki Ryotan 巻菱潭",
+    "work": "Regular-script Thousand Characters, 1884",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853384"
+   },
+   {
+    "letter": "う",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "doubt": "The scan is only 1,241 px wide, so the picture is enlarged about 8% at full phone sharpness. It is also black on pale paper, like 1. The mustard strip is a flat colour chosen here, close to the gold cloth of the scroll’s own mount. The edge of 笑 was evened by computer to remove the scan’s stair-steps (under 1% of the letter changed); the untouched cut-out is in art/."
+ },
+ {
+  "name": "The mask laughs at you",
+  "idea": "A red-brown mask fills the phone and laughs straight at you, with the word across its forehead.",
+  "works": [
+   {
+    "id": "chsdm-1952-76-3",
+    "title": "mask",
+    "maker": "not known",
+    "date": "possibly 19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1952-76-3"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "笑",
+    "who": "Maki Ryoko 巻菱湖",
+    "work": "Regular-script Thousand Characters, 1882, after his death",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853382"
+   },
+   {
+    "letter": "う",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "doubt": "A face this close may feel uncanny rather than funny. The paint is chipped at the eye, lip and chin; that is real wear and was left. The letters are black in the copybook and shown here in cream. The edge of 笑 was evened by computer to remove the scan’s stair-steps (under 1% of the letter changed); the untouched cut-out is in art/."
+ }
+]
