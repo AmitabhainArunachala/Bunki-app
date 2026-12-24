@@ -1,0 +1,516 @@
+{
+  "word": "同じ",
+  "reading": "おなじ",
+  "made_by": "maker-b",
+  "tier": "picture",
+  "state": "ready",
+  "idea": "The same thing comes twice, and then more and more often, until a hundred of it fill the screen: eight hands write one character, two dancers make one pose, one Fuji is printed twice, a cat meets its own reflection, and one god is printed a hundred times.",
+  "acts": "Each section holds one kind of sameness that is seen before it is read: same robe and pose, same mountain, same cat, same path, same step, all the same.",
+  "directions": [
+    {
+      "idea": "Eight masters write 同 on gold, then real works each show the same thing twice or more, the count rising to a hundred",
+      "expected": 0.2,
+      "chosen": true,
+      "why": "The owner picked its opening. Only a word for “same” can be shown by repeating, and each picture is a different kind of same."
+    },
+    {
+      "idea": "One character and exactly the same one again, colours changed over",
+      "expected": 0.6,
+      "chosen": false,
+      "why": "Flat colour with no work under it. The owner passed it over."
+    },
+    {
+      "idea": "The word between two equal woven gold discs",
+      "expected": 0.4,
+      "chosen": false,
+      "why": "Both discs run off the screen, so the match is never seen whole. The owner passed it over."
+    },
+    {
+      "idea": "Spot the difference: two almost equal pictures",
+      "expected": 0.7,
+      "chosen": false,
+      "why": "It teaches 違う, not 同じ."
+    },
+    {
+      "idea": "Pairs only: ducks, lions, cups, a couple",
+      "expected": 0.7,
+      "chosen": false,
+      "why": "A pair says two, or together. It doesn’t say same."
+    }
+  ],
+  "moves": [
+    "any-one-of-them",
+    "the-count-climbs",
+    "type-stands-as-they-do",
+    "bare-ground",
+    "one-giant"
+  ],
+  "grounds": [
+    "gold leaf",
+    "lantern-lit black",
+    "pale print paper",
+    "the navy of a printed sky",
+    "silver grey",
+    "drill-field green",
+    "old ink, with a sheet of a hundred prints"
+  ],
+  "season": "",
+  "works": [
+    "nmaa-F1905.260",
+    "cma-1921.334",
+    "met-54124",
+    "met-36490",
+    "cma-1930.189",
+    "cma-1988.23.2.7",
+    "met-55258",
+    "cma-1988.118"
+  ],
+  "texts": [],
+  "lessons": [
+    "readable-hand",
+    "picture-is-the-word",
+    "real-untouched",
+    "printed-form-too",
+    "several-works",
+    "idea-to-the-foot",
+    "no-text-on-detail",
+    "lists-differ"
+  ],
+  "refs": {
+    "far": [
+      {
+        "id": "nmaa-F1898.84",
+        "take": "One thing alone with air on every side: the cat’s three characters get that room.",
+        "leave": "The brown and grey."
+      },
+      {
+        "id": "chsdm-1948-134-14",
+        "take": "Two walkers in one dress, set side by side low in the picture, are seen as a pair before they are seen as people.",
+        "leave": "A second season of Fuji."
+      }
+    ]
+  },
+  "openings": [
+    {
+      "work": "nmaa-F1905.260",
+      "hand": "eight hands, one in red",
+      "chosen": true,
+      "why": "The owner’s pick, 24 December 2026."
+    },
+    {
+      "work": "none",
+      "hand": "kusakabe-meikaku, twice",
+      "chosen": false,
+      "why": "No real work in it."
+    },
+    {
+      "work": "nmaa-F1916.641",
+      "hand": "maki-ryoko, with じ in Yuji Boku",
+      "chosen": false,
+      "why": "You never see one whole disc."
+    }
+  ],
+  "sections": [
+    {
+      "id": "open",
+      "role": "the word, its reading and meaning",
+      "works": [
+        "nmaa-F1905.260"
+      ],
+      "text": [
+        "同じ"
+      ]
+    },
+    {
+      "id": "dance",
+      "role": "use: straight before a noun",
+      "works": [
+        "cma-1921.334"
+      ],
+      "text": [
+        "同じ着物",
+        "同じ踊り"
+      ]
+    },
+    {
+      "id": "cat",
+      "role": "use: one and the same",
+      "works": [
+        "met-54124"
+      ],
+      "text": [
+        "同じ猫"
+      ]
+    },
+    {
+      "id": "fuji",
+      "role": "use: the same as, と同じ",
+      "works": [
+        "met-36490",
+        "cma-1930.189"
+      ],
+      "text": [
+        "昨日と同じ山"
+      ]
+    },
+    {
+      "id": "road",
+      "role": "use: a set phrase with と同じ",
+      "works": [
+        "cma-1988.23.2.7"
+      ],
+      "text": [
+        "先人と同じ道を歩む"
+      ]
+    },
+    {
+      "id": "kanji",
+      "role": "the kanji",
+      "works": [
+        "met-55258"
+      ],
+      "text": [
+        "同",
+        "同時",
+        "同僚"
+      ]
+    },
+    {
+      "id": "all",
+      "role": "a sentence: 同じ at the end",
+      "works": [
+        "cma-1988.118"
+      ],
+      "text": [
+        "みんな同じなのよ。"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "says": "同じ おなじ: same, identical, equal, alike",
+      "source": "JMdict in Bunki dictionary, studio context 同じ; デジタル大辞泉 同じ, https://kotobank.jp/word/同じ (read 2026-12-25): 別のものではなく、そのものであるさま; 二つ以上のものの内容・状態などに区別がないさま",
+      "kind": "fact"
+    },
+    {
+      "says": "同じ goes straight before a noun: 同じ着物 the same kimono, 同じ踊り the same dance, 同じ猫 the same cat",
+      "source": "JMdict in Bunki dictionary, studio context 同じ, usage notes (Put 同じ directly before most nouns); デジタル大辞泉 同じ, https://kotobank.jp/word/同じ (read 2026-12-25), 同じ学校の卒業生; 着物, 踊り and 猫 in JMdict",
+      "kind": "fact"
+    },
+    {
+      "says": "昨日と同じ山 the same mountain as yesterday",
+      "source": "JMdict in Bunki dictionary, studio context 同じ, usage notes: 昨日と同じ the same as yesterday; デジタル大辞泉 同じ, https://kotobank.jp/word/同じ (read 2026-12-25), 訪ねてきたのは昨日と同じ人だった",
+      "kind": "fact"
+    },
+    {
+      "says": "The two pictures of Fuji are the same print by Hokusai in two copies",
+      "source": "Both titled 凱風快晴, South Wind, Clear Sky: https://www.metmuseum.org/art/collection/search/36490 and https://www.clevelandart.org/art/1930.189, museum data read 2026-12-25",
+      "kind": "fact"
+    },
+    {
+      "says": "The cat is looking at its own reflection",
+      "source": "The museum’s title, https://www.metmuseum.org/art/collection/search/54124, museum data read 2026-12-25",
+      "kind": "fact"
+    },
+    {
+      "says": "先人と同じ道を歩む to walk the same road as those who went before",
+      "source": "Cut from sentence 9615 in the example bank: 彼は先人と同じ道を歩むことを名誉だと信じている。 He believes it to be an honor to follow in his predecessor’s footsteps. 先人 and 歩む in JMdict",
+      "kind": "fact"
+    },
+    {
+      "says": "同 means same and is read ドウ, and おな in 同じ",
+      "source": "JMdict in Bunki dictionary, studio context 同じ, kanji entry",
+      "kind": "reading"
+    },
+    {
+      "says": "同時 どうじ the same time",
+      "source": "JMdict in Bunki dictionary, 同時",
+      "kind": "fact"
+    },
+    {
+      "says": "同僚 どうりょう a colleague",
+      "source": "JMdict in Bunki dictionary, 同僚",
+      "kind": "fact"
+    },
+    {
+      "says": "みんな同じなのよ。 They are all the same.",
+      "source": "example bank, sentence 173",
+      "kind": "fact"
+    },
+    {
+      "says": "The sheet holds a hundred printed images of Fudō and is from the 1200s",
+      "source": "https://www.clevelandart.org/art/1988.118, museum data read 2026-12-25: One Hundred Images of Fudo (Acala), woodblock print, 1200s; ten rows of ten counted in the picture",
+      "kind": "fact"
+    }
+  ],
+  "wanted": [],
+  "changed": "All the pictures are cropped. Eight characters were lifted from eight copybooks and laid on a bare piece of gold leaf. One of them is red. Azuma’s copybook prints white on black, and here it is black.",
+  "not_checked": [
+    "同じ着物, 同じ踊り, 同じ猫 and 昨日と同じ山 were put together for this page from dictionary patterns. No native reader has seen them.",
+    "Drawn and photographed in Chromium only, never on a phone."
+  ],
+  "adds": {
+    "people": [
+      {
+        "id": "gakutei",
+        "name": "Yashima Gakutei",
+        "ja": "八島岳亭",
+        "lived": "1786?-1868",
+        "does": "print designer",
+        "known_for": "small rich prints made to go with poems"
+      },
+      {
+        "id": "sekka",
+        "name": "Kamisaka Sekka",
+        "ja": "神坂雪佳",
+        "lived": "1866-1942",
+        "does": "designer, painter",
+        "known_for": "large plain shapes, colour with little line"
+      },
+      {
+        "id": "sadahide",
+        "name": "Utagawa Sadahide",
+        "ja": "歌川貞秀",
+        "lived": "1807-1873",
+        "does": "print designer",
+        "known_for": "crowded wide views and foreigners at Yokohama"
+      }
+    ],
+    "texts": [],
+    "works": [
+      {
+        "id": "nmaa-F1905.260",
+        "title": "Poem papers and roses",
+        "maker": "unknown",
+        "maker_as_given": "",
+        "date": "1615-1868",
+        "holder": "National Museum of Asian Art, Smithsonian",
+        "number": "F1905.260",
+        "page": "https://asia.si.edu/object/F1905.260/",
+        "terms": "CC0 in Smithsonian Open Access",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "gold leaf"
+        ],
+        "acts": "A bare part of the gold ground.",
+        "crop": "A bare part of the ground, enlarged about 1.2 times",
+        "px": "1170 across as used",
+        "watch": "離れる and 大きい open on gold too."
+      },
+      {
+        "id": "cma-1921.334",
+        "title": "Furuichi Dance at the Hisagataya, fifth sheet of five",
+        "maker": "gakutei",
+        "maker_as_given": "Gakutei Harunobu (1786?–1868)",
+        "date": "mid 1820s",
+        "holder": "Cleveland Museum of Art",
+        "number": "1921.334",
+        "page": "https://www.clevelandart.org/art/1921.334",
+        "terms": "CC0 in the museum’s Open Access data (share_license_status CC0, openaccess-api.clevelandart.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "dancer",
+          "kimono",
+          "stage",
+          "lantern",
+          "pair"
+        ],
+        "acts": "Two dancers with the same robe, the same bend and the same arm out.",
+        "crop": "99,74,2879,3248: the whole sheet inside its edge",
+        "px": "3033 across",
+        "watch": "A faint poem lies in the black sky.",
+        "ja": "久かた屋 古市をどり 五"
+      },
+      {
+        "id": "met-36490",
+        "title": "South Wind, Clear Sky (Red Fuji), from Thirty-six Views of Mount Fuji",
+        "maker": "hokusai",
+        "maker_as_given": "Katsushika Hokusai",
+        "date": "ca. 1830–32",
+        "holder": "The Metropolitan Museum of Art",
+        "number": "JP9",
+        "page": "https://www.metmuseum.org/art/collection/search/36490",
+        "terms": "CC0: marked public domain in the museum’s Open Access data (isPublicDomain true, collectionapi.metmuseum.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "fuji",
+          "cloud",
+          "sky",
+          "forest"
+        ],
+        "acts": "One mountain, printed deep. Beside another museum’s copy it is the same mountain twice.",
+        "crop": "580,108,3169,2443: without the title and signature",
+        "px": "3865 across",
+        "watch": "The edges of the sheet are not straight.",
+        "ja": "冨嶽三十六景 凱風快晴"
+      },
+      {
+        "id": "cma-1930.189",
+        "title": "South Wind, Clear Sky (Red Fuji), from Thirty-Six Views of Mount Fuji",
+        "maker": "hokusai",
+        "maker_as_given": "Katsushika Hokusai",
+        "date": "early 1830s",
+        "holder": "Cleveland Museum of Art",
+        "number": "1930.189",
+        "page": "https://www.clevelandart.org/art/1930.189",
+        "terms": "CC0 in the museum’s Open Access data (share_license_status CC0, openaccess-api.clevelandart.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "fuji",
+          "cloud",
+          "sky",
+          "forest"
+        ],
+        "acts": "The same design as the Met’s, paler and pinker.",
+        "crop": "502,77,2705,2085: lined up by eye with the Met’s crop, peak on peak",
+        "px": "3400 across",
+        "watch": "About 3 percent smaller in its photograph than the Met’s.",
+        "ja": "冨嶽三十六景 凱風快晴"
+      },
+      {
+        "id": "met-54124",
+        "title": "Woman Tuning a Shamisen and a Cat Looking at its Own Reflection",
+        "maker": "gakutei",
+        "maker_as_given": "Yashima Gakutei",
+        "date": "mid-1820s",
+        "holder": "The Metropolitan Museum of Art",
+        "number": "JP2339",
+        "page": "https://www.metmuseum.org/art/collection/search/54124",
+        "terms": "CC0: marked public domain in the museum’s Open Access data (isPublicDomain true, collectionapi.metmuseum.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "cat",
+          "reflection",
+          "box",
+          "shamisen",
+          "woman"
+        ],
+        "acts": "A cat creeps up on the cat in a shiny black box: its own reflection.",
+        "crop": "76,50,3328,3600",
+        "px": "3467 across",
+        "watch": "The lower right corner is stained."
+      },
+      {
+        "id": "cma-1988.23.2.7",
+        "title": "Tugging Boats (Hikibune), from Flowers of a Hundred Worlds (Momoyogusa)",
+        "maker": "sekka",
+        "maker_as_given": "Kamisaka Sekka (1866–1942)",
+        "date": "1909–10",
+        "holder": "Cleveland Museum of Art",
+        "number": "1988.23.2.7",
+        "page": "https://www.clevelandart.org/art/1988.23.2.7",
+        "terms": "CC0 in the museum’s Open Access data (share_license_status CC0, openaccess-api.clevelandart.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "men",
+          "rope",
+          "river",
+          "straw coat"
+        ],
+        "acts": "Men in one kind of coat lean the same way up one bank.",
+        "crop": "55,122,1965,2129: the left leaf and a little more, before the third man’s hat",
+        "px": "3400 across",
+        "watch": "A third man follows at the right and is cropped out here. The top edge of the sheet is stained."
+      },
+      {
+        "id": "met-55258",
+        "title": "Great Military Drill",
+        "maker": "sadahide",
+        "maker_as_given": "Utagawa Sadahide",
+        "date": "1866",
+        "holder": "The Metropolitan Museum of Art",
+        "number": "JP3246",
+        "page": "https://www.metmuseum.org/art/collection/search/55258",
+        "terms": "CC0: marked public domain in the museum’s Open Access data (isPublicDomain true, collectionapi.metmuseum.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "soldiers",
+          "march",
+          "row",
+          "rifle"
+        ],
+        "acts": "A company in one uniform, every man with the same foot forward.",
+        "crop": "1342,649,1206,1231: the middle sheet below its title",
+        "px": "3872 across for three sheets",
+        "watch": "One sheet alone is only 1,230 px wide.",
+        "ja": "大調練之図"
+      },
+      {
+        "id": "cma-1988.118",
+        "title": "One Hundred Images of Fudō (Acala)",
+        "maker": "unknown",
+        "maker_as_given": "",
+        "date": "1200s",
+        "holder": "Cleveland Museum of Art",
+        "number": "1988.118",
+        "page": "https://www.clevelandart.org/art/1988.118",
+        "terms": "CC0 in the museum’s Open Access data (share_license_status CC0, openaccess-api.clevelandart.org, read 2026-12-25)",
+        "credit": "CC0",
+        "japanese": "Japanese maker",
+        "state": "checked",
+        "shows": [
+          "god",
+          "flame",
+          "repeat",
+          "row"
+        ],
+        "acts": "One small image printed a hundred times, ten by ten.",
+        "crop": "104,48,2130,3290: the sheet inside its mount",
+        "px": "2339 across",
+        "watch": "Brown stains low on the left."
+      }
+    ],
+    "moves": [
+      {
+        "id": "any-one-of-them",
+        "does": "Several hands write one character and one is red. Touch another and the red goes to it: it is the same word whichever you choose.",
+        "how": "Buttons over the letters, a flat colour filter that keeps their own edges, and the reading spoken each time.",
+        "state": "trial",
+        "seen_in": "同じ: eight masters on gold",
+        "watch": "Only one is ever red."
+      },
+      {
+        "id": "the-count-climbs",
+        "does": "What the word means is shown by more and more copies from screen to screen, up to a hundred.",
+        "how": "Order the works by how many like things they hold.",
+        "state": "trial",
+        "seen_in": "同じ: two dancers to a hundred gods",
+        "watch": "Each must be a different kind of same."
+      },
+      {
+        "id": "type-stands-as-they-do",
+        "does": "Columns of type take the positions of the figures above them, so the shared part of the words matches as the figures do.",
+        "how": "Give each figure a column on its own middle line, same size, same height.",
+        "state": "trial",
+        "seen_in": "同じ: 同じ着物 and 同じ踊り under two dancers",
+        "watch": "The shared characters must stand level."
+      }
+    ]
+  },
+  "cost": {},
+  "line": "You look from one to the other and find no difference.",
+  "hands": [
+    "kusakabe-meikaku",
+    "iwaya-ichiroku",
+    "hisanaga-kiei",
+    "nishikawa-shundo",
+    "azuma-yoshisada",
+    "maki-ryotan",
+    "murata-kaiseki",
+    "maki-ryoko"
+  ]
+}
