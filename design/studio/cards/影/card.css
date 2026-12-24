@@ -1,0 +1,15 @@
+/* 影. Every screen holds a real shadow, outline or reflection. Grounds are sampled from each work's own floor, silk or paper. */
+html, body { background: #17181a; }
+body { color: #17181a; }
+#open { height: 693u; background: #dfd0b2; }
+.hit { left: 146u; top: 4u; width: 218u; height: 204u; cursor: pointer; }
+#meaning { height: 252u; background: #dfd0b2; }
+#door { height: 940u; background: #d6c59d; }
+#moon { height: 1414u; background: #a59b7a; }
+#moon .h { color: #8a0f02; }
+#kanji { height: 1020u; background: #68452d; color: #f3ead8; }
+#big { left: 62u; top: 72u; width: 278u; height: 262u; cursor: pointer; }
+#thin { height: 588u; background: #a69b81; }
+#mist { height: 850u; background: #e7d9ba; }
+#credits { color: #d8d0bd; } #credits b { color: #f0ead9; font-weight: 600; } #credits cite { font-style: normal; }
+#faint i:first-child { color: #554d39; }

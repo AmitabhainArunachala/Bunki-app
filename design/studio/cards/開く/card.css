@@ -1,0 +1,39 @@
+/* 開く. The page is doors: they part, they are opened, and at the end they stick. Grounds are the doors' own frames and the prints' own streets. */
+html, body { background: #12100e; }
+body { color: #17130f; }
+#open { height: 620u; background: #12100e; }
+#doors, #slide, #stuck { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+#dl, #dr { position: absolute; top: 0; width: 246.7u; height: 620u; transition: transform 1.8s cubic-bezier(.3, 0, .2, 1); }
+#dl { right: 223u; animation: partl 2.2s .5s cubic-bezier(.3, 0, .2, 1) backwards; }
+#dr { left: 223u; animation: partr 2.2s .5s cubic-bezier(.3, 0, .2, 1) backwards; }
+@keyframes partl { from { transform: translateX(28u); } }
+@keyframes partr { from { transform: translateX(-28u); } }
+#open.wide #dl { transform: translateX(-168u); }
+#open.wide #dr { transform: translateX(168u); }
+#word { height: 252u; background: #12100e; color: #f6eedb; }
+#word .h, #tobira .h { color: var(--red-on-dark); }
+.say { position: absolute; left: 20u; top: 192u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#to { height: 630u; background: #dfe5e6; color: #fff; }
+#mise { height: 685u; background: #668c7d; }
+#maku { height: 565u; background: #a98443; }
+#tobira { height: 516u; background: #201a20; color: #f6eedb; }
+#ducks { position: absolute; left: 0; top: 162u; width: 390u; height: 348u; overflow: hidden; }
+#sp { position: absolute; left: 0; top: 0; width: 390u; }
+#el, #er { position: absolute; top: 0; width: 195u; height: 348u; transition: transform 1.8s cubic-bezier(.3, 0, .2, 1); }
+#el { left: 0; } #er { left: 195u; }
+#tobira.wide #el { transform: translateX(-160u); }
+#tobira.wide #er { transform: translateX(160u); }
+#ogi { height: 650u; background: #35353a; color: #f6eedb; }
+/* Inside 門 the rest of 開 is pale, so the gate can be seen round it. */
+#mon [aria-label="開"] i:first-child::after { content: "開"; position: absolute; inset: 0; color: #fffdf6; clip-path: polygon(23% 47%, 77% 47%, 77% 100%, 23% 100%); }
+#mon { height: 912u; background: #7f8379; }
+#gate { position: absolute; left: 13u; top: 33u; width: 364u; height: 402u; cursor: pointer; }
+#mankai { height: 620u; background: #a98443; color: #fffdf6; }
+#last { height: 620u; background: #12100e; color: #f6eedb; }
+#pl, #pr { position: absolute; top: 0; width: 200u; height: 620u; }
+#pl { right: 195u; } #pr { left: 195u; }
+#last.push #pl { animation: rattle .5s linear; } #last.push #pr { animation: rattle .5s .06s linear reverse; }
+@keyframes rattle { 0%, 100% { transform: none; } 15%, 55% { transform: translateX(-3u); } 35%, 75% { transform: translateX(2u); } }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
+@media (prefers-reduced-motion: reduce) { #dl, #dr, #el, #er, #pl, #pr { animation: none !important; transition: none; } }

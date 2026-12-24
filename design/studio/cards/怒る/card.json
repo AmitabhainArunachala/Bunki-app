@@ -1,0 +1,449 @@
+{
+ "word": "怒る",
+ "reading": "おこる",
+ "made_by": "maker-怒る",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "Anger comes at the reader. A mask as big as the phone comes up in front of its own word and bares its teeth, and it lunges when it is touched. Every screen after it is a face or a sea in a rage, and on the last one the anger is held back.",
+ "acts": "怒る stands behind a glaring mask. A god goes bright red, a face with clenched teeth says it isn’t angry, a demon gets told off, the waves rage, and at the end a swordsman holds his anger in.",
+ "directions": [
+  {
+   "idea": "The mask fills the phone and comes out in front of its own word",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "The word can’t be read without being glared at. No other word could stand behind that face."
+  },
+  {
+   "idea": "The word written in red on the mask’s forehead",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "It makes sense, but the word is small and red on dark lacquer is slow to read."
+  },
+  {
+   "idea": "The red thunder god in black cloud, the word below him",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Very handsome, but it says storm first. Kept for turning red with anger."
+  },
+  {
+   "idea": "Shoki lifts his arm under the word",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "Strong, but it says fight. Kept for being told off."
+  }
+ ],
+ "moves": [
+  "behind-the-object",
+  "comes-at-the-reader",
+  "object-fills-the-wall",
+  "whole-length-object",
+  "one-giant"
+ ],
+ "grounds": [
+  "white wall behind a dark mask",
+  "pale grey",
+  "tan paper and black cloud",
+  "grey photograph",
+  "olive silk",
+  "blue and peach sky over waves",
+  "the grey floor of a print"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1907.107",
+  "nmaa-F1900.47",
+  "chsdm-1931-61-11",
+  "nmaa-F1902.221",
+  "nmaa-F1905.276",
+  "chsdm-1955-111-99"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "whole-strokes",
+  "words-need-life",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1907.107",
+   "hand": "yuji-boku 怒 with the clearer る of its sister face, red, behind the head",
+   "chosen": true,
+   "why": "The face lunges out of the word."
+  },
+  {
+   "work": "nmaa-F1907.107",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Its る is slower to read and runs into 怒."
+  },
+  {
+   "work": "chsdm-1931-61-11",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Funny before it is angry. Kept lower down."
+  },
+  {
+   "work": "nmaa-F1900.47",
+   "hand": "yuji-boku, red in the cloud",
+   "chosen": false,
+   "why": "Storm first, anger second."
+  },
+  {
+   "work": "nmaa-F1902.221",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "The word crowds the lifted arm."
+  },
+  {
+   "work": "nmaa-F1907.107",
+   "hand": "yuji-syuku, red on the forehead",
+   "chosen": false,
+   "why": "Too small, and dark on dark."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1907.107"
+   ],
+   "text": [
+    "怒る"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "怒る",
+    "いかる"
+   ]
+  },
+  {
+   "id": "red",
+   "role": "use: get angry, and it shows",
+   "works": [
+    "nmaa-F1900.47"
+   ],
+   "text": [
+    "真っ赤になって怒る"
+   ]
+  },
+  {
+   "id": "teeth",
+   "role": "use: be angry now",
+   "works": [
+    "chsdm-1931-61-11"
+   ],
+   "text": [
+    "怒ってる？",
+    "怒ってない。"
+   ]
+  },
+  {
+   "id": "told",
+   "role": "use: be told off",
+   "works": [
+    "nmaa-F1902.221"
+   ],
+   "text": [
+    "怒られる"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji, and its other reading",
+   "works": [
+    "nmaa-F1905.276"
+   ],
+   "text": [
+    "怒",
+    "心",
+    "思う",
+    "悲しい",
+    "波が怒る"
+   ]
+  },
+  {
+   "id": "held",
+   "role": "a sentence, with the noun 怒り",
+   "works": [
+    "chsdm-1955-111-99"
+   ],
+   "text": [
+    "彼は怒りを抑えた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "怒る おこる: to get angry; に marks the target or the cause; with を and a person it means telling them off",
+   "source": "JMdict in Bunki dictionary, studio context 怒る, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "怒る is also read いかる, which is more bookish",
+   "source": "デジタル大辞泉 怒る, 用法: 「いかる」は文章語的でもある, https://kotobank.jp/word/%E6%80%92%E3%82%8B-431055 (デジタル大辞泉, 精選版日本国語大辞典; read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "真っ赤になって怒る go bright red with anger",
+   "source": "デジタル大辞泉 おこる ①, example 真っ赤になって―・る, https://kotobank.jp/word/%E6%80%92%E3%82%8B-431055 (デジタル大辞泉, 精選版日本国語大辞典; read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows the thunder god in black storm clouds spattered with ink",
+   "source": "Museum label, https://asia-archive.si.edu/object/F1900.47 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "怒ってる, short for 怒っている, is to be angry now",
+   "source": "The ている form of 怒る, studio context 怒る for the verb; written for this page and listed under not_checked",
+   "kind": "fact"
+  },
+  {
+   "says": "怒られる get told off",
+   "source": "JMdict in Bunki dictionary, studio context 怒る, usage notes; デジタル大辞泉 おこる ②, へまをして―・られた, https://kotobank.jp/word/%E6%80%92%E3%82%8B-431055 (デジタル大辞泉, 精選版日本国語大辞典; read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows Shoki and a demon",
+   "source": "Museum title, https://asia-archive.si.edu/object/F1902.221/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "怒: anger; on ド; kun おこる, いかる; its lower part is 心, heart",
+   "source": "studio context 怒る, kanji entry: parts 奴 女 又 心. The rarer on reading ヌ is left out",
+   "kind": "fact"
+  },
+  {
+   "says": "思 and 悲 have 心, heart, as their lower part too; 思う おもう think, 悲しい かなしい sad",
+   "source": "studio context 思う and 悲しい, kanji entries: parts 田 心; parts 非 心",
+   "kind": "fact"
+  },
+  {
+   "says": "波が怒る なみがいかる: the waves rage",
+   "source": "デジタル大辞泉 いかる ②, 激しく動く。荒れ狂う。「波が―・る」, https://kotobank.jp/word/%E6%80%92%E3%82%8B-431055 (デジタル大辞泉, 精選版日本国語大辞典; read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "彼は怒りを抑えた。 He held back his anger.",
+   "source": "example bank, sentence 3992, studio context 怒り; the English is reworded",
+   "kind": "fact"
+  },
+  {
+   "says": "怒り is read いかり, 抑えた is read おさえた",
+   "source": "studio context 怒り: 怒りを抑える (いかりをおさえる) hold back your anger",
+   "kind": "reading"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid behind the head of the mask, and the bare wall above the photograph was carried on in one flat tone. Type stands on Hokusai’s thunder god, on the photograph of the netsuke, on the Shoki painting and on Breaking Waves, where 怒, 思 and 悲 are brushed on the sky with their lower part in red. Below the edge of Kunisada’s print the ground goes on in one flat tone, taken from its floor. The る on the first screen and the three characters over the waves are from Yuji Syuku, a sister face of Yuji Boku.",
+ "not_checked": [
+  "怒ってる？ and 怒ってない。 were written for this page, and no native reader has seen them.",
+  "The pages of the two Cooper Hewitt works, of the mask and of Breaking Waves weren’t opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "kunisada",
+    "name": "Utagawa Kunisada",
+    "ja": "歌川国貞",
+    "lived": "1786-1864",
+    "did": "print designer",
+    "japanese": true,
+    "source": "Cooper Hewitt catalogue data for 1955-111-99"
+   }
+  ],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1907.107",
+    "title": "Mask for Noh performance",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Maker not recorded",
+    "date": "1333-1573",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1907.107",
+    "page": "https://asia-archive.si.edu/object/F1907.107",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese Noh mask; no text",
+    "state": "checked",
+    "shows": [
+     "mask",
+     "bared teeth",
+     "fangs",
+     "heavy brows"
+    ],
+    "acts": "A dark face glares straight out with its teeth bared.",
+    "crop": "1330,0,2600 wide: the ears run off both sides",
+    "px": "5250 across",
+    "watch": "The wall behind is nearly white, so the word can stand behind the head."
+   },
+   {
+    "id": "nmaa-F1900.47",
+    "title": "Thunder god",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1847",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1900.47",
+    "page": "https://asia-archive.si.edu/object/F1900.47",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is his signature",
+    "state": "checked",
+    "shows": [
+     "thunder god",
+     "red body",
+     "black cloud",
+     "spattered ink"
+    ],
+    "acts": "A bright red body twists in a black storm cloud.",
+    "crop": "640,2990,2190,5170",
+    "px": "3506 across, whole mount",
+    "watch": "The signature stands at the lower left: keep type away from it."
+   },
+   {
+    "id": "chsdm-1931-61-11",
+    "title": "Netsuke",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Maker not recorded",
+    "date": "18th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1931-61-11",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1931-61-11",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese netsuke; no text",
+    "state": "checked",
+    "shows": [
+     "mask",
+     "teeth",
+     "eyebrows"
+    ],
+    "acts": "A small face clenches one long row of teeth.",
+    "crop": "760,0,1560,3155: the full height of the photograph",
+    "px": "3025 across",
+    "watch": "The grey ground is darker beside the face than at the top and foot."
+   },
+   {
+    "id": "nmaa-F1902.221",
+    "title": "Zhong Kui (Shoki) killing a demon",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Attributed to Katsushika Hokusai",
+    "date": "1760-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.221",
+    "page": "https://asia-archive.si.edu/object/F1902.221/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Attributed to a Japanese painter; signature cropped away",
+    "state": "checked",
+    "shows": [
+     "Shoki",
+     "demon",
+     "long pale bar",
+     "wild hair"
+    ],
+    "acts": "Shoki has a red demon upside down in his grip.",
+    "crop": "142,190,1330,2342",
+    "px": "1504 across",
+    "watch": "The museum says attributed. The signature is at the lower left."
+   },
+   {
+    "id": "nmaa-F1905.276",
+    "title": "Breaking Waves",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1847",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.276",
+    "page": "https://asia.si.edu/object/F1905.276/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is his signature",
+    "state": "checked",
+    "shows": [
+     "wave",
+     "cliff",
+     "pines",
+     "sky"
+    ],
+    "acts": "A wave rears up and claws at a cliff.",
+    "crop": "860,1500,9510,25700: the whole painting inside its mount",
+    "px": "11269 across",
+    "watch": "The file is 300 MB. The sky above the pines is bare."
+   },
+   {
+    "id": "chsdm-1955-111-99",
+    "title": "Yaegushi no Saizo, a role in a play (the museum’s own title: The actor Yae Misazo)",
+    "ja": "",
+    "maker": "kunisada",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864",
+    "date": "1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1955-111-99",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1955-111-99",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; name plates cropped away",
+    "state": "checked",
+    "shows": [
+     "actor",
+     "sword hilt",
+     "kneeling",
+     "shoji"
+    ],
+    "acts": "A kneeling swordsman grips a sword he has not drawn.",
+    "crop": "290,1492,2280,3252: down to the foot of the print",
+    "px": "3386 across",
+    "watch": "Two name plates: one above the head, one at the lower right."
+   }
+  ],
+  "moves": [
+   {
+    "id": "comes-at-the-reader",
+    "does": "A face as wide as the phone stands in front of its own word, and lunges when it is touched.",
+    "how": "Lay the word on the bare wall behind an object, cut the object out along its own edge, and scale only that layer up and back.",
+    "state": "trial",
+    "seen_in": "怒る: a Noh mask in front of 怒る",
+    "watch": "Never scale below the resting size, or the copy underneath shows. Hide only the foot of the word."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 986612,
+  "minutes": 18,
+  "tries": 3
+ },
+ "line": "Something makes you angry, and it shows in your face.",
+ "hands": [
+  "yuji-boku",
+  "yuji-syuku"
+ ],
+ "also_red": [
+  "怒って",
+  "怒り"
+ ],
+ "plan_changes": [
+  "After the first judge: the swordsman’s print runs to its own foot; the English of 真っ赤になって怒る stands under it; 怒 shares its red 心 with 思 and 悲."
+ ]
+}

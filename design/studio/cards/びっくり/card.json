@@ -1,0 +1,462 @@
+{
+ "word": "びっくり",
+ "reading": "びっくり",
+ "made_by": "maker-びっくり",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is startled too. It lies level in the dark for a second, then a round-eyed mask comes up under it and tosses the letters into the air. Everything below jumps as well: a man at a loud noise, a demon out of a box, a rooster under a huge red mark.",
+ "acts": "びっくり is thrown up by the mask’s head. A man throws up his hands at a loud noise, a demon’s face springs out of びっくり箱, a tail runs as far up as its phrase, and びっくりマーク stands over a rooster as it does in a comic.",
+ "directions": [
+  {
+   "idea": "The mask comes up out of the dark and the letters are thrown off its head",
+   "expected": 0.3,
+   "chosen": true,
+   "why": "The reader is startled first and reads the word second."
+  },
+  {
+   "idea": "The word flies out of the mask’s mouth, growing as it comes",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "It says shout, and the first characters are lost on the tongue."
+  },
+  {
+   "idea": "Hokusai’s man throws up his hands under a huge black word",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Funny and true, but quieter. Kept for the first example."
+  },
+  {
+   "idea": "Two rows of letters pressed down on the mask’s head",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The line break is slow to read, and the letters look heavy, not startled."
+  }
+ ],
+ "moves": [
+  "thrown-letters",
+  "object-fills-the-wall",
+  "springs-from-the-box",
+  "one-giant",
+  "whole-length-object"
+ ],
+ "grounds": [
+  "the black behind the mask",
+  "sketch paper",
+  "near-white photograph",
+  "brown silk",
+  "grey-cream paper",
+  "tan paper and pale green grass"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1905.314",
+  "nmaa-F1904.266",
+  "nmaa-F1902.89a-e",
+  "chsdm-1931-61-12",
+  "nmaa-F1898.6",
+  "nmaa-F1904.215",
+  "nmaa-F1904.207"
+ ],
+ "texts": [],
+ "lessons": [
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "whole-strokes",
+  "words-need-life",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1905.314",
+   "hand": "yuji-syuku, pale, each letter tossed at its own tilt",
+   "chosen": true,
+   "why": "The face stops you and the letters are in the air."
+  },
+  {
+   "work": "nmaa-F1905.314",
+   "hand": "yuji-syuku, out of the mouth",
+   "chosen": false,
+   "why": "Hard to read over the tongue."
+  },
+  {
+   "work": "nmaa-F1905.314",
+   "hand": "kokutei-1919 つ and り, kokutei-1918-2 く, yuji-syuku び",
+   "chosen": false,
+   "why": "Fine dry strokes, but び is from another brush and it shows."
+  },
+  {
+   "work": "nmaa-F1904.266",
+   "hand": "yuji-syuku, black",
+   "chosen": false,
+   "why": "Funny, but quieter than the mask."
+  },
+  {
+   "work": "nmaa-F1905.314",
+   "hand": "yuji-syuku in two rows",
+   "chosen": false,
+   "why": "Slower to read."
+  },
+  {
+   "work": "nmaa-F1905.314",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Its り is two loose strokes and reads slower."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1905.314"
+   ],
+   "text": [
+    "びっくり"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "びっくり",
+    "する",
+    "に"
+   ]
+  },
+  {
+   "id": "man",
+   "role": "a sentence: what startles you takes に",
+   "works": [
+    "nmaa-F1904.266"
+   ],
+   "text": [
+    "大きな音にびっくりした！"
+   ]
+  },
+  {
+   "id": "box",
+   "role": "a word made with it",
+   "works": [
+    "nmaa-F1902.89a-e",
+    "chsdm-1931-61-12"
+   ],
+   "text": [
+    "びっくり箱"
+   ]
+  },
+  {
+   "id": "tail",
+   "role": "use: so much that it startles you",
+   "works": [
+    "nmaa-F1898.6"
+   ],
+   "text": [
+    "びっくりするほど長い"
+   ]
+  },
+  {
+   "id": "price",
+   "role": "use: be shocked at something",
+   "works": [
+    "nmaa-F1904.215"
+   ],
+   "text": [
+    "値段を見てびっくりする"
+   ]
+  },
+  {
+   "id": "mark",
+   "role": "a word made with it",
+   "works": [
+    "nmaa-F1904.207"
+   ],
+   "text": [
+    "びっくりマーク"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "びっくり: surprised, startled; with する it is a verb; the cause takes に",
+   "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "びっくり is said of being surprised for a moment at something sudden or unexpected",
+   "source": "デジタル大辞泉 吃驚, 突然のことや意外なことに一瞬おどろくさま, https://kotobank.jp/word/%E5%90%83%E9%A9%9A-610765 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "大きな音にびっくりした！ The loud noise made me jump!",
+   "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes: 大きな音にびっくりする be startled by a loud noise; here in the past",
+   "kind": "fact"
+  },
+  {
+   "says": "大きな音 is read おおきなおと",
+   "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes: おおきなおとにびっくりする",
+   "kind": "reading"
+  },
+  {
+   "says": "びっくり箱 びっくりばこ: a toy box; something inside springs out when the lid is opened, a jack-in-the-box",
+   "source": "デジタル大辞泉 びっくり箱, https://kotobank.jp/word/%E3%81%B3%E3%81%A4%E3%81%8F%E3%82%8A%E7%AE%B1-3165874 and https://www.weblio.jp/content/%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A%E7%AE%B1 (read 2026-12-24)",
+   "kind": "reading"
+  },
+  {
+   "says": "びっくりするほど + adjective: so … that it startles you",
+   "source": "英辞郎 on the WEB has びっくりするほど and びっくりするほど大きい as headwords, https://eow.alc.co.jp/search?q=%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A%E3%81%99%E3%82%8B%E3%81%BB%E3%81%A9 (search listing seen 2026-12-24; the page itself wasn’t opened)",
+   "kind": "fact"
+  },
+  {
+   "says": "長い is read ながい",
+   "source": "JMdict in Bunki dictionary, 長い",
+   "kind": "reading"
+  },
+  {
+   "says": "値段を見てびっくりする be shocked at the price; read ねだんをみてびっくりする",
+   "source": "JMdict in Bunki dictionary, studio context びっくり, meaning and usage notes",
+   "kind": "reading"
+  },
+  {
+   "says": "びっくりマーク is the exclamation mark",
+   "source": "デジタル大辞泉 びっくりマーク, 感嘆符のこと, https://www.weblio.jp/content/%E3%81%B3%E3%81%A3%E3%81%8F%E3%82%8A%E3%83%9E%E3%83%BC%E3%82%AF (read 2026-12-24)",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid on the black above the mask, and the mask and the letters move. Hokusai’s sheet of three men was turned half round so that this man sits upright, and his ink was lifted off the sheet onto one flat tone of its paper. The demon’s face was cut out and set behind the black box, and the wall above the box goes on in one flat tone. Type was laid on the painting of the peacock. The paper above the cloth merchant and above the rooster goes on in one flat tone, and the red mark over the rooster was added. The mark is from Yuji Boku. The word on the first screen is from Yuji Syuku, its sister face.",
+ "not_checked": [
+  "びっくりするほど長い was written for this page on a pattern in use, and 大きな音にびっくりした！ puts a dictionary example into the past. No native reader has seen either.",
+  "Only the museum pages of the mask, the peacock, the cloth merchant and the box were opened. For the other three, holder, number, date and terms come from the published catalogue data on the shelf.",
+  "Yuji Boku and Yuji Syuku are typefaces. Whose brush they came from isn’t confirmed at a source.",
+  "The black box is a lacquer cabinet and never held a toy.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "sosen",
+    "name": "Mori Sosen",
+    "ja": "森狙仙",
+    "lived": "1747-1821",
+    "did": "painter",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1898.6"
+   },
+   {
+    "id": "ritsuo",
+    "name": "Ogawa Ritsuo",
+    "ja": "小川笠翁",
+    "lived": "1663-1747",
+    "did": "lacquer artist",
+    "japanese": true,
+    "source": "National Museum of Asian Art catalogue data for F1902.89a-e"
+   }
+  ],
+  "texts": [],
+  "works": [
+   {
+    "id": "nmaa-F1905.314",
+    "title": "Mask",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Maker not recorded",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.314",
+    "page": "https://asia-archive.si.edu/object/F1905.314",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese carved mask; no text",
+    "state": "checked",
+    "shows": [
+     "mask",
+     "round eyes",
+     "open jaws",
+     "hair"
+    ],
+    "acts": "A face with round eyes and wide jaws comes straight at you out of black.",
+    "crop": "420 to 2190 of its height, a little wider than the screen",
+    "px": "1993 across",
+    "watch": "A museum label is stuck under the chin: stop above it. A white fleck sits in the lower right corner."
+   },
+   {
+    "id": "nmaa-F1904.266",
+    "title": "Three men gesticulating",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.266",
+    "page": "https://asia-archive.si.edu/object/F1904.266",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "seated man",
+     "spread hands",
+     "open mouth"
+    ],
+    "acts": "A man throws both hands wide.",
+    "crop": "turned half round, then 640,1440,1535,1525",
+    "px": "2203 across",
+    "watch": "The sheet was drawn on from two sides, so turn it to find this man upright."
+   },
+   {
+    "id": "nmaa-F1902.89a-e",
+    "title": "Cabinet with gilded metal fittings",
+    "ja": "",
+    "maker": "ritsuo",
+    "maker_as_given": "Ogawa Ritsuo (1663-1747)",
+    "date": "18th-19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.89a-e",
+    "page": "https://asia-archive.si.edu/object/F1902.89a-e",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese lacquer; no text",
+    "state": "checked",
+    "shows": [
+     "black box",
+     "red peony",
+     "gilt lock"
+    ],
+    "acts": "A shut black box with a flower on its door.",
+    "crop": "280,0,4800 wide",
+    "px": "5351 across",
+    "watch": "The museum gives a later date than the maker’s life. Say no more than the record."
+   },
+   {
+    "id": "chsdm-1931-61-12",
+    "title": "Grinning demon",
+    "ja": "",
+    "maker": "unknown",
+    "maker_as_given": "Maker not recorded",
+    "date": "18th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1931-61-12",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1931-61-12",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese netsuke; no text",
+    "state": "checked",
+    "shows": [
+     "demon face",
+     "horns",
+     "grin"
+    ],
+    "acts": "A small wooden demon grins with its whole face.",
+    "crop": "cut out along its own edge",
+    "px": "3025 across",
+    "watch": "Grey ground, soft shadow at the left."
+   },
+   {
+    "id": "nmaa-F1898.6",
+    "title": "Peacock",
+    "ja": "",
+    "maker": "sosen",
+    "maker_as_given": "Mori Sosen (1747-1821)",
+    "date": "1786",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.6",
+    "page": "https://asia-archive.si.edu/object/F1898.6",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is his signature",
+    "state": "checked",
+    "shows": [
+     "peacock",
+     "long tail"
+    ],
+    "acts": "A tail rises far above the bird that carries it.",
+    "crop": "60,290,2186,5500",
+    "px": "2306 across",
+    "watch": "The signature is at the lower right. The left side of the silk is bare all the way up."
+   },
+   {
+    "id": "nmaa-F1904.215",
+    "title": "A Cloth Merchant",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.215",
+    "page": "https://asia-archive.si.edu/object/F1904.215",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "cloth seller",
+     "cloth",
+     "abacus"
+    ],
+    "acts": "A smiling man holds up a length of cloth, an abacus beside him.",
+    "crop": "the whole sheet",
+    "px": "2554 across",
+    "watch": "The abacus is at the left edge: don’t crop it."
+   },
+   {
+    "id": "nmaa-F1904.207",
+    "title": "Rooster",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.207",
+    "page": "https://asia-archive.si.edu/object/F1904.207",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "rooster",
+     "round eye",
+     "red comb"
+    ],
+    "acts": "A rooster stops short with one round eye.",
+    "crop": "70,130,2890,2390",
+    "px": "3667 across",
+    "watch": "Bare paper over the head, but not much of it."
+   }
+  ],
+  "moves": [
+   {
+    "id": "thrown-letters",
+    "does": "The word lies level, a face comes up under it, and the letters are thrown into the air.",
+    "how": "Each character is its own cut-out. Hold them in a level row for a second, then let each jump past its place and settle at its own tilt.",
+    "state": "trial",
+    "seen_in": "びっくり: a mask under びっくり",
+    "watch": "The resting page must already look thrown. Reduced motion shows only that."
+   },
+   {
+    "id": "springs-from-the-box",
+    "does": "A face peeps over the edge of a box, and springs right out when it is touched.",
+    "how": "Three layers: the box photograph, the cut-out face, and the box’s own front again on top.",
+    "state": "trial",
+    "seen_in": "びっくり: a demon out of a black box",
+    "watch": "Keep the face within the width of the box front."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 539544,
+  "minutes": 38,
+  "tries": 2
+ },
+ "line": "Something happens before you see it coming, and you jump.",
+ "hands": [
+  "yuji-boku"
+ ],
+ "also_red": []
+}

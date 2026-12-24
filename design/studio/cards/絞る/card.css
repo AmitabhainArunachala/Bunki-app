@@ -1,0 +1,19 @@
+/* 絞る. Every ground is a tone of the work on it. */
+html, body { background: #1c1b1a; }
+body { color: #17181a; }
+#open { height: 698u; background: #d3cbb4; }
+#word { left: 160u; top: 30u; width: 220u; height: 490u; cursor: pointer; }
+#meaning { height: 288u; background: #d3cbb4; }
+.say { position: absolute; left: 20u; top: 228u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#target { height: 766u; background: #90b586; }
+#brains { height: 471u; background: #dec39d; }
+#curtain { height: 606u; background: #b08f55; }
+#kanji { height: 702u; background: #2f4144; color: #f0e6cf; }
+#big { left: 20u; top: 432u; width: 226u; height: 210u; cursor: pointer; }
+#kanji .weave { top: 416u; }
+.th { color: #ffab9e; }
+#narumi { height: 886u; background: #8fbfae; }
+#wash { height: 894u; background: #a89a82; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }
+#curtain .h { color: #800902; }

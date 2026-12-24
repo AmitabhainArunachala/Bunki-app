@@ -1,6 +1,6 @@
 /* global document, scrollTo, scrollY */
 // The pictures a judge looks at: phone screens in order, a 3x zoom of each section, and the page shrunk to 120 px in grey.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCard, pieces } from './browser.mjs';
 import { typeTable } from './measure.mjs';
@@ -31,9 +31,12 @@ export async function shots(browser, card, path, folder = 'build/shots') {
       await save(`zoom-${id || 'section'}${n ? '-lower' : ''}.jpg`, { x: 0, y: y + Math.min(Math.max(0, h * at - 150), Math.max(0, h - 300)), width: 390, height: Math.min(300, h) }, zoom.page);
   // Movement: each section as it comes into view and three seconds on, kept only if something changed.
   // A moving shader can be too slow to photograph without a graphics chip, so a frame that takes too long is given up.
-  const live = await openCard(browser, path, { scale: 1, calm: false });
+  // A card with no script and no animation in its looks can't move, so it isn't waited for.
+  const source = (name) => (existsSync(join(card.dir, name)) ? readFileSync(join(card.dir, name), 'utf8') : '');
+  const still = !source('card.js').trim() && !/@keyframes|animation|transition/u.test(source('card.css') + source('card.html'));
+  const live = await openCard(browser, path, { scale: 1, calm: still });
   const frame = () => live.page.screenshot({ type: 'jpeg', quality: 80, timeout: 5000 }).catch(() => null);
-  for (const { id, y } of boxes) {
+  for (const { id, y } of still ? [] : boxes) {
     await live.page.evaluate((top) => scrollTo(0, top), y);
     await live.page.waitForTimeout(250);
     const one = await frame();

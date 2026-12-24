@@ -1,0 +1,458 @@
+{
+ "word": "絞る",
+ "reading": "しぼる",
+ "made_by": "maker-絞る",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "He wrings the word: 絞 stands behind his fists where the robe goes in, and る comes out under the wet cloth with the water running through it. Every screen after it shows something else being pressed, drawn in or bound tight.",
+ "acts": "The word goes through a man’s fists and drips. An aim is drawn down to one white target, a head is scratched for an idea, a curtain is drawn in by its cord, a bundle is bound at the waist, bound cloths hang dyed, and wet cloth waits to be wrung.",
+ "directions": [
+  {
+   "idea": "The word in the fists of the man who wrings his robe, 絞 above them and る dripping below",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "His hands, his sleeve and the water stay in front of the letters, so the word itself is being wrung. No other word could go through those hands."
+  },
+  {
+   "idea": "The word hanging as one more tie-dyed cloth at Narumi",
+   "expected": 0.45,
+   "chosen": false,
+   "why": "Bright, but it says cloth or dye. Kept for 絞り."
+  },
+  {
+   "idea": "The word inside the white target: an aim narrowed to one round",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Very readable, but a stranger would guess target. Kept for 的を絞る."
+  },
+  {
+   "idea": "The letters bent as if twisted",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It changes a calligrapher’s strokes, and it reads less fast."
+  }
+ ],
+ "moves": [
+  "wrung-in-his-hands",
+  "object-fills-the-wall",
+  "one-giant",
+  "bare-ground"
+ ],
+ "grounds": [
+  "bare paper with ink lines",
+  "a white target on green grass",
+  "peach paper",
+  "gold leaf",
+  "dark blue cotton",
+  "yellow sky",
+  "grey-brown silk"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.235",
+  "chsdm-1941-31-267",
+  "nmaa-F1904.267",
+  "nmaa-F1897.3",
+  "chsdm-1975-82-2",
+  "chsdm-1941-31-235",
+  "nmaa-F1904.204-205"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life",
+  "columns-right-to-left"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1904.235",
+   "hand": "yuji-boku, red, his fists and the water in front",
+   "chosen": true,
+   "why": "The word is being wrung."
+  },
+  {
+   "work": "nmaa-F1904.235",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "The letters get mixed up with the black cloth."
+  },
+  {
+   "work": "nmaa-F1904.235",
+   "hand": "yuji-boku with kokutei-1918-2 for る",
+   "chosen": false,
+   "why": "The two hands don’t match: る is much fatter."
+  },
+  {
+   "work": "nmaa-F1904.235",
+   "hand": "yuji-boku, black, hanging over the basket",
+   "chosen": false,
+   "why": "The basket’s lines run through the letters."
+  },
+  {
+   "work": "chsdm-1941-31-235",
+   "hand": "yuji-boku, black in the sky",
+   "chosen": false,
+   "why": "A label beside cloths, over the pine."
+  },
+  {
+   "work": "chsdm-1941-31-267",
+   "hand": "yuji-boku, red in the target",
+   "chosen": false,
+   "why": "It says target before it says wring."
+  },
+  {
+   "work": "nmaa-F1904.268",
+   "hand": "yuji-boku, red across the robe",
+   "chosen": false,
+   "why": "Whether he strains or laughs isn’t clear."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.235"
+   ],
+   "text": [
+    "絞る"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "絞る",
+    "搾る"
+   ]
+  },
+  {
+   "id": "target",
+   "role": "use: narrow down",
+   "works": [
+    "chsdm-1941-31-267"
+   ],
+   "text": [
+    "的を絞る"
+   ]
+  },
+  {
+   "id": "brains",
+   "role": "use: squeeze out an idea",
+   "works": [
+    "nmaa-F1904.267"
+   ],
+   "text": [
+    "知恵を絞る"
+   ]
+  },
+  {
+   "id": "curtain",
+   "role": "use: draw together",
+   "works": [
+    "nmaa-F1897.3"
+   ],
+   "text": [
+    "幕を絞る"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "chsdm-1975-82-2"
+   ],
+   "text": [
+    "絞"
+   ]
+  },
+  {
+   "id": "narumi",
+   "role": "the noun",
+   "works": [
+    "chsdm-1941-31-235"
+   ],
+   "text": [
+    "絞り"
+   ]
+  },
+  {
+   "id": "wash",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1904.204-205"
+   ],
+   "text": [
+    "洗った布をかたく絞って、干す。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "絞る しぼる: to wring, to squeeze; を takes what is squeezed or what comes out",
+   "source": "JMdict in Bunki dictionary, studio context 絞る, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "For juice or milk often written 搾る",
+   "source": "studio context 絞る, not the same: 搾る; デジタル大辞泉 絞る／搾る, https://kotobank.jp/word/%E7%B5%9E%E3%82%8B-523544 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "的を絞る narrow down the target, the aim",
+   "source": "デジタル大辞泉 絞る ４㋑, 範囲を狭める, with 的を絞る, https://kotobank.jp/word/%E7%B5%9E%E3%82%8B-523544 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The round thing at Takata is an archery target",
+   "source": "“a leather-faced target”, https://brooklynmuseum.org/opencollection/objects/121727 (read 2026-12-24, the same print)",
+   "kind": "fact"
+  },
+  {
+   "says": "知恵を絞る rack your brains",
+   "source": "デジタル大辞泉 絞る ２㋐, ない知恵を絞る, https://kotobank.jp/word/%E7%B5%9E%E3%82%8B-523544 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The seated figure is scratching the head",
+   "source": "The museum’s title, Seated woman scratching her head, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "幕を絞る draw a curtain together, tie it back",
+   "source": "デジタル大辞泉 絞る ４㋐, くくって縮めたり…まとめる, with 幕を絞る, https://kotobank.jp/word/%E7%B5%9E%E3%82%8B-523544 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "絞 is read コウ, しぼる, しめる; its parts are 糸 thread and 交 cross",
+   "source": "studio context 絞る, kanji entry; https://www.dong-chinese.com/dictionary/%E7%B5%9E: 糸 for the meaning, 交 for the sound",
+   "kind": "reading"
+  },
+  {
+   "says": "絞り is tie-dye: the cloth is bound with thread, then dyed",
+   "source": "デジタル大辞泉 and 日本国語大辞典 絞り, short for 絞り染め, https://kotobank.jp/word/%E7%B5%9E%E3%82%8A-4309; how it is tied, https://kougeihin.jp/en/craft/0204/ (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "Narumi was famous for tie-dyed cloth",
+   "source": "Two print titles in design/studio/shelf/works.tsv: Narumi, A Place Famous for Its Cloth, and Narumi, Specialty Shop with Arimatsu Shibori Cloth; https://projects.mcah.columbia.edu/jaanus/node/1341 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "洗った布をかたく絞って、干す。 Wring the washed cloth hard, then hang it up.",
+   "source": "written for this page; see not_checked",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The word was laid over Hokusai’s drawing, and the man’s hands, his sleeve and the water were kept in front of it. Printed type was laid on the target, the seated figure, the curtain, Narumi and the two at the tub. The great 絞 was laid on a close crop of the same wrapping cloth.",
+ "not_checked": [
+  "The last sentence was written for this page and no native reader has seen it.",
+  "The museums’ own pages weren’t opened; the page for the Six Tama Rivers failed to load. Titles, numbers, dates and terms come from their published catalogue data on the shelf.",
+  "What the two people at the tub are doing is told only as far as it can be seen.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "wrung-in-his-hands",
+    "does": "A word goes through the hands of somebody in the picture: one part above the fists, the rest coming out below, so that what the hands do is done to the word.",
+    "how": "Lay each brushed letter on its own side of the hands, then put the painter’s hands, sleeve and water back in front, and let the painter’s ink darken the letters.",
+    "state": "trial",
+    "seen_in": "絞る: Hokusai’s man wringing out his robe",
+    "watch": "Red keeps the letters apart from the black cloth between them."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.235",
+    "title": "Man wringing out his robe",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.235",
+    "page": "https://asia.si.edu/object/F1904.235/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the inscription isn’t shown",
+    "state": "checked",
+    "shows": [
+     "man",
+     "robe",
+     "water",
+     "basket"
+    ],
+    "acts": "He twists his robe with both fists and the water runs down in thin lines.",
+    "crop": "846,8,1522,2727",
+    "px": "2382 across",
+    "watch": "An inscription stands at the lower left."
+   },
+   {
+    "id": "chsdm-1941-31-267",
+    "title": "Takata Riding Grounds (Takata no baba), from One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-267",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74723",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "target",
+     "arrows",
+     "riders",
+     "trees"
+    ],
+    "acts": "A round target, very close, and riders far off.",
+    "crop": "430,1480,1277,2510",
+    "px": "2961 across",
+    "watch": "The title is upper right and the signature on the trunk."
+   },
+   {
+    "id": "nmaa-F1904.267",
+    "title": "Seated woman scratching her head",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.267",
+    "page": "https://asia.si.edu/object/F1904.267/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text",
+    "state": "checked",
+    "shows": [
+     "figure",
+     "hairpin",
+     "robe"
+    ],
+    "acts": "Seen from behind, a hand works at the head with a long pin.",
+    "crop": "48,62,1452,1753",
+    "px": "2537 across",
+    "watch": "The upper right is bare paper and holds type."
+   },
+   {
+    "id": "nmaa-F1897.3",
+    "title": "Wind-screen and cherry tree",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.3",
+    "page": "https://asia.si.edu/object/F1897.3/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; no text",
+    "state": "checked",
+    "shows": [
+     "curtain",
+     "cord",
+     "tassel",
+     "gold leaf"
+    ],
+    "acts": "A red cord draws a many-patterned curtain into folds over bare gold.",
+    "crop": "116,108,1485,2309",
+    "px": "5600 across",
+    "watch": "A seam between two panels runs down the gold."
+   },
+   {
+    "id": "chsdm-1975-82-2",
+    "title": "Wrapping cloth (furoshiki)",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "19th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1975-82-2",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/155368",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese textile; no text",
+    "state": "checked",
+    "shows": [
+     "bundle",
+     "cord",
+     "flowers",
+     "crest"
+    ],
+    "acts": "Long strips fly out on both sides of a cord that binds them tight.",
+    "crop": "354,297,4855,5174",
+    "px": "5556 across",
+    "watch": "The blue is uneven, so a flat ground below it needs its foot’s own tone."
+   },
+   {
+    "id": "chsdm-1941-31-235",
+    "title": "Narumi, Specialty Shop with Arimatsu Shibori Cloth, from the Famous Sights of the Fifty-three Stations",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1855",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-235",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74687",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no text shown",
+    "state": "checked",
+    "shows": [
+     "cloth",
+     "tie-dye",
+     "shop",
+     "pine"
+    ],
+    "acts": "Long tie-dyed cloths hang from a frame as tall as the print.",
+    "crop": "588,430,1655,3760",
+    "px": "3122 across",
+    "watch": "The title is upper right and the signature at the left edge."
+   },
+   {
+    "id": "nmaa-F1904.204-205",
+    "title": "Six Tama Rivers",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1833",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.204-205",
+    "page": "https://asia.si.edu/object/F1904.204-205/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; no text shown",
+    "state": "checked",
+    "shows": [
+     "cloth",
+     "tub",
+     "basket",
+     "clouds"
+    ],
+    "acts": "White cloth comes up over the rim of a tub under a wide pale sky.",
+    "crop": "The third panel from the left, 8704,2654,3094,7094",
+    "px": "24552 across",
+    "watch": "The file is very large: crop it before anything else."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 459071,
+  "minutes": 38,
+  "tries": 2
+ },
+ "line": "Something is twisted or pressed until it is less: water comes out, a choice gets smaller, a cloth is gathered in.",
+ "hands": [
+  "yuji-boku"
+ ],
+ "also_red": [
+  "絞って",
+  "絞り"
+ ],
+ "plan_changes": []
+}

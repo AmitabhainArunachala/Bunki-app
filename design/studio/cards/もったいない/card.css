@@ -1,0 +1,13 @@
+/* もったいない. The word is pieced from old cloth and lies under the stitches of a mat of scraps. Every other ground is a tone of the work on it. */
+html, body { background: #20293a; }
+body { color: #17181c; }
+#open { height: 711u; background: #20293a; }
+#meaning { height: 282u; background: #20293a; color: #f1e9d8; }
+.say { position: absolute; left: 20u; top: 222u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#keep { height: 881u; background: #f7f6f9; }
+#smoke { height: 678u; background: #d4d09f; }
+#silk { height: 808u; background: #f5f7f9; }
+#bow { height: 618u; background: #bda98a; }
+#torn { height: 884u; background: #e2e1e6; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

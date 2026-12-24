@@ -6,13 +6,15 @@ body { color: #17150f; }
 .say { position: absolute; left: 20u; top: 220u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #away { height: 732u; background: #c7a96d; }
-#proverb { height: 778u; background: #ead9b6; }
+#proverb { height: 920u; background: #dac49a; }
 #pretend { height: 924u; background: #1f5f57; color: #f3ecdc; }
 #minding { height: 448u; background: #e1d2bb; }
-#kanji { height: 619u; background: #c7a96d; }
-#story { height: 138u; background: #c7b8a3; }
+#kanji { height: 733u; background: #c7a96d; }
 #sentence { height: 656u; background: #2e2d18; color: #f3ecdc; }
 #sentence .h { color: var(--red-on-dark); }
 #credits { color: #35312a; font-family: GME, GM, JP, serif; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }
 #proverb .v i, #pretend .v i, #kanji .v i { font-family: JPC, JP, 'Hiragino Mincho ProN', serif; }
 #proverb .v .rb, #pretend .v .rb, #kanji .v .rb { font-family: JP, 'Hiragino Mincho ProN', serif; }
+/* 守: its top, 宀, is a roof. The same letter once more in red, cut to that part. */
+#guard > i:not(.rb)::after { content: "守"; position: absolute; left: 0; top: 0; color: #a01409; clip-path: polygon(0 0, 100% 0, 100% 30%, 84% 37.5%, 79% 42.3%, 73.4% 42.3%, 73.4% 30%, 22% 30%, 22% 46%, 0 46%); }
+#kanji .gm .jp { line-height: 0; }

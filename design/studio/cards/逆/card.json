@@ -1,0 +1,442 @@
+{
+ "word": "逆",
+ "reading": "ぎゃく",
+ "made_by": "maker-逆",
+ "tier": "picture",
+ "state": "made",
+ "idea": "Everything on the first screen is upside down except the word. After that each picture is reversed in its own way: left for right, one way for the other, head for feet, against the stream, and at the end a picture hung the wrong way up that nobody noticed.",
+ "acts": "逆 stands the right way up on the belly of a wrestler who is upside down. A printing block has its letters backwards, travellers on a bridge go opposite ways, a child stands on its hands above the upside-down person inside 逆, fish cross the current, and Mount Fuji hangs with its peak at the floor.",
+ "directions": [
+  {
+   "idea": "The print of a wrestler is turned upside down and the word stands the right way up on it",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "Only a word for reverse makes sense of it. It is funny, and it is understood before it is read."
+  },
+  {
+   "idea": "A stencil with half its flowers dark and half light, the word changing colour across the edge",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "The word can’t be read quickly in the pattern, and light against dark says contrast before it says reverse."
+  },
+  {
+   "idea": "Acrobats standing on their hands, the word beside them",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It says acrobat first, and the word has too little bare paper. Kept for the kanji, which has an upside-down person in it."
+  },
+  {
+   "idea": "The page is a mirror: the word printed backwards from a carved block",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "A learner would take in a backwards character. Kept as its own section, with real old letters."
+  },
+  {
+   "idea": "Mount Fuji upside down with the word on its snow",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Quiet and fine, but in grey ink the mountain takes a moment to find. Kept for the last screen, where not noticing is the point."
+  }
+ ],
+ "moves": [
+  "turned-print",
+  "whole-length-object",
+  "object-fills-the-wall",
+  "one-giant",
+  "part-upside-down"
+ ],
+ "grounds": [
+  "pale print skin and blue",
+  "black carved wood",
+  "cream evening sky",
+  "tan paper",
+  "white with dark brown paper",
+  "white wall with gold-brown silk"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1957-148-65",
+  "nmaa-F1904.110a-b",
+  "chsdm-1948-134-27",
+  "nmaa-F1904.213",
+  "chsdm-1946-104-8",
+  "nmaa-F1894.32"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "idea-to-the-foot",
+  "printed-form-too",
+  "words-need-life"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "chsdm-1957-148-65",
+   "hand": "yuji-boku, black on the belly, the print turned",
+   "chosen": true,
+   "why": "Stops you, reads at once, and only this word fits."
+  },
+  {
+   "work": "chsdm-1957-148-65",
+   "hand": "yuji-boku, red",
+   "chosen": false,
+   "why": "Clear too, but it looks printed on."
+  },
+  {
+   "work": "nmaa-F1896.39",
+   "hand": "yuji-boku, black, a black hen turned",
+   "chosen": false,
+   "why": "Strong second. Upside down, the hen looks like a hung bird."
+  },
+  {
+   "work": "nmaa-F1904.213",
+   "hand": "yuji-boku, black on the bare paper, the sheet turned",
+   "chosen": false,
+   "why": "The word is small beside three busy figures."
+  },
+  {
+   "work": "chsdm-1976-103-49",
+   "hand": "yuji-boku, white over the stencil",
+   "chosen": false,
+   "why": "The pattern eats the strokes."
+  },
+  {
+   "work": "nmaa-F1894.32",
+   "hand": "yuji-boku, black on the snow of a turned Fuji",
+   "chosen": false,
+   "why": "Grey, and slow to see."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1957-148-65"
+   ],
+   "text": [
+    "逆"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "逆",
+    "逆の",
+    "逆に"
+   ]
+  },
+  {
+   "id": "block",
+   "role": "use: reversed in order or side",
+   "works": [
+    "nmaa-F1904.110a-b"
+   ],
+   "text": [
+    "左右が逆"
+   ]
+  },
+  {
+   "id": "bridge",
+   "role": "use: the opposite direction",
+   "works": [
+    "chsdm-1948-134-27"
+   ],
+   "text": [
+    "逆の方向に進む"
+   ]
+  },
+  {
+   "id": "child",
+   "role": "the kanji, and a word with it",
+   "works": [
+    "nmaa-F1904.213"
+   ],
+   "text": [
+    "逆立ち",
+    "逆"
+   ]
+  },
+  {
+   "id": "fish",
+   "role": "the verb",
+   "works": [
+    "chsdm-1946-104-8"
+   ],
+   "text": [
+    "流れに逆らって泳ぐ"
+   ]
+  },
+  {
+   "id": "hung",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1894.32"
+   ],
+   "text": [
+    "誰もその絵が逆さにかかっていることに気がつかなかった。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "逆 ぎゃく: the reverse, the other way round",
+   "source": "デジタル大辞泉, 物事の順序・方向などが反対であること。さかさま。, https://kotobank.jp/word/%E9%80%86-51689 (read 2026-12-24); JMdict in Bunki dictionary, studio context 逆",
+   "kind": "fact"
+  },
+  {
+   "says": "逆の goes before a noun; 逆に opens a sentence and means on the contrary",
+   "source": "JMdict in Bunki dictionary, studio context 逆, usage notes: 逆の is common before nouns; 逆に introduces something that runs counter to what was just said",
+   "kind": "fact"
+  },
+  {
+   "says": "左右が逆 left and right are reversed",
+   "source": "In everyday use of mirrors, for example 左右が逆に映る in the title at https://takagichi.com (search result, 2026-12-24); 逆 for order and direction in デジタル大辞泉, https://kotobank.jp/word/%E9%80%86-51689",
+   "kind": "fact"
+  },
+  {
+   "says": "A printing block is cut backwards, so that the print comes out right",
+   "source": "https://www.nippon.com/ja/views/b02306/ (read 2026-12-24): the drawing is laid face down on the block, and what is on the right on the block is on the left on the paper",
+   "kind": "fact"
+  },
+  {
+   "says": "The carved block is for a theatre bill",
+   "source": "Theatre bill, wood, https://asia.si.edu/object/F1904.110a-b/ (read 2026-12-24); the characters are seen backwards in the photograph",
+   "kind": "fact"
+  },
+  {
+   "says": "逆の方向に進む go in the opposite direction",
+   "source": "JMdict in Bunki dictionary, studio context 逆",
+   "kind": "fact"
+  },
+  {
+   "says": "逆立ち さかだち a handstand",
+   "source": "JMdict in Bunki dictionary, studio context 逆立ち",
+   "kind": "fact"
+  },
+  {
+   "says": "The part 屰 in 逆 began as a person drawn upside down",
+   "source": "角川新字源, quoted at https://www.kanjipedia.jp/kanji/0001355000 (read 2026-12-24): 屰, 上下をさかさまにした人の形; 字通 says the same of 大 turned over, https://kotobank.jp/word/%E9%80%86-51689",
+   "kind": "fact"
+  },
+  {
+   "says": "逆 is read ギャク, and さか and さか.らう",
+   "source": "JMdict in Bunki dictionary, studio context 逆, kanji entry; https://www.kanjipedia.jp/kanji/0001355000",
+   "kind": "reading"
+  },
+  {
+   "says": "流れに逆らって泳ぐ swim against the current; what you go against takes に",
+   "source": "JMdict in Bunki dictionary, studio context 逆らう",
+   "kind": "fact"
+  },
+  {
+   "says": "The stencil shows flying fish",
+   "source": "The museum’s title, Flying Fish, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "逆さ is upside down",
+   "source": "JMdict in Bunki dictionary, studio context 逆さ",
+   "kind": "fact"
+  },
+  {
+   "says": "誰もその絵が逆さにかかっていることに気がつかなかった。 Nobody noticed that the picture was hung upside down.",
+   "source": "example bank, sentence 6151, studio context 逆さ",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The wrestler was turned upside down and the word laid on the print. The scroll of Mount Fuji was turned upside down. A great 逆, with one part in red, was laid on Hokusai’s sheet under the acrobats.",
+ "not_checked": [
+  "左右が逆 is a phrase set for this page, and no native reader has seen it.",
+  "That the fish swim against a current is this page’s reading of the lines, not the museum’s.",
+  "Whose brush the Yuji Boku letters come from isn’t confirmed at a source.",
+  "The museum pages of the wrestler, the bridge, the acrobats, the fish and the Fuji scroll weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "chsdm-1957-148-65",
+    "title": "The Sumo Wrestler, Koyanagi Tsunekichi",
+    "ja": "小柳常吉",
+    "maker": "kunisada",
+    "maker_as_given": "Utagawa Kunisada, 1786 – 1864; Joshuya Kinzo",
+    "date": "ca. 1840",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1957-148-65",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1957-148-65",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the text is the wrestler’s name and the signature",
+    "state": "checked",
+    "shows": [
+     "sumo wrestler",
+     "belly",
+     "striped apron",
+     "fringe"
+    ],
+    "acts": "A body that fills the sheet. Upside down, the belly is a bare ground for one great character.",
+    "crop": "339,136,2326,4232, then turned upside down",
+    "px": "3195 across",
+    "watch": "The sheet is trimmed unevenly: stay inside the box."
+   },
+   {
+    "id": "nmaa-F1904.110a-b",
+    "title": "Theatre bill",
+    "maker": "unknown",
+    "maker_as_given": "Torii Kiyohiro",
+    "date": "1745-1770",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.110a-b",
+    "page": "https://asia.si.edu/object/F1904.110a-b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese woodblock; the text is a theatre’s own bill, cut backwards",
+    "state": "checked",
+    "shows": [
+     "printing block",
+     "actors",
+     "carved letters"
+    ],
+    "acts": "Every letter is cut backwards, so that it prints the right way round.",
+    "crop": "2860,1450,1000,1190: the lower right corner",
+    "px": "4200 across",
+    "watch": "The museum’s label is at the lower right corner."
+   },
+   {
+    "id": "chsdm-1948-134-27",
+    "title": "Kakegawa, Mount Akiha, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-27",
+    "page": "https://collection.cooperhewitt.org/objects/1948-134-27/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "bridge",
+     "travellers",
+     "hats",
+     "river"
+    ],
+    "acts": "Two parties meet on a bridge and go opposite ways.",
+    "crop": "290,470,1180,1400: the people who meet on the bridge, clear of the title and the seal",
+    "px": "3000 across",
+    "watch": "The sheet has a brown centre fold just left of the child.",
+    "ja": "東海道五拾三次之内 掛川 秋葉山遠望"
+   },
+   {
+    "id": "nmaa-F1904.213",
+    "title": "Hotei and Chinese Child Acrobats",
+    "ja": "",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "ca. 1840s",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.213",
+    "page": "https://asia.si.edu/object/F1904.213/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the short inscription is his own and is left as it is",
+    "state": "checked",
+    "shows": [
+     "children",
+     "acrobats",
+     "Hotei",
+     "fan"
+    ],
+    "acts": "One child does a handstand on another, who is bent over backward, while Hotei holds up a fan.",
+    "crop": "105,372,905,3108: the two acrobats and the bare paper under them",
+    "px": "2759 across",
+    "watch": "The painter’s inscription stands beside the upper child’s head: keep type well away from it. The right is bare paper."
+   },
+   {
+    "id": "chsdm-1946-104-8",
+    "title": "Flying Fish",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 19th–early 20th century",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1946-104-8",
+    "page": "https://collection.cooperhewitt.org/objects/1946-104-8/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese stencil; no text",
+    "state": "checked",
+    "shows": [
+     "flying fish",
+     "water lines",
+     "bubbles"
+    ],
+    "acts": "Three fish cut across long lines of water.",
+    "crop": "350,160,4270,6230",
+    "px": "4811 across",
+    "watch": "The lower right corner of the sheet is torn."
+   },
+   {
+    "id": "nmaa-F1894.32",
+    "title": "Landscape with Mt. Fuji",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "late 16th-early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1894.32",
+    "page": "https://asia.si.edu/object/F1894.32/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painting; no text",
+    "state": "checked",
+    "shows": [
+     "Mount Fuji",
+     "hanging scroll",
+     "mount",
+     "cord"
+    ],
+    "acts": "Photographed with its mounting, so it can hang upside down.",
+    "crop": "300,0,7816,14079, turned",
+    "px": "8416 across",
+    "watch": "The wall is nearly white."
+   }
+  ],
+  "moves": [
+   {
+    "id": "turned-print",
+    "does": "The whole picture is upside down and the brushed word stands on it the right way up; a touch turns both.",
+    "how": "Choose a figure anybody knows the right way up, with a bare part large enough for the word.",
+    "state": "trial",
+    "seen_in": "逆: on the belly of Kunisada’s wrestler",
+    "watch": "An animal hung by its feet looks dead."
+   },
+   {
+    "id": "part-upside-down",
+    "does": "A picture shows what one part of the character was drawn from, and only that part of the brushed character is red.",
+    "how": "Look the part up in a dictionary of character origins first, then stand the character on the bare paper beside the thing.",
+    "state": "trial",
+    "seen_in": "逆: under Hokusai’s acrobats",
+    "watch": "The part must have a source."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 522757,
+  "minutes": 40,
+  "tries": 2
+ },
+ "line": "What ought to be one way up, or go one way, is the other way round.",
+ "hands": [
+  "yuji-boku"
+ ]
+}

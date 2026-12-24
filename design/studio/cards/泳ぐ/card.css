@@ -1,0 +1,21 @@
+/* 泳ぐ. The word swims in every picture: among carp, behind weed, under a current. Grounds are tones of the works. */
+html, body { background: #2a2d29; }
+body { color: #17181a; }
+#open { height: 476u; background: #43433b; }
+#meaning { height: 290u; background: #43433b; color: #f4efdf; --red: #fffaf0; }
+.say { position: absolute; left: 20u; top: 234u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#sky { height: 850u; background: #e9dcc0; }
+#turtle { height: 716u; background: #26241f; color: #f0e6cc; }
+#hira { left: 165u; top: 75u; width: 215u; height: 470u; cursor: pointer; }
+#sea { height: 560u; background: #4a3d36; color: #fbf6ea; --red: #ff6a45; }
+#kanji { height: 555u; background: #cdc1a0; }
+#big { left: 45u; top: 5u; width: 290u; height: 240u; cursor: pointer; }
+#eyes { height: 654u; background: #e4dac4; }
+/* the eyes swim, and the carp fade from sight */
+#eyes .v.on i:first-child { animation: dart 2.1s ease-in-out 1; opacity: 1; }
+@keyframes dart { 0%, 100% { transform: none; } 20% { transform: translateX(-9%); } 45% { transform: translateX(13%); } 70% { transform: translateX(-6%); } }
+@media (prefers-reduced-motion: reduce) { #eyes .v.on i:first-child { animation: none; } }
+#fade i:nth-child(7) { opacity: .88; } #fade i:nth-child(8) { opacity: .76; } #fade i:nth-child(9) { opacity: .65; } #fade i:nth-child(10) { opacity: .54; } #fade i:nth-child(11) { opacity: .46; }
+#pond { height: 836u; background: #2a2d29; color: #f4efdf; --red: #ff5a36; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

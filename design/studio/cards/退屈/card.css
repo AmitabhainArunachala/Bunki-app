@@ -1,0 +1,21 @@
+/* 退屈. The second character has slumped off the first. Grounds come from the works: Hokusai’s paper, the brown of a stencil, a scroll’s grey-green silk, the top of Hiroshige’s sky, a black cap, bare paper. */
+html, body { background: #ddcbbc; }
+body { color: #17181a; }
+#open { height: 793.3u; background: #ddcbbc; overflow: hidden; }
+#ku { position: absolute; width: 204u; height: auto; left: 159u; top: 232u; transform: rotate(25deg); }
+.hit { left: 8u; top: 8u; width: 374u; height: 430u; cursor: pointer; }
+#open.sag #ku { animation: sag 4.6s cubic-bezier(.55, 0, .25, 1) both; }
+@keyframes sag { 0%, 10% { transform: translate(6u, 4u) rotate(8deg); } 55% { transform: translate(2u, 1u) rotate(15deg); } 100% { transform: rotate(25deg); } }
+@media (prefers-reduced-motion: reduce) { #open.sag #ku { animation: none; } }
+#meaning { height: 456u; background: #33201a; color: #f0e6d2; }
+#meaning .h, #sentence .h { color: var(--red-on-dark); }
+#class { height: 820u; background: #c6b89c; }
+#wait { height: 1059u; background: #7b857c; color: #0c0d0f; } #wait .h { color: #fff4dc; }
+#leave { height: 1206u; background: #273443; color: #f0e6d2; }
+#leave .tai { left: 24u; top: 78u; width: 342u; height: auto; }
+#bend { height: 990u; background: #333234; color: #f0e6d2; }
+#leave .gm i, #bend .gm i { font-style: italic; } #leave .gm b, #bend .gm b { font-weight: 600; }
+#daruma { height: 1394u; background: #d2c2af; }
+#talk { height: 754u; background: #e6dbc7; }
+#sentence { height: 774u; background: #33201a; color: #f0e6d2; }
+#credits { background: #17181a; color: #d8d0bd; } #credits b { color: #f0ead9; font-weight: 600; } #credits cite { font-style: normal; }

@@ -4,12 +4,16 @@ body { color: #17181a; }
 #open { height: 780u; background: #cbc0a9; }
 .hit { left: 20u; top: 10u; width: 365u; height: 270u; cursor: pointer; }
 #meaning { height: 236u; background: #cbc0a9; }
-#load { height: 930u; background: #2f3942; color: #f0ead9; }
+#load { height: 974u; background: #2f3942; color: #f0ead9; }
 #river { height: 572u; background: #153a5c; color: #f0ead9; }
 #load .h, #river .h { color: var(--red-on-dark); }
-#gloom { height: 583u; background: #dccbb1; }
-#kanji { height: 818u; background: #c3b591; }
-#pile { height: 511u; background: #e1cfb4; }
-#sentence { height: 688u; background: #cdcad0; }
+#gloom { height: 620u; background: #d3c4a7; }
+#kanji { height: 960u; background: #b9b3a9; }
+#kanji::after { content: ''; position: absolute; left: 0; right: 0; top: 705u; bottom: 0; background: #dcdbce; }
+#kanji > div:not(.hit2), #kanji > p { z-index: 1; }
+.hit2 { left: 15u; top: 142u; width: 185u; height: 200u; cursor: pointer; z-index: 2; }
+#pile { height: 686u; background: #dec8aa; }
+#body { height: 642u; background: #c3b591; }
+#sentence { height: 718u; background: #cdcad0; }
 #kanji .gm i { font-style: italic; } #kanji .gm b { font-weight: 600; opacity: .62; }
 #credits { background: #17181a; color: #d8d0bd; } #credits b { color: #f0ead9; font-weight: 600; } #credits cite { font-style: normal; }

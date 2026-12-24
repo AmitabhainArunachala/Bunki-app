@@ -1,0 +1,516 @@
+{
+ "word": "見下ろす",
+ "reading": "みおろす",
+ "tier": "picture",
+ "state": "ready",
+ "made_by": "maker-見下ろす",
+ "line": "Someone high up lets their eyes fall on what is far below.",
+ "idea": "The word falls: it drops from the eagle’s beak and each character is smaller, as things are when they are far below you. The page then stands in other high places, and ends at the foot of a mountain, looking up.",
+ "acts": "見下ろす falls out of an eagle’s beak and shrinks towards the plain. Three people stand over a river, an eagle on a door sees others as beneath it, a hawk’s eye stands beside the eye in 見, people look up at an old cherry tree, a rod hangs down beside 下, 下 sinks under the ground line below 地, people on a road shrink under a balcony, and a child looks up at Mount Fuji.",
+ "directions": [
+  {
+   "idea": "The word falls from the eagle’s beak and gets smaller with the distance",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "Only a word for looking down can shrink as it falls. The reader looks down with the bird."
+  },
+  {
+   "idea": "The word at one size over the plain, under the eagle",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "Strong picture, but 鷲 or 冬 could stand there."
+  },
+  {
+   "idea": "The word hangs in the yellow sky beside the cliff",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "It is a label beside a view. The people are too small to carry it."
+  },
+  {
+   "idea": "The word runs off to the right as it falls",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "The straight fall says down faster."
+  }
+ ],
+ "moves": [
+  "falls-away",
+  "far-is-small",
+  "one-giant",
+  "object-fills-the-wall",
+  "bare-ground"
+ ],
+ "grounds": [
+  "winter paper and pale sea",
+  "yellow sky over green cliff",
+  "red-brown door wood",
+  "pale silk",
+  "pale blue sky over blossom",
+  "tan silk over dark earth",
+  "dark pine green",
+  "slate silk"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1941-31-285",
+  "chsdm-1941-31-282",
+  "nmaa-F1904.5a-b",
+  "nmaa-F1902.258",
+  "chsdm-1941-31-266",
+  "nmaa-F1902.222",
+  "chsdm-1941-31-279",
+  "nmaa-F1898.110"
+ ],
+ "texts": [],
+ "hands": [
+  "yuji-boku"
+ ],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "idea-to-the-foot",
+  "printed-form-too",
+  "no-text-on-detail"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1941-31-285",
+   "hand": "yuji-boku, black, each character smaller",
+   "chosen": true,
+   "why": "The word is dropped by the bird and falls away from the reader."
+  },
+  {
+   "work": "chsdm-1941-31-285",
+   "hand": "kokutei-1919 and hidaka-chichibu-1905 with yuji-boku for ろす",
+   "chosen": false,
+   "why": "見 and 下 are handsome, but the two hands show where ろ begins."
+  },
+  {
+   "work": "chsdm-1941-31-285",
+   "hand": "yuji-boku over the whole sheet with its red boxes",
+   "chosen": false,
+   "why": "The word is too small and the red boxes pull the eye."
+  },
+  {
+   "work": "chsdm-1941-31-285",
+   "hand": "yuji-boku, the kana large again at the foot",
+   "chosen": false,
+   "why": "The fall is lost."
+  },
+  {
+   "work": "chsdm-1941-31-285",
+   "hand": "yuji-boku, falling to the right",
+   "chosen": false,
+   "why": "It wanders, and covers the open water."
+  },
+  {
+   "work": "chsdm-1941-31-282",
+   "hand": "yuji-boku in the yellow sky",
+   "chosen": false,
+   "why": "A label beside a view."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1941-31-285"
+   ],
+   "text": [
+    "見下ろす"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "見下ろす"
+   ]
+  },
+  {
+   "id": "cliff",
+   "role": "use: from a high place",
+   "works": [
+    "chsdm-1941-31-282"
+   ],
+   "text": [
+    "崖から川を見下ろす"
+   ]
+  },
+  {
+   "id": "door",
+   "role": "the look-alike",
+   "works": [
+    "nmaa-F1904.5a-b"
+   ],
+   "text": [
+    "人を見下す"
+   ]
+  },
+  {
+   "id": "see",
+   "role": "the kanji 見",
+   "works": [
+    "nmaa-F1902.258"
+   ],
+   "text": [
+    "見"
+   ]
+  },
+  {
+   "id": "hana",
+   "role": "a word with 見",
+   "works": [
+    "chsdm-1941-31-266"
+   ],
+   "text": [
+    "花見"
+   ]
+  },
+  {
+   "id": "down",
+   "role": "the kanji 下, down to under the ground",
+   "works": [
+    "nmaa-F1902.222"
+   ],
+   "text": [
+    "下",
+    "下ろす",
+    "地下"
+   ]
+  },
+  {
+   "id": "small",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1941-31-279"
+   ],
+   "text": [
+    "上から見下ろすと、人が小さく見える。"
+   ]
+  },
+  {
+   "id": "up",
+   "role": "the opposite",
+   "works": [
+    "nmaa-F1898.110"
+   ],
+   "text": [
+    "富士山を見上げる"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "見下ろす みおろす: to look down at, from above",
+   "source": "デジタル大辞泉 見下ろす ①, 上方から下の方を見る, https://kotobank.jp/word/%E8%A6%8B%E4%B8%8B%E3%82%8D%E3%81%99-639109 (read 2026-12-24); JMdict in Bunki dictionary, studio context 見下ろす",
+   "kind": "fact"
+  },
+  {
+   "says": "What you see takes を and the place you look from takes から",
+   "source": "JMdict in Bunki dictionary, studio context 見下ろす, usage notes: 屋上から街を見下ろす",
+   "kind": "fact"
+  },
+  {
+   "says": "崖から川を見下ろす look down at the river from the cliff",
+   "source": "Built like 山頂から海を見下ろす in JMdict in Bunki dictionary, studio context 見下ろす; 崖 がけ cliff in studio context 崖",
+   "kind": "fact"
+  },
+  {
+   "says": "人を見下す ひとをみくだす: to see others as beneath you",
+   "source": "https://precious.jp/articles/-/45736 (相手をばかにして見る; 人を見下したような態度; read 2026-12-24); JMdict in Bunki dictionary, studio context 見下ろす, note on 見下す",
+   "kind": "fact"
+  },
+  {
+   "says": "見下ろす can also mean to look down on somebody",
+   "source": "デジタル大辞泉 見下ろす ②, 見さげる。あなどる。, with 人を見下ろした横柄な態度, https://kotobank.jp/word/%E8%A6%8B%E4%B8%8B%E3%82%8D%E3%81%99-639109 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "見 is read ケン, and み in みる",
+   "source": "JMdict in Bunki dictionary, studio context 見下ろす, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "見 is made of 目, eye, and 儿, legs",
+   "source": "JMdict in Bunki dictionary, studio context 見下ろす, kanji entry (parts 目 儿); https://eleschool-compass.com/contents/kanji/g1/0898b.php (「目」と「儿」に分けられます; read 2026-12-24); https://www.dong-chinese.com/wiki/見 (an eye over a person)",
+   "kind": "fact"
+  },
+  {
+   "says": "見える みえる be visible, look (in 小さく見える)",
+   "source": "JMdict in Bunki dictionary, studio context 見える",
+   "kind": "fact"
+  },
+  {
+   "says": "花見 はなみ blossom viewing",
+   "source": "JMdict in Bunki dictionary, studio context 花見",
+   "kind": "fact"
+  },
+  {
+   "says": "The tree in the print is a cherry in blossom, and people are out to see it",
+   "source": "The museum’s title, Cherry Blossom Viewing, design/studio/shelf/works.tsv; the rest seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "下 is read カ, ゲ, and した; it means down, under",
+   "source": "JMdict in Bunki dictionary, studio context 見下ろす, kanji entry",
+   "kind": "reading"
+  },
+  {
+   "says": "下ろす おろす let down, lower",
+   "source": "デジタル大辞泉 下ろす ①, 上から下に移動させる, https://kotobank.jp/word/%E4%B8%8B%E3%82%8D%E3%81%99-455583 (read 2026-12-24); JMdict in Bunki dictionary, studio context 下ろす",
+   "kind": "fact"
+  },
+  {
+   "says": "地下 ちか underground",
+   "source": "JMdict in Bunki dictionary, studio context 地下",
+   "kind": "fact"
+  },
+  {
+   "says": "富士山を見上げる look up at Mount Fuji",
+   "source": "見上げる: JMdict in Bunki dictionary, studio context 見上げる (下 to 上; the thing above takes を), so 富士山を見上げる is that pattern with 富士山",
+   "kind": "fact"
+  },
+  {
+   "says": "The mountain in the painting is Mount Fuji, and the child is looking at it",
+   "source": "The museum’s label, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.110 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The river print shows Kōnodai",
+   "source": "The same print at the Brooklyn Museum, View of Konodai and the Tone River, No. 95, https://www.brooklynmuseum.org/objects/121709",
+   "kind": "fact"
+  }
+ ],
+ "changed": "All the pictures are cropped. The word was laid over Hiroshige’s eagle, 見 over the painting of the hawk, with its upper part in red, and 下 over the painting of the child on the branch. Type also stands on the cliff, the door, the cherry tree and, beside 見 and 下, on the paintings’ bare silk.",
+ "wanted": [],
+ "not_checked": [
+  "崖から川を見下ろす and 上から見下ろすと、人が小さく見える。 were written for this page and no native reader has seen them.",
+  "The calligrapher behind Yuji Boku is named from Google Fonts, not from the type foundry.",
+  "The museum pages of the four Hiroshige prints, the door, the hawk and the child on the branch weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "works": [
+   {
+    "id": "chsdm-1941-31-285",
+    "title": "Plain at Suzaki, Fukagawa (Fukagawa Susaki, Juman-tsubo)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-285",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74743",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title and signature",
+    "state": "checked",
+    "shows": [
+     "eagle",
+     "snow",
+     "plain",
+     "sea",
+     "tub"
+    ],
+    "acts": "An eagle hangs head down over a winter plain whose trees are no bigger than its feathers.",
+    "crop": "432,281,1998,3895",
+    "px": "2906 across",
+    "watch": "The red title strip and the red signature box stand at the edges: keep between them."
+   },
+   {
+    "id": "chsdm-1941-31-282",
+    "title": "Kondai Tonegawa fukei, from the series One Hundred Views of Edo (the museum’s spelling; the place is Kōnodai)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-282",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74740",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title and signature",
+    "state": "checked",
+    "shows": [
+     "cliff",
+     "river",
+     "sails",
+     "pines"
+    ],
+    "acts": "Three people stand on the edge of a cliff and the river runs far below them.",
+    "crop": "305,725,2205,3357",
+    "px": "2944 across",
+    "watch": "Title and signature are at the right."
+   },
+   {
+    "id": "nmaa-F1904.5a-b",
+    "title": "Pair of doors with eagle on a pinetree on one side; deer and cherry-blossoms on the other",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century (?)",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.5a-b",
+    "page": "https://asia.si.edu/object/F1904.5a-b/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese doors; no text",
+    "state": "checked",
+    "shows": [
+     "eagle",
+     "pine",
+     "wooden door"
+    ],
+    "acts": "An eagle sits above everything with its beak turned aside.",
+    "crop": "100,150,1130,2020: the left door inside its frame",
+    "px": "2654 across",
+    "watch": "A white museum tag hangs at the top left corner."
+   },
+   {
+    "id": "nmaa-F1902.258",
+    "title": "Hawk and fish",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.258",
+    "page": "https://asia.si.edu/object/F1902.258/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "hawk",
+     "fish",
+     "eye"
+    ],
+    "acts": "A hawk head down with a fish in its beak, and an eye that doesn’t blink.",
+    "crop": "420,1250,1330,1750",
+    "px": "2284 across",
+    "watch": "Signature right of the head, red seal at the lower left."
+   },
+   {
+    "id": "nmaa-F1902.222",
+    "title": "Boy fishing from the limb of a tree",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1839",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1902.222",
+    "page": "https://asia.si.edu/object/F1902.222/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "child",
+     "branch",
+     "fishing rod"
+    ],
+    "acts": "A child lies along a branch and lets a rod hang down.",
+    "crop": "25,1230,1130,1290",
+    "px": "1190 across",
+    "watch": "Signature at the lower left."
+   },
+   {
+    "id": "chsdm-1941-31-279",
+    "title": "Scentic View from Pavilion (the museum’s spelling, for “scenic”)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-279",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74736",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title and signature",
+    "state": "checked",
+    "shows": [
+     "balcony",
+     "fields",
+     "people",
+     "road"
+    ],
+    "acts": "People stand on a high balcony over people as small as seeds.",
+    "crop": "1130,962,1600,2185",
+    "px": "2914 across",
+    "watch": "Red boxes at the top right and the lower right."
+   },
+   {
+    "id": "nmaa-F1898.110",
+    "title": "Boy Viewing Mount Fuji",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1839",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.110",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.110",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; the only text is the signature",
+    "state": "checked",
+    "shows": [
+     "child",
+     "willow",
+     "Mount Fuji",
+     "stream"
+    ],
+    "acts": "A child in a tree, seen from behind, faces a mountain that fills the sky.",
+    "crop": "2227,1052,3800,7365",
+    "px": "11177 across",
+    "watch": "Signature at the far right."
+   },
+   {
+    "id": "chsdm-1941-31-266",
+    "title": "Cherry Blossom Viewing",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-266",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74722",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; the only text is title and signature",
+    "state": "checked",
+    "shows": [
+     "cherry tree",
+     "blossom",
+     "canal",
+     "people"
+    ],
+    "acts": "A cherry tree as big as the sheet, with people under it.",
+    "crop": "306,516,1956,2790: the great tree, left of the title boxes and above the signature",
+    "px": "3150 across",
+    "watch": "Title boxes at the top right and a red signature box at the lower left."
+   }
+  ],
+  "moves": [
+   {
+    "id": "falls-away",
+    "does": "The brushed word drops from a high thing at the top of the picture and each character is smaller, so that the reader sees it from above.",
+    "how": "One hand, one straight column under the high thing, each character about two thirds of the one before it, the last still readable.",
+    "state": "trial",
+    "seen_in": "見下ろす: under the beak of Hiroshige’s eagle",
+    "watch": "The last character needs at least 45u."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 790375,
+  "minutes": 18,
+  "tries": 3
+ },
+ "plan_changes": [
+  "Mended after the judge: 花見 stands on a real cherry tree, 地下 crosses the ground line, 下ろす moved out from under the brushed 下. 見える went, because it comes back in the sentence."
+ ],
+ "known": [
+  {
+   "has": "\"下\" at 4474 px down is hard to read",
+   "why": "The box measured for the pale 下 of 地下 reaches up over the ground line and takes in the black foot of 地 on tan. The 下 itself stands wholly on the dark earth, #f3ead2 on #2c281c, over 12 to 1, seen in the shot."
+  }
+ ]
+}

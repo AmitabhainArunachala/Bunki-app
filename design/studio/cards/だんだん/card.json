@@ -2,16 +2,16 @@
  "word": "だんだん",
  "reading": "だんだん",
  "tier": "picture",
- "state": "made",
+ "state": "ready",
  "line": "Something is changing while you watch it, a step at a time, and you only notice because it has already gone some way.",
  "idea": "The word turns from autumn into winter as it is read: the first character is the red of the vine leaves, and each one after it is larger and whiter, until the last is as white as the snow below.",
- "acts": "In every phrase the letters change bit by bit the way the phrase says: they get colder with the land behind them, settle after a buck, darken into the night sky, dwindle beside the last grains, and come nearer out of the mist.",
+ "acts": "In every phrase the letters change bit by bit the way the phrase says: they stand on the land as it goes from autumn into snow, settle from a buck to horses at rest, darken into the night sky, dwindle beside the last grains, and come nearer out of the mist.",
  "directions": [
   {
    "idea": "One wide screen of autumn and winter, walked sideways as you scroll, with one character at each stage",
    "expected": 0.7,
    "chosen": false,
-   "why": "True to the word, but the word could never be seen whole. The screen stays for だんだん寒くなる, where the land moves behind a phrase you can read."
+   "why": "True to the word, but the word could never be seen whole. The screen stays for だんだん寒くなる, where the phrase stands inside one panel."
   },
   {
    "idea": "Figures in fog: the word pale and far at the top, black and near at the foot",
@@ -75,7 +75,7 @@
   "old brown paper, red above and snow below",
   "the hill’s olive green",
   "grey silver screen",
-  "grey-brown paper, then the rider’s dark ink",
+  "grey-brown paper, the rider’s dark ink, then deep green grass",
   "evening paper into black",
   "bare cream paper",
   "the print’s night-blue edge into morning mist"
@@ -85,6 +85,7 @@
   "nmaa-F1898.477",
   "nmaa-F1906.234",
   "nmaa-F1901.191",
+  "chsdm-1948-134-40",
   "chsdm-1948-134-16",
   "nmaa-F1904.222",
   "chsdm-1948-134-12"
@@ -140,7 +141,8 @@
    "id": "tame",
    "role": "use: getting used to it",
    "works": [
-    "nmaa-F1901.191"
+    "nmaa-F1901.191",
+    "chsdm-1948-134-40"
    ],
    "text": [
     "だんだん慣れてくる"
@@ -235,7 +237,7 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The brushed characters come from two school copybooks and are laid over the painted screen from the red of its leaves to the white of its snow. The wide screen moves sideways as you scroll.",
+ "changed": "All the pictures are cropped. The brushed characters come from two school copybooks and are laid over the painted screen from the red of its leaves to the white of its snow. Printed type lies on the wide screen and on the pigeon’s paper. The wide screen moves sideways as you scroll.",
  "not_checked": [
   "The new phrase だんだん暗くなる was put together from two dictionary notes; a native reader hasn’t seen it.",
   "The two brushed characters come from two books. The style matches closely, and one is attributed to the same writer, but that isn’t certain.",
@@ -291,11 +293,11 @@
    },
    {
     "id": "walk-the-screen",
-    "does": "A painting wider than the phone moves sideways behind a still phrase as the page is scrolled.",
-    "how": "Tie the picture’s place to the section’s place on the screen, and rest it on the join between its two halves when there is no scrolling.",
+    "does": "A painting wider than the phone moves sideways with its phrase as the page is scrolled, rests while the phrase is read, and walks on afterwards.",
+    "how": "Set the phrase on the painting itself, inside one panel of the screen, and tie the picture’s place to the section’s place on the phone.",
     "state": "trial",
     "seen_in": "だんだん寒くなる: autumn to winter",
-    "watch": "The phrase needs sky behind it along the whole width."
+    "watch": "The phrase must fit between two folds, on sky."
    }
   ],
   "works": [
@@ -346,7 +348,8 @@
     "acts": "Autumn turns to snow from right to left across one screen.",
     "crop": "The whole painting inside its mount.",
     "px": "5600 across",
-    "season": "autumn into winter"
+    "season": "autumn into winter",
+    "watch": "Six panels: a fold every 265 units at 700 high. Keep type between two of them."
    },
    {
     "id": "nmaa-F1901.191",
@@ -369,6 +372,31 @@
     "crop": "Horse and rider: box 560,80,2640,2150.",
     "px": "3300 across",
     "season": ""
+   },
+   {
+    "id": "chsdm-1948-134-40",
+    "title": "Chiryu, The Horse Fair, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "date": "1833–34",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-40",
+    "page": "https://collection.cooperhewitt.org/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no poem or text on it is used",
+    "state": "checked",
+    "shows": [
+     "horses",
+     "field",
+     "grass",
+     "posts",
+     "people"
+    ],
+    "acts": "Horses stand and graze on their tethers, and two people are close beside them.",
+    "crop": "box 1058,985,1138,880: horses and people in the middle, clear of the title.",
+    "px": "3000 across",
+    "season": "",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858"
    },
    {
     "id": "chsdm-1948-134-16",
@@ -446,9 +474,9 @@
  },
  "spacing": "eye",
  "cost": {
-  "tokens": 725106,
+  "tokens": 1194406,
   "minutes": 13,
-  "tries": 1
+  "tries": 3
  },
  "made_by": "maker-だんだん"
 }

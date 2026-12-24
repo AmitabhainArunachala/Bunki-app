@@ -2,10 +2,10 @@
  "word": "直す",
  "reading": "なおす",
  "tier": "picture",
- "state": "made",
+ "state": "ready",
  "line": "Something is broken, untidy or wrong, and a hand puts it right.",
  "idea": "The word is broken and mended together with the bowl: the bowl’s real gold seams run on over the brush strokes, and every section after it shows another thing being put right by hand.",
- "acts": "直す lies on a cracked black tea bowl under the gold that mended it. A castle roof is fixed, hair is put up with a comb, a mat is held together in straight stitches, characters are written on a door, and at the end a crack is already gold.",
+ "acts": "直す lies on a cracked black tea bowl under the gold that mended it. A castle roof is fixed, hair is put up with a comb, a mat is held together in straight stitches, characters are written on a door, and at the end a second bowl has been mended with gold.",
  "directions": [
   {
    "idea": "The word laid on a mended black bowl with the gold seams running over its strokes",
@@ -174,30 +174,29 @@
    ],
    "text": [
     "直",
+    "目",
     "正直",
     "直線"
    ]
   },
   {
    "id": "again",
-   "role": "use: after a verb, and a sentence",
+   "role": "use: after a verb",
    "works": [
     "nmaa-F1904.214"
    ],
    "text": [
-    "書き直す",
-    "誤りがあれば直せ。"
+    "書き直す"
    ]
   },
   {
    "id": "gold",
-   "role": "a sentence and its answer",
+   "role": "a sentence, the mend finished",
    "works": [
     "nmaa-F1895.1"
    ],
    "text": [
-    "その茶碗にはひびがある。",
-    "直そう。"
+    "茶碗を金で直した"
    ]
   }
  ],
@@ -229,7 +228,7 @@
   },
   {
    "says": "髪を直す tidy one’s hair",
-   "source": "https://kanji.jepang.org/en/kosakata/%E9%AB%AA%E3%82%92%E7%9B%B4%E3%81%99; 精選版日本国語大辞典 直す ④(イ), to tidy one’s appearance, and デジタル大辞泉 化粧を直す, both at https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499",
+   "source": "デジタル大辞泉 直す has 化粧を直す, and 精選版日本国語大辞典 直す ④(イ), 形をもとのように整える, of putting one’s dress in order, both at https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499 (read 2026-12-24); the phrase itself: https://kanji.jepang.org/en/kosakata/%E9%AB%AA%E3%82%92%E7%9B%B4%E3%81%99",
    "kind": "fact"
   },
   {
@@ -244,7 +243,12 @@
   },
   {
    "says": "直 means straight, and 直す grew out of “make straight”",
-   "source": "精選版日本国語大辞典 直す, まっすぐにするの意から, https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499; 直線 straight line in studio context 直線",
+   "source": "精選版日本国語大辞典 直す, まっすぐにするの意から, https://kotobank.jp/word/%E7%9B%B4%E3%81%99-587499 (read 2026-12-24); 直線 straight line in studio context 直線",
+   "kind": "fact"
+  },
+  {
+   "says": "目, an eye, is the middle part of 直, and the character showed an eye looking straight ahead",
+   "source": "漢字／漢和／語源辞典, https://okjiten.jp/kanji373.html, an eye with a mark over it, まっすぐ見つめる (read 2026-12-24); parts 十 目 in Bunki dictionary, studio context 直す",
    "kind": "fact"
   },
   {
@@ -268,13 +272,8 @@
    "kind": "fact"
   },
   {
-   "says": "誤りがあれば直せ。 If there are mistakes, put them right.",
-   "source": "example bank in prototypes/corridor/data/proprietary_safe/sky-context.json; the English is reworded",
-   "kind": "fact"
-  },
-  {
-   "says": "その茶碗にはひびがある。 That bowl has a crack.",
-   "source": "example bank, sentence 588; the English is reworded, since 茶碗 is a bowl for rice or for tea (studio context 茶碗)",
+   "says": "茶碗を金で直した I mended the tea bowl with gold.",
+   "source": "Written for this page. 茶碗 ちゃわん, a bowl for rice or for tea, studio context 茶碗; the mend is the museum’s “Gold lacquer repair”, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1895.1 (read 2026-12-24)",
    "kind": "fact"
   },
   {
@@ -283,10 +282,10 @@
    "kind": "fact"
   }
  ],
- "changed": "All the pictures are cropped. The word was laid over the photograph of the black bowl and the bowl’s own gold seams were kept in front of it. The great 直 was laid into the photograph of the mat.",
+ "changed": "All the pictures are cropped. The word was laid over the photograph of the black bowl and the bowl’s own gold seams were kept in front of it. The great 直 was laid into the photograph of the mat, its eye in gold. Printed type lies on the roof print, the hair painting, the mat and the calligrapher.",
  "wanted": [],
  "not_checked": [
-  "直そう。, the last line, was written for this page and no native reader has seen it.",
+  "茶碗を金で直した, the last sentence, was written for this page and no native reader has seen it.",
   "The pages for Yoshida, the hair painting and the calligrapher weren’t opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
   "The kokutei copybooks name no writer.",
   "Drawn and photographed in Chromium only, never on a phone."
@@ -454,13 +453,12 @@
   ]
  },
  "also_red": [
-  "直せ",
-  "直そう"
+  "直した"
  ],
  "cost": {
-  "tokens": 737742,
+  "tokens": 1207863,
   "minutes": 14,
-  "tries": 1
+  "tries": 3
  },
  "made_by": "maker-直す"
 }

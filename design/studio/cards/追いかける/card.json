@@ -2,10 +2,10 @@
  "word": "追いかける",
  "reading": "おいかける",
  "tier": "picture",
- "state": "made",
+ "state": "ready",
  "line": "Someone goes after a thing that is moving away: it is still ahead, and nobody knows yet if they will reach it.",
  "idea": "The word itself runs down the dyke after the hat: 追 in front and largest, its kana strung out behind it, at the slope of the road. What is chased stays ahead for the whole page, until the last picture, where it is caught.",
- "acts": "The word runs after the hat. The hat has rolled on into the next section, and rolls away when reached for. A kite floats off, a butterfly is always further. Under 追, 追う stands behind the horse, 追いつく beside it, 追い越す in front. Then the word is chased by a goose. At the end the mouse is under the box.",
+ "acts": "The word runs after the hat. The hat has rolled on into the next section, and rolls away when reached for. A kite floats off, and then the word itself has a goose behind it. A boat sails with Fuji far ahead, one child is right behind another under a strip of cloth. The red foot of 追 runs out into a real road where people go one behind another, and one goose catches up while the other is past it. At the end the mouse is under the box.",
  "directions": [
   {
    "idea": "The word runs down the slope of the road after the hat",
@@ -42,20 +42,22 @@
   "the print’s own sky",
   "the grey of the road",
   "the blue at the top of a print",
-  "deep green paper",
   "plain drawing paper",
-  "dark brown paper",
-  "plain drawing paper, warmer",
+  "a print’s own evening sky",
+  "gold-brown silk",
+  "the deep blue of a canal",
+  "the bare gold-brown of a screen",
   "old gold-brown paper"
  ],
  "season": "",
  "works": [
   "chsdm-1948-134-44",
   "chsdm-1948-134-27",
-  "nmaa-F1909.364",
-  "nmaa-F1904.228",
-  "nmaa-F1909.367",
   "nmaa-F1904.227",
+  "chsdm-1941-31-202",
+  "nmaa-F1903.108",
+  "chsdm-1941-31-278",
+  "nmaa-F1898.143",
   "chsdm-1955-111-91"
  ],
  "texts": [],
@@ -89,7 +91,7 @@
    ],
    "text": [
     "追いかける",
-    "帽子を追いかける"
+    "笠を追いかける"
    ]
   },
   {
@@ -103,46 +105,54 @@
    ]
   },
   {
-   "id": "dream",
-   "role": "use",
-   "works": [
-    "nmaa-F1909.364"
-   ],
-   "text": [
-    "夢を追いかける"
-   ]
-  },
-  {
-   "id": "kanji",
-   "role": "the kanji 追",
-   "works": [
-    "nmaa-F1904.228"
-   ],
-   "text": [
-    "追",
-    "追う",
-    "追いつく",
-    "追い越す"
-   ]
-  },
-  {
-   "id": "sentence",
-   "role": "a sentence",
-   "works": [
-    "nmaa-F1909.367"
-   ],
-   "text": [
-    "犬はウサギを追いかけた。"
-   ]
-  },
-  {
    "id": "chased",
    "role": "use: the passive",
    "works": [
     "nmaa-F1904.227"
    ],
    "text": [
-    "追いかけられる"
+    "鳥に追いかけられる"
+   ]
+  },
+  {
+   "id": "dream",
+   "role": "use",
+   "works": [
+    "chsdm-1941-31-202"
+   ],
+   "text": [
+    "夢を追いかける"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1903.108"
+   ],
+   "text": [
+    "子どもが追いかけっこをしている。"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji 追",
+   "works": [
+    "chsdm-1941-31-278"
+   ],
+   "text": [
+    "追"
+   ]
+  },
+  {
+   "id": "ahead",
+   "role": "two words with 追",
+   "works": [
+    "nmaa-F1898.143"
+   ],
+   "text": [
+    "追いつく",
+    "追い越す"
    ]
   },
   {
@@ -168,8 +178,8 @@
    "kind": "reading"
   },
   {
-   "says": "The thing chased takes を: 帽子を追いかける chase a hat, 凧を追いかける chase a kite",
-   "source": "Bunki dictionary, studio context 追いかける, usage notes (犯人を, ボールを, 夢を); 帽子 ぼうし hat and 凧 たこ kite are JMdict entries",
+   "says": "The thing chased takes を: 笠を追いかける chase a sedge hat, 凧を追いかける chase a kite",
+   "source": "Bunki dictionary, studio context 追いかける, usage notes (犯人を, ボールを, 夢を); studio context 笠 かさ conical hat; 凧 たこ kite is a JMdict entry; 笠を…追いかける旅人 is said of this very print at https://www.mie-u.ac.jp/about/pr/item/wm046_26_27.pdf",
    "kind": "fact"
   },
   {
@@ -178,18 +188,18 @@
    "kind": "fact"
   },
   {
-   "says": "夢 is read ゆめ, 帽子 ぼうし, 凧 たこ, 犬 いぬ",
-   "source": "JMdict 夢, 帽子, 凧, 犬",
+   "says": "夢 is read ゆめ, 笠 かさ, 凧 たこ, 鳥 とり, 子ども こども",
+   "source": "JMdict 夢, 笠, 凧, 鳥, 子供",
    "kind": "reading"
   },
   {
-   "says": "In Hiroshige’s Yokkaichi a man chases his hat in the wind",
-   "source": "https://www.britishmuseum.org/collection/object/A_1906-1220-0-814 (another impression: another man chasing a hat in the wind)",
+   "says": "In Hiroshige’s Yokkaichi a traveller chases a hat, a 笠, that the wind has blown off",
+   "source": "https://www.mie-u.ac.jp/about/pr/item/wm046_26_27.pdf (突風に吹き飛ばされた笠をあわてて追いかける旅人); https://www.britishmuseum.org/collection/object/A_1906-1220-0-814 (another impression: another man chasing a hat in the wind)",
    "kind": "fact"
   },
   {
-   "says": "In Hiroshige’s Kakegawa one of two kites has broken its string and floats off, and a child runs after it",
-   "source": "https://online.bunka.go.jp/heritages/detail/175067 (一つは糸が切れて舞い); https://chisoku.jp/tokaido/26_kakegawa/ (凧の糸が切れて叫びながら追いかける童子)",
+   "says": "In Hiroshige’s Kakegawa one of two kites has broken its string and floats in the sky; a child stands on the road with one arm up",
+   "source": "https://online.bunka.go.jp/heritages/detail/175067 (一つは糸が切れて舞い). The child’s pose is only described as it is seen; sources differ on whether the child is running after the kite, so the page doesn’t say so",
    "kind": "fact"
   },
   {
@@ -198,7 +208,7 @@
    "kind": "fact"
   },
   {
-   "says": "追う おう: to follow, to pursue, broader than 追いかける",
+   "says": "追う おう: to chase, to follow (spoken when 追 is touched)",
    "source": "Bunki dictionary, studio context 追いかける, not the same: 追う",
    "kind": "fact"
   },
@@ -213,13 +223,18 @@
    "kind": "fact"
   },
   {
-   "says": "犬はウサギを追いかけた。 The dog ran after the rabbit.",
-   "source": "example bank, sentence 5512",
+   "says": "子どもが追いかけっこをしている。 The children are playing chase. 追いかけっこ おいかけっこ is a game of chase",
+   "source": "https://www.tkgje.jp/entries/28500/28599_oikakekko.html (game of tag; game of chase; 兄弟二人は庭を走り回って追いかけっこをしている); https://kanji.jepang.org/en/kosakata/%E8%BF%BD%E3%81%84%E3%81%8B%E3%81%91%E3%81%A3%E3%81%93 (chasing one another; playing tag)",
    "kind": "fact"
   },
   {
-   "says": "追いかけられる is the passive: be chased. 追いかける is an ichidan verb, so られる is added to its stem",
-   "source": "Bunki dictionary, studio context 追いかける (ichidan verb); 追いかけられた in use at docs/content/library-20261003.jsonl (サイやゾウに何度も追いかけられたことがある)",
+   "says": "In Hanabusa Itchō’s painting one child chases another under a long piece of light blue cloth",
+   "source": "The museum’s own text, on the shelf (design/studio/shelf/works.tsv, nmaa-F1903.108): One boy chases another beneath a long piece of light blue cloth",
+   "kind": "fact"
+  },
+  {
+   "says": "鳥に追いかけられる: be chased by a bird. With the passive, に marks the one doing the chasing. (追いかけられる alone can also mean “can chase”; the page only gives it here with に and as a passive)",
+   "source": "Bunki dictionary, studio context 追いかける (ichidan verb, so られる serves for both passive and potential); 追いかけられた as a passive in use at docs/content/library-20261003.jsonl (サイやゾウに何度も追いかけられたことがある); に with the passive 追いかけられる also at https://jisho.org/search/chasing%20%23sentences (悪魔にでも追いかけられてるみたいだ, as if the devil was chasing)",
    "kind": "fact"
   },
   {
@@ -231,9 +246,29 @@
    "says": "Two people catch a mouse, in Utamaro’s print; one presses a box down and a tail shows on the tray",
    "source": "The museum’s title, Catching a mouse, on the shelf (chsdm-1955-111-91); the tail is seen in the print",
    "kind": "fact"
+  },
+  {
+   "says": "The red part of 追, ⻌, stands for a road or for walking",
+   "source": "https://kanji.jepang.org/en/kanji/辶 (road radical, walk radical); https://www.dong-chinese.com/wiki/追 (辶, walk, is the meaning component of 追); https://en.wikipedia.org/wiki/Radical_162 (walk)",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Yotsugi Road the yellow band beside the canal is the road, and people on the bank pull the boats by ropes",
+   "source": "https://www.nippon.com/ja/articles/print/7223 (岸辺から綱で人力によって引っ張る; 四ツ木通りの黄土色)",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Kawasaki a boat with a yellow sail is on the river near the viewer and Mount Fuji stands far off",
+   "source": "Title View of Mt. Fuji on the shelf (chsdm-1941-31-202); the sheet’s own title is 川崎 鶴見川生麦の里, also at https://honolulu.emuseum.com/objects/917/namamugi-village-beside-the-tsurumi-river-at-kawasaki; the rest is seen in the print",
+   "kind": "fact"
+  },
+  {
+   "says": "Two geese fly over a beach, one behind the other",
+   "source": "Title Geese Over a Beach, design/studio/shelf/works.tsv (nmaa-F1898.143); the rest is seen in the painting",
+   "kind": "fact"
   }
  ],
- "changed": "All the pictures are cropped. The brushed characters are cut from two school copybooks, tilted a little, and laid over the print of Yokkaichi, whose plain sky is carried on upward in its own flat colour. か is the book’s が without its two marks. The hat below was cut out of the same print along its edge.",
+ "changed": "All the pictures are cropped. The brushed characters are cut from two school copybooks, tilted a little, and laid over the print of Yokkaichi, whose plain sky is carried on upward in its own flat colour. か is the book’s が without its two marks. The hat below was cut out of the same print along its edge. The same 追 is laid over the print of Yotsugi Road, with one part turned red. Printed words are laid on the goose drawing, the view of Fuji, the painting of children, the two geese and the mouse print.",
  "wanted": [],
  "spacing": "eye",
  "hands": [
@@ -275,11 +310,19 @@
  "adds": {
   "people": [
    {
-    "id": "koetsu",
-    "name": "Attributed to Hon’ami Kōetsu",
-    "ja": "本阿弥光悦",
-    "lived": "1558-1637",
-    "does": "calligrapher, potter, designer"
+    "id": "itcho",
+    "name": "Hanabusa Itchō",
+    "ja": "英一蝶",
+    "lived": "1652-1724",
+    "does": "painter"
+   },
+   {
+    "id": "okyo",
+    "name": "Maruyama Ōkyo",
+    "ja": "円山応挙",
+    "lived": "1733-1795",
+    "does": "painter",
+    "known_for": "water, mist and animals looked at closely, with much of the paper left bare"
    }
   ],
   "works": [
@@ -325,85 +368,16 @@
     "state": "checked",
     "shows": [
      "kite",
-     "child running",
-     "bridge",
+     "child",
+     "road",
      "mountain",
      "lantern"
     ],
-    "acts": "A child runs with one arm up after a kite that has broken its string.",
+    "acts": "A child with one arm up on the road, and a kite with a broken string in the sky.",
     "crop": "1510,105,1130,1765: right of the centre fold and of the second kite.",
     "px": "3000 across",
     "watch": "The sheet has a brown centre fold just left of the child.",
     "ja": "東海道五拾三次之内 掛川 秋葉山遠望"
-   },
-   {
-    "id": "nmaa-F1909.364",
-    "title": "Butterflies and grasses",
-    "maker": "koetsu",
-    "maker_as_given": "Attributed to Hon’ami Koetsu 本阿弥光悦 (1558-1637)",
-    "date": "early 17th century",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1909.364",
-    "page": "https://asia.si.edu/object/F1909.364/",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese work; no text used",
-    "state": "checked",
-    "shows": [
-     "butterfly",
-     "grass",
-     "gold",
-     "green paper"
-    ],
-    "acts": "Two butterflies fly over grass, one ahead of the other.",
-    "crop": "The whole sheet inside its edge.",
-    "px": "2558 across",
-    "watch": "Only attributed to Kōetsu. The black seal at the lower right is part of the sheet."
-   },
-   {
-    "id": "nmaa-F1909.367",
-    "title": "Rabbits and grasses",
-    "maker": "koetsu",
-    "maker_as_given": "Attributed to Hon’ami Koetsu 本阿弥光悦 (1558-1637)",
-    "date": "1615-1868",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1909.367",
-    "page": "https://asia.si.edu/object/F1909.367/",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese work; no text used",
-    "state": "checked",
-    "shows": [
-     "rabbit",
-     "autumn grass",
-     "brown paper"
-    ],
-    "acts": "Two rabbits press close in the grass, one red eye open.",
-    "crop": "The whole sheet inside its edge.",
-    "px": "2506 across",
-    "watch": "Only attributed to Kōetsu."
-   },
-   {
-    "id": "nmaa-F1904.228",
-    "title": "A Running horse",
-    "maker": "hokusai",
-    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
-    "date": "1760-1849",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.228",
-    "page": "https://asia.si.edu/object/F1904.228/",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese work; no text used",
-    "state": "checked",
-    "shows": [
-     "horse",
-     "gallop"
-    ],
-    "acts": "A horse at full gallop, so what stands behind, beside and in front of it means something.",
-    "crop": "30,20,3240,2320: the whole sheet.",
-    "px": "3300 across",
-    "watch": ""
    },
    {
     "id": "nmaa-F1904.227",
@@ -451,6 +425,104 @@
     "px": "3151 across",
     "watch": "A second figure stands to the right; the edge of that robe shows.",
     "ja": "絵兄弟"
+   },
+   {
+    "id": "nmaa-F1903.108",
+    "title": "Woman stretching cloth to dry; two children at play",
+    "maker": "itcho",
+    "maker_as_given": "Hanabusa Itcho 英一蝶 (1652-1724)",
+    "date": "late 17th-early 18th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.108",
+    "page": "https://asia.si.edu/object/F1903.108/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "children running",
+     "cloth",
+     "chase"
+    ],
+    "acts": "One child runs right behind another under a long strip of blue cloth.",
+    "crop": "1108,173,838,1172: the two children, right of the woman and inside the brocade.",
+    "px": "1983 across",
+    "watch": "Enlarged 1.4 times at this crop."
+   },
+   {
+    "id": "chsdm-1941-31-278",
+    "title": "Hauling Canal Boats, Yotsugi Road, in One Hundred Famous Views of Edo",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1857",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-278",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74735",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "road",
+     "canal",
+     "boats",
+     "people pulling ropes"
+    ],
+    "acts": "People go one behind another along a curving yellow road.",
+    "crop": "430,1012,2406,3000: under the title and right of the signature.",
+    "px": "2968 across",
+    "watch": "",
+    "ja": "名所江戸百景 四ツ木通用水引ふね"
+   },
+   {
+    "id": "chsdm-1941-31-202",
+    "title": "View of Mt. Fuji (Kawasaki: Namamugi Village on the Tsurumi River)",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "1856",
+    "number": "1941-31-202",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74651",
+    "japanese": "Japanese work; no text used",
+    "shows": [
+     "boat",
+     "sail",
+     "Fuji",
+     "river",
+     "bridge"
+    ],
+    "acts": "A sail near the viewer, and Fuji far off ahead of it.",
+    "crop": "535,489,1727,4016: left of the title boxes, right of the signature.",
+    "px": "3151 across",
+    "watch": "The Honolulu Museum of Art and the Spencer Museum date this design 1855 and 1855–1857; the date here is the holder’s.",
+    "ja": "五十三次名所図会 川崎 鶴見川生麦の里",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "nmaa-F1898.143",
+    "title": "Geese Over a Beach",
+    "maker": "okyo",
+    "maker_as_given": "Maruyama Okyo 円山応挙 (1733-1795)",
+    "date": "18th century",
+    "number": "F1898.143",
+    "page": "https://asia.si.edu/object/F1898.143/",
+    "japanese": "Japanese painter; no text used",
+    "shows": [
+     "geese",
+     "flying",
+     "beach",
+     "bare ground"
+    ],
+    "acts": "One goose flies behind another.",
+    "crop": "6020,345,5000,4500: the two geese.",
+    "px": "11400 across",
+    "watch": "The join between two panels runs between the birds. Keep type off it.",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
    }
   ],
   "texts": [],
@@ -466,14 +538,21 @@
   ]
  },
  "cost": {
-  "tokens": 758174,
+  "tokens": 1551602,
   "minutes": 17,
-  "tries": 1
+  "tries": 3
  },
  "not_checked": [
-  "帽子を追いかける and 凧を追いかける were built from the dictionary’s pattern and have not been read by a native speaker.",
+  "笠を追いかける, 凧を追いかける, 子どもが追いかけっこをしている and 鳥に追いかけられる follow the dictionaries’ patterns and have not been read by a native speaker.",
   "The museums’ own pages for these works weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
   "The card has been drawn and photographed in Chromium only, never on a phone."
  ],
- "made_by": "maker-追いかける"
+ "made_by": "mender-追いかける",
+ "plan_changes": [
+  "Dropped nmaa-F1909.367 (two resting rabbits under a sentence about a dog chasing) for Itchō’s children, one chasing the other.",
+  "Dropped nmaa-F1904.228 (the running horse, crowded by type) for Hiroshige’s Yotsugi Road, where the red foot of 追 runs out to the road.",
+  "Dropped nmaa-F1909.364 (two butterflies, where nothing is chased) for Hiroshige’s sail with Fuji far ahead of it.",
+  "追いつく and 追い越す left their flat blue ground for Ōkyo’s two geese, one behind the other, each word over its own bird.",
+  "The goose moved up, so that the two pictures of geese don’t follow each other."
+ ]
 }

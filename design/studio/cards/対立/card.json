@@ -1,0 +1,451 @@
+{
+ "word": "対立",
+ "reading": "たいりつ",
+ "made_by": "maker-対立",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "Two sides face each other on every screen, and the word stands in the space between them: a dragon glares down, a tiger snarls up, and 対立 keeps them apart.",
+ "acts": "対立 stands on bare silk between a dragon and a tiger. A horse and a groom pull on one rope, the phrase for a deepening rift drops between two mountainsides into deep blue, two dragons glare from two screens beside 対, a warrior stands inside 立, and a wrestler lifts another off the ground.",
+ "directions": [
+  {
+   "idea": "Dragon above, tiger below, the word on the bare silk between them",
+   "expected": 0.15,
+   "chosen": true,
+   "why": "Both animals look at the place where the word stands, so the word is what is between the two sides."
+  },
+  {
+   "idea": "One character on each side of the line, pale on the dragon’s dark and black on the tiger’s silk",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "The word comes apart, and 対 lands on the dragon’s claws."
+  },
+  {
+   "idea": "One old screen with both animals, tiger panel under dragon panel",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "True to the word, but brown on brown, and the tiger looks out of the picture."
+  },
+  {
+   "idea": "Two dragons on two screens, the word across the join",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The word covers the dragons’ faces. Kept for 対, which is a pair."
+  },
+  {
+   "idea": "A horse and a groom at two ends of a rope",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "It says pull as much as oppose, and there is no room for a great word. Kept for the first phrase."
+  }
+ ],
+ "moves": [
+  "between-two-sides",
+  "sink-below",
+  "inside-the-character",
+  "object-fills-the-wall",
+  "one-giant"
+ ],
+ "grounds": [
+  "black cloud over pale gold silk",
+  "light silk",
+  "horse black over tan paper",
+  "mist over deep blue",
+  "ink and pale mist",
+  "cream paper with one red",
+  "red-brown floor over tan"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1904.133",
+  "nmaa-F1906.3a-c",
+  "nmaa-F1901.190",
+  "chsdm-1948-134-49",
+  "nmaa-F1905.229",
+  "nmaa-F1905.230",
+  "nmaa-F1904.424",
+  "nmaa-F1903.100"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "several-works",
+  "idea-to-the-foot",
+  "printed-form-too",
+  "look-again-first"
+ ],
+ "refs": {
+  "far": []
+ },
+ "openings": [
+  {
+   "work": "nmaa-F1904.133",
+   "hand": "yuji-boku, black on the silk of nmaa-F1906.3a-c, between dragon and tiger",
+   "chosen": true,
+   "why": "It reads at once, nothing touches it, and both animals glare across it."
+  },
+  {
+   "work": "nmaa-F1904.133",
+   "hand": "kusakabe-meikaku, black, in the same place",
+   "chosen": false,
+   "why": "The old form 對 can’t be read by a learner."
+  },
+  {
+   "work": "nmaa-F1906.3a-c",
+   "hand": "yuji-boku, one character on each side of the line",
+   "chosen": false,
+   "why": "The word comes apart and 対 lands on the claws."
+  },
+  {
+   "work": "nmaa-F1904.363",
+   "hand": "yuji-boku, pale and black",
+   "chosen": false,
+   "why": "Brown on brown, and the tiger’s face is at the edge."
+  },
+  {
+   "work": "nmaa-F1901.190",
+   "hand": "yuji-boku, black",
+   "chosen": false,
+   "why": "The word lies on the horse’s legs."
+  },
+  {
+   "work": "nmaa-F1905.229",
+   "hand": "yuji-boku, black, across both screens",
+   "chosen": false,
+   "why": "It covers the dragons’ faces."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1904.133",
+    "nmaa-F1906.3a-c"
+   ],
+   "text": [
+    "対立"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "対立"
+   ]
+  },
+  {
+   "id": "views",
+   "role": "use: views clash",
+   "works": [
+    "nmaa-F1901.190"
+   ],
+   "text": [
+    "意見が対立する"
+   ]
+  },
+  {
+   "id": "rift",
+   "role": "use: it grows deeper",
+   "works": [
+    "chsdm-1948-134-49"
+   ],
+   "text": [
+    "対立が深まる"
+   ]
+  },
+  {
+   "id": "pair",
+   "role": "the first kanji",
+   "works": [
+    "nmaa-F1905.229",
+    "nmaa-F1905.230"
+   ],
+   "text": [
+    "対",
+    "一対"
+   ]
+  },
+  {
+   "id": "stand",
+   "role": "the second kanji",
+   "works": [
+    "nmaa-F1904.424"
+   ],
+   "text": [
+    "立",
+    "立場"
+   ]
+  },
+  {
+   "id": "bout",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1903.100"
+   ],
+   "text": [
+    "彼はその選挙で対立候補を破った。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "対立 たいりつ: opposition, conflict; a noun, and with する a verb",
+   "source": "JMdict in Bunki dictionary, studio context 対立; デジタル大辞泉, 二つのものが反対の立場に立つこと, https://www.weblio.jp/content/%E5%AF%BE%E7%AB%8B",
+   "kind": "fact"
+  },
+  {
+   "says": "The other side takes と",
+   "source": "studio context 対立, usage notes; デジタル大辞泉 兄と対立する, https://www.weblio.jp/content/%E5%AF%BE%E7%AB%8B",
+   "kind": "fact"
+  },
+  {
+   "says": "意見が対立する opinions clash",
+   "source": "デジタル大辞泉 gives 意見が対立する, https://www.weblio.jp/content/%E5%AF%BE%E7%AB%8B",
+   "kind": "fact"
+  },
+  {
+   "says": "対立が深まる the rift deepens",
+   "source": "studio context 対立, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "対 is read タイ and ツイ, and its first meaning is two things facing each other",
+   "source": "studio context 対立, kanji entry; 字通 対, 向かい合う。二つが向き合う。, https://kotobank.jp/word/%E5%AF%BE",
+   "kind": "reading"
+  },
+  {
+   "says": "The two dragons are on a pair of screens and glare at each other",
+   "source": "https://asia-archive.si.edu/exhibition/sotatsu-making-waves/dragons-and-clouds (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "一対 いっつい a pair",
+   "source": "デジタル大辞泉 対 つい, 二つそろって一組みとなること, with 一対の夫婦茶碗, https://kotobank.jp/word/%E5%AF%BE; reading at https://www.tkgje.jp/entries/08500/08928_ittsui.html",
+   "kind": "fact"
+  },
+  {
+   "says": "立 is read リツ, and た in 立つ, to stand",
+   "source": "studio context 対立, kanji entry; 字通 立, https://kotobank.jp/word/%E7%AB%8B-561147",
+   "kind": "reading"
+  },
+  {
+   "says": "立 is made of 大, a person standing seen from the front, and 一, the place they stand on",
+   "source": "字通 立, 大＋一。大は人の立つ正面形。一はその立つところの位置を示す。, https://kotobank.jp/word/%E7%AB%8B-561147 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "立場 たちば position, standpoint: where you stand",
+   "source": "JMdict in Bunki dictionary, studio context 立場",
+   "kind": "fact"
+  },
+  {
+   "says": "彼はその選挙で対立候補を破った。 He beat his rival in the election.",
+   "source": "example bank, sentence 6727; the English is reworded; 対立候補 is also in デジタル大辞泉, https://www.weblio.jp/content/%E5%AF%BE%E7%AB%8B",
+   "kind": "fact"
+  },
+  {
+   "says": "The last picture shows a sumo bout",
+   "source": "The museum’s title, Two-panel screen depicting wrestlers, https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.100 (read 2026-12-24); seen in the painting",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. The dragon and the tiger are two paintings by two painters, set one above the other here, and the word was laid on the tiger’s silk. Printed words were laid over the mist and water of Hiroshige’s print. One panel from each of Sōtatsu’s two screens stand side by side, with 対 laid over the right one. The red 立 was laid under the lines of Hokusai’s warrior, and the face was kept clear of it.",
+ "not_checked": [
+  "No native reader has seen the page. 意見が対立する, 対立が深まる and the last sentence come from dictionaries and the example bank; nothing in Japanese was written for this page.",
+  "Whose brush the Yuji Boku letters come from isn’t confirmed at a source.",
+  "The museum pages of Hokusai’s dragon and warrior, and of Hiroshige’s print, weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "between-two-sides",
+    "does": "The word stands on the bare ground between two opponents who look at each other across it.",
+    "how": "Set two works one above the other so that one looks down and the other up, and lay the word on the plain ground of one of them, clear of both.",
+    "state": "trial",
+    "seen_in": "対立: a dragon over a tiger",
+    "watch": "Their eyes must point at the word, and the line between the two works must be plain."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1904.133",
+    "title": "Dragon and clouds",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.133",
+    "page": "https://asia.si.edu/object/F1904.133/",
+    "japanese": "Japanese painter; the inscription is outside the crop",
+    "shows": [
+     "dragon",
+     "cloud",
+     "claw"
+    ],
+    "acts": "A dragon curls out of black cloud and glares down to the left.",
+    "crop": "640,6700,7180,6000",
+    "px": "8431 across",
+    "watch": "The dated signature runs down the lower left.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "nmaa-F1906.3a-c",
+    "title": "A crouching, snarling tiger",
+    "maker": "unknown",
+    "maker_as_given": "Gantoku Aoki (1804-1859)",
+    "date": "early 19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1906.3a-c",
+    "page": "https://asia.si.edu/object/F1906.3a-c/",
+    "japanese": "Japanese painter; no text in the crop",
+    "shows": [
+     "tiger",
+     "silk"
+    ],
+    "acts": "A crouching tiger snarls up to the right under bare silk.",
+    "crop": "525,2830,1340,1560",
+    "px": "2330 across, the painting itself about 1370",
+    "watch": "The signature stands at the lower left of the painting.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "chsdm-1948-134-49",
+    "title": "Saka-no-shita, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-49",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97981",
+    "japanese": "Japanese print designer; the only text is the title",
+    "shows": [
+     "mountain",
+     "ravine",
+     "mist",
+     "teahouse",
+     "ox"
+    ],
+    "acts": "Two sides of a ravine face each other over mist and water.",
+    "crop": "950,470,1400,1398",
+    "px": "3000 across",
+    "watch": "The title stands in the sky at the right.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "nmaa-F1905.229",
+    "title": "Dragons and Clouds, left screen",
+    "maker": "sotatsu",
+    "maker_as_given": "Tawaraya Sotatsu 俵屋宗達 (fl. ca. 1600-1643)",
+    "date": "1590-1640",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.229",
+    "page": "https://www.si.edu/object/dragons-and-clouds:fsg_F1905.229",
+    "japanese": "Japanese painter; signature outside the crop",
+    "shows": [
+     "dragon",
+     "wave",
+     "cloud"
+    ],
+    "acts": "A dragon glares right, toward its mate on the other screen.",
+    "crop": "3045,275,1470,3470: one panel",
+    "px": "9000 across",
+    "watch": "Crop between two folds.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "nmaa-F1905.230",
+    "title": "Dragons and Clouds, right screen",
+    "maker": "sotatsu",
+    "maker_as_given": "Tawaraya Sotatsu 俵屋宗達 (fl. ca. 1600-1643)",
+    "date": "1590-1640",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.230",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1905.230",
+    "japanese": "Japanese painter; signature outside the crop",
+    "shows": [
+     "dragon",
+     "cloud",
+     "wave"
+    ],
+    "acts": "A dragon glares left, toward its mate on the other screen.",
+    "crop": "6010,285,1470,3470: one panel",
+    "px": "9000 across",
+    "watch": "Bare mist above the horns holds a character.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "nmaa-F1904.424",
+    "title": "Standing warrior in full armor",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.424",
+    "page": "https://asia.si.edu/object/F1904.424/",
+    "japanese": "Japanese painter; no text",
+    "shows": [
+     "warrior",
+     "armour",
+     "standing",
+     "line drawing"
+    ],
+    "acts": "A warrior stands with feet planted wide, one arm up and one arm out.",
+    "crop": "40,60,3150,3180",
+    "px": "3245 across",
+    "watch": "Two small tears at the left edge.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   },
+   {
+    "id": "nmaa-F1903.100",
+    "title": "Two-panel screen depicting wrestlers",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.100",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.100",
+    "japanese": "Japanese painting; maker not recorded",
+    "shows": [
+     "sumo",
+     "wrestler",
+     "referee",
+     "fan"
+    ],
+    "acts": "One wrestler lifts another clean off the ground.",
+    "crop": "1285,934,915,956",
+    "px": "2537 across",
+    "watch": "Enlarged by a quarter: go no tighter.",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked"
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 521551,
+  "minutes": 40,
+  "tries": 2
+ },
+ "line": "Two sides stand against each other and neither gives way.",
+ "hands": [
+  "yuji-boku"
+ ]
+}

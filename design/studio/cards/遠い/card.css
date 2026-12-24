@@ -1,0 +1,17 @@
+/* 遠い. Every ground is a tone of the work on it. On the first picture the pole at the near edge stands in front of the word. */
+html, body { background: #16212b; }
+body { color: #15161a; }
+#open { height: 705u; background: #2b3751; }
+#meaning { height: 366u; background: #2b3751; color: #fbf4e2; --red: #ff5a38; }
+.say { position: absolute; left: 20u; top: 300u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#long { height: 326u; background: #3a2417; }
+#long .v { color: #fff3d2; }
+#kanji { height: 531u; background: #a89e74; }
+#big { left: 72u; top: 224u; width: 256u; height: 242u; cursor: pointer; }
+#walk { height: 691u; background: #1e3360; color: #fbf4e2; }
+#ear { height: 540u; background: #dccfab; }
+#dots { height: 822u; background: #333239; color: #fbf6ea; --red: #ff5a38; }
+#near { height: 476u; background: #5fa878; }
+#fuji { height: 742u; background: #405158; color: #fbf4e2; }
+#credits { color: #cfd0c6; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

@@ -14,7 +14,9 @@ export function credits(card, lib) {
     const w = lib.by.works.get(id);
     if (!w) throw new Error(`${card.id}: work "${id}" is in no works list. Add it to library/works.jsonl or card.json adds.works.`);
     const known = w.maker !== 'unknown' && lib.by.people.get(w.maker)?.name;
-    const maker = known || w.maker_as_given || lib.by.people.get('unknown')?.name || 'Maker unknown';
+    // A museum's "attributed to" is part of the credit: leaving it out claims more than the museum does.
+    const unsure = /^attributed to/iu.test(w.maker_as_given ?? '') ? 'Attributed to ' : '';
+    const maker = (known && unsure + known) || w.maker_as_given || lib.by.people.get('unknown')?.name || 'Maker unknown';
     return `<li><b>${maker}</b>, <cite>${w.title}</cite>, ${whenMade(w.date, w.maker !== 'unknown' && lib.by.people.get(w.maker)?.lived)}. ${w.holder}, ${w.number}. ${w.credit}.</li>`;
   });
   const texts = (card.texts ?? []).map((id) => {

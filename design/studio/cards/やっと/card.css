@@ -1,0 +1,16 @@
+/* やっと. Every ground is a tone of the picture it touches. Black climbs the snow; after the road, the river's blue. */
+html, body { background: #8a3f34; }
+body { color: #17181a; }
+#open { height: 596.6u; background: #b9ab93; }
+#meaning { height: 466u; background: #d2c7b0; }
+#clear { height: 782u; background: #223362; color: #f4eddc; }
+#clear > img { top: 184u; }
+#road { height: 1106u; background: #e4d6b0; }
+/* Six pieces of the road, each a little wider than the phone, so that the road goes by as you scroll. */
+.strip { position: absolute; left: 0; width: 390u; height: 150u; overflow: hidden; }
+.strip img { position: absolute; left: -30u; top: 0; width: 450u; height: 150u; display: block; transform: translate3d(calc(var(--at, 0) * var(--u)), 0, 0); }
+#kyoto { height: 936u; background: #29414d; color: #f4eddc; }
+#meet { height: 517.6u; background: #a8976d; }
+#night { height: 794u; background: #262729; color: #f0ead9; }
+#plum { height: 519.2u; background: #8a4a3c; color: #fffaf0; }
+#credits { color: #dccdb8; background: #2a1d19; font-family: GME, GM, JP, serif; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

@@ -2,7 +2,7 @@
  "word": "留守",
  "reading": "るす",
  "tier": "picture",
- "state": "made",
+ "state": "ready",
  "idea": "The word is the person who isn’t in the picture: the people are out and the cats have the house, so every section is a room with someone missing, or with the one who stayed.",
  "acts": "A cat steps out from behind a folding screen that carries the word. Robes lie where they fell and a kitten runs past them. A shadow on a paper door gives away the person who pretends to be out. 留 and 守 stand in the emptiest room of all. The kittens are still at it in the last section.",
  "directions": [
@@ -49,7 +49,7 @@
  "season": "",
  "works": [
   "nmaa-F1907.127",
-  "chsdm-1966-7-11",
+  "chsdm-1966-7-9",
   "chsdm-1941-31-306",
   "nmaa-F1904.256",
   "nmaa-F1907.126"
@@ -127,9 +127,9 @@
   },
   {
    "id": "proverb",
-   "role": "a proverb",
+   "role": "a proverb, over people carrying white cloth from a stream",
    "works": [
-    "chsdm-1966-7-11"
+    "chsdm-1966-7-9"
    ],
    "text": [
     "鬼の留守に洗濯"
@@ -158,7 +158,7 @@
   },
   {
    "id": "kanji",
-   "role": "each kanji, and how the meaning turned round",
+   "role": "each kanji: 留 stays, 守 guards under a roof, and the older sense of the word",
    "works": [
     "nmaa-F1907.126"
    ],
@@ -198,12 +198,12 @@
   },
   {
    "says": "鬼の留守に洗濯: do the washing while the demon is out; relax while someone you are wary of is away",
-   "source": "example bank, sentence 513; 鬼の居ぬ間に洗濯 at https://kotobank.jp/word/%E9%AC%BC%E3%81%AE%E5%B1%85%E3%81%AC%E9%96%93%E3%81%AB%E6%B4%97%E6%BF%AF-453652 and https://kotowaza.jitenon.jp/kotowaza/1557.php",
+   "source": "example bank, sentence 513; 鬼の居ぬ間に洗濯 at https://kotobank.jp/word/%E9%AC%BC%E3%81%AE%E5%B1%85%E3%81%AC%E9%96%93%E3%81%AB%E6%B4%97%E6%BF%AF-453652 and https://kotowaza.jitenon.jp/kotowaza/1557.php. The commoner form is 鬼の居ぬ間に洗濯; the page gives the variant because it holds the word",
    "kind": "fact"
   },
   {
-   "says": "Two women with buckets work at a spring, and white cloths hang under the eaves",
-   "source": "Seen in the print, chsdm-1966-7-11",
+   "says": "Two people carry loops of white cloth on a pole, one person bends in the stream, and cloth hangs in strips by the houses",
+   "source": "Seen in the print, chsdm-1966-7-9. It illustrates Empress Jitō’s poem, “garments of white cloth are spread to dry”: https://www.metmuseum.org/art/collection/search/56967",
    "kind": "fact"
   },
   {
@@ -227,13 +227,23 @@
    "kind": "fact"
   },
   {
-   "says": "兄はいま留守です。 My brother is out.",
+   "says": "留守 is also the one who stays and guards the house",
+   "source": "デジタル大辞泉 sense 1 (主人や家人が外出している間、その家を守ること。また、その人。) and 精選版 日本国語大辞典 sense 2, https://kotobank.jp/word/%E7%95%99%E5%AE%88-660592",
+   "kind": "fact"
+  },
+  {
+   "says": "The top of 守, 宀, is a roof",
+   "source": "https://en.wiktionary.com/wiki/%E5%AE%88 (宀 “roof; building” + 寸 “hand”; to guard, keep, or defend); https://www.kanshudo.com/kanji/守 (宀 roof)",
+   "kind": "fact"
+  },
+  {
+   "says": "兄はいま留守です。 My older brother is out.",
    "source": "example bank, sentence 1671",
    "kind": "fact"
   }
  ],
  "wanted": [],
- "changed": "The pictures are cropped. The brushed characters come from two school copybooks and are laid over the folding screen.",
+ "changed": "The pictures are cropped. The brushed characters come from two school copybooks and are laid over the folding screen. Printed type is laid over the robes, the bare gold floor and Hokusai’s drawing of the woman with the cat.",
  "not_checked": [
   "The card has been drawn and photographed in Chromium only, never on a phone.",
   "The museums’ own object pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
@@ -301,35 +311,35 @@
      "nobody"
     ],
     "acts": "An open veranda, a bare floor, kittens at the post.",
-    "crop": "Empty floor: box 193,189,2295,3852. Kittens: box 2547,2236,1953,1805.",
+    "crop": "Empty floor: box 782,1259,1480,2782. Kittens: box 2547,2236,1953,1805.",
     "px": "9000 across",
     "watch": "The other half of the pair with F1907.127."
    },
    {
-    "id": "chsdm-1966-7-11",
-    "title": "Dainagon Tsunenobu, from Hyakunin isshu uba ga etoki",
-    "ja": "百人一首うばがゑとき 大納言経信",
+    "id": "chsdm-1966-7-9",
+    "title": "Jito Tenno, from Hyakunin isshu uba ga etoki",
+    "ja": "百人一首うばがゑとき 持統天皇",
     "maker": "hokusai",
     "maker_as_given": "Katsushika Hokusai, 1760–1849",
-    "date": "about 1839",
+    "date": "about 1840",
     "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1966-7-11",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/137793",
+    "number": "1966-7-9",
+    "page": "https://collection.cooperhewitt.org/search/collection/?query=1966-7-9",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
     "japanese": "Japanese print; its poem box is outside the crop",
     "state": "checked",
     "shows": [
-     "spring",
-     "water",
-     "buckets",
-     "women working",
-     "hanging cloth"
+     "cloth",
+     "pole",
+     "stream",
+     "people working",
+     "hills"
     ],
-    "acts": "Water everywhere and two people with their sleeves up.",
-    "crop": "The spring at the left: box 124,480,1358,1570.",
+    "acts": "White cloth goes by on a pole while somebody still bends in the stream.",
+    "crop": "Box 797,130,1258,1916: right of the red hill, left of the poem box.",
     "px": "3000 across",
-    "watch": "The museum calls it workers dyeing cloth. In this part the women have buckets, not laundry; the white cloths hang under the eaves. Paper loss in the sky."
+    "watch": "The museum calls it workers dyeing cloth; no dyeing shows. A second person in the stream is left of the crop. The paper is creased along the top edge."
    },
    {
     "id": "nmaa-F1904.256",
@@ -387,9 +397,9 @@
   "moves": []
  },
  "cost": {
-  "tokens": 738937,
+  "tokens": 1204251,
   "minutes": 16,
-  "tries": 1
+  "tries": 3
  },
  "spacing": "eye",
  "line": "Everyone has gone out. The clothes are where they dropped them, and whoever is left has the run of the house.",
@@ -397,5 +407,8 @@
   "kokutei-1923-6a",
   "hidaka-chichibu-1904"
  ],
- "made_by": "maker-留守"
+ "made_by": "maker-留守",
+ "plan_changes": [
+  "Mended after judging: Hokusai’s women filling buckets (chsdm-1966-7-11) gave way to his cloth carriers (chsdm-1966-7-9), so the picture shows washing; 居留守 now comes before its room; the roof of 守 is red and one line joins stay and guard to 留守."
+ ]
 }

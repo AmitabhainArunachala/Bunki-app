@@ -390,7 +390,18 @@ const commands = {
     const drawn = lib.cards.filter((c) => existsSync(join(c.dir, 'card.html')));
     const fields = await withBrowser(async (b) => {
       const list = [];
-      for (const c of drawn) list.push(await look(b, build(c, lib)));
+      for (const c of drawn) {
+        // One look at a card is kept until the card changes, so a batch isn't drawn again for every new card.
+        const kept = join(c.dir, 'build/look.json');
+        const state = hashOf(c);
+        const old = existsSync(kept) ? JSON.parse(readFileSync(kept, 'utf8') || '{}') : {};
+        if (old.state === state) list.push(old.field);
+        else {
+          const field = await look(b, build(c, lib));
+          writeFileSync(kept, JSON.stringify({ state, field }));
+          list.push(field);
+        }
+      }
       return list;
     });
     const wanted = args[0] ? [cardNamed(lib, args[0])] : drawn;

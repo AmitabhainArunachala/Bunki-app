@@ -1,0 +1,392 @@
+{
+ "word": "届く",
+ "reading": "とどく",
+ "made_by": "maker-届く",
+ "tier": "picture",
+ "state": "ready",
+ "idea": "The word is the last link of the chain: it hangs from the monkey’s foot and spans the gap the arms can’t, so that く lands on the moon in the water.",
+ "acts": "A monkey hangs over the water and the word goes on from its foot to the moon. A letter has come and the word is written on its blank end. Light stops above the dark water. A messenger holds out a box. A long arm takes hold of 手. What was ordered has come.",
+ "directions": [
+  {
+   "idea": "The word hangs from the monkey’s foot and ends on the moon",
+   "expected": 0.2,
+   "chosen": true,
+   "why": "The word does the reaching. Nothing else could stand there."
+  },
+  {
+   "idea": "The same picture with the word off to the side",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "Handsome, but only a label."
+  },
+  {
+   "idea": "The word along the pale monkey’s arm toward the moon",
+   "expected": 0.5,
+   "chosen": false,
+   "why": "The fold of the screen runs through the word and the monkeys are cut. The arm is kept for 手が届く."
+  },
+  {
+   "idea": "The word over the woman reading a letter",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "It says letter before it says arrive, and it covers her. Kept for 手紙が届く."
+  },
+  {
+   "idea": "届 over the boy fishing from a tree, く where the line meets the water",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "The picture is small and says fishing."
+  }
+ ],
+ "moves": [
+  "spans-the-gap",
+  "object-fills-the-wall",
+  "one-giant",
+  "picture-runs-on"
+ ],
+ "grounds": [
+  "bare paper of Sesson’s water",
+  "the moon’s pale tone",
+  "old tan silk",
+  "dark olive silk",
+  "bare drawing paper",
+  "yellow sky and grey earth"
+ ],
+ "season": "",
+ "works": [
+  "nmaa-F1903.218-219",
+  "nmaa-F1903.136",
+  "nmaa-F1896.92",
+  "nmaa-F1904.252",
+  "chsdm-1948-134-23"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "several-works",
+  "idea-to-the-foot",
+  "words-need-life"
+ ],
+ "openings": [
+  {
+   "work": "nmaa-F1903.218-219",
+   "hand": "yuji-boku, 届 from the foot, く on the moon",
+   "chosen": true,
+   "why": "The word spans the gap."
+  },
+  {
+   "work": "nmaa-F1903.218-219",
+   "hand": "yuji-mai, 届 at the left",
+   "chosen": false,
+   "why": "A label, and its く is harder to read."
+  },
+  {
+   "work": "nmaa-F1903.218-219",
+   "hand": "yuji-syuku, across the fold",
+   "chosen": false,
+   "why": "The fold cuts the word."
+  },
+  {
+   "work": "nmaa-F1903.136",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Covers the reader."
+  },
+  {
+   "work": "nmaa-F1902.222",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "Says fishing."
+  }
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "nmaa-F1903.218-219"
+   ],
+   "text": [
+    "届く"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [],
+   "text": [
+    "届く"
+   ]
+  },
+  {
+   "id": "letter",
+   "role": "use: a letter arrives",
+   "works": [
+    "nmaa-F1903.136"
+   ],
+   "text": [
+    "手紙が届く"
+   ]
+  },
+  {
+   "id": "deep",
+   "role": "use: light that doesn’t reach",
+   "works": [
+    "nmaa-F1896.92"
+   ],
+   "text": [
+    "光が届かない"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji",
+   "works": [
+    "nmaa-F1904.252"
+   ],
+   "text": [
+    "届ける",
+    "届"
+   ]
+  },
+  {
+   "id": "hand",
+   "role": "use: within reach",
+   "works": [
+    "nmaa-F1903.218-219"
+   ],
+   "text": [
+    "手が届く"
+   ]
+  },
+  {
+   "id": "parcels",
+   "role": "a sentence",
+   "works": [
+    "chsdm-1948-134-23"
+   ],
+   "text": [
+    "注文の品が届いた。"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "届く とどく, verb: to reach, to arrive; what arrives takes が, its destination に or まで",
+   "source": "JMdict in Bunki dictionary, studio context 届く, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "The pale round in the water is the moon, which the monkeys reach for",
+   "source": "Seen in the painting; the same subject by the same painter is described as gibbons trying to grasp the reflection of the moon in the water, https://www.metmuseum.org/art/collection/search/44696 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "手紙が届く a letter arrives",
+   "source": "プログレッシブ和英中辞典 届く, https://kotobank.jp/jeword/%E5%B1%8A%E3%81%8F (read 2026-12-24): お手紙が昨日届きました; 手紙 てがみ in studio context 手紙",
+   "kind": "fact"
+  },
+  {
+   "says": "The woman is reading a letter",
+   "source": "The museum’s title, Young woman reading a letter, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "光が届かない the light doesn’t reach",
+   "source": "studio context 届く, sentence 4368, light that 地球まで届く; 光 ひかり in studio context 光; プログレッシブ和英中辞典 届く, https://kotobank.jp/jeword/%E5%B1%8A%E3%81%8F (read 2026-12-24): 目が届かない",
+   "kind": "fact"
+  },
+  {
+   "says": "届 is read とど in 届く and 届ける, and means deliver, reach",
+   "source": "studio context 届く, kanji entry: Deliver; also in 届く to reach, 届ける to deliver",
+   "kind": "reading"
+  },
+  {
+   "says": "届ける とどける: someone delivers a thing; getting it to the destination",
+   "source": "JMdict in Bunki dictionary, studio context 届ける, meaning and usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "届 on its own is read とどけ, a notice that is handed in: what the character says when touched",
+   "source": "JMdict in Bunki dictionary, studio context 届; 盗難の届をだしたい, example bank, sentence 7012",
+   "kind": "fact"
+  },
+  {
+   "says": "The drawing shows a court messenger",
+   "source": "The museum’s title, A court messenger, in design/studio/shelf/works.tsv",
+   "kind": "fact"
+  },
+  {
+   "says": "手が届く be able to reach, be within reach",
+   "source": "https://jlearn.net/dictionary/%E6%89%8B%E3%81%8C%E5%B1%8A%E3%81%8F (JMdict, read 2026-12-24); studio context 届く, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "注文の品が届いた。 What I ordered has arrived.",
+   "source": "example bank, sentence 4637; the English is reworded",
+   "kind": "fact"
+  }
+ ],
+ "wanted": [],
+ "changed": "All the pictures are cropped. 届く was laid over Sesson’s painting between the foot and the moon, and 届 on the bare paper of Hokusai’s drawing. Type stands on the letter in Toyonobu’s painting, on Kuroda’s dark water, on Hokusai’s drawing and on the bare ground of Sesson’s second scene.",
+ "not_checked": [
+  "光が届かない was put together for this page from checked parts, and no native reader has seen it.",
+  "No native reader has seen the page.",
+  "The museum pages for the carp, the letter reader and the messenger weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
+  "Drawn and photographed in Chromium only, never on a phone."
+ ],
+ "adds": {
+  "people": [],
+  "texts": [],
+  "moves": [
+   {
+    "id": "spans-the-gap",
+    "does": "The word stands in the gap between the one who reaches and the thing reached for, and joins them.",
+    "how": "Find a picture where a body and its goal are in one line with bare ground between, and set the characters down that line, the last one on the goal.",
+    "state": "trial",
+    "seen_in": "届く: from a monkey’s foot to the moon in the water",
+    "watch": "The first stroke must meet the body, and the goal must still show round the last character."
+   }
+  ],
+  "works": [
+   {
+    "id": "nmaa-F1903.218-219",
+    "maker": "unknown",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.218-219",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.218-219",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked",
+    "title": "Monkeys and trees on a river bank",
+    "maker_as_given": "Sesson Shūkei",
+    "date": "late 1500s",
+    "japanese": "Japanese painter; no text shown",
+    "shows": [
+     "monkey",
+     "branch",
+     "water",
+     "moon"
+    ],
+    "acts": "Long arms hang and stretch over the water, and the moon lies out of reach below.",
+    "crop": "The third and fourth panels from the left, each inside its folds",
+    "px": "14675 across",
+    "watch": "The folds are black lines: crop inside one panel. The catalogue data gives 1568-1615, which is a period and runs past the painter’s death."
+   },
+   {
+    "id": "nmaa-F1903.136",
+    "maker": "unknown",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.136",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.136",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked",
+    "title": "Young woman reading a letter",
+    "maker_as_given": "Ishikawa Toyonobu",
+    "date": "undated",
+    "japanese": "Japanese painter; the letter in the picture is not quoted",
+    "shows": [
+     "letter",
+     "reading",
+     "robe"
+    ],
+    "acts": "A long letter hangs from two hands, half of it still blank.",
+    "crop": "116,300,2050,3560",
+    "px": "2867 across",
+    "watch": "The signature starts just below this crop."
+   },
+   {
+    "id": "nmaa-F1896.92",
+    "maker": "unknown",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1896.92",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1896.92",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked",
+    "title": "Carp",
+    "maker_as_given": "Kuroda Tōkō",
+    "date": "early 19th century",
+    "japanese": "Japanese painter; no text shown",
+    "shows": [
+     "carp",
+     "dark water",
+     "blue flowers"
+    ],
+    "acts": "A great carp comes out of dark water, and the smaller ones above it are fainter.",
+    "crop": "1460,24,1500,1545",
+    "px": "3001 across",
+    "watch": "The signature stands at the left."
+   },
+   {
+    "id": "nmaa-F1904.252",
+    "maker": "hokusai",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.252",
+    "page": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1904.252",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "state": "checked",
+    "title": "A court messenger",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "undated",
+    "japanese": "Japanese painter; no text",
+    "shows": [
+     "messenger",
+     "box",
+     "cord",
+     "robe with cranes"
+    ],
+    "acts": "Someone holds a box out ahead with both sleeves flying.",
+    "crop": "430,48,1692,2894: inside the sheet",
+    "px": "2178 across",
+    "watch": "The upper right corner is stained."
+   },
+   {
+    "id": "chsdm-1948-134-23",
+    "title": "Fujiyeda Post Station, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-23",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97953",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese print designer; no title shown",
+    "state": "checked",
+    "shows": [
+     "porters",
+     "packhorse",
+     "crates",
+     "yellow sky"
+    ],
+    "acts": "Loads are set down and handed on at the post station.",
+    "crop": "1749,849,2521,2675",
+    "px": "6688 across",
+    "watch": "The title is at the upper left.",
+    "ja": "東海道五拾三次之内 藤枝 人馬継立"
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 873581,
+  "minutes": 16,
+  "tries": 3
+ },
+ "line": "Something sets out across a gap and gets all the way there.",
+ "hands": [
+  "yuji-boku"
+ ],
+ "also_red": [
+  "届かない",
+  "届いた"
+ ],
+ "plan_changes": [
+  "After the first judge: 届 stands on the bare paper of Hokusai’s sheet instead of half on the museum’s backing; the carp is cropped to its dark water so that 光が届かない is read in one go; the letter is larger, and 届く on it too. The section’s word 届, a notice, was taken out."
+ ]
+}
