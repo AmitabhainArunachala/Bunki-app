@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "The word is hair: its last brush stroke runs into the black hair of the woman in the painting, and the hair runs on down into the washtub and curls in the water.",
- "acts": "髪 pours into a woman’s hair and into the tub. Below it hair goes in at a collar and comes out at the hem, hangs in a boy’s eyes, falls past a hermit’s feet, is a black cap that holds its own word, turns white, and is pinned up with a red ornament.",
+ "acts": "髪 pours into a woman’s hair and into the tub. Below it hair goes in at a collar and comes out at the hem, hangs in a boy’s eyes and is cut at the fringe, falls past a hermit’s feet, streams out as a beard, is bound in a topknot, is a black cap that holds its own word, turns white, and is pinned up with a red ornament.",
  "directions": [
   {
    "idea": "The last stroke of the word becomes the hair being washed",
@@ -51,6 +51,8 @@
   "grey-green silk",
   "pale paper",
   "straw paper",
+  "brown silk",
+  "gold leaf",
   "black hair",
   "pink-brown fan paper",
   "ochre silk"
@@ -60,6 +62,8 @@
   "nmaa-F1907.369",
   "nmaa-F1904.254",
   "nmaa-F1904.425",
+  "nmaa-F1905.262",
+  "nmaa-F1903.208",
   "nmaa-F1904.34",
   "nmaa-F1898.135f",
   "nmaa-F1898.500"
@@ -156,7 +160,9 @@
   {
    "id": "cut",
    "role": "use: get it cut",
-   "works": [],
+   "works": [
+    "nmaa-F1904.254"
+   ],
    "text": [
     "髪を切る"
    ]
@@ -170,6 +176,26 @@
    "text": [
     "髪",
     "髟"
+   ]
+  },
+  {
+   "id": "beard",
+   "role": "another word with 髟",
+   "works": [
+    "nmaa-F1905.262"
+   ],
+   "text": [
+    "髭"
+   ]
+  },
+  {
+   "id": "knot",
+   "role": "another word with 髟",
+   "works": [
+    "nmaa-F1903.208"
+   ],
+   "text": [
+    "髷"
    ]
   },
   {
@@ -205,8 +231,8 @@
  ],
  "claims": [
   {
-   "says": "髪 かみ: hair on the head; 毛 け covers body hair and animal fur too",
-   "source": "JMdict in Bunki dictionary, studio context 髪, meaning and usage notes",
+   "says": "髪 かみ: the hair on the head; 毛 け: hair of any kind, and fur",
+   "source": "JMdict in Bunki dictionary, studio context 髪 and studio context 毛, meanings and usage notes (髪の毛 is hair of the head, 腕の毛 arm hair, 猫の毛 cat hair)",
    "kind": "fact"
   },
   {
@@ -222,11 +248,6 @@
   {
    "says": "In the first painting a woman washes her hair",
    "source": "The museum’s title, Woman washing her hair with an attendant, in design/studio/shelf/works.tsv",
-   "kind": "fact"
-  },
-  {
-   "says": "髮 is the older form of 髪",
-   "source": "字通, 旧字 髮, https://kotobank.jp/word/%E9%AB%AA-466313 (read 2026-12-24); the brush hand’s form is marked as old in design/studio/library/hands.jsonl",
    "kind": "fact"
   },
   {
@@ -255,6 +276,21 @@
    "kind": "fact"
   },
   {
+   "says": "髭 ひげ beard, mustache",
+   "source": "デジタル大辞泉 髭, hair that grows above the mouth and on the chin and cheeks, https://kotobank.jp/word/%E9%AB%AD-119902 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "髷 まげ topknot",
+   "source": "デジタル大辞泉 髷, hair bound up on the head and folded or bent, and the whole hairstyle too, https://kotobank.jp/word/%E9%AB%B7 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "髭 and 髷 have 髟 at the top, like 髪",
+   "source": "Seen in the characters; the long hair radical, https://www.joyokanji.com/radical-notes/190-long-hair-radical-%E9%AB%9F?page=1 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
    "says": "黒髪 くろかみ black hair",
    "source": "デジタル大辞泉 黒髪, 黒くてつやのある髪, https://kotobank.jp/word/%E9%BB%92%E9%AB%AA (read 2026-12-24)",
    "kind": "fact"
@@ -276,7 +312,7 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The brushed 髪 was laid on the painting of the hair washing, so that its last stroke meets the hair, and again beside the hermit, with its upper part in red. Pinholes in the scan of the brushed character were closed. Printed type lies on the paintings of Komachi, the boy, Okame, the old woman and the geisha.",
+ "changed": "All the pictures are cropped, and the boy’s hair is shown a second time, enlarged. The brushed 髪 was laid on the painting of the hair washing, so that its last stroke meets the hair, and again beside the hermit, with its upper part in red. Pinholes in the scan of the brushed character were closed. Printed type lies on the paintings of Komachi, the boy, the bearded man, the two figures on gold, Okame, the old woman and the geisha.",
  "not_checked": [
   "赤い髪飾りがよく似合う。 was written for this page and no native reader has seen it.",
   "The museum’s own pages weren’t opened. Holder, number, date and terms come from its published catalogue data on the shelf.",
@@ -366,7 +402,7 @@
      "basket"
     ],
     "acts": "The hair hangs into the boy’s eyes.",
-    "crop": "195,30,1860,2120",
+    "crop": "195,30,1860,2120 and 1000,86,740,414",
     "px": "3000 across",
     "watch": "The sheet has a paler patch at the corners."
    },
@@ -392,6 +428,55 @@
     "crop": "50,20,2220,3240",
     "px": "2326 across",
     "watch": "Room for one character at the upper right."
+   },
+   {
+    "id": "nmaa-F1905.262",
+    "title": "Zhong Kui (Shoki) on a tiger",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "16th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.262",
+    "page": "https://asia.si.edu/object/F1905.262/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Painting in the museum’s Japanese collection; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "beard",
+     "man",
+     "cap",
+     "sword",
+     "tiger"
+    ],
+    "acts": "The beard and whiskers stream out sideways in single hairs.",
+    "crop": "1300,1230,1600,2130",
+    "px": "3248 across, with the mount",
+    "watch": "The tiger is below the crop; bare silk above the head holds one big character."
+   },
+   {
+    "id": "nmaa-F1903.208",
+    "title": "Indoor occupations",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1568-1615",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.208",
+    "page": "https://asia.si.edu/object/F1903.208/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese screen; no text in the crop",
+    "state": "checked",
+    "shows": [
+     "topknot",
+     "swords",
+     "robes",
+     "gold leaf"
+    ],
+    "acts": "One of two standing figures has hair bound up in a knob.",
+    "crop": "22300,1150,2260,2600",
+    "px": "26269 across, with the mount",
+    "watch": "A fold of the screen runs left of the crop."
    },
    {
     "id": "nmaa-F1904.34",
@@ -472,7 +557,8 @@
   "iwaya-ichiroku"
  ],
  "plan_changes": [
-  "The hair painting the word was first given is left out: 直す already has it."
+  "The hair painting the word was first given is left out: 直す already has it.",
+  "After judging: 髪を切る moved from a flat strip onto the boy’s hair, and 髭 and 髷 were added so that 髟 is seen at work in other words. The line that called the brushed form the older 髮 is gone: its foot is 友, as in today’s 髪."
  ],
  "also_red": [
   "髟"

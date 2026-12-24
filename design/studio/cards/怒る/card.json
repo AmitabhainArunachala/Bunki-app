@@ -4,53 +4,53 @@
  "made_by": "maker-怒る",
  "tier": "picture",
  "state": "ready",
- "idea": "Anger comes at the reader. A mask as big as the phone comes up in front of its own word and bares its teeth, and it lunges when it is touched. Every screen after it is a face or a sea in a rage, and on the last one the anger is held back.",
- "acts": "怒る stands behind a glaring mask. A god goes bright red, a face with clenched teeth says it isn’t angry, a demon gets told off, the waves rage, and at the end a swordsman holds his anger in.",
+ "idea": "Anger comes up out of the head. A blue deity with bloodshot eyes lifts a weapon, hair straight up on end, and the word rises out of that head into the hair. In between a god goes red, a face denies it, a demon gets told off, waves rage and a swordsman holds his anger in; on the last screen it bursts, in the Japanese for it: hair that stabs the sky.",
+ "acts": "怒る comes up out of a furious head into hair that stands on end. A god goes bright red, a face with clenched teeth says it isn’t angry, a demon gets told off, the waves rage, a swordsman holds his anger in, and at the end 怒髪天を衝く stands in the hair itself.",
  "directions": [
   {
-   "idea": "The mask fills the phone and comes out in front of its own word",
+   "idea": "The word rises out of a furious deity’s head into the hair that stands on end",
    "expected": 0.3,
    "chosen": true,
-   "why": "The word can’t be read without being glared at. No other word could stand behind that face."
+   "why": "A body about to strike, a glare and hair on end: the picture says it with the word covered, and Japanese has the very phrase, 怒髪天を衝く."
   },
   {
-   "idea": "The word written in red on the mask’s forehead",
+   "idea": "The same face so close that hair and glare fill the phone",
    "expected": 0.3,
    "chosen": false,
-   "why": "It makes sense, but the word is small and red on dark lacquer is slow to read."
+   "why": "Louder, but without the lifted arm it can look startled. Kept for the last screen."
   },
   {
-   "idea": "The red thunder god in black cloud, the word below him",
-   "expected": 0.6,
-   "chosen": false,
-   "why": "Very handsome, but it says storm first. Kept for turning red with anger."
-  },
-  {
-   "idea": "Shoki lifts his arm under the word",
+   "idea": "The red demon strides in out of the dark over the word",
    "expected": 0.5,
    "chosen": false,
-   "why": "Strong, but it says fight. Kept for being told off."
+   "why": "A fine body, but it says attack or demon first."
+  },
+  {
+   "idea": "Kongo Yasha with flames for hair, the word in the flames",
+   "expected": 0.6,
+   "chosen": false,
+   "why": "The carved face is calm at phone size."
   }
  ],
  "moves": [
-  "behind-the-object",
-  "comes-at-the-reader",
+  "out-of-the-head",
+  "one-giant",
   "object-fills-the-wall",
-  "whole-length-object",
-  "one-giant"
+  "whole-length-object"
  ],
  "grounds": [
-  "white wall behind a dark mask",
-  "pale grey",
+  "brown silk and blazing pale hair",
+  "dark brown",
   "tan paper and black cloud",
   "grey photograph",
   "olive silk",
   "blue and peach sky over waves",
-  "the grey floor of a print"
+  "the grey floor of a print",
+  "brown silk again, close up"
  ],
  "season": "",
  "works": [
-  "nmaa-F1907.107",
+  "nmaa-F1905.97",
   "nmaa-F1900.47",
   "chsdm-1931-61-11",
   "nmaa-F1902.221",
@@ -73,40 +73,52 @@
  },
  "openings": [
   {
-   "work": "nmaa-F1907.107",
-   "hand": "yuji-boku 怒 with the clearer る of its sister face, red, behind the head",
+   "work": "nmaa-F1905.97",
+   "hand": "yuji-syuku, white, in the hair beside the lifted arm",
    "chosen": true,
-   "why": "The face lunges out of the word."
+   "why": "Arm up, hair on end, a glare: angry with the word covered."
   },
   {
-   "work": "nmaa-F1907.107",
-   "hand": "yuji-boku, red",
+   "work": "nmaa-F1905.97",
+   "hand": "yuji-syuku, white, close on the face",
    "chosen": false,
-   "why": "Its る is slower to read and runs into 怒."
+   "why": "Without the arm it can look startled."
   },
   {
-   "work": "chsdm-1931-61-11",
-   "hand": "yuji-boku, red",
+   "work": "nmaa-F1909.346",
+   "hand": "yuji-syuku, red, in the flames of the hair",
    "chosen": false,
-   "why": "Funny before it is angry. Kept lower down."
+   "why": "The face is calm when small."
+  },
+  {
+   "work": "nmaa-F1905.282",
+   "hand": "yuji-syuku, white, under the striding demon",
+   "chosen": false,
+   "why": "Demon first, anger second."
+  },
+  {
+   "work": "nmaa-F1907.639",
+   "hand": "yuji-syuku, white, under the flames",
+   "chosen": false,
+   "why": "The face is lost in the dark silk."
+  },
+  {
+   "work": "nmaa-F1904.289",
+   "hand": "yuji-syuku, white, on the waves",
+   "chosen": false,
+   "why": "It says dragon."
+  },
+  {
+   "work": "nmaa-F1906.3a-c",
+   "hand": "yuji-syuku, black, above the tiger",
+   "chosen": false,
+   "why": "It says tiger, and it is soft."
   },
   {
    "work": "nmaa-F1900.47",
-   "hand": "yuji-boku, red in the cloud",
+   "hand": "yuji-syuku, black, in the cloud",
    "chosen": false,
-   "why": "Storm first, anger second."
-  },
-  {
-   "work": "nmaa-F1902.221",
-   "hand": "yuji-boku, black",
-   "chosen": false,
-   "why": "The word crowds the lifted arm."
-  },
-  {
-   "work": "nmaa-F1907.107",
-   "hand": "yuji-syuku, red on the forehead",
-   "chosen": false,
-   "why": "Too small, and dark on dark."
+   "why": "Storm first. It stays lower down."
   }
  ],
  "sections": [
@@ -114,7 +126,7 @@
    "id": "open",
    "role": "the word",
    "works": [
-    "nmaa-F1907.107"
+    "nmaa-F1905.97"
    ],
    "text": [
     "怒る"
@@ -183,6 +195,16 @@
    "text": [
     "彼は怒りを抑えた。"
    ]
+  },
+  {
+   "id": "sky",
+   "role": "an idiom with 怒 read ど: furious",
+   "works": [
+    "nmaa-F1905.97"
+   ],
+   "text": [
+    "怒髪天を衝く"
+   ]
   }
  ],
  "claims": [
@@ -245,13 +267,24 @@
    "says": "怒り is read いかり, 抑えた is read おさえた",
    "source": "studio context 怒り: 怒りを抑える (いかりをおさえる) hold back your anger",
    "kind": "reading"
+  },
+  {
+   "says": "怒髪天を衝く どはつてんをつく: to look violently angry; literally the angry hair thrusts at the sky",
+   "source": "デジタル大辞泉 怒髪天を衝く: 怒髪が冠をつき上げる。激しい怒りの形相になる, https://kotobank.jp/word/%E6%80%92%E9%AB%AA%E5%A4%A9%E3%82%92%E8%A1%9D%E3%81%8F-584481 (read 2026-12-24)",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows a deity with a fearsome look lifting a vajra",
+   "source": "Museum label, https://asia.si.edu/object/F1905.97/ (read 2026-12-24)",
+   "kind": "fact"
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid behind the head of the mask, and the bare wall above the photograph was carried on in one flat tone. Type stands on Hokusai’s thunder god, on the photograph of the netsuke, on the Shoki painting and on Breaking Waves, where 怒, 思 and 悲 are brushed on the sky with their lower part in red. Below the edge of Kunisada’s print the ground goes on in one flat tone, taken from its floor. The る on the first screen and the three characters over the waves are from Yuji Syuku, a sister face of Yuji Boku.",
+ "changed": "All the pictures are cropped. The word was laid on the hair of the blue deity; when the page opens it comes up from behind the head, the hair swells a little and settles as it was painted. Type also stands on the hair in the last picture, on Hokusai’s thunder god, on the photograph of the netsuke, on the Shoki painting and on Breaking Waves, where 怒, 思 and 悲 are brushed on the sky with their lower part in red. Below the edge of Kunisada’s print the ground goes on in one flat tone, taken from its floor. The word on the first screen and the three characters over the waves are from Yuji Syuku, a sister face of Yuji Boku.",
  "not_checked": [
   "怒ってる？ and 怒ってない。 were written for this page, and no native reader has seen them.",
-  "The pages of the two Cooper Hewitt works, of the mask and of Breaking Waves weren’t opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "so angry your hair stabs the sky is a close, literal English for 怒髪天を衝く; no native reader has seen it beside the painting.",
+  "The pages of the two Cooper Hewitt works and of Breaking Waves weren’t opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
  "adds": {
@@ -269,29 +302,31 @@
   "texts": [],
   "works": [
    {
-    "id": "nmaa-F1907.107",
-    "title": "Mask for Noh performance",
+    "id": "nmaa-F1905.97",
+    "title": "Yaksa form of Vajrapani (Blue Fudo)",
     "ja": "",
     "maker": "unknown",
     "maker_as_given": "Maker not recorded",
-    "date": "1333-1573",
+    "date": "13th-14th century",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1907.107",
-    "page": "https://asia-archive.si.edu/object/F1907.107",
+    "number": "F1905.97",
+    "page": "https://asia.si.edu/object/F1905.97/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese Noh mask; no text",
+    "japanese": "Japanese painting, Kamakura period; no text",
     "state": "checked",
     "shows": [
-     "mask",
-     "bared teeth",
+     "blue-skinned deity",
+     "hair on end",
+     "lifted vajra",
      "fangs",
-     "heavy brows"
+     "glaring eyes",
+     "red cloth"
     ],
-    "acts": "A dark face glares straight out with its teeth bared.",
-    "crop": "1330,0,2600 wide: the ears run off both sides",
-    "px": "5250 across",
-    "watch": "The wall behind is nearly white, so the word can stand behind the head."
+    "acts": "A blue deity lifts a weapon and glares, hair standing straight up.",
+    "crop": "opening 1500,4165,2250,3980; close-up 2150,4095,1860,3100",
+    "px": "5685 across, whole mount",
+    "watch": "Dark brown silk: red letters vanish on the hair in grey, white ones don’t."
    },
    {
     "id": "nmaa-F1900.47",
@@ -420,12 +455,12 @@
   ],
   "moves": [
    {
-    "id": "comes-at-the-reader",
-    "does": "A face as wide as the phone stands in front of its own word, and lunges when it is touched.",
-    "how": "Lay the word on the bare wall behind an object, cut the object out along its own edge, and scale only that layer up and back.",
+    "id": "out-of-the-head",
+    "does": "The word comes up from behind a figure’s head and settles in the hair, which swells and settles with it.",
+    "how": "Three cut-outs of one painting over the whole one: hair, word, head. Move only the word and the hair, and end on the untouched painting.",
     "state": "trial",
-    "seen_in": "怒る: a Noh mask in front of 怒る",
-    "watch": "Never scale below the resting size, or the copy underneath shows. Hide only the foot of the word."
+    "seen_in": "怒る: out of the head of a blue deity",
+    "watch": "Take the head out of the hair’s cut-out, or a second eye shows when it swells."
    }
   ]
  },
@@ -436,14 +471,15 @@
  },
  "line": "Something makes you angry, and it shows in your face.",
  "hands": [
-  "yuji-boku",
-  "yuji-syuku"
+  "yuji-syuku",
+  "yuji-boku"
  ],
  "also_red": [
   "怒って",
   "怒り"
  ],
  "plan_changes": [
-  "After the first judge: the swordsman’s print runs to its own foot; the English of 真っ赤になって怒る stands under it; 怒 shares its red 心 with 思 and 悲."
+  "After the first judge: the swordsman’s print runs to its own foot; the English of 真っ赤になって怒る stands under it; 怒 shares its red 心 with 思 and 悲.",
+  "After the owner’s answer: no mask. New opening from a Kamakura painting, and the idiom 怒髪天を衝く as the last screen."
  ]
 }

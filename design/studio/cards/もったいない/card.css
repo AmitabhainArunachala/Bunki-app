@@ -1,13 +1,37 @@
-/* もったいない. The word is pieced from old cloth and lies under the stitches of a mat of scraps. Every other ground is a tone of the work on it. */
-html, body { background: #20293a; }
-body { color: #17181c; }
-#open { height: 711u; background: #20293a; }
-#meaning { height: 282u; background: #20293a; color: #f1e9d8; }
-.say { position: absolute; left: 20u; top: 222u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+/* もったいない. Good things on the point of being lost. Every flat ground is the darkest ink of the work beside it. */
+html, body { background: #1d1f1c; }
+body { color: #17181a; }
+#open { height: 567.3u; background: #d6cdb1; }
+#ground, #branch { top: 333.33u; visibility: hidden; }
+.sc > #leaf { left: 228u; top: 520u; width: 17.33u; visibility: hidden; }
+#cut { left: 0; top: 0; width: 390u; height: 567u; cursor: pointer; }
+/* The branch comes down, still in bloom, and one leaf after it. At rest the painting is as Hokusai left it. */
+#open.go > #ground, #open.go > #branch, #open.go > #leaf { visibility: visible; }
+#branch { transform-origin: 5u 17u; }
+#open.go > #branch { animation: drops 2.4s linear 1 both; }
+@keyframes drops {
+  0%, 14% { transform: translateY(-14u) rotate(-15deg); animation-timing-function: cubic-bezier(.5,0,.8,.55); }
+  66% { transform: rotate(1.3deg); animation-timing-function: ease-out; }
+  80% { transform: rotate(-.7deg); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+#open.go > #leaf { animation: drifts 4.2s ease-in-out 1 both; }
+@keyframes drifts {
+  0%, 30% { transform: translate(34u, -120u) rotate(-70deg); }
+  52% { transform: translate(-16u, -76u) rotate(30deg); }
+  74% { transform: translate(14u, -34u) rotate(-28deg); }
+  100% { transform: none; }
+}
+#meaning { height: 284u; background: #1d1f1c; color: #f1e9d8; }
+.say { position: absolute; left: 20u; top: 223u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#keep { height: 881u; background: #f7f6f9; }
-#smoke { height: 678u; background: #d4d09f; }
-#silk { height: 808u; background: #f5f7f9; }
-#bow { height: 618u; background: #bda98a; }
-#torn { height: 884u; background: #e2e1e6; }
+#burn { height: 603.5u; background: #dcc08f; }
+#bowl { height: 612u; background: #f1f1f1; }
+#desk { height: 636u; background: #dfcf9f; }
+#robe { height: 712u; background: #471712; color: #f6e8c9; --red: #ffab5e; }
+#turn { position: absolute; left: 20u; top: 642u; min-height: 48u; font: 540 20u/26u GME, GM, serif; }
+#ask { text-decoration: underline; text-decoration-thickness: 1u; text-underline-offset: 4u; }
+#peony { height: 763u; background: #aaa28f; --red: #860a00; }
+#rats { height: 1042u; background: #2b1d10; color: #f3e6c4; --red: #ffa24d; }
+#rats > img { top: 246u; }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

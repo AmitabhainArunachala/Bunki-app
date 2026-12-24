@@ -1,66 +1,60 @@
-/* びっくり. Black is the museum's black behind the mask. The word lies still in the dark, the face comes up, and the letters are thrown. */
+/* びっくり. One man on his own paper. He sits under the word, he starts, and his head throws it into the air. */
 html, body { background: #000; }
 body { color: #15120f; --red: #a30f08; }
-#open { height: 814.3u; background: #000; overflow: hidden; }
-#open > #face { transform-origin: 50% 64%; }
+#open { height: 820u; background: #d5c8af; overflow: visible; z-index: 1; }
+#who { position: absolute; left: 0; top: 308u; width: 390u; transform-origin: 62% 90%; }
 .k { position: absolute; }
-#k1 { left: 14u; top: 70u; width: 167.33u; --x: -4u; --y: -3.3u; --s: .94; --r: 11deg; }
-#k2 { left: 135.67u; top: 199.67u; width: 109.67u; --x: -20u; --y: -22u; --s: .82; --r: -3deg; }
-#k3 { left: 201.67u; top: 20.33u; width: 73.67u; --x: 12u; --y: 66u; --s: .94; --r: 6deg; }
-#k4 { left: 278.67u; top: 59.67u; width: 99.33u; --x: 5u; --y: 3.3u; --s: .94; --r: -13deg; }
-#boo { left: 0; top: 0; width: 390u; height: 814u; cursor: pointer; }
-/* The word lies level in the dark for a second. Then the face, and the word is in the air. */
-#open.go > #face { animation: comes 1.9s linear 1 both; }
-@keyframes comes {
-  0%, 47% { opacity: 0; transform: scale(.7); }
-  47.5% { opacity: 1; transform: scale(.8); animation-timing-function: cubic-bezier(.1,.8,.2,1); }
-  55% { opacity: 1; transform: scale(1.12); }
-  59% { transform: scale(1.12) translateX(-1.6%); }
-  63% { transform: scale(1.11) translateX(1.4%); }
-  67% { transform: scale(1.1) translateX(-.9%); }
-  72% { transform: scale(1.1); animation-timing-function: ease-in-out; }
-  100% { opacity: 1; transform: scale(1); }
+#k1 { left: 14.5u; top: 63u; width: 175u; --x: -20u; --y: 8u; --s: .78; --r: 11deg; }
+#k2 { left: 145u; top: 236u; width: 117.33u; --x: -6u; --y: -80u; --s: .74; --r: -3deg; }
+#k3 { left: 193.33u; top: 17.83u; width: 85.33u; --x: 37u; --y: 71u; --s: .78; --r: 6deg; }
+#k4 { left: 274.17u; top: 90.67u; width: 97u; --x: 24u; --y: -18u; --s: .78; --r: -13deg; }
+#boo { left: 0; top: 0; width: 390u; height: 820u; cursor: pointer; }
+/* The word lies level for a moment. Then he jumps, and the word is in the air. */
+#open.go > #who { animation: starts 1.9s linear 1 both; }
+@keyframes starts {
+  0% { transform: translateY(8u); animation-timing-function: ease-in-out; }
+  43% { transform: translateY(12u) scale(1, .985); animation-timing-function: cubic-bezier(.1,.8,.2,1); }
+  54% { transform: translateY(-34u) rotate(2.4deg) scale(1.02); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+  68% { transform: translateY(3u) rotate(.6deg); }
+  73% { transform: translateX(-3u) rotate(.3deg); }
+  78% { transform: translateX(2.4u); }
+  84% { transform: translateX(-1.4u); }
+  100% { transform: none; }
 }
 #open.go > .k { animation: jumps 1.9s linear 1 both; }
 #open.go > #k2 { animation-delay: .05s; } #open.go > #k3 { animation-delay: .02s; } #open.go > #k4 { animation-delay: .07s; }
 @keyframes jumps {
   0%, 48% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(var(--s)); animation-timing-function: cubic-bezier(.1,.8,.3,1); }
-  60% { transform: translateY(-34u) rotate(calc(var(--r) * -.9)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
+  60% { transform: translateY(-20u) rotate(calc(var(--r) * -.9)); animation-timing-function: cubic-bezier(.6,0,.9,.5); }
   78% { transform: translateY(5u) rotate(calc(var(--r) * .25)); animation-timing-function: ease-out; }
   88% { transform: translateY(-3u); }
   100% { transform: none; }
 }
-#meaning { height: 332u; background: #000; color: #f3e9d2; --red: #ff5a3f; }
+#meaning { height: 318u; background: #d5c8af; }
 .say { position: absolute; left: 20u; top: 256u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#man { height: 826u; background: #d5c8af; }
-#man > img { top: 439u; }
-#box { height: 790u; background: #f6f7f9; overflow: hidden; }
-#box > .wall, #box > .front, #box > #imp, #box > #shade { position: absolute; left: 0; width: 390u; }
-#box > .wall { top: 335u; }
-#box > .front { top: 413.67u; }
-#box > #imp, #box > #shade { left: 68u; width: 254u; top: 206u; }
-#box.up > #shade { opacity: 0; }
-#lid { left: 0; top: 200u; width: 390u; height: 590u; cursor: pointer; }
-#box.up > .front { z-index: 2; }
-#box.up > #imp { z-index: 1; animation: springs 2.6s linear 1; }
-@keyframes springs {
-  0% { transform: none; animation-timing-function: ease-in; }
-  7% { transform: translateY(26u) scale(.99,.96); animation-timing-function: cubic-bezier(.1,.8,.3,1); }
-  17% { transform: translateY(-122u) scale(.97,1.05); animation-timing-function: ease-in-out; }
-  25% { transform: translateY(-88u) rotate(-5deg); animation-timing-function: ease-in-out; }
-  33% { transform: translateY(-108u) rotate(4deg); animation-timing-function: ease-in-out; }
-  41% { transform: translateY(-96u) rotate(-3deg); animation-timing-function: ease-in-out; }
-  50%, 72% { transform: translateY(-100u); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
-}
+#shout { height: 760u; background: #b0aca7; overflow: hidden; }
+#gape { height: 868u; background: #d9c5a8; overflow: hidden; }
+#gape > img { position: absolute; left: 0; top: 349u; width: 350u; }
 /* No red can be read on this silk, so the word is as pale as the quills. */
 #tail { height: 981.3u; background: #987b52; --red: #fbf0d8; }
-#price { height: 768u; background: #d1c8ae; }
-#price > img { top: 264u; }
-#mark { height: 577u; background: #cdb691; }
-@media (prefers-reduced-motion: reduce) { #open.go > *, #box.up > #imp { animation: none; } }
+/* Touch it and it comes at you. */
+#tiger { height: 827u; --red: #8c0a04; background: #b8a77a; overflow: hidden; }
+#beast { transform-origin: 62% 56%; }
+#roar { left: 0; top: 250u; width: 390u; height: 577u; cursor: pointer; }
+#tiger.up > #beast { animation: lunges 1.5s linear 1; }
+@keyframes lunges {
+  0% { transform: none; animation-timing-function: ease-in; }
+  12% { transform: scale(1.0) translateY(5u); animation-timing-function: cubic-bezier(.1,.8,.2,1); }
+  32% { transform: scale(1.3); }
+  38% { transform: scale(1.3) translateX(-1.4%); }
+  44% { transform: scale(1.29) translateX(1.2%); }
+  50% { transform: scale(1.28); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+#mark { height: 576u; background: #cdb691; }
+@media (prefers-reduced-motion: reduce) { #open.go > *, #tiger.up > #beast { animation: none; } }
 #credits { background: #000; color: #cfc4ae; } #credits b { color: #f3e9d2; font-weight: 600; } #credits cite { font-style: normal; }
 /* く and り sit too close in the printed form beside the wide っ. */
-:is(#meaning, #man, #box, #price, #mark) .h:nth-child(3) { margin-left: -.05em; }
-:is(#meaning, #man, #box, #price, #mark) .h:nth-child(4) { margin-left: .035em; }
+:is(#meaning, #gape, #tiger, #mark) .h:nth-child(3) { margin-left: -.05em; }
+:is(#meaning, #gape, #tiger, #mark) .h:nth-child(4) { margin-left: .035em; }

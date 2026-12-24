@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "The word is caught in the thick of a sea battle: boats sail in front of its strokes and behind them. In every section after it something is mixed up, tangled or the wrong way up, and the word is in among it.",
- "acts": "混乱 stands white in the water at Yashima with boats across it. Loose heads whirl round a shouting man. The battle spreads from shore to sea. 混 lies among drawings drawn over each other, 乱 is caught in a net of grass, a packed street is only crowded, and on the last sheet somebody is upside down whichever way it is turned.",
+ "acts": "混乱 stands white in the water at Yashima with boats across it. Loose heads whirl round a shouting man. The battle fills the shore and the sea. 混ざる runs down among drawings drawn over each other, 乱 is caught in a net of grass and its old form 亂 shows the tangled thread in red, a packed street is only crowded, and on the last sheet somebody is upside down whichever way it is turned.",
  "directions": [
   {
    "idea": "The word in the thick of a sea battle, boats before and behind its strokes",
@@ -146,7 +146,7 @@
     "nmaa-F1902.93"
    ],
    "text": [
-    "混乱が広がる"
+    "大混乱"
    ]
   },
   {
@@ -168,6 +168,7 @@
    ],
    "text": [
     "乱",
+    "亂",
     "乱れる"
    ]
   },
@@ -214,12 +215,12 @@
    "kind": "fact"
   },
   {
-   "says": "混乱が広がる the chaos spreads",
-   "source": "広がる takes が for a problem that spreads, 被害が広がる, JMdict in Bunki dictionary, studio context 広がる; 混乱が広がり in a news headline found by search, “米国全土で旅行の混乱が広がり”, aeroxplorer.com (headline only, 2026-12-24)",
+   "says": "大混乱 だいこんらん utter chaos",
+   "source": "通りは大混乱だった。 The street was in utter chaos, in the example bank, studio context 混乱, sentence 3585; まったくの大混乱で in utter chaos, 研究社 新英和中辞典, at https://ejje.weblio.jp/sentence/content/%E5%A4%A7%E6%B7%B7%E4%B9%B1 (read 2026-12-24)",
    "kind": "fact"
   },
   {
-   "says": "混 mix, on コン, kun まざる; 混ざる be mixed together",
+   "says": "混 mix, on コン, kun まざる; 混ざる get mixed up",
    "source": "JMdict in Bunki dictionary, studio context 混ざる",
    "kind": "reading"
   },
@@ -229,8 +230,8 @@
    "kind": "reading"
   },
   {
-   "says": "A dictionary of characters explains 亂, the old form of 乱, as tangled thread",
-   "source": "普及版 字通, もつれた糸、すなわち乱れる意, https://kotobank.jp/word/%e4%b9%b1 (read 2026-12-24)",
+   "says": "The left side of 亂, the old form of 乱, is a tangle of thread",
+   "source": "字通 乱: the left part is a skein of tangled thread with a hand above and below, 乙 on the right is a bone spatula that undoes it, and 亂 as a whole first meant to put in order, https://kotobank.jp/word/%E4%B9%B1-138779 (read 2026-12-24)",
    "kind": "fact"
   },
   {
@@ -245,12 +246,11 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. On the first screen the word was laid over the painted battle, with one boat and the prows at its foot in front of it. The red 混 was laid over Hokusai’s drawings and the red 乱 over the grass stencil, with the drawn lines and the blades showing through. Printed type lies on the gold of the second battle picture and on the sky of Hiroshige’s print. The last sheet of drawings turns round when asked.",
+ "changed": "All the pictures are cropped. On the first screen the word was laid over the painted battle, with one boat and the prows at its foot in front of it. The red 混ざる was laid over Hokusai’s drawings and the red 乱 over the grass stencil, with the drawn lines and the blades showing through. The brushed 亂 was cut from its copybook and coloured, its left side red. Printed type lies on the gold of another part of the same battle screen and on the sky of Hiroshige’s print. The last sheet of drawings turns round when asked.",
  "not_checked": [
   "どっちが上？ 混乱してきた。 was written for this page and no native reader has seen it.",
-  "混乱が広がる is known from news use and from 被害が広がる; no dictionary entry with that exact phrase was opened.",
   "Apart from the Yashima screen, the museums’ own pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
-  "No Japanese master on the shelf wrote 混 or 乱, so the brushed characters are from an open brush typeface, and only that hand was tried.",
+  "No Japanese master on the shelf wrote 混, or 乱 in today’s form, so those brushed characters are from an open brush typeface. 亂 is by Sase Tokusho; the scan was enlarged about two times.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
  "adds": {
@@ -324,7 +324,7 @@
      "overlapping drawings"
     ],
     "acts": "One drawing is laid over another, so that a leg crosses a face.",
-    "crop": "44,72,1250,926",
+    "crop": "420,75,850,925",
     "px": "2537 across",
     "watch": "Only about 950 px tall inside the mount."
    },
@@ -414,7 +414,13 @@
  "cost": {},
  "line": "Nothing is where it should be, and nobody can tell what belongs where.",
  "hands": [
-  "yuji-boku"
+  "yuji-boku",
+  "sase-tokusho"
  ],
- "also_red": []
+ "also_red": [
+  "亂"
+ ],
+ "plan_changes": [
+  "After judging: 混乱が広がる became 大混乱, which dictionaries hold; 混ざる moved from a flat band into the drawings; a master’s 亂 was added to show the tangled thread, and the line about it now speaks of its left side only; the embossed grain in the white letters of the first screen is gone."
+ ]
 }

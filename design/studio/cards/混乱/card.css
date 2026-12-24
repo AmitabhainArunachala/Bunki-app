@@ -8,10 +8,12 @@ body { color: #17181a; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #head { height: 826u; background: #21231f; color: #f4ead6; }
 #spread { height: 907u; background: #23211d; color: #040404; }
-#mix { height: 552u; background: #5a2a1c; color: #f8eedb; }
-#big1 { left: 4u; top: 112u; width: 168u; height: 166u; cursor: pointer; }
-#tangle { height: 800u; background: #2f221c; color: #f4ead6; }
+#mix { height: 568u; background: #5a2a1c; color: #f8eedb; }
+#big1 { left: 240u; top: 20u; width: 140u; height: 370u; cursor: pointer; }
+#tangle { height: 822u; background: #2f221c; color: #f4ead6; }
 #big2 { left: 26u; top: 82u; width: 338u; height: 296u; cursor: pointer; }
+#skein { left: 18u; top: 494u; width: 192u; height: 201u; cursor: pointer; }
+#skein img { display: block; width: 192u; }
 #crowd { height: 626u; background: #264f70; }
 #crowd > .p:last-child { color: #f8f0dd; }
 #which { height: 865u; background: #1d1c1a; color: #f4ead6; }

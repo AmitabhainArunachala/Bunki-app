@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "The word stands where the plum is still in bud: flowers have opened lower down, and the stem with its small round buds passes in front of the strokes.",
- "acts": "まだ stands among plum buds on red. It is still dark at an inn gate, one plum garden is out and one twig isn’t, someone on a bench wants to know if it’s ready, 未 grows behind a fence like a tree, snow falls across the type, and at last the sky is red but no sun is up.",
+ "acts": "まだ stands among plum buds on red. It is still dark at an inn gate, one plum garden is out and one twig isn’t, someone on a bench wants to know if it’s ready, 未 stands behind the hanging twigs of a bare willow, snow falls across the type, and at last the sky is red but no sun is up.",
  "directions": [
   {
    "idea": "The word woven behind a budding plum stem, with the open flowers below it",
@@ -57,7 +57,7 @@
   "chsdm-1955-111-87",
   "chsdm-1941-31-305",
   "nmaa-F1905.19",
-  "nmaa-F1902.21",
+  "nmaa-F1902.20",
   "chsdm-1960-68-1",
   "chsdm-1941-31-269"
  ],
@@ -160,7 +160,7 @@
    "id": "kanji",
    "role": "the kanji",
    "works": [
-    "nmaa-F1902.21"
+    "nmaa-F1902.20"
    ],
    "text": [
     "未",
@@ -190,8 +190,8 @@
  ],
  "claims": [
   {
-   "says": "まだ: still; not yet. With a negative verb it means not yet",
-   "source": "JMdict in Bunki dictionary, studio context まだ, meaning and usage notes; デジタル大辞泉 まだ【未だ】, https://kotobank.jp/word/%E6%9C%AA%E3%81%A0-436041 (read 2026-12-24)",
+   "says": "まだ: still; not yet. With a negative verb it means not yet, and so do まだ and まだです said alone. It is normally written in kana",
+   "source": "JMdict in Bunki dictionary, studio context まだ, meaning and usage notes; デジタル大辞泉 まだ【未だ】, https://kotobank.jp/word/%E6%9C%AA%E3%81%A0-436041 (read 2026-12-24); Tofugu, https://www.tofugu.com/japanese-grammar/mada/, まだ by itself implies “not yet”, and まだです, まだだ (read 2026-12-24); https://okjiten.jp/kanji709.html, which gives no kun reading of 未 inside the jōyō table (read 2026-12-24)",
    "kind": "fact"
   },
   {
@@ -215,9 +215,14 @@
    "kind": "fact"
   },
   {
-   "says": "未 means not yet; on ミ, kun いま(だ), ま(だ)",
-   "source": "JMdict in Bunki dictionary, studio context 未来, kanji entry; https://okjiten.jp/kanji709.html (read 2026-12-24)",
+   "says": "未 means not yet; on ミ, kun ま(だ), a reading outside the jōyō table",
+   "source": "JMdict in Bunki dictionary, studio context 未来, kanji entry, with ま.だ; https://okjiten.jp/kanji709.html (read 2026-12-24), 訓読み: none inside the jōyō table",
    "kind": "reading"
+  },
+  {
+   "says": "未 was first drawn as a tree with young twigs",
+   "source": "漢字／漢和／語源辞典, https://okjiten.jp/kanji709.html, 「大地を覆う木に若い枝が生えた」象形, from which young, small, not yet (read 2026-12-24)",
+   "kind": "fact"
   },
   {
    "says": "未来 みらい the future",
@@ -231,16 +236,17 @@
   },
   {
    "says": "日の出はまだです。 The sun isn’t up yet.",
-   "source": "Example bank, sentence 7288, studio context まだ",
+   "source": "Example bank, sentence 7288, studio context まだ. The museum calls the print Sunrise on a Bridge; no sun is seen in it",
    "kind": "fact"
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. On the first screen the word was laid over the plum painting, with the plum’s own stems and buds kept in front of it and one flower behind it; its だ is the copybook’s た with the two marks of the same book’s が. The brushed まだ？ was laid on the wall of Kunisada’s print. The great 未 was set behind the fence and the twigs of the gold screen. In the snow print some of the printed flakes were laid again over the type. Printed type lies on Seki, the plum garden, the budding twig, the gold screen, the snow and the bridge.",
+ "changed": "All the pictures are cropped. On the first screen the word was laid over the plum painting, with the plum’s own stems and buds kept in front of it and one flower behind it; its だ is the copybook’s た with the two marks of the same book’s が. In Kunisada’s print the pattern on the wall was made paler and the brushed まだ？ laid on it. The gold screen was lit up evenly, and the great 未 laid on it, behind the willow’s hanging twigs. In the snow print some of the printed flakes were laid again over the type. Printed type lies on Seki, the plum garden, the budding twig, the gold screen, the snow and the bridge.",
  "not_checked": [
   "まだ暗い, まだ？, もう咲いた, まだ咲いていない and まだ降っている as set here have not been seen by a native reader.",
   "The works’ own museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
-  "The Hasui print is dated ca. 1920 by the museum; other sources may date it later.",
+  "The Hasui print: the holder’s record gives ca. 1920. The date here, 1933, is the one MFA Boston (50.2856), MOMAT (P00138-092) and VMFA give for the same design, 根津権現の雪, a title that also stands in this sheet’s margin.",
+  "The bridge print: the holder’s record calls it Sunrise on a Bridge and gives no date. The title here follows the box in the print, 高田姿見のはし俤の橋砂利場, and the title and date, 1st month of 1857, of the Brooklyn Museum’s impression.",
   "The kokutei copybook names no writer.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
@@ -369,34 +375,35 @@
     "watch": "Fourth and fifth panels: keep clear of the seams."
    },
    {
-    "id": "nmaa-F1902.21",
-    "title": "Blossoming Plum and Camellia in a Garden Landscape",
+    "id": "nmaa-F1902.20",
+    "title": "Herons and Old Willow",
     "maker": "unknown",
-    "maker_as_given": "Kano Koi (active 1569-1636)",
+    "maker_as_given": "Kano Sadanobu (1596-1623)",
     "date": "1615-1868",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1902.21",
-    "page": "https://asia.si.edu/object/F1902.21/",
+    "number": "F1902.20",
+    "page": "https://asia.si.edu/object/F1902.20/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
     "japanese": "Japanese painter; no text shown",
     "state": "checked",
     "shows": [
-     "plum",
-     "bamboo fence",
+     "willow",
+     "bare twigs",
+     "heron",
      "gold"
     ],
-    "acts": "Plum twigs come up from behind a bamboo fence.",
-    "crop": "2950,100,1650,2650",
-    "px": "6301 across",
-    "watch": "The top edge of the fence is level and can hide a foot."
+    "acts": "Leafless twigs of an old willow hang over bare gold.",
+    "crop": "1500,270,2000,3440",
+    "px": "4764 across",
+    "watch": "The seam between the two panels runs down the crop."
    },
    {
     "id": "chsdm-1960-68-1",
     "title": "Snow scene at Gongen Temple of Nezu",
     "maker": "hasui",
     "maker_as_given": "Kawase Hasui, 1883 – 1957",
-    "date": "ca. 1920",
+    "date": "1933",
     "holder": "Cooper Hewitt, Smithsonian Design Museum",
     "number": "1960-68-1",
     "page": "https://collection.cooperhewitt.org/search/collection/?query=1960-68-1",
@@ -413,14 +420,15 @@
     "acts": "Snow keeps coming down over a gate already white with it.",
     "crop": "330,300,2760,4000",
     "px": "3248 across",
-    "watch": "The signature is at the lower right."
+    "watch": "The signature is at the lower right.",
+    "ja": "根津権現の雪"
    },
    {
     "id": "chsdm-1941-31-269",
-    "title": "Sunrise on a Bridge",
+    "title": "Sugatami Bridge, Omokage Bridge, and Jariba at Takata, in One Hundred Famous Views of Edo",
     "maker": "hiroshige",
     "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
-    "date": "1797-1858",
+    "date": "1857",
     "holder": "Cooper Hewitt, Smithsonian Design Museum",
     "number": "1941-31-269",
     "page": "https://collection.cooperhewitt.org/search/collection/?query=1941-31-269",
@@ -437,7 +445,8 @@
     "acts": "The horizon is red and no sun can be seen.",
     "crop": "180,190,1600,3000",
     "px": "2959 across",
-    "watch": "The title boxes at the upper right are outside the crop."
+    "watch": "The title boxes at the upper right are outside the crop. The holder’s own title is Sunrise on a Bridge.",
+    "ja": "名所江戸百景 高田姿見のはし俤の橋砂利場"
    }
   ]
  },
@@ -447,5 +456,8 @@
   "kokutei-1918-2",
   "yuji-boku"
  ],
- "also_red": []
+ "also_red": [],
+ "plan_changes": [
+  "After judging: the great 未 moved from the plum screen nmaa-F1902.21, whose plum is in full flower, to the bare willow of nmaa-F1902.20, because 未 means not yet and began as a tree with young twigs."
+ ]
 }

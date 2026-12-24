@@ -1,11 +1,11 @@
 /* global document, matchMedia */
-// The word lies still in the dark, then the face comes up and throws it. Touch it to be startled again.
+// He sits under the word, then he starts and his head throws it. Touch him to startle him again.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const open = document.getElementById('open');
-const box = document.getElementById('box');
+const tiger = document.getElementById('tiger');
 const jump = () => { if (calm.matches) return; open.classList.remove('go'); void open.offsetWidth; open.classList.add('go'); };
 document.getElementById('k4').addEventListener('animationend', () => open.classList.remove('go'));
 document.getElementById('boo').addEventListener('click', jump);
-document.getElementById('imp').addEventListener('animationend', () => box.classList.remove('up'));
-document.getElementById('lid').addEventListener('click', () => { box.classList.remove('up'); void box.offsetWidth; box.classList.add('up'); });
+document.getElementById('beast').addEventListener('animationend', () => tiger.classList.remove('up'));
+document.getElementById('roar').addEventListener('click', () => { tiger.classList.remove('up'); void tiger.offsetWidth; tiger.classList.add('up'); });
 jump();

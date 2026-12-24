@@ -10,8 +10,8 @@ body { color: #15120f; }
 #ask { left: 8u; top: 20u; width: 370u; height: 185u; }
 #out { height: 632u; background: #2f8a80; }
 #notyet { height: 494u; background: #b9a88c; }
-#kanji { height: 626u; background: #a98a4c; }
-#big { left: 34u; top: 185u; width: 250u; height: 255u; }
+#kanji { height: 670u; background: #ae8e4a; }
+#big { left: 146u; top: 216u; width: 236u; height: 250u; }
 #snow { height: 565u; background: #8895a6; }
 .sc > img.flakes { left: 200u; top: 0; width: 190u; pointer-events: none; }
 #dawn { height: 731u; background: #e8d9b8; }

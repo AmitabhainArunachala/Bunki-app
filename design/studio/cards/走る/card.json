@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "The word rides: 走 sits astride a galloping horse and the horse leaps over る. Every section after it shows something else on the run: people in rain, a ship, a foot, a month, a courier.",
- "acts": "走 is the rider on Hokusai’s horse. Below, people run up and down a slope in the rain, a ship runs on the wind, the foot in 走 is as red as a pigeon’s foot, December is the month that runs, and a courier runs past two walkers.",
+ "acts": "走 is the rider on Hokusai’s horse. Below, people run up and down a slope in the rain, a ship runs on the wind, the foot in 走 is red over three demons at full run, December is the month that runs, and a courier runs past two walkers.",
  "directions": [
   {
    "idea": "走 astride the horse’s back, る under the belly",
@@ -43,7 +43,7 @@
   "the brown of the mane",
   "grey rain",
   "yellow sky and pale bay",
-  "bare paper",
+  "gold silk and mist",
   "snow sky",
   "gate red",
   "dusk road"
@@ -53,7 +53,7 @@
   "nmaa-F1904.228",
   "chsdm-1948-134-46",
   "chsdm-1941-31-226",
-  "nmaa-F1904.222",
+  "nmaa-F1998.26.2",
   "chsdm-1960-68-1",
   "chsdm-1948-134-8"
  ],
@@ -142,7 +142,7 @@
    "id": "kanji",
    "role": "the kanji",
    "works": [
-    "nmaa-F1904.222"
+    "nmaa-F1998.26.2"
    ],
    "text": [
     "走"
@@ -220,8 +220,8 @@
    "kind": "fact"
   },
   {
-   "says": "One old story: the month when even priests run",
-   "source": "語源由来辞典, https://gogen-yurai.jp/shiwasu/, 師匠の僧がお経をあげるために、東西を馳せる月, the best known of several explanations, the true origin unknown; 日本大百科全書 gives the same story, https://kotobank.jp/word/%E5%B8%AB%E8%B5%B0-522848 (both read 2026-12-24)",
+   "says": "One old story: 師 are priests, and in this month even they run",
+   "source": "語源由来辞典, https://gogen-yurai.jp/shiwasu/, 師匠の僧がお経をあげるために、東西を馳せる月, the best known of several explanations, 師走 itself called ateji and the true origin unknown; 日本大百科全書 gives the same story, https://kotobank.jp/word/%E5%B8%AB%E8%B5%B0-522848 (both read 2026-12-24)",
    "kind": "story"
   },
   {
@@ -236,9 +236,10 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. 走 was laid on the back of Hokusai’s horse, turned a little, and る under its belly. The great 走 was laid on the pigeon’s sheet, its lower part in red. Printed type lies on the rain, the bay, the pigeon’s sheet, the snow sky and the evening road.",
+ "changed": "All the pictures are cropped. 走 was laid on the back of Hokusai’s horse, turned a little, and る under its belly. The great 走 was laid on the Shuten Dōji scroll, its lower part in red. Printed type lies on the rain, the bay, the scroll, the snow sky and the evening road.",
  "not_checked": [
   "飛脚が道を走る and 雨の中を走る were written for this page and no native reader has seen them.",
+  "The Hasui print: the holder’s record gives ca. 1920. The date here, 1933, is the one MFA Boston (50.2856), MOMAT (P00138-092) and VMFA give for the same design, 根津権現の雪, a title that also stands in this sheet’s margin.",
   "The museums’ own pages for the six works weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
   "The kokutei copybooks name no writer.",
   "Drawn and photographed in Chromium only, never on a phone."
@@ -360,35 +361,36 @@
     "watch": "The hill starts 150 units down: one line of type fits over it."
    },
    {
-    "id": "nmaa-F1904.222",
-    "title": "Pigeon",
-    "maker": "hokusai",
-    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
-    "date": "1760-1849",
+    "id": "nmaa-F1998.26.2",
+    "title": "The Tale of Shuten Dōji, second scroll",
+    "maker": "unknown",
+    "maker_as_given": "Kano Shoun (1637-1702)",
+    "date": "1700",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.222",
-    "page": "https://asia.si.edu/object/F1904.222/",
+    "number": "F1998.26.2",
+    "page": "https://asia.si.edu/object/F1998.26.2/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese work; its own writing stays outside the crop",
+    "japanese": "Japanese painter; its own writing stays outside the crop",
     "state": "checked",
     "shows": [
-     "pigeon",
-     "red foot",
-     "grains",
-     "bare paper"
+     "demons",
+     "running",
+     "bare feet",
+     "weapons",
+     "mist"
     ],
-    "acts": "A pigeon pecks at grains on thin red feet.",
-    "crop": "1130,0,1570,2360",
-    "px": "3300 across",
-    "watch": "The upper third is bare and holds a great character."
+    "acts": "Three fanged figures run, each with one foot kicked up behind.",
+    "crop": "3850,390,3700,5060",
+    "px": "32753 across",
+    "watch": "The museum’s file is 192 MB: cut it once and work from the cut."
    },
    {
     "id": "chsdm-1960-68-1",
     "title": "Snow scene at Gongen Temple of Nezu",
     "maker": "hasui",
     "maker_as_given": "Kawase Hasui",
-    "date": "ca. 1920",
+    "date": "1933",
     "holder": "Cooper Hewitt, Smithsonian Design Museum",
     "number": "1960-68-1",
     "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/127571",
@@ -402,10 +404,11 @@
      "umbrella",
      "lantern"
     ],
-    "acts": "Two people go by a red gate under one umbrella while it snows.",
+    "acts": "Two people go by a red gate while it snows, the taller one under an umbrella.",
     "crop": "216,290,2380,4170: inside the margin, clear of the signature",
     "px": "3248 across",
-    "watch": "The sky at the upper right holds pale type."
+    "watch": "The sky at the upper right holds pale type.",
+    "ja": "根津権現の雪"
    },
    {
     "id": "chsdm-1948-134-8",
@@ -440,5 +443,8 @@
  "hands": [
   "kokutei-1921-4",
   "kokutei-1918-2"
+ ],
+ "plan_changes": [
+  "After judging: the pigeon under the great 走 (nmaa-F1904.222) was only pecking. In its place, three demons at full run from the Shuten Dōji scroll, nmaa-F1998.26.2."
  ]
 }

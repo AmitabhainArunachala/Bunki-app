@@ -4,95 +4,117 @@
  "made_by": "maker-もったいない",
  "tier": "picture",
  "state": "ready",
- "idea": "The word itself is made of leftovers: its characters are cut from five old pieces of cloth and sewn down on a child’s sleeping mat that is itself all scraps.",
- "acts": "Six characters in old silks and cottons lie on a mat of indigo scraps, under the mat’s own stitches. Below, written-on paper has become an undershirt, time goes up in smoke, a silk kimono is too good for me, people bow low at praise, and at the end a finely painted sheet has lost its edges.",
+ "idea": "Cut down in full bloom: an axe, and in front of it on the ground a branch with all its flowers still on it. Something good is being lost while you look.",
+ "acts": "The branch drops into the picture still in bloom, and one leaf comes after it. Then the flowers burn, a broken bowl turns out to have been too good to throw away, a man sits his time away, a fine robe hangs unworn, a poor man looks up at flowers too good for him, and the rats let nothing go to waste.",
  "directions": [
   {
-   "idea": "Each character cut from a different old cloth and sewn on the mat of scraps",
-   "expected": 0.15,
+   "idea": "An axe and a branch cut off in full bloom, the word on the bare paper above",
+   "expected": 0.2,
    "chosen": true,
-   "why": "The word is made the way the mat was. No other word could be written like this."
+   "why": "Cover the word and it is still there: who would cut that down?"
   },
   {
-   "idea": "The same mat with all six characters in one pale colour",
-   "expected": 0.6,
-   "chosen": false,
-   "why": "It reads fastest, but 直す or 布 could stand there."
-  },
-  {
-   "idea": "A closer piece of the mat with the word in two columns",
-   "expected": 0.6,
-   "chosen": false,
-   "why": "The mat stops being one whole thing, and the word is only placed on it."
-  },
-  {
-   "idea": "Black brush characters down the torn edge of a painted sheet",
+   "idea": "The whole of the same sheet, with the scowling man",
    "expected": 0.3,
    "chosen": false,
-   "why": "The sheet says waste at once, but the characters are small and tangle with the flowers. The sheet closes the page instead."
+   "why": "His face is good, but at phone size word, axe and flowers all shrink and crowd each other."
+  },
+  {
+   "idea": "The branches in bloom burning, the word under the smoke",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Says it at once when large, but the flowers are tiny on a phone. It became the second picture."
+  },
+  {
+   "idea": "A man asleep over his writing table",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Wasted time, only one half of the word."
+  },
+  {
+   "idea": "A poor man under a pot of peonies",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "Beautiful, but it says too good for me, not a waste."
+  },
+  {
+   "idea": "Rats at the rice",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "A stranger would say greedy, or plenty."
   }
  ],
  "moves": [
-  "sewn-from-scraps",
-  "behind-the-stitching",
-  "whole-length-object",
-  "one-giant"
+  "living-picture",
+  "bare-ground",
+  "object-fills-the-wall",
+  "done-twice"
  ],
  "grounds": [
-  "patched indigo",
-  "the mat’s darkest thread",
-  "white, with a paper undershirt",
-  "winter sky and smoke",
-  "white silk",
-  "evening sky over a road",
-  "torn painted paper"
+  "pale paper with an axe",
+  "the robe’s dark ink",
+  "a fan on its yellow mount",
+  "grey studio light round a red bowl",
+  "a page of a sketch album",
+  "gold leaf",
+  "grey evening paper",
+  "the dark between rice bales"
  ],
  "season": "",
  "works": [
-  "chsdm-2017-15-1",
-  "chsdm-1942-86-87",
-  "chsdm-1956-64-14",
-  "chsdm-1943-30-2",
-  "chsdm-1942-86-29",
-  "nmaa-F1916.648",
-  "chsdm-2009-36-2",
-  "chsdm-1948-134-30",
-  "chsdm-1931-4-65",
-  "chsdm-1948-134-38",
-  "chsdm-1962-4-1-a_f"
+  "nmaa-F1904.220",
+  "nmaa-F1898.135g",
+  "nmaa-F1897.61",
+  "nmaa-F1904.357",
+  "nmaa-F1905.17-18",
+  "nmaa-F1903.216",
+  "nmaa-F1904.132"
  ],
  "texts": [],
  "lessons": [
   "readable-hand",
-  "picture-is-the-word",
+  "picture-acts-the-word",
+  "small-movement",
   "printed-form-too",
   "several-works",
-  "idea-to-the-foot"
+  "real-untouched"
  ],
  "openings": [
   {
-   "work": "chsdm-2017-15-1",
-   "hand": "kokutei-1919-kana and kokutei-1918-2, each character cut from another old cloth",
+   "work": "nmaa-F1904.220",
+   "hand": "kokutei-1919-kana and kokutei-1918-2, black, on the bare paper over the axe",
    "chosen": true,
-   "why": "The word is made of leftovers, and it still reads."
+   "why": "The largest word, the clearest loss."
   },
   {
-   "work": "chsdm-2017-15-1",
-   "hand": "the same hand, all in one undyed colour",
+   "work": "nmaa-F1904.220",
+   "hand": "the same hand, smaller, the whole sheet",
    "chosen": false,
-   "why": "Clearest, but only a word on a cloth."
+   "why": "Crowded at phone size."
   },
   {
-   "work": "chsdm-2017-15-1",
-   "hand": "the same hand, pale, in two columns on a closer crop",
+   "work": "nmaa-F1898.135g",
+   "hand": "the same hand, under the fan",
    "chosen": false,
-   "why": "The whole mat is lost."
+   "why": "The flowers are too small."
   },
   {
-   "work": "chsdm-1962-4-1-a_f",
-   "hand": "yuji-boku, black, down the torn edge",
+   "work": "nmaa-F1904.357",
+   "hand": "the same hand, over the sleeper",
    "chosen": false,
-   "why": "Small, and tangled in the leaves."
+   "why": "Only wasted time."
+  },
+  {
+   "work": "nmaa-F1903.216",
+   "hand": "the same hand, in the sky",
+   "chosen": false,
+   "why": "Longing, not waste."
+  },
+  {
+   "work": "nmaa-F1904.132",
+   "hand": "the same hand, among the rats",
+   "chosen": false,
+   "why": "Reads as plenty, and the word lies on the rats."
   }
  ],
  "sections": [
@@ -100,12 +122,7 @@
    "id": "open",
    "role": "the word",
    "works": [
-    "chsdm-2017-15-1",
-    "chsdm-1942-86-87",
-    "chsdm-1956-64-14",
-    "chsdm-1943-30-2",
-    "chsdm-1942-86-29",
-    "nmaa-F1916.648"
+    "nmaa-F1904.220"
    ],
    "text": [
     "もったいない"
@@ -121,59 +138,70 @@
    ]
   },
   {
-   "id": "keep",
-   "role": "use: a pity to throw away",
+   "id": "burn",
+   "role": "the word as a cry",
    "works": [
-    "chsdm-2009-36-2"
+    "nmaa-F1898.135g"
+   ],
+   "text": [
+    "ああ、もったいない！"
+   ]
+  },
+  {
+   "id": "bowl",
+   "role": "use: too good to throw away",
+   "works": [
+    "nmaa-F1897.61"
    ],
    "text": [
     "捨てるのはもったいない"
    ]
   },
   {
-   "id": "smoke",
+   "id": "desk",
    "role": "use: time",
    "works": [
-    "chsdm-1948-134-30"
+    "nmaa-F1904.357"
    ],
    "text": [
     "時間がもったいない。"
    ]
   },
   {
-   "id": "silk",
-   "role": "use: too good for me, a sentence",
+   "id": "robe",
+   "role": "use: a waste not to, and too good to; a touch turns one into the other",
    "works": [
-    "chsdm-1931-4-65"
+    "nmaa-F1905.17-18"
    ],
    "text": [
-    "この服はわたしにはもったいない。"
+    "着ないのはもったいない。",
+    "もったいなくて着られない。"
    ]
   },
   {
-   "id": "bow",
-   "role": "use: an answer to praise",
+   "id": "peony",
+   "role": "use: too good for me",
    "works": [
-    "chsdm-1948-134-38"
+    "nmaa-F1903.216"
    ],
    "text": [
-    "もったいないお言葉"
+    "わたしにはもったいない。"
    ]
   },
   {
-   "id": "torn",
-   "role": "the word alone, as a cry",
+   "id": "rats",
+   "role": "use: もったいないから, too good to waste, so",
    "works": [
-    "chsdm-1962-4-1-a_f"
+    "nmaa-F1904.132"
    ],
    "text": [
-    "もったいない！"
+    "もったいないから、ぜんぶ食べる。"
    ]
   }
  ],
  "claims": [
   {
-   "says": "もったいない: too good to waste, a shame to waste; i-adjective",
+   "says": "もったいない: too good to waste; i-adjective",
    "source": "JMdict in Bunki dictionary, studio context もったいない",
    "kind": "fact"
   },
@@ -183,82 +211,78 @@
    "kind": "fact"
   },
   {
-   "says": "It is said when something useful is left unused or wasted, and one minds",
-   "source": "デジタル大辞泉 sense 1, 有用なのにそのままにしておいたり、むだにしてしまったりするのが惜しい, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881",
+   "says": "It is said when something still good is thrown away, spoiled or never used",
+   "source": "デジタル大辞泉 sense 1, 有用なのにそのままにしておいたり、むだにしてしまったりするのが惜しい, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881 (read again 2026-12-24)",
    "kind": "fact"
   },
   {
-   "says": "The mat is a child’s sleeping mat made of layers of indigo-dyed cotton scraps",
-   "source": "https://www.cooperhewitt.org/2018/07/19/pieced-and-patched/ (read 2026-12-24)",
+   "says": "ああ、もったいない！ Oh, what a waste!",
+   "source": "“what a waste, what a shame”, https://kaikki.org/dictionary/Japanese/meaning/%E5%8B%BF/%E5%8B%BF%E4%BD%93/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84.html; ああ、もったいないことした。 in https://www.tofugu.com/japanese/mottainai/ (read 2026-12-24)",
    "kind": "fact"
   },
   {
-   "says": "The mat, the undershirt, the kimono and the five cloths of the word were made in Japan",
-   "source": "“made in: Japan” or “Origin: Japan” in each museum record: https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/d7.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/41.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/33.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/39.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/ed.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/84.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/67.txt, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/c1.txt (read 2026-12-24)",
+   "says": "On the fan, branches with white blossom are burning in front of a man with an axe at his feet",
+   "source": "Seen in the painting; the museum’s title, Buddhist allegory of a priest burning cherry branches, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/cc.txt",
    "kind": "fact"
   },
   {
-   "says": "捨てるのはもったいない it’s a shame to throw it away",
+   "says": "捨てるのはもったいない it’s too good to throw away",
    "source": "デジタル大辞泉 sense 1 has 捨てるのはもったいない as its example, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881; studio context もったいない",
    "kind": "fact"
   },
   {
-   "says": "The undershirt is plaited from old paper that had been written on, and the dark flecks are the ink",
-   "source": "“Plaited recycled paper”, “Recycled handwritten material reads as irregular black spots”, https://www.cooperhewitt.org/?p=10629 (read 2026-12-24)",
+   "says": "The bowl was broken and repaired with gold",
+   "source": "“gold lacquer repair”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/9b.txt; seen in the photograph",
    "kind": "fact"
   },
   {
-   "says": "The undershirt opens at the front, and strands join the fronts to the back",
-   "source": "“Vest which opens at the front; fronts connected to back by two twisted strands on each side”, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/67.txt (read 2026-12-24)",
-   "kind": "fact"
-  },
-  {
-   "says": "時間がもったいない。 It’s a waste of time.",
+   "says": "時間がもったいない。 What a waste of time.",
    "source": "studio context もったいない; Tatoeba sentence at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence",
    "kind": "fact"
   },
   {
-   "says": "People in Hiroshige’s Hamamatsu stand and squat by a fire under a tree, and one smokes a pipe",
-   "source": "Seen in the print",
+   "says": "着ないのはもったいない。 The pattern 〜ないのはもったいない, a waste not to",
+   "source": "料理に使わないのはもったいない, “it’s a waste not to use them in cooking”, Jreibun sentence at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence (read 2026-12-24)",
    "kind": "fact"
   },
   {
-   "says": "この服はわたしにはもったいない。 These clothes are too good for me.",
-   "source": "Tatoeba sentence at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence; the English is reworded",
+   "says": "もったいなくて着られない。 The pattern もったいなくて + cannot, too good to use",
+   "source": "もったいなくて使えない, in the title of https://kinarino.jp/cat6/44635; 口にするのがもったいないほど美しい, Jreibun at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence",
    "kind": "fact"
   },
   {
-   "says": "もったいないお言葉 is a humble answer to praise: you’re too kind",
-   "source": "studio context もったいない, usage notes; デジタル大辞泉 sense 2, 身に過ぎておそれ多い, もったいないおほめのお言葉, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881",
+   "says": "The screen shows garments hung up, with nobody there",
+   "source": "“assorted women’s garments draped over”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/83.txt; seen in the painting",
    "kind": "fact"
   },
   {
-   "says": "The people on the road in Hiroshige’s Fujikawa are bowing to a procession",
-   "source": "https://www.metmuseum.org/art/collection/search/56906, “Officials from Fujikawa bow and welcome a procession” (read 2026-12-24); seen in the print; “Villagers bowing down as head of daimyo procession reaches the entrance of village”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/9f.txt",
+   "says": "わたしにはもったいない。 That’s too good for me.",
+   "source": "この服はわたしにはもったいない, “This suit is too good for me”, Tatoeba at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence; the section on “too good for” in https://www.tofugu.com/japanese/mottainai/; デジタル大辞泉 sense 2, 身に過ぎておそれ多い, https://kotobank.jp/word/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84-645881",
    "kind": "fact"
   },
   {
-   "says": "もったいない said alone is a cry: what a waste!",
-   "source": "“what a waste, what a shame”, https://kaikki.org/dictionary/Japanese/meaning/%E5%8B%BF/%E5%8B%BF%E4%BD%93/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84.html (read 2026-12-24)",
+   "says": "もったいないから gives the reason: too good to waste, so",
+   "source": "勿体ないからいらないよ, Jreibun at https://jisho.org/search/%E3%82%82%E3%81%A3%E3%81%9F%E3%81%84%E3%81%AA%E3%81%84%20%23sentence; 捨てたらもったいないからマフィンでも作ろう, https://www.tofugu.com/japanese/mottainai/",
    "kind": "fact"
   },
   {
-   "says": "The torn sheet is hand painted paper, made in Japan",
-   "source": "“Hand painted on handmade paper”, “made in: Japan”, “Small brown heron … alighting amidst blue and pink blossoms”, the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/48.txt (read 2026-12-24)",
+   "says": "The heap in Hokusai’s painting is rice bales",
+   "source": "The museum’s title, Rats and rice bales, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/b9.txt",
    "kind": "fact"
   },
   {
-   "says": "捨てる すてる, 時間 じかん, 服 ふく, お言葉 おことば",
+   "says": "捨てる すてる, 時間 じかん, 着る きる, 食べる たべる",
    "source": "JMdict in Bunki dictionary",
    "kind": "reading"
   }
  ],
  "wanted": [],
- "changed": "The mat was photographed lying on its side and stands upright here. The characters of the word were cut out of photographs of five other old cloths and laid under the mat’s own stitches. The two Hiroshige prints and the kimono are cropped and have type laid on them. The close view of the net is shown larger than its file.",
+ "changed": "All the pictures are cropped. The word was laid on the bare paper of the painting with the axe. When the page opens, its branch and one leaf are lifted off and drop back into place; at rest the painting is as it was. Type also stands on the mount under the fan, on the floor under the bowl, on the album page and on the sky over the peonies. The rats are shown a little larger than their file.",
  "not_checked": [
-  "もったいない！ alone on the last screen was set for this page, and no native reader has seen it.",
+  "ああ、もったいない！, 着ないのはもったいない, もったいなくて着られない and もったいないから、ぜんぶ食べる were put together for this page from known patterns, and no native reader has seen them.",
   "No native reader has seen how the sentences sit with the pictures.",
-  "No museum page says why the paper sheet is torn. The page doesn’t say either.",
+  "The museum calls the man with the axe a priest and the scene an allegory. The page says neither, since no source was found that tells the story.",
+  "The museum dates Hiroshige’s album to the mid-eighteenth century, before he was born, so the page says undated.",
   "The kokutei copybooks name no writer. っ is their つ, set small.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
@@ -267,264 +291,173 @@
   "texts": [],
   "works": [
    {
-    "id": "chsdm-2017-15-1",
-    "title": "Child's sleeping mat (boro shikimono)",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "late 19th century",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "2017-15-1",
-    "page": "https://www.cooperhewitt.org/2018/07/19/pieced-and-patched/",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese textile; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/d7.txt",
-    "state": "checked",
-    "shows": [
-     "patches",
-     "indigo",
-     "stitches",
-     "scraps"
-    ],
-    "acts": "Dozens of leftover pieces of indigo cloth sewn into one mat.",
-    "crop": "The whole mat, turned a quarter to stand upright",
-    "px": "7254 across",
-    "watch": "The pale and plaid patches fight pale letters: keep the strokes on the dark ones."
-   },
-   {
-    "id": "chsdm-1942-86-87",
-    "title": "Textile",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "17th–18th century",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1942-86-87",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/77539",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese textile; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/41.txt",
-    "state": "checked",
-    "shows": [
-     "cloth",
-     "red",
-     "chrysanthemum"
-    ],
-    "acts": "A piece of red silk with pale chrysanthemum wheels.",
-    "crop": "1480,1450,560 for も; 1560,1640,760 for っ",
-    "px": "3000 across",
-    "watch": ""
-   },
-   {
-    "id": "chsdm-1956-64-14",
-    "title": "Child's kimono",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "late 18th century",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1956-64-14",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/115562",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese textile; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/33.txt",
-    "state": "checked",
-    "shows": [
-     "cloth",
-     "orange",
-     "flower"
-    ],
-    "acts": "Orange cotton with a pale flower pattern.",
-    "crop": "4080,2000,1000 for た",
-    "px": "7189 across",
-    "watch": ""
-   },
-   {
-    "id": "chsdm-1943-30-2",
-    "title": "Fragment",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "19th century",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1943-30-2",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/78171",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese textile; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/39.txt",
-    "state": "checked",
-    "shows": [
-     "cloth",
-     "cream",
-     "stream"
-    ],
-    "acts": "Cream silk with a stream in gold and flowers.",
-    "crop": "1900,1500,1100 for the first い",
-    "px": "3814 across",
-    "watch": ""
-   },
-   {
-    "id": "chsdm-1942-86-29",
-    "title": "Fragment",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "18th century",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1942-86-29",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/77475",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese textile; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/ed.txt",
-    "state": "checked",
-    "shows": [
-     "cloth",
-     "gold",
-     "flower"
-    ],
-    "acts": "A torn piece of yellow-gold silk with flowers.",
-    "crop": "1900,700,1700 for な",
-    "px": "5030 across",
-    "watch": ""
-   },
-   {
-    "id": "nmaa-F1916.648",
-    "title": "Brocade, silk",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "1615-1868",
+    "id": "nmaa-F1904.220",
+    "title": "Buddhist allegory of a priest burning cherry branches",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "undated",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1916.648",
-    "page": "https://asia.si.edu/object/F1916.648/",
+    "number": "F1904.220",
+    "page": "https://asia.si.edu/object/F1904.220/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese textile; no text; origin: Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/fsg/84.txt",
+    "japanese": "Japanese painter; no text shown",
     "state": "checked",
     "shows": [
-     "cloth",
-     "cream",
-     "chrysanthemum"
+     "axe",
+     "branch",
+     "blossom",
+     "man"
     ],
-    "acts": "A narrow strip of brocade with large chrysanthemum wheels.",
-    "crop": "1350,150,1500 for the last い",
-    "px": "6000 across",
-    "watch": ""
+    "acts": "A branch cut off in full bloom lies on the ground in front of the axe.",
+    "crop": "The left half, full height",
+    "px": "3300 across",
+    "watch": "The right half is the man, scowling. Together they are too wide for a phone."
    },
    {
-    "id": "chsdm-2009-36-2",
-    "title": "Sweat Protector (koyori ase-hajiki)",
-    "maker": "unknown",
-    "maker_as_given": "",
-    "date": "1850–60",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "2009-36-2",
-    "page": "https://www.cooperhewitt.org/?p=10629",
+    "id": "nmaa-F1898.135g",
+    "title": "Buddhist allegory of a priest burning cherry branches",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1898.135g",
+    "page": "https://asia.si.edu/object/F1898.135g/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese undergarment; the writing in the strings can’t be read; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/67.txt",
-    "state": "checked",
-    "shows": [
-     "paper string",
-     "net",
-     "undershirt",
-     "reuse"
-    ],
-    "acts": "An undershirt plaited from paper that had been written on; the ink shows as dark flecks.",
-    "crop": "The whole garment, and 905,1742,520,366 for the flecks",
-    "px": "3000 across",
-    "watch": "The flecks show only at full size."
-   },
-   {
-    "id": "chsdm-1948-134-30",
-    "title": "Hamamatsu, Wintertime, in The Fifty-Three Stations of the Tokaido Road",
-    "maker": "hiroshige",
-    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
-    "date": "ca. 1834",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1948-134-30",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97961",
-    "terms": "CC0 in Smithsonian Open Access",
-    "credit": "CC0",
-    "japanese": "Japanese print designer; no text shown",
+    "japanese": "Japanese painter; his signature is cut off by the crop",
     "state": "checked",
     "shows": [
      "fire",
-     "smoke",
-     "tree",
-     "smoking",
-     "rest"
+     "branch",
+     "blossom",
+     "man",
+     "axe",
+     "smoke"
     ],
-    "acts": "People stand and squat round a fire while the smoke goes up past the tree.",
-    "crop": "870,62,1260,1830",
-    "px": "3000 across",
-    "watch": "The title stands to the left of the crop, the signature to the right."
+    "acts": "Branches still in flower burn, and the man who cut them watches the smoke.",
+    "crop": "The right half of the fan with the mount below it",
+    "px": "3667 across",
+    "watch": "The flowers are small."
    },
    {
-    "id": "chsdm-1931-4-65",
-    "title": "Kimono",
+    "id": "nmaa-F1897.61",
+    "title": "Ohi ware shallow tea bowl",
     "maker": "unknown",
     "maker_as_given": "",
-    "date": "ca. 1800",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1931-4-65",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/44479",
+    "date": "18th–19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1897.61",
+    "page": "https://asia.si.edu/object/F1897.61/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese garment; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/c1.txt",
+    "japanese": "Japanese ware, Kanazawa, in the museum’s own record",
     "state": "checked",
     "shows": [
-     "kimono",
-     "silk",
-     "plum",
-     "bird",
-     "white"
+     "bowl",
+     "gold",
+     "repair",
+     "red"
     ],
-    "acts": "A white silk kimono seen from the back, almost bare above and embroidered below.",
-    "crop": "570,60,1400,2900",
-    "px": "2552 across",
-    "watch": "The bare back holds three columns of type."
+    "acts": "A broken rim has been set back in with gold.",
+    "crop": "The middle of the bowl, running off both sides",
+    "px": "10636 across",
+    "watch": ""
    },
    {
-    "id": "chsdm-1948-134-38",
-    "title": "Fujikawa, Approach of a Nobleman, in The Fifty-Three Stations of the Tokaido Road",
+    "id": "nmaa-F1904.357",
+    "title": "Album: Miscellaneous Sketches",
     "maker": "hiroshige",
-    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
-    "date": "ca. 1834",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1948-134-38",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/97969",
+    "maker_as_given": "Utagawa Hiroshige",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.357",
+    "page": "https://asia.si.edu/object/F1904.357/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese print designer; the writing is on the posts in the scene",
+    "japanese": "Japanese painter; only his seal shows",
     "state": "checked",
     "shows": [
-     "bow",
-     "procession",
-     "willow"
+     "man",
+     "desk",
+     "sleep",
+     "haze"
     ],
-    "acts": "People are down on the road with their heads low.",
-    "crop": "745,95,1240,1650",
-    "px": "3000 across",
-    "watch": "Title to the right of the crop."
+    "acts": "A man at his writing table, chin on hand, writes nothing.",
+    "crop": "The right-hand page of one opening, FS-6342_08",
+    "px": "2403 across",
+    "watch": "75 pictures in one album; the shelf shows only the wave."
    },
    {
-    "id": "chsdm-1962-4-1-a_f",
-    "title": "Scenic",
+    "id": "nmaa-F1905.17-18",
+    "title": "Garments hung on screens",
     "maker": "unknown",
     "maker_as_given": "",
-    "date": "1885–1895",
-    "holder": "Cooper Hewitt, Smithsonian Design Museum",
-    "number": "1962-4-1-a/f",
-    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/132607",
+    "date": "first half 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1905.17-18",
+    "page": "https://asia.si.edu/object/F1905.17-18/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese wall paper; no text; made in Japan in the museum’s own record, https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan/chndm/48.txt",
+    "japanese": "Japanese screens; no text shown",
     "state": "checked",
     "shows": [
-     "paper",
-     "torn",
-     "bird",
-     "flower"
+     "robe",
+     "rack",
+     "gold",
+     "nobody"
     ],
-    "acts": "A finely painted sheet with a bird, its edges torn away.",
-    "crop": "The whole sheet",
-    "px": "5304 across",
-    "watch": "It is paper, not cloth."
+    "acts": "A fine robe hangs on its rack, and nobody wears it.",
+    "crop": "The small rack on the right-hand screen",
+    "px": "7968 across both",
+    "watch": "A fold runs down through the robe."
+   },
+   {
+    "id": "nmaa-F1903.216",
+    "title": "A Seated Man Looking at Potted Peonies",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "undated",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1903.216",
+    "page": "https://asia.si.edu/object/F1903.216/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; his signature stands at the lower left",
+    "state": "checked",
+    "shows": [
+     "man",
+     "peony",
+     "pot",
+     "looking up"
+    ],
+    "acts": "A man in straw and bare feet looks up at flowers far finer than he is.",
+    "crop": "Nearly the whole width, from the bare sky down",
+    "px": "1950 across",
+    "watch": ""
+   },
+   {
+    "id": "nmaa-F1904.132",
+    "title": "Rats and rice bales",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai",
+    "date": "1843",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.132",
+    "page": "https://asia.si.edu/object/F1904.132/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese painter; his signature stands at the lower right",
+    "state": "checked",
+    "shows": [
+     "rat",
+     "rice",
+     "bale"
+    ],
+    "acts": "Rats at the foot of a heap of rice bales, and on it.",
+    "crop": "The lower two thirds",
+    "px": "983 across",
+    "watch": "A small file: it is shown 1.2 times its size."
    }
   ],
   "moves": [
@@ -548,5 +481,7 @@
   "kokutei-1919-kana",
   "kokutei-1918-2"
  ],
- "plan_changes": []
+ "plan_changes": [
+  "The whole card was made again: the mat, the paper undershirt, the kimono, the two Tōkaidō prints and the torn sheet are gone, because each only had something to do with the word."
+ ]
 }

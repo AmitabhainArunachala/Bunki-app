@@ -4,43 +4,44 @@
  "made_by": "maker-影",
  "tier": "picture",
  "state": "ready",
- "idea": "The word is one more shadow on the paper door: as grey as the shadows of the people there, and they show through it.",
- "acts": "影 falls on a paper door with the shadows of three people, as see-through as they are. Lower down one person is a shadow far back in a house, the moon has its 影 in a stream, 影 stands behind cut-paper grass with its sun in red, Fuji is so faint it is hardly there and 影 beside it is as thin, and three walkers turn into shapes in the mist.",
+ "idea": "A lamp comes up behind a paper door: the people behind it are nothing but hard dark shapes, and 影 falls from the door over the floor, as black as they are.",
+ "acts": "Two people behind a paper door show only as their shadows, and the great black 影 is cast out over the floor in front of them. It opens dim, then the light behind the paper comes up, the shadows harden and the word grows out towards you. Lower down a person is a shadow beside a woman in red, the moon has its 影 in a stream, 影 stands behind cut-paper grass with its sun in red, Fuji is so faint it is hardly there and 影 beside it is as thin, and three walkers turn into shapes in the mist.",
  "directions": [
   {
-   "idea": "The word falls on the paper door among the shadows of the people behind it, with the bars, the posts and the woman in front",
-   "expected": 0.2,
+   "idea": "The shadows alone fill the screen, and the word is cast from the door over the floor",
+   "expected": 0.12,
    "chosen": true,
-   "why": "Only a shadow can be behind the paper and in front of the light. The bars run over it as they run over the others."
+   "why": "Cover the word and it still says shadow. The word lies slanted and wider towards you, as a shadow does with the light behind it."
   },
   {
-   "idea": "The word lies as a dark shadow on the green floor of Hiroshige’s Moon Cape",
-   "expected": 0.35,
+   "idea": "The word falls on the paper door among the shadows, grey as they are, behind the seated woman",
+   "expected": 0.2,
    "chosen": false,
-   "why": "Strong, but the shadow in that print is a narrow strip, and two other cards use the print."
+   "why": "The first version. The owner found it not sharp or explicit enough: grey on grey, and the word hid the clearest shadow."
   },
   {
-   "idea": "The word in the night sky over Shunman’s two women",
-   "expected": 0.7,
+   "idea": "The dark shadow of a woman’s head in Hiroshige’s Moon Cape, with the word over the moonlit bay",
+   "expected": 0.4,
    "chosen": false,
-   "why": "It is a title there. 月 or 秋 could stand in the same place."
+   "why": "A strong picture, but the word is a title on the sea, the shadow is cut by the print’s edge, and three cards use the print."
   },
   {
-   "idea": "Black type and its own long slanted shadow",
-   "expected": 0.8,
+   "idea": "Flat walkers in Hiroshige’s mist with the word at their feet",
+   "expected": 0.5,
    "chosen": false,
-   "why": "A made shadow looks cheap beside a real one."
+   "why": "They read as people in mist, not as shadows."
   }
  ],
  "moves": [
-  "word-among-its-own",
+  "word-cast-by-the-picture",
   "whole-length-object",
   "behind-the-object",
   "object-fills-the-wall",
   "one-giant"
  ],
  "grounds": [
-  "the bare floor of the print",
+  "a lit paper door and the print’s own bare floor",
+  "black lacquer of the door",
   "boards of a veranda",
   "old silk, river end",
   "persimmon-brown stencil paper",
@@ -70,39 +71,51 @@
  "openings": [
   {
    "work": "chsdm-1941-31-151",
-   "hand": "yuji-boku, cast like a shadow: it darkens the paper and the people’s shadows alike, behind the posts and her head",
+   "hand": "yuji-boku, black, laid slanting on the floor and wider towards the reader",
    "chosen": true,
-   "why": "The word is a shadow among shadows, the three people stay whole, and it reads at once."
+   "why": "The shadows are whole and dark, nothing covers them, and the word is one more shadow, readable at once."
   },
   {
    "work": "chsdm-1941-31-151",
-   "hand": "yuji-boku, a closer crop",
+   "hand": "yuji-boku on the bare paper above the shadows",
    "chosen": false,
-   "why": "Bigger, but her hair and pins are cut off."
-  },
-  {
-   "work": "chsdm-1941-31-151",
-   "hand": "yuji-syuku, darker",
-   "chosen": false,
-   "why": "Darker than the lacquer, so it stops being a shadow."
+   "why": "Clear, but small, and the word is a label there."
   },
   {
    "work": "chsdm-1941-31-306",
-   "hand": "yuji-boku, lying on the green floor",
+   "hand": "yuji-boku over the bay",
    "chosen": false,
-   "why": "Handsome, but the print is on two other cards and its shadow is a strip."
+   "why": "Handsome, but the word isn’t a shadow and the print is on three other cards."
   },
   {
-   "work": "nmaa-F1898.51",
-   "hand": "yuji-mai, under the moon",
+   "work": "chsdm-1941-31-306",
+   "hand": "yuji-boku, a closer crop on the shadow",
    "chosen": false,
-   "why": "A title in a sky."
+   "why": "The shadow is large but blurred at this size, and the moon is lost."
   },
   {
    "work": "nmaa-F1903.54",
-   "hand": "yuji-syuku, on the floor",
+   "hand": "yuji-boku on the veranda",
    "chosen": false,
-   "why": "It covers the child and the picture is too busy for it."
+   "why": "The shadow is pale and the bright robes win."
+  },
+  {
+   "work": "nmaa-F1904.209",
+   "hand": "yuji-boku under the moon",
+   "chosen": false,
+   "why": "It says moon."
+  },
+  {
+   "work": "chsdm-1941-31-151",
+   "hand": "yuji-boku on the floor beside the whole seated woman",
+   "chosen": false,
+   "why": "The woman is the picture, and her shadows and the word are both small."
+  },
+  {
+   "work": "chsdm-1948-134-12",
+   "hand": "yuji-boku at the walkers’ feet",
+   "chosen": false,
+   "why": "It says mist."
   }
  ],
  "sections": [
@@ -242,12 +255,12 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The brushed 影 was cast on the paper door of Eizan’s print like one more shadow, with the door’s posts and the woman kept in front of it. A brushed 影 with its 日 in red was laid behind the grass and birds of the stencil. 月 was set in the sky of Shunman’s painting. Below the pictures the ground goes on in a flat tone of their own.",
+ "changed": "All the pictures are cropped. Eizan’s print is cut down to the door, without the woman who sits in front. Its light and dark were set further apart, so the shadows are darker than the print’s grey, and a bare piece of its floor was put under the door. The brushed 影 was laid over that floor, slanted and widened like a shadow. A brushed 影 with its 日 in red was laid behind the grass and birds of the stencil. 月 was set in the sky of Shunman’s painting. Below the pictures the ground goes on in a flat tone of their own.",
  "not_checked": [
   "霧の中に人影が見えた。, 障子に影が映る and 水に映った月の影 were written for this page on dictionary patterns, and no native reader has seen them.",
-  "The people behind the door in Eizan’s print are taken for players of the game named in the museum’s title; the page only says that they are shadows.",
   "Some museum pages weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
-  "Drawn and photographed in Chromium only, never on a phone."
+  "Drawn and photographed in Chromium only, never on a phone.",
+  "The people behind the door in Eizan’s print are taken for players of the game named in the museum’s title. The page only says that they are shadows."
  ],
  "adds": {
   "people": [
@@ -293,10 +306,10 @@
      "paper door",
      "lattice"
     ],
-    "acts": "A woman sits turned away from three people who are only shadows on the paper door behind her.",
-    "crop": "860,90,2140,3804",
+    "acts": "Three people are only shadows on the paper door behind a seated woman. Cropped to the door, two of them fill the screen.",
+    "crop": "door 1735,95,1270,1539; floor 2262,2200,730,580",
     "px": "3104 across",
-    "watch": "The museum spells the family name Kikugana. The title strip and signature stand at the left."
+    "watch": "The museum spells the family name Kikugana. The title strip and signature stand at the left. The shadows are a pale grey in the print. Cropped to the door, the front woman’s hairpins come in at the left."
    },
    {
     "id": "nmaa-F1903.54",
@@ -319,9 +332,9 @@
      "veranda"
     ],
     "acts": "Far back in a busy house one person is only a grey shadow on a paper door.",
-    "crop": "1384,1410,916,1580",
+    "crop": "1480,1440,800,1560",
     "px": "9985 across",
-    "watch": "The shadow is small: no wider crop will show it on a phone."
+    "watch": "The shadow is small in the whole painting: no wider crop will show it on a phone."
    },
    {
     "id": "nmaa-F1898.51",
@@ -424,12 +437,12 @@
   "texts": [],
   "moves": [
    {
-    "id": "word-among-its-own",
-    "does": "The word takes the place, the tone and the layer of one of the things it names, so that it is one of them.",
-    "how": "Find the layer the thing lies on (here the paper of the door), let the letters darken it by the same grey as the real ones so that those show through, and put everything that stands in front of that layer back over them.",
+    "id": "word-cast-by-the-picture",
+    "does": "The word lies on the floor as the shadow that the picture throws towards the reader.",
+    "how": "Crop the print so that its light source or lit wall ends in a hard dark line, put the print’s own floor under it, and lay the word there slanted and widening towards the reader, touching nothing but nearly touching the line. Let it grow from that line once.",
     "state": "trial",
-    "seen_in": "影: a shadow among shadows on a paper door",
-    "watch": "Keep it a step darker than the real ones, or it stops being readable; opaque, it buries them."
+    "seen_in": "影: cast from a lit paper door",
+    "watch": "Slant it about ten degrees and widen it by less than half, or the character stops being easy to read."
    }
   ]
  },
@@ -438,12 +451,16 @@
   "minutes": 22,
   "tries": 3
  },
- "line": "Light meets somebody or something, and a shape without a face falls on the paper, the water or the mist.",
+ "line": "Light meets somebody, and a dark shape without a face falls on the paper, the floor, the water or the mist.",
  "hands": [
   "yuji-boku"
  ],
  "plan_changes": [
-  "The opening’s 影 is smaller, higher and see-through, so that the three shadow people are seen.",
+  "The opening is new: the first one laid a grey 影 over grey shadows behind a woman. Now the shadows stand alone, dark and whole, and the word is black.",
+  "The light comes up once behind the door when the page opens, and again when the word is touched.",
+  "Utamaro’s door is cropped closer, so its shadow is larger.",
+  "The 影 behind the stencil is darker and sharper.",
+  "The meaning stands on black, so it is clearly apart from the paper above and the painting below.",
   "撮影 is gone: no open picture of a camera could be fetched, and it stood dead on plain brown.",
   "月の影 became 水に映った月の影, which can only be the reflection.",
   "The stencil’s 影 is brushed, soft-edged, and its 日 is red."

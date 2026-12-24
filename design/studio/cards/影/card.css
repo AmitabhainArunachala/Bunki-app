@@ -1,10 +1,17 @@
 /* 影. Every screen holds a real shadow, outline or reflection. Grounds are sampled from each work's own floor, silk or paper. */
 html, body { background: #17181a; }
 body { color: #17181a; }
-#open { height: 693u; background: #dfd0b2; }
-.hit { left: 146u; top: 4u; width: 218u; height: 204u; cursor: pointer; }
-#meaning { height: 252u; background: #dfd0b2; }
-#door { height: 940u; background: #d6c59d; }
+#open { height: 782u; background: #e3d4b5; overflow: hidden; }
+#cast { position: absolute; left: 48u; top: 477.3u; width: 297.7u; transform-origin: 50% 0; }
+.hit { left: 40u; top: 474u; width: 312u; height: 276u; cursor: pointer; }
+/* The lamp comes up behind the paper: the shadows harden, and the word grows out over the floor. */
+#open.go > #lamp { animation: lit 4s cubic-bezier(.25,.45,.3,1) 1 both; }
+#open.go > #cast { animation: falls 4s cubic-bezier(.25,.45,.3,1) 1 both; }
+@keyframes lit { from { filter: contrast(.5) brightness(.8); } to { filter: contrast(1) brightness(1); } }
+@keyframes falls { from { transform: scaleY(.58); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #open.go > img { animation: none; } }
+#meaning { height: 252u; background: #14110f; color: #f1e6cf; --red: #ff5a3f; }
+#door { height: 1028u; background: #d6c59e; }
 #moon { height: 1414u; background: #a59b7a; }
 #moon .h { color: #8a0f02; }
 #kanji { height: 1020u; background: #68452d; color: #f3ead8; }

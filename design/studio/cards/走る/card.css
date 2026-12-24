@@ -8,8 +8,8 @@ body { color: #17181a; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #rain { height: 463u; background: #8d877a; }
 #ship { height: 838u; background: #e6cf98; }
-#kanji { height: 586u; background: #d3c9ae; }
-#big { left: 22u; top: 8u; width: 226u; height: 218u; cursor: pointer; }
+#kanji { height: 533u; background: #b39a6a; }
+#big { left: 20u; top: 8u; width: 202u; height: 200u; cursor: pointer; }
 #snow { height: 683u; background: #6d7788; color: #0f1218; }
 #priest { height: 98u; background: #5b1d17; color: #fbeedd; }
 #road { height: 609u; background: #4b463c; }
