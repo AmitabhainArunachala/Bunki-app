@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "made",
  "idea": "The word is hair: its last brush stroke runs into the black hair of the woman in the painting, and the hair runs on down into the washtub and curls in the water.",
- "acts": "髪 pours into a woman’s hair and into the tub. Below it hair goes in at a collar and comes out at the hem, hangs in a boy’s eyes and is cut at the fringe, falls past a hermit’s feet, streams out as a beard, is bound in a topknot, is a black cap that holds its own word, turns white, and is pinned up with a red ornament.",
+ "acts": "髪 pours into a woman’s hair and into the tub. Below it hair goes in at a collar and comes out at the hem, hangs in a boy’s eyes, falls past a hermit’s feet, streams out as a beard, is bound in a topknot, is a black cap that holds its own word, turns white, and is pinned up with a red ornament.",
  "directions": [
   {
    "idea": "The last stroke of the word becomes the hair being washed",
@@ -158,16 +158,6 @@
    ]
   },
   {
-   "id": "cut",
-   "role": "use: get it cut",
-   "works": [
-    "nmaa-F1904.254"
-   ],
-   "text": [
-    "髪を切る"
-   ]
-  },
-  {
    "id": "kanji",
    "role": "the kanji",
    "works": [
@@ -266,11 +256,6 @@
    "kind": "fact"
   },
   {
-   "says": "髪を切る get a haircut",
-   "source": "JMdict in Bunki dictionary, studio context 髪, usage notes",
-   "kind": "fact"
-  },
-  {
    "says": "The upper part of 髪 is 髟, the long hair radical",
    "source": "https://www.joyokanji.com/radical-notes/190-long-hair-radical-%E9%AB%9F?page=1 (read 2026-12-24); parts of 髪 in Bunki dictionary, studio context 髪",
    "kind": "fact"
@@ -312,7 +297,7 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped, and the boy’s hair is shown a second time, enlarged. The brushed 髪 was laid on the painting of the hair washing, so that its last stroke meets the hair, and again beside the hermit, with its upper part in red. Pinholes in the scan of the brushed character were closed. Printed type lies on the paintings of Komachi, the boy, the bearded man, the two figures on gold, Okame, the old woman and the geisha.",
+ "changed": "All the pictures are cropped. The brushed 髪 was laid on the painting of the hair washing, so that its last stroke meets the hair, and again beside the hermit, with its upper part in red. Pinholes in the scan of the brushed character were closed. Printed type lies on the paintings of Komachi, the boy, the bearded man, the two figures on gold, Okame, the old woman and the geisha.",
  "not_checked": [
   "赤い髪飾りがよく似合う。 was written for this page and no native reader has seen it.",
   "The museum’s own pages weren’t opened. Holder, number, date and terms come from its published catalogue data on the shelf.",
@@ -402,7 +387,7 @@
      "basket"
     ],
     "acts": "The hair hangs into the boy’s eyes.",
-    "crop": "195,30,1860,2120 and 1000,86,740,414",
+    "crop": "195,30,1860,2120",
     "px": "3000 across",
     "watch": "The sheet has a paler patch at the corners."
    },
@@ -552,13 +537,14 @@
   ]
  },
  "cost": {},
- "line": "Hair is on your head: you wash it, it grows, you cut it, it goes white.",
+ "line": "Hair is on your head: you wash it, it grows, it goes white.",
  "hands": [
   "iwaya-ichiroku"
  ],
  "plan_changes": [
   "The hair painting the word was first given is left out: 直す already has it.",
-  "After judging: 髪を切る moved from a flat strip onto the boy’s hair, and 髭 and 髷 were added so that 髟 is seen at work in other words. The line that called the brushed form the older 髮 is gone: its foot is 友, as in today’s 髪."
+  "After judging: 髭 and 髷 were added so that 髟 is seen at work in other words. The line that called the brushed form the older 髮 is gone: its foot is 友, as in today’s 髪.",
+  "After the second judging: the 髪を切る band is gone, a soft enlargement of the boy just above it. しらが stands as one reading over the whole of 白髪."
  ],
  "also_red": [
   "髟"

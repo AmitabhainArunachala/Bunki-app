@@ -1,21 +1,23 @@
 /* 細かい. The word is made of a stencil’s own pinholes. Every ground is a tone of the work on it. */
-html, body { background: #2b1f1c; }
+html, body { background: #2a201d; }
 body { color: #17181a; }
-#open { height: 638u; background: #3b2b27; }
-#pins { position: absolute; left: 0; top: 0; width: 390u; height: 638u; }
-#meaning { height: 340u; background: #2b1f1c; color: #fbf3e4; }
+#open { height: 700u; background: #2a201d; }
+#pins { position: absolute; left: 0; top: 0; width: 390u; height: 700u; }
+#meaning { height: 340u; background: #2a201d; color: #fbf3e4; }
 #meaning .h { color: #ff5a34; }
 .say { position: absolute; left: 20u; top: 281u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
 #again { left: 106u; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
-#rain { height: 454u; color: #0b0b0c; background: #a38e64; }
+#rain { height: 733u; color: #f4ead2; background: #33322f; }
+#rain .h { color: #ff6a45; }
 #money { height: 768u; background: #060606; color: #f7ead6; }
-#money .h, #dragon .h { color: #ff5a34; }
+#money .h { color: #ff5a34; }
 #money .c { position: absolute; }
 #two { left: -34u; top: 172u; width: 290u; }
 #one { left: 158u; top: 372u; width: 238u; }
 #ten { left: 250u; top: 196u; width: 122u; }
-#dragon { height: 862u; background: #2a1c10; color: #f3e6cd; }
+#dragon { height: 794u; background: #4d3019; color: #f8ecd2; }
+#dragon .h { color: #ff8258; }
 #line { height: 818u; background: #16304f; color: #f4ecd9; }
 .thread { color: #ff7a58; }
 #guard { height: 566u; background: #e5e4e4; }

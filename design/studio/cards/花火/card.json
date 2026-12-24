@@ -3,15 +3,21 @@
  "reading": "はなび",
  "made_by": "maker-花火",
  "tier": "picture",
- "state": "made",
- "idea": "The word is what burns at the ends of Hokusai’s sparklers: each character is the burst on its own stick, in the red of the painted sparks, and further down the page the same word goes up into the sky.",
- "acts": "花 and 火 burst from two sparklers. Crowds come to the river, どかん goes off across a star, 花 stands in a tree in blossom, 火 on a fire of flowering branches, and 花火 lights a black sky at the end.",
+ "state": "ready",
+ "idea": "Hokusai’s sparklers burn in their bowl and the word stands beside them, in the red of the painted sparks and deeper. Further down the page the same word goes up into the sky.",
+ "acts": "Sparklers spit red over 花火. Crowds come to the river, どかん goes off across a star, 花 stands in a tree in blossom, 火 rises over a fire of flowering branches, and 花火 lights a black sky at the end.",
  "directions": [
   {
-   "idea": "Each character is the burst on its own sparkler, in the sparks’ red",
+   "idea": "The word beside burning sparklers, in the sparks’ red",
    "expected": 0.2,
    "chosen": true,
-   "why": "Only this word can be lit. The painter’s sparks fly out round it."
+   "why": "Every spark can be seen, so the picture says fireworks before the word is read."
+  },
+  {
+   "idea": "Each character on top of its own sparkler, as the burst",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "花 hid the very sparks it was meant to grow from."
   },
   {
    "idea": "Black characters over the same sparklers",
@@ -39,7 +45,7 @@
   }
  ],
  "moves": [
-  "bursts-from-the-stick",
+  "beside-the-burst",
   "one-giant",
   "object-fills-the-wall"
  ],
@@ -76,7 +82,13 @@
    "work": "nmaa-F1904.221",
    "hand": "kagawa-shoseki, red",
    "chosen": true,
-   "why": "Each character is the burst on its own stick."
+   "why": "Both characters on the bare paper, every sparkler free beside them."
+  },
+  {
+   "work": "nmaa-F1904.221",
+   "hand": "kagawa-shoseki, red, on the sparks",
+   "chosen": false,
+   "why": "花 covered the pale sparks."
   },
   {
    "work": "nmaa-F1904.221",
@@ -241,6 +253,11 @@
    "says": "空は花火で光り輝いていた。 The sky was ablaze with fireworks.",
    "source": "JMdict in Bunki dictionary, studio context 花火, example bank, sentence 7203",
    "kind": "fact"
+  },
+  {
+   "says": "The blossom street is by Hiroshige II, 1862",
+   "source": "江戸名勝図会 吉原, 歌川広重（二代）/画, 文久2年（1862）閏8月, https://ndlsearch.ndl.go.jp/en/books/R100000094-I905 (read 2026-12-24)",
+   "kind": "fact"
   }
  ],
  "wanted": [
@@ -250,24 +267,32 @@
    "must_show": "Hiroshige’s fireworks at Ryōgoku. The museum’s site couldn’t be reached from here."
   }
  ],
- "changed": "All the pictures are cropped. 花 and 火 were laid over Hokusai’s sparklers, どかん over the star stencil, 花 over the tree in blossom, 火 over the fire in the fan painting, and 花火で over the punched stencil.",
+ "changed": "All the pictures are cropped. 花火 was laid on the bare paper beside Hokusai’s sparklers, どかん over the star stencil, 花 over the tree in blossom, 火 over the smoke in the fan painting, and 花火で over the punched stencil. The museum gives the blossom print to the first Hiroshige; the National Diet Library gives it to Hiroshige II, 1862, and this page follows the library.",
  "not_checked": [
   "No native reader has seen the page. Both sentences come from the example bank.",
   "The holder’s own pages for the three Cooper Hewitt works weren’t opened: holder, number, date and terms come from their published catalogue data on the shelf.",
-  "The tree print’s own title box reads 江戸名勝図会 吉原; the museum gives it to Hiroshige as Spring Festival, and the page follows the museum.",
-  "Drawn and photographed in Chromium only, never on a phone."
+  "Drawn and photographed in Chromium only, never on a phone.",
+  "No picture of a firework in the sky could be reached from here, so 花火大会 has the crowd at the bridge."
  ],
  "adds": {
-  "people": [],
+  "people": [
+   {
+    "id": "hiroshige-ii",
+    "name": "Utagawa Hiroshige II",
+    "ja": "二代歌川広重",
+    "lived": "1826-1869",
+    "does": "print designer"
+   }
+  ],
   "texts": [],
   "moves": [
    {
-    "id": "bursts-from-the-stick",
-    "does": "Each character of the word is the burst at the end of its own burning stick, in the colour of the painted sparks.",
-    "how": "Set each character’s middle on the painter’s own burst and take the ink from the sparks, a little deeper, so the sparks run on out of the strokes.",
+    "id": "beside-the-burst",
+    "does": "The word stands on the bare paper beside the thing that bursts, in the colour of the burst.",
+    "how": "Crop so the whole burst shows, set the word in a column on the bare side, and take the ink from the sparks, a little deeper.",
     "state": "trial",
     "seen_in": "花火: Hokusai’s sparklers in a bowl",
-    "watch": "Black ink puts the sparks out. Keep the sparks showing on every side."
+    "watch": "Never on the sparks: they’re pale and thin, and a big character puts them out."
    }
   ],
   "works": [
@@ -290,7 +315,7 @@
      "sparks"
     ],
     "acts": "Sparklers spit red in a blue and white bowl.",
-    "crop": "1572,9,1624,2353: the right half",
+    "crop": "1391,13,1787,2347: the right half",
     "px": "3300 across",
     "watch": "A rake-shaped thing on the left runs off the crop."
    },
@@ -344,9 +369,9 @@
    {
     "id": "chsdm-1941-31-316",
     "title": "Spring Festival",
-    "maker": "hiroshige",
+    "maker": "hiroshige-ii",
     "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
-    "date": "1797-1858",
+    "date": "1862",
     "holder": "Cooper Hewitt, Smithsonian Design Museum",
     "number": "1941-31-316",
     "page": "https://collection.cooperhewitt.org/objects/74777/",
@@ -364,7 +389,7 @@
     "acts": "One huge tree in blossom fills a street of people.",
     "crop": "215,365,2575,3875",
     "px": "2986 across",
-    "watch": "The title box stands in the upper right corner."
+    "watch": "The title box stands in the upper right corner. The museum gives it to the first Hiroshige, 1797–1858; the National Diet Library gives the print with this title box to Hiroshige II, 1862."
    },
    {
     "id": "nmaa-F1898.135g",
@@ -386,7 +411,7 @@
      "axe"
     ],
     "acts": "Flowering branches burn, and a man leans back to follow the smoke.",
-    "crop": "1520,375,1420,1053",
+    "crop": "1315,375,1635,1052",
     "px": "3667 across",
     "watch": "A fan: keep clear of its curved edges."
    },
@@ -423,5 +448,11 @@
   "nakabayashi-gochiku",
   "yuji-boku"
  ],
- "also_red": []
+ "also_red": [],
+ "plan_changes": [
+  "The word moved off the sparks to the bare paper beside them: 花 had hidden them.",
+  "火 moved up off the burning branches so that they show.",
+  "The blossom print is credited to Hiroshige II, 1862, after the National Diet Library.",
+  "花, 火 and で in the closing were set apart; 花 used to run into 火."
+ ]
 }

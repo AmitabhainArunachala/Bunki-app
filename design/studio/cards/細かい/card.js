@@ -6,18 +6,19 @@ const again = document.getElementById('again');
 const dark = document.getElementById('dark');
 const S = 15;
 const COLS = 1170 / S;
-const ROWS = Math.ceil(1914 / S);
+const ROWS = Math.ceil(2100 / S);
 let turn = 0;
 const prick = () => {
   if (calm || !dark.complete || !dark.naturalWidth) return;
   const mine = ++turn;
   const c = pins.getContext('2d');
   c.globalCompositeOperation = 'source-over';
-  c.drawImage(dark, 0, 0, 1170, 1914);
+  c.drawImage(dark, 0, 0, 1170, 2100);
   const at = [];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    const low = y * S > 1090;
-    const order = low ? 0.62 + (x / COLS) * 0.3 : (x / COLS) * 0.42 + (y / ROWS) * 0.3;
+    // 細, then か, then い, each from the left
+    const top = [0, 940, 1540].filter((v) => v <= y * S).length - 1;
+    const order = top * 0.31 + (x / COLS) * 0.26;
     at.push([order + Math.random() * 0.12, x * S, y * S]);
   }
   at.sort((a, b) => a[0] - b[0]);

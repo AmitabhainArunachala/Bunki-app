@@ -3,9 +3,9 @@
  "reading": "こまかい",
  "made_by": "maker-細かい",
  "tier": "picture",
- "state": "made",
+ "state": "ready",
  "idea": "The word is made of what it means: every stroke is hundreds of pinholes in a real dyer’s stencil, and they are pricked open one patch at a time. Each section after it is a thing whose parts are tiny.",
- "acts": "細かい lights up out of the pinholes of a stencil. A dragon is stitched hair by hair, fine rain softens a river, thin lines run from a fisherman’s hands under 細 with its thread in red, a sword guard carries a whole scene, the smallest coins lie on black, and a kimono can be looked at closer and closer.",
+ "acts": "細かい lights up out of the pinholes of a stencil. A dragon is stitched hair by hair, thin lines of rain fall out of a black sky, thin lines run from a fisherman’s hands under 細 with its thread in red, a sword guard carries a whole scene, the smallest coins lie on black, and a kimono can be looked at closer and closer.",
  "directions": [
   {
    "idea": "The word made of a stencil’s own pinholes",
@@ -45,7 +45,7 @@
  ],
  "grounds": [
   "dark brown stencil paper",
-  "old brown silk",
+  "black sky of a print",
   "black under coins",
   "rust brown stitching",
   "Hokusai’s blue",
@@ -55,7 +55,7 @@
  "season": "",
  "works": [
   "chsdm-1972-74-1-b",
-  "nmaa-F1903.106",
+  "chsdm-1948-134-9",
   "nmaa-F1907.757.17",
   "nmaa-F1907.757.16",
   "nmaa-F1907.757.18",
@@ -79,7 +79,7 @@
    "work": "chsdm-1972-74-1-b",
    "hand": "yuji-syuku, in lit pinholes",
    "chosen": true,
-   "why": "The word happens to its own letters, and it reads at once."
+   "why": "The word happens to its own letters, and it reads at once. The three characters stand in a column, so that each reads whole."
   },
   {
    "work": "chsdm-1972-74-1-b",
@@ -143,16 +143,6 @@
    ]
   },
   {
-   "id": "rain",
-   "role": "use: fine grains",
-   "works": [
-    "nmaa-F1903.106"
-   ],
-   "text": [
-    "細かい雨"
-   ]
-  },
-  {
    "id": "line",
    "role": "the kanji, and its other word",
    "works": [
@@ -175,8 +165,18 @@
    ]
   },
   {
+   "id": "rain",
+   "role": "use: fine grains",
+   "works": [
+    "chsdm-1948-134-9"
+   ],
+   "text": [
+    "細かい雨"
+   ]
+  },
+  {
    "id": "money",
-   "role": "use: small sums, and careful with them",
+   "role": "use: small sums, and fussy about them",
    "works": [
     "nmaa-F1907.757.17",
     "nmaa-F1907.757.16",
@@ -220,8 +220,8 @@
    "kind": "fact"
   },
   {
-   "says": "The river painting shows rain",
-   "source": "The museum’s title, River landscape and temple in the rain, in design/studio/shelf/works.tsv",
+   "says": "The print shows rain",
+   "source": "The lines are seen in the print; the museum’s title, Tora’s Rain, in design/studio/shelf/works.tsv",
    "kind": "fact"
   },
   {
@@ -230,8 +230,8 @@
    "kind": "fact"
   },
   {
-   "says": "お金に細かい careful with money, to the last coin",
-   "source": "デジタル大辞泉 has 金に細かい奴, https://kotobank.jp/word/%E7%B4%B0%E3%81%8B%E3%81%84-504328; Bunki example bank, sentence 1326, 彼はひどく金に細かい",
+   "says": "お金に細かい fussy about money, stingy",
+   "source": "デジタル大辞泉: 勘定高い, 金銭に対してうるさい, けちだ, with 金に細かい奴, https://kotobank.jp/word/%E7%B4%B0%E3%81%8B%E3%81%84-504328; Bunki example bank, sentence 1326, 彼はひどく金に細かい",
    "kind": "fact"
   },
   {
@@ -271,7 +271,7 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped but the kimono. On the first screen the stencil’s own pinholes were lit where the word’s strokes lie and darkened everywhere else. The three coins were cut out of their photographs, and are not to scale. A brushed 細 with its left half in red was laid in the sky of Hokusai’s print. Printed type lies on the rain painting and beside the sword guard.",
+ "changed": "All the pictures are cropped but the kimono. On the first screen the stencil’s own pinholes were made brighter and a little wider where the word’s strokes lie, and darkened everywhere else. The three coins were cut out of their photographs, and are not to scale. A brushed 細 with its left half in red was laid in the sky of Hokusai’s print. Printed type lies beside the sword guard.",
  "not_checked": [
   "この着物は模様が細かい, the last sentence, was written for this page and no native reader has seen it.",
   "The museums’ own object pages were not opened (the one tried did not load). Title, date, number, medium and terms come from their published data on the shelf.",
@@ -315,28 +315,28 @@
     "watch": "The holes are 7 px wide: under half size they melt."
    },
    {
-    "id": "nmaa-F1903.106",
-    "title": "River landscape and temple in the rain",
-    "maker": "unknown",
-    "maker_as_given": "Utagawa Hiroshige II 歌川広重 二世 (1826-1869)",
-    "date": "19th century",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1903.106",
-    "page": "https://asia.si.edu/object/F1903.106/",
+    "id": "chsdm-1948-134-9",
+    "title": "Tora’s Rain (Oiso, Tora-ga-ame), in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-9",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/98026",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painter; the only text is the signature, cropped away",
+    "japanese": "Japanese print designer; title and signature are cropped away",
     "state": "checked",
     "shows": [
-     "river",
+     "rain",
      "pines",
-     "boat",
-     "rain"
+     "roofs",
+     "straw capes"
     ],
-    "acts": "Rain so fine that the far trees go soft.",
-    "crop": "735,130,1065,1240",
-    "px": "1867 across",
-    "watch": "Stay inside the mount."
+    "acts": "Thin lines of rain fall from a black band of sky over a village street.",
+    "crop": "1240,124,1100,1640",
+    "px": "3000 across",
+    "watch": "Signature and title stand in the sky at the left, outside the crop."
    },
    {
     "id": "nmaa-F1907.757.17",
@@ -509,5 +509,9 @@
  "hands": [
   "yuji-syuku"
  ],
- "also_red": []
+ "also_red": [],
+ "plan_changes": [
+  "The rain painting showed no rain, so Hiroshige’s print of rain at Oiso, with its thin drawn lines, took its place.",
+  "The opening’s three characters now stand in one column, larger and brighter, because い fell apart in the row."
+ ]
 }

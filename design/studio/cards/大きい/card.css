@@ -9,8 +9,8 @@ body { color: #17181a; }
 #tiger { height: 716u; background: #1d1713; color: #f6e9d2; }
 #tiger .h { color: var(--red-on-dark); }
 #kanji { height: 662u; background: #1b2d5e; color: #fbf3df; }
-#tree { height: 777u; background: #b7a087; }
-#crabs { height: 749u; background: #23231b; color: #f3e8cb; }
+#tree { height: 613u; background: #cfd3bd; }
+#crabs { height: 773u; background: #23231b; color: #f3e8cb; }
 #crabs .h { color: var(--red-on-dark); }
 #oo, #chi, .ink2 { color: #17150f; }
 #credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

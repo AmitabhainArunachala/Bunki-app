@@ -5,10 +5,10 @@
  "tier": "picture",
  "state": "made",
  "idea": "The word is worn by the one who does it: 掃除 is on the back of the coat of a man walking off with his broom and his cloth. After that the two characters do their halves of the job, one sweeping and one taking away, and the page ends on the great clean before New Year.",
- "acts": "A man in a blue coat has 掃除 on his back, under the painter's own folds. A hermit leans on his broom beside a 掃 whose broom half is red. 除 is a hole in a paper stencil, where paper was taken away. A maid ties up her hair for the big clean, and then it's New Year.",
+ "acts": "A man in a blue coat has 掃除 on his back, clear and red. A hermit leans on his broom beside a 掃 whose broom half is red. 除 is a hole in a paper stencil, where paper was taken away. A maid ties up her hair for the big clean, and then it's New Year.",
  "directions": [
   {
-   "idea": "掃除 on the back of the man's coat, folds running over the strokes, broom below",
+   "idea": "掃除 in clean red on the back of the man's coat, broom below",
    "expected": 0.2,
    "chosen": true,
    "why": "The word is his job and he wears it. No other word could stand on that back above that broom."
@@ -75,9 +75,15 @@
  "openings": [
   {
    "work": "nmaa-F1904.219",
-   "hand": "yuji-boku, red, on the coat, the painter's lines in front",
+   "hand": "yuji-boku, red, on the coat, nothing running over it",
    "chosen": true,
    "why": "Happens to the person who does it, and red reads at once on the blue."
+  },
+  {
+   "work": "nmaa-F1904.219",
+   "hand": "yuji-boku, red, the painter's lines in front",
+   "chosen": false,
+   "why": "The black folds muddied 除."
   },
   {
    "work": "nmaa-F1904.219",
@@ -236,10 +242,15 @@
    "says": "The pine and bamboo are New Year decorations, and the two are entertainers",
    "source": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1902.178 (read 2026-12-24)",
    "kind": "fact"
+  },
+  {
+   "says": "Every hole above is paper cut away",
+   "source": "The museum's record calls it a stencil (katagami), 1948-128-61; seen in the picture: the pale sheet behind shows through the holes",
+   "kind": "fact"
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid on the coat in Hokusai’s painting, with the painter’s own black lines kept in front of it. A brushed 掃, its broom in red, was laid on the painting of the hermit, and a brushed 除 on the bare margin of the stencil, in the colour of its holes. Printed type lies on the hermit, the maid and the New Year painting.",
+ "changed": "All the pictures are cropped. The word was laid on the coat in Hokusai’s painting. A brushed 掃, its broom in red, was laid on the painting of the hermit, and a brushed 除 on the bare margin of the stencil, in the colour of its holes. Printed type lies on the hermit, the maid and the New Year painting.",
  "not_checked": [
   "大掃除をして正月を迎える。 and 掃除をサボる were put together for this page on dictionary patterns, and no native reader has seen them.",
   "The hermit's tool is taken for a broom from who Jittoku is; the museum's page doesn't describe it.",
@@ -261,10 +272,10 @@
    {
     "id": "worn-on-the-back",
     "does": "The brushed word is worn on the back of the figure who does it, like the lettering on a workman's coat.",
-    "how": "Lay the word on the widest plain cloth in the picture and put the painter's own dark lines back in front of it.",
+    "how": "Lay the word on the widest plain cloth in the picture in one opaque red, with a clear gap between the characters.",
     "state": "trial",
     "seen_in": "掃除: the blue coat of a man with a broom",
-    "watch": "Red holds against black folds; black sinks into them."
+    "watch": "Black sinks into the folds, and folds laid back over the red muddy a dense character."
    },
    {
     "id": "cut-from-the-stencil",
@@ -401,5 +412,10 @@
  "line": "Something is dirty or out of place; you take broom and cloth to it, and it's gone.",
  "hands": [
   "yuji-boku"
+ ],
+ "plan_changes": [
+  "The painter's folds no longer run over the red word, and the two characters stand apart.",
+  "The line on 帚 moved up beside its character. ジ, the reading in そうじ, was added to 除, with a line on the cut paper.",
+  "The red word in the opening is one clean red, a little larger, with none of the coat’s seams in it."
  ]
 }

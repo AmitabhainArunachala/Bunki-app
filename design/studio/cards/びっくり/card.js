@@ -1,5 +1,5 @@
 /* global document, matchMedia */
-// He sits under the word, then he starts and his head throws it. Touch him to startle him again.
+// The claws strike in at the edge, he starts, and the word flies up. Touch him to startle him again.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const open = document.getElementById('open');
 const tiger = document.getElementById('tiger');

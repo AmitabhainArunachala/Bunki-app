@@ -1,9 +1,9 @@
 /* global document, matchMedia */
-// The branch comes down once, still in bloom. Touch the picture to see it again. The robe answers with the opposite sentence.
+// One more scrap falls, once. Touch the picture to see it again. The robe answers with the opposite sentence.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const open = document.getElementById('open');
 const drop = () => { if (calm.matches) return; open.classList.remove('go'); void open.offsetWidth; open.classList.add('go'); };
-document.getElementById('leaf').addEventListener('animationend', () => open.classList.remove('go'));
+document.getElementById('scrap').addEventListener('animationend', () => open.classList.remove('go'));
 document.getElementById('cut').addEventListener('click', drop);
 drop();
 const turn = document.getElementById('turn');

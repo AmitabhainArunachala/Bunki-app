@@ -1,25 +1,20 @@
 /* もったいない. Good things on the point of being lost. Every flat ground is the darkest ink of the work beside it. */
 html, body { background: #1d1f1c; }
 body { color: #17181a; }
-#open { height: 567.3u; background: #d6cdb1; }
-#ground, #branch { top: 333.33u; visibility: hidden; }
-.sc > #leaf { left: 228u; top: 520u; width: 17.33u; visibility: hidden; }
-#cut { left: 0; top: 0; width: 390u; height: 567u; cursor: pointer; }
-/* The branch comes down, still in bloom, and one leaf after it. At rest the painting is as Hokusai left it. */
-#open.go > #ground, #open.go > #branch, #open.go > #leaf { visibility: visible; }
-#branch { transform-origin: 5u 17u; }
-#open.go > #branch { animation: drops 2.4s linear 1 both; }
-@keyframes drops {
-  0%, 14% { transform: translateY(-14u) rotate(-15deg); animation-timing-function: cubic-bezier(.5,0,.8,.55); }
-  66% { transform: rotate(1.3deg); animation-timing-function: ease-out; }
-  80% { transform: rotate(-.7deg); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
-}
-#open.go > #leaf { animation: drifts 4.2s ease-in-out 1 both; }
-@keyframes drifts {
-  0%, 30% { transform: translate(34u, -120u) rotate(-70deg); }
-  52% { transform: translate(-16u, -76u) rotate(30deg); }
-  74% { transform: translate(14u, -34u) rotate(-28deg); }
+#open { height: 680u; background: #dedee5; }
+.sc > #ground { left: 262u; top: 488u; width: 128u; visibility: hidden; }
+.sc > #scrap { left: 272u; top: 498u; width: 110u; visibility: hidden; }
+.sc > #ink { left: 275u; top: 461u; width: 115u; visibility: hidden; }
+#cut { left: 0; top: 0; width: 390u; height: 680u; cursor: pointer; }
+/* One more scrap comes away along the tear, slips under the word and lies there. */
+#open.go > #ground, #open.go > #scrap, #open.go > #ink { visibility: visible; }
+#open.go > #scrap { animation: falls 6s linear 1 both; }
+@keyframes falls {
+  0%, 14% { transform: translate(33u, -420u) rotate(-25deg); animation-timing-function: ease-in; }
+  26% { transform: translate(37u, -404u) rotate(-14deg); animation-timing-function: ease-in-out; }
+  47% { transform: translate(8u, -290u) rotate(-42deg); animation-timing-function: ease-in-out; }
+  67% { transform: translate(27u, -170u) rotate(-12deg); animation-timing-function: ease-in-out; }
+  87% { transform: translate(-2u, -34u) rotate(-24deg); animation-timing-function: ease-out; }
   100% { transform: none; }
 }
 #meaning { height: 284u; background: #1d1f1c; color: #f1e9d8; }

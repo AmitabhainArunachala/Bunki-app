@@ -4,44 +4,56 @@
  "made_by": "maker-もったいない",
  "tier": "picture",
  "state": "ready",
- "idea": "Cut down in full bloom: an axe, and in front of it on the ground a branch with all its flowers still on it. Something good is being lost while you look.",
- "acts": "The branch drops into the picture still in bloom, and one leaf comes after it. Then the flowers burn, a broken bowl turns out to have been too good to throw away, a man sits his time away, a fine robe hangs unworn, a poor man looks up at flowers too good for him, and the rats let nothing go to waste.",
+ "idea": "A crane, superbly painted, on paper that has been torn to pieces: half the bird is gone. Something splendid is lost, and you see how good it was.",
+ "acts": "One more scrap comes away where the crane’s other half should be, flutters down under the word and lies there. Then flowers burn, a broken bowl turns out to have been too good to throw away, a man sits his time away, a fine robe hangs unworn, a poor man looks up at flowers too good for him, and the rats let nothing go to waste.",
  "directions": [
   {
-   "idea": "An axe and a branch cut off in full bloom, the word on the bare paper above",
-   "expected": 0.2,
+   "idea": "A splendid crane on paper torn to pieces, the word on the table below, one more scrap falling",
+   "expected": 0.1,
    "chosen": true,
-   "why": "Cover the word and it is still there: who would cut that down?"
+   "why": "Cover the word and anybody says it: that beautiful thing, ruined."
   },
   {
-   "idea": "The whole of the same sheet, with the scowling man",
-   "expected": 0.3,
+   "idea": "The same torn crane whole, under the word",
+   "expected": 0.2,
    "chosen": false,
-   "why": "His face is good, but at phone size word, axe and flowers all shrink and crowd each other."
+   "why": "The bird gets small and the falling scrap has nowhere to come from."
   },
   {
-   "idea": "The branches in bloom burning, the word under the smoke",
-   "expected": 0.3,
+   "idea": "Another torn sheet of the same set, a brown heron, under the word",
+   "expected": 0.2,
    "chosen": false,
-   "why": "Says it at once when large, but the flowers are tiny on a phone. It became the second picture."
+   "why": "Fine ragged outline, but the heron itself is whole: less is lost."
   },
   {
-   "idea": "A man asleep over his writing table",
+   "idea": "The torn crane with the word on its paper",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "The word tangles with the flowers."
+  },
+  {
+   "idea": "A tea bowl broken and put together again",
    "expected": 0.4,
    "chosen": false,
-   "why": "Wasted time, only one half of the word."
+   "why": "Reads as old, or as mended. The mended bowl further down says it better."
   },
   {
-   "idea": "A poor man under a pot of peonies",
+   "idea": "Red maple leaves burned to warm sake",
    "expected": 0.3,
    "chosen": false,
-   "why": "Beautiful, but it says too good for me, not a waste."
+   "why": "A stranger sees a cosy fire."
   },
   {
-   "idea": "Rats at the rice",
+   "idea": "The cut branch alone, without axe and robe",
    "expected": 0.4,
    "chosen": false,
-   "why": "A stranger would say greedy, or plenty."
+   "why": "Only flowers: nobody would see a loss."
+  },
+  {
+   "idea": "Rats on the rice, close up",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Greedy, or cute. They stay as the last picture."
   }
  ],
  "moves": [
@@ -51,7 +63,7 @@
   "done-twice"
  ],
  "grounds": [
-  "pale paper with an axe",
+  "the museum’s pale grey table under torn paper",
   "the robe’s dark ink",
   "a fan on its yellow mount",
   "grey studio light round a red bowl",
@@ -62,7 +74,7 @@
  ],
  "season": "",
  "works": [
-  "nmaa-F1904.220",
+  "chsdm-1962-4-1-a_f",
   "nmaa-F1898.135g",
   "nmaa-F1897.61",
   "nmaa-F1904.357",
@@ -81,40 +93,52 @@
  ],
  "openings": [
   {
-   "work": "nmaa-F1904.220",
-   "hand": "kokutei-1919-kana and kokutei-1918-2, black, on the bare paper over the axe",
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "kokutei-1919-kana and kokutei-1918-2, black, on the table under the torn edge",
    "chosen": true,
-   "why": "The largest word, the clearest loss."
+   "why": "The crane is large, its loss is larger, and the word has clear ground."
+  },
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "the same hand, over the whole sheet",
+   "chosen": false,
+   "why": "The bird is small."
+  },
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "the same hand, over the sheet with the heron",
+   "chosen": false,
+   "why": "The heron is whole."
+  },
+  {
+   "work": "chsdm-1962-4-1-a_f",
+   "hand": "the same hand, on the paper itself",
+   "chosen": false,
+   "why": "Tangled in the flowers."
+  },
+  {
+   "work": "nmaa-F1898.3",
+   "hand": "the same hand, over a cracked tea bowl",
+   "chosen": false,
+   "why": "Old or mended, not wasted."
+  },
+  {
+   "work": "nmaa-F1904.131",
+   "hand": "the same hand, over burning maple leaves",
+   "chosen": false,
+   "why": "Cosy."
   },
   {
    "work": "nmaa-F1904.220",
-   "hand": "the same hand, smaller, the whole sheet",
+   "hand": "the same hand, over the cut branch alone",
    "chosen": false,
-   "why": "Crowded at phone size."
-  },
-  {
-   "work": "nmaa-F1898.135g",
-   "hand": "the same hand, under the fan",
-   "chosen": false,
-   "why": "The flowers are too small."
-  },
-  {
-   "work": "nmaa-F1904.357",
-   "hand": "the same hand, over the sleeper",
-   "chosen": false,
-   "why": "Only wasted time."
-  },
-  {
-   "work": "nmaa-F1903.216",
-   "hand": "the same hand, in the sky",
-   "chosen": false,
-   "why": "Longing, not waste."
+   "why": "Only flowers."
   },
   {
    "work": "nmaa-F1904.132",
-   "hand": "the same hand, among the rats",
+   "hand": "the same hand, white, on the rice bales",
    "chosen": false,
-   "why": "Reads as plenty, and the word lies on the rats."
+   "why": "Hard to read, and greedy rather than wasteful."
   }
  ],
  "sections": [
@@ -122,7 +146,7 @@
    "id": "open",
    "role": "the word",
    "works": [
-    "nmaa-F1904.220"
+    "chsdm-1962-4-1-a_f"
    ],
    "text": [
     "もったいない"
@@ -216,6 +240,11 @@
    "kind": "fact"
   },
   {
+   "says": "The opening is painted paper, torn, with a crane; the small scrap belongs to the same set",
+   "source": "“Hand painted on handmade paper”, made in Japan, 1885–1895, “d) Sandhill crane among blue and orange blooms”, the museum’s own record of 1962-4-1-a/f, https://collection.cooperhewitt.org/view/objects/asitem/id/132607; seen in the photographs",
+   "kind": "fact"
+  },
+  {
    "says": "ああ、もったいない！ Oh, what a waste!",
    "source": "“what a waste, what a shame”, https://kaikki.org/dictionary/Japanese/meaning/%E5%8B%BF/%E5%8B%BF%E4%BD%93/%E5%8B%BF%E4%BD%93%E7%84%A1%E3%81%84.html; ああ、もったいないことした。 in https://www.tofugu.com/japanese/mottainai/ (read 2026-12-24)",
    "kind": "fact"
@@ -277,11 +306,12 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid on the bare paper of the painting with the axe. When the page opens, its branch and one leaf are lifted off and drop back into place; at rest the painting is as it was. Type also stands on the mount under the fan, on the floor under the bowl, on the album page and on the sky over the peonies. The rats are shown a little larger than their file.",
+ "changed": "All the pictures are cropped. The torn sheet with the crane and the small torn scrap are two pieces of one set, photographed apart. Here they lie on one table, the scrap scaled down more than the crane, and the museum’s grey is carried on below them for the word. When the page opens, the scrap falls to where it lies. No tear was made or mended. Type also stands on the mount under the fan, on the floor under the bowl, on the album page and on the sky over the peonies. The rats are shown a little larger than their file.",
  "not_checked": [
   "ああ、もったいない！, 着ないのはもったいない, もったいなくて着られない and もったいないから、ぜんぶ食べる were put together for this page from known patterns, and no native reader has seen them.",
   "No native reader has seen how the sentences sit with the pictures.",
   "The museum calls the man with the axe a priest and the scene an allegory. The page says neither, since no source was found that tells the story.",
+  "The museum’s record calls the bird a sandhill crane. The page says only crane.",
   "The museum dates Hiroshige’s album to the mid-eighteenth century, before he was born, so the page says undated.",
   "The kokutei copybooks name no writer. っ is their つ, set small.",
   "Drawn and photographed in Chromium only, never on a phone."
@@ -291,28 +321,28 @@
   "texts": [],
   "works": [
    {
-    "id": "nmaa-F1904.220",
-    "title": "Buddhist allegory of a priest burning cherry branches",
-    "maker": "hokusai",
-    "maker_as_given": "Katsushika Hokusai",
-    "date": "undated",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.220",
-    "page": "https://asia.si.edu/object/F1904.220/",
+    "id": "chsdm-1962-4-1-a_f",
+    "title": "Scenic, hand-painted wallpaper",
+    "maker": "unknown",
+    "maker_as_given": "",
+    "date": "1885–1895",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1962-4-1-a/f",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/132607",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painter; no text shown",
+    "japanese": "Made in Japan, in the museum’s own record; no text",
     "state": "checked",
     "shows": [
-     "axe",
-     "branch",
-     "blossom",
-     "man"
+     "crane",
+     "paper",
+     "torn",
+     "flower"
     ],
-    "acts": "A branch cut off in full bloom lies on the ground in front of the axe.",
-    "crop": "The left half, full height",
-    "px": "3300 across",
-    "watch": "The right half is the man, scowling. Together they are too wide for a phone."
+    "acts": "A finely painted crane on paper torn away through the bird itself.",
+    "crop": "The lower right of the sheet with the crane, and the whole of the narrow sheet with a chrysanthemum",
+    "px": "6770 across, and 2934 across",
+    "watch": "Several sheets under one number, three photographs: _01 heron, _04 crane, _07 chrysanthemum. The shelf shows only the heron."
    },
    {
     "id": "nmaa-F1898.135g",
@@ -482,6 +512,7 @@
   "kokutei-1918-2"
  ],
  "plan_changes": [
-  "The whole card was made again: the mat, the paper undershirt, the kimono, the two Tōkaidō prints and the torn sheet are gone, because each only had something to do with the word."
+  "The whole card was made again: the mat, the paper undershirt, the kimono, the two Tōkaidō prints and the torn sheet are gone, because each only had something to do with the word.",
+  "The opening was made again: the axe, the headless robe and the cut branch are gone, because a stranger couldn’t tell what was happening."
  ]
 }

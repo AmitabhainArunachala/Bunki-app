@@ -5,7 +5,7 @@
  "tier": "picture",
  "state": "ready",
  "idea": "The word is a giant. 大 stands on its own two legs over a red temple gate, and people with umbrellas walk in under it. In every section after it something is too big for the sheet it is on.",
- "acts": "大 stands over a temple gate with the gate between its legs. A shrine gate runs off its print, an elephant fills its paper from side to side, a tiger opens its mouth over the largest type on the page, 大 stands three times on shop curtains, a tree runs up out of the picture, and big crabs sit among tiny ones.",
+ "acts": "大 stands over a temple gate with the gate between its legs. A shrine gate runs off its print, an elephant fills its paper from side to side, a tiger opens its mouth over the largest type on the page, 大 stands three times on shop curtains, one pine spreads over a bay above tiny people, and big crabs sit among tiny ones.",
  "directions": [
   {
    "idea": "大 as a giant astride a temple gate, with people walking in under it",
@@ -45,7 +45,7 @@
   "aged paper",
   "black of a tiger’s stripes",
   "shop-curtain blue",
-  "dusk silk",
+  "sky over a bay",
   "gold silk over dark"
  ],
  "season": "",
@@ -55,7 +55,7 @@
   "nmaa-F1904.415",
   "nmaa-F1905.262",
   "chsdm-1941-31-300",
-  "nmaa-F1904.186",
+  "chsdm-1941-31-263",
   "nmaa-F1902.254"
  ],
  "texts": [
@@ -73,9 +73,9 @@
  "openings": [
   {
    "work": "chsdm-1941-31-291",
-   "hand": "yuji-boku, 大 as wide as the screen",
+   "hand": "yuji-boku for 大, as wide as the screen, yuji-syuku for きい",
    "chosen": true,
-   "why": "The red gate stands whole between the legs and people walk under. It is big before you can read it."
+   "why": "The red gate stands whole between the legs and people walk under. It is big before you can read it. The two kana come from the sister face, whose い stands closer."
   },
   {
    "work": "chsdm-1941-31-291",
@@ -138,7 +138,7 @@
     "nmaa-F1904.415"
    ],
    "text": [
-    "体が大きい"
+    "象は体が大きい"
    ]
   },
   {
@@ -166,7 +166,7 @@
    "id": "tree",
    "role": "a word with 大 read タイ",
    "works": [
-    "nmaa-F1904.186"
+    "chsdm-1941-31-263"
    ],
    "text": [
     "大木"
@@ -179,9 +179,10 @@
     "nmaa-F1902.254"
    ],
    "text": [
+    "やっぱり僕の方大きいよ。",
+    "僕の方が大きい",
     "大きい",
-    "小さい",
-    "やっぱり僕の方大きいよ。"
+    "小さい"
    ]
   }
  ],
@@ -202,13 +203,13 @@
    "kind": "fact"
   },
   {
-   "says": "鳥居 とりい: the archway of a Shinto shrine",
-   "source": "JMdict in Bunki dictionary, studio context 鳥居",
+   "says": "鳥居 とりい: the archway of a Shinto shrine; 大きい鳥居 a big one",
+   "source": "JMdict in Bunki dictionary, studio context 鳥居; 日本全国の大きい鳥居BEST5, https://www.tsunagujapan.com/ja/wow_02568/ (read 2026-12-24)",
    "kind": "fact"
   },
   {
-   "says": "体 からだ body; 体が大きい have a big body",
-   "source": "デジタル大辞泉 大きい 1, からだの大きい人, https://kotobank.jp/word/%E5%A4%A7%E3%81%8D%E3%81%84-449759 (read 2026-12-24); JMdict in Bunki dictionary, studio context 体",
+   "says": "体 からだ body; 象は体が大きい elephants have big bodies",
+   "source": "デジタル大辞泉 大きい 1, からだの大きい人, https://kotobank.jp/word/%E5%A4%A7%E3%81%8D%E3%81%84-449759 (read 2026-12-24); JMdict in Bunki dictionary, studio context 体; 体が大きいゾウは…, https://zatsuneta.com/archives/006252.html (read 2026-12-24)",
    "kind": "fact"
   },
   {
@@ -242,15 +243,15 @@
    "kind": "fact"
   },
   {
-   "says": "やっぱり僕の方大きいよ。 is said when two young crabs compare their bubbles in やまなし by Miyazawa Kenji, printed on 8 April 1923",
+   "says": "やっぱり僕の方大きいよ。 is said when two young crabs compare their bubbles in やまなし by Miyazawa Kenji, printed on 8 April 1923. It leaves out the が of 僕の方が",
    "source": "青空文庫, https://www.aozora.gr.jp/cards/000081/files/46605_31178.html (岩手毎日新聞, 1923; read 2026-12-24)",
    "kind": "fact"
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. On the first screen the word was laid over Hiroshige’s snowy temple, with the umbrellas at the right left in front of it. Type also stands on the harbour print, the elephant, the tree and the crabs.",
+ "changed": "All the pictures are cropped. On the first screen the word was laid over Hiroshige’s snowy temple, with the umbrellas at the right left in front of it. Type also stands on the harbour print, the elephant, the pine and the crabs.",
  "not_checked": [
-  "No native reader has seen the page. 大きい鳥居 was put together for it.",
+  "No native reader has seen the page. 象は体が大きい was written for it.",
   "The English of Miyazawa’s line is ours.",
   "The museums’ own pages for the seven works weren’t opened. Holder, number, date and terms come from the published catalogue data on the shelf.",
   "The calligrapher behind Yuji Boku is named from Google Fonts, not from the type foundry.",
@@ -388,27 +389,28 @@
     "watch": "Signature box at the lower left."
    },
    {
-    "id": "nmaa-F1904.186",
-    "title": "Traveler beside a Tree",
-    "maker": "hokusai",
-    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
-    "date": "1847",
-    "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.186",
-    "page": "https://asia.si.edu/object/F1904.186/",
+    "id": "chsdm-1941-31-263",
+    "title": "Typical Scene on the Tokaido",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "undated",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-263",
+    "page": "https://collection.cooperhewitt.org/view/objects/asitem/id/74719",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painting; the only text is the signature, if any",
+    "japanese": "Japanese print designer; the only text is title, signature and seals",
     "state": "checked",
     "shows": [
-     "tree",
-     "traveller",
-     "dusk"
+     "pine tree",
+     "bay",
+     "people",
+     "bench"
     ],
-    "acts": "A tree runs up out of the picture and a traveller stands beside it.",
-    "crop": "210,700,1530,3050",
-    "px": "1966 across",
-    "watch": "Signature and red seal at the foot of the tree."
+    "acts": "One pine spreads over a whole bay, and the people at its foot are smaller than its roots.",
+    "crop": "182,402,1886,2967",
+    "px": "2901 across",
+    "watch": "Title boxes at the top right and the signature box at the lower left are outside the crop."
    },
    {
     "id": "nmaa-F1902.254",
@@ -462,6 +464,11 @@
  "cost": {},
  "line": "Something takes up far more room than what is around it.",
  "hands": [
-  "yuji-boku"
+  "yuji-boku",
+  "yuji-syuku"
+ ],
+ "plan_changes": [
+  "大木: Hokusai’s traveller by a slim tree went out, since it is the main picture of 寒い and the tree looked thin. Hiroshige’s great pine took its place.",
+  "体が大きい became 象は体が大きい, so that the big body is plainly the elephant’s."
  ]
 }

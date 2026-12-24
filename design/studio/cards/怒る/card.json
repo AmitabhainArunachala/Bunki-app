@@ -4,20 +4,20 @@
  "made_by": "maker-怒る",
  "tier": "picture",
  "state": "ready",
- "idea": "Anger comes up out of the head. A blue deity with bloodshot eyes lifts a weapon, hair straight up on end, and the word rises out of that head into the hair. In between a god goes red, a face denies it, a demon gets told off, waves rage and a swordsman holds his anger in; on the last screen it bursts, in the Japanese for it: hair that stabs the sky.",
- "acts": "怒る comes up out of a furious head into hair that stands on end. A god goes bright red, a face with clenched teeth says it isn’t angry, a demon gets told off, the waves rage, a swordsman holds his anger in, and at the end 怒髪天を衝く stands in the hair itself.",
+ "idea": "Anger meets the reader face to face. A blue deity with bloodshot eyes and fangs fills half the phone, hair straight up on end, and the word surges up out of that head into the hair. Right under it, the Japanese for that hair: 怒髪天を衝く. Then a god goes red, a face denies it, a demon gets told off, waves rage, and at the end a swordsman holds his anger in.",
+ "acts": "怒る surges up out of a furious head into hair that stands on end, and 怒髪天を衝く names that hair. A god goes bright red, a face with clenched teeth says it isn’t angry, a demon gets told off, the waves rage, and a swordsman holds his anger in.",
  "directions": [
   {
-   "idea": "The word rises out of a furious deity’s head into the hair that stands on end",
+   "idea": "The furious face so close that glare, fangs and rising hair fill the phone, the word surging up in the hair",
    "expected": 0.3,
    "chosen": true,
-   "why": "A body about to strike, a glare and hair on end: the picture says it with the word covered, and Japanese has the very phrase, 怒髪天を衝く."
+   "why": "The eyes meet the reader. This close the knotted brow and the fangs say anger, not surprise, and Japanese has the very phrase for the hair."
   },
   {
-   "idea": "The same face so close that hair and glare fill the phone",
+   "idea": "The whole figure with the lifted weapon, the word in the hair",
    "expected": 0.3,
    "chosen": false,
-   "why": "Louder, but without the lifted arm it can look startled. Kept for the last screen."
+   "why": "It says anger, but the face is small and far away. It was the opening until this round."
   },
   {
    "idea": "The red demon strides in out of the dark over the word",
@@ -39,14 +39,13 @@
   "whole-length-object"
  ],
  "grounds": [
-  "brown silk and blazing pale hair",
-  "dark brown",
+  "blazing pale hair over a dark blue face",
+  "deep blue-green",
   "tan paper and black cloud",
   "grey photograph",
   "olive silk",
   "blue and peach sky over waves",
-  "the grey floor of a print",
-  "brown silk again, close up"
+  "the grey floor of a print"
  ],
  "season": "",
  "works": [
@@ -74,15 +73,33 @@
  "openings": [
   {
    "work": "nmaa-F1905.97",
-   "hand": "yuji-syuku, white, in the hair beside the lifted arm",
-   "chosen": true,
-   "why": "Arm up, hair on end, a glare: angry with the word covered."
+   "hand": "yuji-syuku, white, close, with neck and hair all round",
+   "chosen": false,
+   "why": "The hair shows best, but the face still keeps its distance."
   },
   {
    "work": "nmaa-F1905.97",
-   "hand": "yuji-syuku, white, close on the face",
+   "hand": "yuji-syuku, white, closer, the whole head",
    "chosen": false,
-   "why": "Without the arm it can look startled."
+   "why": "Strong. The next one in stares harder."
+  },
+  {
+   "work": "nmaa-F1905.97",
+   "hand": "yuji-syuku, white, so close that the head runs off both sides",
+   "chosen": true,
+   "why": "The glare meets the reader, the brow and fangs still read, and the word has bare hair to stand in."
+  },
+  {
+   "work": "nmaa-F1905.97",
+   "hand": "yuji-syuku, white, closest, the word on the crown",
+   "chosen": false,
+   "why": "The hair is nearly gone, and with it the idea."
+  },
+  {
+   "work": "nmaa-F1905.97",
+   "hand": "yuji-syuku, black, same crop as the chosen one",
+   "chosen": false,
+   "why": "Reads well, but it lies among the dark hairs. White comes out of them."
   },
   {
    "work": "nmaa-F1909.346",
@@ -134,11 +151,12 @@
   },
   {
    "id": "meaning",
-   "role": "reading and meaning",
+   "role": "reading and meaning, and the idiom for the hair above it (怒 read ど)",
    "works": [],
    "text": [
     "怒る",
-    "いかる"
+    "いかる",
+    "怒髪天を衝く"
    ]
   },
   {
@@ -194,16 +212,6 @@
    ],
    "text": [
     "彼は怒りを抑えた。"
-   ]
-  },
-  {
-   "id": "sky",
-   "role": "an idiom with 怒 read ど: furious",
-   "works": [
-    "nmaa-F1905.97"
-   ],
-   "text": [
-    "怒髪天を衝く"
    ]
   }
  ],
@@ -280,10 +288,10 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. The word was laid on the hair of the blue deity; when the page opens it comes up from behind the head, the hair swells a little and settles as it was painted. Type also stands on the hair in the last picture, on Hokusai’s thunder god, on the photograph of the netsuke, on the Shoki painting and on Breaking Waves, where 怒, 思 and 悲 are brushed on the sky with their lower part in red. Below the edge of Kunisada’s print the ground goes on in one flat tone, taken from its floor. The word on the first screen and the three characters over the waves are from Yuji Syuku, a sister face of Yuji Boku.",
+ "changed": "All the pictures are cropped. The blue deity’s painting is brown with age, so its picture was brightened and given more contrast, by the same levels over the whole of it; nothing was painted in. The word was laid on the hair. When the page opens the word and the hair surge up once and settle as they were painted. Type also stands on Hokusai’s thunder god, on the photograph of the netsuke, on the Shoki painting and on Breaking Waves, where 怒, 思 and 悲 are brushed on the sky with their lower part in red. Below the edge of Kunisada’s print the ground goes on in one flat tone, taken from its floor. The word on the first screen and the three characters over the waves are from Yuji Syuku, a sister face of Yuji Boku.",
  "not_checked": [
   "怒ってる？ and 怒ってない。 were written for this page, and no native reader has seen them.",
-  "so angry your hair stabs the sky is a close, literal English for 怒髪天を衝く; no native reader has seen it beside the painting.",
+  "so angry your hair stabs the sky is a close, literal English for 怒髪天を衝く; no native reader has seen it under the painting.",
   "The pages of the two Cooper Hewitt works and of Breaking Waves weren’t opened at the museums. Holder, number, date and terms come from their published catalogue data on the shelf.",
   "Drawn and photographed in Chromium only, never on a phone."
  ],
@@ -323,10 +331,10 @@
      "glaring eyes",
      "red cloth"
     ],
-    "acts": "A blue deity lifts a weapon and glares, hair standing straight up.",
-    "crop": "opening 1500,4165,2250,3980; close-up 2150,4095,1860,3100",
+    "acts": "A blue face glares with bulging red-cornered eyes and fangs, hair standing straight up.",
+    "crop": "2735,5325,688,1217, levels 24 to 172, gamma 1.12, over all of it",
     "px": "5685 across, whole mount",
-    "watch": "Dark brown silk: red letters vanish on the hair in grey, white ones don’t."
+    "watch": "Very dark as scanned. Levels over the whole picture bring the hair up to gold and the eyes to white."
    },
    {
     "id": "nmaa-F1900.47",
@@ -456,7 +464,7 @@
   "moves": [
    {
     "id": "out-of-the-head",
-    "does": "The word comes up from behind a figure’s head and settles in the hair, which swells and settles with it.",
+    "does": "The word surges up from behind a figure’s head into the hair, which swells with it once and settles.",
     "how": "Three cut-outs of one painting over the whole one: hair, word, head. Move only the word and the hair, and end on the untouched painting.",
     "state": "trial",
     "seen_in": "怒る: out of the head of a blue deity",
@@ -480,6 +488,7 @@
  ],
  "plan_changes": [
   "After the first judge: the swordsman’s print runs to its own foot; the English of 真っ赤になって怒る stands under it; 怒 shares its red 心 with 思 and 悲.",
-  "After the owner’s answer: no mask. New opening from a Kamakura painting, and the idiom 怒髪天を衝く as the last screen."
+  "After the owner’s answer: no mask. New opening from a Kamakura painting, and the idiom 怒髪天を衝く as the last screen.",
+  "After the second look: much closer on the same face, brighter and with more contrast, and the idiom moved right under it. The last screen, a second crop of the same painting, was cut."
  ]
 }

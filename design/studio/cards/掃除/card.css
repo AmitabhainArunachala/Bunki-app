@@ -6,7 +6,7 @@ body { color: #17181a; }
 #meaning { height: 386u; background: #c5b499; }
 #sweep { height: 964u; background: #ab8663; color: #080706; }
 #big1 { left: 48u; top: 56u; width: 304u; height: 292u; cursor: pointer; }
-#cut { height: 806u; background: #faf1d9; }
+#cut { height: 840u; background: #faf1d9; }
 #big2 { left: 74u; top: 364u; width: 252u; height: 232u; cursor: pointer; }
 #big { height: 603u; background: #dfd8c6; }
 #year { height: 859u; background: #a29071; color: #080706; }

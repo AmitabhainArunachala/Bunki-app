@@ -4,43 +4,50 @@
  "made_by": "maker-びっくり",
  "tier": "picture",
  "state": "ready",
- "idea": "The word is startled too. It lies level over a seated man for a second, then he jumps, hands wide, and his head tosses the letters into the air. Below him are the things that do it: a shout, a tiger, a tail too long, and a red mark over a rooster.",
- "acts": "びっくり is thrown up by the head of a man who has just been startled. A carved man bawls 大きな声, a hunter with his head thrown back stares up at 仰天, a tail runs as far up as its phrase, a tiger lunges at びっくりさせないで, and びっくりマーク stands over a rooster as it does in a comic.",
+ "idea": "The word is startled too. It lies level over a quiet pine for a second, then a tiger’s claws strike in at the edge, a man is thrown back with both hands up, and the word flies into the air. Below him are the things that do it: a shout, a tail too long, the tiger’s face, and a red mark over a rooster.",
+ "acts": "びっくり is flung up over a man who reels back from a tiger’s claws. A carved man bawls 大きな声, a hunter with his head thrown back stares up at 仰天, a tail runs as far up as its phrase, a tiger lunges at びっくりさせないで, and びっくりマーク stands over a rooster as it does in a comic.",
  "directions": [
   {
-   "idea": "Hokusai’s man jumps, both hands wide, and his head throws the red letters",
-   "expected": 0.4,
+   "idea": "A tiger’s claws come in at the edge and a man is thrown back, both hands up, under the flung word",
+   "expected": 0.35,
    "chosen": true,
-   "why": "The body in the picture is doing the word, so it can be guessed with the letters covered."
+   "why": "The fright and what caused it are both there, large, in colour, on real silk."
   },
   {
-   "idea": "A tiger as wide as the phone comes up under the word",
+   "idea": "Hokusai’s ink man jumps, both hands wide, and his head throws the red letters",
    "expected": 0.4,
    "chosen": false,
-   "why": "The richest picture, but alone it says fierce. Kept for びっくりさせないで！"
+   "why": "It says the word, but in thin line on one flat tone, and nothing has startled him."
   },
   {
-   "idea": "A father thrown back with both hands up before Hokusai’s tiger",
+   "idea": "The same painting further off, with the tiger’s head at the edge",
+   "expected": 0.35,
+   "chosen": false,
+   "why": "More of the tiger, but the man shrinks to a small figure."
+  },
+  {
+   "idea": "A horse bucks and its rider clings on",
    "expected": 0.3,
    "chosen": false,
-   "why": "It tells the whole story, but it is kept for 勇気, and the figures are small on a phone."
+   "why": "It says wild before it says startled."
   },
   {
-   "idea": "A dragon’s claws come out of a cloud",
-   "expected": 0.5,
+   "idea": "An actor on one knee looks round sharply by a lamp",
+   "expected": 0.3,
    "chosen": false,
-   "why": "Hard to make out in half a second."
+   "why": "He is on his guard, not startled."
   }
  ],
  "moves": [
   "thrown-letters",
+  "strikes-in",
   "gaped-at",
   "lunges-on-touch",
   "one-giant",
   "whole-length-object"
  ],
  "grounds": [
-  "sketch paper",
+  "brown-gold silk",
   "grey photograph",
   "pale tan paper",
   "brown silk",
@@ -49,7 +56,7 @@
  ],
  "season": "",
  "works": [
-  "nmaa-F1904.266",
+  "nmaa-F1906.51",
   "nmaa-F1904.409",
   "nmaa-F1904.278",
   "nmaa-F1898.6",
@@ -72,46 +79,40 @@
  },
  "openings": [
   {
-   "work": "nmaa-F1904.266",
-   "hand": "yuji-syuku, red, each letter tossed at its own tilt",
+   "work": "nmaa-F1906.51",
+   "hand": "yuji-syuku, black, each letter tossed at its own tilt, the man large",
    "chosen": true,
-   "why": "The man is startled: hands wide, eye round. It can be guessed with the word covered."
-  },
-  {
-   "work": "nmaa-F1906.3a-c",
-   "hand": "yuji-syuku, black",
-   "chosen": false,
-   "why": "The strongest picture, but it says fierce before it says startled."
-  },
-  {
-   "work": "nmaa-F1906.3a-c",
-   "hand": "yuji-boku in two rows",
-   "chosen": false,
-   "why": "Slower to read."
+   "why": "Claws at the edge, the man reeling, hands flung out: it can be guessed with the word covered."
   },
   {
    "work": "nmaa-F1906.51",
-   "hand": "yuji-syuku, black, the whole scene",
+   "hand": "yuji-syuku, black, further off, with the tiger’s head",
    "chosen": false,
-   "why": "It tells the story, but the figures are small and the picture belongs to 勇気."
+   "why": "The man and his hands are small on a phone, and the head is cut to a corner."
   },
   {
-   "work": "nmaa-F1906.51",
-   "hand": "yuji-syuku, black, the father close",
+   "work": "nmaa-F1904.266",
+   "hand": "yuji-syuku, red",
    "chosen": false,
-   "why": "The tiger is cut off, so his fright has no cause."
+   "why": "The opening before this one. Startled, but plain beside a painting with a ground and a cause."
   },
   {
-   "work": "nmaa-F1904.276",
+   "work": "nmaa-F1901.191",
    "hand": "yuji-syuku, black",
    "chosen": false,
-   "why": "The claws are hard to make out."
+   "why": "The rider’s face can’t be seen, so nobody is startled."
   },
   {
-   "work": "nmaa-F1904.385",
+   "work": "nmaa-F1906.49",
    "hand": "yuji-syuku, black",
    "chosen": false,
-   "why": "A calm rooster."
+   "why": "A buffalo heaves itself up in the rain. It says storm, and it is kept for 傾く."
+  },
+  {
+   "work": "chsdm-1955-111-99",
+   "hand": "yuji-syuku, pale",
+   "chosen": false,
+   "why": "The richest colour, but he glares."
   }
  ],
  "sections": [
@@ -119,7 +120,7 @@
    "id": "open",
    "role": "the word",
    "works": [
-    "nmaa-F1904.266"
+    "nmaa-F1906.51"
    ],
    "text": [
     "びっくり"
@@ -128,7 +129,9 @@
   {
    "id": "meaning",
    "role": "reading and meaning",
-   "works": [],
+   "works": [
+    "nmaa-F1906.51"
+   ],
    "text": [
     "びっくり",
     "する",
@@ -239,13 +242,14 @@
   }
  ],
  "wanted": [],
- "changed": "All the pictures are cropped. Hokusai’s sheet of three men was turned half round so that this man sits upright, and his ink was lifted off the sheet onto one flat tone of its paper, without a brown stain by his sleeve. He and the red letters over him move. The seated hunter was taken from Hokusai’s sheet of two in the same way. Type was laid on the photograph of the carved man and on the paintings of the peacock and the tiger, and the tiger moves when it is touched. The paper above the rooster goes on in one flat tone, and the red mark over it was added. The mark is from Yuji Boku. The word on the first screen is from Yuji Syuku, its sister face.",
+ "changed": "All the pictures are cropped. In the first screen Hokusai’s painting is shown from the tiger’s hind foot to the right of the man. Its silk was carried on above the pine and below the feet with the painting’s own weave and colour, the word was laid on it, and the tiger’s foot and tail were cut out so that they can move. At rest they lie where he painted them. The seated hunter was taken from Hokusai’s sheet of two: his ink was lifted onto one flat tone of its paper. Type was laid on the photograph of the carved man and on the paintings of the peacock and the snarling tiger, and that tiger moves when it is touched. The paper above the rooster goes on in one flat tone, and the red mark over it was added. The mark is from Yuji Boku. The word on the first screen is from Yuji Syuku, its sister face.",
  "not_checked": [
   "大きな声にびっくりした！ puts 声 for 音 in a dictionary example, and びっくりするほど長い was written for this page on a pattern in use. No native reader has seen them.",
   "Only the museum page of the peacock was opened. For the other five, holder, number, date and terms come from the published catalogue data on the shelf.",
   "Yuji Boku and Yuji Syuku are typefaces. Whose brush they came from isn’t confirmed at a source.",
   "The museum doesn’t say who the carved man is, or that the seated hunter is surprised.",
-  "Drawn and photographed in Chromium only, never on a phone."
+  "Drawn and photographed in Chromium only, never on a phone.",
+  "The museum’s title says that the child is saving his father. The page doesn’t tell the story, and the painting shows the tiger’s hind foot, not a strike."
  ],
  "adds": {
   "people": [
@@ -271,28 +275,30 @@
   "texts": [],
   "works": [
    {
-    "id": "nmaa-F1904.266",
-    "title": "Three men gesticulating",
+    "id": "nmaa-F1906.51",
+    "title": "Filial piety: Yang Hsiang saving his father from a tiger",
     "ja": "",
     "maker": "hokusai",
     "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
-    "date": "undated",
+    "date": "1615-1868",
     "holder": "National Museum of Asian Art, Smithsonian",
-    "number": "F1904.266",
-    "page": "https://asia-archive.si.edu/object/F1904.266",
+    "number": "F1906.51",
+    "page": "https://asia.si.edu/object/F1906.51/",
     "terms": "CC0 in Smithsonian Open Access",
     "credit": "CC0",
-    "japanese": "Japanese painter; no text in the crop",
+    "japanese": "Japanese painter; a Chinese story; no text in the crop",
     "state": "checked",
     "shows": [
-     "seated man",
+     "tiger’s foot and tail",
+     "man thrown back",
      "spread hands",
-     "open mouth"
+     "child",
+     "pine"
     ],
-    "acts": "A man throws both hands wide, one eye round, and leans forward.",
-    "crop": "turned half round, then 640,1440,1545,1550",
-    "px": "2203 across",
-    "watch": "The sheet was drawn on from two sides, so turn it to find this man upright."
+    "acts": "A man under a pine reels back from a tiger with both hands flung out.",
+    "crop": "1240,60,890,1580",
+    "px": "2537 across",
+    "watch": "The whole tiger and the man fit a phone only when both are small. The signature is at the lower right, outside this crop."
    },
    {
     "id": "nmaa-F1898.6",
@@ -419,9 +425,9 @@
    {
     "id": "thrown-letters",
     "does": "The word lies level, a figure starts under it, and the letters are thrown into the air.",
-    "how": "Each character is its own cut-out. Hold them in a level row for a second, then let each jump past its place and settle at its own tilt while the figure hops and settles.",
+    "how": "Each character is its own cut-out. Hold them in a level row for a second, then let each jump past its place and settle at its own tilt when the fright comes.",
     "state": "trial",
-    "seen_in": "びっくり: Hokusai’s man under びっくり",
+    "seen_in": "びっくり: over Hokusai’s man and tiger",
     "watch": "The resting page must already look thrown. Reduced motion shows only that."
    },
    {
@@ -439,6 +445,14 @@
     "state": "trial",
     "seen_in": "びっくり: a tiger under びっくりさせないで！",
     "watch": "The type stands still, so it can be read while the tiger moves."
+   },
+   {
+    "id": "strikes-in",
+    "does": "The thing that causes the word comes in at the edge of a still painting, and the painting jolts.",
+    "how": "Cut it out with a narrow rim of its ground, fill its place underneath with the picture’s own ground, and move the cut-out. At rest the painting is as it was.",
+    "state": "trial",
+    "seen_in": "びっくり: the tiger’s foot and tail",
+    "watch": "Never move it further in than its place, or the cut edge shows."
    }
   ]
  },
@@ -454,6 +468,8 @@
  "also_red": [],
  "plan_changes": [
   "Mended: 値段を見てびっくりする stood over a smiling merchant. He is the one who does the surprising, so the phrase is now 客をびっくりさせる.",
-  "Reworked after the owner’s answer: the mask is gone from the first screen, and the man who throws up his hands has moved there from the first sentence. The box with the demon’s head behind it and the smiling cloth merchant are cut. New: a carved man who shouts, 仰天 over a man with his head thrown back, and a tiger that lunges."
+  "Reworked after the owner’s answer: the mask is gone from the first screen, and the man who throws up his hands has moved there from the first sentence. The box with the demon’s head behind it and the smiling cloth merchant are cut. New: a carved man who shouts, 仰天 over a man with his head thrown back, and a tiger that lunges.",
+  "A third round for the first screen only: the ink man on a flat tone gave way to Hokusai’s painting of a man thrown back from a tiger. The meaning now stands on the same silk.",
+  "In the opening っ stands between び and く, so that the word is read in order."
  ]
 }
