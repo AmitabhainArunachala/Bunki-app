@@ -141,15 +141,13 @@ describe('what we learned gets used', () => {
 });
 
 describe('the cards', () => {
-  const works = new Map(rows('design/studio/library/works.jsonl').map((work) => [work.id, work]));
+  const works = new Map(library().works.map((work) => [work.id, work]));
 
   it.each(cards)('%s credits an open work for its pictures', (word) => {
     const art = existsSync(at(`design/studio/cards/${word}/art`))
       ? readdirSync(at(`design/studio/cards/${word}/art`))
       : [];
-    const used = (card(word).works ?? []).map(
-      (id) => works.get(id) ?? card(word).adds?.works?.find((work) => work.id === id),
-    );
+    const used = (card(word).works ?? []).map((id) => works.get(id));
     if (art.length) expect(used.length).toBeGreaterThan(0);
     for (const work of used) {
       expect(work.terms, work.id).toBeTruthy();

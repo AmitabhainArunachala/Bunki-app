@@ -16,14 +16,19 @@ export const earned = (lesson) => {
   return distinct(seen.map((s) => s.card)) >= 2 || seen.some((s) => s.by === 'owner' || s.judges >= 3);
 };
 
+/** Cards made side by side may each bring the same museum work, as long as they say the same about whose it is and how it may be used. */
+const sameWork = (kind, a, b) =>
+  kind === 'works' && [a, b].every((w) => w._at.startsWith('cards/')) && ['number', 'holder', 'maker', 'credit'].every((k) => a[k] === b[k]);
+
 export function lint(lib) {
   const bad = [];
   for (const kind of KINDS) {
     const ids = new Map();
     for (const row of lib[kind]) {
       if (!row.id) bad.push(`${row._at}: no "id".`);
-      if (ids.has(row.id)) bad.push(`${row._at}: "${row.id}" is already at ${ids.get(row.id)}. Point to that one.`);
-      ids.set(row.id, row._at);
+      const twin = ids.get(row.id);
+      if (twin && !sameWork(kind, twin, row)) bad.push(`${row._at}: "${row.id}" is already at ${twin._at}. Point to that one.`);
+      ids.set(row.id, twin ?? row);
       if (row.state === 'retired' && !(row.why_retired && row.retired))
         bad.push(`${row._at}: a retired record keeps its line and says "why_retired" and "retired" (the date).`);
     }
