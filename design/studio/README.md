@@ -22,9 +22,21 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | `shelf/works.tsv` | 19,181 open Japanese works from four museums' own catalogues. Search it with `find`, don't read it. |
 | `shelf/left-out.tsv` | 43 works the museums list under Japan that were, or may have been, made elsewhere. They stay off the shelf. |
 | `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
+| `cards/<word>/record.jsonl` | What was really done for the card, written by the tool. Never by hand. |
 | `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |
 | [`RESEARCH.md`](RESEARCH.md) | Why it is built like this, with the evidence for and against. |
 | [`ROAD.md`](ROAD.md) | The way to every word. |
+
+## What can't be skipped
+
+Every command that is a step adds a line to the card's `record.jsonl`: what was looked at, the openings tried, each check, picture, press and judge. A step refuses until the ones before it are there, and `ready` names whatever is missing.
+
+- **A change starts it again.** The lines for `build`, `check`, `shot`, `press` and `judge` hold a hash of the page, its pictures and `card.json` without its state and cost. Change any of those and the lines stop counting.
+- **A judge is somebody else, and compares.** The maker's name can't judge. `judge --pack` puts the whole card beside the whole approved page and gives a token for that version, good for one answer. A no stands until the card changes.
+- **Only the owner approves.** No command writes `approved`. It needs the owner's choice in `library/picks.jsonl`, on a line whose `approves` names the word and whose `kept` is `a` or `b`.
+- **`lint` holds all of it** in the automatic checks. A card that says `ready` without a whole, current record fails. The seven cards from before the locks are named in `lib/record.mjs`, and that list can't grow.
+
+What it doesn't do: it stops skipping and carelessness, not somebody who sets out to forge a record with this code open. It can't see whether a picture was really looked at, whether two names are one agent, or whether a judge's answer was typed by the judge. The hash covers the card, not the shared code in `lib/`.
 
 ## How it compounds
 

@@ -2,7 +2,7 @@
 
 One agent at a time does this, about every ten cards. Makers never do. Its aim is a library that gets **better**, which mostly means it doesn't get bigger.
 
-1. `studio lint`, then `studio tend`. Read the cards behind each line it prints, not only the line.
+1. `studio lint`, then `studio tend`. Read the cards behind each line it prints, not only the line. What it lists under `repeats`, a fault judges named on three cards, becomes a check, or you say why not.
 2. **Take a lesson in** when two different words taught it, or three judges saw it at once, or the owner said it. In this order of preference:
    - a check in `design/studio/lib/check.mjs`, if a machine can see it. Then the sentence isn't needed.
    - a change to an existing lesson's `seen`.
