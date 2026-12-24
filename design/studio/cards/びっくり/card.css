@@ -1,23 +1,16 @@
-/* びっくり. The claws come in at the edge, the man is thrown back, and the word goes up into the air over him. */
+/* びっくり. A tiger glares on the left, the man is thrown back on the right, and the word goes up into the air over both. */
 html, body { background: #000; }
 body { color: #15120f; --red: #a30f08; }
 #open { height: 841u; background: #b07c4d; overflow: hidden; }
 #scene > img:first-child, #meaning > img { display: block; width: 390u; }
-#scene { transform-origin: 60% 65%; }
-#paw { position: absolute; left: 0; top: 462.67u; width: 94.33u; transform-origin: 0 45%; }
+#scene { transform-origin: 40% 82%; }
 .k { position: absolute; }
-#k1 { left: 4u; top: 24u; width: 152u; --x: -1.7u; --y: 35.5u; --s: 0.835; --r: 11deg; }
-#k2 { left: 150u; top: 127u; width: 84u; --x: -5.3u; --y: 21.5u; --s: 0.984; --r: -3deg; }
-#k3 { left: 222u; top: 26u; width: 84u; --x: 2.3u; --y: 50.8u; --s: 0.731; --r: 6deg; }
-#k4 { left: 291.5u; top: 42u; width: 86u; --x: 7.2u; --y: 27.6u; --s: .804; --r: -13deg; }
+#k1 { left: 22u; top: 10u; width: 196u; --x: -4u; --y: 16u; --s: .9; --r: 8deg; }
+#k2 { left: 228u; top: 112u; width: 122u; --x: -8u; --y: 8u; --s: .92; --r: -6deg; }
+#k3 { left: 72u; top: 222u; width: 118u; --x: 4u; --y: 14u; --s: .9; --r: 7deg; }
+#k4 { left: 226u; top: 220u; width: 122u; --x: 5u; --y: 12u; --s: .9; --r: -9deg; }
 #boo { left: 0; top: 0; width: 390u; height: 841u; cursor: pointer; }
-/* The word lies level and the silk is empty. Then the claws are there, he and the tree jolt back, and the word is in the air. */
-#open.go #paw { animation: strikes 1.9s linear 1 both; }
-@keyframes strikes {
-  0%, 43% { transform: translateX(-100u) rotate(-7deg); animation-timing-function: cubic-bezier(.3,0,.9,.6); }
-  49% { transform: scale(1.1); animation-timing-function: ease-out; }
-  62%, 100% { transform: none; }
-}
+/* The painting jolts once, and the word is in the air. */
 #open.go > #scene { animation: starts 1.9s linear 1 both; }
 @keyframes starts {
   0%, 47% { transform: none; animation-timing-function: cubic-bezier(.1,.8,.2,1); }
@@ -40,6 +33,7 @@ body { color: #15120f; --red: #a30f08; }
 .say { position: absolute; left: 20u; top: 246u; min-height: 45u; padding: 9u 0 0; font: 540 20u/24u GM, GME, serif; }
 .say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
 #shout { height: 760u; background: #b0aca7; overflow: hidden; }
+#shout > img { display: block; width: 420u; margin-left: -30u; }
 #gape { height: 868u; background: #d9c5a8; overflow: hidden; }
 #gape > img { position: absolute; left: 0; top: 349u; width: 350u; }
 /* No red can be read on this silk, so the word is as pale as the quills. */
