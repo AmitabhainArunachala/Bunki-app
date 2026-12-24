@@ -136,7 +136,7 @@ describe('what we learned gets used', () => {
           `${hand.id} ${c}`,
         ).toBe(true);
     }
-    expect(studio('hands', '夕')).toContain('Azuma Yoshisada');
+    expect(studio('hands', '夕', '--list')).toContain('Azuma Yoshisada');
   });
 });
 

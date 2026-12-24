@@ -39,7 +39,7 @@ const withBrowser = async (work) => {
 
 const commands = {
   /** One word, everything a maker needs to start, and no more. */
-  context(lib) {
+  async context(lib) {
     const word = args[0] ?? stop('Which word? context <word>');
     const f = wordFacts(word);
     const out = [`# ${word}  ${f.reading ?? '(no reading in the dictionary)'}`];
@@ -75,6 +75,13 @@ const commands = {
     const fresh = lib.cards.filter((c) => c.id !== word.normalize('NFC')).flatMap((c) => c.learned.filter((l) => !l.settled && l.kind !== 'against').map((l) => ({ ...l, card: c.word, tier: c.tier })));
     if (fresh.length) out.push('', '## Seen once by another maker. Not proven. If it helps you or misleads you, say so under the same tag in learned.jsonl.', ...fresh.slice(-10).map((l) => `- [${l.tag}, ${l.card}] ${l.rule}`));
 
+    const { handsFor, handsForWord } = await import('./lib/brush.mjs');
+    if (f.kanji.length) {
+      const whole = handsForWord(word).filter((h) => h.whole).map((h) => h.hand);
+      const none = f.kanji.map((k) => k.c).filter((c) => !handsFor(c).some((r) => r.form === 'same'));
+      out.push('', '## Masters who wrote it', whole.length ? `The whole word in one hand, in shapes a learner knows: ${whole.join(', ')}.` : `No copybook has the whole word.${none.length ? ` Missing: ${none.join('')}.` : ' Every letter is there, in different hands.'}`, `See them side by side: studio.mjs hands ${word}`);
+    }
+    out.push('', '## What the owner likes and turns down', 'Look at both before you plan: design/taste/liked.webp and design/taste/turned-down.webp. His words, by subject: design/taste/README.md');
     out.push('', '## Next', `Write four directions of your own first. Then: studio.mjs refs ${word}   (what to look at, chosen for this word)`, `Look first: studio.mjs see <what it should do>   (${wall().length} works with pictures, chosen by eye: see with no words lists the tags)`, `Then search: studio.mjs find "<what the picture would show>"   (${shelf().length.toLocaleString('en')} open Japanese works, by title only)`);
     out.push('Checked works, texts and one record in full: studio.mjs links <id, name, kanji or word>');
     say(...out);
@@ -202,19 +209,58 @@ const commands = {
     say(`Started ${short(dir)}/card.json. Fill it in before you draw anything.`, `${lib.cards.filter((c) => c.idea).length} cards have an idea so far.`);
   },
 
-  /** The characters Japanese masters wrote, cut out and ready to lay on a picture. */
-  hands() {
-    const wanted = [...(args.join('').normalize('NFC') || '')].filter((c) => c.trim());
+  /**
+   * The characters Japanese masters wrote. hands <word>: who wrote them, and one picture of every version.
+   * hands <word> --list: the names alone, without a picture.
+   * hands <word> --take <hand> [--to <folder>]: that master's letters as cut-outs, ready to lay on a picture.
+   */
+  async hands() {
+    const { BRUSH, FORMS, compare, handsFor, handsForWord, reach, take, written } = await import('./lib/brush.mjs');
+    const text = args.join('').normalize('NFC');
+    const wanted = [...new Set([...text].filter((c) => c.trim()))];
     const rows = readLines(join(HOME, 'library/hands.jsonl'));
+    const name = new Map(rows.map((r) => [r.id, r]));
     if (!wanted.length) {
-      say(`${rows.length} hands. The sheet of them all: ${short(join(HOME, 'library/hands/sheet.webp'))}`);
-      for (const r of rows) say(`  ${r.id}: ${r.name} ${r.ja}, ${r.style}, ${r.feel}: ${Object.keys(r.chars).join('')}`);
+      const { skyWords } = await import('./lib/words.mjs');
+      const r = reach(skyWords().map((w) => w[0]));
+      say(`${rows.length} hands. ${new Set(written().map((w) => w.hand)).size} of them wrote whole copybooks, ${written().length} characters, in ${short(join(BRUSH, 'sheets'))}.`);
+      say(`They can letter ${r.lettered} of Bunki's ${r.words} words with kanji, ${r.inOneHand} of those in a single hand.`, `The single cut-outs on one sheet: ${short(join(HOME, 'library/hands/sheet.webp'))}`);
+      for (const h of rows) say(`  ${h.id}: ${h.name} ${h.ja}, ${h.style}, ${h.feel}${written().some((w) => w.hand === h.id) ? '. A whole copybook' : `: ${Object.keys(h.chars).join('')}`}`);
+      return;
+    }
+    const kanji = wanted.filter((c) => /\p{Script=Han}/u.test(c));
+    if (flags.take) {
+      if (!name.has(flags.take)) stop(`No hand "${flags.take}". Run "hands ${text}" to see who wrote it.`);
+      const to = flags.to ?? join(BRUSH, 'out');
+      await withBrowser(async (b) => {
+        for (const c of kanji) {
+          const row = handsFor(c).find((r) => r.hand === flags.take);
+          if (!row) {
+            say(`${c}: not in this copybook.`);
+            continue;
+          }
+          const file = join(to, `${row.hand}-${c}.webp`);
+          const grown = await take(b, row, file, flags.size ? { size: Number(flags.size) } : {});
+          say(`${short(file)}${row.form === 'same' ? '' : `  ${FORMS[row.form]}`}${grown > 2.2 ? `  Enlarged ${grown.toFixed(1)} times: look at it at 3x for softness.` : ''}`);
+        }
+      });
+      say('', `Credit on the page: put "${flags.take}" in "hands" in card.json. The name, work, holder and number come from library/hands.jsonl.`);
       return;
     }
     for (const c of wanted) {
       const has = rows.filter((r) => r.chars[c]);
-      say(has.length ? `${c}: ${has.length} hands. Open them and choose by eye.` : `${c}: nobody yet. Look for it, or use a licensed brush typeface.`);
+      const books = handsFor(c);
+      const same = books.filter((r) => r.form === 'same');
+      say(has.length + books.length ? `${c}: ${has.length} cut out already, ${same.length} more in the copybooks${books.length > same.length ? `, and ${books.length - same.length} in a shape a learner may not know` : ''}.` : `${c}: nobody yet. Look for it, or use a licensed brush typeface.`);
       for (const r of has) say(`  ${short(join(HOME, `library/hands/${r.id}-${c}.webp`))}  ${r.name}, ${r.style}, ${r.feel}${{ soft: ' (hard to read alone)', small: ' (small: not for an opening)' }[r.chars[c]] ?? ''}`);
+    }
+    const whole = kanji.length ? handsForWord(text).filter((h) => h.whole) : [];
+    if (!flags.list && kanji.some((c) => handsFor(c).length)) {
+      const to = join(HOME, 'shelf/sheets', `hands-${kanji.join('')}.webp`);
+      await withBrowser((b) => compare(b, kanji, new Map(rows.map((r) => [r.id, r.ja])), to));
+      say('', `Look at them all side by side: ${short(to)}`);
+      say(whole.length ? `The whole word in one hand: ${whole.map((h) => h.hand).join(', ')}.` : 'No single copybook has the whole word in shapes a learner knows. Two hands that sit well together will do.');
+      say(`Then take one: node design/studio/studio.mjs hands ${text} --take ${whole[0]?.hand ?? 'HAND'} --to ${short(join(HOME, 'cards', text || 'WORD', 'art'))}`);
     }
     say('', 'Credit the hand on the page: name, work, holder and number are in library/hands.jsonl.');
   },
@@ -364,7 +410,8 @@ if (!commands[command]) {
     'To make a card',
     '  context <word>        what is known, what is taken, what works: read this first',
     '  see <words>           look at works that do something: see rain run',
-    '  hands <characters>    the same character by several Japanese masters: hands 夕立',
+    '  hands <word>          every Japanese master who wrote it, side by side: hands 夕立 (--list for the names alone)',
+    '  hands <word> --take <hand> [--to <folder>]   that master\'s letters, cut out',
     '  refs <word>           what to look at, once you have four directions',
     '  find "<picture>"      search every open Japanese work on the shelf by title',
     '  links <id or name>    one record in full and everything joined to it',

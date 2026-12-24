@@ -5,7 +5,7 @@ description: Make, judge or improve a Bunki word card, the full-screen dictionar
 
 # Make a word card
 
-A card is one phone page for one Japanese word. On a good one the word **happens**: 水面 stands in a sea that moves, and in 水面下 the 下 has sunk below the waterline. Look at `design/target/stills/` before anything else. That page is the bar: a real brush hand a learner can read at a glance, over one strong work, and very little text.
+A card is one phone page for one Japanese word. On a good one the word **happens**: 水面 stands in a sea that moves, and in 水面下 the 下 has sunk below the waterline. Look at `design/target/stills/` before anything else, then at what the owner liked and turned down: `design/taste/liked.webp` and `design/taste/turned-down.webp`. The 水面 page is the bar: a real brush hand a learner can read at a glance, over one strong work, and very little text.
 
 Run everything from the repository root. `studio` below means `node design/studio/studio.mjs`.
 

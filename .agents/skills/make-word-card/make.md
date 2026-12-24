@@ -40,7 +40,7 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 - Vertical columns start from the right.
 - Movement comes from the meaning or a touch, is slow, runs once or rests, and stops under `prefers-reduced-motion`. The still page must make sense alone.
 - Leave air. An empty third is a decision.
-- Brushed letters go into the picture itself, `design/studio/library/hands/` over the print, so the paper's grain shows through the ink. Never redraw a stroke.
+- Brushed letters go into the picture itself, taken with `studio hands <word> --take <hand>` and laid over the print, so the paper's grain shows through the ink. Never redraw a stroke.
 
 ## Before anyone else sees it
 

@@ -2,3 +2,6 @@
 cards/*/build/
 cards/*/raw/
 shelf/sheets/
+brush/out/
+# the scans themselves, which cut.mjs fetches again
+brush/raw/
