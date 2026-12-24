@@ -8,10 +8,11 @@
 |---|---|---|---|
 | **Bunki `next`** | the version in work | a change that passes one check lands by itself | a change that undoes it |
 | **Bunki `main`** | what the public gets | the owner's sentence, nobody else | a new version that undoes; no reset, no moved tag |
-| **Trial addresses** | one per candidate, plus one for the evening | agents | a new commit |
+| **Trial addresses** | one per candidate, plus one for comparing | agents | a new commit |
 | **The Bunki a real record is joined to** | there shouldn't be one yet, and nobody has looked; ticket 0.3 · 03 looks before anything changes. When there is one: a build at an address of its own, never the one that follows `next` | only the seven points for a change of engine, after the owner's word | the build before it, until the first answer |
 | **The one sky** | built by its team, private until it comes in as a room | its team | its frozen version before |
 | **The desk's shelf** | words, readings, lines, sounds as editions with fingerprints | the desk's editor | the edition before; nothing in it is overwritten |
+| **The plug for Chrome** (from step 5 on) | a small program in the browser, with a number of its own; what it knows about single sites comes as data from our address | the lead; for anybody but us it goes through Chrome's store and its review | the number before; a site's data goes back by itself when its nightly look fails; switched off, the app doesn't notice |
 
 **One pointer, not three.** A branch in the study project that always holds exactly the commit the owner's devices run. Bunki's importer and its test for equal engines read that and nothing else. "The newest branch" moved three times in one week.
 
@@ -19,7 +20,7 @@
 
 ## 4. Gates
 
-**One check decides,** and it's small enough to be trusted: build, unit tests, lint, format, the evening walk. It has to finish in under half an hour, because twenty waiting changes are worse than one bad one that can be undone. Today it takes 31 to 48 minutes; ticket 0.3 · 11 mends that.
+**One check decides,** and it's small enough to be trusted: build, unit tests, lint, format, the walk. It has to finish in under half an hour, because twenty waiting changes are worse than one bad one that can be undone. Today it takes 31 to 48 minutes; ticket 0.3 · 11 mends that.
 
 | A change of | also needs |
 |---|---|
