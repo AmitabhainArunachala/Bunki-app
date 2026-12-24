@@ -430,7 +430,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 442999,
+  "minutes": 18,
+  "tries": 2
+ },
  "line": "A hand moves a brush, and what was only thought is there to read.",
  "hands": [
   "kokutei-1918-2"

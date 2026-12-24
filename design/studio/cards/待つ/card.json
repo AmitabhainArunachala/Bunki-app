@@ -475,7 +475,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 678803,
+  "minutes": 15,
+  "tries": 2
+ },
  "line": "Someone or something is not here yet, and you stay where you are until it comes.",
  "hands": [
   "kokutei-1919",

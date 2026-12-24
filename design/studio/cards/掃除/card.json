@@ -408,7 +408,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 818060,
+  "minutes": 14,
+  "tries": 2
+ },
  "line": "Something is dirty or out of place; you take broom and cloth to it, and it's gone.",
  "hands": [
   "yuji-boku"

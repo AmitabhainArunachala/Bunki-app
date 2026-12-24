@@ -450,7 +450,11 @@
   "texts": [],
   "moves": []
  },
- "cost": {},
+ "cost": {
+  "tokens": 457065,
+  "minutes": 14,
+  "tries": 2
+ },
  "line": "Nothing presses, and body and mind let go: you sit, float or ride along at your ease.",
  "hands": [
   "yuji-syuku"

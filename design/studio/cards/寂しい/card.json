@@ -462,7 +462,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 459636,
+  "minutes": 16,
+  "tries": 2
+ },
  "hands": [
   "yuji-boku",
   "maki-ryotan"

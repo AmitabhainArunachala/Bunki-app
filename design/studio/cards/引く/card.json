@@ -427,7 +427,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 471315,
+  "minutes": 16,
+  "tries": 2
+ },
  "line": "Something at one end moves because someone at the other end draws it in.",
  "hands": [
   "yuji-boku"

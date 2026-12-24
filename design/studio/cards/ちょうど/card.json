@@ -472,7 +472,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 476066,
+  "minutes": 16,
+  "tries": 2
+ },
  "line": "Neither more nor less, neither sooner nor later: it just fits.",
  "hands": [
   "kokutei-1918-2",

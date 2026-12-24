@@ -454,7 +454,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 449738,
+  "minutes": 14,
+  "tries": 2
+ },
  "line": "Two people are one household: husband and wife, side by side.",
  "hands": [
   "hisanaga-kiei"

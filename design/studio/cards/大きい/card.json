@@ -461,7 +461,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 738926,
+  "minutes": 15,
+  "tries": 2
+ },
  "line": "Something takes up far more room than what is around it.",
  "hands": [
   "yuji-boku",

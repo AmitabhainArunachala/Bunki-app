@@ -440,7 +440,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 780327,
+  "minutes": 12,
+  "tries": 2
+ },
  "line": "Fire that opens like a flower, in a bowl at your feet or all over the sky.",
  "hands": [
   "kagawa-shoseki",

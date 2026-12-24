@@ -447,7 +447,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 505273,
+  "minutes": 16,
+  "tries": 2
+ },
  "line": "Something would get away, and somebody closes on it and has it.",
  "hands": [
   "hidaka-chichibu-1906",

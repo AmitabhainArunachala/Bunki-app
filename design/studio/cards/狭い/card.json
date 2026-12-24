@@ -427,7 +427,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 464006,
+  "minutes": 16,
+  "tries": 2
+ },
  "line": "There isn’t enough room, and what is in there touches both sides.",
  "hands": [
   "hidaka-chichibu-1904-b",

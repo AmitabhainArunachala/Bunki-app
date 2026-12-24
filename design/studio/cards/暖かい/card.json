@@ -493,7 +493,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 462080,
+  "minutes": 18,
+  "tries": 2
+ },
  "line": "Something takes the cold off you, and it feels good.",
  "hands": [
   "yuji-syuku"

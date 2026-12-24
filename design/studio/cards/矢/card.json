@@ -390,7 +390,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 484016,
+  "minutes": 18,
+  "tries": 2
+ },
  "line": "矢 is the thing that leaves the bow and flies to its mark.",
  "hands": [
   "maki-ryotan",

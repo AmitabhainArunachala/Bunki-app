@@ -504,7 +504,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 739553,
+  "minutes": 16,
+  "tries": 2
+ },
  "line": "Something is made of very many very small parts.",
  "hands": [
   "yuji-syuku"

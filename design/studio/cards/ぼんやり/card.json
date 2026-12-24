@@ -431,7 +431,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 508856,
+  "minutes": 20,
+  "tries": 2
+ },
  "line": "The view is hazy, or the mind is, and nothing has a clear edge.",
  "hands": [
   "yuji-syuku"

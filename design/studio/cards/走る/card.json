@@ -438,7 +438,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 746902,
+  "minutes": 13,
+  "tries": 2
+ },
  "line": "Somebody or something goes fast: legs off the ground, or a hull along on the wind.",
  "hands": [
   "kokutei-1921-4",

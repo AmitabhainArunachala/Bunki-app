@@ -398,7 +398,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 493760,
+  "minutes": 19,
+  "tries": 2
+ },
  "line": "You try something, and it goes wrong.",
  "hands": [
   "yuji-boku"

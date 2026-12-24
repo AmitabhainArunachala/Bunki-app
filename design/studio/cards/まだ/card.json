@@ -450,7 +450,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 779501,
+  "minutes": 20,
+  "tries": 2
+ },
  "line": "What is already so is still so, and what is expected isn’t there yet.",
  "hands": [
   "kokutei-1918-2",

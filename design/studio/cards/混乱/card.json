@@ -411,7 +411,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 780354,
+  "minutes": 19,
+  "tries": 2
+ },
  "line": "Nothing is where it should be, and nobody can tell what belongs where.",
  "hands": [
   "yuji-boku",

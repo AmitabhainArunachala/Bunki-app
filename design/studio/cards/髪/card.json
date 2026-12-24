@@ -536,7 +536,11 @@
    }
   ]
  },
- "cost": {},
+ "cost": {
+  "tokens": 998724,
+  "minutes": 18,
+  "tries": 2
+ },
  "line": "Hair is on your head: you wash it, it grows, it goes white.",
  "hands": [
   "iwaya-ichiroku"
