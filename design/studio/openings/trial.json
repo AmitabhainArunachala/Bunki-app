@@ -1,0 +1,55 @@
+{
+  "why": "The owner, 24 December 2026: room beyond old paintings, with experiments, modern anime and the cyberpunk of the 80s and 90s. AI-generated art: “Yes, but it has to be very high quality and see how it feels”.",
+  "rules": [
+    "The word happens in the picture. Cover the letters: could a stranger still guess the word?",
+    "No letters, signs or numbers in the picture. The word is laid on afterwards from the brush library.",
+    "No named artist, studio, film or character in a prompt, and none recognisable in the result.",
+    "Everyday Japan, adults in ordinary clothes. No costume, no cute mascots, no katana and cherry blossom.",
+    "Throw out anything with wrong hands, melted buildings, false writing or a plastic shine. Two good pictures beat six fair ones.",
+    "The credits say the picture is AI-generated, with the model, the date and the prompt kept beside it."
+  ],
+  "style": {
+    "cel": "Original hand-painted cel animation still in the feel of a late-1980s Japanese feature film: flat ink-and-paint figures over a gouache background, visible brushwork, slight film grain, restrained palette.",
+    "print": "Original contemporary illustration printed in three spot colours on rough washi paper: flat shapes, visible paper fibre, slight misregistration, deep blacks.",
+    "city": "Original early-1980s Japanese city-pop illustration: clean airbrushed shapes, hard noon light, large calm areas of flat colour."
+  },
+  "every_prompt_ends": "Tall phone-shaped composition with one clear subject and a large calm area for a word. No text, no letters, no signs, no logos, no watermark, no border.",
+  "words": [
+    {
+      "word": "光",
+      "act": "The word is the sun. Shafts of light come out from behind it.",
+      "calm": "a bright empty glow in the upper third",
+      "cel": "A forest road just after rain. Low sun breaks through tall cedars in hard, separate shafts that all spread from one bright empty glow high in the picture. A person on an old bicycle has stopped, small, face lifted into the light. Wet road, long shadows, deep green against pale gold."
+    },
+    {
+      "word": "飛ぶ",
+      "act": "Birds burst past the letters, and one crosses in front of them.",
+      "calm": "open sky in the upper half",
+      "cel": "Seen from low on a rooftop: a flock of white pigeons bursts upward past the viewer, one bird huge and close with every wing feather sharply drawn, the rest shrinking into a wide open evening sky. Water tanks and aerials of a low, dense city far below. Strong diagonal rise."
+    },
+    {
+      "word": "笑う",
+      "act": "A laugh you catch yourself. Light, warm, kind.",
+      "calm": "flat sky blue in the upper third",
+      "city": "A woman in her sixties, head thrown back, helpless with laughter, eyes shut, one hand on the arm of a friend who is laughing too, outside a small greengrocer’s in bright noon light. Warm, unposed, kind."
+    },
+    {
+      "word": "沈む",
+      "act": "む goes under the waterline.",
+      "calm": "dusk sky in the upper third",
+      "cel": "A drowned city at dusk. One great tower leans and sinks into a still dark sea, its last lit windows glowing on through the green water below the surface. The waterline crosses the picture at the middle, so half the scene is above and half below. A single small boat gives the size."
+    },
+    {
+      "word": "静か",
+      "act": "Nothing moves. The word is as quiet as the snow.",
+      "calm": "dark falling snow in the upper half",
+      "print": "A country railway platform at night in thick snow. One lamp, one empty bench, one line of footprints that stops at the edge. The rails vanish under the snow. Almost everything is indigo and paper white, with a single small warm light."
+    },
+    {
+      "word": "登る",
+      "act": "The climber is tiny and the wall doesn’t end, so the page must be climbed too.",
+      "calm": "misty light at the top",
+      "cel": "A lone maintenance worker with a tool bag climbs a thin ladder up the face of a colossal machine-city, seen from far below. Pipes, cables, fans and rust run up out of sight into bright mist. Teal shadow and sodium orange, no neon signs. The climber is very small and exactly on the ladder."
+    }
+  ]
+}

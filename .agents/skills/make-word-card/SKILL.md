@@ -15,7 +15,7 @@ Run everything from the repository root. `studio` below means `node design/studi
 2. **A picture that only decorates.** If no real work does what the word means, make the card from type alone. That's a full card, not a lesser one.
 3. **Letters nobody can read.** Old writing is beautiful and a learner can't read most of it. The main word is always readable at a glance.
 4. **Overthinking.** Panels of explanation, clever joins, measured gaps. The owner turned down pages full of these and kept the plain strong ones. When in doubt, a bigger picture and fewer words.
-5. **Imitating.** Real work at full strength, or type. Nothing painted, brushed or textured by you.
+5. **Faking.** Real work at full strength, type, or a new picture with an idea of its own. Nothing painted, brushed or textured to pass as an old work.
 6. **A nice story with no source.** Every fact, reading and date on the page is in `claims` with where it came from. "I couldn't confirm it" is a good answer. Then it stays off the page.
 
 ## The way through
@@ -45,6 +45,8 @@ A plain page is honest. It waits for an idea. Never lift one by adding a picture
 ## Rules that hold whatever else you do
 
 - Makers and texts are Japanese. Living and recently dead artists: look, never copy.
+- **New pictures are welcome too** (the owner, 24 December 2026): original scenes, experiments, the feel of modern anime, the cyberpunk of the 80s and 90s. The word still has to happen in the picture. Take the feel of an age, never a character, a frame, or the style of a named artist or studio. No costume Japan. The credits say plainly how the picture was made.
+- **Pictures from an AI generator are on trial.** They stay in `design/studio/openings/` until the owner has seen some and said yes. The letters are never generated: they come from the brush library or a typeface.
 - Terms are read on the holder's own page and copied into the record. No clear terms, no picture.
 - One red, for the word being studied.
 - No words on the page about how the card was made, and no internal names.
