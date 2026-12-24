@@ -501,7 +501,11 @@
       }
     ]
   },
-  "cost": {},
+  "cost": {
+    "tokens": 814879,
+    "minutes": 48,
+    "tries": 2
+  },
   "line": "You look from one to the other and find no difference.",
   "hands": [
     "kusakabe-meikaku",

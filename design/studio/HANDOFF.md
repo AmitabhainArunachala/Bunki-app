@@ -1,6 +1,6 @@
 # Carry on from here
 
-Written on 24 December 2026 for whoever picks up the word cards next. Read this, then [`README.md`](README.md) and the skill [`make-word-card`](../../.agents/skills/make-word-card/SKILL.md). Talk to the owner in short, plain English. They judge by eye, so show pictures, not reports.
+Written on 24 December 2026, brought up to date on 25 December, for whoever picks up the word cards next. Read this, then [`README.md`](README.md) and the skill [`make-word-card`](../../.agents/skills/make-word-card/SKILL.md). Talk to the owner in short, plain English. They judge by eye, so show pictures, not reports.
 
 ## The goal
 
@@ -11,6 +11,9 @@ A repeatable way to make thousands of Japanese word cards, each with its own art
 - Work is on the branch `claude/design-factory-20261224`, draft pull request #231 into `next`. Push there. Never push to `claude/word-card-studio-20261223`: another session owns it.
 - The owner has picked an opening for each of the ten words. Picks and notes, word for word: [`openings/picks.jsonl`](openings/picks.jsonl). All ten in one picture: [`1224-ten-openings.webp`](../taste/pictures/1224-ten-openings.webp).
 - 飛ぶ, 沈む, 笑う and 光 got a fourth opening after those picks. The owner has not judged them yet.
+- The picture trial is done: eighteen new openings on AI pictures, three each for 光 飛ぶ 笑う 沈む 静か 登る, in `openings/`. The owner has been shown them and has not answered yet. Ask before spending more on pictures. The big question is open: may a card use an AI picture at all? Until there is a yes, none goes into a card.
+- 同じ, 大きい, 離れる and 傾く are built as whole pages in `cards/`. `studio ready <word>` says what each still lacks. 大きい now opens on Hiroshige's river, because 離れる keeps the gold screen. The owner has not judged any of the four.
+- The studio branch holds a different 大きい page, a 大 over a red temple gate. The owner has to see both when the branches are joined.
 - 23 of 26 whole pages from the other session got a quick yes. That says the look is right, not that a page is approved. 怒る, もったいない and 恥ずかしい have no answer.
 - The plan for 100 cards is on hold. No new cards beyond the ten.
 
@@ -22,14 +25,16 @@ A repeatable way to make thousands of Japanese word cards, each with its own art
 
 ## Next, in this order
 
-1. **The picture trial.** The brief is [`openings/trial.json`](openings/trial.json): six words, with the rules for throwing pictures out. The owner chose fal.ai and believes they have an account with credit, and the key is still to be found. Ask them for it through a secure form or an environment variable, never in chat, and never write it in a file here. The limit suggested to them was $5, and they haven't confirmed it: ask before spending. Run each brief through three or four strong models, show only the best, and don't say which model made which.
-2. **Build the ten pages** from the picks and notes. 大きい 1 and 離れる 1 stand on the same gold screen, so change one. 笑う should be lighter and warmer. 傾く 3 uses the painting ながら opens with.
+1. **Hear the owner on the AI pictures and on the four pages.** Answer every note, and make the change they ask for.
+2. **Build the other six pages**, 飛ぶ 光 笑う 静か 沈む 登る: on the new pictures the owner keeps, with credits that say AI made them, or on the old prints and paintings already picked. 笑う should be lighter and warmer.
 3. **True colours.** 86 of 95 checked pictures were duller than the museums' files, because a colour profile was dropped. `studio fetch` now keeps it. The 26 older pages still need fetching again.
 4. **Facts.** Nobody has fact-checked the 23 pages.
 5. Join the studio branch into this one when its session has stopped.
 
 ## Good to know
 
-- `node design/studio/studio.mjs` lists every step. `lint` checks the library.
+- `node design/studio/studio.mjs` lists every step. `lint` checks the library. Run it before the facts check: a maker missing from the card's own `adds.people` fails it, and adding one voids the judges' token.
+- The facts check is the dear part of a card: about 250,000 tokens a time, against 65,000 for a look at the design. Get the picture descriptions and the "What was changed" line right first. On 大きい, 離れる and 傾く, one of those two sent the page back for another check.
+- The Met, Cooper Hewitt and National Museum of Asian Art pages refuse automated reading. The Met's collection API and the Smithsonian's open metadata files hold the same records. Put that address in the work's `terms`, so that the judge can open it.
 - The checks `plan`, `bunki / fast` and `bunki / required` are red on this pull request because they want a release number. `next / core` is the one that counts.
 - This repository is public. Nothing private goes in it.
