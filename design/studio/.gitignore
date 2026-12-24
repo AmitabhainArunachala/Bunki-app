@@ -2,3 +2,4 @@
 cards/*/build/
 cards/*/raw/
 shelf/sheets/
+.pending/

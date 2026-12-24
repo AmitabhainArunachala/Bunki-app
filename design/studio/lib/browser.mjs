@@ -19,7 +19,7 @@ export async function openBrowser() {
   }
 }
 
-export async function openCard(browser, path, { scale = 2, calm = true, width = 390 } = {}) {
+export async function openCard(browser, path, { scale = 2, calm = true, width = 390, before } = {}) {
   const page = await browser.newPage({
     viewport: { width, height: 844 },
     deviceScaleFactor: scale,
@@ -30,6 +30,7 @@ export async function openCard(browser, path, { scale = 2, calm = true, width = 
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   page.on('request', (r) => /^https?:/u.test(r.url()) && outside.push(r.url()));
+  if (before) await page.addInitScript(before);
   await page.goto(pathToFileURL(path).href);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(calm ? 300 : 1200);

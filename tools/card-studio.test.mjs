@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkCraft } from '../design/studio/lib/craft.mjs';
 import { whenMade } from '../design/studio/lib/dates.mjs';
-import { library } from '../design/studio/lib/store.mjs';
+import { library, picks } from '../design/studio/lib/store.mjs';
 import { column, facing, line, spoken } from '../design/studio/lib/type.mjs';
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -159,7 +159,12 @@ describe('the cards', () => {
   });
 
   it('only the owner approves a card, so no other card says it is approved', () => {
-    for (const word of cards.filter((name) => name !== '水面'))
+    const said = new Set(
+      picks()
+        .filter((p) => ['a', 'b'].includes(p.kept))
+        .map((p) => p.approves),
+    );
+    for (const word of cards.filter((name) => name !== '水面' && !said.has(name)))
       expect(card(word).state).not.toContain('approved');
   });
 });

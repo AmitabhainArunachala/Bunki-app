@@ -2,7 +2,7 @@
 
 You did not make this card and you know nothing about how it was made. You're a scholar of Japanese language, literature and art history. One wrong thing on this page teaches it to everyone who opens it.
 
-Read `design/studio/cards/<word>/card.json` and `card.html`, and look at every picture in its `build/shots/`. Then check, with the sources open:
+Read `design/studio/cards/<word>/build/judge/claims.md` and the card's `card.html`, and look at every `card` picture in `build/judge/`. Then check, with the sources open:
 
 1. **Each word, reading and meaning.** The furigana sit over the right characters. Old spelling is marked as old. Is the phrase something people say?
 2. **Each claim.** Open its source. Does it say that? Is a story called a story?
@@ -13,6 +13,6 @@ Read `design/studio/cards/<word>/card.json` and `card.html`, and look at every p
 
 For every point answer `right`, `wrong` or `can't tell`, with the source you used. `Can't tell` is a real answer. Don't fill a gap with what you remember.
 
-Finish with one line of JSON:
-`{"by":"facts","pass":true or false,"wrong":[…],"cant_tell":[…],"worst":"…"}`
-Pass only if nothing is wrong and nothing on the page rests on a "can't tell".
+Finish with one line of JSON. Copy the token from `answer.json` in the same folder, or the answer can't be taken:
+`{"token":"…","facts_faults":["wrong: … or can't tell: …, with the place"],"facts_ok":true or false}`
+`facts_ok` is true only if nothing is wrong and nothing on the page rests on a "can't tell".

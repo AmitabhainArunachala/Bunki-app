@@ -17,17 +17,20 @@ Run everything from the repository root. `studio` below means `node design/studi
 4. **Overthinking.** Panels of explanation, clever joins, measured gaps. The owner turned down pages full of these and kept the plain strong ones. When in doubt, a bigger picture and fewer words.
 5. **Imitating.** Real work at full strength, or type. Nothing painted, brushed or textured by you.
 6. **A nice story with no source.** Every fact, reading and date on the page is in `claims` with where it came from. "I couldn't confirm it" is a good answer. Then it stays off the page.
-7. **Marking your own work.** You can't see your own card's faults. Fresh judges can.
 
 ## The way through
 
-1. **Read:** `studio context <word>`. It holds the dictionary entry, how the word is used, sentences, the ideas already taken, the moves that worked and the lessons. Don't read the rest of the library. Open one record with `studio links <id>` when you need it.
-2. **Plan:** follow [plan.md](plan.md). End with `design/studio/cards/<word>/card.json` filled in. No drawing yet. One agent plans and makes.
-3. **Make:** follow [make.md](make.md). Then put the whole page beside the approved one, and hold it back if it is weaker. Then `studio check <word>` until it passes, `studio same <word>`, and `studio shot <word>`. Look at every picture it makes.
-4. **Judge once:** give each file to its own fresh agent that hasn't seen your work or reasons: [judge-facts.md](judge-facts.md) and [judge-design.md](judge-design.md). Paste the file whole and name the card, and say nothing about how it was made, earlier rounds or what anyone thought. In Claude Code, the agent `card-judge` is made for this. Elsewhere, use the leanest agent you have: these only read. Save what they say as lines in `verdicts.jsonl`.
-5. **Mend once:** the facts first. Then look at each fault yourself on a close crop: mend it only if you can see it, and drop it if you can't. A wrong note does more harm than none. Worst first, one at a time, looking before and after. Keep the page you had. If you changed more than small things, let two judges choose between old and new by [judge-pair.md](judge-pair.md). The better page stays, even if it's the older. If mending gains nothing, change the idea, not the details.
+The tool writes every step in the card's `record.jsonl`, and a later step refuses until the ones before it are there. Never write in that file. If a step refuses, do what it names.
+
+1. **Read:** `studio context <word>`. It holds the dictionary entry, how the word is used, the ideas already taken, the moves that worked and the lessons. Don't read the rest of the library. `studio links <id>` opens one record.
+2. **Plan:** follow [plan.md](plan.md): `see`, `hands`, `new`, then `opening` with three real openings, then `plan`. One agent plans and makes.
+3. **Make:** follow [make.md](make.md): `build`, `check`, `shot`, `press`, `same`. Look at every picture. If the page is weaker than the approved one, `studio hold <word> "why"`.
+4. **Judge once:** `studio judge <word> --pack`. Give the folder to two fresh agents that haven't seen your work or reasons, one with [judge-facts.md](judge-facts.md) and one with [judge-design.md](judge-design.md). Paste the guide whole and name the folder, and say nothing about how it was made, earlier rounds or what anyone thought. In Claude Code, `card-judge` is made for the design. Save each answer's JSON as they wrote it, then `studio judge <word> --by <judge> --from <file>`.
+5. **Mend once:** the facts first. Then look at each fault yourself on a close crop: mend it only if you can see it, and drop it if you can't. A wrong note does more harm than none. Worst first, one at a time, looking before and after. Keep the page you had. If you changed more than small things, let two judges choose between old and new by [judge-pair.md](judge-pair.md). The better page stays, even if it's the older. If mending gains nothing, change the idea, not the details. Any change means `check`, `shot`, `press` and a new judge.
 6. **Pass it on:** write what you learned in the card's own `learned.jsonl`, as [make.md](make.md) says. Never edit `design/studio/library/`: one person tends it, by [tend.md](tend.md).
-7. **Stop there.** Copy the best stills in, set `state` to `judged`, and open a draft pull request. Only the owner makes a card `approved`. Don't merge.
+7. **Finish:** `studio ready <word>`, or `studio hold <word> "why"`. Then `studio cost <word>`, the best stills in `stills/`, and a draft pull request. Only the owner approves. Don't merge.
+
+A batch: `studio queue` says what is left, `studio counts` what cards cost.
 
 ## Three kinds of card
 

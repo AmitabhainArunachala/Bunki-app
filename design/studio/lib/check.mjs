@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { openCard, pieces } from './browser.mjs';
 import { shelf } from './shelf.mjs';
 import { checkCraft } from './craft.mjs';
+import { beforeLocks } from './record.mjs';
 
 const TIERS = ['picture', 'letter', 'plain'];
 
@@ -13,6 +14,7 @@ export function checkRecord(card, lib) {
   const bad = [];
   const need = (ok, message) => ok || bad.push(message);
   need(card.word && card.reading, 'card.json needs "word" and "reading".');
+  need(card.made_by || beforeLocks(card), '"made_by" must name the agent that makes this card, so that somebody else judges it.');
   need(TIERS.includes(card.tier), `"tier" must be one of ${TIERS.join(', ')}.`);
   if (card.tier !== 'plain') {
     need(card.idea?.length > 20, '"idea" must say in one sentence what happens on the page that is what the word means.');
@@ -32,6 +34,11 @@ export function checkRecord(card, lib) {
       need(w[field], `Work ${id} has no "${field}".`);
     need(w.state !== 'refused', `Work ${id} was refused: ${w.why ?? 'see its record'}. Choose another.`);
   }
+  for (const id of card.hands ?? []) {
+    const h = lib.hands.find((row) => row.id === id);
+    need(h, `Hand "${id}" isn't in library/hands.jsonl.`);
+    for (const field of ['holder', 'terms', 'credit']) need(!h || h[field], `Hand ${id} has no "${field}".`);
+  }
   for (const id of card.texts ?? []) {
     const t = lib.by.texts.get(id);
     if (!t) continue;
@@ -41,6 +48,8 @@ export function checkRecord(card, lib) {
   }
   for (const claim of card.claims ?? [])
     need(claim.says && claim.source && ['fact', 'story', 'reading'].includes(claim.kind), `Claim "${String(claim.says).slice(0, 50)}" needs a "source", and "kind": fact, story or reading.`);
+  for (const k of card.known ?? [])
+    need(k.why && (k.has?.length >= 12 || beforeLocks(card)), `"known" sets aside "${k.has}". Name the one message it means, in 12 letters or more, and why.`);
   need(card.tier === 'plain' || (card.claims ?? []).length, '"claims" is empty. List each fact the page states, with where it came from.');
   const open = new Set(shelf().map((row) => row.id));
   for (const w of card.adds?.works ?? [])
