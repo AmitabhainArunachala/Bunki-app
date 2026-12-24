@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkCraft } from '../design/studio/lib/craft.mjs';
 import { whenMade } from '../design/studio/lib/dates.mjs';
-import { library } from '../design/studio/lib/store.mjs';
+import { library, picks } from '../design/studio/lib/store.mjs';
 import { column, facing, line, spoken } from '../design/studio/lib/type.mjs';
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -141,15 +141,13 @@ describe('what we learned gets used', () => {
 });
 
 describe('the cards', () => {
-  const works = new Map(rows('design/studio/library/works.jsonl').map((work) => [work.id, work]));
+  const works = new Map(library().works.map((work) => [work.id, work]));
 
   it.each(cards)('%s credits an open work for its pictures', (word) => {
     const art = existsSync(at(`design/studio/cards/${word}/art`))
       ? readdirSync(at(`design/studio/cards/${word}/art`))
       : [];
-    const used = (card(word).works ?? []).map(
-      (id) => works.get(id) ?? card(word).adds?.works?.find((work) => work.id === id),
-    );
+    const used = (card(word).works ?? []).map((id) => works.get(id));
     if (art.length) expect(used.length).toBeGreaterThan(0);
     for (const work of used) {
       expect(work.terms, work.id).toBeTruthy();
@@ -159,7 +157,12 @@ describe('the cards', () => {
   });
 
   it('only the owner approves a card, so no other card says it is approved', () => {
-    for (const word of cards.filter((name) => name !== '水面'))
+    const said = new Set(
+      picks()
+        .filter((p) => ['a', 'b'].includes(p.kept))
+        .map((p) => p.approves),
+    );
+    for (const word of cards.filter((name) => name !== '水面' && !said.has(name)))
       expect(card(word).state).not.toContain('approved');
   });
 });

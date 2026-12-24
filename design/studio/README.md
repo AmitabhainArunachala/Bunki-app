@@ -1,6 +1,6 @@
 # The card studio
 
-> **State, 23 December 2026.** The approved 水面 page is the bar: big characters in a real brush hand that a learner can read at a glance, over one strong work, with little text. Its pictures are in [`design/target/stills`](../target/stills). 夕立, 迷う and 矛盾 were reworked after the owner's review and wait for the owner. 五つ, ゆっくり and まで are **not good enough and are held back**: don't copy them. The judges' verdicts in the older cards are no proof, since the owner disagreed with them.
+> **State, 24 December 2026.** The approved 水面 page is the bar: big characters in a real brush hand that a learner can read at a glance, over one strong work, with little text. Its pictures are in [`design/target/stills`](../target/stills). About 100 more cards are being made from [`plan-100.jsonl`](plan-100.jsonl): `studio.mjs queue` says which are ready, held back, in work and left. The best to look at first are 直す, 重い, だんだん, 追いかける and 留守. Every card since these goes through steps that the tool records and won’t let anyone skip; these five were drawn first and walked through the steps afterwards. 夕立, 迷う and 矛盾 are older and wait for the owner. 五つ, ゆっくり and まで are **held back**: don’t copy them. Only the owner calls a card approved.
 
 One phone page for one Japanese word, as good as the approved 水面 page, and different every time. This folder is what makes the next one better than the last.
 
@@ -14,7 +14,7 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | --- | --- |
 | `studio.mjs` | The one tool. Run it with nothing after it to see what it does. No install beyond the repository's own. |
 | `library/` | What has been checked: makers, works, poems, moves, lessons. One record a line, each with its source. Tended by one agent at a time. |
-| `library/hands.jsonl`, `library/hands/` | The brush: 166 characters by 34 Japanese calligraphers, from the 700s to 1900s, plus print titles, a sign book, a metal type and one brush typeface. Cut out, ready to lay on a picture, each with its terms and credit. See them all in [`sheet.webp`](library/hands/sheet.webp), or run `hands 夕立`. Most life years come from general knowledge, not from the item's page. |
+| `library/hands.jsonl`, `library/hands/` | The brush: 368 cut-out characters by 36 named Japanese calligraphers and from national school copybooks, from the 700s to 1920s, plus print titles, a sign book, a metal type and one brush typeface. Cut out, ready to lay on a picture, each with its terms and credit. See them all in [`sheet.webp`](library/hands/sheet.webp), or run `hands 夕立`. Most life years come from general knowledge, not from the item's page. |
 | [`brush/`](brush/README.md) | The brush library: whole copybooks by ten of those masters, about 9,000 letters, each named, marked for its shape and checked by eye. `hands <word>` draws every version side by side, `--take` cuts one out. |
 | `library/findings.jsonl` | 141 findings about how people raise craft, and what became of each. `findings` counts them, `lint` checks that the ones in use still are. |
 | `library/picks.jsonl` | Pairs the owner was shown, what each answer would change, and what was kept. These outrank every lesson. |
@@ -23,9 +23,21 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | `shelf/works.tsv` | 19,181 open Japanese works from four museums' own catalogues. Search it with `find`, don't read it. |
 | `shelf/left-out.tsv` | 43 works the museums list under Japan that were, or may have been, made elsewhere. They stay off the shelf. |
 | `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
+| `cards/<word>/record.jsonl` | What was really done for the card, written by the tool. Never by hand. |
 | `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |
 | [`RESEARCH.md`](RESEARCH.md) | Why it is built like this, with the evidence for and against. |
 | [`ROAD.md`](ROAD.md) | The way to every word. |
+
+## What can't be skipped
+
+Every command that is a step adds a line to the card's `record.jsonl`: what was looked at, the openings tried, each check, picture, press and judge. A step refuses until the ones before it are there, and `ready` names whatever is missing.
+
+- **A change starts it again.** The lines for `build`, `check`, `shot`, `press` and `judge` hold a hash of the page, its pictures and `card.json` without its state and cost. Change any of those and the lines stop counting.
+- **A judge is somebody else, and compares.** The maker's name can't judge. `judge --pack` puts the whole card beside the whole approved page and gives a token for that version, good for one answer. A no stands until the card changes.
+- **Only the owner approves.** No command writes `approved`. It needs the owner's choice in `library/picks.jsonl`, on a line whose `approves` names the word and whose `kept` is `a` or `b`.
+- **`lint` holds all of it** in the automatic checks. A card that says `ready` without a whole, current record fails. The seven cards from before the locks are named in `lib/record.mjs`, and that list can't grow.
+
+What it doesn't do: it stops skipping and carelessness, not somebody who sets out to forge a record with this code open. It can't see whether a picture was really looked at, whether two names are one agent, or whether a judge's answer was typed by the judge. The hash covers the card, not the shared code in `lib/`.
 
 ## How it compounds
 

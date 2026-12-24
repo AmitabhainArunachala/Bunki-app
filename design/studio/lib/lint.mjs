@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { HOME, KINDS, picks } from './store.mjs';
 import { checkRecord } from './check.mjs';
 import { lintFindings } from './findings.mjs';
+import { lintRecords, readRecord } from './record.mjs';
 import { shelf } from './shelf.mjs';
 import { WALL, wall } from './wall.mjs';
 
@@ -15,14 +16,19 @@ export const earned = (lesson) => {
   return distinct(seen.map((s) => s.card)) >= 2 || seen.some((s) => s.by === 'owner' || s.judges >= 3);
 };
 
+/** Cards made side by side may each bring the same museum work, as long as they say the same about whose it is and how it may be used. */
+const sameWork = (kind, a, b) =>
+  kind === 'works' && [a, b].every((w) => w._at.startsWith('cards/')) && ['number', 'holder', 'maker', 'credit'].every((k) => a[k] === b[k]);
+
 export function lint(lib) {
   const bad = [];
   for (const kind of KINDS) {
     const ids = new Map();
     for (const row of lib[kind]) {
       if (!row.id) bad.push(`${row._at}: no "id".`);
-      if (ids.has(row.id)) bad.push(`${row._at}: "${row.id}" is already at ${ids.get(row.id)}. Point to that one.`);
-      ids.set(row.id, row._at);
+      const twin = ids.get(row.id);
+      if (twin && !sameWork(kind, twin, row)) bad.push(`${row._at}: "${row.id}" is already at ${twin._at}. Point to that one.`);
+      ids.set(row.id, twin ?? row);
       if (row.state === 'retired' && !(row.why_retired && row.retired))
         bad.push(`${row._at}: a retired record keeps its line and says "why_retired" and "retired" (the date).`);
     }
@@ -54,6 +60,7 @@ export function lint(lib) {
   const active = lib.lessons.filter((l) => l.state !== 'retired').length;
   if (active > MOST_RULES) bad.push(`${active} active lessons, and the most is ${MOST_RULES}. Turn some into checks, join two, or retire the ones with least behind them.`);
   for (const card of lib.cards) for (const message of checkRecord(card, lib)) bad.push(`cards/${card.id}: ${message}`);
+  bad.push(...lintRecords(lib.cards, picks()));
   return bad;
 }
 
@@ -74,12 +81,16 @@ export function lintShelf() {
   return bad;
 }
 
+/** A judge names each fault by a short tag first ("picture-twice: the bridge comes back in the last screen"), so that repeats can be counted. */
+const tagOf = (fault) => /^([a-z][a-z-]+): /u.exec(fault)?.[1];
+
 /** What the person tending the library should look at. It changes nothing. */
 export function tend(lib) {
   const drafts = lib.cards.flatMap((c) => c.learned.map((d) => ({ ...d, card: c.id })));
   const byTag = new Map();
   for (const d of drafts.filter((x) => !x.settled)) byTag.set(d.tag ?? 'untagged', [...(byTag.get(d.tag ?? 'untagged') ?? []), d]);
   const used = (kind, id) => lib.cards.filter((c) => (c[kind] ?? []).includes(id)).map((c) => c.id);
+  const faults = lib.cards.flatMap((c) => readRecord(c.id).rows.flatMap((r) => r.answer?.faults ?? []).map((fault) => ({ card: c.id, tag: tagOf(fault) })));
   const gone = lib.works.concat(lib.texts, lib.moves, lib.lessons).filter((r) => ['retired', 'refused'].includes(r.state));
   return {
     ready: [...byTag].filter(([, list]) => distinct(list.map((d) => d.card)) >= 2),
@@ -87,6 +98,7 @@ export function tend(lib) {
     earnedTrials: lib.lessons.filter((l) => l.state === 'trial' && earned(l)),
     doubted: lib.lessons.filter((l) => l.state !== 'retired' && (l.against ?? []).length >= Math.max(1, (l.seen ?? []).length)),
     couldBeChecks: lib.lessons.filter((l) => l.state === 'confirmed' && !l.check && l.machine_can_see),
+    repeats: [...Map.groupBy(faults.filter((f) => f.tag), (f) => f.tag)].map(([tag, list]) => [tag, [...new Set(list.map((f) => f.card))]]).filter(([, cards]) => cards.length >= 3),
     crowded: lib.moves.map((m) => ({ id: m.id, cards: used('moves', m.id) })).filter((m) => m.cards.length >= 4 && m.cards.length > lib.cards.length * 0.15),
     standingOnGone: gone.flatMap((r) => ['works', 'texts', 'moves', 'lessons'].flatMap((k) => used(k, r.id).map((c) => ({ card: c, on: r.id })))),
   };

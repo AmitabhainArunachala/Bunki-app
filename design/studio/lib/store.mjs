@@ -1,3 +1,4 @@
+/* global process */
 // Reads the library. Plain files are the source of truth; every index is made here, on the spot, and never saved.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -5,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 export const HOME = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const REPO = join(HOME, '..', '..');
+/** Where the cards, their records and the plan live. Only the tests change it, to an empty folder of their own. */
+export const WORK = process.env.CARD_STUDIO_WORK ?? HOME;
 export const KINDS = ['people', 'works', 'texts', 'moves', 'lessons'];
 /** Pairs the owner was shown. A choice outranks every lesson. */
 export const picks = () => readLines(join(HOME, 'library/picks.jsonl'));
@@ -33,10 +36,11 @@ export function library() {
   const lib = Object.fromEntries(
     KINDS.map((kind) => [kind, readLines(join(HOME, 'library', `${kind}.jsonl`))]),
   );
-  lib.cards = readdirSync(join(HOME, 'cards'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(HOME, 'cards', entry.name, 'card.json')))
+  lib.hands = readLines(join(HOME, 'library/hands.jsonl'));
+  lib.cards = readdirSync(join(WORK, 'cards'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(WORK, 'cards', entry.name, 'card.json')))
     .map((entry) => {
-      const dir = join(HOME, 'cards', entry.name);
+      const dir = join(WORK, 'cards', entry.name);
       let card;
       try {
         card = JSON.parse(readFileSync(join(dir, 'card.json'), 'utf8'));
@@ -63,5 +67,5 @@ export function library() {
   return lib;
 }
 
-export const cardDir = (id) => join(HOME, 'cards', id.normalize('NFC'));
+export const cardDir = (id) => join(WORK, 'cards', id.normalize('NFC'));
 export const kanjiOf = (text) => [...new Set([...text].filter((c) => /\p{Script=Han}/u.test(c) && c !== '々'))];

@@ -8,7 +8,7 @@
 {"id": "shunne", "name": "Shun’e", "ja": "俊恵", "lived": "born 1113", "does": "poet, priest"}
 {"id": "shitago", "name": "Minamoto no Shitagō", "ja": "源順", "lived": "911-983", "does": "poet, scholar"}
 {"id": "ienaga", "name": "Minamoto no Ienaga", "ja": "源家長", "lived": "died 1234", "does": "poet"}
-{"id": "unknown", "name": "A maker whose name is lost", "does": ""}
+{"id": "unknown", "name": "Maker not recorded", "does": ""}
 {"id": "toshiyori", "name": "Minamoto no Toshiyori", "ja": "源俊頼", "lived": "about 1055-1129", "does": "poet", "known_for": "compiler of the Kin’yōshū"}
 {"id": "soseki", "name": "Natsume Sōseki", "ja": "夏目漱石", "lived": "1867-1916", "does": "novelist", "known_for": "Botchan, Kokoro, I Am a Cat"}
 {"id": "daijisen", "name": "Digital Daijisen", "ja": "デジタル大辞泉", "does": "dictionary, published by Shogakukan"}
