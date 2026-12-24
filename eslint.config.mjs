@@ -328,6 +328,16 @@ export default tseslint.config(
 
   { plugins: { bunki: bunkiPlugin } },
 
+  {
+    // A word card's own script runs in the page.
+    files: ['design/studio/cards/*/card.js'],
+    languageOptions: {
+      globals: { document: 'readonly', window: 'readonly', matchMedia: 'readonly' },
+    },
+    // Most of them name these globals in a comment as well.
+    rules: { 'no-redeclare': ['error', { builtinGlobals: false }] },
+  },
+
   // ---------------------------------------------------------------------
   // Repository-wide defaults.
   // ---------------------------------------------------------------------
