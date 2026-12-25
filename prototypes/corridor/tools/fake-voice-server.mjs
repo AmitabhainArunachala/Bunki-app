@@ -14,7 +14,8 @@
  *
  * `open: true` stands in for the app's own voice route instead (VOICE.NOPAIR, 2026-12-19): a speak needs no token,
  * /api/voice-route.json says the host has the voice, and `fake.handle(req, res)` answers on a page server's own origin,
- * so the app asks it as it asks its own server.
+ * so the app asks it as it asks its own server. That route takes a word's reading beside its text (pronunciationDirectives)
+ * and speaks from the text; the paired contract takes none.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -128,6 +129,7 @@ export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipF
       row.voiceKey = body?.voiceKey ?? null;
       row.sentAuthorization = !!req.headers.authorization;
       row.text = body?.segments?.[0]?.text ?? null;
+      row.reading = body?.segments?.[0]?.pronunciationDirectives?.[0]?.reading ?? null;
       row.nth = ++speakCount;
       onSpeak(row, body);
       if (!open && !bearer(req)) return done(401, { error: 'authentication-required' });
@@ -145,7 +147,7 @@ export function createFakeVoiceHandler({ origins = [], onSpeak = () => {}, clipF
       let input;
       try { input = createSpeechInput({ segments: body.segments, profile: body.profile }); } catch { return done(400, { error: 'speech-input-invalid' }); }
       if (body.format !== input.format || body.version !== input.version || body.inputKey !== input.inputKey ||
-          input.segments.length !== 1 || input.segments[0].language !== 'ja' || input.segments[0].pronunciationDirectives.length ||
+          input.segments.length !== 1 || input.segments[0].language !== 'ja' || (!open && input.segments[0].pronunciationDirectives.length) ||
           !isVoiceKey(body.voiceKey)) return done(400, { error: 'speech-input-invalid' });
       row.inputKeyMatches = true;
       if (canonicalStringify(input.profile) !== canonicalStringify(SPEAK_PROFILE)) return done(400, { error: 'profile-not-approved' });
