@@ -189,6 +189,15 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet' },
   },
   {
+    id: 'one-look',
+    ja: '色はひとつ、空も部屋も',
+    en: 'One colour for sky and rooms',
+    lineJa: '空で選んだ色が、どの部屋にも続きます。部屋で夜の色を選ぶと、空も同じ色になります。昼の紙の色は部屋だけのもので、空は夜のままです。何も選んでいなければ、部屋ははじめから夜の色で開きます。右上の印を押して、色を選んでみてください。',
+    lineEn: 'The colour you pick in the sky is the colour of every room, and a night colour picked in a room goes on the sky too. A paper colour is for the rooms alone: the sky stays night. Until you pick one, the rooms open in the night look. Press the seal at the top right and choose.',
+    go: '?read=bunki-essay-n1-city',
+    land: { see: '.reader' },
+  },
+  {
     id: 'recordings-everywhere',
     ja: '宙の録音を、どの画面でも',
     en: 'The sky’s recordings, on every screen',

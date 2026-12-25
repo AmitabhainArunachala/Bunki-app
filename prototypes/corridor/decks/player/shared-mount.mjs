@@ -304,8 +304,10 @@ function setRoomGround(color) {
 function roomHost() {
   let host=document.getElementById(ROOM_ID);
   if(host)return host;
-  // the room opens in Study's day or night print, by the device; the frame then tells its own ground (setRoomGround)
-  const night=globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches===true;
+  // the room opens in Study's day or night print, by the device; the frame then tells its own ground (setRoomGround).
+  // Until it does, the opening screen is dark wherever the app's own look is dark: nobody steps from a night into a pale wait.
+  const night=globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches===true||
+    NIGHT_LOOKS.has((document.documentElement.getAttribute('data-theme')||'').trim().toLowerCase());
   host=element('section');host.id=ROOM_ID;host.dataset.studyRoom='loading';
   // focus mode: the whole screen, above Bunki's bars and below its overlays; the room draws to the safe-area edges itself
   Object.assign(host.style,{position:'fixed',left:'0',right:'0',top:'0',bottom:'0',zIndex:'1000',

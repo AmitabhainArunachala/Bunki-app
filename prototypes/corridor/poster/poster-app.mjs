@@ -570,13 +570,13 @@ export async function mountKanjiPoster(host) {
   syncStrokeNumBtn();
   el('stroke-box').addEventListener('click', () => strokeBox.replay());
 
-  // Daylight Architectural Counterpoint (META-Q2): Wall defaults to serene daylight Washi (和紙)
-  // regardless of Sky's dusk/night dome, unless the learner explicitly picks Ivory, Indigo, or Sumi!
+  // One choice of colour for the whole app (2026-12-26): until the learner picks a paper here, the Wall takes the
+  // stock nearest the app's look: indigo under the indigo nights, sumi under the black ones, washi by day. (Before,
+  // it opened on daylight washi whatever the look, so a dark sky led into a cream wall.) A paper picked here stays.
+  const LOOK_PAPER = { yoru: 'indigo', nami: 'indigo', rokusho: 'sumi', hakuu: 'sumi', kaku: 'sumi' };
   function activePaper() {
-    if (state.paperOverride) {
-      return PAPER_STOCKS.find((p) => p.id === state.paperOverride) || PAPER_STOCKS[0];
-    }
-    return PAPER_STOCKS[0];
+    const id = state.paperOverride || LOOK_PAPER[document.documentElement.getAttribute('data-theme') || ''];
+    return PAPER_STOCKS.find((p) => p.id === id) || PAPER_STOCKS[0];
   }
 
   function syncPaperDom() {

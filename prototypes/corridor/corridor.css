@@ -2185,6 +2185,129 @@ body[data-view='drift'] main > .loading.entry-light {
   --ai-wash: rgba(55, 232, 176, 0.14);
 }
 
+/* BEGIN sky tints
+ * One choice of colour for the whole app (corridor.js, chooseLook). The sky has nine looks. Four have a twin among
+ * the night looks above. The other five stand on the rules of the nearest night look (data-theme) and wear their own
+ * light over it (data-tint): the same twenty variables, each the colour of 金 as that sky lights it. Text reads at
+ * 4.5 to 1 or better on all three grounds of a page (tools/look-before-first-paint.test.mjs measures every pair). The id selector
+ * that matches nothing lifts these rules over the per-look corrections of the print layer. */
+/* 墨 Ink rubbing */
+html[data-tint='sumi']:not(#\#) {
+  --zen-stage-deep: #050505;
+  --zen-stage: #090909;
+  --zen-stage-crown: #111111;
+  --zen-text: #f1ece1;
+  --zen-accent: #d9cdb2;
+  --zen-red: #c0b398;
+  --zen-glow: rgba(217, 205, 178, 0.3);
+  --ground: #0e0e0e;
+  --ground-2: #151515;
+  --ground-0: #171717;
+  --ink: #f1ece1;
+  --ink-2: #cbc6bb;
+  --red: #c0b398;
+  --red-wash: rgba(192, 179, 152, 0.14);
+  --line: rgba(241, 236, 225, 0.2);
+  --line-soft: rgba(241, 236, 225, 0.1);
+  --faint: rgba(241, 236, 225, 0.66);
+  --faint-2: rgba(241, 236, 225, 0.52);
+  --ai: #d7caad;
+  --ai-wash: rgba(215, 202, 173, 0.14);
+}
+/* 曙 Spring dawn */
+html[data-tint='akebono']:not(#\#) {
+  --zen-stage-deep: #07091b;
+  --zen-stage: #0d0f27;
+  --zen-stage-crown: #14173c;
+  --zen-text: #fdead4;
+  --zen-accent: #e9bf8a;
+  --zen-red: #f4a394;
+  --zen-glow: rgba(233, 191, 138, 0.3);
+  --ground: #111437;
+  --ground-2: #191c48;
+  --ground-0: #1a1e4e;
+  --ink: #fdead4;
+  --ink-2: #d7c4ad;
+  --red: #f4a394;
+  --red-wash: rgba(244, 163, 148, 0.14);
+  --line: rgba(253, 234, 212, 0.2);
+  --line-soft: rgba(253, 234, 212, 0.1);
+  --faint: rgba(253, 234, 212, 0.66);
+  --faint-2: rgba(253, 234, 212, 0.52);
+  --ai: #e7bc82;
+  --ai-wash: rgba(231, 188, 130, 0.14);
+}
+/* 茜 Autumn dusk */
+html[data-tint='akane']:not(#\#) {
+  --zen-stage-deep: #0f0209;
+  --zen-stage: #12050c;
+  --zen-stage-crown: #1e0a13;
+  --zen-text: #ffeac9;
+  --zen-accent: #faac54;
+  --zen-red: #f28166;
+  --zen-glow: rgba(250, 172, 84, 0.3);
+  --ground: #1b0811;
+  --ground-2: #240e17;
+  --ground-0: #280e1a;
+  --ink: #ffeac9;
+  --ink-2: #e2c19b;
+  --red: #f28166;
+  --red-wash: rgba(242, 129, 102, 0.14);
+  --line: rgba(255, 234, 201, 0.2);
+  --line-soft: rgba(255, 234, 201, 0.1);
+  --faint: rgba(255, 234, 201, 0.66);
+  --faint-2: rgba(255, 234, 201, 0.52);
+  --ai: #f7a648;
+  --ai-wash: rgba(247, 166, 72, 0.14);
+}
+/* 雪 Snow night */
+html[data-tint='yuki']:not(#\#) {
+  --zen-stage-deep: #090e17;
+  --zen-stage: #0f1622;
+  --zen-stage-crown: #182336;
+  --zen-text: #f0ece3;
+  --zen-accent: #edc282;
+  --zen-red: #e68a1a;
+  --zen-glow: rgba(237, 194, 130, 0.3);
+  --ground: #151f30;
+  --ground-2: #1d2a40;
+  --ground-0: #1e2c43;
+  --ink: #f0ece3;
+  --ink-2: #cdc6b8;
+  --red: #e68a1a;
+  --red-wash: rgba(230, 138, 26, 0.14);
+  --line: rgba(240, 236, 227, 0.2);
+  --line-soft: rgba(240, 236, 227, 0.1);
+  --faint: rgba(240, 236, 227, 0.66);
+  --faint-2: rgba(240, 236, 227, 0.54);
+  --ai: #ecbb73;
+  --ai-wash: rgba(236, 187, 115, 0.14);
+}
+/* 翡 Kingfisher */
+html[data-tint='hisui']:not(#\#) {
+  --zen-stage-deep: #031113;
+  --zen-stage: #06191c;
+  --zen-stage-crown: #0a282b;
+  --zen-text: #e9f0d4;
+  --zen-accent: #e8b864;
+  --zen-red: #fa8b47;
+  --zen-glow: rgba(232, 184, 100, 0.3);
+  --ground: #082327;
+  --ground-2: #0d3034;
+  --ground-0: #0e3337;
+  --ink: #e9f0d4;
+  --ink-2: #c8c8aa;
+  --red: #fa8b47;
+  --red-wash: rgba(250, 139, 71, 0.14);
+  --line: rgba(233, 240, 212, 0.2);
+  --line-soft: rgba(233, 240, 212, 0.1);
+  --faint: rgba(233, 240, 212, 0.66);
+  --faint-2: rgba(233, 240, 212, 0.55);
+  --ai: #ecb257;
+  --ai-wash: rgba(236, 178, 87, 0.14);
+}
+/* END sky tints */
+
 /* the seal that opens the ten public worlds — a small round chrome control.
  * A LONG-PRESS opens the world-stones below; the touch-action and callout
  * guards keep iOS from claiming the hold for its own menus. */
@@ -2246,6 +2369,13 @@ body[data-view='drift'] main > .loading.entry-light {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+/* what a look of this row does, in plain words, beside the row's name (under the night sky) */
+.world-row-does {
+  margin-left: 0.7em;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: none;
 }
 .world-picker-name {
   margin: 2px 2px 0;
