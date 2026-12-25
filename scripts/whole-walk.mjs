@@ -76,8 +76,10 @@ const WORD = '電話';
 /** The way back must bring the same sky: its names may sway this many pixels, and grow or shrink by this much. */
 const SWAY = 46;
 const GROW = 1.14;
-/** Lighter than this (0 black, 1 white) is a light page. The night skies and rooms lie under 0.25, paper over 0.8. */
-const LIGHT = 0.5;
+/** A page is light when more than this share of the screen is as light as paper. Pages by day measure 0.45 to 1, by night
+ * 0 to 0.2, with a bright picture on them too. */
+const LIGHT = 0.4;
+const PAPER = 0.72; // of 0 black to 1 white
 const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/u;
 const KEPT = { sel: '#sheet-take[aria-pressed=true]' };
 const STONES = '.lk-chooser .lk-stone[data-look], .world-picker .world-stone';
@@ -184,16 +186,21 @@ function eyes() {
     return said ? `"${said}" (${sign})` : sign;
   };
   const far = ([x, y]) => Math.hypot(x - innerWidth / 2, y - innerHeight * 0.45);
-  /** The first shown thing that matches and that a finger reaches (`near`: the nearest to the middle of the screen). */
-  const find = ({ sel, say, ids, near }) => {
+  const matching = ({ sel, say, ids }) => {
     const like = say && new RegExp(say, 'iu');
-    let list = all(sel).filter(
+    return all(sel).filter(
       (e) =>
         !e.disabled &&
         (!ids || ids.includes(e.dataset.door || e.id)) &&
-        shown(e) &&
         (!like || like.test(words(e))),
     );
+  };
+  /** Scroll the first thing that matches to the middle of the screen. */
+  const bring = (what) =>
+    matching(what)[0]?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  /** The first shown thing that matches and that a finger reaches (`near`: the nearest to the middle of the screen). */
+  const find = ({ near, ...what }) => {
+    let list = matching(what).filter(shown);
     if (near)
       list = list
         .map((e) => [far(middle(e)), e])
@@ -209,6 +216,7 @@ function eyes() {
       name: called(e),
       words: words(e),
       char: e.dataset.char || '',
+      index: e.dataset.index,
       under: free ? '' : called(over(e)),
     };
   };
@@ -402,7 +410,7 @@ function eyes() {
     return list;
   };
   Object.defineProperty(window, '__eyes', {
-    value: { heard, all, shown, middle, over, find, state, drawn, empty, faults, old },
+    value: { heard, all, shown, middle, over, find, bring, state, drawn, empty, faults, old },
   });
 }
 
@@ -423,15 +431,17 @@ function silence() {
   return wav;
 }
 
-/** How light a picture of the screen is on the whole, and its mean colour. */
+/** The share of a picture of the screen that is as light as paper, and its mean colour. */
 function tone(PNG, picture) {
   const { data } = PNG.sync.read(picture);
   const sum = [0, 0, 0];
   let n = 0;
-  for (let i = 0; i < data.length; i += 28, n += 1)
+  let light = 0;
+  for (let i = 0; i < data.length; i += 28, n += 1) {
     for (const k of [0, 1, 2]) sum[k] += data[i + k];
-  const colour = sum.map((v) => Math.round(v / n));
-  return { light: (0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2]) / 255, colour };
+    if (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2] > PAPER * 255) light += 1;
+  }
+  return { light: light / n, colour: sum.map((v) => Math.round(v / n)) };
 }
 
 /** How far the names two looks have in common have moved: [median distance, median growth, how many]. */
@@ -578,13 +588,19 @@ class Walk {
     if (this.phone) await this.page.touchscreen.tap(x, y);
     else await this.page.mouse.click(x, y);
   }
-  /** Find a thing (waiting for it) and press it. A thing that is not there, or lies under another, is a fault. */
+  /** Find a thing (waiting for it, and scrolling to it when it is out of sight or passes under a bar) and press it. A
+   * thing that is not there, or lies under another even so, is a fault. */
   async touch(what, name, ms = 5000) {
     let hit = null;
-    const at = await this.until(async () => {
+    const seen = async () => {
       hit = await this.find(what);
       return hit && !hit.under && hit;
-    }, ms);
+    };
+    let at = await this.until(seen, ms / 2);
+    if (!at) {
+      await this.ask((q) => window.__eyes.bring(q), what);
+      at = await this.until(seen, ms / 2);
+    }
     if (!at)
       throw new Fault(
         hit ? `${name}: ${hit.name} lies under ${hit.under}` : `${name} is not on the screen`,
@@ -1061,8 +1077,12 @@ const walks = {
       word = await token();
     }
     if (!word || word.under) throw new Fault('no word of the article can be reached');
-    await w.press(word);
-    const small = await w.until(() => w.find({ sel: '#mini' }), 4000);
+    // (the app answers a word in steps: its reading, its English, then the small page of both)
+    let small = null;
+    for (let i = 0; i < 4 && !small; i += 1) {
+      await w.press((await w.find({ sel: `#reader .tok[data-index="${word.index}"]` })) || word);
+      small = await w.until(() => w.find({ sel: '#mini' }), 1600);
+    }
     if (!small) throw new Fault('a word pressed in the article opens nothing');
     await w.audit('a word in an article');
     const { scroll } = await w.state();
