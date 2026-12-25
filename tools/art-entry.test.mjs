@@ -1,0 +1,354 @@
+/* global URL, process, window, document, getComputedStyle, HTMLMediaElement, structuredClone */
+// A word's art entry inside the app: it opens in the word's own page, from an article and from its address, speaks through
+// the app's own voice, writes nothing itself, gives way to the old page on one touch, and when anything about it is missing
+// the page is as it always was. The entry's content is invented (design/studio/dictionary/sample.mjs).
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, webkit } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pack, parts } from '../design/studio/dictionary/build.mjs';
+import { serve } from '../design/studio/dictionary/check.mjs';
+import { DISC, TONE, indexOf, packing, sample } from '../design/studio/dictionary/sample.mjs';
+import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+
+const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const SHOTS = process.env.ART_ENTRY_SHOTS;
+// an article on the shelf, and a verb that stands in it in another form than the dictionary's
+const ARTICLE = 'adapt-n3:jawiki:5238864-s63';
+const VERB = { word: '進む', reading: 'すすむ', seq: '1365980', written: '進み' };
+const SIZES = { phone: { width: 390, height: 844 }, mac: { width: 1728, height: 1040 } };
+
+let folder;
+let site;
+let index;
+beforeAll(async () => {
+  folder = mkdtempSync(join(tmpdir(), 'art-entry-'));
+  const put = (path, body) => {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), body);
+  };
+  for (const file of buildCorridorModules(REPO)) put(file.path.replace(/^\/+/, ''), file.bytes);
+  put('build-identity.json', '{"schemaVersion":1,"product":"KAIRO","files":[]}');
+  const shared = await parts();
+  put('word-entries/shared/mount.mjs', shared.mount);
+  put('word-entries/shared/entry.css', shared.css);
+  put('word-entries/shared/fonts.css', '');
+  put('word-entries/works/made-1.webp', DISC);
+  const entry = sample();
+  const { word } = pack(entry, packing(Object.keys(pack(entry, packing()).says)));
+  index = indexOf(entry);
+  index.entries.push({ ...index.entries[0], ...VERB, slug: 'susumu' });
+  delete index.entries[1].written;
+  const verb = structuredClone(word);
+  Object.assign(verb.data, { word: VERB.word, reading: VERB.reading, slug: 'susumu' });
+  for (const [slug, body] of [
+    ['inu', word],
+    ['susumu', verb],
+  ]) {
+    put(`word-entries/${slug}/entry.json`, JSON.stringify(body));
+    put(`word-entries/${slug}/art/open.webp`, DISC);
+    for (const id of Object.values(body.voice)) put(`word-entries/${slug}/voice/${id}.mp3`, TONE);
+  }
+  put('word-entries/index.json', JSON.stringify(index));
+  site = await serve(folder, join(REPO, 'prototypes/corridor'));
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+}, 120_000);
+afterAll(async () => {
+  await site?.close();
+  if (folder && existsSync(folder)) rmSync(folder, { recursive: true, force: true });
+});
+
+/** Runs in the page before the app: keeps the room silent and writes down every sound that was asked for and that ran. */
+function listen() {
+  window.__sounds = { asked: [], ran: [], device: 0 };
+  const media = HTMLMediaElement.prototype;
+  const play = media.play;
+  media.play = function () {
+    const src = this.currentSrc || this.src;
+    window.__sounds.asked.push(src);
+    this.addEventListener('playing', () => window.__sounds.ran.push(src), { once: true });
+    return play.call(this);
+  };
+  if (window.speechSynthesis)
+    Object.getPrototypeOf(window.speechSynthesis).speak = () => (window.__sounds.device += 1);
+}
+
+const art = () => document.querySelector('#sheet > .art-entry')?.shadowRoot;
+const stands = (page, slug = 'inu') =>
+  page.waitForFunction(
+    (slug) =>
+      document
+        .querySelector(`#sheet[data-art="on"] > .art-entry[data-slug="${slug}"]`)
+        ?.shadowRoot?.querySelector('.hall'),
+    slug,
+  );
+const box = (page, selector) =>
+  page.evaluate((selector) => {
+    const r = document.querySelector(selector)?.getBoundingClientRect();
+    return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+  }, selector);
+
+describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
+  ['chromium', chromium, ['--mute-audio', '--autoplay-policy=no-user-gesture-required']],
+  ['webkit', webkit, []],
+])('a word’s art entry in the app, %s', (name, engine, args) => {
+  let browser;
+  beforeAll(async () => {
+    browser = await engine.launch({ headless: true, args });
+  }, 60_000);
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  /** Opens the app on a clean record, then `use`. `route` may change what it is served. */
+  async function visit(size, use, { look = '', query = '', route = null } = {}) {
+    const context = await browser.newContext({
+      viewport: SIZES[size],
+      hasTouch: size === 'phone',
+      serviceWorkers: 'block',
+    });
+    const errors = [];
+    try {
+      await context.route('**/v1/audio/**', (r) =>
+        r.request().method() === 'POST' ? r.abort() : r.continue(),
+      );
+      if (route) await context.route('**/word-entries/**', route);
+      await context.addInitScript(listen);
+      await context.addInitScript((look) => {
+        if (!window.location.origin.startsWith('http')) return;
+        window.localStorage.setItem('kairo-ui-lang', 'bi');
+        if (look) window.localStorage.setItem('kairo-theme', look);
+        window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+      }, look);
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${site.origin}/index.html${query}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!window.__BUNKI_OPEN_ENTRY);
+      const open = async (word) => {
+        await page.waitForFunction((w) => window.__BUNKI_OPEN_ENTRY.has('word', w), word);
+        await page.evaluate((w) => window.__BUNKI_OPEN_ENTRY.open('word', w), word);
+        await page.waitForSelector('#sheet:has(> h2.headword) [data-word-sheet-footer="true"]', {
+          state: 'attached',
+        });
+      };
+      await use(page, open);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+  const shot = (page, title) =>
+    SHOTS && page.screenshot({ path: join(SHOTS, `${name}-${title}.png`) });
+
+  it.each(['phone', 'mac'])(
+    'fills the word page between the bar and the foot, on a %s',
+    async (size) => {
+      await visit(size, async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.waitForSelector('#sheet .ws-actions-row > .sheet-art-toggle');
+        await page.waitForTimeout(600);
+        await shot(page, `${size}-1`);
+        const host = await box(page, '#sheet > .art-entry');
+        const foot = await box(page, '#sheet > .ws-footer-frame');
+        const bar = await box(page, '#sheet > .sheet-bar');
+        expect(host.left).toBeLessThan(1);
+        expect(host.width).toBeGreaterThan(SIZES[size].width - 2);
+        expect(Math.abs(host.top - bar.bottom)).toBeLessThan(2);
+        if (size === 'phone') expect(Math.abs(host.bottom - foot.top)).toBeLessThan(2);
+        else expect(foot.left).toBeGreaterThan(SIZES.mac.width / 2);
+        expect(foot.bottom).toBeLessThanOrEqual(SIZES[size].height + 1);
+        // a screen reader still finds the app's own headword
+        expect(await page.locator('#sheet > h2.headword').textContent()).toContain('犬');
+        // the entry's own study buttons stay away: the app's are there
+        expect(await page.locator('#sheet > .art-entry .study').first().isVisible()).toBe(false);
+        const wall = await page.evaluate(
+          ([art]) => {
+            const at = new Function(`return (${art})()`)().querySelector('.wall');
+            at.scrollTop = 120;
+            return { room: at.scrollHeight - at.clientHeight, top: at.scrollTop };
+          },
+          [art.toString()],
+        );
+        if (wall.room > 120) expect(wall.top).toBe(120);
+      });
+    },
+    90_000,
+  );
+
+  it('speaks through the app, in the word’s own recording, and the record of study is untouched', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.waitForTimeout(800);
+      const record = () => page.evaluate(() => window.localStorage.getItem('kairo-corridor-v1'));
+      const before = await record();
+      await page.locator('#sheet > .art-entry #word').click();
+      await page
+        .waitForFunction(() => window.__sounds.ran.some((s) => s.includes('/inu/voice/')))
+        .catch(async (e) => {
+          throw new Error(
+            `no sound: ${JSON.stringify(await page.evaluate(() => window.__sounds))}`,
+            { cause: e },
+          );
+        });
+      await page.locator('#sheet > .art-entry #full').click();
+      await page.locator('#sheet > .art-entry [data-trust="verified"]').first().click();
+      expect(await page.evaluate(() => window.__sounds.device)).toBe(0);
+      expect(await record()).toBe(before);
+    });
+  }, 90_000);
+
+  it('stands through a redraw, gives way to the old page and comes back', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.waitForSelector('#sheet .sheet-art-toggle');
+      await page.evaluate(() => (document.querySelector('#sheet > .art-entry').__same = true));
+      await page.locator('#sheet [data-familiarity-tap="unsure"]').click();
+      await page.waitForTimeout(900);
+      expect(
+        await page.evaluate(() => [
+          document.querySelectorAll('.art-entry').length,
+          document.querySelector('#sheet > .art-entry').__same,
+          document.querySelectorAll('.sheet-art-toggle').length,
+        ]),
+      ).toEqual([1, true, 1]);
+      await page.locator('#sheet .sheet-art-toggle').click();
+      await page.locator('#sheet .dictionary-senses').first().waitFor();
+      expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(false);
+      await shot(page, 'phone-old');
+      await page.locator('#sheet .sheet-art-toggle').click();
+      await stands(page);
+      expect(await page.locator('#sheet > .art-entry').isVisible()).toBe(true);
+    });
+  }, 90_000);
+
+  it('opens from a verb as an article writes it, and Back returns to the same line', async () => {
+    await visit(
+      'phone',
+      async (page) => {
+        const token = page
+          .locator('#reader .tok[data-index]')
+          .filter({ hasText: VERB.written })
+          .first();
+        await token.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        const at = await token.boundingBox();
+        await token.click();
+        // a first press may open the small card; its door leads to the page
+        await page.waitForSelector('#sheet, [data-word-door], .word-peek', { state: 'attached' });
+        await stands(page, 'susumu');
+        await shot(page, 'phone-from-article');
+        await page.goBack();
+        await page.waitForFunction(() => !document.getElementById('sheet'));
+        await page.waitForTimeout(400);
+        const after = await token.boundingBox();
+        expect(Math.abs(after.y - at.y)).toBeLessThan(4);
+      },
+      { query: `?read=${encodeURIComponent(ARTICLE)}` },
+    );
+  }, 90_000);
+
+  it.each(['yoru', 'sumi', 'shu'])(
+    'stands in the look %s with its foot readable',
+    async (look) => {
+      await visit(
+        'mac',
+        async (page, open) => {
+          await open('犬');
+          await stands(page);
+          await page.waitForSelector('#sheet .sheet-art-toggle');
+          await page.waitForTimeout(600);
+          await shot(page, `mac-${look}`);
+          const pale = await page.evaluate(() => {
+            const b = document.querySelector('.sheet-art-toggle');
+            const n = (c) => (c.match(/[\d.]+/gu) ?? []).map(Number);
+            const lum = (c) =>
+              c
+                .slice(0, 3)
+                .map((v) => v / 255)
+                .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+                .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+            let q = b;
+            let back = [255, 255, 255];
+            while (q) {
+              const c = n(getComputedStyle(q).backgroundColor);
+              if (c.length >= 3 && (c[3] ?? 1) > 0.9) {
+                back = c;
+                break;
+              }
+              q = q.parentElement;
+            }
+            const [x, y] = [lum(n(getComputedStyle(b).color)), lum(back)].sort((p, r) => r - p);
+            return (x + 0.05) / (y + 0.05);
+          });
+          expect(pale).toBeGreaterThan(4.5);
+        },
+        { look },
+      );
+    },
+    90_000,
+  );
+
+  it('leaves a word without an entry as it was', async () => {
+    await visit('phone', async (page, open) => {
+      await open('猫');
+      await page.locator('#sheet .dictionary-senses').first().waitFor();
+      expect(await page.locator('#sheet .art-entry, #sheet .sheet-art-toggle').count()).toBe(0);
+      expect(
+        await page.evaluate(() => document.querySelector('#sheet').dataset.art ?? null),
+      ).toBeNull();
+    });
+  }, 60_000);
+
+  const other = (change) => (route) => {
+    if (!route.request().url().endsWith('/index.json')) return route.continue();
+    const q = structuredClone(index);
+    change(q);
+    return route.fulfill({ json: q });
+  };
+  const broken = (end) => (route) =>
+    route.request().url().endsWith(end) ? route.fulfill({ status: 404 }) : route.continue();
+  it.each([
+    ['there is no list', broken('/index.json')],
+    ['the entry will not load', broken('/entry.json')],
+    ['the shared code will not load', broken('/mount.mjs')],
+    ['the list names another dictionary entry', other((q) => (q.entries[0].seq = '9999999'))],
+    ['the list names another reading', other((q) => (q.entries[0].reading = 'けん'))],
+  ])(
+    'shows the page as it was when %s',
+    async (_, route) => {
+      await visit(
+        'phone',
+        async (page, open) => {
+          await open('犬');
+          await page.locator('#sheet .dictionary-senses').first().waitFor();
+          await expect.poll(() => page.locator('#sheet .art-entry').count()).toBe(0);
+          expect(await page.locator('#sheet .dictionary-senses').first().isVisible()).toBe(true);
+        },
+        { route },
+      );
+    },
+    60_000,
+  );
+
+  it('stays silent when a recording is not in an approved voice', async () => {
+    await visit(
+      'phone',
+      async (page, open) => {
+        await open('犬');
+        await stands(page);
+        await page.locator('#sheet > .art-entry #word').click();
+        await page.waitForTimeout(1200);
+        const { asked, device } = await page.evaluate(() => window.__sounds);
+        expect(asked.filter((s) => s.includes('/word-entries/'))).toEqual([]);
+        expect(device).toBe(0);
+      },
+      { route: other((q) => (q.entries[0].sound.model = 'some other machine')) },
+    );
+  }, 60_000);
+});

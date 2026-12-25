@@ -1,0 +1,30 @@
+# Opens an invented art entry inside the app in two browsers. It runs only on this working branch and leaves with it.
+name: art entry try
+on:
+  push:
+    branches: ['claude/art-entry-*']
+permissions:
+  contents: read
+concurrency:
+  group: art-entry-try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+      - name: The entry by itself, and inside the app
+        env:
+          ART_ENTRY_SHOTS: ${{ runner.temp }}/shots
+        run: npx vitest run tools/dictionary-entry.test.mjs tools/art-entry.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: art-entry-shots
+          path: ${{ runner.temp }}/shots
+          retention-days: 3
+          if-no-files-found: ignore
