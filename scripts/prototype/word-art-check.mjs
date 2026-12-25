@@ -216,6 +216,9 @@ export async function checkWordArt({ browser, engine, base, shots, part = '1/1' 
   const walk = async (view, viewport, withArt, dark = false) => {
     const calm = view === 'desk' || dark || !withArt;
     const { page, context } = await openApp(browser, base, viewport, engine, withArt, dark, calm);
+    // a word opened before the app has read the record gets its picture a moment later, so one word is opened first
+    await openWord(page, words[0]);
+    await settled(page, withArt);
     for (const row of words) {
       const first = await openWord(page, row);
       const seen = await settled(page, withArt);
