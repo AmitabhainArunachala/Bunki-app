@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SHARED_DECKS, decodeSharedContent } from '../prototypes/corridor/shared-study-content.mjs';
 import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-adapter.mjs';
 import {
+  givesOwnDay,
   grantOnOpening,
   grantPreviewDay,
   settleAsSaved,
@@ -80,7 +81,7 @@ async function open({
     now,
     uuid: () => `${at}-${++n}`,
     canRequestNewCards: true,
-    grantsOwnDay: true,
+    ownDay: givesOwnDay,
     isOnline: () => online,
     transport: { reserveNewPermits: grant },
     initialize: async ({ store }) => {
