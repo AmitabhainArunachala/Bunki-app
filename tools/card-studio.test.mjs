@@ -3,9 +3,22 @@
 // repository: the way in works from both tools, the library is sound, and no picture is kept without its source.
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { align, sounds } from '../design/studio/entry/page.mjs';
 import { checkCraft } from '../design/studio/lib/craft.mjs';
 import { profileOf } from '../design/studio/lib/cut.mjs';
 import { whenMade } from '../design/studio/lib/dates.mjs';
@@ -219,5 +232,50 @@ describe('type set by its ink', () => {
     expect(height(column({ t: 'っくり', size: 100 }))).toBeGreaterThan(
       height(column({ t: 'っくり', size: 100, spacing: 'eye' })),
     );
+  });
+});
+
+describe('the word page', () => {
+  it('puts each reading over its own kanji and leaves the kana alone', () => {
+    expect(align('値段が上がる', 'ねだんがあがる')).toEqual([
+      ['値段', 'ねだん'],
+      ['が', ''],
+      ['上', 'あ'],
+      ['がる', ''],
+    ]);
+    expect(align('ぎりぎり', 'ぎりぎり')).toEqual([['ぎりぎり', '']]);
+  });
+
+  it('works out a missing sound only when a single kanji is open', () => {
+    expect(sounds('値上げ', 'ねあげ', [{ sound: 'ね' }, { sound: '' }])).toEqual(['ね', 'あ']);
+    expect(sounds('今日', 'きょう', [{ sound: '' }, { sound: '' }])).toEqual(['', '']);
+  });
+
+  it('fails when a line of the old entry is missing from the page', () => {
+    const at = mkdtempSync(join(tmpdir(), 'word-page-'));
+    const check = () =>
+      execFileSync(
+        'node',
+        [
+          fileURLToPath(new URL('../design/studio/entry/check.mjs', import.meta.url)),
+          ...['--facts', at, '--site', at, '上がる'],
+        ],
+        { encoding: 'utf8', stdio: 'pipe' },
+      );
+    mkdirSync(join(at, '上がる'));
+    writeFileSync(join(at, '上がる.txt'), 'to rise\nます形polite\n値段が上がる\n');
+    const page =
+      '<p>to rise</p><dt>polite ます形</dt><p><ruby>値段<rt>ねだん</rt></ruby>が<b>上がる</b></p>';
+    writeFileSync(join(at, '上がる/index.html'), page);
+    expect(check()).toContain('0 not found');
+    writeFileSync(join(at, '上がる/index.html'), page.replace('polite', ''));
+    let told = '';
+    try {
+      check();
+    } catch (error) {
+      told = error.stdout;
+    }
+    expect(told).toContain('missing: polite');
+    rmSync(at, { recursive: true });
   });
 });

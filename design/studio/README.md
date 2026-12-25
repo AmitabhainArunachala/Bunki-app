@@ -27,6 +27,7 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | [`openings/`](openings/README.md) | Three first screens for each of the ten words, waiting for the owner to pick. Not cards yet. |
 | `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
 | `cards/<word>/record.jsonl` | What was really done for the card, written by the tool. Never by hand. |
+| [`entry/`](entry/README.md) | The word page: today's dictionary entry and a card made into one. It reads the entry from the running app, builds the page, and fails if a fact is missing. |
 | `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |
 | [`RESEARCH.md`](RESEARCH.md) | Why it is built like this, with the evidence for and against. |
 | [`ROAD.md`](ROAD.md) | The way to every word. |
