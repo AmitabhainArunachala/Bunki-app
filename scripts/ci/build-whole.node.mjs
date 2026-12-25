@@ -80,7 +80,7 @@ function world() {
     'bridge/bridge.css',
     'bridge/first-light.css',
     'voice/say.mjs',
-    'air/tsuki.webp',
+    'air/yama.webp',
     'words/00.json',
     'bridge/notes.md',
   ])
@@ -103,6 +103,68 @@ function world() {
     out: join(root, 'out'),
   };
 }
+
+const wave = {
+  app: ['/corridor.js', '/gone.mjs'],
+  sky: ['bridge/bridge.mjs'],
+  boot: ['/journey-lifecycle.mjs'],
+  data: ['/data/manifest.json', '/data/gone.json'],
+  pictures: ['air/yama.webp'],
+};
+const listOf = (page) =>
+  JSON.parse(/window\.__bunkiFirstWave = (\{.*\});/u.exec(readFileSync(page, 'utf8'))[1]);
+
+test('the page asks at once for what the sky’s list names and for what those files import, nearest first', async () => {
+  const w = world();
+  try {
+    w.lay('site/corridor.js', "import a from './modules/near.mjs';\nconst b = 1;");
+    w.lay('site/modules/near.mjs', "import{far}from'./far.mjs';export*from'../corridor.js'");
+    w.lay('site/modules/far.mjs', "const later = () => import('./not-now.mjs');");
+    w.lay('site/modules/not-now.mjs');
+    w.lay(
+      'sky/owners/bridge/bridge.mjs',
+      "import '/modules/far.mjs'\nimport { say } from '../voice/say.mjs'",
+    );
+    w.lay('sky/owners/bridge/wave.json', JSON.stringify(wave));
+    const id = await buildWhole({ site: w.site, sky: w.sky, out: w.out });
+    for (const page of ['index.html', '404.html'])
+      assert.deepEqual(listOf(join(w.out, page)), {
+        modules: [
+          '/corridor.js',
+          '/modules/near.mjs',
+          '/modules/far.mjs',
+          '/journey-lifecycle.mjs',
+          '/_night/bridge/bridge.mjs',
+          '/_night/voice/say.mjs',
+        ],
+        styles: ['/_night/bridge/bridge.css'],
+        data: ['/data/manifest.json'],
+        pictures: ['/_night/air/yama.webp'],
+      });
+    const text = readFileSync(join(w.out, 'index.html'), 'utf8');
+    assert.ok(text.indexOf('__bunkiFirstWave') < text.indexOf("document.title = '$&'"));
+    assert.deepEqual(id.first, { files: 9, missing: ['/gone.mjs', '/data/gone.json'] });
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('a list that names a file the sky no longer has stops the build; without a list nothing is asked for early', async () => {
+  const w = world();
+  try {
+    const plain = await buildWhole({ site: w.site, sky: w.sky, out: w.out });
+    assert.equal(plain.first, null);
+    assert.ok(!readFileSync(join(w.out, 'index.html'), 'utf8').includes('__bunkiFirstWave'));
+    w.lay('sky/owners/bridge/wave.json', JSON.stringify({ ...wave, pictures: ['air/old.webp'] }));
+    await assert.rejects(
+      buildWhole({ site: w.site, sky: w.sky, out: `${w.out}-2` }),
+      /names what is not there: air\/old\.webp/u,
+    );
+    assert.ok(!existsSync(`${w.out}-2`));
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
 
 test('one folder: site, sky, clips and street, with the switch on and every hash true', async () => {
   const w = world();
@@ -161,7 +223,7 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
       bridge: '/_night/bridge/bridge.mjs',
       styles: ['/_night/bridge/bridge.css'],
       modules: ['/_night/voice/say.mjs'],
-      pictures: ['/_night/air/tsuki.webp'],
+      pictures: ['/_night/air/yama.webp'],
     });
     const offline = JSON.parse(readFileSync(join(w.out, 'whole-offline.json'), 'utf8'));
     assert.ok(

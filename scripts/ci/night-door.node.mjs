@@ -208,3 +208,20 @@ test('the mount reads the one switch and keeps today’s sky as the way back', (
     'a failed new sky gives way',
   );
 });
+
+test('what the page asked for early is handed over once; what failed there is asked for again', async () => {
+  const asked = [];
+  const early = new Map([
+    ['/a.json', Promise.resolve({ ok: true, json: () => 'early' })],
+    ['/b.json', Promise.reject(new Error('lost'))],
+  ]);
+  const window = { __bunkiEarly: (path) => early.get(path) };
+  const get = async (path) => (asked.push(path), { ok: true, json: () => 'asked' });
+  const json = new Function('window', 'fetch', 'here', `${lift('json')}\nreturn json;`);
+  assert.equal(await json(window, get, (path) => path)('/a.json'), 'early');
+  assert.deepEqual(asked, []);
+  assert.equal(await json(window, get, (path) => path)('/b.json'), 'asked');
+  assert.equal(await json(window, get, (path) => path)('/c.json'), 'asked');
+  assert.equal(await json({}, get, (path) => path)('/a.json'), 'asked');
+  assert.deepEqual(asked, ['/b.json', '/c.json', '/a.json']);
+});

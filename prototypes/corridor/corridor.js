@@ -4632,7 +4632,7 @@ async function installLibraryCandidates() {
   D.libraryCandidates = [];
   if (window.__CORRIDOR_BUNDLE__ || (navigator.onLine === false && navigator.serviceWorker?.controller)) return;
   try {
-    const res = await fetch('data/articles/library-candidates/index.json');
+    const res = await firstAsked('data/articles/library-candidates/index.json');
     const set = res.ok ? await res.json() : null;
     if (set?.prototype !== 'library110-20261110' || set.kind !== 'bunki-unadmitted-library-candidate' || set.installable !== false) return;
     const known = new Set(D.passages.map((p) => p.id));
@@ -4645,6 +4645,12 @@ async function installLibraryCandidates() {
   } catch { /* no candidate set here: the shelf is the shipped catalogue alone */ }
 }
 
+/** A file the page's first moment has already asked for (the whole build's opening on the sky asks for the boot's data
+ * together with the modules), else a request of its own. Handed over once; a file that failed there is asked for here. */
+async function firstAsked(path) {
+  const early = await window.__bunkiEarly?.(path)?.catch(() => null);
+  return early || fetch(path);
+}
 async function boot() {
   configureWordGuideHost({ getD: () => D, el, fetchData, go, tx, withEn, exampleFnv });
   // the sky opens at the learner's one level (M10): the slider's last setting, or a level chosen in the tests
@@ -4801,13 +4807,13 @@ async function boot() {
   const bundled = window.__CORRIDOR_BUNDLE__;
   const load = async (pool, name) => {
     if (bundled) return bundled[`${pool}/${name}`];
-    const res = await fetch(`data/${pool}/${name}.json`);
+    const res = await firstAsked(`data/${pool}/${name}.json`);
     if (!res.ok) throw new Error(`data/${pool}/${name}.json → ${res.status}`);
     return res.json();
   };
   const loadArticleIndex = async () => {
     if (bundled) return bundled['articles/index'];
-    const res = await fetch('data/articles/index.json');
+    const res = await firstAsked('data/articles/index.json');
     if (!res.ok) throw new Error(`data/articles/index.json → ${res.status}`);
     return res.json();
   };
@@ -4817,8 +4823,8 @@ async function boot() {
       ...DATA.safe.map((n) => load('proprietary_safe', n)),
       ...DATA.sa.map((n) => load('share_alike', n)),
       ...DATA.orig.map((n) => load('original', n)),
-      bundled ? bundled.manifest : fetch('data/manifest.json').then((r) => r.json()),
-      bundled ? bundled['fsrs-pin'] : fetch('data/fsrs-pin.json').then((r) => r.json()),
+      bundled ? bundled.manifest : firstAsked('data/manifest.json').then((r) => r.json()),
+      bundled ? bundled['fsrs-pin'] : firstAsked('data/fsrs-pin.json').then((r) => r.json()),
     ]);
 
   // The shelf boots from a light index; each article's text + tokens live in

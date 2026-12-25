@@ -3483,6 +3483,9 @@ let lastT=0;
 let DT=1;
 const EK=(k)=>1-Math.pow(1-k,DT);
 function frame(t){
+  // Under a page that opens on the night (the whole build's first moment) nobody sees this field: four frames a second
+  // keep it alive, and the thread is free for what the reader is waiting for.
+  if(t-lastT<240&&document.documentElement.hasAttribute('data-night-dawn')){requestAnimationFrame(frame);return;}
   const dt=Math.min(34,(t-lastT)||16); lastT=t;
   // Frame-rate independence: every per-frame advance and easing is scaled by
   // DT (frames of 16.7ms), updated here once per frame and read module-wide
