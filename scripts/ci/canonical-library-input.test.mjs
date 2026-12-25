@@ -15,6 +15,8 @@ test('canonical producer evidence retains its imported Bunki builder library', (
     library,
     'scripts/ci/canonical-decks.mjs',
     'scripts/ci/canonical-decks-source.json',
+    'scripts/deck-corrections.mjs',
+    'decks/corrections.json',
   ];
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
   try {

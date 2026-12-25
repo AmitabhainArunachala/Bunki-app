@@ -6,19 +6,19 @@
   },
   "packs": {
     "n2": {
-      "sha256": "659df7c080ea46813aff7c1e3057ff138b4a071e241c3f584b17821cbd83ce3b",
+      "sha256": "31d460fc67a5abc722e599564fdd9f98277169a7401926ae4cdb527c8ee5292a",
       "cards": 2079
     },
     "n1": {
-      "sha256": "125fb001e84b4f41aef9177a14842dffcae89e42544e81f4b4e6ace752a2c7de",
+      "sha256": "8b0c2b64b5bd3f2714a636b88b98cdc7ccb37c8c29af14a26d0cafc02976a072",
       "cards": 3586
     },
     "senmon": {
-      "sha256": "6e341b02d4000f24367c8059d7522893f344686950b4400adeacc225fa65c44b",
+      "sha256": "08d21c0a19c54524239795e4e001c12f975d670abb13c261ff248e2cc727b184",
       "cards": 1964
     },
     "kotoba-master": {
-      "sha256": "ced5f27c4500004fe441783412235009835f1e8630e1b62b9c1e48f7355b809a",
+      "sha256": "fcab5d72139fece2dc0ed2e2734c19b083bbfc81322a04d2477929cef886b4dd",
       "cards": 301
     }
   },
@@ -108427,7 +108427,7 @@
       ]
     },
     {
-      "meaning": "to be shut out",
+      "meaning": "to separate; to have (the sea, a wall, a distance) in between",
       "defJa": "間に物や距離を置いて、へだたりをつくる",
       "pos": "verb",
       "posClass": "verb",
@@ -216531,7 +216531,7 @@
       "defJa": "手のひらで、体などを軽くこするようになでる。",
       "pos": "verb",
       "posClass": "verb",
-      "note": "Usually written in kana as さする (in kanji 摩る or 擦る; 摩する itself is normally read まする, as in the literary 天を摩する). It means rubbing gently back and forth to soothe or warm, softer than こする (to scrub), while なでる is a light stroke, as of a child's head.",
+      "note": "Usually written in kana as さする (in kanji 摩る or 擦る). It means rubbing gently back and forth to soothe or warm, softer than こする (to scrub), while なでる is a light stroke, as of a child's head.",
       "source": "nsrs-gen-20261028/v0063",
       "collocations": [
         "背中をさする",
@@ -216547,7 +216547,8 @@
             "麻",
             "手"
           ],
-          "st": 15
+          "st": 15,
+          "r": "さす"
         }
       ]
     },
@@ -221063,7 +221064,7 @@
       "defJa": "多くの中でも特に。ほかと比べて目立って。",
       "pos": "adverb",
       "posClass": "adv",
-      "note": "A slightly literary 'especially' that singles one item out of a group, more emphatic than 特に; normally written とりわけ, with the kanji spelling 取り分け. The headword 副 is erroneous here: it is read ふく, not とりわけ.",
+      "note": "A slightly literary 'especially' that singles one item out of a group, more emphatic than 特に; normally written とりわけ, with the kanji spelling 取り分け.",
       "source": "nsrs-gen-20261028/v0067",
       "collocations": [
         "とりわけ目立つ",
@@ -221073,14 +221074,24 @@
       "theme": "arts",
       "kanji": [
         {
-          "c": "副",
-          "m": "vice-",
+          "c": "取",
+          "m": "take",
           "parts": [
-            "畐",
-            "一",
-            "口"
+            "耳",
+            "又"
           ],
-          "st": 11
+          "st": 8,
+          "r": "と"
+        },
+        {
+          "c": "分",
+          "m": "part",
+          "parts": [
+            "八",
+            "刀"
+          ],
+          "st": 4,
+          "r": "わ"
         }
       ]
     },
@@ -232896,7 +232907,7 @@
       "defJa": "物事が起こりそうなことを示す、前ぶれ。",
       "pos": "noun",
       "posClass": "noun",
-      "note": "Normally written 兆し with okurigana; a literary-leaning but common word in news and essays for early signs of change, often hopeful (景気回復の兆し), while 前兆 more often hints at something ominous.",
+      "note": "A literary-leaning but common word in news and essays for early signs of change, often hopeful (景気回復の兆し), while 前兆 more often hints at something ominous.",
       "source": "nsrs-gen-20261028/v0079",
       "collocations": [
         "春の兆し",
@@ -232913,7 +232924,8 @@
             "八",
             "丿"
           ],
-          "st": 6
+          "st": 6,
+          "r": "きざ"
         }
       ]
     },
@@ -354255,7 +354267,7 @@
       ]
     },
     {
-      "meaning": "it&#x27;ll all work out",
+      "meaning": "it'll all work out",
       "defJa": "沖縄の言葉で、なんとかなるという意味。",
       "pos": "expr",
       "posClass": "noun",
@@ -357234,7 +357246,7 @@
       ]
     },
     {
-      "meaning": "right before one&#x27;s eyes",
+      "meaning": "right before one's eyes",
       "defJa": "目のすぐ前。",
       "pos": "noun",
       "posClass": "noun",

@@ -1,0 +1,168 @@
+{
+  "format": "bunki-deck-corrections",
+  "version": 1,
+  "about": "Faults mended in the shipped study cards, on top of the frozen packs (n2, n1, senmon, kotoba-master) and of the Study content bound to them. A row names a word, or one card of it, by its id, one field, the faulty value and the right one. No id is ever a field here: an id was made from the word as it was first spelled, and it stays, so a learner's schedule never moves. scripts/deck-corrections.mjs applies the rows; every value must be found exactly as written, or it stops.",
+  "rows": [
+    {
+      "deck": "n2",
+      "word": "nn-7eba21bf9c",
+      "field": "meaning",
+      "was": "to be shut out",
+      "now": "to separate; to have (the sea, a wall, a distance) in between",
+      "why": "隔てる is to separate; the passage says 大西洋を隔てた, separated by the Atlantic"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-8f362355ae",
+      "field": "term",
+      "was": "摩する",
+      "now": "摩る",
+      "why": "さする, the word of the passage, is written 摩る; 摩する is another word, read まする"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-8f362355ae",
+      "field": "kanji",
+      "was": [{ "c": "摩", "m": "chafe", "parts": ["麻", "手"], "st": 15 }],
+      "now": [{ "c": "摩", "m": "chafe", "parts": ["麻", "手"], "st": 15, "r": "さす" }],
+      "why": "with the right spelling the kanji has its reading"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-8f362355ae",
+      "field": "note",
+      "was": "Usually written in kana as さする (in kanji 摩る or 擦る; 摩する itself is normally read まする, as in the literary 天を摩する). It means rubbing gently back and forth to soothe or warm, softer than こする (to scrub), while なでる is a light stroke, as of a child's head.",
+      "now": "Usually written in kana as さする (in kanji 摩る or 擦る). It means rubbing gently back and forth to soothe or warm, softer than こする (to scrub), while なでる is a light stroke, as of a child's head.",
+      "why": "the note corrected its own headword"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-29cc6605a6",
+      "field": "term",
+      "was": "副",
+      "now": "取り分け",
+      "why": "副 is read ふく; the word of the passage is とりわけ, in kanji 取り分け"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-29cc6605a6",
+      "field": "kanji",
+      "was": [{ "c": "副", "m": "vice-", "parts": ["畐", "一", "口"], "st": 11 }],
+      "now": [
+        { "c": "取", "m": "take", "parts": ["耳", "又"], "st": 8, "r": "と" },
+        { "c": "分", "m": "part", "parts": ["八", "刀"], "st": 4, "r": "わ" }
+      ],
+      "why": "the kanji of 取り分け"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-29cc6605a6",
+      "field": "note",
+      "was": "A slightly literary 'especially' that singles one item out of a group, more emphatic than 特に; normally written とりわけ, with the kanji spelling 取り分け. The headword 副 is erroneous here: it is read ふく, not とりわけ.",
+      "now": "A slightly literary 'especially' that singles one item out of a group, more emphatic than 特に; normally written とりわけ, with the kanji spelling 取り分け.",
+      "why": "the note corrected its own headword"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-59c17c72e4",
+      "field": "term",
+      "was": "兆",
+      "now": "兆し",
+      "why": "the headword lost its し; きざし is written 兆し, as in the passage"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-59c17c72e4",
+      "field": "kanji",
+      "was": [{ "c": "兆", "m": "portent", "parts": ["儿", "八", "丿"], "st": 6 }],
+      "now": [{ "c": "兆", "m": "portent", "parts": ["儿", "八", "丿"], "st": 6, "r": "きざ" }],
+      "why": "with the right spelling the kanji has its reading"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-59c17c72e4",
+      "field": "note",
+      "was": "Normally written 兆し with okurigana; a literary-leaning but common word in news and essays for early signs of change, often hopeful (景気回復の兆し), while 前兆 more often hints at something ominous.",
+      "now": "A literary-leaning but common word in news and essays for early signs of change, often hopeful (景気回復の兆し), while 前兆 more often hints at something ominous.",
+      "why": "the headword now is written that way"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-c2401fc55e",
+      "field": "meaning",
+      "was": "it&#x27;ll all work out",
+      "now": "it'll all work out",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "kotoba-master",
+      "word": "nn-e6f22b29ba",
+      "field": "meaning",
+      "was": "right before one&#x27;s eyes",
+      "now": "right before one's eyes",
+      "why": "raw code instead of an apostrophe"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-edf40ac595",
+      "card": "nn-edf40ac595-bf7c4d8f",
+      "field": "ruby",
+      "was": [["姿の", ""]],
+      "now": [
+        ["姿", "すがた"],
+        ["の", ""]
+      ],
+      "why": "姿 had no reading (浴衣姿, ゆかたすがた)"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-83a355deb7",
+      "card": "nn-83a355deb7-714657d7",
+      "field": "ruby",
+      "was": [["線では、", ""]],
+      "now": [
+        ["線", "せん"],
+        ["では、", ""]
+      ],
+      "why": "線 had no reading (上り線, のぼりせん)"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-f136518468",
+      "card": "nn-f136518468-37b2c958",
+      "field": "ruby",
+      "was": [["った地下", ""]],
+      "now": [
+        ["った", ""],
+        ["地下", "じか"]
+      ],
+      "why": "地下 had no reading (地下足袋, じかたび)"
+    },
+    {
+      "deck": "n1",
+      "word": "nn-9fcb9c40cc",
+      "card": "nn-9fcb9c40cc-ac2731fc",
+      "field": "ruby",
+      "was": [["の「扶」と、", ""]],
+      "now": [
+        ["の「", ""],
+        ["扶", "ふ"],
+        ["」と、", ""]
+      ],
+      "why": "扶 had no reading (the 扶 of 扶養)"
+    },
+    {
+      "deck": "senmon",
+      "word": "nn-3f5adda8e4",
+      "card": "nn-3f5adda8e4-16dd4d2a",
+      "field": "ruby",
+      "was": [["」は、杞の", ""]],
+      "now": [
+        ["」は、", ""],
+        ["杞", "き"],
+        ["の", ""]
+      ],
+      "why": "杞 had no reading (the country in 杞憂)"
+    }
+  ]
+}

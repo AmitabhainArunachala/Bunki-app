@@ -2166,7 +2166,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(room.anchor).toBe(historical);
     expect(room.changes).toHaveLength(22);
 
-    // The speaker-only import (Study 16d01c8, 2026-12-23) is the active approval: no voice by
+    // The speaker-only import (Study 16d01c8, 2026-12-23) stays on record: no voice by
     // itself, no 耳, larger cards, Sync on Today, and extra practice that returns to its session.
     const speakerBytes = readFileSync(
       join(REPO, 'tools/fixtures/shared-study-speaker-only-20261223.json'),
@@ -2174,7 +2174,17 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     expect(createHash('sha256').update(speakerBytes).digest('hex')).toBe(
       '45e0c7b0f8eb8210123f8a60b3d0655bb569506d131daaf8435fbb1496c3e527',
     );
-    const review = JSON.parse(speakerBytes);
+    expect(JSON.parse(speakerBytes).anchor).toBe(historical);
+
+    // The mended study cards (decks/corrections.json, 2026-12-25) are the active approval: the same
+    // engine, and a content file that differs only where a correction is written down.
+    const correctionBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-card-corrections-20261225.json'),
+    );
+    expect(createHash('sha256').update(correctionBytes).digest('hex')).toBe(
+      '16ec3116889c72da6d07b792aa98b5f266e72a9798282018ec7396010d545d57',
+    );
+    const review = JSON.parse(correctionBytes);
     expect(review.anchor).toBe(historical);
     expect(review.changes).toHaveLength(27);
     const currentPin = JSON.parse(
