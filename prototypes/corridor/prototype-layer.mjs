@@ -606,7 +606,9 @@ async function learnAddress() {
   if (sheet.open && active === 'new') render();
 }
 function travel(go) {
-  closeSheet();
+  // The list stays up until the new page takes its place. Closed first, it would leave the resting sky with nothing to
+  // step back from; the app then steps back over its own history entry (corridor.js, syncWalkSentinel), and that step
+  // calls off the change of page that has just begun.
   // the page as it was opened, with another question: './' is a folder, and a plain file host (the candidate previews)
   // answers a folder with 404
   location.assign(new URL(go, location.href).href);

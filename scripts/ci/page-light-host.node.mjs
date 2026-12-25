@@ -188,6 +188,7 @@ function fixture(view = 'reader') {
   };
   const block = [
     'leavePaperQuestForTab',
+    'keepDoorReturn',
     'enterTab',
     'pageLightSource',
     'pageLightDoor',

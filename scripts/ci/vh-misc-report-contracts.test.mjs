@@ -254,6 +254,7 @@ test('reference registry binds actual bundled data and rejects stale sidecar pin
     '9c81f60aa68d788ad97714dfc0413c5649898b479e55a5686d60c33b610be0e4',
     'befca0f9e83642cf835fe8b39f9aa020b8a04e68f8139fa712bad3c395b7bc94',
     '3a521677c10fe1e1aec56b9f4621ee6692576f7c118a8bc172b5330463102c35',
+    '987ef7e588f994dcd574a313035a35b953545bbf3a1acdd929c99ddea561b9ec',
   ]) {
     context.runtimeFiles['data/share_alike/reference-extra.json'] = oldPin;
     const rejected = validateMiscReport('reference-browser', report, context);
