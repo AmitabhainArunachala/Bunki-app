@@ -141,6 +141,7 @@ try {
     'modules/example-evidence.mjs',
     'modules/voice.mjs',
     'modules/voice-layer.mjs',
+    'modules/art-entry.mjs',
     'modules/read-selection.mjs',
     'modules/voice-tone.mjs',
     'modules/voice-bands.mjs',

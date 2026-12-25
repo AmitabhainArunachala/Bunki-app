@@ -1,0 +1,207 @@
+/* global document, fetch, requestIdleCallback, setTimeout */
+/**
+ * The art entry of a word, standing in the word's own page between the page's bar and its foot.
+ *
+ * The page stays the app's: its headword, reading and first meaning are drawn as ever (hidden from the eye, since the
+ * entry shows them itself), and so are its bar and the foot with his marks, his card and Practice once. The entry only
+ * shows and speaks. It writes nothing to the study record.
+ *
+ * A word has an entry only when `word-entries/index.json` names its dictionary number and its reading. Anything missing
+ * (no index, a file that will not load, another entry of the same spelling) leaves the page as it was.
+ *
+ *   sheet.dataset.art   opening  the entry is on its way: the page's own body stays back, so it never flashes
+ *                       on       the entry stands
+ *                       off      he asked for the old page
+ */
+const STYLE = `
+#sheet .art-entry { display: none; }
+#sheet:is([data-art='on'], [data-art='opening']) { overflow: hidden; }
+#sheet:is([data-art='on'], [data-art='opening']) > .art-entry {
+  display: block; position: absolute; grid-area: auto !important; inset: 0; z-index: 2;
+  width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none;
+}
+#sheet:is([data-art='on'], [data-art='opening']) > :not(.sheet-bar, .scale-thread, .ws-footer-frame, .art-entry, h2.headword, p.reading, p.word-lead) { display: none !important; }
+#sheet[data-sheet-side]:is([data-art='on'], [data-art='opening']) > .scale-thread { display: none !important; }
+#sheet:is([data-art='on'], [data-art='opening']) > :is(h2.headword, p.reading, p.word-lead) {
+  position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
+  overflow: hidden !important; clip-path: inset(50%); white-space: nowrap; border: 0 !important;
+}
+#sheet[data-art='on'][data-art-wide] { border-block-end-width: 0 !important; }
+#sheet[data-art='on'][data-art-wide] > .art-entry { --app-foot: var(--sheet-foot-size, 0px); }
+html:not(#\\#):not(#\\#):not(#\\#):not(#\\#):not(#\\#) #sheet[data-art='on'][data-art-wide] > .ws-footer-frame {
+  inset-inline: auto 0; width: var(--art-sheet); margin: 0; border-radius: 0; box-shadow: none;
+}
+.ws-actions-row > .sheet-art-toggle { margin-inline-start: auto; min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; color: var(--color-muted, currentColor); text-decoration: underline; text-underline-offset: 4px; }
+.ws-actions-row > .sheet-art-toggle:is(:hover, :focus-visible) { color: var(--color-ink, currentColor); }
+`;
+
+export function createArtEntries({
+  home = new URL('word-entries/', document.baseURI).href,
+  tx, provider = null, say, known = () => null, openWord, openKanji, keep, arrived = () => {},
+}) {
+  let entries = [];
+  let shared = null;
+  const words = new Map(); // slug -> Promise of its entry
+  const here = new Map(); // slug -> the entry, once it has arrived
+  let parts = null;
+
+  const get = async (path, as) => {
+    const r = await fetch(home + path);
+    if (!r.ok) throw new Error(`${path}: ${r.status}`);
+    return r[as]();
+  };
+  /** A recording is admitted by the lock's own rule: its provider's model, in a voice the lock lists. */
+  const admitted = (sound) => !!provider && !!sound && sound.model === provider.model && Object.hasOwn(provider.voices, sound.voice);
+
+  const common = () => (shared ??= Promise.all([import(`${home}shared/mount.mjs`), get('shared/entry.css', 'text')]).then(([m, css]) => {
+    if (!document.querySelector('link[data-art-fonts]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = `${home}shared/fonts.css`;
+      link.dataset.artFonts = '';
+      document.head.append(link);
+    }
+    parts = { mount: m.mount, css };
+    return parts;
+  }).catch((e) => { shared = null; throw e; }));
+  const load = (hit) => {
+    if (!words.has(hit.slug)) {
+      words.set(hit.slug, Promise.all([common(), get(`${hit.slug}/entry.json`, 'json')]).then(([, word]) => {
+        here.set(hit.slug, word);
+        return word;
+      }).catch((e) => { words.delete(hit.slug); throw e; }));
+    }
+    return words.get(hit.slug);
+  };
+
+  const admits = (src) => {
+    if (!src.startsWith(home) || !src.endsWith('.mp3')) return false;
+    const [slug, folder, file] = src.slice(home.length).split('/');
+    const hit = entries.find((e) => e.slug === slug);
+    return folder === 'voice' && admitted(hit?.sound) && Object.values(here.get(slug)?.voice ?? {}).includes(file.slice(0, -4));
+  };
+
+  const ready = get('index.json', 'json').then((index) => {
+    if (index?.v !== 1 || !Array.isArray(index.entries)) return;
+    entries = index.entries.filter((e) => e && e.word && e.reading && e.seq && /^[a-z0-9-]+$/u.test(e.slug));
+    if (!entries.length) return;
+    const style = document.createElement('style');
+    style.dataset.artEntry = '';
+    style.textContent = STYLE;
+    document.head.append(style);
+    (globalThis.requestIdleCallback ?? ((f) => setTimeout(f, 1500)))(() => { common().catch(() => {}); });
+    arrived();
+  }).catch(() => { /* no entries here */ });
+
+  const find = (word, reading) => entries.filter((e) => e.word === word && e.reading === reading);
+  const states = new WeakMap(); // stack node -> { off, view }: outlives every redraw and a return by Back
+  const stateOf = (node) => {
+    if (!states.has(node)) states.set(node, { off: false, view: {} });
+    return states.get(node);
+  };
+
+  const label = (b, off) => { b.textContent = off ? tx('絵のページ', 'Art page') : tx('前のページ', 'Old page'); };
+  const show = (sheet, node, value) => {
+    const s = stateOf(node);
+    sheet.dataset.art = s.off ? 'off' : value;
+    const b = sheet.querySelector('.ws-actions-row > .sheet-art-toggle');
+    if (b) label(b, s.off);
+  };
+  /** One touch between the entry and the page as it was, in the foot beside his other buttons. Both stand in the document,
+   * so nothing is drawn again. */
+  const toggle = (sheet, node) => {
+    const row = sheet.querySelector('[data-word-sheet-footer] > .ws-actions-row');
+    if (!row || row.querySelector('.sheet-art-toggle')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sheet-art-toggle';
+    label(b, stateOf(node).off);
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const s = stateOf(node);
+      s.off = !s.off;
+      const at = b.closest('#sheet');
+      if (!at) return;
+      show(at, node, at.querySelector(':scope > .art-entry')?.shadowRoot ? 'on' : 'opening');
+      at.scrollTop = 0;
+    });
+    row.append(b);
+  };
+  const leave = (sheet) => {
+    delete sheet.dataset.art;
+    sheet.querySelector('.ws-actions-row > .sheet-art-toggle')?.remove();
+    sheet.querySelector(':scope > .art-entry')?.remove();
+  };
+
+  const draw = (host, hit, node, word) => {
+    if (host.shadowRoot) return;
+    const s = stateOf(node);
+    const base = `${home}${hit.slug}/`;
+    const voice = admitted(hit.sound) ? word.voice ?? {} : {};
+    parts.mount(host, word, {
+      base,
+      works: `${home}works/`,
+      css: parts.css,
+      state: s.view,
+      openWide: true,
+      keep,
+      known,
+      say(reading, by) {
+        const id = voice[reading];
+        if (id) say({ text: reading, word: hit.word, src: `${base}voice/${id}.mp3`, button: by });
+        return !!id;
+      },
+      open: (w, r) => openWord(w, r, host),
+      kanji: (c) => openKanji(c, host),
+      sized({ sheet, whole, wide }) {
+        const at = host.closest('#sheet');
+        if (!at) return;
+        at.style.setProperty('--art-sheet', `${sheet}px`);
+        at.toggleAttribute('data-art-wide', !!wide);
+        at.toggleAttribute('data-art-whole', !!whole);
+      },
+    });
+    // a press inside the entry is the entry's own: the page under it takes none of them for a touch on empty paper
+    host.addEventListener('click', (e) => e.stopPropagation());
+  };
+
+  /**
+   * Called at the end of a word page's drawing. `owner` is the page on screen when this is a redraw, else the page itself.
+   * `seq` is the dictionary number the page has settled on. Until it has one, only a word whose spelling and reading name a
+   * single entry (`sole`) is drawn; any other waits for the number, and `settled` ends the wait.
+   */
+  function place(sheet, owner, node, { word, reading, seq = null, settled = false }) {
+    const hits = find(word, reading);
+    const numbered = seq != null && seq !== '';
+    const hit = numbered ? hits.find((e) => String(e.seq) === String(seq)) : hits.length === 1 && !settled ? hits[0] : null;
+    if (!hit) {
+      if (owner !== sheet && owner.dataset.art) leave(owner);
+      return;
+    }
+    const sure = numbered || hit.sole === true;
+    const host = document.createElement('section');
+    host.className = 'art-entry';
+    host.dataset.slug = hit.slug;
+    host.setAttribute('aria-label', `${word} ${reading}`);
+    sheet.append(host);
+    const was = owner !== sheet ? owner.querySelector(':scope > .art-entry') : null;
+    const at = was?.dataset.slug === hit.slug ? was : host;
+    const sheets = new Set([sheet, owner]);
+    const now = (value) => { for (const s of sheets) show(s, node, value); };
+    for (const s of sheets) toggle(s, node);
+    if (at.shadowRoot) { now('on'); return; }
+    now('opening');
+    const word0 = here.get(hit.slug);
+    if (sure && word0 && parts) { draw(at, hit, node, word0); now('on'); return; }
+    load(hit).then((w) => {
+      if (!sure) return; // the redraw that brings the number draws it
+      draw(at, hit, node, w);
+      now('on');
+    }).catch((e) => {
+      console.warn('art entry', hit.slug, e);
+      for (const s of sheets) leave(s);
+    });
+  }
+
+  return { ready, place, has: (word, reading) => find(word, reading).length > 0, admits };
+}

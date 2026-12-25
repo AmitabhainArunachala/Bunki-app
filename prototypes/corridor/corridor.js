@@ -16061,6 +16061,7 @@ function playRecClip(src, btn, { rate = 1, onTime = null, pausable = false } = {
 function lockedNarrationClip(src) {
   const provider = VOICE_LOCK.narration;
   if (!provider || typeof src !== 'string') return false;
+  if (artEntries?.admits(src)) return true;
   return Object.values(articleNarration?.articles || {}).some(article => article.clips.some(clip =>
     clip.src === src && clip.model === provider.model && Object.hasOwn(provider.voices, clip.voice)));
 }
@@ -16078,6 +16079,9 @@ const deviceVoice = createDeviceVoice();
  * voice above never speaks). It is loaded beside the app; null until it has arrived, and for good in the single-file
  * build, where every voice door then stays as it was. */
 let voiceLayer = null;
+/** The words that have an art entry (modules/art-entry.mjs), and the drawing of it in their page. Null until it has
+ * arrived, in the single-file build and in a private collection's pages: the page is then as it was. */
+let artEntries = null;
 // a private, monotonic reading visit: every committed opening of a passage is its own visit, even the same passage
 let readingVisits = 0;
 let targetedReadingVisit = -1;
@@ -38614,7 +38618,7 @@ function refreshMountedWord(sheet, node) {
     oldOffer?.retire();
     sheet.offerComparison = nextOffer;
   }
-  for (const cls of ['.sheet-bar', '.scale-thread']) {
+  for (const cls of ['.sheet-bar', '.scale-thread', '.art-entry']) {
     const was = sheet.querySelector(':scope > ' + cls), next = fresh.querySelector(':scope > ' + cls);
     if (was && next && sheet.dataset.uiContentValue === fresh.dataset.uiContentValue &&
         (cls === '.sheet-bar' || sameSlip(was, next)))
@@ -39536,6 +39540,11 @@ function renderWordNode(sheet, node, owner = sheet) {
       },
     );
   }
+  // the word's art entry, where it has one, stands between this page's bar and its foot (modules/art-entry.mjs)
+  if (!unresolved && !personalHost) artEntries?.place(sheet, owner, node, {
+    word: label, reading: shownReading || '', seq: node.seq ?? own?.seq ?? details[0]?.[0] ?? null,
+    settled: !!details.length || !!node.dictionaryError || D.dictionaryState === 'error',
+  });
 }
 
 /* The MAIN components of a kanji — its official radical and the one or two
@@ -40207,6 +40216,32 @@ function openKanjiWorldEncounter(invoker, node) {
 // with the reason in words. It is its own module, loaded beside the app; the app hands it only what it needs. The
 // single-file build carries none.
 const voiceLayerListeners = new Set();
+if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
+  void import('./modules/art-entry.mjs').then((art) => {
+    artEntries = art.createArtEntries({
+      tx,
+      provider: VOICE_LOCK.narration,
+      known: () => todayKnownWords(),
+      // his tap on a line of the entry: the word's own 音 lets go of the same lanes first (speakCardReading)
+      say({ text, word, src, button }) {
+        if (voiceLayer?.tapLoading?.(button)) return;
+        if (voiceLayer?.tapSpeaking?.(button)) { retireCardSpeech(); return; }
+        retireCardSpeech();
+        stopReadAloud(); stopRecAudio(); stopSentenceListening();
+        voiceLayer?.sayStored({ text, word, src, button });
+      },
+      openWord: (word, reading, invoker) => go({ t: 'word', id: word, ...(reading ? { reading } : {}) }, { invoker }),
+      openKanji: (char, invoker) => go({ t: 'kanji', id: char }, { invoker }),
+      // how he likes the page to stand (its width, the level of its sentences): this device's own, never his record
+      keep: {
+        get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+        set(key, value) { try { localStorage.setItem(key, value); } catch { /* it holds until the page closes */ } },
+      },
+      // a word's page already open when the list of entries arrives takes its entry now
+      arrived() { const top = S.stack.at(-1); if (top?.t === 'word') refreshWordSheet(top); },
+    });
+  }).catch(() => { artEntries = null; });
+}
 if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
   void import(window.__KAIRO_VOICE_LAYER_URL__ || './modules/voice-layer.mjs').then((layer) => {
     voiceLayer = layer.installVoiceLayer({

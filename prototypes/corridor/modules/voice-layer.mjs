@@ -2372,6 +2372,11 @@ export function installVoiceLayer(host) {
       if (!highlighting()) { readBands.hide(); return; }
       if (reader.lit >= 0 && readerActive()) paintLit();
     },
+    /** A recording that ships with the app (an art entry's line): the seam plays it as it plays an article's own clips,
+     * through playRecorded and its lock, and asks no server for anything. */
+    sayStored({ text, word, src, button }) {
+      return speakFrom(button, { sentences: [{ text, recorded: { src } }], voiceKey: voiceKeyOf('word', word), single: true });
+    },
     /** The quote chip: the excerpt through the seam when the article has no recording of it. With no voice the reason
      * stands in one line beside the chip. */
     sayExcerpt({ text, sourceId, button, onNote = (line) => noteBeside(button, line) }) {
