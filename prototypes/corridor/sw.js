@@ -337,6 +337,12 @@ const SHELL = [
   'poster/poster.css',
   'living-world/lw-foley.mjs',
   'living-world/lw-data.mjs',
+  // the room behind "Parts and practice" opens without a connection too; its pictures stay on demand
+  'living-world/lw-modal.mjs',
+  'living-world/lw-gl.mjs',
+  'living-world/lw-strokes.mjs',
+  'living-world/lw-particles.mjs',
+  'living-world/lw.css',
   'modules/romaji-kana.mjs',
   'decks/player/player.css',
   'decks/player/host.js',

@@ -40506,6 +40506,11 @@ const livingRoom = {};
 function keepLivingPlace(place) {
   if (place) livingPlaces.set(S.stack.at(-1) || livingRoom, { place, epoch: recordEpoch, depth: S.stack.length });
 }
+/** A press that cannot open the room (no connection, or its file changed since this page was loaded) says so. */
+function livingWorldShut(err) {
+  console.warn('living-world unavailable', err);
+  showReaderToast(tx('今は開けません。', 'Unavailable right now.'));
+}
 function returnToLivingPlace() {
   const under = S.stack.at(-1) || livingRoom;
   const kept = livingPlaces.get(under);
@@ -40515,7 +40520,7 @@ function returnToLivingPlace() {
   const here = S.stack.at(-1);
   void import('./living-world/lw-modal.mjs').then((lw) => {
     if (S.stack.at(-1) === here && kept.epoch === recordEpoch) return lw.openLivingWorld({ text, word, host: livingWorldHost(), resume: kept.place });
-  }).catch((err) => console.warn('living-world unavailable', err));
+  }).catch(livingWorldShut);
 }
 const livingWordFor = new Map(); // kanji → the word its practice found a sentence for
 /** The everyday words a kanji can be practised in, the earliest met first. */
@@ -40990,7 +40995,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (!word || word.term !== door.dataset.livingWorld) return;
     if (word.epoch !== recordEpoch) return;
     void enterLiving({text:word.term, word:word.kind === 'kanji' ? null : word, opener:door})
-      .catch(err => console.warn('living-world unavailable', err));
+      .catch(livingWorldShut);
   });
   // Allow pinch-through dive events from the Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {
@@ -41106,7 +41111,7 @@ function posterHost() {
     },
     openLivingWorld(targetText, onClose, origin) {
       return enterLiving({text:targetText, onClose}, origin).catch(err => {
-        console.warn('poster -> living-world unavailable', err);
+        livingWorldShut(err);
         return null;
       });
     },
