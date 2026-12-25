@@ -10,6 +10,7 @@
  *                  that need the sky, the street or the mountains are left out
  *   SLOW=1         for a computer without a graphics card, which draws a few pictures a second: four times the patience,
  *                  pictures of faults only, and without the street (too heavy there) and the film of the first second
+ *                  (SLOW=10: ten times the patience, for the large screen there)
  *   WORKER=1       with the offline worker, which keeps the whole app on the disk of the machine that walks
  *
  * One line for each path: ok, or what a person would see go wrong. Exit code 0 when every path is ok, 1 when one is
@@ -501,7 +502,7 @@ export function elsewhere(before, after) {
 
 class Walk {
   constructor(options) {
-    Object.assign(this, options); // url, engine, size, out, trace, rooms (true without the sky), slow (1 or 4), worker, tools
+    Object.assign(this, options); // url, engine, size, out, trace, rooms (true without the sky), slow (1, 4 or what SLOW says), worker, tools
     [this.w, this.h] = this.size.split('x').map(Number);
     this.phone = this.w < 600;
     this.tag = `${this.engine} ${this.size}${this.rooms ? ' rooms' : ''}`;
@@ -1090,7 +1091,8 @@ const walks = {
     await w.room(ROOMS.study);
     const again = await w.until(front, 9000);
     if (!again) bad('back in the Study Room, the card that was open is gone');
-    else if (again !== first)
+    // (the words of a card stand apart while its page is being laid out: the same card reads with and without spaces)
+    else if (again.replace(/\s/gu, '') !== first.replace(/\s/gu, ''))
       bad(
         `back in the Study Room another card stands there ("${again.slice(0, 20)}", before "${first.slice(0, 20)}")`,
       );
@@ -1485,7 +1487,7 @@ async function main() {
   const tools = { playwright: need('playwright'), PNG: need('pngjs').PNG };
   if (OUT) mkdirSync(OUT, { recursive: true });
   const rooms = WITHOUT_SKY === '1';
-  const slow = SLOW === '1' ? 4 : 1;
+  const slow = SLOW === '1' ? 4 : Math.max(1, Number(SLOW) || 1);
   const paths = Object.keys(PATHS).filter(
     (key) =>
       (!rooms || PATHS[key][1]) &&
