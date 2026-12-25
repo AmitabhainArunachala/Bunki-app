@@ -282,8 +282,11 @@ function placeRoom(host) {
   host.style.top='0';
 }
 
-/** The room's one way out: Bunki's own Today door (Review in the layout under test), as a tap on it would go. */
+/** The room's one way out: the app's own Back, to the place the room was entered from (`leave`, handed over by
+ * showRoom). A host that gives none is left by its Today door (Review in the layout under test), as a tap on it goes. */
+let roomLeave=null;
 function leaveRoom() {
+  if(roomLeave){roomLeave();return;}
   const doors=['home-review','tab-today','tab-review'].map(id=>document.getElementById(id));
   doors.push(...document.querySelectorAll('.primary-tab'));
   const door=doors.find(button=>button&&button.id!=='tab-study-room'&&!button.disabled);
@@ -388,8 +391,9 @@ export function hideRoom() {
   room?.voice?.stopAll?.();
 }
 
-export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}={}) {
+export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null,leave=roomLeave}={}) {
   roomCards=typeof cards?.keep==='function'?cards:null;
+  roomLeave=typeof leave==='function'?leave:null;
   const host=roomHost();
   host.hidden=false;host.style.display='block';markRoomOpen(true);
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');

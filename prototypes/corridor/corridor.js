@@ -5724,8 +5724,9 @@ export function skyHomeForVisit() {
   function origin() {
     let route = view, n = back.length;
     while (n > 0 && back[n - 1].destination === route) {
-      route = back[--n].view;
-      if (!browsing(route)) return -1;
+      const frame = back[--n];
+      route = frame.view;
+      if (!frame.door && !browsing(route)) return -1;
     }
     return n;
   }
@@ -6049,6 +6050,7 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
   S.navigationReturns.push({
     destination, view: S.view, stack: S.stack, dialogInvoker: S.dialogInvoker, scaleVisit: S.scaleVisit,
     ...(S.view === 'source-reader' && !S.stack.length && !learningSourceVisit ? { sourceLine: sourceLineView?.frame() } : {}),
+    ...(S.view === 'sentence-practice' ? { sentencePracticeView: S.sentencePracticeView } : {}),
     focus: invokerKey(invoker), scroll: window.scrollY,
     passageId: S.passageId, readerScroll: S.readerScroll, readerTake: S.readerTake,
     // reveal/gloss marks are part of the place this detour leaves (see returnFromNavigation)
@@ -6061,11 +6063,28 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
     // K05 · the 字引 finder and the search room's lenses share one query (S.kdx): a search opened from an entry
     // changes it, so the frame keeps the finder as it was (query, lens, show-all) for the return to put back
     kdx: S.kdx ? JSON.parse(JSON.stringify(S.kdx)) : null, searchLens: S.searchLens,
+    // the way on from there: where Today was opened from, and the room that opened the article
+    trayFrom: S.trayFrom, readerReturn: S.readerReturn,
   });
   S.stack = [];
   S.dialogInvoker = null;
   S.scaleVisit = null;
   if (ticket && readerTicket === ticket) ticket.route = { ...readerTicketRoute(), view: destination };
+}
+/** A tab, a row of the gate's menu or a door of the bar leads straight to a room, and Back from that room returns to
+ * the place the door was pressed: a detour's frame, marked `door`. It is only the way back, so whatever asks if a
+ * lesson, a test or a game still stands around the page passes over it.
+ * `park`: these rooms end the reading game a tab leaves (leavePaperQuestForTab); Back brings it back with its frames.
+ * `late`: the room has layers of its own (a lesson run, a level list); they close first, then returnThroughDoor. */
+function keepDoorReturn(view, invoker, { park = false, late = false } = {}) {
+  const visit = learningSourceVisit, parked = park ? leavePaperQuestForTab() : null;
+  // the door of the room one stands in, with nothing open over it, leads nowhere new
+  if (S.view === view && !S.stack.length) { readerTicketDeparture(view); keepScroll(); return; }
+  keepNavigationReturn(view, invoker);
+  const frame = S.navigationReturns.at(-1);
+  frame.door = true;
+  if (late) frame.late = true;
+  if (parked) { frame.parked = parked; frame.learningSourceVisit = visit; }
 }
 // A shelf, illustration, or deck summary may still be shorter than it was
 // on departure. A browser silently clamps scrollTo to the current document.
@@ -6112,10 +6131,24 @@ function finishClampedReturn(goal) {
   }
 }
 
+/** Back out of a room whose own layers are all closed, to where its door was pressed. A frame on top belongs to a room
+ * left by a door that keeps none, and is dropped on the way, unless it is the frame of `parent`, the room under this
+ * one: then that room is next. */
+function returnThroughDoor(parent = null) {
+  const frames = S.navigationReturns;
+  if (parent && frames.at(-1)?.destination === parent) return false;
+  let at = frames.length - 1;
+  while (at >= 0 && frames[at].destination !== S.view) at -= 1;
+  if (at < 0) return false;
+  frames.splice(at + 1);
+  frames[at].late = false;
+  return returnFromNavigation();
+}
+
 function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
-  if (!home || home.destination !== S.view) return false;
+  if (!home || home.destination !== S.view || home.late) return false;
   // A direct reader preview belongs to one owner and source. Never place old marks on another text.
   if (home.readerSpeak && !readerSpeakCurrent(home.readerSpeak)) {
     S.navigationReturns.pop();
@@ -6149,11 +6182,13 @@ function returnFromNavigation() {
   const ticketReturn = readerTicket ? { ...readerTicket.route, view: home.view, passageId: home.passageId,
     stack: [...home.stack], frames: readerTicket.route.frames.slice(0, -1) } : null;
   S.navigationReturns.pop();
+  if (home.parked) S.navigationReturns.push(...home.parked);
   if (home.kanjiCourseReturn) {
     S.kanjiCourse = home.kanjiCourseReturn.priorCourse;
     Object.assign(S, home.kanjiCourseReturn.sourceState);
     S.sentencePracticeView = home.kanjiCourseReturn.sentencePracticeView;
   }
+  if (Object.hasOwn(home, 'sentencePracticeView')) S.sentencePracticeView = home.sentencePracticeView;
   if (home.referenceState && referenceLibrary) Object.assign(referenceLibrary.state, home.referenceState);
   if (S.view === 'reader' && S.passageId) {
     clearTimeout(readerPosTimer);
@@ -6174,6 +6209,7 @@ function returnFromNavigation() {
     scaleVisit: home.scaleVisit && home.scaleVisit.recordEpoch === recordEpoch ? home.scaleVisit : null,
     passageId: home.passageId, readerScroll: home.readerScroll, readerTake: home.readerTake,
     searchFrom: home.searchFrom, navQ: home.navQ, navSourceContext: home.navSourceContext,
+    trayFrom: home.trayFrom, readerReturn: home.readerReturn,
     kdx: home.kdx || undefined, searchLens: home.searchLens,
     sheetReturnFocus: home.stack.at(-1)?.returnFocus || null,
   });
@@ -6245,6 +6281,10 @@ function back({ instant = false } = {}) {
     closeStrokePage();
     return;
   }
+  // what a press laid over the page folds alone, in the order Escape folds it: the place panel, the lists, the word menu
+  if (document.getElementById('save-place-panel')) return closeSavePlace({ restoreFocus: true });
+  if (document.getElementById('vocabulary-list-popover')) return closeVocabularyListPopover({ restoreFocus: true });
+  if (sealStrip || sealPending) return closeSealStrip({ restoreFocus: true });
   if (foldWordLadder()) return;
   if (S.stack.length) {
     recede({ instant: instant === true });
@@ -6276,12 +6316,12 @@ function back({ instant = false } = {}) {
   }
   if (S.view === 'review') {
     // a focus block returns to the dojo it was started from; an ordinary
-    // session returns to the list
-    const toDojo = !!S.focus;
+    // session returns to the room its cards were started from, Today when none is known
+    const home = S.focus ? 'dojo' : ['dojo', 'list', 'browse', 'saved', 'search'].includes(S.reviewFrom) ? S.reviewFrom : 'tray';
     if (S.focus) endFocus();
     clearPendingReview();
     S.review = null;
-    S.view = toDojo ? 'dojo' : 'tray';
+    S.view = home;
     render();
     return;
   }
@@ -6296,11 +6336,6 @@ function back({ instant = false } = {}) {
     S.view = 'dojo';
     render();
     window.scrollTo(0, 0);
-    return;
-  }
-  if (S.view === 'dojo' || S.view === 'tests') {
-    S.view = 'drift';
-    render();
     return;
   }
   if (S.view === 'aiquiz') {
@@ -6323,6 +6358,8 @@ function back({ instant = false } = {}) {
     leaveMockRun();
     return;
   }
+  // its front goes back to the button it was opened by, in Read, Learn or Tests
+  if (S.view === 'mock' && assessmentDoor && leaveAssessmentDoor(assessmentLeaveVisit())) return;
   if (S.view === 'archive') {
     S.view = 'shelf';
     render();
@@ -6400,6 +6437,7 @@ function back({ instant = false } = {}) {
     if (S.view === 'tray' && plainRecord(S.trayFrom) && S.trayFrom.view) {
       const home = S.trayFrom;
       S.trayFrom = null;
+      if (home.view === 'drift') return backToSky();
       S.view = home.view;
       render();
       window.scrollTo(0, home.scroll || 0);
@@ -6423,13 +6461,44 @@ function back({ instant = false } = {}) {
       window.scrollTo(0, S.archiveScroll);
       return;
     }
+    // a room with layers of its own, all closed now, goes back to where its door was pressed
+    if (S.view !== 'reader' && returnThroughDoor('shelf')) return;
+    if (S.view === 'tray') return backToSky();
     S.view = 'shelf';
     render();
     // the shelf gets its place back the way the reader always has
     window.scrollTo(0, S.shelfScroll);
     return;
   }
-  if (S.view === 'shelf') scaleOut();
+  if (S.view === 'drift' || S.view === 'entry' || personalHost) return;
+  // Learn, Tests, Me, Settings, the Study Room, the shelf: to where the door was pressed; a room nobody walked to
+  // (an address opened it) goes to the first screen. No room is a dead end, and none throws anyone out of the app.
+  if (returnThroughDoor()) return;
+  if (S.view === 'shelf' && scaleOut()) return;
+  backToSky();
+}
+/** The last step of Back: the first screen as it was left, with nothing behind it. */
+function backToSky() {
+  keepScroll();
+  S.navigationReturns = [];
+  S.trayFrom = null;
+  S.tabRoot = null;
+  S.view = 'drift';
+  render();
+  window.scrollTo(0, 0);
+}
+/** A dialog lies over the page, the sheet and the room: the device's Back closes it alone, the way Escape does, by its
+ * own `cancel` (the trip into the sky takes its own step back there). The Living World's rooms have a Back of their own.
+ * The sky's own dialogs, open over the bare sky, are counted in its depth and close by it (bunkiDriftSurface). */
+function stepOutOfDialog() {
+  if (S.view === 'drift' && !S.stack.length && S.driftDepth > 0) return false;
+  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (!dialog) return false;
+  const inner = [...dialog.querySelectorAll('button.lw-back:not(.lw-home)')]
+    .find((button) => !button.disabled && button.getClientRects().length && getComputedStyle(button).visibility === 'visible');
+  if (inner) inner.click();
+  else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  return true;
 }
 
 function dismissSheet(options) {
@@ -6538,6 +6607,9 @@ function closeStrokePage({ fromHistory = false } = {}) {
  * the marker, because a same-document pop never loses the module state. */
 let walkArmed = false;
 let walkConsuming = false;
+let walkStepping = false; // the app is taking the step a platform Back asked for
+let walkAhead = false; // the entry a Back left still stands in front of this one
+let walkResuming = 0; // the timer of the step onto it
 
 /** Whether the app's own back() would still move — the mirror of the chrome's
  * atHome test, plus the layers back() itself handles first. */
@@ -6548,7 +6620,7 @@ function canWalkBack() {
   // armed while one is open, or Back would leave the app instead of it
   if (worldPickerEls || S.navOpen) return true;
   if (S.strokes || S.stack.length) return true;
-  if (S.view === 'drift') return S.driftDepth > 0;
+  if (S.view === 'drift') return S.driftDepth > 0 || !!document.querySelector('dialog[open]');
   if (S.view === 'entry') return false;
   if (S.view === 'shelf') return true;
   return true; // every inner room walks back somewhere
@@ -6558,14 +6630,16 @@ function canWalkBack() {
  * Called at the end of every render and on drift depth reports — both idle
  * no-ops unless the answer to canWalkBack() has actually changed. */
 function syncWalkSentinel() {
-  if (walkConsuming) return;
+  if (walkConsuming || walkStepping || walkResuming) return;
   const should = canWalkBack();
   if (should && !walkArmed) {
+    if (walkAhead && !navigator.userActivation?.isActive) return resumeWalkEntry();
     try {
       const previous = history.state && typeof history.state === 'object' ? { ...history.state } : {};
       delete previous.bunkiStrokeRoom;
       history.pushState({ ...previous, bunkiWalk: { v: 1 } }, '', location.href);
       walkArmed = true;
+      walkAhead = false;
     } catch {
       /* embedded previews without history keep the plain exit */
     }
@@ -6582,11 +6656,29 @@ function syncWalkSentinel() {
   }
 }
 
+/** Stand again on the entry a platform Back has just left. It is stepped onto, not pushed anew: an entry made without
+ * a press is one browsers pass over at the next Back (WebKit when the last press is ten seconds old), so the second
+ * Back in a row would leave the app. Where nothing stands ahead after all, the timer pushes one. */
+function resumeWalkEntry() {
+  walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; syncWalkSentinel(); }, 400);
+  try { history.forward(); } catch { /* the timer answers */ }
+}
+// Another page opened from here takes the place ahead: come back from it, the next entry is made anew.
+addEventListener('pagehide', () => { walkAhead = false; });
+
 // iPhone Back and the edge-swipe are the corridor's invisible exit ramp. The
 // stroke room's own sentinel stays the topmost layer's contract; beneath it
 // the walk sentinel turns every device Back into the app's own back() until
 // the stack is empty — only then does Back actually leave.
 addEventListener('popstate', () => {
+  if (walkResuming) {
+    clearTimeout(walkResuming);
+    walkResuming = 0;
+    walkArmed = !!history.state?.bunkiWalk;
+    walkAhead = !walkArmed;
+    syncWalkSentinel();
+    return;
+  }
   if (S.strokes?.historyToken) {
     closeStrokePage({ fromHistory: true });
     return;
@@ -6602,13 +6694,22 @@ addEventListener('popstate', () => {
     // a reload there leaves two. That one is adopted too, or the first real Back was a dead stop.
     walkConsuming = false;
     walkArmed = !!history.state?.bunkiWalk;
+    walkAhead = true;
     syncWalkSentinel();
     return;
   }
   if (walkArmed) {
     walkArmed = false;
+    walkAhead = true;
+    walkStepping = true;
+    const open = canWalkBack();
     // the device's own Back (the edge swipe) has already moved the screen: the page changes at once, without a cut
-    if (canWalkBack()) back({ instant: true }); // render() re-arms while there is more to walk
+    try { if (open && !stepOutOfDialog()) back({ instant: true }); } finally { walkStepping = false; }
+    // The entry stands again at once while there is more to walk, whether the step is drawn yet (a room still fading)
+    // or changed nothing (a draft that is not saved): the next Back meets the app, not the page before it.
+    if (canWalkBack()) resumeWalkEntry();
+    // a card folded by a press on the resting first screen had left its entry standing: this Back is the one that leaves
+    else if (!open) history.back();
     return;
   }
   // a stale sentinel (Forward, or one left below a reload) — adopt it so the
@@ -6618,6 +6719,13 @@ addEventListener('popstate', () => {
     syncWalkSentinel();
   }
 });
+
+// A dialog over the resting first screen is a layer too: the entry stands while one is open.
+if (typeof MutationObserver === 'function') new MutationObserver((changes) => {
+  if (changes.some((change) => [...change.addedNodes, ...change.removedNodes].some((node) => node.nodeName === 'DIALOG')))
+    syncWalkSentinel();
+}).observe(document.body, { childList: true });
+document.addEventListener('close', () => syncWalkSentinel(), true);
 
 /** A test question's source: the JLPT room, on that result, with that question open. */
 function openAssessmentSource({ attemptId, itemId }) {
@@ -7088,11 +7196,7 @@ function renderContextDeck(main) {
     // nothing removed; with no level chosen, the deck's own order)
     newOrder: (cards) => nearLevelFirst(cards, (card) => wordLevelNumber(card.target)),
     onAnswer: (room) => enhanceJapaneseProse(room),
-    onLeave() {
-      S.view = 'dojo';
-      render();
-      window.scrollTo(0, 0);
-    },
+    onLeave: () => back(),
   });
 }
 
@@ -7395,8 +7499,7 @@ function renderShelfBody(search = null) {
   decks.type = 'button';
   decks.id = 'decks-link';
   decks.addEventListener('click', () => {
-    readerTicketDeparture('dojo');
-    keepScroll();
+    keepDoorReturn('dojo', decks);
     S.deckPlay = null;
     S.view = 'dojo';
     render();
@@ -7431,7 +7534,7 @@ function renderShelfBody(search = null) {
   contextDeck.id = 'context-deck-link';
   contextDeck.append(el('span', 'l-ja', tx('文脈札', 'context deck')));
   contextDeck.addEventListener('click', () => {
-    keepScroll();
+    keepDoorReturn('contextdeck', contextDeck);
     S.view = 'contextdeck';
     render();
     window.scrollTo(0, 0);
@@ -7481,7 +7584,7 @@ function renderShelfBody(search = null) {
     ai.id = 'ai-link';
     ai.append(el('span', 'l-ja', tx('先生', 'tutor')));
     ai.addEventListener('click', () => {
-      keepScroll();
+      keepDoorReturn('ai', ai);
       S.view = 'ai';
       render();
       window.scrollTo(0, 0);
@@ -7498,7 +7601,7 @@ function renderShelfBody(search = null) {
     const hasReading = aiKey() || S.aiReading || S.aiReadings.length;
     aread.append(el('span', 'l-ja', tx(hasReading ? '私の読み物' : '読み物の好み', hasReading ? 'an article written for you' : 'reading preferences')));
     aread.addEventListener('click', () => {
-      keepScroll();
+      keepDoorReturn('airead', aread);
       S.view = 'airead';
       render();
       window.scrollTo(0, 0);
@@ -8428,19 +8531,19 @@ let paperQuestController = null;
 let pageLightController = null;
 function leavePaperQuestForTab() {
   const first = S.navigationReturns.findIndex(frame => frame.paperQuest || frame.pageLight);
-  if (first === -1) return false;
-  const [frame] = S.navigationReturns.splice(first);
-  const visit = frame.learningSourceVisit;
+  if (first === -1) return null;
+  const frames = S.navigationReturns.splice(first);
+  const visit = frames[0].learningSourceVisit;
   learningSourceVisit = visit && recordReady(visit.epoch) ? visit : null;
-  return true;
+  return frames;
 }
 
 function paperQuestWord(label, reading) {
   return ['端', '橋', '箸'].includes(label) && normalizeReadingKey(reading) === 'はし' &&
     ['search', 'shelf', 'reader'].includes(S.view) && !personalHost && !learningSourceVisit && !S.focus &&
-    !S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit ||
+    !S.navigationReturns.some(frame => !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit ||
       frame.paperQuest || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz',
-        'guided', 'sentence-practice', 'contextdeck'].includes(frame.view));
+        'guided', 'sentence-practice', 'contextdeck'].includes(frame.view)));
 }
 
 /** One ordinary occurrence to hold to the light, or a search's deliberate dictionary word. */
@@ -8449,9 +8552,9 @@ function pageLightSource(node, shownReading) {
     !['search', 'shelf', 'reader'].includes(S.view) || personalHost || learningSourceVisit || S.focus ||
     S.aiQuiz || S.review?.pending || node.by === 'sensei' || node.sourceContext || node.sourceContextRef ||
     node.private || node.personal || node.imported || node.userGenerated || node.personalHost || node.libraryCandidate) return null;
-  if (S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
+  if (S.navigationReturns.some(frame => !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit || frame.paperQuest ||
     frame.pageLight || ['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided',
-      'sentence-practice', 'contextdeck', 'dojo'].includes(frame.view))) return null;
+      'sentence-practice', 'contextdeck', 'dojo'].includes(frame.view)))) return null;
   const from = node.from;
   if (from == null) {
     const reading = S.view === 'search' && normalizeReadingKey(shownReading || node.reading);
@@ -8630,7 +8733,7 @@ function pageLightDoor(source, intent) {
     const rooms = fresh ? ['shelf', 'tray', 'me'] : ['shelf', 'search', 'reader'];
     if (!rooms.includes(S.view)) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
-    return !frames.some(frame => frame && (frame.pageLight || frame.kanjiCourseReturn ||
+    return !frames.some(frame => frame && !frame.door && (frame.pageLight || frame.kanjiCourseReturn ||
       frame.learningSourceVisit || frame.paperQuest || freshRoutes.includes(frame.view)));
   };
   if (fresh && !permitted(false)) return null;
@@ -8767,7 +8870,7 @@ function renderPageLight(main, load = async () => Object.assign({},
     if (learningSourceVisit || S.aiQuiz || S.focus || S.review?.pending) return false;
     const frames = Array.isArray(S.navigationReturns) ? S.navigationReturns : [];
     return !frames.some((frame, index) => {
-      if (!frame) return false;
+      if (!frame || frame.door) return false;
       if (frame.pageLight && index === frames.length - 1 && S.view === 'page-light') return false;
       return frame.pageLight || frame.kanjiCourseReturn || frame.learningSourceVisit ||
         frame.paperQuest || freshRoutes.includes(frame.view);
@@ -14318,7 +14421,7 @@ async function sendSentenceToTutor(node, discuss, currentSurface, say, { sayKept
     });
     if (!saved || !recordWritable(epoch) || !currentSurface()) return false;
     if (discuss && selectionSerial === teacherContextSelectionSerial) {
-      keepScroll(); stopReadAloud(); S.stack = [];
+      keepNavigationReturn('ai'); stopReadAloud();
       S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
       render(); window.scrollTo(0, 0);
     } else if (sayKept) say(tx('先生のページに保存した。', 'Saved on the tutor page.'));
@@ -22805,7 +22908,7 @@ async function openAssessmentSensei(attemptId, itemId) {
       assessmentContextSource(latest, context);
       return { v: 2, teacherContexts: teacherContextModule.selectTeacherContext(latest.teacherContexts, context) };
     });
-    if (saved) { S.view = 'ai'; render(); window.scrollTo(0, 0); }
+    if (saved) { keepNavigationReturn('ai'); S.view = 'ai'; render(); window.scrollTo(0, 0); }
   } catch { assessmentV2Notice = tx('この問題を開けませんでした。結果は保存されています。', 'Couldn’t open this question. Your results are saved.'); render(); }
 }
 
@@ -24308,7 +24411,7 @@ function renderTextSourceContextSelection(main, saved, body, personal) {
       keptAt = selectionKey(operation.selected);
       if (discuss) {
         requireOwner(operation); classify(operation, 'opened');
-        keepScroll(); stopReadAloud(); S.stack = []; S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
+        keepNavigationReturn('ai'); stopReadAloud(); S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
         render(); window.scrollTo(0, 0);
       } else {
         classify(operation, 'saved');
@@ -30615,6 +30718,7 @@ function leaveSentencePractice() {
     document.getElementById('sentence-listening-start')?.focus(); return;
   }
   if (state?.returnCaller && restoreLearningSourceCaller(state.returnCaller)) return;
+  if (!state?.returnView && returnThroughDoor()) { S.sentencePracticeView = null; return; }
   S.view = state?.returnView || (placesLayout() ? 'tests' : 'tray'); S.sentencePracticeView = null;
   render(); window.scrollTo(0, state?.returnScroll || 0);
 }
@@ -30751,7 +30855,7 @@ function renderSentenceReadingSuggestions(main, entryId = null) {
     preferences.type = 'button'; preferences.id = 'sentence-reading-preferences';
     preferences.addEventListener('click', () => {
       if (!current() || !preserveVisibleDrafts()) return;
-      keepScroll(); S.view = 'airead'; render(); window.scrollTo(0, 0);
+      keepNavigationReturn('airead', preferences); S.view = 'airead'; render(); window.scrollTo(0, 0);
     });
     settingsActions.append(preferences); body.append(settingsActions);
     const focused = document.activeElement;
@@ -30774,6 +30878,8 @@ function renderSentenceTeacherReturn(main, context) {
   back.addEventListener('click', () => {
     if (!preserveVisibleDrafts()) return;
     if (visit && recordReady(visit.epoch)) {
+      // this button is the way back itself: the record Back would have used goes with it
+      if (S.navigationReturns.at(-1)?.destination === 'ai') S.navigationReturns.pop();
       S.sentencePracticeView = visit.state; S.view = 'sentence-practice'; S.stack = [];
       render(); window.scrollTo(0, visit.scroll);
       requestAnimationFrame(() => document.getElementById(`sentence-teacher-${visit.responseId}`)?.focus({ preventScroll: true }));
@@ -30850,7 +30956,7 @@ async function openSentenceResponseQuestion(state, entryId, responseId) {
     });
     if (!kept || !activated || !ownsSurface()) return;
     sentenceTeacherVisit = { epoch, contextRef: initial.context.id, entryId, responseId, state, scroll, note };
-    keepScroll(); stopReadAloud(); S.stack = []; S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
+    keepNavigationReturn('ai'); stopReadAloud(); S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
     render();
     requestAnimationFrame(() => {
       const input = document.getElementById('chat-input');
@@ -32059,7 +32165,8 @@ function readerTicketRouteEqual(route) {
 }
 function readerTicketOrdinary() {
   return !personalHost && !learningSourceVisit && !S.focus && !(S.navigationReturns || []).some(frame =>
-    frame.kanjiCourseReturn || frame.learningSourceVisit || ['lessons', 'guided', 'focus', 'sentence-practice'].includes(frame.view));
+    !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit ||
+      ['lessons', 'guided', 'focus', 'sentence-practice'].includes(frame.view)));
 }
 function readerTicketRoomAllowed(view) {
   return ['search', 'kanjidex', 'grammar', 'yoji', 'thesaurus', 'tray', 'dojo', 'lists', 'list', 'browse', 'levels'].includes(view);
@@ -33536,6 +33643,7 @@ window.addEventListener('pagehide', () => {
   if (S.view === 'review' && S.review && !S.focus && !S.review.pending) persistPendingReview(S.review);
 });
 function startReview(scope, { continueFrom } = {}) {
+  if (S.view !== 'review') S.reviewFrom = S.view;
   const resumed = !continueFrom ? resumePendingReview(Array.isArray(scope) ? scope : null) : null;
   if (resumed) {
     S.review = resumed;
@@ -35428,8 +35536,8 @@ function readerSpeakEligible(sentence, node, index, end, anchor) {
   if (!speakAvailable() || S.view !== 'reader' || S.stack.length || S.strokes || S.navOpen ||
       !readerTicketOrdinary() || !recordWritable() || !sentence?.quote || node?.sourceContext || node?.sourceContextRef ||
       node?.by === 'sensei' || !['word', 'particle'].includes(node?.t) ||
-      S.navigationReturns.some(frame => frame.paperQuest || frame.pageLight ||
-        ['review', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'contextdeck'].includes(frame.view))) return false;
+      S.navigationReturns.some(frame => !frame.door && (frame.paperQuest || frame.pageLight ||
+        ['review', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'contextdeck'].includes(frame.view)))) return false;
   const { p } = sentence;
   return passage() === p && readerSpeakOriginal(p) && node.from?.passage === p.id && node.from.index === index &&
     sentence.index === index && Number.isInteger(end) && end >= index && end < sentence.end &&
@@ -35592,18 +35700,18 @@ function studyHallDoors() {
     ['guided', '案内つきの練習', 'Guided test practice', tx('解説と語の意味つき', 'Explanations and word meanings as you go'),
       () => openGuidedRoom(placesLayout() ? 'tests' : 'dojo')],
     ...(speakAvailable() ? [['speak', '話す', 'Speak', tx('先生と、今日のことばで', 'with the tutor, in your words'), (event) => openSpeakRoom(placesLayout() ? 'tests' : 'dojo', null, event?.currentTarget)]] : []),
-    ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), () => {
-      keepScroll(); S.view = 'lessons'; render(); window.scrollTo(0, 0);
+    ['lessons', 'レッスン', 'lessons', tx('語彙の稽古', 'vocabulary lessons'), (event) => {
+      keepDoorReturn('lessons', event?.currentTarget, { late: true }); S.view = 'lessons'; render(); window.scrollTo(0, 0);
     }],
-    ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved'), () => {
-      keepScroll(); S.view = 'sentence-practice'; render(); window.scrollTo(0, 0);
+    ['sentence', '文の練習', 'sentence practice', tx('保存した文で作る', 'from the sentences you saved'), (event) => {
+      keepDoorReturn('sentence-practice', event?.currentTarget, { late: true }); S.view = 'sentence-practice'; render(); window.scrollTo(0, 0);
     }],
     ['probe', '読みの確認', 'Reading check', tx('まだ保存していない熟語を読む', 'read compounds you haven’t saved'), () => {
       S.focusMode = 'yomi'; render(); window.scrollTo(0, 0);
     }],
-    ['levels', ...levelsName, () => {
-      readerTicketDeparture('levels');
-      keepScroll(); pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
+    ['levels', ...levelsName, (event) => {
+      keepDoorReturn('levels', event?.currentTarget, { late: true });
+      pendingReferenceCollection = referenceLevelCollection(); referenceLibrary?.reset(); S.view = 'levels'; render(); window.scrollTo(0, 0);
     }],
   ];
   const doors = {};
@@ -35888,7 +35996,9 @@ function renderStudyRoom(main) {
     read: () => wordVoice() === 'on',
     write: (on) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, on ? 'on' : 'off'),
   };
-  const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal }); };
+  const open = ({ mount }) => {
+    if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal, leave: () => back() });
+  };
   if (sharedDeckMount) { open(sharedDeckMount); return; }
   const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
   main.append(loading);
@@ -38194,7 +38304,7 @@ function renderAiReading(main) {
   if (!aiKey()) {
     const connect = biLabel('button', 'chip', '先生につなぐ', 'connect the tutor to write more');
     connect.type = 'button'; connect.id = 'airead-connect';
-    connect.addEventListener('click', () => { S.view = 'ai'; render(); window.scrollTo(0, 0); });
+    connect.addEventListener('click', () => { keepDoorReturn('ai', connect); S.view = 'ai'; render(); window.scrollTo(0, 0); });
     main.append(connect);
   }
   if (aiReadingJob) {
@@ -40149,7 +40259,7 @@ function kanjiWorldEligible(id) {
   const graded = new Set(['review', 'lessons', 'mock', 'tests', 'probe', 'deckplay', 'aiquiz', 'guided', 'sentence-practice', 'contextdeck']);
   const open = exploration.has(S.view) && !personalHost && !learningSourceVisit && !S.focus &&
     kanjiReadingsState() !== 'pending' &&
-    !S.navigationReturns.some(frame => frame.kanjiCourseReturn || frame.learningSourceVisit || graded.has(frame.view));
+    !S.navigationReturns.some(frame => !frame.door && (frame.kanjiCourseReturn || frame.learningSourceVisit || graded.has(frame.view)));
   if (id === undefined) return open;
   return open && Object.hasOwn(KANJI_WORLD_DOORS, id) ? KANJI_WORLD_DOORS[id] : false;
 }
@@ -44755,6 +44865,7 @@ function closeWorldPicker() {
   // hand focus back to the seal that opened the stones (keyboard walkers)
   if (worldPickerOpener && document.contains(worldPickerOpener)) worldPickerOpener.focus();
   worldPickerOpener = null;
+  syncWalkSentinel();
 }
 function openWorldPicker(anchor) {
   readerTicketIntent = null;
@@ -44823,6 +44934,7 @@ function openWorldPicker(anchor) {
   document.addEventListener('keydown', worldPickerTab, true);
   worldPickerEls = [scrim, pop];
   (activeStone || pop.querySelector('.world-stone')).focus();
+  syncWalkSentinel();
 }
 const WORLD_PICKER_HOLD_MS = 480;
 /** A seal button opens the stones on TAP; a hold opens them early. */
@@ -45329,7 +45441,7 @@ function buildGingaChrome(root) {
     pill.setAttribute('data-drift-chrome', '');
     pill.addEventListener('click', () => roomTransition(() => {
       S.navOpen = false;
-      keepScroll();
+      keepDoorReturn(places ? 'dojo' : 'tray', pill);
       S.stack = [];
       if (places) S.view = 'dojo';
       else {
@@ -45428,10 +45540,10 @@ function buildGateMenu(root, over = false) {
   // Review with today's due count, one tap into Today; at 0 the count steps away, the door stays. Where Review is one of
   // the five places (the layout under test) it is not said twice.
   const review = navStation('nav-review', ['復習', 'Review'], ['今日待っている札', 'Cards waiting today'], () => {
-    readerTicketDeparture('tray');
     // Today's Back returns to the screen the menu stood over
-    const from = !over ? { view: 'drift', scroll: 0 }
+    const from = !over ? { view: 'drift', scroll: 0 } : S.view === 'tray' ? S.trayFrom
       : S.view === 'reader' && S.passageId ? 'reader' : { view: S.view, scroll: Math.round(window.scrollY) };
+    keepDoorReturn('tray', review);
     leave();
     S.stack = [];
     S.trayFrom = from;
@@ -45441,13 +45553,14 @@ function buildGateMenu(root, over = false) {
   }, { count: due });
   if (due) review.setAttribute('aria-label', tx(`復習 — 今日 ${due} 枚`, `Review — ${due} due today`));
   const dojo = navStation(null, ['集中道場', 'Focus'], ['時間を決めた稽古', 'A timed sitting'], () => {
-    readerTicketDeparture('dojo');
+    keepDoorReturn('dojo', dojo);
     leave();
     S.view = 'dojo';
     render();
   });
   dojo.classList.add('nav-dojo');
   const sensei = navStation(null, ['先生', 'Tutor'], ['日本語か英語で質問する', 'Ask in Japanese or English'], () => {
+    keepDoorReturn('ai', sensei);
     leave();
     S.view = 'ai';
     render();
@@ -45482,17 +45595,15 @@ function navStation(id, [ja, en], sub, onClick, { count = 0, end = null, door = 
   station.addEventListener('click', onClick);
   return station;
 }
-/** Into a tab's room: from the first screen a door (its room keeps Back to the sky), elsewhere a peer of the tabs. */
+/** Into a tab's room, from the first screen or from another room: Back returns to the place the tab was pressed. */
 function enterTab(tab, invoker, fromSky) {
-  if (['dojo', 'shelf', 'tests'].includes(tab.view)) leavePaperQuestForTab();
   closeWorldPicker();
   S.navOpen = false;
   S.tabRoot = fromSky ? null : tab.view;
   if (tab.view === 'search') { openSearchPage(); return; }
-  readerTicketDeparture(tab.view);
-  if (tab.view === 'me') keepNavigationReturn('me', invoker);
-  else keepScroll();
-  if (tab.view === 'tray') S.trayFrom = { view: S.view, scroll: Math.round(window.scrollY) };
+  const from = S.view === 'tray' ? S.trayFrom : { view: S.view, scroll: Math.round(window.scrollY) };
+  keepDoorReturn(tab.view, invoker, { park: ['dojo', 'shelf', 'tests'].includes(tab.view) });
+  if (tab.view === 'tray') S.trayFrom = from;
   S.stack = [];
   S.view = tab.view;
   render();
@@ -46870,13 +46981,12 @@ function render() {
   chrome.dataset.bar = 'room';
   if (S.view === 'reader') chrome.addEventListener('focusin', revealFocusedChromeDoor);
   const backBtn = barBack('back', null, back);
-  // a tab root entered from the tab bar is a peer of the other tabs: no Back (its target was
-  // the previous tab, which the bar already shows). Leaving that tab's rooms forgets it, so a
-  // root reached through a door (the front door's bubbles, the chrome's Lists/Learn/search,
-  // a room link) keeps its Back to where the learner came from.
+  // a tab's room is reached from somewhere, by its tab or by any other door: its Back goes there. Only a tab root
+  // nobody walked to has none.
   const tabOfRoot = S.tabRoot ? primaryTabs().find((tab) => tab.view === S.tabRoot) : null;
   if (!tabOfRoot || !tabOfRoot.views.includes(S.view)) S.tabRoot = null;
-  const atTabRoot = S.variants.nav === 'tabs' && !!S.tabRoot && S.view === S.tabRoot;
+  const atTabRoot = S.variants.nav === 'tabs' && !!S.tabRoot && S.view === S.tabRoot &&
+    S.navigationReturns.at(-1)?.destination !== S.view;
   const atHome =
     !S.stack.length &&
     ((atTabRoot && S.view !== 'shelf') || S.view === 'entry' || S.view === 'drift');
@@ -46967,13 +47077,11 @@ function render() {
     if (inDojo) dojoDoor.setAttribute('aria-current', 'page');
     dojoDoor.addEventListener('click', () => roomTransition(() => {
       if (inDojo) return;
-      leavePaperQuestForTab();
-      readerTicketDeparture('dojo');
       if (S.view === 'reader' && S.passageId) {
         clearTimeout(readerPosTimer);
         void saveReaderPosition(S.passageId, Math.round(window.scrollY));
       }
-      keepScroll();
+      keepDoorReturn('dojo', dojoDoor, { park: true });
       S.navOpen = false;
       S.stack = [];
       S.view = 'dojo';
@@ -47007,21 +47115,21 @@ function render() {
     if (S.view === 'tray') trayBtn.dataset.here = '';
   }
   trayBtn.addEventListener('click', () => roomTransition(() => {
-    readerTicketDeparture('tray');
-    keepScroll();
-    S.stack = [];
     // the tray remembers its door — WHICHEVER door it was. It is the one
     // control present in the chrome of every surface, so returning always to
     // the shelf threw away the archive year-list, the levels room, the
     // lessons list… every room but the reader (E3 round-A, dead-ends lens).
     // The origin is the view and its offset, not a single special case.
-    S.trayFrom =
+    const from =
       S.view === 'reader' && S.passageId
         ? 'reader'
         : S.view !== 'tray'
           ? { view: S.view, scroll: Math.round(window.scrollY) }
-          : null;
-    if (S.trayFrom === 'reader') {
+          : S.trayFrom;
+    keepDoorReturn('tray', trayBtn);
+    S.stack = [];
+    S.trayFrom = from;
+    if (S.view === 'reader' && S.passageId) {
       // readerPos bookmark — UI preference, not learner evidence (P0-4
       // residual-ledger disposition, same as the reader's own two writers)
       clearTimeout(readerPosTimer);
