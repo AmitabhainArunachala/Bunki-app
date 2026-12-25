@@ -157,7 +157,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/97979",
         "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1169250",
@@ -501,7 +502,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/search/collection/?query=1957-148-65",
         "letters": "Yuji Boku typeface (SIL Open Font License)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1227560",
@@ -1827,7 +1829,8 @@
           "Amitabha (Amida), contained within a closed shrine, F1903.185a-b"
         ],
         "letters": "Kagawa Shoseki, 1911 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1586420",
