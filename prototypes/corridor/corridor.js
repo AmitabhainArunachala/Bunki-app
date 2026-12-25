@@ -44330,9 +44330,11 @@ const SKY_LOOKS = {
 /** the look the sky takes when a night look is chosen in a room (雷 has no sky of its own: the lacquer is nearest) */
 const SKY_OF_ROOMS = { yoru: 'yoru', nami: 'nami', rokusho: 'rokusho', kaku: 'kaku', hakuu: 'rokusho' };
 const LOOK_LINKED_STORE = 'bunki-look-linked';
-/** this build opens on the night sky, and it has stood in this visit: the menus then say what a look does to it */
-let underNightSky = false;
+let skyStood = false;
 const lookKept = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
+/** This build opens on the night sky: it has stood in this visit, or on this device before (a room opened by its own
+ * address has no sky behind it yet). The rooms' menu then says what a look does to the sky. */
+const underNightSky = () => skyStood || !!lookKept(LOOK_LINKED_STORE);
 const keepLook = (key, value) => {
   try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode: the look still goes on for this visit */ }
 };
@@ -44398,7 +44400,7 @@ function roomsLook() {
  * had been chosen, so a kept 藍, the default of that time, says nothing about a choice: the first time the night sky
  * stands on a device that one value is let go, and the rooms follow the sky. Any other kept look was chosen and stays. */
 function nightSkyStands() {
-  underNightSky = true;
+  skyStood = true;
   if (lookKept(LOOK_LINKED_STORE)) return;
   keepLook(LOOK_LINKED_STORE, '1');
   if (lookKept(THEME_STORE) !== 'hokusai') return;
@@ -44889,14 +44891,15 @@ function openWorldPicker(anchor) {
     ['day', tx('昼', 'Day'), false, tx('部屋だけ紙の色に。空は夜のまま', 'paper for the rooms; the sky stays night')],
     ['night', tx('夜', 'Night'), true, tx('空も部屋も同じ色に', 'the sky and the rooms together')],
   ];
+  const underSky = underNightSky();
   for (const [rowId, rowName, night, does] of rows) {
     const row = el('div', 'world-row');
     row.dataset.row = rowId;
     row.setAttribute('role', 'group');
-    row.setAttribute('aria-label', underNightSky ? `${rowName}: ${does}` : rowName);
+    row.setAttribute('aria-label', underSky ? `${rowName}: ${does}` : rowName);
     const name = el('span', 'world-row-name', rowName);
     name.setAttribute('aria-hidden', 'true');
-    if (underNightSky) name.append(el('span', 'world-row-does', does));
+    if (underSky) name.append(el('span', 'world-row-does', does));
     row.append(name);
     // the look of a sky without a twin, while the rooms wear it: its stone leads the night row
     if (night && current !== THEME_UI[themeIx()]) row.append(stone(current));

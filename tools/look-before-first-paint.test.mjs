@@ -270,7 +270,7 @@ const choice = [
     'SKY_LOOKS',
     'SKY_OF_ROOMS',
     'LOOK_LINKED_STORE',
-    'underNightSky',
+    'skyStood',
     'lookKept',
     'keepLook',
     'setKairoTheme',
