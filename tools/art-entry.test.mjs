@@ -17,7 +17,7 @@ const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SHOTS = process.env.ART_ENTRY_SHOTS;
 // an article on the shelf, and a verb that stands in it in another form than the dictionary's
 const ARTICLE = 'adapt-n3:jawiki:5238864-s63';
-const VERB = { word: '進む', reading: 'すすむ', seq: '1365980', written: '進み' };
+const VERB = { word: '進む', reading: 'すすむ', seq: '1365980' };
 const SIZES = { phone: { width: 390, height: 844 }, mac: { width: 1728, height: 1040 } };
 
 let folder;
@@ -40,7 +40,6 @@ beforeAll(async () => {
   const { word } = pack(entry, packing(Object.keys(pack(entry, packing()).says)));
   index = indexOf(entry);
   index.entries.push({ ...index.entries[0], ...VERB, slug: 'susumu' });
-  delete index.entries[1].written;
   const verb = structuredClone(word);
   Object.assign(verb.data, { word: VERB.word, reading: VERB.reading, slug: 'susumu' });
   for (const [slug, body] of [
@@ -174,7 +173,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         const wall = await page.evaluate(
           ([art]) => {
             const at = new Function(`return (${art})()`)().querySelector('.wall');
-            at.scrollTop = 120;
+            at.scrollTo({ top: 120, behavior: 'instant' });
             return { room: at.scrollHeight - at.clientHeight, top: at.scrollTop };
           },
           [art.toString()],
@@ -263,7 +262,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           const wall = document
             .querySelector('#sheet > .art-entry')
             .shadowRoot.querySelector('.wall');
-          if (to !== null) wall.scrollTop = to;
+          if (to !== null) wall.scrollTo({ top: to, behavior: 'instant' });
           return Math.round(wall.scrollTop);
         }, to);
       const left = await top(180);
@@ -281,10 +280,10 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     await visit(
       'phone',
       async (page) => {
-        const token = page
-          .locator('#reader .tok[data-index]')
-          .filter({ hasText: VERB.written })
-          .first();
+        const token = page.locator(`#reader .tok.content[data-word="${VERB.word}"]`).first();
+        await token.waitFor();
+        // it stands there in another form than the entry's own
+        expect(await token.evaluate((t) => t.dataset.word === t.textContent)).toBe(false);
         await token.scrollIntoViewIfNeeded();
         await page.waitForTimeout(500);
         // presses climb: the reading, the meaning, then the small card, whose word is the door to the page

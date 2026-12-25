@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/ci-setup
         with:
           browsers: chromium webkit
@@ -38,6 +40,8 @@ jobs:
         part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/ci-setup
         with:
           browsers: chromium webkit
@@ -45,3 +49,16 @@ jobs:
         run: >-
           npx vitest run --shard=${{ matrix.part }}/3
           $(grep -lE "voice-layer|voice-seam|sw-shell|build-corridor-site|corridor-assets|playRecClip|lockedNarrationClip|renderWordNode|__BUNKI_OPEN_ENTRY" tools/*.test.mjs | grep -v art-entry)
+  # the same doubtful files on the branch as it is, to know which failures are ours
+  before:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: next
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+      - run: npx vitest run tools/voice-nopair.test.mjs tools/verify-canonical-sheets.test.mjs
