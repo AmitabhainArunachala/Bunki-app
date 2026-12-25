@@ -234,6 +234,30 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     );
     expect(bare.map((card) => card.target)).toEqual([]);
   });
+  it('every context card has a reading over every kanji of its paragraph, with the mended readings in it', () => {
+    const { cards } = json('decks/context-dense/deck.json');
+    const { cards: ruby } = json('decks/context-dense/ruby.json');
+    const { rules } = json('decks/context-dense/readings.json');
+    expect(Object.keys(ruby)).toEqual(cards.map((card) => card.id));
+    for (const card of cards) {
+      const text = card.sentences.join('');
+      expect(ruby[card.id].map(([part]) => part).join(''), card.id).toBe(text);
+      const bare = ruby[card.id].filter(
+        ([part, reading]) => /\p{Script=Han}/u.test(part) && !reading,
+      );
+      expect(bare, card.id).toEqual([]);
+      for (const { at, reading } of rules) {
+        const [before, part, after] = at.split(/[【】]/u);
+        const start = text.indexOf(before + part + after);
+        if (start < 0) continue;
+        let offset = 0;
+        const piece = ruby[card.id].find(([one]) => (offset += one.length) > start + before.length);
+        expect(piece[1].replaceAll('|', ''), `${card.id}: ${at}`).toContain(
+          reading.replaceAll('|', ''),
+        );
+      }
+    }
+  });
   it('a saved word’s back asks for its sentence’s English, its Japanese definition and its explanation', () => {
     const review = body(app, 'renderReview');
     expect(review).toMatch(/if \(rv\.revealed\) appendReviewEnglish\(face, cloze\);/u);

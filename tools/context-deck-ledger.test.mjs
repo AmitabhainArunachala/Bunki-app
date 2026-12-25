@@ -210,7 +210,21 @@ class Node {
     this.style = { setProperty() {} };
     this.className = '';
     this.isConnected = true;
-    this.classList = { add: (name) => (this.className += ` ${name}`) };
+    this.classList = {
+      add: (name) => (this.className += ` ${name}`),
+      contains: (name) => this.className.split(' ').includes(name),
+    };
+  }
+  get nodeType() {
+    return this.tag === '#text' ? 3 : 1;
+  }
+  get childNodes() {
+    return this.children;
+  }
+  replaceWith(...nodes) {
+    const row = this.parent.children;
+    row.splice(row.indexOf(this), 1, ...nodes);
+    for (const node of nodes) node.parent = this.parent;
   }
   get textContent() {
     return this.own + this.children.map((child) => child.textContent).join('');
@@ -221,9 +235,11 @@ class Node {
   }
   append(...nodes) {
     this.children.push(...nodes);
+    for (const node of nodes) node.parent = this;
   }
   replaceChildren(...nodes) {
     this.children = nodes;
+    for (const node of nodes) node.parent = this;
   }
   setAttribute(name, value) {
     this.attrs[name] = String(value);
@@ -372,40 +388,110 @@ describe('the import, on the page', () => {
     assert.match(host.find('cd-notice').textContent, /a copy was kept separately/u);
   });
 
+  const all = (node, test) => [
+    ...(test(node) ? [node] : []),
+    ...node.children.flatMap((child) => (child.children ? all(child, test) : [])),
+  ];
+  const press = (says) =>
+    all(host, (node) => node.events.click && node.textContent.includes(says))[0].fire('click');
+  const card = (word) => deck.cards.find((one) => one.target === word);
+  /** open one card's answer from the contents, look at it, and go back to the first page */
+  const openAnswer = async (word, look, options = {}) => {
+    const { bilingual = true } = options;
+    render(host, { storage: new MemoryStorage(), bilingual, ...options });
+    press(bilingual ? 'Contents' : '目次');
+    all(host, (node) => node.className.startsWith('cd-toc-row'))[
+      deck.cards.indexOf(card(word))
+    ].fire('click');
+    await new Promise((settled) => setTimeout(settled, 60));
+    look();
+    press(bilingual ? 'To contents' : '目次へ');
+    press(bilingual ? 'Back' : '戻る');
+  };
+
   test('an answer shows the word’s explanation: one in English goes with the English lines, one in Japanese stays', async () => {
-    const all = (node, test) => [
-      ...(test(node) ? [node] : []),
-      ...node.children.flatMap((child) => (child.children ? all(child, test) : [])),
-    ];
-    const press = (says) =>
-      all(host, (node) => node.events.click && node.textContent.includes(says))[0].fire('click');
     const shown = () =>
       all(host, (node) => node.className === 'cd-note' && !node.hidden).map((node) => [
         node.lang,
         node.textContent,
       ]);
-    for (const [bilingual, contents, back, home, rhyme] of [
-      [true, 'Contents', 'To contents', 'Back', [['en', deckNote('語呂合わせ')]]],
-      [false, '目次', '目次へ', '戻る', []],
+    for (const [word, bilingual, want] of [
+      ['語呂合わせ', true, [['en', deckNote('語呂合わせ')]]],
+      ['語呂合わせ', false, []],
+      ['栞', true, [['ja', card('栞').note]]],
+      ['栞', false, [['ja', card('栞').note]]],
     ]) {
       const enhanced = [];
-      render(host, {
-        storage: new MemoryStorage(),
-        bilingual,
-        onAnswer: (root) => enhanced.push(root),
-      });
-      for (const [word, want] of [
-        ['語呂合わせ', rhyme],
-        ['栞', [['ja', deck.cards.find((card) => card.target === '栞').note]]],
-      ]) {
-        press(contents);
-        press(word);
-        await new Promise((settled) => setTimeout(settled, 60));
-        assert.deepEqual(shown(), want, `${word} ${bilingual ? 'English' : '日本語'}`);
-        assert.ok(enhanced.length > 0, 'the words of the answer open');
-        press(back);
-        press(home);
-      }
+      const look = () => assert.deepEqual(shown(), want, `${word} ${bilingual}`);
+      await openAnswer(word, look, { bilingual, onAnswer: (root) => enhanced.push(root) });
+      assert.ok(enhanced.length > 0, 'the words of the answer open');
     }
+  });
+
+  /** the answer's paragraph as it is read: [text, reading] for a part with a reading, [text] for the others */
+  const read = () => {
+    const rows = [];
+    const visit = (node) => {
+      if (node.tag === 'ruby')
+        return rows.push([node.children[0].textContent, node.children[1].textContent]);
+      if (node.tag === '#text') return rows.push([node.textContent]);
+      return node.children.forEach(visit);
+    };
+    visit(all(host, (node) => node.className.startsWith('cd-backline'))[0]);
+    return rows;
+  };
+  const kanji = /\p{Script=Han}/u;
+
+  test('an answer carries a reading over every kanji, and a word keeps its own reading where a shorter card word is part of it', async () => {
+    for (const [word, whole, never] of [
+      ['滑稽', ['滑稽', 'こっけい'], ['稽', 'ケイ']], // 稽 is a card of its own
+      ['施工', ['基礎', 'きそ'], ['礎', 'いしずえ']],
+      ['なんくるない', ['風向', 'かざむ'], ['風', 'かぜ']],
+    ])
+      await openAnswer(word, () => {
+        const rows = read();
+        assert.equal(rows.map(([part]) => part).join(''), card(word).sentences.join(''));
+        assert.deepEqual(
+          rows.filter(([part, reading]) => kanji.test(part) && !reading),
+          [],
+          word,
+        );
+        const has = (want) => rows.some((row) => row.join('|') === want.join('|'));
+        assert.ok(has(whole), `${word}: ${whole.join(' ')}`);
+        assert.ok(!has(never), `${word}: not ${never.join(' ')}`);
+      });
+  });
+
+  test('words the app has made pressable keep their readings, also where it cuts a word in two', async () => {
+    const words = new Intl.Segmenter('ja', { granularity: 'word' });
+    const cut = (room) => {
+      for (const text of all(room, (node) => node.tag === '#text'))
+        text.replaceWith(
+          ...[...words.segment(text.textContent)]
+            .flatMap(({ segment }) => (segment === '板書' ? ['板', '書'] : [segment]))
+            .map((word) => {
+              const pressable = new Node('span');
+              pressable.append(globalThis.document.createTextNode(word));
+              return pressable;
+            }),
+        );
+    };
+    await openAnswer(
+      '失読症',
+      () => {
+        const rows = read();
+        assert.equal(rows.map(([part]) => part).join(''), card('失読症').sentences.join(''));
+        assert.deepEqual(
+          rows.filter(([part, reading]) => kanji.test(part) && !reading),
+          [],
+        );
+        const at = rows.findIndex(([part]) => part === '板');
+        assert.deepEqual(rows.slice(at, at + 2), [
+          ['板', 'ばん'],
+          ['書', 'しょ'],
+        ]);
+      },
+      { onAnswer: cut },
+    );
   });
 });

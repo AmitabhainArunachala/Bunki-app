@@ -13,11 +13,13 @@ const deck = await fetch(new URL('./deck.json', import.meta.url)).then((response
   if (!response.ok) throw new Error('context deck could not be read');
   return response.json();
 });
-// Must M11: the whole front in English, one paragraph for each card (english.json). A copy without the file still opens.
-const fullEnglish = await fetch(new URL('./english.json', import.meta.url))
-  .then((response) => (response.ok ? response.json() : null))
-  .then((file) => file?.cards || {})
-  .catch(() => ({}));
+// Must M11: the whole front in English, one paragraph for each card (english.json), and a reading over every kanji of it
+// (ruby.json, written by build-ruby.py: the paragraph cut into [text] and [text, reading]). A copy without the files opens.
+const cardsOf = (asked) => asked.then((response) => (response.ok ? response.json() : null)).then((file) => file?.cards || {}).catch(() => ({}));
+const [fullEnglish, fullRuby] = await Promise.all([
+  cardsOf(fetch(new URL('./english.json', import.meta.url))),
+  cardsOf(fetch(new URL('./ruby.json', import.meta.url))),
+]);
 const pin = await fetch(new URL('../../data/fsrs-pin.json', import.meta.url)).then((response) => {
   if (!response.ok) throw new Error('scheduler pin could not be read');
   return response.json();
@@ -42,7 +44,10 @@ const THEMES = [
   ['momo', '桃色', '#fff5ee'],
 ];
 
-const lexicon = [...deck.cards].sort((a, b) => b.target.length - a.target.length || a.id.localeCompare(b.id));
+const deckWords = new Set(deck.cards.map((card) => card.target));
+// a single kanji is left out: inside another word it is read another way (割 わり, 割れた われた)
+const lexicon = deck.cards.filter((card) => card.target.length > 1)
+  .sort((a, b) => b.target.length - a.target.length || a.id.localeCompare(b.id));
 
 // the sitting follows srs-core's rule (Anki's order): log — this sitting's answers, for the close; ahead — the learner
 // chose to review learning steps early; pass — the cards that choice covers (engine nextInPass); early — the card on screen came by that choice; pause — nothing else is left but
@@ -69,6 +74,7 @@ const ui = {
 };
 let pauseTimer = null;
 let paintedTurn = null;
+let answered = null; // the answer on the page: its card and the paragraph its readings go into
 let english = false;
 const t = (ja, en) => english ? en : ja;
 
@@ -202,18 +208,66 @@ function gapNode(card) {
   return gap;
 }
 
-function rubyNode(text, reading, { primary = false, missed = false } = {}) {
+function rubyNode(text, reading, { primary = false, missed = false, plain = false } = {}) {
   const ruby = document.createElement('ruby');
   ruby.className = primary ? 'cd-ruby cd-ruby-target' : 'cd-ruby';
   if (missed && primary) ruby.classList.add('cd-miss');
-  const ink = h('span', 'cd-ink', text);
   const rt = document.createElement('rt');
   rt.textContent = reading;
-  ruby.append(ink, rt);
+  // the deck's own words are written in the brush; the readings of the other words stand over plain type
+  ruby.append(plain ? document.createTextNode(text) : h('span', 'cd-ink', text), rt);
   return ruby;
 }
 
-/** Furigana for every deck word in the sentence. The card's own target wins its span. */
+/** the pieces of a card's paragraph with a reading, [start, end, reading], or null where ruby.json has none for this text */
+function readingsOver(card) {
+  const pieces = fullRuby[card.id];
+  if (!pieces || pieces.map(([text]) => text).join('') !== paragraphOf(card)) return null;
+  let at = 0;
+  return pieces.map(([text, reading]) => [at, (at += text.length), reading]).filter(([, , reading]) => reading);
+}
+
+/** Readings over the whole paragraph. The host has made its words pressable by now, so each reading is set inside the
+ * word it belongs to; a piece that two words share is cut between them, with the part of its reading that is theirs. */
+function layReadings(line, card) {
+  const pieces = readingsOver(card);
+  if (!line || !pieces) return;
+  const text = paragraphOf(card);
+  let at = 0;
+  const visit = (node) => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType !== 3) {
+        if (child.classList?.contains('cd-ruby')) at += card.target.length;
+        else if (!child.classList?.contains('cd-dot')) visit(child);
+        continue;
+      }
+      const start = at;
+      const end = (at += child.textContent.length);
+      const laid = [];
+      let done = start;
+      for (const [a, b, reading] of pieces) {
+        if (b <= start || a >= end) continue;
+        const from = Math.max(a, start);
+        const to = Math.min(b, end);
+        const parts = reading.split('|');
+        const whole = from === a && to === b;
+        const said = whole ? parts.join('') : parts.length === b - a ? parts.slice(from - a, to - a).join('') : from === a ? reading : '';
+        if (!said) continue;
+        if (from > done) laid.push(document.createTextNode(text.slice(done, from)));
+        const word = text.slice(from, to);
+        laid.push(rubyNode(word, said, { plain: !deckWords.has(word) }));
+        done = to;
+      }
+      if (!laid.length) continue;
+      if (done < end) laid.push(document.createTextNode(text.slice(done, end)));
+      child.replaceWith(...laid);
+    }
+  };
+  visit(line);
+}
+
+/** The answer's paragraph with the asked word marked; layReadings sets the other readings once its words can be pressed.
+ * Without ruby.json: furigana for every deck word in the sentence. The card's own target wins its span. */
 function rubyParagraph(paragraph, card, missed) {
   const taken = new Array(paragraph.length).fill(false);
   const spans = [];
@@ -222,7 +276,7 @@ function rubyParagraph(paragraph, card, missed) {
     spans.push({ start: own, end: own + card.target.length, reading: card.reading, primary: true });
     for (let i = own; i < own + card.target.length; i += 1) taken[i] = true;
   }
-  for (const entry of lexicon) {
+  for (const entry of readingsOver(card) ? [] : lexicon) {
     if (entry.target === card.target) continue;
     let from = 0;
     while (from < paragraph.length) {
@@ -281,7 +335,9 @@ function sheet(card, revealed, missed, remaining) {
   wrap.dataset.cardFace = revealed ? 'answer' : 'question';
   wrap.append(stackEl(remaining));
   const column = h('div', 'cd-column');
-  column.append(sentenceNode(card, revealed, missed));
+  const line = sentenceNode(card, revealed, missed);
+  column.append(line);
+  if (revealed) answered = { line, card };
   wrap.append(column);
   wrap.append(h('div', 'cd-rule'));
   return { wrap, column };
@@ -371,6 +427,7 @@ function paint(host, opts, state) {
   const look = loadLook(storage);
   const writing = writingMode(look);
   host.replaceChildren();
+  answered = null;
   const room = h('section', 'cd-room');
   room.lang = english ? 'en' : 'ja';
   room.dataset.deck = deck.id;
@@ -389,6 +446,7 @@ function paint(host, opts, state) {
   host.append(room);
   // a turned card's Japanese opens its words like any other text in the app (M12); a question face never does
   if (ui.screen === 'preview' || (ui.screen === 'card' && ui.phase === 'answer')) opts.onAnswer?.(room);
+  if (answered) layReadings(answered.line, answered.card);
   paintedTurn = turn;
   // A new page or card starts below the app header, even after a long index.
   if (resetScroll) window.scrollTo(0, 0);

@@ -53,7 +53,16 @@ const rehearse = runInNewContext(
   ].join('\n'),
   { imports, voice, assert, URL, setImmediate, queueMicrotask, runInNewContext },
 );
-const txt = (v) => ({ nodeType: 3, nodeValue: v, textContent: v });
+const txt = (v) => {
+  const node = { nodeType: 3, nodeValue: v, textContent: v };
+  node.replaceWith = (...nodes) => {
+    const parent = node.parentNode,
+      at = parent.childNodes.indexOf(node);
+    parent.childNodes.splice(at, 1);
+    nodes.forEach((one, i) => parent.attach(one, at + i));
+  };
+  return node;
+};
 function element(tag) {
   const a = new Map(),
     classSet = () => new Set(el.className.split(/\s+/).filter(Boolean));
@@ -158,17 +167,20 @@ const document = {
   createTextNode: txt,
   createDocumentFragment: () => Object.assign(element('fragment'), { nodeType: 11 }),
 };
-const { sheet, h, readingsOf } = runInNewContext(
+const { sheet, h, readingsOf, layReadings } = runInNewContext(
   [
     part(mount, 'function h(tag,', 'function button('),
     part(mount, 'function readingsOf(card)', 'function showAnswer('),
-    '({sheet,h,readingsOf})',
+    '({sheet,h,readingsOf,layReadings})',
   ].join('\n'),
   {
     paragraphOf,
     codePoints,
     document,
     t: (ja, en) => en || ja,
+    answered: null,
+    fullRuby: JSON.parse(code('decks/context-dense/ruby.json')).cards,
+    deckWords: new Set(deck.cards.map((card) => card.target)),
     lexicon: [...deck.cards].sort(
       (a, b) => b.target.length - a.target.length || a.id.localeCompare(b.id),
     ),
@@ -183,6 +195,7 @@ function render(card, revealed) {
     );
   const line = column.querySelector(revealed ? '.cd-backline' : '.cd-front');
   assert(line);
+  if (revealed) layReadings(line, card);
   const root = h('section', 'cd-room');
   root.dataset.deck = deck.id;
   root.append(wrap);
