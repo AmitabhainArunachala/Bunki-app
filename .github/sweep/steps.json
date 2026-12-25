@@ -1,0 +1,474 @@
+[
+[
+"load",
+"?room=me&ui=bi",
+2500
+],
+[
+"eval",
+"localStorage.setItem('kairo-exam-level-v1','N5')||'N5'"
+],
+[
+"load",
+"?room=tray&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{title:(await until(()=>document.querySelector('.today-then-title')?.innerText,6000))||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'today-reading',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{word:[...(document.querySelector('.today-dayword .dw-glyph')?.querySelectorAll('.dw-k')||[])].map(e=>e.textContent).join('')}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'today-word',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{words:[...document.querySelectorAll('.today-star')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,40)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'today-stars',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=shelf&ui=bi",
+4000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{const six=document.getElementById('shelf-today'),o={lead:[],six:[],list:[]};for(const c of [...document.querySelectorAll('.level-chip[data-level]')].filter(e=>e.getBoundingClientRect().height>0)){if(six&&six.contains(c))o.six.push(c.dataset.level);else if(six&&(six.compareDocumentPosition(c)&2))o.lead.push(c.dataset.level);else o.list.push(c.dataset.level)}o.list=o.list.slice(0,12);return o})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'shelf',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?read=bunki-read-n2-bodhisena&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{await until(()=>document.querySelectorAll('#reader .tok[data-index]').length,10000);await nap(1200);return{toks:document.querySelectorAll('#reader .tok[data-index]').length,rt:[...document.querySelectorAll('#reader rt')].filter(e=>e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility!=='hidden').length,furi:document.body.dataset.furigana||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'reader',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?word=%E9%87%8D%E8%A6%81&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{await until(()=>document.querySelector('#sheet h2.headword'),8000);await nap(1200);const t=T('#sheet',5000),i=t.search(/EXAMPLES|HOW IT IS USED/i);return{head:document.querySelector('#sheet h2.headword')?.innerText||'',text:i<0?'':t.slice(i,i+700)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'word-page',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?kanji=%E6%97%A5&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{await until(()=>document.querySelector('#sheet'),8000);await nap(800);const t=T('#sheet',5000),i=t.search(/COMMON COMPOUNDS/i);return{text:i<0?'':t.slice(i,i+500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'kanji-page',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{const ok=await has('#sheet button,#sheet a',/Radical/i,3000);const t=T('#sheet',3000),i=t.indexOf('Full dictionary');return{ok,text:t.slice(i<0?0:i,(i<0?0:i)+500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'radical-page',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{text:document.querySelector('.learn-card-text')?.innerText||'',meta:document.querySelector('.learn-card-meta')?.innerText||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-up-next',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{decks:[...document.querySelectorAll('[data-learn-section=\"decks\"] button')].map(e=>e.innerText.replace(/\\s+/g,' ').trim().slice(0,50)).filter(Boolean)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-decks',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"mock\"]',3000)))return{none:'no door'};const c=document.querySelector('.exam-level-card[aria-pressed=\"true\"]');return{card:c?(c.dataset.examLevel||c.textContent.trim().slice(0,4)):'',text:T('#app main',500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'jlpt-tests',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"guided\"]',3000)))return{none:'no door'};return{text:T('#app main',400)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-guided',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"lessons\"]',3000)))return{none:'no door'};return{units:[...document.querySelectorAll('.kc-unit,.lesson-row')].slice(0,3).map(e=>e.innerText.split(/\\s/)[0])}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-lessons',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"levels\"]',3000)))return{none:'no door'};return{marked:[...document.querySelectorAll('#app main [aria-current=\"true\"],#app main [aria-pressed=\"true\"],#app main [aria-selected=\"true\"]')].map(e=>e.innerText).join(' ').slice(0,80),text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-reference',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!document.querySelector('#app main button.focus-mode'))await press('[data-study-door=\"timed\"]',1200);const m=[...document.querySelectorAll('#app main button.focus-mode')];if(m.length<3)return{none:'modes '+m.length};m[1].click();await nap(700);if(!(await has('#app main button',/Start a|Start/,3000)))return{none:'no start'};return{text:T('#app main',200)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'kanji-only',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!document.querySelector('#app main button.focus-mode'))await press('[data-study-door=\"timed\"]',1200);const m=[...document.querySelectorAll('#app main button.focus-mode')];if(m.length<3)return{none:'modes '+m.length};m[2].click();await nap(700);if(!(await has('#app main button',/Start a|Start/,3000)))return{none:'no start'};return{text:T('#app main',200)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'reading-check',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await has('button.study-door,#paper-quest-dojo',/Three Lost Bookmarks/,4500)))return{none:'no door'};return{text:T('#app main',600)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'paper-quest',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{const s=document.querySelector('section[data-ww-centre]');return{centre:s?.dataset.wwCentre||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-web',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-grammar',3000)))return{none:'no door'};return{on:document.querySelector('[data-glevel][aria-pressed=\"true\"]')?.dataset.glevel||'',text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-grammar',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-kanji',3000)))return{none:'no door'};return{on:[...document.querySelectorAll('#app main [aria-pressed=\"true\"],#app main [aria-selected=\"true\"]')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,3).join(' / '),text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-kanjidex',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-web',3000)))return{none:'no door'};return{text:T('#app main',900)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-thesaurus',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-idioms',3000)))return{none:'no door'};return{text:T('#app main',700)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-idioms',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=me&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{text:T('#app main',400)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'me-goal',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#page-light-fresh',5000)))return{none:'no door'};return{text:T('#app main',500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'page-light',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?deck=context&ui=bi",
+4000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'context-deck',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=tray&ui=bi",
+3000
+],
+[
+"tap",
+"#primary-tabs #tab-study-room",
+4000
+],
+[
+"in",
+"shared-frame"
+],
+[
+"until",
+"!!document.querySelector('[data-start]')",
+25000
+],
+[
+"eval",
+"(async()=>{const e=document.querySelector('.room-more-toggle[aria-expanded=\"false\"]');e?.click();await new Promise(k=>setTimeout(k,900));const t=document.body.innerText.replace(/\\s+/g,' '),i=t.indexOf('Library');return{id:'study-room',lvl:'N5',text:t.slice(i<0?0:i,(i<0?0:i)+500)}})()"
+],
+[
+"in",
+"top"
+],
+[
+"load",
+"?room=me&ui=bi",
+2500
+],
+[
+"eval",
+"localStorage.setItem('kairo-exam-level-v1','N1')||'N1'"
+],
+[
+"load",
+"?room=tray&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{title:(await until(()=>document.querySelector('.today-then-title')?.innerText,6000))||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'today-reading',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{word:[...(document.querySelector('.today-dayword .dw-glyph')?.querySelectorAll('.dw-k')||[])].map(e=>e.textContent).join('')}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'today-word',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{words:[...document.querySelectorAll('.today-star')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,40)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'today-stars',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=shelf&ui=bi",
+4000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{const six=document.getElementById('shelf-today'),o={lead:[],six:[],list:[]};for(const c of [...document.querySelectorAll('.level-chip[data-level]')].filter(e=>e.getBoundingClientRect().height>0)){if(six&&six.contains(c))o.six.push(c.dataset.level);else if(six&&(six.compareDocumentPosition(c)&2))o.lead.push(c.dataset.level);else o.list.push(c.dataset.level)}o.list=o.list.slice(0,12);return o})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'shelf',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?read=bunki-read-n2-bodhisena&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{await until(()=>document.querySelectorAll('#reader .tok[data-index]').length,10000);await nap(1200);return{toks:document.querySelectorAll('#reader .tok[data-index]').length,rt:[...document.querySelectorAll('#reader rt')].filter(e=>e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility!=='hidden').length,furi:document.body.dataset.furigana||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'reader',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?word=%E9%87%8D%E8%A6%81&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{await until(()=>document.querySelector('#sheet h2.headword'),8000);await nap(1200);const t=T('#sheet',5000),i=t.search(/EXAMPLES|HOW IT IS USED/i);return{head:document.querySelector('#sheet h2.headword')?.innerText||'',text:i<0?'':t.slice(i,i+700)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'word-page',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?kanji=%E6%97%A5&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{await until(()=>document.querySelector('#sheet'),8000);await nap(800);const t=T('#sheet',5000),i=t.search(/COMMON COMPOUNDS/i);return{text:i<0?'':t.slice(i,i+500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'kanji-page',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{const ok=await has('#sheet button,#sheet a',/Radical/i,3000);const t=T('#sheet',3000),i=t.indexOf('Full dictionary');return{ok,text:t.slice(i<0?0:i,(i<0?0:i)+500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'radical-page',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{text:document.querySelector('.learn-card-text')?.innerText||'',meta:document.querySelector('.learn-card-meta')?.innerText||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-up-next',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{decks:[...document.querySelectorAll('[data-learn-section=\"decks\"] button')].map(e=>e.innerText.replace(/\\s+/g,' ').trim().slice(0,50)).filter(Boolean)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-decks',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"mock\"]',3000)))return{none:'no door'};const c=document.querySelector('.exam-level-card[aria-pressed=\"true\"]');return{card:c?(c.dataset.examLevel||c.textContent.trim().slice(0,4)):'',text:T('#app main',500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'jlpt-tests',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"guided\"]',3000)))return{none:'no door'};return{text:T('#app main',400)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-guided',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"lessons\"]',3000)))return{none:'no door'};return{units:[...document.querySelectorAll('.kc-unit,.lesson-row')].slice(0,3).map(e=>e.innerText.split(/\\s/)[0])}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'learn-lessons',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('button.study-door[data-study-door=\"levels\"]',3000)))return{none:'no door'};return{marked:[...document.querySelectorAll('#app main [aria-current=\"true\"],#app main [aria-pressed=\"true\"],#app main [aria-selected=\"true\"]')].map(e=>e.innerText).join(' ').slice(0,80),text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-reference',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!document.querySelector('#app main button.focus-mode'))await press('[data-study-door=\"timed\"]',1200);const m=[...document.querySelectorAll('#app main button.focus-mode')];if(m.length<3)return{none:'modes '+m.length};m[1].click();await nap(700);if(!(await has('#app main button',/Start a|Start/,3000)))return{none:'no start'};return{text:T('#app main',200)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'kanji-only',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!document.querySelector('#app main button.focus-mode'))await press('[data-study-door=\"timed\"]',1200);const m=[...document.querySelectorAll('#app main button.focus-mode')];if(m.length<3)return{none:'modes '+m.length};m[2].click();await nap(700);if(!(await has('#app main button',/Start a|Start/,3000)))return{none:'no start'};return{text:T('#app main',200)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'reading-check',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=dojo&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await has('button.study-door,#paper-quest-dojo',/Three Lost Bookmarks/,4500)))return{none:'no door'};return{text:T('#app main',600)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'paper-quest',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3500
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{const s=document.querySelector('section[data-ww-centre]');return{centre:s?.dataset.wwCentre||''}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-web',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-grammar',3000)))return{none:'no door'};return{on:document.querySelector('[data-glevel][aria-pressed=\"true\"]')?.dataset.glevel||'',text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-grammar',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-kanji',3000)))return{none:'no door'};return{on:[...document.querySelectorAll('#app main [aria-pressed=\"true\"],#app main [aria-selected=\"true\"]')].map(e=>e.innerText.trim()).filter(Boolean).slice(0,3).join(' / '),text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-kanjidex',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-web',3000)))return{none:'no door'};return{text:T('#app main',900)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-thesaurus',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=search&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#words-idioms',3000)))return{none:'no door'};return{text:T('#app main',700)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'words-idioms',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=me&ui=bi",
+3000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{text:T('#app main',400)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'me-goal',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{if(!(await press('#page-light-fresh',5000)))return{none:'no door'};return{text:T('#app main',500)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'page-light',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?deck=context&ui=bi",
+4000
+],
+[
+"eval",
+"(async()=>{const nap=ms=>new Promise(k=>setTimeout(k,ms)),until=async(f,ms=9000)=>{const e=Date.now()+ms;while(Date.now()<e){const v=f();if(v)return v;await nap(200)}return null},T=(q='#app main',n=1500)=>((document.querySelector(q)||document.body).innerText||'').replace(/\\s+/g,' ').slice(0,n),press=async(q,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true},has=async(q,re,ms=2500)=>{const e=await until(()=>[...document.querySelectorAll(q)].find(x=>re.test(x.innerText||'')&&x.getBoundingClientRect().height>0),5000);if(!e)return false;e.scrollIntoView({block:'center'});e.click();await nap(ms);return true};const r=await(async()=>{return{text:T('#app main',300)}})().catch(e=>({stopped:String(e).slice(0,120)}));return{id:'context-deck',lvl:localStorage.getItem('kairo-exam-level-v1'),...r}})()"
+],
+[
+"load",
+"?room=tray&ui=bi",
+3000
+],
+[
+"tap",
+"#primary-tabs #tab-study-room",
+4000
+],
+[
+"in",
+"shared-frame"
+],
+[
+"until",
+"!!document.querySelector('[data-start]')",
+25000
+],
+[
+"eval",
+"(async()=>{const e=document.querySelector('.room-more-toggle[aria-expanded=\"false\"]');e?.click();await new Promise(k=>setTimeout(k,900));const t=document.body.innerText.replace(/\\s+/g,' '),i=t.indexOf('Library');return{id:'study-room',lvl:'N1',text:t.slice(i<0?0:i,(i<0?0:i)+500)}})()"
+],
+[
+"in",
+"top"
+]
+]
