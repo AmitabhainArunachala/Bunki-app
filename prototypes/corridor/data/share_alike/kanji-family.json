@@ -36,8 +36,8 @@
       "id": "words",
       "kind": "retained-file",
       "path": "prototypes/corridor/data/share_alike/words.json",
-      "sha256": "d21ff76508a3ed88cec9c096510feac9b5ff2df639061a3be46cb85c6fdf985b",
-      "bytes": 808645
+      "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14",
+      "bytes": 855888
     },
     {
       "id": "structure",
@@ -592,7 +592,7 @@
       "rawRecord": {
         "w": "職業",
         "r": "しょくぎょう",
-        "g": "occupation, business",
+        "g": "occupation, profession",
         "jlpt": 3,
         "k": [
           "業",

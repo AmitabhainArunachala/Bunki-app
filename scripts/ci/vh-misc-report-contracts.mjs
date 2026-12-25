@@ -56,10 +56,10 @@ export const REFERENCE_BROWSER_CASES = Object.freeze([
   '1280px overview and N1 list have no horizontal overflow',
 ]);
 export const REFERENCE_DATA_PINS = Object.freeze({
-  'data/share_alike/dict.json': 'a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd',
+  'data/share_alike/dict.json': '9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d',
   // FULL-R1 (A): followed Hfix-2b's words.json fix (a1dbed8f; was the a1dbed8f^ bytes, 69d73f92…)
   // R2 E2: three reviewed word/reading gloss repairs.
-  'data/share_alike/words.json': 'ed485e7caf2956ef6d7aac03352b32feabbb04224898acc41f2deaaaa6b12aed',
+  'data/share_alike/words.json': 'c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14',
   'data/share_alike/kanji.json': '8ce7ad0151a2bf487bda72c384460eca908fc1bdc2a4073042b9e3db7342d2ce',
   'data/proprietary_safe/kanken.json':
     '6efa199b7caec160c95e87c260b4184694fb8e4778a4563327bf1d79741ff444',
@@ -70,7 +70,7 @@ export const REFERENCE_DATA_PINS = Object.freeze({
   // R2 E3: adds full Jōyō on/kun projections; E2 words audit and KANJI-NEXT facts remain exact.
   // Full typed Japanese dictionary readings from this same pinned edition.
   'data/share_alike/reference-extra.json':
-    '03d69e2444e8ba2e23cee9f270d736707c01a9d5bf229e9e7d3b6891c0cf7489',
+    '3a521677c10fe1e1aec56b9f4621ee6692576f7c118a8bc172b5330463102c35',
 });
 export const SKIP_BROWSER_NAMES = Object.freeze([
   'dictionary tool includes its label in the accessible name',

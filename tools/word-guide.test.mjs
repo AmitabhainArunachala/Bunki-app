@@ -777,6 +777,12 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
   it('every note has a real reader position, an independent word link and a spelling outside both dictionaries', () => {
     const dict = data('share_alike/dict').words,
       old = data('share_alike/words').words;
+    // the notes were written where no list had a meaning; a line checked since then may stand beside one
+    const checked = new Set(
+      JSON.parse(readFileSync(resolve(CORRIDOR, 'tools/word-corrections.json'), 'utf8')).words.map(
+        ([word]) => word,
+      ),
+    );
     const extra = new Set(
       data('share_alike/dict-v2/index').entries.flatMap((row) => [row[1], ...row[4], ...row[5]]),
     );
@@ -809,7 +815,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
             assert.equal(t.p, pos);
             assert.equal(note.baseReading, base);
             assert.equal(dict[t.b], undefined, key);
-            assert.ok(!old[t.b]?.g && !extra.has(t.b), key);
+            assert.ok((!old[t.b]?.g || checked.has(t.b)) && !extra.has(t.b), key);
             assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
             assert.ok(note.lead && [...note.lead].length <= 24, key);
             assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
@@ -841,7 +847,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
           if (witnessed.has(key)) return;
           witnessed.add(key);
           assert.equal(dict[t.b], undefined, key);
-          assert.ok(!old[t.b]?.g && !extra.has(t.b), key);
+          assert.ok((!old[t.b]?.g || checked.has(t.b)) && !extra.has(t.b), key);
           assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
           assert.ok(note.lead && [...note.lead].length <= 24, key);
           assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);

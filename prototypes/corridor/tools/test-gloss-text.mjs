@@ -55,10 +55,10 @@ test('a repair never writes an empty gloss', () => {
 test('reviewed meaning corrections are exact and idempotent', () => {
   const corrections = [
     ['正確', 'せいかく', 'accurate, punctuality', 'accurate, correct, precise'],
-    ['～等', '～とう', 'level, place', 'class, rank'],
-    ['伯父さん', 'おじさん', '(hon.) middle-aged gentleman; uncle', 'uncle'],
-    ['納める', 'おさめる', 'to store to pay, to supply', 'to pay (fees, taxes), to supply'],
-    ['人目', 'ひとめ', 'glimpse, public gaze', 'public gaze, notice'],
+    ['～等', '～とう', 'level, place', 'etc., and the like; class'],
+    ['伯父さん', 'おじさん', '(hon.) middle-aged gentleman; uncle', "uncle (older than one's parent; polite)"],
+    ['納める', 'おさめる', 'to store to pay, to supply', 'to pay, to supply; to put away'],
+    ['人目', 'ひとめ', 'glimpse, public gaze', "other people's eyes, public attention"],
     ['繊維', 'せんい', 'fiber, fiber', 'fiber'],
     ['着色', 'ちゃくしょく', 'coloring, coloring', 'coloring'],
   ];

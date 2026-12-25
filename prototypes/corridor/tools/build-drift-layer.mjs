@@ -21,6 +21,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildVocabulary, CLIP_CAP, looksClipped } from './gloss-text.mjs';
+import { checkedLine } from './repair-drift-glosses.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORRIDOR = resolve(HERE, '..');
@@ -2045,6 +2046,8 @@ const glossPass = { atCap: 0, dictionary: 0, kept: 0, cut: 0 };
   const out = rows.map((row) => {
     if (!Array.isArray(row) || typeof row[2] !== 'string' || row[2].length !== CLIP_CAP) return row;
     glossPass.atCap += 1;
+    // a checked line is whole, whatever its length and its last word
+    if (checkedLine(row[0], row[1])?.gloss === row[2]) { glossPass.kept += 1; return row; }
     const whole = norm(dict[row[0]]?.g);
     let next;
     if (whole && whole.length !== CLIP_CAP && !structural(whole) && !looksClipped(whole)) {

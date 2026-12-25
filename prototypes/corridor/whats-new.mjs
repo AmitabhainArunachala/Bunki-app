@@ -144,6 +144,15 @@ export const ROWS = Object.freeze([
     land: { see: '.reader' },
   },
   {
+    id: 'word-lines',
+    ja: '読み直した言葉の意味',
+    en: 'Checked word meanings',
+    lineJa: '宙の言葉およそ四千二百の意味を読み直し、よく使う意味を先にしました。口は「mouth」です。意味がなかった四百九十ほどの言葉にも、意味が入りました。',
+    lineEn: 'In the sky some 4,200 words now say their main sense first: 口 is “mouth”, no longer “job opening”. About 490 that had no meaning have one.',
+    go: '?skydir=star7',
+    land: { see: '#bunki-sky' },
+  },
+  {
     id: 'small-repairs',
     ja: '小さな直し',
     en: 'Small repairs',
