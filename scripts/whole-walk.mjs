@@ -8,6 +8,8 @@
  *   OUT=<folder>   a picture of every place, and of the screen at the moment something went wrong
  *   WITHOUT_SKY=1  the app's own rooms alone, for a build that carries no new sky: the paths begin in Today, and those
  *                  that need the sky, the street or the mountains are left out
+ *   SLOW=1         for a computer without a graphics card, which draws a few pictures a second: four times the patience,
+ *                  pictures of faults only, and without the street (too heavy there) and the film of the first second
  *   WORKER=1       with the offline worker, which keeps the whole app on the disk of the machine that walks
  *
  * One line for each path: ok, or what a person would see go wrong. Exit code 0 when every path is ok, 1 when one is
@@ -454,11 +456,13 @@ export function elsewhere(before, after) {
 
 class Walk {
   constructor(options) {
-    Object.assign(this, options); // url, engine, size, out, trace, rooms (true without the sky), worker, tools
+    Object.assign(this, options); // url, engine, size, out, trace, rooms (true without the sky), slow (1 or 4), worker, tools
     [this.w, this.h] = this.size.split('x').map(Number);
     this.phone = this.w < 600;
     this.tag = `${this.engine} ${this.size}${this.rooms ? ' rooms' : ''}`;
     this.t0 = Date.now();
+    // (?sky=1: the sky is asked for by name where only the processor draws, or the app would keep its older screen)
+    this.start = this.url + (this.rooms ? '?room=tray' : this.slow > 1 ? '?sky=1' : '');
     this.wrong = new Map(); // what the eyes found covered or cut off: text → places
     this.aged = new Map(); // what was old, the same way
     this.trouble = new Set(); // page errors and requests that failed
@@ -473,7 +477,12 @@ class Walk {
     const chromium = this.engine === 'chromium';
     this.browser = await this.tools.playwright[this.engine].launch(
       chromium
-        ? { args: ['--use-angle=metal', '--enable-gpu', '--mute-audio'].slice(this.rooms ? 2 : 0) }
+        ? {
+            args: [
+              '--mute-audio',
+              ...(process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : []),
+            ],
+          }
         : {},
     );
     this.context = await this.browser.newContext({
@@ -509,11 +518,18 @@ class Walk {
         this.trouble.add(`${this.place}: no answer for ${at(r.url())} (${why.slice(0, 40)})`);
     });
   }
+  nap(ms) {
+    return sleep(ms * this.slow);
+  }
   /** A question to the page (or to one of its frames), with a deadline: a page that hangs must not hang the walk. */
   async ask(run, arg, frame = this.page, ms = 6000) {
     let timer;
+    const patience = ms * this.slow;
     const late = new Promise((_, no) => {
-      timer = setTimeout(() => no(new Fault(`the page did not answer for ${ms / 1000} s`)), ms);
+      timer = setTimeout(
+        () => no(new Fault(`the page did not answer for ${patience / 1000} s`)),
+        patience,
+      );
     });
     try {
       return await Promise.race([frame.evaluate(run, arg), late]);
@@ -523,7 +539,7 @@ class Walk {
   }
   /** Ask again until the answer is a yes; null when the time is over. */
   async until(question, ms = 5000, step = 70) {
-    for (const end = Date.now() + ms; ; await sleep(step)) {
+    for (const end = Date.now() + ms * this.slow; ; await sleep(step)) {
       let answer = null;
       try {
         answer = await question();
@@ -540,7 +556,7 @@ class Walk {
     return this.ask((q) => window.__eyes.find(q), what);
   }
   async shot(name) {
-    if (!this.out) return;
+    if (!this.out || (this.slow > 1 && !name.startsWith('fault'))) return;
     const number = String((this.shots += 1)).padStart(2, '0');
     const file = `${this.engine[0]}${this.w}-${number}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
     const how = {
@@ -548,12 +564,15 @@ class Walk {
       type: 'jpeg',
       quality: 78,
       scale: 'css',
-      timeout: 5000,
+      timeout: 5000 * this.slow,
     };
     await this.page.screenshot(how).catch(() => {});
   }
   async ground() {
-    return tone(this.tools.PNG, await this.page.screenshot({ scale: 'css', timeout: 6000 }));
+    return tone(
+      this.tools.PNG,
+      await this.page.screenshot({ scale: 'css', timeout: 6000 * this.slow }),
+    );
   }
   async press({ x, y }) {
     if (this.phone) await this.page.touchscreen.tap(x, y);
@@ -578,8 +597,8 @@ class Walk {
   async back(from) {
     this.log('Back from', from);
     await Promise.race([
-      this.page.goBack({ timeout: 3000, waitUntil: 'commit' }).catch(() => {}),
-      sleep(3300),
+      this.page.goBack({ timeout: 3000 * this.slow, waitUntil: 'commit' }).catch(() => {}),
+      this.nap(3300),
     ]);
     if (!this.page.url().startsWith(this.url)) throw new Fault(`Back from ${from} leaves the app`);
   }
@@ -601,9 +620,9 @@ class Walk {
       )
         return null;
       const [way, , both] = moved(before, s);
-      return both >= s.names.length * 0.8 && way < 2.5 && s;
+      return both >= s.names.length * 0.8 && way < 2.5 * this.slow && s;
     };
-    return this.until(calm, ms, 260);
+    return this.until(calm, ms, 260 * this.slow);
   }
   /** Look at the place that stands: what is covered, cut off or old. */
   async audit(place, frame) {
@@ -624,17 +643,14 @@ class Walk {
       const now = await this.state();
       return now.stands && now.whole && now.names.length && now;
     }, ms);
-    if (!s) throw new Fault(`the sky does not stand after ${ms / 1000} s`);
+    if (!s) throw new Fault(`the sky does not stand after ${(ms * this.slow) / 1000} s`);
     return s;
   }
   /** The app opened anew (with a page before it, so that a Back too many is seen to leave the app). */
   async load() {
     this.place = 'the first screen';
     await this.page.goto('about:blank');
-    await this.page.goto(this.url + (this.rooms ? '?room=tray' : ''), {
-      waitUntil: 'commit',
-      timeout: 30000,
-    });
+    await this.page.goto(this.start, { waitUntil: 'commit', timeout: 30000 * this.slow });
     if (!this.rooms) {
       await this.stands();
       return this.rest();
@@ -651,7 +667,7 @@ class Walk {
       if (!s.stands || s.room !== 'drift' || s.street || s.veil || s.sheet || s.quiet) break;
       if (!s.menu && s.view === 'sky' && !s.char) return this.rest();
       await this.page.keyboard.press('Escape');
-      await sleep(350);
+      await this.nap(350);
     }
     return this.load();
   }
@@ -713,7 +729,7 @@ class Walk {
       throw new Fault('the menu does not open');
     if (this.sawMenu) return;
     this.sawMenu = true;
-    await sleep(400);
+    await this.nap(400);
     await this.audit('the menu');
   }
   /** Whether this room stands, with something to read (the Study Room is a page of its own inside the app). */
@@ -775,7 +791,7 @@ class Walk {
       });
       if (!beside) return;
       await this.press(beside);
-      await sleep(400);
+      await this.nap(400);
     }
   }
   /** Save on a word's own page. The app asks where the word goes before it keeps it: Review is its first answer. */
@@ -788,38 +804,41 @@ class Walk {
   }
 }
 
+/** From the first paint to the sky: one band of the screen, as fast as the browser gives its pictures. */
+async function film(w, bad) {
+  const band = [];
+  const clip = { x: 0, y: Math.round(w.h * 0.3), width: w.w, height: 24 };
+  await w.page.goto('about:blank');
+  await w.page.goto(w.url, { waitUntil: 'commit', timeout: 30000 });
+  const from = Date.now();
+  let watching = true;
+  const camera = (async () => {
+    for (; watching; await sleep(15)) {
+      const at = Date.now() - from;
+      const shot = await w.page.screenshot({ clip, scale: 'css', timeout: 4000 }).catch(() => null);
+      if (shot) band.push([at, shot]);
+    }
+  })();
+  const sky = await w.stands().finally(() => {
+    watching = false;
+    return camera;
+  });
+  w.log(
+    `the sky stands after ${Date.now() - from} ms, ${band.length} pictures of the way there, ${sky.names.length} names`,
+  );
+  const light = band
+    .map(([at, shot]) => [at, tone(w.tools.PNG, shot)])
+    .find(([, t]) => t.light > LIGHT);
+  if (light)
+    bad(
+      `a light page (rgb ${light[1].colour.join(' ')}) shows ${light[0]} ms after the start, before the night`,
+    );
+}
+
 const walks = {
   async a(w, bad) {
-    // From the first paint to the sky: one band of the screen, as fast as the browser gives its pictures.
-    const film = [];
-    const clip = { x: 0, y: Math.round(w.h * 0.3), width: w.w, height: 24 };
-    await w.page.goto('about:blank');
-    await w.page.goto(w.url, { waitUntil: 'commit', timeout: 30000 });
-    const from = Date.now();
-    let watching = true;
-    const camera = (async () => {
-      for (; watching; await sleep(15)) {
-        const at = Date.now() - from;
-        const shot = await w.page
-          .screenshot({ clip, scale: 'css', timeout: 4000 })
-          .catch(() => null);
-        if (shot) film.push([at, shot]);
-      }
-    })();
-    const sky = await w.stands().finally(() => {
-      watching = false;
-      return camera;
-    });
-    w.log(
-      `the sky stands after ${Date.now() - from} ms, ${film.length} pictures of the way there, ${sky.names.length} names`,
-    );
-    const light = film
-      .map(([at, shot]) => [at, tone(w.tools.PNG, shot)])
-      .find(([, t]) => t.light > LIGHT);
-    if (light)
-      bad(
-        `a light page (rgb ${light[1].colour.join(' ')}) shows ${light[0]} ms after the start, before the night`,
-      );
+    if (w.slow > 1) await w.load();
+    else await film(w, bad);
     await w.rest();
     await w.audit('the sky');
     const { char } = await w.kanji();
@@ -866,7 +885,7 @@ const walks = {
       if (!(await w.until(async () => (await w.state()).view === 'word')))
         throw new Fault(`the page of ${open.char} does not open`);
     }
-    await sleep(600);
+    await w.nap(600);
     await w.audit("a word's page in the sky");
     const free = await w.until(() => w.ask(() => window.__eyes.empty()), 4000);
     if (!free) throw new Fault("the word's page has no empty space to press");
@@ -927,7 +946,7 @@ const walks = {
           4000,
         );
         if (!answer) bad(`Save beside ${WORD} gives no answer`);
-        else if (Date.now() - from > 1200)
+        else if (Date.now() - from > 1200 * w.slow)
           bad(`Save beside ${WORD} answers only after ${Date.now() - from} ms`);
         const changed = await w.until(async () => ![before, null].includes(await star()), 3000);
         if (!changed) bad(`the star of ${WORD} looks the same after Save`);
@@ -992,12 +1011,12 @@ const walks = {
         w.study(),
       );
     const start = w.study().locator('[data-start]:not(:disabled)').first();
-    await start.click({ timeout: 9000 }).catch(() => {
+    await start.click({ timeout: 9000 * w.slow }).catch(() => {
       throw new Fault('the Study Room offers no way to begin');
     });
     const first = await w.until(front, 9000);
     if (!first) throw new Fault('the Study Room shows no card');
-    await sleep(400);
+    await w.nap(400);
     await w.audit('a card in the Study Room', w.study());
     // (without a way back there is no coming again: whether the card is kept can only be seen after it)
     await w.returns('a card in the Study Room', at);
@@ -1038,7 +1057,7 @@ const walks = {
     let word = await token();
     for (let i = 0; i < 12 && (!word || word.under); i += 1) {
       await w.ask((by) => window.scrollBy({ top: by, behavior: 'instant' }), w.h * 0.4);
-      await sleep(250);
+      await w.nap(250);
       word = await token();
     }
     if (!word || word.under) throw new Fault('no word of the article can be reached');
@@ -1050,7 +1069,7 @@ const walks = {
     await w.touch({ sel: '#mini .mini-word' }, "the way to the word's page");
     if (!(await w.until(async () => (await w.state()).sheet)))
       throw new Fault("the word's page does not open from the article");
-    await sleep(400);
+    await w.nap(400);
     await w.audit("a word's page from an article");
     await w.back("the word's page");
     const reading = await w.until(async () => {
@@ -1132,7 +1151,7 @@ const walks = {
         await w.audit("a sign's card in the street");
         await w.back("a sign's card");
         await w.until(async () => !(await w.state()).card, 3000);
-        await sleep(500);
+        await w.nap(500);
         const s = await w.state();
         left = s.street !== 'live' || s.veil;
         if (s.card) bad("Back does not close the sign's card");
@@ -1156,7 +1175,7 @@ const walks = {
       6000,
     );
     if (!hills) throw new Fault('the Kii mountains do not come');
-    await sleep(900);
+    await w.nap(900);
     await w.audit('the Kii mountains');
     await w.back('the Kii mountains');
     if (!(await w.until(async () => !(await w.state()).quiet, 4000)))
@@ -1184,12 +1203,12 @@ const walks = {
     }
     if (!(await w.until(() => w.find({ sel: STONES }), 4000)))
       throw new Fault('Look opens no colours');
-    await sleep(300);
+    await w.nap(300);
     await w.audit('the colours');
     const stone =
       '.lk-chooser .lk-stone[data-look=kaku], .world-picker [data-row=night] .world-stone[aria-pressed=false]';
     await w.touch({ sel: stone }, 'a night colour');
-    await sleep(900);
+    await w.nap(900);
     // under a finger the stones stay until it presses beside them (Escape would give the colour back)
     const beside = await w.ask(() => {
       const panel = window.__eyes
@@ -1224,7 +1243,7 @@ const walks = {
       const slider = await w.until(() => w.find({ sel: '#lvl' }), 4000);
       if (!slider) throw new Fault('Level opens no slider');
       await w.page.keyboard.press(/N[45]/.test(former) ? 'ArrowRight' : 'ArrowLeft');
-      await sleep(250);
+      await w.nap(250);
       await w.shot('the level');
       await w.page.keyboard.press('Enter');
       level = await levelSaid();
@@ -1333,7 +1352,7 @@ const walks = {
     await w.home();
     await w.menu();
     await w.touch({ sel: '#night-rooms [data-door=ginga-symbol]' }, 'All destinations in the menu');
-    await sleep(600);
+    await w.nap(600);
     await w.audit('all destinations');
     for (const [text, places] of w.aged) bad(`${text} [${places.slice(0, 3).join(', ')}]`);
   },
@@ -1375,7 +1394,17 @@ async function walk(options, paths) {
 }
 
 async function main() {
-  const { URL: url, SIZE, ENGINE, PATHS: only, OUT, TRACE, WITHOUT_SKY, WORKER } = process.env;
+  const {
+    URL: url,
+    SIZE,
+    ENGINE,
+    PATHS: only,
+    OUT,
+    TRACE,
+    WITHOUT_SKY,
+    SLOW,
+    WORKER,
+  } = process.env;
   if (!/^https?:\/\//.test(url || '')) {
     console.error('need URL=http://… (a finished whole app)');
     return 2;
@@ -1385,8 +1414,12 @@ async function main() {
   const tools = { playwright: need('playwright'), PNG: need('pngjs').PNG };
   if (OUT) mkdirSync(OUT, { recursive: true });
   const rooms = WITHOUT_SKY === '1';
+  const slow = SLOW === '1' ? 4 : 1;
   const paths = Object.keys(PATHS).filter(
-    (key) => (!rooms || PATHS[key][1]) && (!only || only.split(',').includes(key)),
+    (key) =>
+      (!rooms || PATHS[key][1]) &&
+      (slow === 1 || key !== 'f') &&
+      (!only || only.split(',').includes(key)),
   );
   let failed = 0;
   let broken = false;
@@ -1400,6 +1433,7 @@ async function main() {
           out: OUT && resolve(OUT),
           trace: !!TRACE,
           rooms,
+          slow,
           worker: WORKER === '1',
           tools,
         };
