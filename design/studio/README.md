@@ -28,6 +28,7 @@ One phone page for one Japanese word, as good as the approved 水面 page, and d
 | `cards/<word>/` | Everything about one card: the idea and the ideas it beat, page, pictures, claims, verdicts, cost, and what its maker learned. |
 | `cards/<word>/record.jsonl` | What was really done for the card, written by the tool. Never by hand. |
 | [`entry/`](entry/README.md) | The word page: today's dictionary entry and a card made into one. It reads the entry from the running app, builds the page, and fails if a fact is missing. |
+| `voice/<word>.json` | The recordings of everything the card says. One voice to a word: Sakura, Asahi, Aki or Takumi, picked by the app's own rule. |
 | `lib/`, `fonts/` | The working parts, and the two typefaces (SIL Open Font License). |
 | [`RESEARCH.md`](RESEARCH.md) | Why it is built like this, with the evidence for and against. |
 | [`ROAD.md`](ROAD.md) | The way to every word. |
@@ -55,4 +56,4 @@ There is no graph database, and none is needed at this size. Each record names w
 
 ## Where it meets the app
 
-This folder makes the **cards**. The app's word page makes the **room** they appear in, and the learning around them. They meet at `card.json` and `card.html`: a card stands on its own, asks for nothing from the internet, never writes to a learner's record and never counts as knowing. `lib/say.js` is where the app's recordings take over from the phone's voice.
+This folder makes the **cards**. The app's word page makes the **room** they appear in, and the learning around them. They meet at `card.json` and `card.html`: a card stands on its own, asks for nothing from the internet, never writes to a learner's record and never counts as knowing. It speaks only with its own recordings, in the four voices the owner chose. The voice of a phone or a browser is never used, not even when a recording is missing: then the line is silent, `press` names it, and the test fails.

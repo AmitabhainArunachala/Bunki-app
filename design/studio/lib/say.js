@@ -1,15 +1,18 @@
-/* global SpeechSynthesisUtterance, clearTimeout, document, setTimeout, speechSynthesis, window */
-// Tap a word to hear it, with the phone's own Japanese voice. The app swaps in its recordings.
+/* global Audio, Blob, URL, atob, clearTimeout, document, setTimeout, window */
+// Tap a word to hear it, in the card's own recorded voice. A line with no recording stays silent.
 {
-  const synth = 'speechSynthesis' in window ? speechSynthesis : null;
+  const voice = window.VOICE ?? {};
+  const ready = {};
+  const player = new Audio();
   let timer;
   const say = (text, rate) => {
-    if (!synth) return;
-    synth.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ja-JP';
-    u.rate = Number(rate) || 0.85; // data-rate on the element changes it
-    synth.speak(u);
+    if (!voice[text]) return;
+    ready[text] ??= URL.createObjectURL(new Blob([Uint8Array.from(atob(voice[text]), (c) => c.charCodeAt(0))], { type: 'audio/mpeg' }));
+    player.pause();
+    player.title = text;
+    player.src = ready[text];
+    player.playbackRate = Number(rate) || 1; // data-rate on the element changes it
+    player.play()?.catch(() => {});
   };
   document.querySelectorAll('[data-say]').forEach((el) => {
     const go = () => {

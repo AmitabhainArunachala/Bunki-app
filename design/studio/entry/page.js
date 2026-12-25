@@ -1,4 +1,4 @@
-/* global console, SpeechSynthesisUtterance, IntersectionObserver, document, location, matchMedia, speechSynthesis, window */
+/* global Audio, console, IntersectionObserver, document, location, matchMedia, window */
 import { MOVES } from './moves.mjs';
 
 const $ = (css, from = document) => from.querySelector(css);
@@ -72,11 +72,13 @@ document.addEventListener('scroll', where, { passive: true });
 window.addEventListener('resize', where);
 where();
 
-// the phone's own Japanese voice, until the page is in the app and uses its recordings
+// only recordings in the chosen voices speak: window.VOICE holds {line: mp3 in base64}. Without one the page is silent
+const player = new Audio();
 const say = (text) => {
-  if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: 'ja-JP', rate: 0.85 }));
+  const clip = window.VOICE?.[text];
+  if (!clip) return;
+  player.src = `data:audio/mpeg;base64,${clip}`;
+  player.play()?.catch(() => {});
 };
 const peek = $('#peek');
 document.addEventListener('click', (event) => {

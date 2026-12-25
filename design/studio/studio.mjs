@@ -407,6 +407,22 @@ const commands = {
     say(`${made.height} px tall at 390 wide. Look at every one of these in ${short(made.out)}:`, ...made.files.map((f) => `  ${f}`), ...made.errors.map((e) => `Page error: ${e}`));
   },
 
+  /** What the card says, in which voice, and what has no recording yet. With --record, buys what is missing. */
+  async voice(lib) {
+    const { costOf, linesOf, missing, record, voiceOf } = await import('./lib/voice.mjs');
+    const card = cardNamed(lib, args[0]);
+    const html = readFileSync((await pageOf(card, lib)).path, 'utf8');
+    const left = missing(card.word, html);
+    const written = flags.written ? JSON.parse(readFileSync(flags.written, 'utf8')) : {};
+    const cost = costOf(left, written);
+    say(`${voiceOf(card.word).name} reads ${card.word}. ${linesOf(html).length} lines, ${left.length} without a recording.`, ...left.map((s) => `  ${s}${written[s] ? `   sent as ${written[s]}` : ''}`));
+    if (!left.length) return;
+    if (!flags.record) return say(`To record them (about $${cost.toFixed(3)}, on the owner's fal account): voice ${card.word} --record --written <file.json>, with FAL_KEY in the environment.`, 'The file holds {"line": "the same line in kanji"}. Bare kana often gets a wrong accent.');
+    if (!process.env.FAL_KEY) stop('FAL_KEY is not in the environment. Never write it in a file here.');
+    if (cost > Number(flags.max ?? 0.1)) stop(`That is $${cost.toFixed(2)}. Say --max ${(cost + 0.01).toFixed(2)} if the owner has agreed to it.`);
+    say(`Kept in ${short(await record(card.word, left, written))}. Listen to every line before you go on.`);
+  },
+
   /** Every button and every word that speaks, pressed. */
   async press(lib) {
     const { press } = await import('./lib/press.mjs');
@@ -576,6 +592,7 @@ if (!commands[command]) {
     '  build <word>          one page you can open',
     '  check <word>          what a machine can be sure of',
     '  shot <word>           the pictures of the page',
+    '  voice <word>          who reads the card, and the lines with no recording (--record buys them)',
     '  press <word>          press everything that speaks or is a button',
     '  same [word]           is it too like another card',
     '  judge <word> --pack   what a judge opens: the card beside the approved page',

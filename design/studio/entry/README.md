@@ -28,5 +28,5 @@ node design/studio/entry/check.mjs --facts <facts> --site <site> 上がる 傾�
 ## Known faults
 
 - "Word by word" gives 一方 as "one" in 上がる一方だ. The fault is in the app's own data.
-- The study buttons save nothing yet, and the voice is the device's own.
+- The study buttons save nothing yet, and the page is silent: no recordings have been made for it.
 - Not looked at on a real phone yet.

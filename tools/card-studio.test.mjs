@@ -23,7 +23,9 @@ import { checkCraft } from '../design/studio/lib/craft.mjs';
 import { profileOf } from '../design/studio/lib/cut.mjs';
 import { whenMade } from '../design/studio/lib/dates.mjs';
 import { library, picks } from '../design/studio/lib/store.mjs';
+import { pageHtml } from '../design/studio/lib/page.mjs';
 import { column, facing, line, spoken } from '../design/studio/lib/type.mjs';
+import { MODEL, ROSTER, linesOf, recordings, voiceOf } from '../design/studio/lib/voice.mjs';
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path) => readFileSync(at(path), 'utf8');
@@ -202,6 +204,30 @@ describe('type set by its ink', () => {
   it('gives the voice the reading on the page, not a kanji to guess at', () => {
     expect(spoken('六つ', 'む|')).toBe('むつ');
     expect(spoken('今日は', 'きょう|~|')).toBe('きょうは');
+  });
+
+  it('lets a card speak only in the four chosen voices, and leaves no line without a recording', async () => {
+    const app = await import('../services/voice/speak.mjs');
+    expect(MODEL).toBe(app.VOICE_MODEL);
+    const lib = library();
+    for (const one of lib.cards) {
+      const { voice, model, lines } = recordings(one.word);
+      const { name, id } = voiceOf(one.word);
+      expect([voice, model, id], one.word).toEqual([
+        name,
+        MODEL,
+        await app.voiceForSeed(`word:${one.word}`),
+      ]);
+      const says = linesOf(pageHtml(one, lib, { fonts: '' }));
+      expect(says.length, one.word).toBeGreaterThan(0);
+      expect(
+        says.filter((s) => !(lines[s]?.mp3.length > 2000)),
+        one.word,
+      ).toEqual([]);
+    }
+    expect(ROSTER).toHaveLength(app.VOICE_ROSTER.length);
+    for (const file of ['lib/say.js', 'entry/page.js'])
+      expect(read(`design/studio/${file}`)).not.toMatch(/speechSynthesis/u);
   });
 
   it('never prints a painter’s life or a whole period as the year of a work', () => {

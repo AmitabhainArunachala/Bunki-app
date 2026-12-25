@@ -23,7 +23,7 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 - `jv` sets a vertical column, `jh` a line, `en` English. `t` is the text, `r` the reading of each character split by `|`, empty where there is none. For one reading over several characters, put `~` in the places after it: 今日 is `きょう|~`. `hot` is the part in red. `w` is 600 or 800. `rs` sizes the readings. `cell` gives every character the same height. `id` and `data-…` go through to the page. The red part has class `h`. `data-rate` on anything that speaks sets how fast. An old or kana form of the word that should be red goes in `also_red` in `card.json`.
 - `u` is 1/390 of the phone's width: `height: 420u`, `x="20"`. Everything is placed in `u`.
 - `.sc` is a full-width section and needs a height and a ground. Inside it things are placed by hand with `.p`, `x` and `y`.
-- Anything with `data-say` speaks when touched, and `studio press` presses it all. A button that doesn't speak must change something in the page, such as a class. A button needs 44 px of height.
+- Anything with `data-say` speaks when touched, and `studio press` presses it all. It speaks only with recordings in the four chosen voices, never with the voice of the device. `studio voice <word>` lists the lines that have none. `--record` buys them, about a cent for a card, on the owner's money, so ask unless they have already said yes. Give each line in kanji with `--written`, since bare kana often gets a wrong accent, and listen to every one. A button that doesn't speak must change something in the page, such as a class. A button needs 44 px of height.
 - Look in `design/studio/cards/水面/` for working code of every move, and at `studio links <move id>` for where it is.
 
 ## Pictures
@@ -46,7 +46,7 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 
 Put the whole page beside the approved one, top to bottom at phone size. If you'd rather look at the approved one, this page isn't ready. Hold it back: `studio hold <word> "why"`. A page held back costs nothing.
 
-Run `check`, `press`, `same` and `shot`, and all of them again after any change: the tool knows which version each one saw. Open `turned.jpg` first: the page upside down and in negative, where you see weight and not words. Note where it is heavy or empty by accident. Then open every other picture in `build/shots/`, the 3x zooms and `grey-120.png` too. Ask what looks accidental: a word touching an edge, two things the same size, a gap that is nearly but not quite equal. Fix those yourself.
+Run `voice`, then `check`, `press`, `same` and `shot`, and all of them again after any change: the tool knows which version each one saw. Open `turned.jpg` first: the page upside down and in negative, where you see weight and not words. Note where it is heavy or empty by accident. Then open every other picture in `build/shots/`, the 3x zooms and `grey-120.png` too. Ask what looks accidental: a word touching an edge, two things the same size, a gap that is nearly but not quite equal. Fix those yourself.
 
 ## What you leave for the next one
 

@@ -1,4 +1,4 @@
-/* global MutationObserver, document, speechSynthesis, window */
+/* global HTMLMediaElement, MutationObserver, document, window */
 // Presses everything on the finished page that speaks or is a button, at phone size, and hears what each one says.
 import { openCard } from './browser.mjs';
 
@@ -10,7 +10,10 @@ export async function press(browser, path) {
       window.said = [];
       window.changes = 0;
       new MutationObserver((list) => (window.changes += list.length)).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-      if (window.speechSynthesis) speechSynthesis.speak = (u) => window.said.push(u.text);
+      HTMLMediaElement.prototype.play = function () {
+        window.said.push(this.title);
+        return Promise.resolve();
+      };
     },
   });
   const bad = [];
@@ -28,7 +31,7 @@ export async function press(browser, path) {
     const heard = after[0] > before[0] ? await page.evaluate(() => window.said.at(-1)) : null;
     const speaks = (await el.getAttribute('data-say')) !== null;
     if (!pressed) bad.push(`"${name}" can’t be pressed: something covers it, or it never stops moving.`);
-    else if (!heard && (speaks || after[1] === before[1])) bad.push(`"${name}" ${speaks ? 'says nothing' : 'says nothing and changes nothing in the page'} when pressed.${speaks ? '' : ' Give it data-say, or let it set a class or an attribute.'}`);
+    else if (!heard && (speaks || after[1] === before[1])) bad.push(`"${name}" ${speaks ? 'says nothing' : 'says nothing and changes nothing in the page'} when pressed.${speaks ? ' It has no recording yet: studio voice <word>.' : ' Give it data-say, or let it set a class or an attribute.'}`);
     said.push({ press: name, heard });
   }
   if (!said.length) bad.push('Nothing on the page speaks. At least the word itself should.');

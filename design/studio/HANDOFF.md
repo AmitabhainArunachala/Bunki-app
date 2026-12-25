@@ -21,9 +21,12 @@ The way there is a repeatable way to make thousands of Japanese word cards, each
 - 23 of 26 whole pages from the other session got a quick yes. That says the look is right, not that a page is approved. 怒る, もったいない and 恥ずかしい have no answer.
 - The plan for 100 cards is on hold. No new cards beyond the ten.
 
+- **Voices.** All Japanese speech on every card and page comes from recordings in four ElevenLabs voices: Sakura, Asahi, Aki and Takumi. Each word keeps one of them. No device or browser voice, ever. The 16 cards have theirs in `voice/`, 193 lines. A transcriber has heard them all; no person has yet.
+- **The dictionary entry, third form.** 傾く has a new entry, built to the owner's written design: bands of paper, a sheet that can be made wider, pitch accent, one core image, a pattern to copy, close words compared, practice and questions on demand. It is a proposal and waits for an answer. 上がる and 値上げ get this form only after a yes on 傾く. It lives outside the repository, in `~/.dharma/bunki/word-pages/merge-d/`.
+
 ## The plan put to the owner on 25 December
 
-Two sessions worked it out together, and the owner said go the same day. **The four pages of point 6 were built, and the owner said no to all four the same day:** they hold more, and they lost the beauty and feel of the word cards. 傾く had its card's own pictures and failed too, so the mixing is at fault, not only the missing art. Whether cards and dictionary stay separate is with the owner now. The tool is `design/studio/entry/`: read its README first. The pages themselves, the facts and the page that shows them beside the old entries are kept outside the repository, in `~/.dharma/bunki/word-pages/`. Don't build more words this way.
+Two sessions worked it out together, and the owner said go the same day. **The four pages of point 6 were built, and the owner said no to all four the same day:** they hold more, and they lost the beauty and feel of the word cards. 傾く had its card's own pictures and failed too, so the mixing is at fault, not only the missing art. The owner then asked for another try at one page that is both, and that is what the new 傾く entry is. The tool is `design/studio/entry/`: read its README first. The pages themselves, the facts and the page that shows them beside the old entries are kept outside the repository, in `~/.dharma/bunki/word-pages/`. Don't build more words this way.
 
 1. **One page for every word.** A tool writes the facts from the app's own data, in the app's order and with its names: Kanji, Meaning, Usage, Examples, Forms, Compare. Word, reading, main meaning, level and kind of word are on the first screen. A check fails if anything from the old entry is missing.
 2. **Art takes over a part's picture, colour and lettering.** It never moves or drops a fact. Facts draw first, the picture loads after.
@@ -43,7 +46,7 @@ The example sentences aren't tied to one meaning in the data, so putting each un
 
 ## Next, in this order
 
-1. **Hear the owner on the AI pictures and on the four pages.** Answer every note, and make the change they ask for.
+1. **Hear the owner on the new 傾く entry and on the AI pictures.** Answer every note, and make the change they ask for.
 2. **Build the other six pages**, 飛ぶ 光 笑う 静か 沈む 登る: on the new pictures the owner keeps, with credits that say AI made them, or on the old prints and paintings already picked. 笑う should be lighter and warmer.
 3. **True colours.** 86 of 95 checked pictures were duller than the museums' files, because a colour profile was dropped. `studio fetch` now keeps it. The 26 older pages still need fetching again.
 4. **Facts.** Nobody has fact-checked the 23 pages.

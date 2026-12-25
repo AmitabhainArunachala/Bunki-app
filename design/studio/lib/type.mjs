@@ -2,6 +2,7 @@
 // A card writes <jv t="水面下" r="すい|めん|か" size="92" x="258" y="205" hot="水面"></jv> and this turns it into set type.
 
 import { INK, crispInk } from './ink.mjs';
+import { speaks } from './voice.mjs';
 
 // How much height each kana takes in a column, set by eye on the approved page. Anything missing takes .95.
 const ADVANCE = {
@@ -15,12 +16,14 @@ const readings = (t, r) => {
   const list = (r ?? '').split('|');
   return [...t].map((_, i) => list[i] ?? '');
 };
-/** What the phone's voice is given. Left with kanji it guesses, and says むっつ for the hour むつ, so it gets the reading on the page. */
+/** What a line is called when it is spoken: the reading on the page, since kanji alone can be read more than one way, as むつ and むっつ. */
 export const spoken = (t, r) => {
   if (!r) return t;
   const read = readings(t, r);
   return [...t].map((c, i) => (read[i] === '~' ? '' : read[i] || c)).join('');
 };
+/** A line speaks when touched. A comma set on its own has nothing to say, so it is no button. */
+const heard = (say) => (speaks(say) ? `role="button" tabindex="0" lang="ja" data-say="${esc(say)}"` : 'lang="ja"');
 const hotSpan = (t, hot) => {
   const at = hot ? t.indexOf(hot) : -1;
   const from = at < 0 ? -1 : [...t.slice(0, at)].length;
@@ -91,7 +94,7 @@ function giant({ t, r, sz, hot, w, say, reading, cls, x, y, down }) {
     });
   });
   const [wide, high] = down ? [sz, at] : [at, sz + lead];
-  return `<div class="v crisp ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? spoken(t, r))}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${wide.toFixed(1)}u;height:${high.toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v crisp ${cls}" ${heard(say ?? spoken(t, r))} aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${wide.toFixed(1)}u;height:${high.toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 export function column({ t, r, size, x = 0, y = 0, hot, w = 600, say, gap = 0.035, rs, cls = '', kana = 0.94, cell, spacing }) {
@@ -130,7 +133,7 @@ export function column({ t, r, size, x = 0, y = 0, hot, w = 600, say, gap = 0.03
       out += `<i class="rb" style="left:${(sz * 1.07).toFixed(2)}u;top:${(p + (step - h) / 2 + q * s).toFixed(2)}u;width:${s.toFixed(2)}u;font-size:${s.toFixed(2)}u;line-height:${s.toFixed(2)}u">${z}</i>`;
     });
   });
-  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? spoken(t, r))}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${sz}u;height:${top.toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v${crisp(sz, w, spacing)} ${cls}" ${heard(say ?? spoken(t, r))} aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${sz}u;height:${top.toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = '', kana = 0.95, spacing }) {
@@ -158,7 +161,7 @@ export function line({ t, r, size, x = 0, y = 0, hot, w = 600, say, rs, cls = ''
     }
     left += s * ('、。'.includes(c) ? 0.6 : wide);
   });
-  return `<div class="v${crisp(sz, w, spacing)} ${cls}" role="button" tabindex="0" lang="ja" data-say="${esc(say ?? spoken(t, r))}" aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${left.toFixed(1)}u;height:${(sz + lead).toFixed(1)}u;font-weight:${w}">${out}</div>`;
+  return `<div class="v${crisp(sz, w, spacing)} ${cls}" ${heard(say ?? spoken(t, r))} aria-label="${esc(t)}" style="left:${x}u;top:${y}u;width:${left.toFixed(1)}u;height:${(sz + lead).toFixed(1)}u;font-weight:${w}">${out}</div>`;
 }
 
 // Japanese inside an English line: kana sit in full squares and leave holes, so they are set closer and a touch smaller.
