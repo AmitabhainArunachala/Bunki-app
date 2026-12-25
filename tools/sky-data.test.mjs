@@ -19,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import vm from 'node:vm';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
+import { correctedContext } from './sky-context-corrections.mjs';
 
 const ORIGINAL_SKY_HASHES = Object.freeze({
   'sky-data.json': '85c0db0477885b7b34dbc24543cdb25671d638d0e5498ac1aa0539684d40c3e0',
@@ -325,11 +326,11 @@ describe("the sky's context, one file per licence pool", () => {
     expect(joined.counts).toEqual({
       articles: 156,
       sentences: 12713,
-      wordsWithSentence: 5809,
+      wordsWithSentence: 5737,
       sentencesFromArticles: 2255,
       sentencesFromExamples: 10458,
-      sentencesWithEnglish: 9526,
-      wordSentenceLinks: 16079,
+      sentencesWithEnglish: 9522,
+      wordSentenceLinks: 15496,
       articleWordLinks: 8172,
       grammar: 244,
     });
@@ -365,7 +366,7 @@ describe("the sky's context, one file per licence pool", () => {
         marks += 1;
       });
     }
-    expect(marks).toBe(16079);
+    expect(marks).toBe(15496);
     for (const words of joined.articleWords)
       for (const wi of words) expect(wi >= 0 && wi < SKY.words.length).toBe(true);
   });
@@ -439,9 +440,11 @@ describe("the sky's context, one file per licence pool", () => {
       grammarTwin: keep.map((i) => ctx.grammarTwin[i]),
     };
     expect(ctx.grammarSource.length - keep.length).toBe(289);
+    // the approved context with the readers' signed corrections put in, and with nothing else changed
+    const corrected = correctedContext(expected, SKY.words);
     for (const key of Object.keys(ctx))
       if (key !== 'built' && key !== 'notes')
-        expect(isDeepStrictEqual(joined[key], expected[key]), `context ${key}`).toBe(true);
+        expect(isDeepStrictEqual(joined[key], corrected[key]), `context ${key}`).toBe(true);
   });
 });
 
