@@ -179,6 +179,29 @@ describe('short phrases retain one reading for each printed part', () => {
     return { read, readTe, D, breakdownLead: api.readerDoorLead };
   };
 
+  it('a reading drops no kana its phrase prints, and three once-short readings stay whole', () => {
+    const printedKana = (ja) => [...normalize(ja)].filter((ch) => /[ぁ-ゖー]/u.test(ch));
+    const dropped = rows
+      .filter(({ phrase }) => {
+        const reading = normalize(phrase[1] || '');
+        let at = 0;
+        return (
+          reading &&
+          !printedKana(phrase[0]).every((ch) => {
+            at = reading.indexOf(ch, at) + 1;
+            return at > 0;
+          })
+        );
+      })
+      .map(({ phrase }) => phrase[0] + ' → ' + phrase[1]);
+    assert.deepEqual(dropped, []);
+    const readingOf = (key, ja) =>
+      rows.find(({ word, phrase }) => word === key && phrase[0] === ja)?.phrase[1];
+    assert.equal(readingOf('もしもし', 'もしもし、今いい？'), 'もしもしいまいい');
+    assert.equal(readingOf('筆', '筆に墨を含ませる'), 'ふでにすみをふくませる');
+    assert.equal(readingOf('受け取り', '店頭受け取り'), 'てんとううけとり');
+  });
+
   it('keeps the contextual auxiliary meaning on the slip, in the breakdown and on the word page', () => {
     const { readTe, D, breakdownLead } = senseTools();
     const cases = [
@@ -777,6 +800,12 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
   it('every note has a real reader position, an independent word link and a spelling outside both dictionaries', () => {
     const dict = data('share_alike/dict').words,
       old = data('share_alike/words').words;
+    // the notes were written where no list had a meaning; a line checked since then may stand beside one
+    const checked = new Set(
+      JSON.parse(readFileSync(resolve(CORRIDOR, 'tools/word-corrections.json'), 'utf8')).words.map(
+        ([word]) => word,
+      ),
+    );
     const extra = new Set(
       data('share_alike/dict-v2/index').entries.flatMap((row) => [row[1], ...row[4], ...row[5]]),
     );
@@ -809,7 +838,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
             assert.equal(t.p, pos);
             assert.equal(note.baseReading, base);
             assert.equal(dict[t.b], undefined, key);
-            assert.ok(!old[t.b]?.g && !extra.has(t.b), key);
+            assert.ok((!old[t.b]?.g || checked.has(t.b)) && !extra.has(t.b), key);
             assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
             assert.ok(note.lead && [...note.lead].length <= 24, key);
             assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
@@ -841,7 +870,7 @@ describe('passage notes for words missing from the bundled dictionaries', () => 
           if (witnessed.has(key)) return;
           witnessed.add(key);
           assert.equal(dict[t.b], undefined, key);
-          assert.ok(!old[t.b]?.g && !extra.has(t.b), key);
+          assert.ok((!old[t.b]?.g || checked.has(t.b)) && !extra.has(t.b), key);
           assert.ok(dict[note.related]?.r && dict[note.related].m?.[0], note.related);
           assert.ok(note.lead && [...note.lead].length <= 24, key);
           assert.match(note.ja, /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);

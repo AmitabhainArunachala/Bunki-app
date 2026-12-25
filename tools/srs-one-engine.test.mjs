@@ -13,6 +13,10 @@ import process from 'node:process';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { corridorDeclarations } from './corridor-declarations.mjs';
+import { studyClock } from '../prototypes/corridor/modules/study-day.mjs';
+import { readableAccent } from '../prototypes/corridor/decks/player/room-skin.mjs';
+import vm from 'node:vm';
 
 const ROOT = fileURLToPath(new globalThis.URL('..', import.meta.url));
 const CORRIDOR = join(ROOT, 'prototypes/corridor');
@@ -144,4 +148,74 @@ describe('the same answers give the same dates everywhere', () => {
     // answers your own texts kept from before the study day replay to the dates they had
     expect(moved).toEqual([]);
   });
+});
+
+it('the month on Me names the study day: at 00:40 today is still the evening before', () => {
+  const at = (iso) =>
+    class extends Date {
+      constructor(...args) {
+        super(...(args.length ? args : [iso]));
+      }
+    };
+  const lifted = corridorDeclarations('corridor.js', ['meSealsPart']);
+  const month = (iso, seal) => {
+    const cells = [];
+    const el = (tag, cls = '', text = '') => {
+      const node = {
+        tag,
+        cls,
+        text,
+        kids: [],
+        dataset: {},
+        style: { setProperty() {} },
+        setAttribute() {},
+        addEventListener() {},
+      };
+      node.classList = { add: (...more) => (node.cls += ` ${more.join(' ')}`) };
+      node.append = (...kids) => node.kids.push(...kids);
+      if (/^me-day($| )/u.test(cls)) cells.push(node);
+      return node;
+    };
+    const key = (d) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    vm.runInNewContext(`${lifted}\nmeSealsPart(days, null)`, {
+      Date: at(iso),
+      days: new Map([[seal, { cards: 3 }]]),
+      dayKey: key,
+      studyClock,
+      el,
+      tx: (ja) => ja,
+      bi: () => false,
+      meMonthBack: 0,
+      ME_MONTHS_EN: Array(12).fill('month'),
+      Map,
+      Set,
+      Math,
+      String,
+      Array,
+    });
+    const today = cells.filter((cell) => cell.cls.includes('is-today'));
+    return today.map((cell) => [cell.kids[0].text, cell.cls.includes('seal')]);
+  };
+  expect(month('2027-01-15T00:40:00', '2027-01-14')).toEqual([['14', true]]);
+  expect(month('2027-01-01T00:40:00', '2026-12-31')).toEqual([['31', true]]);
+  expect(month('2027-01-15T12:00:00', '2027-01-15')).toEqual([['15', true]]);
+});
+
+it('a colour of the learner stays visible on the ground of the room', () => {
+  const light = { ink: '#1b2430', surface: '#ffffff' };
+  const seen = (hex, on) => {
+    const lum = (h) =>
+      [1, 3, 5]
+        .map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const [a, b] = [lum(hex), lum(on)].sort((p, q) => q - p);
+    return (a + 0.05) / (b + 0.05);
+  };
+  for (const pick of ['#ffff66', '#fdfdfd', '#e8ff6b', '#2f5bd3'])
+    expect(
+      seen(readableAccent({ accent: pick, ...light, floor: 3 }), light.surface),
+    ).toBeGreaterThanOrEqual(3);
+  expect(readableAccent({ accent: '#2f5bd3', ...light, floor: 3 })).toBe('#2f5bd3');
 });

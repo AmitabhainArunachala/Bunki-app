@@ -395,6 +395,7 @@
       e.preventDefault(); e.stopPropagation();
     };
     window.addEventListener('keydown', onKey, true);
+    { const unbind = S.unbind; S.unbind = () => { window.removeEventListener('keydown', onKey, true); unbind?.(); }; }   // (left on the window it would keep the whole sky that was taken down in memory)
 
     /* ------------------------------------------------------------ the switch */
     let requested = 0;

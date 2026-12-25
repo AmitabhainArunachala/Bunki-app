@@ -18,6 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { correctDeck, readCorrections } from '../deck-corrections.mjs';
 
 const checkout = realpathSync(fileURLToPath(new URL('../..', import.meta.url)));
 const pin = JSON.parse(readFileSync(new URL('./canonical-decks-source.json', import.meta.url)));
@@ -73,13 +74,20 @@ export function verifyCanonicalSource(directory) {
 export function verifyCanonicalDeckOutput(bunkiRoot, outputDirectory) {
   const root = realpathSync(resolve(bunkiRoot));
   const output = externalDirectory(outputDirectory, root);
+  // The shipped packs are the producer's bytes with this repository's own corrections laid over them.
+  const corrections = readCorrections(root);
+  const expected = (pack, name) => {
+    const bytes = regularFile(output, `${pack}/${name}`);
+    if (name !== 'deck.json' || !corrections.some((row) => row.deck === pack)) return bytes;
+    return Buffer.from(
+      JSON.stringify(correctDeck(pack, JSON.parse(bytes.toString('utf8')), corrections)),
+    );
+  };
   for (const pack of packs) {
     for (const name of ['deck.json', 'tokens.json']) {
       const path = `${pack}/${name}`;
       assert(
-        regularFile(output, path).equals(
-          regularFile(join(root, 'prototypes/corridor/decks'), path),
-        ),
+        expected(pack, name).equals(regularFile(join(root, 'prototypes/corridor/decks'), path)),
         `Canonical deck byte parity mismatch: ${path}`,
       );
     }

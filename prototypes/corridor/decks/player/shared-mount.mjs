@@ -242,7 +242,9 @@ function roomCardRequest(cards) {
  * An unpaired room has no server to take it, so it read Pending forever. The room is given the same journal with one
  * change: its appendAsync keeps a new card request by Bunki's keep before it answers, then accepts the entry the way a
  * server does (acceptIntentEntries), so the popover redraws reading Saved. An Undo of such a request takes back only the
- * card that request made, and is accepted too. Every other entry, and every other method, is the journal's own. */
+ * card that request made, and is accepted too. Every other entry, and every other method, is the journal's own.
+ * The entry holds the form that was tapped (読ん); the frame says with wordOf which word it is in its passage (読む), for
+ * the keep alone, so what the journal writes stays as the engine made it. */
 function roomCardJournal(journal,learner,cards) {
   if(!['appendAsync','readEntries','sync'].every(name=>typeof journal?.[name]==='function'))return journal;
   const undos=new Map();
@@ -255,9 +257,10 @@ function roomCardJournal(journal,learner,cards) {
     const {acks,headServerSeq}=acceptIntentEntries(durable,mine,{learner});
     return {acks,entries:[],hasMore:false,headServerSeq};
   }})).catch(()=>{}));
-  const settle=async entry=>{
+  const settle=async (entry,wordOf)=>{
     if(entry?.type==='card-request'){
-      const outcome=await cards.keep({surface:entry.data?.surface||'',reading:entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
+      const word=typeof wordOf==='function'?await wordOf().catch(()=>null):null;
+      const outcome=await cards.keep({surface:entry.data?.surface||'',lemma:word?.lemma||'',reading:word?.reading||entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
       if(!CARD_KEPT.has(outcome?.status))return;
       if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
       await accept(entry.cmdId);
@@ -266,11 +269,11 @@ function roomCardJournal(journal,learner,cards) {
       if(await undo())await accept(entry.cmdId);
     }
   };
-  return Object.freeze({...journal,async appendAsync(type,data) {
+  return Object.freeze({...journal,async appendAsync(type,data,wordOf) {
     const entry=await journal.appendAsync(type,data);
     // bounded: a keep that never answers leaves the entry as written (Pending) and the popover free
     let timer;
-    await Promise.race([settle(entry).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,10000);})]).finally(()=>clearTimeout(timer));
+    await Promise.race([settle(entry,wordOf).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,10000);})]).finally(()=>clearTimeout(timer));
     return entry;
   }});
 }

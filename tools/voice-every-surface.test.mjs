@@ -130,7 +130,7 @@ describe('every surface speaks (M2)', () => {
       el: page.el,
     });
   it.each([
-    ['森', 'もり', ['もり']],
+    ['森', 'もり', ['森']],
     ['日', 'ニチ・ジツ・ひ', ['ニチ', 'ジツ', 'ひ']],
     ['食', 'ショク・た.べる', ['ショク', 'たべる']],
     ['すぐ', '', ['すぐ']],
@@ -156,6 +156,38 @@ describe('every surface speaks (M2)', () => {
   });
 });
 
+describe('a press while the sound is on its way', () => {
+  it('leaves it on its way; once it sounds, a press stops it', async () => {
+    const page = await voicePage();
+    const box = page.html('button', { id: 'card-say' });
+    page.show(
+      page.html(
+        'div',
+        { class: 'chat-log' },
+        page.html('p', { class: 'chat-turn tutor' }, '昨日は雨でした。'),
+      ),
+      box,
+    );
+    const press = {
+      mark: () => page.mark('tutor-turn').click(),
+      word: () => page.api.sayWord({ text: 'あめ', word: '飴', button: box }),
+    };
+    for (const name of ['mark', 'word']) {
+      const before = page.reads.length;
+      press[name]();
+      const { session } = page.now();
+      session.state = 'loading';
+      press[name]();
+      press[name]();
+      expect(page.reads.length, name).toBe(before + 1);
+      expect(session.ended, name).toBe(false);
+      session.state = 'playing';
+      press[name]();
+      expect(session.ended, name).toBe(true);
+    }
+  });
+});
+
 describe('only pause stops what a press started (M7)', () => {
   const chat = (page) =>
     page.html(
@@ -176,7 +208,7 @@ describe('only pause stops what a press started (M7)', () => {
     expect(page.now()).toBe(reply);
     // his own press on the word's 音 is a press: it is said
     page.api.sayWord({ text: 'もり', word: '森', button: word });
-    expect(page.now().texts).toEqual(['もり']);
+    expect(page.now().texts).toEqual(['森']);
   });
 
   it('with nothing said, or only a word that said itself, an opened word speaks as before', async () => {
@@ -184,10 +216,10 @@ describe('only pause stops what a press started (M7)', () => {
     const [first, second] = [slip(page), slip(page)];
     page.show(chat(page), first, second);
     page.api.sayWord({ text: 'もり', word: '森', button: first, automatic: true });
-    expect(page.now().texts).toEqual(['もり']);
+    expect(page.now().texts).toEqual(['森']);
     expect(page.api.canSay('かわ', '川')).toBe(true);
     page.api.sayWord({ text: 'かわ', word: '川', button: second, automatic: true });
-    expect(page.now().texts).toEqual(['かわ']);
+    expect(page.now().texts).toEqual(['川']);
     page.finish();
     page.mark('tutor-turn').click();
     page.finish();

@@ -4,8 +4,8 @@
  * default), and so do its queue and its daily limits. A sitting that runs past midnight is still one day; an answer in the
  * evening and one the next morning are a day apart.
  *
- * Pure: no storage, no imports, no ambient clock beyond a default argument. Calendar pages (the month, article dates,
- * file names) keep the calendar's own midnight and do not ask this file.
+ * Pure: no storage, no imports, no ambient clock beyond a default argument. The month of seals on Me asks this file, since
+ * its seals are filed by the study day. Article dates and file names keep the calendar's own midnight.
  */
 export const DAY_STARTS_AT_HOUR = 4;
 const HOUR = 3_600_000;

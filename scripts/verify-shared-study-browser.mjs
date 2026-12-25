@@ -133,10 +133,16 @@ async function checkDictionaryPopup(frame, surface, label) {
           .map(({ taskKey, head, card }) => ({ taskKey, head, card })),
       };
     });
+  // the learner's own events, whether they still wait or were settled as they were saved
+  const ownEvents = () =>
+    frame.evaluate(async () => {
+      const { canonical, local } = await bunkiSharedStudy.store.readState();
+      return [...Object.values(canonical), ...Object.values(local)]
+        .map((row) => row.event)
+        .filter((event) => event.install !== '@server');
+    });
   const before = await state(),
-    oldIds = await frame.evaluate(async () =>
-      (await bunkiSharedStudy.store.outbox()).map((row) => row.event.id),
-    );
+    oldIds = (await ownEvents()).map((event) => event.id);
   await frame.locator('[data-card]').press('Enter');
   await frame.waitForSelector('[data-study=back]');
   await frame
@@ -169,13 +175,7 @@ async function checkDictionaryPopup(frame, surface, label) {
     before,
     'Dictionary lookup does not change reviews, schedules, permits, introductions or settings',
   );
-  const added = await frame.evaluate(
-    async (old) =>
-      (await bunkiSharedStudy.store.outbox())
-        .map((row) => row.event)
-        .filter((event) => !old.includes(event.id)),
-    oldIds,
-  );
+  const added = (await ownEvents()).filter((event) => !oldIds.includes(event.id));
   assert.equal(added.length, 1);
   assert.equal(added[0].type, 'capture');
   assert.equal(added[0].data.kind, 'lookup');

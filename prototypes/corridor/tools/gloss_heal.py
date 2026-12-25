@@ -23,6 +23,9 @@ import re
 from pathlib import Path
 
 GLOSS_CAP = 32
+# word -> [word, reading, meaning, the reading that stood there, where it was wrong]
+CHECKED = {row[0]: row for row in json.loads(
+    (Path(__file__).resolve().parent / "word-corrections.json").read_text("utf-8"))["words"]}
 MAX_SENSES = 3
 MAX_GLOSSES = 3
 # E2's reviewed word/reading pairs. Short or empty source glosses can be wrong
@@ -85,6 +88,10 @@ def short(gloss: str) -> str:
 
 
 def sky_gloss(word: str, reading: str, gloss: str) -> str:
+    checked = CHECKED.get(word)
+    # a checked line stands whole: without its brackets "(not) very" would say "very"
+    if checked and gloss == checked[2] and reading == checked[1]:
+        return gloss
     reviewed = REVIEWED_SKY_GLOSSES.get((word, reading))
     return reviewed if reviewed is not None else short(gloss)
 
@@ -97,6 +104,20 @@ def apply_reviewed_glosses(words: dict[str, dict]) -> int:
         if replacement is not None and rec.get("g", "") != replacement:
             rec["g"] = replacement
             changed += 1
+    return changed
+
+
+def apply_checked_words(words: dict[str, dict]) -> int:
+    """The checked lines, last of all: heal_words may complete a long one again. A row whose
+    reading is neither the checked one nor the one that stood there is another word and stays."""
+    changed = 0
+    for word, reading, gloss, *was in CHECKED.values():
+        rec = words.get(word)
+        if rec is None or rec.get("r", "") not in (reading, *was):
+            continue
+        if rec.get("r", "") != reading or rec.get("g", "") != gloss:
+            changed += 1
+        rec["r"], rec["g"] = reading, gloss
     return changed
 
 
@@ -192,6 +213,7 @@ if __name__ == "__main__":
     path = share / "words.json"
     data = json.loads(path.read_text("utf-8"))
     n = heal_words(data["words"], share)
+    checked = apply_checked_words(data["words"])
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8")
     left = [w for w, r in data["words"].items() if len(r.get("g", "")) == GLOSS_CAP]
-    print(f"glosses completed: {n}; still exactly at the cap: {len(left)}")
+    print(f"glosses completed: {n}; checked lines set: {checked}; still exactly at the cap: {len(left)}")

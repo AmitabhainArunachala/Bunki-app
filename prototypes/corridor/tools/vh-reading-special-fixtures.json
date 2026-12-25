@@ -6,7 +6,7 @@
     {
       "article": "aozora:000628",
       "file": "aozora-000628.json",
-      "sha256": "4c5d1870620e88026c4c69dd5b243f3e0484dc6a2e40624b6d7b69c17fcb9163",
+      "sha256": "6b5d6b750564e8baf0aabcfcb86218dd9447ff90b7014911c46fa9896a069301",
       "proofs": [
         {
           "index": 76,
@@ -1263,7 +1263,7 @@
     {
       "article": "bunki-graded-n3-hashira-counter",
       "file": "bunki-graded-n3-hashira-counter.json",
-      "sha256": "663003ccaef50156e5ea34e277338eddace6aaf6d6b246eec5c0fc5877afbdcb",
+      "sha256": "5e8f8fcfb2022fe9ba8a86dd6a00399383f711660bc2288e7f2a6c0ae3b3b3dc",
       "proofs": [
         {
           "index": 241,
@@ -1402,7 +1402,7 @@
     {
       "article": "mext:b_menu-houdou-mext_01683",
       "file": "mext-b_menu-houdou-mext_01683.json",
-      "sha256": "4d9814182c9bc0fdf5a9f8c4c23201ee277fc9174e4f942dce99b2ec6776f06b",
+      "sha256": "8e222f50d39bfc1c2777c0baccd0be756eb8177898cc24cb6d4c260ebc442cf2",
       "proofs": [
         {
           "index": 257,

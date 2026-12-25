@@ -4,9 +4,9 @@
  *
  * Verifies:
  *   1. Pool firewall: `share_alike/near.json` contains ZERO `meaningLinks` and is never mutated.
- *   2. Exact 8,273 / 8,273 ordered V14 word edges matching pinned SHA-256
- *      `1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1`.
- *   3. Exact 1,880 / 1,880 V14 kanji edges (510 sameKun + 582 differsInTheRadicalOnly + 788 sameSoundPart)
+ *   2. Exact 8,276 / 8,276 ordered V14 word edges matching pinned SHA-256
+ *      `ce0262e1ce8a37458f41b1ad638133fe94ea6f6f02901a404690970a7b88ad7c`.
+ *   3. Exact 1,896 / 1,896 V14 kanji edges (526 sameKun + 582 differsInTheRadicalOnly + 788 sameSoundPart)
  *      including portable column-decoding field integrity (`開→形` carries `部 彡 vs 門`).
  *   4. Exact 290 / 290 PDF-verified 文化庁「異字同訓」 words (294 `byWordReading` keys) with
  *      mandatory CC BY 4.0 attribution, source URL, no-endorsement notice, strict reading-mismatch
@@ -33,15 +33,16 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CORRIDOR = resolve(HERE, '..');
 const DEFAULT_DATA = join(DEFAULT_CORRIDOR, 'data');
 
-export const PINNED_V14_WORD_EDGES_COUNT = 8273;
+// V14's rules on the checked readings of 2026-12-25; the map as it was frozen had 8,273 word and 1,880 kanji edges
+export const PINNED_V14_WORD_EDGES_COUNT = 8276;
 export const PINNED_V14_WORD_EDGES_SHA256 =
-  '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
-export const PINNED_V14_KANJI_SAME_KUN = 510;
+  'ce0262e1ce8a37458f41b1ad638133fe94ea6f6f02901a404690970a7b88ad7c';
+export const PINNED_V14_KANJI_SAME_KUN = 526;
 export const PINNED_V14_KANJI_CONFUSED = 582;
 export const PINNED_V14_KANJI_SIMILAR_SOUND = 788;
-export const PINNED_V14_KANJI_TOTAL = 1880;
+export const PINNED_V14_KANJI_TOTAL = 1896;
 export const PINNED_V14_KANJI_EDGES_SHA256 =
-  'c1839bc3fc38810ff61c79e532b330a90ede1d52a9f767992180e5a3ca6500c5';
+  'de22104bcff1e68bb469fb12e0af34619019aef8a8e27bffc2fb5637466683d0';
 export const PINNED_IJI_WORDS_COUNT = 290;
 export const PINNED_IJI_BY_WORD_READING_COUNT = 294;
 export const PINNED_IJI_BY_WORD_READING_SHA256 =
@@ -158,7 +159,7 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
     hideWordSet: hideSet,
   });
 
-  // 2. Exact 8,273 / 8,273 ordered V14 word edges + pinned SHA-256
+  // 2. Exact 8,276 / 8,276 ordered V14 word edges + pinned SHA-256
   const canonicalOrderedRows = [];
   let wordEdgeTotal = 0;
   let sameNativeTotal = 0;
@@ -204,7 +205,7 @@ export function runV14JoinedJudge({ dataDir = DEFAULT_DATA, corridorDir = null }
     `actual=${actualWordEdgesSha} expected=${PINNED_V14_WORD_EDGES_SHA256}`,
   );
 
-  // 3. Exact 1,880 / 1,880 kanji edges + pinned SHA-256 + field integrity
+  // 3. Exact 1,896 / 1,896 kanji edges + pinned SHA-256 + field integrity
   let kSame = 0;
   let kConf = 0;
   let kSnd = 0;

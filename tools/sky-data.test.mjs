@@ -19,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import vm from 'node:vm';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
+import { correctedContext } from './sky-context-corrections.mjs';
 
 const ORIGINAL_SKY_HASHES = Object.freeze({
   'sky-data.json': '85c0db0477885b7b34dbc24543cdb25671d638d0e5498ac1aa0539684d40c3e0',
@@ -49,26 +50,35 @@ const EXTRA = json('data/share_alike/reference-extra.json');
 const STORED = json('data/proprietary_safe/sem.json').edges;
 const REPO = new URL('../', import.meta.url);
 const RELATIONS = new Set(['syn', 'ant', 'reg', 'fam', 'col', 'thm']);
+const CHECKED = new Map(json('tools/word-corrections.json').words.map((row) => [row[0], row]));
+/** the reference with the checked lines on it: a named word takes its checked reading and meaning, nothing else moves */
+const withCheckedLines = (data) => ({
+  ...data,
+  words: data.words.map((row) => {
+    const [, reading, meaning] = CHECKED.get(row[0]) || [];
+    return meaning ? [row[0], reading || row[1], meaning, ...row.slice(3)] : row;
+  }),
+});
 const unbracketed = (text) => String(text || '').replace(/\s*\([^)]*\)/gu, '');
 const REVIEWED_GLOSSES = new Map([
   ['撮る\tとる', 'to take (a photograph)'],
   ['正確\tせいかく', 'accurate, correct, precise'],
-  ['～等\t～とう', 'class, rank'],
-  ['伯父さん\tおじさん', 'uncle'],
-  ['納める\tおさめる', 'to pay (fees, taxes), to supply'],
-  ['空く\tあく', 'to open, to become empty'],
-  ['人目\tひとめ', 'public gaze, notice'],
+  ['～等\t～とう', 'etc., and the like; class'],
+  ['伯父さん\tおじさん', "uncle (older than one's parent; polite)"],
+  ['納める\tおさめる', 'to pay, to supply; to put away'],
+  ['空く\tあく', 'to become vacant, to be free, to be empty'],
+  ['人目\tひとめ', "other people's eyes, public attention"],
   ['現在\tげんざい', 'the present, now'],
-  ['者\tもの', 'person'],
+  ['者\tもの', 'person (formal or humble)'],
   ['多少\tたしょう', 'a little, some'],
-  ['昼食\tちゅうしょく', 'lunch'],
+  ['昼食\tちゅうしょく', 'lunch (slightly formal)'],
   ['親類\tしんるい', 'relative, relation'],
   ['関西\tかんさい', 'Kansai region'],
   ['関東\tかんとう', 'Kantō region'],
   ['繊維\tせんい', 'fiber'],
   ['着色\tちゃくしょく', 'coloring'],
-  ['凍結\tとうけつ', 'freezing'],
-  ['重み\tおもみ', 'weight'],
+  ['凍結\tとうけつ', 'freezing over; freeze (on prices, funds)'],
+  ['重み\tおもみ', 'weight; weightiness, importance'],
 ]);
 
 describe('the sky data, one file per licence pool', () => {
@@ -157,6 +167,10 @@ describe('the sky data, one file per licence pool', () => {
         continue;
       }
       if (!gloss) continue;
+      if (CHECKED.get(word)?.[2] === stored.g) {
+        expect(gloss, `${word}: the checked line stands whole`).toBe(stored.g);
+        continue;
+      }
       const sources = [
         stored.g,
         DICT[word]?.m?.join('; '),
@@ -325,11 +339,11 @@ describe("the sky's context, one file per licence pool", () => {
     expect(joined.counts).toEqual({
       articles: 156,
       sentences: 12713,
-      wordsWithSentence: 5809,
+      wordsWithSentence: 5737,
       sentencesFromArticles: 2255,
       sentencesFromExamples: 10458,
-      sentencesWithEnglish: 9526,
-      wordSentenceLinks: 16079,
+      sentencesWithEnglish: 9522,
+      wordSentenceLinks: 15496,
       articleWordLinks: 8172,
       grammar: 244,
     });
@@ -365,7 +379,7 @@ describe("the sky's context, one file per licence pool", () => {
         marks += 1;
       });
     }
-    expect(marks).toBe(16079);
+    expect(marks).toBe(15496);
     for (const words of joined.articleWords)
       for (const wi of words) expect(wi >= 0 && wi < SKY.words.length).toBe(true);
   });
@@ -413,11 +427,13 @@ describe("the sky's context, one file per licence pool", () => {
 
   test('the pools add up to the live design files (SKY_LIVE_DIR), the 289 rows left out aside', () => {
     const live = (name) => JSON.parse(originalSkyBytes(name));
-    const data = adaptSkyReference({
-      dataBytes: originalSkyBytes('sky-data.json'),
-      contextBytes: originalSkyBytes('sky-context.json'),
-      sidecarBytes: readFileSync(new URL('./fixtures/sky-reference-19.json', import.meta.url)),
-    });
+    const data = withCheckedLines(
+      adaptSkyReference({
+        dataBytes: originalSkyBytes('sky-data.json'),
+        contextBytes: originalSkyBytes('sky-context.json'),
+        sidecarBytes: readFileSync(new URL('./fixtures/sky-reference-19.json', import.meta.url)),
+      }),
+    );
     const context = vm.runInNewContext(
       `${corridorDeclarations('sky/mount.mjs', ['joinSkyData'])}\njoinSkyData(sky, sem)`,
       { sky: SKY, sem: SEM },
@@ -439,9 +455,11 @@ describe("the sky's context, one file per licence pool", () => {
       grammarTwin: keep.map((i) => ctx.grammarTwin[i]),
     };
     expect(ctx.grammarSource.length - keep.length).toBe(289);
+    // the approved context with the readers' signed corrections put in, and with nothing else changed
+    const corrected = correctedContext(expected, SKY.words);
     for (const key of Object.keys(ctx))
       if (key !== 'built' && key !== 'notes')
-        expect(isDeepStrictEqual(joined[key], expected[key]), `context ${key}`).toBe(true);
+        expect(isDeepStrictEqual(joined[key], corrected[key]), `context ${key}`).toBe(true);
   });
 });
 
@@ -743,7 +761,7 @@ describe('strict reviewed sky reference migration', () => {
       for (const [k, v] of Object.entries(a)) expect(v.equals(before[k])).toBe(true);
     });
   test('valid adapted reference passes retained whole-join predicate', () =>
-    originalWholeComparison(adaptSkyReference(migrationInputs())));
+    originalWholeComparison(withCheckedLines(adaptSkyReference(migrationInputs()))));
   for (const dimension of [
     'approved-gloss',
     'unrelated-word',
@@ -751,7 +769,7 @@ describe('strict reviewed sky reference migration', () => {
     'one-replacement-disabled',
   ])
     test('retained whole-join rejects mutated output ' + dimension, () => {
-      const d = adaptSkyReference(migrationInputs());
+      const d = withCheckedLines(adaptSkyReference(migrationInputs()));
       if (dimension === 'approved-gloss')
         d.words[MIGRATION_CELLS[0].skyRowIndexZeroBased][2] += 'wrong';
       if (dimension === 'unrelated-word') d.words[0][2] += 'wrong';

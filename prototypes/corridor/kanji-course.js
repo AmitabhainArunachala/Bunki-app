@@ -1687,9 +1687,9 @@
       reason: 'Requires exact source revalidation and qualified editorial review.' },
     explanations: { enabled: false, status: 'withheld-pending-qualified-editor' },
     sources: {
-      words: { path: 'data/share_alike/words.json', sha256: 'ed485e7caf2956ef6d7aac03352b32feabbb04224898acc41f2deaaaa6b12aed' },
+      words: { path: 'data/share_alike/words.json', sha256: 'c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14' },
       kanji: { path: 'data/share_alike/kanji.json', sha256: '8ce7ad0151a2bf487bda72c384460eca908fc1bdc2a4073042b9e3db7342d2ce' },
-      family: { path: 'data/share_alike/kanji-family.json', sha256: 'd164ec7b2fe39c5920d7fc05f4731c79db535815c5495aea7c2904b59532499b' },
+      family: { path: 'data/share_alike/kanji-family.json', sha256: '7693d24b739a99a3a02214426fedfad855c3a58360747d5bb27e6e94a71547bc' },
     },
     counts: { units: UNITS.length, characters: UNITS.reduce((sum, unit) => sum + unit.targets.length, 0),
       wordExamples: UNITS.reduce((sum, unit) =>

@@ -24,7 +24,9 @@
  *  - Node: services/voice/node.mjs puts it in front of the local preview's static host;
  *  - Cloudflare Pages: copied as `_worker.js` beside the phone copy's files. Its default export
  *    answers the voice route with the `FAL_KEY` secret and hands every other request to the
- *    site's own files (env.ASSETS).
+ *    site's own files (env.ASSETS). Anybody can reach that address, so it makes a new clip only
+ *    when the lock bound as `VOICE_RATE` says yes (services/voice/rate-worker, over a service
+ *    binding: a Pages project holds no rate limit itself). With no lock, only kept clips play.
  *
  * The key is read from the server's own environment, used in one Authorization header to fal and
  * nowhere else: never logged, written, put in a URL or a response. No spending ceiling; only a
@@ -298,7 +300,8 @@ function json(status, body, headers = {}) {
  * The voice route. `route(request)` answers a voice path with a Response and anything else with
  * null. `falKey()` reads the key where the server keeps it; `store` keeps clips; `record(row)`
  * gets one row per new clip asked of fal (characters, estimated cost, time; never the text or the
- * key); `limiter(request)` may refuse a new clip (an optional rate limit of the platform).
+ * key); `limiter(request)` may refuse a new clip, and the phone copy's Worker always gives one. It is
+ * asked before the loop guard, which every visitor shares: a refused client uses up nobody's turn.
  */
 export function createSpeakRoute({
   falKey = () => null,
@@ -338,6 +341,8 @@ export function createSpeakRoute({
     const pending = (async () => {
       const providerKey = keyNow();
       if (!providerKey) return { refused: [503, { error: 'voice-unavailable' }] };
+      if (limiter && !(await limiter(request)))
+        return { refused: [429, { error: 'request-rate-limit' }, { 'retry-after': '60' }] };
       if (!guard.allows())
         return {
           refused: [
@@ -346,8 +351,6 @@ export function createSpeakRoute({
             { 'retry-after': String(guard.retryAfterSeconds()) },
           ],
         };
-      if (limiter && !(await limiter(request)))
-        return { refused: [429, { error: 'request-rate-limit' }, { 'retry-after': '60' }] };
       const chars = [...text].length;
       const t0 = now();
       const row = (extra) => ({
@@ -430,7 +433,7 @@ export function createSpeakRoute({
     if (url.pathname !== SPEAK_PATH) return json(404, { error: 'not-found' });
     if (request.method !== 'POST') return json(405, { error: 'method' }, { allow: 'POST' });
     // the app's own pages only: a browser names the page's origin on every POST, and it must be this one (a speed bump
-    // for other sites and casual scripts, not a lock: the platform's rate limit is the lock, when it is bound)
+    // for other sites, not a lock: a script can name any origin. The lock is the limiter, asked before a clip is made)
     const origin = request.headers.get('origin');
     const site = request.headers.get('sec-fetch-site');
     if (origin !== url.origin || (site !== null && site !== 'same-origin'))
@@ -527,15 +530,16 @@ export default {
         guard: WORKER_GUARD,
         inflight: WORKER_INFLIGHT,
         waitUntil: (promise) => ctx?.waitUntil?.(promise),
-        record: (row) => console.log(JSON.stringify({ voice: 'new-clip', ...row })),
-        limiter: env.VOICE_RATE?.limit
-          ? async (req) =>
-              (
-                await env.VOICE_RATE.limit({
-                  key: req.headers.get('cf-connecting-ip') || 'anyone',
-                })
-              ).success
-          : null,
+        record: (row) => console.log(JSON.stringify({ event: 'new-clip', ...row })),
+        // a plain yes from the lock, or no new clip: none bound, or one that fails, is a no
+        limiter: async (req) => {
+          try {
+            const key = req.headers.get('cf-connecting-ip') || 'anyone';
+            return (await env.VOICE_RATE?.limit({ key }))?.success === true;
+          } catch {
+            return false;
+          }
+        },
       });
       return route(request);
     }

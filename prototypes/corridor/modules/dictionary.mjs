@@ -938,6 +938,40 @@ async function japaneseLookupDictionaryForm(surface, { reading = '', sentence = 
   return record;
 }
 
+/** M6 · the core headword of a word whose dictionary form is known: every word of the SRS Study Room's passages carries
+ * its own (読む of 読ん, 無い of なく), so nothing is guessed. `reading` is the form's (よん) or its dictionary form's (よむ);
+ * it tells apart the words one spelling has (入っ read はいっ is はいる, never いる). Of the spellings the core has for the
+ * word, the headword is the one on the card (超える, for 越える), else one in kana for a form in kana (ない of なく, する of
+ * し), else the lemma. A word the core reads another way (入る, はいる) goes by its entry's number. Null when the core has
+ * none (つ of 三つ): it is never another word that sounds the same. */
+async function dictionaryFormHeadword(surface, lemma, reading = '') {
+  const text = String(surface || '').trim(), base = String(lemma || '').trim();
+  if (!text || !base) return null;
+  const core = D.dict || {}, itself = core[text];
+  const hira = (kana) => kataToHira(String(kana || '')), spoken = hira(reading), inKana = READER_KANA.test(text);
+  // a word inflects by its own last kana (読む, never 素), and the form may come with its ending (きた, はいった)
+  const takes = (word, kana) => !spoken || hira(kana) === spoken || (hira(word).slice(-1) === hira(kana).slice(-1) &&
+    [...spoken].some((_, n, all) => lemmaTakesForm(kana, all.slice(0, n + 1).join(''), '', word)));
+  const nearest = (words) => (words.includes(text) ? text : words.find((word) => READER_KANA.test(word) === inKana) || words[0]);
+  const own = Object.keys(core).filter((word) => word === base || core[word].alt === base);
+  // the card's own spelling is a headword when it does not inflect the lemma; one in kana may be another word's (いる of
+  // 居る is not 要る), so it must inflect by itself and name no other
+  const stands = (readings) => !!itself && !itself.alt && hira(itself.r) === spoken && (JAPANESE_LOOKUP_INFLECTING.test(itself.p || '') ||
+    /^[\p{Script=Katakana}ー]+$/u.test(text) || (!inKana && readings.some((kana) => hira(kana) === spoken)));
+  if (stands([base, ...own.map((word) => core[word].r)])) return { head: text, r: itself.r };
+  const fit = own.filter((word) => takes(word, core[word].r));
+  if (fit.length) { const head = nearest(fit); return { head, r: core[head].r }; }
+  // a lemma in kana is a word written so: never the entry of a kanji read alike (て is not 手)
+  const rows = (await ensureDictionaryRowsForForm(base)).filter((row) => !READER_KANA.test(base) || row[1] === base)
+    .flatMap((row) => row[5].filter((kana, k) => readerReadingFits(row, k, base) && takes(base, kana)).map((kana) => ({ row, kana })))
+    .sort((one, other) => Number(hira(other.kana) === spoken) - Number(hira(one.kana) === spoken));
+  if (stands(rows.map(({ kana }) => kana))) return { head: text, r: itself.r };
+  const spelled = rows.flatMap(({ row, kana }) => [...row[4], ...row[5]].filter((word) =>
+    hira(core[word]?.r) === hira(kana) && dictionaryCoreMatch(word, row).compatible));
+  if (spelled.length) { const head = nearest(spelled); return { head, r: core[head].r }; }
+  return core[base] && rows.length ? { head: base, r: rows[0].kana, seq: String(rows[0].row[0]) } : null;
+}
+
 function japaneseLookupSpellingRecord(text, { reading = '', pos = '' } = {}) {
   const wanted = kataToHira(String(reading || ''));
   const fits = (value) => !wanted || kataToHira(String(value || '')) === wanted;
@@ -3449,4 +3483,4 @@ function displayKunReading(reading) {
   return dot < 0 ? value : `${value.slice(0, dot)}（${value.slice(dot + 1)}）`;
 }
 
-export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, japaneseLookupDictionaryForm, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, exampleLevelFirst, partGloss, partMeaning, displayKunReading };
+export { wordExamples, lookup, joyoDialChanges, embeddedDictionaryJson, loadDictionaryJson, hasEmbeddedDictionaryIndex, dictionaryCoreMatch, dictionaryGlossSummary, dictionaryReadingSupportsForm, dictionarySummaryFor, validDictionaryRow, dictionaryRowsForForm, ensureDictionaryRowBySeq, ensureDictionaryRowsForForm, ensureDictionaryRowsForNode, dictionaryRowsFor, dictionaryDetailRowsFor, dictionaryShardNumber, dictionaryShardId, ensureDictionaryDetails, dictionaryDetailsFor, dictionaryTag, posCode, posLine, kanjiReadingsInWord, displayPairs, inlineWordReading, inlineGlossLine, inlineWordGloss, inlineTokenGloss, tokenGlossLine, readingLine, japaneseLookupRecord, japaneseLookupEntryRecord, ensureJapaneseLookupRows, japaneseLookupDictionaryForm, dictionaryFormHeadword, lookupBlockWords, japaneseLookupHelpId, lookupOccurrence, lookupItemBlocks, annotationPieceReadings, annotationReadsAs, phoneticAnnotationCandidates, phoneticAnnotationRanges, phoneticAnnotationIndices, appendJapaneseLookup, inlineGloss, readerWordNote, readerGlossMissText, tokenReading, lemmaTakesForm, lemmaReading, kanaIru, readingForm, teFormSenseGlosses, teFormAnswer, ensureTeFormAnswer, teFormRecord, senseNeighbours, sidecarSense, senseNegation, senseSpelledReading, senseMustRun, senseExpression, senseChoice, senseDoor, senseIsQuick, senseRecord, senseNameHeldText, senseMoreElement, senseMoreLine, ensureSense, senseRefine, senseFillInPlace, senseWithin, narrowLemmaEntries, dictionaryRowsReadAs, alternateLemmaDoor, soundChangeReadings, kanjiReadingsOf, soundChangeDoor, readerLookupAnswer, readingAsksIndex, readyTokenReading, readingToken, readingTokenEntry, readerTokenAtIndex, readerCompoundEnd, readerJoinedToken, readerRenderedTokens, dictionaryAnsweredForm, readerDoorGloss, readerDoorLead, readerGlossLine, tapLadderHint, readerWordHint, readerTokenState, nameReaderToken, readerHelp, glossaryCrossRefPlan, readerLayerParagraph, readerLayerReading, readingExpected, readingPlaceFailure, thesClusters, renderThesaurus, hiraToKata, normalizeGloss, dictionarySearchContext, dictionaryInflectionCandidates, dictionaryQueryKey, dictionaryQueryError, dictionaryQueryToken, activeDictionaryQuery, readerTokenAt, readerTokenNode, dictionaryEpoch, yomiVariantsOf, yomiReadingType, exampleIdentity, exampleKanji, exampleSenseKey, exampleOwnRows, exampleTokenIsWord, exampleHoldsWord, bankExamplesFor, reviewTokenMatcher, findExamples, exampleFnv, fetchExampleJson, readingTargets, conjugations, renderConjugation, relationTarget, relationReadingQualifier, dictionaryRelationRoute, renderDictionaryRelations, renderDictionaryDetails, dictionaryHomographChoices, homographLines, dictionaryLoneDoor, renderDictionaryHomographs, requestDictionaryDetails, exampleOrder, exampleLevelFirst, partGloss, partMeaning, displayKunReading };

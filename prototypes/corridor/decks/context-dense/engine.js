@@ -458,15 +458,17 @@ export function inspectLedger(text, deck) {
   return { ok: true, reason: null, cards: cards.length };
 }
 
-/** where a stored ledger this deck could not read whole is set aside, and the ledger as it was before an import */
+/** where a stored ledger this deck could not read whole is set aside, and where the ledgers that imports replaced are */
 export const quarantineKey = (key) => `${key}:quarantine`;
 export const beforeImportKey = (key) => `${key}:before-import`;
+/** the first copy set aside under a key, then :2, :3 and so on, without a gap */
+const copyKey = (base, n) => (n === 1 ? base : `${base}:${n}`);
 
 /** copy a text aside; an earlier, different one is never written over. False when it could not be stored. */
-function setAside(storage, key, text) {
+function setAside(storage, base, text) {
   try {
     for (let n = 1; ; n += 1) {
-      const at = n === 1 ? quarantineKey(key) : `${quarantineKey(key)}:${n}`;
+      const at = copyKey(base, n);
       const held = storage.getItem(at);
       if (held === text) return true;
       if (held != null) continue;
@@ -501,7 +503,7 @@ export function readLedger(storage, key, deck) {
   const whole =
     isThisLedger(raw, deck) && isObject(raw.cards) && Object.keys(raw.cards).length === Object.keys(state.cards).length;
   if (whole) return { state, setAside: false, blocked: false };
-  const kept = setAside(storage, key, text);
+  const kept = setAside(storage, quarantineKey(key), text);
   return { state, setAside: kept, blocked: !kept };
 }
 
@@ -516,21 +518,75 @@ export function writeLedger(storage, key, deck, state) {
   }
 }
 
+/** set the present ledger aside beside those that earlier imports replaced. False: it may not be replaced now. */
+function setPresentAside(storage, key) {
+  try {
+    const present = storage.getItem(key);
+    return present == null || setAside(storage, beforeImportKey(key), present);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Put an inspected file in the ledger's place. The present ledger is copied to the before-import key first. Anything
- * that fails leaves the stored ledger as it was: { ok: false, reason } ('no-room', or inspectLedger's reason).
+ * Put an inspected file in the ledger's place. The present ledger is set aside first (setPresentAside). Anything that
+ * fails leaves the stored ledger as it was: { ok: false, reason } ('no-room', or inspectLedger's reason).
  */
 export function importLedger(storage, key, deck, text) {
   const seen = inspectLedger(text, deck);
   if (!seen.ok) return seen;
-  try {
-    const current = storage.getItem(key);
-    if (current != null) storage.setItem(beforeImportKey(key), current);
-  } catch {
-    return { ...seen, ok: false, reason: 'no-room' };
-  }
+  const noRoom = { ...seen, ok: false, reason: 'no-room' };
+  if (!setPresentAside(storage, key)) return noRoom;
   const state = normalizeState(JSON.parse(text), deck);
-  return writeLedger(storage, key, deck, state) ? { ...seen, state } : { ...seen, ok: false, reason: 'no-room' };
+  return writeLedger(storage, key, deck, state) ? { ...seen, state } : noRoom;
+}
+
+/** when a stored card was last answered, in ms; 0 without a date */
+const answeredAt = (stored) => Date.parse(stored.last_review) || 0;
+/** whether this ledger goes on from an earlier one: each card is there, first answered at the same instant and last
+ * answered no earlier */
+const goesOnFrom = (state, cards) =>
+  Object.entries(cards).every(([id, was]) => {
+    const stored = state.cards[id];
+    return !!stored && stored.introducedAt === was.introducedAt && answeredAt(stored) >= answeredAt(was);
+  });
+
+/**
+ * The ledgers that imports replaced, the latest answer first: [{ text, cards, last }], last in ms, 0 without a date. One
+ * that `state`, the ledger in place, goes on from is left out: putting it back would only take answers away.
+ */
+export function replacedLedgers(storage, key, deck, state) {
+  const found = [];
+  try {
+    for (let n = 1; ; n += 1) {
+      const text = storage.getItem(copyKey(beforeImportKey(key), n));
+      if (text == null) break;
+      let raw = null;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        /* no ledger to offer */
+      }
+      const { cards } = normalizeState(raw, deck);
+      if (goesOnFrom(state, cards)) continue;
+      const records = Object.values(cards);
+      found.push({ text, cards: records.length, last: Math.max(...records.map(answeredAt)) });
+    }
+  } catch {
+    /* no storage to read */
+  }
+  return found.sort((a, b) => b.last - a.last);
+}
+
+/** Put a replaced ledger back as it was; the one in its place is set aside in its turn. False: no room, nothing changed. */
+export function putBackLedger(storage, key, text) {
+  if (!setPresentAside(storage, key)) return false;
+  try {
+    storage.setItem(key, text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** cards first shown on that day; with a deck, only that deck's cards count (orphans do not) */

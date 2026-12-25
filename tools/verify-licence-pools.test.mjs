@@ -82,10 +82,11 @@ const PINNED_SHARED_STUDY_REGISTRY_SHA256 =
 const PINNED_LIBRARY_CANDIDATES_INDEX_SHA256 =
   'f85df648220176015518dbb2d6171c8e5d9353af5034913f1ada2d376969ba8f';
 const BINARY_PACKAGED_EXT_RE = /\.(?:m4a|png|webp|woff2|jpg|jpeg|gz|ico|icns)$/iu;
-// Exact canonical SHA-256 of the ordered 7,693-word / 8,273-edge V14 joined neighbor map
-// (cross-verified with 0 mismatches against frozen sky-lab-vnext/src/lexical-relations.js).
+// Exact canonical SHA-256 of the ordered 7,693-word / 8,276-edge joined neighbor map, by V14's rules on the checked
+// readings of 2026-12-25 (cross-verified against frozen sky-lab-vnext/src/lexical-relations.js: 0 mismatches in the
+// 7,426 rows no checked reading touches; the frozen map had 8,273 edges).
 const PINNED_V14_ORDERED_WORD_EDGES_SHA256 =
-  '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
+  'ce0262e1ce8a37458f41b1ad638133fe94ea6f6f02901a404690970a7b88ad7c';
 
 const ARPHIC_LICENSE_SHA256 = '3a5e90c0957524a89e48203febcd4492ca4393678abaa7e5b4d70f3ff32b386d';
 const IJI_PDF_SHA256 = '57ad033db96d0d035992c5cc0ffd2703db16ef2e84ccdbdff92d6851c7c0d3fb';
@@ -499,20 +500,20 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
 
     expect(near.counts).toEqual({
       words: 7693,
-      wordsWithAnyNeighbour: 2953,
-      wordsWithTheSameNativeReadingInAnotherKanji: 348,
-      wordsThatSoundTheSameAsAnother: 1482,
-      wordsOneSoundFromAnother: 2089,
-      ofThoseOneWordInTwoKanjiByReadingAndFirstGloss: 49,
+      wordsWithAnyNeighbour: 2962,
+      wordsWithTheSameNativeReadingInAnotherKanji: 361,
+      wordsThatSoundTheSameAsAnother: 1491,
+      wordsOneSoundFromAnother: 2073,
+      ofThoseOneWordInTwoKanjiByReadingAndFirstGloss: 22,
       kanji: 2035,
-      kanjiWithAnyNeighbour: 797,
-      kanjiSharingAKun: 322,
+      kanjiWithAnyNeighbour: 806,
+      kanjiSharingAKun: 333,
       kanjiSharingASoundPart: 418,
       kanjiDifferingInTheRadicalOnly: 256,
     });
   });
 
-  test('in-memory join of share_alike/near.json + proprietary_safe/sky-sem.json matches V14 exact ordered edge-by-edge parity across all 8,273 word edges', async () => {
+  test('in-memory join of share_alike/near.json + proprietary_safe/sky-sem.json matches V14 exact ordered edge-by-edge parity across all 8,276 word edges', async () => {
     const sky = readJson(join(DATA, 'share_alike/sky.json'));
     const near = readJson(join(DATA, 'share_alike/near.json'));
     const skySem = readJson(join(DATA, 'proprietary_safe/sky-sem.json'));
@@ -633,16 +634,16 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
       canonicalOrderedRows.push([wi, word, sameNative, soundsSame, similarSound, synonyms]);
     }
 
-    expect(joinedWordsCount).toBe(3194);
+    expect(joinedWordsCount).toBe(3203);
     expect(wordsWithMeaningLinks).toBe(382);
     expect(rawSemEdges).toBe(1054);
-    expect(rawShareAlikeEdges).toBe(7737);
-    expect(rawSemEdges + rawShareAlikeEdges).toBe(8791);
+    expect(rawShareAlikeEdges).toBe(7717);
+    expect(rawSemEdges + rawShareAlikeEdges).toBe(8771);
     expect(displayedSemEdges).toBe(809);
-    expect(displayedShareAlikeEdges).toBe(7464);
-    expect(displayedSemEdges + displayedShareAlikeEdges).toBe(8273);
+    expect(displayedShareAlikeEdges).toBe(7467);
+    expect(displayedSemEdges + displayedShareAlikeEdges).toBe(8276);
 
-    // Unconditional CI-wide exact ordered 8,273-edge digest pin (holds even without local sky-lab-vnext!)
+    // Unconditional CI-wide exact ordered 8,276-edge digest pin (holds even without local sky-lab-vnext!)
     expect(sha256(JSON.stringify(canonicalOrderedRows))).toBe(PINNED_V14_ORDERED_WORD_EDGES_SHA256);
 
     // Explicit ordered regression guard: 歩く's REL_PRIO-sorted semantic neighbours preserve 立ち止まる first
@@ -695,8 +696,24 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
         synonyms: r.synonyms.map((x) => [x.text, x.id, x.rel, x.dir]),
       });
 
+      // The checked list (tools/word-corrections.json) gave some words another reading, and so other neighbours; and its
+      // meanings tell apart pairs whose old lines were the same (暑い, 熱い), which ends "one word in two kanji". Every
+      // row those readings do not touch must still be the frozen one, in the same order but for that mark.
+      const reread = new Set(
+        readJson(join(CORRIDOR, 'tools/word-corrections.json'))
+          .words.filter((row) => row[3])
+          .map(([word]) => word),
+      );
+      const touched = (r) =>
+        [...r.sameNative, ...r.soundsSame, ...r.similarSound].some(([text]) => reread.has(text));
+      const unmarked = (r) => ({
+        ...r,
+        sameNative: r.sameNative.map(([text, id]) => [text, id]).sort((a, b) => a[1] - b[1]),
+      });
+
       let v14EdgeTotal = 0;
       let v14Mismatches = 0;
+      let rowsKept = 0;
       for (let wi = 0; wi < sky.words.length; wi += 1) {
         const ref = proj(engPreSplit.getWordRelations(wi));
         const got = proj(engJoined.getWordRelations(wi));
@@ -712,14 +729,13 @@ describe('2. share_alike/near.json — strict licence-pool firewall, isolated ru
           ref.soundsSame.length +
           ref.similarSound.length +
           ref.synonyms.length;
-        if (
-          JSON.stringify(ref) !== JSON.stringify(got) ||
-          JSON.stringify(ref) !== JSON.stringify(localProj)
-        ) {
-          v14Mismatches += 1;
-        }
+        if (JSON.stringify(got) !== JSON.stringify(localProj)) v14Mismatches += 1;
+        if (reread.has(sky.words[wi][0]) || touched(ref) || touched(got)) continue;
+        rowsKept += 1;
+        if (JSON.stringify(unmarked(ref)) !== JSON.stringify(unmarked(got))) v14Mismatches += 1;
       }
       expect(v14Mismatches).toBe(0);
+      expect(rowsKept).toBeGreaterThan(7000);
       expect(v14EdgeTotal).toBe(8273);
     }
   });
