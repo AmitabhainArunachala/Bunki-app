@@ -14,6 +14,10 @@ import { corridorDeclarations } from './corridor-declarations.mjs';
 const source = readFileSync(new URL('../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
 const from = source.indexOf("\naddEventListener('popstate', () => {");
 const popstate = source.slice(from, source.indexOf('\n});\n', from) + 4);
+const watching = source.indexOf(
+  "\nif (typeof MutationObserver === 'function') {\n  const watch = ",
+);
+const dialogs = source.slice(watching, source.indexOf('\n}\n', watching) + 3);
 const WALK = [
   'walkArmed',
   'walkConsuming',
@@ -21,24 +25,25 @@ const WALK = [
   'walkAhead',
   'walkResuming',
   'walkOwed',
+  'walkLate',
 ];
 const OWN = [
   ...['keepNavigationReturn', 'returnFromNavigation', 'keepDoorReturn', 'returnThroughDoor'],
   ...['leavePaperQuestForTab', 'back', 'backToSky', 'stepOutOfDialog', 'enterTab'],
   ...['openSearchPage', 'closeWorldPicker', 'leaveSentencePractice', 'canWalkBack'],
   ...['syncWalkSentinel', 'resumeWalkEntry', 'openAssessmentDoor', 'assessmentLeaveVisit'],
-  ...['leaveAssessmentDoor', 'takeWalkStep'],
+  ...['leaveAssessmentDoor', 'takeWalkStep', 'startReview'],
 ];
 const lifted = corridorDeclarations(
   'corridor.js',
   [...WALK, ...OWN],
-  ['walkStepping', 'walkAhead', 'walkResuming', 'walkOwed', 'keepDoorReturn'].concat([
+  ['walkStepping', 'walkAhead', 'walkResuming', 'walkOwed', 'walkLate', 'keepDoorReturn'].concat([
     ...['returnThroughDoor', 'backToSky', 'stepOutOfDialog', 'resumeWalkEntry', 'takeWalkStep'],
   ]),
 );
 
 const IDLE =
-  'keepScroll rememberSheet invokerKey restoreDialogInvoker returnScroll finishClampedReturn readerTicketDeparture readerTicketReturned readerTicketRevoke readerTicketRoute readerTicketRouteEqual readerTicketValid retireScaleReturn scaleSource scaleOut passage foldWordLadder returnToLivingPlace speakBack endFocus clearPendingReview endLessonRun closePracticeHistory leaveMockRun saveReaderPosition stopReadAloud closeStrokePage openStrokePage closeSavePlace closeVocabularyListPopover closeSealStrip restoreTodayPoint restoreTodayReader restoreLearningSourceCaller readerSpeakCurrent validPinnedReturn worldPickerEsc worldPickerTab';
+  'keepScroll rememberSheet invokerKey restoreDialogInvoker returnScroll finishClampedReturn readerTicketDeparture readerTicketReturned readerTicketRevoke readerTicketRoute readerTicketRouteEqual readerTicketValid retireScaleReturn scaleSource scaleOut passage foldWordLadder returnToLivingPlace speakBack endFocus clearPendingReview endLessonRun closePracticeHistory leaveMockRun saveReaderPosition stopReadAloud closeStrokePage openStrokePage closeSavePlace closeVocabularyListPopover closeSealStrip restoreTodayPoint restoreTodayReader restoreLearningSourceCaller readerSpeakCurrent validPinnedReturn worldPickerEsc worldPickerTab resumePendingReview mintReviewAttemptId readerTicketAttach persistPendingReview focusKanjiReadingReview';
 
 function app(view = 'drift') {
   const entries = [{ page: 'before' }, { page: 'app', state: null }];
@@ -50,6 +55,8 @@ function app(view = 'drift') {
   let listener = () => {};
   let dialog = null;
   let whileDrawing = null;
+  let changed = () => {};
+  const watched = [];
   const waiting = [];
   let busy = false;
   let id = 0;
@@ -85,6 +92,15 @@ function app(view = 'drift') {
         this.type = type;
       }
     },
+    MutationObserver: class {
+      constructor(run) {
+        changed = run;
+      }
+      observe(target, what) {
+        watched.push([target, what]);
+      }
+    },
+    todayQueue: () => ({ order: [{ t: 'word', id: 'a word' }], held: 0 }),
     recordReady: () => true,
     preserveVisibleDrafts: () => true,
     placesLayout: () => false,
@@ -123,6 +139,8 @@ function app(view = 'drift') {
     location: { href: 'app' },
     window: { scrollY: 0, scrollTo() {} },
     document: {
+      body: 'body',
+      documentElement: 'html',
       activeElement: null,
       contains: () => false,
       getElementById: () => null,
@@ -153,7 +171,8 @@ function app(view = 'drift') {
     const openStones = () => { worldPickerEls = [{ remove() {} }]; };
     const stones = () => !!worldPickerEls;
     ${lifted}
-    ${popstate}`,
+    ${popstate}
+    ${dialogs}`,
     context,
   );
   const call = (code) => runInContext(code, context);
@@ -176,6 +195,7 @@ function app(view = 'drift') {
   };
   const ui = {
     S,
+    window: context.window,
     call,
     move,
     settle,
@@ -205,6 +225,25 @@ function app(view = 'drift') {
     },
     dialog(value) {
       dialog = value;
+    },
+    /** a dialog that stands in the page all the time is shown: only its `open` changes */
+    show(value) {
+      dialog = value;
+      if (
+        watched.some(
+          ([on, what]) => on === 'html' && what.subtree && what.attributeFilter?.includes('open'),
+        )
+      )
+        changed([{ target: { nodeName: 'DIALOG' }, addedNodes: [], removedNodes: [] }]);
+      settle();
+    },
+    /** the page is so busy that its own step onto the entry is given up, and arrives after all; the last press is fresh */
+    late() {
+      pressed = true;
+      traversals.length = 0;
+      settle();
+      listener();
+      settle();
     },
     /** something that happens while the page draws the next room */
     drawing(press) {
@@ -291,6 +330,35 @@ describe('Back goes one step', () => {
     expect(ui.S.sentencePracticeView).toEqual({ sentence: 7 });
   });
 
+  it('a review goes back to the room it was started in', () => {
+    for (const room of 'tray list browse saved search dojo tests guided sentence-practice'.split(
+      ' ',
+    )) {
+      const ui = app();
+      ui.tab('dojo');
+      ui.press(`S.view = '${room}'; S.sentencePracticeView = { sentence: 7 }; render()`);
+      if (room === 'guided') ui.S.trayFrom = { view: 'guided', scroll: 0 };
+      ui.press('startReview([])');
+      expect(ui.place()).toBe('review');
+      // a sentence's card opens the practice page of its own sentence, and Back returns to the card
+      ui.press(
+        "S.sentencePracticeView = { sentence: 9, returnView: 'review' }; S.view = 'sentence-practice'; render()",
+      );
+      expect([ui.back(), ui.back()]).toEqual(['review', room]);
+      if (room === 'sentence-practice') expect(ui.S.sentencePracticeView).toEqual({ sentence: 7 });
+      if (room === 'guided') expect(ui.S.trayFrom).toBe(null);
+    }
+  });
+
+  it('the door of the room one stands in keeps the way back to a reading game', () => {
+    const ui = app('shelf');
+    ui.press("keepNavigationReturn('paper-quest', null); S.view = 'paper-quest'; render()");
+    ui.S.navigationReturns.at(-1).paperQuest = { epoch: 1, tabRoot: 'shelf', readerReturn: null };
+    ui.press("keepDoorReturn('dojo', null); S.view = 'dojo'; render()");
+    ui.tab('dojo');
+    expect([ui.back(), ui.back(), ui.back()]).toEqual(['paper-quest', 'shelf', 'drift']);
+  });
+
   it('a tab closes the reading game it leaves, and Back brings the game back', () => {
     const ui = app('dojo');
     ui.press("keepNavigationReturn('paper-quest', null); S.view = 'paper-quest'; render()");
@@ -318,10 +386,22 @@ describe('the one history entry', () => {
 
   it('a second Back that comes while the page still draws the first one stays in the app', () => {
     const ui = app();
-    for (const room of ['tray', 'dojo', 'shelf']) ui.tab(room);
+    ui.tab('tray');
+    ui.press("S.stack = [{ t: 'word' }]; render()");
+    // the first closes the word over Today, the second leaves Today
     ui.drawing(() => ui.device());
-    expect(ui.back()).toBe('tray');
-    expect([ui.back(), ui.back()]).toEqual(['drift', 'out of the app']);
+    expect(ui.back()).toBe('drift');
+    expect(ui.S.stack).toHaveLength(0);
+    expect(ui.back()).toBe('out of the app');
+  });
+
+  it('its own step onto the entry, come after it was given up, is not a press', () => {
+    const ui = app();
+    for (const room of ['tray', 'dojo', 'shelf']) ui.tab(room);
+    ui.device();
+    ui.late();
+    expect(ui.place()).toBe('dojo');
+    expect([ui.back(), ui.back(), ui.back()]).toEqual(['tray', 'drift', 'out of the app']);
   });
 
   it('stands after a step that changed nothing: a draft that is not saved keeps its room', () => {
@@ -351,6 +431,7 @@ describe('the one history entry', () => {
       if (room !== 'drift') ui.tab(room);
       const heard = [];
       ui.dialog({
+        closest: () => null,
         querySelectorAll: () => [],
         dispatchEvent: (event) => heard.push(event.type) > 0,
         close: () => ui.dialog(null),
@@ -359,6 +440,30 @@ describe('the one history entry', () => {
       expect(ui.back()).toBe(room);
       expect(heard).toEqual(['cancel']);
       if (room !== 'drift') expect(ui.back()).toBe('drift');
+      expect(ui.back()).toBe('out of the app');
+    }
+  });
+
+  it('closes the report over the first screen and over a depth of the sky, which stays as it is', () => {
+    for (const depth of [0, 2]) {
+      const ui = app();
+      const surfaced = [];
+      ui.window.bunkiDriftSurface = () => surfaced.push('up');
+      ui.press(`S.driftDepth = ${depth}; syncWalkSentinel()`);
+      ui.show({
+        closest: (root) => (root === '#bunki-reports-root' ? {} : null),
+        querySelectorAll: () => [],
+        dispatchEvent: () => true,
+        close: () => ui.show(null),
+      });
+      expect(ui.back()).toBe('drift');
+      expect(ui.call("document.querySelector('dialog[open]')")).toBe(null);
+      expect(surfaced).toEqual([]);
+      if (depth) {
+        ui.back();
+        expect(surfaced).toEqual(['up']);
+        ui.press('S.driftDepth = 0; syncWalkSentinel()');
+      }
       expect(ui.back()).toBe('out of the app');
     }
   });

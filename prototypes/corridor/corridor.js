@@ -6077,9 +6077,9 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
  * `park`: these rooms end the reading game a tab leaves (leavePaperQuestForTab); Back brings it back with its frames.
  * `late`: the room has layers of its own (a lesson run, a level list); they close first, then returnThroughDoor. */
 function keepDoorReturn(view, invoker, { park = false, late = false } = {}) {
-  const visit = learningSourceVisit, parked = park ? leavePaperQuestForTab() : null;
-  // the door of the room one stands in, with nothing open over it, leads nowhere new
+  // the door of the room one stands in, with nothing open over it, leads nowhere new: the way back stays as it is
   if (S.view === view && !S.stack.length) { readerTicketDeparture(view); keepScroll(); return; }
+  const visit = learningSourceVisit, parked = park ? leavePaperQuestForTab() : null;
   keepNavigationReturn(view, invoker);
   const frame = S.navigationReturns.at(-1);
   frame.door = true;
@@ -6317,10 +6317,14 @@ function back({ instant = false } = {}) {
   if (S.view === 'review') {
     // a focus block returns to the dojo it was started from; an ordinary
     // session returns to the room its cards were started from, Today when none is known
-    const home = S.focus ? 'dojo' : ['dojo', 'list', 'browse', 'saved', 'search'].includes(S.reviewFrom) ? S.reviewFrom : 'tray';
+    const home = S.focus ? 'dojo' : ['dojo', 'tests', 'list', 'browse', 'saved', 'search', 'guided', 'sentence-practice']
+      .includes(S.reviewFrom) ? S.reviewFrom : 'tray';
     if (S.focus) endFocus();
     clearPendingReview();
     S.review = null;
+    // the practice page stands on its sentence again; the guided session needs no way round by Today
+    if (home === 'sentence-practice') S.sentencePracticeView = S.reviewPractice || null;
+    if (home === 'guided') S.trayFrom = null;
     S.view = home;
     render();
     return;
@@ -6491,8 +6495,11 @@ function backToSky() {
  * own `cancel` (the trip into the sky takes its own step back there). The Living World's rooms have a Back of their own.
  * The sky's own dialogs, open over the bare sky, are counted in its depth and close by it (bunkiDriftSurface). */
 function stepOutOfDialog() {
-  if (S.view === 'drift' && !S.stack.length && S.driftDepth > 0) return false;
-  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+  const open = [...document.querySelectorAll('dialog[open]')];
+  // the report lies over everything, wherever its root stands in the page, and over any depth of the sky
+  const report = open.find((dialog) => dialog.closest('#bunki-reports-root'));
+  if (!report && S.view === 'drift' && !S.stack.length && S.driftDepth > 0) return false;
+  const dialog = report || open.at(-1);
   if (!dialog) return false;
   const inner = [...dialog.querySelectorAll('button.lw-back:not(.lw-home)')]
     .find((button) => !button.disabled && button.getClientRects().length && getComputedStyle(button).visibility === 'visible');
@@ -6611,6 +6618,7 @@ let walkStepping = false; // the app is taking the step a platform Back asked fo
 let walkAhead = false; // the entry a Back left still stands in front of this one
 let walkResuming = 0; // the timer of the step onto it
 let walkOwed = false; // the step a platform Back asked for, taken once the entry stands again
+let walkLate = false; // the step onto the entry was given up and a new entry made; it may still arrive
 
 /** Whether the app's own back() would still move — the mirror of the chrome's
  * atHome test, plus the layers back() itself handles first. */
@@ -6661,7 +6669,7 @@ function syncWalkSentinel() {
  * a press is one browsers pass over at the next Back (WebKit when the last press is ten seconds old), so the second
  * Back in a row would leave the app. Where nothing stands ahead after all, the timer pushes one. */
 function resumeWalkEntry() {
-  walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; takeWalkStep(); syncWalkSentinel(); }, 400);
+  walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; walkLate = true; takeWalkStep(); syncWalkSentinel(); }, 400);
   try { history.forward(); } catch { /* the timer answers */ }
 }
 function takeWalkStep() {
@@ -6688,6 +6696,11 @@ addEventListener('popstate', () => {
     syncWalkSentinel();
     return;
   }
+  // our own step onto the entry, come after it was given up, is not a press: a press lands below the entry, or leaves
+  // the writing room
+  const late = walkLate && walkArmed && !S.strokes?.historyToken && !!history.state?.bunkiWalk && !history.state.bunkiStrokeRoom;
+  walkLate = false;
+  if (late) return;
   if (S.strokes?.historyToken) {
     closeStrokePage({ fromHistory: true });
     return;
@@ -6725,11 +6738,16 @@ addEventListener('popstate', () => {
   }
 });
 
-// A dialog over the resting first screen is a layer too: the entry stands while one is open.
-if (typeof MutationObserver === 'function') new MutationObserver((changes) => {
-  if (changes.some((change) => [...change.addedNodes, ...change.removedNodes].some((node) => node.nodeName === 'DIALOG')))
-    syncWalkSentinel();
-}).observe(document.body, { childList: true });
+// A dialog over the resting first screen is a layer too: the entry stands while one is open. Some are added to the page
+// as they open, some stand in it from the start and are only shown (the report).
+if (typeof MutationObserver === 'function') {
+  const watch = new MutationObserver((changes) => {
+    if (changes.some((change) => [change.target, ...change.addedNodes, ...change.removedNodes].some((node) => node.nodeName === 'DIALOG')))
+      syncWalkSentinel();
+  });
+  watch.observe(document.body, { childList: true });
+  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['open'], subtree: true });
+}
 document.addEventListener('close', () => syncWalkSentinel(), true);
 
 /** A test question's source: the JLPT room, on that result, with that question open. */
@@ -33648,7 +33666,10 @@ window.addEventListener('pagehide', () => {
   if (S.view === 'review' && S.review && !S.focus && !S.review.pending) persistPendingReview(S.review);
 });
 function startReview(scope, { continueFrom } = {}) {
-  if (S.view !== 'review') S.reviewFrom = S.view;
+  if (S.view !== 'review') {
+    S.reviewFrom = S.view;
+    S.reviewPractice = S.view === 'sentence-practice' ? S.sentencePracticeView : null;
+  }
   const resumed = !continueFrom ? resumePendingReview(Array.isArray(scope) ? scope : null) : null;
   if (resumed) {
     S.review = resumed;
