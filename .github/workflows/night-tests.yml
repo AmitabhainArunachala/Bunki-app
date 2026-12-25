@@ -1,0 +1,76 @@
+name: night tests
+on:
+  push:
+    branches: ['sweep/tests-*']
+permissions:
+  contents: read
+jobs:
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+      - name: Build the site and verify it
+        run: |
+          echo "KAIRO_SITE_DIR=$RUNNER_TEMP/kairo-site" >> "$GITHUB_ENV"
+          export KAIRO_SITE_DIR="$RUNNER_TEMP/kairo-site"
+          node scripts/build-corridor-site.mjs --out "$KAIRO_SITE_DIR" > "$RUNNER_TEMP/build.json"
+          node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$RUNNER_TEMP/artifact.json"
+          digest="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).artifactSha256)" "$RUNNER_TEMP/artifact.json")"
+          test -n "$digest"
+          echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+          echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+          echo "KAIRO_EVIDENCE_DIR=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+          echo "KAIRO_BROWSER=chromium" >> "$GITHUB_ENV"
+          echo "CORE_OUT=$RUNNER_TEMP/core" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/core"
+      - run: npx vitest run --shard=${{ matrix.part }}/4
+  rest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+      - name: Build the site and verify it
+        run: |
+          echo "KAIRO_SITE_DIR=$RUNNER_TEMP/kairo-site" >> "$GITHUB_ENV"
+          export KAIRO_SITE_DIR="$RUNNER_TEMP/kairo-site"
+          node scripts/build-corridor-site.mjs --out "$KAIRO_SITE_DIR" > "$RUNNER_TEMP/build.json"
+          node scripts/verify-release-gates.mjs --verify-artifact "$KAIRO_SITE_DIR" --require-clean > "$RUNNER_TEMP/artifact.json"
+          digest="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).artifactSha256)" "$RUNNER_TEMP/artifact.json")"
+          test -n "$digest"
+          echo "KAIRO_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+          echo "KAIRO_VERIFIED_ARTIFACT_SHA256=$digest" >> "$GITHUB_ENV"
+          echo "KAIRO_EVIDENCE_DIR=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+          echo "KAIRO_BROWSER=chromium" >> "$GITHUB_ENV"
+          echo "CORE_OUT=$RUNNER_TEMP/core" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/core"
+      - name: Lint and format
+        run: npm run lint && npm run format:check
+      - name: What's new
+        if: ${{ !cancelled() }}
+        run: git fetch -q origin next && node scripts/prototype/whats-new.mjs --base origin/next || true
+      - name: The shared study verifiers
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-shared-study.mjs && node scripts/verify-shared-study-release.mjs && node scripts/verify-shared-study-browser.mjs --if-ci
+      - name: Learner walk, 27 checks
+        if: ${{ !cancelled() }}
+        run: node scripts/prototype/learner-walk.mjs --site "$KAIRO_SITE_DIR" --shots "$CORE_OUT/walk"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: walk
+          path: ${{ runner.temp }}/core/walk
+          retention-days: 2
+          if-no-files-found: ignore
