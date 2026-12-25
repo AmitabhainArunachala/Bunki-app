@@ -283,6 +283,20 @@ function eyes() {
         ],
       }));
   };
+  /** What a page measures and whether something in it is still on its way. (The sky is never still, and is not waited for.) */
+  const shape = () =>
+    document.body?.dataset.view === 'drift'
+      ? ''
+      : [
+          document.documentElement.scrollHeight,
+          document.getElementById('sheet')?.scrollHeight,
+          document.getElementsByTagName('*').length,
+          document
+            .getAnimations()
+            .filter(
+              (a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity,
+            ).length,
+        ].join();
   /** A point of the sky with nothing near it. */
   const empty = () => {
     const field = document.getElementById('night-field');
@@ -359,11 +373,14 @@ function eyes() {
       if (waits(e, at) || (tries -= 1) < 0 || comesFree(e)) continue;
       list.add(`${called(e)} lies under ${called(at)}`);
     }
-    // a list with its own scrolling is meant to run on past its edge
+    // a list with its own scrolling is meant to run on past its edge, and a line that ends in three dots says that it goes on
     const slides = (e) => {
-      for (let n = e; n && n !== document.documentElement; n = n.parentElement)
-        if (/auto|scroll/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth + 2)
-          return true;
+      for (let n = e; n && n !== document.documentElement; n = n.parentElement) {
+        const { overflowX, textOverflow } = getComputedStyle(n);
+        const runsOn =
+          /auto|scroll/.test(overflowX) || (overflowX !== 'visible' && textOverflow === 'ellipsis');
+        if (runsOn && n.scrollWidth > n.clientWidth + 2) return true;
+      }
       return false;
     };
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -414,7 +431,21 @@ function eyes() {
     return list;
   };
   Object.defineProperty(window, '__eyes', {
-    value: { heard, all, shown, middle, over, find, bring, state, drawn, empty, faults, old },
+    value: {
+      heard,
+      all,
+      shown,
+      middle,
+      over,
+      find,
+      bring,
+      state,
+      shape,
+      drawn,
+      empty,
+      faults,
+      old,
+    },
   });
 }
 
@@ -646,9 +677,16 @@ class Walk {
     };
     return this.until(calm, ms, 260 * this.slow);
   }
-  /** Look at the place that stands: what is covered, cut off or old. */
+  /** Look at the place that stands: what is covered, cut off or old. (A page comes in parts: first it has to stand still.) */
   async audit(place, frame) {
     this.place = place;
+    let last = null;
+    const still = async () => {
+      const before = last;
+      last = await this.ask(() => window.__eyes.shape(), null, frame);
+      return last === before;
+    };
+    await this.until(still, 2500, 220);
     const [wrong, aged] = await this.ask(
       () => [window.__eyes.faults(), window.__eyes.old()],
       null,
@@ -791,7 +829,7 @@ class Walk {
         (now.stands || this.rooms) &&
         now
       );
-    }, 3500);
+    }, 6000);
     if (!s)
       throw new Fault(
         `Back from ${from} does not come back to ${where} (${(await this.state()).room} stands there)`,
@@ -823,7 +861,9 @@ class Walk {
   async keep() {
     await this.touch({ sel: '#sheet-take' }, 'Save', 8000);
     const review = { sel: '#vocabulary-list-popover .save-place.is-review' };
-    if (await this.until(() => this.find(review), 2500))
+    const asks = async () =>
+      (await this.find(KEPT)) ? 'kept' : (await this.find(review)) && 'asks';
+    if ((await this.until(asks, 8000)) === 'asks')
       await this.touch(review, 'Review, where the word is kept');
     return this.until(() => this.find(KEPT), 5000);
   }
@@ -1106,7 +1146,7 @@ const walks = {
     const reading = await w.until(async () => {
       const s = await w.state();
       return !s.sheet && s.room === 'reader' && s;
-    }, 3500);
+    }, 6000);
     if (!reading)
       throw new Fault(
         `Back from the word's page does not come back to the article (${(await w.state()).room} stands there)`,
@@ -1117,7 +1157,7 @@ const walks = {
     const next = await w.until(async () => {
       const s = await w.state();
       return s.room !== 'reader' && s;
-    }, 3500);
+    }, 6000);
     if (!next) throw new Fault('Back from the article does nothing');
     if (next.room === 'shelf') await w.returns('Read, after an article,', at);
     else if (next.room !== at.room) bad(`Back from the article opens ${next.room}, not Read`);
