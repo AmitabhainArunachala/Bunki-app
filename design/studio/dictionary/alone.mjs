@@ -55,6 +55,32 @@ export function start(host, word, css) {
     });
     return true;
   };
+  let over = null; // what to tell the reader of all of it when it ends
+  const hearAll = (lines, _, onLine, onEnd) => {
+    if (over) over(false);
+    if (!lines) return;
+    let i = -1;
+    const next = () => {
+      i += 1;
+      if (i >= lines.length) {
+        over(true);
+        return;
+      }
+      onLine(i);
+      if (!say(lines[i])) next();
+    };
+    const lost = () => over?.(false);
+    over = (finished) => {
+      over = null;
+      player.removeEventListener('ended', next);
+      player.removeEventListener('error', lost);
+      player.pause();
+      onEnd(finished);
+    };
+    player.addEventListener('ended', next);
+    player.addEventListener('error', lost);
+    next();
+  };
   const study = createStudy({ storage, tell: (row) => post({ bunki: 'save', word: word.data.word, ...row }) });
   const ask = (prompt) =>
     new Promise((ok, no) => {
@@ -90,7 +116,7 @@ export function start(host, word, css) {
         here();
       }, 1200);
     });
-  const view = mount(host, word, { base: '', works: '../works/', css, say, keep, study, ask, player });
+  const view = mount(host, word, { base: '', works: '../works/', css, say, hearAll, keep, study, ask, player });
   /* the copy kept by the page around this one: practice and cards are joined, nothing of either is dropped */
   addEventListener('message', (e) => {
     if (e.source !== parent || e.data?.bunki !== 'state' || typeof e.data.items !== 'object') return;

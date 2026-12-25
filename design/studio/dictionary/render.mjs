@@ -354,7 +354,7 @@ ${hist ? `<details class="band b-hist" id="e-hist"><summary><span class="m">Wher
 <details class="band b-src" id="e-src"><summary><span class="m">Sources <span>· ${Object.keys(sources).length}</span></span></summary><div class="m">${src()}</div></details>
 <div id="foot" role="group" aria-label="How well do you know it?"><div class="m">${['Unknown', 'Not sure', 'Know it'].map((q) => `<button type="button" class="mark" aria-pressed="false">${q}</button>`).join('')}</div></div></aside>
 <div id="grip" role="separator" aria-orientation="vertical" aria-label="Width of the entry" aria-controls="entry" tabindex="0"></div>
-<button type="button" id="full" aria-expanded="false" aria-controls="entry">Full entry</button>`;
+<div id="acts"><button type="button" id="hear" aria-label="Hear all of it" title="Hear all of it"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path class="go" d="M7 4.5v15l12-7.5z"/><path class="stop" d="M6.5 5h3.6v14H6.5zM13.9 5h3.6v14h-3.6z"/></svg></button><button type="button" id="full" aria-expanded="false" aria-controls="entry">Full entry</button></div>`;
 
   for (const list of Object.values(steps)) {
     for (const w of list) {

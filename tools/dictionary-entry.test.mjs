@@ -214,6 +214,33 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER)('an entry in a br
       await page.close();
     }, 30_000);
 
+    it('reads all of it, line after line; a tap opens but stops nothing, and its own button stops it', async () => {
+      const page = await open('rich', { width: 390, height: 844 });
+      await page.locator('#full').click();
+      await page.evaluate(() => {
+        const said = (window.__said = []);
+        const { player } = window.ENTRY_VIEW;
+        player.addEventListener('playing', () => said.push(player.dataset.say));
+      });
+      const hear = page.locator('#hear');
+      await hear.click();
+      await expect.poll(() => page.evaluate(() => window.__said.length)).toBeGreaterThan(1);
+      await page.locator('#entry .sents .ja').first().click();
+      await page.locator('.gloss').waitFor();
+      expect(await hear.getAttribute('aria-pressed')).toBe('true');
+      await expect.poll(() => hear.getAttribute('aria-pressed'), { timeout: 15_000 }).toBe('false');
+      const said = await page.evaluate(() => window.__said);
+      expect(said[0]).toBe('いぬ');
+      expect(new Set(said).size).toBe(said.length);
+      expect(said.length).toBeGreaterThan(4);
+      await hear.click();
+      await expect.poll(() => hear.getAttribute('aria-pressed')).toBe('true');
+      await hear.click();
+      expect(await hear.getAttribute('aria-pressed')).toBe('false');
+      expect(await page.evaluate(() => window.ENTRY_VIEW.player.paused)).toBe(true);
+      await page.close();
+    }, 45_000);
+
     it('hides every AI draft on request, shows the whole picture, and keeps a practice answer', async () => {
       const page = await open('rich');
       await page.locator('#full').click();
