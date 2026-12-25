@@ -293,8 +293,8 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 93,
-      "totalBytes": 50285491,
-      "poolSha256": "026b9dbfa0b889547bd2f2032151ce0b253e01d93ac8234e0ac563b7ca7b3302"
+      "totalBytes": 50285500,
+      "poolSha256": "57073b3f9125ce0735e2db4ab8cffb53fa06ad10ddfbac064036667e02294daf"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
@@ -663,8 +663,8 @@
         "sha256": "b3c5c50249721fdd9fa0eeab5725cb34c55929ab85d2e8589d5e932044354f48"
       },
       "word-guide/w-05.json": {
-        "bytes": 269083,
-        "sha256": "bddea6dd433b3c8ee1c6134bfcc5b0963c895e5c0df152bea0528b29959f1d0f"
+        "bytes": 269089,
+        "sha256": "9a8b90d94570001a0d7d0fbb72cda58dfaf26b0c053b98314f0a8d2061391dba"
       },
       "word-guide/w-06.json": {
         "bytes": 233744,
@@ -699,8 +699,8 @@
         "sha256": "cd5ec4db7824e1ff90480be5f2cf6a31a07e5397e180ecbd22f787192ef1ab6d"
       },
       "word-guide/w-14.json": {
-        "bytes": 217615,
-        "sha256": "45be82de0129edb309e08087ce6875c6cc9f4437fb87fd375d0a66d3d8a06be2"
+        "bytes": 217618,
+        "sha256": "0d1bdd56c4feb7a59c1330110ca1778360030833667861b24f073ca9f38cebde"
       },
       "word-guide/w-15.json": {
         "bytes": 249298,

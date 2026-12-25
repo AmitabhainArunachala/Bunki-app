@@ -179,6 +179,29 @@ describe('short phrases retain one reading for each printed part', () => {
     return { read, readTe, D, breakdownLead: api.readerDoorLead };
   };
 
+  it('a reading drops no kana its phrase prints, and three once-short readings stay whole', () => {
+    const printedKana = (ja) => [...normalize(ja)].filter((ch) => /[ぁ-ゖー]/u.test(ch));
+    const dropped = rows
+      .filter(({ phrase }) => {
+        const reading = normalize(phrase[1] || '');
+        let at = 0;
+        return (
+          reading &&
+          !printedKana(phrase[0]).every((ch) => {
+            at = reading.indexOf(ch, at) + 1;
+            return at > 0;
+          })
+        );
+      })
+      .map(({ phrase }) => phrase[0] + ' → ' + phrase[1]);
+    assert.deepEqual(dropped, []);
+    const readingOf = (key, ja) =>
+      rows.find(({ word, phrase }) => word === key && phrase[0] === ja)?.phrase[1];
+    assert.equal(readingOf('もしもし', 'もしもし、今いい？'), 'もしもしいまいい');
+    assert.equal(readingOf('筆', '筆に墨を含ませる'), 'ふでにすみをふくませる');
+    assert.equal(readingOf('受け取り', '店頭受け取り'), 'てんとううけとり');
+  });
+
   it('keeps the contextual auxiliary meaning on the slip, in the breakdown and on the word page', () => {
     const { readTe, D, breakdownLead } = senseTools();
     const cases = [
