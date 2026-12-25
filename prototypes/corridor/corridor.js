@@ -43047,8 +43047,8 @@ function placeWordArt(sheet, node) {
     loadWordArt().then(() => { if (wordArtReady() && !sheet.scrollTop && S.stack.at(-1) === node) refreshWordSheet(node); });
     return;
   }
-  const rec = lookup(node.id, node.seq, node.reading, node.matchedGloss);
-  if (!rec) return;
+  // until the full dictionary is in, a number with its spelling and reading already names the entry
+  const rec = lookup(node.id, node.seq, node.reading, node.matchedGloss) || { head: node.id, r: node.seq ? node.reading : '', seq: node.seq };
   const row = wordArtFor({
     spellings: [rec.head, node.id],
     reading: rec.r,
