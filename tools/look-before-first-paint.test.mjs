@@ -5,8 +5,10 @@
  * before any stylesheet is in. They cannot import the app's lists, so they carry their own: the looks, the night
  * looks, the sky's looks with the rooms' look under each, and the skies whose light the rooms wear as a tint.
  *
- * Since 26 December 2026 the rooms follow the sky: the look somebody chose for the rooms if one is kept, else the look
- * under the sky's kept look, else 金. The system's light or dark setting is no longer asked.
+ * Since 26 December 2026 the rooms follow the sky where the build carries the new sky: the look somebody chose for the
+ * rooms if one is kept, else the look under the sky's kept look, else 金. The whole build says that it carries the sky
+ * with a mark on the html element (data-new-sky, written by scripts/build-whole.mjs). Without the mark nothing changed:
+ * the kept look, else 藍, or 金 where the device asks for dark, and the sky's kept look is not read.
  *
  * This is the guard against those lists drifting. The marked lines are read out of index.html. Their lists are
  * compared with the app's own (THEME_UI, NIGHT_LOOKS, SKY_LOOKS), and the lines are run beside the actual themeId,
@@ -18,6 +20,7 @@
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { withSkyMark } from '../scripts/build-whole.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
 const BEGIN = '<!-- BEGIN look-before-first-paint -->';
@@ -53,7 +56,7 @@ const app = [
     'SKY_LOOKS',
     'setKairoTheme',
   ]),
-  corridorDeclarations('modules/learner.mjs', ['skyLookKept', 'themeId', 'tintId']),
+  corridorDeclarations('modules/learner.mjs', ['carriesSky', 'skyLookKept', 'themeId', 'tintId']),
 ].join('\n');
 const skyLooks = JSON.parse(JSON.stringify(vm.runInNewContext(`${app}\nSKY_LOOKS;`)));
 const appLooks = JSON.parse(
@@ -61,8 +64,16 @@ const appLooks = JSON.parse(
 );
 
 /** A page as both readers meet it: one stored look (null = nothing stored), a light or a dark system, and storage that
- * answers, throws when it is read (blocked: 'read') or throws when it is touched at all (blocked: 'touch'). */
-function page({ stored = null, sky = null, dark = false, blocked = '', matchMedia = true }) {
+ * answers, throws when it is read (blocked: 'read') or throws when it is touched at all (blocked: 'touch').
+ * whole: the page carries the mark of the new sky, as the whole build writes it. */
+function page({
+  stored = null,
+  sky = null,
+  dark = false,
+  blocked = '',
+  matchMedia = true,
+  whole = true,
+}) {
   const writes = [];
   const meta = {
     content: 'light',
@@ -74,6 +85,7 @@ function page({ stored = null, sky = null, dark = false, blocked = '', matchMedi
     mark: null,
     tint: '',
     style: { colorScheme: '' },
+    hasAttribute: (name) => name === 'data-new-sky' && whole,
     setAttribute(name, value) {
       if (name === 'data-theme') this.mark = value;
       if (name === 'data-tint') this.tint = value;
@@ -153,17 +165,36 @@ const SYSTEMS = [
 ];
 const SKIES = [null, ...Object.keys(skyLooks), 'a-sky-the-app-does-not-know'];
 const settings = [];
-for (const sky of SKIES) {
-  for (const stored of [...appLooks, null, '', 'a-look-the-app-does-not-know']) {
-    settings.push([`rooms ${JSON.stringify(stored)}, sky ${JSON.stringify(sky)}`, { stored, sky }]);
+for (const [build, whole] of [
+  ['with the new sky', true],
+  ['without it', false],
+]) {
+  for (const sky of SKIES) {
+    for (const stored of [...appLooks, null, '', 'a-look-the-app-does-not-know']) {
+      for (const dark of stored && appLooks.includes(stored) ? [false] : [false, true]) {
+        settings.push([
+          `${build}: rooms ${JSON.stringify(stored)}, sky ${JSON.stringify(sky)}${dark ? ', a dark system' : ''}`,
+          { stored, sky, dark, whole },
+        ]);
+      }
+    }
   }
+  for (const [system, dark] of SYSTEMS) {
+    settings.push([`${build}: nothing kept, ${system}`, { dark, whole }]);
+    settings.push([
+      `${build}: storage that throws when read, ${system}`,
+      { blocked: 'read', dark, whole },
+    ]);
+    settings.push([
+      `${build}: storage that throws when touched, ${system}`,
+      { blocked: 'touch', dark, whole },
+    ]);
+  }
+  settings.push([
+    `${build}: nothing kept, a browser without matchMedia`,
+    { matchMedia: false, whole },
+  ]);
 }
-for (const [system, dark] of SYSTEMS) {
-  settings.push([`nothing kept, ${system}`, { dark }]);
-  settings.push([`storage that throws when read, ${system}`, { blocked: 'read', dark }]);
-  settings.push([`storage that throws when touched, ${system}`, { blocked: 'touch', dark }]);
-}
-settings.push(['nothing kept, a browser without matchMedia', { matchMedia: false }]);
 
 describe('the look before the first paint (index.html) follows the app', () => {
   test('the marked lines stand once, in the head, above every stylesheet and below the colour-scheme meta they set', () => {
@@ -202,7 +233,41 @@ describe('the look before the first paint (index.html) follows the app', () => {
     );
   });
 
-  test('with nothing kept the rooms are 金 on any system; under a kept sky they wear its look; a chosen look stays', () => {
+  test('the whole build’s mark is the one the three readers ask for, and the page in the repository does not carry it', () => {
+    const mark = /<html\b[^>]*\sdata-new-sky[\s>]/u;
+    expect(count(index, '<html')).toBe(1);
+    expect(mark.test(index)).toBe(false);
+    expect(mark.test(withSkyMark(index))).toBe(true);
+    // the rest of the page is left letter for letter
+    expect(withSkyMark(index).replace('<html data-new-sky', '<html')).toBe(index);
+    const asks = "hasAttribute('data-new-sky')";
+    expect(count(lines.code, asks)).toBe(1);
+    expect(count(readFileSync(new URL('look-seal.js', CORRIDOR), 'utf8'), asks)).toBe(1);
+    expect(count(readFileSync(new URL('modules/learner.mjs', CORRIDOR), 'utf8'), asks)).toBe(1);
+  });
+
+  test('without the new sky nothing changed for somebody who chose no look: 藍, or 金 on a dark system; the sky’s kept look is not read', () => {
+    for (const read of [byHeadLines, byApp, bySeal]) {
+      expect(read({ whole: false })).toMatchObject({ mark: '', tint: '', colorScheme: 'light' });
+      expect(read({ whole: false, dark: true })).toMatchObject({
+        mark: 'yoru',
+        tint: '',
+        colorScheme: 'dark',
+      });
+      expect(read({ whole: false, sky: 'akane' })).toMatchObject({ mark: '', tint: '' });
+      expect(read({ whole: false, sky: 'akane', stored: 'rokusho' })).toMatchObject({
+        mark: 'rokusho',
+        tint: '',
+      });
+      expect(read({ whole: false, stored: 'shu', dark: true })).toMatchObject({ mark: 'shu' });
+    }
+    // and its start keeps the look it began with, as it always did; under the sky a start keeps nothing
+    expect(readFileSync(new URL('corridor.js', CORRIDOR), 'utf8')).toMatch(
+      /\n {2}setKairoTheme\(themeId\(\), tintId\(\)\);\n(?: {2}\/\/[^\n]*\n)* {2}if \(!carriesSky\(\)\) keepLook\(THEME_STORE, themeId\(\)\);\n/u,
+    );
+  });
+
+  test('with the new sky and nothing kept the rooms are 金 on any system; under a kept sky they wear its look; a chosen look stays', () => {
     for (const dark of [false, true]) {
       expect(byHeadLines({ dark })).toMatchObject({ mark: 'yoru', tint: '', colorScheme: 'dark' });
     }
@@ -229,7 +294,7 @@ describe('the look before the first paint (index.html) follows the app', () => {
       const head = byHeadLines(setting);
       const appLeft = byApp(setting);
       expect(head.writes).toEqual([]);
-      // a start keeps nothing: only a choice is kept (chooseLook)
+      // putting the look on keeps nothing (what a start keeps without the sky is one line in boot(), read above)
       expect(appLeft.writes).toEqual([]);
       expect(head).toEqual(appLeft);
       expect(bySeal(setting)).toEqual(appLeft);
@@ -270,7 +335,6 @@ const choice = [
     'SKY_LOOKS',
     'SKY_OF_ROOMS',
     'LOOK_LINKED_STORE',
-    'skyStood',
     'lookKept',
     'keepLook',
     'setKairoTheme',
@@ -280,19 +344,31 @@ const choice = [
     'roomsLook',
     'nightSkyStands',
   ]),
-  corridorDeclarations('modules/learner.mjs', ['skyLookKept', 'themeId', 'tintId', 'themeIx']),
+  corridorDeclarations('modules/learner.mjs', [
+    'carriesSky',
+    'skyLookKept',
+    'themeId',
+    'tintId',
+    'themeIx',
+  ]),
 ].join('\n');
-/** a device: what is kept on it, whether the night sky stands, and what the sky was asked to wear */
-function device(kept = {}, { sky = true } = {}) {
+/** a device: what is kept on it, whether the night sky stands, whether the page carries the mark of the new sky
+ * (whole), and what the sky was asked to wear */
+function device(kept = {}, { sky = true, whole = true } = {}) {
   const store = new Map(Object.entries(kept));
   const worn = [];
   const root = {
     mark: null,
     tint: '',
+    whole,
     style: { colorScheme: '' },
+    hasAttribute(name) {
+      return name === 'data-new-sky' && this.whole;
+    },
     setAttribute(name, value) {
       if (name === 'data-theme') this.mark = value;
       if (name === 'data-tint') this.tint = value;
+      if (name === 'data-new-sky') this.whole = true;
     },
     removeAttribute(name) {
       if (name === 'data-tint') this.tint = '';
@@ -381,16 +457,27 @@ describe('one choice of colour for the sky and the rooms (chooseLook)', () => {
     expect(at.page()).toEqual({ mark: 'nami', tint: 'hisui', colorScheme: 'dark' });
   });
 
-  test('where the sky does not stand, a night look chosen in a room is kept for the sky’s next start', () => {
+  test('where the sky does not stand yet, a night look chosen in a room is kept for the sky’s next start', () => {
+    const chosen = { 'bunki-look-linked': '1' }; // a choice in a room leaves the mark that it was one
     const at = device({ 'bunki-sky-wash': 'a b c' }, { sky: false });
     at.run("chooseLook('kaku')");
-    expect(at.kept()).toEqual({ 'kairo-theme': 'kaku', 'bunki-sky-look': 'kaku' });
+    expect(at.kept()).toEqual({ 'kairo-theme': 'kaku', 'bunki-sky-look': 'kaku', ...chosen });
     at.run("chooseLook('yoru')"); // the sky's plain look is kept as nothing at all, as the sky keeps it
-    expect(at.kept()).toEqual({ 'kairo-theme': 'yoru' });
+    expect(at.kept()).toEqual({ 'kairo-theme': 'yoru', ...chosen });
     at.run("chooseLook('shu')"); // a day look leaves the sky's kept look alone
     at.run("localStorage.setItem('bunki-sky-look', 'yuki')");
     at.run("chooseLook('iwa')");
-    expect(at.kept()).toEqual({ 'kairo-theme': 'iwa', 'bunki-sky-look': 'yuki' });
+    expect(at.kept()).toEqual({ 'kairo-theme': 'iwa', 'bunki-sky-look': 'yuki', ...chosen });
+  });
+
+  test('a build without the new sky keeps a chosen look as before and writes nothing for a sky it does not have', () => {
+    const at = device({}, { sky: false, whole: false });
+    expect(at.run("chooseLook('nami')")).toMatchObject({ id: 'nami', seal: '浪', paper: false });
+    expect(at.page()).toEqual({ mark: 'nami', tint: '', colorScheme: 'dark' });
+    expect(at.kept()).toEqual({ 'kairo-theme': 'nami', 'bunki-look-linked': '1' });
+    at.run("chooseLook('hokusai')");
+    expect(at.page()).toEqual({ mark: '', tint: '', colorScheme: 'light' });
+    expect(at.kept()).toEqual({ 'kairo-theme': 'hokusai', 'bunki-look-linked': '1' });
   });
 
   test('a look nobody knows changes nothing', () => {
@@ -415,6 +502,33 @@ describe('one choice of colour for the sky and the rooms (chooseLook)', () => {
       at.run('nightSkyStands()');
       expect(at.kept()).toEqual({ 'kairo-theme': chosen, 'bunki-look-linked': '1' });
     }
+  });
+
+  test('藍 chosen in a room in the seconds before the night sky first stands is a choice: it stays', () => {
+    const at = device({}, { sky: false });
+    at.run("chooseLook('hokusai')");
+    at.run('nightSkyStands()');
+    expect(at.kept()).toEqual({ 'kairo-theme': 'hokusai', 'bunki-look-linked': '1' });
+    expect(at.page()).toEqual({ mark: '', tint: '', colorScheme: 'light' });
+    expect(at.run('roomsLook()')).toMatchObject({ id: 'hokusai', paper: true });
+  });
+
+  test('the night sky let in where the page does not say so: the mark is set then, and the rooms follow from that moment', () => {
+    // a start without the mark: 藍 on a light system, kept as a start without the sky keeps it
+    const at = device({ 'bunki-sky-look': 'hisui' }, { whole: false });
+    at.run('setKairoTheme(themeId(), tintId()); keepLook(THEME_STORE, themeId());');
+    expect(at.page()).toEqual({ mark: '', tint: '', colorScheme: 'light' });
+    expect(at.kept()['kairo-theme']).toBe('hokusai');
+    at.run('nightSkyStands()');
+    expect(at.run('carriesSky()')).toBe(true);
+    expect(at.page()).toEqual({ mark: 'nami', tint: 'hisui', colorScheme: 'dark' });
+    expect(at.kept()).toEqual({ 'bunki-sky-look': 'hisui', 'bunki-look-linked': '1' });
+    // where the page carries the mark and nothing is to be let go, the sky standing changes nothing
+    const whole = device({ 'bunki-sky-look': 'hisui' });
+    whole.run('setKairoTheme(themeId(), tintId());');
+    const before = whole.page();
+    whole.run("document.documentElement.mark = 'untouched'; nightSkyStands()");
+    expect(whole.page()).toEqual({ ...before, mark: 'untouched' });
   });
 });
 

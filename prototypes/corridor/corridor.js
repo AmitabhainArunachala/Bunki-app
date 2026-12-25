@@ -32,7 +32,7 @@ import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWo
 import { adjacentScaleOutTarget, backupCounts, keepSentencePracticeFocusVisible, paintRoomScaleThread, refreshScaleOrigin, requestScaleReturn, resumeAssessmentV2, retireScaleDestination, retireScaleTransients, retryMockLoad, revealFocusedChromeDoor, revealMountedScaleCurrent, scaleFallbackOut, scaleKanjiParts, scaleLabel, scaleLineTop, scaleName, scaleNodeBelongs, scaleNodeFrom, scaleOutTarget, scaleParentIndex, scalePathData, scaleReaderIndex, scaleShelfView, scaleSource, scaleThread, scaleWordKanji } from './modules/return.mjs';
 import { mainParts, GRAMMARS, activateKanjiFamily, activateKanjiStructure, animcjkGlyphFor, clearStoryHero, heroOf, inkCeremony, inkSpecFor, inkStrokeMs, joyoOnNote, kanjiCourseEntryNode, kanjiCourseEvidencePatch, kanjiCourseNodeUnit, kanjiCourseReferenceHelp, kanjiCourseReturnFrame, kanjiCourseTeachingHelp, kanjiEnterCourseDoor, kanjiFamilyAuthorize, kanjiFamilyCitations, kanjiFamilyControlId, kanjiFamilyCourseExpectation, kanjiFamilyHasExampleOrigin, kanjiFamilyLiveVisit, kanjiFamilyRefusal, kanjiFamilyStatus, kanjiFinderUniverse, kanjiQuestBound, kanjiQuestLine, kanjiQuestOpen, kanjiQuestQuote, kanjiQuestRedraw, kanjiQuestRender, kanjiQuestRunStarted, kanjiQuestSeed, kanjiQuestSelfCheck, kanjiQuestSettle, kanjiQuestStage, kanjiQuestStructural, kanjiQuestSummary, kanjiReference, kanjiReferenceView, kanjiSlipReading, kankenLevels, kdxFrequencyHits, kdxGlyphName, kdxGridShown, kdxLoadFailed, kdxPartHits, kdxRadicalResults, kdxTextResults, kkldLine, kkldNumberGlyphs, kkldOf, nameStoryHero, paintStrokes, paintTok, renderGrammarNode, renderIdiomNode, renderKanjiFamilyDisclosure, renderKanjiNode, renderKanjiRoomChooser, renderKdxDraw, renderParticleNode, renderRadicalNode, renderSentenceNode, sentenceDoor, sentenceDraftCopyButton, sentenceDraftInputMatches, sentenceDraftStatus, sentenceKept, sentencePracticeError, sentenceSource, storyAccent, storyBlock, storyDate, storyHeroArriving, storyHeroOnScreen, storyInstrument, storyKicker, storyLede, storyLevel, storyPicture, storyPictureSource, storySeries, storyVersions, storyYourWords, strokeAwakeField, strokeClassicReadings, strokeClassificationLine, strokeControl, strokeMissing, strokeReadingField, strokeReferenceStatus, strokeRoomRecord, strokeStart, worldName, worldPickerEsc, wwDefault, wwExcerpt, wwInkLabel, wwKanjiPassage, wwLearn, wwMine, wwModel, wwOpenPassage, wwPassages, wwPush, wwReadingChoices, wwRecentre, wwSlipNode, wwValid, openKanjiRooms } from './modules/worlds.mjs';
 import { approvedNarrationManifest, availableSentenceListeningCue, excerptListenLabel, paintListenProgress, receivedPracticeAlternativeLabel, receivedPracticeLoadKey, reconcileAssessmentResults, reconcileSheetActionLines, recordFrameRow, recordNoteEditable, recordNoteExpected, recordPickerSurface, recordSha256, recordSyncStatus, recordUnavailable, recordViewSurface, refreshListenRow, resolveSentenceListeningCue, speakChip, speakGateEvidence, speakSentence, stopReadAloud, transcriptRangeLabel, voiceForRole, voicePendingNote, bindListenRow } from './modules/voice.mjs';
-import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
+import { applyReadingSize, readingSizeRow, maintenanceScreenName, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, wordLevelNumber, mergeGrammar, portableRecord, primaryTabs, readRecordDrafts, renderLayoutChoice, renderMe, renderWritingChoice, showRecordBackup, stampRegister, storedArchiveRow, syncTrayCount, themeId, tintId, carriesSky, themeIx, updateMeasurements, validArchiveRows, validArchiveTurn, validImportJournal, validStoredArchiveRows } from './modules/learner.mjs';
 import { byLeadingDrops, byNewest, dateStamp, dayKey, depthBasisParts, depthDot, depthNodeOf, helpByMonth, landOnKeptWords, leadingDropDays, localDayOrdinal, localMonthKey, luminance, monthKey, monthLabel, notYetMarks, readerDateStamp, renderDrift, renderKagami, renderTodayLine, renderTodayWord, roughestThisWeek, startOfDay, syncDriftTheme, todayCity, todayAwaitLook, todayScene, todayStoryWords, todayDateline, todayHash, todayKanji, todayLearning, todayPlaceSky, todayReadPick, todayRedrawSky, todaySecondsPerCard, todaySkyWhy, todaySkyWord, trayLine } from './modules/drift.mjs';
 import { articleFingerprint, catalogFilmDisplay, catalogLabel, feedDate, jinguFilm, kanjiPartsDeep, levelChip, levelPhrase, libraryDiscoverable, libraryVisibilityPolicy, openReferenceEntry, placeSealStrip, publisherLink, radicalInKanji, radicalPageCard, readerChoiceMatch, readerChoiceTokenHolds, readerEntryNode, referenceCollectionChip, refreshReadingPlacesSurface, renderCatalogNode, renderPublisherContextSelection, renderReaderChoice, renderReaderChoiceNote, renderReferenceMetadata, renderReferenceNode, resolveReadingPlace, searchRowShownByCore, shelfBodyToken, shelfCurrentDay, shelfDailyOrder, shelfDateline, shelfStories, shelfTallyText } from './modules/library.mjs';
 import { activeTeacherContext, aiAsk, aiChatTurns, aiKey, aiProvider, aiQuizParse, aiReadingSegments, aiRequestTimeoutMs, aiTeachingSubject, aiTransport, askOnRequest, canonicalAiBaseUrl, refreshTeacherChatHistory, renderAiCoach, renderAiExamples, renderAiTutor, sizeTeacherQuestion, teacherChatStatus, teacherDoorKey, teacherDraftCopyButton, teacherDraftStatus, teacherSentence, teacherSourceError, teacherWindowDraftKey, validAiEvidenceTurn } from './modules/teacher.mjs';
@@ -4719,6 +4719,8 @@ async function boot() {
   await resumeAssessmentV2();
   applyReadingSize();
   setKairoTheme(themeId(), tintId());
+  // without the new sky a start keeps the look it began with, as it always did; under the sky only a choice is kept
+  if (!carriesSky()) keepLook(THEME_STORE, themeId());
   // The layout under test can be chosen by link. The choice stays on this device and the word
   // leaves the address, so reloading the same page cannot undo a choice made since in Settings.
   if (params.has('layout')) {
@@ -44308,10 +44310,14 @@ function setUiLang(id) {
  *   - A night look chosen in a room goes on the sky as well.
  *   - A day look chosen in a room is the one thing that stays apart: the sky is night, the rooms are paper, and
  *     both menus say so. The rooms come back under the sky by a press in either menu.
- * Two values are kept on the device: the sky's look (written by the sky) and the rooms' look (written here, and
- * only when somebody chooses: a start keeps nothing). With no look kept for the rooms they wear the sky's, and with
- * nothing kept at all the look is 金. themeId() and tintId() (modules/learner.mjs), the head of index.html and
- * look-seal.js read those two values in the same way: tools/look-before-first-paint.test.mjs fails when they differ. */
+ * All of this holds where the build carries the new sky: the whole build says so with a mark on the html element
+ * (data-new-sky, scripts/build-whole.mjs; carriesSky() in modules/learner.mjs reads it). Without the sky nothing
+ * changes for somebody who chose no look: 藍, or 金 where the device asks for dark, kept at the start as before.
+ * Two values are kept on the device: the sky's look (written by the sky) and the rooms' look (written here; under
+ * the sky only when somebody chooses: a start keeps nothing there). With no look kept for the rooms they wear the
+ * sky's, and with nothing kept at all the look is 金. themeId() and tintId() (modules/learner.mjs), the head of
+ * index.html and look-seal.js read the mark and those two values in the same way:
+ * tools/look-before-first-paint.test.mjs fails when they differ. */
 const SKY_LOOK_STORE = 'bunki-sky-look';
 const NIGHT_LOOKS = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
 /** The sky's nine looks: the rooms' look under each, and for the five without a twin the seal and the name they
@@ -44330,11 +44336,7 @@ const SKY_LOOKS = {
 /** the look the sky takes when a night look is chosen in a room (雷 has no sky of its own: the lacquer is nearest) */
 const SKY_OF_ROOMS = { yoru: 'yoru', nami: 'nami', rokusho: 'rokusho', kaku: 'kaku', hakuu: 'rokusho' };
 const LOOK_LINKED_STORE = 'bunki-look-linked';
-let skyStood = false;
 const lookKept = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
-/** This build opens on the night sky: it has stood in this visit, or on this device before (a room opened by its own
- * address has no sky behind it yet). The rooms' menu then says what a look does to the sky. */
-const underNightSky = () => skyStood || !!lookKept(LOOK_LINKED_STORE);
 const keepLook = (key, value) => {
   try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode: the look still goes on for this visit */ }
 };
@@ -44379,11 +44381,14 @@ function chooseLook(id, from = 'rooms', { rooms = false } = {}) {
     const t = THEME_UI.find((x) => x.id === id);
     if (!t) return roomsLook();
     keepLook(THEME_STORE, t.id);
+    // from here on what is kept for the rooms was chosen: nightSkyStands() lets go only a look nobody chose
+    keepLook(LOOK_LINKED_STORE, '1');
     const sky = SKY_OF_ROOMS[t.id];
     if (sky) {
-      // a night look belongs to the sky as well; where the sky does not stand its kept look is written for its next start
+      // a night look belongs to the sky as well; where the build carries the sky and it does not stand yet, its
+      // kept look is written for its next start
       if (typeof window.__SKY__?.wearLook === 'function') window.__SKY__.wearLook(sky);
-      else { keepLook(SKY_LOOK_STORE, sky === 'yoru' ? '' : sky); keepLook('bunki-sky-wash', ''); }
+      else if (carriesSky()) { keepLook(SKY_LOOK_STORE, sky === 'yoru' ? '' : sky); keepLook('bunki-sky-wash', ''); }
     }
     setKairoTheme(t.id, '');
   }
@@ -44396,18 +44401,24 @@ function roomsLook() {
   const look = lookNow();
   return { id: look.id, seal: look.seal, name: worldName(look), paper: roomsOnPaper() };
 }
-/** The night sky stands (sky/mount.mjs). Until 26 December 2026 every start kept the look it began with as if it
- * had been chosen, so a kept 藍, the default of that time, says nothing about a choice: the first time the night sky
- * stands on a device that one value is let go, and the rooms follow the sky. Any other kept look was chosen and stays. */
+/** The night sky stands (sky/mount.mjs). Where the page does not carry the mark of the new sky (the sky was let in
+ * at run time) it is set here, and the rooms follow from this moment. And: a start without the sky keeps the look it
+ * began with as if it had been chosen, so a kept 藍, that start's default, says nothing about a choice. The first
+ * time the night sky stands on a device where nobody has chosen a look in a room, that one value is let go and the
+ * rooms follow the sky. Any other kept look, and a 藍 chosen in a room (chooseLook leaves the same mark), stays. */
 function nightSkyStands() {
-  skyStood = true;
-  if (lookKept(LOOK_LINKED_STORE)) return;
-  keepLook(LOOK_LINKED_STORE, '1');
-  if (lookKept(THEME_STORE) !== 'hokusai') return;
-  keepLook(THEME_STORE, '');
+  const before = `${themeId()} ${tintId()}`;
+  document.documentElement.setAttribute('data-new-sky', '');
+  if (!lookKept(LOOK_LINKED_STORE)) {
+    keepLook(LOOK_LINKED_STORE, '1');
+    if (lookKept(THEME_STORE) === 'hokusai') keepLook(THEME_STORE, '');
+  }
+  if (`${themeId()} ${tintId()}` === before) return;
   setKairoTheme(themeId(), tintId());
   applyWorldSwap();
 }
+/** The rooms' menu says what a look does to the sky wherever the build carries one. */
+const underNightSky = carriesSky;
 if (typeof window !== 'undefined') window.__BUNKI_LOOK__ = { choose: chooseLook, rooms: roomsLook, nightSkyStands };
 /** Drift owns five atmospheric families. Map by identity so adding or
  * reordering paper worlds cannot send an unrelated raw index into it. */

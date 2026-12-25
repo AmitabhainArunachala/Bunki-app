@@ -49,21 +49,31 @@
     try {
       var de = document.documentElement;
       if (de.hasAttribute('data-theme')) return;                 // the app, or the page's head, has set it already
-      // as the head of index.html does it: the rooms' kept look, else the look under the sky's kept look, else 金
+      // as the head of index.html does it: the rooms' kept look; with nothing chosen 藍, or 金 on a dark device; and
+      // where the build carries the new sky (data-new-sky on <html>) the look under the sky's kept look, else 金
       var ids = ['hokusai', 'sumi', 'shu', 'akafuji', 'iwa', 'rokusho', 'yoru', 'nami', 'keyblock', 'hakuu', 'kaku'];
       var night = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
       var sky = ['yoru', 'nami', 'rokusho', 'kaku', 'sumi', 'akebono', 'akane', 'yuki', 'hisui'];
       var under = ['yoru', 'nami', 'rokusho', 'kaku', 'rokusho', 'yoru', 'rokusho', 'nami', 'nami'];
       var tints = ['sumi', 'akebono', 'akane', 'yuki', 'hisui'];
+      var whole = de.hasAttribute('data-new-sky');
       var id = '';
       var look = '';
       try { id = localStorage.getItem('kairo-theme') || ''; } catch (e) { id = ''; }
-      try { look = localStorage.getItem('bunki-sky-look') || ''; } catch (e) { look = ''; }
+      if (whole) {
+        try { look = localStorage.getItem('bunki-sky-look') || ''; } catch (e) { look = ''; }
+      }
       if (sky.indexOf(look) < 0) look = 'yoru';
-      if (ids.indexOf(id) < 0) id = under[sky.indexOf(look)];
+      if (ids.indexOf(id) < 0) {
+        if (whole) id = under[sky.indexOf(look)];
+        else {
+          id = 'hokusai';
+          try { if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) id = 'yoru'; } catch (e) { /* no matchMedia */ }
+        }
+      }
       var dark = night.indexOf(id) >= 0;
       de.setAttribute('data-theme', id === 'hokusai' ? '' : id);
-      if (tints.indexOf(look) >= 0 && under[sky.indexOf(look)] === id) de.setAttribute('data-tint', look);
+      if (whole && tints.indexOf(look) >= 0 && under[sky.indexOf(look)] === id) de.setAttribute('data-tint', look);
       de.style.colorScheme = dark ? 'dark' : 'light';
       var meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) meta.setAttribute('content', dark ? 'dark' : 'light');

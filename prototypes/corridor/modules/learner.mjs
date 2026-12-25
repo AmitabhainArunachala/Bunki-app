@@ -105,6 +105,9 @@ function updateMeasurements() {
   );
 }
 
+/** This build carries the new sky: the whole build writes the mark on the html element (scripts/build-whole.mjs),
+ * and where the night sky stands without it the app sets it (corridor.js, nightSkyStands). */
+const carriesSky = () => document.documentElement.hasAttribute('data-new-sky');
 /** The sky's look as it is kept on this device; 金 with nothing kept. */
 function skyLookKept() {
   let kept = '';
@@ -115,7 +118,8 @@ function skyLookKept() {
   }
   return Object.hasOwn(SKY_LOOKS, kept) ? kept : 'yoru';
 }
-/** The rooms' look: the one somebody chose for them, else the look under the sky's (corridor.js, chooseLook). */
+/** The rooms' look: the one somebody chose for them. With nothing chosen: 藍, or 金 where the device asks for dark;
+ * where the build carries the new sky, the look under the sky's (corridor.js, chooseLook). */
 function themeId() {
   let stored = '';
   try {
@@ -124,10 +128,17 @@ function themeId() {
     stored = '';
   }
   if (THEME_UI.some((t) => t.id === stored)) return stored;
-  return SKY_LOOKS[skyLookKept()].rooms;
+  if (carriesSky()) return SKY_LOOKS[skyLookKept()].rooms;
+  try {
+    if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) return 'yoru';
+  } catch {
+    /* no matchMedia */
+  }
+  return 'hokusai';
 }
 /** The sky's look whose light the rooms wear over their own night look, or ''. */
 function tintId() {
+  if (!carriesSky()) return '';
   const sky = skyLookKept();
   return SKY_LOOKS[sky].seal && SKY_LOOKS[sky].rooms === themeId() ? sky : '';
 }
@@ -1360,4 +1371,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, carriesSky, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
