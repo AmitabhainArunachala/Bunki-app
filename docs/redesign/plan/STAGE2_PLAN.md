@@ -1,6 +1,6 @@
 # Bunki redesign: overnight plan (lead: Claude; the whole estate)
 
-**North star:** `vision/VISION.md` (holistic; his brief is the core) and `vision/JOHN_10-08_VERBATIM.md` (his words; message 9 is THE BAR).
+**North star:** `vision/VISION.md` (holistic; his brief is the core) and his messages, kept in his private notes (message 9 is THE BAR).
 
 **Never:** merge to main, deploy, force-push, weaken a behavioural verifier, or touch the storage markers, card ids or ledger keys.
 

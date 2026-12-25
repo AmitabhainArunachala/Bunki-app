@@ -135,7 +135,7 @@ All runs are Chromium in the cloud plus GitHub CI on the same head. Full table: 
 - **Not built yet:** first-day onboarding, the premium preview, share frames.
 
 # Your decisions (2026-10-08 22:31 JST) and what they set in motion
-Your words are on #126 and in `docs/redesign/vision/JOHN_10-08_TOUR_FEEDBACK.md`.
+Your words are on #126.
 - **D1 Four grades, colour-coded:** being built into the deck player. This is a deliberate change to the deck contract (`docs/srs/CARD_CONTRACT_V2.md`), noted there and in `VERIFIER_CHANGES.md`.
 - **D2 Both night looks:** both stay selectable as worlds: 藍 night and the electric 殻 (`kaku`).
 - **D3 回廊 KAIRO:** the visible name. The remaining "Bunki" captions are being replaced.
