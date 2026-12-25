@@ -87,6 +87,8 @@ const DOOR = {
   pictures: ['yama', 'karasawa', 'azusa', 'vein', 'getsu', 'oku', 'veil', 'kasumi'].map(
     (n) => `air/${n}.webp`,
   ),
+  // the new street's opening picture, for a wide and for a tall screen: it stands while the street loads
+  street: { wide: 'bridge/seat.webp', tall: 'bridge/seat-tall.webp' },
 };
 const FIRST = 'bridge/wave.json';
 
@@ -266,6 +268,7 @@ export async function buildWhole({
     styles: DOOR.styles.filter(present),
     modules: DOOR.modules.filter(present),
     pictures: DOOR.pictures.filter(present),
+    ...(Object.values(DOOR.street).every(present) && { street: DOOR.street }),
   };
 
   // what goes where: [address in the build, file it comes from, part]
