@@ -96,8 +96,9 @@ export function sharedStudyRuntime({local=false}={}) {
       const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
       const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
       const locked=run=>navigator.locks.request(PREVIEW_LOCK,run);
-      // the day's cards on every opening, and again when the room asks (a page left open past midnight, a raised limit)
-      const adapter=await openAdapter({content,storage,identity,presentation,canRequestNewCards:true,
+      // the day's cards on every opening, again when a page left open meets the next day, with or without a connection,
+      // and when the room asks (a raised limit)
+      const adapter=await openAdapter({content,storage,identity,presentation,canRequestNewCards:true,grantsOwnDay:true,
         transport:{reserveNewPermits:({store})=>locked(()=>grantPreviewDay(store))},
         initialize:async({store})=>{ await grantOnOpening(store,{existing:Boolean(existing)}); settleAsSaved(store,locked); }});
       if (!existing) localStorage.setItem(key,installation);

@@ -92,7 +92,7 @@ export function createStandaloneIntentJournal({ storage = null, storageKey, lear
   });
 }
 
-export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=undefined, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
+export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, grantsOwnDay=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=undefined, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
   if (!storage || !identity || !['open','fresh'].includes(identity.mode)) throw Error('shared-host-binding-required');
   const {learner,environment,installation,epoch=0,timezone='Asia/Tokyo',mode} = identity;
   if (![learner,environment,installation].every(v=>typeof v==='string'&&v)) throw Error('shared-host-identity-required');
@@ -137,8 +137,15 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     learner, installId:installation, syncIntents:resolvedSyncIntents,
     getFsrsProjection:()=>backendRef?.readProjection?.()??null, now,
   });
-  const backend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
+  const connected = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
     getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
+  // A device that gives itself the day's cards needs no connection for them. The engine's own watch asks for them here
+  // when the study day ends and when the page is shown again, never under a turned card (client/app/local-budget.mjs).
+  const backend = grantsOwnDay ? Object.freeze({...connected,async refreshLocalDayBudget(){
+    const result=await transport.reserveNewPermits({store});
+    if (result?.kind==='granted') await connected.refresh();
+    return result;
+  }}) : connected;
   backendRef=backend;
   const activityStart=activitySince??backend.readProjection().appliedSeq;
   if(activityStart>backend.readProjection().appliedSeq){backend.dispose();throw Error('shared-activity-prefix');}

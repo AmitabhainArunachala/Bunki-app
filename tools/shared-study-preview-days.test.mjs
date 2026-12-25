@@ -17,6 +17,7 @@ import {
   payloadHash,
   studyDayAllowance,
 } from '../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs';
+import { watchLocalDayBudget } from '../prototypes/corridor/vendor/shared-study-engine/client/app/local-budget.mjs';
 import { studyDayView } from '../prototypes/corridor/vendor/shared-study-engine/client/app/study-loop.mjs';
 
 const SCOPE = 'test-bunki-shared-preview';
@@ -47,7 +48,14 @@ const content = {
 };
 
 // `waiting`: what is saved stays unsettled until the next opening, as the app before 25 December left it
-async function open({ storage, at, fresh = false, waiting = false, timezone = 'Asia/Tokyo' }) {
+async function open({
+  storage,
+  at,
+  fresh = false,
+  waiting = false,
+  timezone = 'Asia/Tokyo',
+  online = true,
+}) {
   const clock = { at };
   const now = () => clock.at;
   let n = 0;
@@ -72,7 +80,8 @@ async function open({ storage, at, fresh = false, waiting = false, timezone = 'A
     now,
     uuid: () => `${at}-${++n}`,
     canRequestNewCards: true,
-    isOnline: () => true,
+    grantsOwnDay: true,
+    isOnline: () => online,
     transport: { reserveNewPermits: grant },
     initialize: async ({ store }) => {
       await grant({ store });
@@ -162,6 +171,36 @@ describe('the trial record of a device that is not connected', () => {
     await room.adapter.platform.requestNewCards();
     await room.adapter.backend.refresh();
     expect(room.view().readyNew ?? room.view().availability.readyNew).toBe(20);
+    room.adapter.backend.dispose();
+  });
+
+  it('gives the new day its cards without a connection, once, to a page that stays open', async () => {
+    const room = await open({
+      storage: createMemoryAdapter(),
+      at: FIRST,
+      fresh: true,
+      online: false,
+    });
+    await answer(room, 2);
+    await room.settled();
+    const watch = watchLocalDayBudget({
+      refresh: () => room.adapter.backend.refreshLocalDayBudget(),
+      getProjection: () => room.adapter.backend.readProjection(),
+      now: room.now,
+      schedule: () => 0,
+      cancel: () => {},
+    });
+    await watch.check();
+    expect(room.view().newToday).toBe(18);
+    room.clock.at = dayBounds(FIRST, 'Asia/Tokyo').endsAt + HOUR;
+    await expect(room.adapter.platform.requestNewCards()).rejects.toThrow('offline');
+    expect(room.view().availability.readyNew).toBe(0);
+    await watch.check();
+    await watch.check();
+    expect(room.view().availability.readyNew).toBe(20);
+    await answer(room, 1);
+    expect(room.adapter.backend.readProjection().reviews).toHaveLength(3);
+    watch.dispose();
     room.adapter.backend.dispose();
   });
 
