@@ -19,7 +19,8 @@ const OWN = [
   ...['keepNavigationReturn', 'returnFromNavigation', 'keepDoorReturn', 'returnThroughDoor'],
   ...['leavePaperQuestForTab', 'back', 'backToSky', 'stepOutOfDialog', 'enterTab'],
   ...['openSearchPage', 'closeWorldPicker', 'leaveSentencePractice', 'canWalkBack'],
-  ...['syncWalkSentinel', 'resumeWalkEntry'],
+  ...['syncWalkSentinel', 'resumeWalkEntry', 'openAssessmentDoor', 'assessmentLeaveVisit'],
+  'leaveAssessmentDoor',
 ];
 const lifted = corridorDeclarations(
   'corridor.js',
@@ -124,7 +125,7 @@ function app(view = 'drift') {
     `let readerTicket = null, learningSourceVisit = null, personalHost = null, worldPickerEls = null, worldPickerOpener = null,
       ladderVisit = null, ladderReturning = null, sealStrip = null, sealPending = null, referenceLibrary = null,
       pendingReferenceCollection = null, readerPosTimer = 0, recordEpoch = 1, mockHistoryBrowse = null,
-      receivedPracticeSelection = null, guidedRoom = null, guidedFrom = '', sourceLineView = null, roomTransitionUpdating = false;
+      receivedPracticeSelection = null, assessmentDoor = null, guidedRoom = null, guidedFrom = '', sourceLineView = null, roomTransitionUpdating = false;
     const leavePublisherReading = toShelf, leaveSourceReading = toShelf, leaveBundledSourceVisit = toShelf, leaveReceivedPractice = toShelf;
     const draw = (change) => { roomTransitionUpdating = true; try { change(); } finally { roomTransitionUpdating = false; } };
     const openStones = () => { worldPickerEls = [{ remove() {} }]; };
@@ -236,6 +237,25 @@ describe('Back goes one step', () => {
     expect(ui.back()).toBe('lessons');
     expect(ui.S.lessonRun).toBe(null);
     expect([ui.back(), ui.back()]).toEqual(['dojo', 'drift']);
+  });
+
+  it('the JLPT room goes back to the button it was opened by', () => {
+    for (const room of ['dojo', 'shelf', 'tray']) {
+      const ui = app();
+      ui.tab(room);
+      ui.press('openAssessmentDoor(null)');
+      expect(ui.place()).toBe('mock');
+      expect([ui.back(), ui.back()]).toEqual([room, 'drift']);
+    }
+  });
+
+  it('a detour out of sentence practice comes back to the same sentence', () => {
+    const ui = app();
+    ui.tab('dojo');
+    ui.press("S.sentencePracticeView = { sentence: 7 }; S.view = 'sentence-practice'; render()");
+    ui.press("keepNavigationReturn('ai'); S.sentencePracticeView = null; S.view = 'ai'; render()");
+    expect(ui.back()).toBe('sentence-practice');
+    expect(ui.S.sentencePracticeView).toEqual({ sentence: 7 });
   });
 
   it('a tab closes the reading game it leaves, and Back brings the game back', () => {

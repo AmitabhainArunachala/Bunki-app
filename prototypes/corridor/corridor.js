@@ -6050,6 +6050,7 @@ function keepNavigationReturn(destination, invoker = document.activeElement) {
   S.navigationReturns.push({
     destination, view: S.view, stack: S.stack, dialogInvoker: S.dialogInvoker, scaleVisit: S.scaleVisit,
     ...(S.view === 'source-reader' && !S.stack.length && !learningSourceVisit ? { sourceLine: sourceLineView?.frame() } : {}),
+    ...(S.view === 'sentence-practice' ? { sentencePracticeView: S.sentencePracticeView } : {}),
     focus: invokerKey(invoker), scroll: window.scrollY,
     passageId: S.passageId, readerScroll: S.readerScroll, readerTake: S.readerTake,
     // reveal/gloss marks are part of the place this detour leaves (see returnFromNavigation)
@@ -6186,6 +6187,7 @@ function returnFromNavigation({ late = false } = {}) {
     Object.assign(S, home.kanjiCourseReturn.sourceState);
     S.sentencePracticeView = home.kanjiCourseReturn.sentencePracticeView;
   }
+  if (Object.hasOwn(home, 'sentencePracticeView')) S.sentencePracticeView = home.sentencePracticeView;
   if (home.referenceState && referenceLibrary) Object.assign(referenceLibrary.state, home.referenceState);
   if (S.view === 'reader' && S.passageId) {
     clearTimeout(readerPosTimer);
@@ -6355,6 +6357,8 @@ function back({ instant = false } = {}) {
     leaveMockRun();
     return;
   }
+  // its front goes back to the button it was opened by, in Read, Learn or Tests
+  if (S.view === 'mock' && assessmentDoor && leaveAssessmentDoor(assessmentLeaveVisit())) return;
   if (S.view === 'archive') {
     S.view = 'shelf';
     render();
@@ -7574,7 +7578,7 @@ function renderShelfBody(search = null) {
     ai.id = 'ai-link';
     ai.append(el('span', 'l-ja', tx('先生', 'tutor')));
     ai.addEventListener('click', () => {
-      keepScroll();
+      keepDoorReturn('ai', ai);
       S.view = 'ai';
       render();
       window.scrollTo(0, 0);
@@ -7591,7 +7595,7 @@ function renderShelfBody(search = null) {
     const hasReading = aiKey() || S.aiReading || S.aiReadings.length;
     aread.append(el('span', 'l-ja', tx(hasReading ? '私の読み物' : '読み物の好み', hasReading ? 'an article written for you' : 'reading preferences')));
     aread.addEventListener('click', () => {
-      keepScroll();
+      keepDoorReturn('airead', aread);
       S.view = 'airead';
       render();
       window.scrollTo(0, 0);
@@ -22898,7 +22902,7 @@ async function openAssessmentSensei(attemptId, itemId) {
       assessmentContextSource(latest, context);
       return { v: 2, teacherContexts: teacherContextModule.selectTeacherContext(latest.teacherContexts, context) };
     });
-    if (saved) { S.view = 'ai'; render(); window.scrollTo(0, 0); }
+    if (saved) { keepNavigationReturn('ai'); S.view = 'ai'; render(); window.scrollTo(0, 0); }
   } catch { assessmentV2Notice = tx('この問題を開けませんでした。結果は保存されています。', 'Couldn’t open this question. Your results are saved.'); render(); }
 }
 
@@ -30845,7 +30849,7 @@ function renderSentenceReadingSuggestions(main, entryId = null) {
     preferences.type = 'button'; preferences.id = 'sentence-reading-preferences';
     preferences.addEventListener('click', () => {
       if (!current() || !preserveVisibleDrafts()) return;
-      keepScroll(); S.view = 'airead'; render(); window.scrollTo(0, 0);
+      keepNavigationReturn('airead', preferences); S.view = 'airead'; render(); window.scrollTo(0, 0);
     });
     settingsActions.append(preferences); body.append(settingsActions);
     const focused = document.activeElement;
@@ -30868,6 +30872,8 @@ function renderSentenceTeacherReturn(main, context) {
   back.addEventListener('click', () => {
     if (!preserveVisibleDrafts()) return;
     if (visit && recordReady(visit.epoch)) {
+      // this button is the way back itself: the record Back would have used goes with it
+      if (S.navigationReturns.at(-1)?.destination === 'ai') S.navigationReturns.pop();
       S.sentencePracticeView = visit.state; S.view = 'sentence-practice'; S.stack = [];
       render(); window.scrollTo(0, visit.scroll);
       requestAnimationFrame(() => document.getElementById(`sentence-teacher-${visit.responseId}`)?.focus({ preventScroll: true }));
@@ -30944,7 +30950,7 @@ async function openSentenceResponseQuestion(state, entryId, responseId) {
     });
     if (!kept || !activated || !ownsSurface()) return;
     sentenceTeacherVisit = { epoch, contextRef: initial.context.id, entryId, responseId, state, scroll, note };
-    keepScroll(); stopReadAloud(); S.stack = []; S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
+    keepNavigationReturn('ai'); stopReadAloud(); S.view = 'ai'; S.aiChatShown = AI_CHAT_PAGE;
     render();
     requestAnimationFrame(() => {
       const input = document.getElementById('chat-input');
@@ -38292,7 +38298,7 @@ function renderAiReading(main) {
   if (!aiKey()) {
     const connect = biLabel('button', 'chip', '先生につなぐ', 'connect the tutor to write more');
     connect.type = 'button'; connect.id = 'airead-connect';
-    connect.addEventListener('click', () => { S.view = 'ai'; render(); window.scrollTo(0, 0); });
+    connect.addEventListener('click', () => { keepDoorReturn('ai', connect); S.view = 'ai'; render(); window.scrollTo(0, 0); });
     main.append(connect);
   }
   if (aiReadingJob) {
