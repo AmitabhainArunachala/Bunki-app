@@ -30,6 +30,14 @@ html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet > .word-art {
     object-fit: cover;
   }
 }
+/* a brushed word that runs low in its picture: the picture is made to fit between the bars, mounted on its own ground */
+@media (max-width: 1179.98px) {
+  .word-art[data-whole] .word-art-picture {
+    height: min(calc(100cqi / var(--wa-ratio)), max(420px, calc(var(--sheet-body, 82vh) - 52px)));
+    aspect-ratio: auto;
+    object-fit: contain;
+  }
+}
 .word-art-say { font-family: var(--font-headword); }
 .word-art[data-kind='open'] .word-art-say {
   position: absolute;
@@ -45,8 +53,11 @@ html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet > .word-art {
   letter-spacing: 0;
   white-space: nowrap;
 }
-.word-art-say[data-over] .word-art-line { width: max-content; }
-.word-art-say[data-down] .word-art-word { writing-mode: vertical-rl; font-size: min(calc(92cqi * var(--wa-room, .9)), 34cqi); line-height: 1; }
+/* the small line may be wider than the word's box; the word stays in the middle of the box */
+.word-art[data-kind='open'] .word-art-say[data-over] { grid-template-columns: 100%; }
+.word-art-say[data-over] .word-art-line { width: max-content; justify-self: center; }
+/* cqw and not cqi: written downward, a word's own inline size is the height of the screen */
+.word-art-say[data-down] .word-art-word { writing-mode: vertical-rl; font-size: min(calc(92cqw * var(--wa-room, .9)), 34cqw); line-height: 1; }
 .word-art-word[data-face='brush'] { font-family: 'Yuji Syuku', var(--font-headword); font-weight: 400; }
 .word-art-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 3cqi; }
 .word-art-reading { font-size: 5.6cqi; line-height: 1.3; letter-spacing: .12em; }

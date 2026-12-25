@@ -289,7 +289,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/74746",
         "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1194580",
@@ -632,7 +633,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/74743",
         "letters": "Yuji Boku typeface (SIL Open Font License)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1272780",
@@ -694,7 +696,7 @@
         "ja": "人が走り回る駅で頭をかかえる駅員",
         "en": "Everyone runs in every direction and the stationmaster holds his head"
       },
-      "ground": "#b0a285",
+      "ground": "#c7ba9c",
       "ink": "#14110e",
       "say": [
         0.06,
@@ -1267,7 +1269,8 @@
         "license": "CC0",
         "url": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.218-219",
         "letters": "Yuji Boku typeface (SIL Open Font License)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1459640",
@@ -1294,7 +1297,8 @@
         "license": "CC0",
         "url": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.110",
         "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1467620",
@@ -1503,7 +1507,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/137814",
         "letters": "Kusakabe Meikaku, 1884 (National Diet Library); national school copybooks, 1918-1923 (Hiroshima University Library); Yuji Boku typeface (SIL Open Font License)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1499720",
@@ -1658,7 +1663,8 @@
         "number": "F1908.182",
         "license": "CC0",
         "letters": "Azuma Yoshisada, 1887 (National Diet Library); national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1552760",
@@ -1764,7 +1770,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/74639",
         "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1583640",
@@ -1871,7 +1878,8 @@
         "number": "F1908.182",
         "license": "CC0",
         "letters": "Hisanaga Kiei, 1893 (National Diet Library) and other writers of the Thousand Characters"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1590145",
@@ -1898,7 +1906,8 @@
         "license": "CC0",
         "url": "https://collection.cooperhewitt.org/objects/18562779",
         "letters": "Yuji Boku typeface (SIL Open Font License)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1593480",
@@ -2004,7 +2013,8 @@
         "license": "CC0",
         "url": "https://asia.si.edu/object/F1898.477/",
         "letters": "school copybooks, Hidaka Chichibu, 1904-1905; national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1597780",
@@ -2057,7 +2067,8 @@
         "license": "CC0",
         "url": "https://asia.si.edu/object/F1894.16/",
         "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
-      }
+      },
+      "whole": true
     },
     {
       "seq": "1604130",

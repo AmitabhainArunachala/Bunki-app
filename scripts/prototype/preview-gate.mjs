@@ -10,7 +10,8 @@
  *   rooms      no main room is empty: each has words and something to press
  *   speaker    a pressed speaker makes a sound, or a plain line on the screen says why there is none
  *   note       a note can be sent, or copied where it cannot be sent
- *   word-art   once: every word with a picture opens with it, and its entry is the same as without (word-art-check.mjs)
+ *   word-art   once: a word with a picture opens with it, and its entry is the same as without (word-art-check.mjs): a few
+ *              of each kind here, and all of them with --only word-art, or a share of them with --part 2/4
  *
  *   node scripts/prototype/preview-gate.mjs --base https://preview.example/index.html
  *   node scripts/prototype/preview-gate.mjs --site <built site>     serves that folder itself
@@ -473,7 +474,9 @@ try {
   if (!ONLY.length || ONLY.includes('word-art')) {
     const row = { name: 'word-art', visit: 'first', pass: false, detail: '' };
     try {
-      row.detail = await checkWordArt({ browser, engine: ENGINE, base: BASE, shots: SHOTS });
+      // every word is a long walk: here a few of each kind, and all of them in word-art.yml when the pictures change
+      const part = ONLY.includes('word-art') ? arg('--part') || '1/1' : 'few';
+      row.detail = await checkWordArt({ browser, engine: ENGINE, base: BASE, shots: SHOTS, part });
       row.pass = true;
     } catch (error) {
       row.detail = String(error.message || error).slice(0, 4000);
