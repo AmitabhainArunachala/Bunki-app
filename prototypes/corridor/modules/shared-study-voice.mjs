@@ -4,7 +4,7 @@
  *
  * VOICE.NOPAIR (2026-12-19): `openBunkiStudyVoice()` asks the app's own origin
  * (voice-client.mjs, appVoiceEndpoint), with no pairing and no token. Card speakers,
- * speak-on-reveal and the ear mark call `POST <own origin>/v1/audio/speak`, sharing the
+ * speak-on-reveal and its speaker buttons call `POST <own origin>/v1/audio/speak`, sharing the
  * offline clip cache and stopping any parent Bunki playback before study speaks (single-voice
  * arbitration). Every in-flight request aborts cleanly on card change, leave, or frame unload.
  * A page with no http(s) origin, or a host that serves files only, has no voice: it resolves

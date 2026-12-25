@@ -141,6 +141,7 @@ export function corridorSandbox(program, { core, fsrsApi, pin, record, dict = {}
     lookup: () => null,
     wordStudied: () => false,
     dayKey: (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    studyDayKey: core.dayOf,
     sentencePracticeModule: null, assessmentQuestionModule: null, assessmentQuestionReviewOwner: null,
   };
   sandbox.globalThis = sandbox;

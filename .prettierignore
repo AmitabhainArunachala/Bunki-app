@@ -113,3 +113,6 @@ scripts/ci/voice-reader-order.node.mjs
 # sky-handoff slice night-chart; sky-reading slices star-words): reformatting them breaks those tests.
 scripts/ci/night-chart.node.mjs
 scripts/ci/star-words.node.mjs
+
+# Answers from Anki's own engine, written by tools/fixtures/anki/generate.py and read as they came.
+tools/fixtures/anki/anki-26.11-histories.json

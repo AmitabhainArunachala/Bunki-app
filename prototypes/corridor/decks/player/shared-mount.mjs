@@ -214,12 +214,15 @@ export async function missedTerms(deckId,since) {
 }
 
 /* ---- SRS Study Room: the whole Nihongo Study app in one room of Bunki ----
- * The room is the released Study screen in its own chrome (its header, Today, Words, Record, Settings, its themes and
- * language), all decks, no Bunki styling inside it. It lives beside the page, not in it, so a redraw of Bunki or a visit
- * to another tab never reloads it: the room keeps its place the way a window does. */
+ * The room is the released Study screen (Today, Words, Record, Settings, its themes and language), all decks. It lives
+ * beside the page, not in it, so a redraw of Bunki or a visit to another tab never reloads it: the room keeps its place
+ * the way a window does.
+ * Focus mode (owner, 2026-12-20): once you enter the room it is the whole screen, over Bunki's own bars, with one way
+ * back to Bunki inside the room (room-skin.mjs asks for it through the port's leave()). */
 const ROOM_ID='srs-study-room';
 let room=null;
-// M6 · the host's keep for the room's card requests ({keep({surface,lemma,reading})}, from corridor.js); kept for retries
+// M6 · the host's keep for the room's card requests ({keep({surface,lemma,reading,sentence})}, from corridor.js); kept
+// for retries. sentence is the text the word stands in, from which a form on the card finds its dictionary form
 let roomCards=null;
 const CARD_KEPT=new Set(['created','already-kept']);
 
@@ -228,7 +231,7 @@ const CARD_KEPT=new Set(['created','already-kept']);
  * and a failed keep is thrown, so the engine offers the same request again. */
 function roomCardRequest(cards) {
   return async request=>{
-    const outcome=await cards.keep({surface:request?.surface||'',lemma:request?.lemma||'',reading:request?.reading||''});
+    const outcome=await cards.keep({surface:request?.surface||'',lemma:request?.lemma||'',reading:request?.reading||'',sentence:request?.context||''});
     if(CARD_KEPT.has(outcome?.status))return {captureEventId:request.captureEventId,status:'already-card'};
     if(outcome?.status==='held')return {captureEventId:request.captureEventId,status:'ignored'};
     throw Error('bunki-card-not-kept');
@@ -254,7 +257,7 @@ function roomCardJournal(journal,learner,cards) {
   }})).catch(()=>{}));
   const settle=async entry=>{
     if(entry?.type==='card-request'){
-      const outcome=await cards.keep({surface:entry.data?.surface||'',reading:entry.data?.reading||''});
+      const outcome=await cards.keep({surface:entry.data?.surface||'',reading:entry.data?.reading||'',sentence:entry.data?.contextSentence||''});
       if(!CARD_KEPT.has(outcome?.status))return;
       if(typeof outcome.undo==='function')undos.set(entry.cmdId,outcome.undo);
       await accept(entry.cmdId);
@@ -273,19 +276,49 @@ function roomCardJournal(journal,learner,cards) {
 }
 
 function placeRoom(host) {
-  const top=Math.max(0,Math.round(document.querySelector('.chrome')?.getBoundingClientRect().bottom??0));
-  host.style.top=`${top}px`;
+  host.style.top='0';
+}
+
+/** The room's one way out: Bunki's own Today door (Review in the layout under test), as a tap on it would go. */
+function leaveRoom() {
+  const doors=['home-review','tab-today','tab-review'].map(id=>document.getElementById(id));
+  doors.push(...document.querySelectorAll('.primary-tab'));
+  const door=doors.find(button=>button&&button.id!=='tab-study-room'&&!button.disabled);
+  if(door){door.click();return;}
+  hideRoom();
+}
+
+/** The room tells its host the colour of its ground, so the edges past a phone's safe area match it. */
+const ROOM_GROUND=/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\))$/i;
+function setRoomGround(color) {
+  const host=document.getElementById(ROOM_ID);
+  if(host&&typeof color==='string'&&ROOM_GROUND.test(color.trim()))host.style.background=color.trim();
 }
 
 function roomHost() {
   let host=document.getElementById(ROOM_ID);
   if(host)return host;
+  // the room opens in Study's day or night print, by the device; the frame then tells its own ground (setRoomGround)
+  const night=globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches===true;
   host=element('section');host.id=ROOM_ID;host.dataset.studyRoom='loading';
-  // one step above the tab line, so the line's upward shadow does not tint the room; the room ends where the line begins
-  Object.assign(host.style,{position:'fixed',left:'0',right:'0',bottom:'var(--nav-clearance, 0px)',zIndex:'71',
-    margin:'0',padding:'0',border:'0',background:'Canvas',color:'CanvasText',overflow:'hidden'});
+  // focus mode: the whole screen, above Bunki's bars and below its overlays; the room draws to the safe-area edges itself
+  Object.assign(host.style,{position:'fixed',left:'0',right:'0',top:'0',bottom:'0',zIndex:'1000',
+    margin:'0',padding:'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)',
+    boxSizing:'border-box',border:'0',background:night?'#0b0d12':'#f4f7fa',color:night?'#edf0f4':'#0f1e2c',colorScheme:night?'dark':'light',overflow:'hidden',overscrollBehavior:'contain'});
   document.body.append(host);
   return host;
+}
+
+/** Bunki's own way out while the room opens. The frame's bar takes over once it is really on the screen; until then, and
+ * for good when the study materials never load, this one stands in the same corner. */
+function roomExit(host,english) {
+  host.querySelector('[data-room-exit]')?.remove();
+  const back=element('button','‹ Bunki');back.type='button';back.dataset.roomExit='';
+  back.setAttribute('aria-label',english?'Back to Bunki':'Bunkiに戻る');back.onclick=leaveRoom;
+  Object.assign(back.style,{position:'absolute',zIndex:'2',left:'calc(env(safe-area-inset-left) + 6px)',top:'calc(env(safe-area-inset-top) + 6px)',
+    minWidth:'44px',minHeight:'44px',margin:'0',padding:'0 12px',border:'0',borderRadius:'6px',background:host.style.background,color:'inherit',font:'500 17px/1 system-ui, sans-serif'});
+  host.append(back);
+  return back;
 }
 
 function roomMessage(host,english,line,code) {
@@ -294,7 +327,9 @@ function roomMessage(host,english,line,code) {
   const message=element('p',english?line[1]:line[0]);message.setAttribute('role','alert');
   const again=element('button',english?'Try opening again':'もう一度開く');again.type='button';
   again.onclick=()=>{closeRoom();void showRoom({english});};
-  box.append(message,again);
+  const back=element('button',english?'Back to Bunki':'Bunkiに戻る');back.type='button';back.onclick=leaveRoom;
+  for(const button of [again,back])Object.assign(button.style,{minHeight:'44px',margin:'0 12px 12px 0',padding:'10px 18px',font:'inherit'});
+  box.append(message,again,back);
   if(code){const details=element('details'),label=element('summary',english?'Technical details':'詳細');details.append(label,element('p',String(code)));box.append(details);}
   host.append(box);
 }
@@ -308,12 +343,41 @@ export function closeRoom() {
     try{current.frame?.contentWindow?.bunkiSharedStudy?.app?.dispose?.();}catch{/* frame already gone */}
   }
   document.getElementById(ROOM_ID)?.remove();
+  toolsCarried=false;markRoomOpen(false);
 }
+
+/** While the room is open, the preview's own notes and bug buttons stay but step back, so the room reads as one quiet
+ * screen; a touch or focus brings either back to full strength. */
+function markRoomOpen(open) {
+  if(open&&!document.getElementById('srs-study-room-quiet')){
+    const style=element('style');style.id='srs-study-room-quiet';
+    style.textContent='html[data-study-room-open] :is(.pl-rail,.br-rail){opacity:.32;transition:opacity .2s}'+
+      'html[data-study-room-open] :is(.pl-rail,.br-rail):is(:hover,:focus-within,:active){opacity:1}'+
+      // once the room's own menu carries them (roomTools), the floating buttons leave the room's corners
+      'html[data-study-room-open][data-study-room-tools] :is(.pl-rail,.br-rail){display:none!important}';
+    document.head.append(style);
+  }
+  if(open){document.documentElement.dataset.studyRoomOpen='';if(toolsCarried)document.documentElement.dataset.studyRoomTools='';}
+  else{delete document.documentElement.dataset.studyRoomOpen;delete document.documentElement.dataset.studyRoomTools;}
+}
+let toolsCarried=false;
+
+/** The preview's own notes and bug buttons, offered as rows of the room's menu: a row taps the real button. */
+const ROOM_TOOLS=Object.freeze([
+  {id:'notes',selector:'#bunki-prototype-root #prototype-open',ja:'試作メモ',en:'Preview notes'},
+  {id:'report',selector:'#bunki-reports-root #bunki-report-bug',ja:'不具合を知らせる',en:'Report a problem'},
+]);
+const roomTools=Object.freeze({
+  list:()=>ROOM_TOOLS.filter(tool=>document.querySelector(tool.selector)).map(({id,ja,en})=>({id,ja,en})),
+  open:id=>{const tool=ROOM_TOOLS.find(item=>item.id===id);document.querySelector(tool?.selector||'#none')?.click();},
+  carry:on=>{toolsCarried=!!on;if(toolsCarried&&'studyRoomOpen' in document.documentElement.dataset)document.documentElement.dataset.studyRoomTools='';else delete document.documentElement.dataset.studyRoomTools;},
+});
 
 /** Leave the room standing but out of sight: its card, scroll and session stay as they are. */
 export function hideRoom() {
   const host=document.getElementById(ROOM_ID);
   if(!host||host.hidden)return;
+  markRoomOpen(false);
   host.hidden=true;host.style.display='none';
   // Quiet, not ended: what is travelling is cut and nothing sounds while it is out of sight, and the room speaks again
   // when shown. abortAll() would end the voice the standing room keeps (Study's preloader then spins on its replies).
@@ -321,21 +385,28 @@ export function hideRoom() {
   room?.voice?.stopAll?.();
 }
 
-export async function showRoom({english=true,cards=roomCards}={}) {
+export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}={}) {
   roomCards=typeof cards?.keep==='function'?cards:null;
   const host=roomHost();
-  host.hidden=false;host.style.display='block';
+  host.hidden=false;host.style.display='block';markRoomOpen(true);
   host.setAttribute('aria-label',english?'SRS Study Room':'SRS学習室');
   placeRoom(host);
-  if(room){room.voice?.setQuiet?.(false);room.frame?.focus?.();return;}
-  const disposers=new Set(),mine=room={state:'loading',frame:null,voice:null,disposers};
+  if(room){room.voice?.setQuiet?.(false);room.followVoice();room.frame?.focus?.();return;}
+  // Bunki's one voice switch is the room's "say answers aloud when shown" (his must M16): the room reads and writes it
+  // through its port, and a room left standing while the switch changed follows it when shown again.
+  const followers=new Set();
+  const followVoice=()=>{for(const follow of [...followers]){try{follow();}catch{/* the room keeps the value it has */}}};
+  const disposers=new Set(),mine=room={state:'loading',frame:null,voice:null,disposers,followVoice};
   const onResize=()=>{if(!host.hidden)placeRoom(host);};
   window.addEventListener('resize',onResize);disposers.add(()=>window.removeEventListener('resize',onResize));
   const paired=globalThis.bunkiSharedStudyHost,stopped=paired?.closed?.();
   if(stopped){host.dataset.studyRoom='ended';roomMessage(host,english,stopped.line,stopped.code);return;}
   const opening=element('p',english?'Opening your study record…':'学習記録を開いています…');
-  opening.setAttribute('role','status');Object.assign(opening.style,{padding:'24px',font:'16px/1.6 system-ui, sans-serif'});
+  opening.setAttribute('role','status');
+  // it can stand for several seconds on a first visit, so it stands where the eye is, not in the corner
+  Object.assign(opening.style,{boxSizing:'border-box',display:'grid',placeItems:'center',height:'100%',margin:'0',padding:'72px 24px',font:'18px/1.6 system-ui, sans-serif',textAlign:'center'});
   host.replaceChildren(opening);
+  roomExit(host,english);
   let adapter,voice=null;
   try {[adapter,voice]=await Promise.all([sharedStudyRuntime({local:true}),openBunkiStudyVoice().catch(()=>null)]);}
   catch(error){
@@ -354,7 +425,7 @@ export async function showRoom({english=true,cards=roomCards}={}) {
   frame.title=english?'SRS Study Room':'SRS学習室';frame.dataset.sharedStudyFrame='';frame.dataset.studyRoomFrame='';
   frame.allow='autoplay';
   Object.assign(frame.style,{display:'block',width:'100%',height:'100%',border:'0',margin:'0',padding:'0'});
-  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('room','1');
+  const url=new URL('./shared-frame.html',import.meta.url);url.searchParams.set('room','1');url.searchParams.set('bunki',english?'en':'ja');
   const capability=adapter.platform.audio;
   const audio=capability?Object.freeze({protocol:capability.protocol,release:structuredClone(capability.release),
     async read(ref,{signal}={}) {
@@ -363,12 +434,20 @@ export async function showRoom({english=true,cards=roomCards}={}) {
       if(signal?.aborted)throw new DOMException('Audio read aborted','AbortError');
       return bytes;
     },packState:packId=>capability.resources.packState(packId)}):null;
+  const hostVoice=typeof voiceOnReveal?.read==='function'&&typeof voiceOnReveal?.write==='function'?Object.freeze({
+    read:()=>voiceOnReveal.read()===true,
+    write:on=>{voiceOnReveal.write(on===true);},
+    subscribe:follow=>{followers.add(follow);return ()=>{followers.delete(follow);};},
+  }):null;
   // M6 · an unpaired room's card requests become Bunki cards; a paired room's go to its own server, as before
   const keeper=!paired&&roomCards?roomCards:null;
-  frame.bunkiStudyPort=Object.freeze({adapter,room:true,binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
-    ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{})});
+  frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,barReady:()=>{if(room===mine)host.querySelector('[data-room-exit]')?.remove();},tools:roomTools,
+    ...(typeof paired?.synchronize==='function'?{syncNow:async()=>{await paired.synchronize();}}:{}),binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
+    ...(!voice&&!audio?{silent:true}:{}),
+    ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{}),
+    ...(hostVoice?{voiceOnReveal:hostVoice}:{})});
   frame.src=url.href;
-  host.replaceChildren(frame);host.dataset.studyRoom='ready';mine.state='ready';
+  host.replaceChildren(frame);roomExit(host,english);host.dataset.studyRoom='ready';mine.state='ready';
   const unhear=paired?.onClosed?.(notice=>{
     unhear?.();if(room!==mine)return;
     closeRoom();const next=roomHost();next.dataset.studyRoom='ended';next.style.display='block';placeRoom(next);

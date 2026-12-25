@@ -287,6 +287,30 @@ test('document hide and page departure share one unacknowledged upload; returnin
   }
 });
 
+// Must M8 (the owner): sync "runs by itself only every 15 minutes, on the button, and on close".
+test('a glance away that sent nothing starts no sync on the way back', async () => {
+  const doc = new EventTarget();
+  const d = await setup({ automatic: true, visibilityTarget: doc });
+  try {
+    await d.sync.synchronize();
+    assert.equal(d.sync.getSyncState(), 'up-to-date');
+    const settled = d.requests.length;
+    for (let glance = 0; glance < 3; glance++) {
+      d.setVisible(false);
+      doc.dispatchEvent(new Event('visibilitychange'));
+      await delay(10);
+      d.setVisible(true);
+      doc.dispatchEvent(new Event('visibilitychange'));
+      d.target.dispatchEvent(new Event('focus'));
+      await delay(30);
+    }
+    assert.equal(d.requests.length, settled);
+    assert.equal(d.sync.getSyncState(), 'up-to-date');
+  } finally {
+    d.dispose();
+  }
+});
+
 test('pagehide rechecks a prefix changed during the document hide credential read', async () => {
   let gate;
   let checking;

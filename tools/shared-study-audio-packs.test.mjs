@@ -430,7 +430,12 @@ test('complete runtime only attaches configured parent capability and preserves 
         throw Error('bound host cannot invent store');
       },
     },
-    './vendor/shared-study-engine/client/engine.mjs': { dayBounds() {}, payloadHash() {} },
+    './shared-study-preview-day.mjs': {
+      PREVIEW_SCOPE: 'test-bunki-shared-preview',
+      grantPreviewDay() {
+        throw Error('a bound host is given no trial cards');
+      },
+    },
     './shared-study-audio-packs.mjs': {
       attachSharedStudyAudioPacks: (options) => {
         assert.equal(options.adapter, adapter);

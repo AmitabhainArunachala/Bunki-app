@@ -367,7 +367,7 @@ test('a clip of the narration provider the lock lists plays; an unlisted voice, 
   assert.equal(created.length, 1, 'one Audio in all: the listed clip');
 });
 
-test('speak on reveal is on unless he turned it off, and an Off stored tonight stays Off (John, 2026-11-10; M16)', () => {
+test('nothing speaks on reveal unless he turned it on, and an On kept under the old default is not read (2026-12-22; M16)', () => {
   const source = readFileSync(
       new URL('../prototypes/corridor/corridor.js', import.meta.url),
       'utf8',
@@ -390,9 +390,10 @@ test('speak on reveal is on unless he turned it off, and an Off stored tonight s
     assert.equal(nodes.length, 1, `corridor.js declares ${name} once`);
     return source.slice(nodes[0].getStart(ast), nodes[0].end);
   };
-  const KEY = 'kairo-voice-by-itself-v1'; // the key tonight's explicit Off was stored under
-  const device = (stored) => {
-    const kept = new Map(stored === undefined ? [] : [[KEY, stored]]);
+  const KEY = 'kairo-voice-by-itself-v2';
+  const BEFORE = 'kairo-voice-by-itself-v1'; // while on was the default
+  const device = (stored, key = KEY) => {
+    const kept = new Map(stored === undefined ? [] : [[key, stored]]);
     const sandbox = {
       Object,
       S: {},
@@ -413,11 +414,20 @@ test('speak on reveal is on unless he turned it off, and an Off stored tonight s
     );
     return { sandbox, kept };
   };
-  assert.equal(device(undefined).sandbox.key, KEY, 'the switch keeps its key');
-  assert.equal(device(undefined).sandbox.read(), 'on', 'nothing stored: on');
+  assert.equal(
+    device(undefined).sandbox.key,
+    KEY,
+    'the switch has a key of its own for the ruling',
+  );
+  assert.equal(device(undefined).sandbox.read(), 'off', 'nothing stored: off');
   assert.equal(device('off').sandbox.read(), 'off', 'a stored Off stays Off');
-  assert.equal(device('on').sandbox.read(), 'on');
-  assert.equal(device('sometimes').sandbox.read(), 'on', 'an unknown value is the default');
+  assert.equal(device('on').sandbox.read(), 'on', 'an On he chooses now stays On');
+  assert.equal(device('sometimes').sandbox.read(), 'off', 'an unknown value is the default');
+  assert.equal(
+    device('on', BEFORE).sandbox.read(),
+    'off',
+    'the old default’s On is not taken over',
+  );
   // reading the switch stores nothing: only his own press does
   const fresh = device(undefined);
   fresh.sandbox.read();

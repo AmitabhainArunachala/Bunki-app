@@ -26,7 +26,7 @@ const copy = (value) => JSON.parse(JSON.stringify(value));
 const deepFreeze = (value) => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(deepFreeze); Object.freeze(value); } return value; };
 process.env.TZ = 'Asia/Tokyo';
 
-const core = await import(pathToFileURL(join(DIR, 'vendor/shared-study-engine/client/vendor/srs-core.mjs')));
+const core = await import(pathToFileURL(join(DIR, 'modules/srs-days.mjs')));
 const fsrsApi = await import(pathToFileURL(join(DIR, 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs')));
 const pin = JSON.parse(read('data/fsrs-pin.json'));
 const relevance = await import(pathToFileURL(join(DIR, 'help-relevance.mjs')));

@@ -14,11 +14,14 @@
  *            frame, and lands the word, the star or the family in the middle; Escape leaves the sky where it is.
  *   areas    a click on a constellation's name, and on its body, flies there and opens its whole family, laid out in the middle.
  *   words    a click on a radical opens its family; coming nearer lists EVERY word of a character, where at rest only two stand.
- *   family   in a whole family a click on the empty sky or on its title leaves it where it is; a wheel, a trackpad pinch with a real pad's
+ *   family   in a whole family a click on its title or on a level's name leaves it where it is; a wheel, a trackpad pinch with a real pad's
  *            noise, and two fingers zoom and move it about the hand; a listed word and a character open from where they were clicked;
- *            Escape goes back one layer at a time; on glass two fingers zoom it too.
- * SKY_PLANT=search|areas|words|family|glass plants that walk's own fault (the fly-to taken out, a name that only frames, two words only, the
- * old eject, the first finger of a pinch dropped) by rewriting the served script, so the walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/ walks a running preview instead
+ *            Escape goes back one layer at a time; and (John, 21 Dec 00:11: "We should always be able to click and open sky and go back to an open
+ *            word, or go back one layer at any point") one click on the truly empty sky of the family goes back one layer too; on glass two
+ *            fingers zoom it too.
+ * SKY_PLANT=search|land|areas|words|family|famink|glass plants that walk's own fault (the fly-to taken out, a found word that opens off centre, a name that
+ * only frames, two words only, the family's empty sky that does nothing again, every click in a family taken for the empty sky, the first finger of a
+ * pinch dropped) by rewriting the served script, so the walk can be seen to fail. SKY_WALK_ORIGIN=http://127.0.0.1:port/ walks a running preview instead
  * of the assembled site. Where the browser cannot draw on a graphics card (a runner without one) the sky never mounts, and these walks are skipped
  * with that said. */
 import { createServer } from 'node:http';
@@ -54,6 +57,11 @@ const TYPES = {
 /* each walk's own fault: [file, the text as shipped, the fault] */
 const FAULTS = {
   search: ['star6/sky-web.js', /W\.starGo\((g\.k|m\.id)\)/g, 'false'],
+  land: [
+    'star6/sky-web.js',
+    "font: 'w', role: 'centre', tx: 0, ty: 0",
+    "font: 'w', role: 'centre', tx: 420, ty: 0",
+  ],
   areas: [
     'star6/sky-web.js',
     "if (h.t === 'sc') { enterCon(h.i);",
@@ -64,10 +72,11 @@ const FAULTS = {
     'if (fz.k <= 1.02 || all.length <= 2) n = Math.min(n, fit);',
     'if (true) n = Math.min(n, fit);',
   ],
-  family: [
+  family: ['star6/sky-web.js', 'if (fam.on) { famEmpty(e); return; }', 'if (fam.on) { return; }'],
+  famink: [
     'star6/sky-web.js',
-    'if (web.cur) { if (!fam.on) back(); }',
-    'if (web.cur) { close(); }',
+    'function famWriting(x, y, m) {',
+    'function famWriting(x, y, m) { return false;',
   ],
   glass: ['star7/sky-world.js', ' && !pinch.ids.has(e.pointerId)) { pt.inside', ') { pt.inside'],
 };
@@ -313,14 +322,24 @@ const zoomFollow = (page) =>
     return { frames: hand, changed: moved };
   });
 const now = (page) => page.evaluate(() => performance.now()); // (the page's own clock)
-/* the 口 family entered as John enters it: the constellation framed, then "see all" in its title */
-async function enterMouthFamily(page) {
-  const ci = await w(page, "return W.star.cons.findIndex((c) => c.key === '口');");
-  const nm = await w(
+/* a constellation's name where the sky has written it, once it has. On a fresh sky the names come in with the sky's own fade: 口's first stands 60 to 80
+ * frames after the sky reports ready (1.0 to 1.9 s on an idle Mac, the same before and after the word view), so one read at a fixed 1.5 s races it */
+async function nameHit(page, ci) {
+  await page
+    .waitForFunction((c) => !!window.__SKY__.W.star.nHits.find((q) => q.ci === c), ci, {
+      timeout: 15000,
+    })
+    .catch(() => {});
+  return w(
     page,
     'const h = W.star.nHits.find((q) => q.ci === arg); return h ? { x: h.x, y: h.y } : null;',
     ci,
   );
+}
+/* the 口 family entered as John enters it: the constellation framed, then "see all" in its title */
+async function enterMouthFamily(page) {
+  const ci = await w(page, "return W.star.cons.findIndex((c) => c.key === '口');");
+  const nm = await nameHit(page, ci);
   await page.mouse.click(nm.x, nm.y);
   await page.waitForFunction(
     () => {
@@ -427,19 +446,22 @@ describe('the sky: search, doors, and a family that stays put', () => {
     expect(fl.total, 'the eye travels through the sky').toBeGreaterThan(40);
     expect(fl.moving, 'a real move, frame by frame, not a cut').toBeGreaterThan(20);
     expect(fl.big, 'no frame jumps more than a third of the way').toBeLessThan(fl.total / 3);
+    /* it lands in the word's one view (the map with the column view's type, sky-web.js build 'w'), read from the map's own layout: its open word, where it stands once still */
     await page.waitForFunction(
       () => {
         const W = window.__SKY__.W;
-        return W.star.wv && W.star.wv.a > 0.95 && !W.star.fly;
+        return W.web.cur && W.web.cur.kind === 'w' && !W.web.pend && !W.star.fly;
       },
       null,
       { timeout: 6000 },
     );
+    await page.waitForTimeout(1400);
     const land = await w(
       page,
-      'const v = W.star.wv; return { word: W.D.words[v.wi][0], x: v.lay.cx, y: v.lay.wy, W: S.W, H: S.H };',
+      "const c = W.web.cur, at = W.web.centreAt(); return { word: c && c.kind === 'w' ? W.D.words[c.id][0] : '', column: !!W.star.wv, x: at ? at.x : -1, y: at ? at.y : -1, W: S.W, H: S.H };",
     );
     expect(land.word, 'the word opens in its own view').toBe('学校');
+    expect(land.column, 'the one view, not the retired column view').toBe(false);
     expect(Math.abs(land.x - land.W / 2), 'centred across').toBeLessThan(land.W * 0.12);
     expect(land.y > land.H * 0.2 && land.y < land.H * 0.7, 'and in view').toBe(true);
     void before;
@@ -508,11 +530,7 @@ describe('the sky: search, doors, and a family that stays put', () => {
     if (!can()) return ctx.skip();
     const { page, errors, ctx: bc } = await sky();
     const ci = await w(page, "return W.star.cons.findIndex((c) => c.key === '口');");
-    const nm = await w(
-      page,
-      'const h = W.star.nHits.find((q) => q.ci === arg); return h ? { x: h.x, y: h.y } : null;',
-      ci,
-    );
+    const nm = await nameHit(page, ci);
     expect(nm, 'the name of 口 is written in view').not.toBeNull();
     const tracking = track(page, 2600);
     await page.mouse.click(nm.x, nm.y);
@@ -655,14 +673,15 @@ describe('the sky: search, doors, and a family that stays put', () => {
     void ci;
     expect((await state(page)).cur, 'the family of 口 is open').toBe('r:38');
     const ref = await charAt(page, 2);
-    /* the empty sky between its rows, and its title: nothing leaves, nothing moves */
-    const gap = await w(
+    /* its title and a level's name are its writing: a click there leaves it where it is, and it does not move */
+    const lv = await w(
       page,
-      "const ks = [...W.web.items.values()].filter((it) => it.kind === 'k' && !it.out && it.a.x > 0.9); for (let y = 160; y < S.H - 140; y += 7) for (let x = 400; x < S.W - 400; x += 13) { if (!W.pick(x, y, 8) && ks.every((it) => Math.hypot(it.x.x - x, it.y.x - y) > it.s.x)) return { x, y }; } return null;",
+      "const it = [...W.web.items.values()].find((q) => q.kind === 'l' && !q.out && q.a.x > 0.5 && q.w > 4 && q.x.x > 40 && q.x.x < S.W - 120 && q.y.x > 120 && q.y.x < S.H - 120); return it ? { x: it.x.x, y: it.y.x, t: it.text } : null;",
     );
-    await page.mouse.click(gap.x, gap.y);
+    expect(lv, 'a level’s name in the family').toBeTruthy();
+    await page.mouse.click(lv.x, lv.y);
     await page.waitForTimeout(900);
-    expect((await state(page)).cur, 'a click on the empty sky of the family leaves it open').toBe(
+    expect((await state(page)).cur, 'a click on a level’s name (' + lv.t + ') leaves it open').toBe(
       'r:38',
     );
     const title = await w(
@@ -792,10 +811,25 @@ describe('the sky: search, doors, and a family that stays put', () => {
       (await state(page)).cur,
       'the empty sky of the character: one layer back, to the family',
     ).toBe('r:38');
-    await page.keyboard.press('Escape');
+    /* (21 Dec) one click on the truly empty sky of the family: one more step, to the sky. Empty, measured on the screen: at least 40 px from every
+     * character, every word listed under one, every level's name and the family's name and doors, from the controls that stay put and the app's buttons */
+    const empty = await w(
+      page,
+      `const wb = A.wrap.getBoundingClientRect(), boxes = [];
+      for (const it of W.web.items.values()) { if (it.out || it.a.x < 0.3 || it.kind === 'a') continue; const hw = Math.max(it.w || 0, it.s.x) / 2, hh = it.kind === 'l' ? 9 : it.s.x * 0.62; boxes.push([it.x.x - hw, it.y.x - hh, it.x.x + hw, it.y.x + hh]); }
+      for (const h of W.web.wsHits) boxes.push([h.x - h.w / 2, h.y - h.h / 2, h.x + h.w / 2, h.y + h.h / 2]);
+      for (const n of R.querySelectorAll('.ui *')) { if (n.children.length && !n.matches('button')) continue; const cs = getComputedStyle(n); if (cs.visibility === 'hidden' || cs.display === 'none') continue; const r = n.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || !(n.textContent.trim() || n.matches('button'))) continue; boxes.push([r.left - wb.left, r.top - wb.top, r.right - wb.left, r.bottom - wb.top]); }
+      for (const c of S.clear || []) if (Array.isArray(c)) boxes.push([c[0], c[1], c[0] + c[2], c[1] + c[3]]);
+      let best = null; for (let y = 100; y < S.H - S.foot - 40; y += 16) for (let x = 40; x < S.W - 100; x += 16) { let d = 1e9; for (const b of boxes) d = Math.min(d, Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]))); if (d < 40) continue; const at = R.elementFromPoint(x + wb.left, y + wb.top); if (!at || at.tagName !== 'CANVAS' || W.pick(x, y, 14)) continue; if (!best || d > best.d) best = { x, y, d }; }
+      return best;`,
+    );
+    expect(empty, 'empty sky in the family').toBeTruthy();
+    await page.mouse.move(empty.x, empty.y);
+    await page.mouse.click(empty.x, empty.y);
     await page.waitForTimeout(1500);
     const out = await state(page);
-    expect(out.cur, 'from the family, one more step: the sky').toBeNull();
+    console.log('family: empty sky at', JSON.stringify(empty), '->', JSON.stringify(out));
+    expect(out.cur, 'one click on the empty sky of the family: one more step, the sky').toBeNull();
     expect(out.lens, 'among the stars again').toBe('star');
     expect(errors).toEqual([]);
     await bc.close();

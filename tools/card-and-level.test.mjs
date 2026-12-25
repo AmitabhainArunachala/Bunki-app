@@ -670,40 +670,40 @@ for (const engine of engines) {
       }
     }, 120000);
 
+    /** The SRS Study Room's first card, turned over: its frame and the card back's words, read when they stand still
+     * (they are split again once the room's dictionary is open). */
+    async function studyRoomBack(page) {
+      await page.goto(`${origin}/?room=tray&ui=bi`);
+      await page.locator('#primary-tabs #tab-study-room:visible').first().click({ timeout: 30000 });
+      await expect
+        .poll(() => page.frames().some((f) => /decks\/player\/shared-frame\.html/u.test(f.url())), {
+          timeout: 20000,
+        })
+        .toBe(true);
+      const room = page.frames().find((f) => /decks\/player\/shared-frame\.html/u.test(f.url()));
+      await room.locator('[data-start]:visible').first().click({ timeout: 30000 });
+      await room.locator('section.study[data-study="front"]:visible').waitFor({ timeout: 15000 });
+      const reveal = room.locator('[data-card][data-reveal]:visible').first();
+      if (await reveal.count()) await reveal.click();
+      else await room.locator('body').press('Space');
+      await room.locator('section.study[data-study="back"]:visible').waitFor({ timeout: 15000 });
+      let words = [];
+      for (let i = 0; i < 20; i += 1) {
+        const now = await room
+          .locator('button.word[data-word]')
+          .evaluateAll((nodes) => nodes.map((node) => node.dataset.word));
+        if (now.length && now.join('|') === words.join('|')) break;
+        words = now;
+        await page.waitForTimeout(700);
+      }
+      return { room, words };
+    }
+
     test('the SRS Study Room’s Make a card and Unknown are started cards in Today at once; Undo takes the card back', async () => {
       const { context, page } = await learner();
       const today = () => page.evaluate(() => window.__KAIRO_SRS__?.today?.().keys || []);
       try {
-        await page.goto(`${origin}/?room=tray&ui=bi`);
-        await page
-          .locator('#primary-tabs #tab-study-room:visible')
-          .first()
-          .click({ timeout: 30000 });
-        await expect
-          .poll(
-            () => page.frames().some((f) => /decks\/player\/shared-frame\.html/u.test(f.url())),
-            {
-              timeout: 20000,
-            },
-          )
-          .toBe(true);
-        const room = page.frames().find((f) => /decks\/player\/shared-frame\.html/u.test(f.url()));
-        await room.locator('[data-start]:visible').first().click({ timeout: 30000 });
-        await room.locator('section.study[data-study="front"]:visible').waitFor({ timeout: 15000 });
-        const reveal = room.locator('[data-card][data-reveal]:visible').first();
-        if (await reveal.count()) await reveal.click();
-        else await room.locator('body').press('Space');
-        await room.locator('section.study[data-study="back"]:visible').waitFor({ timeout: 15000 });
-        // the card back's words are split again once the room's dictionary is open: read them when they stand still
-        let words = [];
-        for (let i = 0; i < 20; i += 1) {
-          const now = await room
-            .locator('button.word[data-word]')
-            .evaluateAll((nodes) => nodes.map((node) => node.dataset.word));
-          if (now.length && now.join('|') === words.join('|')) break;
-          words = now;
-          await page.waitForTimeout(700);
-        }
+        const { room, words } = await studyRoomBack(page);
         const inDictionary = [...new Set(words)].filter(
           (w) => w.length > 1 && DICT[w] && /\p{Script=Han}/u.test(w),
         );
@@ -768,6 +768,56 @@ for (const engine of engines) {
         expect(await room.locator('body').innerText()).not.toMatch(
           /still being connected|通信は準備中/u,
         );
+      } finally {
+        await context.close();
+      }
+    }, 180000);
+
+    test('the SRS Study Room’s Make a card on a form that is no headword (聞い of 聞いて) keeps its dictionary form 聞く: Saved, a started card in Today; Undo takes it back', async () => {
+      const { context, page } = await learner();
+      const today = () => page.evaluate(() => window.__KAIRO_SRS__?.today?.().keys || []);
+      const startedCard = (w) => (r) =>
+        Number.isFinite(r.taken.find((row) => row.t === 'word' && row.id === w)?.started);
+      try {
+        expect(DICT['聞い'], '聞い is no headword').toBeUndefined();
+        expect(DICT['聞く'], '聞く is one').toBeTruthy();
+        const { room, words } = await studyRoomBack(page);
+        expect(words, 'the first card back says 聞いて').toContain('聞い');
+        const popover = room.locator('aside.word-popover:visible');
+        await room.locator('button.word[data-word="聞い"]').first().click();
+        await popover.waitFor({ timeout: 10000 });
+        const make = popover.locator('button[data-word-action="make-card"]').first();
+        await make.waitFor({ state: 'visible', timeout: 5000 });
+        const save = await answer(
+          page,
+          async () => {
+            await page.evaluate(() => {
+              if (window.__cardWatch.at === null) window.__cardWatch.at = performance.now();
+            });
+            await make.click();
+          },
+          {
+            record: startedCard('聞く'),
+            description: 'the room’s Make a card on 聞い started 聞く as a card',
+          },
+        );
+        console.log(
+          `[card-and-level] ${engine} Study Room Make a card on 聞い press to started 聞く: ${save.ms} ms`,
+        );
+        expect(save.ms).toBeLessThanOrEqual(TAP_TO_CARD_MS);
+        expect(save.record.srs).toEqual({});
+        expect(save.record.taken.some((row) => row.id === '聞い')).toBe(false);
+        await expect.poll(today, { timeout: 5000 }).toContain('word:聞く');
+        // the popover says Saved, not Pending
+        await popover.locator('[data-intent-durability="durable"]').waitFor({ timeout: 5000 });
+
+        await popover.locator('button[data-word-action="undo-intent"]').first().click();
+        await waitForAppRecord(page, (r) => !startedCard('聞く')(r), {
+          timeout: TAP_TO_CARD_MS,
+          description: 'the room’s Undo took 聞く back out',
+        });
+        await expect.poll(today, { timeout: 5000 }).not.toContain('word:聞く');
+        await popover.locator('button[data-word-action="make-card"]').waitFor({ timeout: 5000 });
       } finally {
         await context.close();
       }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 
-import * as core from '../../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as core from '../../prototypes/corridor/modules/srs-days.mjs';
 import * as fsrs from '../../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 
 const pin = JSON.parse(

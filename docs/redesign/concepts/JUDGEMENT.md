@@ -1,5 +1,7 @@
 # Judgement: four concepts, four judges
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins. Its build gates still hold.
+
 The four judges each looked at every concept's day and night contact sheets, its motion frames, full-resolution screens and SPEC. Their full write-ups are in `judges/`:
 
 1. `1-john.md`: John's lens, from his 431 quotes since August.

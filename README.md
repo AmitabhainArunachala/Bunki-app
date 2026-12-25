@@ -18,6 +18,7 @@ Native delivery and physical-device acceptance remain separate from browser CI.
 The [production build and acceptance plan](docs/operator/KAIRO_PRODUCTION_BUILD_2026-09-10.md)
 and [product constitution](docs/operator/BUNKI_CURRENT_PRODUCT_CONSTITUTION_2026-08-15.md)
 record the product laws, visual rulings, public worlds, and writing-room contract.
+How Bunki should look is set by the [design target](design/target/README.md).
 
 - [Open the deployed corridor](https://amitabhainarunachala.github.io/Bunki-app/)
   (GitHub Pages, deployed from `main` by `.github/workflows/pages-app.yml`)

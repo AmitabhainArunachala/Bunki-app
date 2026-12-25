@@ -883,7 +883,6 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
             '#ginga-theme-seal',
             '#live-depth-switch',
             '#prototype-open',
-            '[data-ear-own]',
           ];
           const host = document.getElementById('bunki-sky').getBoundingClientRect();
           const named = sels
@@ -906,9 +905,9 @@ describe.each(engines)('the sky (宙) as the app’s first screen, in %s', (engi
             present: sels.filter((sel) => document.querySelector(sel)),
           };
         });
-        // the ear (耳) stands over the sky too; the way to the street is not drawn for this older version (see the star
-        // sky's own case below, which asks for it by name)
-        expect(given.named).toContain('[data-ear-own]');
+        // the way to the street is not drawn for this older version (see the star sky's own case below, which asks for it by
+        // name)
+        expect(given.named).toContain('#ginga-symbol');
         expect(given.boxes).toEqual(given.over);
         // the sky masks each box it is given: S.mask carries every box of the app's own buttons (half sizes, a 30 px edge)
         await page.waitForTimeout(800);

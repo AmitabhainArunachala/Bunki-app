@@ -1003,7 +1003,11 @@ async function walkVoice(browser, origin, shots) {
       await word.click();
       await page.waitForTimeout(700);
     }
-    return heard(from, /^blob:/);
+    // an opened word says nothing by itself: its 音, pressed, says it
+    await page.waitForTimeout(1500);
+    const alone = (await media()).slice(from).filter((row) => row.type === 'playing').length;
+    await page.locator('#mini-voice').click();
+    return { ...(await heard(from, /^blob:/)), alone };
   });
 
   await step('card', async () => {
@@ -1017,10 +1021,13 @@ async function walkVoice(browser, origin, shots) {
     await page.locator('#review-start').click();
     await page.locator('#reveal').waitFor();
     const from = await mark();
-    // the answer says itself on reveal: nothing else is pressed
+    // a turned card says nothing by itself: its speaker, pressed, says it
     await page.locator('#reveal').click();
     await page.locator('#card-say').waitFor();
-    const result = await heard(from, /^blob:/);
+    await page.waitForTimeout(1500);
+    const alone = (await media()).slice(from).filter((row) => row.type === 'playing').length;
+    await page.locator('#card-say').click();
+    const result = { ...(await heard(from, /^blob:/)), alone };
     // a revealed card survives a reload here (the pending review): the learner leaves by the session's own ×
     await page
       .locator('#zen-exit')
@@ -1120,6 +1127,7 @@ function verifyVoice(evidence, origin) {
         `${name}: nothing played with its clock moving (${step.detail || JSON.stringify(step.sources || [])})`,
       );
     else if (!step.muted) problems.push(`${name}: a clip played unmuted in a test`);
+    if (step.alone) problems.push(`${name}: it spoke before its speaker was pressed`);
   }
   const speaks = evidence.speaks;
   if (speaks.length < 3)
@@ -1136,7 +1144,7 @@ function verifyVoice(evidence, origin) {
   const settings = evidence.steps.settings || {};
   if (settings.voice !== 'on')
     problems.push(`settings: the voice reads "${settings.voice}", not on`);
-  if (settings.sayOnReveal !== 'on')
+  if (settings.sayOnReveal !== 'off')
     problems.push(`settings: say on reveal is "${settings.sayOnReveal}"`);
   if (settings.pairingControls) problems.push('settings: a pairing control is on the page');
   if (/pair|ペアリング/i.test(settings.blockText || ''))

@@ -1,5 +1,7 @@
 # 回廊 KAIRO — Fable session handoff (2026-08-13)
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins.
+
 **Why this file exists.** The Fable session driving the 八彩 color rebuild
 hit its usage limit mid-P1. This document preserves everything a fresh
 Fable (or any) agent needs to resume the build with zero loss of

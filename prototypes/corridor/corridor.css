@@ -6372,6 +6372,18 @@ body.zen .review-sense-primary {
   color: var(--card-ink);
   max-width: 34ch;
 }
+/* the whole front in English, the Japanese definition and the explanation (must M11): under the answer, in reading size */
+body.zen .review-english,
+body.zen .review-def-ja,
+body.zen .review-note {
+  font: 400 var(--type-control)/1.6 var(--font-ui);
+  color: var(--card-ink-2);
+  max-width: 38ch;
+  margin: 0 auto;
+}
+body.zen .review-def-ja { font-family: 'Noto Serif JP', Georgia, serif; font-size: var(--type-body); color: var(--card-ink); }
+body.zen .review-notes { display: grid; gap: 8px; margin-top: 12px; }
+body.zen .review-notes[hidden] { display: none; }
 body.zen .review-sense-rest {
   font-family: 'Noto Serif', 'Noto Serif JP', Georgia, serif;
   font-size: var(--type-chrome);
@@ -7437,12 +7449,13 @@ body.zen .anki-counts .c-learn { color: #ec9a86; }
 body.zen .anki-counts .c-due { color: #9fd59c; }
 .anki-undo-slot {
   position: fixed;
-  top: calc(6px + env(safe-area-inset-top));
+  /* the same line and height as the two controls beside it (.zen-exit, .zen-more) */
+  top: calc(4px + env(safe-area-inset-top));
   left: 52px;
   z-index: 6;
 }
 .anki-undo-slot .review-undo {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
   font-size: var(--type-label);
 }
@@ -7490,6 +7503,10 @@ body.zen .review-reveal {
   font-size: var(--type-caption);
   color: var(--ink-2);
 }
+/* the fast answers (decks/player/quick-answer.js): a sideways swipe belongs to the card, a scroll stays the page's */
+.review-face:not([data-card-face='question']) { touch-action: pan-y; }
+.review-quick { margin: 0 0 8px; text-align: center; font: 500 var(--type-caption)/1.5 var(--sans); color: var(--ink-2); }
+body.zen .review-quick { color: color-mix(in srgb, var(--zen-text) 72%, transparent); }
 .grade.anki.g-again { border-top-color: var(--srs-learn); }
 .grade.anki.g-again .g-label { color: var(--srs-learn); }
 .grade.anki.g-hard { border-top-color: var(--srs-hard); }
@@ -8076,7 +8093,7 @@ body.ginga[data-view='drift'] #drift-layer #sky {
 }
 .ws-encounter-practice-btn {
   align-self: flex-start;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 10px;
   border: 1px solid var(--color-rule, var(--line));
   border-radius: var(--radius-control, 6px);

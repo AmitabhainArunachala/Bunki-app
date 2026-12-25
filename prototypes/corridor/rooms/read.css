@@ -1700,9 +1700,6 @@ html[data-room='reader'] body:not(.zen) #app > .chrome > button,
 html[data-room='reader'] body:not(.zen) #app > .chrome .lang-seg button::before,
 html[data-room='reader'] body #app > .primary-tabs .primary-tab,
 html[data-room='reader'] body #app > main .seg button { transition: none; }
-/* The ear stamp still presses. Its ink and outline change at once. */
-html[data-room='reader'] .ear-mark::before,
-html[data-room='reader'] .ear-mark .ear-glyph { transition: none; }
 
 /* the room is the page itself (washi): the mat, the card and the paper lie on it as separate things */
 :root[data-room='reader'] body[data-view='reader']:not(.zen):not([data-view='entry']) #app > main {
