@@ -1155,6 +1155,16 @@ const walks = {
       );
     if (Math.abs(reading.scroll - scroll) > 40)
       bad(`after Back from the word's page the article has moved by ${reading.scroll - scroll} px`);
+    // the word that was pressed is still open in its line (its reading, its English): Back closes it first, as Escape does
+    const opened = () =>
+      w.ask(() => Boolean(document.querySelector('#mini, #reader .tok[data-ladder-rung]')));
+    if (await opened()) {
+      await w.back('the open word');
+      if (!(await w.until(async () => !(await opened()), 3000)))
+        throw new Fault('Back does not close the open word of the article');
+      if ((await w.state()).room !== 'reader')
+        bad('Back closes the open word and leaves the article too');
+    }
     await w.back('the article');
     const next = await w.until(async () => {
       const s = await w.state();
@@ -1315,7 +1325,10 @@ const walks = {
       await w.touch({ sel: '#night-rooms [data-door=night-level]' }, 'Level in the menu');
       const slider = await w.until(() => w.find({ sel: '#lvl' }), 4000);
       if (!slider) throw new Fault('Level opens no slider');
-      await w.page.keyboard.press(/N[45]/.test(former) ? 'ArrowRight' : 'ArrowLeft');
+      // the sky's slider may stand at "All levels": the first press down comes to the learner's own level, the next moves it
+      await w.page.keyboard.press('ArrowRight');
+      await w.nap(250);
+      await w.page.keyboard.press(former === 'N5' ? 'ArrowLeft' : 'ArrowRight');
       await w.nap(250);
       await w.shot('the level');
       await w.page.keyboard.press('Enter');

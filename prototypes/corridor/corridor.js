@@ -44577,7 +44577,7 @@ function nightSkyStands() {
   applyWorldSwap();
 }
 /** The rooms' menu says what a look does to the sky wherever the build carries one. */
-const underNightSky = carriesSky;
+const underNightSky = () => carriesSky();
 if (typeof window !== 'undefined') window.__BUNKI_LOOK__ = { choose: chooseLook, rooms: roomsLook, nightSkyStands };
 /** Drift owns five atmospheric families. Map by identity so adding or
  * reordering paper worlds cannot send an unrelated raw index into it. */
