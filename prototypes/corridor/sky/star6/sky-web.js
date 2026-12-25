@@ -1717,7 +1717,7 @@
     const dbg = el('div', 'deepbg'); dbg.hidden = true; ui.prepend(dbg);   // (fix 1) the dark field under the steps, the whole screen; the steps themselves keep to the room the app's bars leave
     const dv = el('div', 'deep'); dv.hidden = true; dv.setAttribute('role', 'region'); dv.setAttribute('aria-label', DT.view); ui.prepend(dv);
     function lvSel() { try { const m = /^N([1-5])$/.exec(localStorage.getItem('kairo-exam-level-v1') || ''); return m ? +m[1] : 0; } catch (_) { return 0; } }
-    function glShort(wi) { const g = String(glossOf(wi) || '').trim(); if (!g || g.indexOf('\u2026') >= 0 || g.indexOf('...') >= 0) return ''; const a = g.split(/\s*;\s*/)[0]; return a.length <= 24 ? a : a.split(/\s*,\s*/)[0]; }
+    function glShort(wi) { const g = String(glossOf(wi) || '').trim(); if (!g || g.indexOf('\u2026') >= 0 || g.indexOf('...') >= 0) return ''; const a = g.split(/\s*;\s*/)[0]; if (a.length <= 24) return a; const c = a.split(/,\s*(?![^()]*\))/)[0].trim(); return c.length <= 24 ? c : c.replace(/\s*\([^()]*\)$/, '') || c; }   // (25 Dec: "message (passed on to someone)" is "message" in a row; the word's own page says the rest)
     function okWord(wi) { const w = W.D.words[wi], sel = lvSel(); return !!w && (!sel || w[3] >= sel) && !!glShort(wi); }
     /* a character's words: the root left out, each word once (its form and reading together: 言付ける and 言い付ける are two), the easier first, else in the sky's own order */
     function famList(ki, root) { const D = W.D, seen = new Set(), out = []; for (const wi of (W.star && W.star.words && W.star.words[ki]) || W.fam[ki] || []) { if (wi === root || !okWord(wi)) continue; const key = D.words[wi][0] + '|' + D.words[wi][1]; if (seen.has(key)) continue; seen.add(key); out.push(wi); }
@@ -1866,11 +1866,12 @@
       const D = W.D, wi = e.wi, Hd = S.H - (S.foot || 0), Y = (v) => v * Hd / 1045, X = (f) => f * S.W, ks = e.ks, chs = ks.map((x) => D.kanji[x][0]);
       const sems = semOf(wi).slice(0, 2), semW = sems.map((x) => x.w), fams = ks.map((x) => famList(x, wi)), nRows = Math.max(3, Math.min(8, Math.floor((Y(905) - Y(367)) / (75 * k)) + 1));
       const cw = el('div', 'dc ink'); cw.append(readEl(wi, null), wordEl(wi, null), el('span', 'dg', glShort(wi) || glossOf(wi) || '')); put(cw, X(0.5), Y(78)); 
+      let railL = 24; for (const q of opt.rails ? opt.rails() || [] : []) if (q[0] < S.W / 2) railL = Math.max(railL, q[0] + q[2] + 8);   // a row ends before the level rail
       const heads = [], cols = [[], []], order = e.side === 1 ? [1, 0] : [0, 1];
       for (const h of order) { const ki = ks[h], ch = chs[h], side = h === 0 ? 'L' : 'R', hb = btn('dh', [el('span', 'dr', kanaAt(wi, ch)), el('span', 'dk', ch), el('span', 'dg', kGl(ki))], () => deepPush(s3(wi, ki), 'head:' + h), 'head:' + h); if (h === order[0]) hb.dataset.first = '1';
         put(hb, X(h === 0 ? 0.275 : 0.725), Y(96)); heads[h] = hb; pg.append(hb);
         const list = preview(wi, ki, fams[h].filter((x) => !semW.includes(x)), nRows), inner = X(h === 0 ? 0.232 : 0.768);
-        list.forEach((x, q) => { const r = rowEl(x, ch, side, { gold: x === e.mark, on: x === e.mark, fn: () => deepPush(s3(wi, ki, x), 'row:' + x) }); put(r, inner, Y(367) + q * 75 * k - 36 * k, side === 'L' ? 'right' : 'left'); if (side === 'R') r.style.maxWidth = Math.round(S.W - 86 - inner) + 'px'; else r.style.maxWidth = Math.round(inner - 24) + 'px'; cols[h].push(r); pg.append(r); });
+        list.forEach((x, q) => { const r = rowEl(x, ch, side, { gold: x === e.mark, on: x === e.mark, fn: () => deepPush(s3(wi, ki, x), 'row:' + x) }); put(r, inner, Y(367) + q * 75 * k - 36 * k, side === 'L' ? 'right' : 'left'); if (side === 'R') r.style.maxWidth = Math.round(S.W - 86 - inner) + 'px'; else r.style.maxWidth = Math.round(inner - railL) + 'px'; cols[h].push(r); pg.append(r); });
         if (!list.length) { const none = el('div', 'gl ink', DT.none); put(none, inner + (side === 'L' ? -260 : 20) * k, Y(360)); pg.append(none); }
         const lk = allLink(fams[h].length, ki, () => deepPush(s3(wi, ki), 'all:' + h), 'all:' + h); put(lk, X(h === 0 ? 0.167 : 0.833), Y(932)); lk.style.transform = 'translateX(-50%)'; pg.append(lk); }
       pg.append(cw);
