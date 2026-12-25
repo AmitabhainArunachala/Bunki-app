@@ -1,0 +1,333 @@
+{
+  "made": {
+    "from": "steps.json and the ticket names",
+    "rows": 36,
+    "tickets": "the tickets of steps 0.3 and 1; those of steps 0.2 and 2 are kept outside this repository"
+  },
+  "states": ["not started", "scaffold stands", "done with proof"],
+  "rows": [
+    {
+      "id": "0.1",
+      "kind": "step",
+      "name": "The study app, upgraded",
+      "step": "0.1",
+      "waitsFor": [],
+      "elsewhere": "the study app, a project of its own; its state stands there",
+      "tests": []
+    },
+    {
+      "id": "0.2",
+      "kind": "step",
+      "name": "A copy that isn't on this Mac",
+      "step": "0.2",
+      "waitsFor": [],
+      "elsewhere": "the copies, work outside this project",
+      "tests": []
+    },
+    {
+      "id": "0.3",
+      "kind": "step",
+      "name": "One address, and somebody answers",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["shell", "parts", "host", "rooms/sky", "rooms/tea"],
+      "tests": []
+    },
+    {
+      "id": "0.3-01",
+      "kind": "ticket",
+      "name": "the calendar",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-02",
+      "kind": "ticket",
+      "name": "the joined draft",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-03",
+      "kind": "ticket",
+      "name": "the new engine",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-04",
+      "kind": "ticket",
+      "name": "the walk",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-05",
+      "kind": "ticket",
+      "name": "the sky as a room",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["rooms/sky"]
+    },
+    {
+      "id": "0.3-06",
+      "kind": "ticket",
+      "name": "one address",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-07",
+      "kind": "ticket",
+      "name": "four words",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-08",
+      "kind": "ticket",
+      "name": "the reading check",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["desk/slips.ts"]
+    },
+    {
+      "id": "0.3-09",
+      "kind": "ticket",
+      "name": "every speaker",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-10",
+      "kind": "ticket",
+      "name": "the signs at the door",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-11",
+      "kind": "ticket",
+      "name": "the check in parts",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "not started"
+    },
+    {
+      "id": "0.3-12",
+      "kind": "ticket",
+      "name": "the first loose pages",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["rooms/tea"]
+    },
+    {
+      "id": "0.3-13",
+      "kind": "ticket",
+      "name": "somebody answers",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["mind"]
+    },
+    {
+      "id": "0.3-14",
+      "kind": "ticket",
+      "name": "one podcast one key",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["outside"]
+    },
+    {
+      "id": "0.3-15",
+      "kind": "ticket",
+      "name": "ten short films",
+      "step": "0.3",
+      "waitsFor": ["0.1", "0.2"],
+      "state": "scaffold stands",
+      "parts": ["rooms/stream"]
+    },
+    {
+      "id": "1",
+      "kind": "step",
+      "name": "Two gates, and somebody beside you",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["core/place.ts", "words", "mind/doors", "rooms/reader"],
+      "tests": [6, 15]
+    },
+    {
+      "id": "1-01",
+      "kind": "ticket",
+      "name": "the look up moves house",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["words/lookup.ts"]
+    },
+    {
+      "id": "1-02",
+      "kind": "ticket",
+      "name": "the exact place",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["core/place.ts"]
+    },
+    {
+      "id": "1-03",
+      "kind": "ticket",
+      "name": "the way back",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["host/return.ts"]
+    },
+    {
+      "id": "1-04",
+      "kind": "ticket",
+      "name": "a drawer for the notes",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["record/drawer.ts"]
+    },
+    {
+      "id": "1-05",
+      "kind": "ticket",
+      "name": "the night",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "not started"
+    },
+    {
+      "id": "1-06",
+      "kind": "ticket",
+      "name": "what it can open",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["mind/doors"]
+    },
+    {
+      "id": "1-07",
+      "kind": "ticket",
+      "name": "what lies in front of it",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "not started"
+    },
+    {
+      "id": "1-08",
+      "kind": "ticket",
+      "name": "five kinds of target",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "scaffold stands",
+      "parts": ["words/target.ts"]
+    },
+    {
+      "id": "1-09",
+      "kind": "ticket",
+      "name": "how learning works",
+      "step": "1",
+      "waitsFor": ["0.3"],
+      "state": "not started"
+    },
+    {
+      "id": "2",
+      "kind": "step",
+      "name": "Nothing gets lost, and it knows you",
+      "step": "2",
+      "waitsFor": ["1"],
+      "state": "scaffold stands",
+      "parts": ["record", "study", "standing", "server", "rooms/study"],
+      "tests": [1, 2, 3, 4, 5, 8, 16]
+    },
+    {
+      "id": "3",
+      "kind": "step",
+      "name": "One whole word, then ten, also out loud",
+      "step": "3",
+      "waitsFor": ["2"],
+      "state": "scaffold stands",
+      "parts": ["player", "desk", "rooms/today", "rooms/word"],
+      "tests": [6, 7, 14, 17]
+    },
+    {
+      "id": "4",
+      "kind": "step",
+      "name": "The talk",
+      "step": "4",
+      "waitsFor": ["3"],
+      "state": "scaffold stands",
+      "parts": ["mind", "rooms/talk"],
+      "tests": [5, 10, 11, 17, 18]
+    },
+    {
+      "id": "5",
+      "kind": "step",
+      "name": "One press",
+      "step": "5",
+      "waitsFor": ["3"],
+      "state": "scaffold stands",
+      "parts": ["outside"],
+      "tests": [9]
+    },
+    {
+      "id": "6",
+      "kind": "step",
+      "name": "The stream",
+      "step": "6",
+      "waitsFor": ["5"],
+      "state": "scaffold stands",
+      "parts": ["rooms/stream"],
+      "tests": [19]
+    },
+    {
+      "id": "7",
+      "kind": "step",
+      "name": "One finished place",
+      "step": "7",
+      "waitsFor": ["3"],
+      "state": "not started",
+      "open": ["the scenes", "both poles"],
+      "tests": []
+    },
+    {
+      "id": "8",
+      "kind": "step",
+      "name": "The hand, the exams",
+      "step": "8",
+      "waitsFor": ["4"],
+      "state": "scaffold stands",
+      "parts": ["rooms/hand", "rooms/papers"],
+      "tests": [12, 13]
+    },
+    {
+      "id": "9",
+      "kind": "step",
+      "name": "The wide world",
+      "step": "9",
+      "waitsFor": ["4", "5", "7"],
+      "state": "scaffold stands",
+      "parts": ["rooms/games", "rooms/me"],
+      "open": ["the library"],
+      "tests": []
+    }
+  ]
+}
