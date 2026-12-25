@@ -1,0 +1,40 @@
+# One question, on a scratch branch: does an update keep what a learner saved? Never merged.
+name: update keeps
+on:
+  push:
+    branches: ['sweep/update-keeps-*']
+permissions:
+  contents: read
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { old: origin/main, engine: webkit, os: ubuntu-24.04 }
+          - { old: origin/main, engine: chromium, os: ubuntu-24.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: ${{ matrix.engine }}
+      - name: Build both versions
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/old" ${{ matrix.old }}
+          (cd "$RUNNER_TEMP/old" && npm ci --ignore-scripts > /dev/null && node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site-old" | tail -3 | cut -c1-300) &
+          # this scratch commit adds two files under .github to the version under test; neither goes into the site
+          node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site-new" | tail -3 | cut -c1-300 &
+          wait
+          ls "$RUNNER_TEMP/site-old/index.html" "$RUNNER_TEMP/site-new/index.html"
+      - name: Walk through the update
+        run: timeout 600 node .github/sweep/update-keeps.mjs "$RUNNER_TEMP/site-old" "$RUNNER_TEMP/site-new" ${{ matrix.engine }} "$RUNNER_TEMP/pic"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pic-${{ matrix.engine }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pic
+          retention-days: 3
