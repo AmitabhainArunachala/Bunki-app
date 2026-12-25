@@ -11,6 +11,10 @@
  * `origin` is where the route is, `available()` whether it answers, `credential()` what an Authorization header would
  * carry (nothing today).
  *
+ * That answer may also name the recordings the host carries as files ("recordings": the address of their list). They were
+ * made with the same model in the same four voices, so the app plays a recording that fits before it asks for anything
+ * (createRecordings below; voice-seam.mjs decides the order). A host with recordings and no voice says what they say.
+ *
  * Without an endpoint the client below is the older token client (a pairing kept on this device); no screen of the
  * app reaches it any more.
  *
@@ -27,7 +31,8 @@
  * export of the learner record reads. It is never logged, shown, or returned by any function here. */
 import { createSpeechInput } from './nihongo-speech/audio/speech-input.mjs';
 import { SPEAK_PROFILE } from './nihongo-speech/audio/speak-keys.mjs';
-import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isVoiceKey, normaliseSpeechText } from './nihongo-speech/audio/speech-text.mjs';
+import { MAX_DYNAMIC_CODEPOINTS, isJapaneseEnough, isVoiceKey, normaliseSpeechText, voiceSeed } from './nihongo-speech/audio/speech-text.mjs';
+import { sha256 } from './nihongo-speech/schema/event.mjs';
 
 const CODE = /^[A-F0-9]{12}$/;
 const LEARNER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -210,12 +215,89 @@ export function createDeviceTokenStore(env = globalThis) {
   };
 }
 
+/* ------------------------------------------------------------------ the recordings a host carries as files */
+const SIDES = /[〜～…\s]+/gu;
+/** A reading as it sounds: コピー and こぴー are one, and so are ～そく and そく. */
+const sounds = (text) => text.replace(SIDES, '').replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96));
+/** A word as it was said from its spelling: the first of several, without what stands for the rest of the phrase. */
+const asWritten = (label) => label.split(/[;、]/u)[0].replace(/[〜～…\s]+|[(（][^)）]*[)）]/gu, '');
+
+/** The reader of a host's list of recordings, or null for a list it does not know. `at`: the list's own address; each
+ * recording lies beside it as `<name>.mp3`, named as the voice server names its clips (sha256 of text, voice, model:
+ * services/voice/speak.mjs, clipKey).
+ *   rows       a line a word: its spelling | its reading (empty: the same) | what was said (empty: the spelling, "=":
+ *              the reading, else the very words) | another of the voices, where the word's own did not say it rightly
+ *   sentences  the first eight signs of the name of every recorded sentence, run together
+ *   others     a line a sentence that was said a little otherwise: its eight signs | from | how many signs | the kana
+ *              said there | another of the voices
+ *
+ * find({ text, reading, voiceKey, word, single, any }) → { name, url, voiceId, key } or null, and it never guesses:
+ *   - a word (`voiceKey` word:<spelling>, or `word` beside another key) fits by its spelling and its reading together;
+ *   - a sentence fits by its very words;
+ *   - the voice is the one the key speaks with. A word said by itself (`single`) may be in the voice it was recorded in,
+ *     which is another where its own said it wrongly. `any`: whichever of the voices has it, for a host with no other. */
+export function createRecordings(list, at) {
+  const { rows, voices, model, sentences = '', others = '', edition = '' } = list || {};
+  if (list?.schemaVersion !== 1 || typeof rows !== 'string' || typeof model !== 'string' || !Array.isArray(voices) || !voices.length) return null;
+  const voiceOf = (voiceKey) => parseInt(sha256(voiceSeed(voiceKey)).slice(0, 8), 16) % voices.length;
+  const file = (spoken, voice) => {
+    const name = sha256(JSON.stringify([spoken, voices[voice], model]));
+    return { name, url: new URL(`${name}.mp3`, at).href, voiceId: voices[voice], key: `recording ${edition}|${name}` };
+  };
+  /** The row of a spelling with this reading: { spoken, voice } or null. The rows are searched as they came. */
+  function rowOf(label, reading) {
+    const mine = rows.split(`\n${label}|`).slice(1).map((rest) => rest.slice(0, (rest.indexOf('\n') + 1 || rest.length + 1) - 1).split('|'));
+    const said = (row) => row[0] || label;
+    const row = mine.find((one) => said(one) === reading) || mine.find((one) => sounds(said(one)) === sounds(reading));
+    return row ? { spoken: row[1] === '=' ? said(row) : row[1] || asWritten(label), voice: row[2] ? Number(row[2]) : null } : null;
+  }
+  function sentenceOf(text, own, every) {
+    for (let i = 0; i < (every ? voices.length : 1); i += 1) {
+      const voice = (own + i) % voices.length, plain = file(text, voice), start = plain.name.slice(0, 8);
+      const line = others.indexOf(`\n${start}|`);
+      if (line >= 0) {
+        const [, from, many, kana, other] = others.slice(line + 1, (others.indexOf('\n', line + 1) + 1 || others.length + 1) - 1).split('|');
+        const whose = other ? Number(other) : voice;
+        if (whose === own || every) return file(from ? text.slice(0, from) + kana + text.slice(Number(from) + Number(many)) : text, whose);
+        continue;
+      }
+      for (let k = sentences.indexOf(start); k >= 0; k = sentences.indexOf(start, k + 1)) if (k % 8 === 0) return plain;
+    }
+    return null;
+  }
+  return Object.freeze({
+    edition,
+    find({ text, reading = '', voiceKey, word = '', single = false, any = false } = {}) {
+      if (!text || !isVoiceKey(voiceKey)) return null;
+      const own = voiceOf(voiceKey), label = word || (voiceKey.startsWith('word:') ? voiceKey.slice(5) : '');
+      const row = label ? rowOf(label, reading || text) : null;
+      if (row) {
+        const voice = row.voice ?? (word ? voiceOf(`word:${word}`) : own);
+        return row.spoken && voices[voice] && (voice === own || single || any) ? file(row.spoken, voice) : null;
+      }
+      return sentenceOf(text, own, any || text === label);
+    },
+  });
+}
+
+/** What a page knows of its host's recordings, one for all who ask on that page: the app's own layer, the Study Room and
+ * the star sky read one list, once. */
+const shelves = new WeakMap();
+const newShelf = () => ({ list: '', book: null, opening: null });
+const shelfOf = (page) => {
+  if (!page || typeof page !== 'object') return newShelf();
+  if (!shelves.has(page)) shelves.set(page, newShelf());
+  return shelves.get(page);
+};
+
 export const VOICE_ROUTE_FILE = 'api/voice-route.json';
 
 /** Where this page's speech is made: its own origin, or null where the page has no http(s) origin (a file, the
- * single-file build), which has no server to ask. { origin, available, known, credential }: available() resolves
- * whether the origin has the voice (asked once; a lost connection is asked again next time), known() is that answer or
- * null before it, credential() the Authorization value a server wants, or null (none does today). */
+ * single-file build), which has no server to ask. { origin, available, known, credential, recordings }: available()
+ * resolves whether the origin has the voice (asked once; a lost connection is asked again next time), known() is that
+ * answer or null before it, credential() the Authorization value a server wants, or null (none does today).
+ * recordings: ready() resolves when the host's list is read, or there is none (`elsewhere`: where to look when the
+ * host's answer names no list); find() is createRecordings' own, null before that; load(file) brings one recording. */
 export function appVoiceEndpoint(env = globalThis) {
   let origin = '';
   try { origin = String(env.location?.origin || ''); } catch { origin = ''; }
@@ -224,6 +306,7 @@ export function appVoiceEndpoint(env = globalThis) {
   try { base = new URL('.', env.document?.baseURI || env.location?.href || base).href; } catch { /* the origin's root */ }
   if (!base.startsWith(`${origin}/`)) base = `${origin}/`;
   const fetchFn = typeof env.fetch === 'function' ? env.fetch.bind(env) : null;
+  const get = (address, options = {}) => fetchFn(address, { credentials: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer', ...options });
   let known = null;
   let asking = null;
   const available = () => {
@@ -231,17 +314,47 @@ export function appVoiceEndpoint(env = globalThis) {
     if (!fetchFn) return Promise.resolve(false);
     return (asking ||= (async () => {
       try {
-        const response = await fetchFn(new URL(VOICE_ROUTE_FILE, base).href,
-          { cache: 'no-store', credentials: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer' });
+        const response = await get(new URL(VOICE_ROUTE_FILE, base).href, { cache: 'no-store' });
         let body = null;
         try { body = await response.json(); } catch { body = null; }
+        if (response.ok && typeof body?.recordings === 'string') shelf.list = body.recordings;
         known = response.ok && body?.voice === true;
       } catch { /* a lost connection says nothing about the host: asked again next time */ }
       finally { asking = null; }
       return known === true;
     })());
   };
-  return Object.freeze({ origin, available, known: () => known, credential: async () => null });
+  const shelf = shelfOf(env.document);
+  const recordings = Object.freeze({
+    ready: (elsewhere = '') => {
+      if (shelf.book || !fetchFn) return Promise.resolve(shelf.book);
+      return (shelf.opening ||= (async () => {
+        try {
+          await available();
+          const address = shelf.list || elsewhere;
+          const at = address ? new URL(address, base) : null;
+          if (at?.origin === origin) {
+            // the browser keeps the list and only asks whether it is still the same
+            const response = await get(at.href, { cache: 'no-cache' });
+            if (response.ok) shelf.book = createRecordings(await response.json(), at.href);
+          }
+        } catch { /* no list to be had now: asked again next time */ }
+        finally { shelf.opening = null; }
+        return shelf.book;
+      })());
+    },
+    get edition() { return shelf.book?.edition ?? null; },
+    find: (ask) => shelf.book?.find(ask) ?? null,
+    /** One recording's bytes. A recording that was corrected keeps its name, so the browser asks whether it is the same. */
+    async load(file, { signal } = {}) {
+      const response = await get(file.url, { cache: 'no-cache', signal });
+      const contentType = response.headers.get('Content-Type') || '';
+      const bytes = response.ok && !/^(?:text\/|application\/json)/iu.test(contentType) ? new Uint8Array(await response.arrayBuffer()) : null;
+      if (!bytes?.length) throw new VoiceError('recording-missing', response.status);
+      return { bytes, contentType: /^audio\//iu.test(contentType) ? contentType : 'audio/mpeg', voiceId: file.voiceId };
+    },
+  });
+  return Object.freeze({ origin, available, known: () => known, credential: async () => null, recordings });
 }
 
 /** The answers that mean "this origin has no voice route" (a host whose api/voice-route.json said otherwise): asked once,
