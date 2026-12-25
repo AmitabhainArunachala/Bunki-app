@@ -10,6 +10,7 @@
  *   rooms      no main room is empty: each has words and something to press
  *   speaker    a pressed speaker makes a sound, or a plain line on the screen says why there is none
  *   note       a note can be sent, or copied where it cannot be sent
+ *   word-art   once: every word with a picture opens with it, and its entry is the same as without (word-art-check.mjs)
  *
  *   node scripts/prototype/preview-gate.mjs --base https://preview.example/index.html
  *   node scripts/prototype/preview-gate.mjs --site <built site>     serves that folder itself
@@ -29,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
 import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
 import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
+import { checkWordArt } from './word-art-check.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = (name, fallback = '') => {
@@ -467,6 +469,18 @@ try {
   await later.clock.setSystemTime(NOW);
   await visit('later', later);
   await later.close();
+
+  if (!ONLY.length || ONLY.includes('word-art')) {
+    const row = { name: 'word-art', visit: 'first', pass: false, detail: '' };
+    try {
+      row.detail = await checkWordArt({ browser, engine: ENGINE, base: BASE, shots: SHOTS });
+      row.pass = true;
+    } catch (error) {
+      row.detail = String(error.message || error).slice(0, 4000);
+    }
+    results.push(row);
+    console.log(`${row.pass ? 'PASS' : 'FAIL'}  first · word-art: ${row.detail}`);
+  }
 } finally {
   await browser.close();
   host?.close();

@@ -26,6 +26,7 @@ import { kanjiSensesInWord } from './modules/kanji-in-word.mjs';
 import { kanjiExampleWord } from './modules/kanji-example-words.mjs';
 import { exampleIdentity, exampleTokenIsWord, partGloss, activeDictionaryQuery, appendJapaneseLookup, joyoDialChanges, conjugations, dictionaryAnsweredForm, dictionaryDetailsFor, dictionaryGlossSummary, dictionaryLoneDoor, dictionaryQueryError, dictionaryQueryKey, dictionaryReadingSupportsForm, dictionaryRowsForForm, dictionarySearchContext, dictionaryShardNumber, displayPairs, ensureDictionaryRowsForForm, ensureJapaneseLookupRows, ensureSense, exampleFnv, exampleOrder, wordExamples, fetchExampleJson, findExamples, glossaryCrossRefPlan, hasEmbeddedDictionaryIndex, inlineTokenGloss, inlineWordGloss, inlineWordReading, japaneseLookupDictionaryForm, dictionaryFormHeadword, japaneseLookupEntryRecord, japaneseLookupHelpId, japaneseLookupRecord, kanjiReadingsInWord, loadDictionaryJson, lookup, lookupBlockWords, lookupItemBlocks, lookupOccurrence, nameReaderToken, normalizeGloss, phoneticAnnotationCandidates, phoneticAnnotationIndices, phoneticAnnotationRanges, posLine, readerDoorGloss, readerDoorLead, readerGlossLine, readerGlossMissText, readerHelp, readerLayerParagraph, readerLayerReading, readerLookupAnswer, readerRenderedTokens, readerTokenAt, readerTokenAtIndex, readerTokenNode, readerWordNote, readingAsksIndex, readingExpected, readingForm, readingPlaceFailure, readingTargets, readingToken, readingTokenEntry, readyTokenReading, renderConjugation, renderDictionaryDetails, renderDictionaryHomographs, renderThesaurus, requestDictionaryDetails, reviewTokenMatcher, senseChoice, senseFillInPlace, senseMoreElement, senseMoreLine, senseNeighbours, senseRefine, senseWithin, tapLadderHint, tokenReading, validDictionaryRow, yomiReadingType } from './modules/dictionary.mjs';
 import { blankSlip, keepMenuInCard, drawSheetActionLine, entryCueReading, findSheetDoor, flySeal, foldEntryForms, holdRing, keepFloatingBeside, keptState, keptWordProjection, listToMarkdown, listeningField, markStripMore, miniKanjiWeb, note, noteSlipDepth, openSlip, openWordWebLadder, paintWordSave, placeSaveMenu, rememberSheet, renderWordCaptureNote, reopenSaveMenu, saveAiDeviceConfig, saveOne, saveReaderPosition, saveReportRelayLink, savedNodeRecord, savedRecordNoteDraft, sealHostedWord, setSaveDrawerPush, sheetActionVisitHolds, sheetTakeLabel, slipAllowed, slipHeadword, slipScroller, standingSlip, takenContext, toggleTaken, travelSlip, unsaveEverywhere, wordCaptureBasis, wordCaptureHeldText, wordCaptureOpenLabel, wordCaptureState, wordDepth, wordPresentationKey, wordRow, wordSaveFacts } from './modules/word-entry.mjs';
+import { loadWordArt, mountWordArt, wordArtCredit, wordArtFor, wordArtReady } from './modules/word-art.mjs';
 import { captionKanji, configureWordGuideHost, wordCaption, resultCaption, learnerGlosses, loadWordGuide, resultGloss, renderWordMixups, renderWordUse, renderWordsBuiltOn, sharedWordRegister, wordDoor, wordGuide, wordGuideCredit, wordGuideRows, wordSenseLead, wordSenseRef, wordsWithKanjiAs } from './modules/word-guide.mjs';
 import { clearTouchReadingSeat, encounterIdentity, encounterPatch, fileIntakeFailure, filePageLabel, finishTouchReadingFade, holdReaderCapture, readerCaptureReasonText, readerTakeCurrent, readerTakeNode, reconcileSourceInboxEntries, rememberFileDraft, renderEncounterTrail, seatInlineGloss, seatTouchReading, setTouchReadingShown, sourceInboxEntries, sourceLadderAction, sourceProcessingScope, stopTouchReadingFade, syncReaderTakeSeal, touchReading } from './modules/capture.mjs';
 import { cardDepth, cardInk, deckCounts, deckWordsBegun, focusPool, focusProseWord, focusReturnMarkOnce, focusSentencePracticeTarget, gradeTag, guidedCardStatus, guidedDoorInJlptRoom, learnHead, learnerModel, learnerSourceLabel, learningContextRef, learningEnrollHeldText, learningItemNode, lessonChoices, lessonMissedLast, lessonPlan, lessonPreviousRuns, markCardMore, mockSubjectKey, practiceIdentity, presentReviewAnswer, renderFocus, renderSrsStats, reviewAnswerAvailable, reviewBack, reviewCardBack, reviewCounts, todayDeckDoor, sharedStudyActive, sharedStudyFence, srsCardKind, srsDecks, srsForecast, srsLearnerPolicy, srsPrefStep, srsPrefValue, srsPresetState, srsWhen } from './modules/study-host.mjs';
@@ -38620,6 +38621,8 @@ function refreshMountedWord(sheet, node) {
         (cls === '.sheet-bar' || sameSlip(was, next)))
       same.set(next, was);
   }
+  const art = sheet.querySelector(':scope > .word-art'), nextArt = fresh.querySelector(':scope > .word-art');
+  if (art && nextArt && art.isEqualNode(nextArt)) same.set(nextArt, art);
   const dock = sheet.querySelector(':scope > .ws-footer-frame');
   const nextDock = fresh.querySelector(':scope > .ws-footer-frame');
   const foot = dock?.querySelector('[data-word-sheet-footer]');
@@ -42918,6 +42921,26 @@ function buildPage(node, { path = S.stack } = {}) {
   S.stack = path;
   try { return composePage(node, path); } finally { S.stack = live; }
 }
+/** A picture that says the word, over an entry already told apart. A kept answer, a reading still to be chosen and an
+ * entry the full dictionary has yet to name open as they always have. */
+function placeWordArt(sheet, node) {
+  if (Object.hasOwn(node, 'keptAnswer') || (node.readerChoice && !node.seq)) return;
+  if ((node.seq == null || node.seq === '') && D.dict[node.id] && readingAsksIndex(node.id, node.reading)) return;
+  if (!wordArtReady()) {
+    loadWordArt().then(() => { if (wordArtReady() && !sheet.scrollTop && S.stack.at(-1) === node) refreshWordSheet(node); });
+    return;
+  }
+  const rec = lookup(node.id, node.seq, node.reading, node.matchedGloss);
+  if (!rec) return;
+  const row = wordArtFor({
+    spellings: [rec.head, node.id],
+    reading: rec.r,
+    seqs: [node.seq, rec.seq, dictionaryDetailsFor(node)[0]?.[0]],
+  });
+  const lang = tx('ja', 'en');
+  if (row && mountWordArt(sheet, row, { lang })) toSources(sheet, el('p', 'word-art-credit', wordArtCredit(row, lang)));
+}
+
 function composePage(node, path, wordOwner = null) {
   const depth = path.length;
   const sheet = el('div', 'sheet');
@@ -43092,7 +43115,10 @@ function composePage(node, path, wordOwner = null) {
 
   if (capNode) renderLearningSource(sheet, capNode);
 
-  if (node.t === 'word') renderWordNode(sheet, node, wordOwner || sheet);
+  if (node.t === 'word') {
+    renderWordNode(sheet, node, wordOwner || sheet);
+    placeWordArt(sheet, node);
+  }
   else if (node.t === 'skip') {
     const lookupHost = el('div', 'skip-sheet-lookup');
     sheet.append(lookupHost);
