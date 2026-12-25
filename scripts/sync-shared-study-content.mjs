@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { correctCatalog, readCorrections } from './deck-corrections.mjs';
 import {
   buildSharedStudyBinding,
   verifySharedDictionaryArtifact,
@@ -17,7 +18,8 @@ if (!args.includes('--source') || !source)
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const registry = read(resolve(source, 'registry.json')),
-  catalog = read(resolve(source, 'catalog.json'));
+  // the packs carry this repository's corrections, so the catalog they are compared with needs them too
+  catalog = correctCatalog(read(resolve(source, 'catalog.json')), readCorrections(repo));
 const deckIds = ['n2', 'n1', 'senmon', 'kotoba-master'];
 const packPaths = Object.fromEntries(
   deckIds.map((id) => [id, resolve(repo, `prototypes/corridor/decks/${id}/deck.json`)]),

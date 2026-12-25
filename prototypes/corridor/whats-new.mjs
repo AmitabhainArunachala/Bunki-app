@@ -142,4 +142,13 @@ export const ROWS = Object.freeze([
     go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
     land: { see: '#sheet' },
   },
+  {
+    id: 'mended-cards',
+    ja: 'カードの誤りを直しました',
+    en: 'Faulty study cards mended',
+    lineJa: '「隔てる」の意味、「摩る・取り分け・兆し」の見出し、二枚の英語に出ていた記号、五枚のふりがなを直しました。復習の予定は変わりません。',
+    lineEn: 'The meaning of 隔てる, the spelling of 摩る, 取り分け and 兆し, raw code in two English lines, and missing readings on five cards are right now. No review date moves.',
+    go: '?deck=n2',
+    land: { see: '#kp-start' },
+  },
 ]);

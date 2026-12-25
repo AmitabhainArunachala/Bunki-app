@@ -548,3 +548,45 @@ test('the speaker-only import names every file it replaced and the one it remove
   assert.throws(() => check(good, good, half({ after: undefined })), /malformed after ID/);
   assert.throws(() => check(raw(room.changes), raw(room.changes)), /index differs/);
 });
+
+test('the mended study cards change the content and its pin alone, and the speaker-only import no longer passes', () => {
+  const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
+  const active = read('shared-study-card-corrections-20261225.json');
+  assert.equal(digest(active), 'a014e1384c1a28f41ea327df870116daf37cade937283abbfa0a215d777ad1d4');
+  const speaker = JSON.parse(read('shared-study-speaker-only-20261223.json'));
+  const mended = JSON.parse(active);
+  for (const field of ['anchor', 'sourceCommit', 'closureSha256'])
+    assert.equal(mended[field], speaker[field], field);
+  assert.deepEqual(
+    mended.changes.map((row) => [row.path, row.before]),
+    speaker.changes.map((row) => [row.path, row.before]),
+  );
+  const changed = mended.changes.filter((row, i) => row.after !== speaker.changes[i].after);
+  assert.deepEqual(
+    changed.map((row) => row.path),
+    ['prototypes/corridor/data/shared-study-content.json', 'scripts/shared-study-pin.json'],
+  );
+  const ZERO = '0'.repeat(40);
+  const raw = (rows) =>
+    rows
+      .map((row) =>
+        row.after === null
+          ? ':100644 000000 ' + row.before + ' ' + ZERO + ' D\t' + row.path + '\n'
+          : ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n',
+      )
+      .join('');
+  const tree = mended.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: mended.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  assert.throws(() => check(raw(mended.changes), raw(mended.changes)), /unexpected byte read/);
+  assert.throws(() => check(raw(speaker.changes), raw(speaker.changes)), /index differs/);
+});
