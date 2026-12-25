@@ -11,10 +11,10 @@
 //
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
 // sky/night-door.mjs is written on. Nothing here goes back into this repository, and no page is patched when served:
-// a plain web server on this computer (http, the folder at the top of the origin) serves the whole app.
-// NOT YET OVER HTTPS: there the site's service worker (sw.js) takes over from the second visit on and refuses every
-// file that build-identity.json does not name with the same hash: the opened door, /_night/ and /_street/. Today's sky
-// then opens instead. The worker's stamp and build-identity.json have to be made again for the whole folder first.
+// a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
+// Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
+// build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
+// makes them: the opened door, /_night/ and /_street/ are named. /api/ (the clips) never passes through the worker.
 // Refused, with nothing left behind: a part that is missing, a file of a kind no web server would name, a folder
 // that already stands, a result above the size limit.
 import { createHash } from 'node:crypto';
@@ -82,6 +82,11 @@ const DOOR = {
   ),
 };
 
+// written new for the whole folder, never linked: a link would change the site build it came from
+const REMADE = new Set(['sky/night-door.mjs', 'sw.js', 'build-identity.json']);
+const digest = (body) => createHash('sha256').update(body).digest('hex');
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+
 class Refusal extends Error {}
 const refuse = (why) => {
   throw new Refusal(why);
@@ -139,6 +144,11 @@ export function buildWhole({
     readFileSync(need(join(site, 'build-identity.json'), 'the site build’s identity'), 'utf8'),
   );
   need(join(site, 'index.html'), 'the site’s page');
+  need(join(site, '404.html'), 'the site’s page for a wrong address');
+  const workerText = readFileSync(need(join(site, 'sw.js'), 'the site’s offline worker'), 'utf8');
+  const stamp = /^self\.KAIRO_ASSET_VERSION = "[0-9a-f]{64}";\n/u.exec(workerText)?.[0];
+  if (!stamp)
+    refuse('the site’s offline worker carries no stamp; build the site with its own builder');
   need(join(site, 'sky/mount.mjs'), 'the site’s sky mount');
   const doorFile = need(
     join(site, 'sky/night-door.mjs'),
@@ -200,7 +210,7 @@ export function buildWhole({
         path: to,
         part,
         bytes: body.length,
-        sha256: createHash('sha256').update(body).digest('hex'),
+        sha256: digest(body),
       });
     };
     for (const [to, { from, part }] of plan) {
@@ -210,7 +220,7 @@ export function buildWhole({
         mkdirSync(folder, { recursive: true });
         made.add(folder);
       }
-      if (to === 'sky/night-door.mjs') continue;
+      if (REMADE.has(to)) continue;
       let linked = false;
       if (link)
         try {
@@ -230,7 +240,42 @@ export function buildWhole({
     ].join('\n');
     writeFileSync(join(stage, 'sky/night-door.mjs'), doorText);
     record('sky/night-door.mjs', 'door', Buffer.from(doorText));
-    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+
+    // the offline worker's stamp and its list of what belongs to this build (scripts/build-corridor-site.mjs)
+    const named = files
+      .filter((f) => !f.path.startsWith('api/'))
+      .map(({ path, bytes, sha256 }) => ({ path, bytes, sha256 }));
+    const plainWorker = Buffer.from(workerText.slice(stamp.length));
+    const inputs = [...named, { path: 'sw.js', sha256: digest(plainWorker) }]
+      .filter((f) => f.path !== '404.html')
+      .map(({ path, sha256 }) => ({ path, sha256 }))
+      .sort(byPath);
+    const version = digest(JSON.stringify(inputs));
+    const worker = Buffer.concat([
+      Buffer.from(`self.KAIRO_ASSET_VERSION = ${JSON.stringify(version)};\n`),
+      plainWorker,
+    ]);
+    writeFileSync(join(stage, 'sw.js'), worker);
+    record('sw.js', 'door', worker);
+    named.push({ path: 'sw.js', bytes: worker.length, sha256: digest(worker) });
+    named.sort(byPath);
+    const list = Buffer.from(
+      `${JSON.stringify(
+        {
+          ...siteIdentity,
+          sourceAssetSha256: version,
+          artifactSha256: digest(JSON.stringify(named)),
+          files: named,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    if (list.length > 16 * 1024 ** 2)
+      refuse('the worker’s list passes 16 MiB, the most it reads (MAX_MANIFEST_BYTES in sw.js)');
+    writeFileSync(join(stage, 'build-identity.json'), list);
+    record('build-identity.json', 'door', list);
+    files.sort(byPath);
 
     // the offline list: everything the app needs with no network, and the clips counted apart (they are large)
     const offline = {
@@ -264,14 +309,14 @@ export function buildWhole({
       street: street ? commitOf(street) : null,
       door,
       serve:
-        'a static web server on this computer (http), with this folder at the top of the origin; not yet over https (see scripts/build-whole.mjs)',
+        'a static web server with this folder at the top of the origin, over http on this computer or over https',
       contentTypes: CONTENT_TYPES,
       parts,
       bytes,
       rootSha256: root.digest('hex'),
       offline: {
         path: 'whole-offline.json',
-        sha256: createHash('sha256').update(offlineText).digest('hex'),
+        sha256: digest(offlineText),
       },
       files,
     };

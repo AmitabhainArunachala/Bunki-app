@@ -1,7 +1,8 @@
 // scripts/build-whole.mjs on made-up folders: one static folder, the switch on, hashes kept, refusals leave nothing.
+/* global Headers, Request, Response, TextDecoder, TextEncoder */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -14,6 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import { buildWhole } from '../build-whole.mjs';
 
 const door = readFileSync(
@@ -21,6 +23,31 @@ const door = readFileSync(
   'utf8',
 );
 const clip = `${'ab'.repeat(32)}.mp3`;
+const plainWorker = readFileSync(
+  new URL('../../prototypes/corridor/sw.js', import.meta.url),
+  'utf8',
+);
+const oldStamp = `self.KAIRO_ASSET_VERSION = "${'c'.repeat(64)}";\n`;
+const sha = (body) => createHash('sha256').update(body).digest('hex');
+/** the app's own offline worker, running outside a browser: its functions, with no network and no store */
+function workerOf(text) {
+  const context = vm.createContext({
+    self: { registration: { scope: 'https://example.test/' }, addEventListener() {} },
+    crypto: webcrypto,
+    Headers,
+    Request,
+    Response,
+    TextDecoder,
+    TextEncoder,
+    URL,
+  });
+  vm.runInContext(text, context);
+  return context;
+}
+const boot = vm.runInContext(
+  "[...SHELL.filter((p) => p !== '.'), ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM]",
+  workerOf(plainWorker),
+);
 function world() {
   const root = mkdtempSync(join(tmpdir(), 'whole-'));
   const lay = (path, body = 'x') => (
@@ -29,9 +56,18 @@ function world() {
   );
   lay(
     'site/build-identity.json',
-    JSON.stringify({ gitSha: 'a'.repeat(40), buildId: 'b1', sourceDirty: false }),
+    JSON.stringify({
+      schemaVersion: 1,
+      product: 'KAIRO',
+      gitSha: 'a'.repeat(40),
+      buildId: 'b1',
+      sourceDirty: false,
+    }),
   );
+  for (const path of boot) lay(`site/${path}`);
+  lay('site/sw.js', oldStamp + plainWorker);
   lay('site/index.html', '<!doctype html>');
+  lay('site/404.html', '<!doctype html>');
   lay('site/sky/mount.mjs', 'export {}');
   lay('site/sky/night-door.mjs', door);
   for (const f of [
@@ -109,6 +145,35 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
   }
 });
 
+test('the app’s own offline worker accepts the whole folder and names the new sky, the street and the open door', async () => {
+  const w = world();
+  try {
+    const before = ['sw.js', 'build-identity.json'].map((f) => readFileSync(join(w.site, f)));
+    buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out, link: true });
+    const read = (f) => readFileSync(join(w.out, f));
+    const release = (identity) => {
+      const worker = workerOf(read('sw.js').toString());
+      return worker.validateRelease(new Response(identity), new Response(read('sw.js')));
+    };
+    const { entries } = await release(read('build-identity.json'));
+    for (const f of ['sky/night-door.mjs', '_night/bridge/bridge.mjs', '_street/street.mjs'])
+      assert.equal(entries.get(`https://example.test/${f}`)?.sha256, sha(read(f)), f);
+    assert.ok(
+      ![...entries.keys()].some((url) => url.includes('/api/')),
+      'clips are not in the list',
+    );
+    // the list the site came with is refused, which is what a second visit over https met before
+    await assert.rejects(release(before[1]));
+    assert.deepEqual(
+      ['sw.js', 'build-identity.json'].map((f) => readFileSync(join(w.site, f))),
+      before,
+      'the site build itself is untouched, though its files are linked',
+    );
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
 test('refused with nothing left behind when a part is missing', () => {
   for (const [what, spoil] of [
     ['the recordings’ map', (w) => rmSync(join(w.sky, 'recordings/map.json'))],
@@ -116,6 +181,7 @@ test('refused with nothing left behind when a part is missing', () => {
     ['bridge/bridge.mjs', (w) => rmSync(join(w.sky, 'owners/bridge/bridge.mjs'))],
     ['the door', (w) => rmSync(join(w.site, 'sky/night-door.mjs'))],
     ['not the shut door', (w) => w.lay('site/sky/night-door.mjs', 'export const NIGHT = {};\n')],
+    ['no stamp', (w) => w.lay('site/sw.js', plainWorker)],
     ['the street’s files', (w) => rmSync(join(w.street, 'street.mjs'))],
     ['no content type', (w) => w.lay('site/tool.exe')],
     ['already stands', (w) => mkdirSync(w.out)],
