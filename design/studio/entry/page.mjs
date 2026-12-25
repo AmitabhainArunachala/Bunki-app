@@ -175,6 +175,9 @@ function fill(word, f) {
   if (added.length) console.log(`${word}: ${added.join(' and ')} added from the app's data`);
 }
 
+/** Words whose letters stand on or against real gold leaf. Only where gold says something: a step, a wall. */
+const GOLD = new Set(['値上げ', 'ぎりぎり']);
+
 function build(word, folder, lib) {
   const f = json(join(folder, `${word}.json`));
   if (DATA) fill(word, f);
@@ -274,7 +277,7 @@ function build(word, folder, lib) {
 
   const materials = [
     '<li><b>The paper.</b> Grown from the bare sky in <cite>The Whirlpools of Awa</cite> by Utagawa Hiroshige, 1857. Cleveland Museum of Art, 1930.183. Public domain.</li>',
-    f.use ? '<li><b>The gold.</b> Bare gold leaf from <cite>Poem papers and roses</cite>. National Museum of Asian Art, Smithsonian, F1905.260. CC0.</li>' : '',
+    f.use || (!card && GOLD.has(word)) ? '<li><b>The gold.</b> Bare gold leaf from <cite>Poem papers and roses</cite>. National Museum of Asian Art, Smithsonian, F1905.260. CC0.</li>' : '',
     Object.values(hands).some((h) => h?.strokes) ? '<li><b>The writing.</b> Brush shapes and stroke order from AnimCJK by François Mizessyn, Arphic Public License.</li>' : '',
     Object.values(hands).some((h) => h?.lines) ? '<li><b>The writing.</b> Stroke order from KanjiVG by Ulrich Apel, CC BY-SA 3.0.</li>' : '',
     card ? '' : '<li><b>The brush letters.</b> Yuji Boku, a typeface by Kinuta Font Factory, SIL Open Font License.</li>',
@@ -300,13 +303,17 @@ function build(word, folder, lib) {
   }
 
   const lead0 = f.lead;
+  // the first screen names every other way to write or say it, a する use, and the other word with this spelling
+  const also = [...new Set([f.also, ...f.homographs.filter((h) => h.g === f.lead).map((h) => h.also)])].filter((x) => x && x !== word);
+  const kinds = f.facts.map((x) => (x === 'Noun' && senses.some((g) => /suru verb/u.test(g.pos ?? '')) ? 'Noun, suru verb' : x));
+  const twin = f.homographs.find((h) => h.g !== f.lead && h.w === word);
   const face = card
     ? '<div class="stage art" id="plates"></div>'
-    : `<div class="stage" data-word="${esc(word)}"><h1 class="word" lang="ja">${[...word].map((c, i) => `<span class="c" data-i="${i}">${c}</span>`).join('')}</h1></div>`;
+    : `<div class="stage${GOLD.has(word) ? ' leaf' : ''}${f.kanji.length ? '' : ' low'}" data-word="${esc(word)}"><h1 class="word" lang="ja">${[...word].map((c, i) => `<span class="c" data-i="${i}">${c}</span>`).join('')}</h1></div>`;
   const css = units(readFileSync(join(HOME, 'lib/base.css'), 'utf8').replaceAll('FONTS', '../fonts')) + units(artCss) + units(readFileSync(join(HERE, 'page.css'), 'utf8'));
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${word}</title><style>${css}</style></head>
 <body${card ? ' class="has-art"' : ''}><main id="entry"><aside id="face">${face}
-<header class="head">${card ? `<h1 class="printed" lang="ja">${esc(word)}</h1>` : `<p class="printed" lang="ja">${esc(word)}</p>`}<p class="read" lang="ja">${f.reading === word ? '' : esc(f.reading)}</p>${hear(f.reading)}<p class="lead">${esc(lead0)}</p><p class="facts">${[...f.facts, ...(f.also ? [`also written <span class="jp" lang="ja">${esc(f.also)}</span>`] : []), esc(f.status)].map((x) => `<span>${x}</span>`).join('')}</p></header>
+<header class="head">${card ? `<h1 class="printed" lang="ja">${esc(word)}</h1>` : `<p class="printed" lang="ja">${esc(word)}</p>`}<p class="read" lang="ja">${f.reading === word ? '' : esc(f.reading)}</p>${hear(f.reading)}<p class="lead">${esc(lead0)}</p><p class="facts">${[...kinds, ...(also.length ? [`also ${also.map((x) => `<span class="jp" lang="ja">${esc(x)}</span>`).join(', ')}`] : []), esc(f.status), ...(twin ? [`another word: ${esc(twin.g)}`] : [])].map((x) => `<span>${x}</span>`).join('')}</p></header>
 <div class="study" role="group" aria-label="How familiar is this word?"><div class="know">${['Unknown', 'Not sure', 'Know it'].map((t) => button('', t, 'aria-pressed="false"')).join('')}</div><div class="keep"><span id="told" role="status">No card yet</span>${button('make', 'Make a card')}${button('once', 'Practice once')}</div></div></aside>
 <div id="facts"><nav class="tabs" aria-label="Parts of this page">${tabs.map(([id, t]) => `<a href="#s-${id}" data-to="${id}">${t}</a>`).join('')}</nav>${art ? `<div id="art">${art}</div>` : ''}${parts.join('\n')}
 <footer class="part navy end"><details class="fold"><summary>Study progress</summary><p>${esc(f.status)}. No card yet.</p></details><details class="fold"><summary>Sources</summary><ul class="sources">${f.sources.map(source).join('')}${f.define ? `<li>The Japanese definition comes from Bunki’s own ${f.define.deck.toUpperCase()} study deck.</li>` : ''}${materials}</ul>${card ? credits({ ...card, texts: [] }, lib).replace('<h2>The hands in this page</h2>', '<h2>The pictures</h2>') : ''}</details></footer></div></main>

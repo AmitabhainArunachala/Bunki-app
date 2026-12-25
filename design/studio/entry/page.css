@@ -16,7 +16,8 @@ b { font-weight: inherit; color: var(--red); }
 #face { position: relative; background: var(--pale); }
 .stage { --u: calc(var(--face) / 390); --paper: var(--navy); --ink: #f0e4c4; position: relative; width: 100%; height: 430u; overflow: hidden; background: var(--navy); }
 .stage::after { content: ""; position: absolute; inset: 0; background: url(../ground/paper.webp) 0 0 / 780u auto; mix-blend-mode: multiply; opacity: .5; pointer-events: none; }
-.stage.art::after { content: none; }
+.stage.art::after, .stage.leaf::after { content: none; }
+.stage.leaf { --leaf: #c98f2c url(../ground/gold.webp) center / calc(var(--u) * 520) auto; }
 .stage .word { font-family: Boku, JP, serif; }
 .head { position: relative; display: grid; grid-template-columns: auto auto 1fr; column-gap: 14u; align-items: baseline; padding: 16u 20u 14u; background: linear-gradient(rgb(240 228 196 / .5), rgb(240 228 196 / .5)), url(../ground/paper.webp) 0 0 / 780u auto; }
 .printed { font: 800 32u/40u JP, serif; }
@@ -161,6 +162,7 @@ small { font-size: 18u; }
 #peek .jp { font-size: 30u; line-height: 40u; margin-right: 10u; }
 
 @media (max-width: 899px) {
+  .stage.low { height: 350u; }
   .story .told, .tabs a[data-to=story] { display: none; }
   .has-art .stage { height: 440u; }
   #plates .sc { height: 440u; }

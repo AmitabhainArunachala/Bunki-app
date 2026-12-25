@@ -11,6 +11,10 @@
  * tone between them in the field). Drawn for paper #12294a, ink #f0e4c4; without --mid it is made
  * from the paper. Numbers are in --u, 1/390 of the stage's width.
  *
+ * climb and edge also take --leaf, a real ground to lay in place of the graded colour, such as
+ *   --leaf: #c98f2c url(../ground/gold.webp) center / calc(var(--u) * 520) auto
+ * rise keeps its light: it is the dawn, and gold there would only be a floor.
+ *
  * Each move says which words it honestly `fits` and which it only seems to (`not`). A word that
  * no move fits gets `rest`: large and still. */
 
@@ -156,7 +160,7 @@ const climb = {
   fits: ['値上げ', '値上がり', '増える', '進歩', '向上', '昇進', '成長', '上達', '階段'],
   not: ['上がる and 昇る: one smooth lift, use rise', '山: a thing, not a climb', 'five letters or more: the steps get too narrow'],
   css: `${base('climb')}
-.stage[data-move="climb"] .field { background: linear-gradient(in oklab to top, var(--ink), var(--tone)); }`,
+.stage[data-move="climb"] .field { background: var(--leaf, linear-gradient(in oklab to top, var(--ink), var(--tone))); }`,
   start: make(
     ({ stage, cells, letters, ink, H, px }) => {
       const n = letters.length;
@@ -200,8 +204,8 @@ const edge = {
   fits: ['ぎりぎり', '寸前', '際', '端', '限界', '瀬戸際', '間際', '辛うじて'],
   not: ['ちょうど: exactly right, with no danger', '終わる: it ends, but nothing is close', '狭い: tight on both sides'],
   css: `${base('edge')}
-.stage[data-move="edge"] .field { background: linear-gradient(in oklab to right, var(--paper), var(--tone) 62%, var(--ink)); }
-.stage[data-move="edge"] .field.left { background: linear-gradient(in oklab to left, var(--paper), var(--tone) 62%, var(--ink)); }`,
+.stage[data-move="edge"] .field { background: var(--leaf, linear-gradient(in oklab to right, var(--paper), var(--tone) 62%, var(--ink))); }
+.stage[data-move="edge"] .field.left { background: var(--leaf, linear-gradient(in oklab to left, var(--paper), var(--tone) 62%, var(--ink))); }`,
   start: make(
     ({ stage, cells, letters, ink, H, px }) => {
       const n = letters.length;

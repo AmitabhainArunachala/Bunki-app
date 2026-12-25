@@ -22,6 +22,8 @@ node design/studio/entry/check.mjs --facts <facts> --site <site> 上がる 傾�
 - When two words share a spelling, the app hides the sentences of both, because it cannot tell which one is meant. So does this page, until someone has read them and listed them in `read-by-hand.json`.
 - A word the dictionary does not have says so in "Word by word".
 - Red marks the studied word and nothing else.
+- What the old entry shows without a tap stays on the first screen. A count on 25 December of the best route to ten facts on each of the four words found five of 40 slower on a phone and one on a Mac. All are fixed but one: 値段, under the first kanji of 値上げ, is a swipe down on a phone.
+- Gold leaf stands behind a word only where it says something: a step, a wall. The words are listed in `GOLD` in `page.mjs`.
 
 ## Known faults
 
