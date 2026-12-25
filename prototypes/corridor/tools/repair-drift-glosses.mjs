@@ -51,6 +51,7 @@ export function installOracle() {
   return useVocabulary(buildVocabulary(
     wbig.map((row) => (Array.isArray(row) ? row[2] : '')),
     Object.values(words).map((rec) => rec?.g || ''),
+    CHECKED_WORDS,
   ));
 }
 
@@ -64,8 +65,19 @@ const REVIEWED_GLOSSES = new Map([
   ['着色\tちゃくしょく', 'coloring'],
 ]);
 
+/** The checked line of a word (word-corrections.json), when the row is read the way that word is or was read here. */
+const CHECKED = new Map(JSON.parse(readFileSync(new URL('./word-corrections.json', import.meta.url), 'utf8')).words.map((row) => [row[0], row]));
+/** The words of the checked lines, one by one: a checked line that happens to be 32 characters long is whole. */
+export const CHECKED_WORDS = [...CHECKED.values()].flatMap((row) => row[2].split(' '));
+export function checkedLine(headword, reading) {
+  const row = CHECKED.get(headword);
+  return row && (row[1] === reading || row[3] === reading) ? { reading: row[1], gloss: row[2] } : null;
+}
+
 /** The gloss a row should carry. Returns null when the row is already whole. */
 export function repairedGloss(headword, gloss, words, reading) {
+  const checked = checkedLine(headword, reading);
+  if (checked) return checked.gloss === gloss ? null : checked.gloss;
   const reviewed = REVIEWED_GLOSSES.get(`${headword}\t${reading}`);
   if (reviewed !== undefined) return reviewed === gloss ? null : reviewed;
   if (!looksClipped(gloss)) return null;
@@ -82,10 +94,12 @@ export function repairRows(rows, words) {
   const out = rows.map((row) => {
     if (!Array.isArray(row) || typeof row[0] !== 'string' || typeof row[2] !== 'string') return row;
     const next = repairedGloss(row[0], row[2], words, row[1]);
-    if (next === null) return row;
-    changes.push({ word: row[0], from: row[2], to: next });
+    const reading = checkedLine(row[0], row[1])?.reading ?? row[1];
+    if (next === null && reading === row[1]) return row;
+    changes.push({ word: row[0], from: row[2], to: next ?? row[2] });
     const copy = row.slice();
-    copy[2] = next;
+    copy[1] = reading;
+    copy[2] = next ?? row[2];
     return copy;
   });
   return { rows: out, changes };

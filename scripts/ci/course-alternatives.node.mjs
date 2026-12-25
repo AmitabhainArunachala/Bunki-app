@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { courseWords } from '../../prototypes/corridor/tools/course-word-lines.mjs';
 const course = createRequire(import.meta.url)('../../prototypes/corridor/kanji-course.js');
 const cases = [
   ['outlines', '入る', 'はいる', 'いる', 'イル'],
@@ -67,7 +68,7 @@ test('all 96 prompt contracts remain fixed and every word is attested in the ins
     'utf8',
   );
   assert.equal(course.catalog().sources.words.sha256, sha(raw));
-  const words = JSON.parse(raw).words;
+  const words = courseWords(JSON.parse(raw).words);
   const all = [];
   for (const unit of course.listUnits().slice(0, 12)) {
     for (const t of unit.targets)

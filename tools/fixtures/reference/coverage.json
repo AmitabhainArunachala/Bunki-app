@@ -23,19 +23,19 @@
       "kanken-corpus": 6787,
       "vocabulary-extra": 18548
     },
-    "uniqueWords": 24715,
+    "uniqueWords": 24671,
     "uniqueKanji": 6910,
     "glyphKanji": 6373,
     "missingGlyphRecords": 537,
     "identityCollisions": 1,
     "kanjiWithRelatedForms": 2238,
     "counts": {
-      "jlpt:N5": 763,
-      "jlpt:N4": 716,
-      "jlpt:N3": 2157,
-      "jlpt:N2": 1872,
+      "jlpt:N5": 764,
+      "jlpt:N4": 715,
+      "jlpt:N3": 2156,
+      "jlpt:N2": 1877,
       "jlpt:N1": 2279,
-      "jlpt:unknown": 16932,
+      "jlpt:unknown": 16884,
       "jlpt-kanji:N5": 103,
       "jlpt-kanji:N4": 181,
       "jlpt-kanji:N3": 0,
@@ -60,10 +60,10 @@
     },
     "families": {
       "jlpt": {
-        "uniqueLabelled": 7783,
-        "memberships": 7787,
+        "uniqueLabelled": 7787,
+        "memberships": 7791,
         "conflicts": 4,
-        "unknown": 16932,
+        "unknown": 16884,
         "missingReading": 0,
         "missingMeanings": 0
       },
@@ -105,11 +105,11 @@
       "sourceHashes": {
         "dict": {
           "path": "prototypes/corridor/data/share_alike/dict.json",
-          "sha256": "a752529ab0e93d094a0eb04a89bdc2bc01f761c728590d6a485f38a256f175fd"
+          "sha256": "9e5da304b4504b43c1b7a8436bbe15ea1c67361acf4be41c06fa169e1d09169d"
         },
         "words": {
           "path": "prototypes/corridor/data/share_alike/words.json",
-          "sha256": "ed485e7caf2956ef6d7aac03352b32feabbb04224898acc41f2deaaaa6b12aed"
+          "sha256": "c041b27f8c8a601ee78e90930da9edd58506c06bdf4c31002b08aa6579e0da14"
         },
         "kanji": {
           "path": "prototypes/corridor/data/share_alike/kanji.json",
@@ -133,11 +133,11 @@
         },
         "wbig": {
           "path": "prototypes/drift/data/wbig.json",
-          "sha256": "09fde345ece20544581ad11218dad723baa8e45b0f77e50b9f159329eb0444ee"
+          "sha256": "7369db255f60aa08b339b294290ee43c74f3c84bb4e9b4f0441ecd459e5f1dbd"
         },
         "driftWords": {
           "path": "apps/app/src/data/generated/drift-words.json",
-          "sha256": "27b0520adffe1970b50705765c0e82f39bf3112a1c2bbba9ede6707ed37ffbf9"
+          "sha256": "8a0e232a41f5d94b7e611688dea9b944137e165ed2f4c5173e0b8aecd010d250"
         },
         "driftKanji": {
           "path": "apps/app/src/data/generated/drift-kanji.json",
@@ -158,6 +158,10 @@
         "joyo": {
           "path": "tools/fixtures/reference/joyo-2010.json",
           "sha256": "6d89e9a6c14366a6970fcb765066d4457ea24d9da8205bc1224041a994c95f8f"
+        },
+        "wordCorrections": {
+          "path": "prototypes/corridor/tools/word-corrections.json",
+          "sha256": "5d35f937a9ed1c47a89c6760a951d1dd3d81cd081e12103d6080cb47e38b9948"
         }
       },
       "kanjidicArchive": {
@@ -218,10 +222,10 @@
       "identity": {
         "dictionaryRule": "Exact printed form and reading, respecting JMdict readingWrittenScopes. All candidates retained; no sense-level classification or automatic canonical redirect.",
         "dictionaryLinkScope": "Every attested reading on a classified vocabulary printed key; unassigned words retain runtime targets but are not matched to JMdict here.",
-        "wordPairs": 7848,
-        "wordPairsUniqueCandidate": 7062,
+        "wordPairs": 7826,
+        "wordPairsUniqueCandidate": 7059,
         "wordPairsAmbiguous": 112,
-        "wordPairsUnmatched": 674,
+        "wordPairsUnmatched": 655,
         "kankenSpecies": 5637,
         "kankenRelationshipRule": "Shared source species_id only. Retain each entry_id, glyph and grade; never inherit metadata or grades across related forms."
       },
@@ -3761,10 +3765,10 @@
       "family": "jlpt",
       "level": "N5",
       "kind": "word",
-      "count": 763,
+      "count": 764,
       "special": false,
       "unknown": false,
-      "glyphEntries": 763,
+      "glyphEntries": 764,
       "noGlyphEntries": 0,
       "conflicts": 1,
       "missingReading": 0,
@@ -3775,10 +3779,10 @@
       "family": "jlpt",
       "level": "N4",
       "kind": "word",
-      "count": 716,
+      "count": 715,
       "special": false,
       "unknown": false,
-      "glyphEntries": 716,
+      "glyphEntries": 715,
       "noGlyphEntries": 0,
       "conflicts": 0,
       "missingReading": 0,
@@ -3789,10 +3793,10 @@
       "family": "jlpt",
       "level": "N3",
       "kind": "word",
-      "count": 2157,
+      "count": 2156,
       "special": false,
       "unknown": false,
-      "glyphEntries": 2157,
+      "glyphEntries": 2156,
       "noGlyphEntries": 0,
       "conflicts": 4,
       "missingReading": 0,
@@ -3803,10 +3807,10 @@
       "family": "jlpt",
       "level": "N2",
       "kind": "word",
-      "count": 1872,
+      "count": 1877,
       "special": false,
       "unknown": false,
-      "glyphEntries": 1872,
+      "glyphEntries": 1877,
       "noGlyphEntries": 0,
       "conflicts": 3,
       "missingReading": 0,
@@ -3831,14 +3835,14 @@
       "family": "jlpt",
       "level": "unknown",
       "kind": "word",
-      "count": 16932,
+      "count": 16884,
       "special": false,
       "unknown": true,
-      "glyphEntries": 16932,
+      "glyphEntries": 16884,
       "noGlyphEntries": 0,
       "conflicts": 0,
       "missingReading": 77,
-      "missingMeanings": 1064
+      "missingMeanings": 124
     },
     {
       "id": "jlpt-kanji:N5",
