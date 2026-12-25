@@ -103,6 +103,7 @@ function world() {
 test('one command: three commits, the recordings counted, one log, one line, and only the result stands', async () => {
   const w = world();
   try {
+    w.lay('sky/notes/beside.txt', 'the build does not take this, so it need not be committed');
     const before = readdirSync(w.root);
     const made = await makeWhole(w.options);
     assert.deepEqual(readdirSync(w.root).sort(), [...before, 'out', 'out.log'].sort());
@@ -142,6 +143,14 @@ test('refused, with nothing built: changes not committed, packages missing, a bu
     [
       'the sky has changes that are not committed',
       (w) => w.lay('sky/owners/bridge/bridge.mjs', 'new'),
+    ],
+    [
+      'the sky has changes that are not committed',
+      (w) => w.lay('sky/owners/words/words.mjs', 'a file nobody has added'),
+    ],
+    [
+      'the street has changes that are not committed',
+      (w) => w.lay('sky/street/build-app.mjs', `${STREET_BUILDER}// new`),
     ],
     ['the output folder already stands', (w) => mkdirSync(w.options.out)],
     [

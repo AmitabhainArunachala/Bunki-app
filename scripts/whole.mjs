@@ -8,9 +8,10 @@
 // --app     a checkout of this repository, installed (left out: the one this script stands in)
 // --out     where scripts/build-corridor-site.mjs may write: under ~/.dharma, or in bunki-builds on another disk
 //
-// Every part is built from a commit: changes that are not committed are refused, and so is a commit that moves while
-// the build runs. The recordings and the voice route are in no repository; the result says how many there are and
-// carries the hash of their map. What the builders say goes into one log beside the result (<out>.log).
+// Every part is built from a commit: changes that are not committed are refused (in what the build takes: the whole app,
+// the sky's owners/, the street's folder), and so is a commit that moves while the build runs. The recordings and the
+// voice route are in no repository; the result says how many there are and carries the hash of their map. What the
+// builders say goes into one log beside the result (<out>.log).
 // The last line, alone on standard output, names the three commits, the files and the root hash. scripts/whole-check.mjs
 // says whether the result is good.
 import { execFileSync, spawn } from 'node:child_process';
@@ -28,6 +29,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = resolve(fileURLToPath(import.meta.url), '../..');
 const PACKAGES = ['vite', 'postcss', 'three'];
+/** What the build takes from each folder, and what therefore has to be committed there. Beside it may lie anything. */
+const TAKEN = { app: '.', sky: 'owners', street: '.' };
 // a repository named by the caller's surroundings (a git hook sets these) is not the one that is asked about
 const ENV = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => !/^GIT_/u.test(name)),
@@ -38,7 +41,7 @@ const refuse = (why) => {
   throw new Refusal(why);
 };
 
-/** The commit a folder stands at. Refused when anything in its repository is not committed. */
+/** The commit a folder stands at. Refused when anything that the build takes from it is not committed. */
 function commitOf(name, folder) {
   const git = (...args) =>
     execFileSync('git', ['-C', folder, ...args], {
@@ -52,7 +55,7 @@ function commitOf(name, folder) {
   } catch {
     refuse(`the ${name}’s folder stands in no repository: ${folder}`);
   }
-  const changes = git('status', '--porcelain', '--untracked-files=normal');
+  const changes = git('status', '--porcelain', '--untracked-files=normal', '--', TAKEN[name]);
   if (changes)
     refuse(
       `the ${name} has changes that are not committed:\n${changes.split('\n').slice(0, 12).join('\n')}`,
