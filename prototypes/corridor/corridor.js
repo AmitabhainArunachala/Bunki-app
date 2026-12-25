@@ -6141,13 +6141,14 @@ function returnThroughDoor(parent = null) {
   while (at >= 0 && frames[at].destination !== S.view) at -= 1;
   if (at < 0) return false;
   frames.splice(at + 1);
-  return returnFromNavigation({ late: true });
+  frames[at].late = false;
+  return returnFromNavigation();
 }
 
-function returnFromNavigation({ late = false } = {}) {
+function returnFromNavigation() {
   if (readerTicket && !readerTicketValid()) readerTicketRevoke();
   const home = S.navigationReturns.at(-1);
-  if (!home || home.destination !== S.view || (home.late && !late)) return false;
+  if (!home || home.destination !== S.view || home.late) return false;
   // A direct reader preview belongs to one owner and source. Never place old marks on another text.
   if (home.readerSpeak && !readerSpeakCurrent(home.readerSpeak)) {
     S.navigationReturns.pop();
