@@ -1595,7 +1595,13 @@ function answerBlock(card, word) {
   const wordTip = word.tip || (card.tipJa ? '' : wordNote(word));
   const jaNote = wordTip && !/[A-Za-z]/.test(wordTip);
   const note = (typeof card.tipJa === 'string' && card.tipJa) || (jaNote ? wordTip : '');
-  if (note) a.append(answerWords(el('p', `kp-note${note === card.tipJa ? ' kp-note-passage' : ''}`), note));
+  if (note) {
+    const line = el('p', `kp-note${note === card.tipJa ? ' kp-note-passage' : ''}`, note);
+    // must M12: a word of the note opens like a word of the passage; without a host the note is text, broken between words
+    ctx?.host?.openWords?.(line);
+    if (!line.querySelector('.japanese-lookup-word')) { line.textContent = ''; answerWords(line, note); }
+    a.append(line);
+  }
   // a leech's repair ladder (§4) sits after tier one and before the folds, so the word, its
   // reading and the definition stay pinned under the passage on every card (learning-design L1)
   if (isLeech(ctx.state, card.id)) a.append(leechLadder(card, word));
@@ -3689,7 +3695,7 @@ function turnedCard() {
   if (ctx.host && safely(() => !!ctx.host.slipOpen?.(), false)) return null;
   const surface = ctx.root.querySelector('.kp-study');
   // the dock is the four grades' own: a tap that slips between two pads is not an answer
-  return surface ? { key: ui.queue[ui.pos], surface, avoid: '.kp-grades, .kp-top, .kp-tok' } : null;
+  return surface ? { key: ui.queue[ui.pos], surface, avoid: '.kp-grades, .kp-top, .kp-tok, .japanese-lookup-word' } : null;
 }
 
 function onKey(e) {
