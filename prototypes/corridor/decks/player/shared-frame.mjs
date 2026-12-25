@@ -413,7 +413,7 @@ try {
     };
     // The word box prints how its word is read: with that the voice finds the host's own recording of exactly this word.
     const printedReading=(input)=>{
-      const term=document.querySelector('aside.word-popover .term-block'),text=input?.segments?.length===1?input.segments[0].text:null;
+      const term=window.document?.querySelector('aside.word-popover .term-block'),text=input?.segments?.length===1?input.segments[0].text:null;
       return text&&term?.querySelector('h1')?.textContent===text?term.querySelector('.reading')?.textContent??'':'';
     };
     Object.defineProperty(window,'nihongoSpeak',{

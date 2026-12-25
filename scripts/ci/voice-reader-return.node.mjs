@@ -123,6 +123,8 @@ async function make(t, { omit = [], missing = [] } = {}) {
     seam,
     readSessions: 0,
     manualPassage: false,
+    voiceless: () => false,
+    articleHeard: () => true,
     articlePractice: null,
     clips: store,
     normaliseSpeechText,

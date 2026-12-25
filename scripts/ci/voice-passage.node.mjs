@@ -55,7 +55,7 @@ function deck(blank=false) {
   return {card,brow,root,word,sentence};
 }
 const tx=(ja,en)=>en||ja;
-const env={manualPassage:false,previewClient:null,...layer,...speech,voiceKeyOf,unspokenRanges,answerReads,tx,host:{bySelf:()=>false},doc:{},SKIP:new Set(['RT','RP','BUTTON','SCRIPT','STYLE','SVG','INPUT','TEXTAREA','SELECT'])};
+const env={manualPassage:false,previewClient:null,voiceless:()=>false,articleHeard:()=>true,turnOf:new Map(),...layer,...speech,voiceKeyOf,unspokenRanges,answerReads,tx,host:{bySelf:()=>false},doc:{},SKIP:new Set(['RT','RP','BUTTON','SCRIPT','STYLE','SVG','INPUT','TEXTAREA','SELECT'])};
 function rules(){
   return runInNewContext(area(voice,'const RULES = [','function makeMark(')+'\nRULES',{...env});
 }
