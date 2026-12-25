@@ -33,5 +33,5 @@ body { color: #f8f6f0; }
 #beam { height: 776u; background: #d98f70; color: #1c1710; } #beam { --red: #971407; }
 #letter { height: 860u; background: #c4b48c; color: #191713; } #letter { --red: #971407; --rt: 21u; }
 #ear { background: #3d3f3c; }
-@media (max-width: 759.9px) { #open { order: 1; } #meaning { order: 2; } #boat { order: 3; } #gust { order: 4; } #beam { order: 5; } #grass { order: 6; } #sun { order: 7; } #kanji { order: 8; } #ear { order: 9; } #letter { order: 10; } #stage { order: 11; } }
-@media (min-width: 760px) { #grass { height: 384u; } #sun { height: 656u; } #ear { height: 864u; } #open { height: 614u; } #grass .p.gm { left: 28u !important; top: 58u !important; font-size: 23u !important; line-height: 27u !important; color: #3b1c0e; } #sun > img { top: 0 !important; clip-path: inset(0 0 256u 0); } #sun > :not(img) { translate: 0 322u; } }
+@media (max-width: 767.9px) { #open { order: 1; } #meaning { order: 2; } #boat { order: 3; } #gust { order: 4; } #beam { order: 5; } #grass { order: 6; } #sun { order: 7; } #kanji { order: 8; } #ear { order: 9; } #letter { order: 10; } #stage { order: 11; } }
+@media (min-width: 768px) { #grass { height: 384u; } #sun { height: 656u; } #ear { height: 864u; } #open { height: 614u; } #grass .p.gm { left: 28u !important; top: 58u !important; font-size: 23u !important; line-height: 27u !important; color: #3b1c0e; } #sun > img { top: 0 !important; clip-path: inset(0 0 256u 0); } #sun > :not(img) { translate: 0 322u; } }

@@ -27,7 +27,7 @@ export function survey(floor) {
   const hall = at.querySelector('.hall');
   const entry = at.getElementById('entry');
   const W = hall.clientWidth;
-  const wide = W >= 760;
+  const wide = W >= 768;
   const open = hall.classList.contains('entry-open');
   const whole = hall.classList.contains('whole');
   const numbers = (c) => (c.match(/[\d.]+/gu) ?? []).map(Number);
@@ -108,7 +108,7 @@ export function survey(floor) {
   return [...new Set(out)];
 }
 
-export const WIDTHS = [320, 360, 390, 430, 600, 759, 760, 900, 1024, 1280, 1440, 1728, 2200];
+export const WIDTHS = [320, 360, 390, 430, 600, 767, 768, 900, 1024, 1280, 1440, 1728, 2200];
 const inside = (page, fn, arg) => page.evaluate(`(${fn})((() => { const h = [...document.querySelectorAll('*')].find((e) => e.shadowRoot?.querySelector('.hall')); return h.shadowRoot; })(), ${JSON.stringify(arg ?? null)})`);
 
 /** From a phone to a very wide window, with the entry shut and open, and at each of its three widths. */
@@ -117,19 +117,19 @@ export async function widthFaults(page, floor, widths = WIDTHS) {
   const settle = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   const look = async (name) => out.push(...(await page.evaluate(survey, floor)).map((t) => `${name}: ${t}`));
   for (const width of widths) {
-    await page.setViewportSize({ width, height: width < 760 ? 844 : 1000 });
+    await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
     const isOpen = await inside(page, (at) => at.querySelector('.hall').classList.contains('entry-open'));
     if (isOpen) await page.locator('#full').click();
     await settle();
     await look(`${width} px, pictures`);
     await page.locator('#full').click();
     await page.waitForTimeout(400); // the sheet slides in
-    for (const pane of width < 760 ? ['side'] : ['side', 'half', 'full']) {
-      if (width >= 760) await page.locator(`[data-pane="${pane}"]`).click();
+    for (const pane of width < 768 ? ['side'] : ['side', 'half', 'full']) {
+      if (width >= 768) await page.locator(`[data-pane="${pane}"]`).click();
       await settle();
-      await look(`${width} px, ${width < 760 ? 'entry' : pane}`);
+      await look(`${width} px, ${width < 768 ? 'entry' : pane}`);
     }
-    if (width >= 760) await page.locator('[data-pane="side"]').click();
+    if (width >= 768) await page.locator('[data-pane="side"]').click();
   }
   return out;
 }

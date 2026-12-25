@@ -169,7 +169,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER)('an entry in a br
       'the %s entry holds at every width',
       async (slug) => {
         const page = await open(slug);
-        const widths = [320, 390, 759, 760, 1280, 1728, 2200];
+        const widths = [320, 390, 767, 768, 1280, 1728, 2200];
         expect(await widthFaults(page, tokens.floor, widths)).toEqual([]);
         expect(errors).toEqual([]);
         await page.close();

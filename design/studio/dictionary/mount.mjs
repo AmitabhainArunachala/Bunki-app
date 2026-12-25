@@ -42,6 +42,10 @@ export function mount(host, word, app) {
   /** While all of it is heard, only its own button stops it: a tap opens what it opens, and says nothing over the reading. */
   const say = (t, by) => (aloud ? Boolean(word.voice?.[t]) : app.say(t, by));
   const place0 = app.state ?? {};
+  const LEAST = 380; // the sheet
+  const PRINT = 340; // a print is never drawn narrower than this
+  const GAP = 48;
+  const WIDE = LEAST + PRINT + GAP; // from here the pictures and the sheet stand side by side (page.css says the same number)
   let W = 0;
   let H = 0;
   /** A box measured from the corner of the entry, not of the window. */
@@ -99,12 +103,13 @@ export function mount(host, word, app) {
     g.style.setProperty('--gl', `${r0.left}px`);
     g.style.setProperty('--gw', `${r0.width}px`);
     g.style.setProperty('--u', getComputedStyle(home).getPropertyValue('--u'));
+    g.classList.toggle('in', home === entry);
     root.append(g);
     const r = rect(by);
     if (home === entry) g.style.maxHeight = `${Math.max(190, Math.min(H * (g.classList.contains('tall') ? 0.82 : 0.56), H - Math.min(r.height, 120) - 84))}px`;
-    const line = H - g.offsetHeight - 12;
+    const line = H - g.offsetHeight - (parseFloat(getComputedStyle(g).bottom) || 0) - 12;
     if (r.bottom <= line) return;
-    if (W >= 760 && home !== entry && r.top > g.offsetHeight) {
+    if (W >= WIDE && home !== entry && r.top > g.offsetHeight) {
       g.classList.add('top');
       return;
     }
@@ -288,9 +293,6 @@ export function mount(host, word, app) {
 
   /* ── the width of the sheet: beside, half, whole, or wherever it was dragged to; remembered on this machine ── */
   const PANE = { side: 0.36, half: 0.5, full: 1 };
-  const LEAST = 380; // the sheet
-  const PRINT = 340; // a print is never drawn narrower than this
-  const GAP = 48;
   const grip = $('#grip');
   let pane = 'side';
   {
@@ -304,7 +306,7 @@ export function mount(host, word, app) {
     return r.height && r.bottom > 80;
   });
   const hold = (fn) => {
-    const at = W >= 760 && wall.scrollTop > 60 ? inView() : null;
+    const at = W >= WIDE && wall.scrollTop > 60 ? inView() : null;
     const r = at && rect(at);
     const share = r ? r.top / r.height : 0;
     fn();
@@ -319,13 +321,13 @@ export function mount(host, word, app) {
     root.style.setProperty('--vh', `${H / 100}px`);
     const whole = pane === 'full';
     const px = whole ? W : Math.round(Math.min(Math.max((PANE[pane] ?? pane) * W, LEAST), widest()));
-    const open = root.classList.contains('entry-open') && W >= 760;
+    const open = root.classList.contains('entry-open') && W >= WIDE;
     const room = W - (open && !whole ? px : 0);
     root.style.setProperty('--sheet', `${px}px`);
     root.style.setProperty('--room', `${room - GAP}px`);
-    root.classList.toggle('one', W >= 760 && room - GAP < PRINT * 2);
+    root.classList.toggle('one', W >= WIDE && room - GAP < PRINT * 2);
     root.classList.toggle('whole', whole);
-    app.sized?.({ sheet: W >= 760 ? px : W, whole, wide: open });
+    app.sized?.({ sheet: W >= WIDE ? px : W, whole, wide: open });
     $$('[data-pane]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pane === pane)));
     const p = Math.round((px / W) * 100);
     grip.setAttribute('aria-valuenow', p);
@@ -888,7 +890,7 @@ export function mount(host, word, app) {
       b.setAttribute('aria-label', `See the whole picture: ${WORKS[ENTRY.pictures[id].work].title}`);
       b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
       s.append(b);
-      const free = (W < 760 ? ['tr', 'br', 'tl', 'bl'] : ['br', 'tr', 'bl', 'tl']).find((c) => {
+      const free = (W < WIDE ? ['tr', 'br', 'tl', 'bl'] : ['br', 'tr', 'bl', 'tl']).find((c) => {
         b.className = `eye ${c}`;
         const r = b.getBoundingClientRect();
         return !$$('.lt, .lt i, .p, .v i, .flow, .num, .fine, #word > *', s).some((q) => {
@@ -960,7 +962,7 @@ export function mount(host, word, app) {
     for (let d = to.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) d.open = true;
     const shown = entry.contains(to);
     if (!shown) {
-      if (W < 760) sheet(false);
+      if (W < WIDE) sheet(false);
       else if (pane === 'full') setPane('side', false);
     } else if (!root.classList.contains('entry-open')) sheet(true);
     to.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -971,7 +973,7 @@ export function mount(host, word, app) {
     if (e.target.closest('.gloss')) return;
     const t = e.target.closest('[data-look], [data-trust], [data-c]:is(button), [data-app], [data-say], .mark, #full, #hear, a[href^="#"]');
     if (!t) {
-      const s = W >= 760 || !$('.gloss') ? e.target.closest('.sc[id] > img, .sc[id] > picture') : null;
+      const s = W >= WIDE || !$('.gloss') ? e.target.closest('.sc[id] > img, .sc[id] > picture') : null;
       close();
       if (s && looks.includes(s.parentElement.id)) closer(s.parentElement.id);
       return;
@@ -1017,7 +1019,7 @@ export function mount(host, word, app) {
       e.stopPropagation(); // the picture closes itself; the page under it stays
       return;
     }
-    if (e.key === 'Escape' && ($('.gloss') || (W < 760 && root.classList.contains('entry-open')))) {
+    if (e.key === 'Escape' && ($('.gloss') || (W < WIDE && root.classList.contains('entry-open')))) {
       if ($('.gloss')) close();
       else sheet(false);
       e.preventDefault();
@@ -1033,8 +1035,10 @@ export function mount(host, word, app) {
   /* ── where the reader stood, and the room there is ── */
   let mine = null;
   const stood = () => {
-    wall.scrollTop = place0.wall ?? 0;
-    entry.scrollTop = place0.entry ?? 0;
+    // at once: a glide would write its own way there over the place it is going to
+    const [w, e] = [place0.wall ?? 0, place0.entry ?? 0];
+    wall.scrollTo({ top: w, behavior: 'instant' });
+    entry.scrollTo({ top: e, behavior: 'instant' });
   };
   wall.addEventListener('scroll', () => W && (place0.wall = wall.scrollTop), { passive: true });
   entry.addEventListener('scroll', () => W && (place0.entry = entry.scrollTop), { passive: true });
@@ -1046,7 +1050,7 @@ export function mount(host, word, app) {
     if (!w) return;
     if (first && mine === null) {
       mine = true;
-      root.classList.toggle('entry-open', place0.open ?? (w >= 760 && Boolean(app.openWide)));
+      root.classList.toggle('entry-open', place0.open ?? (w >= WIDE && Boolean(app.openWide)));
     }
     size();
     full.setAttribute('aria-expanded', String(root.classList.contains('entry-open')));
@@ -1062,13 +1066,14 @@ export function mount(host, word, app) {
   if (keep.get('bunki.entry.trust') === 'verified') trust('verified', true);
   if (!study) {
     root.classList.add('guest');
-    const block = $('#word');
+    const block = $('#meaning');
     if (block) {
       const gist = el('div');
       gist.id = 'gist';
       gist.append(ja('span', ENTRY.reading), el('span', ENTRY.card.lead));
       root.append(gist);
-      new IntersectionObserver(([q]) => gist.classList.toggle('seen', q.isIntersecting), { root: wall, threshold: 0.5 }).observe(block);
+      // until the picture that says the meaning has come up
+      new IntersectionObserver(([q]) => gist.classList.toggle('seen', q.intersectionRatio >= 0.4 || rect(block).top < 0), { root: wall, threshold: [0, 0.4] }).observe(block);
     }
   }
   status();
