@@ -19,9 +19,11 @@ function fn(src,name) {
   return src.slice(at,stop+2);
 }
 function declaration(src,name) {
-  const line=src.split('\n').find(s=>s.startsWith('const '+name+' = '));
-  assert.ok(line?.endsWith(';'),name);
-  return line;
+  const lines=src.split('\n'),at=lines.findIndex(s=>s.startsWith('const '+name+' = '));
+  // one line, or a table down to its closing bracket
+  const end=lines[at]?.endsWith(';')?at:lines.indexOf('];',at);
+  assert.ok(at>=0&&end>=at,name);
+  return lines.slice(at,end+1).join('\n');
 }
 function el(tag,cls='',text=''){
   const classes=new Set((cls||'').split(/\s+/u));
