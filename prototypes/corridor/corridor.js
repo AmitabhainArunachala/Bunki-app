@@ -40223,12 +40223,14 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       provider: VOICE_LOCK.narration,
       known: () => todayKnownWords(),
       // his tap on a line of the entry: the word's own 音 lets go of the same lanes first (speakCardReading)
-      say({ text, word, src, button }) {
+      say({ lines, word, button, onLine, onEnd }) {
+        // nothing to say is the entry's own stop, whether the line is loading or sounding
+        if (!lines.length) { retireCardSpeech(); return; }
         if (voiceLayer?.tapLoading?.(button)) return;
         if (voiceLayer?.tapSpeaking?.(button)) { retireCardSpeech(); return; }
         retireCardSpeech();
         stopReadAloud(); stopRecAudio(); stopSentenceListening();
-        voiceLayer?.sayStored({ text, word, src, button });
+        if (!voiceLayer?.sayStored({ lines, word, button, onLine, onEnd })) onEnd?.('stopped');
       },
       openWord: (word, reading, invoker) => go({ t: 'word', id: word, ...(reading ? { reading } : {}) }, { invoker }),
       openKanji: (char, invoker) => go({ t: 'kanji', id: char }, { invoker }),

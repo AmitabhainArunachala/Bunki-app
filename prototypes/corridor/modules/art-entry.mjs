@@ -138,6 +138,7 @@ export function createArtEntries({
     const s = stateOf(node);
     const base = `${home}${hit.slug}/`;
     const voice = admitted(hit.sound) ? word.voice ?? {} : {};
+    const clip = (text) => ({ text, src: `${base}voice/${voice[text]}.mp3` });
     parts.mount(host, word, {
       base,
       works: `${home}works/`,
@@ -148,9 +149,13 @@ export function createArtEntries({
       known,
       say(reading, by) {
         const id = voice[reading];
-        if (id) say({ text: reading, word: hit.word, src: `${base}voice/${id}.mp3`, button: by });
+        if (id) say({ lines: [clip(reading)], word: hit.word, button: by });
         return !!id;
       },
+      // all of it: the same button pressed again is the app's own stop
+      hearAll: Object.keys(voice).length ? (lines, by, onLine, onEnd) => {
+        say({ lines: (lines ?? []).map(clip), word: hit.word, button: by, onLine, onEnd: onEnd && ((state) => onEnd(state === 'done')) });
+      } : null,
       open: (w, r) => openWord(w, r, host),
       kanji: (c) => openKanji(c, host),
       sized({ sheet, whole, wide }) {

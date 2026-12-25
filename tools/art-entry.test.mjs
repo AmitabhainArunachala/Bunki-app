@@ -152,12 +152,18 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
         await page.waitForSelector('#sheet .ws-actions-row > .sheet-art-toggle');
         await page.waitForTimeout(600);
         await shot(page, `${size}-1`);
+        if (size === 'phone')
+          expect(await page.locator('#sheet > .art-entry #gist').textContent()).toBe(
+            'いぬan invented dog',
+          );
         const host = await box(page, '#sheet > .art-entry');
         const foot = await box(page, '#sheet > .ws-footer-frame');
         const bar = await box(page, '#sheet > .sheet-bar');
         expect(host.left).toBeLessThan(1);
         expect(host.width).toBeGreaterThan(SIZES[size].width - 2);
-        expect(Math.abs(host.top - bar.bottom)).toBeLessThan(2);
+        // on a phone the thread of rooms stands between the bar and the entry
+        const thread = size === 'phone' ? await box(page, '#sheet > .scale-thread') : null;
+        expect(Math.abs(host.top - (thread ?? bar).bottom)).toBeLessThan(2);
         if (size === 'phone') expect(Math.abs(host.bottom - foot.top)).toBeLessThan(2);
         else expect(foot.left).toBeGreaterThan(SIZES.mac.width / 2);
         expect(foot.bottom).toBeLessThanOrEqual(SIZES[size].height + 1);
@@ -202,6 +208,25 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     });
   }, 90_000);
 
+  it('reads the whole entry through the app’s own reader until its button is pressed', async () => {
+    await visit('phone', async (page, open) => {
+      await open('犬');
+      await stands(page);
+      await page.locator('#sheet > .art-entry #full').click();
+      const hear = page.locator('#sheet > .art-entry #hear');
+      await hear.click();
+      const heard = () => page.evaluate(() => new Set(window.__sounds.ran).size);
+      await expect.poll(heard, { timeout: 15_000 }).toBeGreaterThan(2);
+      await page.locator('#sheet > .art-entry .sents .ja').first().click();
+      expect(await hear.getAttribute('aria-pressed')).toBe('true');
+      await hear.click();
+      await expect.poll(() => hear.getAttribute('aria-pressed')).toBe('false');
+      const then = await heard();
+      await page.waitForTimeout(900);
+      expect(await heard()).toBe(then);
+    });
+  }, 90_000);
+
   it('stands through a redraw, gives way to the old page and comes back', async () => {
     await visit('phone', async (page, open) => {
       await open('犬');
@@ -227,6 +252,31 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
     });
   }, 90_000);
 
+  it('Back from another word finds the pictures where they were left', async () => {
+    await visit('phone', async (page, open) => {
+      await page.setViewportSize({ width: 390, height: 460 });
+      await open('犬');
+      await stands(page);
+      await page.waitForTimeout(500);
+      const top = (to = null) =>
+        page.evaluate((to) => {
+          const wall = document
+            .querySelector('#sheet > .art-entry')
+            .shadowRoot.querySelector('.wall');
+          if (to !== null) wall.scrollTop = to;
+          return Math.round(wall.scrollTop);
+        }, to);
+      const left = await top(180);
+      expect(left).toBeGreaterThan(60);
+      await page.waitForTimeout(300);
+      await open('猫');
+      await page.locator('#sheet .dictionary-senses').first().waitFor();
+      await page.locator('#sheet-back').click();
+      await stands(page);
+      await expect.poll(() => top()).toBe(left);
+    });
+  }, 90_000);
+
   it('opens from a verb as an article writes it, and Back returns to the same line', async () => {
     await visit(
       'phone',
@@ -237,13 +287,17 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           .first();
         await token.scrollIntoViewIfNeeded();
         await page.waitForTimeout(500);
+        // presses climb: the reading, the meaning, then the small card, whose word is the door to the page
+        const door = page.locator('button.mini-word');
+        for (let i = 0; i < 4 && !(await door.isVisible()); i += 1) {
+          await token.click();
+          await door.waitFor({ timeout: 1500 }).catch(() => {});
+        }
         const at = await token.boundingBox();
-        await token.click();
-        // a first press may open the small card; its door leads to the page
-        await page.waitForSelector('#sheet, [data-word-door], .word-peek', { state: 'attached' });
+        await door.click();
         await stands(page, 'susumu');
         await shot(page, 'phone-from-article');
-        await page.goBack();
+        await page.locator('#sheet-back').click();
         await page.waitForFunction(() => !document.getElementById('sheet'));
         await page.waitForTimeout(400);
         const after = await token.boundingBox();
@@ -266,7 +320,17 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
           await shot(page, `mac-${look}`);
           const pale = await page.evaluate(() => {
             const b = document.querySelector('.sheet-art-toggle');
-            const n = (c) => (c.match(/[\d.]+/gu) ?? []).map(Number);
+            const dot = document
+              .createElement('canvas')
+              .getContext('2d', { willReadFrequently: true });
+            // whatever way the browser writes a colour, read it as red, green, blue and how solid it is
+            const n = (c) => {
+              dot.clearRect(0, 0, 1, 1);
+              dot.fillStyle = c;
+              dot.fillRect(0, 0, 1, 1);
+              const d = dot.getImageData(0, 0, 1, 1).data;
+              return [d[0], d[1], d[2], d[3] / 255];
+            };
             const lum = (c) =>
               c
                 .slice(0, 3)
@@ -277,7 +341,7 @@ describe.skipIf(!process.env.CI && !process.env.BUNKI_BROWSER).each([
             let back = [255, 255, 255];
             while (q) {
               const c = n(getComputedStyle(q).backgroundColor);
-              if (c.length >= 3 && (c[3] ?? 1) > 0.9) {
+              if (c[3] > 0.9) {
                 back = c;
                 break;
               }

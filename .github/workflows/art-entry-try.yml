@@ -28,3 +28,20 @@ jobs:
           path: ${{ runner.temp }}/shots
           retention-days: 3
           if-no-files-found: ignore
+  # the app's own tests that read the files this branch changes
+  own:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: chromium webkit
+      - name: Voice, offline list, build lists and the word page
+        run: >-
+          npx vitest run --shard=${{ matrix.part }}/3
+          $(grep -lE "voice-layer|voice-seam|sw-shell|build-corridor-site|corridor-assets|playRecClip|lockedNarrationClip|renderWordNode|__BUNKI_OPEN_ENTRY" tools/*.test.mjs | grep -v art-entry)
