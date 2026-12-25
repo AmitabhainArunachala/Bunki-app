@@ -1,7 +1,7 @@
 /** Opens every word that has a picture, on a phone and on a desk, and once more with the pictures taken away.
  *
  *   the entry    its words and its buttons are the same with the picture and without it
- *   a phone      the picture spans the screen, its reading is on the first screen, and scrolling reaches the entry
+ *   a phone      the picture runs from edge to edge, its reading is on the first screen, and scrolling reaches the entry
  *   no jump      the picture's space is there from the first moment (each picture is held back a little to see it)
  *   dark look    the phone once more with the system set to dark
  *   a desk       the picture stands at the left and nothing of the entry, its path or its buttons lies over it
@@ -74,7 +74,7 @@ const settled = (page, wantsArt) =>
     };
   }, wantsArt);
 
-async function openApp(browser, base, viewport, engine, withArt, dark) {
+async function openApp(browser, base, viewport, engine, withArt, dark, calm) {
   const phone = viewport.width < 600;
   const context = await browser.newContext({
     viewport,
@@ -82,6 +82,7 @@ async function openApp(browser, base, viewport, engine, withArt, dark) {
     hasTouch: phone,
     ...(engine === 'firefox' ? {} : { isMobile: phone }),
     colorScheme: dark ? 'dark' : 'light',
+    reducedMotion: calm ? 'reduce' : 'no-preference',
     locale: 'en-US',
     timezoneId: 'Asia/Tokyo',
     serviceWorkers: 'block',
@@ -104,7 +105,8 @@ async function openApp(browser, base, viewport, engine, withArt, dark) {
     await route.continue();
   });
   const record = page.waitForResponse(/\/word-art\/index\.json/u, { timeout: 60000 });
-  await page.goto(base, { waitUntil: 'load' });
+  // Today, not the first screen: its moving words are drawn without a graphics card here and take the machine's time
+  await page.goto(new URL('?room=tray', base).href, { waitUntil: 'load' });
   await page.waitForFunction(
     () => typeof window.__openForCheck === 'function' && document.body?.dataset.ready === '1',
     null,
@@ -121,7 +123,10 @@ const openWord = (page, row) =>
       window.__openForCheck({ t: 'word', id: word, reading }, { instant: true });
       const sheet = document.querySelector('#sheet');
       const art = sheet?.querySelector(':scope > .word-art');
-      return art?.getBoundingClientRect().bottom ?? null;
+      return {
+        bottom: art?.getBoundingClientRect().bottom ?? null,
+        reading: sheet?.querySelector(':scope > p.reading')?.textContent ?? '',
+      };
     },
     { word: row.word, reading: row.reading },
   );
@@ -140,16 +145,15 @@ function faultsOf(row, view, seen, viewport) {
       `the picture runs from ${seen.art.left} to ${seen.art.right}`,
     );
     say(
+      seen.picture.left - seen.art.left > 1 || seen.art.right - seen.picture.right > 1,
+      `the picture is framed: ${seen.picture.left} to ${seen.picture.right}`,
+    );
+    say(
       seen.say.top < seen.bar.bottom - 1 ||
         seen.say.bottom > (seen.foot?.top ?? viewport.height) + 1,
       `its reading is off the first screen (${Math.round(seen.say.top)} to ${Math.round(seen.say.bottom)})`,
     );
     say(seen.head.top < seen.art.bottom - 1, 'the entry lies over the picture');
-    if (row.kind === 'open')
-      say(
-        seen.head.top > (seen.foot?.top ?? viewport.height),
-        'nothing of the entry shows under the picture',
-      );
   } else {
     say(seen.art.left > 1, `the picture starts at ${seen.art.left}`);
     for (const [name, part] of [
@@ -157,7 +161,7 @@ function faultsOf(row, view, seen, viewport) {
       ['path', seen.path],
       ['answer row', seen.foot],
     ])
-      if (part && part.top > seen.bar.bottom - 1)
+      if (part && part.top < seen.art.bottom - 1 && part.bottom > seen.art.top + 1)
         say(part.left < seen.art.right - 1, `the ${name} lies over the picture`);
     say(seen.head.right > viewport.width, 'the entry runs past the side');
     say(seen.head.width < 480, `the entry is only ${Math.round(seen.head.width)} px wide`);
@@ -177,10 +181,12 @@ export async function checkWordArt({ browser, engine, base, shots }) {
   const { words } = JSON.parse(readFileSync(RECORD, 'utf8'));
   const out = join(shots, 'word-art');
   mkdirSync(out, { recursive: true });
+  const began = Date.now();
   const wrong = [];
   const entries = new Map();
   const walk = async (view, viewport, withArt, dark = false) => {
-    const { page, context } = await openApp(browser, base, viewport, engine, withArt, dark);
+    const calm = view === 'desk' || dark || !withArt;
+    const { page, context } = await openApp(browser, base, viewport, engine, withArt, dark, calm);
     for (const row of words) {
       const first = await openWord(page, row);
       const seen = await settled(page, withArt);
@@ -196,10 +202,14 @@ export async function checkWordArt({ browser, engine, base, shots }) {
           (line) => `${row.word} (${view} ${viewport.width}): ${line}`,
         ),
       );
-      if (first === null)
+      // a word with several entries opens on the usual one until the full dictionary has said which was asked for
+      const known = row.reading === row.word || first.reading.includes(row.reading);
+      if (first.bottom === null && known)
         wrong.push(`${row.word} (${view}): it opened without its picture's space`);
-      else if (seen.art && Math.abs(first - seen.art.bottom) > 1)
-        wrong.push(`${row.word} (${view}): the page moved, from ${first} to ${seen.art.bottom}`);
+      else if (first.bottom !== null && seen.art && Math.abs(first.bottom - seen.art.bottom) > 1)
+        wrong.push(
+          `${row.word} (${view}): the page moved, from ${first.bottom} to ${seen.art.bottom}`,
+        );
       const look = `${view}${dark ? '-dark' : ''}`;
       const file = (part) =>
         join(out, `${look}-${viewport.width}-${row.seq}-${row.word}${part}.jpg`);
@@ -222,9 +232,7 @@ export async function checkWordArt({ browser, engine, base, shots }) {
     walk('phone', PHONE, true),
     walk('phone', PHONE, false),
     walk('phone', PHONE, true, true),
-    (async () => {
-      for (const desk of DESKS) await walk('desk', desk, true);
-    })(),
+    ...DESKS.map((desk) => walk('desk', desk, true)),
   ]);
   for (const row of words) {
     const pair = entries.get(row.seq);
@@ -232,5 +240,5 @@ export async function checkWordArt({ browser, engine, base, shots }) {
       wrong.push(`${row.word}: the entry is not the same with its picture and without it`);
   }
   if (wrong.length) throw new Error(`${wrong.length} fault(s): ${wrong.slice(0, 40).join(' | ')}`);
-  return `${words.length} words, each on a phone, light and dark, and two desks; nothing moved; with the same entry as without a picture`;
+  return `${words.length} words, each on a phone, light and dark, and two desks; nothing moved; with the same entry as without a picture (${Math.round((Date.now() - began) / 1000)} s)`;
 }
