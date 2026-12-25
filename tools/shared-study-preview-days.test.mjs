@@ -212,6 +212,49 @@ describe('a change the learner makes on a device that is not connected', () => {
     }
   });
 
+  // An earlier version asked for the raised number at once. The engine refused, and that refusal stays in the record,
+  // later than the answers and the change that still have to be settled.
+  it('opens a record that was already shut, with every answer and the new number', async () => {
+    const storage = createMemoryAdapter();
+    const room = await open({ storage, at: FIRST, fresh: true });
+    await answer(room, 2);
+    await change(room, 'newPerDayTotal', 30);
+    await answer(room, 1);
+    const before = learned(room);
+    const { store } = room.adapter;
+    room.adapter.backend.dispose();
+    const ts = FIRST + DAY;
+    const day = dayBounds(ts, 'Asia/Tokyo');
+    const { head, epoch } = await store.readState();
+    const permitIds = Array.from({ length: 30 }, (_, i) => `preview-intro-${day.day}-${i + 1}`);
+    const event = {
+      v: 4,
+      id: '@server:2',
+      learner: SCOPE,
+      install: '@server',
+      dseq: 2,
+      base: head,
+      ts,
+      epoch,
+      policy: 'nsrs-policy-v1',
+      type: 'permit-grant',
+      data: { install: 'test-bunki-day-check', permitIds, ...day },
+    };
+    const row = { seq: head + 1, rt: ts, authority: 'server', event, bodyHash: payloadHash(event) };
+    await store.reconcile({ events: [row], head: row.seq });
+    expect((await store.readProjection()).outcomes[event.id].reason).toBe('daily-permit-budget');
+    for (const [days, cards] of [
+      [1, 20],
+      [2, 30],
+      [6, 30],
+    ]) {
+      const later = await open({ storage, at: FIRST + days * DAY + HOUR });
+      expect(later.view().newToday, `day ${days + 1}`).toBe(cards);
+      expect(learned(later)).toEqual(before);
+      later.adapter.backend.dispose();
+    }
+  });
+
   it('keeps every answer when the time zone changes and the page stays open past midnight', async () => {
     const storage = createMemoryAdapter();
     const first = await open({ storage, at: FIRST, fresh: true });
