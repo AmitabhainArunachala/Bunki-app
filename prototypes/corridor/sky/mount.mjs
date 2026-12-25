@@ -159,6 +159,15 @@ const settle = (state, reason = '') => {
   return Object.assign(status, { state, reason });
 };
 const here = (path) => new URL(path, import.meta.url).href;
+/** The new sky's door (night-door.mjs holds the one switch). `night` stays null where the build carries today's sky only. */
+let night = null;
+const doorRead = import(here('night-door.mjs')).then(
+  (door) => {
+    night = door.nightPlan();
+    return night ? door : null;
+  },
+  () => null,
+);
 
 /** '' when the sky is wanted on this visit, else why not. */
 function offReason() {
@@ -808,6 +817,7 @@ async function mountOnce() {
   if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]'))
     return settle('stood-down', 'another sky is mounting');
   window.__bunkiSkyMount = 'app';
+  await doorRead;
   const kind = engineChoice();
   return kind === 'kyoto' ? mountStreet() : mountStars(kind);
 }
@@ -1031,7 +1041,38 @@ async function switchTo(kind) {
   }
 }
 
+/** The new sky, where the build carries it. False where it does not, or where the new sky could not open: today's sky
+ * then opens in its place, by the same call. */
+async function openNight() {
+  const door = await doorRead;
+  if (!door) return false;
+  standing = 'star7';
+  status.engine = 'night';
+  settle('loading');
+  try {
+    door.layNight(document, night);
+    const { prepareNight } = await import(night.bridge);
+    const mount = await inTime(prepareNight({ json, joinSkyContext, CONTEXT }), 'the new sky’s files');
+    if (standing !== 'star7' || gaveBack) return true;
+    makeHost(document.getElementById('drift-layer'));
+    lang = langOf();
+    api = mount(host, { covered, lookOf, langOf, ownWords, street: () => switchTo('kyoto') });
+    window.__SKY__ = api;
+    drawSwitch();
+    settleIn();
+    sayGround();
+    settle('mounted');
+    return true;
+  } catch (error) {
+    status.night = String(error?.message || error);
+    console.warn('The new sky could not open', status.night);
+    leaveStanding();
+    return false;
+  }
+}
+
 async function mountStars(engineKind) {
+  if (engineKind === 'star7' && night && (await openNight())) return undefined;
   const refused = drawingRefused();
   if (refused) return giveBack(new Error(refused));
   standing = engineKind;
@@ -1071,7 +1112,7 @@ else {
     tries += 1;
     const ready = document.body.dataset.ready === '1' && document.getElementById('drift-layer');
     // (the street does not wait for the learner's own words: they are handed to it when they come, see watch)
-    if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto')) {
+    if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto' || (night && engineChoice() === 'star7'))) {
       clearInterval(wait);
       mountOnce();
     } else if (tries > 120) {

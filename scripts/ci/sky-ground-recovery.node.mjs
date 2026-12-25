@@ -49,6 +49,8 @@ function model({
     document,
     streetRun: 0,
     standing: initial,
+    // this model's build carries today's sky only: the new sky's door (sky/night-door.mjs) is shut
+    night: null,
     covered: () => covered,
     status: {},
     gaveBack: false,
