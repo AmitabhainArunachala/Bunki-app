@@ -268,7 +268,7 @@ export async function refitPresentation(always = false) {
 }
 
 const stateKey = (id) => `bunki-cloze:${id}`;
-/** the ledger as it was just before a restore replaced it */
+/** the ledgers that restores replaced, each as it was just before */
 const beforeRestoreKey = (id) => `bunki-cloze:${id}:before-restore`;
 /** a stored ledger this player could not read, set aside before anything is saved over it */
 const quarantineKey = (id) => `bunki-cloze:${id}:quarantine`;
@@ -310,6 +310,48 @@ function writeRaw(storage, key, text) {
     return false;
   }
 }
+/** the nth text set aside under a key: the key itself, then :2, :3 and so on, without a gap */
+const copyKey = (base, n) => (n === 1 ? base : `${base}:${n}`);
+/** set a text aside; an earlier, different one is never written over. False when it could not be stored. */
+function setAside(storage, base, text) {
+  try {
+    for (let n = 1; ; n += 1) {
+      const held = storage.getItem(copyKey(base, n));
+      if (held === text) return true;
+      if (held == null) return writeRaw(storage, copyKey(base, n), text);
+    }
+  } catch {
+    return false;
+  }
+}
+/** when a stored card was last answered, in ms; 0 without a date */
+const answeredAt = (stored) => Date.parse(stored?.last_review) || 0;
+/**
+ * The ledgers that restores replaced, the latest answer first: [{ text, cards, last }], last in ms, 0 without a date. One
+ * that `state`, the ledger in place, goes on from (each card is there and was answered no earlier) is left out: putting
+ * it back would only take answers away.
+ */
+function replacedLedgers(storage, deck, state) {
+  const found = [];
+  try {
+    for (let n = 1; ; n += 1) {
+      const text = storage.getItem(copyKey(beforeRestoreKey(deck.id), n));
+      if (text == null) break;
+      let raw = null;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        /* no ledger to offer */
+      }
+      const cards = Object.entries(normalizeState(raw, deck).cards);
+      if (cards.every(([id, was]) => state.cards[id] && answeredAt(state.cards[id]) >= answeredAt(was))) continue;
+      found.push({ text, cards: cards.length, last: Math.max(...cards.map(([, was]) => answeredAt(was))) });
+    }
+  } catch {
+    /* no storage to read */
+  }
+  return found.sort((a, b) => b.last - a.last);
+}
 const QUARANTINED = '前の記録を読み取れなかったので、別に保管しました。';
 /**
  * The stored ledger for a deck. When the stored text is there but none of its
@@ -336,7 +378,7 @@ function loadState(storage, deck) {
   const state = normalizeState(raw, deck);
   const storedCards = raw && typeof raw === 'object' && raw.cards && typeof raw.cards === 'object' ? Object.keys(raw.cards).length : 0;
   if (text != null && !Object.keys(state.cards).length && (unreadable || storedCards)) {
-    const kept = writeRaw(storage, quarantineKey(deck.id), text);
+    const kept = setAside(storage, quarantineKey(deck.id), text);
     return { state, notice: kept ? QUARANTINED : SAVE_FAILED, text: kept ? text : undefined };
   }
   return { state, notice: '', text };
@@ -3572,6 +3614,8 @@ function settingsScreen() {
   taLabel.htmlFor = 'kp-backup';
   const kept = el('p', 'kp-sub', t("端末の保存領域：不明"));
   kept.id = 'kp-persist';
+  const earlier = el('div', 'kp-seg');
+  earlier.id = 'kp-earlier';
   navigator.storage?.persisted?.().then(
     (yes) => (kept.textContent = t(`端末の保存領域：${yes ? '確保済み' : '未確保'}`, `Device storage: ${yes ? 'persistent' : 'not persistent'}`)),
     () => {},
@@ -3586,8 +3630,8 @@ function settingsScreen() {
         }),
         // whole-deck reset is not offered (CARD_CONTRACT_V2 §4, STANDARD A34): a card leaves
         // through 削除 (undone by 保留中のカード › 復元), a topic through テーマ
-        restoreButton(ta, msg),
-      ), msg),
+        restoreButton(ta, msg, earlier),
+      ), msg, earlier),
   );
   return box;
 }
@@ -3624,11 +3668,13 @@ const RESTORE_NO_ROOM = '保存領域がいっぱいで、置き換えられま�
 
 /**
  * 復元: the first tap only checks the pasted backup and shows both counts; a
- * second tap on 置き換える keeps a copy of the current ledger under
- * bunki-cloze:<deck>:before-restore and only then writes the backup. Anything
- * that fails leaves the stored ledger and ctx.state as they were.
+ * second tap on 置き換える sets the current ledger aside under
+ * bunki-cloze:<deck>:before-restore (then :2, :3) and only then writes the
+ * backup. Anything that fails leaves the stored ledger and ctx.state as they
+ * were. `earlier` offers each ledger set aside this way back, through the
+ * same two taps.
  */
-function restoreButton(ta, msg) {
+function restoreButton(ta, msg, earlier) {
   let staged = null;
   const b = btn('', t("復元"), () => {
     if (staged && staged.text === ta.value) return replace();
@@ -3668,7 +3714,7 @@ function restoreButton(ta, msg) {
       msg.textContent = t(SAVE_FAILED);
       return;
     }
-    if (!writeRaw(ctx.storage, beforeRestoreKey(ctx.deck.id), current ?? JSON.stringify(ctx.state))) {
+    if (!setAside(ctx.storage, beforeRestoreKey(ctx.deck.id), current ?? JSON.stringify(ctx.state))) {
       msg.textContent = t(RESTORE_NO_ROOM);
       return;
     }
@@ -3681,7 +3727,20 @@ function restoreButton(ta, msg) {
     ctx.notice = '';
     ui.undo = null;
     msg.textContent = t(`復元しました（${Object.keys(next.cards).length}枚・${next.log.length}回答）。`, `Restored (${nounEn(Object.keys(next.cards).length, 'card')} · ${nounEn(next.log.length, 'answer')}).`);
+    offerEarlier();
   }
+  function offerEarlier() {
+    earlier.replaceChildren(...replacedLedgers(ctx.storage, ctx.deck, ctx.state).map((was) => {
+      const day = was.last && new Intl.DateTimeFormat(ctx.english === false ? 'ja-JP' : 'en-GB', { dateStyle: 'medium' }).format(was.last);
+      return btn('', t(`前の記録に戻す（${fmtN(was.cards)}枚${day ? `・最後の回答 ${day}` : ''}）`, `Put back an earlier record (${nounEn(was.cards, 'card')}${day ? `, last answer ${day}` : ''})`), () => {
+        ta.value = was.text;
+        disarm();
+        b.click();
+        b.focus();
+      });
+    }));
+  }
+  offerEarlier();
   ta.addEventListener('input', () => staged && disarm());
   return b;
 }
