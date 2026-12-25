@@ -1699,14 +1699,15 @@
         "ja": "青い海の赤い魚",
         "en": "A red fish in a deep blue sea"
       },
-      "ground": "#0433a8",
-      "ink": "#fffaf0",
+      "ground": "#e6eaf3",
+      "ink": "#14110e",
       "say": [
-        0.02,
-        0.63,
-        0.4
+        0.05,
+        0.012,
+        0.31
       ],
       "face": "brush",
+      "over": true,
       "made": {
         "by": "AI",
         "date": "2026-12-26"
