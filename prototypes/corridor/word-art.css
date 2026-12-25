@@ -30,6 +30,14 @@ html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet > .word-art {
     object-fit: cover;
   }
 }
+/* a brushed word that runs low in its picture: the picture is made to fit between the bars, mounted on its own ground */
+@media (max-width: 1179.98px) {
+  .word-art[data-whole] .word-art-picture {
+    height: min(calc(100cqi / var(--wa-ratio)), max(420px, calc(var(--sheet-body, 82vh) - 52px)));
+    aspect-ratio: auto;
+    object-fit: contain;
+  }
+}
 .word-art-say { font-family: var(--font-headword); }
 .word-art[data-kind='open'] .word-art-say {
   position: absolute;

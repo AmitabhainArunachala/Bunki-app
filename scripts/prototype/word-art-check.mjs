@@ -7,7 +7,7 @@
  *   a desk       the picture stands at the left and nothing of the entry, its path or its buttons lies over it
  *   the letters  a word laid over a picture stays inside the picture
  *
- * Part of preview-gate.mjs (`--only word-art`). A photograph of every page goes to <shots>/word-art. */
+ * Part of preview-gate.mjs, which opens a few of the words; word-art.yml opens all of them. A photograph of every page goes to <shots>/word-art. */
 /* global URL, document, getComputedStyle, setTimeout, window */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -118,18 +118,42 @@ async function openApp(browser, base, viewport, engine, withArt, dark, calm) {
 }
 const openWord = (page, row) =>
   page.evaluate(
-    ({ word, reading }) => {
+    ({ word, reading, seq }) => {
       document.querySelector('#sheet-close')?.click();
-      window.__openForCheck({ t: 'word', id: word, reading }, { instant: true });
+      window.__openForCheck({ t: 'word', id: word, reading, seq }, { instant: true });
       const sheet = document.querySelector('#sheet');
-      const art = sheet?.querySelector(':scope > .word-art');
-      return {
-        bottom: art?.getBoundingClientRect().bottom ?? null,
-        reading: sheet?.querySelector(':scope > p.reading')?.textContent ?? '',
-      };
+      return sheet?.querySelector(':scope > .word-art')?.getBoundingClientRect().bottom ?? null;
     },
-    { word: row.word, reading: row.reading },
+    { word: row.word, reading: row.reading, seq: row.seq },
   );
+
+/** the words of one share ("2/4"), or a few that stand for each way a picture is laid out */
+function wordsOf(words, part) {
+  if (part !== 'few') {
+    const [at, of] = part.split('/').map(Number);
+    if (!(at >= 1 && at <= of)) throw new Error(`no such share: ${part}`);
+    return words.filter((_, i) => i % of === at - 1);
+  }
+  const kinds = [
+    (row) => row.kind === 'lettered' && !row.whole,
+    (row) => row.whole,
+    (row) => row.kind === 'open' && !row.down && !row.over,
+    (row) => row.down,
+    (row) => row.over,
+  ];
+  return kinds.map((is) => words.find(is)).filter(Boolean);
+}
+
+/** where two readings of one entry part, in a few words */
+function difference(a, b) {
+  const [one, two] = [a, b].map((entry) =>
+    entry ? `${entry.words} ¦ ${entry.doors.join(' ¦ ')}` : 'no entry',
+  );
+  let at = 0;
+  while (at < one.length && one[at] === two[at]) at += 1;
+  const near = (text) => text.slice(Math.max(0, at - 20), at + 60);
+  return `with "${near(one)}", without "${near(two)}"`;
+}
 
 /** what is wrong with one page, in words */
 function faultsOf(row, view, seen, viewport) {
@@ -177,8 +201,8 @@ function faultsOf(row, view, seen, viewport) {
   return wrong;
 }
 
-export async function checkWordArt({ browser, engine, base, shots }) {
-  const { words } = JSON.parse(readFileSync(RECORD, 'utf8'));
+export async function checkWordArt({ browser, engine, base, shots, part = '1/1' }) {
+  const words = wordsOf(JSON.parse(readFileSync(RECORD, 'utf8')).words, part);
   const out = join(shots, 'word-art');
   mkdirSync(out, { recursive: true });
   const began = Date.now();
@@ -202,14 +226,10 @@ export async function checkWordArt({ browser, engine, base, shots }) {
           (line) => `${row.word} (${view} ${viewport.width}): ${line}`,
         ),
       );
-      // a word with several entries opens on the usual one until the full dictionary has said which was asked for
-      const known = row.reading === row.word || first.reading.includes(row.reading);
-      if (first.bottom === null && known)
+      if (first === null)
         wrong.push(`${row.word} (${view}): it opened without its picture's space`);
-      else if (first.bottom !== null && seen.art && Math.abs(first.bottom - seen.art.bottom) > 1)
-        wrong.push(
-          `${row.word} (${view}): the page moved, from ${first.bottom} to ${seen.art.bottom}`,
-        );
+      else if (seen.art && Math.abs(first - seen.art.bottom) > 1)
+        wrong.push(`${row.word} (${view}): the page moved, from ${first} to ${seen.art.bottom}`);
       const look = `${view}${dark ? '-dark' : ''}`;
       const file = (part) =>
         join(out, `${look}-${viewport.width}-${row.seq}-${row.word}${part}.jpg`);
@@ -234,10 +254,26 @@ export async function checkWordArt({ browser, engine, base, shots }) {
     walk('phone', PHONE, true, true),
     ...DESKS.map((desk) => walk('desk', desk, true)),
   ]);
-  for (const row of words) {
+  // parts of an entry arrive late on a busy machine, so a pair that differs is opened once more with nothing else running
+  const differs = ({ with: a, without: b } = {}) => JSON.stringify(a) !== JSON.stringify(b);
+  const again = words.filter((row) => differs(entries.get(row.seq)));
+  for (const withArt of again.length ? [true, false] : []) {
+    const { page, context } = await openApp(browser, base, PHONE, engine, withArt, false, true);
+    for (const row of again) {
+      await openWord(page, row);
+      await settled(page, withArt);
+      await page.waitForTimeout(1500);
+      const { entry } = await settled(page, withArt);
+      entries.set(row.seq, { ...entries.get(row.seq), [withArt ? 'with' : 'without']: entry });
+    }
+    await context.close();
+  }
+  for (const row of again) {
     const pair = entries.get(row.seq);
-    if (JSON.stringify(pair?.with) !== JSON.stringify(pair?.without))
-      wrong.push(`${row.word}: the entry is not the same with its picture and without it`);
+    if (differs(pair))
+      wrong.push(
+        `${row.word}: the entry is not the same with its picture: ${difference(pair.with, pair.without)}`,
+      );
   }
   if (wrong.length) throw new Error(`${wrong.length} fault(s): ${wrong.slice(0, 40).join(' | ')}`);
   return `${words.length} words, each on a phone, light and dark, and two desks; nothing moved; with the same entry as without a picture (${Math.round((Date.now() - began) / 1000)} s)`;

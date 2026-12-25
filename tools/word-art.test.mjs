@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { corridorAssetFiles } from '../scripts/corridor-assets.mjs';
 import {
   loadWordArt,
@@ -116,6 +116,19 @@ describe('finding a picture', () => {
       throw new Error('offline');
     });
     expect(wordArtReady()).toBe(false);
+  });
+
+  it('asks for nothing where the app is opened from a file', async () => {
+    vi.resetModules();
+    const fetch = vi.fn();
+    vi.stubGlobal('location', { protocol: 'file:' });
+    vi.stubGlobal('fetch', fetch);
+    const packaged = await import('../prototypes/corridor/modules/word-art.mjs');
+    await packaged.loadWordArt();
+    vi.unstubAllGlobals();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(packaged.wordArtReady()).toBe(true);
+    expect(packaged.wordArtFor({ spellings: ['届く'], reading: 'とどく' })).toBe(null);
   });
 
   describe('once it is read', () => {
