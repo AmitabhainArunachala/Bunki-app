@@ -1212,7 +1212,7 @@ const walks = {
             if (Math.abs(p.z) > 1 || Math.abs(p.x) > 0.86 || Math.abs(p.y) > 0.7) continue;
             if (
               document.elementFromPoint(x, y)?.tagName !== 'CANVAS' ||
-              pickTargetAt(x, y)?.text !== s.text
+              pickTargetAt(x, y)?.sign?.text !== s.text
             )
               continue;
             list.push({ x, y, text: s.text, far: camera.position.distanceTo(s.pos) });
