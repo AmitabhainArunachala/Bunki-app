@@ -63,12 +63,17 @@ async function passageWord(dictionary,catalog,{surface='',reading='',contextTask
   return first?.lemma&&told.every(word=>word.lemma===first.lemma&&word.reading===first.reading)?{lemma:first.lemma,reading:first.reading}:null;
 }
 const root=document.querySelector('#app');
-let roomLanguage=null;
+// One language for the whole app: the room is in the language Bunki is in. Japanese there is Japanese here; English there
+// is English here, or both side by side where that is what the learner last chose in this room (the room's own third way).
+const roomFollows=(bunki,own)=>bunki==='ja'?'ja':own==='both'?'both':'en';
+// roomKept is what the learner chose in this room by hand; the room following Bunki never writes over it
+let roomLanguage=null,roomKept=null;
 if(room){
-  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens;
-  // with none saved the first lines are in the language Bunki is in.
-  roomLanguage=params.get('bunki')==='en'?'en':'ja';
-  try{const stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');if(['ja','en','both'].includes(stored))roomLanguage=stored;}catch{/* storage unavailable */}
+  // Nihongo Study's own first lines (client/app/main.mjs) are in that language from the first moment.
+  let stored=null;
+  try{stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');}catch{/* storage unavailable */}
+  roomKept=stored;
+  roomLanguage=roomFollows(params.get('bunki')==='en'?'en':'ja',stored);
   const bootstrapUI=(node,text)=>renderInterfacePair(node,text,translateInterfaceText(text),roomLanguage,{inline:node.tagName==='BUTTON'});
   document.documentElement.lang=roomLanguage==='en'?'en':'ja';
   bootstrapUI(document.querySelector('.skip-link'),'本文へ');
@@ -347,6 +352,8 @@ try {
   // The room's "say answers aloud when shown" is Bunki's one voice switch, read and written through the port (his must
   // M16), never a store of its own. heardVoice is the value Study took at its start or set itself since.
   const hostVoice=room&&typeof port.voiceOnReveal?.read==='function'?port.voiceOnReveal:null;
+  // Bunki's language choice, read and written through the room's port: the one choice for the whole app
+  const hostLanguage=room&&typeof port.language?.read==='function'?port.language:null;
   let heardVoice=null;
   // One switch, in Bunki's Settings (M16): the room's own row for it is put out of sight. Study's control stays on its
   // screen, because the room takes a change of Bunki's switch through it (followHostVoice).
@@ -356,13 +363,25 @@ try {
     oneSwitch.textContent='label:has(> input[data-speak-on-reveal]){display:none!important}';
     document.head.append(oneSwitch);
   }
+  let following=false;
   const preferences=room?{
     getItem:key=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){const on=hostVoice.read()===true;heardVoice??=on;return String(on);}
+      if(key==='nihongo.interface-language.v1')return roomLanguage;
       return localStorage.getItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key);
     },
     setItem:(key,value)=>{
       if(hostVoice&&key===ROOM_HOST_VOICE_KEY){heardVoice=value==='true';hostVoice.write(heardVoice);return;}
+      if(key==='nihongo.interface-language.v1'&&['ja','en','both'].includes(value)){
+        roomLanguage=value;
+        // the room following Bunki goes through Study's own control, which writes like a learner: that is no choice
+        // of the learner's, and what was kept here stays as it is
+        if(following)return;
+        // a change made in the room is the same one choice: Bunki takes it and keeps it
+        roomKept=value;
+        const mine=value==='ja'?'ja':'en';
+        try{if(hostLanguage&&hostLanguage.read()!==mine)hostLanguage.write(mine);}catch{/* Bunki keeps the language it has */}
+      }
       localStorage.setItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key,value);
     },
   }:{
@@ -539,6 +558,16 @@ try {
     if(prev&&prev!=='settings')app.navigate?.(prev);
   };
   const unfollowHostVoice=hostVoice&&typeof hostVoice.subscribe==='function'?hostVoice.subscribe(followHostVoice):()=>{};
+  // A room left standing while Bunki's language changed takes it when it is shown again, through Study's own control
+  // (applyHostAppearance); a card in hand keeps its language until the room is next shown at rest.
+  const followHostLanguage=()=>{
+    const want=roomFollows(hostLanguage.read()==='en'?'en':'ja',roomKept);
+    if(want===roomLanguage)return;
+    sessionLanguage=roomLanguage;
+    following=true;
+    try{applyHostAppearance({language:want},{syncLanguage:true});}finally{following=false;}
+  };
+  const unfollowHostLanguage=hostLanguage&&typeof hostLanguage.subscribe==='function'?hostLanguage.subscribe(followHostLanguage):()=>{};
   // Rotating changes the parent header and the trial copy's line wrapping. Seat
   // the same card below the new header without remounting its reading surface.
   let frameWidth = window.innerWidth;
@@ -559,7 +588,7 @@ try {
     } catch { /* An unreadable record cannot be replaced. */ }
     if(!started){
       window.removeEventListener('resize',onResize);
-      unfollowHostVoice();disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
+      unfollowHostVoice();unfollowHostLanguage();disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
   } else if(['1','due','resume'].includes(params.get('start'))){
@@ -647,6 +676,7 @@ try {
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);
     unfollowHostVoice();
+    unfollowHostLanguage();
     disposeViewport();
     disposeStart();
     app.dispose();
