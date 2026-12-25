@@ -221,6 +221,9 @@ const SIDES = /[〜～…\s]+/gu;
 const sounds = (text) => text.replace(SIDES, '').replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96));
 /** A word as it was said from its spelling: the first of several, without what stands for the rest of the phrase. */
 const asWritten = (label) => label.split(/[;、]/u)[0].replace(/[〜～…\s]+|[(（][^)）]*[)）]/gu, '');
+/** A grammar pattern, by the signs only a pattern is printed with, and its words without them. */
+const PATTERN = /[〜～／（・\s]/u;
+const bare = (text) => text.replace(/[〜～…\s]+/gu, '');
 
 /** Whether a name stands in a run of names of eight signs each. */
 const named = (run, name) => {
@@ -239,10 +242,13 @@ const named = (run, name) => {
  *
  * find({ text, reading, voiceKey, word, single, any, lone }) → { name, url, voiceId, key } or null, and it never guesses:
  *   - a word (`voiceKey` word:<spelling>, or `word` beside another key) fits by its spelling and its reading together;
+ *     a grammar pattern, which has no other reading, by the words it is printed with (〜に堪えない, asked as に堪えない);
  *   - a sentence fits by its very words;
  *   - the voice is the one the key speaks with. What is said by itself (`single`) may be in the one of the voices it was
  *     recorded in, looked for from its own on. `any`: the same for every sentence of a turn, for a host with no voice; `lone`: for its
- *     word only, while the host makes nothing new. */
+ *     word only, while the host makes nothing new.
+ * together(voiceKey, readings) → the readings of one character that were recorded in one breath (「ヨ、あたえる」), as the
+ * list writes them, where every one of them is among `readings`; else ''. find() then takes them as the reading. */
 export function createRecordings(list, at) {
   const { rows, voices, model, sentences = '', others = '', edition = '' } = list || {};
   if (list?.schemaVersion !== 1 || typeof rows !== 'string' || typeof model !== 'string' || !Array.isArray(voices) || !voices.length) return null;
@@ -253,12 +259,14 @@ export function createRecordings(list, at) {
   };
   // a voice key holds no spaces (voice-seam.mjs, voiceKeyOf); the few spellings printed with one are found without it
   const spaced = new Map((rows.match(/^[^|\n]*[^\S\n][^|\n]*(?=\|)/gmu) || []).map((label) => [label.replace(/\s+/gu, ''), label]));
-  /** The row of a spelling with this reading: { spoken, voice } or null. The rows are searched as they came. */
+  /** The rows of a spelling. They are searched as they came. */
+  const rowsAt = (label) => rows.split(`\n${label}|`).slice(1).map((rest) => rest.slice(0, (rest.indexOf('\n') + 1 || rest.length + 1) - 1).split('|'));
+  /** The row of a spelling with this reading: { spoken, voice } or null. */
   function rowOf(key, reading) {
-    const label = spaced.get(key) ?? key;
-    const mine = rows.split(`\n${label}|`).slice(1).map((rest) => rest.slice(0, (rest.indexOf('\n') + 1 || rest.length + 1) - 1).split('|'));
+    const label = spaced.get(key) ?? key, mine = rowsAt(label);
     const said = (row) => row[0] || label;
-    const row = mine.find((one) => said(one) === reading) || mine.find((one) => sounds(said(one)) === sounds(reading));
+    const row = mine.find((one) => said(one) === reading) || mine.find((one) => sounds(said(one)) === sounds(reading)) ||
+      (mine.length === 1 && PATTERN.test(label) && bare(label) === bare(reading) ? mine[0] : null);
     return row ? { spoken: row[1] === '=' ? said(row) : row[1] || asWritten(label), voice: row[2] ? Number(row[2]) : null } : null;
   }
   function sentenceOf(text, own, every) {
@@ -277,6 +285,12 @@ export function createRecordings(list, at) {
   }
   return Object.freeze({
     edition,
+    together(voiceKey, readings) {
+      if (!isVoiceKey(voiceKey) || !voiceKey.startsWith('word:')) return '';
+      const printed = new Set(readings.map(sounds));
+      const fits = rowsAt(voiceKey.slice(5)).map((row) => row[0]).filter((said) => said.includes('、') && said.split('、').every((one) => printed.has(sounds(one))));
+      return fits.sort((a, b) => b.split('、').length - a.split('、').length)[0] || '';
+    },
     find({ text, reading = '', voiceKey, word = '', single = false, any = false, lone = false } = {}) {
       if (!text || !isVoiceKey(voiceKey)) return null;
       const own = voiceOf(voiceKey), label = word || (voiceKey.startsWith('word:') ? voiceKey.slice(5) : '');
@@ -311,7 +325,7 @@ export const VOICE_ROUTE_FILE = 'api/voice-route.json';
  * makesNew(): whether the host makes new clips now, as far as this visit knows: it says so in its answer (`newClips: false`)
  * or by refusing one for want of credit (noneNew()), and either is remembered for ten minutes for the whole page.
  * recordings: ready() resolves when the host's list is read, or there is none (`elsewhere`: where to look when the
- * host's answer names no list); find() is createRecordings' own, null before that; load(file) brings one recording. */
+ * host's answer names no list); find() and together() are createRecordings' own, empty before that; load(file) brings one. */
 export function appVoiceEndpoint(env = globalThis) {
   let origin = '';
   try { origin = String(env.location?.origin || ''); } catch { origin = ''; }
@@ -378,6 +392,7 @@ export function appVoiceEndpoint(env = globalThis) {
     },
     get edition() { return shelf.book?.edition ?? null; },
     find: (ask) => shelf.book?.find(ask) ?? null,
+    together: (voiceKey, readings) => shelf.book?.together(voiceKey, readings) ?? '',
     /** Whether the host keeps the clip of these words, or null where it did not say (it says so only while it makes none). */
     kept(text, voiceKey) {
       if (!shelf.kept || makesNew()) return null;

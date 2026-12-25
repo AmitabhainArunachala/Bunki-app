@@ -42,7 +42,7 @@ const nameOf = (spoken, voice) =>
     .update(JSON.stringify([spoken, VOICE_ROSTER[voice], VOICE_MODEL]))
     .digest('hex');
 const own = async (key) => VOICE_ROSTER.indexOf(await voiceForSeed(voiceSeed(key)));
-const KEYS = ['word:辛い', 'word:口', 'word:駅', 'word:決', 'word:科', 'word:雨'];
+const KEYS = ['word:辛い', 'word:口', 'word:駅', 'word:決', 'word:科', 'word:雨', 'word:与'];
 const voices = Object.fromEntries(
   await Promise.all(KEYS.map(async (key) => [key, await own(key)])),
 );
@@ -63,6 +63,11 @@ const list = {
     `決|けつ|けつ、|${other}`,
     '科|か|=',
     '雨|あめ|',
+    '〜に堪えない|にたえない|=',
+    '〜前に／〜てから|前に、てから|=',
+    '与|ヨ、あたえる|ヨ、与える',
+    '与|ヨ、あたえる、くみする|=',
+    '与|てん、てんてん|=',
     '',
   ].join('\n'),
   sentences: nameOf(RAIN, voices['word:雨']).slice(0, 8),
@@ -114,6 +119,25 @@ describe('which recording fits', () => {
     expect(book.find({ text: RAIN, voiceKey: elsewhere })).toBe(null);
     expect(book.find({ text: RAIN, voiceKey: elsewhere, single: true }).voiceId).toBe(
       VOICE_ROSTER[voices['word:雨']],
+    );
+  });
+  it('a grammar pattern fits by the words it is printed with, and nothing else on its page is taken for it', () => {
+    const pattern = { voiceKey: 'word:〜に堪えない', single: true };
+    expect(book.find({ ...pattern, text: 'に堪えない' }).name).toMatch(/^[0-9a-f]{64}$/u);
+    expect(book.find({ ...pattern, text: '感謝の念に堪えない。' })).toBe(null);
+    expect(book.find({ text: '前に／てから', voiceKey: 'word:〜前に／〜てから' })).not.toBe(null);
+    // a plain word asked without its reading is still never guessed
+    expect(book.find({ text: '辛い', voiceKey: 'word:辛い' })).toBe(null);
+  });
+  it('the readings of a character recorded in one breath are found where the page prints every one of them', () => {
+    const printed = ['ヨ', 'あたえる', 'あずかる'];
+    expect(book.together('word:与', printed)).toBe('ヨ、あたえる');
+    expect(book.together('word:与', [...printed, 'くみする'])).toBe('ヨ、あたえる、くみする');
+    expect(book.together('word:与', ['ヨ'])).toBe('');
+    expect(book.together('word:雨', ['あめ', 'ウ'])).toBe('');
+    expect(book.together('article:a', printed)).toBe('');
+    expect(book.find({ text: 'ヨ、あたえる', voiceKey: 'word:与', any: true }).voiceId).toBe(
+      VOICE_ROSTER[voices['word:与']],
     );
   });
   it('a list it does not know is no list', () => {

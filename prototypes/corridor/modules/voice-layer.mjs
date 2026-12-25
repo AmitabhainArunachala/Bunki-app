@@ -1549,6 +1549,8 @@ export function installVoiceLayer(host) {
     const said = text && type === 'word' ? wordSaid(text, shownText(node, '.headword-alt')) : null;
     return said?.reading ? [said] : text ? japaneseSentences(text) : null;
   };
+  const sameSound = (a, b) => kanaOnly(a).replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96)) ===
+    kanaOnly(b).replace(/[ァ-ヶ]/gu, (one) => String.fromCharCode(one.charCodeAt(0) - 96));
   const kanaOnly = (text) => text.replace(/[^\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '');
   function authoredQuotePlan(node) {
     const page = doc.defaultView;
@@ -1719,11 +1721,17 @@ export function installVoiceLayer(host) {
         const { type } = sheetNode(node);
         if (type !== 'word' && type !== 'grammar' && type !== 'idiom' && type !== 'particle') return null;
         const sentences = headwordReads(node, type);
-        return sentences && { sentences, voiceKey: sheetKey(node), single: true };
+        const voiceKey = type === 'particle' ? voiceKeyOf('word', shownText(node, '.headword-alt')) : sheetKey(node);
+        return sentences && { sentences, voiceKey, single: true };
       } },
     { id: 'kanji-reading', find: '#sheet dl.kv[data-kanji-readings] > dd', at: 'append',
-      read: (node) => ({ sentences: [...node.querySelectorAll('.reading-item')].map((item) => ({ text: kanaOnly(shownText(item)) })).filter((s) => s.text),
-        voiceKey: sheetKey(node), single: false, gapMs: 320 }) },
+      read: (node) => {
+        const each = [...node.querySelectorAll('.reading-item')].map((item) => ({ text: kanaOnly(shownText(item)) })).filter((s) => s.text), voiceKey = sheetKey(node);
+        // the character's own recording says its main readings in one breath; the others follow where they can be made
+        const main = endpoint?.recordings.together(voiceKey, each.map((one) => one.text)) || '';
+        const rest = main && client.makesNew?.() !== false ? each.filter((one) => !main.split('、').some((part) => sameSound(part, one.text))) : [];
+        return { sentences: main ? [{ text: main }, ...rest] : each, voiceKey, single: main !== '' && !rest.length, gapMs: 320 };
+      } },
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: sheetKey(node) }) },
     { id: 'phrase', find: '#sheet .use-phrase > p.use-ja', at: 'before',
