@@ -401,7 +401,11 @@ function eyes() {
     )
       list.push(`the older star field (${engine}) stands in place of the sky`);
     const still = document.getElementById('bunki-street-still');
-    if (shown(still) && Number(getComputedStyle(still).opacity) > 0.15)
+    if (
+      shown(still) &&
+      /street-still/.test(still.style.backgroundImage) &&
+      Number(getComputedStyle(still).opacity) > 0.15
+    )
       list.push('an older picture of the street shows while the street loads');
     const menus = ['#night-rooms', '.world-picker', '.lk-chooser', '#gate-menu'];
     for (const e of all(menus.map((m) => `${m} button,${m} a`).join()))
