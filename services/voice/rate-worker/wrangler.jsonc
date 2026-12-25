@@ -1,0 +1,18 @@
+// The voice route's per-client lock, reached from the phone copy over the service binding VOICE_RATE (limit.mjs).
+// 40 new clips a minute per client: a learner reading aloud or reviewing hard asks for about 10 to 20 (26 in the
+// fastest minute measured, with a stand-in voice whose clips are shorter than real speech); one address that sends a
+// burst gets 40 and then waits. Counts are per Cloudflare location and approximate, as the binding documents.
+{
+  "name": "bunki-voice-rate",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "ratelimits": [
+    {
+      "name": "CLIENT_RATE",
+      "namespace_id": "20261220",
+      "simple": { "limit": 40, "period": 60 },
+    },
+  ],
+}

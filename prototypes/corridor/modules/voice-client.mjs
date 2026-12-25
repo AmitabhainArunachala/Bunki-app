@@ -286,14 +286,16 @@ function createEndpointClient({ endpoint, fetchFn, timeoutMs, after }) {
     forget: async () => {},
     check: async () => ({ ok: false, code: 'not-needed' }),
     pair: async () => ({ ok: false, code: 'not-needed' }),
-    async speak({ text, voiceKey, signal } = {}) {
+    /** `reading`: how a word is read, sent beside it in the contract's own place for that. */
+    async speak({ text, voiceKey, signal, reading = '' } = {}) {
       let normal = null;
       try { normal = normaliseSpeechText(text); } catch { /* not a string */ }
       if (!normal || normal !== text || !isJapaneseEnough(normal) || [...normal].length > MAX_DYNAMIC_CODEPOINTS || !isVoiceKey(voiceKey))
         throw new VoiceError('not-speakable');
       // a host that said no is not asked; one not reached yet (offline) is a lost connection, not "no server"
       if (!(await hasVoice())) throw new VoiceError(endpoint.known?.() === false ? 'not-configured' : 'network-failed');
-      const input = createSpeechInput({ segments: [{ language: 'ja', text: normal, pronunciationDirectives: [] }], profile: SPEAK_PROFILE });
+      const input = createSpeechInput({ segments: [{ language: 'ja', text: normal,
+        pronunciationDirectives: reading ? [{ start: 0, end: [...normal].length, reading }] : [] }], profile: SPEAK_PROFILE });
       const headers = { 'Content-Type': 'application/json' };
       let credential = null;
       try { credential = await endpoint.credential?.(); } catch { credential = null; }

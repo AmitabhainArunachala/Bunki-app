@@ -159,6 +159,15 @@ const settle = (state, reason = '') => {
   return Object.assign(status, { state, reason });
 };
 const here = (path) => new URL(path, import.meta.url).href;
+/** The new sky's door (night-door.mjs holds the one switch). `night` stays null where the build carries today's sky only. */
+let night = null;
+const doorRead = import(here('night-door.mjs')).then(
+  (door) => {
+    night = door.nightPlan();
+    return night ? door : null;
+  },
+  () => null,
+);
 
 /** '' when the sky is wanted on this visit, else why not. */
 function offReason() {
@@ -808,6 +817,7 @@ async function mountOnce() {
   if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]'))
     return settle('stood-down', 'another sky is mounting');
   window.__bunkiSkyMount = 'app';
+  await inTime(doorRead, 'the new sky’s door', 4000).catch(() => null);   // (a door that does not answer is a shut door: today's sky)
   const kind = engineChoice();
   return kind === 'kyoto' ? mountStreet() : mountStars(kind);
 }
@@ -1031,9 +1041,52 @@ async function switchTo(kind) {
   }
 }
 
+/** The new sky, where the build carries it. False where it does not, or where the new sky could not open: today's sky
+ * then opens in its place, by the same call. */
+async function openNight() {
+  const door = await doorRead;
+  if (!door) return false;
+  standing = 'star7';
+  status.engine = 'night';
+  settle('loading');
+  try {
+    const [{ prepareNight }] = await inTime(Promise.all([import(night.bridge), door.layNight(document, night)]), 'the new sky’s bridge');
+    const mount = await inTime(prepareNight({ json, joinSkyContext, CONTEXT }), 'the new sky’s files');
+    if (standing !== 'star7' || gaveBack) return true;
+    makeHost(document.getElementById('drift-layer'));
+    lang = langOf();
+    // `fail`: what the new sky calls when it cannot go on after it stood (its drawing lost for good): today's sky opens
+    const fail = (error) => {
+      if (status.engine !== 'night' || standing !== 'star7') return;
+      giveWay(door, error);
+      void mountStars('star7');
+    };
+    api = mount(host, { covered, lookOf, langOf, ownWords, street: () => switchTo('kyoto'), fail });
+    window.__SKY__ = api;
+    drawSwitch();
+    settleIn();
+    sayGround();
+    settle('mounted');
+    return true;
+  } catch (error) {
+    giveWay(door, error);
+    return false;
+  }
+}
+/** The new sky leaves the page, and the door stays shut for the rest of this visit. */
+function giveWay(door, error) {
+  status.night = String(error?.message || error);
+  console.warn('The new sky could not open', status.night);
+  night = null;
+  leaveStanding();
+  door.liftNight(document);
+}
+
 async function mountStars(engineKind) {
+  // first, for either sky: a browser that draws in software alone gets the old first screen (the new sky moved at two frames a second there)
   const refused = drawingRefused();
   if (refused) return giveBack(new Error(refused));
+  if (engineKind === 'star7' && night && (await openNight())) return undefined;
   standing = engineKind;
   const enginePrefix = engineKind === 'star6' ? 'star6/' : engineKind === 'star7' ? 'star7/' : '';
   status.engine = engineKind;
@@ -1071,7 +1124,7 @@ else {
     tries += 1;
     const ready = document.body.dataset.ready === '1' && document.getElementById('drift-layer');
     // (the street does not wait for the learner's own words: they are handed to it when they come, see watch)
-    if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto')) {
+    if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto' || (night && engineChoice() === 'star7'))) {
       clearInterval(wait);
       mountOnce();
     } else if (tries > 120) {

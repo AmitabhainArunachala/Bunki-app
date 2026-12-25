@@ -1745,6 +1745,22 @@ button.pool-tag.cat-chip {
   padding: 40px 0;
   text-align: center;
 }
+/* a newer version takes over: the page stands still for a moment and is loaded again (modules/app-update.mjs) */
+.app-update {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 24px;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: var(--type-body, 1rem);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
 /* No curtain over Drift. On the bare route its obsolete invitation waits briefly
    for the default engine. Any first input, fallback or timeout restores the cue. */
 html[data-bunki-entry='stars']:not([data-bunki-sky]) body.ginga #drift-layer #hint.first-cue {

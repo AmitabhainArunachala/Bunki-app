@@ -58,12 +58,15 @@ const EXPECTED = Object.freeze({
   // 2026-10-18: なり 1536290, the classical copula; つ 2220330, the general counter of 一つ) + 7 expressions the shelf
   // writes across words (R3, Grok 2029: につき 1009850, 床に就く 1854590, 相違ない 2027060, なくちゃ 2098160, ともなく
   // 2137120, 性暴力 2456730, 何度となく 2840609). A content slice that adds article entries moves these two counts
-  // together, named in its commit. Reading-truth 2026-10-22 adds 1305130 仕上がる and 1158890 違える.
-  selectedEntries: 70_181,
+  // together, named in its commit. Reading-truth 2026-10-22 adds 1305130 仕上がる and 1158890 違える. M12 (2026-12-20, made
+  // again on the corrected readings of 2026-12-25) adds 684: the words the shelf's articles print that the pinned JMdict has
+  // and the base rule leaves out, place names among them, one entry per sequence, each with a receipt. Left out where the
+  // entry would say something else than the article: a person's name, a piece of a longer word, a namesake.
+  selectedEntries: 70_865,
   selectedCommon: 22_626,
   selectedKanaOnly: 36_683,
   selectedTop151: 10_687,
-  selectedArticleEntries: 185,
+  selectedArticleEntries: 869,
 });
 
 const SHARD_COUNT = 16;
@@ -731,6 +734,12 @@ function validateSourceShape(jmdict, kanjidic2) {
   }
 }
 
+/** A word written in kana is its own reading. The tokenizer writes that reading in hiragana (ベルリン: べるりん) or leaves it
+ * empty. */
+const ownReading = ({ s, r }) =>
+  /^[ぁ-ゖァ-ヶー]+$/.test(s) &&
+  (!r || r === s.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60)));
+
 /** The article entries (dictionary-v2-article-entries.json): entries a reviewed article reads that the base rule leaves
  * out. Each receipt must be a token of a shipped article exactly as recorded: an uninflected token is the spelling read
  * the reading; an inflected token's base is the spelling or its する form (解する for 解す). The entry itself is proved
@@ -797,7 +806,7 @@ function readArticleEntries() {
       const inflected = !!token.b && token.b !== token.s;
       const fits = inflected
         ? token.b === spelling || (spelling.endsWith('す') && token.b === `${spelling.slice(0, -1)}する`)
-        : token.s === spelling && token.r === reading;
+        : token.s === spelling && (token.r === reading || (spelling === reading && ownReading(token)));
       if (!fits) die(`article entry ${seq}: receipt ${receipt.article} #${receipt.token} does not read ${spelling} ${reading}`);
     }
   }

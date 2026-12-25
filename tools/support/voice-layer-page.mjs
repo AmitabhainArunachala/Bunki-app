@@ -8,6 +8,10 @@ import vm from 'node:vm';
 import { fakeDocument } from './fake-dom.mjs';
 
 const MODULES = new URL('../../prototypes/corridor/modules/', import.meta.url);
+// the app's own list: a word is said as it is written only with the reading this list gives it (voice-readings.mjs)
+const { words } = JSON.parse(
+  readFileSync(new URL('../data/share_alike/words.json', MODULES), 'utf8'),
+);
 const source = readFileSync(new URL('voice-layer.mjs', MODULES), 'utf8');
 const real = {};
 for (const [, names, from] of source.matchAll(/^import \{([^}]+)\} from '\.\/([^']+)';$/gmu)) {
@@ -42,6 +46,13 @@ export async function voicePage(host = {}) {
     getComputedStyle: () => ({ color: '' }),
   };
   view.self = view.top = view.window = view;
+  const told = [];
+  view.Event = class {
+    constructor(type) {
+      this.type = type;
+    }
+  };
+  view.dispatchEvent = (event) => told.push(event.type);
   doc.defaultView = view;
   const reads = [];
   let live = null;
@@ -103,6 +114,9 @@ export async function voicePage(host = {}) {
   });
   const page = {
     view: 'today',
+    window: view,
+    /** The events the layer sent to the page. */
+    told,
     doc,
     body: doc.body,
     html,
@@ -131,6 +145,7 @@ export async function voicePage(host = {}) {
     cardRevealed: () => false,
     bySelf: () => true,
     refreshListenRow() {},
+    usualReading: (word) => words[word]?.r || '',
     ...host,
   });
   await Promise.resolve();

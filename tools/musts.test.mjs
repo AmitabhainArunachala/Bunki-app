@@ -8,10 +8,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
+import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
+import { reviewCard } from './support/review-card.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
 const source = (path) => readFileSync(new URL(path, CORRIDOR), 'utf8');
@@ -233,6 +235,85 @@ describe('M11 · every card back carries the whole front in English, furigana, a
       /if \(item\.t === 'word'\) appendReviewNotes\(face, item, backc\.reading\);/u,
     );
   });
+  const text = ({ tokens }) => tokens.map((token) => token.s).join('');
+  it('a word asked inside a bank sentence turns over with that sentence’s English', async () => {
+    const card = await reviewCard({ word: '助け', reading: 'たすけ' });
+    const asked = text(card.S.review.clozeSnapshot);
+    const { en } = card.examples().find((example) => text(example) === asked);
+    expect(card.find('.review-cloze').textContent).toBe(asked.replace('助け', '＿＿＿'));
+    expect(card.find('.review-english')).toBeNull();
+    card.turn();
+    expect(card.find('.review-cloze').textContent).toBe(asked);
+    expect(en).toMatch(/[a-z]{3}/u);
+    expect(card.find('.review-english').textContent).toBe(en);
+    expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('a word asked inside its article turns over with the article’s English for that sentence', async () => {
+    const tokens = [
+      { s: '雨', b: '雨', r: 'あめ', c: true },
+      { s: 'だ', b: 'だ', r: 'だ' },
+      { s: '。', b: '。', r: '' },
+      { s: '助け', b: '助け', r: 'たすけ', c: true },
+      { s: '。', b: '。', r: '' },
+    ];
+    const english = [
+      [0, 3, 'It is raining.'],
+      [3, 5, 'Help.'],
+    ];
+    const card = await reviewCard({
+      word: '助け',
+      reading: 'たすけ',
+      passages: [{ id: 'rain', file: 'rain.json', tokens, english }],
+      saved: { passage: 'rain', start: 3, tokens: tokens.slice(3) },
+    });
+    card.turn();
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('English that could not be fetched is asked for again on the card, and pressing that is no answer', async () => {
+    const tokens = [
+      { s: '助け', b: '助け', r: 'たすけ', c: true },
+      { s: '。', b: '。', r: '' },
+    ];
+    let line = 'down';
+    const card = await reviewCard({
+      word: '助け',
+      reading: 'たすけ',
+      passages: [{ id: 'rain', file: 'rain.json', tokens }],
+      saved: { passage: 'rain', start: 0, tokens },
+      articleFile: async () => {
+        if (line === 'down') throw new Error('offline');
+        return { ok: true, json: async () => ({ rows: [[0, 2, 'Help.']] }) };
+      },
+    });
+    const settled = () => pause(5);
+    const again = () => card.find('.review-english').querySelector('button');
+    card.turn();
+    await settled();
+    expect(card.find('.review-english').hidden).toBe(false);
+    expect(again().textContent).toBe('Retry English');
+    card.touch(again(), 380, 60);
+    expect(again().textContent).toBe('Loading English…');
+    await settled();
+    expect(again().textContent).toBe('English didn’t load. Try again');
+    line = 'up';
+    card.touch(again(), 380, 60);
+    await settled();
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(card.answers).toEqual([]);
+  });
+  it('an explanation is marked with its own language, also when Japanese stands near its start', async () => {
+    for (const [word, reading, lang] of [
+      ['一向', 'いっこう', 'en'],
+      ['交渉', 'こうしょう', 'ja'],
+      ['座標', 'ざひょう', 'ja'],
+    ]) {
+      const card = await reviewCard({ word, reading });
+      card.turn();
+      await card.notes();
+      expect(card.find('.review-note').lang, word).toBe(lang);
+    }
+  });
   it.todo('saved kanji, grammar and whole sentences: English and an explanation on every back');
 });
 
@@ -249,6 +330,38 @@ describe('M12 · any tapped word, conjugated forms included, opens a full dictio
     expect(source('decks/context-dense/mount.js')).toMatch(
       /ui\.phase === 'answer'\)\) opts\.onAnswer\?\.\(room\);/u,
     );
+  });
+  it('the definition and the explanation arrive after the card is turned: their words open, and a tap on one is no answer', async () => {
+    const card = await reviewCard({ word: '交渉', reading: 'こうしょう' });
+    card.turn();
+    expect(card.find('.review-notes').hidden).toBe(true);
+    await card.notes();
+    for (const [line, starts] of [
+      ['.review-def-ja', '話し合いによって条件をまとめる'],
+      ['.review-note', '「交渉が決裂する」'],
+    ]) {
+      const node = card.find(line);
+      const words = node.querySelectorAll('.japanese-lookup-word');
+      const said = node.textContent.replace(/[^\p{L}\p{N}ー]/gu, '');
+      expect(node.textContent.startsWith(starts), line).toBe(true);
+      expect(words.map((word) => word.textContent).join(''), line).toBe(said);
+      card.opened.length = 0;
+      // the card's left quarter is Again, its right quarter Good (quick-answer.js); the middle opens too
+      for (const word of words) for (const x of [20, 200, 380]) card.touch(word, x);
+      expect(card.answers, line).toEqual([]);
+      expect(card.opened, line).toEqual(words.flatMap((word) => Array(3).fill(word.textContent)));
+    }
+  });
+  it('beside those words the card answers as before: a side tap, and a swipe begun on the explanation', async () => {
+    const card = await reviewCard({ word: '交渉', reading: 'こうしょう' });
+    card.turn();
+    await card.notes();
+    card.touch(card.find('.review-notes'), 20);
+    card.touch(card.find('.review-notes'), 200);
+    card.touch(card.find('.review-note'), 200, 340);
+    card.touch(card.find('.review-english'), 300, 160);
+    expect(card.answers).toEqual(['again', 'good', 'again']);
+    expect(card.opened).toEqual([]);
   });
   it.todo(
     'the Study Room opens Bunki’s entry: its engine has its own word box, so this starts in Nihongo Study',

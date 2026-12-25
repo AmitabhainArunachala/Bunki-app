@@ -7,7 +7,7 @@
  * The page follows the backs of Core / Yomitan cards (the whole reading in
  * furigana), an MCD front (one gap in the sentence), and the corridor seals.
  */
-import { admitContextGrade, basicTsv, buriedToday, buriedWords, closeLines, counts, createScheduler, grade, importLedger, inspectLedger, LEARN_AHEAD_MS, nextInPass, paragraphOf, passAfter, pauseWords, preview, quarantineKey, readLedger, refusalWords, servable, sittingTally, studyQueue, validateDeck, waitWords, writeLedger, RATINGS, codePoints } from './engine.js';
+import { admitContextGrade, basicTsv, buriedToday, buriedWords, closeLines, counts, createScheduler, grade, importLedger, inspectLedger, LEARN_AHEAD_MS, nextInPass, paragraphOf, passAfter, pauseWords, preview, putBackLedger, quarantineKey, readLedger, refusalWords, replacedLedgers, servable, sittingTally, studyQueue, validateDeck, waitWords, writeLedger, RATINGS, codePoints } from './engine.js';
 
 const deck = await fetch(new URL('./deck.json', import.meta.url)).then((response) => {
   if (!response.ok) throw new Error('context deck could not be read');
@@ -87,9 +87,11 @@ function saveState(storage, state) {
 }
 
 const cardsEn = (n) => `${n} ${n === 1 ? 'card' : 'cards'}`;
-/** what became of a file offered for import, in plain words */
-function importWords(seen) {
+/** what became of a file offered for import, or of an earlier record asked back, in plain words */
+function importWords(seen, back) {
   const untouched = t('いまの記録はそのままです。', 'Your record was not changed.');
+  if (back && seen.ok) return t(`前の記録に戻しました（${seen.cards}枚）。`, `The earlier record is back (${cardsEn(seen.cards)}).`);
+  if (back) return t('保存領域がいっぱいで、戻せませんでした。', 'Storage is full, so nothing was put back. ') + untouched;
   if (seen.ok) return t(`読み込みました（${seen.cards}枚）。`, `Imported (${cardsEn(seen.cards)}).`);
   if (seen.reason === 'empty') return t('カードの記録が入っていません。', 'This file has no card records. ') + untouched;
   if (seen.reason === 'bad-card') return t('壊れた記録が含まれています。', 'This file contains damaged records. ') + untouched;
@@ -532,18 +534,21 @@ function paintHome(room, opts, state, look) {
   });
   io.append(row(t('台帳を読み込む', 'Import review history'), '', () => file.click(), 'cd-import-row'), file);
   if (ui.imported) {
-    const { seen, text, nowCards } = ui.imported;
+    const { seen, text, nowCards, back } = ui.imported;
+    const offered = back ? t('前の記録', 'The earlier record') : t('このファイル', 'This file');
     const said = h('p', 'cd-row-sub cd-said-line', text
-      ? t(`このファイル：${seen.cards}枚／いまの記録：${nowCards}枚${seen.cards < nowCards ? '　いまより少ない記録です。' : ''}`,
-        `This file: ${cardsEn(seen.cards)} / Your record now: ${cardsEn(nowCards)}.${seen.cards < nowCards ? ' The file has fewer.' : ''}`)
-      : importWords(seen));
+      ? t(`${offered}：${seen.cards}枚／いまの記録：${nowCards}枚${seen.cards < nowCards ? '　いまより少ない記録です。' : ''}`,
+        `${offered}: ${cardsEn(seen.cards)} / Your record now: ${cardsEn(nowCards)}.${seen.cards < nowCards ? ` The ${back ? 'earlier one' : 'file'} has fewer.` : ''}`)
+      : importWords(seen, back));
     said.id = 'cd-import-said';
     said.setAttribute('role', 'status');
     io.append(said);
     if (text) {
       const choice = h('div', 'cd-tools');
-      const put = button(t('置き換える', 'Replace my record'), 'cd-btn', () => {
-        ui.imported = { seen: importLedger(opts.storage, storageKey, deck, text) };
+      const put = button(back ? t('戻す', 'Put it back') : t('置き換える', 'Replace my record'), 'cd-btn', () => {
+        ui.imported = back
+          ? { seen: { ...seen, ok: putBackLedger(opts.storage, storageKey, text) }, back }
+          : { seen: importLedger(opts.storage, storageKey, deck, text) };
         paint(opts.host, opts, loadState(opts.storage));
       });
       put.id = 'cd-import-replace';
@@ -553,6 +558,16 @@ function paintHome(room, opts, state, look) {
       }));
       io.append(choice);
     }
+  }
+  // a wrong file has a way back: the records that imports replaced, each put in place again by the same second press
+  for (const [index, was] of replacedLedgers(opts.storage, storageKey, deck, state).entries()) {
+    const day = was.last && new Intl.DateTimeFormat(english ? 'en-GB' : 'ja-JP', { dateStyle: 'medium' }).format(was.last);
+    const size = t(`${was.cards}枚`, cardsEn(was.cards)) + (day ? t(`・最後の復習 ${day}`, `, last reviewed ${day}`) : '');
+    io.append(row(t('前の記録に戻す', 'Put back an earlier record'), size, () => {
+      const present = loadState(opts.storage);
+      ui.imported = { seen: { cards: was.cards }, text: was.text, nowCards: Object.keys(present.cards).length, back: true };
+      paint(opts.host, opts, present);
+    }, `cd-put-back-${index + 1}`));
   }
   let aside = null;
   try {

@@ -1,0 +1,245 @@
+// scripts/build-whole.mjs on made-up folders: one static folder, the switch on, hashes kept, refusals leave nothing.
+/* global Headers, Request, Response, TextDecoder, TextEncoder */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash, webcrypto } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import vm from 'node:vm';
+import { buildWhole } from '../build-whole.mjs';
+
+const door = readFileSync(
+  new URL('../../prototypes/corridor/sky/night-door.mjs', import.meta.url),
+  'utf8',
+);
+const clip = `${'ab'.repeat(32)}.mp3`;
+const plainWorker = readFileSync(
+  new URL('../../prototypes/corridor/sw.js', import.meta.url),
+  'utf8',
+);
+const oldStamp = `self.KAIRO_ASSET_VERSION = "${'c'.repeat(64)}";\n`;
+const sha = (body) => createHash('sha256').update(body).digest('hex');
+/** the app's own offline worker, running outside a browser: its functions, with no network and no store */
+function workerOf(text) {
+  const context = vm.createContext({
+    self: { registration: { scope: 'https://example.test/' }, addEventListener() {} },
+    crypto: webcrypto,
+    Headers,
+    Request,
+    Response,
+    TextDecoder,
+    TextEncoder,
+    URL,
+  });
+  vm.runInContext(text, context);
+  return context;
+}
+const boot = vm.runInContext(
+  "[...SHELL.filter((p) => p !== '.'), ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM]",
+  workerOf(plainWorker),
+);
+function world() {
+  const root = mkdtempSync(join(tmpdir(), 'whole-'));
+  const lay = (path, body = 'x') => (
+    mkdirSync(dirname(join(root, path)), { recursive: true }),
+    writeFileSync(join(root, path), body)
+  );
+  lay(
+    'site/build-identity.json',
+    JSON.stringify({
+      schemaVersion: 1,
+      product: 'KAIRO',
+      gitSha: 'a'.repeat(40),
+      buildId: 'b1',
+      sourceDirty: false,
+    }),
+  );
+  for (const path of boot) lay(`site/${path}`);
+  lay('site/sw.js', oldStamp + plainWorker);
+  const place = readFileSync(
+    new URL('../../prototypes/corridor/index.html', import.meta.url),
+    'utf8',
+  ).match(/^ *<!-- first moment of the new sky.*$/mu)[0];
+  for (const page of ['index.html', '404.html'])
+    lay(`site/${page}`, `<!doctype html>\n${place}\n<body>`);
+  lay('site/sky/mount.mjs', 'export {}');
+  lay('site/sky/night-door.mjs', door);
+  for (const f of [
+    'bridge/bridge.mjs',
+    'bridge/bridge.css',
+    'bridge/first-light.css',
+    'voice/say.mjs',
+    'air/tsuki.webp',
+    'words/00.json',
+    'bridge/notes.md',
+  ])
+    lay(`sky/owners/${f}`);
+  lay('sky/owners/bridge/first-light.mjs', "document.title = '$&';\n");
+  lay('sky/recordings/map.json', '{}');
+  lay(`sky/recordings/${clip}`, 'sound');
+  lay('sky/recordings/stray.txt');
+  lay('sky/voice-route.json', '{"voice":false,"recordings":"/api/recordings/map.json"}');
+  lay('site/sky/kyoto/kyoto.mjs', 'the app’s own street');
+  lay('site/api/voice-route.json', '{"voice":false}');
+  lay('site/sky/kyoto/assets/own.webp');
+  for (const f of ['kyoto.mjs', 'kyoto.css', 'assets/new.webp']) lay(`street/${f}`, 'new street');
+  return {
+    root,
+    lay,
+    site: join(root, 'site'),
+    sky: join(root, 'sky'),
+    street: join(root, 'street'),
+    out: join(root, 'out'),
+  };
+}
+
+test('one folder: site, sky, clips and street, with the switch on and every hash true', async () => {
+  const w = world();
+  try {
+    const id = await buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out });
+    const paths = id.files.map((f) => f.path);
+    for (const p of [
+      'index.html',
+      '_night/bridge/bridge.mjs',
+      '_night/words/00.json',
+      `api/recordings/${clip}`,
+      'api/recordings/map.json',
+      'api/voice-route.json',
+      'sky/kyoto/kyoto.mjs',
+      'sky/kyoto/assets/new.webp',
+      'sky/night-door.mjs',
+    ])
+      assert.ok(paths.includes(p), p);
+    assert.ok(
+      !paths.includes('_night/bridge/notes.md') && !paths.includes('api/recordings/stray.txt'),
+      'only served kinds',
+    );
+    assert.equal(readFileSync(join(w.out, 'sky/kyoto/kyoto.mjs'), 'utf8'), 'new street');
+    assert.ok(!paths.includes('sky/kyoto/assets/own.webp'), 'nothing of the old street is left');
+    assert.match(
+      readFileSync(join(w.out, 'api/voice-route.json'), 'utf8'),
+      /recordings/u,
+      'the answer that names the recordings, not the site’s own',
+    );
+    for (const f of id.files)
+      assert.equal(
+        createHash('sha256')
+          .update(readFileSync(join(w.out, f.path)))
+          .digest('hex'),
+        f.sha256,
+        f.path,
+      );
+    for (const page of ['index.html', '404.html'])
+      assert.equal(
+        readFileSync(join(w.out, page), 'utf8'),
+        "<!doctype html>\n    <style>\nx    </style>\n    <script>\ndocument.title = '$&';\n    </script>\n<body>",
+        'the first moment stands in its place, letter for letter',
+      );
+    assert.match(
+      readFileSync(join(w.site, 'index.html'), 'utf8'),
+      /empty here/u,
+      'the site keeps its own page',
+    );
+    assert.equal(id.site.gitSha, 'a'.repeat(40));
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(w.out, 'whole-identity.json'), 'utf8')).door,
+      id.door,
+    );
+    const opened = await import(pathToFileURL(join(w.out, 'sky/night-door.mjs')).href);
+    assert.deepEqual(opened.nightPlan(), {
+      bridge: '/_night/bridge/bridge.mjs',
+      styles: ['/_night/bridge/bridge.css'],
+      modules: ['/_night/voice/say.mjs'],
+      pictures: ['/_night/air/tsuki.webp'],
+    });
+    const offline = JSON.parse(readFileSync(join(w.out, 'whole-offline.json'), 'utf8'));
+    assert.ok(
+      offline.shell.some(([p]) => p === '_night/bridge/bridge.mjs') &&
+        !offline.shell.some(([p]) => p.endsWith('.mp3')),
+    );
+    assert.equal(offline.recordings.files, 2);
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('the app’s own offline worker accepts the whole folder and names the new sky, the street and the open door', async () => {
+  const w = world();
+  try {
+    const before = ['sw.js', 'build-identity.json'].map((f) => readFileSync(join(w.site, f)));
+    await buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out, link: true });
+    const read = (f) => readFileSync(join(w.out, f));
+    const release = (identity) => {
+      const worker = workerOf(read('sw.js').toString());
+      return worker.validateRelease(new Response(identity), new Response(read('sw.js')));
+    };
+    const { entries } = await release(read('build-identity.json'));
+    for (const f of ['sky/night-door.mjs', '_night/bridge/bridge.mjs', 'sky/kyoto/kyoto.mjs'])
+      assert.equal(entries.get(`https://example.test/${f}`)?.sha256, sha(read(f)), f);
+    assert.ok(
+      ![...entries.keys()].some((url) => url.includes('/api/')),
+      'clips are not in the list',
+    );
+    // the list the site came with is refused, which is what a second visit over https met before
+    await assert.rejects(release(before[1]));
+    assert.deepEqual(
+      ['sw.js', 'build-identity.json'].map((f) => readFileSync(join(w.site, f))),
+      before,
+      'the site build itself is untouched, though its files are linked',
+    );
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('refused with nothing left behind when a part is missing', async () => {
+  for (const [what, spoil] of [
+    ['the recordings’ map', (w) => rmSync(join(w.sky, 'recordings/map.json'))],
+    ['the recordings', (w) => rmSync(join(w.sky, `recordings/${clip}`))],
+    ['bridge/bridge.mjs', (w) => rmSync(join(w.sky, 'owners/bridge/bridge.mjs'))],
+    ['the door', (w) => rmSync(join(w.site, 'sky/night-door.mjs'))],
+    ['not the shut door', (w) => w.lay('site/sky/night-door.mjs', 'export const NIGHT = {};\n')],
+    ['no stamp', (w) => w.lay('site/sw.js', plainWorker)],
+    ['no place for the sky’s first moment', (w) => w.lay('site/404.html', '<!doctype html>')],
+    ['first-light.css', (w) => rmSync(join(w.sky, 'owners/bridge/first-light.css'))],
+    ['its own place', (w) => w.lay('sky/owners/bridge/first-light.mjs', "'</script>'")],
+    ['the street’s kyoto.css', (w) => rmSync(join(w.street, 'kyoto.css'))],
+    ['no content type', (w) => w.lay('site/tool.exe')],
+    ['already stands', (w) => mkdirSync(w.out)],
+    ['the limit', (w) => (w.limit = 1e-9)],
+    ['inside a repository', (w) => execFileSync('git', ['init', '-q', w.root])],
+  ]) {
+    const w = world();
+    try {
+      spoil(w);
+      const before = readdirSync(w.root).sort();
+      await assert.rejects(
+        () =>
+          buildWhole({
+            site: w.site,
+            sky: w.sky,
+            street: w.street,
+            out: w.out,
+            limitGiB: w.limit ?? 6,
+          }),
+        (e) => e.message.includes(what),
+        what,
+      );
+      assert.deepEqual(readdirSync(w.root).sort(), before, what);
+      assert.ok(what === 'already stands' || !existsSync(w.out));
+    } finally {
+      rmSync(w.root, { recursive: true, force: true });
+    }
+  }
+});

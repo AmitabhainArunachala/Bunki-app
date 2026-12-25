@@ -9,7 +9,8 @@
  * complete only once the fill or the pages have fetched it.
  *
  * The boot shell and data stay on one installed version, online or offline.
- * A new worker waits for the old app's windows to close before activation;
+ * A new worker waits until the old app's windows are closed, or until the only
+ * one that is open asks it to take over (modules/app-update.mjs);
  * a failed or incomplete install cannot replace the working boot cache.
  * Lazy content is verified against that installed generation before use.
  * This is not a complete offline
@@ -122,6 +123,7 @@ const SHELL = [
   'modules/voice-lines.mjs',
   'modules/srs-ui-copy.mjs',
   'modules/study-day.mjs',
+  'modules/app-update.mjs',
   // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
   'modules/srs-days.mjs',
   // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
@@ -195,6 +197,7 @@ const SHELL = [
   // 宙's mount, a boot script of index.html; the engine and its data load only where the sky shows, and offline
   // without them the mount gives the old first screen back
   'sky/mount.mjs',
+  'sky/night-door.mjs',
   // Without GPU drawing, the Star chart is the only browsable family map.
   // Its two JSON sources are already installed. Keep the 3D scenes lazy.
   'sky/star7/chart-still.mjs',
@@ -257,6 +260,8 @@ const SHELL = [
   'study-engine-adapter.mjs',
   'modules/shared-study-voice.mjs',
   'modules/voice-layer.mjs',
+  'modules/voice-level.mjs',
+  'modules/voice-readings.mjs',
   'modules/voice-seam.mjs',
   'modules/voice-client.mjs',
   'modules/voice-bands.mjs',
@@ -334,6 +339,12 @@ const SHELL = [
   'poster/poster.css',
   'living-world/lw-foley.mjs',
   'living-world/lw-data.mjs',
+  // the room behind "Parts and practice" opens without a connection too; its pictures stay on demand
+  'living-world/lw-modal.mjs',
+  'living-world/lw-gl.mjs',
+  'living-world/lw-strokes.mjs',
+  'living-world/lw-particles.mjs',
+  'living-world/lw.css',
   'modules/romaji-kana.mjs',
   'decks/player/player.css',
   'decks/player/host.js',
@@ -432,6 +443,8 @@ const BOOT_DATA = [
   'modules/voice-bands.mjs',
   'modules/card-audio.mjs',
   'modules/save-places.mjs',
+  'modules/voice-level.mjs',
+  'modules/voice-readings.mjs',
   'modules/voice-seam.mjs',
   'modules/voice-client.mjs',
   'modules/voice-clip-store.mjs',

@@ -46,7 +46,7 @@
 }
 /* the six looks share the accent, grades and depth */
 :root[data-room-skin]:not([data-room-look=lake]){
-  --accent:var(--room-accent,var(--look-accent))!important;
+  --accent:var(--room-accent-mark,var(--room-accent,var(--look-accent)))!important;
   --on-accent:var(--room-on-accent,var(--look-on-accent))!important;
   --texture:none!important;
   --again:#ef7a6e!important;--hard:#e0ae60!important;--good:#76cf9f!important;--easy:#8aabf0!important;
@@ -172,7 +172,10 @@
 .room-accent:is([aria-pressed=true],[data-selected]){box-shadow:0 0 0 2px var(--raised),0 0 0 4px var(--sw),0 6px 16px -6px var(--sw)}
 .room-accent:is([aria-pressed=true],[data-selected])::after{content:'';position:absolute;inset:13px;border-radius:50%;background:var(--room-check,#fff);opacity:.9}
 .room-accent-custom{--sw:#888;background:conic-gradient(from 200deg,#ff6b6b,#ffc46b,#e8ff6b,#6bff9e,#6bd5ff,#8a6bff,#ff6bd6,#ff6b6b)!important}
-.room-accent-custom input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
+.room-accent-custom input{position:absolute;inset:-3px;width:calc(100% + 6px);height:calc(100% + 6px);opacity:0;border:0;padding:0;cursor:pointer}
+/* a finger gets 44 px on a 38 px disc; and the keyboard's ring stands outside the ring that marks the choice */
+.room-accent::before{content:'';position:absolute;inset:-3px;border-radius:50%}
+.room-sheet :is(.room-look,.room-accent):focus-visible,.room-accent-custom:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:4px}
 .room-accent-custom[data-selected]{--sw:var(--accent)}
 .room-note{margin:12px 0 0;font-size:14px;line-height:1.55;color:var(--secondary)}
 /* 湖: sky, sun and water in the two inks of the hour */

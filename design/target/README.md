@@ -3,13 +3,15 @@
 Set by the owner on 22 December 2026. **For how anything in Bunki looks, this file comes first.** Every older
 direction in this repository is history where the two differ; [the list](#what-this-replaces) names them.
 
-What the owner decided, on a word page for 水面. His own words are kept privately, not in this public repository.
+The owner's ruling, on a word page for 水面, in our words:
 
-- This page is the direction and the new floor. It is to be carried through the whole app.
-- It stays open to new designs, remixes, refinements and experiments.
-- Sources have to be Japanese and historically accurate. Single brush characters from Japanese masters' copies of the
-  Thousand Character poem may stay (24 December 2026).
-- A mask is a good idea, and this one needs a better one.
+> This direction is approved. It is the new floor for the whole app and for everything in this repository. It stays open
+> for new designs, remixes, refinements and experiments.
+
+> Borrowed sources are Japanese and historically accurate; a Chinese poem is cut. The mask is a good idea, but it needs
+> a better mask.
+
+Single brush characters from Japanese masters’ copies of the Thousand Character poem may stay (24 December 2026).
 
 It is a floor, not a finish. It approves a direction, not a merge or a release.
 
@@ -61,7 +63,7 @@ screen.
 
 ## The sourcing rule
 
-The owner asked for sources that are Japanese and historically accurate. For every borrowed picture, text, quotation or story, check four
+The owner asked for Japanese sources that are historically accurate. For every borrowed picture, text, quotation or story, check four
 things and write them in [SOURCES.md](SOURCES.md):
 
 1. **Who made it:** a Japanese maker, with the date and the holder.

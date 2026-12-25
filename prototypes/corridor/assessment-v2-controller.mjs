@@ -287,7 +287,7 @@ export function assessmentOutcomesV2(selected) {
 }
 // BEGIN reading-facts/controller
 // Generated reading facts. One catalogue, dictionary and article edition.
-export const assessmentReadingEdition = "805c2f59e12a6b95d6be40272e187c3f5c82c8a29e0d75cfef128dd19d29fb65";
+export const assessmentReadingEdition = "a9145b4773c6528ec862308b77b55bb73f9049d8eb01fe2d74777f7bf04b2a1b";
 const bundledListedReadings = [["kairo-original-jlpt-n3-written-05:written-review","ae50bf3d41d790fdf738e93b5922e8726e08cc3a50331744ddcccf565dfdb517","kairo-original-jlpt-n3-written-05:q01","41364e8fc7ceddc83993154228ff98a7405ae6558742cd6a2aed4df0970a289c","choice-1","乗客"],["kairo-original-jlpt-n5-written-03:written-review","84ddfc0a425245a42dc983f9268848efe3e6d8b818e8ea4055f7e2d9bce719b8","kairo-original-jlpt-n5-written-03:q03","9b6da97a9d5ebaf31de6b21390baea09b1b0ea096d0d46d757cf31e446180536","choice-1","毎朝"]];
 
 export function assessmentListedReading(form,item,response,witness) {

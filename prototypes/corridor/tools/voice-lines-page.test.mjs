@@ -157,7 +157,8 @@ test('an upgrade answer (426) says to update the app, with no tap advice; the ne
 });
 
 test('a refused request (403) on selected text: Listen says the cause under itself, and never "pair again"', async () => {
-  const page = await open(WORD, MARK);
+  // a word nobody pressed here yet: 開催 is on the device since the press above, and would be heard without asking
+  const page = await open(WORD.replace('開催', '日本'), MARK);
   fake.clearNext();
   fake.failNext({ status: 403, error: 'authentication-required' });
   const before = fake.speaks().length;
