@@ -1,0 +1,28 @@
+name: night walk
+on:
+  push:
+    branches: ['sweep/night-*']
+permissions:
+  contents: read
+jobs:
+  walk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: webkit chromium
+      - run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site" | tail -2 | cut -c1-300
+      - name: Walk
+        run: |
+          for g in webkit chromium; do for s in 390x844 1728x1000; do echo "=== $g $s"; SITE="$RUNNER_TEMP/site" SIZE=$s ENGINE=$g OUT="$RUNNER_TEMP/pic" STEPS=.github/sweep/steps.json timeout 200 node .github/sweep/see.mjs || echo "ended with an error"; done; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pic
+          path: ${{ runner.temp }}/pic
+          retention-days: 2
+          if-no-files-found: ignore
