@@ -1,0 +1,28 @@
+# Scratch: runs the journal's tests alone, on a push to this branch only. Never joins another branch.
+name: scratch journal
+on:
+  push:
+    branches: [claude/scratch-journal-20261226]
+permissions:
+  contents: read
+concurrency:
+  group: scratch-journal
+  cancel-in-progress: true
+jobs:
+  journal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+      - run: sudo apt-get install --no-install-recommends -y fonts-noto-cjk
+      - run: npm run typecheck --workspace @bunki/journal && npx eslint packages/journal
+      - run: npx vitest run packages/journal/test
+        env:
+          BUNKI_JOURNAL_PICTURES: ${{ runner.temp }}/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
