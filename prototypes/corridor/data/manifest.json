@@ -293,16 +293,16 @@
       "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
       "description": "Commercial/proprietary-safe datasets (Kanken levels, semantic links, examples). Never merged on disk with share_alike or copyleft pools.",
       "fileCount": 93,
-      "totalBytes": 50295995,
-      "poolSha256": "9d28629b9dbf9d21b1f9c2b77c192dded01f651daee465bb7f34cbc74ebd9526"
+      "totalBytes": 50285491,
+      "poolSha256": "4aded40d14a7dd281336e260fb14203f887c48bdcfb31a2f6283adf559fad556"
     },
     "share_alike": {
       "licence": "CC BY-SA 4.0 / CC BY-SA 3.0",
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
       "fileCount": 91,
-      "totalBytes": 70442775,
-      "poolSha256": "9a71f14768d3c960701cb66d3fe77ea43ba44212cb7d5b6f0bed7665a9c1e68e"
+      "totalBytes": 70442843,
+      "poolSha256": "24a111f60e6c4b0fc429c805e4dffae60d0d231730764567c3208ceb541099e8"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -328,8 +328,8 @@
       "licence": "Bunki original",
       "description": "Project-original tables and derived comparison manifests containing no third-party copyleft or share-alike geometry.",
       "fileCount": 35,
-      "totalBytes": 858386,
-      "poolSha256": "93281d48989d7ff0d71f796117839b5c3b437131eef7d22367920532e4f6b09b"
+      "totalBytes": 856442,
+      "poolSha256": "2c8029b6112660ff62559fc24b735803b513a62ddca94815e2cd9ca1343e5a7d"
     }
   },
   "poolFileDigests": {
@@ -635,8 +635,8 @@
         "sha256": "41bd45fdd9a6d4128b07b2e4a4c4c70823ea16a69ddba0e958ecc55f9ec63253"
       },
       "sky-context.json": {
-        "bytes": 1475502,
-        "sha256": "2b2b7c19983158b78df7f4ececb5d846e85c123eca648a696843e62142f31b75"
+        "bytes": 1464998,
+        "sha256": "4d5f6f1320c3d47e01eb3d54338e5732be4baeca9764c731d41ac5f3f0757b23"
       },
       "sky-sem.json": {
         "bytes": 31548,
@@ -1057,8 +1057,8 @@
         "sha256": "9605a24687dc8a24179089670e7ffa95cefa1a887b19ee7d951cb77dbc61aa74"
       },
       "sky-context.json": {
-        "bytes": 13731,
-        "sha256": "cf083185a67fb285fe03dca1da7a199d4a682c8810649a91da29fd527c1197c3"
+        "bytes": 13799,
+        "sha256": "5a8b561711bc5108dcb7db3bca76c17716441d09e6bda3101b93804e241eb231"
       },
       "sky.json": {
         "bytes": 746981,
@@ -1303,8 +1303,8 @@
         "sha256": "e0d05a1cfe7f46db2e11a3e53dbfdeca64f4cb439e8cc1fbc7ef83c0525e6059"
       },
       "sky-context.json": {
-        "bytes": 405927,
-        "sha256": "0b5a9fcec15b45c38dfd931891a8c815d7287bd18984dd9e7d099f8e7efc284a"
+        "bytes": 403983,
+        "sha256": "8c09734a826118cbf550bfaf527545bf63fc0cb12cbac446572292eb14fe3887"
       }
     }
   }
