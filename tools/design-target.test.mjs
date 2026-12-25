@@ -34,7 +34,7 @@ describe('the design target', () => {
 
   it('keeps the owner’s two rules: a floor open to experiments, and Japanese sources', () => {
     expect(target).toContain(
-      'Still open\n> for new designs and remixes, iterations, refinements, experiments',
+      'It stays open\n> for new designs, remixes, refinements and experiments',
     );
     expect(target).toMatch(/## The sourcing rule/u);
   });
