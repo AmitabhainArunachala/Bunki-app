@@ -278,7 +278,15 @@ test('only the named parts are linked, and the street’s commit is that of the 
   const git = (...a) =>
     execFileSync(
       'git',
-      ['-C', join(w.root, 'source'), '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a],
+      [
+        '-C',
+        join(w.root, 'source'),
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=test@example.com',
+        ...a,
+      ],
       {
         encoding: 'utf8',
         env: { PATH: process.env.PATH, HOME: w.root },
