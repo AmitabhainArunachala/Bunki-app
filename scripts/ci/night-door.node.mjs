@@ -1,3 +1,4 @@
+/* global setTimeout */
 // The door to the new sky (sky/night-door.mjs): shut in this repository, sound only for files of its own folder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -76,6 +77,54 @@ test('the page takes the new sky’s sheets, pictures and modules once', () => {
       ['script', 'module', '/_night/voice/say.mjs'],
     ],
   );
+});
+
+// the mount's own function, run by itself (its time limits cut to a few milliseconds)
+const lift = (name) => {
+  const at = mount.search(new RegExp(`^(?:async )?function ${name}\\(`, 'mu'));
+  assert.ok(at >= 0, name);
+  return mount.slice(at, mount.indexOf('\n}', at) + 2);
+};
+const quick = (text) => text.replace(/'(the new sky’s [a-z]+)'(?:, \d+)?\)/gu, "'$1', 5)");
+
+test('a door that never answers does not hold today’s sky back', async () => {
+  const open = new Function(
+    'doorRead',
+    'opened',
+    `const window = {}, document = { querySelector: () => null }, FILES_WAIT_MS = 5;
+    const settle = (state) => opened.push(state), engineChoice = () => 'star7';
+    const mountStars = (kind) => opened.push(kind), mountStreet = () => opened.push('kyoto');
+    ${lift('inTime')}
+    ${quick(lift('mountOnce'))}
+    return mountOnce();`,
+  );
+  for (const door of [new Promise(() => {}), Promise.resolve(null)]) {
+    const opened = [];
+    const late = new Promise((done) => setTimeout(() => done('still waiting'), 500));
+    assert.notEqual(await Promise.race([open(door, opened), late]), 'still waiting');
+    assert.deepEqual(opened, ['star7']);
+  }
+});
+
+test('a new sky whose files never come gives way to today’s sky', async () => {
+  const run = new Function(
+    'night',
+    'door',
+    'log',
+    `const doorRead = Promise.resolve(door), status = {}, document = {}, console = { warn() {} };
+    const json = null, joinSkyContext = null, CONTEXT = [], gaveBack = false, FILES_WAIT_MS = 5;
+    let standing = '';
+    const settle = (state) => log.push(state), leaveStanding = () => log.push('left');
+    ${lift('inTime')}
+    ${quick(lift('openNight'))}
+    return openNight();`,
+  );
+  // a module that never finishes loading, as a request that hangs leaves it
+  const bridge = 'data:text/javascript,await new Promise(() => {})';
+  const log = [];
+  const late = new Promise((done) => setTimeout(() => done('still waiting'), 500));
+  assert.equal(await Promise.race([run({ bridge }, { layNight() {} }, log), late]), false);
+  assert.deepEqual(log, ['loading', 'left']);
 });
 
 test('the mount reads the one switch and keeps today’s sky as the way back', () => {

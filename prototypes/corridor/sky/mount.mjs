@@ -817,7 +817,7 @@ async function mountOnce() {
   if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]'))
     return settle('stood-down', 'another sky is mounting');
   window.__bunkiSkyMount = 'app';
-  await doorRead;
+  await inTime(doorRead, 'the new sky’s door', 4000).catch(() => null);   // (a door that does not answer is a shut door: today's sky)
   const kind = engineChoice();
   return kind === 'kyoto' ? mountStreet() : mountStars(kind);
 }
@@ -1051,7 +1051,7 @@ async function openNight() {
   settle('loading');
   try {
     door.layNight(document, night);
-    const { prepareNight } = await import(night.bridge);
+    const { prepareNight } = await inTime(import(night.bridge), 'the new sky’s bridge');
     const mount = await inTime(prepareNight({ json, joinSkyContext, CONTEXT }), 'the new sky’s files');
     if (standing !== 'star7' || gaveBack) return true;
     makeHost(document.getElementById('drift-layer'));

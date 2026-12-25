@@ -11,7 +11,10 @@
 //
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
 // sky/night-door.mjs is written on. Nothing here goes back into this repository, and no page is patched when served:
-// any plain web server that serves the folder at the top of an origin serves the whole app.
+// a plain web server on this computer (http, the folder at the top of the origin) serves the whole app.
+// NOT YET OVER HTTPS: there the site's service worker (sw.js) takes over from the second visit on and refuses every
+// file that build-identity.json does not name with the same hash: the opened door, /_night/ and /_street/. Today's sky
+// then opens instead. The worker's stamp and build-identity.json have to be made again for the whole folder first.
 // Refused, with nothing left behind: a part that is missing, a file of a kind no web server would name, a folder
 // that already stands, a result above the size limit.
 import { createHash } from 'node:crypto';
@@ -203,7 +206,10 @@ export function buildWhole({
     for (const [to, { from, part }] of plan) {
       const target = join(stage, to);
       const folder = dirname(target);
-      if (!made.has(folder)) (mkdirSync(folder, { recursive: true }), made.add(folder));
+      if (!made.has(folder)) {
+        mkdirSync(folder, { recursive: true });
+        made.add(folder);
+      }
       if (to === 'sky/night-door.mjs') continue;
       let linked = false;
       if (link)
@@ -257,7 +263,8 @@ export function buildWhole({
       sky: commitOf(sky),
       street: street ? commitOf(street) : null,
       door,
-      serve: 'any static web server, with this folder at the top of the origin',
+      serve:
+        'a static web server on this computer (http), with this folder at the top of the origin; not yet over https (see scripts/build-whole.mjs)',
       contentTypes: CONTENT_TYPES,
       parts,
       bytes,
