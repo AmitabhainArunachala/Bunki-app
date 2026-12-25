@@ -422,7 +422,9 @@ try {
       const text=input?.segments?.length===1?input.segments[0].text:null;
       if(!text||!window.document?.querySelector('section.study[data-study="back"]'))return null;
       const plain=value=>String(value??'').replace(/[〜～…\s]+/gu,''),letters=value=>plain(value).replace(/[^\p{L}\p{N}ー]+/gu,'');
-      const card=catalog.find(entry=>(entry.guid??entry.noteGuid)===target&&entry.term&&
+      // the engine names a card by its GUID, or by its voice key (card:<GUID>) where it reads it sentence by sentence
+      const guid=String(target).replace(/^card:/u,'');
+      const card=catalog.find(entry=>(entry.guid??entry.noteGuid)===guid&&entry.term&&
         (plain(entry.ja).startsWith(plain(text))||letters(entry.term)===letters(text)));
       return card?{key:'word:'+card.term.replace(/\s+/gu,''),text:plain(card.term),reading:card.reading??''}:null;
     };

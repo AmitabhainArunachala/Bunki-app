@@ -674,18 +674,20 @@ describe('a Study card whose passage nobody has recorded', () => {
 
   it('says its word where the passage begins, and the next sentence ends the read as before', async () => {
     const { asked, say } = room(words);
-    expect(await say('a', '長い交渉だ。')).toMatchObject({ ok: true });
-    expect(await say('a', '次の文だ。')).toEqual(missing);
+    expect(await say('card:a', '長い交渉だ。')).toMatchObject({ ok: true });
+    expect(await say('card:a', '次の文だ。')).toEqual(missing);
     expect(asked).toEqual([
-      ['a', '長い交渉だ。', ''],
+      ['card:a', '長い交渉だ。', ''],
       ['word:交渉', '交渉', 'こうしょう'],
-      ['a', '次の文だ。', ''],
+      ['card:a', '次の文だ。', ''],
     ]);
+    // the engine names the card by its GUID alone where it asks for one clip
+    expect(await say('a', '長い交渉だ。')).toMatchObject({ ok: true });
   });
 
   it('a grammar card says its pattern, which is asked for as it is printed', async () => {
     const { asked, say } = room(words);
-    expect(await say('g', '前に、てから')).toMatchObject({ ok: true });
+    expect(await say('card:g', '前に、てから')).toMatchObject({ ok: true });
     expect(asked[1]).toEqual(['word:〜前に／〜てから', '前に／てから', '']);
   });
 
