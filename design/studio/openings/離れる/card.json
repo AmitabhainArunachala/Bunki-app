@@ -1,0 +1,71 @@
+{
+  "word": "離れる",
+  "reading": "はなれる",
+  "made_by": "maker-c",
+  "tier": "",
+  "state": "planned",
+  "idea": "",
+  "acts": "",
+  "directions": [
+    {
+      "idea": "",
+      "expected": 0,
+      "chosen": false,
+      "why": ""
+    }
+  ],
+  "moves": [],
+  "grounds": [],
+  "season": "",
+  "works": [],
+  "texts": [],
+  "lessons": [],
+  "refs": {
+    "far": [
+      {
+        "id": "",
+        "take": "",
+        "leave": ""
+      }
+    ]
+  },
+  "openings": [
+    {
+      "work": "",
+      "hand": "",
+      "chosen": false,
+      "why": ""
+    }
+  ],
+  "sections": [
+    {
+      "id": "open",
+      "role": "",
+      "works": [],
+      "text": []
+    }
+  ],
+  "claims": [
+    {
+      "says": "",
+      "source": "",
+      "kind": "fact"
+    }
+  ],
+  "wanted": [
+    {
+      "id": "",
+      "for": "",
+      "must_show": ""
+    }
+  ],
+  "changed": "",
+  "not_checked": [],
+  "adds": {
+    "people": [],
+    "works": [],
+    "texts": [],
+    "moves": []
+  },
+  "cost": {}
+}

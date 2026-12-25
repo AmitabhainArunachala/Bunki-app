@@ -1,0 +1,19 @@
+/* 同じ. The same thing twice, then more and more of it, until there are a hundred. Every ground is a tone of the work on it. */
+html, body { background: #12100f; }
+body { color: #17181a; }
+#open { height: 844u; background: #12100f; color: #e0ab45; }
+#open > img { height: 715u; }
+.m img { display: block; width: 100%; height: 100%; }
+.m.red:not(.first) img { filter: url(#tored); }
+.m.first:not(.red) img { filter: url(#toink); }
+#dance { height: 920u; background: #1b1b19; color: #efe6d2; }
+#dance .v .h, #fuji .v .h, #all .v .h { color: var(--red-on-dark); }
+#fuji { height: 1008u; background: #22304a; color: #f3ead8; }
+#cat { height: 640u; background: #cbbfab; }
+#road { height: 752u; background: #aea697; }
+#kanji { height: 816u; background: #86a084; color: #14201c; --red: #8c0f02; }
+#kanji .big { left: 20u; top: 424u; width: 143.1u; height: 180u; }
+#kanji .big img { position: static; display: block; width: 100%; height: 100%; }
+#kanji > img { clip-path: polygon(0 0, 100% 0, 100.0% 98.7%, 79.6% 98.7%, 76.3% 99.3%, 71.3% 99.8%, 30.3% 99.7%, 27.4% 99.2%, 22.8% 99.3%, 20.7% 99.8%, 16.6% 99.8%, 3.3% 99.5%, 0.0% 98.9%); } /* the sheet ends where its torn lower edge ends */
+#all { height: 864u; background: #1f1d22; color: #efe9da; }
+#credits { color: #cfc8b8; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

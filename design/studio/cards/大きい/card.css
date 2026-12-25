@@ -1,0 +1,17 @@
+/* 大きい. The giant 大 and the seven small ones are laid on the river print; everything after is one more thing too big for its picture. */
+html, body { background: #0f2f52; }
+body { color: #f6eedb; }
+#open { height: 904u; background: #0f3a5c; }
+.say { position: absolute; left: 20u; top: 840u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#fish, #loud, #whale { --red: var(--red-on-dark); }
+#fish { height: 1180u; background: #321a26; }
+#fish > img { top: 352u; }
+#kanji { height: 740u; background: #3d2c1b; }
+#man { left: 5u; top: 220u; width: 150u; cursor: pointer; }
+#man img { display: block; width: 150u; }
+#loud { height: 786u; background: #1e211b; }
+#whale { height: 844u; background: #1e211b; }
+#whale > img { left: 135.6u; width: 254.4u; }
+#snow { height: 655u; background: #e8cdb0; color: #1d1512; }
+#credits { color: #cfd6da; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: normal; }

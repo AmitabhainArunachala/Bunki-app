@@ -1,0 +1,14 @@
+#meaning { height: 172u; background: #14161b; color: #f8f1e2; } 
+#bus { height: 442u; background: #d1d8c6; color: #1a2a33; } #bus { --red: #a01205; } #bus > img { top: 148u; -webkit-mask-image: linear-gradient(transparent, #000 40u); mask-image: linear-gradient(transparent, #000 40u); }
+#bales { height: 700u; background: #c4a977; color: #1d1712; --red: #8f1205; }
+#bales > img { top: -46u; } #bales::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46u; background: #c4a977; } #bales .gm { z-index: 1; }
+#pipe { height: 700u; background: #b3a48f; color: #221c1b; } #pipe { --red: #8f1205; } #pipe > img { -webkit-mask-image: linear-gradient(#000 calc(100% - 40u), transparent); mask-image: linear-gradient(#000 calc(100% - 40u), transparent); }
+#cloth { height: 560u; background: #cdc3b1; color: #221c1b; } #cloth { --red: #970f04; --rt: 16u; } #cloth .lt i { color: #221c1b; }
+#kites { height: 560u; background: #14564f; color: #13222c; } #kites { --red: #a01205; --rt: 18u; }
+#open { height: 614u; background: #0f3559; }
+#open > img { top: 205u; -webkit-mask: linear-gradient(transparent, #000 26u); mask: linear-gradient(transparent, #000 26u); }
+#word { position: absolute; left: 0; top: 0; width: 390u; height: 250u; cursor: pointer; color: #f6e8ca; } #word .boku { position: absolute; font-size: 136u; }
+#word .boku:nth-child(1) { left: 12u; top: 92u; } #word .boku:nth-child(2) { left: 128u; top: 50u; } #word .boku:nth-child(3) { left: 231u; top: 8u; }
+#carp { height: 716u; background: #10262b; --red: #ff6a3d; } #carp > img { width: 195u; height: 562u; object-fit: cover; object-position: 50% 0; } #carp > .down { left: 195u; transform: rotate(180deg); } #carp .l, #carp .r { position: absolute; left: 0; top: 0; } #carp .r { left: 195u; }
+@media (max-width: 759.9px) { #open { order: 1; } #meaning { order: 2; } #bus { order: 3; } #bales { order: 4; } #cloth { order: 5; } #kites { order: 6; } #pipe { order: 7; } #carp { order: 8; } }
+@media (min-width: 760px) { #carp { height: 700u; } #carp > img { width: 390u; height: 560u; object-fit: cover; object-position: 50% 6%; } #carp > .down { left: 390u; object-position: 50% 3%; } #carp .r { left: 390u; } #carp .l > :first-child, #carp .r > :first-child { left: 16u !important; top: 566u !important; transform: scale(1.56); transform-origin: 0 0; } #carp .p.gm { left: 290u !important; top: 654u !important; font-size: 21u !important; } }

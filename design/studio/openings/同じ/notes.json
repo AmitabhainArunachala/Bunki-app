@@ -1,0 +1,55 @@
+[
+ {
+  "name": "Eight masters on gold",
+  "idea": "Eight men each wrote the same character, and no two are alike: one is picked out in red.",
+  "works": [
+   {
+    "id": "nmaa-F1905.260",
+    "title": "Poem papers and roses (a bare part of the gold ground)",
+    "maker": "unknown",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "同, rows from the top, left then right": [
+    "Kusakabe Meikaku 日下部鳴鶴, Thousand Character copybook, 1884, National Diet Library, Japan, info:ndljp/pid/853812",
+    "Iwaya Ichiroku 巌谷一六, Thousand Character copybook, 1881-82, National Diet Library, Japan, info:ndljp/pid/853598",
+    "Hisanaga Kiei 久永其頴, Thousand Character copybook, 1893, National Diet Library, Japan, info:ndljp/pid/853380",
+    "Nishikawa Shundō 西川春洞, Thousand Character copybook, 1890, National Diet Library, Japan, info:ndljp/pid/853386",
+    "Azuma Yoshisada 東吉貞, Thousand Character copybook, 1887, National Diet Library, Japan, info:ndljp/pid/853373",
+    "Maki Ryōtan 巻菱潭, Thousand Character copybook, 1884, National Diet Library, Japan, info:ndljp/pid/853384",
+    "Murata Kaiseki 村田海石, Thousand Character copybook, 1882, National Diet Library, Japan, info:ndljp/pid/853616",
+    "Maki Ryōko 巻菱湖, Thousand Character copybook, printed 1882, National Diet Library, Japan, info:ndljp/pid/853382"
+   ]
+  },
+  "doubt": "It is still a grid, the nearest of the three to a specimen sheet. The red is quieter than the black when seen in grey. Maki Ryōtan’s letter has small nicks from the woodcut, left as they are. The gold is enlarged about 1.2 times."
+ },
+ {
+  "name": "The same letter twice",
+  "idea": "One character and then exactly the same one again, with the two colours changed over.",
+  "works": [],
+  "hands": {
+   "同, twice": "Kusakabe Meikaku 日下部鳴鶴, Thousand Character copybook, 1884, National Diet Library, Japan, info:ndljp/pid/853812"
+  },
+  "doubt": "Flat colour with no real work under it, which is the kind he has turned down most. The red is a ground here as well as the word. The small wobble in the edges comes from enlarging the copybook about 3 times."
+ },
+ {
+  "name": "Between two equal gold discs",
+  "idea": "The same gold disc is woven twice on dark blue silk, and the word stands between the two.",
+  "works": [
+   {
+    "id": "nmaa-F1916.641",
+    "title": "Brocade, silk. A sample",
+    "maker": "unknown",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian"
+   }
+  ],
+  "hands": {
+   "同": "Maki Ryōko 巻菱湖, Thousand Character copybook, printed 1882, National Diet Library, Japan, info:ndljp/pid/853382",
+   "じ": "Yuji Boku, an open brush typeface: nobody in the copybooks wrote じ"
+  },
+  "doubt": "じ is a typeface beside a master’s 同, and its edges are smoother. Both discs run off the screen, so you see that they match but never see one whole. The blue looks greyer at phone size than close up, because pale threads run through it."
+ }
+]

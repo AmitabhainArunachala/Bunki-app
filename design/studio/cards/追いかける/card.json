@@ -1,0 +1,479 @@
+{
+ "word": "追いかける",
+ "reading": "おいかける",
+ "tier": "picture",
+ "state": "made",
+ "line": "Someone goes after a thing that is moving away: it is still ahead, and nobody knows yet if they will reach it.",
+ "idea": "The word itself runs down the dyke after the hat: 追 in front and largest, its kana strung out behind it, at the slope of the road. What is chased stays ahead for the whole page, until the last picture, where it is caught.",
+ "acts": "The word runs after the hat. The hat has rolled on into the next section, and rolls away when reached for. A kite floats off, a butterfly is always further. Under 追, 追う stands behind the horse, 追いつく beside it, 追い越す in front. Then the word is chased by a goose. At the end the mouse is under the box.",
+ "directions": [
+  {
+   "idea": "The word runs down the slope of the road after the hat",
+   "expected": 0.35,
+   "chosen": true,
+   "why": "Only a chase puts one large thing in front and its own tail behind, all on one line towards something just out of reach. 走る has nothing ahead of it."
+  },
+  {
+   "idea": "The word stacked large in the sky over the same print",
+   "expected": 0.8,
+   "chosen": false,
+   "why": "Strong and readable, but any word about wind, hats or hurry could stand there."
+  },
+  {
+   "idea": "Hokusai’s goose with the word fleeing in front of its beak",
+   "expected": 0.2,
+   "chosen": false,
+   "why": "Funny, but one goose alone does not say chase until the word does. It became the passive, further down."
+  },
+  {
+   "idea": "Two butterflies on green paper, one ahead of the other",
+   "expected": 0.4,
+   "chosen": false,
+   "why": "Beautiful and dark, but it says butterfly first. Kept for 夢を追いかける."
+  }
+ ],
+ "moves": [
+  "runs-down-the-slope",
+  "picture-runs-on",
+  "object-fills-the-wall",
+  "bare-ground"
+ ],
+ "grounds": [
+  "the print’s own sky",
+  "the grey of the road",
+  "the blue at the top of a print",
+  "deep green paper",
+  "plain drawing paper",
+  "dark brown paper",
+  "plain drawing paper, warmer",
+  "old gold-brown paper"
+ ],
+ "season": "",
+ "works": [
+  "chsdm-1948-134-44",
+  "chsdm-1948-134-27",
+  "nmaa-F1909.364",
+  "nmaa-F1904.228",
+  "nmaa-F1909.367",
+  "nmaa-F1904.227",
+  "chsdm-1955-111-91"
+ ],
+ "texts": [],
+ "lessons": [
+  "readable-hand",
+  "picture-is-the-word",
+  "real-untouched",
+  "printed-form-too",
+  "words-need-life",
+  "idea-to-the-foot",
+  "several-works",
+  "sentence-whole",
+  "no-photo-negative"
+ ],
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "works": [
+    "chsdm-1948-134-44"
+   ],
+   "text": [
+    "追いかける"
+   ]
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "works": [
+    "chsdm-1948-134-44"
+   ],
+   "text": [
+    "追いかける",
+    "帽子を追いかける"
+   ]
+  },
+  {
+   "id": "kite",
+   "role": "use",
+   "works": [
+    "chsdm-1948-134-27"
+   ],
+   "text": [
+    "凧を追いかける"
+   ]
+  },
+  {
+   "id": "dream",
+   "role": "use",
+   "works": [
+    "nmaa-F1909.364"
+   ],
+   "text": [
+    "夢を追いかける"
+   ]
+  },
+  {
+   "id": "kanji",
+   "role": "the kanji 追",
+   "works": [
+    "nmaa-F1904.228"
+   ],
+   "text": [
+    "追",
+    "追う",
+    "追いつく",
+    "追い越す"
+   ]
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "works": [
+    "nmaa-F1909.367"
+   ],
+   "text": [
+    "犬はウサギを追いかけた。"
+   ]
+  },
+  {
+   "id": "chased",
+   "role": "use: the passive",
+   "works": [
+    "nmaa-F1904.227"
+   ],
+   "text": [
+    "追いかけられる"
+   ]
+  },
+  {
+   "id": "caught",
+   "role": "how a chase ends",
+   "works": [
+    "chsdm-1955-111-91"
+   ],
+   "text": [
+    "捕まえる"
+   ]
+  }
+ ],
+ "claims": [
+  {
+   "says": "追いかける おいかける: to chase, to run after",
+   "source": "JMdict 追いかける, in Bunki dictionary, studio context 追いかける",
+   "kind": "fact"
+  },
+  {
+   "says": "追 is read お in 追いかける",
+   "source": "JMdict 追いかける おいかける",
+   "kind": "reading"
+  },
+  {
+   "says": "The thing chased takes を: 帽子を追いかける chase a hat, 凧を追いかける chase a kite",
+   "source": "Bunki dictionary, studio context 追いかける, usage notes (犯人を, ボールを, 夢を); 帽子 ぼうし hat and 凧 たこ kite are JMdict entries",
+   "kind": "fact"
+  },
+  {
+   "says": "夢を追いかける: chase your dreams",
+   "source": "Bunki dictionary, studio context 追いかける, usage notes",
+   "kind": "fact"
+  },
+  {
+   "says": "夢 is read ゆめ, 帽子 ぼうし, 凧 たこ, 犬 いぬ",
+   "source": "JMdict 夢, 帽子, 凧, 犬",
+   "kind": "reading"
+  },
+  {
+   "says": "In Hiroshige’s Yokkaichi a man chases his hat in the wind",
+   "source": "https://www.britishmuseum.org/collection/object/A_1906-1220-0-814 (another impression: another man chasing a hat in the wind)",
+   "kind": "fact"
+  },
+  {
+   "says": "In Hiroshige’s Kakegawa one of two kites has broken its string and floats off, and a child runs after it",
+   "source": "https://online.bunka.go.jp/heritages/detail/175067 (一つは糸が切れて舞い); https://chisoku.jp/tokaido/26_kakegawa/ (凧の糸が切れて叫びながら追いかける童子)",
+   "kind": "fact"
+  },
+  {
+   "says": "追: chase; on ツイ, kun お.う",
+   "source": "Bunki dictionary, studio context 追いかける",
+   "kind": "fact"
+  },
+  {
+   "says": "追う おう: to follow, to pursue, broader than 追いかける",
+   "source": "Bunki dictionary, studio context 追いかける, not the same: 追う",
+   "kind": "fact"
+  },
+  {
+   "says": "追いつく おいつく: to catch up, to draw level",
+   "source": "Bunki dictionary, studio context 追いつく",
+   "kind": "fact"
+  },
+  {
+   "says": "追い越す おいこす: to pass, to go ahead of",
+   "source": "Bunki dictionary, studio context 追い越す",
+   "kind": "fact"
+  },
+  {
+   "says": "犬はウサギを追いかけた。 The dog ran after the rabbit.",
+   "source": "example bank, sentence 5512",
+   "kind": "fact"
+  },
+  {
+   "says": "追いかけられる is the passive: be chased. 追いかける is an ichidan verb, so られる is added to its stem",
+   "source": "Bunki dictionary, studio context 追いかける (ichidan verb); 追いかけられた in use at docs/content/library-20261003.jsonl (サイやゾウに何度も追いかけられたことがある)",
+   "kind": "fact"
+  },
+  {
+   "says": "捕まえる つかまえる: to catch",
+   "source": "Bunki dictionary, studio context 捕まえる",
+   "kind": "fact"
+  },
+  {
+   "says": "Two people catch a mouse, in Utamaro’s print; one presses a box down and a tail shows on the tray",
+   "source": "The museum’s title, Catching a mouse, on the shelf (chsdm-1955-111-91); the tail is seen in the print",
+   "kind": "fact"
+  }
+ ],
+ "changed": "All the pictures are cropped. The brushed characters are cut from two school copybooks, tilted a little, and laid over the print of Yokkaichi, whose plain sky is carried on upward in its own flat colour. か is the book’s が without its two marks. The hat below was cut out of the same print along its edge.",
+ "wanted": [],
+ "spacing": "eye",
+ "hands": [
+  "kokutei-1919",
+  "kokutei-1918-2"
+ ],
+ "openings": [
+  {
+   "work": "chsdm-1948-134-44",
+   "hand": "kokutei-1919 and kokutei-1918-2",
+   "chosen": true,
+   "why": "The word runs the same way as the man, reads at once, and is fat enough to hold its own over the print."
+  },
+  {
+   "work": "chsdm-1948-134-44",
+   "hand": "yuji-boku",
+   "chosen": false,
+   "why": "One lively hand for all five, but thin beside the man."
+  },
+  {
+   "work": "chsdm-1948-134-44",
+   "hand": "kokutei, stacked",
+   "chosen": false,
+   "why": "Bigger, but it only stands there."
+  },
+  {
+   "work": "nmaa-F1904.227",
+   "hand": "kokutei",
+   "chosen": false,
+   "why": "A goose first and a chase second."
+  },
+  {
+   "work": "nmaa-F1909.364",
+   "hand": "kokutei, pale",
+   "chosen": false,
+   "why": "Dark, and the word is lost in the grass."
+  }
+ ],
+ "adds": {
+  "people": [
+   {
+    "id": "koetsu",
+    "name": "Attributed to Hon’ami Kōetsu",
+    "ja": "本阿弥光悦",
+    "lived": "1558-1637",
+    "does": "calligrapher, potter, designer"
+   }
+  ],
+  "works": [
+   {
+    "id": "chsdm-1948-134-44",
+    "title": "Yokkaichi, River Scene, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-44",
+    "page": "https://collection.cooperhewitt.org/objects/1948-134-44/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "hat",
+     "man running",
+     "wind",
+     "willow",
+     "dyke",
+     "bridge"
+    ],
+    "acts": "A man bent double runs after his hat, and the hat is one arm’s length ahead.",
+    "crop": "395,500,850,1190: the man, the hat, the willow’s tips and the masts, clear of the title.",
+    "px": "3000 across",
+    "watch": "At this crop it is enlarged 1.4 times. Sharp enough at phone size, no tighter.",
+    "ja": "東海道五拾三次之内 四日市 三重川"
+   },
+   {
+    "id": "chsdm-1948-134-27",
+    "title": "Kakegawa, Mount Akiha, in The Fifty-Three Stations of the Tokaido Road",
+    "maker": "hiroshige",
+    "maker_as_given": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "ca. 1834",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1948-134-27",
+    "page": "https://collection.cooperhewitt.org/objects/1948-134-27/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "kite",
+     "child running",
+     "bridge",
+     "mountain",
+     "lantern"
+    ],
+    "acts": "A child runs with one arm up after a kite that has broken its string.",
+    "crop": "1510,105,1130,1765: right of the centre fold and of the second kite.",
+    "px": "3000 across",
+    "watch": "The sheet has a brown centre fold just left of the child.",
+    "ja": "東海道五拾三次之内 掛川 秋葉山遠望"
+   },
+   {
+    "id": "nmaa-F1909.364",
+    "title": "Butterflies and grasses",
+    "maker": "koetsu",
+    "maker_as_given": "Attributed to Hon’ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "early 17th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1909.364",
+    "page": "https://asia.si.edu/object/F1909.364/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "butterfly",
+     "grass",
+     "gold",
+     "green paper"
+    ],
+    "acts": "Two butterflies fly over grass, one ahead of the other.",
+    "crop": "The whole sheet inside its edge.",
+    "px": "2558 across",
+    "watch": "Only attributed to Kōetsu. The black seal at the lower right is part of the sheet."
+   },
+   {
+    "id": "nmaa-F1909.367",
+    "title": "Rabbits and grasses",
+    "maker": "koetsu",
+    "maker_as_given": "Attributed to Hon’ami Koetsu 本阿弥光悦 (1558-1637)",
+    "date": "1615-1868",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1909.367",
+    "page": "https://asia.si.edu/object/F1909.367/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "rabbit",
+     "autumn grass",
+     "brown paper"
+    ],
+    "acts": "Two rabbits press close in the grass, one red eye open.",
+    "crop": "The whole sheet inside its edge.",
+    "px": "2506 across",
+    "watch": "Only attributed to Kōetsu."
+   },
+   {
+    "id": "nmaa-F1904.228",
+    "title": "A Running horse",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.228",
+    "page": "https://asia.si.edu/object/F1904.228/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "horse",
+     "gallop"
+    ],
+    "acts": "A horse at full gallop, so what stands behind, beside and in front of it means something.",
+    "crop": "30,20,3240,2320: the whole sheet.",
+    "px": "3300 across",
+    "watch": ""
+   },
+   {
+    "id": "nmaa-F1904.227",
+    "title": "Goose",
+    "maker": "hokusai",
+    "maker_as_given": "Katsushika Hokusai 葛飾北斎 (1760-1849)",
+    "date": "1760-1849",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1904.227",
+    "page": "https://asia.si.edu/object/F1904.227/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "goose",
+     "neck stretched"
+    ],
+    "acts": "A goose with its neck low and its beak out, coming at whatever is in front of it.",
+    "crop": "25,25,2250,2310: head to wing, the tail runs off.",
+    "px": "3300 across",
+    "watch": ""
+   },
+   {
+    "id": "chsdm-1955-111-91",
+    "title": "Catching a mouse",
+    "maker": "utamaro",
+    "maker_as_given": "Kitagawa Utamaro, 1754 – 1806",
+    "date": "ca. 1800",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1955-111-91",
+    "page": "https://collection.cooperhewitt.org/objects/1955-111-91/",
+    "terms": "CC0 in Smithsonian Open Access",
+    "credit": "CC0",
+    "japanese": "Japanese work; no text used",
+    "state": "checked",
+    "shows": [
+     "mouse",
+     "box",
+     "tray",
+     "catching"
+    ],
+    "acts": "The mouse is under the box and only its tail is out.",
+    "crop": "215,2348,1600,2130: the kneeling figure, under the inset picture.",
+    "px": "3151 across",
+    "watch": "A second figure stands to the right; the edge of that robe shows.",
+    "ja": "絵兄弟"
+   }
+  ],
+  "texts": [],
+  "moves": [
+   {
+    "id": "runs-down-the-slope",
+    "does": "The brushed word runs along a slope in the picture, largest in front, smaller behind, toward the thing it is after.",
+    "how": "Give the characters the picture’s own angle and tilt them a few degrees; keep left-to-right order so it still reads.",
+    "state": "trial",
+    "seen_in": "追いかける: the word behind the hat",
+    "watch": "If the slope is steeper than about 40 degrees the eye reads from the top and the order breaks."
+   }
+  ]
+ },
+ "cost": {
+  "tokens": 758174,
+  "minutes": 17,
+  "tries": 1
+ },
+ "not_checked": [
+  "帽子を追いかける and 凧を追いかける were built from the dictionary’s pattern and have not been read by a native speaker.",
+  "The museums’ own pages for these works weren’t opened. Holder, number, date and terms come from their published catalogue data on the shelf.",
+  "The card has been drawn and photographed in Chromium only, never on a phone."
+ ],
+ "made_by": "maker-追いかける"
+}

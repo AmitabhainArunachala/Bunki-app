@@ -1,0 +1,98 @@
+[
+ {
+  "name": "The gold screen pulled apart",
+  "idea": "A gold screen comes apart at its fold and takes the two halves of 離 with it.",
+  "works": [
+   {
+    "id": "nmaa-F1908.182",
+    "title": "Flowers: chrysanthemums, peonies, etc",
+    "maker": "not known",
+    "date": "18th-19th century",
+    "holder": "National Museum of Asian Art, Smithsonian",
+    "number": "F1908.182"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "離",
+    "who": "Azuma Yoshisada 東吉貞",
+    "work": "Regular-script Thousand Character copybook, 1887",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853373"
+   },
+   {
+    "letter": "れ",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   },
+   {
+    "letter": "る",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "doubt": "For a moment 離 can look like two characters; the printed word below settles it. The gap was made here: the two panels are separate crops from each side of the real fold, set 68 px apart. The copybook prints 離 white on black; here it is black. The edge of 離 was evened by computer to remove the scan’s stair-steps (under 1% of the letter changed); the untouched cut-out is in art/."
+ },
+ {
+  "name": "Going, going, far away",
+  "idea": "The word walks away from you: 離 is close and huge, れ is further off, and る is small and alone in the far corner.",
+  "works": [],
+  "hands": [
+   {
+    "letter": "離",
+    "who": "Kusakabe Meikaku 日下部鳴鶴",
+    "work": "Meikaku regular-script Thousand Characters, 1884",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853812"
+   },
+   {
+    "letter": "れ",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   },
+   {
+    "letter": "る",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "doubt": "It is letters on a flat colour, the kind he has turned down. The last る is easy to miss. The scan of 離 is small, so its edges look slightly wavy up close. The letters are black in the copybooks and shown here in cream. The edge of 離 was evened by computer to remove the scan’s stair-steps (under 1% of the letter changed); the untouched cut-out is in art/."
+ },
+ {
+  "name": "The boats leave the harbour",
+  "idea": "The boats sail out of the harbour, smaller and smaller, and 離 has gone out with them while れる stays on the shore.",
+  "works": [
+   {
+    "id": "chsdm-1941-31-227",
+    "title": "Arai From the series the 53 Stations of Tokaido",
+    "maker": "Utagawa (Ando) Hiroshige, 1797–1858",
+    "date": "the record gives only his life dates, 1797-1858",
+    "holder": "Cooper Hewitt, Smithsonian Design Museum",
+    "number": "1941-31-227"
+   }
+  ],
+  "hands": [
+   {
+    "letter": "離",
+    "who": "Hisanaga Kiei 久永其頴",
+    "work": "Regular-script Thousand Characters, 1893",
+    "holder": "National Diet Library, Japan, info:ndljp/pid/853380"
+   },
+   {
+    "letter": "れ",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   },
+   {
+    "letter": "る",
+    "who": "Ministry of Education school copybook, writer not named",
+    "work": "National Language copybook, 2nd year, vol. 1, 1918",
+    "holder": "Hiroshima University Library 4178"
+   }
+  ],
+  "doubt": "It is the nearest of the three to the approved 水面: big black letters on a Hiroshige water print. The top of る stands on dark blue water, where the contrast is only 2.3:1, and れ covers two tiny people on the beach. One boat is cut by the right edge. The green strip is a flat colour chosen here. The edge of 離 was evened by computer to remove the scan’s stair-steps (under 1% of the letter changed); the untouched cut-out is in art/."
+ }
+]

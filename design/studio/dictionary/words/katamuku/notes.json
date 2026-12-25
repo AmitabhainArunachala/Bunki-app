@@ -1,0 +1,582 @@
+{
+ "lead": "to lean, to tilt",
+ "head": "<ruby>傾<rt>かたむ</rt></ruby>く",
+ "stem": "かたむ",
+ "stemOf": "傾",
+ "to": {
+  "1": "boat",
+  "2": "sun",
+  "3": "gust",
+  "4": "grass"
+ },
+ "read": {
+  "かたぶく": "かたぶく"
+ },
+ "alsoLine": "also read かたぶく, the older form",
+ "parts": {
+  "傾": "亻 (a person) and 頃, itself 匕 and 頁"
+ },
+ "peek": {
+  "かたぶく": {
+   "r": "かたぶく",
+   "m": [
+    "the older form of 傾く"
+   ]
+  },
+  "傾ぐ": {
+   "r": "かしぐ",
+   "m": [
+    "to tilt",
+    "to list"
+   ]
+  },
+  "傾斜する": {
+   "r": "けいしゃする",
+   "m": [
+    "to slope",
+    "to incline"
+   ]
+  },
+  "衰える": {
+   "r": "おとろえる",
+   "m": [
+    "to weaken",
+    "to decline"
+   ]
+  }
+ },
+ "sense": {
+  "太陽": 2,
+  "日が傾いて": 2,
+  "この家": 1,
+  "柱": 1,
+  "そのポ": 1,
+  "このテ": 1,
+  "その箱": 1,
+  "アリュ": 1,
+  "松竹": 3,
+  "座敷": 3,
+  "IMF": 4,
+  "中道": 4
+ },
+ "en": {
+  "IMF自身": "In the Japanese edition’s summary, the IMF itself writes that “risks are tilted to the downside.”",
+  "中道改革連合": "The Centrist Reform Alliance has swallowed LDP and Komeito politics whole; at this rate politics will tilt further and further to the right.",
+  "日が傾いて": "The sun was getting low. Little by little we felt how deep into the valley we had come.",
+  "松竹は": "Shochiku put its effort into kabuki, but at Nikkatsu and Daiei the business went under.",
+  "座敷童子を": "The story goes that when a child shot the zashiki-warashi with a bow and arrow, the spirit left the house and the family’s fortunes declined.",
+  "太陽が西に": "The sun sank toward the west."
+ },
+ "built": [
+  [
+   "傾向",
+   "けいこう",
+   "a tendency",
+   "slope"
+  ],
+  [
+   "傾斜",
+   "けいしゃ",
+   "a slope",
+   "hill"
+  ]
+ ],
+ "builtHead": "Other words with 傾",
+ "under": {
+  "1": [
+   [
+    "船が傾く",
+    "a ship heels over"
+   ],
+   [
+    "建物が傾く",
+    "a building leans"
+   ]
+  ],
+  "2": [
+   [
+    "日が傾く",
+    "the sun gets low"
+   ]
+  ],
+  "3": [
+   [
+    "経営が傾く",
+    "the business starts to go under"
+   ]
+  ],
+  "4": [
+   [
+    "賛成に傾く",
+    "lean toward supporting it"
+   ],
+   [
+    "気持ちが傾く",
+    "your feelings lean one way",
+    "letter"
+   ]
+  ]
+ },
+ "definex": [
+  "ななめになる。また、[考|かんが]えや[気持|きも]ちがある[方向|ほうこう]に[寄|よ]っていく。",
+  "To become slanted. Also, of a thought or feeling: to move toward one side."
+ ],
+ "howPlus": {
+  "傾ける": "傾ける also looks and sounds the same as the potential of 傾く, “can lean”. The sentence tells you which."
+ },
+ "pitch": {
+  "n": 3,
+  "note": "Wiktionary cites 大辞林. UniDic gives the same.",
+  "forms": [
+   [
+    "傾く",
+    "かたむく",
+    3,
+    "plain"
+   ],
+   [
+    "傾きます",
+    "かたむきます",
+    5,
+    "polite"
+   ],
+   [
+    "傾いて",
+    "かたむいて",
+    3,
+    "te-form"
+   ],
+   [
+    "傾いた",
+    "かたむいた",
+    3,
+    "past"
+   ],
+   [
+    "傾かない",
+    "かたむかない",
+    4,
+    "negative"
+   ],
+   [
+    "傾けば",
+    "かたむけば",
+    3,
+    "conditional"
+   ],
+   [
+    "傾こう",
+    "かたむこう",
+    4,
+    "volitional"
+   ],
+   [
+    "傾ける",
+    "かたむける",
+    4,
+    "to tilt something; also “can lean”"
+   ]
+  ]
+ },
+ "senses": {
+  "1": [
+   "to lean",
+   "to tilt",
+   "to slant",
+   "to heel over (a ship)"
+  ],
+  "2": [
+   "to go down (sun, moon)",
+   "to sink"
+  ],
+  "3": [
+   "to decline",
+   "to wane",
+   "to fall away"
+  ],
+  "4": [
+   "to lean toward (an opinion)",
+   "to be inclined to",
+   "to come around to",
+   "to trend toward"
+  ]
+ },
+ "tags": {
+  "1": {
+   "domain": "buildings, ships, things"
+  },
+  "2": {
+   "domain": "sun, moon",
+   "register": "literary"
+  },
+  "3": {
+   "domain": "business, family"
+  },
+  "4": {
+   "domain": "opinions, feelings"
+  }
+ },
+ "core": "Tipping off the vertical. A wall leans, the sun drops, a business slides toward trouble, a mind leans toward a choice.",
+ "frame": [
+  [
+   "もの",
+   "what tips"
+  ],
+  "が",
+  [
+   "方向",
+   "which way"
+  ],
+  "に／へ"
+ ],
+ "useNoteNew": "に marks the side it ends up on, へ the way it is going: 右に傾く, 右へ傾く. An opinion usually takes に: 賛成に傾く.",
+ "idiomHead": "With 傾ける, to tilt something",
+ "idioms": [
+  [
+   "耳を傾ける",
+   "to listen closely",
+   "ear"
+  ],
+  [
+   "杯を傾ける",
+   "to have a drink (tilt a cup)"
+  ],
+  [
+   "全力を傾ける",
+   "to pour in all your energy"
+  ]
+ ],
+ "compare": [
+  [
+   "傾ぐ",
+   "かしぐ",
+   "The same physical tilt in a lighter, more literary word: a boat, a house, a head. Not for opinions or a business."
+  ],
+  [
+   "傾斜する",
+   "けいしゃする",
+   "Formal and technical: ground, a roof, a ship’s deck. Essays also use it for thought that leans one way. Not for the sun."
+  ],
+  [
+   "衰える",
+   "おとろえる",
+   "To lose strength little by little: health, memory. 傾く is a business or a family tipping toward collapse."
+  ]
+ ],
+ "firsts": [
+  "この家",
+  "日が傾いて",
+  "松竹は",
+  "中道改革",
+  "座敷童子を"
+ ],
+ "kinds": {
+  "松竹": [
+   "business"
+  ],
+  "座敷": [
+   "literary"
+  ],
+  "IMF": [
+   "news",
+   "business"
+  ]
+ },
+ "ask": [
+  {
+   "q": "Compare 傾く and 偏る",
+   "p": "傾く is a movement off level, toward one side. 偏る is an uneven share: too much on one side.",
+   "list": [
+    [
+     "船が傾く",
+     "the boat tips, and may go further"
+    ],
+    [
+     "栄養が偏る",
+     "the diet is unbalanced"
+    ],
+    [
+     "賛成に傾く",
+     "coming round to yes"
+    ],
+    [
+     "考えが偏る",
+     "the thinking is one-sided, a criticism"
+    ]
+   ]
+  },
+  {
+   "q": "Check my sentence",
+   "try": true
+  },
+  {
+   "q": "More about business",
+   "list": [
+    [
+     "無理な拡大で、会社が傾いた。",
+     "Forced expansion put the company in serious trouble."
+    ],
+    [
+     "先代の借金で、店が傾きかけている。",
+     "The last owner’s debts are starting to drag the shop under."
+    ],
+    [
+     "経営が傾く前に、手を打つ。",
+     "Act before the business goes under."
+    ]
+   ]
+  }
+ ],
+ "check": [
+  {
+   "id": "ni-wo",
+   "tag": "particle",
+   "sense": 4,
+   "t": [
+    "賛成",
+    "傾く"
+   ],
+   "en": "lean toward supporting it",
+   "o": [
+    "に",
+    "を"
+   ],
+   "ok": 0,
+   "why": "傾く never takes を. に marks the side you lean toward."
+  },
+  {
+   "id": "mimi",
+   "tag": "transitivity",
+   "t": [
+    "耳を",
+    ""
+   ],
+   "en": "to listen closely",
+   "o": [
+    "傾く",
+    "傾ける"
+   ],
+   "ok": 1,
+   "why": "You tilt your ear, so it is を and 傾ける."
+  },
+  {
+   "id": "tower",
+   "tag": "transitivity",
+   "sense": 1,
+   "t": [
+    "塔",
+    "傾いている"
+   ],
+   "en": "the tower is leaning",
+   "o": [
+    "を",
+    "が"
+   ],
+   "ok": 1,
+   "why": "The tower leans by itself: が and 傾く. With を, someone tilts it: 傾ける."
+  },
+  {
+   "id": "keiei",
+   "tag": "word choice",
+   "sense": 3,
+   "t": [
+    "経営が",
+    ""
+   ],
+   "en": "the business is going under",
+   "o": [
+    "傾く",
+    "衰える"
+   ],
+   "ok": 0,
+   "why": "衰える is strength fading, as in health or memory. A business tips over: 傾く."
+  },
+  {
+   "id": "fall",
+   "tag": "pitch",
+   "t": [
+    "かたむく",
+    ""
+   ],
+   "en": "Where does the voice drop?",
+   "o": [
+    "after む",
+    "it stays up"
+   ],
+   "ok": 0,
+   "why": "かたむ↘く. The voice rises after か and drops after む."
+  }
+ ],
+ "slug": "katamuku",
+ "voiceBy": "Asahi",
+ "countNote": "The standard word count for Japanese is the BCCWJ list. NINJAL offers it free for research and education, so a public app would need their permission, and its numbers are not shown here.",
+ "pair": {
+  "self": {
+   "w": "傾く",
+   "r": "かたむく",
+   "n": 3,
+   "say": "It tilts."
+  },
+  "other": {
+   "w": "傾ける",
+   "r": "かたむける",
+   "n": 4,
+   "say": "You tilt it."
+  },
+  "note": "傾ける is also the form for “can lean”. If there is an を, someone is tilting something."
+ },
+ "matrix": {
+  "heads": [
+   "傾く",
+   "傾ける"
+  ],
+  "note": null,
+  "rows": [
+   [
+    "が",
+    [
+     "what tips",
+     "塔が傾く",
+     "a tower leans"
+    ],
+    [
+     "who tips it",
+     "彼が首を傾ける",
+     "he tilts his head"
+    ]
+   ],
+   [
+    "を",
+    null,
+    [
+     "what is tipped",
+     "耳を傾ける",
+     "to listen closely"
+    ]
+   ],
+   [
+    "に",
+    [
+     "the side it ends up on",
+     "右に傾く",
+     "lean to the right"
+    ],
+    [
+     "what gets your attention",
+     "話に耳を傾ける",
+     "listen closely to what is said"
+    ]
+   ],
+   [
+    "へ",
+    [
+     "the way it is going",
+     "右へ傾く",
+     "lean toward the right"
+    ],
+    [
+     "the way you tip it",
+     "体を右へ傾ける",
+     "lean your body to the right"
+    ]
+   ]
+  ]
+ },
+ "history": [
+  {
+   "w": "かたぶく",
+   "when": "8th century",
+   "t": "The older form. It is already in the Man’yōshū, and its ぶ later became む: かたむく."
+  },
+  {
+   "w": "かぶく",
+   "t": "A different old verb, written with the same kanji and usually traced to かぶ, “head”. To tilt the head, then to dress and act wildly.",
+   "confidence": "medium",
+   "note": "Wiktionary marks how the kanji came to be used as unconfirmed"
+  },
+  {
+   "w": "歌舞伎",
+   "r": "かぶき",
+   "t": "Kabuki. It comes from かぶく, not from かたぶく. The kanji for song, dance and skill were fitted to the sound later.",
+   "pic": "stage"
+  }
+ ],
+ "poem": {
+  "ja": "やすらはで寝なましものを小夜更けて傾くまでの月を見しかな",
+  "say": "やすらわで、ねなましものを、さよふけて、かたぶくまでの、つきをみしかな",
+  "by": "赤染衛門, 11th century. No. 59 of the 百人一首",
+  "url": "https://ja.wikisource.org/w/index.php?title=%E5%B0%8F%E5%80%89%E7%99%BE%E4%BA%BA%E4%B8%80%E9%A6%96&oldid=240235",
+  "en": "I should have gone straight to sleep. Instead the night wore on, and I sat watching the moon until it sank."
+ },
+ "sentences": [
+  {
+   "ja": "日が傾いて来た。次第に私達は谷深く入ったことを感じた。",
+   "from": {
+    "source": "wikisource",
+    "title": "島崎藤村『千曲川のスケッチ』, 1912",
+    "url": "https://ja.wikisource.org/w/index.php?title=%E5%8D%83%E6%9B%B2%E5%B7%9D%E3%81%AE%E3%82%B9%E3%82%B1%E3%83%83%E3%83%81&oldid=172978"
+   }
+  },
+  {
+   "ja": "松竹は歌舞伎に力を入れたが、日活、大映は経営が傾いた。",
+   "from": {
+    "source": "wikipedia",
+    "title": "ウィキペディア「東映」",
+    "url": "https://ja.wikipedia.org/w/index.php?title=%E6%9D%B1%E6%98%A0&oldid=112268766"
+   }
+  },
+  {
+   "ja": "座敷童子を子供が弓矢で射たところ、座敷童子は家を去り、家運が傾いたという話が残されている。",
+   "from": {
+    "source": "wikipedia",
+    "title": "ウィキペディア「座敷童子」",
+    "url": "https://ja.wikipedia.org/w/index.php?title=%E5%BA%A7%E6%95%B7%E7%AB%A5%E5%AD%90&oldid=112029455"
+   }
+  },
+  {
+   "ja": "アリューシャン列島の南方約400kmの太平洋で左に80度傾いて航行不能となった。"
+  }
+ ],
+ "pictures": {
+  "open": {
+   "work": "nmaa-F1898.110",
+   "why": "The willow leans, and the brushed word leans with it."
+  },
+  "grass": {
+   "work": "chsdm-1976-103-6",
+   "why": "The grass all goes one way, as opinions do in 賛成に傾く."
+  },
+  "boat": {
+   "work": "met-45287",
+   "why": "It shows the thing itself: a boat heeling over."
+  },
+  "sun": {
+   "work": "cma-1985.316",
+   "why": "It shows the thing itself: the sun low in the west."
+  },
+  "beam": {
+   "work": "met-36505",
+   "why": "A great beam propped at a slant, for the pillar that tilted and fell."
+  },
+  "gust": {
+   "work": "met-36493",
+   "why": "A figure of speech. One gust, and everything you were holding goes: a business in trouble."
+  },
+  "kanji": {
+   "work": "met-55919",
+   "why": "亻, a person, and a head tipped over: the kanji 傾 acted out."
+  },
+  "ear": {
+   "work": "met-36632",
+   "why": "Two heads lean in to listen."
+  },
+  "letter": {
+   "work": "met-56793",
+   "why": "Her head leans over the letter, and her heart leans toward the one who wrote it."
+  },
+  "stage": {
+   "work": "cma-1985.333",
+   "why": "A kabuki actor. The word 歌舞伎 comes from かぶく."
+  }
+ }
+}

@@ -46,6 +46,7 @@ Shippori Mincho B1 and EB Garamond, both under the SIL Open Font License. The st
 
 No file of these is in the repository.
 
-- **大雅堂楷書千字文**, the Thousand Character Classic in Ike no Taiga's hand, printed 1826. The hand is Japanese and the
-  text is Chinese, so it fails the rule. The two large opening characters were cut from the same book.
+- **A page of 大雅堂楷書千字文**, the Thousand Character Classic in Ike no Taiga's hand, printed 1826. The hand is Japanese
+  and the text is Chinese, so its lines aren't shown. The two large opening characters were cut from the same book, and
+  single characters like those may be used (the owner, 24 December 2026).
 - **The ko-omote mask**, Freer F1918.53. The owner asked for a better one.

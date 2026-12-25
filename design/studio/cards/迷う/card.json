@@ -1,0 +1,381 @@
+{
+ "word": "迷う",
+ "reading": "まよう",
+ "tier": "picture",
+ "state": "the first version, which the owner preferred",
+ "says": "You are between ways and none of them has you yet: に names the way you lose, and か leaves the question open in front of the verb.",
+ "idea": "Every column on the page hangs straight like a thread in cloth, and wherever 迷う comes the thread slips out of its line, because that is what the word first meant.",
+ "acts": "In the opening 迷 drifts sideways off the line of う, dyed into real ramie cloth whose one seam runs down through the word and marks the line it left; う goes down among the irises and behind the bridge. A touch sends 迷 back into line and it drifts out again to the other side. Between 右か and 左か the word comes apart: 迷 is pulled to the left, う to the right. In each phrase the column runs true as far as に or か and slips exactly there. In the old poem まよひ strays at the shoulder, and under it a monk is mending his robe. In 迷子 the child has left its place, and the place is kept empty.",
+ "directions": [
+  {
+   "idea": "A maze or a forked path with the word somewhere inside it",
+   "expected": 0.9,
+   "chosen": false,
+   "why": "The first thing anyone draws. It shows the road and says nothing about deciding."
+  },
+  {
+   "idea": "The word fades into mist among the pines, and comes and goes as you scroll",
+   "expected": 0.7,
+   "chosen": false,
+   "why": "消える, 霧 or 隠れる would work as well in it. Fails the swap test."
+  },
+  {
+   "idea": "Two answers stand left and right and the verb swings between them for ever",
+   "expected": 0.45,
+   "chosen": false,
+   "why": "True for choosing, but it drops the road and the cloth. Kept as one section, not as the page."
+  },
+  {
+   "idea": "You scroll on and arrive at the same crossing again and again",
+   "expected": 0.25,
+   "chosen": false,
+   "why": "戻る or 繰り返す fits it just as well, and a repeated section breaks the page as a dictionary."
+  },
+  {
+   "idea": "The travellers of the Tales of Ise, lost on the way east, with a famous screen for each stop",
+   "expected": 0.3,
+   "chosen": false,
+   "why": "It illustrates a story. The story’s own verb is まどふ, not まよふ. Kept as one object in one section."
+  },
+  {
+   "idea": "Each column is a thread in cloth, and the one with 迷う in it has slipped out of line",
+   "expected": 0.1,
+   "chosen": true,
+   "why": "The big Japanese dictionary gives this as the original meaning. It holds the road and the choice in one act, and it shows where に and か do their work. No other word breaks a weave this way."
+  }
+ ],
+ "moves": [
+  "slipped-thread",
+  "between-two-lanes",
+  "strays-off",
+  "object-fills-the-wall",
+  "behind-the-stitching"
+ ],
+ "grounds": [
+  "pale blue ramie, close",
+  "white lining",
+  "the robe on the museum’s dark wall",
+  "signal amber",
+  "undyed white",
+  "old ink on paper",
+  "moss green",
+  "mid indigo"
+ ],
+ "season": "none in the word. The robe is for summer",
+ "works": [
+  "met-813665",
+  "cma-1962.163"
+ ],
+ "texts": [
+  "manyo-7-1265"
+ ],
+ "lessons": [
+  "real-untouched",
+  "no-made-brush",
+  "story-not-origin",
+  "japanese-sources",
+  "no-vector-among-paint",
+  "words-need-life",
+  "lists-differ",
+  "columns-right-to-left",
+  "scan-size",
+  "check-the-part"
+ ],
+ "rule_of_the_slip": "One law for the whole page. Straight columns share exact lanes. A slip is sideways only: never turned, faded, blurred or resized. In a phrase it moves the word about a third of its own width; at the largest size, between right and left, the word itself comes apart. Only 迷う is ever out of line. Two neighbours in the last section move down their own lanes, never out of them. The lane or the place it left stays empty. No thread, line or grid is drawn anywhere: the only real threads are in the photographs. Red marks what has slipped.",
+ "sections": [
+  {
+   "id": "open",
+   "role": "the word",
+   "leads": "迷, slipped",
+   "ground": "pale blue ramie, close",
+   "height_u": 680,
+   "layout": "The plain back of the robe, 1,040 px across. 迷う in one column at 196u, 迷 in red and 62u left of its lane, う dark in the lane. The type is multiplied into the cloth, so its weave and seam show through, and the robe’s own stitching, cut from the same photograph, lies over it: leaves, water lines and the bridge cross う.",
+   "moves": "It opens in line. After one second 迷 drifts out over about four seconds, slowing, and stays. Touching the word says it, brings 迷 back into line, and it drifts to the other side. With reduced motion it is simply shown out of line. The cloth never moves.",
+   "why_changed": "The cloth from the 700s can’t be used. This also puts the cloth and the road in one picture."
+  },
+  {
+   "id": "meaning",
+   "role": "reading and meaning",
+   "leads": "迷う in print, with まよう over it",
+   "ground": "white lining",
+   "text": [
+    "to lose your way; to be unable to choose",
+    "Verb. It began in cloth: when a weave wears thin, its threads slip out of line, and that was まよう. Then it was said of a mind that can’t settle, and of a road. Later it was mixed up with まどう, to be at a loss."
+   ],
+   "layout": "迷う level at 84u, reading over it, English beside it, the note under both."
+  },
+  {
+   "id": "road",
+   "role": "use: に",
+   "leads": "the robe",
+   "ground": "the robe on the museum’s dark wall",
+   "text": [
+    "道に迷う  lose your way",
+    "に marks the way you lose"
+   ],
+   "layout": "The whole photograph. The column hangs in the dark under the left sleeve, the English under the right. 迷う is heavier and brighter than 道に, so it leads in grey too."
+  },
+  {
+   "id": "hat",
+   "role": "the lost traveller",
+   "leads": "the black hat",
+   "ground": "the robe’s hem, very close",
+   "text": [
+    "A poet’s hat and fan. In the Tales of Ise no one knows the road."
+   ],
+   "layout": "Hat and fan fill well over half the width, one short line on the cloth. No strip under it.",
+   "why_changed": "Added once the picture was open. The museum says the hat and fan stand for the exiled poet, so the robe itself shows someone gone astray."
+  },
+  {
+   "id": "choice",
+   "role": "use: か … か",
+   "leads": "迷う, hung between",
+   "ground": "signal amber #e5a11c",
+   "text": [
+    "右か左かで迷う  be torn between right and left",
+    "行こうか迷っている  I can’t decide whether to go",
+    "どれにするか迷う  can’t choose which one"
+   ],
+   "layout": "右か at the right edge, 左か at the left, で on the axis between them. Under them 迷 at 210u is pulled out to the left and う to the right and lower, so the word is torn. Then two everyday phrases at 46u, each straight as far as か, then out of line. English beside the head of its own column.",
+   "moves": "A touch on 右か draws 迷 part of the way right; on 左か it draws う part of the way left. It stops short and lets go."
+  },
+  {
+   "id": "sentence",
+   "role": "a sentence",
+   "leads": "the sentence",
+   "ground": "undyed white #efeadf",
+   "text": [
+    "さんざん迷ったあげく、何も買わなかった。",
+    "After all that agonizing, I bought nothing."
+   ],
+   "layout": "Moved up, straight after the choices. Two columns at 50u from the right, broken at the comma. Only 迷った is out of its lane. The rest of the section is empty: nothing was bought.",
+   "moves": "A touch sends 迷った from side to side, and it ends where it began."
+  },
+  {
+   "id": "poem",
+   "role": "the oldest thread",
+   "leads": "the poem over the monk",
+   "ground": "old ink on paper",
+   "text": [
+    "今年行く / 新防人が / 麻衣 / 肩のまよひは / 誰か取り見む",
+    "This year’s new border guard, in his hempen robe: when the threads stray at the shoulder, who will see to it?",
+    "The poem is from a book put together in the 700s; the poet’s name is lost. まよひ is まよい in old spelling, written 間乱: a gap, a disorder.",
+    "The monk mending his robe: about 1350."
+   ],
+   "layout": "The whole scroll. The poem hangs in two columns at 38u in the empty paper above the monk, with its breaks where the pine branches come in. まよひ has strayed 20u. The last words, 誰か取り見む, stop just above the hand with the needle. The page says that poem and picture are from different times."
+  },
+  {
+   "id": "kanji",
+   "role": "迷子, and 迷 in other words",
+   "leads": "迷子",
+   "ground": "moss green #1f3328",
+   "text": [
+    "迷子 まいご  a lost child. A reading of its own",
+    "迷 alone is メイ or まよう",
+    "迷い まよい  hesitation; in Buddhism, a mind that hasn’t woken",
+    "迷惑 めいわく  trouble, bother",
+    "迷信 めいしん  superstition"
+   ],
+   "layout": "迷子 once, as one line at 120u: 迷, a place exactly one character wide left empty, and 子 at the far side with its own ご. The three others are quiet lines at 44u, in line.",
+   "moves": "Called with a touch, the child comes back to its place, and wanders off again."
+  },
+  {
+   "id": "others",
+   "role": "what it gets confused with",
+   "leads": "the three verbs side by side",
+   "ground": "mid indigo #27496b",
+   "text": [
+    "迷う  can’t choose, even what to order",
+    "悩む なやむ  it weighs on you",
+    "ためらう  you hold back from doing it"
+   ],
+   "layout": "迷う and 悩む at 84u, ためらう at 72u. Each does something different: 迷う slips sideways, 悩む stands with its weight on the floor of the section, ためらう takes shorter and shorter steps and stops."
+  }
+ ],
+ "claims": [
+  {
+   "says": "まよう first meant that the threads of a weave loosen and slip to one side; the uncertain mind came from that",
+   "source": "https://kotobank.jp/word/%E8%BF%B7%E3%81%86-635910 , 精選版 日本国語大辞典, note: 布の織目がゆるんで糸が片寄るというのが原義. デジタル大辞泉 marks the same sense as the original one",
+   "kind": "fact"
+  },
+  {
+   "says": "From the slipped threads the word turned to a mind that can’t settle. It is also said of a road",
+   "source": "https://kotobank.jp/word/%E8%BF%B7%E3%81%86-635910 , 精選版 日本国語大辞典, senses 6 and 7, first quoted from the Tale of Genji. Order of the two is not claimed. Its note: 原義 is the slipped threads, from which it came to mean matters or a mind that aren’t in order (read again by the maker, 2026-12-22)",
+   "kind": "fact"
+  },
+  {
+   "says": "まよう was later mixed up with まどう (惑う), to be at a loss",
+   "source": "https://www.weblio.jp/content/%E8%BF%B7%E3%81%86 , デジタル大辞泉: 7が原義で、のちに「まど（惑）う」と混同された (read 2026-12-22). The facts judge of round s1 read the same in both dictionaries at https://kotobank.jp/word/%E8%BF%B7%E3%81%86-635910",
+   "kind": "fact"
+  },
+  {
+   "says": "迷う is read まよう and means to lose one’s way, to be unable to choose",
+   "source": "studio context 迷う (Bunki’s dictionary entry)",
+   "kind": "reading"
+  },
+  {
+   "says": "道に迷う, どれにするか迷う and 行こうか迷っている are the usual ways to say it, and the question stands before the verb",
+   "source": "studio context 迷う (Bunki usage note)",
+   "kind": "fact"
+  },
+  {
+   "says": "～か～かで迷う: be torn between two things",
+   "source": "https://kotobank.jp/word/%E8%BF%B7%E3%81%86-635910 , デジタル大辞泉 sense 2, 進学か就職かで迷う. 右か左かで迷う is our own phrase on that pattern",
+   "kind": "fact"
+  },
+  {
+   "says": "The hat and fan near the hem stand for the exiled poet of the Tales of Ise",
+   "source": "https://www.metmuseum.org/art/collection/search/813665 , “an exiled ninth-century poet—alluded to on this robe by a courtier’s hat and a fan near the hem” (read 2026-12-22)",
+   "kind": "fact"
+  },
+  {
+   "says": "The robe shows Yatsuhashi from the Tales of Ise, is ramie, and was made in the mid-1800s",
+   "source": "https://www.metmuseum.org/art/collection/search/813665",
+   "kind": "fact"
+  },
+  {
+   "says": "In the Tales of Ise the travellers go on lost, with no one who knows the road, before they reach Yatsuhashi",
+   "source": "Tales of Ise 9, 道知れる人もなくて、まどひいきけり, https://www.asahi-net.or.jp/~sg2h-ymst/yamatouta/teika/t_siryou12.html . The story’s verb is まどふ, so the page must not say it uses 迷う",
+   "kind": "story"
+  },
+  {
+   "says": "The poem: 今年行く新防人が麻衣肩のまよひは誰か取り見む, read ことしゆく にいさきもりが あさごろも かたのまよいは たれかとりみん",
+   "source": "https://manyoshu-japan.com/12313/ (kana にひさきもり, まよひ, とりみむ), https://www.wakapoetry.net/mys-vii-1265/ and https://www.asahi-net.or.jp/~sg2h-ymst/manyok/manyok07.html",
+   "kind": "reading"
+  },
+  {
+   "says": "In this poem まよひ is the slipping of worn threads in cloth",
+   "source": "https://kotobank.jp/word/%E8%BF%B7%E3%83%BB%E7%B4%95-2084212 , 精選版 日本国語大辞典 sense 1, which quotes this poem",
+   "kind": "fact"
+  },
+  {
+   "says": "The poem writes まよひ as 間乱; the 新防人 we print is written 新嶋守 in the original",
+   "source": "https://manyoshu-japan.com/12313/ (original text 肩乃間乱者) and https://kotobank.jp/word/%E8%BF%B7%E3%83%BB%E7%B4%95-2084212",
+   "kind": "fact"
+  },
+  {
+   "says": "迷い is hesitation, and in Buddhism a mind that has not reached awakening",
+   "source": "https://kotobank.jp/word/%E8%BF%B7%E3%83%BB%E7%B4%95-2084212 , senses 5 and 6",
+   "kind": "fact"
+  },
+  {
+   "says": "The painting shows a monk mending his robe, about 1350, painter not known",
+   "source": "https://www.clevelandart.org/art/1962.163 . The seals read Kaō and Ninga and were added later, by the museum’s own record",
+   "kind": "fact"
+  },
+  {
+   "says": "迷子 is read まいご, 迷惑 めいわく, 迷信 めいしん",
+   "source": "studio context 迷子, 迷惑, 迷信 (Bunki’s dictionary entries)",
+   "kind": "reading"
+  },
+  {
+   "says": "悩む stresses worry, ためらう holds back from an act, 迷う can’t choose, even over what to order",
+   "source": "studio context 迷う (Bunki usage note)",
+   "kind": "fact"
+  },
+  {
+   "says": "間乱 glossed as a gap, a disorder",
+   "source": "The plain senses of the two characters: 間 a gap, 乱 disorder. A gloss of the spelling, not a dictionary entry",
+   "kind": "reading"
+  },
+  {
+   "says": "The Man’yōshū was put together in the 700s; the poet of 7.1265 is not named",
+   "source": "https://www.asahi-net.or.jp/~sg2h-ymst/manyok/manyok07.html for the poem. The date is the facts judge’s wording, round s1",
+   "kind": "fact"
+  },
+  {
+   "says": "に marks the way you lose: 道に迷う. The place takes で: 山中で道に迷う",
+   "source": "studio context 迷う (Bunki usage note, 道に迷う is the standard phrase for getting lost)",
+   "kind": "fact"
+  },
+  {
+   "says": "迷 is read メイ, and まよう as a verb",
+   "source": "studio context 迷う (Bunki’s kanji record: on メイ, kun まよ.う)",
+   "kind": "reading"
+  },
+  {
+   "says": "まいご is a reading that belongs to 迷子 as a whole",
+   "source": "studio context 迷う: 迷 has only メイ and まよ.う, so まい is not one of its own readings",
+   "kind": "reading"
+  },
+  {
+   "says": "The robe is seen from the back",
+   "source": "The museum’s photograph itself, https://www.metmuseum.org/art/collection/search/813665 : closed cloth with one centre seam and no front opening",
+   "kind": "fact"
+  },
+  {
+   "says": "さんざん迷ったあげく、何も買わなかった。 After all that agonizing, I bought nothing.",
+   "source": "Bunki original, grammar entry 〜あげく, prototypes/corridor/data/original/sky-context.json, with its own English",
+   "kind": "fact"
+  }
+ ],
+ "changed": "the pictures are cropped. The robe is shown three times: its back, whole, and its hem very close. In the first, the word is printed into the cloth and the robe’s own stitching is laid back over it. The poem and the scroll are two separate works, put together here.",
+ "wanted": [],
+ "if_the_pictures_fail": "If none of the three cloths shows its threads at 3x, don’t enlarge a blur. Open on plain undyed white, with the same slip, and say so here. The page still works. With no monk, 迷い joins the kanji section. If the robe has no quiet part, the column goes beside or under it. If neither the cloth nor the monk holds up, make it a letter card. If the poem follows on from amber too hard, change the ground, never the order of poem and monk.",
+ "known": [
+  {
+   "has": "\"迷\" at -",
+   "why": "The check reads the colour before it is multiplied into the blue cloth. What is seen is a dark red, about #7f1407 on #7fa9bf, over 4 to 1."
+  }
+ ],
+ "not_checked": [
+  "The pictures have been seen by the maker on screen, not on a phone.",
+  "新防人: original 新嶋守. It is read にひさきもり in two sources and にひしまもり (新島守) in the big dictionary. We follow the first.",
+  "右か左かで迷う was not found word for word in a source.",
+  "kotobank.jp could not be opened in the mending round; the note on まどう was read at weblio."
+ ],
+ "adds": {
+  "moves": [
+   {
+    "id": "between-two-lanes",
+    "does": "Two choices stand at the two edges of the phone and the verb comes apart between them, one character towards each.",
+    "how": "First choice at the right edge, second at the left, the particle on the axis. Below, the first character is pulled left and the second right and lower, so the order still reads. A touch draws one part of the way and it lets go.",
+    "state": "trial"
+   },
+   {
+    "id": "strays-off",
+    "does": "In a compound, one character has left its place and the place stays empty.",
+    "how": "Set the word as one line. Leave a gap exactly one character wide, the missing one at the far side, its own reading with it.",
+    "state": "trial",
+    "watch": "Only for a word where that character is the one that goes away: the child in 迷子."
+   },
+   {
+    "id": "behind-the-stitching",
+    "does": "Printed type lies in the cloth, and the cloth’s own embroidery passes in front of it.",
+    "how": "Multiply the type into the photograph. Cut the embroidery out of the same photograph by its difference from the plain cloth and lay it back on top, unchanged, only over the type.",
+    "state": "trial",
+    "watch": "Keep the character readable: let it lose no more than the tip of a stroke."
+   }
+  ]
+ },
+ "cost": {
+  "tokens_thousands": {
+   "plan": 292,
+   "make": 317,
+   "judge_1": 662,
+   "mend": 347,
+   "judge_2": 564
+  },
+  "total_thousands": 2182,
+  "minutes_end_to_end": 31,
+  "note": "Counted by the workspace for each agent, its own starting load included. That load is about 0.2 million an agent here, so a leaner terminal should spend much less. Pictures were fetched once for all five cards: 387 thousand in all."
+ },
+ "works_dropped": [
+  {
+   "id": "met-65115",
+   "why": "Looked at full size and at 3x: small black and white photographs, enlarged and blurred, of torn scraps pinned on grey. No thread can be followed. The robe’s own plain ramie, in colour, does the same thing better, and its straight seam shows the lane."
+  }
+ ],
+ "also_red": [
+  "まよひ",
+  "っている",
+  "った"
+ ],
+ "plan_changes": [
+  "Round s1 mend: the poem moved from flat indigo onto the monk’s scroll, and 迷い went from the scroll to the kanji list.",
+  "The sentence ただし、地図と土地を… was dropped, because it answers something the page never says. さんざん迷ったあげく… took its place, three sections higher.",
+  "The purple strip under the hat is gone.",
+  "迷う between right and left now comes apart instead of hanging in the middle."
+ ],
+ "spacing": "eye"
+}

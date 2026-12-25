@@ -1,0 +1,36 @@
+body { background: #0c0a08; }
+.crisp, .v { color: #14100d; }
+#open { height: 844u; background: #0c0a08; }
+.leaf { position: absolute; top: 0; width: 161u; height: 708u; }
+.leaf.l { left: 0; }
+.leaf.r { left: 229u; }
+.leaf img { position: absolute; display: block; }
+.gold { left: 0; top: 0; width: 161u; height: 708u; }
+.k1 { left: 8.567u; top: 42u; width: 148.4u; height: 245.2u; }
+.r1 { left: 15.081u; top: 472u; width: 140.9u; height: 146u; }
+.k2 { left: 5u; top: 48.402u; width: 137.5u; height: 269.6u; }
+.r2 { left: 22u; top: 470u; width: 102.6u; height: 150u; }
+.part { position: absolute; left: 0; top: 0; width: 390u; height: 708u; }
+#open .v, #open .gilt { color: #ecdcae; }
+#boat { height: 771u; background: #cfe0d8; }
+#boat .v { color: #14100d; }
+#flock { height: 566u; background: #1d2a2a; }
+#flock::before { content: ""; position: absolute; left: 0; top: 300u; width: 390u; height: 96u; z-index: 1; background: linear-gradient(to bottom, rgba(29,42,42,0), #1d2a2a 94u); }
+#flock .v, #flock .gm { z-index: 2; }
+#flock .v, #flock .gm { color: #f3e6d2; }
+#flock .v .h { color: #ff6a47; }
+#bird { height: 978u; background: #e8cdbc; --red: #9c1202; }
+#bird::before { content: ""; position: absolute; left: 0; top: 548u; width: 390u; height: 36u; z-index: 1; background: linear-gradient(to bottom, rgba(232,205,188,0), #e8cdbc 34u); }
+#bird .ri { left: 14u; top: 586u; width: 238u; z-index: 2; }
+#rocks { height: 719u; background: #3d7f8c; --red: #850d00; }
+#farewell { height: 803u; background: #c9ae85; --red: #8f1002; }
+#farewell::before { content: ""; position: absolute; left: 0; top: 711u; width: 390u; height: 92u; z-index: 1; background: #33271b; }
+#farewell > img { top: -92u; }
+#farewell .gm { z-index: 2; }
+#post { height: 806u; background: #2b2a29; }
+#post::before { content: ""; position: absolute; left: 0; top: 670u; width: 390u; height: 37u; z-index: 1; background: linear-gradient(to bottom, rgba(43,42,41,0), #2b2a29 36u); }
+#post .v, #post .gm { color: #f4efe6; }
+#post .v .h { color: #ff5a35; }
+.pale { color: #fbf3e2; }
+#credits { background: #17130f; color: #e9dcc4; }
+#credits cite { font-style: normal; }

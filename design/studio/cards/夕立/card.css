@@ -1,0 +1,25 @@
+/* 夕立. Dry grounds are light, wet ones dark. Nothing here is drawn: the rain is Hiroshige’s, the cloud Hokusai’s. */
+html, body { background: #e9e0cc; }
+body { color: #17181a; }
+#open { height: 633u; background: #2d2d2d; }
+#meaning { height: 310u; background: #e9e0cc; }
+.say { position: absolute; left: 20u; top: 252u; min-height: 45u; padding: 9u 0 0; font: 540 19u/23u GM, GME, serif; }
+.say::after { content: ""; display: block; height: 1u; margin-top: 3u; background: currentColor; }
+#caught { height: 856u; background: #312e2f; color: #f0ead9; }
+#caught .h, #sentence .h, .wet .h { color: var(--red-on-dark); }
+#edge { height: 600u; background: #d9bd7a; touch-action: pan-y; }
+.side { position: absolute; inset: 0; }
+.dry { background: #d9bd7a; color: #17181a; }
+.wet { background: #2b3238; color: #f0ead9; clip-path: inset(0 calc(390u - var(--edge, 203u)) 0 0); }
+.horse { position: absolute; left: 48u; top: 18u; width: 310u; text-align: center; font: 800 310u/310u JPC, JP, 'Hiragino Mincho ProN', serif; }
+.hit { left: 0; top: 18u; width: 390u; height: 390u; cursor: pointer; }
+/* The black under the runners is the black band of cloud at the top of the same print. */
+#sentence { height: 784u; background: #1b1d19; color: #f0ead9; }
+#thunder { height: 880u; background: #d4b892; }
+#credits { color: #35312a; font-family: GME, GM, JP, serif; } #credits b { color: #17181a; font-weight: 600; } #credits cite { font-style: normal; }
+/* せ stands on the wet side, so the edge doesn’t cut so small a letter. */
+#edge .v i:nth-child(10) { margin-left: -13u; }
+#after { height: 770u; background: #2d2d2d; }
+.ridge { pointer-events: none; }
+#sun .rb:last-child { margin-top: -52u; }
+.pale { color: #f0ead9; }

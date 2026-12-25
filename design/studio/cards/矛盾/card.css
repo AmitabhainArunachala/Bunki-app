@@ -1,0 +1,14 @@
+/* 矛盾. Units are 1/390 of the phone’s width. */
+html,body{background:#141311;color:#17120e}
+#open{height:700u;background:#4a6ba0}
+#meaning{height:262u;background:#e6dac4}
+.say{position:absolute;left:20u;top:204u;min-height:45u;padding:9u 0 0;font:540 19u/23u GM,GME,serif}
+.say::after{content:"";display:block;height:1u;margin-top:3u;background:currentColor}
+/* The orange of the title box. */
+#title{height:846u;background:#e2703c;color:#17120e}
+#hoko{height:820u;background:#c9b9ae}
+.rr{font-family:JP,serif;font-size:21u;line-height:28u;font-weight:600}
+.rr em{font:italic 500 17.5u/20u GM,serif;margin:0 2u 0 8u}.rr em:first-child{margin-left:0}
+#tate{height:719u;background:#26242a;color:#f2eada}
+#sentence{height:722u;background:#e6dac4}
+#credits{color:#dcd1b6}#credits b{color:#fff6e2;font-weight:600}#credits cite{font-style:normal}
