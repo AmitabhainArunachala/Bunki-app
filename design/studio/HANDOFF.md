@@ -23,7 +23,7 @@ The way there is a repeatable way to make thousands of Japanese word cards, each
 
 ## The plan put to the owner on 25 December
 
-Two sessions worked it out together, and the owner said go the same day. **The four pages of point 6 are built and in front of the owner, unanswered.** The tool is `design/studio/entry/`: read its README first. The pages themselves, the facts and the page that shows them beside the old entries are kept outside the repository, in `~/.dharma/bunki/word-pages/`. Don't build a fifth word before the owner has judged these four.
+Two sessions worked it out together, and the owner said go the same day. **The four pages of point 6 were built, and the owner said no to all four the same day:** they hold more, and they lost the beauty and feel of the word cards. 傾く had its card's own pictures and failed too, so the mixing is at fault, not only the missing art. Whether cards and dictionary stay separate is with the owner now. The tool is `design/studio/entry/`: read its README first. The pages themselves, the facts and the page that shows them beside the old entries are kept outside the repository, in `~/.dharma/bunki/word-pages/`. Don't build more words this way.
 
 1. **One page for every word.** A tool writes the facts from the app's own data, in the app's order and with its names: Kanji, Meaning, Usage, Examples, Forms, Compare. Word, reading, main meaning, level and kind of word are on the first screen. A check fails if anything from the old entry is missing.
 2. **Art takes over a part's picture, colour and lettering.** It never moves or drops a fact. Facts draw first, the picture loads after.
