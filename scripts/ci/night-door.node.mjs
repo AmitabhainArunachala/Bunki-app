@@ -40,6 +40,11 @@ test('an open switch gives addresses inside its own folder', () => {
     modules: [],
     pictures: [],
   });
+  const street = { wide: 'bridge/seat.webp', tall: 'bridge/seat-tall.webp' };
+  assert.deepEqual(nightPlan({ ...open, street }).street, {
+    wide: '/_night/bridge/seat.webp',
+    tall: '/_night/bridge/seat-tall.webp',
+  });
 });
 
 test('a switch that names anything else counts as off', () => {
@@ -57,6 +62,8 @@ test('a switch that names anything else counts as off', () => {
     { ...open, modules: ['https://elsewhere.example/x.mjs'] },
     { ...open, modules: ['voice/say.js'] },
     { ...open, pictures: ['air/tsuki.webp?x=1'] },
+    { ...open, street: { wide: 'bridge/seat.webp' } },
+    { ...open, street: { wide: 'bridge/seat.webp', tall: 'https://elsewhere.example/x.webp' } },
     'on',
     1,
   ])
@@ -144,6 +151,7 @@ const openNight = new Function(
   const json = null, joinSkyContext = null, CONTEXT = [], gaveBack = false, FILES_WAIT_MS = 5;
   let standing = '', lang = '', api = null;
   const makeHost = () => {}, drawSwitch = () => {}, settleIn = () => {}, sayGround = () => {}, switchTo = () => {};
+  const oldHold = () => log.push('the old one sleeps'), oldFree = () => log.push('the old one wakes');
   const settle = (state) => log.push(state), leaveStanding = () => { standing = ''; log.push('left'); };
   const mountStars = (kind) => log.push('today’s ' + kind + (night ? ' behind an open door' : ''));
   ${lift('inTime')}
@@ -176,7 +184,13 @@ test('a new sky with a file that never comes, or without one of its style sheets
     const late = new Promise((done) => setTimeout(() => done('still waiting'), 500));
     const opened = openNight({ bridge }, doorOf(log, laid), log, nights);
     assert.equal(await Promise.race([opened, late]), false);
-    assert.deepEqual(log, ['loading', 'left', 'taken out']);
+    assert.deepEqual(log, [
+      'the old one sleeps',
+      'loading',
+      'the old one wakes',
+      'left',
+      'taken out',
+    ]);
     assert.equal(nights[0](), null, 'the door stays shut for this visit');
   }
 });
@@ -184,11 +198,127 @@ test('a new sky with a file that never comes, or without one of its style sheets
 test('a new sky that fails after it stood gives way to today’s sky, once', async () => {
   const log = [];
   assert.equal(await openNight({ bridge: STANDS }, doorOf(log), log), true);
-  assert.deepEqual(log, ['loading', 'mounted']);
+  const stood = ['the old one sleeps', 'loading', 'mounted'];
+  assert.deepEqual(log, stood);
   globalThis.nightApp.fail(new Error('the drawing is lost'));
   globalThis.nightApp.fail(new Error('told twice'));
   delete globalThis.nightApp;
-  assert.deepEqual(log, ['loading', 'mounted', 'left', 'taken out', 'today’s star7']);
+  assert.deepEqual(log, [...stood, 'the old one wakes', 'left', 'taken out', 'today’s star7']);
+});
+
+/** The older screen's switch (show, hide) as the mount holds it, with a clock that stands until it is moved. */
+function olderScreen() {
+  const drawing = [];
+  const names = new Set();
+  const layer = {
+    inert: true,
+    classList: {
+      add: (n) => names.add(n),
+      remove: (n) => names.delete(n),
+      contains: (n) => names.has(n),
+    },
+    contains: () => false,
+  };
+  const heard = {};
+  const hear = (type, run) => (heard[type] = [...(heard[type] || []), run]);
+  const window = {
+    addEventListener: hear,
+    __DRIFT__: {
+      show() {
+        drawing.push('draws');
+        layer.inert = false;
+        layer.classList.add('active');
+      },
+      hide() {
+        drawing.push('sleeps');
+        layer.inert = true;
+        layer.classList.remove('active');
+      },
+    },
+  };
+  const at = { now: 1000, timers: new Map(), next: 1 };
+  const made = new Function(
+    'window',
+    'document',
+    'performance',
+    'setTimeout',
+    'clearTimeout',
+    `const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000, OLD_HAND_MS = 60, OLD_DRAG_MS = 20000;
+    let oldShow = null, oldHeld = false, oldUntil = 0, oldTimer = 0, settledIn = false, gaveBack = false;
+    const oldSettleStop = () => {}, oldSettle = () => {}, skyStands = () => true;
+    ${['oldSleep', 'oldWake', 'oldWrap', 'oldRest', 'oldHold', 'oldFree', 'oldGiveBack'].map(lift).join('\n')}
+    return { oldHold, oldFree, oldRest, settled: () => { settledIn = true; } };`,
+  )(
+    window,
+    {
+      hidden: false,
+      activeElement: null,
+      getElementById: (id) =>
+        ({ 'drift-layer': layer, lvl: { addEventListener: hear } })[id] || null,
+    },
+    { now: () => at.now },
+    (run, ms) => (at.timers.set(at.next, [at.now + ms, run]), at.next++),
+    (id) => at.timers.delete(id),
+  );
+  const pass = (ms) => {
+    at.now += ms;
+    for (const [id, [when, run]] of [...at.timers])
+      if (when <= at.now) {
+        at.timers.delete(id);
+        run();
+      }
+  };
+  const press = (type) => heard[type].forEach((run) => run());
+  const stands = () => !layer.inert && names.has('active');
+  return { ...made, app: window.__DRIFT__, drawing, pass, press, stands };
+}
+
+test('the older screen draws nothing while the new sky is the first screen, and the layer they share stands', () => {
+  const w = olderScreen();
+  w.oldHold();
+  w.app.show(); // the app opens the first screen
+  assert.ok(w.stands());
+  w.app.hide(); // a room is opened
+  assert.ok(!w.stands());
+  w.app.show(); // and left again
+  w.pass(60000);
+  assert.ok(w.stands());
+  assert.deepEqual(w.drawing, ['sleeps'], 'only the app’s own hide went through');
+});
+
+test('an older screen that has started is put to sleep, and wakes for a press on the level control only', () => {
+  const w = olderScreen();
+  w.app.show();
+  w.oldHold();
+  assert.ok(w.stands());
+  assert.deepEqual(w.drawing.splice(0), ['draws', 'sleeps']);
+  w.press('pointerdown');
+  w.pass(5000);
+  assert.deepEqual(w.drawing, ['draws'], 'awake as long as the finger stays');
+  w.press('pointerup');
+  w.pass(100);
+  assert.deepEqual(w.drawing.splice(0), ['draws', 'sleeps']);
+  assert.ok(w.stands());
+  w.press('pointerup');
+  w.pass(100);
+  assert.deepEqual(w.drawing, [], 'a finger that leaves anything else wakes nothing');
+});
+
+test('when the new sky cannot stand the older screen runs again', () => {
+  const w = olderScreen();
+  w.oldHold();
+  w.app.show();
+  w.oldFree();
+  assert.deepEqual(w.drawing.splice(0), ['draws']);
+  w.app.show();
+  assert.deepEqual(w.drawing.splice(0), ['draws'], 'the app’s own switch is back');
+  w.oldHold();
+  w.settled();
+  w.drawing.splice(0);
+  w.oldFree(); // after it stood: awake at first, then at rest under today's sky
+  w.pass(7000);
+  assert.deepEqual(w.drawing, ['draws', 'sleeps']);
+  assert.ok(w.stands());
 });
 
 test('the mount reads the one switch and keeps today’s sky as the way back', () => {

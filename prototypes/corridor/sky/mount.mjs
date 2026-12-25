@@ -161,9 +161,12 @@ const settle = (state, reason = '') => {
 const here = (path) => new URL(path, import.meta.url).href;
 /** The new sky's door (night-door.mjs holds the one switch). `night` stays null where the build carries today's sky only. */
 let night = null;
+/** The street of such a build has pictures of its own: { wide, tall }, or {} where the build names none. */
+let nightStreet = null;
 const doorRead = import(here('night-door.mjs')).then(
   (door) => {
     night = door.nightPlan();
+    if (night) nightStreet = night.street || {};
     return night ? door : null;
   },
   () => null,
@@ -409,9 +412,14 @@ async function mountChart(instance) {
  * app left it (active, not inert), because the sky is inside it. It is woken with its own switch (show) whenever something of it is
  * wanted: when the app shows the first screen again (the app's call to show passes through here, so a changed study record is read
  * and its words are redrawn), and when the level control is used (it decides which words are the learner's own). After a little
- * while awake it sleeps again. If the sky stands down, the old screen is given back awake and this is undone. */
+ * while awake it sleeps again. If the sky stands down, the old screen is given back awake and this is undone.
+ *   WHERE THE NEW SKY IS THE FIRST SCREEN the old one does not run at all (26 Dec 2026). It is held from the start (oldHold), before
+ * the app first shows it: the app's call to show then only keeps the layer standing. It is awake for a press on the level control,
+ * as long as the press lasts, and for a moment when the street is opened, whose signs carry its words. When the new sky cannot
+ * stand it is let go (oldFree) and runs as it does under today's sky. */
+const OLD_HAND_MS = 60, OLD_DRAG_MS = 20000, OLD_SIGNS_MS = 700;
 const OLD_SETTLE_MS = 6000, OLD_WAKE_MS = 1600, OLD_LEVEL_MS = 4000, OLD_STILL_MS = 900;
-let oldShow = null, oldUntil = 0, oldTimer = 0, oldSettleTimer = 0;
+let oldShow = null, oldHeld = false, oldUntil = 0, oldTimer = 0, oldSettleTimer = 0;
 const oldSettleStop = () => { clearTimeout(oldSettleTimer); oldSettleTimer = 0; };
 const skyStands = () => !gaveBack && document.documentElement.getAttribute('data-bunki-sky') === '1';
 function oldSleep() {
@@ -438,19 +446,51 @@ function oldWake(ms) {
   if (layer && layer.classList.contains('active') && !layer.inert && !document.hidden) oldShow.call(D);
   clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, ms + 20);
 }
-function oldRest() {
+/** From here on the old screen's own switch passes through this file, and the level control wakes it. */
+function oldWrap() {
   const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
-  if (!D || !layer || oldShow || typeof D.show !== 'function' || typeof D.hide !== 'function') return;
+  if (!D || !layer || oldShow || typeof D.show !== 'function' || typeof D.hide !== 'function') return false;
   oldShow = D.show;
   D.show = function () {
+    if (oldHeld) { layer.inert = false; layer.classList.add('active'); return undefined; }
     const r = oldShow.apply(this, arguments);
     if (skyStands()) { oldSettleStop(); oldUntil = Math.max(oldUntil, performance.now() + OLD_WAKE_MS); clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, OLD_WAKE_MS + 20); }
     return r;
   };
   const lvl = document.getElementById('lvl');
-  if (lvl) for (const type of ['pointerdown', 'keydown', 'click']) lvl.addEventListener(type, () => oldWake(OLD_LEVEL_MS), true);
+  if (lvl && !oldWrap.heard) {
+    oldWrap.heard = true;
+    const held = { pointerdown: OLD_DRAG_MS, keydown: OLD_HAND_MS, click: OLD_HAND_MS };
+    for (const type of ['pointerdown', 'keydown', 'click']) lvl.addEventListener(type, () => oldWake(oldHeld ? held[type] : OLD_LEVEL_MS), true);
+    // (the old screen takes the level when the finger leaves, by a listener of its own that was there first)
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => {
+      if (!oldHeld || oldUntil <= performance.now()) return;
+      oldUntil = performance.now() + OLD_HAND_MS; clearTimeout(oldTimer); oldTimer = setTimeout(oldSleep, OLD_HAND_MS + 20);
+    }, true);
+  }
+  return true;
+}
+function oldRest() {
+  if (!oldWrap()) return;
   oldUntil = performance.now() + OLD_SETTLE_MS; oldTimer = setTimeout(oldSleep, OLD_SETTLE_MS + 20);
   oldSettle(oldUntil);
+}
+/** The new sky is the first screen: the old one does not start, and one that has started sleeps. */
+function oldHold() {
+  oldWrap();
+  if (!oldShow || oldHeld) return;
+  oldHeld = true;
+  clearTimeout(oldTimer); oldSettleStop(); oldUntil = 0;
+  const layer = document.getElementById('drift-layer');
+  if (!layer || !layer.classList.contains('active') || layer.inert) return;
+  window.__DRIFT__.hide();
+  layer.inert = false; layer.classList.add('active');
+}
+/** The new sky is out of this visit: the old screen runs again, as it does under today's sky. */
+function oldFree() {
+  if (!oldHeld) return;
+  oldGiveBack();
+  if (settledIn) oldRest();
 }
 /* (level-up, 28 Nov 2026) NO LONGER AWAKE THAN ITS WORDS NEED. After every load the old screen was left awake six seconds so that the sky could read the learner's own words
  * from it. Measured in a test browser with a record like a learner's (universe-level-up/tools/arrival-check.mjs, four runs on the builds 023ae77f8 and 587349f76): the record
@@ -486,6 +526,7 @@ function oldSettle(until) {
   oldSettleStop(); oldSettleTimer = setTimeout(tick, 120);
 }
 function oldGiveBack() {
+  oldHeld = false;
   clearTimeout(oldTimer); oldSettleStop();
   const D = window.__DRIFT__, layer = document.getElementById('drift-layer');
   if (!D || !oldShow) return;
@@ -815,8 +856,10 @@ const CONTEXT = ['share_alike', 'proprietary_safe', 'original'].map(
  * once they are here. (Until version 3 a window under 720 px kept the old screen too: the engine now lays an opened
  * word out for a phone, proved in WebKit at 390 x 844 by tools/sky-first-screen.test.mjs.) */
 async function mountOnce() {
-  if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]'))
+  if (window.__bunkiSkyMount || document.querySelector('script[src*="/design/sky/"]')) {
+    oldGiveBack();
     return settle('stood-down', 'another sky is mounting');
+  }
   window.__bunkiSkyMount = 'app';
   await inTime(doorRead, 'the new sky’s door', 4000).catch(() => null);   // (a door that does not answer is a shut door: today's sky)
   const kind = engineChoice();
@@ -901,11 +944,12 @@ function styleSheet(path) {
   });
 }
 /** While the street's files arrive its own picture stands there (street-still.webp: the same eye, the same lens), so the
- * first thing he sees is the street. Until that picture is here, and if it never is, the old first screen stays in sight. */
+ * first thing he sees is the street. Until that picture is here, and if it never is, the old first screen stays in sight.
+ * A build with the new sky has the new street: there its own opening picture stands (nightStreet), and before that, or
+ * without one, the dark of the night. */
 let still = null;
 function showStill(run) {
-  const picture = new Image();
-  picture.onload = () => {
+  const lay = (src) => {
     const layer = document.getElementById('drift-layer');
     if (run !== streetRun || gaveBack || !layer || (api && api.S && api.S.ready)) return;
     makeHost(layer);
@@ -913,10 +957,16 @@ function showStill(run) {
     still = document.createElement('div');
     still.id = 'bunki-street-still';
     still.setAttribute('aria-hidden', 'true');
-    still.style.backgroundImage = `url("${picture.src}")`;
+    if (src) still.style.backgroundImage = `url("${src}")`;
     host.appendChild(still);
   };
-  picture.src = here('street-still.webp');
+  if (nightStreet) lay('');
+  const own = !nightStreet ? here('street-still.webp')
+    : window.innerWidth / Math.max(1, window.innerHeight) < 0.8 ? nightStreet.tall : nightStreet.wide;
+  if (!own) return;
+  const picture = new Image();
+  picture.onload = () => lay(picture.src);
+  picture.src = own;
 }
 function dropStill(gently = false) {
   const old = still;
@@ -926,9 +976,10 @@ function dropStill(gently = false) {
   old.classList.add('gone');
   setTimeout(() => old.remove(), 420);
 }
-/** Between two first screens the ground is never left empty: if the next one is not up shortly, the old words show. */
+/** Between two first screens the ground is never left empty: if the next one is not up shortly, the old words show. (Not
+ * where the new sky is on its way back: its night stands meanwhile, and giveWay lets the old words show if it fails.) */
 function neverEmpty() {
-  setTimeout(() => { if (!api && !still) document.documentElement.removeAttribute('data-bunki-sky'); }, 700);
+  setTimeout(() => { if (!api && !still && !oldHeld) document.documentElement.removeAttribute('data-bunki-sky'); }, 700);
 }
 
 async function mountStreet() {
@@ -940,6 +991,7 @@ async function mountStreet() {
   settle('loading');
   const refused = drawingRefused();
   if (refused) return toStars(new Error(refused));
+  if (oldHeld) { oldHeld = false; oldWake(OLD_SIGNS_MS); }
   try {
     showStill(run);
     const [module] = await inTime(Promise.all([import(here('kyoto/kyoto.mjs')), styleSheet('kyoto/kyoto.css'), joinedData()]), 'the street’s files');
@@ -1047,6 +1099,7 @@ async function switchTo(kind) {
 async function openNight() {
   const door = await doorRead;
   if (!door) return false;
+  oldHold();
   standing = 'star7';
   status.engine = 'night';
   settle('loading');
@@ -1079,6 +1132,7 @@ function giveWay(door, error) {
   status.night = String(error?.message || error);
   console.warn('The new sky could not open', status.night);
   night = null;
+  oldFree();
   leaveStanding();
   door.liftNight(document);
 }
@@ -1131,6 +1185,7 @@ else {
       mountOnce();
     } else if (tries > 120) {
       stop();
+      oldGiveBack();
       settle('off', 'no first screen');
     }
   };
@@ -1146,5 +1201,8 @@ else {
     clearInterval(wait);
     heard.disconnect();
   };
-  doorRead.then(look);
+  doorRead.then(() => {
+    if (night && engineChoice() === 'star7') oldHold();
+    look();
+  });
 }

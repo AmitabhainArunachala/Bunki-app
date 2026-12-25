@@ -16,19 +16,22 @@ const FILE = /^(?:[a-z0-9][a-z0-9_-]*\/)+[a-z0-9][a-z0-9._-]*\.(?:mjs|css|webp)$
 const named = (list, kind) =>
   Array.isArray(list) && list.every((name) => typeof name === 'string' && FILE.test(name) && name.endsWith(kind));
 
-/** What the door opens, as addresses on this origin: null when the build carries no new sky or the switch is not sound. */
+/** What the door opens, as addresses on this origin (`street`: the new street's opening picture, for a wide and for a
+ * tall screen): null when the build carries no new sky or the switch is not sound. */
 export function nightPlan(night = NIGHT) {
   if (!night || typeof night !== 'object') return null;
-  const { base, bridge, styles = [], modules = [], pictures = [] } = night;
+  const { base, bridge, styles = [], modules = [], pictures = [], street = null } = night;
   if (typeof base !== 'string' || !FOLDER.test(base)) return null;
   if (!named([bridge], '.mjs') || !named(styles, '.css') || !named(modules, '.mjs') || !named(pictures, '.webp'))
     return null;
+  if (street && !named([street.wide, street.tall], '.webp')) return null;
   const at = (name) => base + name;
   return {
     bridge: at(bridge),
     styles: styles.map(at),
     modules: modules.map(at),
     pictures: pictures.map(at),
+    ...(street && { street: { wide: at(street.wide), tall: at(street.tall) } }),
   };
 }
 
