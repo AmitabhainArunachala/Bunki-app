@@ -1016,6 +1016,12 @@ export function installVoiceLayer(host) {
           paint(false);
           mine.button?.removeAttribute('aria-busy');
           if (spoken === mine) spoken = null;
+          // nothing of a card's passage is recorded yet: its word is said, where the card may say it (request.instead)
+          if (code === 'no-recording' && state === 'error' && !mine.voiced && !automatic && request.instead?.length && mine.button?.isConnected) {
+            speakFrom(mine.button, { ...request, sentences: request.instead, instead: null, single: true });
+            yieldEnded(mine);
+            return;
+          }
           // no sound was made: his tap is told why, in words; a read by itself says nothing
           // (done with a code: what is recorded of it was said, and the rest is not recorded yet)
           const why = state === 'error' ? code || 'speak-failed' : state === 'done' ? code || (mine.voiced ? null : 'nothing-to-say') : null;
@@ -2157,7 +2163,8 @@ export function installVoiceLayer(host) {
    * front leaves it alone (only the control stops it, or the answer being shown). Where the front hides the answer the
    * gap is a pause and what it hides is never asked for (frontPassagePieces); a kanji card's gap prints how the missing
    * kanji is read, so its passage is said whole (deckFrontReads). At an address with no voice it says the word alone, where
-   * the front prints it and its recording is there, and else it does not stand. */
+   * the front prints it and its recording is there, and else it does not stand. Where the host can make nothing new and no
+   * sentence of the passage is recorded, a press says that word instead of nothing. */
   function mountWholeFront(card, face) {
     const kind = card.dataset.kind, id = card.dataset.card;
     const reads = (whole) => deckFrontReads({ kind, pieces: frontPassagePieces(card.querySelector('.kp-sentence')), whole }, japaneseSentences) || [];
@@ -2187,7 +2194,7 @@ export function installVoiceLayer(host) {
       control.addEventListener('click', (event) => {
         event.stopPropagation();
         if (!control.isConnected || card.querySelector('.kp-answer')) return;
-        speakFrom(control, { sentences: saying(says), voiceKey: key,
+        speakFrom(control, { sentences: saying(says), voiceKey: key, instead: says.word ? [says.word] : null,
           onNote: (line) => { control.title = line || ''; noteBeside(control, line); } });
       });
       row.append(control);

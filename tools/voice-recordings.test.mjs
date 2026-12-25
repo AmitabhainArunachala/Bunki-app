@@ -3,10 +3,11 @@
  * the network are stand-ins, so nothing sounds and nothing is paid for. */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNodeVoice } from '../services/voice/node.mjs';
 import {
@@ -516,5 +517,92 @@ describe('the route', () => {
       await new Promise((done) => server.close(done));
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the front of a card whose passage nobody has recorded', () => {
+  /** The layer's own press, lifted from its source; `answers` says how each read it starts ends. */
+  function presser(answers) {
+    const source = readFileSync(
+      new URL('../prototypes/corridor/modules/voice-layer.mjs', import.meta.url),
+      'utf8',
+    );
+    const from = source.indexOf('  function speakFrom(button, request) {');
+    const to = source.indexOf('  /** The word the read yielded to has ended', from);
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const reads = [],
+      lines = [];
+    const press = runInNewContext(`let spoken = null; ${source.slice(from, to)}\nspeakFrom`, {
+      inOneBreath: (sentences) => sentences,
+      audible: (sentences) => sentences,
+      manualPassage: false,
+      dropLine() {},
+      tapLoading: () => false,
+      tapSpeaking: () => false,
+      standLine: (onNote, line) => onNote?.(line),
+      silenceLine: (why) => why,
+      readerBusy: () => false,
+      prime() {},
+      reader: { justStopped: null, rate: 1 },
+      anchorOf: () => null,
+      host: {},
+      yieldEnded() {},
+      barChanged() {},
+      standing: null,
+      seam: {
+        read(asked) {
+          reads.push(asked);
+          const [state, code] = answers.shift();
+          if (state === 'done') asked.onSource();
+          asked.onState(state, code);
+          return { state };
+        },
+      },
+    });
+    const button = {
+      isConnected: true,
+      dataset: {},
+      classList: { toggle() {} },
+      setAttribute() {},
+      removeAttribute() {},
+    };
+    return {
+      reads,
+      lines,
+      press: (request) => press(button, { onNote: (l) => lines.push(l), ...request }),
+    };
+  }
+  const passage = [{ text: '長い文だ。' }, { text: '次の文だ。' }];
+
+  it("says the card's word instead, once, and no line stands", () => {
+    const { reads, lines, press } = presser([['error', 'no-recording'], ['done']]);
+    press({ sentences: passage, voiceKey: 'word:交渉', instead: [{ text: 'こうしょう' }] });
+    expect(reads.map((read) => read.sentences.map((one) => one.text))).toEqual([
+      ['長い文だ。', '次の文だ。'],
+      ['こうしょう'],
+    ]);
+    expect(reads[1].voiceKey).toBe('word:交渉');
+    expect(lines.filter(Boolean)).toEqual([]);
+  });
+
+  it('says why when the word is not recorded either, and never asks a third time', () => {
+    const { reads, lines, press } = presser([
+      ['error', 'no-recording'],
+      ['error', 'no-recording'],
+    ]);
+    press({ sentences: passage, voiceKey: 'word:交渉', instead: [{ text: 'こうしょう' }] });
+    expect(reads).toHaveLength(2);
+    expect(lines).toEqual(['no-recording']);
+  });
+
+  it('leaves every other silence, and a front that hides its word, as they are', () => {
+    const other = presser([['error', 'offline']]);
+    other.press({ sentences: passage, voiceKey: 'word:交渉', instead: [{ text: 'こうしょう' }] });
+    expect(other.reads).toHaveLength(1);
+    const hidden = presser([['error', 'no-recording']]);
+    hidden.press({ sentences: passage, voiceKey: 'word:交渉', instead: null });
+    expect(hidden.reads).toHaveLength(1);
+    expect(hidden.lines).toEqual(['no-recording']);
   });
 });
