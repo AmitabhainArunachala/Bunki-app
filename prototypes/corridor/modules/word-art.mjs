@@ -2,7 +2,8 @@
  *
  * word-art/index.json is the one record of the pictures: { words: [{ seq, word, reading, en, file, w, h, kind, alt: { ja,
  * en }, ground, ink, say, face, focus, work | made }] }. `kind` is "open" (no letters in the file: the word is laid over it
- * as live type, inside `say`, a box in fractions of the picture) or "lettered" (the word is brushed into the picture, so
+ * as live type, inside `say`, a box in fractions of the picture; `down` writes it downward, `over` lets the small line
+ * above it run wider than the box) or "lettered" (the word is brushed into the picture, so
  * all of it is shown and only the reading and meaning stand under it; `whole` marks the ones whose word runs low, which a
  * phone makes small enough to show to its last letter on the first screen). `work` credits a museum's picture, `made` one made
  * by AI. A picture is loaded when its word is opened, never ahead. */
@@ -107,6 +108,7 @@ export function mountWordArt(sheet, row, { lang = 'ja' } = {}) {
     say.style.top = `${y0 * 100}%`;
     say.style.setProperty('--wa-room', String(x1 - x0));
     if (row.down) say.dataset.down = '';
+    if (row.over) say.dataset.over = '';
   } else {
     if (row.whole) art.dataset.whole = '';
     say.append(...[reading, meaning].filter(Boolean));

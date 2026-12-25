@@ -8,7 +8,7 @@
  *   the letters  a word laid over a picture stays inside the picture
  *
  * Part of preview-gate.mjs, which opens a few of the words; word-art.yml opens all of them. A photograph of every page goes to <shots>/word-art. */
-/* global URL, document, getComputedStyle, setTimeout, window */
+/* global URL, clearTimeout, document, getComputedStyle, setTimeout, window */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,7 +112,8 @@ async function openApp(browser, base, viewport, engine, withArt, dark, calm) {
     null,
     { timeout: 60000 },
   );
-  await (await record).finished().catch(() => {});
+  // its answer, not its end: Chrome never calls a file finished whose text the page does not read (the 404 above)
+  await record;
   await page.waitForTimeout(300);
   return { page, context };
 }
@@ -192,6 +193,11 @@ function faultsOf(row, view, seen, viewport) {
   }
   if (seen.word)
     say(
+      seen.word.left < seen.say.left - 2 || seen.word.right > seen.say.right + 2,
+      `its letters leave their place (${Math.round(seen.word.left)} to ${Math.round(seen.word.right)})`,
+    );
+  if (seen.word)
+    say(
       seen.word.left < seen.art.left ||
         seen.word.right > seen.art.right ||
         seen.word.top < seen.art.top ||
@@ -208,10 +214,17 @@ export async function checkWordArt({ browser, engine, base, shots, part = '1/1' 
   const began = Date.now();
   const wrong = [];
   const entries = new Map();
+  const stands = {};
   const walk = async (view, viewport, withArt, dark = false) => {
+    const name = `${view} ${viewport.width}${dark ? ' dark' : ''}${withArt ? '' : ' without'}`;
+    stands[name] = 'opening the app';
     const calm = view === 'desk' || dark || !withArt;
     const { page, context } = await openApp(browser, base, viewport, engine, withArt, dark, calm);
+    // a word opened before the app has read the record gets its picture a moment later, so one word is opened first
+    await openWord(page, words[0]);
+    await settled(page, withArt);
     for (const row of words) {
+      stands[name] = row.word;
       const first = await openWord(page, row);
       const seen = await settled(page, withArt);
       const was = entries.get(row.seq) ?? {};
@@ -246,14 +259,27 @@ export async function checkWordArt({ browser, engine, base, shots, part = '1/1' 
         await page.screenshot({ path: file('-entry'), type: 'jpeg', quality: 60 });
       }
     }
+    stands[name] = 'closing';
     await context.close();
+    stands[name] = 'done';
   };
-  await Promise.all([
+  // a page that never answers must not take the gate's whole time with it
+  const limit = part === 'few' ? 8 : 30;
+  let timer;
+  const late = new Promise((_, fail) => {
+    timer = setTimeout(
+      () => fail(new Error(`not done in ${limit} minutes: ${JSON.stringify(stands)}`)),
+      limit * 60000,
+    );
+  });
+  const walks = Promise.all([
     walk('phone', PHONE, true),
     walk('phone', PHONE, false),
     walk('phone', PHONE, true, true),
     ...DESKS.map((desk) => walk('desk', desk, true)),
   ]);
+  walks.catch(() => {});
+  await Promise.race([walks, late]).finally(() => clearTimeout(timer));
   // parts of an entry arrive late on a busy machine, so a pair that differs is opened once more with nothing else running
   const differs = ({ with: a, without: b } = {}) => JSON.stringify(a) !== JSON.stringify(b);
   const again = words.filter((row) => differs(entries.get(row.seq)));
