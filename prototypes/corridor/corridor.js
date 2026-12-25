@@ -16515,8 +16515,9 @@ function buildListenRow(p) {
   mark.type = 'button';
   mark.id = 'listen-open';
   mark.append(uiIcon('speaker'), el('span', 'tool-word', tx('聞く', 'Listen')));
-  if (!clips.length && !live) {
+  if (live ? !live.available : !clips.length) {
     // F (the lead's ruling, 2026-10-18): with no recording for this article there is no mark at all — no dead control.
+    // The same at an address with no voice, where nothing would answer the press (voice-layer.mjs, articleHeard).
     // The row stays as an empty, hidden place (its passage named, so a late manifest or the voice layer can arm it in place)
     listenRow.classList.add('is-pending');
     listenRow.dataset.open = 'false';
@@ -40337,6 +40338,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       deckWordReading: (cardId) => deckCardReading(cardId),
       // and its dictionary form: the control keys its voice by it, as the answer side does (one word, one clip)
       deckWordTerm: (cardId) => deckCardReading(cardId, 'term'),
+      // and the card's whole passage: a kanji card's front says it whole (modules/card-audio.mjs, deckFrontReads)
+      deckCardPassage: (cardId) => deckCardReading(cardId, 'ja'),
       // the reading the app's own list gives a written word (人気 is にんき): only such a word was listened to, and another
       // reading or a word outside the list is asked for in kana (modules/voice-readings.mjs)
       usualReading: (word) => D.words?.[word]?.r || '',
@@ -40420,7 +40423,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
 }
 /** A deck card's word's stored reading, from the deck's own file (the player's: the same address, kept in the browser's cache),
  * read once per deck. The deck player (decks/player) draws no reading on a question side, so this is where it is had.
- * `field` 'term': the word's dictionary form instead (the question side's control keys its voice by it, as the answer's does). */
+ * `field` 'term': the word's dictionary form instead (the question side's control keys its voice by it, as the answer's does);
+ * 'ja': the card's passage. */
 const deckReadings = new Map();
 function deckCardReading(cardId, field = 'reading') {
   const id = S.view === 'deckplay' ? S.deckPlay : null;
@@ -40431,7 +40435,7 @@ function deckCardReading(cardId, field = 'reading') {
       : fetch(new URL(`./decks/${id}/deck.json`, import.meta.url), { cache: 'force-cache' }).then((res) => (res.ok ? res.json() : null));
     deckReadings.set(id, loaded.then((deck) => {
       const map = new Map();
-      for (const word of deck?.words || []) for (const card of word.cards || []) if (word.reading) map.set(card.id, { reading: word.reading, term: word.term || '' });
+      for (const word of deck?.words || []) for (const card of word.cards || []) if (word.reading) map.set(card.id, { reading: word.reading, term: word.term || '', ja: card.ja || '' });
       return map;
     }).catch(() => { deckReadings.delete(id); return new Map(); }));
   }
@@ -42968,6 +42972,8 @@ function dressStage(visit, stage, { word, label, token, kind, nodeFor, reading, 
     voice.type = 'button';
     voice.id = 'mini-voice';
     voice.lang = 'ja';
+    // what it says, for the voice layer: brought near before the press, and no 音 where nothing can say the word
+    voice.dataset.voiceText = reading; voice.dataset.voiceWord = label;
     voice.title = tx(...VOICE_WORDS.listen);
     voice.setAttribute('aria-label', voice.title);
     // what the voice door said in this visit stays said: the stage drawn again (a return from the page, a redraw) shows it

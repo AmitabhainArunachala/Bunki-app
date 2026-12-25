@@ -50,8 +50,9 @@ const boundary =
     .map(([name, value]) => 'const ' + name + ' = ' + value + ';')
     .join('\n');
 
-/** The app's voice layer (no private preview), on a page whose body is `html`; `run` drives it in the page. */
-async function inApp(html, run) {
+/** The app's voice layer (no private preview), on a page whose body is `html`; `run` drives it in the page. `whole` is the
+ * card's passage as the deck has it, where the page may ask for it. */
+async function inApp(html, run, whole = null) {
   const { page, origin, close } = await openCorridorSourcePage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -66,7 +67,7 @@ async function inApp(html, run) {
       window.client={ready:async()=>{},paired:()=>true,configured:()=>true};
       const host={document,el,tx:(ja,en)=>en,uiIcon:()=>el('i'),view:()=>'practice',passage:()=>null,
         quiet(){},cardRevealed:()=>false,bySelf:()=>false,
-        deckWordReading:async()=>'もり',deckWordTerm:async()=>'森'};
+        deckWordReading:async()=>'もり',deckWordTerm:async()=>'森',deckCardPassage:async()=>${JSON.stringify(whole)}};
       document.body.innerHTML=${JSON.stringify(html)};
       const api=installVoiceLayer(host);
       window.fixture={api,
@@ -135,7 +136,18 @@ describe('the deck card front: the one control reads the whole front as printed'
     expect(got.turns[0].texts).toEqual(['私は', 'へ行きました。']);
   }, 30000);
 
-  test('a character card (字: one kanji whose reading is the answer) keeps no control, as before', async () => {
+  test('a character card (字: it prints how the missing kanji is read): the whole passage, as the back says it', async () => {
+    const got = await inApp(
+      card('ji', '彼は<span class="kp-blank">〔ざい〕</span>産を持つ。とても広い。'),
+      press,
+      '彼は財産を持つ。とても広い。',
+    );
+    expect(got.control).toBe(true);
+    expect(got.turns[0].texts).toEqual(['彼は財産を持つ。', 'とても広い。']);
+    expect(got.turns[0].voiceKey).toBe('word:森');
+  }, 30000);
+
+  test('a character card whose passage is not at hand keeps no control: the rest of the word alone would be read wrongly', async () => {
     const got = await inApp(
       card('ji', '彼は<span class="kp-blank">〔ざい〕</span>産を持つ。'),
       press,

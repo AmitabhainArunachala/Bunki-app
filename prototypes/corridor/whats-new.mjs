@@ -189,6 +189,16 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet' },
   },
   {
+    id: 'recordings-everywhere',
+    ja: '宙の録音を、どの画面でも',
+    en: 'The sky’s recordings, on every screen',
+    lineJa: '宙のために録音した声が、カード、ことばの紙、例文でもすぐに鳴ります。漢字を一字たずねるカードの表にも「聞く」がつきました。まだ録音のない文では、短くそう伝えます。',
+    lineEn: 'The voices recorded for the sky now play at once on cards, word pages and examples too. A card that asks for one kanji has a speaker on its front. Where nothing is recorded yet, the speaker says so in a few words.',
+    go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
+    land: { see: '#sheet' },
+    needs: 'voice',
+  },
+  {
     id: 'one-step-back',
     ja: '「戻る」は、どの部屋からも一つずつ',
     en: 'Back goes one step, from every room',
