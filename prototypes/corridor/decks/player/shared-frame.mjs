@@ -416,6 +416,16 @@ try {
       const term=window.document?.querySelector('aside.word-popover .term-block'),text=input?.segments?.length===1?input.segments[0].text:null;
       return text&&term?.querySelector('h1')?.textContent===text?term.querySelector('.reading')?.textContent??'':'';
     };
+    /** While the host can make nothing new and a card's passage has no recording, its word is said where the passage
+     * begins, on the answer side only: { key, text, reading } or null. The word box asks for its word in the same way. */
+    const wordInstead=(target,input)=>{
+      const text=input?.segments?.length===1?input.segments[0].text:null;
+      if(!text||!window.document?.querySelector('section.study[data-study="back"]'))return null;
+      const plain=value=>String(value??'').replace(/[〜～…\s]+/gu,''),letters=value=>plain(value).replace(/[^\p{L}\p{N}ー]+/gu,'');
+      const card=catalog.find(entry=>(entry.guid??entry.noteGuid)===target&&entry.term&&
+        (plain(entry.ja).startsWith(plain(text))||letters(entry.term)===letters(text)));
+      return card?{key:'word:'+card.term.replace(/\s+/gu,''),text:plain(card.term),reading:card.reading??''}:null;
+    };
     Object.defineProperty(window,'nihongoSpeak',{
       value:Object.freeze({
         web:true,
@@ -425,10 +435,16 @@ try {
         speak:(target,speechInput,options)=>{
           const input=structuredClone(speechInput);
           // Clone only the immutable speech data. A cross-frame abort signal must stay live.
-          const reading=printedReading(input),queued=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true;
-          const asked={...(queued&&options?.signal?{signal:options.signal}:{}),...(reading?{reading}:{})};
-          const reply=Object.keys(asked).length?voicePort.speak(target,input,asked):voicePort.speak(target,input);
-          return Promise.resolve(reply).then(attachRaw);
+          const queued=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true;
+          const ask=(to,what,reading)=>{
+            const asked={...(queued&&options?.signal?{signal:options.signal}:{}),...(reading?{reading}:{})};
+            return Promise.resolve(Object.keys(asked).length?voicePort.speak(to,what,asked):voicePort.speak(to,what)).then(attachRaw);
+          };
+          return ask(target,input,printedReading(input)).then(reply=>{
+            const word=reply?.ok===false&&reply.error==='recording-missing'?wordInstead(target,input):null;
+            if(!word)return reply;
+            return ask(word.key,{...input,segments:[{...input.segments[0],text:word.text}]},word.reading).then(said=>said?.ok===true?said:reply);
+          });
         },
         ...(typeof voicePort.local==='function'?{
           local:(target,speechInput)=>Promise.resolve(voicePort.local(target,structuredClone(speechInput))).then(attachRaw),

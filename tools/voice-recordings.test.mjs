@@ -33,7 +33,7 @@ import { createStudyVoiceBridge } from '../prototypes/corridor/modules/shared-st
 import { voiceLineOf } from '../prototypes/corridor/modules/voice-lines.mjs';
 import { voiceSeed } from '../prototypes/corridor/modules/nihongo-speech/audio/speech-text.mjs';
 
-/* global fetch, Request, Response, URL */
+/* global fetch, Request, Response, URL, structuredClone */
 
 const APP = 'https://bunki.test';
 const LIST = `${APP}/api/recordings/map.json`;
@@ -628,5 +628,75 @@ describe('the front of a card whose passage nobody has recorded', () => {
     hidden.press({ sentences: passage, voiceKey: 'word:交渉', instead: null });
     expect(hidden.reads).toHaveLength(1);
     expect(hidden.lines).toEqual(['no-recording']);
+  });
+});
+
+describe('a Study card whose passage nobody has recorded', () => {
+  const cards = [
+    { guid: 'a', term: '交渉', reading: 'こうしょう', ja: '長い交渉だ。次の文だ。' },
+    { noteGuid: 'g', term: '〜前に／〜てから', reading: '', ja: '寝る前に読む。' },
+  ];
+  /** The frame's own bridge, lifted from its source; `reply(target, text)` is the parent's answer. */
+  function room(reply, { back = true } = {}) {
+    const source = readFileSync(
+      new URL('../prototypes/corridor/decks/player/shared-frame.mjs', import.meta.url),
+      'utf8',
+    );
+    const from = source.indexOf('    const printedReading=(input)=>{');
+    const to = source.indexOf('  // Bunki', from);
+    const asked = [];
+    const window = {
+      document: {
+        querySelector: (css) =>
+          back && css.includes('section.study[data-study="back"]') ? {} : null,
+      },
+    };
+    const voicePort = {
+      speak: async (target, input, options) => {
+        asked.push([target, input.segments[0].text, options?.reading ?? '']);
+        return reply(target, input.segments[0].text);
+      },
+    };
+    const body = source.slice(from, to).replace(/\}\s*$/u, '');
+    runInNewContext(body, {
+      window,
+      voicePort,
+      port: {},
+      catalog: cards,
+      attachRaw: (one) => one,
+      structuredClone,
+    });
+    const say = (target, text) => window.nihongoSpeak.speak(target, { segments: [{ text }] });
+    return { asked, say };
+  }
+  const missing = { ok: false, error: 'recording-missing' };
+  const words = (target) => (target.startsWith('word:') ? { ok: true, cache: 'local' } : missing);
+
+  it('says its word where the passage begins, and the next sentence ends the read as before', async () => {
+    const { asked, say } = room(words);
+    expect(await say('a', '長い交渉だ。')).toMatchObject({ ok: true });
+    expect(await say('a', '次の文だ。')).toEqual(missing);
+    expect(asked).toEqual([
+      ['a', '長い交渉だ。', ''],
+      ['word:交渉', '交渉', 'こうしょう'],
+      ['a', '次の文だ。', ''],
+    ]);
+  });
+
+  it('a grammar card says its pattern, which is asked for as it is printed', async () => {
+    const { asked, say } = room(words);
+    expect(await say('g', '前に、てから')).toMatchObject({ ok: true });
+    expect(asked[1]).toEqual(['word:〜前に／〜てから', '前に／てから', '']);
+  });
+
+  it('nothing is said in its place on the question side, after another refusal, or without the word', async () => {
+    const front = room(words, { back: false });
+    expect(await front.say('a', '長い交渉だ。')).toEqual(missing);
+    expect(front.asked).toHaveLength(1);
+    const offline = room(() => ({ ok: false, error: 'network-failed' }));
+    expect(await offline.say('a', '長い交渉だ。')).toEqual({ ok: false, error: 'network-failed' });
+    expect(offline.asked).toHaveLength(1);
+    const none = room(() => missing);
+    expect(await none.say('a', '長い交渉だ。')).toEqual(missing);
   });
 });
