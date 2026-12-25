@@ -54,7 +54,9 @@ export function layNight(doc, plan) {
         }),
     ),
   );
-  for (const href of plan.pictures) add('link', { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href });
+  // (a page that opened on the night has already asked for its pictures, with everything else of its first seconds)
+  if (!doc.defaultView?.__bunkiEarly)
+    for (const href of plan.pictures) add('link', { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href });
   for (const src of plan.modules) add('script', { type: 'module', src });
   laid.set(doc, { sheets, parts });
   return sheets;
