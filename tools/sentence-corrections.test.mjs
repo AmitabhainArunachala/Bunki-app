@@ -47,6 +47,24 @@ test('a sentence stands under the word it uses, not under one that is written al
   expect(wordsOn(11487)).toContain('来場');
 });
 
+test('the collection of examples has the same corrected English under the same sentence', () => {
+  const now = new Map(CORRECTIONS.english.map((item) => [item.textSha256, item.now]));
+  const { sharding } = json('data/proprietary_safe/examples/manifest.json');
+  const wrong = [];
+  let found = 0;
+  for (let i = 0; i < sharding.sentenceShards; i += 1)
+    for (const [tokens, english] of json(
+      `data/proprietary_safe/examples/s-${String(i).padStart(2, '0')}.json`,
+    )) {
+      const line = now.get(sha256(tokens.map((t) => t[0]).join('')));
+      if (!line) continue;
+      found += 1;
+      if (english !== line) wrong.push([english, line]);
+    }
+  expect(wrong).toEqual([]);
+  expect(found).toBe(CORRECTIONS.english.length);
+});
+
 test('every corrected English line is the new one, and no old line is left', () => {
   expect(CORRECTIONS.english).toHaveLength(140);
   for (const { sentence, was, now } of CORRECTIONS.english) {

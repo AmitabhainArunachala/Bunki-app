@@ -161,6 +161,7 @@ describe('Q03 first-screen default (star7 default with Kyoto door)', () => {
         `
         'use strict';
         let { standing, api, gaveBack, streetRun, status, dataUrl, joined, still, host } = env;
+        const oldHeld = false; // no newer sky holds this one asleep
         const window = env.window;
         const document = env.document;
         const navigator = { webdriver: false };

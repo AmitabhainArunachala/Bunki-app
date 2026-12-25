@@ -29,7 +29,13 @@ test('ordinary phone pages share the reading paper without blanketing an immersi
   ])
     assert.ok(paper.includes('> ' + v), v);
   assert.ok(rules.includes('background: var(--phone-page, transparent); border-radius: 0;'));
-  assert.equal((source.match(/--phone-page:/g) || []).length, 2);
+  // of the context deck only the landing is a composed scene; its cards, contents and close lie on the paper
+  assert.ok(
+    rules.includes(
+      "body[data-view='contextdeck'] #app > main:has(> .cd-room:not(.cd-home)) { " + key + ' }',
+    ),
+  );
+  assert.equal((source.match(/--phone-page:/g) || []).length, 3);
 });
 test('after review the local sheet carries its own contrast through all looks', () => {
   const rule = css('rooms/today.css').match(

@@ -166,6 +166,7 @@ export const CORRIDOR_REQUIRED_ROOTS = [
   'decks/context-dense/standalone.html',
   'decks/context-dense/basic.tsv',
   'decks/context-dense/english.json',
+  'decks/context-dense/ruby.json',
   'decks/player/engine.js',
   'decks/player/quick-answer.js',
   'decks/player/mount.js',

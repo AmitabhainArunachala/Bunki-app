@@ -957,7 +957,7 @@ function entryCueReading(node) {
   if (node?.seq == null || node.seq === '' || !nonEmptyString(node.reading)) return node?.reading;
   const row = dictionaryRowBySeq(node.seq);
   if (!Array.isArray(row) || String(row[0]) !== String(node.seq)) return node.reading;
-  const kana = entryKanaIndex(row, node.reading);
+  const kana = entryKanaIndex(row, node.reading, node.id);
   return kana >= 0 ? row[5][kana] : node.reading;
 }
 

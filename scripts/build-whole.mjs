@@ -13,7 +13,10 @@
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
 // sky/night-door.mjs is written on. The page's one empty place gets the sky's first moment (its first-light files, by
 // value), so that a visit that opens in the sky is night from the first paint and not paper until the sky stands.
+// The clips under audio/w/ and audio/s/ in a voice that the site's own lock (audio/voice-lock.json) does not agree to stay
+// out: the app refuses to play them, and they are two fifths of all its files. Tools and tests here still read them.
 // Nothing here goes back into this repository, and no page is patched when served: a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
+// If the private sky carries a design for the rooms (owners/rooms/rooms.json), the two pages wear it: dress() below.
 // Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
 // makes them: the opened door, /_night/ and the new street are named. /api/ (the clips) never passes through the worker.
@@ -85,6 +88,8 @@ const DOOR = {
   pictures: ['yama', 'karasawa', 'azusa', 'vein', 'getsu', 'oku', 'veil', 'kasumi'].map(
     (n) => `air/${n}.webp`,
   ),
+  // the new street's opening picture, for a wide and for a tall screen: it stands while the street loads
+  street: { wide: 'bridge/seat.webp', tall: 'bridge/seat-tall.webp' },
 };
 const FIRST = 'bridge/wave.json';
 
@@ -98,7 +103,13 @@ const LIGHT = {
     ['bridge/first-light.mjs', 'script'],
   ],
 };
+/** The mark on a page's html element by which its first lines know, before the first paint, that this build carries
+ * the new sky (prototypes/corridor/index.html reads data-new-sky, as look-seal.js and modules/learner.mjs do). */
+export const withSkyMark = (html) => html.replace(/<html\b/u, '<html data-new-sky');
 const STREET = 'sky/kyoto/';
+// the rooms' design, if the sky carries one: its own list says what the page wears, and every file stays in the sky
+const ROOMS = 'rooms/';
+const WORN = /^[a-z0-9][a-z0-9/-]*\.(?:css|mjs)$/u;
 // a module's own imports by address, as they stand in its text
 const IMPORTS =
   /(?:^|[;}\s*/])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?(['"])((?:\.{1,2}\/|\/)[^'"\s]+)\1/gu;
@@ -125,6 +136,16 @@ function filesUnder(root, keep = () => true) {
   return out.sort();
 }
 
+/** Whether a file of the site is a clip in a voice that nobody hears any more. */
+function retiredClips(site) {
+  const lock = join(site, 'audio/voice-lock.json');
+  const agreed = existsSync(lock) && JSON.parse(readFileSync(lock, 'utf8')).narration?.voices;
+  return (rel) => {
+    const voice = agreed && /^audio\/[ws]\/([^/]+)\//u.exec(rel)?.[1];
+    return !!voice && !Object.hasOwn(agreed, voice);
+  };
+}
+
 function commitOf(folder) {
   try {
     const git = (...a) =>
@@ -145,6 +166,8 @@ function commitOf(folder) {
  * import, nearest first. A name of the sky's own that is not there stops the build, so that the list cannot go stale
  * unseen; one of the app's that is gone is left out and said. `fileOf(address)` is the file laid there, or undefined. */
 export function firstWave(names, styles, fileOf) {
+  const lacks = ['app', 'sky', 'boot', 'data', 'pictures'].filter((k) => !Array.isArray(names[k]));
+  if (lacks.length) refuse(`the new sky’s ${FIRST} has no list for: ${lacks.join(', ')}`);
   const night = (name) => `/_night/${name}`;
   const gone = [...names.sky, ...names.pictures].filter((name) => !fileOf(night(name)));
   if (gone.length) refuse(`the new sky’s ${FIRST} names what is not there: ${gone.join(', ')}`);
@@ -173,6 +196,51 @@ export function firstWave(names, styles, fileOf) {
   };
 }
 
+/** The page wearing the design of the rooms. A private sky may carry a list, owners/rooms/rooms.json: the words written
+ * on <html data-weave>, a title, and the style sheets and modules of that folder (served as /_night/rooms/). The page
+ * gets addresses and nothing else, so no part of the design enters this repository. The same page and the same folder
+ * give the same page. No sky, a sky without the list, or a page that already wears it: the page comes back as it was.
+ * A list that names what is not there, or a page without one place for each part, is refused. */
+export function dress(html, { sky = null } = {}) {
+  const folder = sky ? join(sky, 'owners', ROOMS) : null;
+  if (!folder || !existsSync(join(folder, 'rooms.json'))) return html;
+  if (/<html\b[^>]*\sdata-weave=/u.test(html)) return html;
+  const list = JSON.parse(readFileSync(join(folder, 'rooms.json'), 'utf8'));
+  const words = list.weave ?? [];
+  const files = [...(list.styles ?? []), ...(list.modules ?? [])];
+  if (!Array.isArray(words) || !words.length || words.some((w) => !/^[a-z]+$/u.test(w)))
+    refuse('the rooms’ list names no plain words for the page');
+  for (const name of files)
+    if (!WORN.test(name) || !lstatSync(join(folder, name), { throwIfNoEntry: false })?.isFile())
+      refuse(`the rooms’ list names what is not there: ${name}`);
+  if (
+    (list.styles ?? []).some((n) => !n.endsWith('.css')) ||
+    (list.modules ?? []).some((n) => !n.endsWith('.mjs'))
+  )
+    refuse('the rooms’ list mixes style sheets and modules');
+  const at = (name) => `/_night/${ROOMS}${name}`;
+  const styles = (list.styles ?? []).map((n) => `    <link rel="stylesheet" href="${at(n)}" />\n`);
+  const modules = (list.modules ?? []).map(
+    (n) => `    <script type="module" src="${at(n)}"></script>\n`,
+  );
+  const once = (text, mark, to, what) =>
+    text.split(mark).length === 2
+      ? text.replace(mark, () => to)
+      : refuse(`the page has no single place for the rooms’ ${what}`);
+  let page = once(
+    html,
+    /<html(?=[\s>])/u.exec(html)?.[0] ?? '<html',
+    `<html data-weave="${words.join(' ')}"`,
+    'words',
+  );
+  if (typeof list.title === 'string' && list.title && !/[<>&]/u.test(list.title)) {
+    const title = /<title>[^<]*<\/title>/u.exec(page)?.[0];
+    if (title) page = once(page, title, `<title>${list.title}</title>`, 'title');
+  }
+  page = once(page, '  </head>', `${styles.join('')}  </head>`, 'style sheets');
+  return once(page, '  </body>', `${modules.join('')}  </body>`, 'modules');
+}
+
 const AT_ONCE = 40; // files laid at the same time: there are tens of thousands of small ones
 
 /** Whether a folder that need not stand yet would lie inside a git work tree. */
@@ -187,10 +255,13 @@ function insideRepository(folder) {
   }
 }
 
+/** `link`: true for every file, or the names of the parts whose files may be linked. `streetSource`: the folder the
+ * street was built from, when `street` itself is in no repository. */
 export async function buildWhole({
   site,
   sky,
   street = null,
+  streetSource = street,
   out,
   link = false,
   limitGiB = 6,
@@ -249,6 +320,7 @@ export async function buildWhole({
     styles: DOOR.styles.filter(present),
     modules: DOOR.modules.filter(present),
     pictures: DOOR.pictures.filter(present),
+    ...(Object.values(DOOR.street).every(present) && { street: DOOR.street }),
   };
 
   // what goes where: [address in the build, file it comes from, part]
@@ -258,8 +330,11 @@ export async function buildWhole({
       ? refuse(`two files for one address: ${to}`)
       : plan.set(to, { from, part });
   // what the whole build brings itself takes the place of the site's own: its street, and its answer "no voice here"
+  const retired = retiredClips(site);
+  let leftOut = 0;
   for (const rel of filesUnder(site))
-    if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
+    if (retired(rel)) leftOut += 1;
+    else if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
       put(rel, join(site, rel), 'site');
   for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
     put(`_night/${rel}`, join(owners, rel), 'sky');
@@ -289,6 +364,17 @@ export async function buildWhole({
   const opening = first
     ? `    <script>\n      window.__bunkiFirstWave = ${JSON.stringify(first.wave)};\n    </script>\n${light}`
     : light;
+  // the two pages as they will stand, made before anything is laid: a refusal here leaves nothing behind
+  const made = pages.map(([name, text]) => [
+    name,
+    dress(
+      text.replace(LIGHT.place, () => opening),
+      { sky },
+    ),
+  ]);
+  const wears = made.some(
+    ([, text], i) => text.length !== pages[i][1].replace(LIGHT.place, () => opening).length,
+  );
 
   const stage = `${out}.making-${process.pid}`;
   try {
@@ -316,7 +402,7 @@ export async function buildWhole({
           const target = join(stage, to);
           // another disk, or one without links: copy
           const linked =
-            link &&
+            (link === true || (link && link.includes(part))) &&
             (await linkFile(from, target).then(
               () => true,
               () => false,
@@ -333,8 +419,8 @@ export async function buildWhole({
     const failed = hands.find((one) => one.status === 'rejected');
     if (failed) throw failed.reason;
     // the sky's first moment, in the page's one empty place
-    for (const [name, text] of pages) {
-      const page = Buffer.from(text.replace(LIGHT.place, () => opening));
+    for (const [name, text] of made) {
+      const page = Buffer.from(withSkyMark(text));
       writeFileSync(join(stage, name), page);
       record(name, 'door', page);
     }
@@ -401,6 +487,7 @@ export async function buildWhole({
       parts[f.part].files += 1;
       parts[f.part].bytes += f.bytes;
     }
+    const hashOf = (path) => files.find((f) => f.path === path).sha256;
     const root = createHash('sha256');
     for (const f of files) root.update(f.path).update('\0').update(f.sha256).update('\0');
     const identity = {
@@ -410,14 +497,19 @@ export async function buildWhole({
         gitSha: siteIdentity.gitSha ?? null,
         buildId: siteIdentity.buildId ?? null,
         sourceDirty: siteIdentity.sourceDirty ?? null,
+        clipsLeftOut: leftOut,
       },
       sky: commitOf(sky),
-      street: street ? commitOf(street) : null,
+      street: street ? commitOf(streetSource) : null,
+      // neither is in the sky's repository, so the build says which ones it carries
+      recordings: { clips: clips.length - 1, mapSha256: hashOf('api/recordings/map.json') },
+      voiceRouteSha256: hashOf(VOICE_ROUTE),
       door,
       first: first && {
         files: Object.values(first.wave).flat().length,
         missing: first.missing,
       },
+      rooms: wears ? '/_night/rooms/rooms.json' : null,
       serve:
         'a static web server with this folder at the top of the origin, over http on this computer or over https',
       contentTypes: CONTENT_TYPES,

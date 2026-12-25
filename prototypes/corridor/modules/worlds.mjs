@@ -3474,7 +3474,8 @@ function worldPickerEsc(e) {
 }
 
 function worldName(t) {
-  return tx(t.name, {
+  // a look the rooms wear under a sky without a twin carries its own English name (corridor.js, lookNow)
+  return tx(t.name, t.en || {
     sumi: 'Ink on kozo paper', shu: 'Vermilion on shell white', iwa: 'Umber on persimmon paper',
     rokusho: 'Shell white on black lacquer', yoru: 'Gold on indigo', hokusai: 'Hokusai Prussian blue',
     akafuji: 'Red Fuji', nami: 'The Great Wave', keyblock: 'Woodblock ink',
