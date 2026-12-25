@@ -48,7 +48,7 @@ const article = (id, base, count) => ({
 const a = article('synthetic-source-a', 41, 19),
   b = article('synthetic-source-b', 1, 26);
 const key = (p, s) => voiceKeyOf('article', p.id) + '|' + normaliseSpeechText(s.text);
-async function make(t, { omit = [], missing = [] } = {}) {
+async function make(t, { omit = [], missing = [], makesNew = true } = {}) {
   const memory = createMemoryClipStorage(),
     ids = new Map(),
     wait = new Map();
@@ -125,6 +125,7 @@ async function make(t, { omit = [], missing = [] } = {}) {
     manualPassage: false,
     voiceless: () => false,
     articleHeard: () => true,
+    client: { makesNew: () => makesNew },
     articlePractice: null,
     clips: store,
     normaliseSpeechText,
@@ -318,3 +319,21 @@ test('an actual complete offline replay reads and plays 26 local byte tags in se
   assert.equal(f.api.state(b).active, false);
   assert.equal(f.api.state(b).silent, null);
 });
+
+for (const makesNew of [false, true]) {
+  test(
+    'a read that ended where nothing is recorded yet ' +
+      (makesNew
+        ? 'is taken up there once recordings can be made'
+        : 'begins again while none can be made'),
+    async (t) => {
+      const f = await make(t, { makesNew });
+      await f.start(b);
+      f.stop();
+      f.reader.index = 3;
+      f.reader.failed = { pid: b.id, code: 'no-recording' };
+      await f.start(b);
+      assert.equal(f.heard.at(-1), makesNew ? 4 : 1);
+    },
+  );
+}

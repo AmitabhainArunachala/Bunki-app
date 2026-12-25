@@ -1420,7 +1420,9 @@ export function installVoiceLayer(host) {
         barChanged();
         return;
       }
-      startReader(p, reader.pid === p.id ? reader.index : 0, { press: true });
+      // a read that ended where no recording is to be had begins again while none can be made: what is recorded is heard
+      const stuck = reader.failed?.code === 'no-recording' && client.makesNew?.() === false;
+      startReader(p, reader.pid === p.id && !stuck ? reader.index : 0, { press: true });
     },
     nextRate() {
       reader.rate = READER_RATES[(READER_RATES.indexOf(reader.rate) + 1) % READER_RATES.length];
