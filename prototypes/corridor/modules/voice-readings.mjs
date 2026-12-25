@@ -9,8 +9,9 @@ const KANJI = /[\p{Script=Han}々〆ヶ]/u;
 const WRITTEN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー]+$/u;
 const READING = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u;
 
-/** Words of the app's own list (data/share_alike/words.json) that a listening check of all its words (2026-12-24) heard right
- * from their kana and not from the written word. */
+/** Words of the app's own list (data/share_alike/words.json) that a listening check of recorded words (December 2026) heard
+ * right from their kana and not from the written word. Four are added by rule: 行く, 何, 毎月 and 毎年 are said with their
+ * other reading, so ゆく, なん, まいげつ and まいねん are asked for in kana. */
 export const READ_OTHERWISE =
   'お礼 おれい この頃 このごろ ただ中 ただなか 悪しからず あしからず 悪口 わるくち 或 ある 或は あるいは ' +
   '位はい いはい 為 ため 為る する 萎びる しなびる 萎む しぼむ 違える ちがえる 一月 ひとつき 一昨昨日 さきおととい ' +
