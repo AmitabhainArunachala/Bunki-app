@@ -29,6 +29,15 @@ export const ROWS = Object.freeze([
     land: { room: true, see: '.today-plan' },
   },
   {
+    id: 'one-language',
+    ja: '言語の選択はひとつ',
+    en: 'One language choice',
+    lineJa: '湖の学習室は、Bunkiで選んだ言語で開きます。学習室の設定で言語を変えると、Bunkiもその言語になり、次に開いたときもそのままです。',
+    lineEn: 'The Study Room opens in the language you chose for Bunki. Change the language in the room’s Settings and Bunki follows, and keeps it for your next visit.',
+    go: '?room=study-room',
+    land: { room: true, see: '.today-plan' },
+  },
+  {
     id: 'trial-cards',
     ja: '毎日の新しいカード',
     en: 'New cards every day',

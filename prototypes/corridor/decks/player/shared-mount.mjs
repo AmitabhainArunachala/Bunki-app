@@ -388,7 +388,7 @@ export function hideRoom() {
   room?.voice?.stopAll?.();
 }
 
-export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}={}) {
+export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null,language=null}={}) {
   roomCards=typeof cards?.keep==='function'?cards:null;
   const host=roomHost();
   host.hidden=false;host.style.display='block';markRoomOpen(true);
@@ -442,13 +442,20 @@ export async function showRoom({english=true,cards=roomCards,voiceOnReveal=null}
     write:on=>{voiceOnReveal.write(on===true);},
     subscribe:follow=>{followers.add(follow);return ()=>{followers.delete(follow);};},
   }):null;
+  // Bunki's one language choice goes the same way: the room reads it, follows it when shown again, and writes back a
+  // change the learner makes in the room's own Settings.
+  const hostLanguage=typeof language?.read==='function'&&typeof language?.write==='function'?Object.freeze({
+    read:()=>language.read()==='en'?'en':'ja',
+    write:value=>{language.write(value==='en'?'en':'ja');},
+    subscribe:follow=>{followers.add(follow);return ()=>{followers.delete(follow);};},
+  }):null;
   // M6 · an unpaired room's card requests become Bunki cards; a paired room's go to its own server, as before
   const keeper=!paired&&roomCards?roomCards:null;
   frame.bunkiStudyPort=Object.freeze({adapter,room:true,leave:leaveRoom,setGround:setRoomGround,barReady:()=>{if(room===mine)host.querySelector('[data-room-exit]')?.remove();},tools:roomTools,
     ...(typeof paired?.synchronize==='function'?{syncNow:async()=>{await paired.synchronize();}}:{}),binding:sharedPresentationBinding(adapter),...(audio?{audio}:{}),...(voice?{voice}:{}),
     ...(!voice&&!audio?{silent:true}:{}),
     ...(keeper?{requestCard:roomCardRequest(keeper),intentJournal:roomCardJournal(adapter.intentJournal,adapter.identity.learner,keeper)}:{}),
-    ...(hostVoice?{voiceOnReveal:hostVoice}:{})});
+    ...(hostVoice?{voiceOnReveal:hostVoice}:{}),...(hostLanguage?{language:hostLanguage}:{})});
   frame.src=url.href;
   host.replaceChildren(frame);roomExit(host,english);host.dataset.studyRoom='ready';mine.state='ready';
   const unhear=paired?.onClosed?.(notice=>{
