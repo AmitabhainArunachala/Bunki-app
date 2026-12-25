@@ -45,6 +45,17 @@ const strings = (value) =>
       ? Object.values(value).flatMap(strings)
       : [];
 
+const RAW =
+  /&(?:#x?[0-9a-f]+|[a-z]+);|<\/?[a-z][^>]*>|\{\{|\}\}|\\[nu]|\ufffd|undefined|\[object/iu;
+
+/** The notes on the backs of the cards. They stand in the Study content alone, so no deck file shows their faults. */
+export function sweepNotes(content) {
+  return content.rows
+    .filter((row) => row[1] === 'vocabulary.read.v1')
+    .map((row, i) => ['raw-code', row[7], content.presentation[i].note ?? ''])
+    .filter(([, , note]) => RAW.test(note));
+}
+
 /** [fault, word id or card id, what stands there] for one deck */
 export function sweepDeck(deck) {
   const found = [];
@@ -54,13 +65,7 @@ export function sweepDeck(deck) {
     const { cards, ...entry } = word;
     const add = (fault, id, what) => found.push([fault, id, what]);
     const code = (id, value) => {
-      for (const text of strings(value))
-        if (
-          /&(?:#x?[0-9a-f]+|[a-z]+);|<\/?[a-z][^>]*>|\{\{|\}\}|\\[nu]|\ufffd|undefined|\[object/iu.test(
-            text,
-          )
-        )
-          add('raw-code', id, text.slice(0, 80));
+      for (const text of strings(value)) if (RAW.test(text)) add('raw-code', id, text.slice(0, 80));
     };
     code(word.id, entry);
     if (!word.meaning?.trim() || !word.defJa?.trim()) add('empty-meaning', word.id, word.term);
@@ -116,6 +121,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     );
     for (const row of sweepDeck(deck)) all.push([id, ...row]);
   }
+  const content = 'prototypes/corridor/data/shared-study-content.json';
+  for (const row of sweepNotes(JSON.parse(readFileSync(join(root, content), 'utf8'))))
+    all.push(['notes', ...row]);
   for (const row of all) console.log(row.join('\t'));
   console.log(JSON.stringify(countFaults(all.map(([, ...row]) => row))));
 }

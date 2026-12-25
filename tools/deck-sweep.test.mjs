@@ -8,11 +8,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   correctCatalog,
+  correctContent,
   correctDeck,
   correctedFiles,
   readCorrections,
 } from '../scripts/deck-corrections.mjs';
-import { SWEPT, countFaults, fits, sweepDeck } from '../scripts/sweep-decks.mjs';
+import { SWEPT, countFaults, fits, sweepDeck, sweepNotes } from '../scripts/sweep-decks.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(join(REPO, path), 'utf8');
@@ -45,6 +46,13 @@ describe('the study cards', () => {
       'reading-misaligned': 1,
     });
     expect(countFaults(sweep(decks))).toEqual({ ...NONE, okurigana: 2, 'reading-misaligned': 1 });
+  }, 60_000);
+
+  it('thirteen notes on the backs showed raw code, and none does now', () => {
+    const content = JSON.parse(read('prototypes/corridor/data/shared-study-content.json'));
+    expect(sweepNotes(correctContent(content, undo, {}))).toHaveLength(13);
+    expect(sweepNotes(content)).toEqual([]);
+    expect(read('prototypes/corridor/decks/word-notes.json')).not.toMatch(/&#x?[0-9a-f]+;/iu);
   }, 60_000);
 
   it('every fault that is left is on the list for a person', () => {

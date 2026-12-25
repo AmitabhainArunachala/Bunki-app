@@ -9,9 +9,13 @@ no review date moves.
 | Fault                                         | Before | After |
 | --------------------------------------------- | -----: | ----: |
 | Raw code in a meaning                         |      2 |     0 |
+| Raw code in a note on the back                |     13 |     0 |
 | Kanji without its reading                     |      5 |     0 |
 | Reading that does not fit its spelling        |      3 |     3 |
 | Empty meaning, twin, cut English, no own word |      0 |     0 |
+
+The seventh deck, `context-dense` (323 cards), has another form and is not in the script; one look at it on 25 December found no
+raw code, empty meaning, misfit reading, twin or missing word. The 578 grammar cards were looked at for raw code only: none.
 
 The sweep judges form, not sense. Four more words were wrong in sense or spelling and were found by reading: 隔てる, 摩る (stood as
 摩する), 取り分け (stood as 副) and 兆し (stood as 兆). So was one reading, 1日 in 1日8時間 (いちにち, not ついたち).

@@ -552,7 +552,7 @@ test('the speaker-only import names every file it replaced and the one it remove
 test('the mended study cards change the content and its pin alone, and the speaker-only import no longer passes', () => {
   const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
   const active = read('shared-study-card-corrections-20261225.json');
-  assert.equal(digest(active), '8e3b6b122bd2d30311444a8b2622957ad5fa5af4b5689fa35323ee064b921fc5');
+  assert.equal(digest(active), 'a014e1384c1a28f41ea327df870116daf37cade937283abbfa0a215d777ad1d4');
   const speaker = JSON.parse(read('shared-study-speaker-only-20261223.json'));
   const mended = JSON.parse(active);
   for (const field of ['anchor', 'sourceCommit', 'closureSha256'])

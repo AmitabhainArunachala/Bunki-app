@@ -2182,7 +2182,7 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
       join(REPO, 'tools/fixtures/shared-study-card-corrections-20261225.json'),
     );
     expect(createHash('sha256').update(correctionBytes).digest('hex')).toBe(
-      '8e3b6b122bd2d30311444a8b2622957ad5fa5af4b5689fa35323ee064b921fc5',
+      'a014e1384c1a28f41ea327df870116daf37cade937283abbfa0a215d777ad1d4',
     );
     const review = JSON.parse(correctionBytes);
     expect(review.anchor).toBe(historical);
