@@ -1,0 +1,850 @@
+{
+  "schemaVersion": 1,
+  "words": [
+    {
+      "seq": "1007340",
+      "word": "だけ",
+      "reading": "だけ",
+      "en": "only",
+      "file": "1007340.webp",
+      "w": 1170,
+      "h": 1941,
+      "kind": "lettered",
+      "alt": {
+        "ja": "広い湖に小さな島が一つだけ",
+        "en": "A wide empty lake with only one small island in it"
+      },
+      "ground": "#cec4af",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1907.643",
+        "title": "Landscape: Lake Biwa",
+        "maker": "Maruyama Ōkyo",
+        "date": "18th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1907.643",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1907.643/",
+        "letters": "school copybooks, Hidaka Chichibu, 1904-1905; national school copybooks, 1918-1923 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1012800",
+      "word": "やっと",
+      "reading": "やっと",
+      "en": "at last",
+      "file": "1012800.webp",
+      "w": 1170,
+      "h": 1791,
+      "kind": "lettered",
+      "alt": {
+        "ja": "雪の坂をのぼって城に着く人たち",
+        "en": "Travellers climb a steep snowy hill and reach the castle at last"
+      },
+      "ground": "#c5b49a",
+      "ink": "#14110e",
+      "work": {
+        "id": "chsdm-1948-134-47",
+        "title": "Kameyama, Snow Scene, in The Fifty-Three Stations of the Tokaido Road",
+        "maker": "Utagawa Hiroshige",
+        "date": "ca. 1834",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1948-134-47",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/97979",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1174340",
+      "word": "泳ぐ",
+      "reading": "およぐ",
+      "en": "to swim",
+      "file": "1174340.webp",
+      "w": 1170,
+      "h": 1428,
+      "kind": "lettered",
+      "alt": {
+        "ja": "暗い水の中を泳ぐ鯉",
+        "en": "Carp swim through dark water, one of them in front of the word"
+      },
+      "ground": "#414139",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1896.92",
+        "title": "Carp",
+        "maker": "Kuroda Tōkō",
+        "date": "early 19th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1896.92",
+        "license": "CC0",
+        "url": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1896.92",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1177800",
+      "word": "遠い",
+      "reading": "とおい",
+      "en": "far",
+      "file": "1177800.webp",
+      "w": 1170,
+      "h": 2115,
+      "kind": "lettered",
+      "alt": {
+        "ja": "近くの柱の向こうに、小さく見える遠くの山",
+        "en": "A pole close by, and far behind it a small mountain across the water"
+      },
+      "ground": "#243b4f",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "chsdm-1941-31-288",
+        "title": "Miyato River by Great Bank of Asakusa River, No 68 from One Hundred Views of Edo",
+        "maker": "Utagawa Hiroshige",
+        "date": "1857",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1941-31-288",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/74746",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1226360",
+      "word": "びっくり",
+      "reading": "びっくり",
+      "en": "surprise",
+      "file": "1226360.webp",
+      "w": 1170,
+      "h": 2523,
+      "kind": "lettered",
+      "alt": {
+        "ja": "虎にびっくりして手をあげる男",
+        "en": "A tiger appears and a man throws up his hands"
+      },
+      "ground": "#674a2e",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1906.51",
+        "title": "Filial piety: Yang Hsiang saving his father from a tiger",
+        "maker": "Katsushika Hokusai",
+        "date": "1615-1868",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1906.51",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1906.51/",
+        "letters": "Yuji Syuku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1226960",
+      "word": "逆",
+      "reading": "ぎゃく",
+      "en": "upside down, reverse",
+      "file": "1226960.webp",
+      "w": 1170,
+      "h": 2130,
+      "kind": "lettered",
+      "alt": {
+        "ja": "さかさまになった相撲取り",
+        "en": "A sumo wrestler, printed upside down"
+      },
+      "ground": "#395355",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "chsdm-1957-148-65",
+        "title": "The Sumo Wrestler, Koyanagi Tsunekichi",
+        "maker": "Utagawa Kunisada",
+        "date": "ca. 1840",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1957-148-65",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/search/collection/?query=1957-148-65",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1259370",
+      "word": "見下ろす",
+      "reading": "みおろす",
+      "en": "to look down",
+      "file": "1259370.webp",
+      "w": 1170,
+      "h": 2280,
+      "kind": "lettered",
+      "alt": {
+        "ja": "雪の野を空から見下ろす鷲",
+        "en": "An eagle high in the air looks down on a snowy plain"
+      },
+      "ground": "#dccbab",
+      "ink": "#14110e",
+      "work": {
+        "id": "chsdm-1941-31-285",
+        "title": "Plain at Suzaki, Fukagawa (Fukagawa Susaki, Juman-tsubo)",
+        "maker": "Utagawa Hiroshige",
+        "date": "1857",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1941-31-285",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/74743",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1272780",
+      "word": "光",
+      "reading": "ひかり",
+      "en": "light",
+      "file": "1272780.webp",
+      "w": 1170,
+      "h": 2080,
+      "kind": "lettered",
+      "alt": {
+        "ja": "森の道にさしこむ光",
+        "en": "Sunlight pours through a forest onto a wet road"
+      },
+      "ground": "#564e3e",
+      "ink": "#faf7f0",
+      "made": {
+        "by": "AI",
+        "date": "2026-12-25",
+        "letters": "Kusakabe Meikaku, 1884 (National Diet Library)"
+      }
+    },
+    {
+      "seq": "1335750",
+      "word": "重い",
+      "reading": "おもい",
+      "en": "heavy",
+      "file": "1335750.webp",
+      "w": 1170,
+      "h": 2340,
+      "kind": "lettered",
+      "alt": {
+        "ja": "重い文字をかついで腰をまげる男",
+        "en": "A man bends under the weight of the word on his back"
+      },
+      "ground": "#cebfa7",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1904.216",
+        "title": "Buddhist figure",
+        "maker": "Katsushika Hokusai",
+        "date": "1760-1849",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.216",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1904.216/",
+        "letters": "school copybooks, Hidaka Chichibu, 1904-1905"
+      }
+    },
+    {
+      "seq": "1351360",
+      "word": "笑う",
+      "reading": "わらう",
+      "en": "to laugh",
+      "file": "1351360.webp",
+      "w": 1170,
+      "h": 2080,
+      "kind": "lettered",
+      "alt": {
+        "ja": "店の前で大笑いする二人の女の人",
+        "en": "Two women laugh out loud outside a greengrocer’s"
+      },
+      "ground": "#ddb39a",
+      "ink": "#14110e",
+      "made": {
+        "by": "AI",
+        "date": "2026-12-25",
+        "letters": "Maki Ryotan, 1884 (National Diet Library); national school copybooks, 1918-1923 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1352570",
+      "word": "登る",
+      "reading": "のぼる",
+      "en": "to climb",
+      "file": "1352570.webp",
+      "w": 1170,
+      "h": 2199,
+      "kind": "lettered",
+      "alt": {
+        "ja": "米俵と文字を登る白いねずみ",
+        "en": "White rats climb a pile of rice bales and then the word"
+      },
+      "ground": "#caad77",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1904.132",
+        "title": "Rats and rice bales",
+        "maker": "Katsushika Hokusai",
+        "date": "1843",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.132",
+        "license": "CC0",
+        "letters": "Hisanaga Kiei, 1893 (National Diet Library); national school copybooks, 1918-1923 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1361290",
+      "word": "振り返る",
+      "reading": "ふりかえる",
+      "en": "to look back",
+      "file": "1361290.webp",
+      "w": 1170,
+      "h": 2082,
+      "kind": "lettered",
+      "alt": {
+        "ja": "立ち止まって振り返る女の人",
+        "en": "A woman in a green robe stops and looks back over her shoulder"
+      },
+      "ground": "#c5a473",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1898.75",
+        "title": "Woman walking in a breeze",
+        "maker": "Utagawa Toyoharu",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1898.75",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1898.75/",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1381820",
+      "word": "静か",
+      "reading": "しずか",
+      "en": "quiet",
+      "file": "1381820.webp",
+      "w": 1170,
+      "h": 2160,
+      "kind": "lettered",
+      "alt": {
+        "ja": "雪のふる静かな神社",
+        "en": "Snow falls on a quiet shrine"
+      },
+      "ground": "#c4c3b5",
+      "ink": "#14110e",
+      "work": {
+        "id": "chsdm-1960-68-1",
+        "title": "Snow scene at Gongen Temple of Nezu",
+        "maker": "Kawase Hasui",
+        "date": "ca. 1920",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1960-68-1",
+        "license": "CC0",
+        "letters": "Iwaya Ichiroku, 1881-82 (National Diet Library); Kagawa Shoseki, 1911 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1410290",
+      "word": "対立",
+      "reading": "たいりつ",
+      "en": "confrontation",
+      "file": "1410290.webp",
+      "w": 1170,
+      "h": 2340,
+      "kind": "lettered",
+      "alt": {
+        "ja": "にらみ合う竜と虎",
+        "en": "A dragon above and a tiger below glare at each other"
+      },
+      "ground": "#5b4c35",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1904.133",
+        "title": "Dragon and clouds",
+        "maker": "Katsushika Hokusai",
+        "date": "1760-1849",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.133",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1904.133/",
+        "with": [
+          "A crouching, snarling tiger, F1906.3a-c"
+        ],
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1429700",
+      "word": "飛ぶ",
+      "reading": "とぶ",
+      "en": "to fly",
+      "file": "1429700.webp",
+      "w": 1170,
+      "h": 2080,
+      "kind": "lettered",
+      "alt": {
+        "ja": "田んぼの上を低く飛ぶつばめ",
+        "en": "A swallow flies low over the rice fields"
+      },
+      "ground": "#a0a6aa",
+      "ink": "#14110e",
+      "made": {
+        "by": "AI",
+        "date": "2026-12-25",
+        "letters": "Hisanaga Kiei, 1893 (National Diet Library); Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1431670",
+      "word": "沈む",
+      "reading": "しずむ",
+      "en": "to sink",
+      "file": "1431670.webp",
+      "w": 1170,
+      "h": 2281,
+      "kind": "lettered",
+      "alt": {
+        "ja": "あかりをつけたまま海に沈む車",
+        "en": "A car sinks into the sea with its lights still on"
+      },
+      "ground": "#122a39",
+      "ink": "#faf7f0",
+      "made": {
+        "by": "AI",
+        "date": "2026-12-25",
+        "letters": "Hisanaga Kiei, 1893 (National Diet Library); Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1451750",
+      "word": "同じ",
+      "reading": "おなじ",
+      "en": "same",
+      "file": "1451750.webp",
+      "w": 1170,
+      "h": 2145,
+      "kind": "lettered",
+      "alt": {
+        "ja": "八人が書いた同じ字",
+        "en": "The same character written by eight masters, one in red"
+      },
+      "ground": "#624826",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1905.260",
+        "title": "Poem papers and roses (its gold ground)",
+        "date": "1615-1868",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1905.260",
+        "license": "CC0",
+        "letters": "eight copybooks of the Thousand Characters, 1881-1893 (National Diet Library)"
+      }
+    },
+    {
+      "seq": "1457200",
+      "word": "届く",
+      "reading": "とどく",
+      "en": "to reach",
+      "file": "1457200.webp",
+      "w": 1170,
+      "h": 2079,
+      "kind": "lettered",
+      "alt": {
+        "ja": "水に映る月へ手をのばす猿",
+        "en": "A monkey hangs by one arm over the water and reaches for the moon in it; the word hangs from its foot"
+      },
+      "ground": "#baa589",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1903.218-219",
+        "title": "Monkeys and trees on a river bank",
+        "maker": "Sesson Shūkei",
+        "date": "late 1500s",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1903.218-219",
+        "license": "CC0",
+        "url": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1903.218-219",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1459640",
+      "word": "ながら",
+      "reading": "ながら",
+      "en": "while doing",
+      "file": "1459640.webp",
+      "w": 1170,
+      "h": 2121,
+      "kind": "lettered",
+      "alt": {
+        "ja": "富士山を見ながら笛をふく少年",
+        "en": "A boy in a tree plays his flute while looking at Mount Fuji"
+      },
+      "ground": "#544d3f",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1898.110",
+        "title": "Boy Viewing Mount Fuji",
+        "maker": "Katsushika Hokusai",
+        "date": "1839",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1898.110",
+        "license": "CC0",
+        "url": "https://asia.si.edu/explore-art-culture/collections/search/edanmdm:fsg_F1898.110",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1485350",
+      "word": "飛び出す",
+      "reading": "とびだす",
+      "en": "to jump out",
+      "file": "1485350.webp",
+      "w": 1170,
+      "h": 2220,
+      "kind": "lettered",
+      "alt": {
+        "ja": "壁をやぶって飛び出す男",
+        "en": "A man with a sword bursts out through a wall"
+      },
+      "ground": "#505147",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "chsdm-1966-7-30",
+        "title": "Matsumoto Koshiro leaping through a wall",
+        "maker": "Utagawa Kunisada",
+        "date": "ca. 1835",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1966-7-30",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/137814",
+        "letters": "Kusakabe Meikaku, 1884 (National Diet Library); national school copybooks, 1918-1923 (Hiroshima University Library); Yuji Boku typeface (SIL Open Font License)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1550840",
+      "word": "離れる",
+      "reading": "はなれる",
+      "en": "to separate",
+      "file": "1550840.webp",
+      "w": 1170,
+      "h": 2124,
+      "kind": "lettered",
+      "alt": {
+        "ja": "二つに離れた金の屏風",
+        "en": "A gold screen pulled apart, and the word with it"
+      },
+      "ground": "#614b2a",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1908.182",
+        "title": "Flowers: chrysanthemums, peonies, etc. (its gold ground)",
+        "date": "18th-19th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1908.182",
+        "license": "CC0",
+        "letters": "Azuma Yoshisada, 1887 (National Diet Library); national school copybooks, 1918-1923 (Hiroshima University Library)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1552760",
+      "word": "留守",
+      "reading": "るす",
+      "en": "being away from home",
+      "file": "1552760.webp",
+      "w": 1170,
+      "h": 2073,
+      "kind": "lettered",
+      "alt": {
+        "ja": "主のいない部屋の屏風のかげから出てくる猫",
+        "en": "A cat walks out from behind a folding screen in an empty room"
+      },
+      "ground": "#614d31",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1907.127",
+        "title": "Whose Sleeves?",
+        "date": "18th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1907.127",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1907.127/",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library); school copybooks, Hidaka Chichibu, 1904-1905"
+      }
+    },
+    {
+      "seq": "1580600",
+      "word": "まっすぐ",
+      "reading": "まっすぐ",
+      "en": "straight",
+      "file": "1580600.webp",
+      "w": 1170,
+      "h": 1920,
+      "kind": "lettered",
+      "alt": {
+        "ja": "遠くまでまっすぐな江戸の通り",
+        "en": "A street in Edo runs straight into the distance, with the word lying along it"
+      },
+      "ground": "#3a534d",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "chsdm-1941-31-193",
+        "title": "A street Scene of Edo",
+        "maker": "Utagawa Hiroshige",
+        "date": "1797-1858",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1941-31-193",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/view/objects/asitem/id/74639",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1586270",
+      "word": "開く",
+      "reading": "あく",
+      "en": "to open",
+      "file": "1586270.webp",
+      "w": 1170,
+      "h": 1860,
+      "kind": "lettered",
+      "alt": {
+        "ja": "開いていく二枚の戸と、その奥の仏さま",
+        "en": "Two painted doors slide open on a small shrine"
+      },
+      "ground": "#564f46",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1903.11",
+        "title": "Pine trees, water and clouds (sliding-door panel)",
+        "date": "17th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1903.11",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1903.11",
+        "with": [
+          "Pine trees, water and clouds (sliding-door panel), F1903.12",
+          "Amitabha (Amida), contained within a closed shrine, F1903.185a-b"
+        ],
+        "letters": "Kagawa Shoseki, 1911 (Hiroshima University Library)"
+      }
+    },
+    {
+      "seq": "1588880",
+      "word": "大きい",
+      "reading": "おおきい",
+      "en": "big",
+      "file": "1588880.webp",
+      "w": 1170,
+      "h": 2151,
+      "kind": "lettered",
+      "alt": {
+        "ja": "画面からはみ出す大きい「大」と、足もとの小さい七つの「大」",
+        "en": "One 大 too big for the picture, with seven tiny ones at its feet"
+      },
+      "ground": "#614c2b",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1908.182",
+        "title": "Flowers: chrysanthemums, peonies, etc. (its gold ground)",
+        "date": "18th-19th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1908.182",
+        "license": "CC0",
+        "letters": "Hisanaga Kiei, 1893 (National Diet Library) and other writers of the Thousand Characters"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1590145",
+      "word": "影",
+      "reading": "かげ",
+      "en": "shadow",
+      "file": "1590145.webp",
+      "w": 1170,
+      "h": 2346,
+      "kind": "lettered",
+      "alt": {
+        "ja": "障子にうつる二人の影",
+        "en": "The shadows of two people on a paper door"
+      },
+      "ground": "#e7cdab",
+      "ink": "#14110e",
+      "work": {
+        "id": "chsdm-1941-31-151",
+        "title": "Part of a triptych: “The Fox Forfeit Game”",
+        "maker": "Kikukawa Eizan",
+        "date": "1814",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1941-31-151",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/objects/18562779",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1593480",
+      "word": "怖い",
+      "reading": "こわい",
+      "en": "scary",
+      "file": "1593480.webp",
+      "w": 1170,
+      "h": 2088,
+      "kind": "lettered",
+      "alt": {
+        "ja": "横からのぞきこんで笑う鬼の顔",
+        "en": "A horned face leans in from the side, grinning"
+      },
+      "ground": "#b4a994",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1904.413",
+        "title": "A Spirit from the Hyaku Monogatari",
+        "maker": "Katsushika Hokusai",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.413",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1904.413/",
+        "letters": "Yuji Syuku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1594520",
+      "word": "絞る",
+      "reading": "しぼる",
+      "en": "to wring",
+      "file": "1594520.webp",
+      "w": 1170,
+      "h": 2094,
+      "kind": "lettered",
+      "alt": {
+        "ja": "ぬれた着物を絞る男",
+        "en": "A man wrings the water out of his robe"
+      },
+      "ground": "#ccc1aa",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1904.235",
+        "title": "Man wringing out his robe",
+        "maker": "Katsushika Hokusai",
+        "date": "1760-1849",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.235",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1904.235/",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1596750",
+      "word": "退屈",
+      "reading": "たいくつ",
+      "en": "boredom",
+      "file": "1596750.webp",
+      "w": 1170,
+      "h": 2379,
+      "kind": "lettered",
+      "alt": {
+        "ja": "ほおづえをついて退屈そうな男",
+        "en": "A man leans on his elbows with his chin in his hands, bored"
+      },
+      "ground": "#e1d6c6",
+      "ink": "#14110e",
+      "work": {
+        "id": "nmaa-F1904.279",
+        "title": "Man seated with an armrest",
+        "maker": "Katsushika Hokusai",
+        "date": "19th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1904.279",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1904.279/",
+        "letters": "Yuji Boku typeface (SIL Open Font License)"
+      }
+    },
+    {
+      "seq": "1597350",
+      "word": "だんだん",
+      "reading": "だんだん",
+      "en": "gradually",
+      "file": "1597350.webp",
+      "w": 1170,
+      "h": 2583,
+      "kind": "lettered",
+      "alt": {
+        "ja": "赤からだんだん白くなる秋のつた",
+        "en": "An autumn vine; the letters go little by little from red to white"
+      },
+      "ground": "#5b4b31",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1898.477",
+        "title": "Autumn vine, distant trees and snow",
+        "date": "1615-1868",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1898.477",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1898.477/",
+        "letters": "school copybooks, Hidaka Chichibu, 1904-1905; national school copybooks, 1918-1923 (Hiroshima University Library)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1599390",
+      "word": "直す",
+      "reading": "なおす",
+      "en": "to mend, to fix",
+      "file": "1599390.webp",
+      "w": 1170,
+      "h": 2004,
+      "kind": "lettered",
+      "alt": {
+        "ja": "金で継いだ黒い茶碗",
+        "en": "A black tea bowl mended with gold"
+      },
+      "ground": "#4d4c4b",
+      "ink": "#faf7f0",
+      "work": {
+        "id": "nmaa-F1894.16",
+        "title": "Tea bowl, unknown Raku ware workshop",
+        "maker": "Doraku",
+        "date": "17th or 19th century",
+        "museum": "National Museum of Asian Art, Smithsonian",
+        "number": "F1894.16",
+        "license": "CC0",
+        "url": "https://asia.si.edu/object/F1894.16/",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      },
+      "whole": true
+    },
+    {
+      "seq": "1608720",
+      "word": "追いかける",
+      "reading": "おいかける",
+      "en": "to chase",
+      "file": "1608720.webp",
+      "w": 1170,
+      "h": 2343,
+      "kind": "lettered",
+      "alt": {
+        "ja": "風に飛ばされた笠を追いかける旅人",
+        "en": "A traveller runs after a hat the wind has taken"
+      },
+      "ground": "#b1a890",
+      "ink": "#14110e",
+      "work": {
+        "id": "chsdm-1948-134-44",
+        "title": "Yokkaichi, River Scene, in The Fifty-Three Stations of the Tokaido Road",
+        "maker": "Utagawa Hiroshige",
+        "date": "ca. 1834",
+        "museum": "Cooper Hewitt, Smithsonian Design Museum",
+        "number": "1948-134-44",
+        "license": "CC0",
+        "url": "https://collection.cooperhewitt.org/objects/1948-134-44/",
+        "letters": "national school copybooks, 1918-1923 (Hiroshima University Library)"
+      }
+    }
+  ]
+}

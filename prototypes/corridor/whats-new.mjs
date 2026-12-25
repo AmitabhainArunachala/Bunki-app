@@ -20,6 +20,15 @@ export const SINCE = Object.freeze({
 
 export const ROWS = Object.freeze([
   {
+    id: 'word-art',
+    ja: 'ことばが見える絵',
+    en: 'Pictures that say the word',
+    lineJa: '32のことばは、まず絵で開きます。電話では下へ動かすと、パソコンでは右に、いつもの説明がそのままあります。沈む、笑う、怖い、開くも引いてみてください。',
+    lineEn: 'Thirty-two words now open on a picture that says the word. Your usual entry is all there: scroll down on a phone, look to the right on a computer. Look up 沈む, 笑う, 怖い or 開く too.',
+    go: '?read=bunki-graded-n3-feel-jingu-forest&word=%E9%9D%99%E3%81%8B',
+    land: { see: '#sheet .word-art' },
+  },
+  {
     id: 'study-room',
     ja: '湖の学習室',
     en: 'The Study Room by the lake',

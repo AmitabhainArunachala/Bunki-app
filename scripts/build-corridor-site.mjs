@@ -168,6 +168,7 @@ try {
     'modules/kanji-sheet.mjs',
     'modules/word-sheet.mjs',
     'modules/word-guide.mjs',
+    'modules/word-art.mjs',
     'modules/kanji-in-word.mjs',
     'modules/kanji-example-words.mjs',
     'modules/example-compounds.mjs',
