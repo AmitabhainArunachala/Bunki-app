@@ -14,21 +14,26 @@ import { corridorDeclarations } from './corridor-declarations.mjs';
 const source = readFileSync(new URL('../prototypes/corridor/corridor.js', import.meta.url), 'utf8');
 const from = source.indexOf("\naddEventListener('popstate', () => {");
 const popstate = source.slice(from, source.indexOf('\n});\n', from) + 4);
-const WALK = ['walkArmed', 'walkConsuming', 'walkStepping', 'walkAhead', 'walkResuming'];
+const WALK = [
+  'walkArmed',
+  'walkConsuming',
+  'walkStepping',
+  'walkAhead',
+  'walkResuming',
+  'walkOwed',
+];
 const OWN = [
   ...['keepNavigationReturn', 'returnFromNavigation', 'keepDoorReturn', 'returnThroughDoor'],
   ...['leavePaperQuestForTab', 'back', 'backToSky', 'stepOutOfDialog', 'enterTab'],
   ...['openSearchPage', 'closeWorldPicker', 'leaveSentencePractice', 'canWalkBack'],
   ...['syncWalkSentinel', 'resumeWalkEntry', 'openAssessmentDoor', 'assessmentLeaveVisit'],
-  'leaveAssessmentDoor',
+  ...['leaveAssessmentDoor', 'takeWalkStep'],
 ];
 const lifted = corridorDeclarations(
   'corridor.js',
   [...WALK, ...OWN],
-  ['walkStepping', 'walkAhead', 'walkResuming', 'keepDoorReturn', 'returnThroughDoor'].concat([
-    'backToSky',
-    'stepOutOfDialog',
-    'resumeWalkEntry',
+  ['walkStepping', 'walkAhead', 'walkResuming', 'walkOwed', 'keepDoorReturn'].concat([
+    ...['returnThroughDoor', 'backToSky', 'stepOutOfDialog', 'resumeWalkEntry', 'takeWalkStep'],
   ]),
 );
 
@@ -44,6 +49,9 @@ function app(view = 'drift') {
   let pressed = true;
   let listener = () => {};
   let dialog = null;
+  let whileDrawing = null;
+  const waiting = [];
+  let busy = false;
   let id = 0;
   const S = {
     ...{ view, stack: [], navigationReturns: [], navOpen: false, strokes: null, driftDepth: 0 },
@@ -58,7 +66,16 @@ function app(view = 'drift') {
   const land = (to) => {
     if (to === at || to < 0 || to >= entries.length) return;
     at = to;
-    if (entries[at].page === 'app') listener();
+    if (entries[at].page !== 'app') return;
+    // the browser moves at once; a page still busy with the last move hears of this one when it is done
+    waiting.push(at);
+    if (busy) return;
+    busy = true;
+    while (waiting.length) {
+      waiting.shift();
+      listener();
+    }
+    busy = false;
   };
   const context = createContext({
     ...Object.fromEntries(IDLE.split(' ').map((name) => [name, () => null])),
@@ -72,7 +89,12 @@ function app(view = 'drift') {
     preserveVisibleDrafts: () => true,
     placesLayout: () => false,
     plainRecord: (value) => !!value && typeof value === 'object' && !Array.isArray(value),
-    render: () => context.syncWalkSentinel(),
+    render: () => {
+      const press = whileDrawing;
+      whileDrawing = null;
+      press?.();
+      context.syncWalkSentinel();
+    },
     recede: () => {
       S.stack = S.stack.slice(0, -1);
       context.render();
@@ -136,7 +158,7 @@ function app(view = 'drift') {
   );
   const call = (code) => runInContext(code, context);
   const move = () => {
-    while (traversals.length) land(at + traversals.shift());
+    while (traversals.length && entries[at].page === 'app') land(at + traversals.shift());
   };
   /** Everything the app has begun is finished: history moves, the rooms' cuts, the timers. */
   const settle = () => {
@@ -183,6 +205,10 @@ function app(view = 'drift') {
     },
     dialog(value) {
       dialog = value;
+    },
+    /** something that happens while the page draws the next room */
+    drawing(press) {
+      whileDrawing = press;
     },
   };
   call('render()');
@@ -288,6 +314,14 @@ describe('the one history entry', () => {
     ui.settle();
     expect(ui.place()).toBe('drift');
     expect(ui.back()).toBe('out of the app');
+  });
+
+  it('a second Back that comes while the page still draws the first one stays in the app', () => {
+    const ui = app();
+    for (const room of ['tray', 'dojo', 'shelf']) ui.tab(room);
+    ui.drawing(() => ui.device());
+    expect(ui.back()).toBe('tray');
+    expect([ui.back(), ui.back()]).toEqual(['drift', 'out of the app']);
   });
 
   it('stands after a step that changed nothing: a draft that is not saved keeps its room', () => {

@@ -6610,6 +6610,7 @@ let walkConsuming = false;
 let walkStepping = false; // the app is taking the step a platform Back asked for
 let walkAhead = false; // the entry a Back left still stands in front of this one
 let walkResuming = 0; // the timer of the step onto it
+let walkOwed = false; // the step a platform Back asked for, taken once the entry stands again
 
 /** Whether the app's own back() would still move — the mirror of the chrome's
  * atHome test, plus the layers back() itself handles first. */
@@ -6660,8 +6661,15 @@ function syncWalkSentinel() {
  * a press is one browsers pass over at the next Back (WebKit when the last press is ten seconds old), so the second
  * Back in a row would leave the app. Where nothing stands ahead after all, the timer pushes one. */
 function resumeWalkEntry() {
-  walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; syncWalkSentinel(); }, 400);
+  walkResuming = setTimeout(() => { walkResuming = 0; walkAhead = false; takeWalkStep(); syncWalkSentinel(); }, 400);
   try { history.forward(); } catch { /* the timer answers */ }
+}
+function takeWalkStep() {
+  if (!walkOwed) return;
+  walkOwed = false;
+  walkStepping = true;
+  // the device's own Back (the edge swipe) has already moved the screen: the page changes at once, without a cut
+  try { if (canWalkBack() && !stepOutOfDialog()) back({ instant: true }); } finally { walkStepping = false; }
 }
 // Another page opened from here takes the place ahead: come back from it, the next entry is made anew.
 addEventListener('pagehide', () => { walkAhead = false; });
@@ -6676,6 +6684,7 @@ addEventListener('popstate', () => {
     walkResuming = 0;
     walkArmed = !!history.state?.bunkiWalk;
     walkAhead = !walkArmed;
+    takeWalkStep();
     syncWalkSentinel();
     return;
   }
@@ -6701,15 +6710,11 @@ addEventListener('popstate', () => {
   if (walkArmed) {
     walkArmed = false;
     walkAhead = true;
-    walkStepping = true;
-    const open = canWalkBack();
-    // the device's own Back (the edge swipe) has already moved the screen: the page changes at once, without a cut
-    try { if (open && !stepOutOfDialog()) back({ instant: true }); } finally { walkStepping = false; }
-    // The entry stands again at once while there is more to walk, whether the step is drawn yet (a room still fading)
-    // or changed nothing (a draft that is not saved): the next Back meets the app, not the page before it.
-    if (canWalkBack()) resumeWalkEntry();
+    // First the entry stands again, then the room is drawn: a second Back that comes while the page is busy drawing, or
+    // after a step that changed nothing (a draft that is not saved), meets the app and not the page before it.
+    if (canWalkBack()) { walkOwed = true; resumeWalkEntry(); }
     // a card folded by a press on the resting first screen had left its entry standing: this Back is the one that leaves
-    else if (!open) history.back();
+    else history.back();
     return;
   }
   // a stale sentinel (Forward, or one left below a reload) — adopt it so the
