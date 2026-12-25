@@ -35890,8 +35890,17 @@ function renderStudyRoom(main) {
     read: () => wordVoice() === 'on',
     write: (on) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, on ? 'on' : 'off'),
   };
-  // one language for the whole app: the room reads the choice, and a change made in the room's own Settings is kept here
-  const language = { read: () => (bi() ? 'en' : 'ja'), write: (value) => setUiLang(value === 'ja' ? 'ja' : 'bi') };
+  // one language for the whole app: the room reads the choice, and a change made in the room's own Settings is kept
+  // here; what stands around the room is then written again in that language, once the room's own change is through
+  const language = {
+    read: () => (bi() ? 'en' : 'ja'),
+    write: (value) => {
+      const id = value === 'ja' ? 'ja' : 'bi';
+      if (S.lang === id) return;
+      setUiLang(id);
+      setTimeout(() => { if (S.view === 'study-room') render(); }, 0);
+    },
+  };
   const open = ({ mount }) => { if (S.view === 'study-room') void mount.showRoom({ english: bi(), cards: { keep: keepStudyRoomWord }, voiceOnReveal, language }); };
   if (sharedDeckMount) { open(sharedDeckMount); return; }
   const loading = el('p', 'card-kind', tx('読み込み中…', 'loading…'));
