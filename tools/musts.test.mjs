@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
+import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
@@ -285,7 +286,7 @@ describe('M11 · every card back carries the whole front in English, furigana, a
         return { ok: true, json: async () => ({ rows: [[0, 2, 'Help.']] }) };
       },
     });
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const settled = () => pause(5);
     const again = () => card.find('.review-english').querySelector('button');
     card.turn();
     await settled();

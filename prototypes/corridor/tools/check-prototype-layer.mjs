@@ -90,8 +90,11 @@ async function fresh(device, { store = [], dismissed = false, base = null } = {}
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const problems = [];
-  page.on('console', (m) => { if (m.type() === 'error' && !(store === 'missing' && /404/.test(m.text()))) problems.push(`console: ${m.text().slice(0, 240)}`); });
-  page.on('pageerror', (e) => problems.push(`uncaught: ${String(e.message || e).slice(0, 240)}`));
+  // Safari's engine names every load that a change of page cut short this way, even one from the page's own address,
+  // which no access control can refuse: that is this check walking on, not the app failing
+  const cutShort = (text) => /due to access control checks/.test(text) && text.includes(new URL(base || BASE).host);
+  page.on('console', (m) => { if (m.type() === 'error' && !(store === 'missing' && /404/.test(m.text())) && !cutShort(m.text())) problems.push(`console: ${m.text().slice(0, 240)}`); });
+  page.on('pageerror', (e) => { if (!cutShort(String(e.message || e))) problems.push(`uncaught: ${String(e.message || e).slice(0, 240)}`); });
   const touch = !!DEVICES[device].hasTouch;
   const press = (target) => (typeof target === 'string' ? page.locator(target).first() : target)[touch ? 'tap' : 'click']();
   const tapAt = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
