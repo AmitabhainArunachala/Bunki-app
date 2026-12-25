@@ -523,7 +523,9 @@ class Walk {
       this.trouble.add(`${this.place}: page error ${oneLine(e, 140)}`),
     );
     this.page.on('response', (r) => {
-      if (r.status() >= 400) this.trouble.add(`${this.place}: ${r.status()} for ${at(r.url())}`);
+      // (the slow computer keeps no recordings)
+      if (r.status() < 400 || (this.slow > 1 && r.url().includes('/api/recordings/'))) return;
+      this.trouble.add(`${this.place}: ${r.status()} for ${at(r.url())}`);
     });
     this.page.on('requestfailed', (r) => {
       const why = r.failure()?.errorText || '';
@@ -1034,11 +1036,13 @@ const walks = {
         w.study(),
       );
     const start = w.study().locator('[data-start]:not(:disabled)').first();
-    await start.click({ timeout: 9000 * w.slow }).catch(() => {
-      throw new Fault('the Study Room offers no way to begin');
-    });
+    // (the card decides: the room draws itself anew at the press, and the browser may wait in vain for the button's answer)
+    await start.click({ timeout: 9000 * w.slow }).catch(() => {});
     const first = await w.until(front, 9000);
-    if (!first) throw new Fault('the Study Room shows no card');
+    if (!first) {
+      const offered = await start.isVisible().catch(() => false);
+      throw new Fault(`the Study Room ${offered ? 'shows no card' : 'offers no way to begin'}`);
+    }
     await w.nap(400);
     await w.audit('a card in the Study Room', w.study());
     // (without a way back there is no coming again: whether the card is kept can only be seen after it)
