@@ -32,6 +32,7 @@ const owned = new Set([
 const qaOnly = new Set([
   'study-engine-adapter.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-preview-day.mjs',
   'shared-study-audio-preparation.mjs',
   'shared-study-test-host.mjs',
   'shared-study-test-bootstrap.mjs',

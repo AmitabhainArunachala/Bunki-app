@@ -1,5 +1,5 @@
 // Run from the disposable Bunki root with the repository's existing synthetic Reader fixture.
-// This imports the shipped layer, queue, ear and player. The fake service returns no real recording.
+// This imports the shipped layer, queue, selection button and player. The fake service returns no real recording.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,6 @@ import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 const moduleAt = (path) => import(pathToFileURL(resolve('prototypes/corridor/modules', path)));
 const { installVoiceLayer } = await moduleAt('voice-layer.mjs');
-const { installEar, REST_MS } = await moduleAt('ear.mjs');
 const read = (path) => readFileSync(path, 'utf8');
 const source = read('prototypes/corridor/corridor.js');
 const ci = read('scripts/ci/voice-reader-continuation.node.mjs');
@@ -161,8 +160,8 @@ async function select(f, selector = '') {
   });
   f.doc.emit('selectionchange');
   await f.advance(125);
-  const chip = f.created.find((node) => node.className === 'ear-chip');
-  assert.ok(chip, 'the real ear created its selection control');
+  const chip = f.created.find((node) => node.className === 'read-selection');
+  assert.ok(chip, 'the voice layer created its selection control');
   return {
     chip,
     text,
@@ -205,30 +204,17 @@ test('the Read callback refuses an old anchor on a local repaint, even without n
   assert.deepEqual(f.texts(), []);
 });
 
-test('a cancelled ear hover stays silent, then a new hover can speak', async (t) => {
+test('a selection says nothing until its button is pressed, and then only itself', async (t) => {
   const f = await setup(t);
-  const calls = [];
-  const ear = installEar({
-    doc: f.doc,
-    tx: (_, en) => en,
-    highlight: () => false,
-    cannot: () => null,
-    speak: (unit, done) => {
-      calls.push(unit.key);
-      done('done');
-    },
-  });
-  ear.machine.holdEar();
-  ear.machine.hover({ unit: { key: 'retired' } });
-  ear.stop();
-  await f.advance(REST_MS + 1);
-  assert.deepEqual(calls, []);
-  ear.machine.hover({ unit: { key: 'current' } });
-  await f.advance(REST_MS + 1);
-  assert.deepEqual(calls, ['current']);
+  const c = await select(f);
+  await f.advance(5000);
+  assert.deepEqual(f.texts(), []);
+  c.press();
+  await f.flush();
+  assert.deepEqual(f.texts(), [A]);
 });
 
-test('Page Light Next retires the ear even without an explicit Listen clip', () => {
+test('Page Light Next retires the voice of a selection even without an explicit Listen clip', () => {
   const section = area(source, 'function renderPageLight(', '  const close = () => {');
   const body = section.slice(section.lastIndexOf('  const stop = () => {'));
   let stops = 0,

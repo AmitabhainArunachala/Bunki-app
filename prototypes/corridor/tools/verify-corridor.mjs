@@ -196,12 +196,12 @@ async function openRecord(page) {
 }
 
 async function checkSheetKeyboard(page, name) {
-  const expected = ['sheet-back', 'sheet-gate', 'ear', 'sheet-search', 'sheet-take', 'sheet-close'];
+  const expected = ['sheet-back', 'sheet-gate', 'sheet-search', 'sheet-take', 'sheet-close'];
   await page.locator('#sheet-back').focus();
   const actual = [];
   for (let i = 0; i < expected.length; i++) {
     if (i) await page.keyboard.press('Tab');
-    actual.push(await page.evaluate(() => document.activeElement?.matches('#sheet .sheet-bar button.ear-mark') ? 'ear' : document.activeElement?.id));
+    actual.push(await page.evaluate(() => document.activeElement?.id));
   }
   check(name, actual.join(',') === expected.join(','), actual.join(' → '));
 }
@@ -454,7 +454,7 @@ async function measureChromeTargets(page) {
       const r = n.getBoundingClientRect();
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       const inBar = !!bar && bar.contains(n);
-      return { id: n.id || (n.matches('.ear-mark') ? 'ear' : n.textContent.trim()), x: r.x, y: r.y, width: r.width, height: r.height,
+      return { id: n.id || n.textContent.trim(), x: r.x, y: r.y, width: r.width, height: r.height,
         reachable: !!hit && (hit === n || n.contains(hit)), right: r.right, bottom: r.bottom, bar: inBar,
         whole: r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight
           && (!inBar || (!!port && r.x >= port.left && r.right <= port.right)) };
@@ -469,8 +469,8 @@ async function measureChromeTargets(page) {
       && (!popupOpen || (!!popupSave && popupSave.checkVisibility({ visibilityProperty: true })
       && rows.some(row => row.id === 'mini-take' && row.reachable && row.width >= 44 && row.height >= 44)));
     return { width: innerWidth, rows, overlaps, barSaves: barSaves.length, popupOpen, saveOwnership, port, page: pageState,
-      valid: saveOwnership && rows.length === 6 &&
-      ['back', 'bar-gate', 'ear', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
+      valid: saveOwnership && rows.length === 5 &&
+      ['back', 'bar-gate', 'chrome-search', 'EN', popupOpen ? 'mini-take' : 'chrome-keep'].every(id => rows.some(r => r.id === id)) &&
       !overlaps.length &&
       rows.every(r => r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth && r.y >= 0 && r.bottom <= innerHeight && r.reachable) };
   });

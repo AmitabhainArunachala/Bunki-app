@@ -77,9 +77,8 @@ function scene(
   body.append(root);
   const fixed = (name, x, w = 44, y = top) => el(name, () => box(x, y, w));
   const gate = fixed('gate', width / 2 - 22);
-  const ear = fixed('ear', width / 2 + (width <= 640 ? -66 : 22));
   const back = fixed('back', compact ? 0 : width < 390 ? 2 : 12, width < 390 ? 44 : 60);
-  const row = [back, gate, ear];
+  const row = [back, gate];
   if (compact) {
     row.push(fixed('search', width - 88), fixed(pageMode ? 'close' : 'language', width - 44));
     if (reader || pageMode) row.push(fixed('save', 0, 80, top + 44));
@@ -100,7 +99,7 @@ function scene(
   );
   bar.clientWidth = width;
   bar.scrollWidth = width + (overflow ? 37 : 0);
-  bar.querySelector = (q) => (q.includes('bar-gate') ? gate : q === '.ear-spot' ? ear : null);
+  bar.querySelector = (q) => (q.includes('bar-gate') ? gate : null);
   bar.querySelectorAll = () => row;
   const pathTop = () => bar.getBoundingClientRect().bottom;
   const path = el('path', () => (width >= 1520 ? box(10, 45, 56, 400) : box(0, pathTop(), width)));
@@ -274,7 +273,7 @@ test('study and drift do not borrow a hidden room bar', () => {
 });
 test('custom page Tab and Shift+Tab bridge, with modal and inert negatives', () => {
   const sheet = el('sheet'),
-    items = ['Back', 'Gate', 'Ear', 'Search', 'Save', 'Close'].map((id) => el(id, () => box(0, 0)));
+    items = ['Back', 'Gate', 'Search', 'Save', 'Close'].map((id) => el(id, () => box(0, 0)));
   const trial = el('trial'),
     report = el('report'),
     colour = el('colour');
@@ -308,7 +307,7 @@ test('custom page Tab and Shift+Tab bridge, with modal and inert negatives', () 
     });
     return captured ? doc.activeElement : null;
   };
-  assert.equal(step(items[2]), null, 'must not intercept normal Tab at Ear');
+  assert.equal(step(items[2]), null, 'must not intercept normal Tab at Search');
   const around = [items.at(-1), trial, report, colour, items[0]];
   for (let i = 1; i < around.length; i++) {
     assert.equal(step(around[i - 1]), around[i]);

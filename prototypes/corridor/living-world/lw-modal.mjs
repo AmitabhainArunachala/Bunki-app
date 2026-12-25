@@ -510,7 +510,6 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
   let s1PreviewTimer = null;
   let s1AutoNextTimer = null;
   let s1WrongFlash = 0;
-  let s3StartTs = 0;
   let s3Solved = false;
   let s3WrongCount = 0;
   let s3Help = [];
@@ -534,7 +533,6 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
     s3Help.push({ ...row });
   }
   let lastRating = 3;
-  let lastElapsed = 0;
   let lastAnsweredAt = 0;
   let vigTimer = null;
   let vigRunning = false;
@@ -1307,7 +1305,6 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       }, 650);
     } else if (step === 3) {
       s3Solved = false;
-      s3StartTs = performance.now();
       s3WrongCount = 0;
       s3Help = (s3Given.get(s3Key()) || []).map((row) => ({ ...row }));
       lastAnsweredAt = 0;
@@ -1442,8 +1439,8 @@ export async function openLivingWorld({ text, word = null, skyWord = null, opene
       const now = Date.now();
       // no row is added for a pressed choice: the choices were recorded as reading help when they were shown
       lastAnsweredAt = now;
-      lastElapsed = Math.max(300, performance.now() - s3StartTs);
-      lastRating = s3WrongCount > 0 ? 1 : (lastElapsed < 2200 ? 4 : lastElapsed < 4800 ? 3 : 2);
+      // right is Good and wrong is Again: the time an answer took never changes its grade (Anki's rule)
+      lastRating = s3WrongCount > 0 ? 1 : 3;
       enterStep(4);
     } else if (cur.beginnerWord && cur.term === cur.primaryKanji && cleaned === normalizeReadingAnswer(cur.beginnerWord.reading)) {
       // the word it stands in, read whole: right about the word, not yet an answer about the kanji

@@ -155,7 +155,10 @@ test('try English, return to its last glyph, retain the same word and no additio
     for (const prop of ['distractors', 'warmPassage', 'coldPassage', 'reading', 'word', 'meaning'])
       assert.equal(e.wordSpec[prop], base.wordSpec[prop]);
   }
-  assert.deepEqual(f.hits, ['examples', 'distractors']);
+  // Since c450793f7 (17 Dec, "Use four distinct reading choices, keep typed answers and fall back to an
+  // assisted hint") resolving an entry no longer scans for reading distractors: the lesson picks its own
+  // choices. Resolution scans the examples once; carrying or inspecting a letter adds no scan.
+  assert.deepEqual(f.hits, ['examples']);
   assert.equal(base.primaryKanji, '英');
   assert.equal(base.skyLetters, undefined);
 });

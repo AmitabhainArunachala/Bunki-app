@@ -283,7 +283,7 @@ test('an article: every sentence and a word tapped in it send article:<id>, one 
     voicesSeen.add([...voices][0]);
   }
   assert.deepEqual([...voicesSeen].map(nameOf).sort(), [...NAMES].sort());
-  // the reader reads with the article's key, and the ear gives a word tapped in the reader the same key
+  // the reader reads with the article's key, and a selection in the reader has the same key
   const layer = read('prototypes/corridor/modules/voice-layer.mjs');
   assert.match(
     layer,
@@ -293,10 +293,10 @@ test('an article: every sentence and a word tapped in it send article:<id>, one 
     layer,
     /articleOf: \(node\) => \(host\.view\(\) === 'reader' && node\?\.closest\?\.\('#reader'\) \? host\.passage\(\)\?\.id/u,
   );
-  const ear = read('prototypes/corridor/modules/ear.mjs');
+  const selection = read('prototypes/corridor/modules/read-selection.mjs');
   assert.match(
-    ear,
-    /function keyOf\(\{ node, word, paragraph \}, context\) \{\s*let article = null;\s*try \{ article = context\.articleOf\?\.\(node\) \|\| null; \} catch \{[^}]*\}\s*if \(article\) return voiceKeyOf\('article', article\);/u,
+    selection,
+    /function keyOf\(node, passage, context\) \{\s*let article = null;\s*try \{ article = context\.articleOf\?\.\(node\) \|\| null; \} catch \{[^}]*\}\s*if \(article\) return voiceKeyOf\('article', article\);/u,
   );
 });
 

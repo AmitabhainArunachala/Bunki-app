@@ -159,7 +159,7 @@
 .kp-en { margin: 0; font-size: var(--type-chrome); color: var(--kp-ink-2); line-height: 1.5; }
 .kp-tip { margin: 4px 0 0; font-size: var(--type-label); color: var(--kp-ink-2); line-height: 1.5; }
 .kp-tip-label { color: var(--kp-mute); }
-.kp-en-none { font-size: var(--type-label); color: var(--kp-mute); }
+.kp-en-target { font-weight: 600; color: var(--kp-ink); }
 .kp-src { margin: 0; display: grid; gap: 2px; font-size: var(--type-caption); color: var(--kp-ink-2); letter-spacing: .02em; line-height: 1.6; }
 .kp-src-label { color: var(--kp-mute); }
 

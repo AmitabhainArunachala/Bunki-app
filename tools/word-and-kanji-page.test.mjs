@@ -94,6 +94,10 @@ async function onPage(
   });
   const errors = [];
   try {
+    // tests are silent: no voice request leaves the page
+    await context.route('**/v1/audio/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
     await context.addInitScript(
       ([lang, look]) => {
         if (!window.location.origin.startsWith('http')) return;
@@ -252,25 +256,27 @@ describe('the tag that leads back out', () => {
   }
 });
 
-/** Runs in the page: each seal there is, its English caption, and any other control the caption lies over. */
+/** Runs in the page: each seal there is, its caption, its accessible name, and any other control the caption lies over. */
 function sealCaptions(selectors) {
   const box = (n) => n.getBoundingClientRect();
   const meets = (a, b) =>
     a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
-  // what a hand can reach: a bar left inert under an open page is not
+  // what a hand can reach: a bar left inert under an open page is not. The first screen's sky drifts its words under
+  // every control of its chrome, the seals themselves included: they are the ground the seals stand on, not neighbours
   const controls = [
     ...document.querySelectorAll('button, a[href], [role=button], input, summary'),
-  ].filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"]'));
+  ].filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"], #drift-layer'));
   return selectors.map((selector) => {
     const seal = [...document.querySelectorAll(selector)].find((n) => n.getClientRects().length);
     if (!seal) return { selector, found: false };
-    const caption = seal.querySelector(':scope > .seal-en');
+    const caption = seal.querySelector(':scope > .seal-caption');
     const s = box(seal);
     const out = {
       selector,
       found: true,
-      glyph: seal.firstChild?.textContent.trim(),
-      text: seal.textContent.trim(),
+      // the gate's mark is its drawn torii; every other seal's is its character
+      glyph: seal.firstChild?.nodeName === 'svg' ? '⛩' : seal.firstChild?.textContent.trim(),
+      label: seal.getAttribute('aria-label') || '',
       size: [Math.round(s.width), Math.round(s.height)],
     };
     if (!caption) return out;
@@ -278,6 +284,7 @@ function sealCaptions(selectors) {
     return {
       ...out,
       caption: caption.textContent,
+      captionLang: caption.lang,
       seen:
         caption.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
         parseFloat(getComputedStyle(caption).fontSize) >= 9,
@@ -297,16 +304,39 @@ function sealCaptions(selectors) {
   });
 }
 
-describe('the seals say what they are in the English interface (M13)', () => {
-  const SEALS = {
-    '#sheet > .scale-thread [data-scale-out]': ['宙', 'Sky'],
-    '#bunki-look-seal': ['藍', 'Look'],
-    '#prototype-open': ['試', 'Notes'],
+/** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): every seal of
+ * the chrome shows its name in the interface's one language, by one rule (corridor.js sealCaption). In English each
+ * seal's caption is English and in Japanese it is Japanese; none is left a bare stamp beside a captioned one, and each
+ * seal's accessible name is in the same language. The same seal carries the same name on every screen, and a switch of
+ * the language on the bar leaves no caption behind in the other one. */
+describe('every seal says what it is in the interface language (M13, A64)', () => {
+  const JA = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+  const LATIN = /[A-Za-z]/;
+  const ARTICLE = 'wikinews:1403';
+  const SCREENS = {
+    'word page': {
+      '#sheet > .sheet-bar > .bar-gate': '⛩',
+      '#sheet > .scale-thread [data-scale-out]': '宙',
+      '#bunki-look-seal': '藍',
+      '#prototype-open': '試',
+    },
+    'first screen': {
+      '#ginga-symbol': '⛩',
+      '#ginga-theme-seal': '藍',
+      '#prototype-open': '試',
+    },
+    article: {
+      '#app > .chrome > .bar-gate': '⛩',
+      '#app > .scale-thread [data-scale-out]': '宙',
+      '#bunki-look-seal': '藍',
+      '#prototype-open': '試',
+      '#layers-mark': '層',
+    },
   };
-  /** Every seal named is drawn and stands still, read each frame: a page that opens drops its slip in from the top
-   * margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any box
-   * around it plays a transition or an animation that ends. */
-  const ready = (page, selectors) =>
+  /** Every seal of the screen is drawn and stands still, read each frame: a page that opens drops its slip in from the
+   * top margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any
+   * box around it plays a transition or an animation that ends. */
+  const ready = (page, screen) =>
     page.waitForFunction(
       (selectors) => {
         const moving = (n) => {
@@ -326,64 +356,94 @@ describe('the seals say what they are in the English interface (M13)', () => {
           return seal && !moving(seal);
         });
       },
-      selectors,
+      Object.keys(SCREENS[screen]),
       { polling: 'raf' },
     );
-  for (const width of [390, 1728])
+  /** Every seal of the screen in the language `lang`; returns each seal's caption by its mark. */
+  function inLanguage(seen, screen, lang, width, when = '') {
+    const names = {};
+    for (const seal of seen) {
+      const where = `${screen}${when} ${seal.selector}`;
+      expect(seal, where).toMatchObject({ found: true, glyph: SCREENS[screen][seal.selector] });
+      // a caption, seen, in the window, on its own seal and over no other control
+      expect(seal.caption, where).toBeTruthy();
+      expect(seal, where).toMatchObject({ seen: true, inView: true, onSeal: true, over: [] });
+      if (lang === 'bi') {
+        expect(seal.caption, where).toMatch(/^[A-Za-z][A-Za-z ]*$/);
+        expect(seal.captionLang, where).toBe('en');
+        expect(seal.label, where).toMatch(LATIN);
+        expect(seal.label, where).not.toMatch(JA);
+      } else {
+        expect(seal.caption, where).toMatch(JA);
+        expect(seal.caption, where).not.toMatch(LATIN);
+        expect(seal.captionLang, where).toBe('ja');
+        expect(seal.label, where).toMatch(JA);
+      }
+      // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
+      if (!(width >= 1520 && seal.selector.includes('scale-out')))
+        expect(seal.size, where).toEqual([44, 44]);
+      names[seal.glyph] = seal.caption;
+    }
+    return names;
+  }
+  /** The tab bar's own visible word for Read says which language the interface is in. */
+  const readTab = (page) => page.locator('#primary-tabs #tab-read').innerText();
+  /** Any caption on the page in the other language, seal or not. */
+  const strays = (page, lang) =>
+    page.evaluate(
+      ([lang, ja, latin]) =>
+        [...document.querySelectorAll('.seal-caption')]
+          .filter((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((n) => n.textContent)
+          .filter((t) => new RegExp(lang === 'bi' ? ja : latin, 'u').test(t)),
+      [lang, JA.source, LATIN.source],
+    );
+  for (const [width, height] of [
+    [390, 844],
+    [1728, 1117],
+  ])
     for (const lang of ['bi', 'ja'])
-      it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
-        await onPage(
-          {
-            kind: 'word',
-            id: '会う',
-            lang,
-            width,
-            height: width < 600 ? 844 : 1050,
-            slipCount: true,
-          },
-          async (page) => {
-            await page.waitForSelector('#bunki-look-seal');
-            await page.waitForSelector('#prototype-open');
-            await ready(page, Object.keys(SEALS));
-            const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
-            // the wide slip drops in once; the late rows of the word's data leave it standing
-            if (width >= 1520)
-              expect(await page.evaluate(() => window.__slips.falls)).toEqual({
-                sheet: 1,
-                room: 0,
-              });
-            await page.locator('#sheet > .scale-thread [data-scale-out]').click();
-            await page.waitForFunction(() => !document.getElementById('sheet'));
-            await page.waitForSelector('#ginga-theme-seal');
-            await ready(page, ['#ginga-theme-seal']);
-            pages.push([
-              await page.evaluate(sealCaptions, ['#ginga-theme-seal']),
-              { '#ginga-theme-seal': ['藍', 'Look'] },
-            ]);
-            for (const [seen, expected] of pages)
-              for (const seal of seen) {
-                const [glyph, english] = expected[seal.selector];
-                expect(seal, seal.selector).toMatchObject({ found: true, glyph });
-                if (lang === 'ja') {
-                  // in Japanese nothing changes: the seal is its glyph alone
-                  expect(seal.text, seal.selector).toBe(glyph);
-                  expect(seal.caption, seal.selector).toBeUndefined();
-                  continue;
-                }
-                expect(seal, seal.selector).toMatchObject({
-                  caption: english,
-                  seen: true,
-                  inView: true,
-                  onSeal: true,
-                  over: [],
-                });
-                // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
-                if (!(width >= 1520 && seal.selector.includes('scale-out')))
-                  expect(seal.size, seal.selector).toEqual([44, 44]);
-              }
-          },
-        );
-      }, 90000);
+      it(`a word page, the first screen and an article at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
+        await onPage({ kind: 'word', id: '会う', lang, width, height }, async (page) => {
+          const other = lang === 'bi' ? 'ja' : 'bi';
+          const names = [];
+          await ready(page, 'word page');
+          const word = await page.evaluate(sealCaptions, Object.keys(SCREENS['word page']));
+          names.push(inLanguage(word, 'word page', lang, width));
+          await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+          await page.waitForFunction(() => !document.getElementById('sheet'));
+          await ready(page, 'first screen');
+          expect(await readTab(page)).toBe(lang === 'bi' ? 'Read' : '読む');
+          const sky = await page.evaluate(sealCaptions, Object.keys(SCREENS['first screen']));
+          names.push(inLanguage(sky, 'first screen', lang, width));
+          expect(await strays(page, lang)).toEqual([]);
+          await page.goto(`${origin}/index.html?read=${encodeURIComponent(ARTICLE)}`, {
+            waitUntil: 'domcontentloaded',
+          });
+          await page.waitForSelector('#reader .tok[data-index]');
+          await ready(page, 'article');
+          expect(await readTab(page)).toBe(lang === 'bi' ? 'Read' : '読む');
+          const article = await page.evaluate(sealCaptions, Object.keys(SCREENS.article));
+          names.push(inLanguage(article, 'article', lang, width));
+          expect(await strays(page, lang)).toEqual([]);
+          // one name per seal: the same mark says the same word on every screen
+          for (const [glyph, caption] of Object.entries(Object.assign({}, ...names)))
+            for (const screen of names)
+              if (glyph in screen) expect(screen[glyph], glyph).toBe(caption);
+          // the bar's language switch: every seal follows at once, and nothing of the other language stays
+          await page.locator('#app > .chrome #lang button').click();
+          await page.waitForFunction(
+            (word) => document.querySelector('#primary-tabs #tab-read')?.innerText === word,
+            other === 'bi' ? 'Read' : '読む',
+          );
+          await ready(page, 'article');
+          await expect
+            .poll(async () => (await strays(page, other)).length, { timeout: 5000 })
+            .toBe(0);
+          const switched = await page.evaluate(sealCaptions, Object.keys(SCREENS.article));
+          inLanguage(switched, 'article', other, width, ' after the switch');
+        });
+      }, 120000);
 });
 
 /** The desk moves once (depth.css): on a wide screen the slip drops in from the top margin when its page or room is

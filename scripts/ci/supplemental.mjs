@@ -53,6 +53,7 @@ export function supplementalGates(out) {
         'prototypes/corridor/tools/practice-once-done-exclusive.test.mjs',
         'prototypes/corridor/tools/practice-once-backdrop-obscures-answer.test.mjs',
         'prototypes/corridor/tools/sheet-bar-phone-clearance.test.mjs',
+        'prototypes/corridor/tools/room-skin.test.mjs',
         'prototypes/corridor/tools/test-vh-voice-contracts.mjs',
         'scripts/release/release.test.mjs',
       ],

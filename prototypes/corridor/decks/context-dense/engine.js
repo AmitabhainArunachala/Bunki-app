@@ -6,7 +6,7 @@
  * room, the standalone page, a test) supplies time, storage, and FSRS.
  */
 
-import * as srsCore from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../../modules/srs-days.mjs';
 import { formatCorridorPauseWords } from '../../modules/srs-ui-copy.mjs';
 
 export const DECK_FORMAT = 'bunki-srs-deck';
@@ -285,13 +285,6 @@ export function assembleDeck(cards, meta) {
   return deck;
 }
 
-export function dayKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 /** the scheduler, built by the app's one schedule owner (srs-core.mjs): the pin, with the learner's own policy when
  * the host passes it */
 export function createScheduler(fsrsApi, pin, learner = null) {
@@ -299,6 +292,25 @@ export function createScheduler(fsrsApi, pin, learner = null) {
 }
 /** the sitting rule, the due gate and the close, from the same owner */
 export const { nextStep, servable, sittingTally, closeLines, waitWords, LEARN_AHEAD_MS, buriedWords } = srsCore;
+/**
+ * The sitting's next card when the learner chose, at the close, to review the learning steps now (ahead). The choice
+ * covers `pass`: the cards that were waiting when it was pressed. A card leaves the pass once it is remembered (passAfter),
+ * so an answer of Good is never followed by the same card; it comes back when its step falls due.
+ */
+export function nextInPass({ now, queue = [], learning = [], ahead = false, pass = null }) {
+  const step = nextStep({ now, queue, learning });
+  if (!step.pause || !ahead) return step;
+  const early = nextStep({ now, learning: pass ? learning.filter((l) => pass.has(l.id)) : learning, ahead: true });
+  return early.show === undefined ? step : early;
+}
+/** the pass after an answer: only Again keeps (or puts) a card in it */
+export function passAfter(pass, id, rating) {
+  if (!pass) return pass;
+  const left = new Set(pass);
+  if (rating === RATINGS.again) left.add(id);
+  else left.delete(id);
+  return left;
+}
 export function pauseWords(pause, lang = 'en', now = new Date()) {
   return formatCorridorPauseWords(srsCore.pauseWords(pause, lang, now), pause, lang, now);
 }
@@ -394,24 +406,137 @@ export function emptyState(deckId) {
   return { format: STATE_FORMAT, version: STATE_VERSION, deckId, cards: {} };
 }
 
+const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+const isDate = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+const isThisLedger = (raw, deck) =>
+  isObject(raw) && raw.format === STATE_FORMAT && raw.version === STATE_VERSION && raw.deckId === deck.id;
+
+/** a stored card the scheduler can read back whole: a readable due date, finite numbers, a known FSRS state */
+function isCardRecord(stored) {
+  if (!isObject(stored) || !isDate(stored.due)) return false;
+  if (stored.last_review != null && !isDate(stored.last_review)) return false;
+  for (const key of ['stability', 'difficulty', 'reps', 'lapses']) if (!Number.isFinite(stored[key])) return false;
+  return Number.isInteger(stored.state) && stored.state >= 0 && stored.state <= 3;
+}
+
+/**
+ * The stored ledger, cleaned. A ledger of another deck, format or version is not read at all. A whole record of a card
+ * that is no longer in the deck (an orphan) is kept, so a later deck that brings the card back finds its history.
+ * Orphans are inert: every queue and count below walks the deck's own cards. Whatever is left out here is set aside by
+ * readLedger before anything is saved over it.
+ */
 export function normalizeState(raw, deck) {
-  if (!raw || typeof raw !== 'object') return emptyState(deck.id);
-  if (raw.format !== STATE_FORMAT || raw.version !== STATE_VERSION || raw.deckId !== deck.id) {
-    return emptyState(deck.id);
-  }
+  if (!isThisLedger(raw, deck)) return emptyState(deck.id);
   const known = new Set(deck.cards.map((card) => card.id));
   const cards = {};
-  for (const [id, stored] of Object.entries(raw.cards || {})) {
-    if (!known.has(id) || !stored || typeof stored !== 'object') continue;
-    if (typeof stored.due !== 'string' || typeof stored.reps !== 'number') continue;
-    cards[id] = stored;
+  for (const [id, stored] of Object.entries(isObject(raw.cards) ? raw.cards : {})) {
+    const readable = known.has(id)
+      ? isObject(stored) && isDate(stored.due) && typeof stored.reps === 'number'
+      : isCardRecord(stored);
+    if (readable) cards[id] = stored;
   }
   return { format: STATE_FORMAT, version: STATE_VERSION, deckId: deck.id, cards };
 }
 
-export function introducedOnDay(state, day) {
-  return Object.values(state.cards).filter((card) => card.introducedAt && dayKey(new Date(card.introducedAt)) === day)
-    .length;
+/**
+ * What a file offered for import holds, without changing anything.
+ * reason: null when ok, else 'not-json' | 'not-this-ledger' | 'wrong-version' | 'empty' | 'bad-card'.
+ */
+export function inspectLedger(text, deck) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'not-json', cards: 0 };
+  }
+  const cards = isObject(raw) && isObject(raw.cards) ? Object.values(raw.cards) : [];
+  const no = (reason) => ({ ok: false, reason, cards: cards.length });
+  if (!isObject(raw) || raw.format !== STATE_FORMAT || raw.deckId !== deck.id) return no('not-this-ledger');
+  if (raw.version !== STATE_VERSION) return no('wrong-version');
+  if (!cards.length) return no('empty');
+  if (!cards.every(isCardRecord)) return no('bad-card');
+  return { ok: true, reason: null, cards: cards.length };
+}
+
+/** where a stored ledger this deck could not read whole is set aside, and the ledger as it was before an import */
+export const quarantineKey = (key) => `${key}:quarantine`;
+export const beforeImportKey = (key) => `${key}:before-import`;
+
+/** copy a text aside; an earlier, different one is never written over. False when it could not be stored. */
+function setAside(storage, key, text) {
+  try {
+    for (let n = 1; ; n += 1) {
+      const at = n === 1 ? quarantineKey(key) : `${quarantineKey(key)}:${n}`;
+      const held = storage.getItem(at);
+      if (held === text) return true;
+      if (held != null) continue;
+      storage.setItem(at, text);
+      return storage.getItem(at) === text;
+    }
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The deck's stored ledger. When the text is there but cannot be read whole (another format or version, or damaged
+ * records), it is copied to the quarantine key first, so the next save cannot erase it: setAside. When it could not be
+ * copied, or storage cannot be read, blocked: nothing may be saved over what is there.
+ */
+export function readLedger(storage, key, deck) {
+  let text;
+  try {
+    text = storage.getItem(key);
+  } catch {
+    return { state: emptyState(deck.id), setAside: false, blocked: true };
+  }
+  let raw = null;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    /* an unreadable text is set aside below */
+  }
+  const state = normalizeState(raw, deck);
+  if (text == null || text === 'null') return { state, setAside: false, blocked: false };
+  const whole =
+    isThisLedger(raw, deck) && isObject(raw.cards) && Object.keys(raw.cards).length === Object.keys(state.cards).length;
+  if (whole) return { state, setAside: false, blocked: false };
+  const kept = setAside(storage, key, text);
+  return { state, setAside: kept, blocked: !kept };
+}
+
+/** true when stored; a full storage, or a stored ledger that could not be set aside, leaves the ledger as it was */
+export function writeLedger(storage, key, deck, state) {
+  if (readLedger(storage, key, deck).blocked) return false;
+  try {
+    storage.setItem(key, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Put an inspected file in the ledger's place. The present ledger is copied to the before-import key first. Anything
+ * that fails leaves the stored ledger as it was: { ok: false, reason } ('no-room', or inspectLedger's reason).
+ */
+export function importLedger(storage, key, deck, text) {
+  const seen = inspectLedger(text, deck);
+  if (!seen.ok) return seen;
+  try {
+    const current = storage.getItem(key);
+    if (current != null) storage.setItem(beforeImportKey(key), current);
+  } catch {
+    return { ...seen, ok: false, reason: 'no-room' };
+  }
+  const state = normalizeState(JSON.parse(text), deck);
+  return writeLedger(storage, key, deck, state) ? { ...seen, state } : { ...seen, ok: false, reason: 'no-room' };
+}
+
+/** cards first shown on that day; with a deck, only that deck's cards count (orphans do not) */
+export function introducedOnDay(state, day, deck = null) {
+  const records = deck ? deck.cards.map((card) => state.cards[card.id]).filter(Boolean) : Object.values(state.cards);
+  return records.filter((card) => card.introducedAt && srsCore.dayOf(new Date(card.introducedAt)) === day).length;
 }
 
 /**
@@ -419,13 +544,13 @@ export function introducedOnDay(state, day) {
  * Nothing is written: opening a queue is not a review.
  */
 export function studyQueue(deck, state, now) {
-  const day = dayKey(now);
-  const room = Math.max(0, deck.newPerDay - introducedOnDay(state, day));
+  const day = srsCore.dayOf(now);
+  const room = Math.max(0, deck.newPerDay - introducedOnDay(state, day, deck));
   const due = [];
   for (const card of deck.cards) {
     const stored = state.cards[card.id];
     if (!stored) continue;
-    if (new Date(stored.due).getTime() <= now.getTime()) due.push(card);
+    if (srsCore.servable(stored, now)) due.push(card);
   }
   due.sort((a, b) => new Date(state.cards[a.id].due) - new Date(state.cards[b.id].due) || a.id.localeCompare(b.id));
   const fresh = [];
@@ -439,8 +564,9 @@ export function studyQueue(deck, state, now) {
 export function counts(deck, state, now) {
   const queue = studyQueue(deck, state, now);
   let learning = 0;
-  for (const stored of Object.values(state.cards)) {
-    if (stored.state === 1 || stored.state === 3) learning += 1;
+  for (const card of deck.cards) {
+    const stored = state.cards[card.id];
+    if (stored && (stored.state === 1 || stored.state === 3)) learning += 1;
   }
   const unseen = deck.cards.filter((card) => !state.cards[card.id]).length;
   return {

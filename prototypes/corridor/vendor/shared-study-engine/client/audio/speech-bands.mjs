@@ -1,12 +1,11 @@
 /** Bands over text in their own layer (voice plan N5, 2026-11-11). WebKit paints neither the CSS custom highlight nor an
- * inline background inside a word button, so whatever must show on text (the sentence being read, the ear's marks) is
+ * inline background inside a word button, so whatever must show on text (the sentence being read) is
  * drawn as plain boxes in a fixed layer above the page, placed from the text's client rects, taking no pointer and
- * moving no layout. One painter for the reader and the ear; it does not know either of them.
+ * moving no layout. The painter does not know its reader.
  *
  * baseTextRects(range): the client rects of the base text a range covers, ruby readings left out;
  * baseFontSize(range): the largest font size of that base text (the glyphs' em box);
  * lineBands(rects, clip, {height}): the light, one band per line, every band the same height, over the base text;
- * footBands(rects, clip): per rect an underline ('line') and a wash along its foot ('wash');
  * scrollClip(node): the visible box of the node's scroll containers;
  * createBandLayer(document, {draw, ...}): the layer; set(name, range|null), redraw(), dispose(). */
 
@@ -79,21 +78,6 @@ export function lineBands(rects, clip, {height: em = 0} = {}) {
   for (const line of lines) {
     const band = clipBox(clip, line.left, line.middle - height / 2, line.right - line.left, height);
     if (band) out.push({kind: 'speaking', ...band});
-  }
-  return out;
-}
-
-/** Per text rect an underline just below it and a wash along its foot; rows much shorter than the tallest (readings
- * drawn by the engine as their own rows) are left out. */
-export function footBands(rects, clip) {
-  const lines = [...rects].filter(r => r && r.width >= 1 && r.height >= 1), tallest = lines.reduce((max, r) => Math.max(max, r.height), 0), out = [];
-  for (const r of lines) {
-    if (r.height < tallest * 0.6) continue;
-    const bottom = r.top + r.height, foot = r.height * 0.38;
-    const line = clipBox(clip, r.left, bottom + 2, r.width, 1.5);
-    if (line) out.push({kind: 'line', ...line});
-    const wash = clipBox(clip, r.left, bottom - foot, r.width, foot);
-    if (wash) out.push({kind: 'wash', ...wash});
   }
   return out;
 }

@@ -16,7 +16,7 @@ import { chromium, webkit } from 'playwright-core';
 import { verifyBundledArtifact } from '../../bunki-desktop/lib/artifact.cjs';
 import { resolveCorridorEvidence } from '../../../scripts/resolve-corridor-site.mjs';
 import * as fsrsApi from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
-import * as srsCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as srsCore from '../modules/srs-days.mjs';
 // the review face's audio row says its words in the voice's one vocabulary (corridor.js imports it)
 import { VOICE_WORDS, voiceLineOf } from '../modules/voice-lines.mjs';
 
@@ -97,11 +97,11 @@ const names = new Set([
   'canonicalRecordJson',
   // D23: the saved word answer, the shown-answer binding both grade producers check, and the capture plan
   'reviewAnswerAvailable', 'reviewCardBack', 'savedAnswerFor', 'wordSelection', 'nonBlankMeanings', 'owns',
-  'wordPresentationKey', 'presentReviewAnswer', 'assertWordAnswerPresented',
+  'lessonFront', 'wordPresentationKey', 'presentReviewAnswer', 'assertWordAnswerPresented',
   'wordCapturePlan', 'wordCardIdentity', 'sameWordIdentity', 'wordAnswerIdentity', 'wordStudied',
   'roomTransition', 'withoutRoomTransition', 'roomTransitionUpdating', 'activeRoomTransition',
 ]);
-if (referenceMode) names.add('pinnedSchedulerInput');
+if (referenceMode) names.add('buildSrsScheduler').add('srsParamsProblem').add('FSRS_WEIGHT_BOUNDS');
 const selected = ast.statements.filter((statement) => {
   const declared = ts.isFunctionDeclaration(statement) ? [statement.name?.text] :
     ts.isVariableStatement(statement) ? statement.declarationList.declarations.map((node) => node.name.getText(ast)) : [];
@@ -180,6 +180,8 @@ function fixture(overrides = {}, options = {}) {
     isLeech: () => false, renderAiCoach: () => {},
     // D23: the revealed answer face is now rendered here; it reads no assessment context or source note
     assessmentReviewContext: () => null, renderLearningSource: () => {},
+    // the back's note line (M11) reads a file this suite does not carry, and grades nothing
+    appendReviewNotes: () => {},
     recManifest: null, // Explicit audio-unavailable fixture; this suite does not exercise audio.
     retireCardSpeech: () => {},
     // a DOM focus helper startReview calls after rendering; no scheduling effect
@@ -1018,7 +1020,9 @@ if (propertyMode) await check('generated-learning-handler-histories', async () =
 /* G4 reference vectors (design/G4-FSRS-REFERENCE.md). Each vector declares a card by the history
  * that produced it and a grade to apply; the expected card comes from an independent reference
  * scheduler built here from the pin file's declared values; the actual card is what the app's own
- * commitStandardGrade stored, running on a scheduler built by the app's own pinnedSchedulerInput.
+ * commitStandardGrade stored, running on the scheduler the app's own buildSrsScheduler makes. The
+ * reference is the library as published; where Anki's rule differs from it (Hard waits 5½ minutes on the first of
+ * 1m 10m and repeats a later step) the vector says so, and tools/srs-anki-parity.test.mjs holds every rule to Anki's own engine.
  * Control: in commitStandardGrade, `[rating]` → `[rating === fsrsApi.Rating.Good ? fsrsApi.Rating.Easy : rating]`
  * (the log still says Good) must fail every Good vector. The local-midnight vector (V6) needs a
  * browser time zone and stays with the browser checks; it is listed as pending, not passed. */
@@ -1035,7 +1039,7 @@ async function referenceChecks() {
       parameterSetId: pin.parameterSetId, pinnedVersion: pin.pinnedVersion },
     pending: ['V6-local-midnight (browser time zone)', 'native boot selection of fitted vs default weights (srsParamsProblem/srsCustom), restart, export/restore — browser witness'],
     controls: ['Good→Easy: in commitStandardGrade, `[rating]` → `[rating === fsrsApi.Rating.Good ? fsrsApi.Rating.Easy : rating]` must fail every Good vector',
-      'ignored fitted weights: in pinnedSchedulerInput, `w: fittedW || pin.w` → `w: pin.w` must fail V7a and V7b'] };
+      'ignored fitted weights: in buildSrsScheduler, `srsCustom ? fitted.w.slice() : null` → `null` must fail V7a and V7b'] };
   try {
     assert.equal(pin.algorithm, 'FSRS-6'); assert.equal(pin.enableFuzz, false);
     const declared = (w) => fsrsApi.generatorParameters({ w, request_retention: pin.requestRetention,
@@ -1048,8 +1052,10 @@ async function referenceChecks() {
     const fittedW = pin.w.map((value, i) => (i < 4 ? Number((value * 1.5).toFixed(4)) : i === 8 ? Number((value + 0.3).toFixed(4)) : value));
     const V3 = [[R.Good, '2026-09-01T00:00:00Z'], [R.Good, '2026-09-02T00:00:00Z'], [R.Good, '2026-09-06T00:00:00Z'], [R.Good, '2026-09-13T00:00:00Z']];
     const vectors = [
-      ...[R.Again, R.Hard, R.Good, R.Easy].map((rating) => ({ id: `V1-new-${rating}`, history: [], now: '2026-09-25T00:00:00Z', rating, state: S.New })),
-      ...[R.Again, R.Hard, R.Good, R.Easy].map((rating) => ({ id: `V2-learning-${rating}`, history: [[R.Good, '2026-09-25T00:00:00Z']], now: '2026-09-25T00:10:00Z', rating, state: S.Learning })),
+      ...[R.Again, R.Hard, R.Good, R.Easy].map((rating) => ({ id: `V1-new-${rating}`, history: [], now: '2026-09-25T00:00:00Z', rating, state: S.New,
+        ...(rating === R.Hard ? { waitMinutes: 5.5 } : {}) })),
+      ...[R.Again, R.Hard, R.Good, R.Easy].map((rating) => ({ id: `V2-learning-${rating}`, history: [[R.Good, '2026-09-25T00:00:00Z']], now: '2026-09-25T00:10:00Z', rating, state: S.Learning,
+        ...(rating === R.Hard ? { waitMinutes: 10 } : {}) })),
       // V3/V7b grade the review card on its due date (2026-10-31 on the pin, V5 pins it). Before 10-19 they graded
       // it on 09-25, 36 days early; the app now refuses that (srs-core's gate), and V3-early below proves the refusal.
       ...[R.Again, R.Hard, R.Good, R.Easy].map((rating) => ({ id: `V3-review-${rating}`, history: V3, now: '2026-10-31T00:00:00Z', rating, state: S.Review })),
@@ -1081,6 +1087,7 @@ async function referenceChecks() {
         row.overdue.pass = true;
       }
       const expected = expectedScheduler.next(card, at(vector.now), vector.rating).card;
+      if (vector.waitMinutes) expected.due = new Date(at(vector.now).getTime() + vector.waitMinutes * 60_000);
       if (vector.fitted) {
         // the fitted vector must be able to fail: default and fitted weights disagree on this exact input
         const otherwise = fsrsApi.fsrs(declared(pin.w)).next(card, at(vector.now), vector.rating).card;
@@ -1088,7 +1095,8 @@ async function referenceChecks() {
       }
       const f = fixture(vector.history.length ? { srs: { 'word:学校': stored(card) } } : {});
       // the app's own construction of its scheduler from the same pin (and the fitted weights for V7)
-      f.c.scheduler = fsrsApi.fsrs(fsrsApi.generatorParameters(f.c.pinnedSchedulerInput(pin, vector.fitted ? fittedW : null)));
+      f.c.S.srsPrefs = vector.fitted ? { fsrs: { w: fittedW } } : {};
+      f.c.buildSrsScheduler(pin);
       const key = { [R.Again]: 'again', [R.Hard]: 'hard', [R.Good]: 'good', [R.Easy]: 'easy' }[vector.rating];
       const pending = grade(f, { rating: vector.rating, key, now: at(vector.now), day: vector.now.slice(0, 10) });
       f.ack(true);

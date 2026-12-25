@@ -436,15 +436,15 @@ const SHELF40 = Object.freeze([
     "id": "aozora:002359-1",
     "picture": {
       "src": "articles/pictures/aozora-002359-1.webp",
-      "alt": "A climber with round spectacles, a moustache and a felt hat smiles in astonishment, notebook in hand, at the shadow of Mount Fuji lying as a great blue triangle across a pink sea of cloud; far below a train draws a thread of white steam across the plain, and one of two pilgrims on the path stoops to pick something up.",
+      "alt": "A traveller in a straw hat stops on a mountain path to look at a wildflower, Mount Fuji above the mist.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-002359-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "eaff7a19d37aca142633aac0a5c5f3aad21c7a1d607942512d66571d2b651d3a",
-      "72ce6bfdf42bb58425e6ab0cc69a3500c8d277b29a5cdd789245205469b8a5ae"
+      "4b2d8f4886dd0e3f3c0975f02235a41ee87f1f51a1927503d3f5d163b6ee53af",
+      "d6b1415da72af524b5111866a4b71d65d6047b8e397d20f7c524be4a297c5728"
     ]
   },
   {
@@ -511,15 +511,15 @@ const SHELF40 = Object.freeze([
     "id": "bunki-read-n2-japan-us-chip-fab",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-japan-us-chip-fab.webp",
-      "alt": "In a corridor of a chip plant a Japanese engineer in a navy work jacket laughs and holds up a red daruma doll, beside an American engineer in a plaid shirt who points through the glass at an amber wafer pod coming down from the ceiling rail; outside the far window, red maples and a crane over a new steel frame.",
+      "alt": "A large white factory under construction on farmland, with tall cranes, trucks and red maples in front.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "881ffdefd87299c6faeeaeedc8b66ef55b57d8d62d7ba03a57884328301b390e",
-      "cb1e21ede42059aa068aba609a16fd9251291fcfb0ba5894122903d4f82e8970"
+      "f7abd227d47efa33ac584fbf827aea3dff72b4c82a12c7282697d7ea1fb0cd3a",
+      "7c8170c572cd873ef2fef9d177dad6bb51af0633b34f1edb9d9b457c5c5ac1b6"
     ]
   },
   {
@@ -541,30 +541,30 @@ const SHELF40 = Object.freeze([
     "id": "bunki-read-n2-icecube-nobel",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-icecube-nobel.webp",
-      "alt": "Two polar workers in red parkas lie on the snow, laughing, and lower a glass sensor sphere down a hole; below them the ice is shown cut open, deep blue, with a streak of blue light crossing it; a station stands on the horizon.",
+      "alt": "A two-storey lab on stilts on a white ice plain under a green aurora, with a few small figures nearby.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-icecube-nobel-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "18ccdb7363ddb349f0104d3d36a0273f56dd5b92364739d02d059956a936ef7d",
-      "33df78f06c0151090016eba3b09a5570d4263e9c21b5a4eb5ec55df64c96c366"
+      "e2ce0e87784ab2eb4862961b616dc0ec4248f9d8ea45860a6fb4548eecf22e69",
+      "5d822f0f0a4d3b3685fb0b20876f315194731dee2e310e5a7636ba8c05f4f9bc"
     ]
   },
   {
     "id": "aozora:058059-1",
     "picture": {
       "src": "articles/pictures/aozora-058059-1.webp",
-      "alt": "At sunrise a young monk screws up his face and rubs it with one wet hand, a tiny bamboo dipper in the other, while a cat on the rim of the stone basin washes its face with its paw in the same way; spring water pours from a bamboo pipe between them.",
+      "alt": "A monk crouches at a mossy stone basin to wash his face with a dipper, a frosty garden beside the veranda.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-058059-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "be9bea5a44d2518974ced2b9842614d9ba4b8c49c9f75ec1f8cb8de474fc1e75",
-      "cec42ce3716d70eeb8779e3bd4659b110c7039ad2ab3bd417002c91e5c064d44"
+      "ce5f5974eb417b947c88e3d2df02b9d654f622f14b636f43d8ada409992eeba3",
+      "f26553c4c09a571bfa75fc09c107c73fcd28b591c33b580ff99c2637f12b64da"
     ]
   },
   {
@@ -601,30 +601,30 @@ const SHELF40 = Object.freeze([
     "id": "bunki-read-n1-kukai-sanskrit",
     "picture": {
       "src": "articles/pictures/bunki-read-n1-kukai-sanskrit.webp",
-      "alt": "An old Indian monk in an orange robe, smiling, cups a hand beside his open mouth and points to a palm leaf written with five large black letters; a young Japanese monk holding the leaf copies the sound, round-mouthed and wide-eyed; palm-leaf bundles lie on the desk and a barred window shows tiled roofs, a pagoda and plum blossom.",
+      "alt": "A young monk carrying scrolls crosses a moonlit temple courtyard, with a great pagoda and willows behind.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n1-kukai-sanskrit-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "9598f27748e9f3838452da360dde90720c303adcded0ef093f96fd3824b0e534",
-      "03b4c6c337e7f5d2fc730ee451c2fe7887356eda2d7b357ca973a9adad4c1fcf"
+      "8935c15d36c0b8f84d6d09a8a01a0695db92528c27e960d7081509292fd9546b",
+      "f2bdf99ca948ddc6888c47db3ea70905233ee01b9c9c1d5359d8e0c3b7f17211"
     ]
   },
   {
     "id": "global-voices:2026-07-28-65374",
     "picture": {
       "src": "articles/pictures/global-voices-2026-07-28-65374.webp",
-      "alt": "Under a neem tree in a south Indian town a young woman in a magenta sari holds up her phone with a wry look and an open hand; on its screen Tamil letters lie broken and scattered in a speech bubble; an old petition writer looks at it over his glasses with a small smile, hands on his typewriter with its neatly typed page; a temple tower stands beyond.",
+      "alt": "A hillside village of flat-roofed stone houses at dusk, one window glowing blue, a phone mast on the ridge.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/global-voices-2026-07-28-65374-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "20c07471fda0e8c1bc04aa109707f91064c888758052a7c7a35a8be7d9d06700",
-      "f13979e85dba48f56879057853c289143cf583620b55ba8c7ca4b97cf3c69798"
+      "17f1b0ee11a480e259cfb775da3cd9a8d861d7da080a9c881f626db7712ee91d",
+      "4800ac20f03d8a9627e39116b255f4a3aaa4f2bf604031c998971e583e07c3cf"
     ]
   },
   {
@@ -691,15 +691,15 @@ const SHELF40 = Object.freeze([
     "id": "aozora:053224-1",
     "picture": {
       "src": "articles/pictures/aozora-053224-1.webp",
-      "alt": "On a sunny veranda a professor in a patterned indigo jacket kneels and holds a furious tortoiseshell cat at arm's length over a sweet box filled with soil; three students in caps peep round the door, hands over their mouths.",
+      "alt": "A steam train with lit windows crosses a snowy field at night, its lights reflected in the flooded rice paddy.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/aozora-053224-1-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "58a7abb4ed268cda71a50e1c9e78d587035b36e0ab2f794af9536c8202e24eb3",
-      "58bb620d79c1cd69f1ef39ce6d890962ca762cb8e71124a9fc460f50a9d00e4b"
+      "b946dfb655067cd2b1638d6f211aed6cb524b02ce47b3d44263fae7a1cb410a1",
+      "b27795a5b9ac49ae506aa411a976dc42860a5486eb17c3b0cdc432498ebc791c"
     ]
   },
   {
@@ -736,15 +736,15 @@ const SHELF40 = Object.freeze([
     "id": "bunki-read-n2-pillay-peace-nobel",
     "picture": {
       "src": "articles/pictures/bunki-read-n2-pillay-peace-nobel.webp",
-      "alt": "A young woman in a sky-blue sari, a black gown over her arm, screws a brass plate reading N. PILLAY ATTORNEY to the wall beside a green door; an old man with a folder looks down, worried, a mother hushes her sleeping baby, and a boy grins up holding out a box of screws; a mosque's domes rise down the street.",
+      "alt": "A red-brick palace with a tall clock tower behind a gate, autumn trees and umbrellas on a wet forecourt.",
       "w": 1200,
       "h": 800,
       "srcSmall": "articles/pictures/bunki-read-n2-pillay-peace-nobel-600.webp",
       "wSmall": 600
     },
     "hashes": [
-      "61ac5de3fcdc964828fa12d4a28a96663f155dd6957302372f0109d9fb17555d",
-      "0e31e89a26f9c80d0b29e8ecf82bdc4b40fa5606419a4b10928351fab833e801"
+      "2a9b3f5ae50546ef3449761d871f9f3c31475756b9ef88ae883f6a151e70cb79",
+      "8a69ee49db910ea78516ae5f66a87b61c6349573e78d9550105b8acdc30d8ba6"
     ]
   },
   {

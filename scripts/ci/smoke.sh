@@ -29,7 +29,7 @@ for path in '' 'apple-touch-icon.png' 'corridor.css' 'fonts.css' 'corridor.js' \
             'corridor-ink.js' 'dictionary-worker.js' 'reading-controller.mjs' 'feed-controller.mjs' 'assessment-controller.mjs' 'record-controller.mjs' 'record-host.mjs' 'record-app.mjs' 'record-binding.mjs' 'publisher-controller.mjs' 'modules/reading-core.mjs' 'modules/feed-core.mjs' 'modules/assessment-core.mjs' 'modules/record-core.mjs' \
             'manifest.webmanifest' 'sw.js' 'icon-192.png' 'icon-512.png' 'build-identity.json' \
             'drift-layer.css' 'drift-layer.js' 'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs' \
-            'vendor/shared-study-engine/client/vendor/srs-core.mjs' 'modules/srs-ui-copy.mjs' \
+            'vendor/shared-study-engine/client/vendor/srs-core.mjs' 'modules/srs-days.mjs' 'modules/study-day.mjs' 'modules/srs-ui-copy.mjs' \
             'data/manifest.json' 'data/articles/index.json' \
             'data/mock/index.json' 'data/mock/sets/n5-01.json' \
             'data/articles/archive-index.json' \

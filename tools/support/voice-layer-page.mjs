@@ -1,0 +1,143 @@
+/** The authored voice layer (modules/voice-layer.mjs) running in Node on the small DOM of fake-dom.mjs. Its rules, controls and
+ * the order of its reads are its own; only what makes a sound or needs a browser is a double: the seam records what each
+ * press asks to have read (`reads`) and keeps one read going until it is stopped or finished. */
+import { readFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { URL } from 'node:url';
+import vm from 'node:vm';
+import { fakeDocument } from './fake-dom.mjs';
+
+const MODULES = new URL('../../prototypes/corridor/modules/', import.meta.url);
+const source = readFileSync(new URL('voice-layer.mjs', MODULES), 'utf8');
+const real = {};
+for (const [, names, from] of source.matchAll(/^import \{([^}]+)\} from '\.\/([^']+)';$/gmu)) {
+  const lib = await import(new URL(from, MODULES));
+  for (const name of names.split(',').map((one) => one.trim())) real[name] = lib[name];
+}
+const script = new vm.Script(
+  source.replace(/^import [^\n]+$/gmu, '').replace(/^export /gmu, '') + '\ninstallVoiceLayer;',
+  { filename: 'voice-layer.mjs' },
+);
+
+/** `host` adds to (or replaces) what the app hands the layer. */
+export async function voicePage(host = {}) {
+  const { doc, html, el } = fakeDocument();
+  const timers = [];
+  const watchers = [];
+  const view = {
+    navigator: { userActivation: { hasBeenActive: true } },
+    location: new URL('https://bunki.test/index.html'),
+    isSecureContext: true,
+    MutationObserver: class {
+      constructor(run) {
+        this.run = run;
+      }
+      observe(target, options) {
+        if (options.childList) watchers.push({ run: this.run, target });
+      }
+    },
+    setTimeout: (run, ms) => timers.push({ run, ms }),
+    clearTimeout() {},
+    addEventListener() {},
+    getComputedStyle: () => ({ color: '' }),
+  };
+  view.self = view.top = view.window = view;
+  doc.defaultView = view;
+  const reads = [];
+  let live = null;
+  let selection = null;
+  const end = (state) => {
+    const was = live;
+    if (!was || was.ended) return;
+    was.ended = true;
+    was.state = state;
+    live = null;
+    was.request.onState?.(state);
+  };
+  const seam = {
+    status: () => ({ configured: true, paired: true, last: { source: 'none' } }),
+    active: () => live,
+    cannot: () => null,
+    stop: () => end('stopped'),
+    read(request) {
+      end('stopped');
+      const session = { request, state: 'playing', ended: false, index: 0 };
+      session.stop = () => live === session && end('stopped');
+      live = session;
+      reads.push({
+        session,
+        voiceKey: request.voiceKey,
+        press: request.press,
+        gapMs: request.gapMs,
+        texts: Array.from(request.sentences, (one) => one.text),
+      });
+      request.onState?.('playing');
+      return session;
+    },
+  };
+  const install = script.runInNewContext({
+    ...real,
+    URL,
+    document: doc,
+    navigator: view.navigator,
+    btoa: (text) => Buffer.from(text, 'binary').toString('base64'),
+    createAudioPlayer: () => ({}),
+    createVoiceClient: () => ({
+      ready: async () => true,
+      configured: () => true,
+      paired: () => true,
+    }),
+    createClipStore: () => ({ ready: async () => false }),
+    createIndexedDbClipStorage: () => ({}),
+    createPocketPlayer: () => ({ player: {}, onOutsidePause() {}, hold() {}, letGo() {} }),
+    createReaderMediaSession: () => ({ show() {}, clear() {} }),
+    createBands: () => ({ shown: false, hide() {}, show() {}, refresh() {} }),
+    createVoiceSeam: () => seam,
+    installReadSelection: (options) => {
+      selection = options;
+      return { stop() {} };
+    },
+    pageTimer: () => () => () => {},
+    gapSleep: () => async () => {},
+    liveSource: () => null,
+  });
+  const page = {
+    view: 'today',
+    doc,
+    body: doc.body,
+    html,
+    el,
+    reads,
+    selection: () => selection,
+    /** What is being said now, or null. */
+    now: () => (live ? reads.find((one) => one.session === live) : null),
+    finish: () => end('done'),
+    /** The page changed: the layer's next look at it. */
+    settle() {
+      for (const { run, target } of watchers) run([{ target, addedNodes: [], removedNodes: [] }]);
+      for (const timer of timers.splice(0)) if (timer.ms === 16) timer.run();
+    },
+    mark: (rule) => doc.querySelector(`[data-voice-say="${rule}"]`),
+    marks: () => doc.querySelectorAll('[data-voice-say]').map((one) => one.dataset.voiceSay),
+  };
+  page.api = install({
+    document: doc,
+    el,
+    tx: (ja, en) => en,
+    uiIcon: () => el('i'),
+    view: () => page.view,
+    passage: () => null,
+    quiet() {},
+    cardRevealed: () => false,
+    bySelf: () => true,
+    refreshListenRow() {},
+    ...host,
+  });
+  await Promise.resolve();
+  page.show = (...nodes) => {
+    doc.body.replaceChildren(...nodes);
+    page.api.mount(doc);
+    page.settle();
+  };
+  return page;
+}

@@ -1,6 +1,6 @@
 import * as FSRS from '../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {createEngine} from './engine.mjs';
-import {pauseWords as canonicalPauseWords} from '../../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import {pauseWords as canonicalPauseWords} from '../../modules/srs-days.mjs';
 import {formatCorridorPauseWords} from '../../modules/srs-ui-copy.mjs';
 
 // the pin every surface's scheduler is built from (srs-core.mjs)
@@ -155,8 +155,9 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
   const body = root.querySelector('.pc-body'), status = root.querySelector('.pc-status'), input = root.querySelector('.pc-file');
   let store, record, engine, list = [], screen = 'home', current = null, revealed = false, started = 0;
   let busy = false, pending = null, query = '', world = 'all', reader = null, fatal = '', disposed = false;
-  // the learner chose, with nothing else left, to review learning steps early (srs-core's learn-ahead, by choice)
-  let ahead = false;
+  // the learner chose, with nothing else left, to review learning steps early (srs-core's learn-ahead, by choice): the
+  // cards that choice still covers (engine passOf, passAfter), and what it covered before each answer, for undo
+  let ahead = false, passes = [];
   let noticeTimer, exploring = false, englishOpen = false, briefEnglishOpen = false;
   const prepared = new Map(), preparing = new Set();
   let lookupNodes = [], paintedViewKey = null;
@@ -206,7 +207,7 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
     const enrichment = next.enrichment || next.collection.enrichment;
     if (enrichment) await validateEnrichment(enrichment,next.collection);
     const nextEngine = createEngine(next.collection,FSRS,PIN);
-    ahead = false;
+    ahead = false; passes = [];
     nextEngine.validate(next.progress);
     record = {...next,...(enrichment?{enrichment}:{})}; engine = nextEngine; resetCard(); reader = null; query = ''; world = 'all'; nav('study');
   }
@@ -436,6 +437,8 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
     if (!current || !revealed || screen!=='study' || busy || exploring) return;
     const id = current.id;
     if (await transact(old => engine.grade(old,id,rating,uid(),performance.now()-started,Date.now(),ahead))) {
+      passes.push(ahead);
+      ahead = engine.passAfter(ahead,id,rating);
       resetCard(); paint(); notice(tx("Review saved.")); window.scrollTo(0,0);
       body.querySelector('[data-action="reveal"]')?.focus({preventScroll:true});
     }
@@ -480,8 +483,8 @@ export async function mount(container, {onLeave, themes = [], currentTheme, onTh
         case 'english-brief': briefEnglishOpen=!briefEnglishOpen; paint(); focusAction('english-brief'); break;
         case 'english': englishOpen=!englishOpen; paint(); body.querySelector('[data-action="english"]')?.focus({preventScroll:true}); break;
         case 'refresh': resetCard(); paint(); break;
-        case 'ahead': ahead=true; resetCard(); paint(); break;
-        case 'undo': if (await transact(old => engine.undo(old,uid()))) { resetCard(); paint(); notice(tx("Last grade undone. Original event preserved.")); } break;
+        case 'ahead': ahead=engine.passOf(record.progress); resetCard(); paint(); break;
+        case 'undo': if (await transact(old => engine.undo(old,uid()))) { if (passes.length) ahead=passes.pop(); resetCard(); paint(); notice(tx("Last grade undone. Original event preserved.")); } break;
         case 'read-all': reader=null; paint(); break;
         case 'export': await exportRecord(); break;
         case 'share': await exportRecord(true); break;

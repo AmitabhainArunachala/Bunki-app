@@ -4,7 +4,7 @@ For any agent, in the cloud or on the owner's computer, that helps carry the fou
 candidates to the owner's vote. Read [CANDIDATES.md](../../CANDIDATES.md) first: it says what each
 candidate is. This file says how to work on them. It is the same on all four candidate branches.
 
-Last updated: 19 December 2026, night.
+Last updated: 23 December 2026 (the gate and the list of open drafts). The rest is from 19 December 2026.
 
 How Bunki should look is set by [`design/target/README.md`](../../design/target/README.md) (the owner, 22 December
 2026), for every candidate and every new screen.
@@ -16,6 +16,45 @@ phone and a computer and votes on its draft pull request. Our job is to make eac
 and easy to judge: green checks where the product is right, a clear list where it is not, and the
 differences between candidates described in plain words. We fix and describe. We never choose,
 merge or delete.
+
+## Before anyone sends the owner a build
+
+A build that opens is not yet a build to show. A link goes to the owner only after `scripts/prototype/preview-gate.mjs` has
+passed **on the exact address the owner will open**. It opens that address in the browser an iPhone runs, at iPhone size, on a first
+visit and in a browser that first opened it three days earlier. It presses every Go, studies a card, presses a speaker and
+refuses an empty or silent screen that does not say why.
+
+1. **Every change says what it is.** A commit that touches the app ends with `Whats-new: <row id>`, and the row is in
+   [`prototypes/corridor/whats-new.mjs`](../../prototypes/corridor/whats-new.mjs): plain words, a Go that lands on the changed
+   thing itself, and what to try there. A change nobody can see ends with `Whats-new: none, <why>`. The required check fails on
+   a change with no row and on a row with no change (`scripts/prototype/whats-new.mjs`).
+2. **The gate runs by itself.** On every pull request (`preview gate`) against the built site, and at the end of
+   `candidate preview` against the address after the upload. A red run is not shown to anyone.
+3. **What the address cannot do is said first.** A file-only address has no voice. The list leaves those rows out and says so.
+   Say it in your own message to the owner too, before anything else.
+4. **After it was shown**, move `SINCE` in `whats-new.mjs` to that build, take the rows out and empty
+   `scripts/prototype/whats-new-commits.json`. The next list starts from there.
+
+## Open drafts, and which files each one owns (23 December 2026)
+
+Look here before you start, so two agents don't change the same files. All are drafts, and only the owner merges. The
+state of a draft is on the draft itself; this list says what each is for.
+
+**Start from the joined draft**, `claude/joined-next-20261223`. It holds #218, #219, #220, #221, #222, #223, #224, #226 and #227
+and the work of `claude/youthful-babbage-wh2dun` (the Study Room's look, the speaker-only voice, extra practice). Merging it
+replaces those nine; they stay open until the owner has merged it, and none of them needs to be merged on its own.
+
+| Draft           | Branch                                       | What it does                                                                            | Files it owns                                                                                                                                                                                                                                                                                              |
+| --------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| joined          | `claude/joined-next-20261223`                | The next version: everything above in one, a true "New in this build", and the gate     | `whats-new.mjs`, `prototype-layer.*`, `scripts/prototype/`, `shared-study-runtime.mjs`, `decks/player/room-skin.*`, and the files of the drafts it holds: `modules/srs-days.mjs`, `modules/study-day.mjs`, `decks/player/quick-answer.js`, `tools/musts.test.mjs`, `tools/one-clock.mjs`, `design/target/` |
+| #225            | `claude/word-card-studio-20261223`           | The card studio: making word pages in the approved look. Goes in after the joined draft | `design/studio/`, `.agents/skills/make-word-card/`                                                                                                                                                                                                                                                         |
+| #217            | `claude/clear-breaks-20261222`               | Parked. A look the owner turned down, kept for its page structure                       | nothing; take ideas, not the look                                                                                                                                                                                                                                                                          |
+| nihongo-srs #11 | `claude/study-day-20261223` (in nihongo-srs) | The Study Room's day starts at 04:00 too                                                | the shared engine's day rule. It goes out last, to the sync server, the web, Mac and iPhone apps and Bunki's import together: a half release stops the Study Room syncing                                                                                                                                  |
+
+**If you work on scheduling, review or due dates**, read [ADR-006](../adr/ADR-006-one-scheduler-anki-days.md) first. Every
+surface asks `modules/srs-days.mjs` for a date, and a surface that works one out for itself turns the required check red.
+The shared Study Room is the exception: it runs the engine from the nihongo-srs repository, and its day rule has to be
+changed there.
 
 ## Hard rules
 

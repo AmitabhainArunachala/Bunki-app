@@ -1519,12 +1519,26 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
     core = (CORRIDOR / "vendor" / "shared-study-engine" / "client" / "vendor" / "srs-core.mjs").read_text("utf-8")
     core_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", core, flags=re.M)
     core_js = "const __SRS_CORE__ = (() => {\n" + re.sub(r"^export ", "", core, flags=re.M) + "\nreturn { " + ", ".join(core_names) + " };\n})();"
+    # the study day and the one door to the scheduler (srs-core under Anki's rules), which the engine imports as srsCore
+    study_day = (CORRIDOR / "modules" / "study-day.mjs").read_text("utf-8")
+    study_day_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", study_day, flags=re.M)
+    study_day_js = "const __STUDY_DAY__ = (() => {\n" + re.sub(r"^export ", "", study_day, flags=re.M) + "\nreturn { " + ", ".join(study_day_names) + " };\n})();"
+    days = (CORRIDOR / "modules" / "srs-days.mjs").read_text("utf-8")
+    days_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", days, flags=re.M)
+    for pattern, inlined, what in (
+        (r"^import \* as core from '\.\./vendor/shared-study-engine/client/vendor/srs-core\.mjs';\n", "const core = __SRS_CORE__;\n", "imports srs-core"),
+        (r"^import \{([^}]*)\} from '\./study-day\.mjs';\n", r"const {\1} = __STUDY_DAY__;\n", "imports the study day"),
+        (r"^export \* from '\.\./vendor/shared-study-engine/client/vendor/srs-core\.mjs';\n", "", "passes srs-core on"),
+    ):
+        days, n_days = re.subn(pattern, inlined, days, flags=re.M)
+        assert n_days == 1, f"the scheduling module {what} once"
+    days_js = "const __SRS_DAYS__ = (() => {\n" + re.sub(r"^export ", "", days, flags=re.M) + "\nreturn { ...core, " + ", ".join(days_names) + " };\n})();"
     ui_copy = (CORRIDOR / "modules" / "srs-ui-copy.mjs").read_text("utf-8")
     ui_copy_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", ui_copy, flags=re.M)
     ui_copy_js = "const __SRS_UI_COPY__ = (() => {\n" + re.sub(r"^export ", "", ui_copy, flags=re.M) + "\nreturn { " + ", ".join(ui_copy_names) + " };\n})();"
     engine = (player / "engine.js").read_text("utf-8")
-    engine, n = re.subn(r"^import \* as srsCore from '\.\./\.\./vendor/shared-study-engine/client/vendor/srs-core\.mjs';\n", "const srsCore = __SRS_CORE__;\n", engine, flags=re.M)
-    assert n == 1, "the player engine imports srs-core once"
+    engine, n = re.subn(r"^import \* as srsCore from '\.\./\.\./modules/srs-days\.mjs';\n", "const srsCore = __SRS_DAYS__;\n", engine, flags=re.M)
+    assert n == 1, "the player engine imports the scheduling module once"
     engine, n_copy = re.subn(r"^import \{ formatCorridorPauseWords \} from '\.\./\.\./modules/srs-ui-copy\.mjs';\n", "const { formatCorridorPauseWords } = __SRS_UI_COPY__;\n", engine, flags=re.M)
     assert n_copy == 1, "the player engine imports srs-ui-copy once"
     engine_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", engine, flags=re.M)
@@ -1539,6 +1553,12 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
 
     mount, n = re.subn(r"import\s*\{([^}]*)\}\s*from\s*'\./engine\.js';", r"const {\1} = __KP_ENGINE__;", mount)
     assert n == 1, "the player mount imports engine once"
+    # the fast answers (a side tap grades the turned card), an import-free leaf the mount reads once
+    quick = (player / "quick-answer.js").read_text("utf-8")
+    assert not re.search(r"^import\b", quick, flags=re.M), "the quick answers import nothing"
+    quick_names = re.findall(r"^export (?:async )?(?:function|const|let) (\w+)", quick, flags=re.M)
+    quick_js = "const __KP_QUICK__ = (() => {\n" + re.sub(r"^export ", "", quick, flags=re.M) + "\nreturn { " + ", ".join(quick_names) + " };\n})();"
+    replace_once("import { quickAnswers } from './quick-answer.js';", "const { quickAnswers } = __KP_QUICK__;", "quick-answer import")
     replace_once("import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';",
                  "const {isSharedDeck,isSharedStudyMode} = __KP_SHARED_CONTENT__;", "shared-study-content import")
     replace_once("const sharedPlayer = () => import('./shared-mount.mjs');",
@@ -1546,11 +1566,12 @@ def build_study(deck: dict, out: Path | None = None, gloss: dict | None = None) 
                  "lazy shared-mount import")
     replace_once("const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));",
                  "const fsrsApi = window.__TSFSRS__;", "bundled TS-FSRS fallback")
-    assert mount.count("import.meta.url") == 4, "the player mount resolves four module URLs"
+    # the fifth is the words' explanations (word-notes.json): a standalone page carries its own bundle and never asks for it
+    assert mount.count("import.meta.url") == 5, "the player mount resolves five module URLs"
     mount = mount.replace("import.meta.url", "location.href")
     mount = re.sub(r"^export ", "", mount, flags=re.M)
     assert not re.search(r"^export\b", mount, flags=re.M), "the player mount exports nothing after inlining"
-    code = "\n".join([fsrs_js, core_js, ui_copy_js, engine_js, _shared_selectors_js(CORRIDOR), mount])
+    code = "\n".join([fsrs_js, core_js, study_day_js, days_js, ui_copy_js, engine_js, quick_js, _shared_selectors_js(CORRIDOR), mount])
     page = (HERE / "study-shell.html").read_text("utf-8")
     render_call = "render(document.getElementById('app'), { deckId: 'kotoba-mine' });"
     assert page.count(render_call) == 1, "the study shell renders one standalone player"

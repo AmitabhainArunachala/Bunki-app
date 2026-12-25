@@ -2,18 +2,17 @@
 /** The voice controls' floors (the lead's ruling of 2026-11-12, after the print look came into the build): one language
  * of states, colours from the ground each control really stands on. In one look of the app, at one width, every voice
  * control in each of its states is shown, pictured and measured on its pixels:
- *   rest     a glyph at rest 3:1 or more against its own ground (the 耳 off and struck; a card's speaker, the word box's
+ *   rest     a glyph at rest 3:1 or more against its own ground (a card's speaker, the word box's
  *            音, the play bar's mark at rest)
- *   active   a glyph armed, held on or speaking 4.5:1 or more against its own ground (the plate or the seal it stands on)
- *   seal     a seal (held on, speaking) 3:1 or more against what lies around it
+ *   active   a glyph speaking 4.5:1 or more against its own ground (the plate or the seal it stands on)
+ *   seal     a seal (speaking) 3:1 or more against what lies around it
  *   wait     a control waiting for its clip (the play button while a sentence loads) 3:1 or more
- *   text     a line of text 4.5:1 or more: the struck mark's line and the play bar's note when the voice cannot answer
- *   room     the struck mark's line inside the screen with 16 px on each side, under the bar (never over its controls)
+ *   text     a line of text 4.5:1 or more: the play bar's note when the voice cannot answer
  * The measure: the colour covering most of the control's inner square is its ground, the glyph pixel furthest from it its
  * ink; what lies around a seal is the colour covering most of a 6 px ring just outside the control. Exit 0 when every
  * floor holds and every step ran.
  *
- * Silent: the review harness (review-ear/lib.mjs: headless WebKit or Chromium with --mute-audio, media forced muted, the
+ * Silent: the review harness (voice-review-lib.mjs: headless WebKit or Chromium with --mute-audio, media forced muted, the
  * device voice swallowed, Web Audio at gain 0), loopback only, the repository's stand-in voice server, paired through the
  * app's own Settings; 声 (said by itself) turned off so a control can be seen at rest.
  *
@@ -22,7 +21,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { arg, dismissFirstLine, earMark, earState, holdOn, open } from './review-ear/lib.mjs';
+import { arg, dismissFirstLine, open } from './voice-review-lib.mjs';
 const require = createRequire(new URL('../../../package.json', import.meta.url));
 const { PNG } = require('pngjs');
 
@@ -36,7 +35,7 @@ const ENGINE = arg('--engine', 'webkit');
 mkdirSync(OUT, { recursive: true });
 const rows = [];
 let n = 0;
-// Chromium draws the sky only on the graphics card (as ear-sky-compare and mark-like-gate launch it)
+// Chromium draws the sky only on the graphics card 
 const s = await open({ engine: ENGINE, width: WIDTH, clipSeconds: () => 4, voicePort: Number(arg('--voice-port', '19601')),
   args: ENGINE === 'chromium' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [] });
 const { page, fake } = s;
@@ -50,8 +49,7 @@ const ratio = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x,
  * most of the control's inner square (a seal's fill, a plate, the paper behind an icon), counted in coarse buckets; the
  * ink is the pixel of the glyph's own square (the middle 72%) furthest in brightness from that ground. What lies around a
  * seal is read in a ring `ring0` to `ring1` px outside the seal; `inset`: the seal stands that far inside the control's
- * box (the 耳's seal is 7 px inside its 44 px button: the ring is then the bar round the seal, not what lies past the
- * button, such as an article's picture under a 44 px bar). */
+ * box. */
 async function contrast(selector, ring0 = 0, ring1 = 6, inset = 0) {
   const r = await page.evaluate((sel) => { const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length && e.getBoundingClientRect().width > 4); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }, selector);
   if (!r || r.w < 6 || r.h < 6 || r.y < 0 || r.y + r.h > page.viewportSize().height) return null;
@@ -106,7 +104,7 @@ function floor(name, what, value, need, detail = '') {
 async function shot(name, { sel = null, measure = null, note = '', kind = null, seal = false, ring = [0, 6], inset = 0 } = {}) {
   n += 1;
   const base = `${String(n).padStart(2, '0')}-${name}`;
-  const row = { look: LOOK, width: WIDTH, n, name, file: `${base}.jpg`, ear: await earState(page).catch(() => ''), note };
+  const row = { look: LOOK, width: WIDTH, n, name, file: `${base}.jpg`, note };
   try { await page.screenshot({ path: `${OUT}/${base}.jpg`, type: 'jpeg', quality: 82 }); } catch (e) { row.error = String(e.message).slice(0, 120); }
   if (sel) {
     const box = await page.evaluate((s0) => { const el = [...document.querySelectorAll(s0)].find((e) => e.getClientRects().length && e.getBoundingClientRect().width > 2); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, cut: b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight }; }, sel).catch(() => null);
@@ -126,35 +124,6 @@ async function shot(name, { sel = null, measure = null, note = '', kind = null, 
   console.log(`SHOT ${LOOK} ${WIDTH} ${base}${row.missing ? ' (control not found)' : ''}${row.contrast ? ` contrast ${row.contrast.ratio}:1` : ''}${row.covered ? ` covered by ${row.covered}` : ''}`);
   return row;
 }
-const MARK = '.ear-mark[data-review-ear]';
-async function markShot(where, state) {
-  await earMark(page).catch(() => null);
-  const active = ['armed', 'held', 'speaking'].includes(state);
-  const row = await shot(`${where}-ear-${state}`, { sel: MARK, measure: MARK, kind: active ? 'active' : 'rest', seal: state === 'held' || state === 'speaking', ring: [1, 6], inset: 7 });
-  if (state === 'novoice') {
-    const t = await textContrast('.ear-why');
-    row.why = t;
-    floor(`${where}-ear-novoice`, 'its line (text)', t?.ratio ?? null, FLOORS.text, t ? `${t.ink} on ${t.ground}` : 'no line shown');
-    const mark = await page.evaluate(() => { const m = document.querySelector('.ear-mark[data-review-ear]'); const b = m?.getBoundingClientRect(); return b ? { bottom: b.bottom } : null; });
-    const inside = t && t.left >= 16 && t.right <= t.vw - 16 && mark && t.top >= mark.bottom;
-    floor(`${where}-ear-novoice`, 'its line inside the screen with 16 px a side, under the mark', inside ? 1 : 0, 1, t ? `left ${t.left}, right ${t.right} of ${t.vw}, top ${t.top} (mark bottom ${Math.round(mark?.bottom ?? -1)})` : 'no line');
-    // never over a bar's controls: no button or link of a bar held on the screen (sticky or fixed) under the line
-    const over = await page.evaluate(() => {
-      const why = [...document.querySelectorAll('.ear-why')].find((e) => !e.hidden && e.getClientRects().length);
-      if (!why) return null;
-      const w = why.getBoundingClientRect();
-      const held = (el) => { for (let at = el; at && at !== document.body; at = at.parentElement) { const p = getComputedStyle(at).position; if (p === 'sticky' || p === 'fixed') return at; } return null; };
-      return [...document.querySelectorAll('button, a[href], [role="button"], input, select')].filter((c) => {
-        if (why.contains(c) || c.closest('.ear-spot') || !c.getClientRects().length || getComputedStyle(c).visibility === 'hidden') return false;
-        const b = c.getBoundingClientRect();
-        return held(c) && b.width > 2 && b.height > 2 && b.left < w.right && b.right > w.left && b.top < w.bottom && b.bottom > w.top;
-      }).map((c) => `${c.tagName.toLowerCase()}.${String(c.className).split(' ')[0]} "${(c.textContent || c.getAttribute('aria-label') || '').trim().slice(0, 16)}"`);
-    });
-    floor(`${where}-ear-novoice`, "its line over none of a bar's controls", over && !over.length ? 1 : 0, 1, over ? (over.length ? `over ${over.slice(0, 4).join(', ')}` : 'over none') : 'no line');
-  }
-  return row;
-}
-const tapAt = (x, y) => (PHONE ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
 async function step(name, body) {
   if (STEPS && !STEPS.split(',').includes(name)) return;
   try { await body(); } catch (error) { rows.push({ look: LOOK, width: WIDTH, name, error: String(error.message).split('\n')[0].slice(0, 200) }); console.log(`FAIL ${LOOK} ${WIDTH} ${name}: ${String(error.message).split('\n')[0].slice(0, 200)}`); await page.screenshot({ path: `${OUT}/error-${name}.jpg`, type: 'jpeg', quality: 70 }).catch(() => {}); }
@@ -169,13 +138,12 @@ async function refuse(on) {
   if (on) await s.context.route('**/v1/audio/speak', (r) => (r.request().method() !== 'POST' ? r.continue() : r.fulfill({ status: 429, headers: { 'content-type': 'application/json', 'access-control-allow-origin': ORIGIN, 'access-control-expose-headers': 'Retry-After', 'retry-after': '1', 'cache-control': 'no-store' }, body: JSON.stringify({ error: 'request-rate-limit' }) })));
   else await s.context.unroute('**/v1/audio/speak');
 }
-const offEar = async () => { for (let i = 0; i < 3 && (await earState(page)) !== 'off'; i += 1) { if ((await earState(page)) === 'speaking') { await page.keyboard.press('Escape'); await settle(400); continue; } await s.press(await earMark(page)); await settle(400); } };
 
 // 0 · the print look is on: the tone scale's variables exist on a page other than the first screen, the plates load,
 // and turning the attribute off (a control, put back at once) takes them away
 await step('print-on', async () => {
   await s.ready(); await dismissFirstLine(s); await tab('me');
-  // 声 (a card's answer and an opened word said by themselves) is on by default; --by-self off turns it off, so a face's
+  // 声 (a card's answer and an opened word said by themselves) is off by default, so a face's
   // own control can be seen at rest after a reveal
   if (BY_SELF !== 'default') await page.evaluate(async (v) => { const m = await import('/corridor.js'); m.setWordPref(m.WORD_VOICE_KEY, 'wordVoice', m.WORD_VOICE, v); }, BY_SELF);
   const on = await page.evaluate(() => {
@@ -195,52 +163,15 @@ await step('settings', async () => {
   await page.locator('#settings-highlight').first().scrollIntoViewIfNeeded().catch(() => {}); await settle(400);
   await shot('settings-highlight', { sel: '#settings-highlight' });
 });
-// 2 · the ear on the sky
-const skyWord = (skip) => page.evaluate((skip) => {
-  const sky = window.__SKY__, W = sky.W, r = sky.wrap.getBoundingClientRect(), host = document.getElementById('bunki-sky');
-  return W.hits.map((i) => ({ w: W.D.words[i][0], x: r.left + W.vis[i * 5], y: r.top + W.vis[i * 5 + 1], h: W.vis[i * 5 + 2] }))
-    .filter((w) => !skip.includes(w.w) && w.y > 150 && w.y < innerHeight - 160 && w.x > 50 && w.x < innerWidth - 70 && w.h > 13 && /\p{Script=Han}/u.test(w.w) && host.earWordAt(w.x, w.y, { pointer: innerWidth < 700 ? 'touch' : 'mouse' })?.text === w.w)
-    .sort((a, b) => b.h - a.h)[0] || null;
-}, skip);
-const said = [];
-await step('sky', async () => {
-  await s.ready('sky=1');
-  await page.waitForFunction(() => window.__bunkiSkyApp?.state === 'mounted' && window.__SKY__?.W?.ready && window.__SKY__.W.hits.length > 8, null, { timeout: 45000 });
-  await settle(2500); await dismissFirstLine(s);
-  await markShot('sky', 'off');
-  await s.press(await earMark(page)); await settle(400); await markShot('sky', 'armed');
-  await s.press(await earMark(page)); await settle(400);
-  await holdOn(s); await markShot('sky', 'held');
-  await s.press(await earMark(page)); await settle(400);
-  let w = await skyWord(said); if (w) said.push(w.w);
-  await s.press(await earMark(page)); await settle(300);
-  if (w) { await tapAt(w.x, w.y); await page.waitForFunction(() => document.documentElement.dataset.ear === 'speaking', null, { timeout: 5000 }).catch(() => {}); await settle(250); }
-  await markShot('sky', 'speaking');
-  await offEar(); await settle(4200);
-});
-// 3 · a reading page: the ear, the play bar, the sentence band, the word box, Save
+// 2 · a reading page: the play bar, the sentence band, the word box, Save
 const bar = '#listen-toggle';
 const row = () => page.evaluate(() => document.querySelector('.listen-row')?.dataset.voiceState || '');
-const tokAt = async (i) => { const t = page.locator('.reader .tok.content').nth(i); await t.evaluate((el) => el.scrollIntoView({ block: 'center' })); await settle(500); return t.boundingBox(); };
-await step('reader-ear', async () => {
+await step('reader', async () => {
   await s.ready(); await dismissFirstLine(s);
   await s.press('#tab-read'); await page.locator('.shelf-open').first().waitFor();
   await s.press(page.locator('.shelf-open').first()); await page.locator('.reader .tok.content').first().waitFor(); await settle(1500);
   for (let i = 0; i < 3 && (await page.locator('#mini').isVisible().catch(() => false)); i += 1) { await page.keyboard.press('Escape'); await settle(400); }
   await dismissFirstLine(s);
-  await markShot('reader', 'off');
-  await s.press(await earMark(page)); await settle(400);
-  if (!PHONE) { const b = await tokAt(8); if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await settle(500); } }
-  await markShot('reader', 'armed');
-  if (!PHONE) await page.mouse.move(4, 300);
-  await s.press(await earMark(page)); await settle(400);
-  await holdOn(s); await markShot('reader', 'held');
-  const b = await tokAt(5);
-  if (PHONE) await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); else { await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); }
-  await page.waitForFunction(() => document.documentElement.dataset.ear === 'speaking', null, { timeout: 6000 }).catch(() => {});
-  await settle(250); await markShot('reader', 'speaking');
-  if (!PHONE) await page.mouse.move(4, 300);
-  await offEar(); await settle(4300); await offEar();
 });
 await step('play-bar', async () => {
   await page.evaluate(() => scrollTo(0, 0)); await settle(300);
@@ -286,7 +217,7 @@ await step('word-box', async () => {
   await settle(500);
   await shot('wordbox-save-oto', { sel: '#mini', measure: '#mini-voice', kind: 'rest' });
   await s.press('#mini-voice'); await settle(500);
-  await shot('wordbox-oto-speaking', { sel: '#mini-voice', measure: '#mini-voice', kind: 'active', seal: true, note: await page.evaluate(() => { const b = document.getElementById('mini-voice'); return `class "${b?.className}" aria-pressed ${b?.getAttribute('aria-pressed')} aria-busy ${b?.getAttribute('aria-busy')} data-voice-state ${b?.dataset.voiceState || ''}; ear ${document.documentElement.dataset.ear}; speaking anywhere ${!!document.querySelector('.is-speaking')}`; }) });
+  await shot('wordbox-oto-speaking', { sel: '#mini-voice', measure: '#mini-voice', kind: 'active', seal: true, note: await page.evaluate(() => { const b = document.getElementById('mini-voice'); return `class "${b?.className}" aria-pressed ${b?.getAttribute('aria-pressed')} aria-busy ${b?.getAttribute('aria-busy')} data-voice-state ${b?.dataset.voiceState || ''}; speaking anywhere ${!!document.querySelector('.is-speaking')}`; }) });
   await settle(3800);
   await s.press('#mini-take'); await page.locator('#vocabulary-list-popover').waitFor(); await settle(500);
   await shot('save-chooser', { sel: '#vocabulary-list-popover' });
@@ -350,20 +281,6 @@ await step('refusals', async () => {
   { const t = await textContrast('#listen-note'); floor('playbar-failure', "the bar's note (text)", t?.ratio ?? null, FLOORS.text, t ? `${t.ink} on ${t.ground}` : 'no note'); }
   if (['playing', 'loading'].includes(await row())) await s.press(bar);
   await settle(800);
-  await s.press(await earMark(page)); await settle(300);
-  const c = await tokAt(20); await tapAt(c.x + c.width / 2, c.y + c.height / 2);
-  await page.waitForFunction(() => document.documentElement.dataset.ear === 'novoice', null, { timeout: 6000 }).catch(() => {});
-  await settle(250); await markShot('reader', 'novoice');
-  rows[rows.length - 1].why = await page.evaluate(() => { const w = [...document.querySelectorAll('.ear-why')].find((e) => !e.hidden && e.textContent); if (!w) return 'no line'; const r = w.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return `"${w.textContent.slice(0, 60)}" at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}; visible ${w.checkVisibility ? w.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : '?'}; on top ${!!hit && (hit === w || w.contains(hit))} (${hit ? hit.tagName.toLowerCase() + '.' + String(hit.className).split(' ')[0] : 'none'})`; });
-  console.log(`WHY ${LOOK} ${WIDTH} reader: ${rows[rows.length - 1].why}`);
-  await settle(4300); await offEar();
-  await s.ready('sky=1');
-  await page.waitForFunction(() => window.__bunkiSkyApp?.state === 'mounted' && window.__SKY__?.W?.ready && window.__SKY__.W.hits.length > 8, null, { timeout: 45000 });
-  await settle(2500); await dismissFirstLine(s);
-  const w = await skyWord(said);
-  await s.press(await earMark(page)); await settle(300);
-  if (w) { await tapAt(w.x, w.y); await page.waitForFunction(() => document.documentElement.dataset.ear === 'novoice', null, { timeout: 6000 }).catch(() => {}); await settle(250); }
-  await markShot('sky', 'novoice');
   await refuse(false);
 });
 
