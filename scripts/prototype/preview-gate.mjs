@@ -1,0 +1,494 @@
+#!/usr/bin/env node
+/** A build is ready to show the owner only when this passes. It does what anyone does first, in a real browser at iPhone
+ * size, on the exact address (or on a built site served the way a preview address serves it: files only, no voice).
+ *
+ * Twice, once as a first visit and once in a browser that first opened the address three days earlier:
+ *   build      the app is the build it says it is, and "New in this build" names that build
+ *   whats-new  the list shows every row this address can do, and says first what it cannot do
+ *   go:<row>   pressing the row's Go lands on the changed thing itself, with nothing missing and no error
+ *   card       a card in the Study Room can be started, turned and answered, and the count goes down
+ *   rooms      no main room is empty: each has words and something to press
+ *   speaker    a pressed speaker makes a sound, or a plain line on the screen says why there is none
+ *   note       a note can be sent, or copied where it cannot be sent
+ *
+ *   node scripts/prototype/preview-gate.mjs --base https://preview.example/index.html
+ *   node scripts/prototype/preview-gate.mjs --site <built site>     serves that folder itself
+ *   ... --engine webkit|chromium   (webkit is what an iPhone runs; it is the default)
+ *   ... --shots <dir>              screenshots, results.json and summary.md, outside the checkout
+ *   ... --only <check,check>       only these checks (go: for every Go)
+ *
+ * Every run uses a new browser profile that is thrown away. Nothing reaches a learner's record: the Study Room is the
+ * address's own trial record in that profile. Exit 0 only when every check passes in both visits.
+ */
+/* global window, document, HTMLMediaElement, getComputedStyle, NodeFilter, innerWidth, URL */
+import { createReadStream, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import playwright from 'playwright-core';
+import { voiceLineOf, voiceShortOf } from '../../prototypes/corridor/modules/voice-lines.mjs';
+import { ROWS } from '../../prototypes/corridor/whats-new.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const arg = (name, fallback = '') => {
+  const i = process.argv.indexOf(name);
+  return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+};
+const ENGINE = arg('--engine', 'webkit');
+const ONLY = arg('--only').split(',').filter(Boolean);
+const SHOTS = resolve(
+  arg(
+    '--shots',
+    join(process.env.RUNNER_TEMP || join(homedir(), '.dharma/bunki'), 'preview-gate', ENGINE),
+  ),
+);
+const away = relative(realpathSync(ROOT), SHOTS);
+if (!away || (away !== '..' && !away.startsWith(`..${sep}`) && !isAbsolute(away))) {
+  console.error(`--shots must be outside the checkout: ${SHOTS}`);
+  process.exit(2);
+}
+mkdirSync(SHOTS, { recursive: true });
+
+/** A preview address as it is: files by their own names. A folder, or a file that is not there, is a 404. */
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.gz': 'application/gzip',
+  '.m4a': 'audio/mp4',
+  '.woff2': 'font/woff2',
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+};
+async function fileHost(site) {
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent(new URL(request.url, 'http://x').pathname);
+    const file = resolve(site, `.${path}`);
+    let size = -1;
+    try {
+      const info = statSync(file);
+      if (file.startsWith(site + sep) && info.isFile() && !path.endsWith('/')) size = info.size;
+    } catch {
+      /* not there */
+    }
+    if (size < 0 || !['GET', 'HEAD'].includes(request.method)) {
+      response.writeHead(404, { 'content-type': 'text/html; charset=utf-8' });
+      return response.end('<h1>Not found</h1>');
+    }
+    response.writeHead(200, {
+      'content-type': TYPES[extname(file)] || 'application/octet-stream',
+      'content-length': size,
+      'cache-control': 'no-cache',
+    });
+    if (request.method === 'HEAD') return response.end();
+    return createReadStream(file).pipe(response);
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  return {
+    base: `http://127.0.0.1:${server.address().port}/index.html`,
+    close: () => server.close(),
+  };
+}
+
+const site = arg('--site');
+const host = site ? await fileHost(realpathSync(resolve(site))) : null;
+const BASE = host ? host.base : arg('--base');
+if (!/^https?:\/\/.+\.html$/u.test(BASE)) {
+  console.error(
+    'Name the built site (--site <dir>) or the exact page (--base https://.../index.html).',
+  );
+  process.exit(2);
+}
+const ORIGIN = new URL(BASE).origin;
+const DAY = 24 * 3600e3;
+const NOW = Date.now();
+const results = [];
+const PHONE = {
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  hasTouch: true,
+  ...(ENGINE === 'firefox' ? {} : { isMobile: true }),
+  locale: 'en-US',
+  timezoneId: 'Asia/Tokyo',
+};
+const must = (ok, message) => {
+  if (!ok) throw new Error(message);
+};
+
+/** Runs before the app: keeps the room quiet and writes down every sound that was asked for. */
+function listen() {
+  window.__sound = [];
+  const media = HTMLMediaElement.prototype;
+  const play = media.play;
+  media.play = function () {
+    const src = String(this.currentSrc || this.src || '');
+    // the app's own silent clip that opens the player on an iPhone is not a voice
+    if (!src.startsWith('data:audio/wav')) window.__sound.push(src.slice(0, 120));
+    this.muted = true;
+    return play.call(this);
+  };
+}
+
+/** The sky draws on a graphics card and stands aside for the old first screen where there is none, as on a test machine.
+ * A phone has one, and its first screen is this same sky. So, on the sky's own address only, the machine's software drawing is let through: what is judged is
+ * the sky, not the screen that replaces it. */
+function drawTheSky() {
+  if (!new window.URLSearchParams(window.location.search).has('skydir')) return;
+  // the app keeps its older first screen for a browser that says it is driven; a person's browser never says so
+  Object.defineProperty(window.Navigator.prototype, 'webdriver', { get: () => false });
+  const canvas = window.HTMLCanvasElement.prototype;
+  const getContext = canvas.getContext;
+  canvas.getContext = function (kind, options) {
+    return kind === 'webgl2'
+      ? getContext.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false })
+      : getContext.call(this, kind, options);
+  };
+  const gl = window.WebGL2RenderingContext?.prototype;
+  if (!gl) return;
+  const getParameter = gl.getParameter;
+  gl.getParameter = function (name) {
+    const said = getParameter.call(this, name);
+    return name === 0x9246 || name === this.RENDERER ? 'preview gate' : said;
+  };
+}
+
+async function profile(browser) {
+  const context = await browser.newContext(PHONE);
+  await context.addInitScript(listen);
+  await context.addInitScript(drawTheSky);
+  return context;
+}
+async function openPage(context, query = '') {
+  const page = await context.newPage();
+  page.setDefaultTimeout(30000);
+  const log = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      log.push(
+        `console: ${message.text().slice(0, 240)} ${message.location()?.url?.replace(ORIGIN, '') || ''}`.trim(),
+      );
+  });
+  page.on('pageerror', (error) =>
+    log.push(`uncaught: ${String(error.message || error).slice(0, 240)}`),
+  );
+  page.on('response', (response) => {
+    if (response.status() >= 400)
+      log.push(`http ${response.status()} ${response.url().replace(ORIGIN, '')}`);
+  });
+  await page.goto(BASE + query, { waitUntil: 'load' });
+  await up(page);
+  return { page, log };
+}
+const up = async (page) => {
+  await page.waitForFunction(() => document.body?.dataset.ready === '1', null, { timeout: 60000 });
+  await page.locator('#prototype-open').waitFor({ state: 'attached' });
+};
+const room = (page) => page.frameLocator('iframe[data-study-room-frame]');
+const place = (page, land) => (land.room ? room(page) : page).locator(land.see).first();
+/** the notes are asked for at /__feedback, and an address without them answers 404: that is not a fault of a screen */
+const faults = (log) =>
+  log.filter((line) => !/__feedback/.test(line) && !/^console: Failed to load resource/.test(line));
+
+/** How far the page, and the Study Room in it, runs past the side of the screen, in pixels. */
+const pastTheSide = (page) =>
+  page.evaluate((wide) => {
+    const inner = document.querySelector('iframe[data-study-room-frame]')?.contentDocument;
+    return [document, inner]
+      .filter((doc) => doc?.scrollingElement)
+      .map((doc) => doc.scrollingElement.scrollWidth - wide)
+      .reduce((most, one) => Math.max(most, one), 0);
+  }, PHONE.viewport.width);
+
+async function openList(page, tab = 'new') {
+  await page.locator('#prototype-open').tap();
+  await page.locator('#prototype-sheet[open]').waitFor();
+  if (tab !== 'new') await page.locator(`[data-pl-tab="${tab}"]`).tap();
+  await page.waitForFunction(
+    () => document.querySelector('#prototype-sheet .pl-build')?.dataset.plBuild,
+  );
+}
+/** the words a person can see on the screen, without the furigana */
+const seenWords = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.parentElement;
+      if (
+        !node.nodeValue.trim() ||
+        at.closest(
+          'script, style, rt, #bunki-prototype-root, #bunki-reports-root, #primary-tabs, .chrome',
+        )
+      )
+        continue;
+      const box = at.getBoundingClientRect();
+      const style = getComputedStyle(at);
+      if (
+        box.width > 1 &&
+        box.height > 1 &&
+        box.right > 0 &&
+        box.left < innerWidth &&
+        style.visibility === 'visible' &&
+        Number(style.opacity) > 0.05
+      )
+        out.push(node.nodeValue.trim());
+    }
+    return out.join(' ');
+  });
+
+async function check(name, visit, context, query, run) {
+  if (ONLY.length && !ONLY.some((one) => name === one || (one === 'go:' && name.startsWith('go:'))))
+    return;
+  const row = { name, visit, pass: false, detail: '' };
+  let session = null;
+  try {
+    session = await openPage(context, query);
+    row.detail = String((await run(session)) || '');
+    const found = faults(session.log);
+    must(!found.length, `${found.length} error(s) on the way: ${found[0]}`);
+    const past = await pastTheSide(session.page);
+    must(past <= 1, `the screen runs ${past} px past the side of the phone`);
+    row.pass = true;
+  } catch (error) {
+    row.detail = `${row.detail ? `${row.detail}; ` : ''}${String(error.message || error)
+      .split('\n')[0]
+      .slice(0, 300)}`;
+  }
+  const file = `${row.pass ? '' : 'FAILED-'}${visit}-${name.replace(/[^a-z0-9-]+/gi, '-')}.png`;
+  await session?.page.screenshot({ path: join(SHOTS, file) }).catch(() => {});
+  await session?.page.close().catch(() => {});
+  results.push(row);
+  console.log(`${row.pass ? 'PASS' : 'FAIL'}  ${visit} · ${name}: ${row.detail}`);
+}
+
+async function visit(name, context) {
+  const asked = async (page, path) =>
+    page.evaluate(async (to) => {
+      const r = await window.fetch(to, { cache: 'no-store' });
+      return r.ok ? r.json() : null;
+    }, new URL(path, BASE).href);
+  let voice = false;
+
+  await check('build', name, context, '', async ({ page }) => {
+    const identity = await asked(page, 'build-identity.json');
+    must(identity?.gitSha, 'the address does not say which build it is');
+    voice = (await asked(page, 'api/voice-route.json'))?.voice === true;
+    await openList(page);
+    const says = await page.locator('.pl-build').innerText();
+    must(
+      says.includes(identity.gitSha.slice(0, 7)),
+      `the list is about "${says}", the build is ${identity.gitSha.slice(0, 7)}`,
+    );
+    return `${identity.gitSha.slice(0, 9)}, ${voice ? 'with' : 'without'} a voice`;
+  });
+
+  const offered = ROWS.filter((row) => row.needs !== 'voice' || voice);
+  await check('whats-new', name, context, '', async ({ page }) => {
+    await openList(page);
+    const rows = await page
+      .locator('[data-pl-item]')
+      .evaluateAll((all) => all.map((row) => row.dataset.plItem));
+    must(rows.join() === offered.map((row) => row.id).join(), `the list shows ${rows.join(', ')}`);
+    const top = await page.locator('.pl-body, #prototype-sheet').last().innerText();
+    if (!voice)
+      must(
+        /There is no voice at this address/.test(top),
+        'it does not say that there is no voice here',
+      );
+    return `${rows.length} rows`;
+  });
+
+  for (const row of offered)
+    await check(`go:${row.id}`, name, context, '', async ({ page }) => {
+      await openList(page);
+      await page.locator(`[data-pl-go="${row.id}"]`).tap();
+      await page.waitForURL((url) =>
+        url.search.includes(row.go.slice(1).split('&')[0].split('=')[0]),
+      );
+      await up(page);
+      const thing = place(page, row.land);
+      if (row.land.see === '#bunki-sky')
+        await page
+          .waitForFunction(
+            () => ['mounted', 'gave-back', 'off'].includes(window.__bunkiSkyApp?.state),
+            null,
+            { timeout: 60000 },
+          )
+          .catch(() => null)
+          .then(async () => {
+            const sky = await page.evaluate(() => ({ ...window.__bunkiSkyApp }));
+            must(sky.state === 'mounted', `the sky did not come up: ${JSON.stringify(sky)}`);
+          });
+      await thing.waitFor({ state: 'visible', timeout: 60000 });
+      const words = row.land.room
+        ? await room(page).locator('body').innerText()
+        : await seenWords(page);
+      must(
+        words.replace(/\s/g, '').length > 20,
+        `it lands on an empty screen: "${words.slice(0, 60)}"`,
+      );
+      return `lands on ${row.land.see}`;
+    });
+
+  await check('card', name, context, '?room=study-room', async ({ page }) => {
+    const study = room(page);
+    await study.locator('.today-plan').waitFor({ timeout: 90000 });
+    const counts = (await study.locator('.today-counts').innerText()).replace(/\s+/g, ' ');
+    const start = study.locator('[data-start]');
+    must(await start.count(), `nothing can be started: "${counts}"`);
+    await page.screenshot({ path: join(SHOTS, `${name}-study-room.png`) });
+    await start.tap();
+    const left = async () =>
+      Number(/\d+/.exec(await study.locator('[data-study-remaining]').innerText())?.[0]);
+    await study.locator('[data-reveal]').waitFor();
+    const before = await left();
+    await study.locator('[data-reveal]').tap({ position: { x: 40, y: 40 } });
+    await study.locator('[data-grade="3"]').waitFor();
+    await page.screenshot({ path: join(SHOTS, `${name}-card-turned.png`) });
+    await study.locator('[data-grade="3"]').tap();
+    await page.waitForFunction((was) => {
+      const doc = document.querySelector('iframe[data-study-room-frame]')?.contentDocument;
+      const now = /\d+/.exec(doc?.querySelector('[data-study-remaining]')?.textContent || '')?.[0];
+      return doc?.querySelector('[data-reveal]') && Number(now) !== was;
+    }, before);
+    return `"${counts}"; ${before} left, then ${await left()}`;
+  });
+
+  await check('rooms', name, context, '', async ({ page }) => {
+    const thin = [];
+    for (const id of ['tray', 'shelf', 'dojo', 'search', 'me']) {
+      await page.goto(`${BASE}?room=${id}`, { waitUntil: 'load' });
+      await up(page);
+      await page.waitForTimeout(1500);
+      const words = (await seenWords(page)).replace(/\s/g, '').length;
+      const doors = await page
+        .locator('main button:visible, main a:visible, main input:visible')
+        .count();
+      if (words < 40 || !doors) thin.push(`${id} (${words} letters, ${doors} things to press)`);
+      await page.screenshot({ path: join(SHOTS, `${name}-room-${id}.png`) });
+    }
+    must(!thin.length, `empty: ${thin.join(', ')}`);
+    return 'Today, Read, Learn, Words and Me all have something on them';
+  });
+
+  /** A speaker, pressed, is heard; where the address has no voice it says so on the screen, in plain words. */
+  const pressed = async (page, speaker) => {
+    await page.evaluate(() => (window.__sound = []));
+    await speaker.tap();
+    const lines = [voiceLineOf('not-paired')[1], voiceShortOf('not-paired')[1]];
+    const heard = await page
+      .waitForFunction(
+        (lines) =>
+          window.__sound.length
+            ? 'sound'
+            : lines.find((line) => document.body.innerText.includes(line)) || false,
+        lines,
+        { timeout: 15000 },
+      )
+      .then(
+        (handle) => handle.jsonValue(),
+        () => '',
+      );
+    must(heard, 'the speaker was pressed, and nothing was heard and nothing said');
+    if (heard === 'sound') return 'a voice was asked to play';
+    must(!voice, 'the address has a voice, and the speaker stayed silent');
+    must(await page.getByText(heard).first().isVisible(), 'the line is not on the screen');
+    return `it says "${heard}"`;
+  };
+  const READING = '?read=bunki-essay-n1-city';
+  await check('speaker', name, context, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
+    const speaker = page.locator('#sheet .voice-say:visible').first();
+    await speaker.waitFor();
+    await page.waitForTimeout(1200); // the slip has landed
+    return pressed(page, speaker);
+  });
+  await check('speaker-in-a-box', name, context, READING, async ({ page }) => {
+    const word = page.locator('.reader .tok.content').first();
+    await word.waitFor();
+    await page.waitForTimeout(1500);
+    const box = page.locator('#mini');
+    let taps = 0;
+    while (taps < 3 && !(await box.isVisible())) {
+      await word.tap();
+      taps += 1;
+      await page.waitForTimeout(900);
+    }
+    if (!(await box.isVisible())) {
+      const stands = await page.evaluate(() => {
+        const at = document.querySelector('.reader .tok.content')?.getBoundingClientRect();
+        const top = at && document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+        const open = [...document.querySelectorAll('#sheet, dialog[open], [role="dialog"]')];
+        return `on the word: ${top?.id || top?.className || top?.tagName}; open: ${open.map((one) => one.id || one.className).join(', ') || 'nothing'}`;
+      });
+      throw new Error(`a tap on a word opened no box (${stands})`);
+    }
+    return `${await pressed(page, page.locator('#mini-voice'))}, after ${taps} tap(s) on the word`;
+  });
+  await check('read-aloud', name, context, READING, async ({ page }) => {
+    await page.locator('.reader .tok.content').first().waitFor();
+    await page.waitForTimeout(2500);
+    await page.keyboard.press('Escape'); // the demonstration box, if it opened
+    const bar = page.locator('#listen-open');
+    await bar.scrollIntoViewIfNeeded();
+    await bar.tap();
+    return pressed(page, page.locator('#listen-toggle'));
+  });
+
+  await check('note', name, context, '', async ({ page }) => {
+    await openList(page, 'notes');
+    await page.locator('#pl-text').fill('A note from the check.');
+    const way = page
+      .locator('[data-pl-action="copy"], [data-pl-action="send"]:not([disabled])')
+      .first();
+    await way.waitFor();
+    return (await way.innerText()).trim();
+  });
+}
+
+// (Chromium gives a machine without a graphics card no WebGL at all unless its software drawing is asked for)
+const browser = await playwright[ENGINE].launch({
+  headless: true,
+  ...(ENGINE === 'chromium' ? { args: ['--enable-unsafe-swiftshader'] } : {}),
+});
+try {
+  const first = await profile(browser);
+  await visit('first', first);
+  await first.close();
+
+  // The later visit: the same profile opened the address, and its Study Room, three days ago.
+  const later = await profile(browser);
+  await later.clock.setSystemTime(NOW - 3 * DAY);
+  const { page } = await openPage(later, '?room=study-room');
+  await room(page).locator('.today-plan').waitFor({ timeout: 90000 });
+  await page.close();
+  await later.clock.setSystemTime(NOW);
+  await visit('later', later);
+  await later.close();
+} finally {
+  await browser.close();
+  host?.close();
+}
+
+const failed = results.filter((row) => !row.pass);
+const ready = results.length > 0 && !failed.length;
+const summary = [
+  `## ${ready ? 'Ready to show' : 'NOT ready to show'}: ${host ? 'the built site' : BASE} (${ENGINE}, 390 × 844)`,
+  '',
+  `${results.length - failed.length} of ${results.length} checks passed, on a first visit and on a visit three days later.`,
+  ...(failed.length
+    ? ['', ...failed.map((row) => `- **${row.visit} · ${row.name}**: ${row.detail}`)]
+    : []),
+  '',
+].join('\n');
+writeFileSync(
+  join(SHOTS, 'results.json'),
+  `${JSON.stringify({ base: host ? 'site' : BASE, engine: ENGINE, ready, results }, null, 2)}\n`,
+);
+writeFileSync(join(SHOTS, 'summary.md'), summary);
+console.log(`\n${summary}`);
+process.exit(ready ? 0 : 1);

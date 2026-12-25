@@ -1,7 +1,7 @@
 // The voice's one vocabulary on the page (speech lane, 2026-11-13): a press that finds no voice says the true cause beside
 // the control, in the ruled words (modules/voice-lines.mjs, held to the lead's ruling by tools/voice-lines.test.mjs); the
 // line goes after about four seconds or at the next press; a slow answer and a busy server are two causes; an upgrade
-// answer (426) says to update; the ear names a refused request on its label as in its line.
+// answer (426) says to update; the line beside a selection names a refused request.
 //
 // Served from the source folder, Chromium only, silent (--mute-audio, media muted, speech stubbed), with the
 // repository's silent stand-in voice server answering on the page's own origin, as the app's own voice route does
@@ -18,7 +18,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { silenceBrowserAudio } from './browser-audio-silence.mjs';
 import { startFakeVoiceServer } from './fake-voice-server.mjs';
-import { VOICE_LINE_STANDS_MS, VOICE_WORDS, voiceEarLabel, voiceLineOf } from '../modules/voice-lines.mjs';
+import { VOICE_LINE_STANDS_MS, VOICE_WORDS, voiceLineOf } from '../modules/voice-lines.mjs';
 
 const CORRIDOR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = createRequire(join(CORRIDOR, '../../package.json'))('playwright-core');
@@ -53,7 +53,7 @@ before(async () => {
     globalThis.__plays = 0;
     document.addEventListener('playing', (event) => { if (event.target?.matches?.('audio[data-speak-audio]') && event.target.duration > 0.2) globalThis.__plays += 1; }, true);
     // said by itself off: every request the stand-in sees is a press
-    try { localStorage.setItem('kairo-voice-by-itself-v1', 'off'); localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'); } catch { /* storage may be blocked */ }
+    try { localStorage.setItem('kairo-voice-by-itself-v2', 'off'); localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1'); } catch { /* storage may be blocked */ }
   });
   // nothing leaves this machine
   await context.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort()));
@@ -73,17 +73,17 @@ async function open(address, wait) {
   page.on('pageerror', (error) => page.errors.push(String(error.message || error)));
   if (RATE > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: RATE });
   await page.goto(base + address, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.body.dataset.ready === '1' && 'ear' in document.documentElement.dataset, null, { timeout: 120000 });
+  await page.waitForFunction(() => document.body.dataset.ready === '1' && !!document.getElementById('read-selection-style'), null, { timeout: 120000 });
   await page.locator(wait).first().waitFor({ timeout: 120000 });
   await settled(page);
   return page;
 }
-/** The page has stopped changing: nothing added or removed for a second (the ear's own nodes apart). A page goes on
+/** The page has stopped changing: nothing added or removed for a second (the selection button's own nodes apart). A page goes on
  * drawing after it says ready, longer on a slow machine; a press lands after this, not after a fixed time. */
 async function settled(page) {
   await page.evaluate(() => new Promise((done) => {
     let last = performance.now();
-    const own = (node) => node.nodeType === 1 && node.closest?.('[data-ear-own]');
+    const own = (node) => node.nodeType === 1 && node.closest?.('[data-read-selection]');
     const seen = new MutationObserver((records) => { if (records.some((record) => !own(record.target))) last = performance.now(); });
     seen.observe(document.body, { childList: true, subtree: true });
     const look = () => { if (performance.now() - last > 1000) { seen.disconnect(); done(); } else setTimeout(look, 100); };
@@ -156,23 +156,24 @@ test('an upgrade answer (426) says to update the app, with no tap advice; the ne
   await page.close();
 });
 
-test('a refused request (403): the ear says the cause on its label as in its line, and never "pair again"', async () => {
-  const page = await open(WORD, '#sheet > .sheet-bar > .bar-gate + .ear-spot .ear-mark');
+test('a refused request (403) on selected text: Listen says the cause under itself, and never "pair again"', async () => {
+  const page = await open(WORD, MARK);
   fake.clearNext();
   fake.failNext({ status: 403, error: 'authentication-required' });
-  await page.locator('#sheet > .sheet-bar > .bar-gate + .ear-spot .ear-mark').click();
-  await page.waitForFunction(() => document.documentElement.dataset.ear === 'armed');
-  await page.locator('#sheet > h2.headword').click();
-  const [line, label] = await until(page, () => {
-    const spot = document.querySelector('#sheet > .sheet-bar > .bar-gate + .ear-spot');
-    const why = spot?.querySelector('.ear-why');
-    return why && !why.hidden && why.textContent ? [why.textContent, spot.querySelector('.ear-mark').getAttribute('aria-label')] : null;
+  const before = fake.speaks().length;
+  await page.evaluate(() => getSelection().selectAllChildren(document.querySelector('#sheet > h2.headword')));
+  await page.locator('.read-selection').waitFor({ state: 'visible', timeout: 10000 });
+  // selecting says nothing: only the press asks
+  assert.equal(fake.speaks().length, before);
+  await page.locator('.read-selection').click();
+  const line = await until(page, () => {
+    const why = document.querySelector('.read-selection-why');
+    return why && !why.hidden && why.textContent ? why.textContent : null;
   });
   assert.equal(line, en(voiceLineOf('speak-failed')));
-  assert.equal(label, en(voiceEarLabel('novoice', 'speak-failed')));
-  assert.doesNotMatch(`${line} ${label}`, /pair/iu);
+  assert.doesNotMatch(line, /pair/iu);
   // the app asked its own origin, with no token
-  assert.ok(fake.speaks().length > 0);
+  assert.ok(fake.speaks().length > before);
   assert.ok(fake.speaks().every((row) => !row.sentAuthorization && (row.origin === null || row.origin === base.slice(0, -1))));
   assert.deepEqual(page.errors, []);
   await page.close();

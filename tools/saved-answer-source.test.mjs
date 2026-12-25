@@ -100,7 +100,8 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // calendar-*; 596c3c918 kanji-context; 0f4b95491 lookup-rows; c0fedb83c public-examples; c52b04dc8 word-examples;
     // af97ce8ea reader-english; 656ac7520 radical-room with radical-index; 70fec0c3a, fe02a2f9d shape-labels,
     // shape-families and the generated data/share_alike/shape-tails.mjs)
-    assert.equal(Object.keys(report.pins.before).length, 52);
+    // 53 since the study day (2026-12-23): corridor.js reads modules/study-day.mjs (Anki's 04:00 to 04:00)
+    assert.equal(Object.keys(report.pins.before).length, 53);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
@@ -141,6 +142,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/shape-labels.mjs',
       'modules/srs-ui-copy.mjs',
       'modules/stroke-player.mjs',
+      'modules/study-day.mjs',
       'modules/study-host.mjs',
       'modules/teacher.mjs',
       'modules/voice-lines.mjs',

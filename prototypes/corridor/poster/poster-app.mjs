@@ -71,11 +71,11 @@ function wallWorkbench(bar, stocks) {
   const room = () => {
     if (!owner) return;
     const top = bar.getBoundingClientRect().top;
-    // The native voice and look controls float above ordinary Atlas. Let
+    // The native look control floats above ordinary Atlas. Let
     // the tray scroll before its first action can slide underneath them.
     let edge = 0;
     if (!bar.closest('[data-fullscreen="1"]')) {
-      for (const node of bar.ownerDocument.querySelectorAll('#ginga-symbol + .ear-spot, body > #bunki-look-seal')) {
+      for (const node of bar.ownerDocument.querySelectorAll('body > #bunki-look-seal')) {
         const rect = node.getBoundingClientRect();
         if (rect.width && rect.height && rect.top < top) edge = Math.max(edge, rect.bottom);
       }
@@ -2204,6 +2204,20 @@ export async function mountKanjiPoster(host) {
   }
 
   // Backward-compatible single-filter setter (replaces stack)
+  /** Must M10 ("The level slider changes the content of the whole app: the universe, the Wall, the articles, the
+   * tests"): the Wall opens lit at the level the learner chose, every other kanji still in its place. It happens once
+   * for each level chosen, so a filter the learner sets or clears on the Wall stays as they left it. */
+  function followLevel() {
+    const level = host.learnerLevel?.() || null;
+    if (!level || state.levelFollowed === level) return;
+    const meta = JLPT_LEVELS.find((entry) => entry.id === level);
+    if (!meta) return;
+    state.levelFollowed = level;
+    state.filters = [{ type: 'jlpt', value: meta.id, label: meta.label }];
+    state.filterMode = 'highlight';
+    syncCompatFilter();
+  }
+
   function setFilter(nextFilter) {
     if (!nextFilter || nextFilter.type === 'all') state.filters = [];
     else {
@@ -4210,6 +4224,7 @@ export async function mountKanjiPoster(host) {
       const wfEl = el('word-focus');
       if (wfEl) { wfEl.innerHTML = ''; wfEl.classList.add('is-hidden'); }
       if (opts.filter) setFilter(opts.filter);
+      else followLevel();
       if (opts.colorBy) state.colorBy = opts.colorBy;
       if (opts.orderBy) state.orderBy = opts.orderBy;
     }

@@ -7,7 +7,7 @@
  *   - a prototype button on every screen (it follows the app into an open dialog, as the report entry does);
  *   - a sheet with two tabs: "New in this build" (each new thing, one line, Go) and "Tell me what's off"
  *     (a note with the screen, its heading, the build, the viewport, and optionally one pointed-at element);
- *   - the language of the 新 / new mark, which prototype-layer.css draws on the new doors and screens;
+ *   - the 新 / new mark beside each row of that list. No door in the app wears one: a mark there outlived its build;
  *   - 糸 depth, a trial that is off until its switch in the sheet is on (the section "糸 depth" below).
  * It reads the app's state and never writes the learner record. Its own three keys in localStorage hold "the line was
  * dismissed", an unsent note, and "the 糸 depth trial is on". Notes go to the same-origin /__feedback of the Mac prototype's server; where that
@@ -15,6 +15,9 @@
  *
  * corridor.js touches this file once (one import beside the app); the single-file build has no such file.
  */
+import { ROWS, SINCE } from './whats-new.mjs';
+import { appVoiceEndpoint } from './modules/voice-client.mjs';
+
 const ROOT_ID = 'bunki-prototype-root';
 const INTRO_KEY = 'bunki-prototype:intro-dismissed:v1';
 const DRAFT_KEY = 'bunki-prototype:note-draft:v1';
@@ -29,6 +32,9 @@ let notes = null; // null = not loaded
 let endpoint = 'unknown'; // 'ok' | 'missing' | 'unknown'
 let notice = '';
 let busy = false;
+let voiceHere = null; // whether this address has a voice server: null until it has answered
+let built = ''; // the build this page was made from, as the app reads it
+let copied = false;
 let pollTimer = null;
 let placeTimer = null;
 let pointing = false;
@@ -51,119 +57,6 @@ function button(cls, text, onClick) {
   return node;
 }
 
-/** the new things, in a learner's words; `go` is an address of this same build, or a call. Empty: nothing is listed for this build. */
-/* New in this build: first what changed by 2026-12-17, then the night of 2026-11-23, then the trials that were listed before
- * it. Every line is something that can be opened and seen; "Go" opens it. */
-const NEW = [
-  { id: 'voice-1217', ja: '記事を声で聞く', en: 'An article read aloud',
-    lineJa: '題の下の「聞く」を押し、次に再生を押します。声が一文ずつ続けて読み、読んでいる文に色がつきます。はじめてのときはことばのカードが開いています。紙を押すと閉じます。',
-    lineEn: 'Press Listen under the title, then Play. The voice reads on, sentence by sentence, and the one being read is lit. The first time, a word’s card is open; tap the paper to close it.',
-    go: './?read=bunki-read-n2-japan-us-chip-fab' },
-  { id: 'today-1217', ja: '今日', en: 'Today',
-    lineJa: '今日の記事とことばの下に、つぎに学ぶものが出ます。待っているカードがないときは、そう書いてあります。',
-    lineEn: 'Below today’s article and its word, Today says what to study next. When no card is due, it says so.',
-    go: './?room=tray' },
-  { id: 'practice-1217', ja: '1回だけ練習', en: 'Practice once',
-    lineJa: 'ことばのページで「1回だけ練習」を押します。予定は変わりません。録音がある文は、答えを見たあとに聞けます。',
-    lineEn: 'On a word’s page, press Practice once. Your schedule does not change. If there’s a recording, you can listen after you show the answer.',
-    go: './?read=bunki-read-n2-japan-us-chip-fab&word=%E9%81%8B%E5%96%B6' },
-  { id: 'kyoto-1217', ja: '京都の通り', en: 'A street in Kyoto',
-    lineJa: '夜の通りです。看板を押すとことばが開きます。「星の空へ」でいつもの空に戻ります。',
-    lineEn: 'A street at night. Press a sign to open its word. Star sky brings back the sky you know.',
-    go: './?skydir=kyoto' },
-  { id: 'brush-1217', ja: '字を書く筆', en: 'The brush',
-    lineJa: '字のページで▶を押すと、筆が書き順どおりに書きます。',
-    lineEn: 'On a character’s page, press ▶ and the brush writes it in stroke order.',
-    go: './?room=search&kanji=%E5%82%BE' },
-  { id: 'me-1217', ja: '二つのアプリの記録', en: 'One record for both apps',
-    lineJa: 'Nihongo Study とつなぐと、そこで学んだカードも「私」に数えます。',
-    lineEn: 'Once Bunki is connected to Nihongo Study, the cards you study there count on Me too.',
-    go: './?room=me' },
-  { rule: ['11月23日の夜に変わったもの', 'Changed on the night of 23 November'] },
-  { id: 'universe7', ja: '手で動かす宇宙', en: 'The sky under the hand',
-    lineJa: '開くと、空のほうから近づいてきます。二本の指で空を運び、つまむと指を開いたぶんだけ近づきます。勢いよく離すと、そのまま少し滑って止まります。字に近づくと読みと意味とことばが並び、さらに開くとその字のページに入ります。Option と二本指で、つかんだ所を軸に空が回ります。空を運んで手を離すと、いま真ん中にある部首の家族が手前に出てきて、両わきの家族も並びます。部首の家族はそれぞれの奥行きにあり、ゆっくり漂います。右の印「壁」「彩」は 5,477 字の壁です。',
-    lineEn: 'The sky comes to meet you when you open it. Two fingers carry it, and a pinch comes nearer by exactly what your fingers spread; let go at speed and it glides on a little and settles. Near a kanji its reading, meaning and words gather round it; spread on and you enter its page. Option and two fingers swing the sky about what you hold. Wherever you carry the sky and let go, the family now in the middle steps forward to meet you, with a family on either side. Each family of kanji stands at its own depth and drifts slowly. The seals 壁 and 彩 are the wall of 5,477 kanji, plain and in colour.',
-    go: './?skydir=star7' },
-  { id: 'me-goal', ja: 'あなたの目標', en: 'Your own goal',
-    lineJa: '「自分」で、目指す試験とその回を選ぶと、その日までの日数を数えます。並ぶのは、始めたデッキと分野だけです。',
-    lineEn: 'On Me, choose the test and the sitting you are working toward and the page counts the days. Only the decks and fields you have begun are listed.',
-    go: './?room=me' },
-  { id: 'word-page', ja: 'ことばのページ', en: 'A word',
-    lineJa: 'ことばと読みが一つの面にあり、意味、用例、漢字、練習の順に続きます。',
-    lineEn: 'The word and its reading on one dark block, then its meaning, examples, kanji and practice.',
-    go: './?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD' },
-  { id: 'kanji-page', ja: '字のページ', en: 'A character',
-    lineJa: '字と読みが一つの面にあり、なりたち、この字を含む語、練習の順に続きます。',
-    lineEn: 'The character and its readings on one dark block, then how it is built, its words and practice.',
-    go: './?room=search&kanji=%E8%81%B7' },
-  { id: 'lens', ja: '中に入る', en: 'Step inside',
-    lineJa: '織・職・識と「組織」には描かれた場所があります。「中に入る」を押し、左右に引くと中を歩けます。',
-    lineEn: '織, 職, 識 and the word 組織 each have a painted place. Press "Step inside" and drag to walk through it.',
-    go: './?room=search&kanji=%E7%B9%94' },
-  { id: 'reader', ja: '読みもの', en: 'An article',
-    lineJa: '短い表紙、道具は一列、あとは本文です。',
-    lineEn: 'A short cover, one row of tools, then the text.',
-    go: './?read=bunki-essay-n1-city' },
-  { id: 'learn', ja: '学ぶ', en: 'Learn',
-    lineJa: '次にすることが一つ、大きく。デッキ、練習、テスト、資料は紙の上の行です。',
-    lineEn: 'One next thing, large. Decks, practice, tests and reference are rows on paper.',
-    go: './?room=dojo' },
-  { id: 'words', ja: 'ことば', en: 'Words',
-    lineJa: '検索が先頭です。文法、四字熟語、形で探す、ことばの網は、同じ本のページになりました。',
-    lineEn: 'Search leads. Grammar, four-character idioms, kanji by shape and the word web are pages of the same book.',
-    go: './?room=search' },
-  // the trials listed here before the night of 2026-11-23, as they were: each is still in the build and opens from here
-  { rule: ['それより前からある試作', 'Trials from before that night'] },
-  { id: 'quests', ja: 'クエスト', en: 'Quests',
-    lineJa: '読んでいる文の「職業」からクエストをつくり、三つのことばの読みを答えて確かめます。',
-    lineEn: 'Make a quest from 職業 in a sentence you are reading: answer three readings and check each.',
-    go: './?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD' },
-  { id: 'worldcraft', ja: '字を組み立てる', en: 'Build a character',
-    lineJa: '職・識・織を部品から組み立てて、残せます。',
-    lineEn: 'On 職, 識 or 織, put the character together from its parts and keep the build.',
-    go: './?room=search&kanji=%E8%81%B7' },
-  { id: 'passage', ja: '道のり', en: 'Passage',
-    lineJa: '職から織まで七つの字をたどり、字と字のつながりを見ます。',
-    lineEn: 'Walk seven stops from 職 to 織 and see how each character leads to the next.',
-    go: './?room=search&kanji=%E8%AD%98' },
-  { id: 'library', ja: '候補の読みもの 107', en: '107 candidate readings',
-    lineJa: '本棚の終わりに、候補の読みものが107あります。選ばれるのを待っています。',
-    lineEn: '107 more things to read at the end of the bookshelf, each tagged candidate, waiting for your choice.',
-    go: './?entry=shelf&pl=candidates' },
-  { id: 'sakura', ja: 'さくらの声で聞く記事', en: 'An article in Sakura’s voice',
-    lineJa: '一つの記事を、さくらの声で聞けます。スピーカーの印を押し、次に再生を押します。',
-    lineEn: 'One article is read aloud in Sakura’s voice: press the speaker mark, then Play.',
-    go: './?read=jawiki%3A5294446' },
-  { id: 'shared-study', ja: '新しい学習画面', en: 'New study screen',
-    lineJa: 'Nihongo Study の学習画面を、Bunki の中で使えます。ここでの記録は、ふだんの記録とは別です。',
-    lineEn: 'The study screen of the Nihongo Study app, inside Bunki. What you do there is kept apart from your record.',
-    go: './?deck=n2&sharedStudy=preview' },
-  { id: 'grammar', ja: '文法デッキ', en: 'Grammar deck',
-    lineJa: '文法を、意味と想起で練習するデッキです。新しい学習画面の中にあります。',
-    lineEn: 'Grammar points, by meaning and by recall. It lives inside the new study screen.',
-    go: './?deck=shared-grammar&sharedStudy=preview' },
-  { id: 'rajomon', ja: '羅城門 · 五つの字から', en: 'Rajōmon from five more kanji',
-    lineJa: '門の風景に、間・聞・問・開・閉のページからも入れます。',
-    lineEn: 'The gate scene now opens from 間, 聞, 問, 開 and 閉 as well as from 門.',
-    go: './?room=search&kanji=%E9%96%93' },
-  { id: 'places', ja: '五つの場所', en: 'Five places',
-    lineJa: 'アプリ全体の別の並べ方です。もとに戻すには、この一覧の「いつもの並びへ」を押します。',
-    lineEn: 'Another arrangement of the whole app: Review, Bookshelf, Dictionary, Tests, Progress.',
-    go: './?layout=places&entry=shelf', back: './?layout=current&entry=shelf' },
-];
-const NOT_YET = [
-  ['ワンタップの不具合報告：中継先とその鍵が必要です。', 'One-tap problem reports: they need a relay and its key.'],
-  ['先生・クイズ・AIの読みもの・会話：この端末に自分の鍵を入れると動きます。', 'Tutor, quiz, AI reading and Speak: each works once your own key is on this device.'],
-  ['ニュースの見出し・ファイルの取り込み・端末間の同期：Mac アプリの中だけで動きます。', 'News headlines, file intake and device sync: inside the Mac desktop app only.'],
-  ['オフラインとホーム画面への追加：https のアドレスが必要です。', 'Offline use and home-screen install: they need an https address.'],
-  ['門のほかの字の風景：字ごとに、その字の練習と絵が必要です。', 'A scene for any kanji other than 門: each needs its own lesson and picture.'],
-  ['ほかの字の「中に入る」：字ごとに、絵とその奥行きの図が必要です。', 'A painted place for other characters: each needs its own painting and its depth map.'],
-  ['試験の目標：この端末にだけ保存され、まだバックアップには入りません。', 'Your test goal: kept on this device only, and not in the backup file yet.'],
-  ['八つの契約モジュール：テストはありますが、アプリにつながっていません。', 'Eight contract modules: tested, and connected to nothing in the app.'],
-  ['本棚を57に絞る案：あなたの決定の記録が必要です。', 'Showing 57 of the 156 shelf articles: it needs your recorded decision.'],
-  ['Nihongo Study との同期：この版はまだつながっていません。つなぐまで、記録はここだけに残ります。', 'Sync with Nihongo Study: this build is not connected yet. Until it is, its record stays here only.'],
-  ['聴解つきの N2 テスト：問題と録音がこの版にありません。', 'N2 tests with listening: the questions and recordings are not in this build.'],
-];
 const STATUS = {
   received: ['受け取りました', 'Received'],
   working: ['対応中', 'Being worked on'],
@@ -183,7 +76,7 @@ function visibleHeading(dialog) {
   const found = pick(dialog) || pick(document.querySelector('#sheet')) || pick(document.querySelector('#app')) || pick(document.body);
   if (!found) return '';
   // a kanji page is named by its character and its meaning
-  const glyph = found.classList.contains('hero-mean') ? found.closest('.hero')?.querySelector('.hero-glyph')?.textContent.trim() : '';
+  const glyph = found.classList.contains('hero-mean') ? found.closest('.hero, .kj-hero')?.querySelector('.hero-glyph')?.textContent.trim() : '';
   return `${glyph ? `${glyph} · ` : ''}${found.textContent.replace(/\s+/g, ' ').trim()}`.slice(0, 120);
 }
 function snapshot() {
@@ -372,12 +265,6 @@ function placeFramePins() {
   const plan = toolLayout({ left, right, top, occupied, tools: Object.keys(cells), path, compact });
   if (!plan) return clearFramePins();
   const nodes = Object.values(cells);
-  const ear = bar.querySelector('.ear-spot')?.getBoundingClientRect();
-  const narrow = viewport <= 640;
-  const arcs = ear?.width && [...occupied, ...Object.values(plan.targets).filter(t => t.row === 'bar')
-      .map(t => ({ left: t.x, right: t.x + CELL }))].some(r =>
-    narrow ? r.right <= ear.left && r.right > ear.left - 21 : r.left >= ear.right && r.left < ear.right + 21);
-  bar.toggleAttribute('data-pl-small-arcs', !!arcs || compact);
   if (!framePins || framePins.bar !== bar || framePins.thread !== thread ||
       framePins.controls.length !== controls.length || controls.some((node, i) => node !== framePins.controls[i]) ||
       framePins.cells.length !== nodes.length || nodes.some((node, i) => node !== framePins.cells[i])) {
@@ -608,6 +495,7 @@ function openSheet(tab = active) {
   sheet.showModal();
   tabs.querySelector('[aria-current="page"]')?.focus();
   if (active === 'notes') loadNotes();
+  learnAddress();
 }
 function closeSheet() { if (sheet.open) sheet.close(); }
 function onSheetClosed() {
@@ -662,13 +550,34 @@ function pageRows() {
     });
 }
 function mark() { const seal = h('span', 'pl-new', t('新', 'new')); seal.setAttribute('aria-hidden', 'true'); return seal; }
+const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang() === 'ja' ? 'ja-JP' : 'en-GB', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+/** which build this is and what the list is counted from, so neither the list nor a note can be about another one */
+function buildLine() {
+  const line = h('p', 'pl-note pl-build', t(`${day(SINCE.date)}の版から変わったところ${built ? `（この版：${built}）` : ''}`,
+    `What changed since the build of ${day(SINCE.date)}${built ? `. This build is ${built}` : ''}.`));
+  line.dataset.plBuild = built;
+  return line;
+}
+/** what this address cannot do, said before anything is offered to try */
+function notHere() {
+  const lines = [];
+  if (voiceHere === false) {
+    const silent = ROWS.filter((row) => row.needs === 'voice').map((row) => t(row.ja, row.en));
+    lines.push([t('声', 'Voice'), t(`このアドレスには声がありません。スピーカーを押しても鳴りません。ここで試せないもの：${silent.join('、')}。`,
+      `There is no voice at this address, so a speaker stays silent here. Changed, but not to be tried here: ${silent.join('; ')}.`)]);
+  }
+  if (!window.bunkiSharedStudyHost) lines.push([t('学習の記録', 'Your record'), t('Nihongo Study の記録とはつながっていません。ここで学んだことは、この端末だけに別に残ります。',
+    'Not connected to your Nihongo Study record. What you study here is kept on this device, on its own.')]);
+  if (!lines.length) return [];
+  const list = h('ul', 'pl-rest pl-not-here');
+  for (const [name, line] of lines) { const item = h('li'); item.append(h('strong', '', name), document.createTextNode(` ${line}`)); list.append(item); }
+  return [h('h3', 'pl-rule', t('ここではできないこと', 'What this address can’t do')), list];
+}
 function renderNew() {
-  body.append(renderTrial(), ...pageRows(), h('p', 'pl-note', t('この版でつくられた、またはつながったものです。アプリの中で入口になるものには「新」の印がついています。',
-    'Built or connected in this build. Where one has a door in the app, the door carries the mark.')));
+  body.append(buildLine(), ...notHere(), h('h3', 'pl-rule', t('試してみるもの', 'Try these')));
   const list = h('ul', 'pl-list');
-  for (const item of NEW) {
-    // a line that only names the group of rows after it
-    if (item.rule) { list.append(h('li', 'pl-rule pl-list-rule', t(...item.rule))); continue; }
+  for (const item of ROWS) {
+    if (item.needs === 'voice' && voiceHere === false) continue;
     const row = h('li', 'pl-item');
     row.dataset.plItem = item.id;
     const text = h('div', 'pl-item-text');
@@ -680,23 +589,27 @@ function renderNew() {
     go.dataset.plGo = item.id;
     go.setAttribute('aria-label', `${t('行く', 'Go')}: ${t(item.ja, item.en)}`);
     actions.append(go);
-    if (item.back && document.documentElement.dataset.layout === 'places') {
-      const back = button('pl-go pl-go-quiet', t('いつもの並びへ', 'Usual layout'), () => travel(item.back));
-      back.dataset.plGo = `${item.id}-back`;
-      actions.append(back);
-    }
     row.append(text, actions);
     list.append(row);
   }
-  body.append(list, h('h3', 'pl-rule', t('まだつながっていないもの', 'Not connected yet')));
-  const rest = h('ul', 'pl-rest');
-  for (const [ja, en] of NOT_YET) rest.append(h('li', '', t(ja, en)));
-  body.append(rest);
+  body.append(list, h('h3', 'pl-rule', t('試しのスイッチ', 'Trial switches')), renderTrial(), ...pageRows());
+}
+/** what the panel says depends on the address and the build: both are asked once, and the open list is drawn again */
+async function learnAddress() {
+  const [voice, served] = await Promise.all([
+    Promise.resolve(appVoiceEndpoint(window)?.available() ?? false).catch(() => false),
+    Promise.resolve(host.served?.()).catch(() => null),
+  ]);
+  const sha = String(served?.git_sha || '').slice(0, 7);
+  if (voice === voiceHere && sha === built) return;
+  voiceHere = voice; built = sha;
+  if (sheet.open && active === 'new') render();
 }
 function travel(go) {
   closeSheet();
-  if (typeof go === 'function') { Promise.resolve().then(go).catch(() => {}); return; }
-  location.assign(new URL(go, document.baseURI).href);
+  // the page as it was opened, with another question: './' is a folder, and a plain file host (the candidate previews)
+  // answers a folder with 404
+  location.assign(new URL(go, location.href).href);
 }
 
 // ----------------------------------------------------------------------------------------------------------- the notes
@@ -749,7 +662,19 @@ async function send() {
   }
   busy = false; renderNoteForm();
 }
+/** the note as it would have been sent: the words, then the screen, what was pointed at and the build */
+async function copyNote() {
+  const text = body.querySelector('#pl-text')?.value.trim();
+  if (!text) return;
+  const lines = [text, '', `${t('画面', 'Screen')}: ${context.heading ? `${context.heading} · ` : ''}${context.route}`,
+    ...(target ? [`${t('指したもの', 'Pointing at')}: ${target.text || ''} (${target.path})`] : []),
+    `${t('版', 'Build')}: ${built || '?'} · ${context.viewport.w}×${context.viewport.h}`];
+  try { await navigator.clipboard.writeText(lines.join('\n')); copied = true; notice = ''; }
+  catch { copied = false; notice = t('コピーできませんでした。文を長押ししてコピーしてください。', 'It could not be copied. Press and hold your text to copy it.'); }
+  renderNoteForm();
+}
 function renderNotes() {
+  body.append(buildLine());
   body.append(h('div', 'pl-form'), h('h3', 'pl-rule', t('これまでのメモ', 'Your notes')), h('div', 'pl-notes'));
   renderNoteForm();
   renderNoteList();
@@ -779,10 +704,11 @@ function renderNoteForm(value) {
     form.append(pointed);
   }
   if (endpoint === 'missing') {
-    const only = h('p', 'pl-notice', t('メモは Mac の試作版でだけ送れます。書いた文はここに残ります。', 'Notes work on the Mac prototype only. Your text is kept here.'));
+    const only = h('p', 'pl-notice', t('このアドレスからは送れません。「メモをコピー」を押して、Claude との会話に貼ってください。書いた文はここに残ります。', 'Notes can’t be sent from this address. Press Copy note and paste it to Claude. Your text is kept here.'));
     only.setAttribute('role', 'status'); only.dataset.plNotice = 'missing';
     form.append(only);
-  } else if (notice) {
+  }
+  if (notice) {
     const line = h('p', 'pl-notice', notice);
     line.setAttribute('role', 'status');
     form.append(line);
@@ -793,7 +719,13 @@ function renderNoteForm(value) {
   const submit = button('pl-primary', busy ? t('送っています…', 'Sending…') : t('送る', 'Send'), send);
   submit.dataset.plAction = 'send';
   submit.disabled = busy || endpoint === 'missing';
-  actions.append(point, submit);
+  if (endpoint === 'missing') {
+    const copy = button('pl-primary', copied ? t('コピーしました', 'Copied') : t('メモをコピー', 'Copy note'), copyNote);
+    copy.dataset.plAction = 'copy';
+    copy.disabled = !kept.trim();
+    box.addEventListener('input', () => { copy.disabled = !box.value.trim(); if (copied) { copied = false; copy.textContent = t('メモをコピー', 'Copy note'); } });
+    actions.append(point, copy);
+  } else actions.append(point, submit);
   form.append(actions);
 }
 function clock(ts) {
@@ -853,16 +785,20 @@ function stopPointing(picked) {
 }
 
 // ----------------------------------------------------------------------------------------------------------- arrivals
-/** a Go that lands on a long page: bring the new thing into view (the candidates stand after the shelf's own 150) */
+/** A Go whose changed thing stands behind one more door: the row's `arrive` presses that door, or opens the Wall, once
+ * the page is up. It acts only on an address that names the row, and once. */
 function arrive() {
   const wanted = new URLSearchParams(location.search).get('pl');
-  if (wanted !== 'candidates') return;
+  const step = ROWS.find((row) => row.id === wanted)?.arrive;
+  if (!step) return;
   let tries = 0;
   const timer = setInterval(() => {
-    const first = document.querySelector('.shelf-item .library-candidate-tag');
     tries += 1;
-    if (first) { clearInterval(timer); first.closest('.shelf-item').scrollIntoView({ block: 'start' }); window.scrollBy(0, -96); }
-    else if (tries > 60) clearInterval(timer);
+    const up = document.body.dataset.ready === '1';
+    const door = step.press ? document.querySelector(step.press) : null;
+    if (up && step.open === 'wall') { clearInterval(timer); Promise.resolve(host.openWall?.()).catch(() => {}); }
+    else if (up && door && !door.disabled) { clearInterval(timer); door.click(); }
+    else if (tries > 160) clearInterval(timer);
   }, 250);
 }
 
@@ -1298,7 +1234,6 @@ function renderTrial() {
   const text = h('div', 'pl-item-text');
   const name = h('p', 'pl-item-name', t('糸 深さ · 試し', '糸 Depth · trial'));
   name.id = 'pl-ito-name';
-  name.append(mark());
   text.append(name, h('p', 'pl-item-line', t('深くもぐるほど光が変わります。ことばで夕暮れ、字の中で夜。左の赤い糸が道すじです。',
     'The light follows how deep you are: dusk on a word, night inside a character. The red cord on the left is the way back up.')));
   const control = button('pl-switch', '', () => setIto(!ito.on));
@@ -1367,15 +1302,14 @@ function paintWords() {
   ok.setAttribute('aria-label', t('わかった、案内を閉じる', 'OK, dismiss hint'));
   opener.setAttribute('aria-label', t('試作版：新しいものの一覧と、気になるところのメモ', 'Prototype: what is new, and your notes'));
   opener.title = t('試作版', 'Prototype');
-  // M13 · in the English interface the seal shows its English under its tile: a phone has no hover title
-  let caption = opener.querySelector(':scope > .seal-en');
-  if (lang() === 'ja') caption?.remove();
-  else if (!caption) { caption = h('span', 'seal-en', 'Notes'); opener.append(caption); }
+  // M13, A64 · the seal shows its name under its tile in the interface's language (the app's one rule): a phone has no
+  // hover title
+  host.sealCaption?.(opener, 'notes');
 }
 
 export function installPrototypeLayer(options) {
   if (typeof document === 'undefined' || document.getElementById(ROOT_ID)) return;
-  host = { state: options.state, tx: options.tx, served: options.served };
+  host = { state: options.state, tx: options.tx, sealCaption: options.sealCaption, served: options.served, openWall: options.openWall };
   const link = document.createElement('link');
   link.rel = 'stylesheet'; link.id = 'prototype-layer-styles';
   link.href = new URL('./prototype-layer.css', import.meta.url).href;

@@ -1,5 +1,7 @@
 # Skin tokens (C 生きた本棚 + A 磨き): for the room lanes
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../../design/target/README.md). This describes the skin the app wears today, not the look to build toward.
+
 The skin is the block `BEGIN BUNKI SKIN` … `END BUNKI SKIN` at the end of `prototypes/corridor/editorial.css`, after the Tokens v2 fence. Each room's material and light is a short "Skin frame" block at the end of its `rooms/<room>.css`.
 
 ## How to override

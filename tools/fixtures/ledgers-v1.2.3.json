@@ -1,0 +1,781 @@
+{
+  "format": "bunki-previous-release-ledgers",
+  "version": 1,
+  "about": "Synthetic study records, each written by the engines of the release named here (git tag), never by this build. tools/ledger-upgrade.test.mjs opens them.",
+  "release": "v1.2.3",
+  "commit": "62abd35423f52590e18b29d3783dc6de7544b8c3",
+  "writers": {
+    "decks/context-dense/engine.js": "4773662707b7c065f7fd8f628ae6003771a7d5a0ab6c50c2bcca50f502ddd275",
+    "decks/player/engine.js": "2e10068e5fb71631c2b61ee40331ec980f11fb07e4615bed86d0326551242c0c",
+    "decks/personal/engine.mjs": "9da3b8970e4855fed3e3854e7e56a91f18fef14aba0b7ee73685771194f06d38",
+    "corridor.js": "5e3101848612ea869632c782e11a96d0813bcf64c5b51b712dc1cf42ff61cc68",
+    "vendor/ts-fsrs.mjs": "837fea3f2553cb0878f53a82ac6238a4ab0adf367e1d571163504d452ff058b2",
+    "data/fsrs-pin.json": "550f96c24b706b834938f772dc8ac28d93a4d8a578a8cd62f72cbf61c847bda0"
+  },
+  "contextDeck": {
+    "key": "bunki-srs-deck:bunki-context-dense-2026",
+    "ledger": {
+      "format": "bunki-srs-deck-state",
+      "version": 1,
+      "deckId": "bunki-context-dense-2026",
+      "cards": {
+        "nazokake": {
+          "due": "2026-11-22T00:30:00.000Z",
+          "stability": 4.37823971,
+          "difficulty": 8.24449923,
+          "elapsed_days": 3,
+          "scheduled_days": 4,
+          "learning_steps": 0,
+          "reps": 6,
+          "lapses": 1,
+          "state": 2,
+          "last_review": "2026-11-18T00:30:00.000Z",
+          "introducedAt": "2026-11-01T00:30:00.000Z"
+        },
+        "katsuobushi": {
+          "due": "2027-01-04T00:31:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "learning_steps": 0,
+          "reps": 4,
+          "lapses": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:31:00.000Z",
+          "introducedAt": "2026-11-01T00:31:00.000Z"
+        },
+        "goroawase": {
+          "due": "2027-01-04T00:32:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "learning_steps": 0,
+          "reps": 4,
+          "lapses": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:32:00.000Z",
+          "introducedAt": "2026-11-01T00:32:00.000Z"
+        },
+        "nankurunai": {
+          "due": "2026-11-22T00:33:00.000Z",
+          "stability": 4.37823971,
+          "difficulty": 8.24449923,
+          "elapsed_days": 3,
+          "scheduled_days": 4,
+          "learning_steps": 0,
+          "reps": 6,
+          "lapses": 1,
+          "state": 2,
+          "last_review": "2026-11-18T00:33:00.000Z",
+          "introducedAt": "2026-11-01T00:33:00.000Z"
+        },
+        "hanshateki": {
+          "due": "2026-11-01T00:44:00.000Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "learning_steps": 1,
+          "reps": 1,
+          "lapses": 0,
+          "state": 1,
+          "last_review": "2026-11-01T00:34:00.000Z",
+          "introducedAt": "2026-11-01T00:34:00.000Z"
+        }
+      }
+    }
+  },
+  "playerDeck": {
+    "key": "bunki-cloze:n2",
+    "deck": "n2",
+    "ledger": {
+      "format": "bunki-cloze-state",
+      "version": 1,
+      "deckId": "n2",
+      "cards": {
+        "nn-6648fc81ce-91d058a8": {
+          "due": "2026-11-22T00:30:00.000Z",
+          "stability": 4.37823971,
+          "difficulty": 8.24449923,
+          "elapsed_days": 3,
+          "scheduled_days": 4,
+          "learning_steps": 0,
+          "reps": 6,
+          "lapses": 1,
+          "state": 2,
+          "last_review": "2026-11-18T00:30:00.000Z",
+          "introducedAt": "2026-11-01T00:30:00.000Z"
+        },
+        "nn-02326b8c71-f48042f6": {
+          "due": "2027-01-04T00:31:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "learning_steps": 0,
+          "reps": 4,
+          "lapses": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:31:00.000Z",
+          "introducedAt": "2026-11-01T00:31:00.000Z"
+        },
+        "nn-0ac25b1888-27475eab": {
+          "due": "2027-01-04T00:32:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "learning_steps": 0,
+          "reps": 4,
+          "lapses": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:32:00.000Z",
+          "introducedAt": "2026-11-01T00:32:00.000Z"
+        },
+        "nn-9d44634f52-03c6cd5d": {
+          "due": "2026-11-22T00:33:00.000Z",
+          "stability": 4.37823971,
+          "difficulty": 8.24449923,
+          "elapsed_days": 3,
+          "scheduled_days": 4,
+          "learning_steps": 0,
+          "reps": 6,
+          "lapses": 1,
+          "state": 2,
+          "last_review": "2026-11-18T00:33:00.000Z",
+          "introducedAt": "2026-11-01T00:33:00.000Z"
+        },
+        "nn-c1b6181e6a-8240efea": {
+          "due": "2026-11-01T00:44:00.000Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "learning_steps": 1,
+          "reps": 1,
+          "lapses": 0,
+          "state": 1,
+          "last_review": "2026-11-01T00:34:00.000Z",
+          "introducedAt": "2026-11-01T00:34:00.000Z"
+        },
+        "nn-2d6b2ab24c-48e48675": {
+          "due": "2027-01-04T00:35:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "learning_steps": 0,
+          "reps": 4,
+          "lapses": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:35:00.000Z",
+          "introducedAt": "2026-11-01T00:35:00.000Z"
+        }
+      },
+      "groupsOff": [],
+      "log": [
+        ["nn-6648fc81ce-91d058a8", 3, "2026-11-01T00:30:00.000Z"],
+        ["nn-6648fc81ce-91d058a8", 3, "2026-11-01T00:40:00.000Z"],
+        ["nn-6648fc81ce-91d058a8", 3, "2026-11-04T00:30:00.000Z"],
+        ["nn-6648fc81ce-91d058a8", 1, "2026-11-15T00:30:00.000Z"],
+        ["nn-6648fc81ce-91d058a8", 3, "2026-11-15T00:40:00.000Z"],
+        ["nn-6648fc81ce-91d058a8", 2, "2026-11-18T00:30:00.000Z"],
+        ["nn-02326b8c71-f48042f6", 3, "2026-11-01T00:31:00.000Z"],
+        ["nn-02326b8c71-f48042f6", 3, "2026-11-01T00:41:00.000Z"],
+        ["nn-02326b8c71-f48042f6", 3, "2026-11-04T00:31:00.000Z"],
+        ["nn-02326b8c71-f48042f6", 3, "2026-11-15T00:31:00.000Z"],
+        ["nn-0ac25b1888-27475eab", 3, "2026-11-01T00:32:00.000Z"],
+        ["nn-0ac25b1888-27475eab", 3, "2026-11-01T00:42:00.000Z"],
+        ["nn-0ac25b1888-27475eab", 3, "2026-11-04T00:32:00.000Z"],
+        ["nn-0ac25b1888-27475eab", 3, "2026-11-15T00:32:00.000Z"],
+        ["nn-9d44634f52-03c6cd5d", 3, "2026-11-01T00:33:00.000Z"],
+        ["nn-9d44634f52-03c6cd5d", 3, "2026-11-01T00:43:00.000Z"],
+        ["nn-9d44634f52-03c6cd5d", 3, "2026-11-04T00:33:00.000Z"],
+        ["nn-9d44634f52-03c6cd5d", 1, "2026-11-15T00:33:00.000Z"],
+        ["nn-9d44634f52-03c6cd5d", 3, "2026-11-15T00:43:00.000Z"],
+        ["nn-9d44634f52-03c6cd5d", 2, "2026-11-18T00:33:00.000Z"],
+        ["nn-c1b6181e6a-8240efea", 3, "2026-11-01T00:34:00.000Z"],
+        ["nn-2d6b2ab24c-48e48675", 3, "2026-11-01T00:35:00.000Z"],
+        ["nn-2d6b2ab24c-48e48675", 3, "2026-11-01T00:45:00.000Z"],
+        ["nn-2d6b2ab24c-48e48675", 3, "2026-11-04T00:35:00.000Z"],
+        ["nn-2d6b2ab24c-48e48675", 3, "2026-11-15T00:35:00.000Z"]
+      ],
+      "suspended": {
+        "nn-02326b8c71-f48042f6": {
+          "at": "2026-11-19T00:30:00.000Z",
+          "by": "delete"
+        }
+      },
+      "repairs": {
+        "nn-0ac25b1888-27475eab": {
+          "at": "2026-11-19T00:30:00.000Z",
+          "lapses": 0,
+          "hint": "synthetic hint"
+        }
+      },
+      "repairLog": [
+        ["nn-02326b8c71-f48042f6", "delete", "2026-11-19T00:30:00.000Z"],
+        ["nn-0ac25b1888-27475eab", "hint", "2026-11-19T00:30:00.000Z", "synthetic hint"]
+      ],
+      "lookups": [
+        ["2026-11-19T00:30:00.000Z", "nn-6648fc81ce-91d058a8", "p", "合成", "word:合成", 1]
+      ]
+    }
+  },
+  "personalDeck": {
+    "ledger": {
+      "format": "john-threads-progress",
+      "version": 1,
+      "deck": "public-test-collection",
+      "content": "200a51f4036e445002c5b5d762949db604402b995a528694837d6c6269f1a2ee",
+      "scheduler": "john-fsrs6-r090-ts541-v1",
+      "device": "synthetic-device",
+      "timezone": "Asia/Tokyo",
+      "events": [
+        {
+          "type": "grade",
+          "card": "passage-0:meaning:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e0",
+          "seq": 1,
+          "at": "2026-11-01T00:30:00.000Z",
+          "observedAt": "2026-11-01T00:30:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-0:meaning:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e1",
+          "seq": 2,
+          "at": "2026-11-01T00:41:00.000Z",
+          "observedAt": "2026-11-01T00:41:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-0:grammar:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e2",
+          "seq": 3,
+          "at": "2026-11-02T00:41:00.000Z",
+          "observedAt": "2026-11-02T00:41:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-0:grammar:v1",
+          "rating": 1,
+          "durationMs": 1000,
+          "id": "e3",
+          "seq": 4,
+          "at": "2026-11-02T00:52:00.000Z",
+          "observedAt": "2026-11-02T00:52:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-0:grammar:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e4",
+          "seq": 5,
+          "at": "2026-11-03T00:52:00.000Z",
+          "observedAt": "2026-11-03T00:52:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-0:grammar:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e5",
+          "seq": 6,
+          "at": "2026-11-03T01:03:00.000Z",
+          "observedAt": "2026-11-03T01:03:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-0:meaning:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e6",
+          "seq": 7,
+          "at": "2026-11-04T01:03:00.000Z",
+          "observedAt": "2026-11-04T01:03:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-1:meaning:v1",
+          "rating": 1,
+          "durationMs": 1000,
+          "id": "e7",
+          "seq": 8,
+          "at": "2026-11-04T01:14:00.000Z",
+          "observedAt": "2026-11-04T01:14:00.000Z"
+        },
+        {
+          "type": "grade",
+          "card": "passage-1:meaning:v1",
+          "rating": 3,
+          "durationMs": 1000,
+          "id": "e8",
+          "seq": 9,
+          "at": "2026-11-05T01:14:00.000Z",
+          "observedAt": "2026-11-05T01:14:00.000Z"
+        }
+      ],
+      "settings": {
+        "newLimit": 6,
+        "kinds": ["meaning", "grammar"],
+        "worlds": ["books", "city"]
+      }
+    },
+    "dues": {
+      "passage-0:meaning:v1": "2026-11-18T01:03:00.000Z",
+      "passage-0:grammar:v1": "2026-11-06T01:03:00.000Z",
+      "passage-1:meaning:v1": "2026-11-05T01:24:00.000Z"
+    }
+  },
+  "mainRecord": {
+    "key": "kairo-corridor-v1",
+    "record": {
+      "v": 1,
+      "taken": [
+        {
+          "t": "word",
+          "id": "海",
+          "label": "海",
+          "ts": 1793493000000,
+          "started": 1793493000000
+        },
+        {
+          "t": "word",
+          "id": "波",
+          "label": "波",
+          "ts": 1793493000001,
+          "started": 1793493000001
+        },
+        {
+          "t": "word",
+          "id": "学校",
+          "label": "学校",
+          "ts": 1793493000002,
+          "started": 1793493000002
+        },
+        {
+          "t": "word",
+          "id": "先生",
+          "label": "先生",
+          "ts": 1793493000003,
+          "started": 1793493000003
+        },
+        {
+          "t": "word",
+          "id": "電車",
+          "label": "電車",
+          "ts": 1793493000004,
+          "started": 1793493000004
+        }
+      ],
+      "lists": {
+        "旅": [
+          {
+            "t": "word",
+            "id": "海",
+            "label": "海",
+            "ts": 1793493000000
+          }
+        ]
+      },
+      "srs": {
+        "word:海": {
+          "due": "2026-11-22T00:30:00.000Z",
+          "stability": 4.37823971,
+          "difficulty": 8.24449923,
+          "elapsed_days": 3,
+          "scheduled_days": 4,
+          "reps": 6,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-18T00:30:00.000Z"
+        },
+        "word:波": {
+          "due": "2027-01-04T00:31:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "reps": 4,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:31:00.000Z"
+        },
+        "word:学校": {
+          "due": "2027-01-04T00:32:00.000Z",
+          "stability": 50.01332469,
+          "difficulty": 2.09745544,
+          "elapsed_days": 11,
+          "scheduled_days": 50,
+          "reps": 4,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-15T00:32:00.000Z"
+        },
+        "word:先生": {
+          "due": "2026-11-22T00:33:00.000Z",
+          "stability": 4.37823971,
+          "difficulty": 8.24449923,
+          "elapsed_days": 3,
+          "scheduled_days": 4,
+          "reps": 6,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-18T00:33:00.000Z"
+        },
+        "word:電車": {
+          "due": "2026-11-01T00:44:00.000Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 1,
+          "state": 1,
+          "last_review": "2026-11-01T00:34:00.000Z"
+        }
+      },
+      "revlog": [
+        [1793493000000, "word:海", 3, 0, null, null, null, null, 2.3065, 2.1181, 0, 1793493600000],
+        [1793493060000, "word:波", 3, 0, null, null, null, null, 2.3065, 2.1181, 0, 1793493660000],
+        [
+          1793493120000,
+          "word:学校",
+          3,
+          0,
+          null,
+          null,
+          null,
+          null,
+          2.3065,
+          2.1181,
+          0,
+          1793493720000
+        ],
+        [
+          1793493180000,
+          "word:先生",
+          3,
+          0,
+          null,
+          null,
+          null,
+          null,
+          2.3065,
+          2.1181,
+          0,
+          1793493780000
+        ],
+        [
+          1793493240000,
+          "word:電車",
+          3,
+          0,
+          null,
+          null,
+          null,
+          null,
+          2.3065,
+          2.1181,
+          0,
+          1793493840000
+        ],
+        [
+          1793493600000,
+          "word:海",
+          3,
+          1,
+          0.007,
+          1,
+          2.3065,
+          2.1181,
+          2.3065,
+          2.1112,
+          2,
+          1793666400000
+        ],
+        [
+          1793493660000,
+          "word:波",
+          3,
+          1,
+          0.007,
+          1,
+          2.3065,
+          2.1181,
+          2.3065,
+          2.1112,
+          2,
+          1793666460000
+        ],
+        [
+          1793493720000,
+          "word:学校",
+          3,
+          1,
+          0.007,
+          1,
+          2.3065,
+          2.1181,
+          2.3065,
+          2.1112,
+          2,
+          1793666520000
+        ],
+        [
+          1793493780000,
+          "word:先生",
+          3,
+          1,
+          0.007,
+          1,
+          2.3065,
+          2.1181,
+          2.3065,
+          2.1112,
+          2,
+          1793666580000
+        ],
+        [
+          1793752200000,
+          "word:海",
+          3,
+          2,
+          2.993,
+          0.9095,
+          2.3065,
+          2.1112,
+          13.8358,
+          2.1043,
+          14,
+          1794961800000
+        ],
+        [
+          1793752260000,
+          "word:波",
+          3,
+          2,
+          2.993,
+          0.9095,
+          2.3065,
+          2.1112,
+          13.8358,
+          2.1043,
+          14,
+          1794961860000
+        ],
+        [
+          1793752320000,
+          "word:学校",
+          3,
+          2,
+          2.993,
+          0.9095,
+          2.3065,
+          2.1112,
+          13.8358,
+          2.1043,
+          14,
+          1794961920000
+        ],
+        [
+          1793752380000,
+          "word:先生",
+          3,
+          2,
+          2.993,
+          0.9095,
+          2.3065,
+          2.1112,
+          13.8358,
+          2.1043,
+          14,
+          1794961980000
+        ],
+        [
+          1794702600000,
+          "word:海",
+          1,
+          2,
+          11,
+          0.915,
+          13.8358,
+          2.1043,
+          1.6828,
+          7.39,
+          0,
+          1794703200000
+        ],
+        [
+          1794702660000,
+          "word:波",
+          3,
+          2,
+          11,
+          0.915,
+          13.8358,
+          2.1043,
+          50.0133,
+          2.0975,
+          50,
+          1799022660000
+        ],
+        [
+          1794702720000,
+          "word:学校",
+          3,
+          2,
+          11,
+          0.915,
+          13.8358,
+          2.1043,
+          50.0133,
+          2.0975,
+          50,
+          1799022720000
+        ],
+        [
+          1794702780000,
+          "word:先生",
+          1,
+          2,
+          11,
+          0.915,
+          13.8358,
+          2.1043,
+          1.6828,
+          7.39,
+          0,
+          1794703380000
+        ],
+        [1794703200000, "word:海", 3, 3, 0.007, 1, 1.6828, 7.39, 1.7086, 7.3778, 2, 1794876000000],
+        [
+          1794703380000,
+          "word:先生",
+          3,
+          3,
+          0.007,
+          1,
+          1.6828,
+          7.39,
+          1.7086,
+          7.3778,
+          2,
+          1794876180000
+        ],
+        [
+          1794961800000,
+          "word:海",
+          2,
+          2,
+          2.993,
+          0.8888,
+          1.7086,
+          7.3778,
+          4.3782,
+          8.2445,
+          4,
+          1795307400000
+        ],
+        [
+          1794961980000,
+          "word:先生",
+          2,
+          2,
+          2.993,
+          0.8888,
+          1.7086,
+          7.3778,
+          4.3782,
+          8.2445,
+          4,
+          1795307580000
+        ]
+      ],
+      "obslog": [[1793493000000, "tap", "word:海", 1, "article"]],
+      "deepWords": {
+        "海": {
+          "r": "うみ",
+          "m": ["sea"],
+          "jlpt": "N5",
+          "k": ["海"],
+          "seq": "1"
+        }
+      },
+      "lessonsDone": {},
+      "mockDone": {},
+      "mockRun": null,
+      "assessmentLibrary": null,
+      "assessmentLibraryV2": null,
+      "assessmentLearning": null,
+      "assessmentReceived": null,
+      "assessmentQuestionPractice": null,
+      "aiReading": null,
+      "aiReadings": [],
+      "readingSettings": null,
+      "feedLibrary": null,
+      "publisherLibrary": null,
+      "sourceInbox": null,
+      "sentencePractice": null,
+      "sentenceDrafts": null,
+      "suspended": {
+        "word:電車": 1793579400000
+      },
+      "aiChat": [],
+      "teacherContexts": null,
+      "teacherDrafts": null,
+      "aiQuiz": null,
+      "stats": {
+        "2026-11-01": {
+          "n": 9,
+          "again": 0,
+          "nnew": 5
+        },
+        "2026-11-04": {
+          "n": 4,
+          "again": 0
+        },
+        "2026-11-15": {
+          "n": 6,
+          "again": 2
+        },
+        "2026-11-18": {
+          "n": 2,
+          "again": 0
+        }
+      },
+      "srsPrefs": {
+        "newPerDay": 20,
+        "reviewLimit": 20,
+        "reviewsPerDay": 100,
+        "retention": 0.9
+      },
+      "readDone": {
+        "article": 1793493000000
+      },
+      "readerPos": {
+        "article": 120
+      },
+      "dials": {
+        "kanji": 0,
+        "furigana": 1,
+        "spacing": 0
+      }
+    }
+  }
+}

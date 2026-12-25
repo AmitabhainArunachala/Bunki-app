@@ -7,12 +7,17 @@
  * The page follows the backs of Core / Yomitan cards (the whole reading in
  * furigana), an MCD front (one gap in the sentence), and the corridor seals.
  */
-import { admitContextGrade, basicTsv, buriedToday, buriedWords, closeLines, counts, createScheduler, emptyState, grade, LEARN_AHEAD_MS, nextStep, normalizeState, paragraphOf, pauseWords, preview, refusalWords, servable, sittingTally, studyQueue, validateDeck, waitWords, RATINGS, codePoints } from './engine.js';
+import { admitContextGrade, basicTsv, buriedToday, buriedWords, closeLines, counts, createScheduler, grade, importLedger, inspectLedger, LEARN_AHEAD_MS, nextInPass, paragraphOf, passAfter, pauseWords, preview, quarantineKey, readLedger, refusalWords, servable, sittingTally, studyQueue, validateDeck, waitWords, writeLedger, RATINGS, codePoints } from './engine.js';
 
 const deck = await fetch(new URL('./deck.json', import.meta.url)).then((response) => {
   if (!response.ok) throw new Error('context deck could not be read');
   return response.json();
 });
+// Must M11: the whole front in English, one paragraph for each card (english.json). A copy without the file still opens.
+const fullEnglish = await fetch(new URL('./english.json', import.meta.url))
+  .then((response) => (response.ok ? response.json() : null))
+  .then((file) => file?.cards || {})
+  .catch(() => ({}));
 const pin = await fetch(new URL('../../data/fsrs-pin.json', import.meta.url)).then((response) => {
   if (!response.ok) throw new Error('scheduler pin could not be read');
   return response.json();
@@ -40,7 +45,7 @@ const THEMES = [
 const lexicon = [...deck.cards].sort((a, b) => b.target.length - a.target.length || a.id.localeCompare(b.id));
 
 // the sitting follows srs-core's rule (Anki's order): log — this sitting's answers, for the close; ahead — the learner
-// chose to review learning steps early; early — the card on screen came by that choice; pause — nothing else is left but
+// chose to review learning steps early; pass — the cards that choice covers (engine nextInPass); early — the card on screen came by that choice; pause — nothing else is left but
 // cards in a learning step; shown — the card's stored record when it was put on screen (a grade refuses if another window
 // changed it since)
 const ui = {
@@ -53,33 +58,44 @@ const ui = {
   log: [],
   started: 0,
   ahead: false,
+  pass: null,
   early: false,
   pause: null,
   shown: 'null',
   buried: 0,
   storage: null,
+  notice: '',
+  imported: null,
 };
 let pauseTimer = null;
 let paintedTurn = null;
 let english = false;
 const t = (ja, en) => english ? en : ja;
 
+/** the stored ledger. One that cannot be read whole is set aside before anything is saved over it, and the page says so
+ * (ui.notice: 'aside', or 'blocked' when it could not be copied and nothing may be saved) */
 function loadState(storage) {
-  try {
-    return normalizeState(JSON.parse(storage.getItem(storageKey) || 'null'), deck);
-  } catch {
-    return emptyState(deck.id);
-  }
+  const read = readLedger(storage, storageKey, deck);
+  if (read.setAside) ui.notice = 'aside';
+  if (read.blocked) ui.notice = 'blocked';
+  return read.state;
 }
 
 /** true when stored; a full storage leaves the ledger as it was */
 function saveState(storage, state) {
-  try {
-    storage.setItem(storageKey, JSON.stringify(state));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeLedger(storage, storageKey, deck, state);
+}
+
+const cardsEn = (n) => `${n} ${n === 1 ? 'card' : 'cards'}`;
+/** what became of a file offered for import, in plain words */
+function importWords(seen) {
+  const untouched = t('いまの記録はそのままです。', 'Your record was not changed.');
+  if (seen.ok) return t(`読み込みました（${seen.cards}枚）。`, `Imported (${cardsEn(seen.cards)}).`);
+  if (seen.reason === 'empty') return t('カードの記録が入っていません。', 'This file has no card records. ') + untouched;
+  if (seen.reason === 'bad-card') return t('壊れた記録が含まれています。', 'This file contains damaged records. ') + untouched;
+  if (seen.reason === 'wrong-version') return t('別の版の記録なので、読み込めません。', 'This record is from another version and cannot be read. ') + untouched;
+  if (seen.reason === 'no-room') return t('保存領域がいっぱいで、読み込めませんでした。', 'Storage is full, so nothing was imported. ') + untouched;
+  return t('この札の記録ではありません。', 'This file is not a record of these cards. ') + untouched;
 }
 
 const isStep = (stored) => !!stored && (stored.state === 1 || stored.state === 3);
@@ -103,7 +119,7 @@ function settle(state, now = new Date()) {
   }
   const queued = new Set(waiting.map((card) => card.id));
   const learning = deck.cards.filter((card) => isStep(state.cards[card.id]) && !queued.has(card.id)).map((card) => ({ id: card.id, due: Date.parse(state.cards[card.id].due) }));
-  const step = nextStep({ now, queue: waiting.map((card) => card.id), learning, ahead: ui.ahead });
+  const step = nextInPass({ now, queue: waiting.map((card) => card.id), learning, ahead: ui.ahead, pass: ui.pass });
   ui.queue = [...ui.queue.slice(0, ui.index), ...waiting];
   ui.early = false;
   ui.pause = null;
@@ -120,7 +136,8 @@ function settle(state, now = new Date()) {
 }
 
 function loadLook(storage) {
-  const base = { theme: 'kinari', vertical: null, english: false };
+  // M11: the English definition shows from the start in the English interface; the button still hides it
+  const base = { theme: 'kinari', vertical: null, english };
   try {
     return { ...base, ...JSON.parse(storage.getItem(lookKey) || '{}') };
   } catch {
@@ -324,6 +341,7 @@ async function commit(host, opts, state, rating) {
   ui.missed = false;
   ui.refusal = '';
   ui.log.push({ word: card.id, before: fresh.cards[card.id]?.state ?? null, rating, early: ui.early });
+  ui.pass = passAfter(ui.pass, card.id, rating);
   ui.index += 1;
   settle(next, now);
   paint(host, opts, next);
@@ -367,6 +385,8 @@ function paint(host, opts, state) {
   else if (ui.screen === 'index') paintIndex(room, opts, state);
   else if (ui.screen === 'preview') paintPreview(room, opts, look);
   host.append(room);
+  // a turned card's Japanese opens its words like any other text in the app (M12); a question face never does
+  if (ui.screen === 'preview' || (ui.screen === 'card' && ui.phase === 'answer')) opts.onAnswer?.(room);
   paintedTurn = turn;
   // A new page or card starts below the app header, even after a long index.
   if (resetScroll) window.scrollTo(0, 0);
@@ -409,6 +429,8 @@ function paintHome(room, opts, state, look) {
     ui.log = [];
     ui.started = Date.now();
     ui.ahead = false;
+    ui.pass = null;
+    ui.imported = null;
     ui.buried = 0;
     ui.storage = opts.storage;
     settle(fresh);
@@ -420,6 +442,14 @@ function paintHome(room, opts, state, look) {
 
   // the rows: contents, the shelf
   const sheetEl = h('div', 'cd-paper');
+  if (ui.notice) {
+    const notice = h('p', 'cd-row-sub cd-said-line', ui.notice === 'aside'
+      ? t('前の記録を読み取れなかったので、別に保管しました。', 'The previous record could not be read whole, so a copy was kept separately.')
+      : t('前の記録を読み取れず、保管もできませんでした。消さないため、新しい答えは保存されません。', 'The previous record could not be read or copied. To keep it, new answers are not saved.'));
+    notice.id = 'cd-notice';
+    notice.setAttribute('role', 'status');
+    sheetEl.append(notice);
+  }
   const rows = h('div', 'cd-actions cd-rows');
   rows.append(row(t('目次', 'Contents'), t('語ごとの一覧', 'every card, by word'), () => {
     ui.screen = 'index';
@@ -484,17 +514,55 @@ function paintHome(room, opts, state, look) {
   file.accept = 'application/json';
   file.id = 'cd-import';
   file.addEventListener('change', async () => {
-    const text = await file.files?.[0]?.text();
-    if (!text) return;
+    let text;
     try {
-      const incoming = normalizeState(JSON.parse(text), deck);
-      saveState(opts.storage, incoming);
-      paint(opts.host, opts, incoming);
+      text = await file.files?.[0]?.text();
     } catch {
-      /* a file that is not this deck's ledger is ignored */
+      text = '';
     }
+    if (text == null) return;
+    const nowCards = Object.keys(loadState(opts.storage).cards).length;
+    const seen = inspectLedger(text, deck);
+    // a file this deck cannot read changes nothing; one that would replace a record is put in place only by a second press
+    if (!seen.ok) ui.imported = { seen };
+    else if (nowCards) ui.imported = { seen, text, nowCards };
+    else ui.imported = { seen: importLedger(opts.storage, storageKey, deck, text) };
+    ui.dataOpen = true;
+    paint(opts.host, opts, loadState(opts.storage));
   });
-  io.append(row(t('台帳を読み込む', 'Import review history'), '', () => file.click()), file);
+  io.append(row(t('台帳を読み込む', 'Import review history'), '', () => file.click(), 'cd-import-row'), file);
+  if (ui.imported) {
+    const { seen, text, nowCards } = ui.imported;
+    const said = h('p', 'cd-row-sub cd-said-line', text
+      ? t(`このファイル：${seen.cards}枚／いまの記録：${nowCards}枚${seen.cards < nowCards ? '　いまより少ない記録です。' : ''}`,
+        `This file: ${cardsEn(seen.cards)} / Your record now: ${cardsEn(nowCards)}.${seen.cards < nowCards ? ' The file has fewer.' : ''}`)
+      : importWords(seen));
+    said.id = 'cd-import-said';
+    said.setAttribute('role', 'status');
+    io.append(said);
+    if (text) {
+      const choice = h('div', 'cd-tools');
+      const put = button(t('置き換える', 'Replace my record'), 'cd-btn', () => {
+        ui.imported = { seen: importLedger(opts.storage, storageKey, deck, text) };
+        paint(opts.host, opts, loadState(opts.storage));
+      });
+      put.id = 'cd-import-replace';
+      choice.append(put, button(t('やめる', 'Keep my record'), 'cd-btn', () => {
+        ui.imported = null;
+        paint(opts.host, opts, loadState(opts.storage));
+      }));
+      io.append(choice);
+    }
+  }
+  let aside = null;
+  try {
+    aside = opts.storage.getItem(quarantineKey(storageKey));
+  } catch {
+    /* no storage to read */
+  }
+  if (aside != null) io.append(row(t('別に保管した記録を書き出す', 'Export the record kept separately'), '', () => {
+    download(`${deck.id}-kept.json`, aside, 'application/json');
+  }));
   data.append(io);
   // export and import stand open too: nobody should have to find the way to their own record
   data.open = ui.dataOpen !== false;
@@ -525,13 +593,13 @@ function paintCard(room, opts, state, look) {
   readingLine.lang = 'ja';
   page.column.append(readingLine);
   page.column.append(h('p', 'cd-gloss', card.glossJa));
-  if (look.english) page.column.append(h('p', 'cd-en', card.glossEn));
+  if (look.english) page.column.append(...englishLines(card));
   if (card.note) page.column.append(h('p', 'cd-note', card.note));
   if (card.seeAlso?.length) {
     const names = card.seeAlso.map((id) => cardById(id)?.target).filter(Boolean);
     if (names.length) {
       const meta = h('p', 'cd-meta');
-      meta.append(h('span', 'cd-pair', '同'));
+      meta.append(h('span', 'cd-pair', t('同', 'See also ')));
       meta.append(document.createTextNode(names.join('、')));
       page.column.append(meta);
     }
@@ -575,6 +643,14 @@ function paintCard(room, opts, state, look) {
   room.append(grades);
 }
 
+/** the word's English and the whole paragraph's: shown and hidden together by the deck's own English button */
+function englishLines(card) {
+  const lines = [h('p', 'cd-en', card.glossEn)];
+  if (fullEnglish[card.id]) lines.push(h('p', 'cd-en cd-en-full', fullEnglish[card.id]));
+  for (const line of lines) line.lang = 'en';
+  return lines;
+}
+
 function paintDone(room, opts) {
   clearTimeout(pauseTimer);
   room.append(h('h1', 'cd-title', t('今日の分はここまで', 'That’s all for today')));
@@ -592,8 +668,9 @@ function paintDone(room, opts) {
     room.append(line);
     if (said.now) {
       const ahead = button(said.now, 'cd-btn cd-primary', () => {
-        ui.ahead = true;
         const fresh = loadState(opts.storage);
+        ui.ahead = true;
+        ui.pass = new Set(deck.cards.filter((card) => isStep(fresh.cards[card.id])).map((card) => card.id));
         settle(fresh);
         paint(opts.host, opts, fresh);
       });
@@ -626,7 +703,7 @@ function paintIndex(room, opts, state) {
   const list = h('ol', 'cd-toc');
   deck.cards.forEach((card, index) => {
     const stored = state.cards[card.id];
-    const due = stored && new Date(stored.due).getTime() <= now.getTime();
+    const due = stored && servable(stored, now);
     const item = h('li', due ? 'cd-due' : stored ? 'cd-known' : 'cd-unseen');
     const open = button('', 'cd-toc-row', () => {
       ui.previewId = card.id;
@@ -657,7 +734,7 @@ function paintPreview(room, opts, look) {
   room.append(page.wrap);
   page.column.append(h('p', 'cd-readings', readingsOf(card).join('・')));
   page.column.append(h('p', 'cd-gloss', card.glossJa));
-  if (look.english) page.column.append(h('p', 'cd-en', card.glossEn));
+  if (look.english) page.column.append(...englishLines(card));
   room.append(button(t('目次へ', 'To contents'), 'cd-btn', () => {
     ui.screen = 'index';
     paint(opts.host, opts, loadState(opts.storage));

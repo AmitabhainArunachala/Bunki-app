@@ -2,7 +2,8 @@
 
 > **SUPERSEDED 2026-08-13 by 八彩 —** see `HASSAI_STANDARD_2026-08-13.md`.
 > The operator re-picked eight worlds from the thirteen-world carousel;
-> this document remains as the record of the first lock.
+> this document remains as the record of the first lock. Both are replaced as
+> the look to build toward by [`design/target/README.md`](../../design/target/README.md) (2026-12-22).
 
 The operator reviewed 十彩の墨 (ten nihonga colorings of the living-ink
 engine, `design/stroke-art-iro.html`) and locked **five** as the standard

@@ -123,7 +123,13 @@
          loopback /next/ preview only: verification at http://127.0.0.1 must
          never inherit a worker's cache -->
     <script>
-      if (
+      // Candidate previews (r2.dev) keep no copy, so each open shows the latest push.
+      if (location.hostname.endsWith('.r2.dev')) {
+        navigator.serviceWorker
+          ?.getRegistrations?.()
+          .then((all) => all.forEach((registration) => registration.unregister()))
+          .catch(() => {});
+      } else if (
         'serviceWorker' in navigator &&
         (location.protocol === 'https:' ||
           (isSecureContext &&

@@ -27,7 +27,7 @@ export function reviewFrontVoice({ kind, printed, blanked, label, reading, readi
   return KANA_ONLY.test(word) ? { text: word, word } : null;
 }
 
-/** The deck card's asked word on its question side, by its stored reading: what the ear says on the marked word, and
+/** The deck card's asked word on its question side, by its stored reading: what its control says, and
  * what the front's control says in the private preview. `kind` is the player's kind key ('go' a word, 'ji' one kanji,
  * 'bun' a grammar point); `printed` is whether the card's word stands marked in its passage, `blanked` whether any gap
  * stands where it was, `choices` whether the face offers choices (which print other words); `reading` is the word's

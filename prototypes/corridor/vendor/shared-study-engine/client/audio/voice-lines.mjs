@@ -1,7 +1,7 @@
 /** One vocabulary for the voice (N7; the lead's ruling VOICE-VOCABULARY-RULED.md, 2026-11-12, for both of the owner's
  * apps). The owner's rule: real voices or silence, and when there is silence, one plain line that says why. This module is
  * the one place that holds those lines and the words on the voice controls, in Japanese and English: a cause maps to its
- * line and its short form (for a label where a sentence does not fit). Every surface (a card, the ear, a toast, a
+ * line and its short form (for a label where a sentence does not fit). Every surface (a card, a toast, a
  * control's own line, Settings) takes its words from here; no other client file holds a voice line. Pure: no DOM. */
 
 const pair = (ja, en) => Object.freeze([ja, en]);
@@ -122,10 +122,6 @@ export const VOICE_WORDS = Object.freeze({
   pause: pair('一時停止', 'Pause'),
   resume: pair('続きを聞く', 'Resume'),
   stop: pair('止める', 'Stop'),
-  earOff: pair('耳：オフ', 'Ear: off'),
-  earArmed: pair('耳：タップした日本語を読み上げます', 'Ear: reads what you tap'),
-  earHeld: pair('耳：オン', 'Ear: on'),
-  earSpeaking: pair('耳：読み上げ中', 'Ear: speaking'),
   speed: pair('読む速さ', 'Reading speed'),
   selection: pair('選んだ日本語を読む', 'Read the selected Japanese'),
   speakOnReveal: pair('答えを表示したら読み上げる', 'Say answers aloud when shown'),
@@ -141,13 +137,6 @@ export const VOICE_KEY_HELP = Object.freeze({
 
 /** A control that is also the key P keeps "(P)" after its word. */
 export function withKey([ja, en]) {return [`${ja}（P）`, `${en} (P)`];}
-
-const EAR_STATE_WORD = Object.freeze({off: 'earOff', armed: 'earArmed', held: 'earHeld', speaking: 'earSpeaking'});
-/** The ear's label for its state; with no voice, the short form of the cause. */
-export function earLabel(state, code = null) {
-  if (state === 'novoice') {const [ja, en] = voiceShort(code); return [`耳：声なし（${ja}）`, `Ear: no voice (${en})`];}
-  return [...VOICE_WORDS[EAR_STATE_WORD[state] ?? 'earOff']];
-}
 
 /** Every line and word as a [ja, en] pair for the interface translator (labels set in Japanese and localised later). */
 export const voiceCopies = Object.freeze([

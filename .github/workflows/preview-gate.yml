@@ -1,0 +1,57 @@
+# Would this build be ready to show the owner? Every pull request that touches the app gets the answer from
+# scripts/prototype/preview-gate.mjs: the built site, served the way a preview address serves it (files only, no voice),
+# opened at iPhone size on a first visit and three days later. candidate-preview.yml runs the same gate again on the
+# real address after an upload, and that run is the one that counts before anyone sends the owner a link.
+name: preview gate
+on:
+  pull_request:
+    branches: [next, main]
+    paths:
+      - 'prototypes/corridor/**'
+      - 'scripts/prototype/**'
+      - '.github/workflows/preview-gate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview-gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    name: ready to show (${{ matrix.engine }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: ${{ matrix.engine }}
+      - name: The list of what is new matches the changes
+        run: node scripts/prototype/whats-new.mjs
+      - name: Build the site with the production builder
+        run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site"
+      - name: Press every Go, study a card, press a speaker
+        run: node scripts/prototype/preview-gate.mjs --site "$RUNNER_TEMP/site" --engine "${{ matrix.engine }}" --shots "$RUNNER_TEMP/gate"
+      - name: The button, its panel and a note, on a phone and on a computer
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -m http.server 18841 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > /dev/null 2>&1 &
+          for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:18841/build-identity.json && break; sleep 0.2; done
+          node prototypes/corridor/tools/check-prototype-layer.mjs --base http://127.0.0.1:18841/ --engine "${{ matrix.engine }}" --shots "$RUNNER_TEMP/gate"
+      - name: Say whether it is ready
+        if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP/gate/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Keep the screenshots and the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-gate-${{ matrix.engine }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate
+          retention-days: 14
+          if-no-files-found: warn

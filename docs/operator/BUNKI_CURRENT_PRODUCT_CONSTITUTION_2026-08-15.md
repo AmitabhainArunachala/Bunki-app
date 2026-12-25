@@ -81,6 +81,8 @@ These laws remain intact across every surface and every palette:
 
 ## 5. Current public colour constitution
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../design/target/README.md), by the owner's direct word (§2, first in order). This roster describes the looks the app's picker offers today, not the look to build toward.
+
 The public product exposes exactly ten palettes, in exactly this order:
 
 | Seal | Public key | Role                            |
@@ -239,6 +241,7 @@ complete** before those product-wide tests pass and the operator declares it.
 | Earlier pace/iteration interpretations of the ink engine                   | Superseded by the gallery law in §7.                                                                                            |
 | Stroke number signaled at stroke scheduling time                           | Superseded by exact first-visible-splat synchronization.                                                                        |
 | Framed writing page with always-visible chrome                             | Superseded by the canonical quiet room in §6.                                                                                   |
+| Any earlier look named as the bar or the standard                          | Superseded on 2026-12-22 by the design target, `design/target/README.md`.                                                       |
 | Stale handoff, screenshot, or suite contradicting a later operator verdict | The latest operator verdict controls; preserve the artifact as history and update current code/tests.                           |
 
 ## 11. Decisions that are genuinely open

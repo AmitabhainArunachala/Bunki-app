@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createDeviceVoice } from '../device-voice.mjs';
 import { fixtureSource } from './corridor-fixture-source.mjs';
 import { createRadicalVisits } from '../modules/radical-room.mjs';
-import * as exitCore from '../vendor/shared-study-engine/client/vendor/srs-core.mjs';
+import * as exitCore from '../modules/srs-days.mjs';
 import * as exitFsrs from '../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 import {
   reviewExitFixture,
@@ -1564,6 +1564,7 @@ test('UX11 raise-limit write remains independent: exit succeeds, one extra persi
   c.todayQueue = () => ({ held: 3 });
   c.srsReviewsPerDay = () => 20;
   c.dayKey = () => '2026-10-28';
+  c.studyDayKey = () => '2026-10-28';
   let starts = 0;
   c.startReview = () => {
     starts++;

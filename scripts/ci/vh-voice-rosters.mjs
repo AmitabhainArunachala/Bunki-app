@@ -1664,8 +1664,9 @@ export const SENSE_CASE_IDS = Object.freeze([
 // FULL-R1 E1: recomputed after the 31 reader-furigana bodies below (何を/何が → なに; wikinews:12024 放出 → はなてん, 間 → かん); every other entry unchanged
 // R2 E2: two article pins refreshed; seven local readings and four 何 lexicon provenance tags.
 // ART-20: recomputed after the 42 picture files of the top 20 articles (plus one) were replaced by the house-style plates; every other entry unchanged
+// Recomputed after eight of those plates went back to the quieter pictures they had replaced (the owner, 2026-12-22); every other entry unchanged
 export const SENSE_DATA_INVENTORY_SHA256 =
-  '0dbed204b1eba4b2515df4c5d67fd725da1e7fdc4cf12bb30e76a46bcdf34275';
+  '0c866f9f8df87a7eedf4c914aa7b0e2c02ba21bffc2eed307f6cc40d2744c81d';
 export const SPEAK_CHECK_NAMES = Object.freeze({
   S1: [
     'the Learn room has one Speak door, a study-door row',
@@ -5405,11 +5406,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/aozora-002359-1-600.webp',
-    '72ce6bfdf42bb58425e6ab0cc69a3500c8d277b29a5cdd789245205469b8a5ae',
+    'd6b1415da72af524b5111866a4b71d65d6047b8e397d20f7c524be4a297c5728',
   ],
   [
     'data/articles/pictures/aozora-002359-1.webp',
-    'eaff7a19d37aca142633aac0a5c5f3aad21c7a1d607942512d66571d2b651d3a',
+    '4b2d8f4886dd0e3f3c0975f02235a41ee87f1f51a1927503d3f5d163b6ee53af',
   ],
   [
     'data/articles/pictures/aozora-004668-1-600.webp',
@@ -5453,19 +5454,19 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/aozora-053224-1-600.webp',
-    '58bb620d79c1cd69f1ef39ce6d890962ca762cb8e71124a9fc460f50a9d00e4b',
+    'b27795a5b9ac49ae506aa411a976dc42860a5486eb17c3b0cdc432498ebc791c',
   ],
   [
     'data/articles/pictures/aozora-053224-1.webp',
-    '58a7abb4ed268cda71a50e1c9e78d587035b36e0ab2f794af9536c8202e24eb3',
+    'b946dfb655067cd2b1638d6f211aed6cb524b02ce47b3d44263fae7a1cb410a1',
   ],
   [
     'data/articles/pictures/aozora-058059-1-600.webp',
-    'cec42ce3716d70eeb8779e3bd4659b110c7039ad2ab3bd417002c91e5c064d44',
+    'f26553c4c09a571bfa75fc09c107c73fcd28b591c33b580ff99c2637f12b64da',
   ],
   [
     'data/articles/pictures/aozora-058059-1.webp',
-    'be9bea5a44d2518974ced2b9842614d9ba4b8c49c9f75ec1f8cb8de474fc1e75',
+    'ce5f5974eb417b947c88e3d2df02b9d654f622f14b636f43d8ada409992eeba3',
   ],
   [
     'data/articles/pictures/bunki-essay-n1-ai-600.webp',
@@ -5861,11 +5862,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n1-kukai-sanskrit-600.webp',
-    '03b4c6c337e7f5d2fc730ee451c2fe7887356eda2d7b357ca973a9adad4c1fcf',
+    'f2bdf99ca948ddc6888c47db3ea70905233ee01b9c9c1d5359d8e0c3b7f17211',
   ],
   [
     'data/articles/pictures/bunki-read-n1-kukai-sanskrit.webp',
-    '9598f27748e9f3838452da360dde90720c303adcded0ef093f96fd3824b0e534',
+    '8935c15d36c0b8f84d6d09a8a01a0695db92528c27e960d7081509292fd9546b',
   ],
   [
     'data/articles/pictures/bunki-read-n1-neocognitron-600.webp',
@@ -5973,11 +5974,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-icecube-nobel-600.webp',
-    '33df78f06c0151090016eba3b09a5570d4263e9c21b5a4eb5ec55df64c96c366',
+    '5d822f0f0a4d3b3685fb0b20876f315194731dee2e310e5a7636ba8c05f4f9bc',
   ],
   [
     'data/articles/pictures/bunki-read-n2-icecube-nobel.webp',
-    '18ccdb7363ddb349f0104d3d36a0273f56dd5b92364739d02d059956a936ef7d',
+    'e2ce0e87784ab2eb4862961b616dc0ec4248f9d8ea45860a6fb4548eecf22e69',
   ],
   [
     'data/articles/pictures/bunki-read-n2-imf-outlook-600.webp',
@@ -5989,11 +5990,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp',
-    'cb1e21ede42059aa068aba609a16fd9251291fcfb0ba5894122903d4f82e8970',
+    '7c8170c572cd873ef2fef9d177dad6bb51af0633b34f1edb9d9b457c5c5ac1b6',
   ],
   [
     'data/articles/pictures/bunki-read-n2-japan-us-chip-fab.webp',
-    '881ffdefd87299c6faeeaeedc8b66ef55b57d8d62d7ba03a57884328301b390e',
+    'f7abd227d47efa33ac584fbf827aea3dff72b4c82a12c7282697d7ea1fb0cd3a',
   ],
   [
     'data/articles/pictures/bunki-read-n2-kobe-jain-600.webp',
@@ -6013,11 +6014,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-pillay-peace-nobel-600.webp',
-    '0e31e89a26f9c80d0b29e8ecf82bdc4b40fa5606419a4b10928351fab833e801',
+    '8a69ee49db910ea78516ae5f66a87b61c6349573e78d9550105b8acdc30d8ba6',
   ],
   [
     'data/articles/pictures/bunki-read-n2-pillay-peace-nobel.webp',
-    '61ac5de3fcdc964828fa12d4a28a96663f155dd6957302372f0109d9fb17555d',
+    '2a9b3f5ae50546ef3449761d871f9f3c31475756b9ef88ae883f6a151e70cb79',
   ],
   [
     'data/articles/pictures/bunki-read-n2-shima-4004-600.webp',
@@ -6197,11 +6198,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/global-voices-2026-07-28-65374-600.webp',
-    'f13979e85dba48f56879057853c289143cf583620b55ba8c7ca4b97cf3c69798',
+    '4800ac20f03d8a9627e39116b255f4a3aaa4f2bf604031c998971e583e07c3cf',
   ],
   [
     'data/articles/pictures/global-voices-2026-07-28-65374.webp',
-    '20c07471fda0e8c1bc04aa109707f91064c888758052a7c7a35a8be7d9d06700',
+    '17f1b0ee11a480e259cfb775da3cd9a8d861d7da080a9c881f626db7712ee91d',
   ],
   [
     'data/articles/pictures/global-voices-2026-08-03-65560-600.webp',

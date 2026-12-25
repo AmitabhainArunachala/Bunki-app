@@ -14,7 +14,6 @@ import {contentReady} from '../player/content-ready.mjs';
 import {vocabularyOccurrence,vocabularyLookupTarget,vocabularyLookupEvidence,lookupReadingPresentation,reviewedDictionaryEntry,reviewedActionCapture} from '../player/passage-reading-evidence.mjs';
 import { dayBounds, payloadHash } from '../replay.mjs';
 import {translateInterfaceText,formatInterfaceText,defaultInterfaceLanguage,renderInterfacePair,formatStudyDate,formatStudyMinutes} from './interface-language.mjs';
-import {createEar,createEarHandlers,createEarMarkHandlers,findEarUnit,earAvailability,buildEarMark,paintEar,aimEarHighlight,earCaretAt,earReadingIndex,earNoVoiceLine,createEarBands} from './ear.mjs';
 import {createOneVoice} from './one-voice.mjs';
 import {joinSpeak,flightKey} from '../audio/speak-join.mjs';
 import {cardFrontRead,cardWordSpeech,patternSpeech,answerAudioPath,answerAudioPress,answerAudioMode,readStatus,readFailure,savedFrontPassage,isRecordedOnly,recordedRead,recordingPlan,savedPassagePlan,wholePassagePlan,openingSentence,wholePlayer,freeTextAvailable,createClipMemo,READING_LIGHT_KEY,READING_LIGHT_COLORS,readingLightColor} from './card-audio.mjs';
@@ -120,7 +119,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   if(embedded)document.documentElement.dataset.embedded='1';
   else delete document.documentElement.dataset.embedded;
   const sharedAudioDeclared=platform.audioDownloadFailure===true||platform.audio!==undefined&&platform.audio!==null;
-  // One request per text and voice in flight: the reveal, P, 読む and the ear share it (N2-INT).
+  // One request per text and voice in flight: P, 読む and the other speakers share it (N2-INT).
   // N7: a reply from the network proves the pairing again (a kept clip does not): automatic speech comes back, no reload.
   // N7 fix 2: the same reply tells the reveal's line log which standing causes it disproves (voiceAnswered).
   let audioPreloader=null;
@@ -292,10 +291,15 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const typedSaved={word:'',sentence:''};
   let swipeGrading=false;try{swipeGrading=preferences.getItem('nihongo.swipe-grading.v1')==='true';}catch{}
   const savedReveal=()=>wholeCardSpeech&&typeof win.nihongoSpeak?.local==='function';
-  let speakOnReveal=!bunkiStudy;
+  // The owner's rule (22 December 2026): a voice sounds only when its speaker is pressed. Speaking by itself is off until
+  // the learner turns it on in Settings. A browser that kept an "on" from the days when on was the default lets it go once.
+  let speakOnReveal=false;
   try{
-    const choice=preferences.getItem('nihongo.speak-on-reveal.v1');
-    speakOnReveal=bunkiStudy?choice==='true':choice!=='false';
+    if(!bunkiStudy&&readingColorStorage&&preferences.getItem('nihongo.speaker-only.v1')===null){
+      if(preferences.getItem('nihongo.speak-on-reveal.v1')==='true')preferences.removeItem('nihongo.speak-on-reveal.v1');
+      preferences.setItem('nihongo.speaker-only.v1','1');
+    }
+    speakOnReveal=preferences.getItem('nihongo.speak-on-reveal.v1')==='true';
   }catch{}
   const currentReveal=c=>!disposed&&screen==='study'&&c===current&&c?.revealed===true&&
     speakOnReveal&&savedReveal()&&document.visibilityState!=='hidden';
@@ -333,7 +337,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   let sharedActivity=activityTracker.snapshot(),boundaryQueue=[],boundaryNotice=null,lastSharedActivityKey=null;
   const observeSharedActivity=()=>{sharedActivity=activityTracker.observe(backend.readSharedActivity?.(activityTracker.cursor),backend.readProjection());};
   const customOptions={mode:'review-ahead',aheadDays:1,size:20,untilDone:false,filters:{level:'',module:'all',tag:'',recentlyFailed:false,order:'due'}};
-  let customRun=null,customBusy=false,pausedStudy=null,parkedStudy=null,scheduledPage=0,sessionShown=0,boundaryPreparation=null;
+  let customRun=null,customBusy=false,pausedStudy=null,parkedStudy=null,interruptedStudy=null,scheduledPage=0,sessionShown=0,boundaryPreparation=null;
   const sessionPreferences=preferences&&typeof preferences.setItem==='function'?{
     getItem:key=>preferences.getItem(key),
     setItem(key,value){const result=preferences.setItem(key,value);trackPreferencePromise(result);return result;},
@@ -488,7 +492,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(preferenceChanged('nihongo.interface-language.v1',interfaceLanguage,defaultLanguage,value=>['ja','en','both'].includes(value)))blockers.add('preference-language');
     if(preferenceChanged('nihongo.qa.appearance.v1',theme,'auto',value=>value==='auto'||Object.hasOwn(themes.themes,value)))blockers.add('preference-theme');
     if(preferenceChanged('nihongo.swipe-grading.v1',String(swipeGrading),'false',value=>value==='true'||value==='false'))blockers.add('preference-swipe');
-    if(preferenceChanged('nihongo.speak-on-reveal.v1',String(speakOnReveal),String(!bunkiStudy),value=>value==='true'||value==='false'))blockers.add('preference-speak-on-reveal');
+    if(preferenceChanged('nihongo.speak-on-reveal.v1',String(speakOnReveal),'false',value=>value==='true'||value==='false'))blockers.add('preference-speak-on-reveal');
     if(preferenceChanged('nihongo.interval-hints.v1',String(intervalHints),'true',value=>value==='true'||value==='false'))blockers.add('preference-hints');
     if(nativePairDraft.trim())blockers.add('pairing-draft');
     for(const field of document.querySelectorAll('[data-host-settings] input,[data-host-settings] textarea')){
@@ -588,8 +592,10 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   const main = h('main',{id:'main',tabindex:'-1'});
   const nav = showNav ? h('nav',{'aria-label':'メイン'}, ...[['today','今日'],['words','単語'],['record','記録'],['settings','設定']].map(([id,label]) =>
     button(label,() => navigate(id),{'data-nav':id}))) : null;
-  const embeddedEarSlot = embedded ? h('div',{class:'embedded-ear-slot','data-embedded-ear-slot':''}) : null;
-  const sharedStatus=h('div',{class:'shared-status','data-shared-status':''},h('p',{role:'status','data-offline-status':'',hidden:true}),statusLine,h('div',{'data-shared-activity':''}),...(embeddedEarSlot?[embeddedEarSlot]:[]));
+  // Sync on demand from the main screen (the owner, 22 December 2026): one button beside the line that says what is waiting.
+  const syncNowLabel=h('span',{'data-sync-now-label':''}),syncNowButton=h('button',{type:'button',class:'sync-now','data-sync-now':'',hidden:true,onclick:()=>syncNow()},syncGlyph(),syncNowLabel);
+  let syncPressed=false;
+  const sharedStatus=h('div',{class:'shared-status','data-shared-status':''},h('div',{class:'sync-text'},h('p',{role:'status','data-offline-status':'',hidden:true}),statusLine),syncNowButton,h('div',{'data-shared-activity':''}));
   if (embedded) {
     root.replaceChildren(...(nav?[nav]:[]),sharedStatus,main,live);
   } else {
@@ -599,20 +605,12 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   const backupAlert=h('aside',{class:'backup-alert',role:'alert','data-backup-alert':'',hidden:true});
   if(typeof platform.backupStatus==='function')main.before(backupAlert);
-  // The ear (voice plan N2): one mark in the top bar, the state on <html>, one document-level capture handler (ear.mjs).
-  const earParts=buildEarMark(document),earTimer=(fn,ms)=>win.setTimeout(fn,ms),earClear=id=>win.clearTimeout(id);
-  let earReading=null,earReadingFrom=null;
-  const earBands=createEarBands(document,{enabled:()=>readingLight});
   function applyReadingLight(redraw=false){
     readingLight=readingColor!=='off';
     document.documentElement.dataset.readingLight=readingColor;
-    if(redraw){speechLight.redraw();earBands.redraw();}
+    if(redraw)speechLight.redraw();
   }
   applyReadingLight();
-  // N8e: the card the ear belongs to: the one shown when it was turned on (none, away from the cards), then each card shown
-  // while it is on. A card other than that one turns it off, even after a stay away from the cards (placeEar).
-  let earCard=null,earMode='off';
-
   function refreshReadingLightPickers(){
     for(const picker of root.querySelectorAll('select[data-reading-light]')){
       picker.value=readingColor;
@@ -653,21 +651,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     select.value=readingColor;
     return h('label',{class:'theme-picker'},copy('span','読み上げのハイライト','Reading highlight'),select);
   }
-  // In study the no-voice line is the study toast: in the bar it would cover 残り (fix round 1).
-  const ear=createEar({phone:phonePresentation,speak:earSpeak,paint:view=>{if(disposed)return;
-      if(view.mode!=='off'&&earMode==='off')earCard=current?.entry?.taskKey??null;earMode=view.mode;
-      paintEar(earParts,view,interfaceLanguage);
-      if(view.state==='novoice'&&main.querySelector('[data-focus]')){const [ja,en]=earNoVoiceLine(view.reason);showToast(ja,en,4000,{'data-ear-toast':''});}
-    },aim:unit=>{aimEarHighlight(unit);earBands.set('aim',unit?.host?.isConnected?rangeFor(unit.host,unit.start,unit.end):null);},
-    setTimer:earTimer,clearTimer:earClear,availability:()=>earAvailability({bridge:win.nihongoSpeak,dynamicSpeech}),quiet:()=>readerReading()});
-  const earHandlers=createEarHandlers({ear,phone:phonePresentation,caretAt:event=>earCaretAt(document,event),isMark:node=>earParts.root.contains(node),
-    find:(target,options)=>silentFront(current)&&(target?.nodeType===3?target.parentElement:target)?.closest?.('[data-card][data-reveal]')?null:findEarUnit(target,{...options,readingFor:term=>{if(earReadingFrom!==catalog){earReadingFrom=catalog;earReading=earReadingIndex(catalog);}return earReading(term);}})});
-  for(const [type,listener] of Object.entries(createEarMarkHandlers({ear,setTimer:earTimer,clearTimer:earClear})))earParts.mark.addEventListener(type,listener);
   // One sound at a time (N2-INT): a path about to sound claims the floor; every other path stops.
   const oneVoice=createOneVoice();
   oneVoice.path('card',()=>stopCardSpeak());
   oneVoice.path('packs',()=>{if(current?.audioPlaying){stopTrialAudio();syncSharedAudioDom(current);}});
-  // N5: a read held for a pressed speaker (P, 🔊, the ear) is not stopped by that speaker's claim; it takes itself up again.
+  // N5: a read held for a pressed speaker (P, 🔊) is not stopped by that speaker's claim; it takes itself up again.
   // N7 (the owner's rule: only pause, the end or leaving stops a reading): no claim stops the card's read, held or paused.
   oneVoice.path('reading',()=>{stopSpeakBlocks();stopWordSpeech();stopSpeakSelection();});
   const backupObserver=createBackupStatusObserver({read:platform.backupStatus,isVisible:()=>document.visibilityState!=='hidden',onChange:()=>paintBackupStatus(),schedule:(fn,delay)=>win.setTimeout(fn,delay),cancel:id=>win.clearTimeout(id)});
@@ -723,10 +711,36 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(remaining>0){saveBacklogTimer=win.setTimeout(ageSaveBacklog,remaining);return;}
     if(lastSaveStatus.pendingUpload>0||lastSaveStatus.applied!==lastSaveStatus.head)statusLine.dataset.studySync='attention';
   }
+  function syncGlyph(){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [name,value] of [['class','sync-now-glyph'],['viewBox','0 0 24 24'],['aria-hidden','true'],['focusable','false']])svg.setAttribute(name,value);
+    for(const d of ['M19.5 12a7.5 7.5 0 0 1-13.4 4.6','M4.5 12a7.5 7.5 0 0 1 13.4-4.6','M18.4 3.4v4.2h-4.2','M5.6 20.6v-4.2h4.2']){const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);svg.append(path);}
+    return svg;
+  }
+  // The host's own manual sync does the work: the phone shell's Sync, or this Mac's. A host with nothing to sync with has none.
+  function syncNowAction(){
+    if(typeof platform.syncNow==='function')return ()=>platform.syncNow();
+    if(!platform.nativeSync||!nativeSyncState.paired)return null;
+    return ()=>runNativeSync(()=>platform.storageKind==='native-worker-prod'?platform.nativeSync.sync({interactive:true}):platform.nativeSync.reserve(),{quiet:true});
+  }
+  async function syncNow(){
+    const run=syncNowAction();
+    if(!run||syncPressed||nativeSyncBusy||disposed||updateBoundary?.held||!online())return;
+    syncPressed=true;updateStatus().catch(()=>{});
+    try{await run();}catch{/* the status line carries the host's own cause */}
+    finally{syncPressed=false;if(!disposed)await updateStatus().catch(()=>{});}
+  }
+  function paintSyncNow(flight,waiting){
+    syncNowButton.hidden=!syncNowAction();syncNowButton.disabled=flight||!online();
+    syncNowButton.dataset.syncing=String(flight);syncNowButton.dataset.waiting=String(waiting);syncNowButton.setAttribute('aria-busy',String(flight));
+    const name=interfaceLanguage==='ja'?'今すぐ同期':interfaceLanguage==='en'?'Sync now':'今すぐ同期 / Sync now';
+    syncNowButton.setAttribute('aria-label',name);syncNowButton.title=name;
+    renderInterfacePair(syncNowLabel,'同期','Sync',interfaceLanguage,{inline:true});
+  }
   function paintSaveStatus(status){
     lastSaveStatus=status;
     const paired=['paired-dev','paired-prod','native-worker-qa'].includes(platform.storageKind)||nativeSyncState.paired||platform.isPaired?.()===true;
-    const hostState=platform.getSyncState?.(),flight=nativeSyncBusy||hostState==='syncing';
+    const hostState=platform.getSyncState?.(),flight=nativeSyncBusy||syncPressed||hostState==='syncing';
     const synced=paired&&online()&&!status.blocked&&status.head!=null&&status.pendingUpload===0&&status.applied===status.head&&(hostState!==undefined?hostState==='up-to-date':platform.storageKind!=='native-worker-prod'||nativeSyncState.state==='up-to-date');
     const hostError=platform.getSyncError?.()||(hostState==='update-required'?'update-required':hostState==='paused-auth'?'authentication-required':['error','blocked','backoff'].includes(hostState)?'sync-unavailable':null);
     const detail=nativeSyncNeedsAttention()?nativeSyncDescription():hostError==='update-required'?'アプリの更新が必要です。記録は端末に残っています。':hostError==='authentication-required'?'同期の設定を確認してください。記録は端末に残っています。':hostError?'通信を確認できませんでした。未送信の記録は端末に残っています。同じ操作を再試行できます。':'';
@@ -746,6 +760,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if((platform.storageKind==='native-worker-prod'||pairedPhone||platform.getSyncState)&&backlog&&pendingFor<3000&&saveBacklogTimer===null)
       saveBacklogTimer=win.setTimeout(ageSaveBacklog,3000-pendingFor);
     statusLine.dataset.studySync=!online()||hostError||nativeSyncNeedsAttention()||backlog&&pendingFor>=3000?'attention':'quiet';
+    paintSyncNow(flight,backlog);
     paintSharedStatus();
     localize();
   }
@@ -785,7 +800,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if (busy || typedBusy || customBusy || pendingIntent) return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     pendingStart++;
     if(screen==='study'&&current)return pauseStudy(next);
-    boundaryPreparation=null;current?.timer.dispose();current?.hesitation?.dispose(); current = null; customRun=null; activeSession=null;finishState=null;win.clearTimeout(finishGuardTimer);screen = next; closePopover(); render();
+    boundaryPreparation=null;current?.timer.dispose();current?.hesitation?.dispose(); current = null; customRun=null; activeSession=null;finishState=null;win.clearTimeout(finishGuardTimer);screen = next; if(next==='today')endExtraPractice(); closePopover(); render();
   }
   // Live per-attempt hesitation-v2 heartbeat tracker: tracks monotonic + wall clock
   // continuity incrementally in O(1) memory (~500ms heartbeat + visibilitychange/pagehide),
@@ -866,23 +881,41 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!current||current.committed||boundaryPreparation)return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     savePendingScroll();
     stopTrialAudio();stopSpeakReader();stopWordSpeech();setStudyMenu(false);closePopover();current.timer.pause();if(!current.revealed)current.hesitation?.markSuspended();
-    parkedStudy={current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module,scroll:main.querySelector('[data-card]')?.scrollTop??0};
-    current=null;customRun=null;activeSession=null;screen=next;render();main.focus({preventScroll:true});
+    parkedStudy={current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module,interrupted:interruptedStudy,scroll:main.querySelector('[data-card]')?.scrollTop??0};
+    current=null;customRun=null;activeSession=null;interruptedStudy=null;screen=next;if(next==='today')endExtraPractice();render();main.focus({preventScroll:true});
+  }
+  // One extra practice card opened from inside a session is a detour. The session it interrupted
+  // waits beside it, untouched, and comes back when the practice ends. A practice run is a session of its own.
+  function extraPracticeCard(saved){return saved?.current?.attempt?.mode==='practice'&&!saved.customRun;}
+  function studyStillStands({current:card,customRun:run}){
+    const {attempt,entry}=card,practice=attempt.mode==='practice';
+    try{return !!backend.restoreAttempt(attempt,{practice,learnAhead:attempt.learnAhead,taskKey:entry.taskKey,session:run?.options??null})
+      &&(!!run||!!pendingScoredEntry({taskKey:entry.taskKey,learnAhead:attempt.learnAhead}));}catch{return false;}
+  }
+  function disposeStudy(saved){saved?.current.timer.dispose();saved?.current.hesitation?.dispose();}
+  // Practice is never the session to continue, so Today must not be left holding its card.
+  function endExtraPractice(){
+    if(!extraPracticeCard(parkedStudy))return;
+    const saved=parkedStudy,{attempt,entry}=saved.current;
+    disposeStudy(saved);clearPendingAttempt(entry.taskKey,attempt.id);parkedStudy=saved.interrupted??null;
+    if(parkedStudy&&!studyStillStands(parkedStudy)){disposeStudy(parkedStudy);parkedStudy=null;}
+    if(!validParkedScoredAttempt())pendingScoredDetour();
   }
   function studyDay(){const at=now(),today=backend.todayAllowance?.()??dayBounds(at,backend.readProjection().settings.learnerTimezone);return {day:today.day,timezone:today.timezone};}
   function parkedDayEnded(){if(!parkedStudy)return false;const today=studyDay(),started=parkedStudy.current.studyDay;return started.day!==today.day||started.timezone!==today.timezone;}
-  function retireParkedStudy(next){
+  function retireParkedStudy(next,keep=null){
     if(updateBoundary?.held)return;
     if(!parkedStudy)return next();
     if(busy||typedBusy||customBusy||pendingIntent)return message('保存を確認してから移動してください。失敗した場合は再試行できます。');
     // A lookup records an observation; leaving its card never schedules it.
-    parkedStudy.current.timer.dispose();parkedStudy.current.hesitation?.dispose();parkedStudy=null;pausedStudy=null;
+    for(const saved of [parkedStudy,parkedStudy.interrupted])if(saved&&saved!==keep)disposeStudy(saved);
+    parkedStudy=null;pausedStudy=null;
     return next();
   }
   function restoreStudy(){
     if(!parkedStudy)return null;const saved=parkedStudy;parkedStudy=null;
     ({current,customRun,activeSession,boundaryQueue,boundaryNotice,sessionShown,module}=saved);
-    current.timer.resume();screen='study';return saved;
+    interruptedStudy=saved.interrupted??null;current.timer.resume();screen='study';return saved;
   }
   function resumeStudy(){
     if(updateBoundary?.held)return;
@@ -905,7 +938,11 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     const saved=restoreStudy();if(!saved)return;render();const card=main.querySelector('[data-card]');if(card)card.scrollTop=saved.scroll;focusStudyCard();
   }
-  function endStudy(){navigate('today');}
+  function endStudy(){
+    const practice=extraPracticeCard({current,customRun});navigate('today');
+    // Finishing the detour goes straight back to the card it left, not to another start.
+    if(practice&&screen==='today'&&parkedStudy)resumeStudy();
+  }
   function availableUndo(){
     expireLastReview();const p=backend.readProjection(),task=lastReview&&p.tasks[lastReview.entry.taskKey];
     return !!(task&&p.effects[task.head]?.root===lastReview.eventId);
@@ -957,7 +994,6 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     stopProvisionalListener();
     const openPanels=screen==='today'?['[data-custom-session]','[data-weighted-days]','[data-manual-card]'].filter(selector=>main.querySelector(selector)?.open):[];
     main.replaceChildren(screen === 'finish' ? finishScreen() : screen === 'study' ? studyScreen() : screen === 'words' ? wordsScreen() : screen === 'record' ? recordScreen() : screen === 'settings' ? settingsScreen() : todayScreen());
-    placeEar();
     if(parkedStudy&&!['study','today'].includes(screen))main.prepend(h('div',{class:'sheet-actions','data-paused-session':''},button('学習に戻る',resumeStudy,{'data-resume-study':'',class:'primary'})));
     for(const selector of openPanels)main.querySelector(selector)?.setAttribute('open','');
     if(paceFieldId){
@@ -1107,10 +1143,9 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const endFlight=beginFlight('begin');
     try{
       if(parkedStudy){
-        if(size===null&&!reviewsOnly&&!newSession&&parkedStudy.current?.attempt?.mode==='practice'){
-          if(validParkedScoredAttempt()||pendingScoredDetour())retireParkedStudy(()=>{});
-          else return resumeStudy();
-        }else{if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));return resumeStudy();}
+        if(size!==null||reviewsOnly||newSession)return retireParkedStudy(()=>beginToday(size,reviewsOnly,source,newSession));
+        endExtraPractice();
+        if(parkedStudy)return resumeStudy();
       }
       if(pausedStudy&&!reviewsOnly){const paused=pausedStudy;pausedStudy=null;if(paused.run)return paused.run.newOnly?beginNewSession(paused.run.taskKeys):beginCustomSession(paused.run.options,paused.run.taskKeys);const entry=backend.queue({module}).find(entry=>entry.taskKey===paused.taskKey);if(entry)return start(entry,false,false,null,{source});}
       const fromSlot=pendingSlot();
@@ -1568,7 +1603,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     const storage=pendingAttemptStorage();
     if(disposed||!storage?.setItem||!c||c.committed||!c.attempt?.id||!c.entry?.taskKey||c.attempt.taskKey!==c.entry.taskKey)return;
     // The same-window slot belongs to the valid parked scored attempt; explicit practice must not replace it.
-    if(c.attempt.mode==='practice'&&validParkedScoredAttempt())return;
+    if(c.attempt.mode==='practice'&&(interruptedStudy||validParkedScoredAttempt()))return;
     try{
       const ordinary=c.revealed&&!customRun&&c.attempt.mode==='scored'&&!c.attempt.learnAhead&&c.attempt.session==null
         &&backend.readProjection().introductions?.[c.entry.taskKey]&&boundaryQueue.includes(c.entry.taskKey);
@@ -1636,7 +1671,16 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(entry.contractId==='vocabulary.read.v1'&&!entry.manual&&!vocabularyOccurrence(entry).span)
       return message('本文でこの語の位置を確認できないため、採点を保留しています。');
     stopTrialAudio();stopSpeakReader();stopWordSpeech();
-    if(parkedStudy)return retireParkedStudy(()=>start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt,expectedSlot}));
+    if(parkedStudy){
+      const waiting=practice&&!session?(extraPracticeCard(parkedStudy)?parkedStudy.interrupted:parkedStudy):null;
+      return retireParkedStudy(()=>{
+        interruptedStudy=waiting;
+        start(entry,practice,learnAhead,session,{source,remaining,restore,preserveRun,readyTaskKeys,backlog,restart,pendingAt,expectedSlot});
+        // The practice card could not open, so the session is still the one to return to.
+        if(waiting&&!current){parkedStudy=waiting;interruptedStudy=null;render();}
+      },waiting);
+    }
+    if(interruptedStudy&&(!practice||session)){disposeStudy(interruptedStudy);interruptedStudy=null;}
     try {
       const slot=pendingSlot();
       if(expectedSlot!==undefined&&!samePendingSlot(expectedSlot,slot))return render();
@@ -1714,7 +1758,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     return entry?.contractId==='vocabulary.read.v1'&&!entry.manual?['採点は色のついた語だけです。ほかの語は採点に影響しません。','You grade only the highlighted word. Other words never change the grade.']:['採点はこのカードの学習対象だけです。ほかの語は採点に影響しません。',"You grade only this card’s target. Other words never change the grade."];
   }
   function keySheet(){
-    const rows=[['Space・Return','Space / Return','解答を表示','Show answer'],['Space・Return（解答後）','Space / Return (back)','正解','Good'],['1〜4','1–4','採点：もう一度・難しい・正解・簡単','Grade: Again · Hard · Good · Easy'],['U・⌘Z','U / ⌘Z','最後の採点を元に戻す','Undo last rating'],['E','E','英訳の表示を切り替える','Show or hide the English'],['L','L','耳のオン・オフ','Turn the ear on or off'],['Esc','Esc','学習を終える','End session'],['?','?','この一覧','This list']];
+    const rows=[['Space・Return','Space / Return','解答を表示','Show answer'],['Space・Return（解答後）','Space / Return (back)','正解','Good'],['1〜4','1–4','採点：もう一度・難しい・正解・簡単','Grade: Again · Hard · Good · Easy'],['U・⌘Z','U / ⌘Z','最後の採点を元に戻す','Undo last rating'],['E','E','英訳の表示を切り替える','Show or hide the English'],['Esc','Esc','学習を終える','End session'],['?','?','この一覧','This list']];
     const node=h('dialog',{class:'key-sheet','data-key-sheet':''},h('h2',{},copy('span','キー操作','Keys')),h('dl',{},...rows.flatMap(([keyJa,keyEn,ja,en])=>[h('dt',{},copy('kbd',keyJa,keyEn)),h('dd',{},copy('span',ja,en))])),
       main.querySelector('[data-card-audio]')?h('p',{class:'grade-rule','data-trial-audio-help':''},copy('span',...VOICE_KEY_HELP[!current?.revealed?'read':sharedAudioDeclared?'clip':cardSpeakBridge?'read':'trial'])):null,
       h('div',{class:'dialog-actions'},button('閉じる',()=>{node.close();node.remove();syncStudyRecallTimer();focusStudyCard();},{class:'primary'})));
@@ -1823,7 +1867,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // Free text refused: not in the release switches it off for the session; the day's budget, for that day (N6-2a).
   function refusedFreeText(code){if(code==='not-in-release')markDynamicSpeechOff();else if(code==='day-budget')freeTextRefusedDay=todayKey();}
   // keep: the card's own control (its question side and its read) keeps the card's clips while the card is shown (N6-9);
-  // other speakers (the ear, a selection, the popup) ask as before.
+  // other speakers (a selection, the popup) ask as before.
   async function speakClip(voiceKey,sentence,profile,{keep=false,signal=null}={}){
     if(signal?.aborted)throw Object.assign(new Error('stopped'),{code:'stopped'});
     const input=createSpeechInput({segments:[{language:'ja',text:sentence.text,pronunciationDirectives:[]}],profile});
@@ -2017,7 +2061,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     }
     try{return voiceKeyFor('record','selection');}catch{return null;}
   }
-  function readSpeakSelection(target=selectionSpeechTarget,onEnd=null){
+  function readSpeakSelection(target=selectionSpeechTarget){
     if(updateBoundary?.held||disposed||!target?.host.isConnected||target.host.closest?.('[inert]'))return null;
     if(screen==='study'&&silentFront(current)&&target.host.closest?.('[data-card],aside.word-popover'))return null;
     let sentences;
@@ -2025,7 +2069,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!sentences.length)return null;
     const readerTurn=yieldReader(reason=>{if(selectionSpeech===session){session.timedOut=reason;stopSpeakSelection();}});
     clearVoiceWhy();stopSpeakBlocks();stopWordSpeech();stopSpeakSelection();
-    const session={...target,sentences,queue:null,timedOut:null,request:readAhead()};let ended=false;
+    const session={...target,sentences,queue:null,timedOut:null,request:readAhead()};
     const queue=createSpeechQueue({
       fetchClip:(sentence,index,signal)=>session.request(index,signal,()=>speakClip(session.voiceKey,sentence,session.profile,{signal})),
       player:queuePlayer(()=>session),
@@ -2033,57 +2077,23 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
         if(selectionSpeech!==session||index>=0&&index!==session.queue.index)return;
         if(index<0){showSpeaking(null);return;}
         const sentence=session.sentences[index];
-        if(sentence&&session.host.isConnected){const range=session.span?rangeFor(session.host,session.span[0],session.span[1]):rangeFor(session.host,session.start+sentence.start,session.start+sentence.end);showSpeaking(range,session.host);}
+        if(sentence&&session.host.isConnected)showSpeaking(rangeFor(session.host,session.start+sentence.start,session.start+sentence.end),session.host);
       },
       onState:(state,code)=>{
         // N7 fix 1: held (its start refused, a pause from outside): it ends quietly and the read it held stays paused; a
-        // refusal is the reason it ended for (timedOut), so 読む's toast or the ear's line says C10. The clip stays kept.
+        // refusal is the reason it ended for (timedOut), so 読む's toast says C10. The clip stays kept.
         if(state==='paused'){readerTurn.hold();if(code)session.timedOut=code;if(selectionSpeech===session)stopSpeakSelection();return;}
         if(state==='playing')readerTurn.sounding();
         if(['done','stopped','error'].includes(state))readerTurn();
         if(selectionSpeech===session&&['done','stopped','error'].includes(state))selectionSpeech=null;
-        // N7 (rule 6): ended by the turn's limit it is a failure like any other (C5): the ear shows its no-voice line, and
-        // 読む (whose chip is gone once it reads) says why in the toast for about four seconds or until the next press.
+        // N7 (rule 6): ended by the turn's limit it is a failure like any other (C5): 読む (whose chip is gone once it reads) says why in the toast for about four seconds or until the next press.
         const timedOut=state==='stopped'&&session.timedOut;
-        if(onEnd&&!ended&&['done','stopped','error'].includes(state)){ended=true;if(timedOut)onEnd('error',timedOut);else onEnd(state,code);}
-        else if(!onEnd&&(timedOut||state==='error'))voiceToast(timedOut||code);
+        if(timedOut||state==='error')voiceToast(timedOut||code);
       },
     });
     session.queue=queue;selectionSpeech=session;
     oneVoice.claim('reading');queue.setRate(speakRate);primeSpeakPlayer();queue.start(session.sentences,0);
     return session;
-  }
-  // The ear speaks through the 読む session, so every other speaker already stops it and it stops them.
-  function earSpeak(unit,signal){
-    if(unit.front&&silentFront(current))return Promise.resolve('stopped');
-    const profile=speakProfile(current);
-    let voiceKey=null;
-    if(unit.kind==='element'&&!unit.host.closest('[data-card],aside.word-popover'))voiceKey=screenSpeakWord(unit.label)?.voiceKey??null;
-    voiceKey??=speakSelectionVoice(unit.host);
-    if(!profile||!voiceKey)return Promise.reject(Object.assign(new Error('speak-failed'),{code:'speak-failed'}));
-    return new Promise((resolve,reject)=>{
-      const session=readSpeakSelection({host:unit.host,text:unit.text,profile,voiceKey,start:unit.start,span:unit.kind==='element'?[unit.start,unit.end]:null},
-        (state,code)=>{
-          if(state!=='error')return resolve(state);
-          // The ear's service causes do not include local recording coverage.
-          if(code==='recording-missing'){voiceToast(code);return resolve('stopped');}
-          reject(Object.assign(new Error(code||'speak-failed'),{code:code||'speak-failed'}));
-        });
-      if(!session){resolve('stopped');return;}
-      signal.addEventListener('abort',()=>{if(selectionSpeech===session)stopSpeakSelection();},{once:true});
-    });
-  }
-  // In study the mark sits in the bar's row but outside its grid (app.css places it), so no item of the bar moves.
-  // N8e: the ear goes off when a card other than its own is shown (John: "or else change cards"), even after a stay away
-  // from the cards; its own card turned over, left and come back to keeps it. Compared by task key, so a re-render that
-  // rebuilds the shown card's state is not another card.
-  function placeEar(){
-    const shownKey=current?.entry?.taskKey??null;
-    if(shownKey!==null){if(earCard!==null&&shownKey!==earCard)ear.cardChanged();earCard=shownKey;}
-    const heading=main.querySelector('[data-focus] .study-heading'),slot=main.querySelector('[data-finish]')??root.querySelector('.header-controls')??embeddedEarSlot;
-    if(heading){if(earParts.root.parentNode!==heading)heading.append(earParts.root);}
-    else if(slot&&earParts.root.parentNode!==slot)slot.prepend(earParts.root);
-    paintEar(earParts,ear.read(),interfaceLanguage);earBands.redraw();
   }
   function syncSpeakSelection(){
     selectionChipTimer=null;
@@ -2166,7 +2176,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     controlHost.append(control);
   }
   // N6-1: the card carries no block speakers any more (the word, the definition, the note, the collocations, the kanji
-  // panel, the grammar blocks, the answer line); what they said is heard through the one control, the ear or a selection.
+  // panel, the grammar blocks, the answer line); what they said is heard through the one control or a selection.
   function screenSpeakWord(text){
     let word;
     try{word=normaliseSpeechText(text);}catch{return null;}
@@ -2454,7 +2464,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // they are offered only while his press can pause or resume something on the card: the read (going or paused) or the
   // card's whole clip (sounding, or held where it is). Both play in the page itself: the read through the one <audio>
   // element, the clip through the page's AudioContext (the Mac's native bridge only hands over bytes). The one-word
-  // controls, the text-block speakers, 読む, the ear, the pack player and the trial are stopped by a press, never paused:
+  // controls, the text-block speakers, 読む, the pack player and the trial are stopped by a press, never paused:
   // they offer nothing. Ended, stopped, failed, another card or another screen: nothing is offered.
   function mediaHolding(){
     if(disposed||screen!=='study'||!current?.entry)return null;
@@ -2495,8 +2505,8 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   // N7 fix 3b (the lead, P): the platform's pause means silence now. Whatever the page is sounding stops at once: the
   // card's read is paused, or stays paused, at its place (first, so a speaker's ending does not hand the read back); the
   // card's whole clip is held where it is, or stopped if it has not started sounding yet; a one-shot sound that has the
-  // read's turn or sounds over the paused read (a word's speaker, the selection's reader and the ear, which speaks through
-  // it, the question side's word, a text block's speaker, the pack player) is stopped and is not played again. The state
+  // read's turn or sounds over the paused read (a word's speaker, the selection's reader, the
+  // question side's word, a text block's speaker, the pack player) is stopped and is not played again. The state
   // then reads 'paused' for as long as something is held; the play handler resumes it. His own press and P are unchanged.
   function platformPause(){
     if(disposed)return;
@@ -2792,7 +2802,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   }
   function invalidateDownloadedAudio(){
     stopTrialAudio();
-    for(const c of [current,parkedStudy?.current]){
+    for(const c of [current,parkedStudy?.current,(interruptedStudy??parkedStudy?.interrupted)?.current]){
       if(!c)continue;
       c.audioGeneration=(c.audioGeneration??0)+1;
       c.audioResult=null;c.audioResolverKey=null;c.audioPromise=null;c.audioStatus='preparation-failed';
@@ -2803,7 +2813,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(!sharedAudioDeclared)return;
     stopSharedAudioRoot();
     if(['offline','integrity'].includes(sharedAudioRootState))sharedAudioRootState='idle';
-    for(const c of [current,parkedStudy?.current]){
+    for(const c of [current,parkedStudy?.current,(interruptedStudy??parkedStudy?.interrupted)?.current]){
       if(!c)continue;
       const failed=['offline-missing','integrity-invalid','preparation-failed','cancelled'].includes(c.audioStatus);
       const resolving=c.audioResult?.status!=='ready'&&(c.audioPromise||c.audioSourcePromise);
@@ -3431,7 +3441,7 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
       speedRow,
       audioPreloadControl(c.remaining),
       h('hr',{role:'separator'}),
-      h('details',{class:'study-menu-help','data-menu-help':'',open:!!c.menuHelpOpen,ontoggle:event=>{if(event.currentTarget.isConnected)c.menuHelpOpen=event.currentTarget.open;}},h('summary',{role:'menuitem'},copy('span','採点の目安とキー','Grading guide and keys')),copy('p',...gradeScopeCopy(e),{class:'grade-rule','data-grade-scope':''}),!phonePresentation?copy('p','?キーですべてのキー操作を表示します。','Press ? to see every key.',{class:'grade-rule'}):null,h('p',{class:'grade-rule'},'もう一度：思い出せなかった・難しい：苦労して思い出せた（合格）・正解：思い出せた・簡単：すぐに思い出せた'),h('p',{class:'grade-rule'},'思い出せなかったときは、惜しくても[もう一度]を選んでください。'),!phonePresentation?h('p',{class:'grade-rule'},'Space・Return：解答を表示・解答後は正解／1〜4：採点／U：元に戻す／E：英訳／L：耳のオン・オフ／?：キー操作／Esc：学習を終える'):null));
+      h('details',{class:'study-menu-help','data-menu-help':'',open:!!c.menuHelpOpen,ontoggle:event=>{if(event.currentTarget.isConnected)c.menuHelpOpen=event.currentTarget.open;}},h('summary',{role:'menuitem'},copy('span','採点の目安とキー','Grading guide and keys')),copy('p',...gradeScopeCopy(e),{class:'grade-rule','data-grade-scope':''}),!phonePresentation?copy('p','?キーですべてのキー操作を表示します。','Press ? to see every key.',{class:'grade-rule'}):null,h('p',{class:'grade-rule'},'もう一度：思い出せなかった・難しい：苦労して思い出せた（合格）・正解：思い出せた・簡単：すぐに思い出せた'),h('p',{class:'grade-rule'},'思い出せなかったときは、惜しくても[もう一度]を選んでください。'),!phonePresentation?h('p',{class:'grade-rule'},'Space・Return：解答を表示・解答後は正解／1〜4：採点／U：元に戻す／E：英訳／?：キー操作／Esc：学習を終える'):null));
     let dismissPointer=null,swallowClick=false;
     section.addEventListener('pointerdown',ev=>{
       dismissPointer=null;swallowClick=false;
@@ -4608,7 +4618,6 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     // PR-5b: strictly suppress 1-4 FSRS rating keys while word popover/sheet or Practice once overlay is open.
     if((pop||practiceOpen)&&rating&&!editing){event.preventDefault();return;}
     if(pop||practiceOpen||document.querySelector('dialog[open]')||event.target.closest?.('button,input,select,textarea,summary,a,audio,video,[contenteditable]'))return;
-    if(screen==='study'&&current&&!event.shiftKey&&event.key.toLowerCase()==='l'){event.preventDefault();ear.tapMark();return;}
     if(screen==='study'&&current&&event.key.toLowerCase()==='p'){
       if(!current.revealed){if(main.querySelector('[data-card-audio="front"]')){event.preventDefault();pressFrontAudio(current);}return;}
       if(sharedAudioDeclared){event.preventDefault();pressAnswerAudio(current);return;}
@@ -4627,9 +4636,6 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
   document.addEventListener('keydown',onKey);
   const outsidePopover=event=>{lastInputSource='pointer';if(event.target.closest?.('[data-speak-selection]'))return;if(pendingWordLookup||(pop&&!pop.node.contains(event.target)&&!pop.anchor?.contains(event.target)))closePopover();};document.addEventListener('pointerdown',outsidePopover,true);
   document.addEventListener('selectionchange',watchSpeakSelection);
-  for(const type of ['pointerdown','click','pointermove','keydown'])document.addEventListener(type,earHandlers[type],true);
-  document.addEventListener('scroll',earBands.redraw,true);win.addEventListener('resize',earBands.redraw);
-  document.documentElement.addEventListener('pointerleave',earHandlers.pointerleave);
   const escape=event=>{if(updateBoundary?.held||event.defaultPrevented||event.repeat||event.isComposing||event.keyCode===229)return;if(event.key==='Escape'){if(practiceOnceModal){event.preventDefault();closePracticeOnce();}else if(pop||pendingWordLookup){event.preventDefault();closePopover();}else{const modal=root.querySelector('dialog[open]');if(modal){event.preventDefault();if(customBusy&&modal.hasAttribute('data-new-card-sheet'))return;modal.dispatchEvent(new Event('cancel',{cancelable:true}));modal.close();modal.remove();syncStudyRecallTimer();if(pendingIntent)render();}else if(screen==='finish'){event.preventDefault();finishDone();}else if(screen==='study'){event.preventDefault();if(current?.sessionInfoOpen)setStudyMenu(false);else endStudy();}}}};document.addEventListener('keydown',escape);
   const unsubscribe=backend.subscribe(()=>{observeSharedActivity();updateStatus({presentation:true}).catch(()=>{});if(!['study','finish'].includes(screen)&&!busy)render();});
   if(backend.refreshLocalDayBudget)budgetWatcher=watchLocalDayBudget({refresh:trackBudgetRefresh,getProjection:()=>backend.readProjection(),now,canRefresh:()=>!updateBoundary?.held&&!busy&&!typedBusy&&!customBusy&&!pendingIntent&&!(screen==='study'&&current?.revealed),onRefresh:()=>{if(!['study','finish'].includes(screen))render();},schedule:(fn,delay)=>win.setTimeout(fn,delay),cancel:id=>win.clearTimeout(id)});
@@ -4826,5 +4832,5 @@ export function mountStudyApp(root, { backend, catalog, themes, grammar = null, 
     if(nativeAppUpdate)win.removeEventListener('nihongo-app-update-check',appUpdateCheckEvent);
     document.removeEventListener('visibilitychange',onPositionHidden);
     savePendingScroll();cancelPendingScroll();win.removeEventListener('pagehide',onPageHide);
-    closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();ear.dispose();for(const type of ['pointerdown','click','pointermove','keydown'])document.removeEventListener(type,earHandlers[type],true);document.documentElement.removeEventListener('pointerleave',earHandlers.pointerleave);document.removeEventListener('scroll',earBands.redraw,true);win.removeEventListener('resize',earBands.redraw);earBands.dispose();aimEarHighlight(null);delete document.documentElement.dataset.ear;delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(observationSyncTimer);win.clearTimeout(periodicSyncTimer);periodicSyncTimer=null;win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('offline',markOfflineForSync);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
+    closePracticeOnce();win.removeEventListener('online',preloadOnlineWake);audioPreloader?.dispose();unsubscribeAudioDownloads?.();win.removeEventListener('storage',sharedReadingLightChanged);stopTrialAudio();delete document.documentElement.dataset.earMode;delete document.documentElement.dataset.embedded;stopSpeakSelection();stopSpeakReader();stopSpeakBlocks();stopWordSpeech();delete document.documentElement.dataset.readingLight;speakPlayer.dispose();clearVoiceWhy();win.clearTimeout(voiceLineTimer);voiceLineTimer=null;voiceLineToken=null;for(const id of settleTimers)win.clearTimeout(id);settleTimers.clear();studyAudio?.dispose?.();disposed=true;updateBoundary.dispose();root.removeEventListener('input',updateDraftWake);root.removeEventListener('change',updateDraftWake);backupObserver.dispose();win.removeEventListener('focus',backupWake);document.removeEventListener('visibilitychange',backupWake);nativeStatusGeneration++;clearSyncRetry();win.clearTimeout(observationSyncTimer);win.clearTimeout(periodicSyncTimer);periodicSyncTimer=null;win.clearTimeout(saveBacklogTimer);win.clearTimeout(toastTimer);win.clearTimeout(finishGuardTimer);panelObserver?.disconnect();budgetWatcher?.dispose();win.removeEventListener('online',availabilityWake);win.removeEventListener('online',reconnectSync);win.removeEventListener('offline',availabilityWake);win.removeEventListener('offline',markOfflineForSync);win.removeEventListener('focus',budgetWake);document.removeEventListener('visibilitychange',budgetWake);win.removeEventListener('focus',autoSync);document.removeEventListener('visibilitychange',autoSync);platform.nativeSync?.dispose?.();factoryStatuses.dispose();stopProvisionalListener();rubyLayout.dispose();current?.timer.dispose();current?.hesitation?.dispose();parkedStudy?.current.timer.dispose();parkedStudy?.current.hesitation?.dispose();closePopover();unsubscribe();unsubscribeSyncState?.();dark.removeEventListener('change',darkChanged);document.removeEventListener('keydown',onKey);document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',outsidePopover,true);document.removeEventListener('selectionchange',watchSpeakSelection);win.clearTimeout(selectionChipTimer);selectionChip?.remove();selectionChip=null;win.removeEventListener('online',loadTrialAudio);win.removeEventListener('focus',loadTrialAudio);document.removeEventListener('visibilitychange',loadTrialAudio);trialAudioPlaybackGeneration++;trialAudio?.dispose();revealSpeak.drop();closeCardSpeakContext();mediaLink.dispose();root.replaceChildren();}});
 }

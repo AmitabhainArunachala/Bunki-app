@@ -2156,15 +2156,27 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     );
     expect(JSON.parse(joinedBytes).anchor).toBe(historical);
 
-    // The SRS Study Room import (Study 84d2ad0 with its 8,512-card content, 2026-12-19) is the
-    // active approval.
+    // The SRS Study Room import (Study 84d2ad0 with its 8,512-card content, 2026-12-19) stays on
+    // record.
     const roomBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-room-20261219.json'));
     expect(createHash('sha256').update(roomBytes).digest('hex')).toBe(
       '581d526d544a9ef4f84e2cca146009b76be27d6febe88ad5b8bc494fa37d0269',
     );
-    const review = JSON.parse(roomBytes);
+    const room = JSON.parse(roomBytes);
+    expect(room.anchor).toBe(historical);
+    expect(room.changes).toHaveLength(22);
+
+    // The speaker-only import (Study 16d01c8, 2026-12-23) is the active approval: no voice by
+    // itself, no 耳, larger cards, Sync on Today, and extra practice that returns to its session.
+    const speakerBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-speaker-only-20261223.json'),
+    );
+    expect(createHash('sha256').update(speakerBytes).digest('hex')).toBe(
+      '45e0c7b0f8eb8210123f8a60b3d0655bb569506d131daaf8435fbb1496c3e527',
+    );
+    const review = JSON.parse(speakerBytes);
     expect(review.anchor).toBe(historical);
-    expect(review.changes).toHaveLength(22);
+    expect(review.changes).toHaveLength(27);
     const currentPin = JSON.parse(
       readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
     );

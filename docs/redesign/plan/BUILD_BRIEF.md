@@ -1,5 +1,7 @@
 # Build brief: the chosen evolution, into the real app
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins. Living Shelf is no longer the look to build.
+
 Every build lane reads this file first. **The look and feel we are building is C 生きた本棚 Living Shelf, polished with A 磨き's craft, plus the grafts.** The authority is `docs/redesign/concepts/JUDGEMENT.md`; read it whole, including the 10 build gates.
 
 ## Read first

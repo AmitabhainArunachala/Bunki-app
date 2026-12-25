@@ -1872,7 +1872,7 @@ const STANDALONE_RECORD_MODULES = [
   './record-app.mjs',
   './record-sync.mjs',
   './modules/record-core.mjs',
-  './vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  './modules/srs-days.mjs',
   './vendor/shared-study-engine/client/engine.mjs',
   './study-engine-adapter.mjs',
   './review-caller.mjs',

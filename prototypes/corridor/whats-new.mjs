@@ -1,0 +1,145 @@
+/** What is new in this build: the list behind "New in this build" (prototype-layer.mjs), and nothing older.
+ *
+ * It answers one question: what changed since the last build the owner was shown? So when a build has been shown,
+ * SINCE moves to it and every row leaves. A row is one change a person can open, in plain words, with what to try there.
+ *
+ *   go      this page's address from its `?` on. `pl=<id>` runs the row's `arrive` once the page is up.
+ *   arrive  what the Go still has to press or open to stand on the changed thing itself.
+ *   land    what must be on the screen then. scripts/prototype/preview-gate.mjs presses every Go on the built site
+ *           and looks for it. `room` says the thing is inside the Study Room's own page.
+ *   needs   'voice' where the address must have a voice server. Without one the row is not offered as something to try;
+ *           the panel says so instead.
+ *
+ * scripts/prototype/whats-new.mjs ties each row to the commits it describes, and fails when a change a person can see
+ * has no row, or a row has no change. Pure data: no DOM, no imports. */
+
+export const SINCE = Object.freeze({
+  sha: 'c192800838c648be3547939c2502bbf3b2fe133e',
+  date: '2026-12-21',
+});
+
+export const ROWS = Object.freeze([
+  {
+    id: 'study-room',
+    ja: '湖の学習室',
+    en: 'The Study Room by the lake',
+    lineJa: '「学習を始める」を押してください。画面には大きくなった文字のカードだけが残ります。左上の「Bunki」でいつでも戻れます。',
+    lineEn: 'Press Study now: only the card stays on the screen, in larger, heavier type. Bunki, at the top left, always takes you back.',
+    go: '?room=study-room',
+    land: { room: true, see: '.today-plan' },
+  },
+  {
+    id: 'trial-cards',
+    ja: '毎日20枚の新しいカード',
+    en: 'New cards every day',
+    lineJa: 'この試作版では学習日ごとに新しいカードが20枚出ます。学ぶものがない日は、理由と次に押すものが一つ出ます。',
+    lineEn: 'This test copy gives you 20 new cards each study day. When there is nothing to study, it says why and gives you one thing to press.',
+    go: '?room=study-room',
+    land: { room: true, see: '.today-plan [data-start], .today-plan [data-room-empty], .today-plan [data-show-all-decks]' },
+  },
+  {
+    id: 'extra-practice',
+    ja: '追加練習のあと、元のカードに戻る',
+    en: 'Back to your card after extra practice',
+    lineJa: '学習の途中で右上の ⋯ から「記録」を開き、カードの「追加練習」を押してください。終えると、途中だったカードに同じ残り枚数で戻ります。',
+    lineEn: 'During a session, open ⋯ at the top right, then Record, and press Extra practice on a card. Finish it and you are back on the card you left, with the same number to go.',
+    go: '?room=study-room',
+    land: { room: true, see: '.room-menu' },
+  },
+  {
+    id: 'fast-answers',
+    ja: '右で「わかった」、左で「もう一度」',
+    en: 'Swipe right for known, left for not',
+    lineJa: 'カードを開いてから、右へスワイプするか右はしを押すと「正解」、左なら「もう一度」です。四つのボタンもそのままあります。',
+    lineEn: 'Turn the card. Then swipe right, or tap its right edge, for Good; swipe or tap left for Again. The four buttons are still there.',
+    go: '?deck=n2&pl=fast-answers',
+    arrive: { press: '#kp-start' },
+    land: { see: '.kp-study' },
+  },
+  {
+    id: 'whole-backs',
+    ja: 'カードの裏に全部',
+    en: 'The whole answer on the back',
+    lineJa: 'カードを開くと、文章全体の英語と、聞かれた文の印、ことばの説明が出ます。裏のことばは押すと開きます。',
+    lineEn: 'Turn the card: the whole passage is there in English, with the sentence you were asked marked, and an explanation of the word. Tap any word on the back to open it.',
+    go: '?deck=n2&pl=whole-backs',
+    arrive: { press: '#kp-start' },
+    land: { see: '.kp-study' },
+  },
+  {
+    id: 'word-families',
+    ja: 'ことばの家族',
+    en: 'Word families in the sky',
+    lineJa: 'ことばを押し、その下の「言葉の家族」を押してください。漢字ごとに、同じ字のことばが開きます。何もない空を押すと一つ戻ります。',
+    lineEn: 'Tap a word, then Word families under it: each of its kanji opens its own words. A tap on the empty sky goes back one step.',
+    go: '?skydir=star7',
+    land: { see: '#bunki-sky' },
+  },
+  {
+    id: 'study-day',
+    ja: '一日の始まりは午前4時',
+    en: 'The day starts at 4 AM',
+    lineJa: '復習の間隔は Anki と同じ計算です。夜ふけの学習は前の日に数え、今日のカードは一日じゅう待っています。学習室だけは、まだ0時に変わります。',
+    lineEn: 'Cards are spaced as Anki spaces them. Late-night study counts for the day before, and a card due today waits all day. The Study Room alone still turns over at midnight.',
+    go: '?room=tray',
+    land: { see: 'main' },
+  },
+  {
+    id: 'four-choices',
+    ja: '4択は練習だけ',
+    en: 'Four choices are practice only',
+    lineJa: '「答え方」で「4択」を選ぶと、選んでも予定は変わりません。正解なら自動で次へ進みます。',
+    lineEn: 'Under how you answer, pick Multiple choice. A pick leaves your schedule as it was, and a right one moves on by itself.',
+    go: '?deck=n2&pl=four-choices',
+    arrive: { press: '#kp-to-settings' },
+    land: { see: '[data-pref="mode:choice"]' },
+  },
+  {
+    id: 'wall-level',
+    ja: 'あなたのレベルで開く漢字の壁',
+    en: 'The kanji Wall at your level',
+    lineJa: '壁は、選んだレベルの字に明かりをつけて開きます。レベルは星の空の左はしで選べます。',
+    lineEn: 'The Wall opens with the kanji of your level lit and every other one in its place. Choose your level at the left edge of the star sky.',
+    go: '?skydir=star7&pl=wall-level',
+    arrive: { open: 'wall' },
+    land: { see: ':root[data-poster-open] #bunki-poster-root' },
+  },
+  {
+    id: 'speaker-only',
+    ja: '押したときだけ話す',
+    en: 'Silent until you press a speaker',
+    lineJa: '声は自動では出ません。スピーカーの印を押したときだけ読みます。耳の印はなくなりました。',
+    lineEn: 'Nothing plays by itself any more. A voice reads only when you press a speaker, and the ear mark is gone.',
+    go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
+    land: { see: '#sheet' },
+    needs: 'voice',
+  },
+  {
+    id: 'read-aloud',
+    ja: '読みものを全部聞く',
+    en: 'Whole texts read aloud',
+    lineJa: '「聞く」を押すと、保存した文章や貼り付けた文章も最後まで読みます。穴のあるカードは、穴で間を置きます。',
+    lineEn: 'Press Listen and saved or pasted texts are read to the end too. A card with a hole in it pauses at the hole.',
+    go: '?read=bunki-essay-n1-city',
+    land: { see: '.reader' },
+    needs: 'voice',
+  },
+  {
+    id: 'quiet-pictures',
+    ja: '静かな絵に戻した記事',
+    en: 'Quieter pictures on eight articles',
+    lineJa: '強すぎた八枚の絵を、前の静かな絵に戻しました。これはその一つです。',
+    lineEn: 'Eight pictures that were too loud are back to the calmer ones. This is one of them.',
+    go: '?read=bunki-read-n2-icecube-nobel',
+    land: { see: '.reader' },
+  },
+  {
+    id: 'small-repairs',
+    ja: '小さな直し',
+    en: 'Small repairs',
+    lineJa: '画面の印に、選んだ言語の名前がつきました。ことばの紙は一度だけ落ちてきます。「元に戻す」は押しやすくなりました。',
+    lineEn: 'Each stamp on the screen has its name in your language, a word’s slip drops in once instead of several times, and Undo is easier to press.',
+    go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
+    land: { see: '#sheet' },
+  },
+]);

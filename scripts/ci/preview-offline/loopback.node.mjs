@@ -65,6 +65,17 @@ test('ordinary verifier and non-loopback HTTP pages stay worker free', () => {
   }
   assert.deepEqual(execute('file:///next/'), []);
 });
+test('candidate previews on r2.dev keep no worker, so each open shows the latest push', () => {
+  for (const path of ['/', '/index.html', '/?entry=shelf'])
+    assert.deepEqual(
+      execute('https://pub-0123456789abcdef0123456789abcdef.r2.dev' + path),
+      [],
+      path,
+    );
+  assert.deepEqual(execute('https://r2.dev.example.invalid/'), [
+    ['https://r2.dev.example.invalid/sw.js', 'https://r2.dev.example.invalid/'],
+  ]);
+});
 test('the isolated secure Mac preview installs only its own offline shelf', () => {
   for (const port of [11999, 25558])
     for (const path of [

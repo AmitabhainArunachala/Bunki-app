@@ -18,7 +18,7 @@
   },
   "source": {
     "repository": "nihongo-srs",
-    "commit": "84d2ad08d27d042871bddc7f7ec67e689ce1be42",
+    "commit": "16d01c81bb7193116da308b137a21d954ec2ad5d",
     "mode": "committed",
     "changedFiles": []
   },
@@ -63,13 +63,13 @@
     },
     {
       "path": "client/app/app.css",
-      "bytes": 74693,
-      "sha256": "3f648d36c035d7e5a285b5c708b34e0a897193fa0fdc65c9190c59934aaf679e"
+      "bytes": 97099,
+      "sha256": "9dd83f5bcab4d5eafc2e30e994413be4d3db54453ef5a337899b5cd4e1b05c76"
     },
     {
       "path": "client/app/app.mjs",
-      "bytes": 397012,
-      "sha256": "0ca31c330d80c9b3c64496e75c9f33524540f781e8513d7117dbe52dea92b6b2"
+      "bytes": 395913,
+      "sha256": "fdcf04fb13e4d15dac3a69ce91c6b91e7d612f1e4f0b27991d2c36848c09aedf"
     },
     {
       "path": "client/app/audio-pack-admission.d.mts",
@@ -160,11 +160,6 @@
       "path": "client/app/dictionary-loader.mjs",
       "bytes": 22325,
       "sha256": "3b2a9b24c821253ba118ae44d95a3e280f2e1f829fbb35d8eff295c69ffb16ce"
-    },
-    {
-      "path": "client/app/ear.mjs",
-      "bytes": 26221,
-      "sha256": "067bb8dd6eef47013620cb309fb8dffb61164f366614dbf1cad6e0b22c8e110b"
     },
     {
       "path": "client/app/factory-status.mjs",
@@ -1433,8 +1428,8 @@
     },
     {
       "path": "client/app/interface-language.mjs",
-      "bytes": 59607,
-      "sha256": "1a9acb3f606a479bc8e4cf45b0a762869b30960ce60360acd73acbae6932c260"
+      "bytes": 59505,
+      "sha256": "cb260fc3d392fc9ef9eef0fff595fbb648899d7955cd3f336e620327d7ebd6e0"
     },
     {
       "path": "client/app/local-budget.mjs",
@@ -1443,8 +1438,8 @@
     },
     {
       "path": "client/app/one-voice.mjs",
-      "bytes": 966,
-      "sha256": "e37d2c239bf0cbac7444ac8aab37287441cb9d63f7268b339312e0d2f14be6c2"
+      "bytes": 916,
+      "sha256": "4af445949e9e5575eca873f1d74f3ee738f0c201bdd46ec445303bfc816a5607"
     },
     {
       "path": "client/app/operation-result.mjs",
@@ -1548,8 +1543,8 @@
     },
     {
       "path": "client/audio/speak-join.mjs",
-      "bytes": 2866,
-      "sha256": "57cc810f6e55bc4fc78e978f724b3512f873fb1d3fbadbaca62b0437a28e6f29"
+      "bytes": 2859,
+      "sha256": "958f9de628006ba3372624fcc901deea274c8d87c6ca2ab90b83c387e64b2f8f"
     },
     {
       "path": "client/audio/speak-keys.mjs",
@@ -1558,8 +1553,8 @@
     },
     {
       "path": "client/audio/speech-bands.mjs",
-      "bytes": 10884,
-      "sha256": "7bdabefa8f5b1377bd0ae9be155bdf0c674dcbd629dbfc5012e9499550c08112"
+      "bytes": 9984,
+      "sha256": "79db049cd428f965f08c7c24264befbff2bf2d7675c23b8d0b6a95293235a1a6"
     },
     {
       "path": "client/audio/speech-highlight.mjs",
@@ -1588,8 +1583,8 @@
     },
     {
       "path": "client/audio/voice-lines.mjs",
-      "bytes": 12499,
-      "sha256": "db12686a8365c9b0f7e5fe044323b82ed4db6501b75c8781b7058fc210e03dba"
+      "bytes": 11801,
+      "sha256": "3472c69075ddada795059360574b9b520de752276bea02ebc4082bba86509c4c"
     },
     {
       "path": "client/content/translation-coverage.mjs",
@@ -1688,8 +1683,8 @@
     },
     {
       "path": "client/player/passage-reading-evidence.mjs",
-      "bytes": 13585,
-      "sha256": "04a928aea3e66f6bc57dd47129d56103c98dc0bc42b68d76b7325fd948bcc5e0"
+      "bytes": 15150,
+      "sha256": "5d0c74db21501e8e870bc9911c491a27805792254fe16432a09096e1c42f4f01"
     },
     {
       "path": "client/player/passage-reading-rules.mjs",
@@ -1832,5 +1827,5 @@
       "sha256": "adab18734248871867be9cf62fa25b58cce3f3f37a34a81e714b0b1b26e10dba"
     }
   ],
-  "closureSha256": "f2d42931769ca8a78494a33df1c575cb634e12bd89e4de223643ff1658a9aef1"
+  "closureSha256": "d7dd6ae33a16e7cee68f5983ed3ce11bed699b14515f8fd55272a92e7011226a"
 }

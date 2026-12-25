@@ -2,15 +2,15 @@
 
 This document encodes Bunki's permanent product, learning, and visual law. Every learner-facing change — UI, copy, layout, styling, audio, or interaction — must obey it without exception.
 
-## 1. Aesthetic North Star — The Inhabited Letter (`batch-r5`)
+## 1. The visual target
 
-- **True visual bar (`batch-r5` / Look 1: `1-towers.jpg`, `2-unravel.jpg`, `3-avenue.jpg`):** Sculptural _shibui_ underground Japanese anime craft (Akira, Ghost in the Shell, Samurai Champloo) built around **"the inhabited letter"** — the kanji _is_ the place and architecture constructed from its true geometry, with radicals as living light (`糸` as a luminous braided crimson cord, a cyan sound beam connecting sibling towers along the `戠` avenue, deep atmospheric slate/indigo/charcoal/warm-timber tones, a true dark black point near `0.03`, and high saturation in structural light pixels).
-- **Explicitly rejected regression (`r10` / `A1-towers.jpg`):** `r10` is the rejected sedated, lifeless look. _Shibui_ means restraint that **keeps its tension** — never neon slop, never generic flat SaaS grey boxes, **never grey sedation or numbing**.
+- **The bar for every screen is [`design/target/README.md`](design/target/README.md)**, set by the owner on 2026-12-22: real Japanese work at full strength, every section its own place with a hard edge, one thing that leads, one red, and a picture that does what the word means. It is a floor. New designs, remixes and experiments are welcome above it, and borrowed art and texts must be Japanese.
+- **The earlier bar (`batch-r5`, the inhabited letter: `1-towers.jpg`, `2-unravel.jpg`, `3-avenue.jpg`) is one of the directions open to remix**, no longer the bar. Its automated checks still run on the world scenes until the owner replaces them. `r10` / `A1-towers.jpg` stays rejected as sedated and lifeless: never neon slop, never flat SaaS grey boxes, **never grey sedation or numbing**.
 - **LOCKED IN precision:** Fast, calm, tactile, and responsive. Every surface earns its space; every control responds cleanly with zero dead weight.
 
 ## 2. Dual-Gear Experience
 
-- **Gear 1 — Surface:** Ultra-calm, book-like Reading, Dictionary, and SRS. Zero broken `[new]` doors, zero raw internal IDs (`kvg:`, `example-shard-`, `words · /words/...`), zero legalistic disclaimers, and zero 3–4× duplicated component lists.
+- **Gear 1 — Surface:** Calm, book-like Reading, Dictionary, and SRS that meet the target in §1; calm is never dull. Zero broken `[new]` doors, zero raw internal IDs (`kvg:`, `example-shard-`, `words · /words/...`), zero legalistic disclaimers, and zero 3–4× duplicated component lists.
 - **Gear 2 — World / Dive Mode:** Unmistakable dive into deep visual, recursive, spatial kanji immersion across continuous zoom layers:
   `Reading Lens → Expanding Radical Worlds / Sound Avenues → Living Territory Atlas`.
 
@@ -41,5 +41,5 @@ Every interactive kanji and word learning surface must be **recursive, frontier-
 ## 5. Two-Model Studio Verification Loop
 
 - **Builder pass:** Execute the change, run automated checks, and capture real Playwright desktop and mobile screenshots plus DOM legibility metrics (kanji font floors, zero page errors, zero banned strings).
-- **Independent Design Critic pass:** A separate critic model in a fresh context inspects the real screenshots directly against `DESIGN-LAW.md` and the `batch-r5` visual bar before the build is presented for review.
+- **Independent Design Critic pass:** A separate critic model in a fresh context inspects the real screenshots directly against `DESIGN-LAW.md` and the target in §1 before the build is presented for review.
 - **Subtraction discipline:** Subtract clutter, duplicated prose, and dead ends before adding new chrome.

@@ -7,6 +7,7 @@ import { dictionaryAnsweredForm, inlineWordReading, lookup, partGloss, readyToke
 import { dayKey, depthIdentityMatch, depthIndex, notYetMarks, todaySkyWhy } from './drift.mjs';
 import { readRecordDrafts } from './learner.mjs';
 import { learnerSourceLabel, learningItemNode, markCardMore } from './study-host.mjs';
+import { endOfStudyDay } from './study-day.mjs';
 import { canonicalAiBaseUrl } from './teacher.mjs';
 import { voiceForRole } from './voice.mjs';
 import { kanjiSlipReading, mainParts, wwRecentre, wwSlipNode } from './worlds.mjs';
@@ -839,9 +840,7 @@ function keptStarWhy(record, id, now = Date.now(), notYet = null) {
   if (times.length >= 2) return todaySkyWhy('looked', { times: times.length });
   // 4 · due today, by the card's own instant
   const card = plainRecord(record.srs) && owns(record.srs, skey) && plainRecord(record.srs[skey]) ? record.srs[skey] : null;
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
-  if (card && validInstant(card.due) && Date.parse(card.due) <= end.getTime()) return todaySkyWhy('due');
+  if (card && validInstant(card.due) && Date.parse(card.due) <= endOfStudyDay(new Date(now))) return todaySkyWhy('due');
   return '';
 }
 
