@@ -16,6 +16,7 @@ import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
+import { followUpdates } from './modules/app-update.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
@@ -6820,8 +6821,6 @@ function openPassage(id, anchor = null) {
       })
       .catch((err) => {
         console.error(err);
-        // a newer version may be out: fetched now, it takes over once every window is closed
-        if (err?.notHere) void navigator.serviceWorker?.getRegistration?.().then((worker) => worker?.update()).catch(() => {});
         if (S.view === 'reader' && S.passageId === id) {
           S.loadError = err?.notHere ? 'not-here' : true;
           render();
@@ -16958,6 +16957,7 @@ function renderReader(main) {
       ? tx('本文を読み込めなかった。もう一度ひらいてください。', 'The text failed to load — please open it again.')
       : tx('本文を読み込んでいる…', 'Fetching the text…');
     main.append(reader, wait);
+    if (S.loadError === 'not-here') void offerNewVersion(wait, p.id);
     return;
   }
 
@@ -33711,11 +33711,37 @@ function appendReviewEnglish(face, example) {
   line.hidden = !line.textContent;
   face.append(line);
   if (!line.hidden || !p?.file) return;
-  void ensureArticleEnglish(p).then(() => {
+  let again = null;
+  const load = async () => {
+    await ensureArticleEnglish(p);
     if (!line.isConnected) return;
-    line.textContent = english();
+    if (p.englishMissed && !p.englishAbsent && !p.english) {
+      // the connection dropped: the back says so and asks again on a press, as the word pages do
+      if (again) again.textContent = tx('英訳を読み込めませんでした。もう一度', 'English didn’t load. Try again');
+      else {
+        again = el('button', 'dictionary-retry english-retry', tx('英訳をもう一度読み込む', 'Retry English'));
+        again.type = 'button';
+        again.lang = bi() ? 'en' : 'ja';
+        again.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (again.getAttribute('aria-disabled') === 'true') return;
+          again.setAttribute('aria-disabled', 'true');
+          again.textContent = tx('英訳を読み込み中…', 'Loading English…');
+          void load();
+        });
+        line.append(again);
+      }
+      again.removeAttribute('aria-disabled');
+      line.hidden = false;
+      return;
+    }
+    const pressed = again && document.activeElement === again;
+    line.textContent = english() || (again ? tx('この文には英訳がありません。', 'No English is available for this sentence.') : '');
     line.hidden = !line.textContent;
-  });
+    // focus left on the body would let the next Enter grade the card
+    if (pressed) { line.tabIndex = -1; line.focus({ preventScroll: true }); }
+  };
+  void load();
 }
 
 /** Must M11: a saved word's Japanese definition and explanation, from the words the decks define
@@ -33728,6 +33754,9 @@ function ensureDeckWordNotes() {
     .then((file) => new Map(file.rows.map(([word, reading, defJa, note]) => [`${word}|${reading}`, { defJa, note }])))
     .catch(() => { deckWordNotes = null; return null; }));
 }
+/** An explanation is English when two Latin words stand side by side in it, wherever its Japanese examples stand
+ * ("Used as 一向に with a negative verb"); 「x座標」 inside a Japanese one is no English. */
+const noteLanguage = (note) => (/[A-Za-z]{2,}[^ぁ-んァ-ヶ一-龠]{0,3}\s+[A-Za-z]{2,}/u.test(note) ? 'en' : 'ja');
 function appendReviewNotes(face, item, reading) {
   const box = el('div', 'review-notes reveal r-2');
   box.hidden = true;
@@ -33736,7 +33765,7 @@ function appendReviewNotes(face, item, reading) {
     const row = notes?.get(`${item.id}|${reading || ''}`);
     if (!row || !box.isConnected) return;
     if (row.defJa) { const line = el('p', 'review-def-ja', row.defJa); line.lang = 'ja'; box.append(line); }
-    if (row.note) { const line = el('p', 'review-note', row.note); line.lang = /[ぁ-んァ-ン一-龠]/u.test(row.note.slice(0, 12)) ? 'ja' : 'en'; box.append(line); }
+    if (row.note) { const line = el('p', 'review-note', row.note); line.lang = noteLanguage(row.note); box.append(line); }
     box.hidden = !box.childNodes.length;
     // later than the room's own pass: until these words are doors too, a tap on one near the card's edge is an answer
     enhanceJapaneseProse(box);
@@ -40477,6 +40506,11 @@ const livingRoom = {};
 function keepLivingPlace(place) {
   if (place) livingPlaces.set(S.stack.at(-1) || livingRoom, { place, epoch: recordEpoch, depth: S.stack.length });
 }
+/** A press that cannot open the room (no connection, or its file changed since this page was loaded) says so. */
+function livingWorldShut(err) {
+  console.warn('living-world unavailable', err);
+  showReaderToast(tx('今は開けません。', 'Unavailable right now.'));
+}
 function returnToLivingPlace() {
   const under = S.stack.at(-1) || livingRoom;
   const kept = livingPlaces.get(under);
@@ -40486,7 +40520,7 @@ function returnToLivingPlace() {
   const here = S.stack.at(-1);
   void import('./living-world/lw-modal.mjs').then((lw) => {
     if (S.stack.at(-1) === here && kept.epoch === recordEpoch) return lw.openLivingWorld({ text, word, host: livingWorldHost(), resume: kept.place });
-  }).catch((err) => console.warn('living-world unavailable', err));
+  }).catch(livingWorldShut);
 }
 const livingWordFor = new Map(); // kanji → the word its practice found a sentence for
 /** The everyday words a kanji can be practised in, the earliest met first. */
@@ -40961,7 +40995,7 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
     if (!word || word.term !== door.dataset.livingWorld) return;
     if (word.epoch !== recordEpoch) return;
     void enterLiving({text:word.term, word:word.kind === 'kanji' ? null : word, opener:door})
-      .catch(err => console.warn('living-world unavailable', err));
+      .catch(livingWorldShut);
   });
   // Allow pinch-through dive events from the Sky into the Living World
   window.addEventListener('bunki:sky-dive', (event) => {
@@ -41077,7 +41111,7 @@ function posterHost() {
     },
     openLivingWorld(targetText, onClose, origin) {
       return enterLiving({text:targetText, onClose}, origin).catch(err => {
-        console.warn('poster -> living-world unavailable', err);
+        livingWorldShut(err);
         return null;
       });
     },
@@ -47430,7 +47464,37 @@ if (typeof window !== 'undefined' && Object.isExtensible(window)) {
   });
 }
 
+/* ---- a newer version of the app (modules/app-update.mjs) ---- */
+let appUpdates = null;
+/** Nothing is open, typed or playing that loading the page again would lose: the sky at its first view, or a room's
+ * own first screen, at its top. */
+const nothingBegun = () => (S.view === 'drift' ? !(S.driftDepth > 0) : ['tray', 'shelf', 'dojo', 'me'].includes(S.view)) &&
+  !S.stack.length && !S.strokes && !S.navOpen && !S.focus && scrollY < 80 && !voiceLayer?.speaking?.() &&
+  !document.querySelector('dialog[open], #mini, #vocabulary-list-popover, html[data-poster-open], html[data-lens-open], input:focus, textarea:focus');
+function coverForNewVersion() {
+  const cover = el('p', 'app-update', (storedUiLang() || S.lang) === 'bi' ? 'Changing to the new version…' : '新しい版にしています…');
+  cover.setAttribute('role', 'status');
+  document.body.append(cover);
+  return () => cover.remove();
+}
+/** An article whose text only the newest version has: that version is fetched, and offered where the reader stands. */
+async function offerNewVersion(note, id) {
+  const closeAll = note.textContent;
+  if (!(await appUpdates?.arrived()) || !note.isConnected) return;
+  const said = el('p', null, tx('この本文は、アプリの新しい版にあります。', 'This text is in the new version of the app.'));
+  const door = el('button', 'dictionary-retry', tx('新しい版でひらく', 'Open it in the new version'));
+  door.type = 'button';
+  door.addEventListener('click', async () => {
+    const here = new URL(location.href);
+    here.searchParams.set('read', id);
+    if ((await appUpdates.change(here.href)) !== 'changed') said.textContent = closeAll;
+  });
+  note.replaceChildren(said, door);
+}
+
 function bootCorridor() {
+  appUpdates = followUpdates({ workers: navigator.serviceWorker, page: document, store: () => sessionStorage, idle: nothingBegun,
+    cover: coverForNewVersion, go: (address) => (address ? location.replace(address) : location.reload()) });
   mountMaintenanceReports();
   boot().catch((err) => {
     document.body.dataset.error = String(err);
@@ -47503,6 +47567,7 @@ function deckHost() {
       // dictionary lacks shows the deck's sense and has no door
       openSlip: (node, options) => openSlip(node, options),
       installProseWords: (block, selector) => installProseWordRoving(block, selector),
+      openWords: (block) => enhanceJapaneseProse({ querySelectorAll: (selector) => (block.matches(selector) ? [block] : []) }),
       slipOpen: () => !!standingSlip(),
       closeSlip: () => { if (document.getElementById('mini')) removeMini(); },
       inDeckNote: () => tx('このデッキにあります', 'Already in this deck'),

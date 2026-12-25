@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { URL } from 'node:url';
 import vm from 'node:vm';
+import { setTimeout as pause } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
@@ -268,6 +269,50 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     card.turn();
     expect(card.find('.review-english').textContent).toBe('Help.');
     expect(card.find('.review-english').hidden).toBe(false);
+  });
+  it('English that could not be fetched is asked for again on the card, and pressing that is no answer', async () => {
+    const tokens = [
+      { s: '助け', b: '助け', r: 'たすけ', c: true },
+      { s: '。', b: '。', r: '' },
+    ];
+    let line = 'down';
+    const card = await reviewCard({
+      word: '助け',
+      reading: 'たすけ',
+      passages: [{ id: 'rain', file: 'rain.json', tokens }],
+      saved: { passage: 'rain', start: 0, tokens },
+      articleFile: async () => {
+        if (line === 'down') throw new Error('offline');
+        return { ok: true, json: async () => ({ rows: [[0, 2, 'Help.']] }) };
+      },
+    });
+    const settled = () => pause(5);
+    const again = () => card.find('.review-english').querySelector('button');
+    card.turn();
+    await settled();
+    expect(card.find('.review-english').hidden).toBe(false);
+    expect(again().textContent).toBe('Retry English');
+    card.touch(again(), 380, 60);
+    expect(again().textContent).toBe('Loading English…');
+    await settled();
+    expect(again().textContent).toBe('English didn’t load. Try again');
+    line = 'up';
+    card.touch(again(), 380, 60);
+    await settled();
+    expect(card.find('.review-english').textContent).toBe('Help.');
+    expect(card.answers).toEqual([]);
+  });
+  it('an explanation is marked with its own language, also when Japanese stands near its start', async () => {
+    for (const [word, reading, lang] of [
+      ['一向', 'いっこう', 'en'],
+      ['交渉', 'こうしょう', 'ja'],
+      ['座標', 'ざひょう', 'ja'],
+    ]) {
+      const card = await reviewCard({ word, reading });
+      card.turn();
+      await card.notes();
+      expect(card.find('.review-note').lang, word).toBe(lang);
+    }
   });
   it.todo('saved kanji, grammar and whole sentences: English and an explanation on every back');
 });

@@ -45,6 +45,16 @@ export function settleAsSaved(store,locked) {
   });
 }
 
+/** The room of a device that gives itself the day's cards: it needs no connection for them. The engine's own watch asks
+ * here when the study day ends and when the page is shown again, never under a turned card (client/app/local-budget.mjs). */
+export function givesOwnDay(connected,grant) {
+  return Object.freeze({...connected,async refreshLocalDayBudget() {
+    const result=await grant();
+    if (result?.kind==='granted') await connected.refresh();
+    return result;
+  }});
+}
+
 /** The unpaired trial's new cards for the study day `now` falls in. It was one grant at the first install, so from the
  * second day on the room offered nothing at all. This tops the day up to the engine's own limit and is safe to ask for
  * again: a day already filled gets nothing more. The day is the engine's (dayBounds), because the engine refuses a grant

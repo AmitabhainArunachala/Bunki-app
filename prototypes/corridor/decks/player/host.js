@@ -127,6 +127,8 @@ export function createHost(deps) {
       return token?.k === '語' && token.r && !token.personContext ? deps.prepareWord?.(token) || null : null;
     },
     installProseWords(block, selector) { deps.installProseWords?.(block, selector); },
+    /** the words of a line that is no passage (a card's usage note) open the corridor's slip, as its own prose does */
+    openWords(block) { deps.openWords?.(block); },
     lookup(token) {
       if (!token?.s) return null;
       if (token.k === '部品') {

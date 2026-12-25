@@ -92,7 +92,7 @@ export function createStandaloneIntentJournal({ storage = null, storageKey, lear
   });
 }
 
-export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=undefined, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
+export async function createBunkiStudyAdapter({content, storage, identity, transport=null, canRequestNewCards=false, ownDay=null, isOnline=()=>globalThis.navigator?.onLine!==false, presentation, audio=null, isPaired=false, startedOffline=null, activitySince=null, getSyncState=null, getSyncError=null, subscribeSyncState=null, labelForInstallation=null, intentJournal=null, intentStorage=undefined, getIntentProjection=null, syncIntents=null, now=Date.now, uuid, initialize=null, readPreviousRegistry=null}) {
   if (!storage || !identity || !['open','fresh'].includes(identity.mode)) throw Error('shared-host-binding-required');
   const {learner,environment,installation,epoch=0,timezone='Asia/Tokyo',mode} = identity;
   if (![learner,environment,installation].every(v=>typeof v==='string'&&v)) throw Error('shared-host-identity-required');
@@ -110,7 +110,7 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
       !['boolean','function'].includes(typeof isPaired) || startedOffline!==null&&typeof startedOffline!=='boolean' ||
       activitySince!==null&&(!Number.isSafeInteger(activitySince)||activitySince<0) ||
       (intentJournal!==null&&(typeof intentJournal!=='object'||typeof intentJournal.readProjection!=='function')) ||
-      [getSyncState,getSyncError,subscribeSyncState,labelForInstallation,getIntentProjection,syncIntents].some(value=>value!==null&&typeof value!=='function')) throw Error('shared-presentation-adapter');
+      [getSyncState,getSyncError,subscribeSyncState,labelForInstallation,getIntentProjection,syncIntents,ownDay].some(value=>value!==null&&typeof value!=='function')) throw Error('shared-presentation-adapter');
   const online=()=>isOnline()===true;
   const offlineAtOpen=startedOffline??!online();
   const canRequest=()=>!!transport&&(typeof canRequestNewCards==='function'?canRequestNewCards()===true:canRequestNewCards===true);
@@ -137,9 +137,9 @@ export async function createBunkiStudyAdapter({content, storage, identity, trans
     learner, installId:installation, syncIntents:resolvedSyncIntents,
     getFsrsProjection:()=>backendRef?.readProjection?.()??null, now,
   });
-  const backend = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
+  const connected = await engine.connect({store,transport:transport?{reserveNewPermits:reserve}:null,now,uuid,
     getIntentProjection:()=>getIntentProjection?getIntentProjection():activeIntentJournal.readProjection()});
-  backendRef=backend;
+  const backend = ownDay ? ownDay(connected,()=>transport.reserveNewPermits({store})) : connected; backendRef=backend;
   const activityStart=activitySince??backend.readProjection().appliedSeq;
   if(activityStart>backend.readProjection().appliedSeq){backend.dispose();throw Error('shared-activity-prefix');}
   const platform=Object.freeze({storageKind:'bunki-shared',isOnline:online,startedOffline:offlineAtOpen,activitySince:activityStart,

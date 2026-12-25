@@ -101,13 +101,15 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // af97ce8ea reader-english; 656ac7520 radical-room with radical-index; 70fec0c3a, fe02a2f9d shape-labels,
     // shape-families and the generated data/share_alike/shape-tails.mjs)
     // 53 since the study day (2026-12-23): corridor.js reads modules/study-day.mjs (Anki's 04:00 to 04:00)
-    assert.equal(Object.keys(report.pins.before).length, 53);
+    // 54 since the change to a new version (2026-12-25): corridor.js reads modules/app-update.mjs
+    assert.equal(Object.keys(report.pins.before).length, 54);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
       'data/share_alike/shape-tails.mjs',
       'dict-v2/index.json',
       'dict.json',
+      'modules/app-update.mjs',
       'modules/article-source.mjs',
       'modules/article-vocabulary-host.mjs',
       'modules/article-vocabulary-index.mjs',
