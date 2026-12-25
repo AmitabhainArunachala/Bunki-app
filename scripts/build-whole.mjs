@@ -33,7 +33,7 @@ import {
 } from 'node:fs';
 import { copyFile, link as linkFile, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 
 export const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -82,10 +82,11 @@ const DOOR = {
     'bridge/atelier.css',
   ],
   modules: ['voice/say.mjs', 'bridge/atelier.mjs'],
-  pictures: ['tsuki', 'vein', 'veil', 'kasumi', 'hiei', 'kitayama', 'hotaka', 'karasawa'].map(
+  pictures: ['yama', 'karasawa', 'azusa', 'vein', 'getsu', 'oku', 'veil', 'kasumi'].map(
     (n) => `air/${n}.webp`,
   ),
 };
+const FIRST = 'bridge/wave.json';
 
 // written new for the whole folder, never linked: a link would change the site build it came from
 const PAGES = ['index.html', '404.html'];
@@ -98,6 +99,9 @@ const LIGHT = {
   ],
 };
 const STREET = 'sky/kyoto/';
+// a module's own imports by address, as they stand in its text
+const IMPORTS =
+  /(?:^|[;}\s*/])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?(['"])((?:\.{1,2}\/|\/)[^'"\s]+)\1/gu;
 const VOICE_ROUTE = 'api/voice-route.json';
 const digest = (body) => createHash('sha256').update(body).digest('hex');
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -135,6 +139,38 @@ function commitOf(folder) {
   } catch {
     return { commit: null, dirty: null };
   }
+}
+
+/** What the opening on the sky asks for at once: the names in the sky's wave.json and, after each group, everything they
+ * import, nearest first. A name of the sky's own that is not there stops the build, so that the list cannot go stale
+ * unseen; one of the app's that is gone is left out and said. `fileOf(address)` is the file laid there, or undefined. */
+export function firstWave(names, styles, fileOf) {
+  const night = (name) => `/_night/${name}`;
+  const gone = [...names.sky, ...names.pictures].filter((name) => !fileOf(night(name)));
+  if (gone.length) refuse(`the new sky’s ${FIRST} names what is not there: ${gone.join(', ')}`);
+  const missing = [...names.app, ...names.boot, ...names.data].filter(
+    (address) => !fileOf(address),
+  );
+  const modules = new Set();
+  for (const group of [names.app, names.boot, names.sky.map(night)]) {
+    const row = [...group];
+    for (const at of row) {
+      const file = modules.has(at) ? null : fileOf(at);
+      if (!file) continue;
+      modules.add(at);
+      for (const [, , to] of readFileSync(file, 'utf8').matchAll(IMPORTS))
+        row.push(new URL(to, `http://site${at}`).pathname);
+    }
+  }
+  return {
+    missing,
+    wave: {
+      modules: [...modules],
+      styles: styles.map(night),
+      data: names.data.filter((address) => fileOf(address)),
+      pictures: names.pictures.map(night),
+    },
+  };
 }
 
 const AT_ONCE = 40; // files laid at the same time: there are tens of thousands of small ones
@@ -242,6 +278,18 @@ export async function buildWhole({
   for (const reserved of ['whole-identity.json', 'whole-offline.json'])
     if (plan.has(reserved)) refuse(`the address ${reserved} is taken`);
 
+  // the list of what the opening asks for at once stands before the sky's first moment, which reads it
+  const first = existsSync(join(owners, FIRST))
+    ? firstWave(
+        JSON.parse(readFileSync(join(owners, FIRST), 'utf8')),
+        door.styles,
+        (address) => plan.get(address.slice(1))?.from,
+      )
+    : null;
+  const opening = first
+    ? `    <script>\n      window.__bunkiFirstWave = ${JSON.stringify(first.wave)};\n    </script>\n${light}`
+    : light;
+
   const stage = `${out}.making-${process.pid}`;
   try {
     mkdirSync(stage, { recursive: true });
@@ -286,7 +334,7 @@ export async function buildWhole({
     if (failed) throw failed.reason;
     // the sky's first moment, in the page's one empty place
     for (const [name, text] of pages) {
-      const page = Buffer.from(text.replace(LIGHT.place, () => light));
+      const page = Buffer.from(text.replace(LIGHT.place, () => opening));
       writeFileSync(join(stage, name), page);
       record(name, 'door', page);
     }
@@ -366,6 +414,10 @@ export async function buildWhole({
       sky: commitOf(sky),
       street: street ? commitOf(street) : null,
       door,
+      first: first && {
+        files: Object.values(first.wave).flat().length,
+        missing: first.missing,
+      },
       serve:
         'a static web server with this folder at the top of the origin, over http on this computer or over https',
       contentTypes: CONTENT_TYPES,
@@ -415,6 +467,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(
       `whole build: ${id.files.length} files, ${(id.bytes / 1024 ** 2).toFixed(0)} MiB, site ${id.site.gitSha}, sky ${id.sky.commit}, root ${id.rootSha256}`,
     );
+    if (id.first?.missing.length)
+      console.log(
+        `left out of the first wave, no longer in the app: ${id.first.missing.join(', ')}`,
+      );
   } catch (error) {
     if (!(error instanceof Refusal)) throw error;
     console.error(`Refused: ${error.message}`);

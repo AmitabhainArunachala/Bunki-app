@@ -797,7 +797,8 @@ function loadScript(src) {
 async function json(path) {
   let response;
   try {
-    response = await fetch(here(path));
+    // (what the page's first moment has already asked for is handed over once: the whole build's opening on the sky)
+    response = (await window.__bunkiEarly?.(here(path))?.catch(() => null)) || (await fetch(here(path)));
   } catch (err) {
     throw new Error(`sky: ${path} did not arrive (${(err && err.message) || err})`);
   }
@@ -1119,17 +1120,31 @@ const off = offReason();
 if (off) settle('off', off);
 else {
   markStarEntry();
-  let tries = 0;
-  const wait = setInterval(() => {
-    tries += 1;
+  let tries = 0,
+    went = false;
+  const look = () => {
+    if (went) return;
     const ready = document.body.dataset.ready === '1' && document.getElementById('drift-layer');
     // (the street does not wait for the learner's own words: they are handed to it when they come, see watch)
     if (ready && (ownWords().length > 8 || tries > 24 || engineChoice() === 'kyoto' || (night && engineChoice() === 'star7'))) {
-      clearInterval(wait);
+      stop();
       mountOnce();
     } else if (tries > 120) {
-      clearInterval(wait);
+      stop();
       settle('off', 'no first screen');
     }
+  };
+  const wait = setInterval(() => {
+    tries += 1;
+    look();
   }, 250);
+  // the moment the app says it is ready, not up to a quarter of a second later
+  const heard = new MutationObserver(look);
+  heard.observe(document.body, { attributes: true, attributeFilter: ['data-ready'] });
+  const stop = () => {
+    went = true;
+    clearInterval(wait);
+    heard.disconnect();
+  };
+  doorRead.then(look);
 }

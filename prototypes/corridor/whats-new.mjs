@@ -197,4 +197,13 @@ export const ROWS = Object.freeze([
     go: '?read=wikinews%3A1403&word=%E3%83%92%E3%82%B0%E3%83%9E',
     land: { see: '#sheet' },
   },
+  {
+    id: 'one-step-back',
+    ja: '「戻る」は、どの部屋からも一つずつ',
+    en: 'Back goes one step, from every room',
+    lineJa: '端末の「戻る」、端からのスワイプ、画面の「‹」は、一度に一つずつ、来たところへ戻ります。SRS学習室、設定、「私」でも同じです。アプリから出るのは、最初の画面で戻ったときだけです。この「今日」の画面から「学ぶ」を開き、一度戻ってみてください。',
+    lineEn: 'Your device’s Back, the swipe from the edge and the app’s own ‹ take you to the page you came from, one page for each press. That now holds in the Study Room, Settings and Me too, and only the first screen leaves the app. Try it: from Today here, open Learn, then go back once.',
+    go: '?room=tray',
+    land: { see: '.today-hero' },
+  },
 ]);

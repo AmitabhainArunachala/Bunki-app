@@ -33,7 +33,9 @@ jobs:
     # 2026-12-20: the unit step alone took 26 to 27 min when passing and 31 min or more on slow runners;
     # seven runs that day were cut off at 35 minutes, one after all 315 unit files had passed. The owner
     # chose 50 minutes. Splitting the unit tests over two jobs is the later fix.
-    timeout-minutes: 50
+    # 2026-12-26: run 51808879720 was cut off at 50 minutes after all 343 unit files, the lint, the format check
+    # and the walk had passed (unit step 47 min on a slow runner; the whole job usually takes 31 to 39). The cap is 75.
+    timeout-minutes: 75
     steps:
       - name: Name the build and report folders outside the checkout
         run: |
