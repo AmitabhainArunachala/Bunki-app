@@ -1,0 +1,132 @@
+/* global process, console */
+/**
+ * node build.mjs [slug …]    BUNKI_DATA=<folder with facts, scans and recordings>  BUNKI_APP_FILES=<a full copy of the app>
+ * notes + facts + sentences + reviews -> <data>/dictionary/site/<slug>/index.html. Stops at the first fault in an entry.
+ */
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build as bundle } from 'esbuild';
+import { setType } from '../lib/type.mjs';
+import { compile, latest } from './compile.mjs';
+import { render } from './render.mjs';
+import { faults } from './schema.mjs';
+
+export const HERE = fileURLToPath(new URL('.', import.meta.url));
+export const DATA = process.env.BUNKI_DATA ?? join(homedir(), '.dharma/bunki/word-pages');
+export const OUT = join(DATA, 'dictionary');
+const REPO = fileURLToPath(new URL('../../../', import.meta.url));
+const APP = process.env.BUNKI_APP_FILES ? join(process.env.BUNKI_APP_FILES, 'prototypes/corridor') : join(REPO, 'prototypes/corridor');
+const read = (p) => readFileSync(p, 'utf8');
+const json = (p, none) => (existsSync(p) ? JSON.parse(read(p)) : none);
+const units = (s) => s.replace(/(-?\d*\.?\d+)u\b/gu, 'calc($1*var(--u))');
+const inline = (v) => JSON.stringify(v).replace(/</gu, '\\u003c');
+const orderOf = (k) => json(join(HERE, 'words', k, 'word.json')).order ?? 1e9;
+export const slugs = () => readdirSync(join(HERE, 'words')).filter((k) => existsSync(join(HERE, 'words', k, 'notes.json'))).sort((a, b) => orderOf(a) - orderOf(b) || (a < b ? -1 : 1));
+
+/** The museums' own records: who made a work, when, where it is and what may be done with it. */
+const HOLD = {
+  met: { museum: 'The Metropolitan Museum of Art', url: (n) => `https://www.metmuseum.org/art/collection/search/${n}` },
+  cma: { museum: 'The Cleveland Museum of Art', url: (n) => `https://www.clevelandart.org/art/${n}` },
+  nmaa: { museum: 'National Museum of Asian Art, Smithsonian', url: (n) => `https://asia.si.edu/object/${n}/` },
+  chsdm: { museum: 'Cooper Hewitt, Smithsonian Design Museum', url: (n, key) => `https://collection.cooperhewitt.org/view/objects/asitem/id/${key.split(' ')[1]}` },
+};
+const plain = (t) => t.split('|').pop().replace(/,? from the series.*$/iu, '').replace(/[“”]/gu, '').replace(/\s*[　-鿿].*$/u, '').replace(/[.,]$/u, '');
+export function worksOf(ids) {
+  const shelf = new Map(read(join(HERE, '../shelf/works.tsv')).split('\n').map((l) => [l.split('\t')[0], l.split('\t')]));
+  const mine = json(join(HERE, 'titles.json'), {});
+  const sizes = json(join(OUT, 'works.json'), {});
+  return Object.fromEntries(ids.map((id) => {
+    const row = shelf.get(id);
+    if (!row) throw new Error(`${id} is not on the shelf`);
+    const [, title, maker, date, , , , key] = row;
+    const [house, ...rest] = id.split('-');
+    const n = rest.join('-');
+    const h = HOLD[house];
+    const who = maker.split(';')[0].replace(/\s*\((?:c\.|ca\.|\d|active|late|d\.|Japanese).*$/u, '').replace(/[()]/gu, '').replace(/\s*[　-鿿].*$/u, '').trim() || 'Maker not recorded';
+    if (!sizes[id]) throw new Error(`${id}: no full picture yet. Run art.py`);
+    return [id, { title: plain(title), maker: who, date: date.trim(), museum: h.museum, number: house === 'met' && key ? key : n, license: 'CC0, public domain', url: h.url(n, key ?? ''), ...sizes[id], ...mine[id] }];
+  }));
+}
+
+const flow = (html) =>
+  html.replace(/<flow\s([^>]*)>([\s\S]*?)<\/flow>/gu, (_, a, t) => {
+    const o = Object.fromEntries([...a.matchAll(/([a-z][a-z-]*)="([^"]*)"/gu)].map(([, k, v]) => [k, v]));
+    const inner = t.replace(/\[([^|\]]+)\|([^\]]+)\]/gu, '<ruby>$1<rt>$2</rt></ruby>');
+    const kana = t.replace(/\[([^|\]]+)\|([^\]]+)\]/gu, '$2').replace(/<[^>]+>/gu, '');
+    return `<div class="flow ${o.cls ?? ''}" role="button" tabindex="0" lang="ja" data-say="${o.say ?? kana}"${o['data-s'] ? ` data-s="${o['data-s']}"` : ''} style="left:${o.x}u;top:${o.y}u;font-size:${o.size}u;--rs:${o.rs ?? 0}u">${inner}</div>`;
+  });
+/** A word's wide layout belongs to two prints side by side. With one at a time it keeps the phone's own crops. */
+const wideOnly = (css) =>
+  css.replace(/@media \(min-width: 760px\) \{([\s\S]*?\})\s*\}/gu, (_, inner) => `@media (min-width: 760px) {${inner.replace(/([^{}]+)\{/gu, (m, sel) => `${sel.split(',').map((s) => ` html:not(.one) ${s.trim()}`).join(',')} {`)}}`);
+
+/** The decisions people made about an entry's texts, oldest first. */
+export const reviewsOf = (slug) => {
+  const p = join(HERE, 'words', slug, 'reviews.jsonl');
+  return existsSync(p) ? read(p).split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+};
+export function entryFor(slug, reviews = reviewsOf(slug)) {
+  const at = join(HERE, 'words', slug);
+  const notes = json(join(at, 'notes.json'));
+  const word = json(join(at, 'word.json')).word;
+  const entry = compile({ facts: json(join(DATA, 'facts', `${word}.json`)), notes, steps: json(join(at, 'steps.json')), found: json(join(OUT, 'found', `${slug}.json`)), reviews, sources: json(join(HERE, 'sources.json')) });
+  const bad = faults(entry);
+  if (bad.length) throw new Error(`${word}:\n  ${bad.join('\n  ')}`);
+  const lost = Object.keys(latest(reviews)).filter((id) => !entry.claims[id]);
+  if (lost.length) console.warn(`${word}: people decided on texts that are gone: ${lost.join(', ')}`);
+  return entry;
+}
+
+export async function study() {
+  const r = await bundle({ entryPoints: [join(HERE, 'study.mjs')], bundle: true, minify: true, format: 'iife', globalName: 'BunkiStudy', write: false, plugins: [{ name: 'app', setup: (b) => b.onResolve({ filter: /^@app\// }, (a) => ({ path: join(APP, a.path.slice(5)) })) }] });
+  return r.outputFiles[0].text;
+}
+
+export async function build(which = slugs()) {
+  const tokens = json(join(HERE, 'tokens.json'));
+  const root = `:root { --ink: ${tokens.ink}; --mark: ${tokens.mark}; ${Object.entries(tokens.bands).map(([k, v]) => `--band-${k}: ${v};`).join(' ')} }`;
+  const css = units(read(join(HERE, '../lib/base.css')).replaceAll('FONTS', '../fonts')) + root + units(read(join(HERE, 'page.css')));
+  const js = read(join(HERE, 'page.js'));
+  const engine = await study();
+  const levels = json(join(REPO, 'prototypes/corridor/data/share_alike/dict.json')).words;
+  const all = slugs().map((k) => [json(join(HERE, 'words', k, 'word.json')).word, k]);
+  mkdirSync(join(OUT, 'entries'), { recursive: true });
+  mkdirSync(join(OUT, 'lines'), { recursive: true });
+  const done = [];
+  for (const slug of which) {
+    const at = join(HERE, 'words', slug);
+    const entry = entryFor(slug);
+    const { html, data, says, written } = render(entry);
+    const works = worksOf([...new Set(Object.values(entry.pictures).map((p) => p.work))]);
+    const sizes = json(join(OUT, 'art', slug, 'sizes.json'), {});
+    let body = setType(flow(read(join(at, 'page.html'))));
+    body = body.replace(/<img ([^>]*)src="art\/([\w-]+)\.webp"/gu, (m, a, n) => (sizes[n] ? `<img ${a}src="art/${n}.webp" width="${sizes[n][0]}" height="${sizes[n][1]}"` : m));
+    for (const m of body.matchAll(/data-say="([^"]+)"(?: data-s="([^"]+)")?/gu)) {
+      if (!(m[1] in says)) says[m[1]] = m[2] ?? null;
+      if (m[2] && !data.steps[m[2]]) {
+        const notes = json(join(at, 'steps.json'))[m[2]];
+        if (notes) data.steps[m[2]] = notes;
+      }
+    }
+    const credits = `<footer id="credits"><h2>Pictures</h2><ul>${Object.values(works).map((w) => `<li><b>${w.maker}</b>, <cite>${w.title}</cite>${w.date ? `, ${w.date}` : ''}. <a href="${w.url}" target="_blank" rel="noopener">${w.museum}</a>, ${w.number}. ${w.license}.</li>`).join('')}${existsSync(join(at, 'credits.html')) ? read(join(at, 'credits.html')) : ''}</ul></footer>`;
+    const near = new Set(Object.values(data.steps).flat().map((w) => (w.of || '').split('|')[0] || w.w));
+    const LEVELS = Object.fromEntries([...near].filter((w) => levels[w]?.jlpt).map((w) => [w, levels[w].jlpt]));
+    Object.assign(data, { slug, schema: entry.schema, voice: entry.voiceBy });
+    const dir = join(OUT, 'site', slug);
+    mkdirSync(join(dir, 'art'), { recursive: true });
+    const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${entry.word}</title><style>${css}${units(wideOnly(read(join(at, 'page.css'))))}</style></head><body>${units(body).replace('<credits></credits>', units(credits)).replace('<entry></entry>', units(html))}<script src="voice.js" defer></script><script>${engine}</script><script>const ENTRY=${inline(data)};const WORKS=${inline(works)};const PAGES=${inline(Object.fromEntries(all))};const LEVELS=${inline(LEVELS)};${js}</script></body></html>`;
+    writeFileSync(join(dir, 'index.html'), page);
+    for (const n of new Set([...page.matchAll(/art\/([\w-]+)\.webp/gu)].map((m) => m[1]))) cpSync(join(OUT, 'art', slug, `${n}.webp`), join(dir, 'art', `${n}.webp`));
+    writeFileSync(join(OUT, 'entries', `${slug}.json`), `${JSON.stringify(entry, null, 1)}\n`);
+    writeFileSync(join(OUT, 'lines', `${slug}.lines.json`), JSON.stringify({ word: entry.word, lines: says, written }, null, 1));
+    const claims = Object.values(entry.claims);
+    done.push(`${entry.word}: ${claims.length} texts, ${claims.filter((c) => c.source_type === 'ai_draft').length} AI drafts, ${Object.keys(says).length} lines to say, ${Math.round(page.length / 1024)} KB`);
+  }
+  return done;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const which = process.argv.slice(2);
+  for (const l of await build(which.length ? which : undefined)) console.log(l);
+}
