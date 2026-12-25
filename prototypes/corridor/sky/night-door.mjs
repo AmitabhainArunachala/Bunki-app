@@ -32,14 +32,36 @@ export function nightPlan(night = NIGHT) {
   };
 }
 
-/** Lay the new sky's style sheets, its pictures' early fetch and its helper modules into the page, once. */
+const laid = new WeakMap(); // page → { sheets, parts }
+
+/** Lay the new sky's style sheets, its pictures' early fetch and its helper modules into the page, once. The promise is
+ * the style sheets': it is kept when every one is there and broken by the first that does not come, because the new sky
+ * without one of them is a broken picture. The pictures and helpers may be missing; the sky stands without them. */
 export function layNight(doc, plan) {
-  const root = doc.documentElement;
-  if (root.hasAttribute('data-night-door')) return false;
-  root.setAttribute('data-night-door', '');
-  const add = (tag, set) => doc.head.append(Object.assign(doc.createElement(tag), set));
-  for (const href of plan.styles) add('link', { rel: 'stylesheet', href });
+  const before = laid.get(doc);
+  if (before) return before.sheets;
+  const parts = [];
+  const add = (tag, set) => {
+    const part = Object.assign(doc.createElement(tag), set);
+    parts.push(part);
+    doc.head.append(part);
+  };
+  const sheets = Promise.all(
+    plan.styles.map(
+      (href) =>
+        new Promise((there, missing) => {
+          add('link', { rel: 'stylesheet', href, onload: there, onerror: () => missing(new Error(`${href} did not come`)) });
+        }),
+    ),
+  );
   for (const href of plan.pictures) add('link', { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href });
   for (const src of plan.modules) add('script', { type: 'module', src });
-  return true;
+  laid.set(doc, { sheets, parts });
+  return sheets;
+}
+
+/** Take what was laid out of the page again: today's sky then stands under its own sheets only. */
+export function liftNight(doc) {
+  for (const part of laid.get(doc)?.parts || []) part.remove();
+  laid.delete(doc);
 }

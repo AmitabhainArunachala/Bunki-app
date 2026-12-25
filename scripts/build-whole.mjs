@@ -17,13 +17,11 @@
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
 // makes them: the opened door, /_night/ and the new street are named. /api/ (the clips) never passes through the worker.
 // Refused, with nothing left behind: a part that is missing, a file of a kind no web server would name, a folder
-// that already stands, a result above the size limit.
+// that already stands, a folder inside a repository (the result holds private files), a result above the size limit.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
-  copyFileSync,
   existsSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -32,6 +30,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { copyFile, link as linkFile, readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -129,7 +128,21 @@ function commitOf(folder) {
   }
 }
 
-export function buildWhole({
+const AT_ONCE = 40; // files laid at the same time: there are tens of thousands of small ones
+
+/** Whether a folder that need not stand yet would lie inside a git work tree. */
+function insideRepository(folder) {
+  let near = folder;
+  while (!existsSync(near)) near = dirname(near);
+  try {
+    execFileSync('git', ['-C', near, 'rev-parse', '--show-toplevel'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function buildWhole({
   site,
   sky,
   street = null,
@@ -141,6 +154,8 @@ export function buildWhole({
   for (const [name, path] of Object.entries({ site, sky, out, ...(street ? { street } : {}) }))
     if (typeof path !== 'string' || !isAbsolute(path)) refuse(`--${name} wants an absolute folder`);
   if (existsSync(out)) refuse('the output folder already stands; choose a new one');
+  if (insideRepository(out))
+    refuse('the output folder lies inside a repository; choose one outside');
   const need = (path, what) =>
     lstatSync(path, { throwIfNoEntry: false })?.isFile()
       ? path
@@ -210,7 +225,6 @@ export function buildWhole({
   const stage = `${out}.making-${process.pid}`;
   try {
     mkdirSync(stage, { recursive: true });
-    const made = new Set();
     const files = [];
     let bytes = 0;
     const record = (to, part, body) => {
@@ -223,25 +237,33 @@ export function buildWhole({
         sha256: digest(body),
       });
     };
-    for (const [to, { from, part }] of plan) {
-      const target = join(stage, to);
-      const folder = dirname(target);
-      if (!made.has(folder)) {
-        mkdirSync(folder, { recursive: true });
-        made.add(folder);
-      }
-      if (REMADE.has(to)) continue;
-      let linked = false;
-      if (link)
-        try {
-          linkSync(from, target);
-          linked = true;
-        } catch {
-          /* another disk, or one without links: copy */
+    for (const folder of new Set([...plan.keys()].map((to) => dirname(join(stage, to)))))
+      mkdirSync(folder, { recursive: true });
+    const rows = [...plan].filter(([to]) => !REMADE.has(to));
+    let at = 0;
+    const lay = async () => {
+      try {
+        while (at < rows.length) {
+          const [to, { from, part }] = rows[at++];
+          const target = join(stage, to);
+          // another disk, or one without links: copy
+          const linked =
+            link &&
+            (await linkFile(from, target).then(
+              () => true,
+              () => false,
+            ));
+          if (!linked) await copyFile(from, target);
+          record(to, part, await readFile(target));
         }
-      if (!linked) copyFileSync(from, target);
-      record(to, part, readFileSync(target));
-    }
+      } catch (error) {
+        at = rows.length; // the others stop too, before what stands is taken away
+        throw error;
+      }
+    };
+    const hands = await Promise.allSettled(Array.from({ length: AT_ONCE }, lay));
+    const failed = hands.find((one) => one.status === 'rejected');
+    if (failed) throw failed.reason;
     // the one switch, written on
     const doorText = [
       '// Written by scripts/build-whole.mjs: this build carries the new sky. The shut door stands in the repository.',
@@ -356,7 +378,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(2);
   }
   try {
-    const id = buildWhole({
+    const id = await buildWhole({
       site: opt.site,
       sky: opt.sky,
       street: opt.street ?? null,

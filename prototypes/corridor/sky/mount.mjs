@@ -1050,13 +1050,18 @@ async function openNight() {
   status.engine = 'night';
   settle('loading');
   try {
-    door.layNight(document, night);
-    const { prepareNight } = await inTime(import(night.bridge), 'the new sky’s bridge');
+    const [{ prepareNight }] = await inTime(Promise.all([import(night.bridge), door.layNight(document, night)]), 'the new sky’s bridge');
     const mount = await inTime(prepareNight({ json, joinSkyContext, CONTEXT }), 'the new sky’s files');
     if (standing !== 'star7' || gaveBack) return true;
     makeHost(document.getElementById('drift-layer'));
     lang = langOf();
-    api = mount(host, { covered, lookOf, langOf, ownWords, street: () => switchTo('kyoto') });
+    // `fail`: what the new sky calls when it cannot go on after it stood (its drawing lost for good): today's sky opens
+    const fail = (error) => {
+      if (status.engine !== 'night' || standing !== 'star7') return;
+      giveWay(door, error);
+      void mountStars('star7');
+    };
+    api = mount(host, { covered, lookOf, langOf, ownWords, street: () => switchTo('kyoto'), fail });
     window.__SKY__ = api;
     drawSwitch();
     settleIn();
@@ -1064,11 +1069,17 @@ async function openNight() {
     settle('mounted');
     return true;
   } catch (error) {
-    status.night = String(error?.message || error);
-    console.warn('The new sky could not open', status.night);
-    leaveStanding();
+    giveWay(door, error);
     return false;
   }
+}
+/** The new sky leaves the page, and the door stays shut for the rest of this visit. */
+function giveWay(door, error) {
+  status.night = String(error?.message || error);
+  console.warn('The new sky could not open', status.night);
+  night = null;
+  leaveStanding();
+  door.liftNight(document);
 }
 
 async function mountStars(engineKind) {

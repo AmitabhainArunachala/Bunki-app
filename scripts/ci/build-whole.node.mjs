@@ -2,6 +2,7 @@
 /* global Headers, Request, Response, TextDecoder, TextEncoder */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash, webcrypto } from 'node:crypto';
 import {
   existsSync,
@@ -100,7 +101,7 @@ function world() {
 test('one folder: site, sky, clips and street, with the switch on and every hash true', async () => {
   const w = world();
   try {
-    const id = buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out });
+    const id = await buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out });
     const paths = id.files.map((f) => f.path);
     for (const p of [
       'index.html',
@@ -160,7 +161,7 @@ test('the app’s own offline worker accepts the whole folder and names the new 
   const w = world();
   try {
     const before = ['sw.js', 'build-identity.json'].map((f) => readFileSync(join(w.site, f)));
-    buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out, link: true });
+    await buildWhole({ site: w.site, sky: w.sky, street: w.street, out: w.out, link: true });
     const read = (f) => readFileSync(join(w.out, f));
     const release = (identity) => {
       const worker = workerOf(read('sw.js').toString());
@@ -185,7 +186,7 @@ test('the app’s own offline worker accepts the whole folder and names the new 
   }
 });
 
-test('refused with nothing left behind when a part is missing', () => {
+test('refused with nothing left behind when a part is missing', async () => {
   for (const [what, spoil] of [
     ['the recordings’ map', (w) => rmSync(join(w.sky, 'recordings/map.json'))],
     ['the recordings', (w) => rmSync(join(w.sky, `recordings/${clip}`))],
@@ -197,12 +198,13 @@ test('refused with nothing left behind when a part is missing', () => {
     ['no content type', (w) => w.lay('site/tool.exe')],
     ['already stands', (w) => mkdirSync(w.out)],
     ['the limit', (w) => (w.limit = 1e-9)],
+    ['inside a repository', (w) => execFileSync('git', ['init', '-q', w.root])],
   ]) {
     const w = world();
     try {
       spoil(w);
       const before = readdirSync(w.root).sort();
-      assert.throws(
+      await assert.rejects(
         () =>
           buildWhole({
             site: w.site,

@@ -1,9 +1,14 @@
-/* global setTimeout */
+/* global queueMicrotask, setTimeout */
 // The door to the new sky (sky/night-door.mjs): shut in this repository, sound only for files of its own folder.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NIGHT, nightPlan, layNight } from '../../prototypes/corridor/sky/night-door.mjs';
+import {
+  NIGHT,
+  nightPlan,
+  layNight,
+  liftNight,
+} from '../../prototypes/corridor/sky/night-door.mjs';
 
 const mount = readFileSync(
   new URL('../../prototypes/corridor/sky/mount.mjs', import.meta.url),
@@ -58,16 +63,28 @@ test('a switch that names anything else counts as off', () => {
     assert.equal(nightPlan(wrong), null, JSON.stringify(wrong));
 });
 
-test('the page takes the new sky’s sheets, pictures and modules once', () => {
+/** A page that holds what is appended to its head; `answer(part)` says what becomes of a style sheet. */
+function pageOf(answer = (part) => part.onload()) {
   const made = [];
-  const attrs = new Set();
   const doc = {
-    documentElement: { hasAttribute: (n) => attrs.has(n), setAttribute: (n) => attrs.add(n) },
-    createElement: (tag) => ({ tag }),
-    head: { append: (e) => made.push(e) },
+    createElement: (tag) => {
+      const part = { tag, remove: () => made.splice(made.indexOf(part), 1) };
+      return part;
+    },
+    head: {
+      append(part) {
+        made.push(part);
+        if (part.rel === 'stylesheet') queueMicrotask(() => answer(part));
+      },
+    },
   };
-  assert.equal(layNight(doc, nightPlan(open)), true);
-  assert.equal(layNight(doc, nightPlan(open)), false);
+  return { doc, made };
+}
+
+test('the page takes the new sky’s sheets, pictures and modules once', async () => {
+  const { doc, made } = pageOf();
+  await layNight(doc, nightPlan(open));
+  await layNight(doc, nightPlan(open));
   assert.deepEqual(
     made.map((e) => [e.tag, e.rel || e.type, e.href || e.src]),
     [
@@ -77,6 +94,17 @@ test('the page takes the new sky’s sheets, pictures and modules once', () => {
       ['script', 'module', '/_night/voice/say.mjs'],
     ],
   );
+});
+
+test('a style sheet that does not come is told, and what was laid can be taken out again', async () => {
+  const { doc, made } = pageOf((part) =>
+    part.href.endsWith('field.css') ? part.onerror() : part.onload(),
+  );
+  await assert.rejects(layNight(doc, nightPlan(open)), /field\.css did not come/u);
+  assert.equal(made.length, 4);
+  liftNight(doc);
+  assert.deepEqual(made, []);
+  liftNight(doc);
 });
 
 // the mount's own function, run by itself (its time limits cut to a few milliseconds)
@@ -106,25 +134,61 @@ test('a door that never answers does not hold today’s sky back', async () => {
   }
 });
 
-test('a new sky whose files never come gives way to today’s sky', async () => {
-  const run = new Function(
-    'night',
-    'door',
-    'log',
-    `const doorRead = Promise.resolve(door), status = {}, document = {}, console = { warn() {} };
-    const json = null, joinSkyContext = null, CONTEXT = [], gaveBack = false, FILES_WAIT_MS = 5;
-    let standing = '';
-    const settle = (state) => log.push(state), leaveStanding = () => log.push('left');
-    ${lift('inTime')}
-    ${quick(lift('openNight'))}
-    return openNight();`,
-  );
-  // a module that never finishes loading, as a request that hangs leaves it
-  const bridge = 'data:text/javascript,await new Promise(() => {})';
+const openNight = new Function(
+  'night',
+  'door',
+  'log',
+  'kept',
+  `const doorRead = Promise.resolve(door), status = {}, console = { warn() {} }, window = {};
+  const document = { getElementById: () => null }, host = null, lookOf = null, langOf = () => 'en', ownWords = null, covered = null;
+  const json = null, joinSkyContext = null, CONTEXT = [], gaveBack = false, FILES_WAIT_MS = 5;
+  let standing = '', lang = '', api = null;
+  const makeHost = () => {}, drawSwitch = () => {}, settleIn = () => {}, sayGround = () => {}, switchTo = () => {};
+  const settle = (state) => log.push(state), leaveStanding = () => { standing = ''; log.push('left'); };
+  const mountStars = (kind) => log.push('today’s ' + kind + (night ? ' behind an open door' : ''));
+  ${lift('inTime')}
+  ${quick(lift('openNight'))}
+  ${lift('giveWay')}
+  kept?.push(() => night);
+  return openNight();`,
+);
+const doorOf = (log, laid = Promise.resolve()) => ({
+  layNight: () => laid,
+  liftNight: () => log.push('taken out'),
+});
+const bridgeOf = (body) => `data:text/javascript,${encodeURIComponent(body)}`;
+const STANDS = bridgeOf(
+  'export const prepareNight = async () => (host, app) => { globalThis.nightApp = app; return {}; };',
+);
+
+test('a new sky with a file that never comes, or without one of its style sheets, gives way to today’s sky', async () => {
+  const never = new Promise(() => {});
+  const missing = Promise.reject(new Error('field.css did not come'));
+  missing.catch(() => {});
+  for (const [bridge, laid] of [
+    // a module that never finishes loading, as a request that hangs leaves it
+    [bridgeOf('await new Promise(() => {})'), Promise.resolve()],
+    [STANDS, never],
+    [STANDS, missing],
+  ]) {
+    const log = [];
+    const nights = [];
+    const late = new Promise((done) => setTimeout(() => done('still waiting'), 500));
+    const opened = openNight({ bridge }, doorOf(log, laid), log, nights);
+    assert.equal(await Promise.race([opened, late]), false);
+    assert.deepEqual(log, ['loading', 'left', 'taken out']);
+    assert.equal(nights[0](), null, 'the door stays shut for this visit');
+  }
+});
+
+test('a new sky that fails after it stood gives way to today’s sky, once', async () => {
   const log = [];
-  const late = new Promise((done) => setTimeout(() => done('still waiting'), 500));
-  assert.equal(await Promise.race([run({ bridge }, { layNight() {} }, log), late]), false);
-  assert.deepEqual(log, ['loading', 'left']);
+  assert.equal(await openNight({ bridge: STANDS }, doorOf(log), log), true);
+  assert.deepEqual(log, ['loading', 'mounted']);
+  globalThis.nightApp.fail(new Error('the drawing is lost'));
+  globalThis.nightApp.fail(new Error('told twice'));
+  delete globalThis.nightApp;
+  assert.deepEqual(log, ['loading', 'mounted', 'left', 'taken out', 'today’s star7']);
 });
 
 test('the mount reads the one switch and keeps today’s sky as the way back', () => {
@@ -140,7 +204,7 @@ test('the mount reads the one switch and keeps today’s sky as the way back', (
   );
   assert.match(
     body,
-    /catch \(error\) \{[\s\S]*leaveStanding\(\);\s*return false;/u,
+    /catch \(error\) \{[\s\S]*giveWay\(door, error\);\s*return false;/u,
     'a failed new sky gives way',
   );
 });

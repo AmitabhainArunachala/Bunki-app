@@ -195,6 +195,7 @@ const SHELL = [
   // 宙's mount, a boot script of index.html; the engine and its data load only where the sky shows, and offline
   // without them the mount gives the old first screen back
   'sky/mount.mjs',
+  'sky/night-door.mjs',
   // Without GPU drawing, the Star chart is the only browsable family map.
   // Its two JSON sources are already installed. Keep the 3D scenes lazy.
   'sky/star7/chart-still.mjs',
