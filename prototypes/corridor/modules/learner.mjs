@@ -1,6 +1,6 @@
 /** learner seam: split out of corridor.js (G3); now edited here directly. */
 import { readingTitle } from './reader-english.mjs';
-import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
+import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, SKY_LOOK_STORE, SKY_LOOKS, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
 import { studyDayKey } from './study-day.mjs';
@@ -105,6 +105,17 @@ function updateMeasurements() {
   );
 }
 
+/** The sky's look as it is kept on this device; 金 with nothing kept. */
+function skyLookKept() {
+  let kept = '';
+  try {
+    kept = localStorage.getItem(SKY_LOOK_STORE) || '';
+  } catch {
+    kept = '';
+  }
+  return Object.hasOwn(SKY_LOOKS, kept) ? kept : 'yoru';
+}
+/** The rooms' look: the one somebody chose for them, else the look under the sky's (corridor.js, chooseLook). */
 function themeId() {
   let stored = '';
   try {
@@ -113,12 +124,12 @@ function themeId() {
     stored = '';
   }
   if (THEME_UI.some((t) => t.id === stored)) return stored;
-  try {
-    if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) return 'yoru';
-  } catch {
-    /* no matchMedia */
-  }
-  return 'hokusai';
+  return SKY_LOOKS[skyLookKept()].rooms;
+}
+/** The sky's look whose light the rooms wear over their own night look, or ''. */
+function tintId() {
+  const sky = skyLookKept();
+  return SKY_LOOKS[sky].seal && SKY_LOOKS[sky].rooms === themeId() ? sky : '';
 }
 
 function themeIx() {
@@ -1349,4 +1360,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, tintId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

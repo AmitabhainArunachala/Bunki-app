@@ -1062,7 +1062,12 @@ async function openNight() {
       giveWay(door, error);
       void mountStars('star7');
     };
-    api = mount(host, { covered, lookOf, langOf, ownWords, street: () => switchTo('kyoto'), fail });
+    // `look`: the app's one choice of colour (corridor.js, chooseLook). The sky's menu calls it when a look is chosen
+    // there and reads from it what the rooms wear; the app in turn puts a night look chosen in a room on the sky
+    // (api.wearLook). The app is told that the night sky stands before the sky reads the rooms' look.
+    const look = window.__BUNKI_LOOK__;
+    look?.nightSkyStands();
+    api = mount(host, { covered, lookOf, langOf, ownWords, street: () => switchTo('kyoto'), fail, look });
     window.__SKY__ = api;
     drawSwitch();
     settleIn();

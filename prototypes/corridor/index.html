@@ -23,24 +23,30 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- BEGIN look-before-first-paint -->
-    <!-- The stored look goes on the html element before anything paints. corridor.js sets it again at the
-         end of boot() (setKairoTheme(themeId())), after the record has opened; until then every load painted
-         the bare default, 藍. These lines do what themeId() and the first lines of setKairoTheme do, and they
-         write nothing to storage. The two lists follow THEME_UI and setKairoTheme in corridor.js:
+    <!-- The look goes on the html element before anything paints. corridor.js sets it again at the end of boot()
+         (setKairoTheme(themeId(), tintId())), after the record has opened; until then every load painted the bare
+         default, 藍. These lines do what themeId(), tintId() and the first lines of setKairoTheme do, and they write
+         nothing to storage: the rooms' kept look if somebody chose one, else the look under the sky's kept look,
+         else 金; and over a night look the light of a sky that has no twin among the rooms' looks (data-tint).
+         The lists follow THEME_UI, NIGHT_LOOKS and SKY_LOOKS in corridor.js:
          tools/look-before-first-paint.test.mjs fails when they differ. -->
     <script>
       (function () {
         var ids = ['hokusai', 'sumi', 'shu', 'akafuji', 'iwa', 'rokusho', 'yoru', 'nami', 'keyblock', 'hakuu', 'kaku'];
         var night = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
+        var sky = ['yoru', 'nami', 'rokusho', 'kaku', 'sumi', 'akebono', 'akane', 'yuki', 'hisui'];
+        var under = ['yoru', 'nami', 'rokusho', 'kaku', 'rokusho', 'yoru', 'rokusho', 'nami', 'nami'];
+        var tints = ['sumi', 'akebono', 'akane', 'yuki', 'hisui'];
         var id = '';
+        var look = '';
         try { id = localStorage.getItem('kairo-theme') || ''; } catch (e) { id = ''; }
-        if (ids.indexOf(id) < 0) {
-          id = 'hokusai';
-          try { if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) id = 'yoru'; } catch (e) { /* no matchMedia */ }
-        }
+        try { look = localStorage.getItem('bunki-sky-look') || ''; } catch (e) { look = ''; }
+        if (sky.indexOf(look) < 0) look = 'yoru';
+        if (ids.indexOf(id) < 0) id = under[sky.indexOf(look)];
         var root = document.documentElement;
         var dark = night.indexOf(id) >= 0;
         root.setAttribute('data-theme', id === 'hokusai' ? '' : id);
+        if (tints.indexOf(look) >= 0 && under[sky.indexOf(look)] === id) root.setAttribute('data-tint', look);
         root.style.colorScheme = dark ? 'dark' : 'light';
         var meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', dark ? 'dark' : 'light');

@@ -1,15 +1,20 @@
 /* global URL */
-/** The look before the first paint (2026-11-14). The app puts the learner's stored look on the page at the end of its
- * start-up (boot(): setKairoTheme(themeId())), so every load painted the bare default, 藍, for about a quarter of a
- * second first. A few marked lines in the head of index.html now put the stored look on the html element before any
- * stylesheet is in. They cannot import the app's lists, so they carry two of their own: the looks, and the night looks.
+/** The look before the first paint (2026-11-14; one choice of colour, 2026-12-26). The app puts the look on the page
+ * at the end of its start-up (boot(): setKairoTheme(themeId(), tintId())), so every load painted the bare default, 藍,
+ * for about a quarter of a second first. A few marked lines in the head of index.html put the look on the html element
+ * before any stylesheet is in. They cannot import the app's lists, so they carry their own: the looks, the night
+ * looks, the sky's looks with the rooms' look under each, and the skies whose light the rooms wear as a tint.
  *
- * This is the guard against those lists drifting. The marked lines are read out of index.html. Their two lists are
- * compared with the app's own (THEME_UI, and the looks the actual setKairoTheme makes dark), and the lines are run
- * beside the actual themeId and setKairoTheme, lifted from the source, over the same storage, system setting and page:
- * the mark, the colour scheme and its meta tag must come out the same for every look, for a stored look the app does
- * not know, with nothing stored and with storage blocked, on a light and on a dark system. The lines never write to
- * storage. */
+ * Since 26 December 2026 the rooms follow the sky: the look somebody chose for the rooms if one is kept, else the look
+ * under the sky's kept look, else 金. The system's light or dark setting is no longer asked.
+ *
+ * This is the guard against those lists drifting. The marked lines are read out of index.html. Their lists are
+ * compared with the app's own (THEME_UI, NIGHT_LOOKS, SKY_LOOKS), and the lines are run beside the actual themeId,
+ * tintId and setKairoTheme, lifted from the source, over the same storage, system setting and page: the mark, the
+ * tint, the colour scheme and its meta tag must come out the same for every look of the rooms under every look of the
+ * sky, for kept values the app does not know, with nothing kept and with storage blocked. The lines never write to
+ * storage, and neither does the app's start. The early copy in look-seal.js is held to the same lines, and the five
+ * tints in corridor.css are measured: every written colour reads at 4.5 to 1 on every ground of a page. */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, test } from 'vitest';
@@ -40,16 +45,24 @@ function headList(code, name) {
 
 const lines = headLines(index);
 const app = [
-  corridorDeclarations('corridor.js', ['THEME_UI', 'THEME_STORE', 'setKairoTheme']),
-  corridorDeclarations('modules/learner.mjs', ['themeId']),
+  corridorDeclarations('corridor.js', [
+    'THEME_UI',
+    'THEME_STORE',
+    'SKY_LOOK_STORE',
+    'NIGHT_LOOKS',
+    'SKY_LOOKS',
+    'setKairoTheme',
+  ]),
+  corridorDeclarations('modules/learner.mjs', ['skyLookKept', 'themeId', 'tintId']),
 ].join('\n');
+const skyLooks = JSON.parse(JSON.stringify(vm.runInNewContext(`${app}\nSKY_LOOKS;`)));
 const appLooks = JSON.parse(
   JSON.stringify(vm.runInNewContext(`${app}\nTHEME_UI.map((look) => look.id);`)),
 );
 
 /** A page as both readers meet it: one stored look (null = nothing stored), a light or a dark system, and storage that
  * answers, throws when it is read (blocked: 'read') or throws when it is touched at all (blocked: 'touch'). */
-function page({ stored = null, dark = false, blocked = '', matchMedia = true }) {
+function page({ stored = null, sky = null, dark = false, blocked = '', matchMedia = true }) {
   const writes = [];
   const meta = {
     content: 'light',
@@ -59,15 +72,20 @@ function page({ stored = null, dark = false, blocked = '', matchMedia = true }) 
   };
   const root = {
     mark: null,
+    tint: '',
     style: { colorScheme: '' },
     setAttribute(name, value) {
       if (name === 'data-theme') this.mark = value;
+      if (name === 'data-tint') this.tint = value;
+    },
+    removeAttribute(name) {
+      if (name === 'data-tint') this.tint = '';
     },
   };
   const storage = {
     getItem(key) {
       if (blocked) throw new Error('storage is blocked');
-      return key === 'kairo-theme' ? stored : null;
+      return key === 'kairo-theme' ? stored : key === 'bunki-sky-look' ? sky : null;
     },
     setItem(key, value) {
       if (blocked) throw new Error('storage is blocked');
@@ -96,7 +114,12 @@ function page({ stored = null, dark = false, blocked = '', matchMedia = true }) 
   });
   return {
     globals,
-    result: () => ({ mark: root.mark, colorScheme: root.style.colorScheme, meta: meta.content }),
+    result: () => ({
+      mark: root.mark,
+      tint: root.tint,
+      colorScheme: root.style.colorScheme,
+      meta: meta.content,
+    }),
     writes,
   };
 }
@@ -106,26 +129,41 @@ function byHeadLines(setting, code = lines.code) {
   vm.runInNewContext(code, at.globals);
   return { ...at.result(), writes: at.writes };
 }
-/** what the app's own setKairoTheme(themeId()) leaves on the same page */
+/** what the app's own setKairoTheme(themeId(), tintId()) leaves on the same page, and what it wrote to storage */
 function byApp(setting) {
   const at = page(setting);
-  vm.runInNewContext(`${app}\nsetKairoTheme(themeId());`, at.globals);
-  return at.result();
+  vm.runInNewContext(`${app}\nsetKairoTheme(themeId(), tintId());`, at.globals);
+  return { ...at.result(), writes: at.writes };
+}
+/** the early copy in look-seal.js: the lines between its two marks, run as the file runs them */
+function bySeal(setting) {
+  const file = readFileSync(new URL('look-seal.js', CORRIDOR), 'utf8');
+  const from = file.indexOf('// as the head of index.html does it');
+  const to = file.indexOf('window.__bunkiLookSeal.early = id;');
+  if (from < 0 || to < from)
+    throw new Error('look-seal.js no longer carries its early copy of the look');
+  const at = page(setting);
+  vm.runInNewContext(`var de = document.documentElement;\n${file.slice(from, to)}`, at.globals);
+  return { ...at.result(), writes: at.writes };
 }
 
 const SYSTEMS = [
   ['a light system', false],
   ['a dark system', true],
 ];
+const SKIES = [null, ...Object.keys(skyLooks), 'a-sky-the-app-does-not-know'];
 const settings = [];
-for (const [system, dark] of SYSTEMS) {
+for (const sky of SKIES) {
   for (const stored of [...appLooks, null, '', 'a-look-the-app-does-not-know']) {
-    settings.push([`${JSON.stringify(stored)} stored, ${system}`, { stored, dark }]);
+    settings.push([`rooms ${JSON.stringify(stored)}, sky ${JSON.stringify(sky)}`, { stored, sky }]);
   }
+}
+for (const [system, dark] of SYSTEMS) {
+  settings.push([`nothing kept, ${system}`, { dark }]);
   settings.push([`storage that throws when read, ${system}`, { blocked: 'read', dark }]);
   settings.push([`storage that throws when touched, ${system}`, { blocked: 'touch', dark }]);
 }
-settings.push(['nothing stored, a browser without matchMedia', { matchMedia: false }]);
+settings.push(['nothing kept, a browser without matchMedia', { matchMedia: false }]);
 
 describe('the look before the first paint (index.html) follows the app', () => {
   test('the marked lines stand once, in the head, above every stylesheet and below the colour-scheme meta they set', () => {
@@ -147,14 +185,54 @@ describe('the look before the first paint (index.html) follows the app', () => {
     expect(headList(lines.code, 'night').sort()).toEqual(appNight.sort());
   });
 
+  test('its looks of the sky, the rooms’ look under each and its tints are the app’s (SKY_LOOKS)', () => {
+    const sky = headList(lines.code, 'sky');
+    const under = headList(lines.code, 'under');
+    expect([...sky].sort()).toEqual(Object.keys(skyLooks).sort());
+    expect(sky.length).toBe(9);
+    expect(Object.fromEntries(sky.map((id, at) => [id, under[at]]))).toEqual(
+      Object.fromEntries(Object.entries(skyLooks).map(([id, look]) => [id, look.rooms])),
+    );
+    // every look under a sky is a night look of the rooms: a sky never puts the rooms on paper
+    expect(under.every((id) => headList(lines.code, 'night').includes(id))).toBe(true);
+    expect(headList(lines.code, 'tints').sort()).toEqual(
+      Object.keys(skyLooks)
+        .filter((id) => skyLooks[id].seal)
+        .sort(),
+    );
+  });
+
+  test('with nothing kept the rooms are 金 on any system; under a kept sky they wear its look; a chosen look stays', () => {
+    for (const dark of [false, true]) {
+      expect(byHeadLines({ dark })).toMatchObject({ mark: 'yoru', tint: '', colorScheme: 'dark' });
+    }
+    expect(byHeadLines({ sky: 'nami' })).toMatchObject({ mark: 'nami', tint: '' });
+    expect(byHeadLines({ sky: 'akane' })).toMatchObject({ mark: 'rokusho', tint: 'akane' });
+    expect(byHeadLines({ sky: 'hisui' })).toMatchObject({ mark: 'nami', tint: 'hisui' });
+    // a day look somebody chose in a room: paper under any sky, and no tint on paper
+    expect(byHeadLines({ stored: 'sumi', sky: 'akane' })).toMatchObject({
+      mark: 'sumi',
+      tint: '',
+      colorScheme: 'light',
+    });
+    expect(byHeadLines({ stored: 'hokusai', sky: 'kaku' })).toMatchObject({ mark: '', tint: '' });
+    // a night look chosen in a room that is not the look under the sky: its own colours, no tint
+    expect(byHeadLines({ stored: 'hakuu', sky: 'akane' })).toMatchObject({
+      mark: 'hakuu',
+      tint: '',
+    });
+  });
+
   test.each(settings)(
-    'the lines leave what setKairoTheme(themeId()) leaves, and write nothing: %s',
+    'the lines and look-seal.js leave what setKairoTheme(themeId(), tintId()) leaves, and nothing is written: %s',
     (_name, setting) => {
       const head = byHeadLines(setting);
+      const appLeft = byApp(setting);
       expect(head.writes).toEqual([]);
-      expect({ mark: head.mark, colorScheme: head.colorScheme, meta: head.meta }).toEqual(
-        byApp(setting),
-      );
+      // a start keeps nothing: only a choice is kept (chooseLook)
+      expect(appLeft.writes).toEqual([]);
+      expect(head).toEqual(appLeft);
+      expect(bySeal(setting)).toEqual(appLeft);
     },
   );
 
@@ -179,4 +257,83 @@ describe('the look before the first paint (index.html) follows the app', () => {
     const writing = `${lines.code}\nlocalStorage.setItem('kairo-theme', 'shu');`;
     expect(byHeadLines({ stored: 'shu' }, writing).writes).toEqual([['kairo-theme', 'shu']]);
   });
+});
+
+/* The five tints (corridor.css, between the two "sky tints" marks): the rooms under a sky that has no twin among the
+ * rooms' night looks. Each must name the same variables as a night look, and everything written must read. */
+const css = readFileSync(new URL('corridor.css', CORRIDOR), 'utf8');
+const block = (text, selector) => {
+  const at = text.indexOf(`${selector} {`);
+  if (at < 0) return null;
+  const body = text.slice(text.indexOf('{', at) + 1, text.indexOf('}', at));
+  return Object.fromEntries(
+    [...body.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/gu)].map((row) => [row[1], row[2].trim()]),
+  );
+};
+const channels = (colour) => {
+  if (colour.startsWith('#'))
+    return [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16)).concat(1);
+  const n = colour.match(/[\d.]+/gu).map(Number);
+  return [n[0], n[1], n[2], n[3] ?? 1];
+};
+const light = (rgb) =>
+  rgb
+    .slice(0, 3)
+    .map((v) => v / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, at) => sum + v * [0.2126, 0.7152, 0.0722][at], 0);
+/** contrast of a written colour (it may let its ground through) on a ground */
+const reads = (written, ground) => {
+  const back = channels(ground);
+  const fore = channels(written);
+  const seen = [0, 1, 2].map((at) => fore[at] * fore[3] + back[at] * (1 - fore[3]));
+  const [hi, lo] = [light(seen), light(back)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+describe('the rooms under a sky without a twin (corridor.css, sky tints)', () => {
+  const tinted = Object.keys(skyLooks).filter((id) => skyLooks[id].seal);
+  const night = block(css, ":root[data-theme='yoru']");
+
+  test('every such sky has its rules, with the variables of a night look and no other', () => {
+    expect(tinted.length).toBe(5);
+    expect(count(css, '/* BEGIN sky tints')).toBe(1);
+    expect(count(css, '/* END sky tints */')).toBe(1);
+    for (const id of tinted) {
+      const rules = block(css, `html[data-tint='${id}']:not(#\\#)`);
+      expect(rules, id).not.toBeNull();
+      expect(Object.keys(rules).sort(), id).toEqual(Object.keys(night).sort());
+      // the colours the stones and seals show for it are the ones the page wears
+      expect(skyLooks[id].ink, id).toBe(rules['--ink']);
+      expect(skyLooks[id].red, id).toBe(rules['--red']);
+      expect(skyLooks[id].g, id).toBe(rules['--ground']);
+    }
+  });
+
+  test.each(tinted)(
+    '%s: ink, second ink, red, blue and both quiet inks read at 4.5 to 1 on all three grounds',
+    (id) => {
+      const rules = block(css, `html[data-tint='${id}']:not(#\\#)`);
+      for (const written of ['--ink', '--ink-2', '--red', '--ai', '--faint', '--faint-2']) {
+        for (const ground of ['--ground', '--ground-2', '--ground-0']) {
+          expect(
+            reads(rules[written], rules[ground]),
+            `${written} on ${ground}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      for (const written of ['--zen-text', '--zen-accent', '--zen-red']) {
+        expect(reads(rules[written], rules['--zen-stage-crown']), written).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+      // a page is made of three grounds, each lighter than the one beneath
+      expect(light(channels(rules['--ground-2']))).toBeGreaterThan(
+        light(channels(rules['--ground'])),
+      );
+      expect(light(channels(rules['--ground-0']))).toBeGreaterThanOrEqual(
+        light(channels(rules['--ground-2'])),
+      );
+    },
+  );
 });
