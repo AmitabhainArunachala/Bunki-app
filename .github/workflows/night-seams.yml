@@ -1,0 +1,37 @@
+name: night seams
+on:
+  push:
+    branches: ['sweep/seams-*']
+permissions:
+  contents: read
+jobs:
+  walk:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+        size: [393x659, 1716x930]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ci-setup
+        with:
+          browsers: ${{ matrix.engine }}
+      - run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site" | tail -2 | cut -c1-300
+      - name: Walk
+        run: |
+          python3 -m http.server 8800 --bind 127.0.0.1 -d "$RUNNER_TEMP/site" > /dev/null 2>&1 &
+          sleep 2
+          echo "=== walk"
+          code=0
+          URL=http://127.0.0.1:8800/ WITHOUT_SKY=1 SIZE=${{ matrix.size }} ENGINE=${{ matrix.engine }} OUT="$RUNNER_TEMP/pic" TRACE=1 timeout 1300 node scripts/whole-walk.mjs || code=$?
+          echo "=== end, exit $code"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seams-${{ matrix.engine }}-${{ matrix.size }}
+          path: ${{ runner.temp }}/pic
+          retention-days: 2
+          if-no-files-found: ignore
