@@ -307,6 +307,79 @@ test('a reader or deck frame has no speak-on-reveal choice of its own and never 
     'label:has(> input[data-speak-on-reveal]){display:none!important}',
   ]);
 });
+// One language for the whole app: the Study Room is in the language Bunki is in, reads it through its port, and gives
+// a change made in the room back to Bunki. A reader's or a deck's frame keeps the language it was opened with.
+test('the Study Room is in the language Bunki is in, and a change made in the room is given back', () => {
+  const KEY = 'nihongo.interface-language.v1';
+  const follows = runInNewContext(`${body(frame, 'const roomFollows=', ';\n')};roomFollows`);
+  assert.deepEqual(
+    [
+      follows('ja', null),
+      follows('ja', 'en'),
+      follows('ja', 'both'),
+      follows('en', null),
+      follows('en', 'ja'),
+      follows('en', 'both'),
+    ],
+    ['ja', 'ja', 'ja', 'en', 'en', 'both'],
+    'Japanese in Bunki is Japanese in the room; English is English, or both where the learner chose both there',
+  );
+  assert.ok(
+    frame.includes("roomLanguage=roomFollows(params.get('bunki')==='en'?'en':'ja',stored);"),
+    'the first lines of the room follow the same rule',
+  );
+  const code = body(frame, 'const hostVoice=', 'const corpus=');
+  const open = (room, bunki) => {
+    const told = [],
+      stored = new Map();
+    const preferences = runInNewContext(
+      `const ROOM_HOST_VOICE_KEY='nihongo.speak-on-reveal.v1',ROOM_PREFIX='room:',ROOM_OWN_KEYS=new Set(['${KEY}']),prefix='deck:';` +
+        `let sessionLanguage=null,sessionTheme=null,roomLanguage=${JSON.stringify(room ? bunki : null)};${code};preferences`,
+      {
+        room,
+        port: {
+          language: {
+            read: () => bunki,
+            write: (value) => {
+              told.push(value);
+              bunki = value;
+            },
+          },
+        },
+        document: { createElement: () => ({ dataset: {} }), head: { append: () => {} } },
+        localStorage: {
+          getItem: (key) => stored.get(key) ?? null,
+          setItem: (key, value) => stored.set(key, value),
+        },
+      },
+    );
+    return { preferences, told, stored };
+  };
+  const studyRoom = open(true, 'en');
+  studyRoom.stored.set('room:' + KEY, 'ja');
+  assert.equal(
+    studyRoom.preferences.getItem(KEY),
+    'en',
+    'Bunki is in English: an older choice kept by the room does not turn it Japanese',
+  );
+  studyRoom.preferences.setItem(KEY, 'ja');
+  assert.deepEqual(studyRoom.told, ['ja'], 'a change in the room is Bunki’s change');
+  assert.equal(studyRoom.preferences.getItem(KEY), 'ja');
+  studyRoom.preferences.setItem(KEY, 'both');
+  assert.deepEqual(studyRoom.told, ['ja', 'en'], 'both side by side is English to Bunki');
+  studyRoom.preferences.setItem(KEY, 'en');
+  assert.deepEqual(
+    studyRoom.told,
+    ['ja', 'en'],
+    'and is told once, not at every change that is none to Bunki',
+  );
+  assert.equal(studyRoom.stored.get('room:' + KEY), 'en');
+  const deck = open(false, 'en');
+  deck.stored.set('deck:' + KEY, 'ja');
+  assert.equal(deck.preferences.getItem(KEY), 'ja');
+  deck.preferences.setItem(KEY, 'en');
+  assert.deepEqual(deck.told, [], 'a deck’s frame never writes Bunki’s language');
+});
 // The row that rule puts out of sight is the vendored screen's own: a label that directly holds the control.
 test('the Study screen still draws its speak-on-reveal row as a label around the control', () => {
   const app = read('vendor/shared-study-engine/client/app/app.mjs');
