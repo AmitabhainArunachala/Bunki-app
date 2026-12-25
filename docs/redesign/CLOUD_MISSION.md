@@ -13,8 +13,8 @@ John (the owner) is travelling, and **GitHub is the only channel that reaches hi
    - **Message 9 is THE BAR:** "it would make Dogen and Musashi and Basho and Hakuin to their knees crying at the beauty. As well as all the great 80s and 90s anime artists and directors. I mean this very very seriously! let's make it epic".
    - **Message 9b:** "singular focus on the best app in the world".
    - **Message 10:** "it has to make massive money and splash as a japanese learning app that rivals all the others!"
-2. `docs/redesign/vision/bank-look.md`, `bank-learning.md` and `bank-founding.md`: 431 of his quotes since August, checked against their sources. His look and feel, his learning and life goals, and the app's founding soul.
-3. `docs/redesign/vision/draft-journey.md` and `draft-engine.md`: two vision drafts (the experience as a journey; the learning engine).
+2. The three quote banks (look, learning, founding), now in his private notes, checked against their sources. His look and feel, his learning and life goals, and the app's founding soul.
+3. Two vision drafts, now in his private notes (the experience as a journey; the learning engine).
 4. `docs/redesign/research/SURFACE.md` (the code map: where the look lives, what verifiers pin, what must never move) and `INSPO.md` (the inspiration research).
 5. Sol's foundation, already on this branch (draft PR #126): `docs/redesign/FOUNDATION.md`, `BASELINE.md`, `AFTER.md`, `VERIFIER_CHANGES.md`, `briefs/SOL_REPORT.md`. It gives:
    - the five-destination tab navigation Today 今日 · Read 読む · Learn 学ぶ · Words 辞書 · Me 私;
@@ -25,7 +25,7 @@ John (the owner) is travelling, and **GitHub is the only channel that reaches hi
 
 **The failure to avoid**, named by John himself: letting the latest hint or one line become the whole frame. "i need a holistic vision of what i want".
 
-## 1. VISION: write `docs/redesign/vision/VISION.md` and `VISION-ONE-PAGE.md`
+## 1. VISION: write the vision paper and its one-page version (both now in his private notes)
 **A deep, holistic reframing of THE BRIEF**, from all the sources above. The world-lens draft is missing, so write that lens yourself, then synthesize. The structure:
 - the vision in one sentence and one paragraph;
 - who he is and what he's reaching for: N1, master's-level Japanese in his fields, his Japanese YouTube channel, Kanken 1級;
