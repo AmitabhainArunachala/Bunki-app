@@ -45,7 +45,7 @@ const some = (list, n = 5) =>
   `${list.slice(0, n).join(', ')}${list.length > n ? ` and ${list.length - n} more` : ''}`;
 
 /** Read every file once: what is missing, changed or too many, and what stands in its text. */
-async function readAll(folder, identity, names) {
+async function readAll(folder, identity, names, repository) {
   const listed = new Map(identity.files.map((f) => [f.path, f]));
   const own = new Set([IDENTITY, OFFLINE]);
   const more = readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -67,7 +67,7 @@ async function readAll(folder, identity, names) {
         wrong.push(`${f.path} is not the file that was built`);
       if (!TEXT.test(f.path)) continue;
       const text = body.toString('utf8');
-      const here = join(PUBLIC, f.path);
+      const here = join(repository, f.path);
       const known = () =>
         f.part === 'site' && existsSync(here) && digest(readFileSync(here)) === f.sha256;
       for (const [what, shape] of Object.entries(PRIVATE))
@@ -83,47 +83,40 @@ async function readAll(folder, identity, names) {
   return { wrong: wrong.sort(), found };
 }
 
-/** The build's own offline worker, outside a browser: does it accept the list, and is there what it keeps? */
+/** The build's own offline worker, outside a browser: does it accept its list (it asks for every file it keeps itself),
+ * and does that list, and the build's own offline list, name every file of the app? */
 async function offline(folder, identity) {
   const read = (path) => readFileSync(join(folder, path));
   const wrong = [];
-  const files = new Map(identity.files.map((f) => [f.path, f.sha256]));
-  if (digest(read(OFFLINE)) !== identity.offline.sha256)
-    wrong.push(`${OFFLINE} is not the one that was built`);
-  const shell = new Map(JSON.parse(read(OFFLINE)).shell);
-  const lacks = identity.files.filter(
-    (f) => f.part !== 'recordings' && shell.get(f.path) !== f.sha256,
-  );
-  if (lacks.length) wrong.push(`${OFFLINE} lacks ${some(lacks.map((f) => f.path))}`);
-  const { Headers, Request, Response, TextDecoder, TextEncoder } = globalThis;
-  const worker = vm.createContext({
-    self: { registration: { scope: 'https://whole.test/' }, addEventListener() {} },
-    crypto: webcrypto,
-    ...{ Headers, Request, Response, TextDecoder, TextEncoder, URL },
-  });
+  const lacking = (what, rows, files) => {
+    const hashes = new Map(rows);
+    const lacks = files.filter((f) => hashes.get(f.path) !== f.sha256).map((f) => f.path);
+    if (lacks.length) wrong.push(`${what} lacks ${some(lacks)}`);
+  };
   try {
+    const text = read(OFFLINE);
+    if (digest(text) !== identity.offline.sha256)
+      wrong.push(`${OFFLINE} is not the one that was built`);
+    lacking(
+      OFFLINE,
+      JSON.parse(text).shell,
+      identity.files.filter((f) => f.part !== 'recordings'),
+    );
+    lacking(
+      LIST,
+      JSON.parse(read(LIST)).files.map((f) => [f.path, f.sha256]),
+      identity.files.filter((f) => !f.path.startsWith('api/') && f.path !== LIST),
+    );
+    const { Headers, Request, Response, TextDecoder, TextEncoder } = globalThis;
+    const worker = vm.createContext({
+      self: { registration: { scope: 'https://whole.test/' }, addEventListener() {} },
+      crypto: webcrypto,
+      ...{ Headers, Request, Response, TextDecoder, TextEncoder, URL },
+    });
     vm.runInContext(read('sw.js').toString(), worker);
-    const { entries } = await worker.validateRelease(
-      new Response(read(LIST)),
-      new Response(read('sw.js')),
-    );
-    const kept = [...entries.keys()].map((url) =>
-      decodeURIComponent(url.slice('https://whole.test/'.length)),
-    );
-    const out = identity.files
-      .map((f) => f.path)
-      .filter((p) => !p.startsWith('api/') && p !== LIST && !kept.includes(p || '.'));
-    // (the start page stands in the list under the address of the app itself)
-    const unnamed = out.filter((p) => p !== 'index.html' && p !== '404.html');
-    if (unnamed.length) wrong.push(`its list lacks ${some(unnamed)}`);
-    const wants = vm.runInContext(
-      '[...SHELL, ...BOOT_DATA, ...GUIDED_ROOM, ...SPEAK_ROOM]',
-      worker,
-    );
-    const gone = wants.filter((p) => !files.has(p === '.' ? 'index.html' : p));
-    if (gone.length) wrong.push(`it keeps what is not there: ${some(gone)}`);
+    await worker.validateRelease(new Response(read(LIST)), new Response(read('sw.js')));
   } catch (error) {
-    wrong.push(`the worker refuses its list: ${error.message}`);
+    wrong.push(`the worker refuses: ${error.message}`);
   }
   return wrong;
 }
@@ -190,7 +183,15 @@ async function walks(folder, identity, { via, port, out }) {
 
 export async function checkWhole(
   folder,
-  { walk = true, via = ['env'], port = 0, out = null, names = [], say = console.log } = {},
+  {
+    walk = true,
+    via = ['env'],
+    port = 0,
+    out = null,
+    names = [],
+    repository = PUBLIC,
+    say = console.log,
+  } = {},
 ) {
   folder = resolve(folder);
   const identity = JSON.parse(readFileSync(join(folder, IDENTITY), 'utf8'));
@@ -203,7 +204,7 @@ export async function checkWhole(
   const plain = names
     .map((name) => name.trim().replace(/[^\p{L}\p{N} _-]/gu, ''))
     .filter((name) => name.length > 2);
-  const { wrong, found } = await readAll(folder, identity, plain);
+  const { wrong, found } = await readAll(folder, identity, plain, repository);
   line(
     'files',
     wrong,
