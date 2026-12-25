@@ -359,7 +359,13 @@ function makePage() {
             json: async () => files[String(url).split('/data/')[1]] || {},
           })
         : new Promise(() => {}),
-    bringIn: async (url) => (url.endsWith('kyoto/kyoto.mjs') ? { mountKyoto } : {}),
+    // no private sky lies beside this copy: the door says so, as the app's own does
+    bringIn: async (url) =>
+      url.endsWith('kyoto/kyoto.mjs')
+        ? { mountKyoto }
+        : url.includes('night-door.mjs')
+          ? { nightPlan: () => null }
+          : {},
   });
   vm.createContext(window);
 
