@@ -124,6 +124,17 @@ test('each fault is named', async () => {
       {},
       (w) => first(w, (page) => `${page}\nwindow.__bunkiFirstWave = {"modules":["/gone.mjs"]};`),
     ],
+    [
+      'opening',
+      /the mark of the new sky in index\.html/u,
+      {},
+      (w) =>
+        first(
+          w,
+          (page) =>
+            `${page.replace(/<html[^>]*>/u, '')}<html lang="en"><script>'newSky' in document.documentElement.dataset</script>`,
+        ),
+    ],
   ]) {
     const w = await world(more);
     try {

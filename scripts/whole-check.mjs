@@ -9,7 +9,8 @@
 //           repository already is counted, not refused; so are names (--names, and that of this computer's account),
 //           because a dictionary and its sentences are full of them.
 // offline   the build's own offline worker accepts its list, and everything it keeps for a visit without a network is there
-// opening   every file that the page asks for in its first seconds is there
+// opening   every file that the page asks for in its first seconds is there, and a page that asks for the mark of the
+//           new sky (data-new-sky on its html element) carries it
 // walk      scripts/whole-walk.mjs at both sizes in both engines, on the folder served here. --via puts a command in front
 //           of each of the four (a queue that starts one browser at a time); it is handed URL=…, SIZE=…, ENGINE=… and the
 //           command to run. --out keeps the pictures.
@@ -121,7 +122,8 @@ async function offline(folder, identity) {
   return wrong;
 }
 
-/** What the start page names for its first seconds, and what the open door names, must all be there. */
+/** What the start page names for its first seconds, and what the open door names, must all be there; and the mark by
+ * which a page's first lines know that this build carries the new sky must stand where they look for it. */
 function opening(folder, identity) {
   const files = new Set(identity.files.map((f) => `/${f.path}`));
   const page = readFileSync(join(folder, 'index.html'), 'utf8');
@@ -131,7 +133,14 @@ function opening(folder, identity) {
     ...[bridge, ...styles, ...modules, ...pictures].map((p) => base + p),
     ...Object.values(JSON.parse(wave || '{}')).flat(),
   ];
-  return named.filter((address) => !files.has(address.split('?')[0]));
+  const unmarked = ['index.html', '404.html'].filter((name) => {
+    const text = files.has(`/${name}`) ? readFileSync(join(folder, name), 'utf8') : '';
+    return /data-new-sky|newSky/u.test(text) && !/<html\b[^>]*\sdata-new-sky\b/u.test(text);
+  });
+  return [
+    ...named.filter((address) => !files.has(address.split('?')[0])),
+    ...unmarked.map((name) => `the mark of the new sky in ${name}`),
+  ];
 }
 
 /** A plain static server for the folder, on this computer only. */

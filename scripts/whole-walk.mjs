@@ -777,7 +777,7 @@ class Walk {
     await this.touch(
       { sel: '#night-field .ki-hit', say: `^\\s*${word}` },
       `${word} in the search of the sky`,
-      8000,
+      this.slow > 1 ? 24000 : 8000, // (the slow computer reads the dictionary for a minute)
     );
     const s = await this.until(async () => {
       const now = await this.state();
