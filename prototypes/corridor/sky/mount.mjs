@@ -1083,9 +1083,10 @@ function giveWay(door, error) {
 }
 
 async function mountStars(engineKind) {
-  if (engineKind === 'star7' && night && (await openNight())) return undefined;
+  // first, for either sky: a browser that draws in software alone gets the old first screen (the new sky moved at two frames a second there)
   const refused = drawingRefused();
   if (refused) return giveBack(new Error(refused));
+  if (engineKind === 'star7' && night && (await openNight())) return undefined;
   standing = engineKind;
   const enginePrefix = engineKind === 'star6' ? 'star6/' : engineKind === 'star7' ? 'star7/' : '';
   status.engine = engineKind;
