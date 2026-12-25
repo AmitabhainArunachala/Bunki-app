@@ -40,6 +40,7 @@ html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet > .word-art {
   letter-spacing: 0;
   white-space: nowrap;
 }
+.word-art-say[data-over] .word-art-line { width: max-content; }
 .word-art-say[data-down] .word-art-word { writing-mode: vertical-rl; font-size: min(calc(92cqi * var(--wa-room, .9)), 34cqi); line-height: 1; }
 .word-art-word[data-face='brush'] { font-family: 'Yuji Syuku', var(--font-headword); font-weight: 400; }
 .word-art-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 3cqi; }

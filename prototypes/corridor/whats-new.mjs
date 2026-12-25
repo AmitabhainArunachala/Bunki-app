@@ -23,9 +23,9 @@ export const ROWS = Object.freeze([
     id: 'word-art',
     ja: 'ことばが見える絵',
     en: 'Pictures that say the word',
-    lineJa: '32のことばは、まず絵で開きます。電話では下へ動かすと、パソコンでは右に、いつもの説明がそのままあります。沈む、笑う、怖い、開くも引いてみてください。',
-    lineEn: 'Thirty-two words now open on a picture that says the word. Your usual entry is all there: scroll down on a phone, look to the right on a computer. Look up 沈む, 笑う, 怖い or 開く too.',
-    go: '?read=bunki-graded-n3-feel-jingu-forest&word=%E9%9D%99%E3%81%8B',
+    lineJa: '82のことばは、まず絵で開きます。電話では下へ動かすと、パソコンでは右に、いつもの説明がそのままあります。余裕、間、掃除、滝も引いてみてください。',
+    lineEn: 'Eighty-two words now open on a picture that says the word. Your usual entry is all there: scroll down on a phone, look to the right on a computer. Look up 余裕, 間, 掃除 or 滝 too.',
+    go: '?read=bunki-graded-n3-hashira-counter&word=%E7%A5%AD%E3%82%8A',
     land: { see: '#sheet .word-art' },
   },
   {
