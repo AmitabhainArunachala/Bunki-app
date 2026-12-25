@@ -343,10 +343,11 @@ describe('seen in a browser', { timeout: 60_000 }, () => {
 
   it.skipIf(!browser)('a page is pressed, and what fails is named', async () => {
     const path = join(WORK, 'page.html');
+    const player = readFileSync(new URL('../design/studio/lib/say.js', import.meta.url), 'utf8');
     const page = (body) =>
       writeFileSync(
         path,
-        `<!doctype html><body style="margin:0">${body}<script>for (const el of document.querySelectorAll('[data-say]')) el.onclick = () => speechSynthesis.speak(new SpeechSynthesisUtterance(el.dataset.say))</script>`,
+        `<!doctype html><body style="margin:0">${body}<script>window.VOICE = { あめ: 'AAAA', した: 'AAAA' };${player}</script>`,
       );
     page('<p data-say="あめ">雨</p><button onclick="this.className = 1">Write it</button>');
     expect(await press(browser, path)).toEqual({
@@ -357,12 +358,13 @@ describe('seen in a browser', { timeout: 60_000 }, () => {
       ],
     });
     page(
-      '<button>Dead</button><p data-say="">雨</p><div style="position:relative"><p data-say="した">下</p><b style="position:absolute;inset:0;background:red"></b></div><img src="none.webp" style="width:500px;height:9px"><script>setTimeout(() => { throw new Error("oops") })</script>',
+      '<button>Dead</button><p data-say="">雨</p><p data-say="ゆき" onclick="speechSynthesis.speak(new SpeechSynthesisUtterance(this.dataset.say))">雪</p><div style="position:relative"><p data-say="した">下</p><b style="position:absolute;inset:0;background:red"></b></div><img src="none.webp" style="width:500px;height:9px"><script>setTimeout(() => { throw new Error("oops") })</script>',
     );
     const { bad } = await press(browser, path);
     for (const fault of [
       '"Dead" says nothing and changes nothing',
       '"雨" says nothing',
+      '"ゆき" says nothing when pressed. It has no recording yet', // the device's own voice doesn't count
       '"した" can’t be pressed',
       'The page is 500 wide',
       'none.webp doesn’t load',
