@@ -1,0 +1,508 @@
+/* The journal as an open book: on the left the day's print, on the right the sheet you write on. */
+:root {
+  --paper: #f4ecda;
+  --sheet: #fbf5e6;
+  --ink: #231d18;
+  --soft: #6f6252;
+  --rule: #d9cbb0;
+  --ai: #1d4e7e;
+  --shu: #b8351f;
+  --mincho: 'Hiragino Mincho ProN', 'Shippori Mincho', 'YuMincho', 'Noto Serif JP', serif;
+  --small: -apple-system, 'Hiragino Sans', 'Helvetica Neue', sans-serif;
+  --line: 2.6rem;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--paper) url('img/washi-soft.webp') center / 900px;
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  font-family: var(--mincho);
+  font-size: 20px;
+  line-height: 1.7;
+}
+p,
+h2,
+ul,
+ol,
+figure,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--ai);
+  outline-offset: 3px;
+}
+small {
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+.both {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+.both small {
+  font-family: var(--small);
+  font-size: 0.68rem;
+  opacity: 0.78;
+  letter-spacing: 0.01em;
+}
+
+/* the book */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+#picture {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  padding: 3.2rem 2.6rem 2rem 3.2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1rem;
+  background: linear-gradient(
+    to left,
+    rgb(74 52 24 / 0.2),
+    rgb(74 52 24 / 0.05) 2.2rem,
+    transparent 6rem
+  );
+}
+#picture img {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 13rem);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  animation: printed 0.7s ease-out both;
+}
+@keyframes printed {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.place {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 1.2rem;
+}
+.place b {
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+.place span {
+  color: var(--soft);
+}
+.road {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+.road::before {
+  content: '';
+  position: absolute;
+  inset: 50% 1.2rem auto;
+  height: 2px;
+  background: var(--soft);
+  opacity: 0.45;
+}
+.road li {
+  flex: 0 1 2.6rem;
+}
+.road button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  position: relative;
+}
+.road i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--soft);
+  background: var(--paper);
+  transition: transform 0.15s;
+}
+.road .walked i {
+  background: var(--shu);
+  border-color: var(--shu);
+}
+.road .here i {
+  transform: scale(1.7);
+  border-color: var(--shu);
+}
+.road button:not(:disabled):hover i {
+  transform: scale(1.7);
+}
+
+/* the sheet */
+#sheet {
+  padding: 3.4rem 4.6rem 3rem 3.4rem;
+  max-width: 54rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  background: linear-gradient(
+    to right,
+    rgb(74 52 24 / 0.16),
+    rgb(74 52 24 / 0.03) 1.6rem,
+    transparent 5rem
+  );
+}
+textarea,
+.printed {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  font-size: 1.32rem;
+  line-height: var(--line);
+  letter-spacing: 0.03em;
+  background: repeating-linear-gradient(
+      transparent 0 calc(var(--line) - 1px),
+      var(--rule) calc(var(--line) - 1px) var(--line)
+    )
+    local;
+}
+textarea {
+  min-height: calc(var(--line) * 9);
+  outline: 0;
+  caret-color: var(--shu);
+}
+textarea::placeholder {
+  color: var(--soft);
+  opacity: 0.8;
+}
+.printed {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.habit {
+  align-self: flex-start;
+  padding: 0.35rem 0;
+  text-align: left;
+  color: var(--soft);
+}
+.habit .both,
+h2 .both {
+  align-items: flex-start;
+}
+.when {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 1.4rem;
+  align-items: end;
+  padding: 1.1rem 1.2rem 1.2rem;
+  background: rgb(255 252 242 / 0.75);
+  border-left: 5px solid var(--ai);
+}
+.when label {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+}
+.when input:not([type]),
+.slip input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.2rem 0.1rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: none;
+}
+.minutes {
+  display: flex;
+  gap: 1.1rem;
+}
+.minutes label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+}
+input[type='radio'],
+input[type='checkbox'] {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--shu);
+}
+blockquote {
+  padding: 0.2rem 0 0.2rem 1rem;
+  border-left: 5px solid var(--shu);
+  font-size: 1.12rem;
+}
+blockquote small {
+  display: block;
+  font-family: var(--small);
+  color: var(--soft);
+}
+.asked {
+  align-self: flex-start;
+  padding: 0.7rem 1.2rem;
+  color: #fdf7e8;
+  background: var(--ai);
+  font-size: 1.12rem;
+  animation: laid 0.3s ease-out;
+}
+@keyframes laid {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) rotate(-1deg);
+  }
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.2rem;
+}
+.foot.end {
+  justify-content: flex-end;
+}
+.seal,
+.small,
+.plain,
+.next {
+  min-height: 52px;
+  padding: 0.5rem 1.4rem;
+}
+.seal,
+.small {
+  color: #fdf5e6;
+  background: var(--shu);
+  box-shadow: inset 0 0 0 2px rgb(255 240 214 / 0.35);
+}
+.seal:active,
+.small:active,
+.plain:active,
+.next:active {
+  transform: translateY(2px);
+}
+.seal:disabled {
+  background: #a99a83;
+}
+.plain,
+.next {
+  border: 2px solid var(--ink);
+}
+.next {
+  align-self: flex-end;
+}
+.saved,
+.enough,
+.none {
+  font-family: var(--small);
+  font-size: 0.76rem;
+  color: var(--soft);
+}
+.saved {
+  text-align: right;
+  min-height: 1.2em;
+}
+.none,
+.enough,
+.care,
+.clean {
+  padding: 0.9rem 1.2rem;
+  color: var(--ink);
+  background: rgb(255 252 242 / 0.8);
+  border-left: 5px solid var(--ai);
+}
+.none .both,
+.enough .both,
+.care .both,
+.clean .both,
+.hit .both {
+  align-items: flex-start;
+}
+
+/* going through it */
+.mark {
+  padding: 0 0.1em;
+  line-height: inherit;
+  background: linear-gradient(var(--shu), var(--shu)) 0 calc(100% - 0.42rem) / 100% 3px no-repeat;
+}
+.mark sup {
+  margin-right: 0.15em;
+  font-size: 0.6em;
+  color: var(--shu);
+}
+.mark.chosen {
+  background-color: rgb(184 53 31 / 0.13);
+}
+.mark.seen {
+  background-image: linear-gradient(var(--ai), var(--ai));
+}
+.mark.seen sup {
+  color: var(--ai);
+}
+.slip {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.3rem 1.5rem 1.4rem;
+  background: var(--sheet);
+  box-shadow:
+    0 1px 0 rgb(74 52 24 / 0.35),
+    0 10px 22px -14px rgb(74 52 24 / 0.6);
+  animation: laid 0.25s ease-out;
+}
+.hint {
+  font-size: 1.12rem;
+}
+.slip input {
+  font-size: 1.32rem;
+}
+.was {
+  color: var(--soft);
+  text-decoration: line-through;
+  text-decoration-color: var(--shu);
+}
+.now {
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+.mine {
+  display: grid;
+  gap: 0.1rem;
+}
+.mine small,
+.mine em,
+.why {
+  font-family: var(--small);
+  font-size: 0.82rem;
+  font-style: normal;
+  line-height: 1.55;
+}
+.mine small {
+  color: var(--soft);
+}
+.hit {
+  color: var(--ai);
+}
+h2 {
+  margin-bottom: 0.7rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.words {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.8rem;
+}
+.words label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+}
+.words ruby {
+  font-size: 1.25rem;
+}
+.words span {
+  font-family: var(--small);
+  font-size: 0.82rem;
+  color: var(--soft);
+}
+.pair {
+  display: grid;
+  gap: 2rem;
+}
+.pair section:first-child .printed {
+  color: var(--soft);
+}
+mark {
+  color: var(--shu);
+  font-weight: 600;
+  background: none;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --line: 2.35rem;
+  }
+  body {
+    font-size: 18px;
+  }
+  main {
+    display: block;
+  }
+  #picture {
+    position: static;
+    height: auto;
+    padding: max(0.6rem, env(safe-area-inset-top)) 0.6rem 0;
+    gap: 0.2rem;
+    background: none;
+  }
+  #picture img {
+    height: 27vh;
+    object-fit: cover;
+    object-position: 50% 30%;
+  }
+  .place b {
+    font-size: 1.25rem;
+  }
+  .road::before {
+    inset-inline: 0.8rem;
+  }
+  #sheet {
+    padding: 0.6rem 1.2rem max(1.6rem, env(safe-area-inset-bottom));
+    gap: 1.1rem;
+    background: none;
+  }
+  textarea,
+  .printed {
+    font-size: 1.2rem;
+  }
+  textarea {
+    min-height: calc(var(--line) * 6);
+  }
+  .when {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
