@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { buildWhole } from '../build-whole.mjs';
+import { buildWhole, dress } from '../build-whole.mjs';
 
 const door = readFileSync(
   new URL('../../prototypes/corridor/sky/night-door.mjs', import.meta.url),
@@ -377,5 +377,109 @@ test('refused with nothing left behind when a part is missing', async () => {
     } finally {
       rmSync(w.root, { recursive: true, force: true });
     }
+  }
+});
+
+const plainPage = (place = '') =>
+  `<!doctype html>\n<html lang="ja" data-live-depth="1">\n  <head>\n    <title>KAIRO</title>\n${place}\n  </head>\n  <body>\n    <div id="app"></div>\n  </body>\n</html>\n`;
+const roomsList = {
+  title: 'Night rooms',
+  weave: ['rooms', 'pages'],
+  styles: ['frame.css', 'art/more.css'],
+  modules: ['rooms.mjs'],
+};
+
+test('the page wears the rooms’ design the sky carries, by address alone, and only once', () => {
+  const w = world();
+  try {
+    const page = plainPage();
+    assert.equal(dress(page), page, 'no sky: the page as it came');
+    assert.equal(dress(page, { sky: w.sky }), page, 'a sky without the list: the page as it came');
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify(roomsList));
+    for (const f of ['frame.css', 'art/more.css', 'rooms.mjs']) w.lay(`sky/owners/rooms/${f}`);
+    const worn = dress(page, { sky: w.sky });
+    assert.match(worn, /<html data-weave="rooms pages" lang="ja" data-live-depth="1">/u);
+    assert.match(worn, /<title>Night rooms<\/title>/u);
+    assert.ok(
+      worn.includes(
+        '    <link rel="stylesheet" href="/_night/rooms/frame.css" />\n    <link rel="stylesheet" href="/_night/rooms/art/more.css" />\n  </head>',
+      ),
+      'the style sheets close the head, in the list’s order',
+    );
+    assert.ok(
+      worn.includes('    <script type="module" src="/_night/rooms/rooms.mjs"></script>\n  </body>'),
+      'the modules close the body',
+    );
+    assert.equal(dress(worn, { sky: w.sky }), worn, 'a page that wears it is not dressed twice');
+    assert.equal(dress(page, { sky: w.sky }), worn, 'the same page and folder give the same page');
+    // nothing of the design itself is in the page: addresses only
+    assert.equal(/<style|_weave/u.test(worn.replace(page, '')), false);
+
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify({ ...roomsList, modules: ['gone.mjs'] }));
+    assert.throws(() => dress(page, { sky: w.sky }), /names what is not there: gone\.mjs/u);
+    w.lay(
+      'sky/owners/rooms/rooms.json',
+      JSON.stringify({ ...roomsList, styles: ['../bridge/bridge.css'] }),
+    );
+    assert.throws(() => dress(page, { sky: w.sky }), /names what is not there/u);
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify({ ...roomsList, styles: ['rooms.mjs'] }));
+    assert.throws(() => dress(page, { sky: w.sky }), /mixes style sheets and modules/u);
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify({ ...roomsList, weave: ['a b"'] }));
+    assert.throws(() => dress(page, { sky: w.sky }), /no plain words/u);
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify(roomsList));
+    assert.throws(() => dress('<!doctype html>\n<body>', { sky: w.sky }), /no single place/u);
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
+test('the whole build lays the rooms’ design beside the sky and both pages wear it', async () => {
+  const w = world();
+  try {
+    const place = readFileSync(
+      new URL('../../prototypes/corridor/index.html', import.meta.url),
+      'utf8',
+    ).match(/^ *<!-- first moment of the new sky.*$/mu)[0];
+    for (const page of ['index.html', '404.html']) w.lay(`site/${page}`, plainPage(place));
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify(roomsList));
+    for (const f of ['frame.css', 'art/more.css', 'rooms.mjs', 'art/desk.webp'])
+      w.lay(`sky/owners/rooms/${f}`);
+    const id = await buildWhole({ site: w.site, sky: w.sky, out: w.out });
+    assert.equal(id.rooms, '/_night/rooms/rooms.json');
+    for (const page of ['index.html', '404.html']) {
+      const text = readFileSync(join(w.out, page), 'utf8');
+      assert.match(text, /<html data-weave="rooms pages" /u, page);
+      assert.match(text, /href="\/_night\/rooms\/frame\.css"/u, page);
+      assert.match(text, /src="\/_night\/rooms\/rooms\.mjs"/u, page);
+      assert.match(text, /first-light|document\.title/u, `${page} keeps the sky’s first moment`);
+    }
+    // what the pages ask for is in the folder, and the offline worker's list names it with the page that asks
+    const named = new Map(
+      JSON.parse(readFileSync(join(w.out, 'build-identity.json'), 'utf8')).files.map((f) => [
+        f.path,
+        f.sha256,
+      ]),
+    );
+    for (const f of ['frame.css', 'art/more.css', 'rooms.mjs', 'art/desk.webp', 'rooms.json'])
+      assert.equal(
+        named.get(`_night/rooms/${f}`),
+        sha(readFileSync(join(w.out, '_night/rooms', f))),
+        f,
+      );
+    assert.equal(named.get('index.html'), sha(readFileSync(join(w.out, 'index.html'))));
+
+    // a list that names a missing file stops the build and leaves nothing
+    const again = join(w.root, 'again');
+    w.lay('sky/owners/rooms/rooms.json', JSON.stringify({ ...roomsList, styles: ['gone.css'] }));
+    await assert.rejects(
+      buildWhole({ site: w.site, sky: w.sky, out: again }),
+      /names what is not there: gone\.css/u,
+    );
+    assert.deepEqual(
+      readdirSync(w.root).filter((n) => n.startsWith('again')),
+      [],
+    );
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
   }
 });
