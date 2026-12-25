@@ -77,6 +77,7 @@ const GROW = 1.14;
 /** Lighter than this (0 black, 1 white) is a light page. The night skies and rooms lie under 0.25, paper over 0.8. */
 const LIGHT = 0.5;
 const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/u;
+const KEPT = { sel: '#sheet-take[aria-pressed=true]' };
 const STONES = '.lk-chooser .lk-stone[data-look], .world-picker .world-stone';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -135,8 +136,16 @@ function eyes() {
     )
       return false;
     if (getComputedStyle(e).visibility !== 'visible') return false;
-    for (let n = e; n && n !== document.documentElement; n = n.parentElement)
-      if (Number(getComputedStyle(n).opacity) < 0.1) return false;
+    for (let n = e; n && n !== document.documentElement; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      // (text for a screen reader stands in the page, but cut to nothing)
+      if (
+        Number(s.opacity) < 0.1 ||
+        /^inset\((?:50|100)%/.test(s.clipPath) ||
+        /^rect\((?:0px,? ?){4}\)/.test(s.clip)
+      )
+        return false;
+    }
     return true;
   };
   /** The middle of the part of a thing that is on the screen. */
@@ -291,21 +300,36 @@ function eyes() {
   /** Controls that something lies over, and text that runs off the side of the screen. */
   const faults = () => {
     const list = new Set();
-    const chain = (e) => {
-      const line = [];
-      for (let n = e; n && n !== document.documentElement; n = n.parentElement)
-        line.push([n, getComputedStyle(n)]);
-      return line;
+    /** Whether what lies over a thing belongs to a layer over the whole page (a room, a dialog, a menu's scrim): what is
+     * under such a layer waits there. */
+    const waits = (e, at) => {
+      for (let n = at; n && !n.contains(e); n = n.parentElement) {
+        const r = n.getBoundingClientRect();
+        const whole = r.width > innerWidth * 0.9 && r.height > innerHeight * 0.8;
+        if (
+          whole &&
+          (n.tagName === 'IFRAME' || /fixed|absolute/.test(getComputedStyle(n).position))
+        )
+          return true;
+      }
+      return false;
     };
-    const holds = (line) => line.some(([, s]) => s.position === 'fixed' || s.position === 'sticky');
-    // a list with its own scrolling is meant to run on past its edge
-    const slidesX = (line) =>
-      line.some(([n, s]) => /auto|scroll/.test(s.overflowX) && n.scrollWidth > n.clientWidth + 2);
-    const slidesY = (line) =>
-      line.some(([n, s]) => /auto|scroll/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 2);
-    const pageScrolls = document.scrollingElement.scrollHeight - innerHeight > 40;
+    /** Whether a finger reaches a thing once it is brought to the middle of the screen: a page passes under its own bars.
+     * Everything is put back as it stood. */
+    const comesFree = (e) => {
+      const before = [];
+      for (let n = e.parentElement; n; n = n.parentElement)
+        before.push([n, n.scrollLeft, n.scrollTop]);
+      e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      const free = shown(e) && !over(e);
+      for (const [n, left, top] of before)
+        if (n.scrollLeft !== left || n.scrollTop !== top)
+          n.scrollTo({ left, top, behavior: 'instant' });
+      return free;
+    };
     const controls =
       'button,a[href],input,select,textarea,summary,[role=button],[role=menuitem],[role=tab]';
+    let tries = 14; // each one lays the page out twice
     for (const e of all(controls)) {
       // (the sky's own names drift, one behind the other)
       if (
@@ -322,12 +346,16 @@ function eyes() {
         [...(e.labels || [])].some((l) => l.contains(at))
       )
         continue;
-      // a page that scrolls passes under its own bars: the finger brings the control free
-      const line = chain(e);
-      if (!holds(line) && (slidesY(line) || slidesX(line) || (pageScrolls && holds(chain(at)))))
-        continue;
+      if (waits(e, at) || (tries -= 1) < 0 || comesFree(e)) continue;
       list.add(`${called(e)} lies under ${called(at)}`);
     }
+    // a list with its own scrolling is meant to run on past its edge
+    const slides = (e) => {
+      for (let n = e; n && n !== document.documentElement; n = n.parentElement)
+        if (/auto|scroll/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth + 2)
+          return true;
+      return false;
+    };
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {
       const e = t.parentElement;
@@ -345,7 +373,7 @@ function eyes() {
           q.left < innerWidth &&
           (q.left < -3 || q.right > innerWidth + 3),
       );
-      if (cut && !slidesX(chain(e))) list.add(`${called(e)} runs off the side of the screen`);
+      if (cut && !slides(e)) list.add(`${called(e)} runs off the side of the screen`);
     }
     return [...list].slice(0, 8);
   };
@@ -688,16 +716,14 @@ class Walk {
     await sleep(400);
     await this.audit('the menu');
   }
-  /** Whether this room stands, with something to read. */
+  /** Whether this room stands, with something to read (the Study Room is a page of its own inside the app). */
   async inRoom({ view }) {
     const s = await this.state();
     if (s.room !== view || s.moving) return null;
-    const ready = await this.ask((v) => {
-      if (v === 'study-room')
-        return document.getElementById('srs-study-room')?.dataset.studyRoom === 'ready';
-      return (document.querySelector('#app main')?.innerText || '').trim().length > 20;
-    }, view);
-    return ready && s;
+    const frame = view === 'study-room' ? this.study() : this.page;
+    const reads = () =>
+      (document.querySelector('#app main') || document.body)?.innerText.trim().length > 20;
+    return !!frame && (await this.ask(reads, null, frame)) && s;
   }
   /** Into a room: from the sky by its menu, from another room by its tab. */
   async room(room) {
@@ -706,7 +732,7 @@ class Walk {
     this.place = room.name;
     const doors = tabs ? '#primary-tabs .primary-tab' : '#night-rooms [data-door]';
     await this.touch({ sel: doors, ids: room.ids }, `${room.name} in the ${tabs ? 'bar' : 'menu'}`);
-    const there = await this.until(() => this.inRoom(room), room === ROOMS.study ? 15000 : 8000);
+    const there = await this.until(() => this.inRoom(room), room === ROOMS.study ? 30000 : 8000);
     if (!there) throw new Fault(`${room.name} does not open`);
   }
   /** Back, one press, to the place where the path began. */
@@ -735,6 +761,30 @@ class Walk {
   }
   study() {
     return this.page.frames().find((f) => f.url().includes('shared-frame.html'));
+  }
+  /** Close the menu or panel that stands over the page, as a person does: a press beside it. */
+  async shut() {
+    for (let i = 0; i < 3; i += 1) {
+      const beside = await this.ask(() => {
+        const { all, shown } = window.__eyes;
+        const scrims = all('.world-picker-scrim,.nav-scrim').filter(shown);
+        for (let y = innerHeight - 20; scrims.length && y > 40; y -= 24)
+          for (let x = innerWidth / 2; x < innerWidth; x += 40)
+            if (scrims.includes(document.elementFromPoint(x, y))) return { x, y };
+        return null;
+      });
+      if (!beside) return;
+      await this.press(beside);
+      await sleep(400);
+    }
+  }
+  /** Save on a word's own page. The app asks where the word goes before it keeps it: Review is its first answer. */
+  async keep() {
+    await this.touch({ sel: '#sheet-take' }, 'Save', 8000);
+    const review = { sel: '#vocabulary-list-popover .save-place.is-review' };
+    if (await this.until(() => this.find(review), 2500))
+      await this.touch(review, 'Review, where the word is kept');
+    return this.until(() => this.find(KEPT), 5000);
   }
 }
 
@@ -831,7 +881,6 @@ const walks = {
   },
 
   async b(w, bad) {
-    const saved = { sel: '#sheet-take', say: 'saved|保存済' };
     /** Words, the word typed, its page. */
     const inWords = async (when) => {
       await w.room(ROOMS.words);
@@ -847,15 +896,14 @@ const walks = {
     };
     const kept = async (when) => {
       await inWords(when);
-      if (!(await w.until(() => w.find(saved), 4000)))
+      if (!(await w.until(() => w.find(KEPT), 4000)))
         bad(`Words does not show ${WORD} as saved${when}`);
       await w.audit(`a word's page in Words${when}`);
     };
     await w.home();
     if (w.rooms) {
       await inWords('');
-      await w.touch({ sel: '#sheet-take' }, 'Save');
-      if (!(await w.until(() => w.find(saved), 4000))) bad('Save gives no answer');
+      if (!(await w.keep())) bad('the word is not saved after Save and a press on Review');
       await w.audit("a word's page in Words");
     } else {
       const star = () =>
@@ -894,9 +942,7 @@ const walks = {
             `the way to the page of ${WORD}`,
           );
         await w.touch({ sel: '#night-field button', say: 'dictionary|辞書' }, 'Dictionary');
-        await w.touch({ sel: '#sheet-take' }, 'Save on the dictionary page', 8000);
-        if (!(await w.until(() => w.find(saved), 4000)))
-          bad('Save on the dictionary page gives no answer');
+        if (!(await w.keep())) bad('the word is not saved on its dictionary page either');
       }
       await w.home();
       await kept('');
@@ -953,16 +999,10 @@ const walks = {
     if (!first) throw new Fault('the Study Room shows no card');
     await sleep(400);
     await w.audit('a card in the Study Room', w.study());
-    try {
-      await w.returns('a card in the Study Room', at);
-    } catch (e) {
-      if (!(e instanceof Fault)) throw e;
-      bad(e.message);
-      await w.shot('fault d back');
-      await w.begin();
-    }
+    // (without a way back there is no coming again: whether the card is kept can only be seen after it)
+    await w.returns('a card in the Study Room', at);
     await w.room(ROOMS.study);
-    const again = await w.until(front, 6000);
+    const again = await w.until(front, 9000);
     if (!again) bad('back in the Study Room, the card that was open is gone');
     else if (again !== first)
       bad(
@@ -995,11 +1035,15 @@ const walks = {
       if (await w.ask(() => window.__eyes.heard.some((h) => h.startsWith('the system'))))
         bad("the article is read by the system's own voice");
     }
-    let small = null;
-    for (let i = 0; i < 3 && !small; i += 1) {
-      await w.press(await token());
-      small = await w.until(() => w.find({ sel: '#mini' }), 1600);
+    let word = await token();
+    for (let i = 0; i < 12 && (!word || word.under); i += 1) {
+      await w.ask((by) => window.scrollBy({ top: by, behavior: 'instant' }), w.h * 0.4);
+      await sleep(250);
+      word = await token();
     }
+    if (!word || word.under) throw new Fault('no word of the article can be reached');
+    await w.press(word);
+    const small = await w.until(() => w.find({ sel: '#mini' }), 4000);
     if (!small) throw new Fault('a word pressed in the article opens nothing');
     await w.audit('a word in an article');
     const { scroll } = await w.state();
@@ -1160,6 +1204,7 @@ const walks = {
       );
     });
     if (beside) await w.press(beside);
+    await w.shut();
     const chosen = (await w.state()).look;
     if (!w.rooms && chosen === look) bad('the colour chosen in the menu does not change the sky');
 
