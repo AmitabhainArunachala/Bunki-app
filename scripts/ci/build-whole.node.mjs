@@ -67,19 +67,25 @@ function world() {
   );
   for (const path of boot) lay(`site/${path}`);
   lay('site/sw.js', oldStamp + plainWorker);
-  lay('site/index.html', '<!doctype html>');
-  lay('site/404.html', '<!doctype html>');
+  const place = readFileSync(
+    new URL('../../prototypes/corridor/index.html', import.meta.url),
+    'utf8',
+  ).match(/^ *<!-- first moment of the new sky.*$/mu)[0];
+  for (const page of ['index.html', '404.html'])
+    lay(`site/${page}`, `<!doctype html>\n${place}\n<body>`);
   lay('site/sky/mount.mjs', 'export {}');
   lay('site/sky/night-door.mjs', door);
   for (const f of [
     'bridge/bridge.mjs',
     'bridge/bridge.css',
+    'bridge/first-light.css',
     'voice/say.mjs',
     'air/tsuki.webp',
     'words/00.json',
     'bridge/notes.md',
   ])
     lay(`sky/owners/${f}`);
+  lay('sky/owners/bridge/first-light.mjs', "document.title = '$&';\n");
   lay('sky/recordings/map.json', '{}');
   lay(`sky/recordings/${clip}`, 'sound');
   lay('sky/recordings/stray.txt');
@@ -134,6 +140,17 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
         f.sha256,
         f.path,
       );
+    for (const page of ['index.html', '404.html'])
+      assert.equal(
+        readFileSync(join(w.out, page), 'utf8'),
+        "<!doctype html>\n    <style>\nx    </style>\n    <script>\ndocument.title = '$&';\n    </script>\n<body>",
+        'the first moment stands in its place, letter for letter',
+      );
+    assert.match(
+      readFileSync(join(w.site, 'index.html'), 'utf8'),
+      /empty here/u,
+      'the site keeps its own page',
+    );
     assert.equal(id.site.gitSha, 'a'.repeat(40));
     assert.deepEqual(
       JSON.parse(readFileSync(join(w.out, 'whole-identity.json'), 'utf8')).door,
@@ -194,6 +211,9 @@ test('refused with nothing left behind when a part is missing', async () => {
     ['the door', (w) => rmSync(join(w.site, 'sky/night-door.mjs'))],
     ['not the shut door', (w) => w.lay('site/sky/night-door.mjs', 'export const NIGHT = {};\n')],
     ['no stamp', (w) => w.lay('site/sw.js', plainWorker)],
+    ['no place for the sky’s first moment', (w) => w.lay('site/404.html', '<!doctype html>')],
+    ['first-light.css', (w) => rmSync(join(w.sky, 'owners/bridge/first-light.css'))],
+    ['its own place', (w) => w.lay('sky/owners/bridge/first-light.mjs', "'</script>'")],
     ['the street’s kyoto.css', (w) => rmSync(join(w.street, 'kyoto.css'))],
     ['no content type', (w) => w.lay('site/tool.exe')],
     ['already stands', (w) => mkdirSync(w.out)],

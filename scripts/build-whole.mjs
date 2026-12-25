@@ -11,8 +11,9 @@
 // --link    hard links in place of copies where the disk allows (for a proof; a packed app wants copies)
 //
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
-// sky/night-door.mjs is written on. Nothing here goes back into this repository, and no page is patched when served:
-// a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
+// sky/night-door.mjs is written on. The page's one empty place gets the sky's first moment (its first-light files, by
+// value), so that a visit that opens in the sky is night from the first paint and not paper until the sky stands.
+// Nothing here goes back into this repository, and no page is patched when served: a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
 // Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
 // makes them: the opened door, /_night/ and the new street are named. /api/ (the clips) never passes through the worker.
@@ -87,7 +88,15 @@ const DOOR = {
 };
 
 // written new for the whole folder, never linked: a link would change the site build it came from
-const REMADE = new Set(['sky/night-door.mjs', 'sw.js', 'build-identity.json']);
+const PAGES = ['index.html', '404.html'];
+const REMADE = new Set([...PAGES, 'sky/night-door.mjs', 'sw.js', 'build-identity.json']);
+const LIGHT = {
+  place: /^ *<!-- first moment of the new sky: empty here\..*-->$/mu,
+  parts: [
+    ['bridge/first-light.css', 'style'],
+    ['bridge/first-light.mjs', 'script'],
+  ],
+};
 const STREET = 'sky/kyoto/';
 const VOICE_ROUTE = 'api/voice-route.json';
 const digest = (body) => createHash('sha256').update(body).digest('hex');
@@ -165,8 +174,12 @@ export async function buildWhole({
   const siteIdentity = JSON.parse(
     readFileSync(need(join(site, 'build-identity.json'), 'the site build’s identity'), 'utf8'),
   );
-  need(join(site, 'index.html'), 'the site’s page');
-  need(join(site, '404.html'), 'the site’s page for a wrong address');
+  const pages = PAGES.map((name) => [
+    name,
+    readFileSync(need(join(site, name), `the site’s page ${name}`), 'utf8'),
+  ]);
+  for (const [name, text] of pages)
+    if (!LIGHT.place.test(text)) refuse(`no place for the sky’s first moment in ${name}`);
   const workerText = readFileSync(need(join(site, 'sw.js'), 'the site’s offline worker'), 'utf8');
   const stamp = /^self\.KAIRO_ASSET_VERSION = "[0-9a-f]{64}";\n/u.exec(workerText)?.[0];
   if (!stamp)
@@ -184,6 +197,13 @@ export async function buildWhole({
   const recordings = join(sky, 'recordings');
   for (const name of [DOOR.bridge, ...DOOR.styles.slice(0, 1), ...DOOR.modules.slice(0, 1)])
     need(join(owners, name), `the new sky’s ${name}`);
+  const light = LIGHT.parts
+    .map(([name, tag]) => {
+      const text = readFileSync(need(join(owners, name), `the new sky’s ${name}`), 'utf8');
+      if (/<\/(?:script|style)/iu.test(text)) refuse(`${name} would end its own place in the page`);
+      return `    <${tag}>\n${text}    </${tag}>`;
+    })
+    .join('\n');
   need(join(recordings, 'map.json'), 'the recordings’ map');
   need(join(sky, 'voice-route.json'), 'the voice route');
   const present = (name) => existsSync(join(owners, name));
@@ -264,6 +284,12 @@ export async function buildWhole({
     const hands = await Promise.allSettled(Array.from({ length: AT_ONCE }, lay));
     const failed = hands.find((one) => one.status === 'rejected');
     if (failed) throw failed.reason;
+    // the sky's first moment, in the page's one empty place
+    for (const [name, text] of pages) {
+      const page = Buffer.from(text.replace(LIGHT.place, () => light));
+      writeFileSync(join(stage, name), page);
+      record(name, 'door', page);
+    }
     // the one switch, written on
     const doorText = [
       '// Written by scripts/build-whole.mjs: this build carries the new sky. The shut door stands in the repository.',
