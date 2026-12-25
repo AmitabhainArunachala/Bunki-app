@@ -242,6 +242,8 @@ export function spokenSentences(text) {
   return sentencesOf(text).map((sentence) => ({ text: spokenText(sentence.text) })).filter((sentence) => sentence.text);
 }
 
+const LEVEL_WAIT_MS = 1500;
+
 /** `gapSleep` is the pause between two sentences of a read (the queue's `sleep`); the page gives one that does not wait
  * while it is hidden (modules/reader-pocket.mjs, L1). The one retry after a 503 waits on it too (fix round 1, the
  * review's F2: hidden, the retry goes at once; shown, after 2 s as before). Without it the seam's own `sleep` is both.
@@ -531,6 +533,8 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     for (const asker of waiting) asker.resolve(outcome);
   }
 
+  /** Under what a word's clip was kept while it was still asked for in kana; null where no reading goes with the text. */
+  const keyOfKana = (voiceKey, reading) => { const kana = reading ? spokenText(reading) : ''; return kana ? `${voiceKey}|${kana}` : null; };
   /** The clip for one sentence: its recording, or the server's clip; otherwise the read ends with the reason. */
   async function clipFor(sentence, voiceKey, signal, owner) {
     if (sentence.recorded && typeof recorded === 'function') return { recorded: sentence.recorded, source: 'recorded' };
@@ -544,8 +548,16 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     // a clip this device has kept plays at once, with no request, online or offline (B3): this page's memory, then the store
     const kept = await keptClip(key, signal, owner.press && !owner.manual && isVoiceKey(voiceKey) && voiceKey.startsWith('article:'));
     if (kept) return kept;
+    // A word is asked for as it is written, with its kana beside it (voice-readings.mjs). Where that sound is not to be had,
+    // the one this device holds under the kana is heard: a clip of before, or one of the star sky's own recordings.
+    const orKana = async (why) => {
+      const earlier = keyOfKana(voiceKey, sentence.reading);
+      const clip = earlier ? await keptClip(earlier, signal) : null;
+      if (clip) return clip;
+      throw silence(why);
+    };
     // Stop before the remote-cache path, including when an identical request is already in flight.
-    if (owner.keptOnly) throw silence('recording-missing');
+    if (owner.keptOnly) return orKana('recording-missing');
     // A read that no press authorized may only look; a pressed read uses the regular route it always had.
     const cacheOnly = owner.cacheOnly !== false;
     for (;;) {
@@ -559,12 +571,12 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       const near = cache.get(key);
       if (near) return near;
       const why = serverSkips(voiceKey);
-      if (why) throw silence(why);
+      if (why) return orKana(why);
       const transport = transportOf(key, cacheOnly);
       const answer = await join(flights.get(transport) || launch(key, text, voiceKey, owner.manual, cacheOnly, sentence.reading), signal, owner);
       if (owner.manual && !manualCapability()) throw silence('not-paired');
       if (answer.clip) return answer.clip;
-      if (!answer.again) throw silence(answer.code);
+      if (!answer.again) return orKana(answer.code);
       if (owner.reader) throw silence(answer.code || 'speak-failed');
     }
   }
@@ -626,11 +638,16 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     return { current, watch, take, retire, loading: () => pending?.index === owner.queue.index };
   }
 
+  /** The loudness step has LEVEL_WAIT_MS: a clip whose decoder has not answered by then plays as it came. */
+  const levelInTime = (clip) => new Promise((resolve) => {
+    const cancel = after(LEVEL_WAIT_MS, resolve);
+    Promise.resolve(level.prepare(clip)).catch(() => {}).then(() => { cancel?.(); resolve(); });
+  });
   /** A fetched clip, or each part of a split sentence, at the common loudness. A recording that is still arriving and the
    * app's own recordings play as they are. */
   const levelled = (fetchClip) => (!level ? fetchClip : async (sentence, index, signal) => {
     const clip = await fetchClip(sentence, index, signal);
-    await Promise.all((clip?.parts || [clip]).map((part) => (part?.bytes ? level.prepare(part) : null)));
+    await Promise.all((clip?.parts || [clip]).map((part) => (part?.bytes ? levelInTime(part) : null)));
     aborted(signal);
     return clip;
   });
@@ -678,7 +695,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // sounds late: a stop, a jump or another read ends that wait, a pause holds it until he plays on (composite, below)
       if (clip.stream?.locked) {
         const whole = await wholeOf(clip);
-        await level?.prepare(whole);
+        if (level) await levelInTime(whole);
         while (owner.held && owner.turn === turn) await new Promise((resolve) => { owner.letGo = resolve; });
         if (owner.turn !== turn) return 'stopped';
         if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
@@ -953,19 +970,19 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
      * voice to be had it does not start, so it stops no other sound. Given the sentence's `text`, a clip this device
      * keeps for it is a voice to be had, with or without the server. `press`: asked for his press, which the short wait
      * after a lost connection or a slow answer does not hold. */
-    cannot: (voiceKey = 'word:bunki', text = null, { press = false } = {}) => {
+    cannot: (voiceKey = 'word:bunki', text = null, { press = false, reading = '' } = {}) => {
       const why = serverSkips(voiceKey, press);
       if (!why || text == null) return why;
       const normal = spokenText(text);
-      const key = `${voiceKey}|${normal}`;
+      const held = (key) => !!key && (cache.has(key) || (storeOn() && !!store.has?.(key)));
       let kept = false;
-      try { kept = !!normal && (cache.has(key) || (storeOn() && !!store.has?.(key))); } catch { kept = false; }
+      try { kept = !!normal && (held(`${voiceKey}|${normal}`) || held(keyOfKana(voiceKey, reading))); } catch { kept = false; }
       return kept ? null : why;
     },
     active: () => (session && !session.ended ? session.controls : null),
     // Separate capability so a stale seam cannot silently ignore a local-only option.
     readKept({ sentences, voiceKey, onSource, onState, rate }) {
-      return read({ sentences: [{ text: sentences?.[0]?.text }], voiceKey, onSource, onState,
+      return read({ sentences: [{ text: sentences?.[0]?.text, reading: sentences?.[0]?.reading }], voiceKey, onSource, onState,
         rate, press: true, keptOnly: true, prefetch: 0, gapMs: 0 });
     },
     /** Pairing changed (paired, or the token was dropped): what was blocked is asked again. */

@@ -682,6 +682,13 @@ export function previewRecordingAvailable(manualPassage, inventory, key, sentenc
   });
 }
 
+/** What is drawn beside the app (the star sky) speaks through the app's one layer, so there is one sound at a time: it finds
+ * the layer at `__BUNKI_SAY`, and `bunki-say` tells it when the layer is there. */
+function announce(layer, page) {
+  if (!page?.Event || typeof page.dispatchEvent !== 'function') return;
+  page.__BUNKI_SAY = layer;
+  page.dispatchEvent(new page.Event('bunki-say'));
+}
 export function installVoiceLayer(host) {
   const { tx, el, uiIcon } = host;
   const doc = host.document || document;
@@ -938,7 +945,7 @@ export function installVoiceLayer(host) {
       // page is shown again it is said if its control (its screen) still stands; otherwise it stays tappable.
       if (doc.hidden) { whenShown(() => { if (button?.isConnected) speakFrom(button, request); }); return null; }
       // a clip kept on this device is a voice to be had, connection or not
-      if (seam.cannot(voiceKey, sentences[0]?.text)) return null;
+      if (seam.cannot(voiceKey, sentences[0]?.text, { reading: sentences[0]?.reading })) return null;
       // a page nobody has touched yet may not sound: asking the server then would be paid for and never heard
       const touched = doc.defaultView.navigator?.userActivation;
       if (touched && !touched.hasBeenActive) return null;
@@ -2319,7 +2326,7 @@ export function installVoiceLayer(host) {
     return hasRecording(sourceId ? voiceKeyOf('article', sourceId) : voiceKeyOf('word', 'sentence'), japaneseSentences(text));
   }
 
-  return {
+  const layer = {
     reader: readerApi,
     settingsBlock,
     status: () => seam.status(),
@@ -2337,7 +2344,7 @@ export function installVoiceLayer(host) {
       const ask = askWord(text, word);
       if (!ask.text) return null;
       return speakFrom(button, {
-        sentences: [{ text: ask.text }], voiceKey: ask.voiceKey, single: true, keptOnly: true,
+        sentences: [{ text: ask.text, reading: ask.reading }], voiceKey: ask.voiceKey, single: true, keptOnly: true,
         onNote: (line, why) => feedback(!line ? '' : why === 'recording-missing' ? 'missing' : 'play'),
       });
     },
@@ -2381,7 +2388,7 @@ export function installVoiceLayer(host) {
       if (manualPassage || readerBusy() || pressedReadOn()) return false;
       if (text == null) return !seam.cannot();
       const ask = askWord(text, word);
-      return !seam.cannot(ask.voiceKey, ask.text);
+      return !seam.cannot(ask.voiceKey, ask.text, { reading: ask.reading });
     },
     /** The Speak room (speak.js, through corridor.js's host): her line's Japanese by the rule her listen mark reads, her
      * line said through the seam before the room listens, and the room's own stop for it. */
@@ -2399,4 +2406,6 @@ export function installVoiceLayer(host) {
     mount: mountMarks,
     rates: SPEEDS,
   };
+  announce(layer, doc.defaultView);
+  return layer;
 }

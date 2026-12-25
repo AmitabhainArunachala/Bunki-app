@@ -61,6 +61,10 @@ export const CONTENT_TYPES = {
   '.wasm': 'application/wasm',
   '.gz': 'application/gzip',
   '.bin': 'application/octet-stream',
+  // lists and type notes the site build carries beside its data; no page asks for them
+  '.tsv': 'text/tab-separated-values; charset=utf-8',
+  '.mts': 'text/plain; charset=utf-8',
+  '': 'text/plain; charset=utf-8', // SHA256SUMS
 };
 // what the private server served out of owners/, by kind
 const NIGHT_KIND = /\.(?:mjs|css|json|webp|woff2|bin|avif|jpg|png)$/u;
@@ -86,6 +90,7 @@ const DOOR = {
 // written new for the whole folder, never linked: a link would change the site build it came from
 const REMADE = new Set(['sky/night-door.mjs', 'sw.js', 'build-identity.json']);
 const STREET = 'sky/kyoto/';
+const VOICE_ROUTE = 'api/voice-route.json';
 const digest = (body) => createHash('sha256').update(body).digest('hex');
 const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
@@ -181,14 +186,16 @@ export function buildWhole({
     plan.has(to) && part !== 'door'
       ? refuse(`two files for one address: ${to}`)
       : plan.set(to, { from, part });
+  // what the whole build brings itself takes the place of the site's own: its street, and its answer "no voice here"
   for (const rel of filesUnder(site))
-    if (!street || !rel.startsWith(STREET)) put(rel, join(site, rel), 'site');
+    if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
+      put(rel, join(site, rel), 'site');
   for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
     put(`_night/${rel}`, join(owners, rel), 'sky');
   const clips = filesUnder(recordings, (r) => r === 'map.json' || /^[0-9a-f]{64}\.mp3$/u.test(r));
   if (clips.length < 2) refuse('missing: the recordings (only the map is there)');
   for (const rel of clips) put(`api/recordings/${rel}`, join(recordings, rel), 'recordings');
-  put('api/voice-route.json', join(sky, 'voice-route.json'), 'sky');
+  put(VOICE_ROUTE, join(sky, 'voice-route.json'), 'sky');
   if (street) {
     if (!lstatSync(street, { throwIfNoEntry: false })?.isDirectory())
       refuse(`missing: the street’s folder (${street})`);

@@ -1,4 +1,4 @@
-/* global Response */
+/* global setTimeout, Response */
 /** The four voices at one loudness (modules/voice-level.mjs), in the app's own player and in the Study Room, with no clipping
  * and nothing of it kept on the device. The sounds are drawn here: no recording and no provider. */
 import { Buffer } from 'node:buffer';
@@ -160,6 +160,46 @@ describe('the surfaces', () => {
     expect([...app.kept.values()].map((clip) => [clip.contentType, clip.bytes.length])).toEqual(
       Array(4).fill(['audio/mpeg', 4]),
     );
+  });
+
+  it('a decoder that never answers holds a word back for a moment only: the clip then plays as it came', async () => {
+    const played = [];
+    const waits = [];
+    const level = createVoiceLevel({ env: {}, decode: () => new Promise(() => {}) });
+    const seam = createVoiceSeam({
+      client: {
+        configured: () => true,
+        paired: () => true,
+        scope: () => null,
+        ready: async () => {},
+        speak: async () => clipOf(ASAHI, 10),
+      },
+      player: {
+        async play(clip) {
+          played.push(level.of(clip));
+          return 'ended';
+        },
+      },
+      sleep: async () => {},
+      after: (ms, run) => {
+        waits.push({ ms, run });
+        return () => {};
+      },
+      level,
+    });
+    const state = await new Promise((resolve) => {
+      seam.read({
+        sentences: [{ text: '水面' }],
+        voiceKey: 'word:b',
+        press: true,
+        onState: (now) => ['done', 'error', 'stopped'].includes(now) && resolve(now),
+      });
+      const look = () => (waits.length ? waits.at(-1).run() : setTimeout(look, 5));
+      look();
+    });
+    expect(state).toBe('done');
+    expect(waits.at(-1).ms).toBeLessThanOrEqual(1500);
+    expect(played.map(({ contentType }) => contentType)).toEqual(['audio/mpeg']);
   });
 
   it('the Study Room is handed the levelled sound, as bytes and as text, and the device keeps the clip as it came', async () => {

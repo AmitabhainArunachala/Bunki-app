@@ -40174,8 +40174,9 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       deckWordReading: (cardId) => deckCardReading(cardId),
       // and its dictionary form: the control keys its voice by it, as the answer side does (one word, one clip)
       deckWordTerm: (cardId) => deckCardReading(cardId, 'term'),
-      // the reading the app's own list gives a written word (人気 is にんき): another reading is asked for in kana
-      usualReading: (word) => D.words?.[word]?.r || D.dict?.[word]?.r || '',
+      // the reading the app's own list gives a written word (人気 is にんき): only such a word was listened to, and another
+      // reading or a word outside the list is asked for in kana (modules/voice-readings.mjs)
+      usualReading: (word) => D.words?.[word]?.r || '',
       passage: () => (S.view === 'reader' ? passage() : null),
       cardRevealed: () => S.view === 'review' && !!S.review?.revealed,
       askedAnswer: reviewAskedAnswer,

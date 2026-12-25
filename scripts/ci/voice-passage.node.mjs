@@ -63,7 +63,7 @@ test('a tapped legacy answer includes every passage sentence and preserves word,
   const fixture=deck(),reads=[];
   const mount=runInNewContext(area(voice,'function mountStudyCard(','function mountDeckFront(')+'\nmountStudyCard',{
     ...env,VOICE_WORDS:{listen:['聞く','Listen']},cardMark:id=>Object.assign(n('card-voice'),{id}),
-    wordSaid:(text,word)=>layer.wordVoiceRequest(text,word),
+    wordSaid:(text,word)=>layer.wordVoiceRequest(text,word,null,'もり'),
     speakFrom:(btn,plan)=>reads.push(plan),saidCard:null});
   mount(fixture.root);assert.equal(reads.length,0);
   const control=fixture.word.childNodes.find(el=>el.id==='kp-listen-word');assert(control);

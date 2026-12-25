@@ -82,8 +82,9 @@ function world() {
   lay('sky/recordings/map.json', '{}');
   lay(`sky/recordings/${clip}`, 'sound');
   lay('sky/recordings/stray.txt');
-  lay('sky/voice-route.json', '{}');
+  lay('sky/voice-route.json', '{"voice":false,"recordings":"/api/recordings/map.json"}');
   lay('site/sky/kyoto/kyoto.mjs', 'the app’s own street');
+  lay('site/api/voice-route.json', '{"voice":false}');
   lay('site/sky/kyoto/assets/own.webp');
   for (const f of ['kyoto.mjs', 'kyoto.css', 'assets/new.webp']) lay(`street/${f}`, 'new street');
   return {
@@ -119,6 +120,11 @@ test('one folder: site, sky, clips and street, with the switch on and every hash
     );
     assert.equal(readFileSync(join(w.out, 'sky/kyoto/kyoto.mjs'), 'utf8'), 'new street');
     assert.ok(!paths.includes('sky/kyoto/assets/own.webp'), 'nothing of the old street is left');
+    assert.match(
+      readFileSync(join(w.out, 'api/voice-route.json'), 'utf8'),
+      /recordings/u,
+      'the answer that names the recordings, not the site’s own',
+    );
     for (const f of id.files)
       assert.equal(
         createHash('sha256')
