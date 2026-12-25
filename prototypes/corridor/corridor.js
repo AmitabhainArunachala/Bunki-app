@@ -4719,8 +4719,6 @@ async function boot() {
   await resumeAssessmentV2();
   applyReadingSize();
   setKairoTheme(themeId(), tintId());
-  // without the new sky a start keeps the look it began with, as it always did; under the sky only a choice is kept
-  if (!carriesSky()) keepLook(THEME_STORE, themeId());
   // The layout under test can be chosen by link. The choice stays on this device and the word
   // leaves the address, so reloading the same page cannot undo a choice made since in Settings.
   if (params.has('layout')) {
@@ -44312,9 +44310,9 @@ function setUiLang(id) {
  *     both menus say so. The rooms come back under the sky by a press in either menu.
  * All of this holds where the build carries the new sky: the whole build says so with a mark on the html element
  * (data-new-sky, scripts/build-whole.mjs; carriesSky() in modules/learner.mjs reads it). Without the sky nothing
- * changes for somebody who chose no look: 藍, or 金 where the device asks for dark, kept at the start as before.
- * Two values are kept on the device: the sky's look (written by the sky) and the rooms' look (written here; under
- * the sky only when somebody chooses: a start keeps nothing there). With no look kept for the rooms they wear the
+ * changes for somebody who chose no look: 藍, or 金 where the device asks for dark, kept whenever it is put on, as
+ * before. Two values are kept on the device: the sky's look (written by the sky) and the rooms' look (written here;
+ * under the sky only when somebody chooses: a start keeps nothing there). With no look kept for the rooms they wear the
  * sky's, and with nothing kept at all the look is 金. themeId() and tintId() (modules/learner.mjs), the head of
  * index.html and look-seal.js read the mark and those two values in the same way:
  * tools/look-before-first-paint.test.mjs fails when they differ. */
@@ -44340,9 +44338,11 @@ const lookKept = (key) => { try { return localStorage.getItem(key) || ''; } catc
 const keepLook = (key, value) => {
   try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* private mode: the look still goes on for this visit */ }
 };
-/** Puts a look on the rooms: the mark on <html>, the tint over it, the colour scheme, the paper. Keeps nothing. */
+/** Puts a look on the rooms: the mark on <html>, the tint over it, the colour scheme, the paper. Under the new sky it
+ * keeps nothing (only a choice is kept: chooseLook). Without the sky it keeps the look, as it always did. */
 function setKairoTheme(id, tint = '') {
   const t = THEME_UI.find((x) => x.id === id) || THEME_UI.find((x) => x.id === 'yoru');
+  if (!carriesSky()) keepLook(THEME_STORE, t.id);
   // 北斎 is the bare :root default — no attribute, so nothing overrides it
   document.documentElement.setAttribute('data-theme', t.id === 'hokusai' ? '' : t.id);
   if (tint) document.documentElement.setAttribute('data-tint', tint);

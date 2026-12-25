@@ -54,6 +54,7 @@ const app = [
     'SKY_LOOK_STORE',
     'NIGHT_LOOKS',
     'SKY_LOOKS',
+    'keepLook',
     'setKairoTheme',
   ]),
   corridorDeclarations('modules/learner.mjs', ['carriesSky', 'skyLookKept', 'themeId', 'tintId']),
@@ -261,10 +262,12 @@ describe('the look before the first paint (index.html) follows the app', () => {
       });
       expect(read({ whole: false, stored: 'shu', dark: true })).toMatchObject({ mark: 'shu' });
     }
-    // and its start keeps the look it began with, as it always did; under the sky a start keeps nothing
-    expect(readFileSync(new URL('corridor.js', CORRIDOR), 'utf8')).toMatch(
-      /\n {2}setKairoTheme\(themeId\(\), tintId\(\)\);\n(?: {2}\/\/[^\n]*\n)* {2}if \(!carriesSky\(\)\) keepLook\(THEME_STORE, themeId\(\)\);\n/u,
-    );
+    // and putting a look on keeps it there, as it always did; under the sky only a choice is kept
+    expect(byApp({ whole: false }).writes).toEqual([['kairo-theme', 'hokusai']]);
+    expect(byApp({ whole: false, dark: true }).writes).toEqual([['kairo-theme', 'yoru']]);
+    expect(byApp({ whole: false, stored: 'iwa' }).writes).toEqual([['kairo-theme', 'iwa']]);
+    expect(byApp({ dark: true }).writes).toEqual([]);
+    expect(byApp({ stored: 'iwa' }).writes).toEqual([]);
   });
 
   test('with the new sky and nothing kept the rooms are 金 on any system; under a kept sky they wear its look; a chosen look stays', () => {
@@ -291,13 +294,17 @@ describe('the look before the first paint (index.html) follows the app', () => {
   test.each(settings)(
     'the lines and look-seal.js leave what setKairoTheme(themeId(), tintId()) leaves, and nothing is written: %s',
     (_name, setting) => {
-      const head = byHeadLines(setting);
-      const appLeft = byApp(setting);
-      expect(head.writes).toEqual([]);
-      // putting the look on keeps nothing (what a start keeps without the sky is one line in boot(), read above)
-      expect(appLeft.writes).toEqual([]);
+      const { writes: headWrote, ...head } = byHeadLines(setting);
+      const { writes: appWrote, ...appLeft } = byApp(setting);
+      const { writes: sealWrote, ...seal } = bySeal(setting);
+      expect(headWrote).toEqual([]);
+      expect(sealWrote).toEqual([]);
+      // under the sky putting the look on keeps nothing; without it the app keeps the look, as it always did
+      expect(appWrote).toEqual(
+        setting.whole || setting.blocked ? [] : [['kairo-theme', appLeft.mark || 'hokusai']],
+      );
       expect(head).toEqual(appLeft);
-      expect(bySeal(setting)).toEqual(appLeft);
+      expect(seal).toEqual(appLeft);
     },
   );
 
@@ -516,7 +523,7 @@ describe('one choice of colour for the sky and the rooms (chooseLook)', () => {
   test('the night sky let in where the page does not say so: the mark is set then, and the rooms follow from that moment', () => {
     // a start without the mark: 藍 on a light system, kept as a start without the sky keeps it
     const at = device({ 'bunki-sky-look': 'hisui' }, { whole: false });
-    at.run('setKairoTheme(themeId(), tintId()); keepLook(THEME_STORE, themeId());');
+    at.run('setKairoTheme(themeId(), tintId());');
     expect(at.page()).toEqual({ mark: '', tint: '', colorScheme: 'light' });
     expect(at.kept()['kairo-theme']).toBe('hokusai');
     at.run('nightSkyStands()');
