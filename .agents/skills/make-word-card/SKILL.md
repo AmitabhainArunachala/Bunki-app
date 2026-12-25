@@ -7,6 +7,8 @@ description: Make, judge or improve a Bunki word card, the full-screen dictionar
 
 A card is one phone page for one Japanese word. On a good one the word **happens**: 水面 stands in a sea that moves, and in 水面下 the 下 has sunk below the waterline. Look at `design/target/stills/` before anything else, then at what the owner liked and turned down: `design/taste/liked.webp` and `design/taste/turned-down.webp`. The 水面 page is the bar: a real brush hand a learner can read at a glance, over one strong work, and very little text.
 
+**The card is the dictionary entry, not a picture beside it.** The owner, on 25 December 2026: the art cards replace the dictionary cards and carry all their information, plus more, in all of them. “Very little text” is about the picture part of the page. It is no reason to leave out a meaning, a form or a sentence that the entry has. How the page holds the rest is being worked out on one card first: see `design/studio/HANDOFF.md`.
+
 Run everything from the repository root. `studio` below means `node design/studio/studio.mjs`.
 
 ## What goes wrong most

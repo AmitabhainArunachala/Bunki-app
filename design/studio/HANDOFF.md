@@ -4,7 +4,11 @@ Written on 24 December 2026, brought up to date on 25 December, for whoever pick
 
 ## The goal
 
-A repeatable way to make thousands of Japanese word cards, each with its own art, at the quality of the approved 水面 page. The order is fixed: lock the quality, make ten cards, go to 50 only after ten yeses in a row, then 200.
+**The art card replaces the dictionary card.** The owner, on 25 December 2026: “what we need is for this artisic word cards to basically replace our dicitonary cards and still somehow carry allt he infomration, plus more, in all of them”. So a finished card holds everything the app's dictionary entry for that word holds, and more, and no plain page stands behind it. Until then a card is only half done, however good it looks.
+
+What the entry for a word holds today: the level, the kind of word, every meaning and spelling, every form, how it is used, all its example sentences, the words it is confused with, each of its kanji, the sound, the sources, and the buttons for studying it. **No card carries all of this yet.** The four that the owner liked on 25 December don't either: 傾く lacks its level, its ten forms, one of its four meanings and most of its sentences. How the cards should hold it is the next thing to work out, on one card, shown to the owner before any other is changed.
+
+The way there is a repeatable way to make thousands of Japanese word cards, each with its own art, at the quality of the approved 水面 page. The order is fixed: lock the quality, make ten cards, go to 50 only after ten yeses in a row, then 200.
 
 ## Where it stands
 
