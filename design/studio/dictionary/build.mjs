@@ -1,4 +1,4 @@
-/* global process, console */
+/* global process, console, URL */
 /**
  * node build.mjs [slug …]    BUNKI_DATA=<folder with facts, scans and recordings>  BUNKI_APP_FILES=<a full copy of the app>
  * notes + facts + sentences + reviews -> <data>/dictionary/site/<slug>/index.html. Stops at the first fault in an entry.
@@ -32,7 +32,7 @@ const HOLD = {
   nmaa: { museum: 'National Museum of Asian Art, Smithsonian', url: (n) => `https://asia.si.edu/object/${n}/` },
   chsdm: { museum: 'Cooper Hewitt, Smithsonian Design Museum', url: (n, key) => `https://collection.cooperhewitt.org/view/objects/asitem/id/${key.split(' ')[1]}` },
 };
-const plain = (t) => t.split('|').pop().replace(/,? from the series.*$/iu, '').replace(/[“”]/gu, '').replace(/\s*[　-鿿].*$/u, '').replace(/[.,]$/u, '');
+const plain = (t) => t.split('|').pop().replace(/,? from the series.*$/iu, '').replace(/[“”]/gu, '').replace(/\s*[\u3000-鿿].*$/u, '').replace(/[.,]$/u, '');
 export function worksOf(ids) {
   const shelf = new Map(read(join(HERE, '../shelf/works.tsv')).split('\n').map((l) => [l.split('\t')[0], l.split('\t')]));
   const mine = json(join(HERE, 'titles.json'), {});
@@ -44,7 +44,7 @@ export function worksOf(ids) {
     const [house, ...rest] = id.split('-');
     const n = rest.join('-');
     const h = HOLD[house];
-    const who = maker.split(';')[0].replace(/\s*\((?:c\.|ca\.|\d|active|late|d\.|Japanese).*$/u, '').replace(/[()]/gu, '').replace(/\s*[　-鿿].*$/u, '').trim() || 'Maker not recorded';
+    const who = maker.split(';')[0].replace(/\s*\((?:c\.|ca\.|\d|active|late|d\.|Japanese).*$/u, '').replace(/[()]/gu, '').replace(/\s*[\u3000-鿿].*$/u, '').trim() || 'Maker not recorded';
     if (!sizes[id]) throw new Error(`${id}: no full picture yet. Run art.py`);
     return [id, { title: plain(title), maker: who, date: date.trim(), museum: h.museum, number: house === 'met' && key ? key : n, license: 'CC0, public domain', url: h.url(n, key ?? ''), ...sizes[id], ...mine[id] }];
   }));

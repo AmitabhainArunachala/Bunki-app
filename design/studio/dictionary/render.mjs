@@ -6,7 +6,6 @@
  */
 import { CONFIDENCE, KINDS, SOURCE_TYPES, isVerified, moraeOf } from './schema.mjs';
 
-const KANJI = /[㐀-鿿々]/u;
 const KANA = /^[぀-ヿー]$/u;
 const TAIL = /^(は|が|を|に|へ|と|の|で|も|や|か|から|まで|より|ほど|だけで|でも|につれて|わけでも|わけでもない|という|だろう|べきである|です|ですか|ではないんですか|である|だ|する|します|している|なる|しまった|ある|よう|ころ)$/u;
 /** Particles and endings: a line never breaks in front of one, and they open no entry of their own. */
@@ -89,11 +88,11 @@ export function render(entry) {
   /** English with Japanese inside it: the Japanese gets its own face. [字|じ] sets a reading over it. */
   const mixed = (t) =>
     esc(t)
-      .replace(/\[([^|\]]+)\|([^\]]+)\]/gu, '\u0001$1\u0002$2\u0003')
-      .replace(/(?:[぀-ヿ㐀-鿿々〜～（）「」・]|\u0001[^\u0003]*\u0003)+/gu, (m) => `<span class="jp" lang="ja">${m}</span>`)
-      .replace(/\u0001/gu, '<ruby>')
-      .replace(/\u0002/gu, '<rt>')
-      .replace(/\u0003/gu, '</rt></ruby>');
+      .replace(/\[([^|\]]+)\|([^\]]+)\]/gu, '\ue001$1\ue002$2\ue003')
+      .replace(/(?:[぀-ヿ㐀-鿿々〜～（）「」・]|\ue001[^\ue003]*\ue003)+/gu, (m) => `<span class="jp" lang="ja">${m}</span>`)
+      .replace(/\ue001/gu, '<ruby>')
+      .replace(/\ue002/gu, '<rt>')
+      .replace(/\ue003/gu, '</rt></ruby>');
   const tx = (ref) => {
     shown.add(ref.$);
     return claim(ref).text;

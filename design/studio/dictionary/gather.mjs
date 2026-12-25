@@ -1,4 +1,4 @@
-/* global process, console */
+/* global process, console, URL */
 /**
  * node gather.mjs <facts.json> <notes.json> <out.json>
  * Where each sentence of an entry was published, and how often the word turns up in the app's open sentences.

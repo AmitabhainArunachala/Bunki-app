@@ -1,4 +1,4 @@
-/* global document, window, localStorage, parent, addEventListener, Blob, URL, navigator, DESK */
+/* global document, window, localStorage, parent, addEventListener, Blob, URL, DESK */
 /* The review desk. DESK comes from the build: every text of every entry as drafted, and the decisions already in the repository. */
 import { decide, latest, rewritable } from './review.mjs';
 
@@ -17,7 +17,7 @@ const button = (text, act, cls = '') => {
   b.addEventListener('click', act);
   return b;
 };
-const JA = /[぀-ヿ㐀-鿿]+(?:[぀-ヿ㐀-鿿　-〿／]+)*/gu;
+const JA = /[぀-ヿ㐀-鿿]+(?:[぀-ヿ㐀-鿿\u3000-〿／]+)*/gu;
 /** Text with its Japanese runs in the Japanese type; [漢字|かんじ] shows as 漢字. Always set as text, never as markup. */
 const put = (e, text) => {
   const plain = text.replace(/\[([^|\]]+)\|[^\]]+\]/gu, '$1');

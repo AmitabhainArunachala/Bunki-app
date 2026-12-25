@@ -1,4 +1,4 @@
-/* global ResizeObserver, document, window, matchMedia, localStorage, innerWidth, innerHeight, scrollY, addEventListener, removeEventListener, getComputedStyle, history, location, parent, IntersectionObserver, Audio, Blob, URL, atob, ENTRY, WORKS, PAGES, LEVELS, BunkiStudy */
+/* global console, setTimeout, ResizeObserver, document, window, matchMedia, localStorage, innerWidth, innerHeight, scrollY, addEventListener, removeEventListener, getComputedStyle, history, location, parent, IntersectionObserver, Audio, Blob, URL, atob, ENTRY, WORKS, PAGES, LEVELS, BunkiStudy */
 /* What the page does. ENTRY, WORKS, PAGES and LEVELS come from the build; BunkiStudy is study.mjs. */
 {
   const $ = (s, at = document) => at.querySelector(s);
