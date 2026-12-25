@@ -259,6 +259,165 @@ describe('the look before the first paint (index.html) follows the app', () => {
   });
 });
 
+/* The one choice (corridor.js, chooseLook): what each menu's press leaves on the page, in storage and on the sky. The
+ * actual functions are lifted and run over a page, a storage and a sky that only record what they are told. */
+const choice = [
+  corridorDeclarations('corridor.js', [
+    'THEME_UI',
+    'THEME_STORE',
+    'SKY_LOOK_STORE',
+    'NIGHT_LOOKS',
+    'SKY_LOOKS',
+    'SKY_OF_ROOMS',
+    'LOOK_LINKED_STORE',
+    'underNightSky',
+    'lookKept',
+    'keepLook',
+    'setKairoTheme',
+    'lookNow',
+    'roomsOnPaper',
+    'chooseLook',
+    'roomsLook',
+    'nightSkyStands',
+  ]),
+  corridorDeclarations('modules/learner.mjs', ['skyLookKept', 'themeId', 'tintId', 'themeIx']),
+].join('\n');
+/** a device: what is kept on it, whether the night sky stands, and what the sky was asked to wear */
+function device(kept = {}, { sky = true } = {}) {
+  const store = new Map(Object.entries(kept));
+  const worn = [];
+  const root = {
+    mark: null,
+    tint: '',
+    style: { colorScheme: '' },
+    setAttribute(name, value) {
+      if (name === 'data-theme') this.mark = value;
+      if (name === 'data-tint') this.tint = value;
+    },
+    removeAttribute(name) {
+      if (name === 'data-tint') this.tint = '';
+    },
+  };
+  const globals = {
+    window: sky ? { __SKY__: { wearLook: (id) => worn.push(id) } } : {},
+    document: { documentElement: root, querySelector: () => null },
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => store.set(key, String(value)),
+      removeItem: (key) => store.delete(key),
+    },
+    S: {},
+    applyPaper() {},
+    syncDriftTheme() {},
+    syncThemeColor() {},
+    applyWorldSwap() {},
+    worldName: (look) => look.en || look.name,
+  };
+  vm.createContext(globals);
+  vm.runInContext(choice, globals);
+  const run = (code) => JSON.parse(JSON.stringify(vm.runInContext(code, globals) ?? null));
+  return {
+    run,
+    worn,
+    kept: () => Object.fromEntries(store),
+    page: () => ({ mark: root.mark, tint: root.tint, colorScheme: root.style.colorScheme }),
+  };
+}
+
+describe('one choice of colour for the sky and the rooms (chooseLook)', () => {
+  test('a look chosen in the sky goes on the rooms: its twin, or the nearest night look under its own light', () => {
+    // the sky keeps its own look before it tells the app
+    const twin = device({ 'bunki-sky-look': 'nami' });
+    expect(twin.run("chooseLook('nami', 'sky')")).toMatchObject({
+      id: 'nami',
+      seal: '浪',
+      paper: false,
+    });
+    expect(twin.page()).toEqual({ mark: 'nami', tint: '', colorScheme: 'dark' });
+    expect(twin.kept()).toMatchObject({ 'kairo-theme': 'nami' });
+    const tinted = device({ 'bunki-sky-look': 'akane' });
+    expect(tinted.run("chooseLook('akane', 'sky')")).toMatchObject({
+      id: 'rokusho',
+      seal: '茜',
+      paper: false,
+    });
+    expect(tinted.page()).toEqual({ mark: 'rokusho', tint: 'akane', colorScheme: 'dark' });
+    // the sky is never asked to wear what it has just chosen itself
+    expect(twin.worn).toEqual([]);
+    expect(tinted.worn).toEqual([]);
+  });
+
+  test('a night look chosen in a room goes on the sky as well; 雷, which has no sky, takes the lacquer sky', () => {
+    const at = device({ 'bunki-sky-look': 'akane', 'kairo-theme': 'rokusho' });
+    at.run("chooseLook('nami')");
+    expect(at.worn).toEqual(['nami']);
+    expect(at.page()).toEqual({ mark: 'nami', tint: '', colorScheme: 'dark' });
+    expect(at.kept()['kairo-theme']).toBe('nami');
+    at.run("chooseLook('hakuu')");
+    expect(at.worn).toEqual(['nami', 'rokusho']);
+    expect(at.page()).toMatchObject({ mark: 'hakuu', tint: '' });
+  });
+
+  test('a day look chosen in a room is paper for the rooms alone, and stays until its owner says otherwise', () => {
+    const at = device({ 'bunki-sky-look': 'kaku' });
+    expect(at.run("chooseLook('hokusai')")).toMatchObject({
+      id: 'hokusai',
+      seal: '藍',
+      paper: true,
+    });
+    expect(at.worn).toEqual([]); // the sky stays night
+    expect(at.page()).toEqual({ mark: '', tint: '', colorScheme: 'light' });
+    expect(at.kept()).toMatchObject({ 'kairo-theme': 'hokusai', 'bunki-sky-look': 'kaku' });
+    // another look is chosen in the sky: the rooms keep their paper, and the sky's menu is told so
+    at.run("localStorage.setItem('bunki-sky-look', 'hisui')");
+    expect(at.run("chooseLook('hisui', 'sky')")).toMatchObject({ id: 'hokusai', paper: true });
+    expect(at.page()).toMatchObject({ mark: '', colorScheme: 'light' });
+    // the press under the stones: the rooms come back under the sky
+    expect(at.run("chooseLook('hisui', 'sky', { rooms: true })")).toMatchObject({
+      id: 'nami',
+      seal: '翡',
+      paper: false,
+    });
+    expect(at.page()).toEqual({ mark: 'nami', tint: 'hisui', colorScheme: 'dark' });
+  });
+
+  test('where the sky does not stand, a night look chosen in a room is kept for the sky’s next start', () => {
+    const at = device({ 'bunki-sky-wash': 'a b c' }, { sky: false });
+    at.run("chooseLook('kaku')");
+    expect(at.kept()).toEqual({ 'kairo-theme': 'kaku', 'bunki-sky-look': 'kaku' });
+    at.run("chooseLook('yoru')"); // the sky's plain look is kept as nothing at all, as the sky keeps it
+    expect(at.kept()).toEqual({ 'kairo-theme': 'yoru' });
+    at.run("chooseLook('shu')"); // a day look leaves the sky's kept look alone
+    at.run("localStorage.setItem('bunki-sky-look', 'yuki')");
+    at.run("chooseLook('iwa')");
+    expect(at.kept()).toEqual({ 'kairo-theme': 'iwa', 'bunki-sky-look': 'yuki' });
+  });
+
+  test('a look nobody knows changes nothing', () => {
+    const at = device({ 'kairo-theme': 'shu' });
+    at.run(
+      "chooseLook('no-such-look'); chooseLook('no-such-sky', 'sky'); chooseLook('constructor', 'sky')",
+    );
+    expect(at.kept()).toEqual({ 'kairo-theme': 'shu' });
+    expect(at.page()).toEqual({ mark: null, tint: '', colorScheme: '' });
+  });
+
+  test('the first time the night sky stands, a kept 藍 from before is let go once; a 藍 chosen later stays', () => {
+    const old = device({ 'kairo-theme': 'hokusai', 'bunki-sky-look': 'akebono' });
+    old.run('nightSkyStands()');
+    expect(old.kept()).toEqual({ 'bunki-sky-look': 'akebono', 'bunki-look-linked': '1' });
+    expect(old.page()).toEqual({ mark: 'yoru', tint: 'akebono', colorScheme: 'dark' });
+    old.run("chooseLook('hokusai'); nightSkyStands()");
+    expect(old.kept()['kairo-theme']).toBe('hokusai');
+    // any other kept look was chosen: it stays
+    for (const chosen of ['sumi', 'keyblock', 'yoru', 'hakuu']) {
+      const at = device({ 'kairo-theme': chosen });
+      at.run('nightSkyStands()');
+      expect(at.kept()).toEqual({ 'kairo-theme': chosen, 'bunki-look-linked': '1' });
+    }
+  });
+});
+
 /* The five tints (corridor.css, between the two "sky tints" marks): the rooms under a sky that has no twin among the
  * rooms' night looks. Each must name the same variables as a night look, and everything written must read. */
 const css = readFileSync(new URL('corridor.css', CORRIDOR), 'utf8');
