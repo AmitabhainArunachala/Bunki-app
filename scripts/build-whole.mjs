@@ -13,6 +13,8 @@
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
 // sky/night-door.mjs is written on. The page's one empty place gets the sky's first moment (its first-light files, by
 // value), so that a visit that opens in the sky is night from the first paint and not paper until the sky stands.
+// The clips under audio/w/ and audio/s/ in a voice that the site's own lock (audio/voice-lock.json) does not agree to stay
+// out: the app refuses to play them, and they are two fifths of all its files. Tools and tests here still read them.
 // Nothing here goes back into this repository, and no page is patched when served: a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
 // Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
@@ -123,6 +125,16 @@ function filesUnder(root, keep = () => true) {
     if (keep(rel)) out.push(rel);
   }
   return out.sort();
+}
+
+/** Whether a file of the site is a clip in a voice that nobody hears any more. */
+function retiredClips(site) {
+  const lock = join(site, 'audio/voice-lock.json');
+  const agreed = existsSync(lock) && JSON.parse(readFileSync(lock, 'utf8')).narration?.voices;
+  return (rel) => {
+    const voice = agreed && /^audio\/[ws]\/([^/]+)\//u.exec(rel)?.[1];
+    return !!voice && !Object.hasOwn(agreed, voice);
+  };
 }
 
 function commitOf(folder) {
@@ -258,8 +270,11 @@ export async function buildWhole({
       ? refuse(`two files for one address: ${to}`)
       : plan.set(to, { from, part });
   // what the whole build brings itself takes the place of the site's own: its street, and its answer "no voice here"
+  const retired = retiredClips(site);
+  let leftOut = 0;
   for (const rel of filesUnder(site))
-    if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
+    if (retired(rel)) leftOut += 1;
+    else if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
       put(rel, join(site, rel), 'site');
   for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
     put(`_night/${rel}`, join(owners, rel), 'sky');
@@ -410,6 +425,7 @@ export async function buildWhole({
         gitSha: siteIdentity.gitSha ?? null,
         buildId: siteIdentity.buildId ?? null,
         sourceDirty: siteIdentity.sourceDirty ?? null,
+        clipsLeftOut: leftOut,
       },
       sky: commitOf(sky),
       street: street ? commitOf(street) : null,

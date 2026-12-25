@@ -265,6 +265,27 @@ test('the app’s own offline worker accepts the whole folder and names the new 
   }
 });
 
+test('clips in a voice the app no longer agrees to stay out; the site keeps them', async () => {
+  const w = world();
+  try {
+    const lock = { voices: { old: {} }, narration: { voices: { new: {} } } };
+    w.lay('site/audio/voice-lock.json', JSON.stringify(lock));
+    const clips = ['w/old/a.m4a', 's/old/b.m4a', 'w/new/a.m4a', 'narration/old/c.m4a'];
+    for (const name of clips) w.lay(`site/audio/${name}`);
+    const id = await buildWhole({ site: w.site, sky: w.sky, out: w.out });
+    assert.deepEqual(
+      clips.filter((name) => existsSync(join(w.out, 'audio', name))),
+      ['w/new/a.m4a', 'narration/old/c.m4a'],
+    );
+    assert.equal(id.site.clipsLeftOut, 2);
+    const named = readFileSync(join(w.out, 'build-identity.json'), 'utf8');
+    assert.ok(named.includes('audio/w/new/a.m4a') && !named.includes('audio/w/old/a.m4a'));
+    assert.ok(existsSync(join(w.site, 'audio/w/old/a.m4a')));
+  } finally {
+    rmSync(w.root, { recursive: true, force: true });
+  }
+});
+
 test('refused with nothing left behind when a part is missing', async () => {
   for (const [what, spoil] of [
     ['the recordings’ map', (w) => rmSync(join(w.sky, 'recordings/map.json'))],
