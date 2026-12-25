@@ -4,7 +4,7 @@ Every build lane reads this file first. **The look and feel we are building is C
 
 ## Read first
 1. `docs/redesign/concepts/JUDGEMENT.md`: the choice, the grafts and the gates.
-2. `docs/redesign/vision/VISION-ONE-PAGE.md`, then VISION.md §5 (experience), §8 (laws) and §10.2 (checks).
+2. The one-page vision, then the vision paper (both in the owner's private notes) §5 (experience), §8 (laws) and §10.2 (checks).
 3. The concepts you build from:
    - **C** (`docs/redesign/concepts/c-living-shelf/`): SPEC.md, NOTES.md, `css/`, `js/`, `shots/`.
    - **A** (`docs/redesign/concepts/a-migaki/`): its SPEC.md, typesetting, night woodblock and Me book.
