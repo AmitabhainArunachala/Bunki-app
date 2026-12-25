@@ -179,4 +179,13 @@ export const ROWS = Object.freeze([
     go: '?read=aozora%3A000628',
     land: { see: '.reader' },
   },
+  {
+    id: 'full-entries',
+    ja: '辞書の項目を開ける言葉が増えました',
+    en: 'More words open a full dictionary entry',
+    lineJa: '記事の中の言葉のうち、新しく684語が辞書の詳しい項目を開くようになりました。地名、国の名前、動物、ふだんの言葉です。この記事の「ヒグマ」を押してみてください。',
+    lineEn: 'In the articles, 684 more words now open a full dictionary entry: places, countries, animals and everyday words. Press ヒグマ in this article.',
+    go: '?read=wikinews%3A1403&word=%E3%83%92%E3%82%B0%E3%83%9E',
+    land: { see: '#sheet' },
+  },
 ]);

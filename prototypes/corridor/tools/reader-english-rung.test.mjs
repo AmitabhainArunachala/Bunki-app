@@ -51,7 +51,8 @@ test('context decisions do not substitute the easier dictionary spelling or flat
   const address = entries.find(e => e.id === 'bunki-graded-n3-hidden-deity');
   assert.equal(address.occurrenceIndex, 1); assert.equal(address.english, 'sensei');
   assert.equal(address.dictionary.seq, '1387990'); assert.equal(address.dictionary.senseIndex, 1);
-  assert.equal(address.dictionary.pointer, '/entries/1303/3/1');
+  // M12 (2026-12-25): ten article entries now sort before 先生 in its shard (0a.json), so its row moved 1303 → 1313
+  assert.equal(address.dictionary.pointer, '/entries/1313/3/1');
   assert.match(address.decision, /vocative/u);
 });
 const controls = await runPureEnglishControls();
