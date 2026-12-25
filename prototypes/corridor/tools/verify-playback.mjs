@@ -293,7 +293,7 @@ const barShut = (page) => page.evaluate(() => !document.querySelector('#listen-o
   && !document.querySelector('#listen-voice') && !document.querySelector('#listen-note')
   && !!document.querySelector('.listen-row.is-pending[hidden]') && document.querySelector('.listen-row.is-pending')?.dataset.open === 'false');
 const PENDING = /^No recording for this article$/u;
-const PENDING_VOICES = 'Approved voices: Kore (main), Charon (second).';
+const PENDING_VOICES = 'Approved voices: Sakura, Asahi, Aki, Takumi.';
 // the bar's few words for a clip that could not play (C10's short form, in either language)
 const FAILED = new RegExp(voiceShortOf('decode').join('|'), 'u');
 async function counts(page) {

@@ -47,7 +47,7 @@ test('only the selected inquiry contributes a bounded, ordered transcript; app n
   assert.equal(sc.history.length,8);
   assert.ok(sc.history[0].text.startsWith('turn-4:'));
   assert.ok(sc.history.at(-1).text.startsWith('turn-11:'));
-  assert.ok(sc.history.every(row=>row.text.length<=400 && ['me','kore'].includes(row.who)));
+  assert.ok(sc.history.every(row=>row.text.length<=400 && ['me','tutor'].includes(row.who)));
   const request=speak.buildTurnRequest({system:speak.buildSystemInstruction({scene:sc}),history:sc.history,mode:'open'});
   assert.equal(request.contents.length,9);
   assert.doesNotMatch(JSON.stringify(request),/PRIVATE OTHER CONVERSATION|SYSTEM NOTICE/u);

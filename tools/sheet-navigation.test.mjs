@@ -7,6 +7,8 @@ import { openCorridorSourcePage } from './corridor-source-page.mjs';
 const controls = corridorDeclarations('corridor.js', [
   'barBack',
   'barHome',
+  'SEAL_WORDS',
+  'sealCaption',
   'barGate',
   'paintGate',
   'placeWords',
@@ -110,60 +112,51 @@ for (const en of [true, false]) {
       const p = host.page;
       await p.evaluate(header(en));
       await p.evaluate(() => document.fonts.ready);
-      for (const ear of [false, true]) {
-        await p.evaluate((withEar) => {
-          if (!withEar) return;
-          const spot = document.createElement('span');
-          spot.className = 'ear-spot';
-          spot.style.cssText = 'width:44px;height:44px;';
-          document.querySelector('#sheet-gate').after(spot);
-        }, ear);
-        for (const width of [320, 351, 375, 390, 430, 441, 520, 521, 535, 640, 720]) {
-          await p.setViewportSize({ width, height: 844 });
-          const layout = await p.evaluate(() => {
-            const rect = (e) => e.getBoundingClientRect();
-            const back = document.querySelector('#sheet-back'),
-              home = document.querySelector('#sheet-home'),
-              save = document.querySelector('#sheet-take');
-            const label = save.querySelector('.save-place-said');
-            const text = (el) => {
-              const range = document.createRange();
-              range.selectNodeContents(el);
-              return rect(range);
-            };
-            const word = text(back.querySelector('.l-ja')),
-              title = text(home.querySelector('.bar-home-word'));
-            return {
-              height: rect(back.parentNode).height,
-              back: [rect(back).width, rect(back).height],
-              home: [rect(home).width, rect(home).height],
-              gap: title.left - word.right,
-              space: rect(home).left - rect(back).right,
-              text: label.innerText,
-              visible: label.scrollWidth - label.clientWidth,
-              open: rect(document.querySelector('#sheet-search')).left,
-              gate: rect(document.querySelector('#sheet-gate')).right,
-              clip: save.scrollWidth - save.clientWidth,
-              end: rect(document.querySelector('#sheet-close')).right,
-            };
-          });
-          expect(layout.height).toBe(45);
-          expect(Math.min(...layout.back, ...layout.home)).toBeGreaterThanOrEqual(44);
-          expect(layout.space).toBeGreaterThanOrEqual(-0.1);
-          expect(layout.gap, JSON.stringify({ width, ...layout })).toBeGreaterThanOrEqual(9);
-          expect(layout.visible, JSON.stringify({ width, ...layout })).toBeLessThanOrEqual(1);
-          expect(layout.clip, JSON.stringify({ ear, width, ...layout })).toBeLessThanOrEqual(1);
-          expect(layout.text).toContain(en ? 'Review' : '復習');
-          expect(layout.open).toBeGreaterThanOrEqual(layout.gate);
-          expect(layout.end, JSON.stringify({ ear, width, ...layout })).toBeLessThanOrEqual(width);
-          await expect(p.locator('#sheet-back').evaluate((n) => n.textContent)).resolves.toContain(
-            en ? 'Back' : '戻る',
-          );
-          expect(
-            await p.getByRole('button', { name: en ? 'Back' : '戻る', exact: true }).count(),
-          ).toBe(1);
-          expect(await p.getByRole('button', { name: en ? /Home/ : /ホーム/ }).count()).toBe(1);
-        }
+      for (const width of [320, 351, 375, 390, 430, 441, 520, 521, 535, 640, 720]) {
+        await p.setViewportSize({ width, height: 844 });
+        const layout = await p.evaluate(() => {
+          const rect = (e) => e.getBoundingClientRect();
+          const back = document.querySelector('#sheet-back'),
+            home = document.querySelector('#sheet-home'),
+            save = document.querySelector('#sheet-take');
+          const label = save.querySelector('.save-place-said');
+          const text = (el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return rect(range);
+          };
+          const word = text(back.querySelector('.l-ja')),
+            title = text(home.querySelector('.bar-home-word'));
+          return {
+            height: rect(back.parentNode).height,
+            back: [rect(back).width, rect(back).height],
+            home: [rect(home).width, rect(home).height],
+            gap: title.left - word.right,
+            space: rect(home).left - rect(back).right,
+            text: label.innerText,
+            visible: label.scrollWidth - label.clientWidth,
+            open: rect(document.querySelector('#sheet-search')).left,
+            gate: rect(document.querySelector('#sheet-gate')).right,
+            clip: save.scrollWidth - save.clientWidth,
+            end: rect(document.querySelector('#sheet-close')).right,
+          };
+        });
+        expect(layout.height).toBe(45);
+        expect(Math.min(...layout.back, ...layout.home)).toBeGreaterThanOrEqual(44);
+        expect(layout.space).toBeGreaterThanOrEqual(-0.1);
+        expect(layout.gap, JSON.stringify({ width, ...layout })).toBeGreaterThanOrEqual(9);
+        expect(layout.visible, JSON.stringify({ width, ...layout })).toBeLessThanOrEqual(1);
+        expect(layout.clip, JSON.stringify({ width, ...layout })).toBeLessThanOrEqual(1);
+        expect(layout.text).toContain(en ? 'Review' : '復習');
+        expect(layout.open).toBeGreaterThanOrEqual(layout.gate);
+        expect(layout.end, JSON.stringify({ width, ...layout })).toBeLessThanOrEqual(width);
+        await expect(p.locator('#sheet-back').evaluate((n) => n.textContent)).resolves.toContain(
+          en ? 'Back' : '戻る',
+        );
+        expect(
+          await p.getByRole('button', { name: en ? 'Back' : '戻る', exact: true }).count(),
+        ).toBe(1);
+        expect(await p.getByRole('button', { name: en ? /Home/ : /ホーム/ }).count()).toBe(1);
       }
     },
     30000,

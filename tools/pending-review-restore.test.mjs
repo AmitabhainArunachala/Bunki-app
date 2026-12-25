@@ -334,13 +334,14 @@ test('paired mode and missing due cards cannot resume an unpaired review', () =>
   }
 });
 
+// It imports the corridor fixture and the Study engine first: 3.5 s on a hosted test machine, 8.2 s on a loaded one
+// (2026-12-21), past the default 5 s.
 test('A second Reader → Review must attach the return door when resuming an ungraded attempt', async () => {
   const { fixtureSource } =
     await import('../prototypes/corridor/tools/corridor-fixture-source.mjs');
   const { readerTicketFixture } =
     await import('../prototypes/corridor/tools/srs-hooks-corridor-layer.mjs');
-  const core =
-    await import('../prototypes/corridor/vendor/shared-study-engine/client/vendor/srs-core.mjs');
+  const core = await import('../prototypes/corridor/modules/srs-days.mjs');
   const fsrsApi =
     await import('../prototypes/corridor/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs');
   const f = readerTicketFixture(fixtureSource('prototypes/corridor'), {
@@ -359,4 +360,4 @@ test('A second Reader → Review must attach the return door when resuming an un
   assert.equal(f.box.writes, 0);
   assert.ok(f.ticket()?.rv === next, 'Reader ticket not bound to resumed review');
   assert.ok(f.door(), 'Reader return button absent');
-});
+}, 30_000);

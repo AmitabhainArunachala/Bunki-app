@@ -7,7 +7,7 @@
  *   - Pure in-memory join of `share_alike/near.json` + `proprietary_safe/sky-sem.json`
  *     (NEVER mutates inputs; NEVER writes proprietary data into share_alike objects;
  *     unconditionally strips any foreign `meaningLinks` on `nearData`).
- *   - Exact V14 edge-by-edge parity across all 8,273 word edges and 1,880 kanji edges.
+ *   - Exact V14 edge-by-edge parity across all 8,276 word edges and 1,896 kanji edges.
  *   - Strict reading-aware lookup of `gov_cc_by/iji-dokun/` with full CC BY 4.0 +
  *     source URL + no-endorsement attribution, kept strictly separate from app `synonyms`.
  */
@@ -1121,7 +1121,7 @@ export function createLexicalRelationsResolver({
   }
 
   // --------------------------------------------------------------------------
-  // Kanji Relations (Exact V14 1,880-edge parity)
+  // Kanji Relations (Exact V14 1,896-edge parity)
   // --------------------------------------------------------------------------
   const kanjiCache = new Map();
 

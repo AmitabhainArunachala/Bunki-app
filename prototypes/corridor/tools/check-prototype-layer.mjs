@@ -6,7 +6,8 @@
  *   first-open   the one line shows beside the prototype button, the button covers neither the report entry nor the
  *                navigation, OK dismisses the line and a reload does not bring it back
  *   three-screens the button opens the sheet on the first screen, in the reader, and inside an open dialog
- *   go           every Go of "New in this build" lands on its new thing, which wears the mark
+ *   go           every Go of "New in this build" that needs neither a voice nor the Study Room's own page lands on its
+ *                thing (scripts/prototype/preview-gate.mjs presses every one of them, at phone size)
  *   note         a note with a pointed-at element is sent (the pointed tap does not act on the page), appears as
  *                "Received", and a reply written into the store shows in the list
  *   no-endpoint  where /__feedback is missing the box says so and keeps the text
@@ -30,6 +31,7 @@ import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ROWS } from '../whats-new.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../../..');
@@ -88,8 +90,11 @@ async function fresh(device, { store = [], dismissed = false, base = null } = {}
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const problems = [];
-  page.on('console', (m) => { if (m.type() === 'error' && !(store === 'missing' && /404/.test(m.text()))) problems.push(`console: ${m.text().slice(0, 240)}`); });
-  page.on('pageerror', (e) => problems.push(`uncaught: ${String(e.message || e).slice(0, 240)}`));
+  // Safari's engine names every load that a change of page cut short this way, even one from the page's own address,
+  // which no access control can refuse: that is this check walking on, not the app failing
+  const cutShort = (text) => /due to access control checks/.test(text) && text.includes(new URL(base || BASE).host);
+  page.on('console', (m) => { if (m.type() === 'error' && !(store === 'missing' && /404/.test(m.text())) && !cutShort(m.text())) problems.push(`console: ${m.text().slice(0, 240)}`); });
+  page.on('pageerror', (e) => { if (!cutShort(String(e.message || e))) problems.push(`uncaught: ${String(e.message || e).slice(0, 240)}`); });
   const touch = !!DEVICES[device].hasTouch;
   const press = (target) => (typeof target === 'string' ? page.locator(target).first() : target)[touch ? 'tap' : 'click']();
   const tapAt = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
@@ -127,22 +132,9 @@ const box = (page, selector) => page.evaluate((selector) => { const r = document
 const overlap = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const mark = (page, selector, pseudo = '::after') => page.evaluate(([selector, pseudo]) => { const n = document.querySelector(selector); return n ? getComputedStyle(n, pseudo).content : 'absent'; }, [selector, pseudo]);
 
-/** where each Go must land, and the element that wears the mark there */
-const GO = {
-  quests: { there: '#kanji-quest-door', wears: '#kanji-quest-door' },
-  worldcraft: { there: '#worldcraft-door', wears: '#worldcraft-door' },
-  passage: { there: '#passage-door', wears: '#passage-door' },
-  library: { there: '.shelf-item .library-candidate-tag', wears: '.shelf-item .library-candidate-tag', inView: true },
-  sakura: { there: '#listen-open', wears: null, then: async ({ page, press }) => {
-    if (await page.locator('#mini').waitFor({ timeout: 2500 }).then(() => true, () => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(400); }
-    await press('#listen-open'); await page.locator('.listen-row[data-open="true"]').waitFor();
-    return '.listen-row[data-passage="jawiki:5294446"]';
-  } },
-  'shared-study': { there: '[data-shared-study="ready"] iframe[src*="deck=n2"]', wears: '[data-shared-study="ready"] > p' },
-  grammar: { there: '[data-shared-study="ready"] iframe[src*="deck=shared-grammar"]', wears: '[data-shared-study="ready"] > p' },
-  rajomon: { there: '#kanji-world-door.kanji-world-door-held', wears: '#kanji-world-door' },
-  places: { there: ':root[data-layout="places"] #primary-tabs', wears: '#primary-tabs', pseudo: '::before' },
-};
+/** where each Go must land: the list says it */
+// (the sky stands aside where there is no graphics card, as here: preview-gate.mjs judges that row)
+const GO = Object.fromEntries(ROWS.filter((row) => !row.needs && !row.land.room && row.land.see !== '#bunki-sky').map((row) => [row.id, { there: row.land.see }]));
 
 for (const device of ['phone', 'desktop']) {
   await check('first-open', device, 'the line shows once, the button covers neither the report entry nor the navigation', {}, async ({ page, press, open, shot }) => {
@@ -174,8 +166,10 @@ for (const device of ['phone', 'desktop']) {
     const seen = [];
     await open('');
     if (touch) await openSheet(); else { await page.locator('#prototype-open').focus(); await page.keyboard.press('Enter'); await page.locator('#prototype-sheet[open]').waitFor(); }
-    must(await page.locator('.pl-item').count() === 17, `the first tab lists ${await page.locator('.pl-item').count()} new things`);
-    must(await page.locator('.pl-rest li').count() >= 5, 'the "not connected yet" list is missing');
+    const voice = await page.evaluate(async () => { try { return (await (await fetch('api/voice-route.json')).json()).voice === true; } catch { return false; } });
+    const wanted = ROWS.filter((row) => row.needs !== 'voice' || voice).length, listed = await page.locator('[data-pl-item]').count();
+    must(listed === wanted, `the first tab lists ${listed} new things, not ${wanted}`);
+    must(voice || await page.locator('.pl-not-here li').count() >= 1, 'it does not say what this address cannot do');
     await shot('layer-sheet-new');
     await page.keyboard.press('Escape');
     await page.locator('#prototype-sheet[open]').waitFor({ state: 'detached' }).catch(() => {});
@@ -190,22 +184,21 @@ for (const device of ['phone', 'desktop']) {
     must(/view=reader/.test(about) && /bunki-essay-n1-city/.test(about), `in the reader the note would carry "${about}"`);
     await press('.pl-close');
     seen.push('reader');
-    await open(`?room=search&kanji=${encodeURIComponent('職')}`);
-    await press('#passage-door');
-    await page.locator('#passage-count').waitFor();
-    await page.locator('#passage-dialog #prototype-open').waitFor();
+    await open(`?room=search&kanji=${encodeURIComponent('間')}`);
+    await press('#kanji-world-door');
+    await page.locator('#kanji-world-dialog #prototype-open').waitFor();
     await openSheet('notes');
     const inDialog = (await page.locator('.pl-context').innerText()).trim();
-    must(/dialog=passage-dialog/.test(inDialog), `inside the passage the note would carry "${inDialog}"`);
+    must(/dialog=kanji-world-dialog/.test(inDialog), `inside the practice the note would carry "${inDialog}"`);
     await shot('layer-sheet-in-dialog');
     await press('.pl-close');
-    must(await page.locator('#passage-dialog[open]').count() === 1, 'closing the sheet closed the passage');
-    seen.push('inside the passage dialog');
+    must(await page.locator('#kanji-world-dialog[open]').count() === 1, 'closing the sheet closed the practice');
+    seen.push('inside the kanji practice');
     return `opened on: ${seen.join(', ')}; in the reader a note carries "${about.slice(0, 90)}"`;
   });
 }
 
-await check('go', 'desktop', 'every Go lands on its new thing, which wears the mark', { dismissed: true }, async (session) => {
+await check('go', 'desktop', 'every Go lands on its new thing', { dismissed: true }, async (session) => {
   const { page, press, open, openSheet, shot } = session;
   const reached = [];
   for (const [id, want] of Object.entries(GO)) {
@@ -213,40 +206,19 @@ await check('go', 'desktop', 'every Go lands on its new thing, which wears the m
     await openSheet();
     await press(`[data-pl-go="${id}"]`);
     await page.locator(want.there).first().waitFor({ state: want.there.includes('iframe') ? 'attached' : 'visible', timeout: 30000 });
-    const wears = want.then ? await want.then(session) : want.wears;
     await page.waitForTimeout(400);
-    const content = await mark(page, wears, want.pseudo);
-    must(/new/.test(content), `at "${id}" ${wears} wears ${content}`);
-    if (want.inView) {
-      const top = await page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().top, want.there);
-      must(top > 0 && top < 800, `the first candidate is at ${Math.round(top)}px, not in view`);
-    }
+    await page.waitForFunction(() => document.body?.dataset.ready === '1');
+    await shot(`layer-go-${id}`);
+    reached.push(id);
+    // the Wall is the whole screen until it is closed, and its own rule puts the button away (prototype-layer.css)
+    if (await page.evaluate(() => document.documentElement.hasAttribute('data-poster-open'))) continue;
     // the button is still on the glass there, and clear of the report entry
+    await page.locator('#prototype-open').waitFor();
     const button = await box(page, '#prototype-open'), bug = await box(page, '#bunki-reports-root .br-rail');
     must(button && button.y >= 0 && button.y + button.h <= 800 && button.x >= 0 && button.x + button.w <= 1280, `at "${id}" the button is off the screen: ${JSON.stringify(button)}`);
     must(!overlap(button, bug), `at "${id}" the button covers the report entry`);
-    await shot(`layer-go-${id}`);
-    reached.push(id);
-    if (id === 'places') {
-      await openSheet();
-      await press('[data-pl-go="places-back"]');
-      await page.waitForFunction(() => document.body.dataset.ready === '1' && document.documentElement.dataset.layout !== 'places', null, { timeout: 30000 });
-    }
   }
-  return `${reached.length} of ${Object.keys(GO).length}: ${reached.join(', ')}; "Usual layout" leads back from five places`;
-});
-
-await check('go', 'phone', 'on a phone Go lands on the quest word and on the candidates', { dismissed: true }, async (session) => {
-  const { page, press, open, openSheet } = session;
-  const reached = [];
-  for (const id of ['quests', 'library']) {
-    await open('');
-    await openSheet();
-    await press(`[data-pl-go="${id}"]`);
-    await page.locator(GO[id].there).first().waitFor({ timeout: 30000 });
-    reached.push(id);
-  }
-  return reached.join(', ');
+  return `${reached.length} of ${Object.keys(GO).length}: ${reached.join(', ')}`;
 });
 
 for (const device of ['phone', 'desktop']) {
@@ -255,17 +227,21 @@ for (const device of ['phone', 'desktop']) {
   await check('note', device, 'a note with a pointed-at element is sent, shows as Received, and a reply shows', server ? { base: server.base, dismissed: true } : { store, dismissed: true }, async ({ page, press, tapAt, open, openSheet, shot }) => {
     const text = `[check] The wording on this door is too long. (${device})`;
     await open(`?room=search&kanji=${encodeURIComponent('職')}`);
-    await page.locator('#worldcraft-door').waitFor();
+    const thing = page.locator('.lens-door').first();
+    await thing.waitFor();
+    await page.waitForTimeout(1200); // the page is drawn again as its own files arrive
+    await thing.scrollIntoViewIfNeeded();
     await openSheet('notes');
     await page.locator('#pl-text').fill(text);
     await press('[data-pl-action="point"]');
     await page.locator('.pl-point-hint').waitFor();
-    const door = await box(page, '#worldcraft-door');
+    const door = await box(page, '.lens-door');
+    must(door, 'the thing to point at is not on the screen');
     await tapAt(door.x + door.w / 2, door.y + door.h / 2);
     await page.locator('#prototype-sheet[open]').waitFor();
-    must(await page.locator('#worldcraft-dialog').count() === 0, 'the pointed tap opened the builder: it acted on the page');
+    must(!(await page.evaluate(() => document.documentElement.hasAttribute('data-lens-open'))), 'the pointed tap opened the practice: it acted on the page');
     const pointed = (await page.locator('.pl-target').innerText()).replace(/\s+/g, ' ').trim();
-    must(/Build 職 from its parts/.test(pointed), `the note points at "${pointed}"`);
+    must(/Parts and practice/.test(pointed), `the note points at "${pointed}"`);
     must(await page.locator('#pl-text').inputValue() === text, 'the text was lost while pointing');
     await shot('layer-note-pointed');
     await press('[data-pl-action="send"]');
@@ -280,7 +256,7 @@ for (const device of ['phone', 'desktop']) {
     must(/^職 · /.test(sent.heading), `heading: "${sent.heading}"`);
     must(/^[a-f0-9]{40}$/.test(sent.build), `build: ${sent.build}`);
     must(sent.viewport.w === DEVICES[device].viewport.width && sent.viewport.h === DEVICES[device].viewport.height, `viewport: ${JSON.stringify(sent.viewport)}`);
-    must(sent.target && sent.target.path === '#worldcraft-door' && /Build 職/.test(sent.target.text) && sent.target.rect.w > 0, `target: ${JSON.stringify(sent.target)}`);
+    must(sent.target && /lens-door/.test(sent.target.path) && /Parts and practice/.test(sent.target.text) && sent.target.rect.w > 0, `target: ${JSON.stringify(sent.target)}`);
     must(sent.lang === 'en', `lang: ${sent.lang}`);
     const reply = 'Shortened on the next build.';
     if (server) server.tool('reply', id, 'working', reply);
@@ -302,26 +278,26 @@ await check('no-endpoint', 'phone', 'with no /__feedback the box says so and kee
   const only = page.locator('[data-pl-notice="missing"]');
   await only.waitFor();
   const says = (await only.innerText()).trim();
-  must(/Mac prototype only/.test(says), `the box says "${says}"`);
-  must(await page.locator('[data-pl-action="send"]').isDisabled(), 'Send is not switched off');
+  must(/Copy note/.test(says), `the box says "${says}"`);
+  must(!(await page.locator('[data-pl-action="send"]').count()) && (await page.locator('[data-pl-action="copy"]').count()), 'there is a Send that cannot send, or no Copy');
   await page.locator('#pl-text').fill('Kept for later.');
   await press('.pl-close');
   await open('?entry=shelf');
   await openSheet('notes');
   must(await page.locator('#pl-text').inputValue() === 'Kept for later.', 'the text was not kept');
-  return `"${says}"; Send is off; the text is still there after a reload`;
+  return `"${says}"; Copy note stands in Send's place; the text is still there after a reload`;
 });
 
 await check('japanese', 'phone', 'in the Japanese interface the mark reads 新', {}, async ({ page, open, openSheet }) => {
   await open(`?ui=ja&room=search&kanji=${encodeURIComponent('間')}`);
   await page.locator('#kanji-world-door').waitFor();
-  const content = await mark(page, '#kanji-world-door');
-  must(/新/.test(content), `the mark reads ${content}`);
   const line = (await page.locator('.pl-intro-text').innerText()).trim();
   must(/試作版/.test(line), `the line reads "${line}"`);
   await openSheet();
   const tabs = await page.locator('.pl-nav button').allInnerTexts();
   must(tabs.join('|') === 'この版の新しいもの|気になるところを書く', `the tabs read ${tabs.join(' | ')}`);
+  const content = (await page.locator('.pl-new').first().innerText()).trim();
+  must(content === '新', `the mark reads ${content}`);
   return `mark ${content}; line "${line.slice(0, 40)}…"; tabs ${tabs.join(' / ')}`;
 });
 

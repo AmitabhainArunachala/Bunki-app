@@ -428,17 +428,15 @@ def build_archive(out: Path) -> int:
 def remint_readings(out: Path) -> int:
     """Re-mint ONLY token readings for the curated shelf (RENKAN R3-A).
 
-    For every index row whose ruby comes from the tokenizer, the tokens are
-    recomputed through the SAME pinned pipeline (now carrying the committed
-    reading-override lexicon) and written back IFF only readings changed.
-    Everything else — text, split, bases, POS, content flags, paragraph
-    starts, grading, index rows — must come back identical, or the re-mint
-    refuses to touch the file. Deterministic and idempotent; articles with
-    source ruby (rubySource:"markup") are never touched.
+    The committed reading-override lexicon is laid on the tokens as they are
+    committed, paragraph by paragraph. The text is not cut again, so neither a
+    newer tokenizer nor a segment entry added since a body was minted can stop
+    this pass or slip into it. Only readings change, and only where the lexicon
+    speaks (rs:"lexicon"); text, split, bases, POS, content flags, paragraph
+    starts, grading and index rows keep their bytes. Deterministic and
+    idempotent; articles with source ruby (rubySource:"markup") are never
+    touched.
     """
-    from corpus.grading._mecab import get_tagger
-
-    tagger = get_tagger()
     index = json.loads((out / "index.json").read_text("utf-8"))
     reminted = 0
     for row in index["articles"]:
@@ -448,53 +446,24 @@ def remint_readings(out: Path) -> int:
             continue
         path = out / row["file"]
         body = json.loads(path.read_text("utf-8"))
-        tokens, paras = tokenise_paragraphs(body["text"], tagger)
-        if paras != body["paras"] or len(tokens) != len(body["tokens"]):
-            raise SystemExit(
-                f"{row['id']}: token stream shape changed — this is not a "
-                "readings-only re-mint; refusing to write"
-            )
-        merged: list[dict] = []
-        changed = 0
-        for fresh, old in zip(tokens, body["tokens"]):
-            if any(fresh[k] != old[k] for k in ("s", "b", "p")):
-                raise SystemExit(
-                    f"{row['id']}: split/base/POS drifted at {old['s']!r} — "
-                    "refusing to write"
-                )
-            # Adopt fresh reading fields ONLY where the override lexicon
-            # spoke (rs:"lexicon"). Everything else keeps its committed
-            # bytes: ambient tokenizer-version drift (七 しち→なな, 何
-            # なに→なん …) and the graded `c` flag are NOT this pass's to
-            # rewrite — a readings re-mint must never smuggle in a broad
-            # re-tokenisation or a grading change.
-            if fresh.get("rs") == "lexicon" and (
-                old.get("r") != fresh["r"]
-                or old.get("f") != fresh["f"]
-                or old.get("rs") != "lexicon"
-            ):
-                tok = {
-                    "s": old["s"],
-                    "b": old["b"],
-                    "p": old["p"],
-                    "r": fresh["r"],
-                    "f": fresh["f"],
-                    "c": old["c"],
-                    "rs": "lexicon",
-                }
-                changed += 1
-            else:
-                tok = old
-            merged.append(tok)
-        if merged == body["tokens"]:
+        old = body["tokens"]
+        edges = [0, *body["paras"], len(old)]
+        fresh: list[dict] = []
+        for start, end in zip(edges, edges[1:]):
+            fresh.extend(bc.apply_reading_overrides([dict(tok) for tok in old[start:end]]))
+        kept = [{k: v for k, v in tok.items() if k not in ("r", "f", "rs")} for tok in old]
+        if [{k: v for k, v in tok.items() if k not in ("r", "f", "rs")} for tok in fresh] != kept:
+            raise SystemExit(f"{row['id']}: more than readings would change; refusing to write")
+        changed = sum(a != b for a, b in zip(fresh, old))
+        if not changed:
             continue
-        body["tokens"] = merged
-        path.write_text(
-            json.dumps(body, ensure_ascii=False, separators=(",", ":")), "utf-8"
-        )
+        body["tokens"] = fresh
+        path.write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")), "utf-8")
         reminted += 1
         print(f"    {row['id']:>34}  {changed} token readings re-minted")
     print(f"· readings re-mint: {reminted} articles touched, bodies otherwise byte-stable")
+    return 0
+
 
 def regrade_jlpt(out: Path) -> int:
     """Recompute ONLY grading.signals.jlpt_lexicon on every committed article

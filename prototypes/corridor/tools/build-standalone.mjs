@@ -50,7 +50,7 @@ const recordImports = new Map([
   ['./record-sync.mjs', 'sync'],
   ['./modules/record-core.mjs', 'core'],
   // the one schedule owner, loaded beside ts-fsrs at boot
-  ['./vendor/shared-study-engine/client/vendor/srs-core.mjs', 'srsCore'],
+  ['./modules/srs-days.mjs', 'srsCore'],
   // the shared engine and its host adapter, which corridor.js asks for on first need (ensureStudyEngine)
   ['./vendor/shared-study-engine/client/engine.mjs', 'studyEngine'],
   ['./study-engine-adapter.mjs', 'studyEngineAdapter'],

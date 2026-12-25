@@ -1,11 +1,12 @@
 /** study-host seam: split out of corridor.js (G3); now edited here directly. */
-import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
-import { meGoal, meReviewPanel } from './learner.mjs';
+import { D, DOJO_DECKS, INK_DEPTH, domainMasteryView, KAGAMI_CODE_BAND, KAGAMI_MODEL_VERSION, LEARN_STAGE_DECKS, LESSON_SIZE, MINI_INK, NEW_PER_DAY_DEFAULT, PARTICLES, REVIEWS_PER_DAY_DEFAULT, ROOM_NAMES, S, SRS_KINDS, SRS_PREF_LADDERS, SRS_PRESETS, allAssessmentEvidence, bi, cardRecall, deckSummaries, el, finiteNumber, focusKanjiItem, guidedTaken, isLeech, jlptRank, kagamiBandFor, kagamiLevelOf, kagamiMockBand, kanjiAnswerAvailable, kataToHira, laneMembers, learnDeckSummary, learnStageFace, nonEmptyString, openDeck, openGuidedRoom, owns, placesLayout, plainRecord, proseWordRovers, renderReviewHall, renderStudyHall, retainedKanjiRecord, roomName, savedAnswerFor, srsDueItems, srsKey, srsParamsProblem, srsRoomBack, srsSchedulePolicy, srsDueNow, studyHallDoors, todayQueue, tx, validNewPerDay, validPauseEvery, validPreset, validRetention, validReviewsPerDay, withEn, startKanjiCourseUnit } from '../corridor.js';
+import { kanjiLevelNumber, learnerLevel, levelDistance, meReviewPanel } from './learner.mjs';
 import { readerCaptureReasonText } from './capture.mjs';
 import { lookup } from './dictionary.mjs';
 import { shapeLabelsFor } from './shape-labels.mjs';
-import { dayKey, kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
+import { kagamiBand, kagamiEdge, kagamiNote, monthKey, monthLabel, startOfDay, todayDateline, todaySecondsPerCard } from './drift.mjs';
 import { keepSentencePracticeFocusVisible } from './return.mjs';
+import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './study-day.mjs';
 import { wordCaptureHeldText, wordCaptureState, wordPresentationKey } from './word-entry.mjs';
 import { GRAMMARS } from './worlds.mjs';
 
@@ -433,10 +434,11 @@ function srsWhen(item) {
   const now = new Date();
   const due = new Date(rec.due);
   const ms = due.getTime() - now.getTime();
-  if (ms <= 0) return tx('いま', 'due now');
+  if (ms <= 0 || srsDueNow(rec, now)) return tx('いま', 'due now');
   const mins = Math.round(ms / 60000);
   if (mins < 60) return tx(`${mins} 分後`, `in ${mins} min`);
-  const dayGap = Math.round((startOfDay(due) - startOfDay(now)) / 86400000);
+  // days are study days, 04:00 to 04:00, the days the scheduler counts
+  const dayGap = Math.round((startOfDay(studyClock(due)) - startOfDay(studyClock(now))) / 86400000);
   if (dayGap === 0) return tx(`${Math.round(mins / 60)} 時間後`, `in ${Math.round(mins / 60)} h`);
   if (dayGap === 1) return tx('明日', 'tomorrow');
   return tx(`${dayGap} 日後`, `in ${dayGap} d`);
@@ -445,10 +447,10 @@ function srsWhen(item) {
 function srsForecast(now = new Date()) {
   const f = { today: 0, tomorrow: 0, week: 0, fresh: 0, unstarted: 0 };
   const DAY = 86400000;
-  // Calendar buckets, the way a person counts: everything due before tonight's
-  // midnight is TODAY (a card due in three hours is not 明日), tomorrow is
-  // tomorrow's calendar day, and the week is the six days after that.
-  const endToday = startOfDay(now) + DAY;
+  // Study-day buckets, the days the queue opens cards by: everything due before
+  // this study day ends (04:00) is TODAY (a card due in three hours is not
+  // 明日), tomorrow is the study day after, and the week is the six after that.
+  const endToday = endOfStudyDay(now) + 1;
   const endTomorrow = endToday + DAY;
   const endWeek = endToday + 7 * DAY;
   for (const item of S.taken) {
@@ -604,7 +606,7 @@ function renderSrsStats(main, shared = null) {
   main.append(sheet);
   const DAY = 86400000;
   const now = new Date();
-  const today = S.stats[dayKey(now)] || {};
+  const today = S.stats[studyDayKey(now)] || {};
   const todayN = today.n || 0;
   const todayAgain = today.again || 0;
   sheet.append(el('p', 'stats-today', todayN
@@ -655,19 +657,21 @@ function renderSrsStats(main, shared = null) {
   };
   // calendar days, never fixed 24-hour blocks: where the clocks change a day is 23 or 25 hours,
   // and stepping by 24 h skipped a day (or showed one twice); a DST-free zone is unchanged
+  // each is a study day, 04:00 to 04:00, as the counts were filed
+  const studyDate = studyClock(now);
   const pastDays = [];
   const pastLabels = [];
   for (let i = 29; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    pastDays.push(S.stats[dayKey(d)]?.n || 0);
+    const d = new Date(studyDate.getFullYear(), studyDate.getMonth(), studyDate.getDate() - i);
+    pastDays.push(S.stats[studyDayKeyBefore(i, now)]?.n || 0);
     pastLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
   }
   bars('この30日', 'reviews, last 30 days', pastDays, pastLabels, 'past', tx('この30日、復習はまだない。', 'No reviews in the last 30 days.'));
   const ahead = new Array(14).fill(0);
   const aheadLabels = [];
-  const base = startOfDay(now);
+  const base = startOfDay(studyDate);
   for (let i = 0; i < 14; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const d = new Date(studyDate.getFullYear(), studyDate.getMonth(), studyDate.getDate() + i);
     aheadLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
   }
   for (const item of S.taken) {
@@ -676,7 +680,7 @@ function renderSrsStats(main, shared = null) {
     if (!rec || S.suspended[key]) continue;
     // two midnights can be 23 or 25 hours apart: round, as srsWhen does — floor put a card due the
     // day after spring-forward one day early
-    const i = Math.max(0, Math.round((startOfDay(new Date(rec.due)) - base) / DAY));
+    const i = Math.max(0, Math.round((startOfDay(studyClock(new Date(rec.due))) - base) / DAY));
     if (i < 14) ahead[i] += 1;
   }
   bars('これから14日', 'due, next 14 days', ahead, aheadLabels, 'ahead', tx('これから14日に期日の札はない。', 'Nothing is due in the next 14 days.'));
@@ -706,9 +710,12 @@ function focusPool(mode) {
     for (const i of S.taken) {
       if (i.t === 'kanji' && !seen.has(i.id)) { seen.add(i.id); out.push(i); }
     }
+    // M10 · the drill starts at the learner's level's Kanken grades and goes outward from them; with no level chosen, at 一
+    const level = learnerLevel();
+    const far = (k) => levelDistance(kanjiLevelNumber(k.c), level);
     const deck = Object.values(D.kanji)
       .filter((k) => D.kmeta?.[k.c]?.jlpt)
-      .sort((a, b) => jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt) || a.st - b.st);
+      .sort((a, b) => far(a) - far(b) || jlptRank(D.kmeta[a.c].jlpt) - jlptRank(D.kmeta[b.c].jlpt) || a.st - b.st);
     for (const k of deck) {
       if (!seen.has(k.c)) { seen.add(k.c); out.push(focusKanjiItem(k.c)); }
     }
@@ -871,8 +878,8 @@ function renderLearnStage(main, doors) {
   // and the review stays one quiet line pointing home
   const sums = LEARN_STAGE_DECKS.map(([id, ja, en]) => [id, tx(ja, en), learnDeckSummary(id)]);
   const loaded = sums.filter(([, , sum]) => sum);
-  // the deck of the test the learner is working toward (Me)
-  const goalLevel = meGoal()?.level;
+  // the deck at the learner's level (M10: the slider's level; before any choice, the test he is working toward on Me)
+  const goalLevel = learnerLevel();
   const goalDeck = LEARN_STAGE_DECKS.find(([, , level]) => level === goalLevel)?.[0] || '';
   const otherStudied = DOJO_DECKS.filter(deck => !LEARN_STAGE_DECKS.some(([id]) => id === deck.id)
     && deckSummaries[deck.id]?.lastReviewedAt > 0).map(deck => [deck.id, tx(deck.ja, deck.en), deckSummaries[deck.id]]);

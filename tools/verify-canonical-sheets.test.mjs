@@ -42,9 +42,9 @@ const DATA = join(CORRIDOR, 'data');
 
 const FROZEN_REDUCER_SHA256 = '642ca6b6759de4cb137b3041670dab5457ad7d600603c58136bd923d14008686';
 const PINNED_V14_WORD_EDGES_SHA256 =
-  '1ac3716a0b2262c5113168c419387ef9bfe8b74b47e46eac6b54dfc83750f7d1';
+  'ce0262e1ce8a37458f41b1ad638133fe94ea6f6f02901a404690970a7b88ad7c';
 const PINNED_V14_KANJI_EDGES_SHA256 =
-  'c1839bc3fc38810ff61c79e532b330a90ede1d52a9f767992180e5a3ca6500c5';
+  'de22104bcff1e68bb469fb12e0af34619019aef8a8e27bffc2fb5637466683d0';
 const PINNED_IJI_BY_WORD_READING_SHA256 =
   '1fc2159fa5430e8ca2569fec1cfe7f896b4a20c5fc5a7a507a5e875277593012';
 
@@ -609,13 +609,13 @@ describe('1. Strict CI V14 joined judge (`judge-v14-joined.mjs`) + negative tamp
     expect(report.ok).toBe(true);
     expect(report.exitCode).toBe(0);
     expect(report.checks.every((c) => c.ok)).toBe(true);
-    expect(report.metrics.wordEdges).toBe(8273);
+    expect(report.metrics.wordEdges).toBe(8276);
     expect(report.metrics.wordEdgesSha256).toBe(PINNED_V14_WORD_EDGES_SHA256);
     expect(report.metrics.kanjiEdges).toEqual({
-      sameKun: 510,
+      sameKun: 526,
       confused: 582,
       similarSound: 788,
-      total: 1880,
+      total: 1896,
       sha256: PINNED_V14_KANJI_EDGES_SHA256,
     });
     expect(report.metrics.ijiDokun.words).toBe(290);
@@ -2156,15 +2156,37 @@ describe('4. Live Chromium Canonical KanjiSheet, WordSheet, Drafts, Practice Onc
     );
     expect(JSON.parse(joinedBytes).anchor).toBe(historical);
 
-    // The SRS Study Room import (Study 84d2ad0 with its 8,512-card content, 2026-12-19) is the
-    // active approval.
+    // The SRS Study Room import (Study 84d2ad0 with its 8,512-card content, 2026-12-19) stays on
+    // record.
     const roomBytes = readFileSync(join(REPO, 'tools/fixtures/shared-study-room-20261219.json'));
     expect(createHash('sha256').update(roomBytes).digest('hex')).toBe(
       '581d526d544a9ef4f84e2cca146009b76be27d6febe88ad5b8bc494fa37d0269',
     );
-    const review = JSON.parse(roomBytes);
+    const room = JSON.parse(roomBytes);
+    expect(room.anchor).toBe(historical);
+    expect(room.changes).toHaveLength(22);
+
+    // The speaker-only import (Study 16d01c8, 2026-12-23) stays on record: no voice by
+    // itself, no 耳, larger cards, Sync on Today, and extra practice that returns to its session.
+    const speakerBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-speaker-only-20261223.json'),
+    );
+    expect(createHash('sha256').update(speakerBytes).digest('hex')).toBe(
+      '45e0c7b0f8eb8210123f8a60b3d0655bb569506d131daaf8435fbb1496c3e527',
+    );
+    expect(JSON.parse(speakerBytes).anchor).toBe(historical);
+
+    // The mended study cards (decks/corrections.json, 2026-12-25) are the active approval: the same
+    // engine, and a content file that differs only where a correction is written down.
+    const correctionBytes = readFileSync(
+      join(REPO, 'tools/fixtures/shared-study-card-corrections-20261225.json'),
+    );
+    expect(createHash('sha256').update(correctionBytes).digest('hex')).toBe(
+      'a014e1384c1a28f41ea327df870116daf37cade937283abbfa0a215d777ad1d4',
+    );
+    const review = JSON.parse(correctionBytes);
     expect(review.anchor).toBe(historical);
-    expect(review.changes).toHaveLength(22);
+    expect(review.changes).toHaveLength(27);
     const currentPin = JSON.parse(
       readFileSync(join(REPO, 'scripts/shared-study-pin.json'), 'utf8'),
     );

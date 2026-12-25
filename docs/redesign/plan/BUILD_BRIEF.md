@@ -1,10 +1,12 @@
 # Build brief: the chosen evolution, into the real app
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins. Living Shelf is no longer the look to build.
+
 Every build lane reads this file first. **The look and feel we are building is C 生きた本棚 Living Shelf, polished with A 磨き's craft, plus the grafts.** The authority is `docs/redesign/concepts/JUDGEMENT.md`; read it whole, including the 10 build gates.
 
 ## Read first
 1. `docs/redesign/concepts/JUDGEMENT.md`: the choice, the grafts and the gates.
-2. `docs/redesign/vision/VISION-ONE-PAGE.md`, then VISION.md §5 (experience), §8 (laws) and §10.2 (checks).
+2. The one-page vision, then the vision paper (both in the owner's private notes) §5 (experience), §8 (laws) and §10.2 (checks).
 3. The concepts you build from:
    - **C** (`docs/redesign/concepts/c-living-shelf/`): SPEC.md, NOTES.md, `css/`, `js/`, `shots/`.
    - **A** (`docs/redesign/concepts/a-migaki/`): its SPEC.md, typesetting, night woodblock and Me book.

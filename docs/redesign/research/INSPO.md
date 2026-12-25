@@ -1,5 +1,7 @@
 # Bunki redesign: inspiration research (2026-10-08)
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins.
+
 Brief in one line: ancient Japan x cutting-edge tech Japan x hyper-detailed cyberpunk Japan, quick, punchy, clean, one clear way through, no two rooms alike, no weeb.
 Evidence labels: [WEB] = from this session's web searches (sources at the end); [KNOW] = my own knowledge, not re-verified today; hex values are starting points, check them on screen.
 

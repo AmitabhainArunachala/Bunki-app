@@ -23,7 +23,9 @@
  *             reading, then the sentence); a tap during the control's own turn stops it. Review card and deck card.
  *  unsettled  F4 · words saved with their sentence, a fresh load with the article held 6 s: no question-side control
  *             while the face is not settled, a tap where it would stand sends nothing, and the settled face is blanked.
- *  deck-wait  F7 · 穴埋め (blanked) and 4択 (choices): no question-side control, counted after the reading's wait.
+ *  deck-wait  F7 · 穴埋め (blanked) and 4択 (choices): one question-side control after the reading's wait, nothing asked
+ *             without a tap; its press reads the front as printed, the gap a pause: every request is printed text
+ *             beside the gap, never what the gap hides (2026-12-20, the whole front: the owner, 2026-11-15 and 12-16).
  *
  * Exit code 0 when every case passes, 1 otherwise. One JSON line per case on stdout. */
 import { createReadStream, mkdirSync, statSync } from 'node:fs';
@@ -40,9 +42,6 @@ const LANG = arg('--lang', 'en');
 const PORT = Number(arg('--port', '19574'));
 const SHOTS = arg('--shots', '');
 const ONLY = new Set(String(arg('--only', 'practice,keys-review,keys-deck,deck-row,sweep,reveal-tap,unsettled,deck-wait')).split(',').filter(Boolean));
-// the combine (I8): `--ear held` holds the ear (耳) on just before each card screen opens (Today or Learn has its mark; the
-// card screens have none, so the ear rests off there); every state compared before and after a tap then includes the ear's
-const EAR = arg('--ear', 'off');
 if (!SITE) { console.error('usage: verify-card-audio-taps.mjs --site <built site>'); process.exit(2); }
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -73,7 +72,7 @@ const browser = await (ENGINE === 'webkit' ? webkit : chromium).launch({ headles
 const results = [];
 const report = (name, problems, detail) => {
   results.push({ name, pass: !problems.length });
-  console.log(JSON.stringify({ case: name, engine: ENGINE, width: WIDTH, lang: LANG, ...(EAR !== 'off' ? { ear: EAR } : {}), pass: !problems.length, problems, detail }));
+  console.log(JSON.stringify({ case: name, engine: ENGINE, width: WIDTH, lang: LANG, pass: !problems.length, problems, detail }));
 };
 const tag = `${ENGINE}-${WIDTH}-${LANG}`;
 const opened = [];
@@ -136,14 +135,14 @@ const focusOf = () => { const a = document.activeElement; return a && a !== docu
 const reviewState = (page) => page.evaluate(async (focusSrc) => {
   const m = await import('/corridor.js'); const rv = m.S.review;
   return { view: m.S.view, card: rv?.queue?.[rv?.ix]?.label ?? null, ix: rv?.ix ?? null, revealed: !!rv?.revealed, graded: rv?.history?.length ?? null,
-    folded: !rv?.moreOpen, focus: new Function(`return (${focusSrc})()`)(), ear: document.documentElement.dataset.ear || '' };
+    folded: !rv?.moreOpen, focus: new Function(`return (${focusSrc})()`)() };
 }, focusOf.toString());
 const deckState = (page) => page.evaluate((focusSrc) => {
   const c = document.querySelector('#kp-card');
   return { card: c?.dataset.card ?? null, revealed: !!c?.querySelector('.kp-answer'),
     pressed: [...document.querySelectorAll('.kp [aria-pressed="true"]:not(.card-voice):not(.voice-say)')].map((b) => b.textContent.trim()).join('|'),
     folded: [...document.querySelectorAll('.kp [aria-expanded]')].map((b) => b.getAttribute('aria-expanded')).join('|'),
-    focus: new Function(`return (${focusSrc})()`)(), ear: document.documentElement.dataset.ear || '' };
+    focus: new Function(`return (${focusSrc})()`)() };
 }, focusOf.toString());
 const lit = (page, sel) => page.evaluate((sel) => { const b = document.querySelector(sel); return !!b && (b.classList.contains('is-speaking') || b.getAttribute('aria-busy') === 'true'); }, sel);
 const anyLit = (page) => page.evaluate(() => !!document.querySelector('.is-speaking'));
@@ -173,7 +172,7 @@ async function saveKanji(p, ch) {
 }
 /** Learn → Kanji only → Start: the practice block draws its pool, the saved kanji first */
 async function startKanjiBlock(p) {
-  await p.ready(); await p.toTab('learn'); await holdHere(p);
+  await p.ready(); await p.toTab('learn');
   const mode = p.page.locator('.focus-mode', { hasText: /Kanji only|漢字だけ/ }).first();
   await mode.scrollIntoViewIfNeeded(); await p.press(mode); await p.sleep(400);
   const start = p.page.locator('.focus-start').first(); await start.scrollIntoViewIfNeeded(); await p.press(start);
@@ -194,25 +193,8 @@ async function saveWords(p, indexes) {
     for (let i = 0; i < 3 && (await page.locator('#mini').isVisible().catch(() => false)); i += 1) { await page.keyboard.press('Escape'); await sleep(400); }
   }
 }
-/** `--ear held`: a long press on the ear's mark of this screen, as a learner holds it on (the mouse held down on a wide
- * window; on a phone the pointer events the mark listens to, as the ear review's harness does it in WebKit). */
-async function holdHere(p) {
-  if (EAR !== 'held') return;
-  const { page } = p;
-  const box = await page.evaluate(() => {
-    for (const mark of document.querySelectorAll('.ear-mark')) { const r = mark.getBoundingClientRect(); if (r.width && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.ear-mark') === mark) return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
-    return null;
-  });
-  if (!box) throw new Error('no ear mark to hold on this screen');
-  if (phone) {
-    await page.evaluate(({ x, y }) => { const mark = document.elementFromPoint(x, y).closest('.ear-mark'); mark.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch', button: 0 })); }, box);
-    await p.sleep(700);
-    await page.evaluate(({ x, y }) => { const mark = document.elementFromPoint(x, y).closest('.ear-mark'); mark.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, isPrimary: true, pointerType: 'touch', button: 0 })); mark.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); }, box);
-  } else { await page.mouse.move(box.x, box.y); await page.mouse.down(); await p.sleep(700); await page.mouse.up(); await page.mouse.move(4, 400); }
-  await page.waitForFunction(() => document.documentElement.dataset.ear === 'held', null, { timeout: 4000 });
-}
-async function startReview(p) { await p.toTab('today'); await holdHere(p); await p.press('#review-start'); await p.page.locator('.review-face').first().waitFor(); await p.sleep(1000); }
-async function startDeck(p) { await p.ready(); await p.toTab('learn'); await p.sleep(600); await holdHere(p); await p.press('.learn-go-deck'); await p.page.locator('#kp-card').waitFor(); await p.sleep(2500); }
+async function startReview(p) { await p.toTab('today'); await p.press('#review-start'); await p.page.locator('.review-face').first().waitFor(); await p.sleep(1000); }
+async function startDeck(p) { await p.ready(); await p.toTab('learn'); await p.sleep(600); await p.press('.learn-go-deck'); await p.page.locator('#kp-card').waitFor(); await p.sleep(2500); }
 
 let failed = false;
 const run = async (name, body) => {
@@ -421,8 +403,6 @@ try {
         const s1 = await stateOf(page);
         // a keyboard user's focus stays on the control he tabbed to; everything else is as it was
         const problems = same(s0, s1, Object.keys(s0).filter((k) => how !== 'keyboard' || k !== 'focus'));
-        // held on before the card screen opened: the screen has no ear mark, so the ear rests off there
-        if (EAR === 'held' && s0.ear !== 'off') problems.push(`the ear is ${s0.ear} on the card screen`);
         if (!said && (await plays(page)) === k) problems.push('it did not speak');
         rows.push({ label, how, problems });
       }
@@ -576,16 +556,27 @@ try {
       const n = speaks().length;
       await startDeck(p);
       await p.sleep(3000); // the stored reading's fetch has long answered
-      const g = await page.evaluate(() => { const c = document.querySelector('#kp-card'); return { blank: !!c?.querySelector('.kp-blank'), choices: !!c?.querySelector('.kp-choices'),
-        controls: [...document.querySelectorAll('#kp-card .card-voice, #kp-card .voice-say, #kp-card #kp-listen-front, #kp-card #kp-listen-word')].filter((b) => b.getBoundingClientRect().width > 0).length,
-        lines: document.querySelectorAll('#kp-card .say-note').length }; });
+      const g = await page.evaluate(() => { const c = document.querySelector('#kp-card'); const q = c?.querySelector('.kp-sentence')?.cloneNode(true);
+        q?.querySelectorAll('.kp-blank, rt, rp').forEach((b) => b.remove());
+        return { blank: !!c?.querySelector('.kp-blank'), choices: !!c?.querySelector('.kp-choices'), printed: (q?.textContent || '').replace(/\s+/g, ''),
+          controls: [...document.querySelectorAll('#kp-card .card-voice, #kp-card .voice-say, #kp-card #kp-listen-front, #kp-card #kp-listen-word')].filter((b) => b.getBoundingClientRect().width > 0).length,
+          lines: document.querySelectorAll('#kp-card .say-note').length }; });
       if (mode === 'self' && !g.blank) problems.push('穴埋め: the face has no blank');
       if (mode === 'choice' && !g.choices) problems.push('4択: the face has no choices');
-      if (g.controls) problems.push(`${mode}: ${g.controls} control(s) after the wait`);
+      if (g.controls !== 1) problems.push(`${mode}: ${g.controls} control(s) after the wait, not one`);
       if (g.lines) problems.push(`${mode}: ${g.lines} line(s)`);
       if (speaks().length !== n) problems.push(`${mode}: a request without a tap`);
+      if (g.controls === 1) {
+        await p.press('#kp-card #kp-listen-front');
+        await p.sleep(2500);
+        const asked = speaks().slice(n);
+        if (!asked.length) problems.push(`${mode}: the front's press asked for nothing`);
+        const flat = (t) => String(t).replace(/[\s、。「」]/g, '');
+        for (const text of asked) if (!flat(g.printed).includes(flat(text))) problems.push(`${mode}: asked for 「${text.slice(0, 20)}」, which the face does not print beside its gap`);
+        await p.press('#kp-card #kp-listen-front').catch(() => {});
+      }
     }
-    report('F7 deck 穴埋め and 4択: no question-side control after the reading’s wait, no line, nothing requested', problems, null);
+    report('F7 deck 穴埋め and 4択: one question-side control, nothing asked without a tap, its press asks only what the face prints', problems, null);
     return p;
   });
 } catch (error) {

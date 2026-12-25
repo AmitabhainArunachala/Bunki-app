@@ -363,6 +363,13 @@ body.v-depth-layered .sheet .sem-group { border: 0; border-radius: 0; background
 /* All inline Japanese uses the same lookup affordance, including quoted
  * passages and practice papers. These are words, never button-shaped chips. */
 .japanese-lookup-text { position: relative; isolation: isolate; font: inherit; line-height: inherit; letter-spacing: inherit; }
+/* One block of prose is one layer (2026-12-21). A block is often built from several pieces of text (a quote around a
+ * marked word, a note with Japanese between English), and each piece's wrapper, isolated on its own, was painted whole
+ * over the pieces before it: a word's 44px hit region (below) lay over the end of the word before it, so the centre of
+ * な opened 大雨 and the centre of で opened 食. The block now holds every word's region under all of its ink and still
+ * above its own paper; a wrapper with no block around it stays a layer of its own. */
+[data-lookup-block] { isolation: isolate; }
+[data-lookup-block] .japanese-lookup-text { isolation: auto; }
 .airead-para .japanese-lookup-text { isolation: auto; }
 /* G3 · guided prose mixes the session's teaching words (.gs-word) with lookup text: the block is the one layer their hit
  * regions share, under all of its ink (the example line's rule below). Isolated segment by segment, に's region lay over
@@ -390,8 +397,8 @@ body.v-depth-layered .sheet .sem-group { border: 0; border-radius: 0; background
 }
 /* Prose keeps its natural word spacing. A real, transparent hit region carries
  * the 44px touch floor; it sits below neighbouring ink so a glyph's own button
- * wins at its centre, just as it does in the reader. The isolated text wrapper
- * keeps the negative layer above the surrounding paper. */
+ * wins at its centre, just as it does in the reader. The block's one layer
+ * (above) keeps the negative layer above the surrounding paper. */
 .japanese-lookup-word::before,
 .airead-hit::before {
   content: '';
@@ -1712,7 +1719,7 @@ body .article-about .note .inline-link:hover { color: var(--ai); text-decoration
   body.v-depth-layered #reader, #reader.reader { font-size: var(--type-reading); line-height: 2.3; }
   .reader .tok-en { font-size: var(--type-control); }
   /* the phone reader's dock: a slim paper strip at the foot where the bug rests in its corner and
-     the voice state lives (the Kore player's home); the sentence bar and the tip rise over it, beside
+     the voice state lives (the reader player's home); the sentence bar and the tip rise over it, beside
      the bug. Nothing fixed floats over the reading column. */
   body[data-view='reader']:not(.zen) #app::after {
     content: '';
@@ -4177,10 +4184,13 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
   background: color-mix(in srgb, var(--ground-0, #f6f1e6) 88%, transparent);
   z-index: -1;
 }
-/* M13 · in the English interface a seal shows its English under its tile (a phone has no hover title): one small line
-   inside the seal's own 44 px, so nothing beside it moves at 390 or 1728 wide. Japanese mode draws none. */
-.ginga-seal > .seal-en,
-.scale-thread > [data-scale-out] > .seal-en {
+/* M13, A64 · a seal shows its name under its tile in the interface's language, English or Japanese (a phone has no
+   hover title): one small line inside the seal's own 44 px, so nothing beside it moves at 390 or 1728 wide. Every seal
+   takes the same line (corridor.js sealCaption). */
+.ginga-seal > .seal-caption,
+#app > .chrome > button.theme-seal > .seal-caption,
+.scale-thread > [data-scale-out] > .seal-caption,
+:is(.bar-gate, .nav-symbol, .layers-mark) > .seal-caption {
   position: absolute;
   left: 50%;
   bottom: 0;
@@ -4190,8 +4200,14 @@ html[data-room='door'] body.ginga #ginga-theme-seal.ginga-seal::after {
   white-space: nowrap;
   pointer-events: none;
 }
-.ginga-seal > .seal-en { text-shadow: 0 0 2px var(--ground-0, #f6f1e6), 0 0 2px var(--ground-0, #f6f1e6); }
-.scale-thread > [data-scale-out]:has(> .seal-en) { padding-block: 6px 14px; }
+.ginga-seal > .seal-caption,
+#app > .chrome > button.theme-seal > .seal-caption,
+:is(.bar-gate, .nav-symbol, .layers-mark) > .seal-caption {
+  text-shadow: 0 0 2px var(--ground-0, #f6f1e6), 0 0 2px var(--ground-0, #f6f1e6);
+}
+/* the gate draws its hairline square 7 or 8 px in: the name hangs a hair under it, as the 藍 and 試 seals' do */
+:is(.bar-gate, .nav-symbol) > .seal-caption { bottom: -1px; }
+.scale-thread > [data-scale-out]:has(> .seal-caption) { padding-block: 6px 14px; }
 html[data-room='door'] body.ginga #ginga-search.ginga-search {
   width: 44px;
   height: 44px;
@@ -4622,9 +4638,6 @@ body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take {
   max-width: calc(50% - 130px);
 }
 body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
-@media (min-width: 641px) {
-  body #sheet > .sheet-bar > .bar-gate + .ear-spot { left: calc(50% + 23px); }
-}
 @media (max-width: 640px) {
   body:not(.zen) #sheet > .sheet-bar:has(> .bar-gate) > .sheet-take { max-width: calc(50% - 86px); }
 }
@@ -4656,7 +4669,7 @@ body:not(.zen) #sheet > .sheet-bar > .sheet-search { border-radius: 0; }
 /* a phone's page bar holds seven doors: they stand one after another, none centred over its neighbour. The narrowest
    phones leave the gate to the rooms' own bar; Home is beside Back on both */
 @media (max-width: 760px) {
-  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > :is(.bar-gate, .ear-spot) { position: relative; left: auto; top: auto; margin: 0; flex: none; }
+  html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .bar-gate { position: relative; left: auto; top: auto; margin: 0; flex: none; }
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) { gap: 0; padding-inline: 4px; }
   html body:not(.zen):not(#\#) #sheet > .sheet-bar:has(> .bar-home) > .sheet-search { margin: 0; flex: none; }
 }

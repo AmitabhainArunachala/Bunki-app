@@ -1,5 +1,5 @@
 /** One request per text and voice at a time (voice plan N2-INT, 2026-11-11). A second ask for the same speech input in
- * the same voice while the first is still in flight gets the first one's reply, so the reveal and the ear (or 読む) never
+ * the same voice while the first is still in flight gets the first one's reply, so a card's speaker and 読む never
  * pay twice for one sentence. Keyed the way the device clip store keys clips: the voice seed (a card voice key and its
  * bare GUID are one voice) and the speech input key. An ask that cannot be keyed goes straight through. Each caller still
  * decides for itself whether to play the shared reply. */

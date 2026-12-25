@@ -48,8 +48,11 @@ function validateChanges(changes, historical) {
     const { path, before, after, sha256 } = change;
     if (typeof path !== 'string' || path === '') reject('malformed change path');
     if (typeof before !== 'string' || !GIT_ID.test(before)) reject('malformed before ID');
-    if (typeof after !== 'string' || !GIT_ID.test(after)) reject('malformed after ID');
-    if (typeof sha256 !== 'string' || !SHA256.test(sha256)) reject('malformed SHA-256');
+    // A removed file is named like any other change, with no successor bytes.
+    if (after === null ? sha256 !== null : typeof after !== 'string' || !GIT_ID.test(after))
+      reject('malformed after ID');
+    if (after !== null && (typeof sha256 !== 'string' || !SHA256.test(sha256)))
+      reject('malformed SHA-256');
     if (before === after) reject('successor ID must differ from original ID');
     if (approved.has(path)) reject('duplicate approved path');
     if (!historical.has(path) || historical.get(path) !== before) {
@@ -68,7 +71,11 @@ export function assertStudySuccessor({ changes, tree, work, index, others, read 
   const { approved, ordered } = validateChanges(changes, historical);
 
   const expected = ordered
-    .map(({ path, before, after }) => `:100644 100644 ${before} ${after} M\t${path}\n`)
+    .map(({ path, before, after }) =>
+      after === null
+        ? `:100644 000000 ${before} ${'0'.repeat(40)} D\t${path}\n`
+        : `:100644 100644 ${before} ${after} M\t${path}\n`,
+    )
     .join('');
   if (typeof index !== 'string' || index !== expected)
     reject('index differs from the approved change');
@@ -78,6 +85,8 @@ export function assertStudySuccessor({ changes, tree, work, index, others, read 
   if (typeof read !== 'function') reject('read must be a function');
 
   for (const [path, historicalId] of historical) {
+    // Both diffs above already proved an approved removal; there are no bytes to read.
+    if (approved.get(path)?.after === null) continue;
     const bytes = read(path);
     if (!(bytes instanceof Uint8Array)) reject('read must return raw bytes');
 

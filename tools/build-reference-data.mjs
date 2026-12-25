@@ -48,6 +48,8 @@ export const sourcePaths = {
   // E3 also projects the complete official on/kun lists for display; raw lesson fields stay untouched.
   skip: 'prototypes/corridor/data/share_alike/skip.json',
   joyo: 'tools/fixtures/reference/joyo-2010.json',
+  // The checked lines: a row the reviewers named by its list and id, else every copy of a corrected word and reading.
+  wordCorrections: 'prototypes/corridor/tools/word-corrections.json',
 };
 const core = createRequire(import.meta.url)('../prototypes/corridor/reference-core.js');
 const read = (path) => readFileSync(resolve(ROOT, path), 'utf8');
@@ -67,6 +69,32 @@ const histogram = (rows, fn) => {
   return counts;
 };
 export const serialize = (data) => `${JSON.stringify(data)}\n`;
+
+const plainText = (text) =>
+  text
+    .replace(/&nbsp;/gu, ' ')
+    .replace(/&#x27;/gu, "'")
+    .trim();
+
+/** Puts the checked readings and meanings into the additional words; order, levels, ids and sources stay. */
+export function correctExtraWords(rows, corrections) {
+  const named = new Map(
+    corrections.additional.map(([word, source, sourceId, ...line]) => [
+      JSON.stringify([word, source, sourceId]),
+      line,
+    ]),
+  );
+  const checked = new Map(corrections.words.map((row) => [row[0], row]));
+  return rows.map((row) => {
+    const [id, reading, meanings, level, sourceId, source, ...rest] = row;
+    const word = checked.get(id);
+    const line =
+      named.get(JSON.stringify([id, source, sourceId])) ||
+      (word && (word[1] === reading || word[3] === reading) ? [word[1], word[2]] : null);
+    const [now, lines] = line ? [line[0], [line[1]]] : [reading, meanings.map(plainText)];
+    return [id, now, lines, level, sourceId, source, ...rest];
+  });
+}
 
 // Exact forms/readings only. Search normalization, punctuation splitting and
 // first-match selection would turn homographs into false canonical identities.
@@ -399,7 +427,7 @@ export function buildReferenceData({ archive, prior } = {}) {
       (!base.kun?.length && kun.length > 0)
     );
   };
-  const extraWords = [
+  const sourceWords = [
     ...kotobako.vocab
       .filter((row) => row.jlpt)
       .map((row) => [
@@ -421,6 +449,7 @@ export function buildReferenceData({ archive, prior } = {}) {
       level ? [[id, reading, [meaning], level, `row:${index + 1}`, 'wbig']] : [],
     ),
   ];
+  const extraWords = correctExtraWords(sourceWords, json(sourcePaths.wordCorrections));
   const classifiedIds = new Set([
     ...Object.entries(dict)
       .filter(([, row]) => row.jlpt)

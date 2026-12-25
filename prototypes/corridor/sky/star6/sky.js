@@ -892,14 +892,14 @@
       if (!S.born) { S.born = true; canvas.classList.remove('unborn'); }
     }
 
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.running = false; if (opt.onFail) opt.onFail(new Error('graphics context lost')); });
+    canvas.addEventListener('webglcontextlost', (e) => { if (S.dead) return; e.preventDefault(); S.running = false; if (opt.onFail) opt.onFail(new Error('graphics context lost')); });   // (a sky that has been taken down answers nothing: what stands now is not its own to give back)
     /* The page is shown (a tab brought to the front, a page taken out of the browser's store), or the sky's box has got a size: the chain of frames is taken up
      * afresh, once. A hidden tab is given no frames; a browser may also drop the one that was asked for. Asking again costs nothing and can never run two chains. */
     const wake = () => { if (!S.running || S.dead || document.hidden || performance.now() - (S.seen || -1e9) < 250) return; cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame); };   // (a chain that ran a quarter of a second ago is alive and is left alone)
     document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', wake); window.addEventListener('focus', wake);
     let ro = null; try { if (window.ResizeObserver) { ro = new ResizeObserver(wake); ro.observe(wrap); } } catch (e) { ro = null; }
     const setPaused = (on) => { S.paused = !!on; };
-    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, setPaused, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; } };
+    const api = { ok: true, S, gl, P, wrap, ui, canvas, setLook, setPaused, mkTex, opt, destroy() { S.dead = true; cancelAnimationFrame(S.raf); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); if (ro) ro.disconnect(); if (S.unbind) S.unbind(); root.innerHTML = ''; gl.getExtension('WEBGL_lose_context')?.loseContext(); } };   // (the graphics memory goes back at once, not whenever the browser next clears up; it needs the S.dead line above, which this very loss reaches)
     if (window.BunkiSkyWorld) window.BunkiSkyWorld(api, opt);
     resize(); S.last = performance.now(); S.raf = requestAnimationFrame(frame);
     return api;

@@ -1,5 +1,5 @@
 /** return seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
+import { kanjiReferenceRows, D, S, applyAssessmentV2, assessmentClockSession, biLabel, captureScaleVisit, clearReaderReadings, clearReaderSummons, clearWordLadder, currentAssessmentV2, el, finishPageTransition, gateFrame, goUniverse, passage, placesLayout, removeMini, render, retireScaleReturn, returnToScaleBead, scaleIn, scaleNavigationAllowed, scaleOut, scalePassage, scaleThreadPath, scaleTokenFingerprint, sealCaption, stopSentenceListening, tx, skyHomeForVisit } from '../corridor.js';
 import { lookup, readerTokenAtIndex } from './dictionary.mjs';
 import { readerEntryNode } from './library.mjs';
 import { stopReadAloud } from './voice.mjs';
@@ -172,7 +172,9 @@ function retireScaleTransients() {
   clearWordLadder();
   clearReaderReadings();
   clearReaderSummons();
-  stopReadAloud();
+  // a move between the scales of one article (word, kanji, sentence) leaves its read going: only pause stops it (M7).
+  // Leaving the article ends it where it is left: openPassage for another passage, render for another room
+  stopReadAloud({ keepArticle: S.view === 'reader' });
   stopSentenceListening();
 }
 
@@ -202,8 +204,8 @@ function scaleThread() {
     // <wbr>: Blink and WebKit break at a <wbr> even in a nowrap line (Q × G6, the merge: the article's title stood three
     // lines tall in the room's rail, and the reader under it jumped when the rail settled to one line)
     button.textContent = bead.label;
-    // M13 · in the English interface 宙 shows its English under it: a phone has no hover title
-    if (bead.out && S.lang === 'bi') button.append(el('span', 'seal-en', 'Sky'));
+    // M13, A64 · 宙 shows its name under it in the interface's language: a phone has no hover title
+    if (bead.out) sealCaption(button, 'sky');
     if (button.tagName === 'BUTTON') button.type = 'button';
     button.dataset.scaleBead = bead.scale;
     button.title = bead.description || bead.label;
@@ -416,6 +418,7 @@ function paintRoomScaleThread(root) {
   const bareSky = room === 'sky' && !(S.driftDepth > 0);
   const bareShelf = room === 'shelf' && gateFrame() && !placesLayout();
   const thread = room && !bareSky && !bareShelf ? scaleThread() : null;
+  slipArrives(thread, room);
   if (!thread) { old?.remove(); return; }
   thread.dataset.scaleRoom = '';
   if (old) old.replaceWith(thread);
@@ -425,6 +428,32 @@ function paintRoomScaleThread(root) {
     else root.prepend(thread);
   }
   revealMountedScaleCurrent(thread);
+}
+
+/** The room's slip drops in from the top margin when its room is entered (depth.css: the desk moves once), and only
+ * then. The room is drawn again whenever its data moves (the record arriving, the library loading), and each drawing
+ * mounts a new slip: one drawn again while the first is still falling carries on that fall where it was, and one drawn
+ * after it has landed stands. A room left (no slip) is entered afresh next time. The fall is timed from its own start,
+ * once the browser has told it, not from the moment the slip is made nor from the frame that draws it: on a slow machine
+ * the room can be drawn again right after that frame, and the clock would then call the fall over before the learner saw
+ * it. Until the start is told, a room drawn again falls from the top. */
+const SLIP_DROP_MS = 480; // depth.css, desk-slip-drop
+let roomSlipArrival = null;
+function slipArrives(thread, room) {
+  if (!thread) { roomSlipArrival = null; return; }
+  const key = [room, S.view, S.passageId ?? ''].join('|');
+  if (roomSlipArrival?.key !== key) roomSlipArrival = { key, at: null };
+  const arrival = roomSlipArrival, { at } = arrival;
+  const fallen = at == null ? 0 : performance.now() - at;
+  if (fallen >= SLIP_DROP_MS) return;
+  thread.dataset.slipArrives = '';
+  if (at == null) thread.addEventListener('animationstart', ({ target, animationName }) => {
+    if (target !== thread || animationName !== 'desk-slip-drop') return;
+    // the start is told a frame late, or much later on a slow machine: the fall's own clock says when it was
+    const fall = thread.getAnimations().find((a) => a.animationName === animationName);
+    arrival.at ??= Number(fall?.startTime ?? performance.now());
+  });
+  if (fallen > 0) thread.style.animationDelay = `${-Math.round(fallen)}ms`;
 }
 
 function backupCounts(record, turns, journal) {

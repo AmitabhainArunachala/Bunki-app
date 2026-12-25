@@ -21,6 +21,7 @@ const logic = new vm.Script(
     section(app, 'activePool', 'toggleFullscreen'),
     section(app, 'buildScopeMenu', 'closeAllPops'),
     section(app, 'buildFilterMenu', 'syncCompatFilter'),
+    section(app, 'followLevel', 'setFilter'),
     section(app, 'renderPoster', 'showDetail'),
     section(app, 'open', 'close'),
     '({renderPoster,buildScopeMenu,buildFilterMenu,open,activePool})',
@@ -192,6 +193,8 @@ function fixture({
     canvasEngine,
     // open() refuses while a radical visit has the Wall parked (a1d5b44f8); these opens park nothing.
     radicalVisit: null,
+    // these learners have chosen no level, so the Wall opens unlit
+    host: { learnerLevel: () => null },
     syncPaperDom: noop,
     renderScaleBar: noop,
     renderRibbon: noop,

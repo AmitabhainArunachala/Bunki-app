@@ -13,10 +13,12 @@ const paths = [
   'decks/n2n1/tools/build_n2n1.py',
   'scripts/ci/canonical-decks.mjs',
   'scripts/ci/canonical-decks-source.json',
+  'scripts/deck-corrections.mjs',
+  'decks/corrections.json',
 ];
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-for (const changedPath of paths.slice(-2)) {
+for (const changedPath of paths.slice(-4)) {
   test(`frozen-deck evidence binds the actual bytes of ${changedPath}`, () => {
     const root = mkdtempSync(join(tmpdir(), 'bunki-canonical-evidence-'));
     try {

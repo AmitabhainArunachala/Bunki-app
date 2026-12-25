@@ -1095,6 +1095,8 @@ export function batteryGates(out, env = process.env) {
 // count. Duplicate or omitted cases cannot masquerade as a complete receipt.
 const RECORD_GATE_CASES = {
   record: [
+    'fresh-reload-recovers-one-transient-open-and-retains-identity',
+    'restored-pointers-without-the-record-stay-protected',
     'legacy-record-archive-and-drift-migrate-through-app-boot',
     'capture-and-reading-completion-publish-durable-state-and-reload',
     'rendered-drift-flick-commits-judgment-and-observation-together',
@@ -1870,7 +1872,7 @@ const STANDALONE_RECORD_MODULES = [
   './record-app.mjs',
   './record-sync.mjs',
   './modules/record-core.mjs',
-  './vendor/shared-study-engine/client/vendor/srs-core.mjs',
+  './modules/srs-days.mjs',
   './vendor/shared-study-engine/client/engine.mjs',
   './study-engine-adapter.mjs',
   './review-caller.mjs',

@@ -1,7 +1,7 @@
 /* global URL, performance, TextEncoder */
 /**
  * "Did you mean" for a search that found nothing (port of origin/agent/bunki-pillars-dict-srs, 82d04591d, near-miss.ts
- * and romaji.ts, rebuilt for today's search). The served app keeps the 70,181-entry index inside dictionary-worker.js,
+ * and romaji.ts, rebuilt for today's search). The served app keeps the 70,865-entry index inside dictionary-worker.js,
  * so the near misses are found there: bounded Damerau–Levenshtein, a romaji query against romanised readings, a kana
  * query against readings, a kanji query against spellings; at most five; none for a query of one or two characters,
  * none when no word is close, none when the search found anything. The shipped worker runs here on the real index.
@@ -138,7 +138,8 @@ describe('a conjugated or compound form reaches the entries it is built from', (
     ['忘れかけていた', '忘れる', '掛ける'],
     ['走り出した', '走る', '出す'],
     ['読みやすかった', '読む', '易い'],
-    ['住みつく', '住む', '付く'],
+    // since M12's article entries (2026-12-25) 住みつく is a word of its own (1334020 住み着く), so the search opens it
+    ['住みつく', '住みつく'],
     ['タイアップします', 'タイアップ'],
   ];
   it('at least twenty forms of different kinds, each with its words', () => {
@@ -166,7 +167,7 @@ describe('a conjugated or compound form reaches the entries it is built from', (
 
 describe('near misses for a search that found nothing', () => {
   it('the index is the full one', () => {
-    expect(JSON.parse(read('data/share_alike/dict-v2/index.json')).entries.length).toBe(70181);
+    expect(JSON.parse(read('data/share_alike/dict-v2/index.json')).entries.length).toBe(70865);
   });
 
   it('jikna (jikan, two letters swapped) offers 時間 first, at most five, each a full result row', async () => {
@@ -219,4 +220,66 @@ describe('near misses for a search that found nothing', () => {
     expect(found.results.length).toBeGreaterThan(0);
     expect(found.nearMisses).toEqual([]);
   });
+});
+
+/** M12 (2026-12-25): the words the shelf's articles print that the pinned JMdict holds, but the base selection
+ * (common, kana-only, top-151 kanji) leaves out, ship by the article-entries path as full entries: in the index under
+ * the spelling and reading the receipt reads, in the shard with every sense, and found by the shipped search. */
+describe('every article entry ships as a full entry', () => {
+  const listed = JSON.parse(
+    readFileSync(
+      new URL('../prototypes/corridor/tools/dictionary-v2-article-entries.json', import.meta.url),
+      'utf8',
+    ),
+  ).entries;
+  const index = JSON.parse(read('data/share_alike/dict-v2/index.json'));
+  const rows = new Map(index.entries.map((row) => [row[0], row]));
+  const shardOf = (seq) => {
+    let hash = index.sharding.offsetBasis;
+    for (const char of seq) hash = Math.imul(hash ^ char.charCodeAt(0), index.sharding.prime) >>> 0;
+    return (hash & (index.shardCount - 1)).toString(16).padStart(2, '0');
+  };
+  const shards = new Map();
+  const shard = (name) => {
+    if (!shards.has(name))
+      shards.set(
+        name,
+        new Map(
+          JSON.parse(read(`data/share_alike/dict-v2/${name}.json`)).entries.map((e) => [e[0], e]),
+        ),
+      );
+    return shards.get(name);
+  };
+
+  it('869 listed entries, the 684 of M12 among them, each once', () => {
+    expect(listed.length).toBe(869);
+    expect(new Set(listed.map((entry) => entry.seq)).size).toBe(869);
+    expect(index.counts.selectedAdditionalArticleEntries).toBe(869);
+  });
+  it('each is in the index under its own spelling and reading', () => {
+    const missing = listed.filter(({ seq, spelling, reading }) => {
+      const row = rows.get(seq);
+      return !row || ![...row[4], ...row[5]].includes(spelling) || !row[5].includes(reading);
+    });
+    expect(missing.map(({ seq, spelling }) => `${seq} ${spelling}`)).toEqual([]);
+  });
+  it('each has its full entry in its shard: forms, senses and the glosses the index lists', () => {
+    const thin = listed.filter(({ seq }) => {
+      const entry = shard(shardOf(seq)).get(seq);
+      const glosses = entry?.[3].flatMap((sense) => sense[10].map(([text]) => text));
+      return (
+        !entry || !entry[3].length || JSON.stringify(glosses) !== JSON.stringify(rows.get(seq)?.[6])
+      );
+    });
+    expect(thin.map(({ seq, spelling }) => `${seq} ${spelling}`)).toEqual([]);
+  });
+  // the worker scans the whole index for each query (about 65 ms here), so it is asked for every twentieth entry
+  it('the shipped search finds them by the form the article prints (every twentieth entry)', async () => {
+    const lost = [];
+    for (const { seq, spelling } of listed.filter((_, i) => i % 20 === 0)) {
+      const result = await search(spelling);
+      if (!result.results.some((item) => item.result.seq === seq)) lost.push(`${seq} ${spelling}`);
+    }
+    expect(lost).toEqual([]);
+  }, 30000);
 });

@@ -127,6 +127,8 @@ export function createHost(deps) {
       return token?.k === '語' && token.r && !token.personContext ? deps.prepareWord?.(token) || null : null;
     },
     installProseWords(block, selector) { deps.installProseWords?.(block, selector); },
+    /** the words of a line that is no passage (a card's usage note) open the corridor's slip, as its own prose does */
+    openWords(block) { deps.openWords?.(block); },
     lookup(token) {
       if (!token?.s) return null;
       if (token.k === '部品') {
@@ -164,8 +166,9 @@ export function createHost(deps) {
     /** The card back's tap (the one-hand pass, contract §1): the corridor's one slip beside the tapped word.
      * frame is what the player shows for the tap (frameOf): a word of this deck (frame.word), a host entry
      * (frame.entry), or neither (a spelling the dictionary lacks: the deck's own sense, no door, no Save).
-     * The deck's own word says it is already in the deck where Save would stand, and its band opens the
-     * dictionary's entry when the dictionary has it. Save goes through the corridor's one path on the node,
+     * The deck's own word has the same Save as any word when the dictionary has it (M6), else it says it is already
+     * in the deck where Save would stand; its band opens the dictionary's entry when the dictionary has it. Save goes
+     * through the corridor's one path on the node,
      * the path take() wraps. english: show the English sense under the Japanese one.
      * 'reading' | 'opened' | 'dived' | 'dismissed' | false: a second tap on a stage with no entry only puts the
      * stage away, as the corridor's close says. Rung ownership stays with the corridor;
@@ -189,7 +192,9 @@ export function createHost(deps) {
           closedAs = reason;
           onClose?.(reason);
         },
-        ...(frame.word ? { note: deps.inDeckNote?.() || 'このデッキにあります' } : {}),
+        // M6 · the deck's own word has the same Save as every word when the dictionary has it: one press keeps it as a
+        // started card, and a kept one says where it is. Only a deck word the dictionary lacks keeps the deck's line
+        ...(frame.word && !node ? { note: deps.inDeckNote?.() || 'このデッキにあります' } : {}),
       });
       if (slip === 'reading') return 'reading';
       if (slip) return 'opened';

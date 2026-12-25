@@ -276,13 +276,13 @@ test('resize recovers only hidden focus. No stale group survives a lift, an outs
   assert.equal(tools.attrs['aria-expanded'], 'false');
 });
 
-test('a short tray clears the active ear. Tapping the opener again restores focus even without pointer focus', () => {
+test('a short tray clears the look seal. Tapping the opener again restores focus even without pointer focus', () => {
   const { bar, tools, marks, click, tap, focus, api } = fixture();
   bar.getBoundingClientRect = () => ({ top: 211 });
   const voice = { width: 44, height: 44, top: 12, bottom: 56 };
   const hidden = { width: 0, height: 0, top: 0, bottom: 300 };
   bar.ownerDocument.querySelectorAll = (selector) => {
-    assert.ok(selector.includes('#ginga-symbol + .ear-spot'));
+    assert.ok(selector.includes('body > #bunki-look-seal'));
     return [voice, hidden].map((box) => ({ getBoundingClientRect: () => box }));
   };
   click(tools);

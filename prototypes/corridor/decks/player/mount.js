@@ -35,8 +35,9 @@ import {
   LEARN_AHEAD_MS,
   learningSoon,
   logLookup,
-  nextStep,
+  nextInPass,
   normalizeState,
+  passAfter,
   pauseWords,
   preview,
   refusalWords,
@@ -53,6 +54,7 @@ import {
   wordStatus,
 } from './engine.js';
 import {isSharedDeck,isSharedStudyMode} from '../../shared-study-content.mjs';
+import { quickAnswers } from './quick-answer.js';
 const sharedPlayer = () => import('./shared-mount.mjs');
 
 const fsrsApi = window.__TSFSRS__ || (await import('../../vendor/shared-study-engine/client/vendor/ts-fsrs.mjs'));
@@ -99,6 +101,18 @@ function loadTokens(deckId, deck) {
   return tokenFiles.get(deckId);
 }
 
+/* The words' explanations (decks/word-notes.json, scripts/build-word-notes.mjs): every deck's words in one file, fetched
+ * once when a sitting starts. Must M11: a card back always has an explanation. */
+let wordNotes = null;
+let wordNotesLoading = null;
+function loadWordNotes() {
+  if (wordNotes || window.__CORRIDOR_BUNDLE__ || window.__KP_DECKS__) return Promise.resolve(wordNotes);
+  return (wordNotesLoading ||= fetchJson(new URL('../word-notes.json', import.meta.url))
+    .then((file) => (wordNotes = new Map(file.rows.map(([term, reading, , note]) => [`${term}|${reading}`, note]))))
+    .catch(() => { wordNotesLoading = null; return null; })); // a failed fetch is retried on the next sitting
+}
+const wordNote = (word) => wordNotes?.get(`${word.term}|${word.reading}`) || '';
+
 /** one card's tokens [{ s, b, r, k, ref, at, p? }] (engine cardTokens), or null when the deck has none */
 export async function tokensFor(deckId, cardId) {
   const { deck, index } = await loadDeck(deckId);
@@ -129,10 +143,11 @@ export function hostAdapter() {
 const PREFS_DEFAULT = { newPerDay: 15, mode: 'read', gloss: 'tap', zoom: 'auto', againCoachSeen: false, sittings: 0 };
 /** 「タップして答えを見る」 and the swipe hint show for this many sittings per deck, then retire */
 const HINT_SITTINGS = 3;
-// the sitting (srs-core's rule): ahead — the learner chose to review learning steps early; early — the card on screen
+// the sitting (srs-core's rule): ahead — the learner chose to review learning steps early; pass — the cards that choice
+// still covers (engine nextInPass); early — the card on screen
 // came by that choice; pause — nothing else is left but cards in a learning step ({ count, words, at, canEarly });
 // shown — the card's stored record when it was put on screen (a grade refuses if another window changed it since)
-const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
+const ui = { screen: 'home', queue: [], pos: 0, revealed: false, seen: false, picked: null, undo: null, done: 0, right: 0, log: [], practised: new Set(), started: 0, q: '', open: null, from: null, toast: '', rail: 0, sheet: null, pop: null, ahead: false, pass: null, passFrom: 0, early: false, pause: null, shown: 'null', buried: 0 };
 let ctx = null; // { root, deck, deckKey, index, storage, onLeave, openEntry, host, tokenFile, gloss, state, ledgerText, scheduler, prefs, notice }
 let mountRequest = 0;
 let revealTok = 0;
@@ -253,7 +268,7 @@ export async function refitPresentation(always = false) {
 }
 
 const stateKey = (id) => `bunki-cloze:${id}`;
-/** the ledger as it was just before a restore replaced it */
+/** the ledgers that restores replaced, each as it was just before */
 const beforeRestoreKey = (id) => `bunki-cloze:${id}:before-restore`;
 /** a stored ledger this player could not read, set aside before anything is saved over it */
 const quarantineKey = (id) => `bunki-cloze:${id}:quarantine`;
@@ -295,6 +310,48 @@ function writeRaw(storage, key, text) {
     return false;
   }
 }
+/** the nth text set aside under a key: the key itself, then :2, :3 and so on, without a gap */
+const copyKey = (base, n) => (n === 1 ? base : `${base}:${n}`);
+/** set a text aside; an earlier, different one is never written over. False when it could not be stored. */
+function setAside(storage, base, text) {
+  try {
+    for (let n = 1; ; n += 1) {
+      const held = storage.getItem(copyKey(base, n));
+      if (held === text) return true;
+      if (held == null) return writeRaw(storage, copyKey(base, n), text);
+    }
+  } catch {
+    return false;
+  }
+}
+/** when a stored card was last answered, in ms; 0 without a date */
+const answeredAt = (stored) => Date.parse(stored?.last_review) || 0;
+/**
+ * The ledgers that restores replaced, the latest answer first: [{ text, cards, last }], last in ms, 0 without a date. One
+ * that `state`, the ledger in place, goes on from (each card is there and was answered no earlier) is left out: putting
+ * it back would only take answers away.
+ */
+function replacedLedgers(storage, deck, state) {
+  const found = [];
+  try {
+    for (let n = 1; ; n += 1) {
+      const text = storage.getItem(copyKey(beforeRestoreKey(deck.id), n));
+      if (text == null) break;
+      let raw = null;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        /* no ledger to offer */
+      }
+      const cards = Object.entries(normalizeState(raw, deck).cards);
+      if (cards.every(([id, was]) => state.cards[id] && answeredAt(state.cards[id]) >= answeredAt(was))) continue;
+      found.push({ text, cards: cards.length, last: Math.max(...cards.map(([, was]) => answeredAt(was))) });
+    }
+  } catch {
+    /* no storage to read */
+  }
+  return found.sort((a, b) => b.last - a.last);
+}
 const QUARANTINED = '前の記録を読み取れなかったので、別に保管しました。';
 /**
  * The stored ledger for a deck. When the stored text is there but none of its
@@ -321,7 +378,7 @@ function loadState(storage, deck) {
   const state = normalizeState(raw, deck);
   const storedCards = raw && typeof raw === 'object' && raw.cards && typeof raw.cards === 'object' ? Object.keys(raw.cards).length : 0;
   if (text != null && !Object.keys(state.cards).length && (unreadable || storedCards)) {
-    const kept = writeRaw(storage, quarantineKey(deck.id), text);
+    const kept = setAside(storage, quarantineKey(deck.id), text);
     return { state, notice: kept ? QUARANTINED : SAVE_FAILED, text: kept ? text : undefined };
   }
   return { state, notice: '', text };
@@ -462,7 +519,7 @@ const UI_EN = {
   "出典": "Source",
   "もう一度": "Again",
   "思い出せた": "Recalled",
-  "← もう一度　　スワイプ　　正解 →": "← Again　　Swipe　　Good →",
+  "← もう一度　　左右をタップ・スワイプ　　正解 →": "← Again　　Tap a side or swipe　　Good →",
   "このヒントを閉じる": "Dismiss this hint",
   "この札は別のウィンドウで答えました。次の札へ進みます。": "This card was answered in another window. On to the next one.",
   "別のウィンドウで答えが変わったので、戻せませんでした。": "The answer changed in another window, so it could not be undone.",
@@ -1112,10 +1169,12 @@ function startSession() {
   ui.done = 0;
   ui.right = 0;
   ui.log = []; // this sitting's answers, [{ term, ok }]: the session close names them (never stored)
+  ui.practised = new Set(); // cards answered by four choices: still due, but not asked twice in one sitting
   ui.started = Date.now();
   ui.undo = null;
   ui.rail = 0;
   ui.ahead = false;
+  ui.pass = null;
   ui.passFrom = 0;
   ui.buried = q.buried;
   settle();
@@ -1133,7 +1192,8 @@ function resetCard() {
 
 /** this sitting's learning and relearning cards (the deck's, in its topics and mode), each with its due */
 function learningCards(now) {
-  return learningSoon(ctx.deck, ctx.state, now, Infinity, { skip: skipFor(ctx.prefs.mode) }).map(({ id, t }) => ({ id, due: t }));
+  return learningSoon(ctx.deck, ctx.state, now, Infinity, { skip: skipFor(ctx.prefs.mode) })
+    .filter(({ id }) => !ui.practised.has(id)).map(({ id, t }) => ({ id, due: t }));
 }
 /**
  * Put the sitting's next card at the cursor, by srs-core's rule (Anki's order): a learning step that is due now;
@@ -1148,7 +1208,7 @@ function settle() {
   // a word answered on another surface since the sitting began rests too (its 字 cards and learning steps stay)
   const rests = buriedToday(ctx.storage, ctx.deck.id, now);
   for (const id of ui.queue.slice(ui.pos)) {
-    if (waiting.includes(id) || isSuspended(ctx.state, id) || !ctx.index.cards.has(id)) continue;
+    if (waiting.includes(id) || ui.practised.has(id) || isSuspended(ctx.state, id) || !ctx.index.cards.has(id)) continue;
     const s = ctx.state.cards[id];
     if (!servable(s, now) || (s && s.state !== 2 && s.state !== 0)) continue;
     const { card, word } = ctx.index.cards.get(id);
@@ -1160,7 +1220,7 @@ function settle() {
   }
   const queued = new Set(waiting);
   const learning = learningCards(now).filter((l) => !queued.has(l.id));
-  const step = nextStep({ now, queue: waiting, learning, ahead: ui.ahead });
+  const step = nextInPass({ now, queue: waiting, learning, ahead: ui.ahead, pass: ui.pass });
   ui.queue = [...ui.queue.slice(0, ui.pos), ...waiting];
   ui.early = false;
   ui.pause = null;
@@ -1189,10 +1249,30 @@ function refreshPause() {
 /** the close's choice: review the cards in a learning step now (early, when they are not due yet) */
 function reviewAhead() {
   ui.ahead = true;
+  ui.pass = new Set(learningCards(new Date()).map((l) => l.id));
   ui.passFrom = ui.pos;
   settle();
   resetCard();
   paintResponse({ resetScroll: true, front: true });
+}
+
+/* The owner's word (2026-12-22): four choices stay "as practice that doesn't count". A pick can be a guess, so it
+ * writes nothing: no grade, no due date, no rest for the word. The card waits, as due as it was, for a plain recall. */
+const PRACTICE_JA = '練習です。復習の予定は変わりません。';
+const PRACTICE_EN = 'Practice only. Your review schedule stays as it was.';
+/** one four-choice answer: it is shown and counted in this sitting, and the card is not asked again in it */
+function practise(ok) {
+  const id = ui.queue[ui.pos];
+  if (!id || !ctx?.root?.isConnected) return;
+  const word = ctx.index.cards.get(id)?.word;
+  ui.practised.add(id);
+  ui.toast = '';
+  ui.undo = null; // nothing was written, so there is nothing to take back
+  ui.done++;
+  if (ok) ui.right++;
+  if (word) ui.log.push({ term: word.term, ok, word: word.id, practice: true });
+  paint();
+  if (ok) leaveSoon();
 }
 
 /** the answer mode for the card on screen. 4択 offers whole words, and the rest
@@ -1230,7 +1310,7 @@ function studyScreen() {
   const mode = cardMode();
   // the early pass chosen at the close counts its own cards: those answered in it, this one, and the steps still to come
   const from = ui.ahead ? ui.passFrom : 0;
-  const total = ui.ahead ? ui.pos - from + new Set([id, ...learningCards(new Date()).map((l) => l.id), ...ui.queue.slice(ui.pos + 1)]).size : ui.queue.length;
+  const total = ui.ahead ? ui.pos - from + new Set([id, ...learningCards(new Date()).map((l) => l.id).filter((x) => !ui.pass || ui.pass.has(x)), ...ui.queue.slice(ui.pos + 1)]).size : ui.queue.length;
   const top = el('header', 'kp-top kp-top-study');
   // the house's one top bar (one hand): this is its instance while a card is up — 44, one back glyph (drawn by the
   // frame), its own middle (the rail and the count)
@@ -1299,7 +1379,7 @@ function studyScreen() {
             ui.picked = w.id;
             ui.seen = !!ctx.state.cards[id];
             ui.revealed = true;
-            commit(w.id === word.id ? RATINGS.good : RATINGS.again, { stay: true });
+            practise(w.id === word.id);
           }, { 'data-choice': w.id }),
         );
       }
@@ -1329,11 +1409,7 @@ function studyScreen() {
     if (mode === 'choice') {
       const ok = ui.picked === word.id;
       box.append(el('p', `kp-verdict ${ok ? 'kp-c-known' : 'kp-c-hard'}`, ok ? t("正解") : t(`不正解 — 正しくは ${word.term}`, `Incorrect — the answer is ${word.term}`)));
-      const after = ctx.state.cards[id];
-      if (after && (after.state === 1 || after.state === 3)) {
-        const back = fmtWait(Math.max(0, new Date(after.due).getTime() - Date.now()));
-        box.append(el('p', 'kp-stepnote', t(`学習中：${back}後にもう一度出ます。`, `Learning: it comes back in ${back}.`)));
-      }
+      box.append(el('p', 'kp-stepnote', t(PRACTICE_JA, PRACTICE_EN)));
       box.append(btn('kp-next', t("次へ →"), () => next(), { id: 'kp-next' }));
     } else {
       box.append(gradeBar(id));
@@ -1346,7 +1422,7 @@ function studyScreen() {
         ui.picked = null;
         ui.seen = !!ctx.state.cards[id];
         ui.revealed = true;
-        commit(RATINGS.again, { stay: true });
+        practise(false);
       }, { id: 'kp-dunno' }),
       footBand(),
     );
@@ -1525,7 +1601,17 @@ function fold(cls, title, open, ...kids) {
   return d;
 }
 
-const EN_NONE = 'この文だけの英訳は未対応です（全文の英訳と文の区切りが合いません）';
+/** the whole front in English; where the target sentence's own English is known it stands out inside the rest */
+function passageEnglish(card) {
+  const line = el('p', 'kp-en');
+  line.lang = 'en';
+  const whole = card.en || card.enTarget;
+  const at = card.type && card.enTarget && card.enTarget !== whole ? whole.indexOf(card.enTarget) : -1;
+  if (at < 0) line.append(whole);
+  else line.append(whole.slice(0, at), el('strong', 'kp-en-target', card.enTarget), whole.slice(at + card.enTarget.length));
+  return line;
+}
+
 const SEM_REL = { syn: '類語', ant: '対義語', fam: '同じ字', reg: '言い換え', col: 'よく一緒に', thm: '関連' };
 
 /**
@@ -1533,7 +1619,7 @@ const SEM_REL = { syn: '類語', ant: '対義語', fam: '同じ字', reg: '言�
  * its reading and part of speech (pitch only when the deck has it), the passage above with
  * a reading over every kanji, the Japanese definition, a Japanese usage note when there is
  * one. Tier two, one tap each, in this order: 英語 (the gloss; open when 設定 says always),
- * 英訳 of the target sentence only, 漢字の形と意味 (open on a 字 card), 類語 (only with
+ * 英訳 of the whole passage with the target sentence marked (M11), 漢字の形と意味 (open on a 字 card), 類語 (only with
  * entries, and only once the card is in review), the word's other passages (titles only),
  * then 出典: the author or 書き下ろし, the site, the licence (§3.10).
  */
@@ -1548,9 +1634,16 @@ function answerBlock(card, word) {
   a.append(defLine(card, word));
   // a usage note in Japanese stays in tier one (§3 item 4): the passage's own note (tipJa) when it
   // has one, else the word's; the deck's English notes go behind 英語
-  const jaNote = word.tip && !/[A-Za-z]/.test(word.tip);
-  const note = (typeof card.tipJa === 'string' && card.tipJa) || (jaNote ? word.tip : '');
-  if (note) a.append(answerWords(el('p', `kp-note${note === card.tipJa ? ' kp-note-passage' : ''}`), note));
+  const wordTip = word.tip || (card.tipJa ? '' : wordNote(word));
+  const jaNote = wordTip && !/[A-Za-z]/.test(wordTip);
+  const note = (typeof card.tipJa === 'string' && card.tipJa) || (jaNote ? wordTip : '');
+  if (note) {
+    const line = el('p', `kp-note${note === card.tipJa ? ' kp-note-passage' : ''}`, note);
+    // must M12: a word of the note opens like a word of the passage; without a host the note is text, broken between words
+    ctx?.host?.openWords?.(line);
+    if (!line.querySelector('.japanese-lookup-word')) { line.textContent = ''; answerWords(line, note); }
+    a.append(line);
+  }
   // a leech's repair ladder (§4) sits after tier one and before the folds, so the word, its
   // reading and the definition stay pinned under the passage on every card (learning-design L1)
   if (isLeech(ctx.state, card.id)) a.append(leechLadder(card, word));
@@ -1563,17 +1656,15 @@ function answerBlock(card, word) {
     return n;
   };
   const gloss = fold('kp-f-gloss', t("英語"), ctx.prefs.gloss === 'show', english('p', 'kp-gloss', word.meaning));
-  if (word.tip && !jaNote) {
+  if (wordTip && !jaNote) {
     const label = el('span', 'kp-tip-label', t("注 "));
     label.lang = ctx.english === false ? 'ja' : 'en';
-    gloss.append(el('p', 'kp-tip', label, english('span', null, word.tip)));
+    gloss.append(el('p', 'kp-tip', label, english('span', null, wordTip)));
   }
   folds.append(gloss);
-  // a passage translates only the sentence holding the target (enTarget, from build.py), never
-  // the whole passage; when its sentences could not be matched the fold says so, so the slot
-  // stays in the same place on every card
-  const en = card.type ? card.enTarget : card.en;
-  if (en || card.type) folds.append(fold('kp-f-en', t("英訳"), false, en ? english('p', 'kp-en', en) : el('p', 'kp-en kp-en-none', t(EN_NONE))));
+  // must M11 (the owner, 2026-12): "a full English translation of the whole front". The front shows the whole
+  // passage, so the fold carries all of its English, with the target sentence (enTarget, from build.py) marked in it
+  if (card.en || card.enTarget) folds.append(fold('kp-f-en', t("英訳"), false, passageEnglish(card)));
   const anatomy = kanjiAnatomy(word);
   if (anatomy) folds.append(fold('kp-f-kanji', t("漢字の形と意味"), card.type === 'kanji', anatomy, kanjiFamily(word)));
   // see-also and grammar from the deck, as one link line after the kanji fold; no data, no line
@@ -1730,6 +1821,7 @@ function glossFor(deckId, deck) {
 /** with a host: fetch the deck's tokens once a sitting starts (never at the deck home) and, if
  * the card on screen is already turned over, give its back its tap targets */
 function wantTokens() {
+  loadWordNotes();
   if (!ctx.host || ctx.tokenFile || typeof ctx.deck.tokens !== 'string') return;
   const { deck, deckKey } = ctx;
   loadTokens(deckKey, deck).then((file) => {
@@ -2362,7 +2454,7 @@ function leechLadder(card, word) {
 
 /** this sitting's place, for one undo step */
 function sittingNow() {
-  return { queue: [...ui.queue], pos: ui.pos, done: ui.done, right: ui.right, log: [...ui.log], ahead: ui.ahead, passFrom: ui.passFrom, early: ui.early, shown: ui.shown };
+  return { queue: [...ui.queue], pos: ui.pos, done: ui.done, right: ui.right, log: [...ui.log], ahead: ui.ahead, pass: ui.pass, passFrom: ui.passFrom, early: ui.early, shown: ui.shown };
 }
 /** adopt a ledger change made on the card on screen (change: fresh ledger → changed ledger, via writeLedger): stored
  * first, then one undo step that takes back only what it touched */
@@ -2495,7 +2587,7 @@ function gradeBar(id) {
   if ((!st || st.state !== 2) && pv.good < DAY) bar.append(el('p', 'kp-stepnote', t(`学習中：正解でも ${fmtWait(pv.good)}後にもう一度出ます。`, `Learning: Good brings it back in ${fmtWait(pv.good)}.`)));
   // the gesture is explained once: on the first back of the deck's first sitting (help never sits in the
   // pads' way after that)
-  if (swipeHintOn()) bar.append(el('p', 'kp-swipehint', t("← もう一度　　スワイプ　　正解 →")));
+  if (swipeHintOn()) bar.append(el('p', 'kp-swipehint', t("← もう一度　　左右をタップ・スワイプ　　正解 →")));
   // The old ruleSeen preference belonged to the previous hint; returning decks get this coach once too.
   if (!ctx.prefs.againCoachSeen) {
     const rule = el('p', 'kp-rule', el('span', null, t(RULE)));
@@ -3083,7 +3175,7 @@ function retireRule() {
   if (storePrefs(prefs)) ctx.prefs = prefs;
 }
 
-async function commit(rating, { stay = false } = {}) {
+async function commit(rating) {
   const id = ui.queue[ui.pos];
   if (!id || !ctx || !ctx.root?.isConnected || ui.committing === ctx) return;
   const owner = ctx, request = mountRequest, queue = ui.queue, pos = ui.pos, shown = ui.shown;
@@ -3128,25 +3220,17 @@ async function commit(rating, { stay = false } = {}) {
   }
   if (result === 'no-shared-admission' || result === 'mark-unavailable') {
     // practice continues: the card stays, and one plain line says the answer did not change its schedule
-    if (cardMode() === 'choice') {
-      ui.revealed = false;
-      ui.picked = null;
-    }
     ui.toast = refusalWords(result, 'ja');
     paint();
     return;
   }
   if (result === 'failed') {
     // not stored: the same card stays, ready to answer again
-    if (cardMode() === 'choice') {
-      ui.revealed = false;
-      ui.picked = null;
-    }
     saveFailed();
     return;
   }
   askToKeepStorage();
-  if (cardMode() !== 'choice') retireRule();
+  retireRule();
   ui.toast = '';
   ui.undo = { change: changeOf(r.before, r.state), sitting };
   ui.done++;
@@ -3154,10 +3238,7 @@ async function commit(rating, { stay = false } = {}) {
   const answered = indexed?.word;
   // the close counts these: the word, where the card was in its schedule before this answer, and whether it came early
   if (answered) ui.log.push({ term: answered.term, ok: rating >= RATINGS.hard, word: answered.id, before: r.before.cards[id]?.state ?? null, rating, early: ui.early });
-  if (stay) {
-    paint();
-    return;
-  }
+  ui.pass = passAfter(ui.pass, id, rating);
   next(rating >= RATINGS.hard ? 'good' : 'again');
 }
 
@@ -3175,6 +3256,25 @@ function askToKeepStorage() {
   } catch {
     /* not offered here */
   }
+}
+
+/** 4択, a right answer: 「正解」 shows for this long, then the next card comes by itself. */
+const RIGHT_SHOWN_MS = 600;
+/** Nothing to press after a right answer. A learner who touches the answer in that moment (a word, a fold, the page) is
+ * reading it: it stays, and 次へ is there. A wrong answer always stays until 次へ. */
+function leaveSoon() {
+  const owner = ctx, queue = ui.queue, pos = ui.pos, box = ctx.root.querySelector('.kp-study');
+  if (!box) return;
+  const timer = setTimeout(() => {
+    stop();
+    if (ctx !== owner || ui.screen !== 'study' || ui.queue !== queue || ui.pos !== pos || !ui.revealed || !box.isConnected) return;
+    next('good');
+  }, RIGHT_SHOWN_MS);
+  const stop = () => {
+    clearTimeout(timer);
+    for (const type of ['pointerdown', 'keydown', 'wheel']) window.removeEventListener(type, stop, true);
+  };
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, stop, { capture: true, passive: true });
 }
 
 /** the next card. dir ('good' | 'again'): the answered card slides out that way while the
@@ -3268,6 +3368,7 @@ function undo() {
   ui.right = sitting.right;
   ui.log = sitting.log || [];
   ui.ahead = sitting.ahead;
+  ui.pass = sitting.pass ?? null;
   ui.passFrom = sitting.passFrom ?? 0;
   ui.early = sitting.early;
   ui.pause = null;
@@ -3368,7 +3469,8 @@ function doneScreen() {
   }
   const now = new Date();
   const lang = ctx.english === false ? 'ja' : 'en';
-  const tally = sittingTally(ui.log.map((x) => ({ word: x.word ?? x.term, before: x.before ?? null, rating: x.rating ?? (x.ok ? RATINGS.good : RATINGS.again), early: !!x.early })), { startedAt: ui.started || null, now });
+  const graded = ui.log.filter((x) => !x.practice);
+  const tally = sittingTally(graded.map((x) => ({ word: x.word ?? x.term, before: x.before ?? null, rating: x.rating ?? (x.ok ? RATINGS.good : RATINGS.again), early: !!x.early })), { startedAt: ui.started || null, now });
   const pct = ui.done ? Math.round((ui.right / ui.done) * 100) : 0;
   const secs = tally.seconds;
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -3376,7 +3478,8 @@ function doneScreen() {
   // what happened, only what is true: every number is a count of this sitting's answers
   if (ui.log.length) {
     const said = el('div', 'kp-done-said');
-    for (const line of closeLines(tally, lang)) said.append(el('p', 'kp-done-line', line));
+    if (graded.length) for (const line of closeLines(tally, lang)) said.append(el('p', 'kp-done-line', line));
+    if (ui.practised.size) said.append(el('p', 'kp-done-line', t(PRACTICE_JA, PRACTICE_EN)));
     box.append(said);
   }
   if (!ctx.focusRoom) box.append(el('div', 'kp-tally', cell(t("思い出せた", "Recalled"), String(ui.right), 'kp-tally-kept'), cell(t("もう一度"), String(ui.done - ui.right), 'kp-tally-again'), cell(t("時間", "Time"), clock, 'kp-tally-time')));
@@ -3496,7 +3599,9 @@ function settingsScreen() {
     return wrap;
   };
   box.append(seg(t("一日の新しいカード"), 'newPerDay', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30']]));
-  box.append(seg(t("答え方"), 'mode', [['read', t("読んで思い出す")], ['self', t("穴埋め")], ['choice', t("4択")]]));
+  const answering = seg(t("答え方"), 'mode', [['read', t("読んで思い出す")], ['self', t("穴埋め")], ['choice', t("4択")]]);
+  if (ctx.prefs.mode === 'choice') answering.append(el('p', 'kp-sub', t(PRACTICE_JA, PRACTICE_EN)));
+  box.append(answering);
   box.append(seg(t("英語の意味（答えの「英語」）"), 'gloss', [['tap', t("タップで開く")], ['show', t("いつも開いておく")]]));
   box.append(suspendedField());
 
@@ -3509,6 +3614,8 @@ function settingsScreen() {
   taLabel.htmlFor = 'kp-backup';
   const kept = el('p', 'kp-sub', t("端末の保存領域：不明"));
   kept.id = 'kp-persist';
+  const earlier = el('div', 'kp-seg');
+  earlier.id = 'kp-earlier';
   navigator.storage?.persisted?.().then(
     (yes) => (kept.textContent = t(`端末の保存領域：${yes ? '確保済み' : '未確保'}`, `Device storage: ${yes ? 'persistent' : 'not persistent'}`)),
     () => {},
@@ -3523,8 +3630,8 @@ function settingsScreen() {
         }),
         // whole-deck reset is not offered (CARD_CONTRACT_V2 §4, STANDARD A34): a card leaves
         // through 削除 (undone by 保留中のカード › 復元), a topic through テーマ
-        restoreButton(ta, msg),
-      ), msg),
+        restoreButton(ta, msg, earlier),
+      ), msg, earlier),
   );
   return box;
 }
@@ -3561,11 +3668,13 @@ const RESTORE_NO_ROOM = '保存領域がいっぱいで、置き換えられま�
 
 /**
  * 復元: the first tap only checks the pasted backup and shows both counts; a
- * second tap on 置き換える keeps a copy of the current ledger under
- * bunki-cloze:<deck>:before-restore and only then writes the backup. Anything
- * that fails leaves the stored ledger and ctx.state as they were.
+ * second tap on 置き換える sets the current ledger aside under
+ * bunki-cloze:<deck>:before-restore (then :2, :3) and only then writes the
+ * backup. Anything that fails leaves the stored ledger and ctx.state as they
+ * were. `earlier` offers each ledger set aside this way back, through the
+ * same two taps.
  */
-function restoreButton(ta, msg) {
+function restoreButton(ta, msg, earlier) {
   let staged = null;
   const b = btn('', t("復元"), () => {
     if (staged && staged.text === ta.value) return replace();
@@ -3605,7 +3714,7 @@ function restoreButton(ta, msg) {
       msg.textContent = t(SAVE_FAILED);
       return;
     }
-    if (!writeRaw(ctx.storage, beforeRestoreKey(ctx.deck.id), current ?? JSON.stringify(ctx.state))) {
+    if (!setAside(ctx.storage, beforeRestoreKey(ctx.deck.id), current ?? JSON.stringify(ctx.state))) {
       msg.textContent = t(RESTORE_NO_ROOM);
       return;
     }
@@ -3618,9 +3727,34 @@ function restoreButton(ta, msg) {
     ctx.notice = '';
     ui.undo = null;
     msg.textContent = t(`復元しました（${Object.keys(next.cards).length}枚・${next.log.length}回答）。`, `Restored (${nounEn(Object.keys(next.cards).length, 'card')} · ${nounEn(next.log.length, 'answer')}).`);
+    offerEarlier();
   }
+  function offerEarlier() {
+    earlier.replaceChildren(...replacedLedgers(ctx.storage, ctx.deck, ctx.state).map((was) => {
+      const day = was.last && new Intl.DateTimeFormat(ctx.english === false ? 'ja-JP' : 'en-GB', { dateStyle: 'medium' }).format(was.last);
+      return btn('', t(`前の記録に戻す（${fmtN(was.cards)}枚${day ? `・最後の回答 ${day}` : ''}）`, `Put back an earlier record (${nounEn(was.cards, 'card')}${day ? `, last answer ${day}` : ''})`), () => {
+        ta.value = was.text;
+        disarm();
+        b.click();
+        b.focus();
+      });
+    }));
+  }
+  offerEarlier();
   ta.addEventListener('input', () => staged && disarm());
   return b;
+}
+
+/** The turned card a fast answer may grade now (quick-answer.js), or null: never behind an open slip or popover, never a
+ * four-choice card, never while a grade is being saved. The same gates onKey keeps. */
+function turnedCard() {
+  if (!ctx?.root?.isConnected || ui.screen !== 'study' || !ui.revealed || ui.pop || ui.committing === ctx || cardMode() === 'choice') return null;
+  if (ctx.root.closest('[inert], [aria-hidden="true"], [hidden]')) return null;
+  if ((ctx.host && document.querySelector('#sheet, #stroke-page')) || document.querySelector('dialog[open]')) return null;
+  if (ctx.host && safely(() => !!ctx.host.slipOpen?.(), false)) return null;
+  const surface = ctx.root.querySelector('.kp-study');
+  // the dock is the four grades' own: a tap that slips between two pads is not an answer
+  return surface ? { key: ui.queue[ui.pos], surface, avoid: '.kp-grades, .kp-top, .kp-tok, .japanese-lookup-word' } : null;
 }
 
 function onKey(e) {
@@ -3732,6 +3866,7 @@ export async function render(main, { deckId, storage = window.localStorage, onLe
   }
   if (!keyBound) {
     document.addEventListener('keydown', onKey);
+    quickAnswers(document, { turned: turnedCard, answer: (side) => commit(RATINGS[side]) });
     window.addEventListener('storage', onStorage);
     window.addEventListener('scroll', () => ui.pop && placePop(), { passive: true });
     keyBound = true;

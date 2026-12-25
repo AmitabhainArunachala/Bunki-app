@@ -51,6 +51,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 REPO = os.path.normpath(os.path.join(ROOT, '..', '..'))
 DATA = os.path.join(ROOT, 'data')
+sys.path.insert(0, HERE)
+from longer_word import known_words, longer_word, only_inside  # noqa: E402
 OUT_DIR = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else DATA
 POOLS = ('share_alike', 'proprietary_safe', 'original')
 LEFT_OUT = []   # (what, id, why): rows whose licence is not recorded
@@ -63,6 +65,24 @@ CORPUS_CODE = {0: -1, 1: -2, 2: -3}  # examples store source -> the number writt
 def load(path):
     with open(path, encoding='utf-8') as f:
         return json.load(f)
+
+
+# ---- the readers' corrections (sky-context-corrections.json) and the rule of the longer word (longer_word.py) ----
+FIX = load(os.path.join(HERE, 'sky-context-corrections.json'))
+KNOWN = known_words(DATA)
+OFF = {x['textSha256'] for x in FIX['off']}
+WRONG = {(x['word'], x['textSha256']) for x in FIX['links']}
+ENGLISH = {x['textSha256']: x['now'] for x in FIX['english']}
+
+
+def text_sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def refused(wi, text, start, length):
+    """Not an example of this word: taken off by a reader, or the word only stands inside a longer one (国語 in 中国語)."""
+    key = text_sha(text)
+    return key in OFF or (WORDS[wi][0], key) in WRONG or longer_word(text, start, length, KNOWN) is not None
 
 
 # ---- the kept words -------------------------------------------------------------------------
@@ -296,7 +316,7 @@ for path in sorted(glob.glob(os.path.join(DATA, 'articles', '*.json'))):
         if k < 0:
             continue
         a, b = spans[k]
-        if st + ln <= b:
+        if st + ln <= b and not refused(wi, text[a:b], st - a, ln):
             cand_art[wi].append((b - a, ai, text[a:b], st - a, ln))
     stats['article sentences of 8 to 70 characters'] += len(spans)
 
@@ -329,14 +349,14 @@ for w, wi in WIDX.items():
         if not MINLEN <= len(text) <= MAXLEN:
             stats['example sentences outside 8 to 70 characters'] += 1
             continue
-        hits = [(st, ln) for x, st, ln in match_tokens(toks) if x == wi]
+        hits = [(st, ln) for x, st, ln in match_tokens(toks) if x == wi and not refused(wi, text, st, ln)]
         if not hits:
             stats['example sentences listed for a word but not confirmed by tokens and reading'] += 1
             continue
         if src not in CORPUS_CODE:
             LEFT_OUT.append(('example sentence', sid, f'examples-store source {src!r} has no recorded licence'))
             continue
-        cand_cor[wi].append((len(text), CORPUS_CODE[src], text, en or '', hits[0][0], hits[0][1]))
+        cand_cor[wi].append((len(text), CORPUS_CODE[src], text, ENGLISH.get(text_sha(text), en or ''), hits[0][0], hits[0][1]))
 
 # ---- up to three sentences per word ----------------------------------------------------------
 sentences = []
@@ -541,7 +561,7 @@ def add_pattern(source, gid, pattern, level, m_en, m_ja, form, examples):
     words = []
     for ja, _ in ex:
         for wi, _, _ in match_plain(ja):
-            if wi not in words:
+            if wi not in words and not only_inside(WORDS[wi][0], [x for x, _ in ex], KNOWN):
                 words.append(wi)
     grammar.append([gid, pattern, level or '', m_en or '', m_ja or '', form or '', ex, words])
     grammar_source.append(source)

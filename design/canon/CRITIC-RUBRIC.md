@@ -1,5 +1,7 @@
 # Bunki Design Critic Rubric (Fable 5.2 / Independent Vision Gate)
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../target/README.md). Judge every screen against it first. The `batch-r5` frames below are an earlier bar, kept for the world scenes (Gear 2) and their automated checks. The hard blockers all still hold.
+
 This rubric governs the **Independent Design Critic pass** of Bunki's Two-Model Studio Verification Loop (see `DESIGN-LAW.md` §5). It is written for **Fable 5.2** — or any fresh-context multimodal vision critic — inspecting real Playwright desktop (`1440×900`) and phone (`390×844`) screenshots side-by-side against the `batch-r5` aesthetic north star (`1-towers.jpg`, `2-unravel.jpg`, `3-avenue.jpg`), the explicitly rejected `r10` baseline (`A1-towers.jpg`), `DESIGN-LAW.md`, and `design/canon/life-metrics.json`.
 
 ---
@@ -113,7 +115,7 @@ Your job is to inspect the attached Playwright screenshots (desktop 1440x900 and
 1. DESIGN-LAW.md (the permanent visual and learning law)
 2. design/canon/life-metrics.json (quantitative thresholds)
 3. design/canon/CRITIC-RUBRIC.md (scoring contract and automatic blocker triggers)
-4. The batch-r5 reference frames (1-towers.jpg, 2-unravel.jpg, 3-avenue.jpg) — the TRUE visual bar
+4. design/target/README.md and its stills — the TRUE visual bar for every screen (the batch-r5 frames 1-towers.jpg, 2-unravel.jpg, 3-avenue.jpg are an earlier bar, for Gear 2 world scenes only)
 5. The r10 reference frame (A1-towers.jpg) — the EXPLICITLY REJECTED sedated grey regression
 
 Be adversarial. Do NOT accept "looks good enough" or "passes unit tests." Actively hunt for:

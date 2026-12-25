@@ -1,5 +1,6 @@
 import { savedWordCount, visitRecord, visitToday } from './navigation-runtime-support.mjs';
 import { selectBackupFile } from './record-fixture-support.mjs';
+import { waitForAppRecord } from './record-test-support.mjs';
 /** Actual staged app journeys over its installation's native IndexedDB store.
  * Setup seeds an isolated origin before the app starts. Every action thereafter
  * uses rendered UI; no app/controller instance or replacement runtime is used.
@@ -204,6 +205,10 @@ async function boot(page, { fresh = false, entry = 'shelf' } = {}) {
   }, { fresh, recordText, driftText, rowsText: JSON.stringify(rows), providerText });
   await page.goto(`${origin}/index.html?entry=${entry}&ui=bi`);
   await ready(page);
+  // The first journey write lands after the screen becomes ready. Take the
+  // baseline after it, so each case measures only the changes it makes.
+  await waitForAppRecord(page, (value) => value.m4Journey?.revision >= 1,
+    { description: 'first journey write after boot' });
   const state = await disk(page);
   assert(state.installation, 'Rendered app must install its local record binding');
   assert.equal(state.migration?.phase, 'active', 'Actual app target migration must be active');
@@ -225,7 +230,16 @@ async function reload(page) {
 
 async function openCapture(page) {
   await openShelfDoor(page, '#thesaurus-link');
-  const head = page.locator('.thes-head').filter({ has: page.locator('.thes-word', { hasText: '時間' }) }).first();
+  // Word web pages the groups by reading. Reach the same exact fixture
+  // through Show more even when it has moved past the first twelve groups.
+  const heads = page.locator('.thes-head');
+  await heads.first().waitFor();
+  const head = page.locator('.thes-head[data-thes="時間"]');
+  while (!(await head.count())) {
+    const shown = await heads.count();
+    await page.locator('#thes-show-more').click();
+    await heads.nth(shown).waitFor();
+  }
   await head.click();
   // S · the page keeps through its one Save in the bar (#sheet-take); the foot's 覚える (#take) this pinned is gone
   await page.locator('#sheet #sheet-take').waitFor();
@@ -475,6 +489,62 @@ try {
       }
     }
     try {
+      await test('fresh-reload-recovers-one-transient-open-and-retains-identity', async ({ page, details }) => {
+        await page.goto(origin + '/index.html');
+        await ready(page);
+        const before = await disk(page);
+        assert.equal(before.migration?.phase, 'active');
+        assert.equal(await page.locator('#store-alert').isVisible(), false);
+        // Fail only the next attempt to open this installation. All successful
+        // opens, snapshots, record data and transactions use real IndexedDB.
+        await page.addInitScript((database) => {
+          const open = IDBFactory.prototype.open;
+          IDBFactory.prototype.open = function (name, ...args) {
+            if (name !== database || sessionStorage.getItem('open-failed')) return open.call(this, name, ...args);
+            sessionStorage.setItem('open-failed', 'yes');
+            const failed = { error: new DOMException('temporary', 'UnknownError') };
+            setTimeout(() => failed.onerror(), 0);
+            return failed;
+          };
+        }, before.installation.databaseName);
+        for (let i = 0; i < 2; i++) {
+          const after = await reload(page);
+          assert.equal(await page.evaluate(() => sessionStorage.getItem('open-failed')), 'yes');
+          assert.equal(after.migration.phase, 'active');
+          assert.equal(after.installationText, before.installationText);
+          assert.equal(after.legacyText, before.legacyText);
+          assert.equal(after.driftText, before.driftText);
+          assert.deepEqual(after.record.taken, before.record.taken);
+          assert.deepEqual(after.record.revlog, before.record.revlog);
+        }
+        details.reloads = 2;
+      });
+
+      await test('restored-pointers-without-the-record-stay-protected', async ({ page, newPage }) => {
+        const original = await boot(page);
+        const copy = await newPage();
+        await copy.goto(origin + '/record-live-setup');
+        // Model a browser that restored localStorage without the databases.
+        // The original context stays open with its own intact record.
+        const pointers = [
+          [BINDING_KEY, original.installationText], [LEGACY_KEY, original.legacyText], [DRIFT_KEY, original.driftText],
+        ];
+        await copy.evaluate((rows) => {
+          for (const [key, text] of rows) localStorage.setItem(key, text);
+        }, pointers);
+        await copy.goto(origin + '/index.html?ui=bi');
+        await ready(copy);
+        assert.match(await copy.locator('#store-alert').innerText(), /record could not be verified/u);
+        assert.equal(await copy.locator('#record-band').isVisible(), true);
+        assert.deepEqual(await copy.evaluate((rows) => rows.map(([key]) => [key, localStorage.getItem(key)]), pointers), pointers);
+        const absent = await copy.evaluate(async (name) => {
+          const databases = await indexedDB.databases();
+          return !databases.some(db => db.name === name);
+        }, original.installation.databaseName);
+        assert.equal(absent, true, 'No empty store created under a migrated identity');
+        preserved(await disk(page));
+      });
+
       await test('legacy-record-archive-and-drift-migrate-through-app-boot', async ({ page, details }) => {
         const before = await boot(page, { entry: 'drift' });
         preserved(before);
@@ -787,7 +857,15 @@ try {
           assert(!exportedText.includes(forbidden), `Portable backup excludes ${forbidden}`);
         }
         const destination = await newPage();
-        const fresh = await boot(destination, { fresh: true });
+        const installed = await boot(destination, { fresh: true });
+        // The first journey commits after the screen becomes ready. Establish
+        // the exact destination before selecting either backup, not mid-boot.
+        await waitForAppRecord(destination, (value) => value.m4Journey?.revision === 1,
+          { description: 'initial journey in the fresh installation' });
+        const fresh = await disk(destination);
+        assert.equal(fresh.installationText, installed.installationText);
+        assert.deepEqual(fresh.record.taken, []);
+        assert.deepEqual(fresh.record.revlog, []);
         assert.notEqual(fresh.installationText, initial.installationText);
         assert.notEqual(fresh.installation.databaseName, initial.installation.databaseName);
         await visitRecord(destination);
@@ -810,9 +888,39 @@ try {
         assert.equal(restored.providerText, providerText, 'Restore preserves local provider configuration');
         assert.equal(restored.legacyText, fresh.legacyText);
         assert.equal(restored.driftText, fresh.driftText);
-        const reloaded = await reload(destination);
-        assert.deepEqual(reloaded.record, backup.record);
+        // The restore itself must publish the exact record above. On the
+        // following boot, the destination owns a new journey. Check both
+        // durable receipts and the complete record, including retirement.
+        const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+        const restores = hostCommands(restored).map(row => row.value).filter(row => row.type === 'host.restore/1');
+        assert.equal(restores.length, 1);
+        const [restore] = restores;
+        assert.equal(restore.recordSha256, backup.sha256.record);
+        assert.equal(restore.archiveSha256, backup.sha256.archive);
+        await reload(destination);
+        await waitForAppRecord(destination, (value) => value.m4Journey?.retired?.restore === restore.changeId,
+          { description: 'confirmed retirement of the imported journey' });
+        const reloaded = await disk(destination);
+        const retirements = hostCommands(reloaded).map(row => row.value)
+          .filter(row => row.journey?.action === 'retire-generation');
+        assert.equal(retirements.length, 1);
+        const [retired] = retirements;
+        assert.equal(retired.beforeRevision, restore.committedRevision);
+        const generation = digest([restored.migration.migrationId, restore.scope, restore.changeId]);
+        const prior = backup.record.m4Journey;
+        const current = reloaded.record.m4Journey;
+        assert.notEqual(current.id, prior.id);
+        assert.notEqual(current.id, fresh.record.m4Journey.id);
+        assert.deepEqual(retired.journey, {
+          action: 'retire-generation', generation, journeyId: current.id, rootSha256: digest(current),
+        });
+        assert.deepEqual(reloaded.record, { ...backup.record, m4Journey: {
+          ...fresh.record.m4Journey, generation, id: current.id,
+          retired: { id: prior.id, generation: prior.generation, hash: digest(prior), restore: restore.changeId },
+        } });
+        assert.equal(retired.recordSha256, digest(reloaded.record));
         assert.deepEqual(reloaded.archive, backup.archive);
+        assert.equal(reloaded.installationText, fresh.installationText);
         await visitToday(destination);
         await assertVisibleSavedWords(destination, 2);
         await fullPageScreenshot(destination, resolve(caseOut, 'restored.png'));

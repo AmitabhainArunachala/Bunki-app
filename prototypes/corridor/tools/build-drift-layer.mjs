@@ -21,6 +21,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildVocabulary, CLIP_CAP, looksClipped } from './gloss-text.mjs';
+import { checkedLine } from './repair-drift-glosses.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORRIDOR = resolve(HERE, '..');
@@ -1497,19 +1498,6 @@ patch("  recordView=view;recordReady=true;",
   "  recordView=view;recordReady=true;\n  paintScaleStars();", "G6 publish kept points only after committed record view");
 patch("  recordReady=false;__layer.dataset.recordState=\"recovery-required\";",
   "  recordReady=false;__layer.dataset.recordState=\"recovery-required\";\n  paintScaleStars();", "G6 retire unconfirmed record projection");
-// The ear (modules/ear.mjs, the review's B5, 2026-11-11): an armed tap, a finger's tap with the ear held on, or an
-// Option-click on a word of the sky is the ear's to speak, and the sky does nothing with it: the sky acts as the finger
-// lifts, before the click the ear takes, so it asks the ear first (window.__BUNKI_EAR.takes) and leaves the ladder, the
-// unfolded word and the first cue's retirement in his record alone.
-patch("  if(hostChrome(e.target)) return;\n  const dx=e.clientX-px, dy=e.clientY-py, held=Date.now()-pt;",
-  "  if(hostChrome(e.target)) return;\n  if(earTakes(e)){ if(n){n.x+=n.dragX;n.y+=n.dragY;n.dragX=0;n.dragY=0;} return; }\n  const dx=e.clientX-px, dy=e.clientY-py, held=Date.now()-pt;",
-  "the ear's tap on the sky is the ear's alone");
-patch("  e.stopPropagation();\n  // tapping the card's own paper (not a row or button) closes it",
-  "  e.stopPropagation();\n  if(earTakes(e)) return;\n  // tapping the card's own paper (not a row or button) closes it", "the ear's tap on the card is the ear's alone");
-patch("// ---- interaction ----\nfunction tapNode(n){",
-  "// ---- interaction ----\n/** The ear (modules/ear.mjs) is asked as the finger lifts: true when this tap is the ear's to speak. */\nfunction earTakes(e){ try{ return !!(window.__BUNKI_EAR&&window.__BUNKI_EAR.takes(e)); }catch{ return false; } }\nfunction tapNode(n){",
-  "the sky asks the ear");
-
 js += `
 function canNavigate(){return !recordPending.size&&!recordCueRun;}
 function scaleSceneReady(){
@@ -2058,6 +2046,8 @@ const glossPass = { atCap: 0, dictionary: 0, kept: 0, cut: 0 };
   const out = rows.map((row) => {
     if (!Array.isArray(row) || typeof row[2] !== 'string' || row[2].length !== CLIP_CAP) return row;
     glossPass.atCap += 1;
+    // a checked line is whole, whatever its length and its last word
+    if (checkedLine(row[0], row[1])?.gloss === row[2]) { glossPass.kept += 1; return row; }
     const whole = norm(dict[row[0]]?.g);
     let next;
     if (whole && whole.length !== CLIP_CAP && !structural(whole) && !looksClipped(whole)) {

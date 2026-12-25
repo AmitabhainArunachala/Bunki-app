@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 
 const CANONICAL_TS_FSRS = '/vendor/shared-study-engine/client/vendor/ts-fsrs.mjs';
 const CANONICAL_SRS_CORE = '/vendor/shared-study-engine/client/vendor/srs-core.mjs';
+/** the one door every surface goes through: srs-core and ts-fsrs under Anki's study day */
+const SRS_DAYS = '/modules/srs-days.mjs';
 
 const interfaces = {
   [CANONICAL_TS_FSRS]: ['fsrs', 'generatorParameters'],
   [CANONICAL_SRS_CORE]: ['createScheduler', 'nextStep', 'pauseWords'],
+  [SRS_DAYS]: ['createScheduler', 'nextStep', 'pauseWords'],
   '/decks/player/engine.js': ['createScheduler'],
   '/decks/context-dense/engine.js': ['createScheduler'],
   '/decks/personal/engine.mjs': ['createEngine'],
@@ -38,7 +41,7 @@ export async function instrumentSchedulerOwnership(context, origin) {
               ? '__schedulerOwnershipOwner'
               : null;
           const caller =
-            url.pathname === CANONICAL_TS_FSRS
+            url.pathname !== SRS_DAYS
               ? 'globalThis.__schedulerOwnershipOwner || globalThis.__schedulerOwnershipSurface'
               : 'globalThis.__schedulerOwnershipSurface';
           const trace = surface
@@ -81,11 +84,19 @@ export async function readSchedulerOwnership(context, origin) {
 
 export function judgeSchedulerOwnership(calls, requiredSurfaces) {
   const constructors = calls.filter((call) => call.module === CANONICAL_TS_FSRS);
-  const unexpected = constructors.filter(
-    (call) => ![CANONICAL_SRS_CORE, '/corridor.js'].includes(call.caller),
-  );
+  // only srs-core builds a scheduler; only srs-days asks it to, besides the shared study engine's own client and the
+  // personal ledger's replay of grades given before the study day (createUtcDayScheduler)
+  const asked = calls.filter((call) => call.module === CANONICAL_SRS_CORE && call.name === 'createScheduler');
+  const unexpected = [
+    ...constructors.filter((call) => call.caller !== CANONICAL_SRS_CORE),
+    ...asked.filter(
+      (call) =>
+        ![SRS_DAYS, '/decks/personal/engine.mjs'].includes(call.caller) &&
+        !call.caller?.startsWith('/vendor/shared-study-engine/'),
+    ),
+  ];
   const missing = requiredSurfaces.filter(
-    (surface) => !calls.some((call) => call.module === CANONICAL_SRS_CORE && call.caller === surface),
+    (surface) => !calls.some((call) => call.module === SRS_DAYS && call.caller === surface),
   );
   return {
     owners: constructors.some((call) => call.name === 'fsrs') && unexpected.length === 0,

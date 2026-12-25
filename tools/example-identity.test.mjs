@@ -903,9 +903,10 @@ test('every permitted spelling and reading has a lead from a sense allowing BOTH
         }
     }
   }
-  assert.equal(seen, 70181);
-  assert.equal(combinations, 50545);
-  assert.equal(changed, 106);
+  assert.equal(seen, 70865);
+  // M12 (2026-12-25): the 684 article entries add 1,184 combinations and six written leads (1408680, 1586940, 2035010)
+  assert.equal(combinations, 51729);
+  assert.equal(changed, 112);
   assert.deepEqual(JSON.parse(JSON.stringify(api.WRITTEN_GLOSS_INDEX)), projected);
 }, 15000);
 

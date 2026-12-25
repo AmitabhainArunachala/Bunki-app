@@ -113,9 +113,19 @@ async function until(check) {
  *  fetched and deleted. `existing` names caches already present, or maps them to entries.
  *  `stores` hands a second worker instance the first one's CacheStorage; `beforePut` may
  *  return a promise a cache write waits on. */
-function loadWorker(existing, { source = SW, network, stores: shared, beforePut } = {}) {
+function loadWorker(
+  existing,
+  { source = SW, network, stores: shared, beforePut, scope = SCOPE, windows } = {},
+) {
   const handlers = {};
-  const record = { added: null, deleted: [], fetched: [], fetchDetails: [], puts: [] };
+  const record = {
+    added: null,
+    deleted: [],
+    fetched: [],
+    fetchDetails: [],
+    puts: [],
+    worker: [],
+  };
   const stores =
     shared ??
     new Map(
@@ -123,7 +133,7 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
         ([name, entries]) => [
           name,
           new Map(
-            Object.entries(entries).map(([path, body]) => [SCOPE + path, new Response(body)]),
+            Object.entries(entries).map(([path, body]) => [scope + path, new Response(body)]),
           ),
         ],
       ),
@@ -134,7 +144,7 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     },
     match: async (key) => store.get(key.url ?? key)?.clone(),
     put: async (key, response) => {
-      const path = (key.url ?? key).slice(SCOPE.length);
+      const path = (key.url ?? key).slice(scope.length);
       await beforePut?.(name, path);
       record.puts.push(`${name} ${path}`);
       store.set(key.url ?? key, response);
@@ -147,10 +157,32 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
       addEventListener: (name, fn) => {
         handlers[name] = fn;
       },
-      skipWaiting: async () => {},
-      clients: { claim: async () => {} },
-      location: { origin: 'https://example.test' },
-      registration: { scope: SCOPE },
+      skipWaiting: async () => {
+        record.worker.push('skipWaiting');
+      },
+      clients: {
+        claim: async () => {
+          record.worker.push('claim');
+        },
+        // Only a test that names its windows gets a window list; the others keep none.
+        ...(windows && {
+          matchAll: async () =>
+            windows.map((url) => ({
+              url,
+              navigate: async (to) => {
+                record.worker.push(`navigate ${to}`);
+              },
+            })),
+        }),
+      },
+      location: { origin: new URL(scope).origin },
+      registration: {
+        scope: scope,
+        unregister: async () => {
+          record.worker.push('unregister');
+          return true;
+        },
+      },
     },
     URL,
     Response,
@@ -161,7 +193,7 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     crypto: webcrypto,
     fetch: async (request, init) => {
       const url = typeof request === 'string' ? request : request.url;
-      const path = decodeURIComponent(url.slice(SCOPE.length));
+      const path = decodeURIComponent(url.slice(scope.length));
       const cache = init?.cache ?? request?.cache ?? 'default';
       const headers = new Headers(init?.headers ?? request?.headers ?? undefined);
       record.fetched.push(path);
@@ -198,7 +230,7 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
   const dispatch = (path, headers) => {
     let answered;
     const holds = [];
-    const req = { method: 'GET', url: SCOPE + path, mode: 'no-cors' };
+    const req = { method: 'GET', url: scope + path, mode: 'no-cors' };
     if (headers && typeof headers === 'object') req.headers = new Headers(headers);
     handlers.fetch({
       request: req,
@@ -214,7 +246,7 @@ function loadWorker(existing, { source = SW, network, stores: shared, beforePut 
     return response;
   };
   const stored = async (cacheName, path) => {
-    const hit = stores.get(cacheName)?.get(SCOPE + path);
+    const hit = stores.get(cacheName)?.get(scope + path);
     return hit ? Buffer.from(await hit.clone().arrayBuffer()).toString() : undefined;
   };
   return { run, dispatch, request, stored, record, stores, handlers };
@@ -227,8 +259,12 @@ describe('sw.js shell', () => {
     for (const path of [
       'decks/player/mount.js',
       'decks/player/engine.js',
+      'decks/player/quick-answer.js',
       'vendor/shared-study-engine/client/vendor/ts-fsrs.mjs',
       'vendor/shared-study-engine/client/vendor/srs-core.mjs',
+      'modules/srs-days.mjs',
+      'modules/study-day.mjs',
+      'modules/app-update.mjs',
       'modules/srs-ui-copy.mjs',
       'data/fsrs-pin.json',
     ]) {
@@ -2186,6 +2222,7 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
       'decks/player/shared-frame.html',
       'decks/player/shared-frame.mjs',
       'shared-study-runtime.mjs',
+      'shared-study-preview-day.mjs',
       'shared-study-sync.mjs',
       'modules/live-voice-bridge.mjs',
       'modules/voice-client.mjs',
@@ -2303,5 +2340,42 @@ describe('sw.js returning-tab update handoff, offline carry-forward, voice broke
     // Shared study fonts remain lazy (never pre-fetched by PIN_TAB).
     expect(worker.stores.get(release.cacheName).has(SCOPE + SHARED_FONT)).toBe(false);
     expect((await worker.fetchPath(SHARED_FONT)).status).toBe(503);
+  });
+});
+
+describe('sw.js on a candidate preview', () => {
+  const PREVIEW = 'https://pub-0123456789abcdef0123456789abcdef.r2.dev/';
+
+  it('keeps no copy, frees a phone that saved an earlier build and reloads its window', async () => {
+    const earlier = `kairo:${PREVIEW}:kairo-${'a'.repeat(64)}`;
+    const dictionary = `kairo-dict-control-v2:${PREVIEW}`;
+    const elsewhere = `kairo:${SCOPE}:kairo-v8-dev`;
+    const { run, dispatch, record, stores } = loadWorker([earlier, dictionary, elsewhere], {
+      scope: PREVIEW,
+      windows: [PREVIEW + 'index.html'],
+      network: () => {
+        throw new Error('a preview install fetches nothing');
+      },
+    });
+    await run('install');
+    expect(record.fetched).toEqual([]);
+    expect(record.worker).toEqual(['skipWaiting']);
+    await run('activate');
+    expect([...record.deleted].sort()).toEqual([dictionary, earlier].sort());
+    expect(stores.has(elsewhere)).toBe(true);
+    expect(record.worker).toEqual([
+      'skipWaiting',
+      'claim',
+      'unregister',
+      `navigate ${PREVIEW}index.html`,
+    ]);
+    expect(dispatch('index.html').answered).toBeUndefined();
+  });
+
+  it('a first visit with nothing saved lets go without reloading', async () => {
+    const { run, record } = loadWorker([], { scope: PREVIEW, windows: [PREVIEW + 'index.html'] });
+    await run('install');
+    await run('activate');
+    expect(record.worker).toEqual(['skipWaiting', 'claim', 'unregister']);
   });
 });

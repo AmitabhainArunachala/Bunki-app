@@ -80,6 +80,8 @@ function restrictionCompatibleMeanings(vocabEntry) {
   ];
 }
 
+// the quick dictionary's one wrong meaning (塩辛 said "salty"), read against the pinned JMdict
+const CHECKED = new Map(JSON.parse(readFileSync(resolve(HERE, 'word-corrections.json'), 'utf8')).dictionary.map((row) => [row[0], row]));
 const words = {};
 const senseTags = {};
 for (const v of vocab) {
@@ -101,6 +103,8 @@ for (const v of vocab) {
       })
       .filter((c) => c.length === 1);
   }
+  const checked = CHECKED.get(v.word);
+  if (checked && checked[1] === rec.r) rec.m = [checked[2]];
   words[v.word] = rec;
   if (sourceRow && !Array.isArray(sourceRow[12])) {
     fail(`core word ${v.word} (${v.id}) has malformed schema-v3 source sense rows`);

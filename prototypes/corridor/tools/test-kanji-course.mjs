@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { courseWords } from './course-word-lines.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -19,7 +20,7 @@ const read = relative => readFileSync(new URL(relative, import.meta.url), 'utf8'
 const clone = value => JSON.parse(JSON.stringify(value));
 const wordsText = read('../data/share_alike/words.json');
 const kanjiText = read('../data/share_alike/kanji.json');
-const words = JSON.parse(wordsText).words;
+const words = courseWords(JSON.parse(wordsText).words);
 const kanji = JSON.parse(kanjiText).kanji;
 const sha = value => createHash('sha256').update(value).digest('hex');
 const source = read('../corridor.js');

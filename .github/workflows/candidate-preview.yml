@@ -9,8 +9,12 @@
 #   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 # and four R2 buckets with public access turned on:
 #   bunki-candidate-a, bunki-candidate-b, bunki-candidate-c, bunki-candidate-d
-# Without the secrets the job still builds the site, which proves the candidate builds, and says
-# that the upload was skipped. See CANDIDATES.md.
+# Without the secrets the job still builds the site, which proves the candidate builds, and then ends
+# red: nothing was uploaded, so the address still shows the build before. See CANDIDATES.md.
+#
+# An upload is not yet something to show the owner. The last steps open the address itself in the browser an iPhone runs,
+# press every Go, study a card and press a speaker (scripts/prototype/preview-gate.mjs), on a first visit and three days
+# later. Send the link only when this job is green: a red one says in its summary what the owner would have run into.
 name: candidate preview
 on:
   push:
@@ -45,8 +49,18 @@ jobs:
             *) echo "::error::Not a candidate branch: $GITHUB_REF_NAME"; exit 1 ;;
           esac
           echo "letter=$letter" >> "$GITHUB_OUTPUT"
+      - name: The list of what is new matches the changes
+        run: node scripts/prototype/whats-new.mjs
       - name: Build the site with the production builder
         run: node scripts/build-corridor-site.mjs --out "$RUNNER_TEMP/site"
+      - name: Start a home-screen copy at the page itself
+        # An r2.dev address serves files, never a folder: "." as the start address answers 404 there. The release keeps ".".
+        run: |
+          node -e '
+            const fs = require("node:fs"), file = process.argv[1], manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+            manifest.start_url = "index.html";
+            fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+          ' "$RUNNER_TEMP/site/manifest.webmanifest"
       - name: Upload to the candidate's bucket
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -59,8 +73,9 @@ jobs:
           SITE: ${{ runner.temp }}/site
         run: |
           if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "Built $GITHUB_REF_NAME at $GITHUB_SHA. Upload skipped: the R2 secrets are not set yet." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "Built $GITHUB_REF_NAME at $GITHUB_SHA. Nothing was uploaded: an R2 secret is missing." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Nothing was uploaded: an R2 secret is missing"
+            exit 1
           fi
           # A secret pasted on a phone can carry spaces or line breaks, or the whole endpoint address.
           clean() { printf '%s' "$1" | tr -d '[:space:]'; }
@@ -95,6 +110,7 @@ jobs:
           echo "uploaded=true" >> "$GITHUB_OUTPUT"
         id: upload
       - name: Check the public address answers
+        id: address
         if: steps.upload.outputs.uploaded == 'true'
         env:
           LETTER: ${{ steps.which.outputs.letter }}
@@ -110,7 +126,27 @@ jobs:
             echo "$path: $type"
           done
           {
-            echo "Candidate ${LETTER^^} ($GITHUB_REF_NAME at $GITHUB_SHA) is live:"
+            echo "Candidate ${LETTER^^} ($GITHUB_REF_NAME at $GITHUB_SHA) is uploaded. Whether it is ready to show is said below."
             echo ""
             echo "$url/index.html"
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "url=$url/index.html" >> "$GITHUB_OUTPUT"
+      - name: Get the browser an iPhone runs
+        if: steps.address.outputs.url != ''
+        run: npx playwright install --with-deps webkit
+      - name: Open the address, press every Go, study a card, press a speaker
+        if: steps.address.outputs.url != ''
+        env:
+          ADDRESS: ${{ steps.address.outputs.url }}
+        run: node scripts/prototype/preview-gate.mjs --base "$ADDRESS" --engine webkit --shots "$RUNNER_TEMP/gate"
+      - name: Say whether it is ready to show
+        if: ${{ !cancelled() && steps.address.outputs.url != '' }}
+        run: cat "$RUNNER_TEMP/gate/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Keep the screenshots and the results
+        if: ${{ !cancelled() && steps.address.outputs.url != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-gate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate
+          retention-days: 14
+          if-no-files-found: warn

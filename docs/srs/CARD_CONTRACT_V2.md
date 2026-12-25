@@ -1,8 +1,7 @@
 # Card contract v2 — the passage card
 
-Status: agreed direction, 2026-10-04, from the learner's dictated vision
-(`LEARNER_VISION_2026-10-04.md`), the typed brief (`LEARNER_BRIEF_2026-10-04.md`), the
-YouTube diet (`LEARNER_YOUTUBE_DIET_2026-10-04.md`), the AJATT and community research
+Status: agreed direction, 2026-10-04, from the learner's dictated vision, the typed brief and
+the YouTube diet (all three kept in the owner's private notes), the AJATT and community research
 (`research/report-ajatt-method-and-community.md`) and the three brief analyses
 (`brief-2026-10-04/SYNTHESIS.md`). Where this contract conflicts with `STANDARD.md`, this
 contract wins and the standard gets an amendment; it never changes FSRS numbers, card IDs,
@@ -45,7 +44,8 @@ Tier two, one tap each, in this order:
 
 5. English gloss of the target (short, muted). A per-deck "always show" switch keeps the
    earlier request (PR #116) available; the N2/N1 default is behind the tap.
-6. Full-sentence translation of the target sentence only. Never the whole passage.
+6. Translation of the whole passage, with the target sentence marked in it (the owner's must M11,
+   2026-12-22; it was the target sentence only).
 7. 漢字の形と意味: the target's kanji with components and the learner's own words that
    share a kanji or a reading (the JPMN/Kiku model), not etymology or mnemonics.
 8. 類語・対義語: only dictionary cross-references and words already in the learner's
@@ -65,8 +65,8 @@ words already enrolled. Recursion stops when the kanji give the meaning (Khatz's
   amendment below: four buttons.)_
 
 > **Amendment, 2026-10-09: four grades (the learner's decision D1).** On the 2026-10-08 tour
-> he answered "Four (Again · Hard · Good · Easy) — and color coded"
-> (`docs/redesign/vision/JOHN_10-08_TOUR_FEEDBACK.md`). The first bullet above becomes:
+> he answered "Four (Again · Hard · Good · Easy) — and color coded". The first bullet above
+> becomes:
 >
 > - Four buttons in this order: **Again · Hard · Good · Easy** (日本語 もう一度 · 難しい · 正解 ·
 >   簡単, with the seals 再 · 難 · 良 · 易). They grade FSRS ratings 1 · 2 · 3 · 4, and keys 1–4

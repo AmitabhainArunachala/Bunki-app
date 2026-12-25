@@ -1,13 +1,14 @@
 # The entry gate for `next`, the prototype line: what a change must pass before it joins.
 #
 # Branch protection requires one name, `next / core`. Since 2026-12-21 that is a last job which
-# passes only when every part passes. Each part builds the site with the production builder. Three
+# passes only when every part passes. Each part builds the site with the production builder. Four
 # parts run a share of the unit tests each with CI set; part 1 runs `npm test`, so the shared-study
-# verifiers come first there. The fourth runs the learner walk (scripts/prototype/learner-walk.mjs,
+# verifiers come first there. The fifth runs the learner walk (scripts/prototype/learner-walk.mjs,
 # 27 checks), the lint and the format check on its own runner, so no second browser competes with the
 # shared-study browser verifier. The unit test files are split by their measured time
 # (scripts/prototype/core-sequencer.mjs): every file runs in exactly one part, and the slowest file,
-# not the sum, sets the time.
+# not the sum, sets the time. Part 4 holds the few files that measure real seconds and runs them one
+# at a time: beside heavy files they failed on slow runners in December though nothing was wrong.
 #
 # The whole battery (ci.yml) still runs on the same pull request. Its results are information:
 # the gates that are red there are a list to work down, not the door.
@@ -18,9 +19,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A new push cancels the run in progress. A re-run of an older run does not: it waits instead.
+# 2026-12-21: batches of re-runs of old attempts were cancelling the newer runs on the same pull
+# requests, so no run lasted long enough to finish. The group was renamed at the same time, so
+# re-runs of runs made before then (which still carry the old name and cancel) cannot reach it.
 concurrency:
-  group: next-core-${{ github.ref }}
-  cancel-in-progress: true
+  group: next-core-2-${{ github.ref }}
+  cancel-in-progress: ${{ github.run_attempt == 1 }}
 jobs:
   part:
     name: next / core · ${{ matrix.label }}
@@ -30,11 +35,13 @@ jobs:
       matrix:
         include:
           - part: 1
-            label: unit tests 1 of 3
+            label: unit tests 1 of 4
           - part: 2
-            label: unit tests 2 of 3
+            label: unit tests 2 of 4
           - part: 3
-            label: unit tests 3 of 3
+            label: unit tests 3 of 4
+          - part: 4
+            label: unit tests 4 of 4, the timed ones
           - part: walk
             label: learner walk, lint and format
     # First run (42767964278): 17 minutes, of which 6 were the runner's package download; the
@@ -45,7 +52,7 @@ jobs:
     # alone 396 s). Four minutes under a cap of 25 is a false red waiting to happen, so the cap is 35.
     # 2026-12-20: the unit step alone took 26 to 27 min when passing and 31 min or more on slow runners;
     # seven runs that day were cut off at 35 minutes, one after all 315 unit files had passed. The owner
-    # chose 50 minutes. 2026-12-21: the unit tests are split over three parts (about 15 minutes each).
+    # chose 50 minutes. 2026-12-21: the unit tests are split over parts (about 15 minutes each).
     timeout-minutes: 50
     steps:
       - name: Name the build and report folders outside the checkout
@@ -78,7 +85,7 @@ jobs:
           bash scripts/prototype/core-step.sh start lint npm run lint
           bash scripts/prototype/core-step.sh start format npm run format:check
       # Part 1 runs `npm test`, whose verifiers come before vitest; the other parts run vitest alone.
-      - name: Unit tests, part ${{ matrix.part }} of 3, with CI set
+      - name: Unit tests, part ${{ matrix.part }} of 4, with CI set
         if: ${{ matrix.part != 'walk' }}
         env:
           KAIRO_BROWSER: chromium
@@ -86,9 +93,11 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           if [ "$PART" = 1 ]; then
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/3
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npm test -- --shard=1/4
+          elif [ "$PART" = 4 ]; then
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4" --no-file-parallelism
           else
-            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/3"
+            bash scripts/prototype/core-step.sh run unit 'Unit tests' '^ FAIL |AssertionError' npx vitest run --shard="$PART/4"
           fi
       - name: Lint
         if: ${{ !cancelled() && matrix.part == 'walk' }}

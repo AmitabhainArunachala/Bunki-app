@@ -165,9 +165,12 @@
     "modules/romaji-kana.mjs",
     "modules/save-places.mjs",
     "modules/srs-ui-copy.mjs",
+    "modules/study-day.mjs",
     "modules/voice-bands.mjs",
     "modules/voice-clip-store.mjs",
+    "modules/voice-level.mjs",
     "modules/voice-lines.mjs",
+    "modules/voice-readings.mjs",
     "modules/word-guide.mjs"
   ]
 }

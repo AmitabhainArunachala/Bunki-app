@@ -3,6 +3,7 @@ import { readingTitle } from './reader-english.mjs';
 import { attachMeSource, wordPref, $, voiceSettingsBlock, AI_EVIDENCE_ROLES, D, DRAFT_KEY, GRAMMAR, ME_DECKS, ME_FIELDS, ME_MONTHS_EN, ME_N1_SITTING, PLACES_TABS, PRIMARY_TABS, REGISTER_LINE_DOORS, REGISTER_ROOM_DOORS, ROOM_IDS, ROOM_NAMES, S, SVG_NS, THEME_STORE, THEME_UI, WORD_BRUSH, WORD_BRUSH_KEY, WORD_VOICE, WORD_VOICE_KEY, bi, biLabel, contrastOf, el, fieldsDeckHome, finiteNumber, flowText, foundationDoor, logicalArchiveRows, meDeckIndex, meNum, meSealsPart, nonEmptyString, optional, owns, passage, paintKeptCount, placesLayout, plainRecord, render, roomTransition, safeJsonValue, savedAnswerFor, setLayout, setWordPref, srsKey, tx, validStoreEnvelope, wordBrush, setReadHighlight, wordHighlight, wordVoice } from '../corridor.js';
 import { dayKey, helpByMonth } from './drift.mjs';
 import { articleReadChars } from './library.mjs';
+import { studyDayKey } from './study-day.mjs';
 import { VOICE_WORDS } from './voice-lines.mjs';
 
 function mergeGrammar(harvested) {
@@ -194,6 +195,54 @@ function setLearnerLevel(level) {
   return true;
 }
 
+/* How hard a word is on the slider's scale (5 the easiest, 1 the hardest): its own JLPT level, else the core
+ * dictionary's, else its hardest kanji's Kanken band (10-9 N5 · 8-7 N4 · 6-5 N3 · 4-3 N2 · pre-2 and beyond N1); null
+ * when nothing says. */
+const KANKEN_BAND = { '10級': 5, '9級': 5, '8級': 4, '7級': 4, '6級': 3, '5級': 3, '4級': 2, '3級': 2 };
+/** A Kanken grade on the slider's scale (pre-2 and beyond are N1); null without a grade. */
+function kankenLevelNumber(kk) {
+  return kk ? KANKEN_BAND[kk] ?? 1 : null;
+}
+/** A kanji on the slider's scale: its Kanken grade's band; null when it has none. */
+function kanjiLevelNumber(c) {
+  return kankenLevelNumber(D.kanji?.[c]?.kk);
+}
+function wordLevelNumber(word) {
+  const w = String(word || '');
+  const own = Number(D.words?.[w]?.jlpt);
+  if (own >= 1 && own <= 5) return own;
+  const core = /^N([1-5])$/u.exec(String(D.dict?.[w]?.jlpt || ''));
+  if (core) return Number(core[1]);
+  let hardest = null;
+  for (const c of w) {
+    const n = kanjiLevelNumber(c);
+    if (n != null) hardest = Math.min(hardest ?? 5, n);
+  }
+  return hardest;
+}
+
+/** How far a level number lies from the learner's level (M10: what is nearest the level comes first): 0 at the level,
+ * 9 for something with no level, and 0 for everything while no level is chosen, so a stable sort keeps its order. */
+function levelDistance(n, level = learnerLevel()) {
+  const want = Number(String(level || '').slice(1));
+  if (!want) return 0;
+  return n == null ? 9 : Math.abs(n - want);
+}
+
+/** The items nearest the learner's level first, as a stable sort: nothing is removed, and items as near as each other
+ * keep their order. levelOf gives an item's level number (5 the easiest, 1 the hardest) or null. */
+function nearLevelFirst(items, levelOf, level = learnerLevel()) {
+  return [...items].map((item) => [item, levelDistance(levelOf(item), level)])
+    .sort((a, b) => a[1] - b[1]).map(([item]) => item);
+}
+
+/** A word harder than the learner's level (M10: the reader's "on touch" dial shows its reading). No level, none is. */
+function aboveLearnerLevel(word, level = learnerLevel()) {
+  const want = Number(String(level || '').slice(1));
+  const n = want ? wordLevelNumber(word) : null;
+  return n != null && n < want;
+}
+
 /** Whole days from today to a date: 0 on the day, negative once it has passed. */
 function meDaysTo(date, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -379,7 +428,7 @@ function meDays(decks, sharedTimes = null) {
   let first = Infinity;
   const mark = (t, kind) => {
     if (!finiteNumber(t) || t <= 0) return;
-    const key = dayKey(new Date(t));
+    const key = studyDayKey(new Date(t)); // the study day, as the counts in S.stats are filed
     const day = days.get(key) || { cards: false, read: false };
     day[kind] = true;
     days.set(key, day);
@@ -534,7 +583,7 @@ function meCameHome(decks, examples = []) {
       if (before === 2 || pending.has(key)) pending.set(key, at);
     } else if ([2, 3].includes(before) && [3, 4].includes(grade) && pending.has(key)) {
       const miss = pending.get(key);
-      if (at > miss && dayKey(new Date(miss)) !== dayKey(new Date(at))) {
+      if (at > miss && studyDayKey(new Date(miss)) !== studyDayKey(new Date(at))) {
         homes.set(key, { lapsed: miss, home: at, grade, saved: true });
         pending.delete(key);
       }
@@ -562,7 +611,7 @@ function meCameHome(decks, examples = []) {
       const answers = log.get(cardId) || [];
       let lapsed = null;
       for (const [t, g] of answers) if (g === 1) lapsed = t;
-      const home = lapsed == null ? null : answers.find(([t, g]) => [3, 4].includes(g) && t <= Date.now() && t > lapsed && dayKey(new Date(t)) !== dayKey(new Date(lapsed)));
+      const home = lapsed == null ? null : answers.find(([t, g]) => [3, 4].includes(g) && t <= Date.now() && t > lapsed && studyDayKey(new Date(t)) !== studyDayKey(new Date(lapsed)));
       const w = d.index.cards.get(cardId);
       if (home && w) rows.push({ surface: w.term, reading: w.reading, lapsed, home: home[0], grade: home[1] });
     }
@@ -763,7 +812,8 @@ function meHorizonsPart(decks, redraw = () => {}, retry = null) {
   const rows = meHorizons(decks).filter(h => !h.unread && !waiting.has(h.id) &&
     !(h.field && waiting.has('senmon')) && !(h.id === 'kanken' && waiting.size));
   const storedGoal = meGoal();
-  const goal = storedGoal || { level: 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
+  // M10 · no goal chosen yet: the plate shows the learner's level (the slider's), else N1
+  const goal = storedGoal || { level: learnerLevel() || 'N1', year: ME_N1_SITTING.year, month: ME_N1_SITTING.month };
   const asking = meGoalEditing;
   // the test's own deck sits on its plate; every other deck the learner has begun is a row below it
   const levelRow = !asking && !goal.none ? rows.find((h) => h.deck && h.level === goal.level) : null;
@@ -1240,9 +1290,9 @@ function renderWritingChoice() {
     row('settings-brush', '筆 — 語が自分で書かれる', '筆 — a word writes itself', '語を近くで見ると、筆で書いてみせる', 'Brush strokes when you bring a word close',
       [['first', '初めての語', 'First meeting'], ['always', 'いつも', 'Always'], ['never', '書かない', 'Never']],
       wordBrush(), (value) => setWordPref(WORD_BRUSH_KEY, 'wordBrush', WORD_BRUSH, value)),
-    // on unless he turns it off (John, 2026-11-10 "on reveal"; his must M16, 2026-12-19): an answer shown and an opened
-    // word say themselves once (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for Bunki, where
-    // it covers both
+    // off unless he turns it on (his must M16, 2026-12-22: only when he presses the speaker button). On, an answer shown and
+    // an opened word say themselves once (corridor.js, WORD_VOICE); the row is named in the one vocabulary's words for
+    // Bunki, where it covers both
     ...(voiceServer?.dataset?.voiceMode === 'manual' ? [] : [row('settings-voice', ...VOICE_WORDS.speakOnReveal, '答えを見たとき、語を開いたとき', 'When you reveal an answer or open a word',
       [['on', 'オン', 'On'], ['off', 'オフ', 'Off']],
       wordVoice(), (value) => setWordPref(WORD_VOICE_KEY, 'wordVoice', WORD_VOICE, value))]),
@@ -1299,4 +1349,4 @@ function maintenanceScreenName() {
   } catch { return ''; }
 }
 
-export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };
+export { applyReadingSize, readingSizeRow, mergeGrammar, readRecordDrafts, portableRecord, meHelpLine, syncTrayCount, validArchiveTurn, validArchiveRows, storedArchiveRow, validStoredArchiveRows, validImportJournal, updateMeasurements, themeId, themeIx, primaryTabs, meSittingDate, meSittings, meGoal, learnerLevel, setLearnerLevel, aboveLearnerLevel, wordLevelNumber, kankenLevelNumber, kanjiLevelNumber, levelDistance, nearLevelFirst, meDaysTo, meDeckLedger, meDeckWords, meDate, meRevoked, meDays, meReadUnaided, meHorizons, meCameHome, meCopiedLine, meSeam, meSection, meBreakable, meHorizonRow, meGoalPlate, meGoalAsk, meHorizonsPart, meCameHomePart, meLinePart, meReviewPanel, renderMe, showRecordBackup, renderLayoutChoice, renderWritingChoice, stampRegister, maintenanceScreenName };

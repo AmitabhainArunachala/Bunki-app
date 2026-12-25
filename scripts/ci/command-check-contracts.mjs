@@ -58,6 +58,8 @@ export const commandChecks = Object.freeze({
       'decks/n2n1/tools/build_n2n1.py',
       'scripts/ci/canonical-decks.mjs',
       'scripts/ci/canonical-decks-source.json',
+      'scripts/deck-corrections.mjs',
+      'decks/corrections.json',
     ],
   },
   'runtime-syntax': {

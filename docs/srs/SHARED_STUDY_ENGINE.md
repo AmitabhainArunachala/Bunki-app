@@ -115,11 +115,18 @@ Use `?deck=n2&sharedStudy=preview`.
 This explicit preview route mounts the canonical UI, backend and store.
 The preview uses `test-bunki-shared-preview`, its own IndexedDB database and
 appearance keys, and a Web Lock around installation creation. It preserves one
-installation across reloads and deck changes. Its explicit synthetic initial
-grant is limited to twenty introductions on the creation learner day. It has
-no real sync transport, live server or production permit authority;
-further/day-rollover grants need an explicit test transport. The shell does not
-claim this preview is paired.
+installation across reloads and deck changes. It has no real sync transport,
+live server or production permit authority. The shell does not claim this
+preview is paired.
+
+`shared-study-preview-day.mjs` gives this record its new cards for each study
+day, up to the learner's own limit, as it opens and again when the room asks.
+The engine counts a grant from settled events only, and no server settles this
+record, so the module first settles the record's pending events as `device`
+receipts, in order, each at the time it was made. A new time zone is received
+with the last pending answer instead, so an answer given after it is never
+judged by another day. A record that exists opens even when the grant fails (a
+full device, a stopped replay); a first opening does not.
 
 The released screen carries its own voice layer (the ear, speak on reveal, card
 audio). This preview gives it neither shared audio nor a speak bridge, so it is

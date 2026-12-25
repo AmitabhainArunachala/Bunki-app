@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, NodeFilter, window */
+/* global document, getComputedStyle, MutationObserver, NodeFilter, performance, window */
 /** The word page and the kanji page as a reader meets them, in the running app (John, 2026-12-16: pages that looked broken
  * although their tests passed).
  *   1  the tag that leads back out never lies over the page's words or controls, at five widths, and still leads out;
@@ -6,7 +6,9 @@
  *   3  nothing on either page is written in the words of the people who build it;
  *   4  the kanji page draws its character once, and stands in one order: brush, readings, meaning, parts, words;
  *   5  the character at rest is one hand's work: no stroke breaks across, and the living brush's own texture is as it was;
- *   6  the writing room ends on that same character, in the same place and look, and writes again at a touch. */
+ *   6  the writing room ends on that same character, in the same place and look, and writes again at a touch;
+ *   7  a tapped word is its own: in the app as the production builder assembles it, on a word page with its examples, a
+ *      kanji page and an article, at 1728 and 390, the centre of every glyph of a word lands on that word and no other. */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -17,6 +19,7 @@ import { chromium } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildCorridorModules } from '../scripts/build-reading-module.mjs';
+import { resolveCorridorSite } from '../scripts/resolve-corridor-site.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CORRIDOR = join(REPO, 'prototypes/corridor');
@@ -70,11 +73,31 @@ afterAll(async () => {
   await new Promise((done) => server?.close(done));
 });
 
-/** Runs `use` on the named page, opened on a clean record. */
-async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look = '' }, use) {
-  const context = await browser.newContext({ viewport: { width, height } });
+/** Runs `use` on the named page, opened on a clean record (from the source, or from another server named by `base`). */
+async function onPage(
+  {
+    kind,
+    id,
+    width = 1440,
+    height = 900,
+    lang = 'bi',
+    look = '',
+    base = origin,
+    slipCount = false,
+    slipLate = 0,
+  },
+  use,
+) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    ...(base === origin ? {} : { serviceWorkers: 'block' }),
+  });
   const errors = [];
   try {
+    // tests are silent: no voice request leaves the page
+    await context.route('**/v1/audio/**', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    );
     await context.addInitScript(
       ([lang, look]) => {
         if (!window.location.origin.startsWith('http')) return;
@@ -84,10 +107,11 @@ async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look 
       },
       [lang, look],
     );
+    if (slipCount) await context.addInitScript(countSlips, slipLate);
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     page.on('pageerror', (err) => errors.push(err.message));
-    await page.goto(`${origin}/index.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       () => !!window.__BUNKI_OPEN_ENTRY && !!window.__BUNKI_STUDY_BRIDGE__,
     );
@@ -114,6 +138,58 @@ async function onPage({ kind, id, width = 1440, height = 900, lang = 'bi', look 
   } finally {
     await context.close();
   }
+}
+
+/** Runs in the page from its first line: every start of the slip's drop (fresh when it starts at its top, a fall carried
+ * on when it starts partway), every fall a learner sees begin, every slip mounted on the sheet or in the room, and every
+ * refresh that rebuilds the word page around its slip (its headword composed again). A fall begins with a fresh start,
+ * or with a carried one while no fall is under way: on a slow machine the first slip can be replaced before its own
+ * start is told, and the fall is then seen from the slip that carries it on. With `late`, the first falling slip in the
+ * room holds the page that long once it is mounted, as a slow machine does before its first frame. */
+function countSlips(late = 0) {
+  const slip = (window.__slips = {
+    falls: { sheet: 0, room: 0 },
+    drops: { sheet: 0, room: 0 },
+    carried: 0,
+    mounts: { sheet: 0, room: 0 },
+    refreshes: 0,
+  });
+  const falling = { sheet: false, room: false };
+  const place = (node) => (node.parentElement?.id === 'sheet' ? 'sheet' : 'room');
+  document.addEventListener(
+    'animationstart',
+    (event) => {
+      if (event.animationName !== 'desk-slip-drop') return;
+      const where = place(event.target),
+        fresh = event.elapsedTime === 0;
+      if (fresh) slip.drops[where] += 1;
+      else slip.carried += 1;
+      if (fresh || !falling[where]) slip.falls[where] += 1;
+      falling[where] = true;
+    },
+    true,
+  );
+  document.addEventListener(
+    'animationend',
+    (event) => {
+      if (event.animationName === 'desk-slip-drop') falling[place(event.target)] = false;
+    },
+    true,
+  );
+  new MutationObserver((rows) => {
+    for (const row of rows)
+      for (const node of row.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.classList.contains('scale-thread')) {
+          slip.mounts[row.target.id === 'sheet' ? 'sheet' : 'room'] += 1;
+          if (late && row.target.id === 'app' && node.hasAttribute('data-slip-arrives')) {
+            const until = performance.now() + late;
+            late = 0;
+            while (performance.now() < until);
+          }
+        } else if (row.target.id === 'sheet' && node.matches('h2.headword')) slip.refreshes += 1;
+      }
+  }).observe(document, { childList: true, subtree: true });
 }
 
 /** Runs in the page: what of the sheet's own words and controls the tag lies over. */
@@ -180,25 +256,27 @@ describe('the tag that leads back out', () => {
   }
 });
 
-/** Runs in the page: each seal there is, its English caption, and any other control the caption lies over. */
+/** Runs in the page: each seal there is, its caption, its accessible name, and any other control the caption lies over. */
 function sealCaptions(selectors) {
   const box = (n) => n.getBoundingClientRect();
   const meets = (a, b) =>
     a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
-  // what a hand can reach: a bar left inert under an open page is not
+  // what a hand can reach: a bar left inert under an open page is not. The first screen's sky drifts its words under
+  // every control of its chrome, the seals themselves included: they are the ground the seals stand on, not neighbours
   const controls = [
     ...document.querySelectorAll('button, a[href], [role=button], input, summary'),
-  ].filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"]'));
+  ].filter((n) => !n.closest('[inert], [hidden], [aria-hidden="true"], #drift-layer'));
   return selectors.map((selector) => {
     const seal = [...document.querySelectorAll(selector)].find((n) => n.getClientRects().length);
     if (!seal) return { selector, found: false };
-    const caption = seal.querySelector(':scope > .seal-en');
+    const caption = seal.querySelector(':scope > .seal-caption');
     const s = box(seal);
     const out = {
       selector,
       found: true,
-      glyph: seal.firstChild?.textContent.trim(),
-      text: seal.textContent.trim(),
+      // the gate's mark is its drawn torii; every other seal's is its character
+      glyph: seal.firstChild?.nodeName === 'svg' ? '⛩' : seal.firstChild?.textContent.trim(),
+      label: seal.getAttribute('aria-label') || '',
       size: [Math.round(s.width), Math.round(s.height)],
     };
     if (!caption) return out;
@@ -206,6 +284,7 @@ function sealCaptions(selectors) {
     return {
       ...out,
       caption: caption.textContent,
+      captionLang: caption.lang,
       seen:
         caption.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
         parseFloat(getComputedStyle(caption).fontSize) >= 9,
@@ -225,52 +304,206 @@ function sealCaptions(selectors) {
   });
 }
 
-describe('the seals say what they are in the English interface (M13)', () => {
-  const SEALS = {
-    '#sheet > .scale-thread [data-scale-out]': ['宙', 'Sky'],
-    '#bunki-look-seal': ['藍', 'Look'],
-    '#prototype-open': ['試', 'Notes'],
+/** A64 (John, 2026-12-20: "This should depend on what mode, english, japanese ... as it is looks busy"): every seal of
+ * the chrome shows its name in the interface's one language, by one rule (corridor.js sealCaption). In English each
+ * seal's caption is English and in Japanese it is Japanese; none is left a bare stamp beside a captioned one, and each
+ * seal's accessible name is in the same language. The same seal carries the same name on every screen, and a switch of
+ * the language on the bar leaves no caption behind in the other one. */
+describe('every seal says what it is in the interface language (M13, A64)', () => {
+  const JA = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+  const LATIN = /[A-Za-z]/;
+  const ARTICLE = 'wikinews:1403';
+  const SCREENS = {
+    'word page': {
+      '#sheet > .sheet-bar > .bar-gate': '⛩',
+      '#sheet > .scale-thread [data-scale-out]': '宙',
+      '#bunki-look-seal': '藍',
+      '#prototype-open': '試',
+    },
+    'first screen': {
+      '#ginga-symbol': '⛩',
+      '#ginga-theme-seal': '藍',
+      '#prototype-open': '試',
+    },
+    article: {
+      '#app > .chrome > .bar-gate': '⛩',
+      '#app > .scale-thread [data-scale-out]': '宙',
+      '#bunki-look-seal': '藍',
+      '#prototype-open': '試',
+      '#layers-mark': '層',
+    },
   };
-  for (const width of [390, 1728])
+  /** Every seal of the screen is drawn and stands still, read each frame: a page that opens drops its slip in from the
+   * top margin, and a seal read in the middle of that move stands above the window. A seal is moving while it or any
+   * box around it plays a transition or an animation that ends. */
+  const ready = (page, screen) =>
+    page.waitForFunction(
+      (selectors) => {
+        const moving = (n) => {
+          for (let box = n; box; box = box.parentElement)
+            for (const a of box.getAnimations())
+              if (
+                a.playState === 'running' &&
+                Number.isFinite(a.effect?.getComputedTiming().endTime)
+              )
+                return true;
+          return false;
+        };
+        return selectors.every((selector) => {
+          const seal = [...document.querySelectorAll(selector)].find(
+            (n) => n.getClientRects().length,
+          );
+          return seal && !moving(seal);
+        });
+      },
+      Object.keys(SCREENS[screen]),
+      { polling: 'raf' },
+    );
+  /** Every seal of the screen in the language `lang`; returns each seal's caption by its mark. */
+  function inLanguage(seen, screen, lang, width, when = '') {
+    const names = {};
+    for (const seal of seen) {
+      const where = `${screen}${when} ${seal.selector}`;
+      expect(seal, where).toMatchObject({ found: true, glyph: SCREENS[screen][seal.selector] });
+      // a caption, seen, in the window, on its own seal and over no other control
+      expect(seal.caption, where).toBeTruthy();
+      expect(seal, where).toMatchObject({ seen: true, inView: true, onSeal: true, over: [] });
+      if (lang === 'bi') {
+        expect(seal.caption, where).toMatch(/^[A-Za-z][A-Za-z ]*$/);
+        expect(seal.captionLang, where).toBe('en');
+        expect(seal.label, where).toMatch(LATIN);
+        expect(seal.label, where).not.toMatch(JA);
+      } else {
+        expect(seal.caption, where).toMatch(JA);
+        expect(seal.caption, where).not.toMatch(LATIN);
+        expect(seal.captionLang, where).toBe('ja');
+        expect(seal.label, where).toMatch(JA);
+      }
+      // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
+      if (!(width >= 1520 && seal.selector.includes('scale-out')))
+        expect(seal.size, where).toEqual([44, 44]);
+      names[seal.glyph] = seal.caption;
+    }
+    return names;
+  }
+  /** The tab bar's own visible word for Read says which language the interface is in. */
+  const readTab = (page) => page.locator('#primary-tabs #tab-read').innerText();
+  /** Any caption on the page in the other language, seal or not. */
+  const strays = (page, lang) =>
+    page.evaluate(
+      ([lang, ja, latin]) =>
+        [...document.querySelectorAll('.seal-caption')]
+          .filter((n) => n.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+          .map((n) => n.textContent)
+          .filter((t) => new RegExp(lang === 'bi' ? ja : latin, 'u').test(t)),
+      [lang, JA.source, LATIN.source],
+    );
+  for (const [width, height] of [
+    [390, 844],
+    [1728, 1117],
+  ])
     for (const lang of ['bi', 'ja'])
-      it(`a word page and the first screen at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
-        await onPage(
-          { kind: 'word', id: '会う', lang, width, height: width < 600 ? 844 : 1050 },
-          async (page) => {
-            await page.waitForSelector('#bunki-look-seal');
-            await page.waitForSelector('#prototype-open');
-            const pages = [[await page.evaluate(sealCaptions, Object.keys(SEALS)), SEALS]];
-            await page.locator('#sheet > .scale-thread [data-scale-out]').click();
-            await page.waitForFunction(() => !document.getElementById('sheet'));
-            await page.waitForSelector('#ginga-theme-seal');
-            pages.push([
-              await page.evaluate(sealCaptions, ['#ginga-theme-seal']),
-              { '#ginga-theme-seal': ['藍', 'Look'] },
-            ]);
-            for (const [seen, expected] of pages)
-              for (const seal of seen) {
-                const [glyph, english] = expected[seal.selector];
-                expect(seal, seal.selector).toMatchObject({ found: true, glyph });
-                if (lang === 'ja') {
-                  // in Japanese nothing changes: the seal is its glyph alone
-                  expect(seal.text, seal.selector).toBe(glyph);
-                  expect(seal.caption, seal.selector).toBeUndefined();
-                  continue;
-                }
-                expect(seal, seal.selector).toMatchObject({
-                  caption: english,
-                  seen: true,
-                  inView: true,
-                  onSeal: true,
-                  over: [],
-                });
-                // the seal keeps its own size; only the wide slip's 宙 grows down its cord, as its other beads do
-                if (!(width >= 1520 && seal.selector.includes('scale-out')))
-                  expect(seal.size, seal.selector).toEqual([44, 44]);
-              }
-          },
+      it(`a word page, the first screen and an article at ${width} px, ${lang === 'bi' ? 'English' : 'Japanese'} interface`, async () => {
+        await onPage({ kind: 'word', id: '会う', lang, width, height }, async (page) => {
+          const other = lang === 'bi' ? 'ja' : 'bi';
+          const names = [];
+          await ready(page, 'word page');
+          const word = await page.evaluate(sealCaptions, Object.keys(SCREENS['word page']));
+          names.push(inLanguage(word, 'word page', lang, width));
+          await page.locator('#sheet > .scale-thread [data-scale-out]').click();
+          await page.waitForFunction(() => !document.getElementById('sheet'));
+          await ready(page, 'first screen');
+          expect(await readTab(page)).toBe(lang === 'bi' ? 'Read' : '読む');
+          const sky = await page.evaluate(sealCaptions, Object.keys(SCREENS['first screen']));
+          names.push(inLanguage(sky, 'first screen', lang, width));
+          expect(await strays(page, lang)).toEqual([]);
+          await page.goto(`${origin}/index.html?read=${encodeURIComponent(ARTICLE)}`, {
+            waitUntil: 'domcontentloaded',
+          });
+          await page.waitForSelector('#reader .tok[data-index]');
+          await ready(page, 'article');
+          expect(await readTab(page)).toBe(lang === 'bi' ? 'Read' : '読む');
+          const article = await page.evaluate(sealCaptions, Object.keys(SCREENS.article));
+          names.push(inLanguage(article, 'article', lang, width));
+          expect(await strays(page, lang)).toEqual([]);
+          // one name per seal: the same mark says the same word on every screen
+          for (const [glyph, caption] of Object.entries(Object.assign({}, ...names)))
+            for (const screen of names)
+              if (glyph in screen) expect(screen[glyph], glyph).toBe(caption);
+          // the bar's language switch: every seal follows at once, and nothing of the other language stays
+          await page.locator('#app > .chrome #lang button').click();
+          await page.waitForFunction(
+            (word) => document.querySelector('#primary-tabs #tab-read')?.innerText === word,
+            other === 'bi' ? 'Read' : '読む',
+          );
+          await ready(page, 'article');
+          await expect
+            .poll(async () => (await strays(page, other)).length, { timeout: 5000 })
+            .toBe(0);
+          const switched = await page.evaluate(sealCaptions, Object.keys(SCREENS.article));
+          inLanguage(switched, 'article', other, width, ' after the switch');
+        });
+      }, 120000);
+});
+
+/** The desk moves once (depth.css): on a wide screen the slip drops in from the top margin when its page or room is
+ * entered, and the page or room drawn again under it (its data arriving, the language switched) neither mounts a new
+ * slip that drops again nor drops the one it has. On a phone the slip has no drop. Counted in drop starts, after the
+ * page has been drawn again at least once, not by waiting a time. */
+describe('the slip drops in once', () => {
+  const still = (page, selector) =>
+    page.waitForFunction(
+      (selector) => {
+        const slip = document.querySelector(selector);
+        if (!slip?.getClientRects().length) return false;
+        for (let box = slip; box; box = box.parentElement)
+          for (const a of box.getAnimations())
+            if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+              return false;
+        return true;
+      },
+      selector,
+      { polling: 'raf' },
+    );
+  const slips = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__slips)));
+  // the third walk holds the article's page for 0.8 s once its first slip is mounted, as a slow machine does before it
+  // draws a frame: the slip is then drawn again before it was ever shown, and the one fall still has to be seen
+  for (const [width, height, late] of [
+    [390, 844, 0],
+    [1728, 1117, 0],
+    [1728, 1117, 800],
+  ])
+    it(`on a word page and on an article at ${width} px${late ? ', its first frame late' : ''}`, async () => {
+      const drops = width >= 1520 ? 1 : 0;
+      const open = { kind: 'word', id: '会う', width, height, slipCount: true, slipLate: late };
+      await onPage(open, async (page) => {
+        // the word page is composed again as its data arrives: the count is read once that has happened
+        await page.waitForFunction(() => window.__slips.refreshes >= 1);
+        await still(page, '#sheet > .scale-thread');
+        const word = await slips(page);
+        expect(word.falls, `word page at ${width}: ${JSON.stringify(word)}`).toEqual({
+          sheet: drops,
+          room: 0,
+        });
+        await page.goto(`${origin}/index.html?read=${encodeURIComponent('wikinews:1403')}`, {
+          waitUntil: 'domcontentloaded',
+        });
+        await page.waitForSelector('#reader .tok[data-index]');
+        await still(page, '#app > .scale-thread');
+        // and the room drawn again on purpose: the bar's language switch redraws it where it stands
+        const before = await slips(page);
+        await page.locator('#app > .chrome #lang button').click();
+        await page.waitForFunction(
+          () => document.querySelector('#primary-tabs #tab-read')?.innerText === '読む',
         );
-      }, 90000);
+        await still(page, '#app > .scale-thread');
+        const article = await slips(page);
+        const where = `article at ${width}: ${JSON.stringify({ before, article })}`;
+        expect(article.mounts.room, where).toBeGreaterThan(before.mounts.room);
+        expect(article.mounts.room, where).toBeGreaterThanOrEqual(3);
+        expect(article.falls, where).toEqual({ sheet: 0, room: drops });
+      });
+    }, 120000);
 });
 
 describe('the one question on the word page', () => {
@@ -363,6 +596,143 @@ describe('the words on both pages', () => {
     },
     60000,
   );
+});
+
+/** Runs in the page: each word in the prose under `scope`, brought to the middle of the screen, and every one of its
+ * glyphs whose centre lands on something other than that word (a neighbour's 44px reach, or anything else). */
+function glyphCentres(scope) {
+  const WORD = '.japanese-lookup-word, .tok[data-index], .sentence-tok';
+  const plain = (n) => {
+    const copy = n.cloneNode(true);
+    copy.querySelectorAll('rt, rp, .tok-en').forEach((x) => x.remove());
+    return copy.textContent.replace(/\s+/gu, '');
+  };
+  const named = (n) =>
+    !n
+      ? 'nothing'
+      : n.closest(WORD)
+        ? plain(n.closest(WORD))
+        : `<${n.tagName.toLowerCase()}.${String(n.className).split(' ')[0]}>`;
+  const found = { words: 0, glyphs: 0, wrong: [] };
+  // a word that holds other words (an example's sentence door) is pressed through them
+  const words = [...document.querySelector(scope).querySelectorAll(WORD)].filter(
+    (n) => !n.querySelector(WORD),
+  );
+  for (const word of words) {
+    if (!word.getClientRects().length) continue;
+    if (!word.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    word.scrollIntoView({ block: 'center' });
+    found.words += 1;
+    const walk = document.createTreeWalker(word, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode;
+      if (node.parentElement.closest('rt, rp, .tok-en')) continue;
+      let at = 0;
+      for (const glyph of node.data) {
+        const start = at;
+        at += glyph.length;
+        if (!glyph.trim()) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, at);
+        for (const box of range.getClientRects()) {
+          if (box.width < 1 || box.height < 1) continue;
+          found.glyphs += 1;
+          const x = box.left + box.width / 2;
+          const y = box.top + box.height / 2;
+          const hit = document.elementFromPoint(x, y);
+          if (hit?.closest(WORD) !== word)
+            found.wrong.push(`${glyph} of ${plain(word)} → ${named(hit)}`);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+// M12 · John on the change tour (2026-12-20): a tapped word must open its own entry, "APP WIDE". The word check found the
+// centre of な opening 大雨 and of 義 opening 何で: a later piece of prose was its own layer, so its words' 44px reach lay
+// over the end of the word before it. Every glyph of every word in each sample is pressed at its centre, in the page.
+describe('a tapped word is its own (M12)', () => {
+  const ARTICLE = 'adapt-n3:jawiki:5238864-s63';
+  const TYPES = {
+    ...MIME,
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.wasm': 'application/wasm',
+    '.woff': 'font/woff',
+    '.webmanifest': 'application/manifest+json',
+  };
+  let site, built;
+  beforeAll(async () => {
+    const root = resolveCorridorSite();
+    site = createServer((req, res) => {
+      const path = decodeURIComponent((req.url || '/').split('?')[0]);
+      const file = resolve(root, path === '/' ? 'index.html' : path.replace(/^\/+/, ''));
+      if (!file.startsWith(root + sep) || !existsSync(file)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
+      res.end(readFileSync(file));
+    });
+    await new Promise((done) => site.listen(0, '127.0.0.1', done));
+    built = `http://127.0.0.1:${site.address().port}`;
+  }, 180000);
+  afterAll(() => new Promise((done) => (site ? site.close(done) : done())));
+
+  for (const [width, height] of [
+    [1728, 1080],
+    [390, 844],
+  ]) {
+    it(`on a word page and its examples at ${width}`, async () => {
+      await onPage({ kind: 'word', id: '食べる', width, height, base: built }, async (page) => {
+        await page.waitForSelector('#sheet .example-ja .sentence-tok');
+        const seen = await page.evaluate(glyphCentres, '#sheet');
+        expect(seen.wrong).toEqual([]);
+        expect(seen.words).toBeGreaterThan(20);
+      });
+    }, 90000);
+
+    it(`on a kanji page at ${width}`, async () => {
+      await onPage({ kind: 'kanji', id: '配', width, height, base: built }, async (page) => {
+        await page.evaluate(() => {
+          for (const fold of document.querySelectorAll('#sheet details')) fold.open = true;
+        });
+        await page.waitForTimeout(500);
+        const seen = await page.evaluate(glyphCentres, '#sheet');
+        expect(seen.wrong).toEqual([]);
+        expect(seen.words).toBeGreaterThan(100);
+      });
+    }, 90000);
+
+    it(`in an article at ${width}`, async () => {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        serviceWorkers: 'block',
+      });
+      try {
+        await context.addInitScript(() => {
+          window.localStorage.setItem('kairo-ui-lang', 'bi');
+          window.localStorage.setItem('bunki-prototype:intro-dismissed:v1', '1');
+        });
+        const page = await context.newPage();
+        page.setDefaultTimeout(30000);
+        await page.goto(`${built}/?read=${encodeURIComponent(ARTICLE)}&ui=bi`, {
+          waitUntil: 'domcontentloaded',
+        });
+        await page.waitForSelector('#reader .tok[data-index]');
+        await page.evaluate(() => document.fonts.ready);
+        const seen = await page.evaluate(glyphCentres, '#app');
+        expect(seen.wrong).toEqual([]);
+        expect(seen.words).toBeGreaterThan(150);
+      } finally {
+        await context.close();
+      }
+    }, 90000);
+  }
 });
 
 describe('the kanji page, one character and one order', () => {
@@ -875,7 +1245,8 @@ describe('the writing ends in the character at rest', () => {
         expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true });
         await page.locator('#sheet [data-sp-act="speed"]').click();
         await page.locator('#sheet [data-sp-act="replay"]').click();
-        await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 45000 });
+        // the replay is paced by the processor: a loaded runner took over 45 s (16× slowed, 48 s)
+        await page.waitForSelector('#sheet .sp-ink-settled', { timeout: 120000 });
         await page.waitForTimeout(700);
         expect(await page.evaluate(plate)).toMatchObject({ ground: 'dark', ink: true, stills: 1 });
         await wear(page, '藍');
@@ -883,7 +1254,7 @@ describe('the writing ends in the character at rest', () => {
         await rest();
         expect(await page.evaluate(plate)).toMatchObject({ ground: 'light', ink: true, stills: 0 });
       }),
-    90000,
+    180000,
   );
 });
 

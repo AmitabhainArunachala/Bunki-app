@@ -1996,9 +1996,9 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
     letter-spacing: 0.08em;
     flex: 0 0 auto;
   }
-  /* M13 · on the slip 宙's English runs on down the cord after it, as the other beads read */
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > [data-scale-out] > .seal-en,
-  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > [data-scale-out] > .seal-en {
+  /* M13, A64 · on the slip 宙's name runs on down the cord after it, as the other beads read */
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread > [data-scale-out] > .seal-caption,
+  html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread > [data-scale-out] > .seal-caption {
     position: static;
     transform: none;
     margin-inline-start: 0.35em;
@@ -2007,9 +2007,11 @@ html[data-live-depth='1']:is([data-theme='yoru'], [data-theme='rokusho'], [data-
 
 /* the desk moves once, as paper does: the slip drops from the top margin when the page opens, the companion page
    slides in from the margin the first time a word is tapped. Counted in a private browser: one start each on
-   entering an article, none on later taps or on scrolling. Nothing moves when the learner asks for less motion. */
+   entering an article, none on later taps or on scrolling. Nothing moves when the learner asks for less motion. The
+   article's slip is mounted again whenever the room is drawn again; only the one the room was entered with is marked
+   as arriving (modules/return.mjs slipArrives), so it drops once. */
 @media (min-width: 1520px) and (prefers-reduced-motion: no-preference) {
-  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread,
+  html[data-live-depth='1'][data-room='reader'] body[data-view='reader']:not(.zen) #app > .scale-thread[data-slip-arrives],
   html[data-live-depth='1'] #sheet:is(:has(> h2.headword), :has(:is(.hero, .kj-hero) > .hero-glyph), :has(> p.sent-reader)) > .scale-thread {
     animation: desk-slip-drop 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }

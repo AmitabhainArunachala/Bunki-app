@@ -25,7 +25,8 @@ const LEARNING_RECORD_FILE = fileURLToPath(new URL('verify-learning-record.mjs',
 // The controls run 38 children one after another: 186 s on an M5, and on a hosted runner 368 s
 // (next / core run 42767964278), then 586, 593 and 601 s (runs 42770473278, 42773527715 and
 // 42776971188). The last of those crossed the 600 s this test had and failed a run in which every
-// other test was green. The work is unchanged; the budget is now 900 s.
+// other test was green, so the budget went to 900 s. On 2026-12-21 a loaded test machine took 903 s with every other
+// test about 1.5 times slower than usual. The work is unchanged; the budget is now 1,500 s.
 test('the actual saved-answer controls run and every declared child is killed', async () => {
   const authored = readAuthoredCorridor(
     fileURLToPath(new URL('../prototypes/corridor/', import.meta.url)),
@@ -99,13 +100,16 @@ test('the actual saved-answer controls run and every declared child is killed', 
     // calendar-*; 596c3c918 kanji-context; 0f4b95491 lookup-rows; c0fedb83c public-examples; c52b04dc8 word-examples;
     // af97ce8ea reader-english; 656ac7520 radical-room with radical-index; 70fec0c3a, fe02a2f9d shape-labels,
     // shape-families and the generated data/share_alike/shape-tails.mjs)
-    assert.equal(Object.keys(report.pins.before).length, 52);
+    // 53 since the study day (2026-12-23): corridor.js reads modules/study-day.mjs (Anki's 04:00 to 04:00)
+    // 54 since the change to a new version (2026-12-25): corridor.js reads modules/app-update.mjs
+    assert.equal(Object.keys(report.pins.before).length, 54);
     assert.deepEqual(Object.keys(report.pins.before).sort(), [
       'authored-corridor-source.mjs',
       'corridor.js',
       'data/share_alike/shape-tails.mjs',
       'dict-v2/index.json',
       'dict.json',
+      'modules/app-update.mjs',
       'modules/article-source.mjs',
       'modules/article-vocabulary-host.mjs',
       'modules/article-vocabulary-index.mjs',
@@ -140,6 +144,7 @@ test('the actual saved-answer controls run and every declared child is killed', 
       'modules/shape-labels.mjs',
       'modules/srs-ui-copy.mjs',
       'modules/stroke-player.mjs',
+      'modules/study-day.mjs',
       'modules/study-host.mjs',
       'modules/teacher.mjs',
       'modules/voice-lines.mjs',
@@ -207,4 +212,4 @@ test('the actual saved-answer controls run and every declared child is killed', 
     if (!owner && process.env.KAIRO_KEEP_TEST_EVIDENCE !== '1')
       rmSync(resolveCorridorEvidence(), { recursive: true, force: true });
   }
-}, 900_000);
+}, 1_500_000);

@@ -47,6 +47,7 @@
       })();
     </script>
     <!-- END look-before-first-paint -->
+    <!-- first moment of the new sky: empty here. The whole build (scripts/build-whole.mjs) writes it in this place. -->
     <!-- ZEN-DOJO v2 type (operator, 2026-08-20): Shippori Mincho B1 for the
          card's word (the oldstyle metal-type revival — Android has no system
          mincho at all), Yuji Syuku (real shodō hand) for the kana reading,
@@ -67,7 +68,7 @@
          and the figures no longer depend on the device's own fonts. -->
     <link rel="stylesheet" href="fonts.css" />
     <!-- the recorded roster is aboard: the app may fetch audio/manifest.json.
-         The locked Kore voice has begun shipping (one-article probe, 2026-10-15), so the reader
+         Recorded narration has begun shipping (one-article probe, 2026-10-15), so the reader
          may fetch audio/article-narration.json; articles without clips keep the pending line. -->
     <script>
       window.__KAIRO_AUDIO__ = 1;
@@ -123,7 +124,13 @@
          loopback /next/ preview only: verification at http://127.0.0.1 must
          never inherit a worker's cache -->
     <script>
-      if (
+      // Candidate previews (r2.dev) keep no copy, so each open shows the latest push.
+      if (location.hostname.endsWith('.r2.dev')) {
+        navigator.serviceWorker
+          ?.getRegistrations?.()
+          .then((all) => all.forEach((registration) => registration.unregister()))
+          .catch(() => {});
+      } else if (
         'serviceWorker' in navigator &&
         (location.protocol === 'https:' ||
           (isSecureContext &&

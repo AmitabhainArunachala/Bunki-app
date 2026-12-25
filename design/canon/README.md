@@ -1,5 +1,7 @@
 # Bunki Design Canon & Executable Taste Harness
 
+> **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../target/README.md). The `batch-r5` thresholds below are an earlier bar. They still run as automated checks on the world scenes (Gear 2) until the owner replaces them.
+
 This directory holds the machine-readable thresholds and independent vision-critic rubric that enforce `DESIGN-LAW.md` across both **Gear 1** (calm book-like Reading, Dictionary, and SRS) and **Gear 2** (spatial World / Dive Mode via `/?sky=1` and the Living World modal).
 
 ## Files in This Directory

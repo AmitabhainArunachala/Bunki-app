@@ -1,5 +1,7 @@
 # Bunki / KAIRO development and releases
 
+> **Look:** [`design/target/README.md`](design/target/README.md) is the visual target for every screen, set by the owner on 2026-12-22. Read it first; it outranks every older look in this repository. New designs and experiments are welcome above that floor, and borrowed art and texts must be Japanese.
+>
 > **Design Law:** Read [`DESIGN-LAW.md`](DESIGN-LAW.md) before changing any learner-facing UI, copy, layout, or visual surface.
 > Never ship raw internal IDs/paths, legalistic disclaimers, redundant component lists, broken preview buttons, or generic SaaS boxes on live screens.
 > Keep every interaction recursive, frontier-aware, tactile, and legible (primary kanji >= 28px, interactive secondary kanji >= 18px).
@@ -7,6 +9,10 @@
 The phone product is `prototypes/corridor/`, deployed at
 https://amitabhainarunachala.github.io/Bunki-app/. Older prototypes and provider
 branches are implementation history, not separate production authorities.
+
+**The plan:** [`docs/master-plan/README.md`](docs/master-plan/README.md) says where the app is going, in which order it is built
+and how each step is proven. Read part 1, then the step you were given and its ticket. Work starts from `next` and goes back into
+`next`; `main` is the owner's alone. Where a line below still says `main`, it is older; ticket 0.3-10 puts it right.
 
 - Start from current `main` on a task branch. Preserve unrelated worktrees and edits.
 - Read `docs/operator/VERSIONING_AND_RELEASES.md` before changing release behavior.
@@ -31,3 +37,9 @@ branches are implementation history, not separate production authorities.
 - Report what was tested and distinguish automated browser evidence from a test
   on the user's physical phone. Do not claim owner-only repository protections
   are enabled unless the GitHub settings confirm them.
+
+## Before you show the owner a build
+
+Read "Before anyone sends the owner a build" in [docs/candidates/agent-handoff.md](docs/candidates/agent-handoff.md). In short:
+no link goes to the owner until `scripts/prototype/preview-gate.mjs` has passed on that exact address, and every commit that changes
+the app ends with a line `Whats-new: <row id>` or `Whats-new: none, <why nobody can see it>`.

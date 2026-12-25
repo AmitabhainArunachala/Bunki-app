@@ -1,5 +1,5 @@
 /** library seam: split out of corridor.js (G3); now edited here directly. */
-import { kanjiReferenceRows, D, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
+import { kanjiReferenceRows, D, kanjiLevelNumber, learnerLevel, levelDistance, MONTHS_EN, READER_KANA, READER_KANJI, S, bi, biLabel, controlsUnder, el, ensureArchiveIndex, ensureArticle, ensureReadingPositionModule, finiteNumber, frameFoot, glyphBox, go, kankenGradeLabel, kataToHira, layersMarkTop, openReferenceCollection, owns, readHelpReadable, readerReadingFits, readerSummaryFor, render, renderReferenceConnections, renderTextSourceContextSelection, resolveReaderChoice, tx, updateReadingPlaces, withEn } from '../corridor.js';
 import { wordSenseRef } from './word-guide.mjs';
 import { readerCaptureReason } from './capture.mjs';
 import { dictionaryAnsweredForm, dictionaryHomographChoices, dictionaryQueryToken, dictionaryRowsForForm, readerGlossMissText, readingAsksIndex, readingToken, tokenReading } from './dictionary.mjs';
@@ -613,6 +613,22 @@ function radicalDictionary(sheet, node, members) {
   if (state.open) { panel.open = true; mount(); }
 }
 
+/** The glyph a classical radical's page shows: the form its door named, else the radical's usual form as a part. */
+function radicalPageGlyph(rad, node) {
+  const atFoot = rad.foot && node.form === rad.foot.form;
+  return atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
+}
+
+/** M6 · what a classical radical's page saves: the radical as a part card, under the glyph the page shows when the
+ * parts record names it, else under another of its forms the record names. Null when the record names none of them. */
+function radicalPageCard(node) {
+  const row = D.radInfo?.[node?.value];
+  const rad = describeRadical(row);
+  if (!rad) return null;
+  const id = [radicalPageGlyph(rad, node), rad.glyph, row.c, row.var].find((glyph) => glyph && D.radicals?.[glyph]);
+  return id ? { t: 'radical', id } : null;
+}
+
 function renderRadicalPage(sheet, node) {
   const row = D.radInfo?.[node.value];
   const rad = describeRadical(row);
@@ -620,7 +636,7 @@ function renderRadicalPage(sheet, node) {
   sheet.classList.add('radical-page');
   const hero = el('div', 'radical-hero');
   const atFoot = rad.foot && node.form === rad.foot.form;
-  const shown = atFoot ? rad.foot.form : rad.form ? node.form || rad.form : rad.glyph;
+  const shown = radicalPageGlyph(rad, node);
   const glyph = el('div', 'radical-glyph', shown);
   glyph.lang = 'ja';
   const names = el('div', 'radical-names');
@@ -672,7 +688,10 @@ function renderRadicalPage(sheet, node) {
   }
   const rank = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
   const level = (c) => D.kmeta?.[c]?.jlpt || '';
-  const order = (a, b) => (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
+  // M10 · in each group the kanji nearest the learner's level (by Kanken grade) come first; nothing is removed
+  const learner = typeof learnerLevel === 'function' ? learnerLevel() : null;
+  const far = (c) => (learner ? levelDistance(kanjiLevelNumber(c), learner) : 0);
+  const order = (a, b) => far(a) - far(b) || (rank[level(a)] ?? 9) - (rank[level(b)] ?? 9) || (D.kanji[a]?.kr || 9999) - (D.kanji[b]?.kr || 9999) ||
     (D.kanji[a]?.st ?? 99) - (D.kanji[b]?.st ?? 99) || (a < b ? -1 : 1);
   const section = (ja, en, list, id) => {
     if (!list.length) return;
@@ -987,4 +1006,4 @@ function jinguFilm(id) {
   }
 }
 
-export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };
+export { kanjiPartsDeep, radicalInKanji, radicalDictionaryEntries, radicalPageCard, renderRadicalPage, levelPhrase, libraryVisibilityPolicy, libraryDiscoverable, shelfStories, shelfTallyText, shelfDateline, shelfCurrentDay, shelfDailyOrder, feedDate, publisherLink, shelfDateLabel, levelChip, placeSealStrip, readerReadingMissText, resolveReadingPlace, refreshReadingPlacesSurface, renderPublisherContextSelection, openReferenceEntry, renderReferenceMetadata, referenceCollectionChip, renderReferenceNode, shelfBodyToken, searchRowShownByCore, catalogLabel, catalogEn, catalogMatch, catalogChip, renderCatalogNode, articleFingerprint, articleReadChars, readerChoiceMatch, readerEntryNode, readerChoiceTokenHolds, renderReaderChoice, renderReaderChoiceNote, catalogFilmDisplay, jinguFilm };

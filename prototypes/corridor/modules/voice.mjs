@@ -1,5 +1,5 @@
 /** voice seam: split out of corridor.js (G3); now edited here directly. */
-import { AI_MINE_MAX_ROWS, D, FRAMES_CAP, FRAMES_STORE, NARRATION_VOICES, S, SENSEI_OBS_CODES, SPEAK_JA, VOICE_LOCK, assertLearningSource, bi, buildListenRow, cancelExcerptPlayback, canonicalRecordJson, currentRecordNoteView, currentSentenceListeningCue, el, ensureSentenceListeningCatalog, invalidateRecordNoteViews, narrationVoiceName, openSpeakRoom, passage, performAssessmentReconciliation, plainRecord, protectStore, queueAssessmentWork, readAloud, readFrameRows, renderSentenceTokens, resolveTeacherSource, sheetActionLine, sheetActionLineKeys, speakAvailable, srsKey, stopPassageRead, transcriptTime, tx, uiIcon } from '../corridor.js';
+import { AI_MINE_MAX_ROWS, D, FRAMES_CAP, FRAMES_STORE, NARRATION_VOICES, S, SENSEI_OBS_CODES, SPEAK_JA, VOICE_LOCK, articleReadOn, assertLearningSource, bi, buildListenRow, cancelExcerptPlayback, canonicalRecordJson, currentRecordNoteView, currentSentenceListeningCue, el, ensureSentenceListeningCatalog, invalidateRecordNoteViews, narrationVoiceName, openSpeakRoom, passage, performAssessmentReconciliation, plainRecord, protectStore, queueAssessmentWork, readAloud, readFrameRows, renderSentenceTokens, resolveTeacherSource, sheetActionLine, sheetActionLineKeys, speakAvailable, srsKey, stopPassageRead, transcriptTime, tx, uiIcon } from '../corridor.js';
 import { appendJapaneseLookup, lookup } from './dictionary.mjs';
 import { note } from './word-entry.mjs';
 
@@ -63,7 +63,9 @@ function excerptListenLabel() {
   return tx(`${narrationVoiceName()}の声で聞く`, `Listen · ${narrationVoiceName()}`);
 }
 
-function stopReadAloud() {
+/** `keepArticle`: the learner stays in the article that is open, so a read of it goes on (an excerpt never sounds beside it). */
+function stopReadAloud({ keepArticle = false } = {}) {
+  if (keepArticle && articleReadOn()) return;
   cancelExcerptPlayback();
   stopPassageRead();
 }
@@ -149,10 +151,10 @@ function voicePendingNote(id) {
   pending.id = id;
   // a status label, like a button's: not prose, so no lookup doors (they were three Tab stops)
   pending.dataset.japaneseLookup = 'off';
-  // the two names come from the lock, never from a literal: one value decides what this says
-  const mainName = NARRATION_VOICES[VOICE_LOCK.main], secondName = NARRATION_VOICES[VOICE_LOCK.second];
-  pending.setAttribute('aria-description', tx(`音声は ${mainName}、第二話者は ${secondName} に固定されています。`,
-    `Approved voices: ${mainName} (main), ${secondName} (second).`));
+  // the names come from the lock's four agreed voices, never from a literal (the render pair is retired)
+  const names = Object.values(VOICE_LOCK.narration.voices);
+  pending.setAttribute('aria-description', tx(`承認済みの声: ${names.join('、')}。`,
+    `Approved voices: ${names.join(', ')}.`));
   const sentence = id === 'sentence-listening-pending';
   pending.append(uiIcon('speaker'), el('span', 'l-ja', sentence
     ? tx('この文の収録音声はありません', 'No recording for this sentence')

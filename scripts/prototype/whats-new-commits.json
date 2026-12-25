@@ -1,0 +1,34 @@
+{
+  "about": "Which row of prototypes/corridor/whats-new.mjs each commit belongs to. For commits written before the rule, or by someone who did not know it: a newer commit says it itself, in a line 'Whats-new: <row id>' or 'Whats-new: none, <why nobody can see it>'. See scripts/prototype/whats-new.mjs.",
+  "rows": {
+    "study-room": ["5e3a6233c", "6878e5423", "9afb35fa2", "3b7d34d61", "28c0a32b6", "2e55cc359"],
+    "extra-practice": ["e565c811a"],
+    "fast-answers": ["927cf0212", "52af317c5"],
+    "whole-backs": ["ad13eff40"],
+    "wall-level": ["ad13eff40"],
+    "word-families": [
+      "33962c99f",
+      "5bb98ade6",
+      "5f7262c88",
+      "b423a5e43",
+      "5d8cccb65",
+      "d460a4c5c",
+      "bef658851",
+      "53f784db5",
+      "a11319893"
+    ],
+    "study-day": ["39bd6cf57", "2c62c62f3", "531d2edd9"],
+    "four-choices": ["ed42e4a1e", "218817b95"],
+    "speaker-only": ["b72c09c05", "19e5daefc", "45e314a21"],
+    "read-aloud": ["62a746ea9", "4ded94ca5"],
+    "quiet-pictures": ["d535dcf4e"],
+    "small-repairs": ["2b499919e", "d6297daec", "b88877865", "89e357d5d", "b18c0d712", "936969541"]
+  },
+  "none": {
+    "4c02204ae": "the previews keep no saved copy: nothing on the screen changes",
+    "697ee319d": "the previews keep no saved copy: nothing on the screen changes",
+    "b1915ed3c": "keeps a study record safe from a wrong file: nothing on the screen changes",
+    "9d1f2162a": "repairs the Go buttons of this list itself",
+    "8d075feec": "repairs three rows of the list that this one replaces"
+  }
+}

@@ -52,6 +52,7 @@ const overlays = [
   'corridor.js',
   'study-engine-adapter.mjs',
   'shared-study-runtime.mjs',
+  'shared-study-preview-day.mjs',
   'shared-study-test-host.mjs',
   'shared-study-sync.mjs',
   'shared-study-storage.mjs',

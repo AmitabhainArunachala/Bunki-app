@@ -393,6 +393,7 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C2.aozora:046605.8',
   'chromium/C.case.C2.aozora:046605.19',
   'chromium/C.case.C3.aozora:046605.138',
+  'chromium/C.case.C2.aozora:046605.271',
   'chromium/C.case.C3.aozora:046605.294',
   'chromium/C.case.C1.aozora:046605.475',
   'chromium/C.case.C3.aozora:046605.826',
@@ -490,6 +491,7 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C3.bunki-essay-n2-feel-jingu-musubi.228',
   'chromium/C.case.C3.bunki-essay-n2-prayer-on-screen.18',
   'chromium/C.case.C3.bunki-essay-n2-prayer-on-screen.611',
+  'chromium/C.case.C2.bunki-essay-n2-testimony-literacy.37',
   'chromium/C.case.C3.bunki-essay-n2-testimony-literacy.535',
   'chromium/C.case.C3.bunki-essay-n1-cosmic-analogy.225',
   'chromium/C.case.C3.bunki-essay-n1-cosmic-analogy.910',
@@ -525,11 +527,13 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C3.bunki-essay-n1-prayer-reality.785',
   'chromium/C.case.C3.bunki-essay-n1-prayer-reality.802',
   'chromium/C.case.C2.wikinews:44381.229',
+  'chromium/C.case.C2.wikinews:45208.119',
   'chromium/C.case.C2.wikinews:44384.224',
   'chromium/C.case.C2.wikinews:45089.168',
   'chromium/C.case.C3.wikinews:45089.359',
   'chromium/C.case.C3.wikinews:45089.430',
   'chromium/C.case.C3.wikinews:45089.504',
+  'chromium/C.case.C2.env:press-press_05585.881',
   'chromium/C.case.C3.govonline:article-202609-radio-3741.95',
   'chromium/C.case.C1.kantei:jp-105-discourse-20260923message.292',
   'chromium/C.case.C3.govonline:article-202609-tv-6628.33',
@@ -539,7 +543,6 @@ export const SENSE_CASE_IDS = Object.freeze([
   'chromium/C.case.C2.global-voices:2026-09-28-65726.428',
   'chromium/C.case.C3.adapt-n3:govonline:article-202609-radio-3741.36',
   'chromium/C.case.C3.adapt-n3:govonline:article-202609-tv-6628.101',
-  'chromium/C.case.C2.adapt-n3:env:press-press_05643.83',
   'chromium/C.case.C3.adapt-n3:env:press-press_05643.154',
   'chromium/C.case.C3.aozora:000772-1.67',
   'chromium/C.case.C3.aozora:000772-1.431',
@@ -1663,8 +1666,12 @@ export const SENSE_CASE_IDS = Object.freeze([
 // FULL-R1 D: recomputed after the reviewed senses.json change below (Ladder a2c1776d, 384edc5d); every other entry unchanged
 // FULL-R1 E1: recomputed after the 31 reader-furigana bodies below (何を/何が → なに; wikinews:12024 放出 → はなてん, 間 → かん); every other entry unchanged
 // R2 E2: two article pins refreshed; seven local readings and four 何 lexicon provenance tags.
+// ART-20: recomputed after the 42 picture files of the top 20 articles (plus one) were replaced by the house-style plates; every other entry unchanged
+// Recomputed after eight of those plates went back to the quieter pictures they had replaced (the owner, 2026-12-22); every other entry unchanged
+// M12 (2026-12-25): the 17 dictionary files follow their 684 new article entries, and the article files changed since then follow their
+// corrected readings; no file was added or taken out
 export const SENSE_DATA_INVENTORY_SHA256 =
-  '0ed737568ac4e457a4eb67ab78fef96c866d25cb622d74de57c7e9d44e10666d';
+  '19be555b605240ecaf7f2680d98eb8dd919834765b21e270428e81082fe2743f';
 export const SPEAK_CHECK_NAMES = Object.freeze({
   S1: [
     'the Learn room has one Speak door, a study-door row',
@@ -2057,11 +2064,11 @@ export const SPEAK_MUTANT_SPEC = Object.freeze({
 export const SENSE_DATA_INVENTORY = Object.freeze([
   [
     'data/articles/adapt-n3-env-press-press_05643.json',
-    'b13bb64504a1f8232c99ebce97220d9205f4146ac7a8914f6bdd2fa6f79a7ae9',
+    'ca671f81e23d262daea63ec8f3e576da64b34d43d2b79b0e08573b349163fdc2',
   ],
   [
     'data/articles/adapt-n3-global-voices-2026-09-28-65726.json',
-    'b59eaa84233f6e0d3cd1d000f0ef33ca9358e11e0abd0efe066d0f28d26bfac1',
+    'c676a466eefa48210bfc9ec39e2550637b0d46493029a9af1881f3db56136e51',
   ],
   [
     'data/articles/adapt-n3-govonline-article-202609-radio-3741.json',
@@ -2081,11 +2088,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/aozora-000628.json',
-    '4c5d1870620e88026c4c69dd5b243f3e0484dc6a2e40624b6d7b69c17fcb9163',
+    '6b5d6b750564e8baf0aabcfcb86218dd9447ff90b7014911c46fa9896a069301',
   ],
   [
     'data/articles/aozora-000772-1.json',
-    'cf8d9f65510a9e062feab473ffe5e2df2f96d76704417681769a5667fa663684',
+    '47f2c7c5b373024a523fac2c4b49c08cea7b6c9153a6670e25a6a8f1b9cd43dd',
   ],
   [
     'data/articles/aozora-002359-1.json',
@@ -2093,33 +2100,33 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/aozora-004668-1.json',
-    '2b2314729c92671f7154fa5ff0304881b6d6d21120a0947bd47803e4ffc0ab50',
+    '0958c9cd0bd00fb43aaf75ffdb6d0ca20ebbb8b5a988d7e010bdad98c823aaf8',
   ],
   [
     'data/articles/aozora-046605.json',
-    '7bafeb04d9021c709e59849350d78a5c82befaab6d9a0f20a5e7192fd161fafd',
+    'f5323f133da5619d5be7a6753b8f73cd98697eda8705794277ab2f42993fec66',
   ],
   [
     'data/articles/aozora-049966-1.json',
-    'f584b8d9758f128642c5b9a1301fb8e3482a81c4e8c3ae517df0aea42e656775',
+    '45429dabd7f7d2a458589f944c74790405d549be94921d4015fde2416510d306',
   ],
   // INT-VH (merge 2): Hfix-1A's R3-3 segmentation (さもなければかの: tokens 581-582, ばか → ば, の → かの; 1330 tokens
   // as before). Reviewed: the Sense fixtures on this article read tokens 210, 580, 977 and 1275, unchanged; no row names ばか
   [
     'data/articles/aozora-049966-2.json',
-    '1d9aa315eb1819b95feeb99b809113d3b12989228adf97e6c4cc6442e19749de',
+    '23fbce572c858438a9b33e5c68eab34c3ed620e558c9c4b4f2a2613d494a623f',
   ],
   [
     'data/articles/aozora-051034.json',
-    '73291f371b307357e6d1bf72df8c12c8cc0279bb8257a0112f955ddd38df82a4',
+    '42694c4f250c16c3985160ae6937db4fa8a3635e3deaf481750fceeb65f04e53',
   ],
   [
     'data/articles/aozora-053224-1.json',
-    '52a4474aa4a3953f8478bca47c1c9c44db2d681363a7cf8c9aac43305ee0da4d',
+    'f1a9d8e82d3f978c0498d4564ee571a8b6934e220ec57bcae96680e9a77d1abd',
   ],
   [
     'data/articles/aozora-058059-1.json',
-    '802e09616d6ed245f280d83113c607291cdbd8ad705e0b153a96abb1ee385174',
+    'eb7b3c4acec0990d5d4c0381662b146fa2c4c7d09b5ff8746822d4850e6e167f',
   ],
   [
     'data/articles/archive-index.json',
@@ -4903,7 +4910,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-essay-n1-beyond-fact-fiction.json',
-    '0db45e13d1dd22d9fd5800c56ebac96ef87abf9b764fcde3f0709ab70b104de6',
+    '5211801ca2ae5812a51328f22c09f09b7edff14d91b91651d7a5624cdaa46d8e',
   ],
   [
     'data/articles/bunki-essay-n1-city.json',
@@ -4911,19 +4918,19 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-essay-n1-cosmic-analogy.json',
-    'f9af86076032b49e9527f9d1895b6d2a2f83d1824e3f4e8cdd9f76acdaec491f',
+    '1a74dd2f8b3281216b43efd2886443619aaf39000b4c67dc7bf2791358feed72',
   ],
   [
     'data/articles/bunki-essay-n1-first-versus-supreme.json',
-    'bb36d7deb554ed4b7f9488de244948a16bb35ada066d39dce2edbea333dbac4a',
+    '9134294441fabcff199281cf9ddfaaf0c071b50fd258e2117491d6dcd4f5fba7',
   ],
   [
     'data/articles/bunki-essay-n1-ise-time.json',
-    'fb549945eea2c81f7bed778d022f39a16f9d75c127bd3ab1cb28c7063257729d',
+    '1b5b81a7e01cf2568b06d5c059c2d734975875c14f5e59c81f861a4444e5a360',
   ],
   [
     'data/articles/bunki-essay-n1-kojiki-power.json',
-    'd8eb3c46c775b1975321a5f2d7533c6acf3c5e5b7a2166a4e24a34d0c14c2bf2',
+    '279c4295d5a2077b592c93d4f9905bf69aa244ec5efd9778f55dad9898a14845',
   ],
   [
     'data/articles/bunki-essay-n1-memory.json',
@@ -4931,31 +4938,31 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-essay-n1-miracle-testimony.json',
-    '134ffabe0047a897fe583dc44505ac854d3922cf8403fdc63fa00961292946b0',
+    '6f8d323fb9f404e2e8b7b2961749cff9f8fc26905b8b2b4812253c1c3411bd1f',
   ],
   [
     'data/articles/bunki-essay-n1-nakaima-time-theory.json',
-    'e5db90e07b5a0418580744f1e326b27e4f08b29127961571870c8fc0e280e27c',
+    '7f0ffd8e5feb2f17ce75bd55b0be9453aefb8635fff1d5057c88d84f789ee5c3',
   ],
   [
     'data/articles/bunki-essay-n1-prayer-reality.json',
-    '8e44e2e11775734e8c0ab11b3a37258be19f687f66179fb72dc3b0fd9d2fcc19',
+    '01935738cd5478c58312662dcde92e9ba775659b9f0b09012753acc2558ec7b0',
   ],
   [
     'data/articles/bunki-essay-n1-sacred-media.json',
-    '7327e14f05124ae3986c0bc4636b3f3f3c957a6278f49d54f450ccee0b3f176b',
+    '8af21490fcd422539469dd21975761e8d5a72f69aca79be17d213caf71070ac4',
   ],
   [
     'data/articles/bunki-essay-n1-silent-god-theology.json',
-    'f95c8b87a75adb2ec50eecd437edd578c98b29a6743f9805124d73a7beefefd5',
+    '2e1842b2f277c21a0349f47afe3b4d2ec1b9d71c01f4d98092dba798f1ece199',
   ],
   [
     'data/articles/bunki-essay-n2-creator-god.json',
-    'd07ee9f8216ac1ee12cce7226c3113330cb3a6c7b6efb1fdfd8c899cfd3cf669',
+    'ae174866d581412dee445b4beb4b04a1eb9279a24d3e3994738a28914b7da0b2',
   ],
   [
     'data/articles/bunki-essay-n2-feel-jingu-musubi.json',
-    'eb7ab8f9c87335f5e484c0201bb50511ae8c89e5ac17ce3a644fa52869397020',
+    'e3358f16b6c9d8ab2f73fd8f89b8b50d3b3b064491823547dc319d189a0fa208',
   ],
   [
     'data/articles/bunki-essay-n2-handwriting.json',
@@ -4963,23 +4970,23 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-essay-n2-kojiki-myth-history.json',
-    'e6111832dab4a2eb43c85c0807e188aa947604f8a1df770b3b402c42f701a549',
+    '5c377d803145fcce90ea8e0b31f9044f79bfc6efea4becc0f0702b22c45f9b91',
   ],
   [
     'data/articles/bunki-essay-n2-mountain.json',
-    'f7c54db33cc7abc07fbf6dbe13c1df587c9fa630eee04f62127261c81a217e46',
+    'b012bc2dda8737eca407a1c157d383306e843072526d40d96eb6cb93008ac33d',
   ],
   [
     'data/articles/bunki-essay-n2-myth-to-book.json',
-    'c461812d9fd4893f698c02edcca8c77cba5abb6b6042eb7db2c42ca088eeb96a',
+    '0c4abe6144f994f796973358e12e5e0b82dbbb6e2c29a77e3a1fd8fcd1649785',
   ],
   [
     'data/articles/bunki-essay-n2-nakaima-time.json',
-    'd28cfaa76579c46436043e4fa4c9c3c6fc8a6151cae715b111980af49f27777f',
+    '7910676d457566d137b1d13321fdace0e715e4fa60b9f9111f65cf0d577420a1',
   ],
   [
     'data/articles/bunki-essay-n2-notebook.json',
-    '77dba09404d57732b143ee75fcbf2ea5f657ecdd822f55a9826e9be83c43514e',
+    '04f6cd91e170594527796c2efc7db3e01ae5ef36ad88771eb48138b25538eba0',
   ],
   [
     'data/articles/bunki-essay-n2-prayer-on-screen.json',
@@ -4995,47 +5002,47 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-essay-n2-testimony-literacy.json',
-    'f10d2822881a8135ec979ca006a432f704e15387b4905488166269f946fbb771',
+    'd0b267385d21a3a6482649c0c7161b652c6bc92d8447ecc857fe2c0245159df0',
   ],
   [
     'data/articles/bunki-essay-n2-thanks-first.json',
-    'e24b8e85ed7a9d0f173d440be80675cce343fec79b2106b79ef29dc6e77d6f07',
+    'be041200878c45030aed5c6367d780d9bba1781da2c35eb6f3a591cd296549d8',
   ],
   [
     'data/articles/bunki-essay-n2-translation.json',
-    'af905bedbf929024d7b9125047068703170928afcd102f47b60d1fb6bb329800',
+    'f94be08333e81b9064d393250bc39b590b86cdfaa9c270ccba0644618ce6a7fa',
   ],
   [
     'data/articles/bunki-essay-n2-zoka-as-one.json',
-    '6073e1524df8873436bc1b654ef94f387aa7b5edabe58b2965ef34de63cf80c8',
+    '322768650a7cbcb11111deb041ef4f96ade00a69d5d703972f34313a775fb5c7',
   ],
   [
     'data/articles/bunki-graded-n3-feel-jingu-forest.json',
-    'ebe40ec761f8a100528233e5e51a0905a1875b5840f722a266555ddb99fc8cf8',
+    'b50fcfde6c6326f32180340ecfca609e2991d2b068865fa37c706375c0ad7a53',
   ],
   [
     'data/articles/bunki-graded-n3-gratitude-week.json',
-    '4fcc810fd93b87660904c7b675b76bf5999675a34461a1de10af2433bfcca111',
+    'fd0041d1180b8ef83830b77ad2c88aab9529a68d0b2513390f3528a09b916128',
   ],
   [
     'data/articles/bunki-graded-n3-hashira-counter.json',
-    '663003ccaef50156e5ea34e277338eddace6aaf6d6b246eec5c0fc5877afbdcb',
+    '5e8f8fcfb2022fe9ba8a86dd6a00399383f711660bc2288e7f2a6c0ae3b3b3dc',
   ],
   [
     'data/articles/bunki-graded-n3-hidden-deity.json',
-    'b1b8618fb1e5d7703c3ba16ef781c412f42a09d7c5740bab6870f47dc46373dc',
+    'e99fab3e3f62fc3759b56dd2b1b39ca5d2be9a1185860d3dbf233a3ff9bdf3ff',
   ],
   [
     'data/articles/bunki-graded-n3-kojiki-book.json',
-    'd980d87c781d8611f33f5b362642d63bf49424387e911a94d3f1edb1f040f2f9',
+    'c0656623cb5822772eb913762983f280c7c7484c8cf38dee0c2590d9b7490045',
   ],
   [
     'data/articles/bunki-graded-n3-musubi-visual.json',
-    '27c44e18a84ff82ac6c652af326cc77da88df9521698ba09dbcb60ab19a5484a',
+    'd72b77526ba99613dbb4da46d99d58d2d38c8ed95a7ad5a23b02cd42c7260e1b',
   ],
   [
     'data/articles/bunki-graded-n3-nakaima-diary.json',
-    'f6dddf60553e3d9878ab8d16e6b1a3c9e82667d6da50296b0f9e389102104d8b',
+    'ce85a3a00736c6b8c03685adf28f918304512cb5d804e191014de49724bb39a3',
   ],
   [
     'data/articles/bunki-graded-n3-radio.json',
@@ -5043,11 +5050,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-graded-n3-river.json',
-    '0a87bd67ead3a55388d8f417865737df595e0012afd1d91ef69ac35435c21fb2',
+    '3ca41bf282b20e39e3d9c5d0246a6a7b373dfc7e179fab291d07843eafd177c4',
   ],
   [
     'data/articles/bunki-graded-n3-thanks-before-help.json',
-    'b560c2db9eea3bd8ffd2604f8e2681d88f85b239f3c4bf24356cdba04a34426a',
+    'ef6927d17be19117111ef35b8aeac8eba91ef22ebce5f28447638fc3bc7853e4',
   ],
   [
     'data/articles/bunki-graded-n3-town.json',
@@ -5055,11 +5062,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-graded-n3-world-beginning.json',
-    '32efa64760d31ca7b9802494957d4b74295e860aaf2edab34c21e85b9aa3d58a',
+    '76e907f57e2b701f92b5ccb6ad497761446cd16c3ca8a5fb5d83f740b526b1d6',
   ],
   [
     'data/articles/bunki-graded-n3-zoka-sanjin-morning.json',
-    'b05ec30977c04dba6b309de7e27441c0423451099a1fa16cc9174f1b8bfe1f53',
+    '47af6eeba68c8e3bddae0e6e9adee92fd37843f388deb84e620824236a4e69a0',
   ],
   [
     'data/articles/bunki-graded-n4-bicycle.json',
@@ -5067,15 +5074,15 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-graded-n4-bookshop.json',
-    '3f3b1fdc12d1dbf821b25944bf021463fa029fe6171277edaef338429d3c4520',
+    'e6500fdf749ff9ed5ce95295271d5dc0bf02bf27474458f1d9a6878f6930f8cd',
   ],
   [
     'data/articles/bunki-graded-n4-letter.json',
-    '1936192b12f9c979bc3bead50a6dcabb4b3dce6f15798a9d95da6565412ca013',
+    '71a6f9ef22e8570a621322a9e796f1202851b199e942f38ca267e7188523c93a',
   ],
   [
     'data/articles/bunki-graded-n4-market.json',
-    '13b8212ac87c5fc263c079c194af628922ef9db2837fbbdfcce4e7853d696667',
+    'f4b38a30702aaa0bd3cf0e8b72b60765b41e7b8279e8a24306a89b697c763a04',
   ],
   [
     'data/articles/bunki-graded-n5-kitchen.json',
@@ -5083,15 +5090,15 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-graded-n5-morning.json',
-    '3bb2f123794f64afa6cda296d4abd08511feef129ea45c570c9e3215c188d124',
+    'a63b967ebde70f8ff76031193bb8dd119a7c5d97332dcc2b089f5d2a936f5a1c',
   ],
   [
     'data/articles/bunki-graded-n5-neighbour.json',
-    '13718627529110886cb947bac01677d302a1c8f1d2eed24d2bdb7e1fee6d20bf',
+    '8a6284d400677d8d31c2373bf49b84995c1497e02301e534812bddefc8fa24d0',
   ],
   [
     'data/articles/bunki-graded-n5-station.json',
-    '99fcac6bcc45bb8c4a48e5939432bbfad0664208b0553cb94c2813583dd18da2',
+    '0649ab784464028e4ac618c7364974672798a62297d6a790bb3a025f871c9afe',
   ],
   [
     'data/articles/bunki-read-n1-kukai-sanskrit.json',
@@ -5107,11 +5114,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n1-optogenetics-nobel.json',
-    'ee08bd9eac27e973d9e9b4d5af3d8e489108c576ec5876b5ac86a91c5f1b3a4d',
+    'f0cb03cf6351ec024a1526258b8bc354e7887b017c38c57fbd3c080834cc1986',
   ],
   [
     'data/articles/bunki-read-n1-soai-nobel.json',
-    '102c4074cb3c82a3b6c4d74a531d51b21434755812febc6ca05f4a6133800d2f',
+    '6d8766b61ae293596bc9ea8ef46b8d4add20f8b5811d374eccfd028bb1666cc7',
   ],
   [
     'data/articles/bunki-read-n1-strange-loop.json',
@@ -5119,11 +5126,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n1-suzuki-zen.json',
-    '3b595edd8cd5c4f1b4e9fd694b4209b229e298673da2cb37a2fac10554909162',
+    '0cfe2f9d936a7d0c60cbaa72d703f819415f894a6fc2b9e966a2eba56daf0984',
   ],
   [
     'data/articles/bunki-read-n1-zazen-brainwaves.json',
-    'c4067f741054c5d4fad2091cb6bf21af9265679c003371b197a987b7024a1589',
+    '6e1cf23c3a19efe73d70e71850b52f8690ba77b59c0f3d3535fe3068b2dac40b',
   ],
   [
     'data/articles/bunki-read-n2-benzaiten.json',
@@ -5167,7 +5174,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n2-kokugo-survey.json',
-    '013efaa1f9c989ef2eef148ec8b6d80df97b77a1cacb69283af3c8a547c45dcd',
+    '679c75f28f5404e4fe2c3b5f3f4899ac9c8c89e037aae358db488c187c0d8623',
   ],
   [
     'data/articles/bunki-read-n2-pillay-peace-nobel.json',
@@ -5183,11 +5190,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n2-shoten-ganesha.json',
-    'b41da284efb8b32f30b2c5b15a956283144dbf171456a8019147a0a9c719b975',
+    '470c0c0a2fc2666e222002bad43a05e3568de04eb012dd7db4194c84b449f1e8',
   ],
   [
     'data/articles/bunki-read-n2-sleep-memory.json',
-    '946e7c3beb6840069d386d35f23e547af637234ff072392507b70a34c1063540',
+    '60d56dc7eb8c87f26a66f438d63e9f7c79d8b9f315c204338a7352463201b654',
   ],
   [
     'data/articles/bunki-read-n3-felt-prices.json',
@@ -5207,7 +5214,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/bunki-read-n3-transistor-class.json',
-    '58c4b7dca66b0666f6fa16dab76962b27442a798071e81530f0b17300ac2832e',
+    'a28230ad7cc59a0c147f5112987136320e5bc6cbacfc04b4193966565c5f417c',
   ],
   [
     'data/articles/env-press-press_04591.json',
@@ -5215,27 +5222,27 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/env-press-press_05463.json',
-    'f0a909f386c7572aa4ed55ed09616a1560f198cfbfa255a63bbde74e8f493dac',
+    '6ec4a88d0e72c671ee1c55c9377ac43de73890df249a91cd1f2c8469a4b54d6b',
   ],
   [
     'data/articles/env-press-press_05569.json',
-    'a6ffe3cc88d3e7a4efff5283c903d1b9b71ad82083ba85982004913442a1fce1',
+    '5b094c7662584b7e2fc6b68ac948d4fdb991afa43d86f37e7ee3a7138c74e22e',
   ],
   [
     'data/articles/env-press-press_05575.json',
-    'f224d7423dea44c5141adcf90f4a29f3af84a523a2b0d6849f2259850d8f1856',
+    'd04d2dd22a4d047d4a8207be04b4f3d3835ae6df43cb8b4b85a091b7b82d768a',
   ],
   [
     'data/articles/env-press-press_05582.json',
-    'fe805d8a687775dfc01bbf246a68273659072d1931f7d39dabd6eda1a9fe53d6',
+    '69deaeb59c2c8cbd7afa296cd2b0ff2bf1c4ba970e15584c4d54c51d362ad0b0',
   ],
   [
     'data/articles/env-press-press_05584.json',
-    'd32d40c915d23ae4947b18dd8ab3e741d2bc9d016e7baee79465de99fd68efd1',
+    '294b53d4cfe59bac70e8b3ee734e3ca1dc75db9dd6e30e0c89edbd14c1d498bb',
   ],
   [
     'data/articles/env-press-press_05585.json',
-    '69a11c2ac9761d97dc4f4b262d8522537d8b77156055883b40a3c83a0972725e',
+    'b0ac6c41ce45144524483a11339363834d9b43c273b65bac3a0f1f37b61f1a72',
   ],
   [
     'data/articles/env-press-press_05589.json',
@@ -5243,35 +5250,35 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/env-press-press_05591.json',
-    '655bac525c399bf1c34546b6be087a2a9985f9c776c7a7e2a69975be38a67fa4',
+    '6398ad91bce866e34dffe7756a36c429f96cdbec4f46b9288c467a4a2c7a025a',
   ],
   [
     'data/articles/env-press-press_05603.json',
-    'a0531d7e3ed63d2cec3cc1418f7debb9d23dba6c3528943a3739555199f1bbd3',
+    'f79cfbf5f0824f2608fe9cd3f086d4d425bf56707941058a8644221decf01231',
   ],
   [
     'data/articles/env-press-press_05614.json',
-    '896b5a1698679c9e4f3dab0815e9470fcc479f3c84fcc5123881f12b98fef456',
+    'f5b5f182bc0f3860446258688a5cbd677c04af1871155819e0a7ba6d355cf47c',
   ],
   [
     'data/articles/env-press-press_05616.json',
-    'e832b9322a143b642f564431f7bd3bac062b22a0d627135cefc7c0f2106c0d43',
+    'dab3ff8f602d83c2b82abdecab5041a74ad5299f87295a9ceeb0816e45f2e674',
   ],
   [
     'data/articles/env-press-press_05643.json',
-    'a5bc0a327700cf40d84cbad1970e747e9377f096f9c484140ba6752ddd279a40',
+    '1a39d15e861267e84f92f4d58c35e4143084c2d300e5ff0d56fb4bbad6fcc841',
   ],
   [
     'data/articles/global-voices-2026-07-28-65374.json',
-    'b94b9014cc088f2503f223157073809d075edb17b6ab361e36967c6e1e94e19d',
+    'f329b7db7507b81cab5caa02abd0f320a7f917bcb5dce1ea9798675d3d47e4e1',
   ],
   [
     'data/articles/global-voices-2026-08-03-65560.json',
-    'ec07be682e510a1993bab588b351d8a4b2d6d609460862918fdeb06d73b7f111',
+    'b33749161056061c9cd71577db116012b84bb02350f87146edcbd6b15104c214',
   ],
   [
     'data/articles/global-voices-2026-09-28-65726.json',
-    '81e81189d375295914c385a1e39de6e62bce6da3ad8de2da88a80f057cec73d6',
+    'f67caf1b040a031de261b093f88cb9c845d6485660cc426066781b0938a767fe',
   ],
   [
     'data/articles/govonline-202403-entry-5920-column.json',
@@ -5279,7 +5286,7 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/govonline-article-202609-radio-3739.json',
-    'dc668f43868640724e75b44a9e6d89ab971a633e11156fbe8eaace751d1ec183',
+    'bc65d025d7c3212af79e686826b2f4e2bc375163d4982587a54b4495de1e8a34',
   ],
   [
     'data/articles/govonline-article-202609-radio-3741.json',
@@ -5291,28 +5298,28 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/govonline-article-202609-tv-6623.json',
-    '14f9f79db95d95cd7f7ee0cf13c86b06b821256878c22450a40495cadc7c1794',
+    'e921cd9736513e1d321749049b6673b699e9d59cf1c5f26d128e45667c34f342',
   ],
   [
     'data/articles/govonline-article-202609-tv-6628.json',
-    'c77a856a6ecca272724d452ef32c1e9469342e6952f4072db7565ce2af3e8eef',
+    'dac2fc94fcc20b1b546492494eabbec75ae3fefc4cdcd63e3866f4ba53086439',
   ],
-  ['data/articles/index.json', '21360568a5efa34c347ee3a9b3c6bdd15470c12392b59b8d9eaf7f60a8ea1b8f'],
+  ['data/articles/index.json', '404cc0c6abf251312746df561712b1d4e42f939ef381d476adeb1045e74fdf96'],
   [
     'data/articles/jawiki-3492442.json',
     '76a52a9b2fae5108f0897a0a714e26f39ea9982c958706758b715d3a961d2145',
   ],
   [
     'data/articles/jawiki-5238864-s63.json',
-    'd4d5f0a55150c6a758d7b48e56d99dbcc33d6d0797755f719fe0e0419f8cecb7',
+    '12644700cbfc836d425c8d17d46ff66c38625d8b8f1bd80006804175bef54125',
   ],
   [
     'data/articles/jawiki-5294446.json',
-    '16b4d1f863d4c32f84994f4d6ed1009bc217abd5203e9473b93faf0f7ea31881',
+    'b801c0a47998a2ef6f7d8a69826ad50f0edc37beb9a2562119cf0146f86a54f0',
   ],
   [
     'data/articles/jawiki-news-2026-09-14.json',
-    'f55127036e13e559cb4d03771a14d8d87d69845112d13e3b28b5c24ceef81bae',
+    '1b0ef520b5207b8ee686760953f48cc7c4e331af23535be0f404287940a89dd8',
   ],
   [
     'data/articles/jawiki-news-2026-09-21.json',
@@ -5324,15 +5331,15 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/kantei-jp-105-actions-202609-18fukudaijin.json',
-    'add3a634a532d267a067e8d591c83179fd03edeb27e44fd0e4f3dd832a629a96',
+    '492ba7dbd27f07c31afa05aa3fa7a7f1ac07b57a9e850bc9a7d63049279535f9',
   ],
   [
     'data/articles/kantei-jp-105-actions-202609-19seimukan.json',
-    '479e33253c59b988c94097d1f644260cb285d8621f68abff87da43ebb70cf271',
+    '38a47d1bdd54c3317030bf6fdfcf239cc3e1bcc6961cab601af91b5429ba9a74',
   ],
   [
     'data/articles/kantei-jp-105-actions-202609-25startup.json',
-    '7d6b24040512c20c5facb3e3c2b8ff8f47ed38d8b045db7341b5ff83c43b08d3',
+    '1e1fe2bd9d44d9c780e4077725f5875f51bb76e87651a044d70cc41921da91f9',
   ],
   [
     'data/articles/kantei-jp-105-discourse-20260923message.json',
@@ -5344,11 +5351,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/mext-b_menu-houdou-2025-mext_00009.json',
-    '955034a27d415cc1fa6fb6d2180bac4a923bcd0c576f6a524b6436b936f8c8b6',
+    '2b0d68b161e229ea223e08ef7d6fef4a89520414ef09ff4a565cbd7bcea9f383',
   ],
   [
     'data/articles/mext-b_menu-houdou-mext_01683.json',
-    '4d9814182c9bc0fdf5a9f8c4c23201ee277fc9174e4f942dce99b2ec6776f06b',
+    '8e222f50d39bfc1c2777c0baccd0be756eb8177898cc24cb6d4c260ebc442cf2',
   ],
   [
     'data/articles/mhlw-stf-houdou-newpage_75698.json',
@@ -5356,23 +5363,23 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/mhlw-stf-newpage_76095.json',
-    '8367b0162ccf9e3d8ea043e9ba64aae4f336a53e62ead6af1b2f2999431fe847',
+    '2267d3864d884d8ffa1de944e8b077045fa038bc86a3281d461fc7a7d72f13ff',
   ],
   [
     'data/articles/mhlw-stf-newpage_76100.json',
-    '2cc459fdb1df31156a1a89673d0a9606d7c0a0c84533218038542f5d17d66881',
+    'da819138038d34808e6f539b52f31c86c6450d61a22296f9553f6de1621e751f',
   ],
   [
     'data/articles/mhlw-stf-newpage_76126.json',
-    '4b344696091ecea43e36fc952a67a4409762076a7b936cdd745ba2ee77878943',
+    '2cf3841aff454d00babe159f2cea59a602d35fe52799634c907394ca47aa3d15',
   ],
   [
     'data/articles/mhlw-stf-newpage_76152.json',
-    '392116b69e81883b47747c6db10428ab4d69d39f82279e14edb68c828f4b2164',
+    '41d6e0e4c148753ba81613574a1a35a19c9aa01e9ec52a332b216ddce3e19f07',
   ],
   [
     'data/articles/mhlw-stf-newpage_76233.json',
-    'f5818afef1c68d59367c0ef277c3bc11cce8c525472b836e7a2136a2c7796867',
+    '4dde117acb7a13f8b363423162ad46843f487a43f5b7c3ccc1e1eb24596fec90',
   ],
   [
     'data/articles/mhlw-stf-newpage_76330.json',
@@ -5380,11 +5387,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/mhlw-stf-newpage_76340.json',
-    '6263bb89813cf055f34df25555dd3233f2f71dff5c090f9599bcfd3ff96aa90d',
+    '955d8621a8684f3f9518faed9d4a8aafe5fe5ce97a141bf581a0029c11d956bd',
   ],
   [
     'data/articles/mhlw-stf-newpage_76360.json',
-    'e884c6c2a0c6965294b43f5b9678fde467ba1a9b8b6e9f817864fc3665e2d84a',
+    'c59f0977f47a73b608f507eb6714f26daa800a0736e1b154cad03b6ac92edf3c',
   ],
   [
     'data/articles/pictures/aozora-000628-600.webp',
@@ -5412,35 +5419,35 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/aozora-004668-1-600.webp',
-    '464d0c71b89f07b76bf7b713c096bb01c44b3c008823f34469f1e26b008686d9',
+    'daa26e7c6c6cfc3efdbff7691068d1d0daabbc5d376feae145f8583332e42c48',
   ],
   [
     'data/articles/pictures/aozora-004668-1.webp',
-    '9393749d019846e0df6744c9092920e6bc9e5b4dd3b96e3a30c6346960b90cd1',
+    'd1608ef6bfb62211e9409551c0335796c608dcc1255fe850cedb570468329df3',
   ],
   [
     'data/articles/pictures/aozora-046605-600.webp',
-    'b3cbf0216b9c12b9d82db876c9c63402528c6be1efe2329e06b63353ef2cbffd',
+    '8f75d6229fcc397f87b01120188d46f0588cb7f7a4111df041bd64ebeab90173',
   ],
   [
     'data/articles/pictures/aozora-046605.webp',
-    'a2dec2d97509e606a494d8620c507a92f5d5cc7ae80605f7c426bb8a788c1d2e',
+    'a099a98f6b0c2a61dc473f92c73afdeb4ad0986b3442a956b505627016492688',
   ],
   [
     'data/articles/pictures/aozora-049966-1-600.webp',
-    '928a9c13f1093a1751aabc9b055c1078e337d7ec893a4742c0859714c563db52',
+    '5d185201ef858aca106c78ae13a8d7860a6ed3b2241df40f120afd8c3fab49fd',
   ],
   [
     'data/articles/pictures/aozora-049966-1.webp',
-    '87a7b253f1e06ea158b2778a091b9e0dc1486ca41708da4e0569088b1b0e1332',
+    'a45f8230baf1aedb77fd1784fc57c906bc1eb62c32759c2b6387ce7e4a89243e',
   ],
   [
     'data/articles/pictures/aozora-049966-2-600.webp',
-    'af7be2952576ce7e15b71d22e17ddd35f6cec5cc38e7244d5552fee4260dbb06',
+    'a2008478c5708307cd992aa93be5d61a029c924586cfe7e51790954204166c96',
   ],
   [
     'data/articles/pictures/aozora-049966-2.webp',
-    '360886ce46850dbecf4166d23676f5fe204009077fa71696e9f316e7d5ec5916',
+    '9f13722fe3563ef67288e5716bd9cc933eb4319f897195c31fce24c24bf8f4b1',
   ],
   [
     'data/articles/pictures/aozora-051034-600.webp',
@@ -5908,11 +5915,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n1-suzuki-zen-600.webp',
-    '0101616992b0bde1cf7a1698ff6d8a2c8433b9432653c8c9587898d70acf2935',
+    'fe2ae86baf950ac8fcf4188c7e57800dc62f6f018d28cdce2eca73198eebda1c',
   ],
   [
     'data/articles/pictures/bunki-read-n1-suzuki-zen.webp',
-    '154965f5a72c7962e5f0bc03d0bec26b4748cd2d6d7304fca51465871104cafd',
+    '8b5face02faddac76d29fd4e5b9d4808a769bc160d0529270225cf1d4cdddb43',
   ],
   [
     'data/articles/pictures/bunki-read-n1-zazen-brainwaves-600.webp',
@@ -5940,11 +5947,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-carson-nobel-600.webp',
-    '2e5e986e3d89244826601b531345ff37603883fb07f8c3cd9ab1e838ce196d66',
+    '53fb29063031b8d28690f9392be0650d388e8c0b6d864f9523f32b002aa8624c',
   ],
   [
     'data/articles/pictures/bunki-read-n2-carson-nobel.webp',
-    'dfeacd61020febcdac1498f397cf4108a5c477214ddcdc38743915eeb9855a26',
+    '5ac63426fc8ea69fc3b663fbb4cd1d795c973bd62cb09158f25d9c7c7823c3bb',
   ],
   [
     'data/articles/pictures/bunki-read-n2-forgetting-curve-600.webp',
@@ -5956,11 +5963,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-grit-checked-600.webp',
-    'a65b0ea016711af3a1e09495cf54f9af8891d19a66d029e59b34a564db91d761',
+    '7e587be469788fddaaeb5f062ba9a7d1424b02ca80de6ecfb9a513e57e33a799',
   ],
   [
     'data/articles/pictures/bunki-read-n2-grit-checked.webp',
-    'c4599caecb936dce11b75b22fcbcf84dd574995275f31ec65cd4fcdb9e7d84c3',
+    'a92fcc2b8d61dc4595f0530601099221d2919519527ea717630e507cd359587f',
   ],
   [
     'data/articles/pictures/bunki-read-n2-hofstadter-law-600.webp',
@@ -5980,11 +5987,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-imf-outlook-600.webp',
-    '222b80a8029f01493dea52449ef6278c56b0685dd9bc7d3e3b28a9794b9ecb16',
+    '0fc40c58c2342bd6e3d683f701316ada9033aa3a3e299b19b8a98b72742d2227',
   ],
   [
     'data/articles/pictures/bunki-read-n2-imf-outlook.webp',
-    'c87483d2e6a87f8129d9b43965d243a7043e70c8804c9ba486f11de057d66052',
+    '6dadd290a20c7220cf65ca3fca2a860497d35a589e96767dec4d41a3aa63e5e1',
   ],
   [
     'data/articles/pictures/bunki-read-n2-japan-us-chip-fab-600.webp',
@@ -6036,11 +6043,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n2-shoten-ganesha-600.webp',
-    '29b0dbd3c1e0b71b5a8c01b660f60ecc20299c421b8f8ec7291d7da41240ffc3',
+    'ea268d11f5242bdc2792aa594b40185cd1d42354a9314bab77d8f9abcc89e6d7',
   ],
   [
     'data/articles/pictures/bunki-read-n2-shoten-ganesha.webp',
-    '2396bae24c5154b46e80199c963c80cebd4f65698feca172701855e817855d4c',
+    '4316b7d016a19f468b5e842db1900eaff5983d811fbdc6b1ffa47f34d46c246c',
   ],
   [
     'data/articles/pictures/bunki-read-n2-sleep-memory-600.webp',
@@ -6076,11 +6083,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/bunki-read-n3-rule-of-72-600.webp',
-    '255e53b61cb0406ff04023632ac0182256bdbd7af95ef0a7056b966bc4d6bc98',
+    'c9a7a1b7e6ace0605857535e204ee7f71c15c014063871f84b172eb9f346df42',
   ],
   [
     'data/articles/pictures/bunki-read-n3-rule-of-72.webp',
-    '95a6d4c5b6e34e706c7f319a849c00ad093e39852e0d2bc0153b027676a7fe2d',
+    '07efaa4b1e075450cb976b703d3030cf1845ba60ee6647633e13088c9e40c6e8',
   ],
   [
     'data/articles/pictures/bunki-read-n3-transistor-class-600.webp',
@@ -6204,11 +6211,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/global-voices-2026-08-03-65560-600.webp',
-    '4cc6c8d0b709c723fef9b0dc9f5f77fc74d217a816b3e6245958e32c5bc14241',
+    '47b22e7338dd504bb09f8721c6451a2f7c1a432842e9e80601ee7f039ddefd5c',
   ],
   [
     'data/articles/pictures/global-voices-2026-08-03-65560.webp',
-    '077660ae797e7e577f105123cc7f62406298bfd7b0236c309715159ec455115e',
+    '10c926e99b8696d7f620b1d84232f652bc8c4656c4175774059813c157c0efd1',
   ],
   [
     'data/articles/pictures/global-voices-2026-09-28-65726-600.webp',
@@ -6220,11 +6227,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/govonline-202403-entry-5920-column-600.webp',
-    '66a9fc9a9856187b7620403fa662ddeeb4c4024286bee351d7ec7cde113f840f',
+    '14e6d7a9dfbb973caf62e08bbc1865690f831f63973824384a23fad3723aa1b1',
   ],
   [
     'data/articles/pictures/govonline-202403-entry-5920-column.webp',
-    '7a70def8e88709d76cdd04b60838884cff8f5d7f07687657acde00cdb246eee3',
+    '8194165f2822b963d135f5038951270f1e5252776785525629453d79d044ae60',
   ],
   [
     'data/articles/pictures/govonline-article-202609-radio-3739-600.webp',
@@ -6348,11 +6355,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3-600.webp',
-    '278bd28cbd2e21b3ef5bc7ea1d85cd59bb957e0ecf0983f2ed3c6e1c4f6793b0',
+    '1345069988c9d9eaa055fc443c57077f5aa9f35cabb5157e8d389eea02ee68f3',
   ],
   [
     'data/articles/pictures/mext-b-menu-hakusho-html-hpaa202601-1421221-00020-column2-3.webp',
-    '5431f44df83943ec9686033d3b7ba2f5c83832d53c27591382ac9f736208c734',
+    'b6796e054298a31922c1383d32c4cc47ef6e7f3a70646576897eeaa9e988bbd4',
   ],
   [
     'data/articles/pictures/mext-b-menu-houdou-2025-mext-00009-600.webp',
@@ -6588,30 +6595,30 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/real-gokajo.json',
-    'b0a9bf749c8f714a6f62fe050dd981417c0bf9c6853822711682615849045d30',
+    'a8036ca3a05a1882f04fdf2ddd9a7a1243a53ba0520ca12924d821cdcb3cd938',
   ],
   [
     'data/articles/real-hojoki.json',
-    '20988020b0a53e9d2d2b90bf7c2de133e4427f1da915d418fac5984dbe833366',
+    'cdce62ca1a4ef90547ff3f1afbd652f705a9b12b212955855c0585a643cef49e',
   ],
   [
     'data/articles/real-tsurezure.json',
-    '394c22790bc216adb53d46a4ea17f235c62785be83e2a7d2bfb7f5895e792d4b',
+    'b45678941dab0cacca00d791e70fecd847de0fa7b9ae02605a9b0feb1c861452',
   ],
   // FULL-R1 D: Ladder's sidecar (a2c1776d: 28 reviewed rows for the two kantei actions articles, 3 re-sourced;
   // 384edc5d: 3 rows lead with their own gloss). Reviewed: the 28 rows are the C4 rows added above; no row removed
   ['data/articles/senses.json', 'f15405331c149f313d6e1f3823ba9f7d90ecc769f979fed2980a030daf760387'],
   [
     'data/articles/sports-sports-b_menu-houdou-31-09-1420919_00007.json',
-    '9a2e9c25f4c13488144b431c748220214cf55e1e07c726206a71e87edb448f58',
+    '6089b5b024868e7e8df5b79f081d9d037b1a61bb67fd65258235dace5dc13a44',
   ],
   [
     'data/articles/sports-sports-b_menu-houdou-31-09-1421070_00039.json',
-    '4dcdc0f2cce83b7c9e904d3bf5a504ccda42ae409c8cea400c22a20e3532e554',
+    '4e4557b832686b1da03a4c2563a6f31feb47c6a496067391c95722f09f03a434',
   ],
   [
     'data/articles/sports-sports-b_menu-houdou-jsa_00246.json',
-    'b4bd9a5d2207b68076cecafb3cd151ef975d67cfd285acb62e5ba5a70d53a94c',
+    '31194959d5ba15a2495e3fd00f2166fdc1895820a4b265a33e03ff8b22979c2e',
   ],
   [
     'data/articles/title-receipts.json',
@@ -6619,11 +6626,11 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/wikinews-12024.json',
-    '49d3a7c068ce35b25b957d4206085a5fc6732921c60e09d4e796b22f7799a956',
+    '05ae7ecae22c36769408a51307c868a27a8b0877611e012331ca2a64f9939895',
   ],
   [
     'data/articles/wikinews-1403.json',
-    'a345205a7b3580943d88007cf4303ab27ecbf51d44f4e6ded5c46af1d4ede905',
+    '311a114ef6b51ea83ff433b7fa6e865da5638b9d9c4b1bbfae168d2a1c48c94a',
   ],
   [
     'data/articles/wikinews-20090.json',
@@ -6631,31 +6638,31 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/wikinews-42478.json',
-    'cd5145627c54f9b855a39e038baf6c58aa7c18ee32c917d6881237cbe4532a70',
+    'd406459d550bb71be67920a7dbf570569ed9890b99a50c4096a357e064def381',
   ],
   [
     'data/articles/wikinews-44381.json',
-    '93bd4889852f878d9868f8b94f3a75cee390bd3a970a7380bd4a50584f87123e',
+    'b2622d64f232dd18ff1afa44fe2540b61f6c840fb41effcdb767e674b1584369',
   ],
   [
     'data/articles/wikinews-44384.json',
-    'ff4f3e6c7dc32b93b14e043ca40b8509de0ecf1dd91a3a632570bf6dfb17ff08',
+    '0a56049d9e2852b1a7c874ad3eed9c76902a8166528e31ac3a9f970d68daf90b',
   ],
   [
     'data/articles/wikinews-45089.json',
-    'a03f12824cc1664490ff95a0979059ef7aabc89657801812969e55f8ff5424b0',
+    '78aad435a2870361c0b74bb53f10e05789fa5e3972873605cf63e1f4df876ed7',
   ],
   [
     'data/articles/wikinews-45095.json',
-    'b92e3c42f353e6bf5f08e0ab744b47fb86cbfe4b47b4483f47b0f0d054f547a1',
+    'e86760321246cf1ec179dd1aae3e88341883e9e619abbbf68bfdf09820ec509c',
   ],
   [
     'data/articles/wikinews-45098.json',
-    '0fafcc42d449158ac2ee051bddfee3437648dbd886f512d634130348035c047d',
+    'ea9dc62d28254b5acd191d3cea3fbe6e935f101071c0223af9c6d2cd3f3d35c8',
   ],
   [
     'data/articles/wikinews-45208.json',
-    '1c404bc1c881fe318cb5936cdf0cd704e85a6cc0c8e2b55adf17b015339ddb50',
+    '50778cd191eee28e6fc921a34b0d628beab86f733745ed880360250f40224263',
   ],
   [
     'data/articles/wikinews-45227.json',
@@ -6663,74 +6670,74 @@ export const SENSE_DATA_INVENTORY = Object.freeze([
   ],
   [
     'data/articles/wikinews-6460.json',
-    'a3284280d452b2f3527d43b36cd650fac0125d16bc95f252a3d8d3b401ac8f94',
+    'b33204e62b5fa143a24b38a2f026c62e171802ee34df39597dbb6e63fd467feb',
   ],
   [
     'data/share_alike/dict-v2/00.json',
-    '40bd35fc3605eed61db54b73e56e7fb9ca1ef670ba5d275acafc38d29a820685',
+    'd135ed87e87afb7ee795517d1f7f16af86885b03bca1f9acf67dccb8bfdec89b',
   ],
   [
     'data/share_alike/dict-v2/01.json',
-    'e93dc8a5c97011032517db3a72e70975f632701dfd33971cb950d78e62ea03a6',
+    'ab601ca82d3a408c11f57e3f93b8a3841be91e1d9806c0385df27173328b468e',
   ],
   [
     'data/share_alike/dict-v2/02.json',
-    '9ac1638c2cb03d339ab51f8d8f736643e41e5a34a87e2ad3ce07b084e36c3d78',
+    'a84d63f385f46d8e1cec700644872b99ad4f07cce9a5507dc2ccef099a2d7c91',
   ],
   [
     'data/share_alike/dict-v2/03.json',
-    '8a9ad35425e81e993aab8cf7ef45ab80f2c16fa98ced5f78c5284becad17b82c',
+    'f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa',
   ],
   [
     'data/share_alike/dict-v2/04.json',
-    'f65ca5c79e78f977a8d7ea2d9646a463e975013dac8b8b859d85a94886f51e9b',
+    '1d0782c407059745eeae1af7f2c7f8d98dc1d917ef49f693f48422408f72a086',
   ],
   [
     'data/share_alike/dict-v2/05.json',
-    '6dec1f4c2fb2338093d7bb9d753ec8b00bb55fc62ab7fa39e600a812cca3aed5',
+    '3f9cf5d16d3cc167e0cc1f6532658778beaea4d600aee634488cf9541c8d0341',
   ],
   [
     'data/share_alike/dict-v2/06.json',
-    '1dd71f8cb516c9d70afcb51c2242967c59d44bbd9b65b3785a34faf97e0de1bd',
+    '583bed42bfb1c79f937f2ab38affa59f21f6092c211de0411741e720a2fd7b44',
   ],
   [
     'data/share_alike/dict-v2/07.json',
-    '18f73ea54d406982efb862d10f5a480e069e097e085e8e8363cde57888eed033',
+    'e64c4ef9905b76e0e7c979fc372357df95105bf9f2e50be48b87cb85318d4b3c',
   ],
   [
     'data/share_alike/dict-v2/08.json',
-    'd13729245a01e56a14351a81fc534e109759657fb0ecdbd474490ee95f2595e9',
+    'ecfa2eeca204b829d7862cd643d4987ee132a2ea3ba3d829d70e5a0598629f55',
   ],
   [
     'data/share_alike/dict-v2/09.json',
-    '33ef6440ed4fccfcbe699e4649fe7b70a176b182e59ce727c3176e125b0fc10b',
+    'a2a9757185d5b7cf04f0b507be12b08901a3f21f15bf31e806c5a3d6315791ea',
   ],
   [
     'data/share_alike/dict-v2/0a.json',
-    '373d58f021180ce13ee15224cd79000c2e8406518fc05e7fdaddf7c15890308d',
+    'c1fc22eb5ef5d68a15d15bdfe24548acec16cf56e681ca873b3099cd0cededc2',
   ],
   [
     'data/share_alike/dict-v2/0b.json',
-    'd83924999832a2a8f08dfa60756b6bab1eb0307070982eb1d281988195c5a287',
+    'e009ce2d26317d632eaabae8a7024a08e14beb9f92c3e65d77473de9ffe40c18',
   ],
   [
     'data/share_alike/dict-v2/0c.json',
-    '0c2744b3fea0cad6eb013278f9dd9b16643d73939b9897e9cd9a8041a5653a82',
+    '47472784e54dde2af6767be63d3658e65cbadd6b8db81aee9040200503dc01c1',
   ],
   [
     'data/share_alike/dict-v2/0d.json',
-    'c9124f3de90fc67f7c24d3ef4941896d3447f81d9f111607bc90f852e5365518',
+    '2c842b8520ab7a99fa942362929ff71aaa8d8261486059ca5cbb27581591ec52',
   ],
   [
     'data/share_alike/dict-v2/0e.json',
-    '4aba95e3b5185271ec61194e38ae67baed95e40104f2f5a8d96a748f735477b3',
+    '73d842132b51fcdd84b6ffe69619a13373335c326deffe14ebaf06752c5f188f',
   ],
   [
     'data/share_alike/dict-v2/0f.json',
-    '4949be91842f41d4ee3026d76c99b66dd3cd34054844bcb912dbda218c8f39fa',
+    '166139b2e2c6a269732bdeb03b6f7154f92e9fb81bba3970db50ecb10251c9d0',
   ],
   [
     'data/share_alike/dict-v2/index.json',
-    'd20bb1fa3f968bd2f5e4e84c2ed0221fbd0d2d655f17dbc23713152995619b84',
+    '82e46be307d920d115333004088a93554468e813c9e9714c8b21c1e2450c4181',
   ],
 ]);

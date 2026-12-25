@@ -11,6 +11,7 @@ const params=new URLSearchParams(location.search);
 const room=params.get('room')==='1';
 const ROOM_PREFIX='bunki-srs-study-room:';
 const ROOM_OWN_KEYS=new Set(['nihongo.interface-language.v1','nihongo.qa.appearance.v1']);
+const ROOM_HOST_VOICE_KEY='nihongo.speak-on-reveal.v1';
 if(room){
   // The same document Nihongo Study draws itself into (client/app/index.html): no Bunki rule reaches the room.
   for(const style of document.head.querySelectorAll('style'))style.remove();
@@ -21,12 +22,52 @@ if(room){
   const app=document.createElement('div');app.id='app';
   const status=document.createElement('p');status.setAttribute('role','status');status.textContent='学習内容を確認しています…';app.append(status);
   document.body.replaceChildren(skip,app);
+  // Focus mode (owner, 2026-12-20): the room wears its own skin over Study's stylesheet, with its own looks and one way
+  // back to Bunki. Study's files stay as they are; the skin only adds a sheet and a small bar beside #app.
+  document.documentElement.dataset.roomSkin='';document.documentElement.dataset.roomLook='lake';
+  // the saved look and accent before the first paint, so the room never opens in one colour and turns to another
+  try{
+    const look=localStorage.getItem(ROOM_PREFIX+'room-look'),accent=localStorage.getItem(ROOM_PREFIX+'room-accent');
+    const own=/^(sumi|ai|koke|shu|washi|kiri)$/.test(look??'');
+    document.documentElement.dataset.roomLook=own?look:'lake';
+    if(own&&accent&&/^#[0-9a-f]{6}$/i.test(accent)){
+      const [r,g,b]=[1,3,5].map(i=>parseInt(accent.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+      document.documentElement.style.setProperty('--room-accent',accent);
+      document.documentElement.style.setProperty('--room-on-accent',.2126*r+.7152*g+.0722*b>.3?'#0b0b0c':'#ffffff');
+    }
+  }catch{/* storage unavailable: the default look */}
+  const skin=document.createElement('link');skin.rel='stylesheet';skin.dataset.roomSkinSheet='';skin.href=new URL('./room-skin.css',import.meta.url).href;
+  document.head.append(skin);
+}
+/** M6 · which word a card request of the room is about, as its passage has it: the request holds the tapped form (読ん) and
+ * its sentence (Unknown's only its card), and the passage carries the dictionary form of every word (読む). Two words can
+ * share a form in one sentence (なく); the reading the room showed for the tapped one tells them apart. Null when the
+ * passage has no such word, or cannot tell. */
+async function passageWord(dictionary,catalog,{surface='',reading='',contextTaskKey='',contextSentence=''}={}) {
+  if(!surface||typeof dictionary?.segments!=='function')return null;
+  const card=catalog.find(entry=>entry.taskKey===contextTaskKey)??{taskKey:contextTaskKey};
+  const words=[];
+  for(const text of contextSentence?[contextSentence]:[card.ja,card.defJa,...(card.collocations??[])]){
+    if(typeof text!=='string'||!text)continue;
+    await dictionary.ensurePassageByText?.(text);
+    for(const token of dictionary.segments(card,text,'passage')??[]){
+      if(!token.isWord||token.surface!==surface)continue;
+      const shown=dictionary.resolve({surface,span:{start:token.start,end:token.end},source:{context:text}});
+      // the room's own answer for the word; in a longer phrase (読んでいる) it answers for the phrase, and the word is the token's
+      const word=['dictionary','deck'].includes(shown?.kind)?shown:token;
+      words.push({lemma:String(word.lemma??'').replace(/-.*$/u,''),reading:word.reading??'',shown:!reading||[shown?.reading,token.reading].includes(reading)});
+    }
+  }
+  const told=words.some(word=>word.shown)?words.filter(word=>word.shown):words;
+  const [first]=told;
+  return first?.lemma&&told.every(word=>word.lemma===first.lemma&&word.reading===first.reading)?{lemma:first.lemma,reading:first.reading}:null;
 }
 const root=document.querySelector('#app');
 let roomLanguage=null;
 if(room){
-  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens.
-  roomLanguage='ja';
+  // Nihongo Study's own first lines (client/app/main.mjs): the saved interface language names the page before it opens;
+  // with none saved the first lines are in the language Bunki is in.
+  roomLanguage=params.get('bunki')==='en'?'en':'ja';
   try{const stored=localStorage.getItem(ROOM_PREFIX+'nihongo.interface-language.v1');if(['ja','en','both'].includes(stored))roomLanguage=stored;}catch{/* storage unavailable */}
   const bootstrapUI=(node,text)=>renderInterfacePair(node,text,translateInterfaceText(text),roomLanguage,{inline:node.tagName==='BUTTON'});
   document.documentElement.lang=roomLanguage==='en'?'en':'ja';
@@ -303,9 +344,27 @@ try {
   const initialAppearance=!room&&typeof port.readAppearance==='function'?port.readAppearance():null;
   let sessionLanguage=initialAppearance?.language||params.get('ui')||null;
   let sessionTheme=initialAppearance?.baseTheme||null;
+  // The room's "say answers aloud when shown" is Bunki's one voice switch, read and written through the port (his must
+  // M16), never a store of its own. heardVoice is the value Study took at its start or set itself since.
+  const hostVoice=room&&typeof port.voiceOnReveal?.read==='function'?port.voiceOnReveal:null;
+  let heardVoice=null;
+  // One switch, in Bunki's Settings (M16): the room's own row for it is put out of sight. Study's control stays on its
+  // screen, because the room takes a change of Bunki's switch through it (followHostVoice).
+  if(hostVoice){
+    const oneSwitch=document.createElement('style');
+    oneSwitch.dataset.oneVoiceSwitch='';
+    oneSwitch.textContent='label:has(> input[data-speak-on-reveal]){display:none!important}';
+    document.head.append(oneSwitch);
+  }
   const preferences=room?{
-    getItem:key=>localStorage.getItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key),
-    setItem:(key,value)=>{localStorage.setItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key,value);},
+    getItem:key=>{
+      if(hostVoice&&key===ROOM_HOST_VOICE_KEY){const on=hostVoice.read()===true;heardVoice??=on;return String(on);}
+      return localStorage.getItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key);
+    },
+    setItem:(key,value)=>{
+      if(hostVoice&&key===ROOM_HOST_VOICE_KEY){heardVoice=value==='true';hostVoice.write(heardVoice);return;}
+      localStorage.setItem((ROOM_OWN_KEYS.has(key)?ROOM_PREFIX:prefix)+key,value);
+    },
   }:{
     getItem:key=>{
       if(key==='nihongo.interface-language.v1')return sessionLanguage||localStorage.getItem(prefix+key);
@@ -383,10 +442,17 @@ try {
       configurable:true,
     });
   }
-  // Bunki's origin serves none of Nihongo Study's Kore trial clips. A canonical screen whose host gives it no
+  // Bunki's origin serves none of Nihongo Study's trial clips. A canonical screen whose host gives it no
   // voice looks for their manifest on its page origin at every mount. Naming an origin that is none keeps that
   // screen silent and asks the network nothing; a host that brings a voice never reaches the trial player.
-  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
+  // M6 · the room's card requests become Bunki cards: Unknown asks requestCard, Make a card writes to this journal
+  // (shared-mount roomCardRequest, roomCardJournal). Both are told which word of the passage was tapped (passageWord):
+  // Make a card names no word, and Unknown inside a longer phrase names the phrase (読んで)
+  const roomCards=room&&typeof port.requestCard==='function'&&typeof port.intentJournal?.appendAsync==='function'
+    ?{requestCard:async request=>port.requestCard({...request,...await passageWord(dictionary,catalog,request).catch(()=>null)}),
+      intentJournal:Object.freeze({...port.intentJournal,
+      appendAsync:(type,data)=>port.intentJournal.appendAsync(type,data,()=>passageWord(dictionary,catalog,data))})}:{};
+  const app=mountStudyApp(root,{backend,catalog,themes,grammar,dictionary,preferences,platform:room?{audioOrigin:'about:blank',...platform,...roomCards,...(typeof port.syncNow==='function'?{syncNow:port.syncNow}:{})}:{audioOrigin:'about:blank',...platform,embedded:true},now:adapter.now,initialModule,corpus});
   function applyHostAppearance(next,{syncLanguage=false}={}) {
     if(!next||!document.documentElement?.style)return;
     const base=themes?.themes?.[next.baseTheme];
@@ -425,6 +491,30 @@ try {
   applyHostAppearance(initialAppearance);
   const disposeAppearance=!room&&typeof port.subscribeAppearance==='function'?port.subscribeAppearance(next=>applyHostAppearance(next,{syncLanguage:true})):()=>{};
   const disposeViewport=room?()=>{}:bindSharedStudyViewport({app,root,onCardStart:port.onCardStart});
+  // A room left standing while Bunki's switch changed takes the new value when it is shown again, through Study's own
+  // control, the way the deck screen takes Bunki's language (applyHostAppearance). A card in hand or a finished
+  // session keeps the value it was shown with until the room is next shown at rest.
+  const followHostVoice=()=>{
+    const want=hostVoice.read()===true;
+    if(want===heardVoice)return;
+    const take=()=>{
+      const box=root.querySelector('input[data-speak-on-reveal]');
+      if(!box)return false;
+      if(box.checked===want){heardVoice=want;return true;}
+      box.checked=want;box.dispatchEvent(new Event('change',{bubbles:true}));
+      // Study refused the change (held for an update): its control keeps showing what it does
+      if(heardVoice!==want)box.checked=!want;
+      return true;
+    };
+    if(take())return;
+    const cur=app.read?.();
+    if(!cur||cur.screen==='study'||cur.screen==='finish'||cur.busy||cur.current||cur.pendingIntent)return;
+    const prev=cur.screen;
+    app.navigate?.('settings');
+    take();
+    if(prev&&prev!=='settings')app.navigate?.(prev);
+  };
+  const unfollowHostVoice=hostVoice&&typeof hostVoice.subscribe==='function'?hostVoice.subscribe(followHostVoice):()=>{};
   // Rotating changes the parent header and the trial copy's line wrapping. Seat
   // the same card below the new header without remounting its reading surface.
   let frameWidth = window.innerWidth;
@@ -445,7 +535,7 @@ try {
     } catch { /* An unreadable record cannot be replaced. */ }
     if(!started){
       window.removeEventListener('resize',onResize);
-      disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
+      unfollowHostVoice();disposeViewport();disposeAppearance();disposeSwDict();app.dispose();
       throw Error('pinned-study-unavailable');
     }
   } else if(['1','due','resume'].includes(params.get('start'))){
@@ -479,6 +569,11 @@ try {
   }
   if(startAutoStage)void startAutoStage({onlyIfIdle:true});
   window.bunkiSharedStudy=Object.freeze({app,backend:adapter.backend,intentJournal:adapter.intentJournal??platform.intentJournal??null,store:adapter.store,catalog,dictionary,dictionaryOfflineState:dictOfflineState});
+  if(room)import('./room-skin.mjs').then(skin=>skin.mountRoomSkin({app,root,port,themes,storagePrefix:ROOM_PREFIX}),()=>{
+    // the bar did not come: Study's own header and tabs return, and the host keeps its own way out on the screen
+    delete document.documentElement.dataset.roomSkin;delete document.documentElement.dataset.roomLook;
+    document.querySelector('link[data-room-skin-sheet]')?.remove();
+  });
   // Hand the authenticated BUILD and canonical grammar records to the parent
   // observer after a render opportunity so its ~4.8 MB structuredClone never
   // blocks first paint or initial interaction.
@@ -527,6 +622,7 @@ try {
     disposeAppearance();
     voicePort?.abortAll?.();
     window.removeEventListener('resize', onResize);
+    unfollowHostVoice();
     disposeViewport();
     disposeStart();
     app.dispose();

@@ -141,12 +141,12 @@
   --kp-teal: #50dce2;
 }
 
-/* Keep native Bunki stamps (試, 耳, 藍) floating crisply above Poster chrome */
-html[data-poster-open='1'] body[data-view='drift'] :is(.ear-spot, .pl-rail, #bunki-look-seal) {
+/* Keep native Bunki stamps (試, 藍) floating crisply above Poster chrome */
+html[data-poster-open='1'] body[data-view='drift'] :is(.pl-rail, #bunki-look-seal) {
   z-index: 44 !important;
 }
 
-/* === ARCHITECTURAL TWO-WING MUSEUM HEADER (Protects center for native 耳!) === */
+/* === ARCHITECTURAL TWO-WING MUSEUM HEADER (the middle stays free for the app's gate) === */
 .kp-head {
   position: relative;
   z-index: 24;

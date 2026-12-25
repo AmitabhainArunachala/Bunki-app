@@ -565,8 +565,8 @@ describe('B3: heard clips play offline', () => {
     const request = layer.wordVoiceRequest;
     expect(typeof request).toBe('function');
     // a tap on 音 and the answer saying itself ask the seam the same thing for the same word
-    const ask = request('きかい', '機械');
-    expect(ask).toEqual({ text: 'きかい', voiceKey: 'word:機械' });
+    const ask = request('きかい', '機械', null, 'きかい');
+    expect(ask).toEqual({ text: '機械', reading: 'きかい', voiceKey: 'word:機械' });
     // his tap, online: one request, and the clip is kept
     const storage = createMemoryClipStorage();
     const online = page({ storage });
@@ -583,7 +583,7 @@ describe('B3: heard clips play offline', () => {
     ).toBe('done');
     expect(offline.calls.speak).toHaveLength(0);
     // the other way: the answer said by itself keeps the clip, and his tap offline plays it
-    const other = request('ねこ', '猫');
+    const other = request('ねこ', '猫', null, 'ねこ');
     const storage2 = createMemoryClipStorage();
     const byItself = page({ storage: storage2 });
     expect(byItself.seam.cannot(other.voiceKey, other.text)).toBe(null);
@@ -594,7 +594,7 @@ describe('B3: heard clips play offline', () => {
       (await run(tap.seam, { voiceKey: other.voiceKey, sentences: [{ text: other.text }] })).at(-1),
     ).toBe('done');
     expect(tap.calls.speak).toHaveLength(0);
-    expect(tap.calls.played[0].bytes).toEqual([...bytesOf('word:猫', 'ねこ')]);
+    expect(tap.calls.played[0].bytes).toEqual([...bytesOf('word:猫', '猫')]);
   });
 
   it('the store is not read by any export of the learner’s record: its database is named by its own module only', () => {
@@ -658,6 +658,59 @@ async function pairedPage(fake) {
   });
   return { seam, storage, store, served };
 }
+
+describe('a word kept under its kana: words were asked for so before December 2026, and the star sky keeps its recordings so', () => {
+  const AME = { sentences: [{ text: '雨', reading: 'あめ' }], voiceKey: 'word:雨', press: true };
+  const HELD = 'word:雨|あめ';
+  async function holding(options) {
+    const one = page(options);
+    await one.store.ready();
+    await one.store.put(HELD, { bytes: bytesOf('word:雨', 'あめ'), contentType: 'audio/mpeg' });
+    return one;
+  }
+  const heard = ({ calls }) =>
+    calls.played.map(({ bytes }) => new TextDecoder().decode(Uint8Array.from(bytes)));
+
+  it('is heard where no better one is to be had: offline, on a host without the voice, and when the server refuses', async () => {
+    for (const options of [
+      { online: false },
+      { paired: false },
+      { fail: [{ code: 'not-configured', status: 404 }] },
+    ]) {
+      const one = await holding(options);
+      expect(one.seam.cannot('word:雨', '雨', { reading: 'あめ' })).toBeNull();
+      expect(await run(one.seam, AME)).toContain('done');
+      expect(heard(one)).toEqual(['clip word:雨|あめ']);
+    }
+  });
+
+  it('gives way to the written word where the server says it, and that one is kept from then on', async () => {
+    const one = await holding();
+    expect(await run(one.seam, AME)).toContain('done');
+    expect(one.calls.speak).toEqual([{ text: '雨', voiceKey: 'word:雨' }]);
+    one.net.online = false;
+    expect(await run(one.seam, AME)).toContain('done');
+    expect(heard(one)).toEqual(['clip word:雨|雨', 'clip word:雨|雨']);
+  });
+
+  it('is found by a control that may only play what is kept, and never lent to another word or reading', async () => {
+    const one = await holding();
+    const only = (sentence, voiceKey) =>
+      new Promise((resolve) => {
+        one.seam.readKept({
+          sentences: [sentence],
+          voiceKey,
+          onState: (state, why) => ['done', 'error'].includes(state) && resolve(why || state),
+        });
+      });
+    expect(await only({ text: '雨', reading: 'あめ' }, 'word:雨')).toBe('done');
+    expect(await only({ text: '雨', reading: 'さめ' }, 'word:雨')).toBe('recording-missing');
+    expect(await only({ text: '飴', reading: 'あめ' }, 'word:飴')).toBe('recording-missing');
+    expect(await only({ text: '雨' }, 'word:雨')).toBe('recording-missing');
+    expect(heard(one)).toEqual(['clip word:雨|あめ']);
+    expect(one.calls.speak).toEqual([]);
+  });
+});
 
 describe('the store behind the ear’s shared requests (the combine, 2026-11-12)', () => {
   /** A page whose server answers each request only when told to; the store over `storage` counts its writes. */

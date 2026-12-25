@@ -16,13 +16,18 @@ const code = (p) => read(prefix + p),
 const voice = code('modules/voice-layer.mjs'),
   mount = code('decks/context-dense/mount.js');
 const deckBytes = code('decks/context-dense/deck.json');
-assert.equal(digest(deckBytes), '8fc2fbc7424c5c13a8631ccbc57c35bdabecb994dd9d486f44bbeb020f022d79');
+assert.equal(digest(deckBytes), 'e7abcddb734eb845fe22bbee334a65c8e08fb041968f0ca60bc263ef380a13f2');
 const deck = JSON.parse(deckBytes);
 const { paragraphOf, validateDeck, codePoints } = await load('decks/context-dense/engine.js');
 const { cardVoiceKey, japaneseSentences } = await load('modules/voice-layer.mjs');
-const { CLOSED, questionUnit, selectionClosed, findUnit } = await load('modules/ear.mjs');
+const { selectionClosed } = await load('modules/read-selection.mjs');
+const selected = (node) => ({
+  startContainer: node,
+  endContainer: node,
+  commonAncestorContainer: node,
+});
 const fixture = read('scripts/ci/voice-passage.node.mjs');
-assert.equal(digest(fixture), '71c4bb83b1145fe5118fc8fdd4eda6d2077a5c0eec804f1e4c063da94610a04e');
+assert.equal(digest(fixture), '5a9af9b05d2d0c76cef3c2146d98bbbb8c952b36fc516d1c92e10239a8edaa60');
 function part(s, start, end) {
   const from = s.indexOf(start),
     to = s.indexOf(end, from + start.length);
@@ -259,27 +264,19 @@ test('every original Context card passes the deck check and the gap suppresses o
     assert(!c.id.includes(c.target));
   }
 });
-test('Context questions close the ear, Option tap, and selections through the gap and sizing text', async () => {
+test('Context questions offer no Listen button on a selection, through the gap and sizing text', async () => {
   const show = await mounted();
   for (const c of deck.cards) {
     const f = show(c, false),
-      ctx = f.session.ear.context();
+      ctx = f.session.selection.context();
     const gap = f.line.querySelector('.cd-gap'),
       sizer = f.line.querySelector('.cd-sizer');
     assert(gap);
     assert.equal(sizer.textContent, c.target);
     assert.equal(sizer.getAttribute('aria-hidden'), 'true');
-    assert.equal(ctx.cardFront(f.line), true);
+    assert.equal(ctx.onQuestion(f.line), true);
     for (const node of [f.wrap, f.line, gap, sizer, sizer.childNodes[0]]) {
-      assert.equal(questionUnit(node, ctx), CLOSED);
-      assert.equal(findUnit(node, { context: ctx }), CLOSED);
-      assert.equal(
-        selectionClosed(
-          { startContainer: node, endContainer: node, commonAncestorContainer: node },
-          ctx,
-        ),
-        true,
-      );
+      assert.equal(selectionClosed(selected(node), ctx), true);
     }
     assert.equal(
       selectionClosed(
@@ -309,8 +306,7 @@ test('all 323 front and back presses carry the visible paragraph only, with one 
     assert.equal(play(f, 'context-passage', text.replace(c.target, '')), expected);
     const b = show(c, true);
     assert.equal(play(b, 'context-passage', text), expected);
-    assert.equal(b.session.ear.context().cardFront(b.line), false);
-    assert.equal(questionUnit(b.line, b.session.ear.context()), null);
+    assert.equal(selectionClosed(selected(b.line), b.session.selection.context()), false);
     const readings = readingsOf(c);
     assert.equal(b.marks().length, readings.length === 1 ? 2 : 1);
     if (readings.length === 1) assert.equal(play(b, 'context-word', readings[0]), expected);
@@ -333,11 +329,36 @@ test('a different hidden target, reading and hint cannot become spoken or select
     h('span', 'cd-hidden', 'ねったいうりん'),
   );
   assert.equal(play(f, 'context-passage', '北へ。の中です。終わりです。'), expectedKey(c));
-  assert.equal(findUnit(gap, { context: f.session.ear.context() }), CLOSED);
+  assert.equal(selectionClosed(selected(gap), f.session.selection.context()), true);
 });
-test('the absent preview or a plain unmarked paragraph never gains a Context control', async () => {
+// Changed 2026-12-22 for the owner's musts M2 ("every card side") and M3 ("front included, and the button is always
+// there"): this used to assert that the app itself shows no Context control. Now it asserts exactly one on each face, and
+// that the question's never says the hidden word.
+test('in the app each face of every Context card has one control, and the question never says the hidden word', async () => {
   const off = await mounted(false);
-  for (const flag of [true, false]) assert.equal(off(deck.cards[0], flag).marks().length, 0);
+  // a mark of punctuation left alone beside the gap is no sentence, so the words are compared
+  const bare = (line) => line.replace(/[\p{P}\s]/gu, '');
+  for (const card of deck.cards) {
+    const text = card.sentences.join('');
+    const at = text.indexOf(card.target);
+    const said = (f, id) => {
+      const marks = f.marks();
+      assert.deepEqual(
+        marks.map((m) => m.dataset.voiceSay),
+        [id],
+      );
+      assert.equal(marks[0].getAttribute('aria-label'), 'Listen to the whole passage');
+      marks[0].click();
+      return Array.from(f.session.reads.at(-1).sentences, (one) => one.text).join('');
+    };
+    assert.equal(
+      bare(said(off(card, false), 'context-front')),
+      bare(text.slice(0, at) + text.slice(at + card.target.length)),
+    );
+    assert.equal(bare(said(off(card, true), 'context-back')), bare(text));
+  }
+});
+test('a plain unmarked paragraph never gains a Context control', async () => {
   const s = rehearse();
   await s.flush();
   const plain = h('p', 'cd-front', '別の文です。');

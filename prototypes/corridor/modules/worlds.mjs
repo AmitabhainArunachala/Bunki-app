@@ -11,9 +11,10 @@ import { buildWallKanjiRecord, renderCanonicalKanjiSheet } from './kanji-sheet.m
 import { directKureRequest, guidePhrasePattern, learnerGlosses, sentenceParticleUse, sharedWordRegister, wordCaption, wordSenseRef } from './word-guide.mjs';
 import { encounterTrail, setTouchReadingShown } from './capture.mjs';
 import { bankExamplesFor, displayKunReading, displayPairs, ensureDictionaryRowsForForm, ensureSense, lookup, nameReaderToken, partGloss, partMeaning, readerGlossLine, readingToken, readingTokenEntry, readyTokenReading, senseChoice, tokenReading } from './dictionary.mjs';
-import { themeIx } from './learner.mjs';
+import { aboveLearnerLevel, learnerLevel, nearLevelFirst, themeIx, wordLevelNumber } from './learner.mjs';
 import { catalogChip, levelChip, radicalInKanji, radicalDictionaryEntries, readerChoiceMatch, readerEntryNode, renderRadicalPage, shelfDateLabel } from './library.mjs';
 import { scaleNodeBelongs } from './return.mjs';
+import { endOfStudyDay } from './study-day.mjs';
 import { learnerSourceLabel } from './study-host.mjs';
 import { teacherSentence } from './teacher.mjs';
 import { openSlip, wordRow } from './word-entry.mjs';
@@ -206,7 +207,8 @@ function storyDate(p, short = false) {
 
 function paintTok(span, token, index) {
   // Ladder · ふりがな なし: a touched word shows its own reading too (the tap's first rung)
-  const hasReading = S.dials.furigana === 2 || !!S.revealed?.has(index);
+  const hasReading = S.dials.furigana === 2 || !!S.revealed?.has(index) ||
+    (S.dials.furigana === 1 && aboveLearnerLevel(token.b)); // M10 · a word above his level keeps its reading on touch
   const hasEn = S.glossed?.has(index);
   if (S.dials.furigana === 1) {
     for (const rt of span.querySelectorAll('rt')) setTouchReadingShown(rt, hasReading);
@@ -1155,9 +1157,7 @@ function wwDueToday(w) {
   if (!S.taken.some((row) => row.t === 'word' && row.id === w)) return false;
   const rec = S.srs[srsKey('word', w)];
   if (!rec) return true;
-  const end = new Date();
-  end.setHours(23, 59, 59, 999);
-  return Date.parse(rec.due) <= end.getTime();
+  return Date.parse(rec.due) <= endOfStudyDay();
 }
 
 function wwDefault() {
@@ -1176,7 +1176,12 @@ function wwDefault() {
     if (row.t === 'word' && ok(row.id)) return { type: 'word', key: row.id, why: 'saved' };
   }
   const held = new Set(S.taken.filter((row) => row.t === 'word').map((row) => row.id));
-  const heads = Object.keys(D.sem || {}).filter((w) => !held.has(w) && wwKanjiOf(w).length >= 2 && (D.dict[w] || D.words[w])).sort();
+  const all = Object.keys(D.sem || {}).filter((w) => !held.has(w) && wwKanjiOf(w).length >= 2 && (D.dict[w] || D.words[w])).sort();
+  // M10 · the day's word is one at the learner's level, or as near it as the web's heads come (none is N2)
+  const level = Number(String(learnerLevel() || '').slice(1));
+  const away = (w) => { const n = wordLevelNumber(w); return n == null ? Infinity : Math.abs(n - level); };
+  const nearest = level ? Math.min(...all.map(away)) : Infinity;
+  const heads = Number.isFinite(nearest) ? all.filter((w) => away(w) === nearest) : all;
   if (heads.length) {
     const now = new Date();
     const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
@@ -2862,6 +2867,8 @@ function renderKanjiNode(sheet, node) {
     lookup,
     kanjiWordLabel,
     writtenFormNote,
+    // M10 · the words that use the kanji, nearest the learner's level first (a stable sort; nothing removed)
+    nearLevelFirst: (items, wordOf) => nearLevelFirst(items, (item) => wordLevelNumber(wordOf(item))),
     catalogChip,
     kankenGradeLabel,
     lensDoor,

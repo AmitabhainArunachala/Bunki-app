@@ -492,3 +492,101 @@ test('the SRS Study Room import names every file it replaced or added, and the j
   }
   assert.throws(() => check(raw(joined.changes), raw(joined.changes)), /index differs/);
 });
+
+test('the speaker-only import names every file it replaced and the one it removed, and the Study Room import no longer passes', () => {
+  const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
+  const active = read('shared-study-speaker-only-20261223.json');
+  assert.equal(digest(active), '45e0c7b0f8eb8210123f8a60b3d0655bb569506d131daaf8435fbb1496c3e527');
+  const room = JSON.parse(read('shared-study-room-20261219.json'));
+  const speaker = JSON.parse(active);
+  assert.equal(speaker.anchor, room.anchor);
+  assert.equal(speaker.sourceCommit, '16d01c81bb7193116da308b137a21d954ec2ad5d');
+  for (const row of room.changes)
+    assert.equal(speaker.changes.find((r) => r.path === row.path)?.before, row.before, row.path);
+  const engine = 'prototypes/corridor/vendor/shared-study-engine/client/';
+  const removed = speaker.changes.filter((row) => row.after === null);
+  assert.deepEqual(
+    removed.map((row) => row.path),
+    [engine + 'app/ear.mjs'],
+  );
+  const ZERO = '0'.repeat(40);
+  const raw = (rows) =>
+    rows
+      .map((row) =>
+        row.after === null
+          ? ':100644 000000 ' + row.before + ' ' + ZERO + ' D\t' + row.path + '\n'
+          : ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n',
+      )
+      .join('');
+  const good = raw(speaker.changes);
+  const tree = speaker.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index, changes = speaker.changes) =>
+    assertStudySuccessor({
+      changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  // Everything the diffs can prove is proved before a byte is read, and the removed file is never read.
+  assert.throws(() => check(good, good), /unexpected byte read/);
+  // The removed file may not come back, in either tree, as itself or as other bytes.
+  const kept = raw(speaker.changes.filter((row) => row.after !== null));
+  assert.throws(() => check(good, kept), /index differs/);
+  assert.throws(() => check(kept, good), /working tree differs/);
+  const rewritten = raw(
+    speaker.changes.map((row) => (row.after === null ? { ...row, after: 'a'.repeat(40) } : row)),
+  );
+  assert.throws(() => check(rewritten, good), /working tree differs/);
+  // A removal carries no digest, and a kept file always does.
+  const half = (patch) =>
+    speaker.changes.map((row) => (row.after === null ? { ...row, ...patch } : row));
+  assert.throws(() => check(good, good, half({ sha256: 'b'.repeat(64) })), /malformed after ID/);
+  assert.throws(() => check(good, good, half({ after: undefined })), /malformed after ID/);
+  assert.throws(() => check(raw(room.changes), raw(room.changes)), /index differs/);
+});
+
+test('the mended study cards change the content and its pin alone, and the speaker-only import no longer passes', () => {
+  const read = (name) => readFileSync(new URL('fixtures/' + name, import.meta.url));
+  const active = read('shared-study-card-corrections-20261225.json');
+  assert.equal(digest(active), 'a014e1384c1a28f41ea327df870116daf37cade937283abbfa0a215d777ad1d4');
+  const speaker = JSON.parse(read('shared-study-speaker-only-20261223.json'));
+  const mended = JSON.parse(active);
+  for (const field of ['anchor', 'sourceCommit', 'closureSha256'])
+    assert.equal(mended[field], speaker[field], field);
+  assert.deepEqual(
+    mended.changes.map((row) => [row.path, row.before]),
+    speaker.changes.map((row) => [row.path, row.before]),
+  );
+  const changed = mended.changes.filter((row, i) => row.after !== speaker.changes[i].after);
+  assert.deepEqual(
+    changed.map((row) => row.path),
+    ['prototypes/corridor/data/shared-study-content.json', 'scripts/shared-study-pin.json'],
+  );
+  const ZERO = '0'.repeat(40);
+  const raw = (rows) =>
+    rows
+      .map((row) =>
+        row.after === null
+          ? ':100644 000000 ' + row.before + ' ' + ZERO + ' D\t' + row.path + '\n'
+          : ':100644 100644 ' + row.before + ' ' + row.after + ' M\t' + row.path + '\n',
+      )
+      .join('');
+  const tree = mended.changes
+    .map((row) => '100644 blob ' + row.before + '\t' + row.path + '\0')
+    .join('');
+  const check = (work, index) =>
+    assertStudySuccessor({
+      changes: mended.changes,
+      tree,
+      work,
+      index,
+      others: '',
+      read: () => assert.fail('unexpected byte read'),
+    });
+  assert.throws(() => check(raw(mended.changes), raw(mended.changes)), /unexpected byte read/);
+  assert.throws(() => check(raw(speaker.changes), raw(speaker.changes)), /index differs/);
+});

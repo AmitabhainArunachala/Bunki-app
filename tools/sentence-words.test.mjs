@@ -480,6 +480,7 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
         },
         installProseWordRoving() {},
         ensureDictionaryRowsForForm: async () => [],
+        ensureJapaneseLookupRows: async () => [],
         japaneseLookupRecord: () => record,
         boxLeadGloss: () => 'prefix',
         activateWordLadder: (_, options) => options.openStage(),
@@ -501,6 +502,398 @@ test('opening a guide prefix or numeral leaves the earlier reading behind', asyn
       assert.equal(opened.options.instant, true);
       assert.equal(opened.options.invoker, line.children[0]);
     }
+  }
+});
+
+// M12 · the prose door (John, 2026-12-20: "this type of things needs to aply APP WIDE"). Printed Japanese (a word page's
+// examples, a kanji page, a test question, the radical line) has no token: its one resolver (japaneseLookupEntryRecord)
+// answers it on the real dictionary, the core list and the full index.
+let proseDoorLift = null;
+const proseDoor = () => {
+  if (proseDoorLift) return proseDoorLift;
+  const data = (path) =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../prototypes/corridor/data/share_alike/${path}`, import.meta.url),
+        'utf8',
+      ),
+    );
+  const D = {
+    dict: data('dict.json').words,
+    words: data('words.json').words,
+    kanji: {},
+    dictionaryIndex: data('dict-v2/index.json'),
+    dictionaryByForm: new Map(),
+    dictionaryCompleteForms: new Set(),
+    dictionaryBySeq: new Map(),
+  };
+  const added = [
+    'japaneseLookupSpellingRecord',
+    'japaneseLookupFormsRecord',
+    'japaneseLookupInflections',
+    'japaneseLookupAfter',
+    'JAPANESE_LOOKUP_ENDINGS',
+    'JAPANESE_LOOKUP_HELPERS',
+    'JAPANESE_LOOKUP_CHAINS',
+    'JAPANESE_LOOKUP_PARTICLES',
+    'JAPANESE_LOOKUP_COPULA',
+    'JAPANESE_LOOKUP_SURU_STEMS',
+    'JAPANESE_LOOKUP_INFLECTING',
+    'JAPANESE_LOOKUP_CUT',
+    'japaneseLookupWhole',
+    'japaneseLookupCutPiece',
+    'japaneseLookupCutRecord',
+    'japaneseLookupEndings',
+    'japaneseLookupHelperVerbs',
+    'japaneseLookupChains',
+    'japaneseLookupParticles',
+    'japaneseLookupKanaRecord',
+    'japaneseLookupDictionaryForm',
+    'dictionaryFormHeadword',
+  ];
+  const source =
+    corridorDeclarations('corridor.js', [
+      'KATA_TO_HIRA_OFFSET',
+      'kataToHira',
+      'dictionaryReadingSummaries',
+      'dictionaryRowBySeq',
+      'WRITTEN_GLOSS_INDEX',
+      'writtenGlosses',
+      'LOOKUP_HELPER_POS',
+      'JLPT_RANK',
+      'jlptRank',
+      'GLOSS_MESSY',
+      'GLOSS_LEAD',
+      'PARTICLES',
+      'PARTICLE_BY_SURFACE',
+      'GODAN_ROW',
+      'LEMMA_ONBIN',
+      'LEMMA_NIDAN',
+      'READER_KANA',
+      'readerReadingFits',
+      'readerSummaryFor',
+      'nonEmptyString',
+      'nonBlankMeanings',
+      'plainRecord',
+      'kanaReadingKey',
+      'entryKanaIndex',
+      'wordSelection',
+      'explicitWordSnapshot',
+      'dictionaryCardNode',
+      'keepStudyRoomWord',
+    ]) +
+    '\n' +
+    corridorDeclarations('modules/host.mjs', ['owns']) +
+    '\n' +
+    corridorDeclarations('modules/word-entry.mjs', ['wordSaveFacts', 'wordCaptureState']) +
+    '\n' +
+    corridorDeclarations(
+      'modules/dictionary.mjs',
+      [
+        'lookup',
+        'dictionaryCoreMatch',
+        'dictionaryGlossSummary',
+        'dictionaryReadingSupportsForm',
+        'dictionarySummaryFor',
+        'dictionaryRowsForForm',
+        'normalizeGloss',
+        'INFLECTION_ROWS',
+        'INFLECTION_RULES',
+        'dictionaryInflectionCandidates',
+        'japaneseLookupEntryRecord',
+        'japaneseLookupRecord',
+        'lemmaTakesForm',
+        ...added,
+      ],
+      added,
+    );
+  let kept = null;
+  const lifted = vm.runInNewContext(
+    source +
+      ';({ entry: japaneseLookupEntryRecord, after: typeof japaneseLookupAfter === "function" ? japaneseLookupAfter : () => "", form: typeof japaneseLookupDictionaryForm === "function" ? japaneseLookupDictionaryForm : async () => null, rows: dictionaryRowsForForm, keepRoomWord: keepStudyRoomWord })',
+    // the rows the door reads are at hand here (the index above): nothing to fetch first
+    {
+      D,
+      S: { deepWords: {}, taken: [] },
+      ensureJapaneseLookupRows: async () => {},
+      // and kept by their number, as the app keeps the rows it fetched (cacheDictionaryRow)
+      ensureDictionaryRowsForForm: async (form) => {
+        const rows = proseDoorLift.rows(form);
+        for (const row of rows) D.dictionaryBySeq.set(String(row[0]), row);
+        return rows;
+      },
+      personalHost: null,
+      sharedStudyActive: () => false,
+      teFormRecord: (record) => record,
+      senseRecord: (record) => record,
+      wordStudied: () => false,
+      sameWordIdentity: () => true,
+      wordNodeIdentity: () => null,
+      wordCardIdentity: () => null,
+      nodeTitle: (node) => node.id,
+      recordEpoch: 0,
+      refreshWordSaveControls() {},
+      keepWord: async (node) => {
+        kept = node;
+        return { status: 'already-kept' };
+      },
+    },
+  );
+  // the words of a printed line as the door splits them (Intl.Segmenter), each with the kana after it
+  const tap = (line, text, context = {}) => {
+    const words = [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(line)].map(
+      (part) => part.segment,
+    );
+    const at = words.indexOf(text);
+    assert.ok(at >= 0, `${line} has no word ${text}`);
+    const record = lifted.entry(text, { ...context, after: lifted.after(words, at) });
+    return record
+      ? { head: record.head, seq: record.seq ? String(record.seq) : '', m: record.m?.[0] || '' }
+      : null;
+  };
+  /** The word the Study Room's keep makes a card of, or null when it holds the request. */
+  const keep = async (word) => {
+    kept = null;
+    await lifted.keepRoomWord(word);
+    return kept;
+  };
+  return (proseDoorLift = { ...lifted, tap, keep });
+};
+
+test('the prose door opens a kana spelling at its word: たべる opens 食べる', () => {
+  const { tap } = proseDoor();
+  assert.deepEqual(tap('たべる', 'たべる'), { head: '食べる', seq: '1358280', m: 'to eat' });
+  // the first look-up reads the real dictionary (dict.json and the 17 MB index): a slow runner needs the room
+}, 60000);
+
+test('the prose door opens the inflected word in front of the reader: 受けている opens 受ける, never the noun 受け', () => {
+  const { tap } = proseDoor();
+  assert.equal(tap('点検を受けている', '受け')?.head, '受ける');
+  assert.equal(tap('受けて', '受け')?.head, '受ける');
+  // the same stem with nothing after it is the noun, as before
+  assert.equal(tap('受け', '受け')?.head, '受け');
+  // the endings the search takes off are the stem's: 出しかねません is 出す, 食べさせられなかった is 食べる
+  assert.equal(tap('出しかねません', '出し')?.head, '出す');
+  assert.equal(tap('食べさせられなかった', '食')?.head, '食べる');
+  assert.equal(tap('対して', '対')?.head, '対する');
+  assert.equal(tap('行って', '行')?.head, '行く');
+  // a kana piece the segmenter cut from its kanji is that kanji's word; する's stems after a noun are する
+  const { entry } = proseDoor();
+  assert.equal(entry('こ', { before: '聞', after: 'えない' })?.head, '聞こえる');
+  assert.equal(entry('し', { before: '話', after: 'ます' })?.head, '話す');
+  assert.equal(entry('し', { before: '勉強', after: 'て' })?.head, 'する');
+}, 60000);
+
+test('the prose door opens め on the radical line as the word 目, never "No dictionary entry"', () => {
+  const { tap } = proseDoor();
+  assert.deepEqual(tap('め', 'め'), { head: '目', seq: '1604890', m: 'eye' });
+}, 60000);
+
+test('the prose door leaves every word it already answered as it was', () => {
+  const { entry, tap } = proseDoor();
+  // the map's "same" rows (word page, kanji page, test question, sentence practice), and its particles
+  for (const word of ['主題', '災害', '漢字', '記録', '私'])
+    assert.equal(tap(word, word)?.head, word, word);
+  assert.equal(tap('点検を受けている', 'を')?.head, 'を');
+  // a particle never starts an inflected word (羽|の|ない is no 乗る), and a word stops before the particle after it
+  assert.equal(tap('羽のない', 'の')?.head, 'の');
+  assert.equal(tap('猫になっています', 'に')?.head, 'に');
+  assert.equal(tap('気がつかないで', '気')?.head, '気');
+  // an ending is never borrowed by another word (話し|ます is no 升 or 増す), with or without its part of speech
+  assert.equal(tap('話します', 'ます'), null);
+  assert.equal(entry('ます', { pos: '助動詞' }), null);
+  // a reader word holds its own reading: the door looks it up as given
+  assert.equal(entry('受け', { reading: 'うけ', after: 'て' })?.head, '受け');
+}, 60000);
+
+// M6 · the SRS Study Room's Make a card and Unknown hand over the form on the card, which may be no headword (聞い of
+// 聞いて): Bunki keeps the word the prose door opens for it, read with the kana after it in the card's sentence, when the
+// reading that came with it is one that word takes (japaneseLookupDictionaryForm). The sentence is the room's first card.
+test('a Study Room form that is no headword finds the word the prose door opens: 聞い of 聞いて is 聞く', async () => {
+  const { form } = proseDoor();
+  const sentence =
+    '読書会に博士号を持つ人が来ると聞いて、会う前から何を聞いても答えてくれそうだと期待したことがあるんだ。';
+  // the room sends the form's own reading or its dictionary form's: both are 聞く's
+  assert.equal((await form('聞い', { reading: 'きい', sentence }))?.head, '聞く');
+  assert.equal((await form('聞い', { reading: 'きく', sentence }))?.head, '聞く');
+  // the room's own data reads the phrase, 聞いて as きいて, and sends that with the form
+  assert.equal((await form('聞い', { reading: 'きいて', sentence }))?.head, '聞く');
+  assert.equal(await form('聞い', { reading: 'もんて', sentence }), null);
+  assert.equal((await form('聞い', { sentence }))?.head, '聞く');
+  // a reading the word it finds does not take is another word: none
+  assert.equal(await form('聞い', { reading: 'もん', sentence }), null);
+  // with no sentence to read the kana after it, 聞い has no dictionary form, and the room keeps it as it was (held)
+  assert.equal(await form('聞い', { reading: 'きい' }), null);
+}, 60000);
+
+// M6 · the same Make a card on passages the room ships. Their data name the dictionary form of every word, so nothing is
+// guessed: the frame finds the tapped word there (passageWord), the room's journal hands it on (roomCardJournal) and the
+// keep takes its headword (keepStudyRoomWord). The dictionary is the room's own reader over the shipped files.
+const studyRoomCards = async (texts) => {
+  const { loadOfflineDictionary } =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/app/dictionary-loader.mjs');
+  const { prepareOfflineDictionary } =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/player/dictionary.mjs');
+  const { acceptIntentEntries } =
+    await import('../prototypes/corridor/vendor/shared-study-engine/client/engine.mjs');
+  const files = new URL('../prototypes/corridor/data/shared-study/', import.meta.url);
+  // the passages' phrases name grammar cards, so the catalog knows those too
+  const { tasks } = JSON.parse(readFileSync(new URL('registry.json', files), 'utf8'));
+  const catalog = [
+    ...Object.entries(texts).map(([taskKey, ja]) => ({ taskKey, ja })),
+    ...tasks
+      .filter(({ contractId }) => contractId.startsWith('grammar.'))
+      .map(({ taskKey, contractId }) => ({ taskKey, contractId })),
+  ];
+  const dictionary = await prepareOfflineDictionary(
+    await loadOfflineDictionary({
+      base: files.href,
+      manifestPath: 'dictionary-v2/manifest.json',
+      fetch: async (url) => new globalThis.Response(readFileSync(new URL(url))),
+    }),
+    catalog,
+  );
+  const door = proseDoor();
+  const kept = [];
+  const entries = [];
+  const journal = {
+    appendAsync: async (type, data) => {
+      entries.push({ type, data, cmdId: String(entries.length + 1), durability: 'pending' });
+      return entries.at(-1);
+    },
+    readEntries: () => entries,
+    sync: async () => {},
+  };
+  const cards = {
+    keep: async (word) => {
+      const node = await door.keep(word);
+      kept.push(node && { id: node.id, ...(node.seq ? { reading: node.reading } : {}) });
+      return { status: node ? 'created' : 'held' };
+    },
+  };
+  const { roomCardJournal, roomCardRequest } = vm.runInNewContext(
+    corridorDeclarations('decks/player/shared-mount.mjs', [
+      'CARD_KEPT',
+      'roomCardJournal',
+      'roomCardRequest',
+    ]) + ';({ roomCardJournal, roomCardRequest })',
+    {
+      acceptIntentEntries,
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+    },
+  );
+  const frame = readFileSync(
+    new URL('../prototypes/corridor/decks/player/shared-frame.mjs', import.meta.url),
+    'utf8',
+  );
+  const at = frame.indexOf('  const roomCards=');
+  const { intentJournal, requestCard } = vm.runInNewContext(
+    corridorDeclarations('decks/player/shared-frame.mjs', ['passageWord'], ['passageWord']) +
+      frame.slice(at, frame.indexOf('  const app=mountStudyApp(', at)) +
+      ';roomCards',
+    {
+      room: true,
+      port: {
+        requestCard: roomCardRequest(cards),
+        intentJournal: roomCardJournal(journal, 'learner', cards),
+      },
+      dictionary,
+      catalog,
+    },
+  );
+  /** Tap a word of the passage: what the room shows for it. */
+  const tapWord = async (taskKey, surface) => {
+    const context = texts[taskKey];
+    await dictionary.ensurePassageByText(context);
+    const start = context.indexOf(surface);
+    const span = { start, end: start + surface.length };
+    return dictionary.resolve({ surface, span, source: { context } });
+  };
+  /** Make a card: the request the popover writes, with the reading it showed. */
+  const make = async (taskKey, surface) => {
+    const reading = (await tapWord(taskKey, surface))?.reading || '';
+    const data = { surface, reading, contextTaskKey: taskKey, contextSentence: texts[taskKey] };
+    const entry = await intentJournal.appendAsync('card-request', data);
+    assert.deepEqual(entry.data, data, 'the journal keeps the request as the engine wrote it');
+    return kept.at(-1);
+  };
+  /** Unknown: the request the engine sends (factoryRequest), with the word the popover showed and its card. */
+  const unknown = async (taskKey, surface) => {
+    const { lemma, reading } = await tapWord(taskKey, surface);
+    await requestCard({ captureEventId: 'tap', surface, lemma, reading, contextTaskKey: taskKey });
+    return kept.at(-1);
+  };
+  return { make, unknown };
+};
+
+test('the Study Room’s Make a card keeps the word its passage names: 読ん is 読む, 大きく is 大きい, なく is ない and never 鳴く', async () => {
+  const READ = '["nsrs-v-1adadae98188","vocabulary.read.v1","nn-1adadae981-b52d53ed"]';
+  const LARGE = '["nsrs-g-1a86971ceb18","grammar.meaning.v1","nsrs-g-1a86971ceb18:example:1"]';
+  const NEW = '["nsrs-g-4979d2628d11","grammar.meaning.v1","nsrs-g-4979d2628d11:example:1"]';
+  const NONE = '["nsrs-g-20e6cd5df508","grammar.cloze.v1","nsrs-g-20e6cd5df508:example:2"]';
+  const ENTER = '["nsrs-g-1bf5640f9740","grammar.meaning.v1","nsrs-g-1bf5640f9740:example:1"]';
+  const COUNT = '["nsrs-g-5f8490f471ca","grammar.cloze.v1","nsrs-g-5f8490f471ca:example:2"]';
+  const { make, unknown } = await studyRoomCards({
+    [READ]:
+      'ビジネス文書では、結論を先に書くのが基本だとよく言われる。読み手の多くは忙しく、最後まで丁寧に読んでくれるとは限らないからだ。理由や経緯は、そのあとに必要な分だけ補えばよい。学校の作文で教わる起承転結の流れとは、ある意味で正反対の発想である。',
+    [LARGE]: '新しい空港の建設をめぐって、住民の意見は大きく分かれている。',
+    [NEW]: '散歩がてら、駅前に新しくできたパン屋をのぞいてみた。',
+    [NONE]: 'その法案は、十分に議論されることなく国会で可決された。',
+    [ENTER]: '朝から露天風呂に入って地酒を味わうなんて、贅沢の極みだ。',
+    [COUNT]: '親の厳しい言葉には、今となっては感謝こそすれ、恨む理由など一つもない。',
+  });
+  // a form inside a longer phrase (読んで), which the room shows with the phrase's reading
+  assert.deepEqual(await make(READ, '読ん'), { id: '読む' });
+  assert.deepEqual(await make(LARGE, '大きく'), { id: '大きい' });
+  assert.deepEqual(await make(LARGE, '新しい'), { id: '新しい' });
+  assert.deepEqual(await make(NEW, '新しく'), { id: '新しい' });
+  assert.deepEqual(await make(NONE, 'なく'), { id: 'ない' });
+  // 入る is read はいる here; the core's own 入る is いる
+  assert.deepEqual(await make(ENTER, '入っ'), { id: '入る', reading: 'はいる' });
+  // つ of 一つ is no headword of the core: held, never another word
+  assert.equal(await make(COUNT, 'つ'), null);
+  // Unknown asks for the same words: in a longer phrase it names the phrase (読んで), which is no word of the core
+  assert.deepEqual(await unknown(READ, '読ん'), { id: '読む' });
+  assert.deepEqual(await unknown(NONE, 'なく'), { id: 'ない' });
+  assert.deepEqual(await unknown(LARGE, '大きく'), { id: '大きい' });
+}, 60000);
+
+test('the prose door opens a lone kanji no word entry answers as its kanji page', async () => {
+  const source = corridorDeclarations('corridor.js', ['openJapaneseLookup']);
+  for (const [text, context, kanjiOnly] of [
+    ['配', {}, true],
+    // a reader word's own reading decides for it (R2): the kanji is not made its slip
+    ['配', { reading: 'はい', pos: '名詞' }, false],
+  ]) {
+    let shown, opened;
+    const anchor = { dataset: {}, isConnected: true, classList: { contains: () => false } };
+    const open = vm.runInNewContext(source + ';openJapaneseLookup', {
+      D: { kanji: { 配: { m: 'Distribute' } } },
+      document: { activeElement: null },
+      setLookupStop() {},
+      ensureDictionaryRowsForForm: async () => [],
+      ensureJapaneseLookupRows: async () => [],
+      japaneseLookupRecord: () => null,
+      dictionaryRowsForForm: () => [],
+      boxLeadGloss: () => '',
+      inlineWordGloss: () => null,
+      SENSE_LATER: new Map(),
+      activateWordLadder: (_, options) => options.openStage(),
+      showMini: (_, token, go, options) => {
+        shown = { token, options };
+        go('keyboard');
+        return null;
+      },
+      slipHeadword: () => null,
+      go: (node) => {
+        opened = node;
+      },
+    });
+    await open(anchor, text, context);
+    assert.equal(!!shown.token.kanjiOnly, kanjiOnly, JSON.stringify(context));
+    assert.equal(shown.options.entryAvailable, true);
+    assert.deepEqual({ ...opened }, { t: 'kanji', id: '配' });
   }
 });
 

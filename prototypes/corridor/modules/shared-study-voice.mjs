@@ -4,7 +4,7 @@
  *
  * VOICE.NOPAIR (2026-12-19): `openBunkiStudyVoice()` asks the app's own origin
  * (voice-client.mjs, appVoiceEndpoint), with no pairing and no token. Card speakers,
- * speak-on-reveal and the ear mark call `POST <own origin>/v1/audio/speak`, sharing the
+ * speak-on-reveal and its speaker buttons call `POST <own origin>/v1/audio/speak`, sharing the
  * offline clip cache and stopping any parent Bunki playback before study speaks (single-voice
  * arbitration). Every in-flight request aborts cleanly on card change, leave, or frame unload.
  * A page with no http(s) origin, or a host that serves files only, has no voice: it resolves
@@ -16,6 +16,7 @@ import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.
 import { appVoiceEndpoint, isVoiceServer } from './voice-client.mjs';
 import { isVoiceKey } from './nihongo-speech/audio/speech-text.mjs';
 import { activeVoiceLayer } from './voice-layer.mjs';
+import { createVoiceLevel } from './voice-level.mjs';
 
 export const SPEAK_DEADLINE_MS = 20000;
 const STORE_WAIT_MS = 250;
@@ -209,6 +210,7 @@ export function createStudyVoiceBridge({
   setTimer = (fn, ms) => setTimeout(fn, ms),
   clearTimer = (id) => clearTimeout(id),
   onWake = pageWakes(globalThis),
+  level = null,
 } = {}) {
   let disposed = false;
   // Its screen is out of sight (setQuiet): nothing answered may sound until it is shown again.
@@ -257,6 +259,20 @@ export function createStudyVoiceBridge({
       sameBytes(kept.bytes, reply?.rawBytes) &&
       String(kept.contentType || '') === String(reply?.contentType || '')
     );
+  }
+
+  /** What is handed over to be heard: the voice at the common loudness (voice-level.mjs). The device keeps the server's
+   * own clip, and a prefetch, which never sounds, answers with that. */
+  async function loud(answer, signal = null) {
+    const reply = await answer;
+    if (reply?.ok !== true || !isBytes(reply.rawBytes)) return reply;
+    const clip = { bytes: reply.rawBytes, contentType: reply.contentType, voiceId: reply.voice };
+    const sound = await level.prepare(clip);
+    if (disposed || quiet || signal?.aborted) return failure('aborted');
+    if (sound === clip) return reply;
+    const out = { ...reply, contentType: sound.contentType };
+    if (typeof reply.bytes === 'string') out.bytes = base64Bytes(sound.bytes);
+    return withRawBytes(out, sound.bytes);
   }
 
   function keep(key, bytes, contentType, voiceId) {
@@ -621,11 +637,40 @@ export function createStudyVoiceBridge({
     inflight.clear();
   }
 
+  async function savedClip(target, speechInput) {
+    if (disposed || quiet) return failure('aborted');
+    if (!clips) return failure('not-cached');
+    let key = null;
+    try {
+      key = clipKeyForSpeak(target, speechInput);
+    } catch {
+      key = null;
+    }
+    if (!key) return failure('not-cached');
+    const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
+    if (isBytes(peeked?.bytes) && peeked.bytes.length) {
+      return disposed ? failure('aborted') : localReply(peeked);
+    }
+    const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
+    if (knownAbsent) return failure('not-cached');
+    const read = beginRead(() => clips.get(key));
+    if (!read) return failure('voice-timeout');
+    const kept = await settled(() => read, storeWaitMs);
+    if (kept === NO_ANSWER) {
+      noteStalled(read);
+      return failure('voice-timeout');
+    }
+    if (disposed || quiet) return failure('aborted');
+    if (!isBytes(kept?.bytes) || !kept.bytes.length) return failure('not-cached');
+    return localReply(kept);
+  }
+
   return Object.freeze({
     web: true,
     queuedSpeechSignal: true,
     speak(target, speechInput, { signal = null } = {}) {
-      return runSpeak(target, speechInput, { background: false, signal });
+      const answer = runSpeak(target, speechInput, { background: false, signal });
+      return level ? loud(answer, signal) : answer;
     },
     /** Silent background prefetch: never stops parent audio and skips base64 string encoding. */
     prefetch(target, speechInput, { signal = null } = {}) {
@@ -644,32 +689,8 @@ export function createStudyVoiceBridge({
     },
     /** The saved device clip for this exact voice/text, and nothing else: no credential, no network, no playback
      * stop. A slow device read is bounded; a miss is a miss. */
-    async local(target, speechInput) {
-      if (disposed || quiet) return failure('aborted');
-      if (!clips) return failure('not-cached');
-      let key = null;
-      try {
-        key = clipKeyForSpeak(target, speechInput);
-      } catch {
-        key = null;
-      }
-      if (!key) return failure('not-cached');
-      const peeked = typeof clips.peek === 'function' ? clips.peek(key) : null;
-      if (isBytes(peeked?.bytes) && peeked.bytes.length) {
-        return disposed ? failure('aborted') : localReply(peeked);
-      }
-      const knownAbsent = typeof clips.isReady === 'function' && clips.isReady() && !clips.has?.(key);
-      if (knownAbsent) return failure('not-cached');
-      const read = beginRead(() => clips.get(key));
-      if (!read) return failure('voice-timeout');
-      const kept = await settled(() => read, storeWaitMs);
-      if (kept === NO_ANSWER) {
-        noteStalled(read);
-        return failure('voice-timeout');
-      }
-      if (disposed || quiet) return failure('aborted');
-      if (!isBytes(kept?.bytes) || !kept.bytes.length) return failure('not-cached');
-      return localReply(kept);
+    local(target, speechInput) {
+      return level ? loud(savedClip(target, speechInput)) : savedClip(target, speechInput);
     },
     /** True only when a fresh bounded device read finds the saved row and its bytes. Never a warm-memory or
      * index-only answer, and never a request that could cost anything. */
@@ -768,5 +789,6 @@ export async function openBunkiStudyVoice({ env = globalThis } = {}) {
     online: () => env.navigator?.onLine !== false,
     onWake: pageWakes(env),
     onBeforeSpeak: () => activeVoiceLayer()?.stopAll?.(),
+    level: createVoiceLevel({ env }),
   });
 }

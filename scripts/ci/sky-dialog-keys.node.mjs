@@ -83,7 +83,15 @@ test('Both Wall views get first refusal over Enter and Escape, even at the share
     charts = 0;
   const calls = [];
   const host = {},
-    wrap = { getRootNode: () => ({ host }), getClientRects: () => [{}] };
+    // addEventListener: since ac32a727f (18 Dec) the held bearing's lostpointercapture listener is registered
+    // between onKey and its keydown registration (scripts/ci/night-chart.node.mjs reads it there), so the
+    // source this test runs registers it too. contains: the Wall asks whether a key's target is in the sky.
+    wrap = {
+      getRootNode: () => ({ host }),
+      getClientRects: () => [{}],
+      contains: () => true,
+      addEventListener: () => {},
+    };
   const context = {
     wrap,
     document: { activeElement: host },
@@ -101,6 +109,10 @@ test('Both Wall views get first refusal over Enter and Escape, even at the share
     picked: 5,
     pick: (i) => calls.push(['pick', i]),
     openPage: (i) => calls.push(['open', i]),
+    // The Wall's own field and canvas, which its keys have read since 6f09224c6 (17 Dec, "Bring every
+    // kanji within reach on both Walls and return to the same cell"): Escape hands the focus back to the canvas.
+    input: {},
+    cv: { focus: () => {} },
   };
   const behind = capture(sky, context);
   for (mode of ['wall', 'colour']) {

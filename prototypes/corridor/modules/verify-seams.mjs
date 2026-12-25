@@ -95,6 +95,7 @@ const REQUIRED_ZERO_IMPORT_LEAVES = Object.freeze([
   'modules/lexical-relations.mjs',
   'modules/save-places.mjs',
   'modules/srs-ui-copy.mjs',
+  'modules/study-day.mjs',
   'modules/voice-lines.mjs',
 ]);
 

@@ -3,7 +3,7 @@ import {attachSharedStudyAudioPreparation} from './shared-study-audio-preparatio
 import {loadSharedContent} from './shared-study-content.mjs';
 import {createContentHistory} from './shared-study-content-history.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
-import {dayBounds,payloadHash} from './vendor/shared-study-engine/client/engine.mjs';
+import {PREVIEW_SCOPE,givesOwnDay,grantOnOpening,grantPreviewDay,settleAsSaved} from './shared-study-preview-day.mjs';
 
 const runtimeByHost=new WeakMap();
 let previewRuntime=null;
@@ -25,6 +25,8 @@ async function openAdapter(options) {
   history?.record();
   return adapter;
 }
+
+const PREVIEW_LOCK='bunki-shared-study-preview-profile-v1';
 
 /** Only expose the content pins used to build this particular adapter. */
 export function sharedPresentationBinding(adapter) {
@@ -87,19 +89,17 @@ export function sharedStudyRuntime({local=false}={}) {
       return adapter;
     }
     if (!globalThis.navigator?.locks) throw Error('shared-preview-profile-lock-required');
-    return navigator.locks.request('bunki-shared-study-preview-profile-v1',async()=>{
+    return navigator.locks.request(PREVIEW_LOCK,async()=>{
       const key='bunki-shared-study:preview-install:v1';
       const existing=localStorage.getItem(key),installation=existing||`test-bunki-${crypto.randomUUID()}`;
-      const identity={learner:'test-bunki-shared-preview',environment:'test-bunki-shared-preview',installation,mode:existing?'open':'fresh'};
+      const identity={learner:PREVIEW_SCOPE,environment:PREVIEW_SCOPE,installation,mode:existing?'open':'fresh'};
       const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
       const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
-      const adapter=await openAdapter({content,storage,identity,presentation,initialize:async({store})=>{
-        if (existing) return;
-        if (store.scope.learner!=='test-bunki-shared-preview'||store.scope.environment!=='test-bunki-shared-preview'||!store.scope.installation.startsWith('test-bunki-')) throw Error('preview-scope-required');
-        const ts=Date.now(),event={v:4,id:'@server:1',learner:store.scope.learner,install:'@server',dseq:1,base:0,ts,epoch:0,policy:'nsrs-policy-v1',type:'permit-grant',
-          data:{install:store.scope.installation,permitIds:Array.from({length:20},(_,i)=>`preview-intro-${i+1}`),...dayBounds(ts,'Asia/Tokyo')}};
-        await store.reconcile({events:[{seq:1,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:1});
-      }});
+      const locked=run=>navigator.locks.request(PREVIEW_LOCK,run);
+      // the day's cards on every opening, when a page left open meets the next day (also offline), and when the room asks
+      const adapter=await openAdapter({content,storage,identity,presentation,canRequestNewCards:true,ownDay:givesOwnDay,
+        transport:{reserveNewPermits:({store})=>locked(()=>grantPreviewDay(store))},
+        initialize:async({store})=>{ await grantOnOpening(store,{existing:Boolean(existing)}); settleAsSaved(store,locked); }});
       if (!existing) localStorage.setItem(key,installation);
       if (globalThis.bunkiSharedStudyHost) throw Error('shared-host-superseded');
       return prepare(adapter);

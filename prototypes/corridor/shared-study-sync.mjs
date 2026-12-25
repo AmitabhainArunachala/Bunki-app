@@ -194,6 +194,11 @@ export function createSharedStudySync(config = {}) {
     return closeFlight;
   }
 
+  // Must M8 (the owner): sync "runs by itself only every 15 minutes, on the button, and on close". Coming back to the app
+  // starts one only to confirm an upload that went out, or is still going out, as it was hidden; a glance away that sent
+  // nothing waits for the timer.
+  const confirmsUpload = departed => departed !== null && (departed.dispatched || closeFlight !== null);
+
   function flushBeforeClose(pagehide = true) {
     clearWake();
     clearMaintenance();
@@ -216,7 +221,7 @@ export function createSharedStudySync(config = {}) {
       const pendingIntents = hasPendingIntents();
       const recoveringOffline = state === 'offline';
       const recoveringError = state === 'error';
-      const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
+      const recoveringDeparture = confirmsUpload(departed);
       const overdue = isOverdue();
       const recoveringBackoff = state === 'backoff' && overdue;
       if (syncOnWrite || recoveringDeparture || !initialSyncDone || recoveringOffline ||
@@ -241,7 +246,7 @@ export function createSharedStudySync(config = {}) {
       if (!isOnline() || PERMANENT_STOP_STATES.has(state)) return;
       const recoveringOffline = state === 'offline';
       const recoveringError = state === 'error';
-      const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
+      const recoveringDeparture = confirmsUpload(departed);
       const overdue = isOverdue();
       if (flight && !syncOnWrite && !recoveringDeparture && !recoveringOffline && !recoveringError) {
         return;
@@ -263,7 +268,7 @@ export function createSharedStudySync(config = {}) {
       const departed = departure;
       departure = null;
       if (!isOnline() || PERMANENT_STOP_STATES.has(state)) return;
-      const recoveringDeparture = departed !== null && (state !== 'backoff' || departed.dispatched);
+      const recoveringDeparture = confirmsUpload(departed);
       const overdue = isOverdue();
       if (syncOnWrite || recoveringDeparture || overdue) {
         if (syncOnWrite || recoveringDeparture) intentReprobeRequested = true;
