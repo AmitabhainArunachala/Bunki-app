@@ -246,11 +246,12 @@ export function spokenSentences(text) {
  * while it is hidden (modules/reader-pocket.mjs, L1). The one retry after a 503 waits on it too (fix round 1, the
  * review's F2: hidden, the retry goes at once; shown, after 2 s as before). Without it the seam's own `sleep` is both.
  * `after(ms, run)` is the clock of the device store's wait (storeWaitMs); the page gives one that a hidden page's held
- * timers cannot hold (reader-pocket.mjs, pageTimer); it returns a cancel. */
+ * timers cannot hold (reader-pocket.mjs, pageTimer); it returns a cancel.
+ * `level` (modules/voice-level.mjs) brings a clip to the voices' common loudness before its turn comes. */
 export function createVoiceSeam({ client, player, recorded = null, store = null, storeWaitMs = 250, quiet = () => {},
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), gapSleep = null, now = () => Date.now(),
   after = (ms, run) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
-  online = () => globalThis.navigator?.onLine !== false, onStatus = () => {} } = {}) {
+  online = () => globalThis.navigator?.onLine !== false, onStatus = () => {}, level = null } = {}) {
   if (!client || !player) throw new TypeError('the seam needs a client and a player');
   const cache = new Map();   // `${voiceKey}|${text}` → clip, most recent last (this page's own; the device store is below)
   let session = null;        // the one read that may sound
@@ -625,6 +626,14 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     return { current, watch, take, retire, loading: () => pending?.index === owner.queue.index };
   }
 
+  /** A fetched clip, or each part of a split sentence, at the common loudness. A recording that is still arriving and the
+   * app's own recordings play as they are. */
+  const levelled = (fetchClip) => (!level ? fetchClip : async (sentence, index, signal) => {
+    const clip = await fetchClip(sentence, index, signal);
+    await Promise.all((clip?.parts || [clip]).map((part) => (part?.bytes ? level.prepare(part) : null)));
+    aborted(signal);
+    return clip;
+  });
   const said = (clip) => {
     last = { source: clip.source || 'none', reason: null, at: now() };
     silent = null;
@@ -669,6 +678,7 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
       // sounds late: a stop, a jump or another read ends that wait, a pause holds it until he plays on (composite, below)
       if (clip.stream?.locked) {
         const whole = await wholeOf(clip);
+        await level?.prepare(whole);
         while (owner.held && owner.turn === turn) await new Promise((resolve) => { owner.letGo = resolve; });
         if (owner.turn !== turn) return 'stopped';
         if (owner.reader && !owner.reader.current()) { owner.queue.stop(); return 'stopped'; }
@@ -830,10 +840,10 @@ export function createVoiceSeam({ client, player, recorded = null, store = null,
     };
     const queue = createSpeechQueue({
       // The manual Reader takes its one result directly. A refusal never enters held or askAgain.
-      fetchClip: saved === undefined ? (owner.reader?.take || fetchOne) : (_, index) => {
+      fetchClip: levelled(saved === undefined ? (owner.reader?.take || fetchOne) : (_, index) => {
         const { key, bytes, contentType, voiceId } = saved.clips[index];
         return { key, bytes, contentType, voiceId, source: 'server', saved: true };
-      },
+      }),
       player: composite(owner),
       // End must be able to retire an unsent second sentence while the first is pending.
       prefetch: manual || conversation ? 0 : prefetch, gapMs, sleep: gapSleep || sleep,

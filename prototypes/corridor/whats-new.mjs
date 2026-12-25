@@ -115,6 +115,16 @@ export const ROWS = Object.freeze([
     needs: 'voice',
   },
   {
+    id: 'even-voices',
+    ja: '四つの声が同じ大きさに',
+    en: 'Four voices, one loudness',
+    lineJa: '四人の声の大きさがそろいました。スピーカーを押し、続けてほかのことばも聞いてみてください。音量はそのままで大丈夫です。',
+    lineEn: 'The four voices are equally loud now. Press a speaker, then try other words: you can leave the volume where it is.',
+    go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
+    land: { see: '#sheet' },
+    needs: 'voice',
+  },
+  {
     id: 'read-aloud',
     ja: '読みものを全部聞く',
     en: 'Whole texts read aloud',

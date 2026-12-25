@@ -26,6 +26,7 @@ import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.
 import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
+import { createVoiceLevel } from './voice-level.mjs';
 import { FLOOR, applyTone, contrast, groundUp, over, rgbaOf, toneFor } from './voice-tone.mjs';
 import { SPEEDS, createVoiceSeam, resolveManualPassage, spokenSentences, spokenText, unspokenRanges, voiceKeyOf } from './voice-seam.mjs';
 
@@ -710,13 +711,15 @@ export function installVoiceLayer(host) {
   // cancellation path, with a data: URL only for clips already bound by the seam.
   // A recording that is still arriving plays on the same element too, from a media source fed piece by piece.
   let finishSaved = null;
+  // the four voices at one loudness (voice-level.mjs): the seam prepares each clip, this player plays what was prepared
+  const level = createVoiceLevel({ env: doc.defaultView || globalThis });
   const LiveSource = liveSource(doc.defaultView);
   const playback = {
     ...speechPlayer,
     live: LiveSource !== null,
     play(clip, rate) {
       finishSaved?.('stopped');
-      if (!clip.saved && !clip.stream) return speechPlayer.play(clip, rate);
+      if (!clip.saved && !clip.stream) return speechPlayer.play(level.of(clip), rate);
       // the element changes hands: a clip the other player still holds would take this one's end for its own
       speechPlayer.stop();
       return new Promise((resolve, reject) => {
@@ -742,7 +745,7 @@ export function installVoiceLayer(host) {
             audio.preservesPitch = true;
             audio.src = live.url;
           } else {
-            const { bytes, contentType } = clip;
+            const { bytes, contentType } = level.of(clip);
             let binary = '';
             for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
             audio.src = `data:${contentType.split(';')[0]};base64,${btoa(binary)}`;
@@ -780,7 +783,7 @@ export function installVoiceLayer(host) {
         doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]')) host.refreshListenRow?.();
   });
   const seam = createVoiceSeam({
-    client, player, store: clips,
+    client, player, store: clips, level,
     // between two sentences nothing waits on a timer while the page is hidden (L1): a hidden page's timers stop; the
     // retry after a 503 waits on the same gap, and the device store's wait is the page's clock (fix round 1)
     gapSleep: gapSleep(doc),

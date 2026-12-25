@@ -168,6 +168,7 @@
     "modules/study-day.mjs",
     "modules/voice-bands.mjs",
     "modules/voice-clip-store.mjs",
+    "modules/voice-level.mjs",
     "modules/voice-lines.mjs",
     "modules/word-guide.mjs"
   ]
