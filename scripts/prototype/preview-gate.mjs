@@ -8,7 +8,7 @@
  *   go:<row>   pressing the row's Go lands on the changed thing itself, with nothing missing and no error
  *   card       a card in the Study Room can be started, turned and answered, and the count goes down
  *   rooms      no main room is empty: each has words and something to press
- *   speaker    a pressed speaker makes a sound, or a plain line on the screen says why there is none
+ *   speaker    a pressed speaker makes a sound; an address with nothing to hear shows no speaker
  *   note       a note can be sent, or copied where it cannot be sent
  *   word-art   once: a word with a picture opens with it, and its entry is the same as without (word-art-check.mjs): a few
  *              of each kind here, and all of them with --only word-art, or a share of them with --part 2/4
@@ -377,8 +377,13 @@ async function visit(name, context) {
     return 'Today, Read, Learn, Words and Me all have something on them';
   });
 
-  /** A speaker, pressed, is heard; where the address has no voice it says so on the screen, in plain words. */
+  /** A speaker that can be seen can be heard: pressed, it sounds. Where the address has nothing to hear, none is shown. */
   const pressed = async (page, speaker) => {
+    if (!voice) {
+      await page.waitForTimeout(2500); // the app has asked the address what it can say
+      must(!(await speaker.isVisible()), 'a speaker is shown where nothing can be heard');
+      return 'nothing can be heard here, and no speaker is shown';
+    }
     await page.evaluate(() => (window.__sound = []));
     await speaker.tap();
     const lines = [voiceLineOf('not-paired')[1], voiceShortOf('not-paired')[1]];
@@ -396,15 +401,13 @@ async function visit(name, context) {
         () => '',
       );
     must(heard, 'the speaker was pressed, and nothing was heard and nothing said');
-    if (heard === 'sound') return 'a voice was asked to play';
-    must(!voice, 'the address has a voice, and the speaker stayed silent');
-    must(await page.getByText(heard).first().isVisible(), 'the line is not on the screen');
-    return `it says "${heard}"`;
+    must(heard === 'sound', `the address has a voice, and the speaker said only "${heard}"`);
+    return 'a voice was asked to play';
   };
   const READING = '?read=bunki-essay-n1-city';
   await check('speaker', name, context, `${READING}&word=%E8%81%B7%E6%A5%AD`, async ({ page }) => {
     const speaker = page.locator('#sheet .voice-say:visible').first();
-    await speaker.waitFor();
+    await (voice ? speaker : page.locator('#sheet')).waitFor();
     await page.waitForTimeout(1200); // the slip has landed
     return pressed(page, speaker);
   });
@@ -435,6 +438,7 @@ async function visit(name, context) {
     await page.waitForTimeout(2500);
     await page.keyboard.press('Escape'); // the demonstration box, if it opened
     const bar = page.locator('#listen-open');
+    if (!voice) return pressed(page, bar);
     await bar.scrollIntoViewIfNeeded();
     await bar.tap();
     return pressed(page, page.locator('#listen-toggle'));
