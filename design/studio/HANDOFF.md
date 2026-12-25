@@ -21,6 +21,20 @@ The way there is a repeatable way to make thousands of Japanese word cards, each
 - 23 of 26 whole pages from the other session got a quick yes. That says the look is right, not that a page is approved. 怒る, もったいない and 恥ずかしい have no answer.
 - The plan for 100 cards is on hold. No new cards beyond the ten.
 
+## The plan put to the owner on 25 December
+
+Two sessions worked it out together. **The owner has not said yes to it yet.** Until they do, nothing in it is built.
+
+1. **One page for every word.** A tool writes the facts from the app's own data, in the app's order and with its names: Kanji, Meaning, Usage, Examples, Forms, Compare. Word, reading, main meaning, level and kind of word are on the first screen. A check fails if anything from the old entry is missing.
+2. **Art takes over a part's picture, colour and lettering.** It never moves or drops a fact. Facts draw first, the picture loads after.
+3. **Words without art act themselves out in type:** about fifteen movements, such as rise, lean, split and shrink. In 値上げ the 上 climbs. A word that fits none stays large and still. Untested.
+4. **More than the old entry:** first the Japanese definitions, which the study decks hold for 7,938 words and the entry doesn't show. Later a picture for each kanji, inside the Kanji part only.
+5. **On a wide screen** the art stands still on the left and the facts scroll on the right.
+6. **The test is four words:** 上がる, 値上げ and ぎりぎり without art, then 傾く with it, each beside its old entry. Someone other than the builder counts taps, scrolls and time to find ten facts on both.
+7. **Stop** if the owner reaches for the old entry, if any fact takes longer to find, or if the three plain pages aren't good enough to stand for thousands.
+
+The example sentences aren't tied to one meaning in the data, so putting each under its meaning is separate work. No new art before the four words are judged.
+
 ## What the owner wants now
 
 - Art that acts the word out, clearly, at first glance.
