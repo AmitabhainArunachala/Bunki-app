@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { test } from 'vitest';
+import { EXAMPLE_MANIFEST_SHA256 } from '../prototypes/corridor/modules/example-evidence.mjs';
+import { shelfArticleMaterial } from '../prototypes/corridor/modules/shelf-evidence.mjs';
 import { CORRIDOR, corridorDeclarations } from './corridor-declarations.mjs';
 
 const data = (file) =>
@@ -903,9 +906,10 @@ test('every permitted spelling and reading has a lead from a sense allowing BOTH
         }
     }
   }
-  assert.equal(seen, 70865);
-  // M12 (2026-12-25): the 684 article entries add 1,184 combinations and six written leads (1408680, 1586940, 2035010)
-  assert.equal(combinations, 51729);
+  assert.equal(seen, 70890);
+  // M12 (2026-12-25): the 684 article entries add 1,184 combinations and six written leads (1408680, 1586940, 2035010);
+  // the 25 of 2026-12-26 add 39 combinations and no lead
+  assert.equal(combinations, 51768);
   assert.equal(changed, 112);
   assert.deepEqual(JSON.parse(JSON.stringify(api.WRITTEN_GLOSS_INDEX)), projected);
 }, 15000);
@@ -970,4 +974,36 @@ test('printed form survives search, a cold click, the reader and a fresh card, a
     }
     assert.equal(JSON.stringify(row), before);
   }
+});
+
+// The word page takes a sentence only from a text its index was made from, and leaves the others out without a word.
+// So whoever corrects a reading in an article, or a line of the collection, has to make the indexes again:
+// tools/build-shelf-evidence.mjs and tools/build-example-evidence.mjs, then the two pins in modules/.
+test('every article and every shard a word page takes sentences from is the one its index was made from', () => {
+  const sha = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
+  const file = new Map(
+    ['articles/index', 'articles/archive-index'].flatMap((name) =>
+      data(name).articles.map((row) => [row.id, row.file.replace(/\.json$/u, '')]),
+    ),
+  );
+  const { docs } = data('articles/shelf-links');
+  assert.equal(docs.length, file.size);
+  assert.deepEqual(
+    docs
+      .filter(
+        ([id, , , seal]) => sha(shelfArticleMaterial(data(`articles/${file.get(id)}`))) !== seal,
+      )
+      .map(([id]) => id),
+    [],
+  );
+  const raw = readFileSync(
+    new URL('data/share_alike/example-links/lex-manifest.json', CORRIDOR),
+    'utf8',
+  );
+  assert.equal(sha(raw), EXAMPLE_MANIFEST_SHA256);
+  const { packs } = JSON.parse(raw);
+  assert.equal(packs.length, manifest.sharding.sentenceShards);
+  packs.forEach((seal, i) =>
+    assert.equal(sha(JSON.stringify(bank(`s-${String(i).padStart(2, '0')}`))), seal, `shard ${i}`),
+  );
 });
