@@ -448,7 +448,7 @@ test('the whole build lays the rooms’ design beside the sky and both pages wea
     assert.equal(id.rooms, '/_night/rooms/rooms.json');
     for (const page of ['index.html', '404.html']) {
       const text = readFileSync(join(w.out, page), 'utf8');
-      assert.match(text, /<html data-weave="rooms pages" /u, page);
+      assert.match(text, /<html data-new-sky data-weave="rooms pages" /u, page);
       assert.match(text, /href="\/_night\/rooms\/frame\.css"/u, page);
       assert.match(text, /src="\/_night\/rooms\/rooms\.mjs"/u, page);
       assert.match(text, /first-light|document\.title/u, `${page} keeps the sky’s first moment`);
