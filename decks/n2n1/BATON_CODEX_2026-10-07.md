@@ -10,7 +10,7 @@ John's words, 2026-10-07:
 
 - Target for now: **about 2,000 cards.**
 - The plan, with the definition of done: `~/.claude/plans/wild-cooking-wigderson.md`.
-- The learner's vision: `docs/srs/LEARNER_VISION_2026-10-04.md`.
+- The learner's vision is in the owner's private notes.
 - **Report progress only as "cards live on your phone: X of 2,000."** Plans and docs never count.
 
 ## Where things are

@@ -91,7 +91,7 @@ Day · 日本語:
 ---
 
 # How it was made (all in `docs/redesign/`)
-1. **Vision:** [`VISION.md`](https://github.com/AmitabhainArunachala/Bunki-app/blob/claude/redesign-20261008/docs/redesign/vision/VISION.md). Two lens drafts (world, ambition), a synthesis and an independent adversarial review ([`VISION-REVIEW.md`](https://github.com/AmitabhainArunachala/Bunki-app/blob/claude/redesign-20261008/docs/redesign/vision/VISION-REVIEW.md)). It holds 40 clauses of your brief, every quote is machine-checked against your words, and nothing is put in your mouth.
+1. **Vision:** the vision paper (in your private notes). Two lens drafts (world, ambition), a synthesis and an independent adversarial review. It holds 40 clauses of your brief, every quote is machine-checked against your words, and nothing is put in your mouth.
 2. **Four concepts:** each a clickable prototype (day/night, EN/JA) with SPEC, NOTES and a motion contact sheet:
 
 | A 磨き Migaki | B 夜の文机 Night Desk | C 生きた本棚 Living Shelf | D 白紙 Hakushi (from scratch, PR #127) |
@@ -135,7 +135,7 @@ All runs are Chromium in the cloud plus GitHub CI on the same head. Full table: 
 - **Not built yet:** first-day onboarding, the premium preview, share frames.
 
 # Your decisions (2026-10-08 22:31 JST) and what they set in motion
-Your words are on #126 and in `docs/redesign/vision/JOHN_10-08_TOUR_FEEDBACK.md`.
+Your words are on #126.
 - **D1 Four grades, colour-coded:** being built into the deck player. This is a deliberate change to the deck contract (`docs/srs/CARD_CONTRACT_V2.md`), noted there and in `VERIFIER_CHANGES.md`.
 - **D2 Both night looks:** both stay selectable as worlds: 藍 night and the electric 殻 (`kaku`).
 - **D3 回廊 KAIRO:** the visible name. The remaining "Bunki" captions are being replaced.

@@ -106,7 +106,7 @@ in this list.
 | `docs/redesign/plan/BUILD_BRIEF.md`                              | Living Shelf as the look                   | note   |
 | `docs/redesign/plan/STAGE2_PLAN.md`                              | the vision as the north star for looks     | note   |
 | `docs/redesign/concepts/JUDGEMENT.md`                            | the choice of Living Shelf                 | note   |
-| `docs/redesign/vision/VISION.md`, `VISION-ONE-PAGE.md`           | three Japans on every screen               | note   |
+| the vision paper and its one page (private notes)                | three Japans on every screen               | note   |
 | `docs/redesign/CLOUD_MISSION.md`, `research/INSPO.md`            | the same                                   | note   |
 | `docs/redesign/build/skin/TOKENS.md`                             | the Living Shelf skin                      | note   |
 | `docs/prompts/KAIRO_EXCELLENCE_SPEC_2026-08-08.md`               | "the taste" as a standing prompt           | note   |

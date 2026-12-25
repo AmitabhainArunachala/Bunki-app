@@ -2,14 +2,14 @@
 
 > **Look: replaced on 2026-12-22.** The visual target is [`design/target/README.md`](../../../design/target/README.md). Kept as the record of an earlier direction; where they differ on look, the target wins.
 
-**North star:** `vision/VISION.md` (holistic; his brief is the core) and `vision/JOHN_10-08_VERBATIM.md` (his words; message 9 is THE BAR).
+**North star:** the vision paper (holistic; his brief is the core) and his messages, both kept in his private notes (message 9 is THE BAR).
 
 **Never:** merge to main, deploy, force-push, weaken a behavioural verifier, or touch the storage markers, card ids or ledger keys.
 
 ## Lanes
 | Lane | Who | Where | Owns |
 |---|---|---|---|
-| Vision | Claude workflow wf_a643fb52-423 (11 agents) | `redesign/vision/` | VISION.md, VISION-ONE-PAGE.md |
+| Vision | Claude workflow wf_a643fb52-423 (11 agents) | the owner's private notes | the vision paper and its one-page version |
 | Concepts | Claude workflow wf_c4c6c1b5-32e (relaunched after the vision, with VISION.md as its frame) | `redesign/concept-*/` | 4 concepts (3 evolutions + 白紙 from scratch); SPEC.md, motion.webm and motion-frames.png per concept; 4 judges, including THE BAR panel |
 | Foundation | Codex **Sol** (gpt-6.1-sol), `briefs/SOL_FOUNDATION_BRIEF.md` | worktree `redesign_20261008`, branch `claude/redesign-20261008` | F1 baseline, F2 language law and lint, F3 tokens v2, F4 the tab-bar nav (Today · Read · Learn · Words · Me), F5 room stamps, F6 verify and draft PR |
 | Content | Codex **Astra** (gpt-6-astra) | worktree `n2n1_20261007`, branch `claude/n2n1-decks-20261007` (PR #124) | top-2,000 coverage, the diversity pass to zero habits, deck rebuild |

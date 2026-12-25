@@ -64,10 +64,12 @@ const LEVEL_NAMES = [
   'levelDistance',
   'nearLevelFirst',
 ];
-function levelWorld({ level = null, record = {} } = {}) {
+const HEADS = json('data/proprietary_safe/sem.json').edges;
+function levelWorld({ level = null, record = {}, clock = Date } = {}) {
   const context = vm.createContext({
-    D: { ...D, sem: json('data/proprietary_safe/sem.json').edges },
+    D: { ...D, sem: HEADS },
     S: { taken: [], srs: {}, obslog: [], ...record },
+    Date: clock,
     learnerLevel: () => level,
     wwTrail: () => [],
     wwDueToday: () => false,
@@ -102,21 +104,62 @@ test('above the level: at N5 an N3 word is, an N5 word is not; at N1 none is; wi
   expect(levelWorld()('aboveLearnerLevel("開催")')).toBe(false);
 });
 
-test('the word web’s word of the day is at the learner’s level (nearest it for N2); his last look-up still wins', () => {
-  const centre = (level, record) => levelWorld({ level, record })('wwDefault()');
-  // measured here, not by the app's own wordLevelNumber: JLPT from words.json, else dict.json
-  const levelOf = (w) =>
-    Number(D.words[w]?.jlpt) || Number(String(D.dict[w]?.jlpt || '').slice(1)) || null;
-  expect(levelOf(centre('N5').key)).toBe(5);
-  expect(levelOf(centre('N4').key)).toBe(4);
-  expect(levelOf(centre('N3').key)).toBe(3);
-  expect(levelOf(centre('N1').key)).toBe(1);
+/** A word's level, measured here and not by the app's own wordLevelNumber: JLPT from words.json, else dict.json, else
+ * the hardest kanji's Kanken rank (`kr`, 1 for 10級 up; the app reads the grade's name, `kk`). */
+const RANK_LEVEL = [null, 5, 5, 4, 4, 3, 3, 2, 2]; // rank 9 (準2級) and beyond are N1
+function measuredLevel(word) {
+  const listed =
+    Number(D.words[word]?.jlpt) || Number(String(D.dict[word]?.jlpt || '').slice(1)) || null;
+  if (listed) return listed;
+  const rank = Math.max(...[...word].map((c) => D.kanji[c]?.kr || 0));
+  return rank ? (RANK_LEVEL[rank] ?? 1) : null;
+}
+
+/** Every word the web can open on at this level: the day is handed in and walked forward until no new word comes, so
+ * the answer is the same whatever day this runs. (Read off the real calendar, this checked one word a day, and three of
+ * the 61, 過酷, 逆境 and 試練, have no listed level: on their days it failed every change in the gate, 2026-12-22.) */
+function wordsOfTheDay(level) {
+  let day = 0;
+  class Day extends Date {
+    constructor(...args) {
+      super(...(args.length ? args : [2027, 0, 1 + day, 12]));
+    }
+  }
+  const pick = levelWorld({ level, clock: Day });
+  const seen = new Set();
+  // one full turn of the list, and as long again with nothing new
+  for (let last = 0; day <= last * 2 + 7; day += 1) {
+    const { key, why } = pick('wwDefault()');
+    expect(why).toBe('day');
+    if (!seen.has(key)) last = day;
+    seen.add(key);
+  }
+  return [...seen];
+}
+
+test('the word web’s word of the day is at the learner’s level on every day there is (nearest it for N2)', () => {
+  const heads = Object.keys(HEADS).filter(
+    (w) => kanjiOf(w).length >= 2 && (D.dict[w] || D.words[w]),
+  );
+  const at = (...levels) => heads.filter((w) => levels.includes(measuredLevel(w))).sort();
+  for (const n of [5, 4, 3, 1]) {
+    expect(at(n).length, `N${n} has words`).toBeGreaterThan(1);
+    expect(wordsOfTheDay(`N${n}`).sort(), `N${n}`).toEqual(at(n));
+  }
   // the web has no N2 head: the nearest, N3 or N1
-  expect([1, 3]).toContain(levelOf(centre('N2').key));
-  expect(centre('N5')).toMatchObject({ why: 'day' });
-  // the learner's own look-up is the centre whatever the level
+  expect(at(2)).toEqual([]);
+  expect(wordsOfTheDay('N2').sort()).toEqual(at(1, 3));
+  // no level chosen: every head takes its turn
+  expect(wordsOfTheDay(null).sort()).toEqual([...heads].sort());
+});
+
+test('the learner’s own last look-up is the word web’s centre, whatever the level and the day', () => {
   const looked = { obslog: [[Date.now(), 'tap', 'word:開催', 2]] };
-  expect(centre('N5', looked)).toEqual({ type: 'word', key: '開催', why: 'looked' });
+  expect(levelWorld({ level: 'N5', record: looked })('wwDefault()')).toEqual({
+    type: 'word',
+    key: '開催',
+    why: 'looked',
+  });
 });
 
 /** M10, the next six (build plan items 9 to 14): what is nearest the learner's level comes first, nothing removed, and

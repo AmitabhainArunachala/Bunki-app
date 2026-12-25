@@ -1,0 +1,165 @@
+{
+  "about": "The order of the road. The words stand in MASTER-PLAN.md, part 7.",
+  "steps": [
+    {
+      "id": "0.1",
+      "name": "The study app, upgraded",
+      "touch": "your own app on phone and Mac, with the same number of cards on both",
+      "test": "both devices agree; a card marked tomorrow is there next morning from four; one copy of the record in its new form has been made, opened and compared",
+      "back": "open until the first answer on the new version, then only forward",
+      "needs": [],
+      "tests": []
+    },
+    {
+      "id": "0.2",
+      "name": "A copy that isn't on this Mac",
+      "touch": "one line: Last safe copy, tonight. Opened and compared.",
+      "test": "three things drawn by lot come back on another machine byte for byte, and a file left out on purpose is noticed",
+      "back": "nothing was moved, so there's nothing to undo",
+      "needs": [],
+      "tests": []
+    },
+    {
+      "id": "0.3",
+      "name": "One address, and somebody answers",
+      "touch": "one link that always opens the newest whole app, and on every screen somebody to ask, in writing or out loud, without a key of your own",
+      "test": "the walk is green at phone size and at the owner's window size, in English and Japanese, also with the date set to 29 December; from every screen an answer within two seconds in nine of ten tries, on a device that was never paired; every speaker counted and played to its end; the musts counted on this build, and none lost that was kept on 21 December",
+      "back": "the build before it is put back at the same address",
+      "needs": [
+        "0.1",
+        "0.2"
+      ],
+      "tests": []
+    },
+    {
+      "id": "1",
+      "name": "Two gates, and somebody beside you",
+      "touch": "the last of two equal words in a line, the way back to exactly that one, and the question how it is written",
+      "test": "test 6 in the small, and test 15; a save sent twice is one save",
+      "back": "the fields are left empty again; every line written meanwhile stays; no engine was changed; the mind can be taken off the list of openers",
+      "needs": [
+        "0.3"
+      ],
+      "tests": [
+        6,
+        15
+      ]
+    },
+    {
+      "id": "2",
+      "name": "Nothing gets lost, and it knows you",
+      "touch": "two piles of cards side by side, today's and the new one; then both devices without a network, and the whole record on an empty phone; then the question what went wrong this week",
+      "test": "tests 1 to 5, 8 and 16 with three years behind the learner, and test 1 with 250,000 answers; two devices give the date that one alone would have given",
+      "back": "the new rule runs silently beside the old one until no date differs without a reason",
+      "needs": [
+        "1"
+      ],
+      "tests": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        8,
+        16
+      ]
+    },
+    {
+      "id": "3",
+      "name": "One whole word, then ten, also out loud",
+      "touch": "an article whose words for today wear a line, any word anywhere, its full page without a network, one round with it out loud, and that word in tomorrow's line",
+      "test": "test 6 from 200 words in every room; test 7 on 3,000 fresh touches; seven days of rounds with one word and no two alike; test 14 begins",
+      "back": "the old word pages stay one touch away",
+      "needs": [
+        "2"
+      ],
+      "tests": [
+        6,
+        7,
+        14,
+        17
+      ]
+    },
+    {
+      "id": "4",
+      "name": "The talk",
+      "touch": "one sentence to Asahi about this morning's podcast, with your words on the screen while you speak, then the same story to Sakura, and eight minutes with the five words that keep failing",
+      "test": "tests 5, 10, 11, 17 and 18; for さけ next morning 7 in 10 with voices never heard, and ahead of the others by 2 in 10",
+      "back": "the mind is a socket: take it out, and written scenes with recorded voices go on; without the ear the waiter asks what you meant",
+      "needs": [
+        "3"
+      ],
+      "tests": [
+        5,
+        10,
+        11,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "5",
+      "name": "One press",
+      "touch": "今の while a podcast runs, then on YouTube inside the app, then on a page in Chrome",
+      "test": "test 9: of fifty presses 43 catch the right line and 26 the right word, and each clip begins and ends with a sentence; a card from YouTube plays its stretch again there; on foreign pages two marks in a hundred are wrong at most; on locked films the plug is off",
+      "back": "a room of its own; switched off, it leaves its cards",
+      "needs": [
+        "3"
+      ],
+      "tests": [
+        9
+      ]
+    },
+    {
+      "id": "6",
+      "name": "The stream",
+      "touch": "seven short films for exactly where you are, each with one line that says why it is there",
+      "test": "test 19: the reasons are true in 18 of 20 sets, a teacher finds six of seven fitting, and a week later more of their words are known by ear than of as many left out",
+      "back": "a room of its own; taken away, it leaves its cards",
+      "needs": [
+        "5"
+      ],
+      "tests": [
+        19
+      ]
+    },
+    {
+      "id": "7",
+      "name": "One finished place",
+      "touch": "門, as an old print and as Mirai, and today in between",
+      "test": "nine of ten strangers after ten seconds; next morning ahead of plain cards by ten answers of 96, on plain signs without any scenery",
+      "back": "the gate of today stays until this one is loved",
+      "needs": [
+        "3"
+      ],
+      "tests": []
+    },
+    {
+      "id": "8",
+      "name": "The hand, the exams",
+      "touch": "an empty sheet, and a paper that can't be won without Japanese",
+      "test": "tests 12 and 13",
+      "back": "the pages for strokes and tests that are there today stay one touch away",
+      "needs": [
+        "4"
+      ],
+      "tests": [
+        12,
+        13
+      ]
+    },
+    {
+      "id": "9",
+      "name": "The wide world",
+      "touch": "the table, the telephone, the games, the town, the novel, one after the other",
+      "test": "each room's own; and somebody comes back to it unasked",
+      "back": "each is a room of its own",
+      "needs": [
+        "4",
+        "5",
+        "7"
+      ],
+      "tests": []
+    }
+  ]
+}

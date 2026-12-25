@@ -1,6 +1,6 @@
 # Round 4 status (2026-10-10 04:24 JST)
 
-Round 4 is John's 14 answers from the side-by-side tour (`docs/redesign/vision/JOHN_10-08_TOUR_FEEDBACK.md`). **All four lanes are now merged in this head, together with 621 new cards for his two thin fields.**
+Round 4 is John's 14 answers from the side-by-side tour. **All four lanes are now merged in this head, together with 621 new cards for his two thin fields.**
 
 ## What is in this head
 - **Skin, cards, today:** built overnight on 10-08/09, each reviewed independently and fixed; merged and verified on 10-09.
