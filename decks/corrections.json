@@ -23,8 +23,23 @@
       "deck": "n1",
       "word": "nn-8f362355ae",
       "field": "kanji",
-      "was": [{ "c": "摩", "m": "chafe", "parts": ["麻", "手"], "st": 15 }],
-      "now": [{ "c": "摩", "m": "chafe", "parts": ["麻", "手"], "st": 15, "r": "さす" }],
+      "was": [
+        {
+          "c": "摩",
+          "m": "chafe",
+          "parts": ["麻", "手"],
+          "st": 15
+        }
+      ],
+      "now": [
+        {
+          "c": "摩",
+          "m": "chafe",
+          "parts": ["麻", "手"],
+          "st": 15,
+          "r": "さす"
+        }
+      ],
       "why": "with the right spelling the kanji has its reading"
     },
     {
@@ -47,10 +62,29 @@
       "deck": "n1",
       "word": "nn-29cc6605a6",
       "field": "kanji",
-      "was": [{ "c": "副", "m": "vice-", "parts": ["畐", "一", "口"], "st": 11 }],
+      "was": [
+        {
+          "c": "副",
+          "m": "vice-",
+          "parts": ["畐", "一", "口"],
+          "st": 11
+        }
+      ],
       "now": [
-        { "c": "取", "m": "take", "parts": ["耳", "又"], "st": 8, "r": "と" },
-        { "c": "分", "m": "part", "parts": ["八", "刀"], "st": 4, "r": "わ" }
+        {
+          "c": "取",
+          "m": "take",
+          "parts": ["耳", "又"],
+          "st": 8,
+          "r": "と"
+        },
+        {
+          "c": "分",
+          "m": "part",
+          "parts": ["八", "刀"],
+          "st": 4,
+          "r": "わ"
+        }
       ],
       "why": "the kanji of 取り分け"
     },
@@ -74,8 +108,23 @@
       "deck": "n1",
       "word": "nn-59c17c72e4",
       "field": "kanji",
-      "was": [{ "c": "兆", "m": "portent", "parts": ["儿", "八", "丿"], "st": 6 }],
-      "now": [{ "c": "兆", "m": "portent", "parts": ["儿", "八", "丿"], "st": 6, "r": "きざ" }],
+      "was": [
+        {
+          "c": "兆",
+          "m": "portent",
+          "parts": ["儿", "八", "丿"],
+          "st": 6
+        }
+      ],
+      "now": [
+        {
+          "c": "兆",
+          "m": "portent",
+          "parts": ["儿", "八", "丿"],
+          "st": 6,
+          "r": "きざ"
+        }
+      ],
       "why": "with the right spelling the kanji has its reading"
     },
     {
@@ -163,6 +212,21 @@
         ["の", ""]
       ],
       "why": "杞 had no reading (the country in 杞憂)"
+    },
+    {
+      "deck": "n2",
+      "word": "nn-80df7355d2",
+      "card": "nn-80df7355d2-72b2c650",
+      "field": "ruby",
+      "was": [
+        ["1日", "ついたち"],
+        ["8", ""]
+      ],
+      "now": [
+        ["1日", "いちにち"],
+        ["8", ""]
+      ],
+      "why": "1日8時間 is eight hours a day (いちにち), not the first of the month"
     }
   ]
 }

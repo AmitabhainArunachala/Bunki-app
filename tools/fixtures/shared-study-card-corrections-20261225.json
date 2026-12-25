@@ -12,8 +12,8 @@
     {
       "path": "prototypes/corridor/data/shared-study-content.json",
       "before": "f0d4b0e3a4d01101e1f3f3b956dc0b48a6845546",
-      "after": "6777a5185302296a650f2ae4936faf2a2cbf55f4",
-      "sha256": "c32284a2d5024cc8e451c46b865a2082c9896fb32f668b9ee859e70d6170a28d"
+      "after": "88bbf3dc35b7e797b3ec628f74f7513d5b94c901",
+      "sha256": "4258c199a106c62e05ff5d2e5728c35e42b6b65780aa1f544f80560887c203d6"
     },
     {
       "path": "prototypes/corridor/shared-study-paired-host.mjs",
@@ -156,8 +156,8 @@
     {
       "path": "scripts/shared-study-pin.json",
       "before": "9522a7a217e19bb24dec8199c937506e5a965276",
-      "after": "24acc101ffa2fa2d7d59032eb344bbf3db233a36",
-      "sha256": "26524033b9e677f534548012a3ed6a29f3b540b553272e23439a60e781ca08bd"
+      "after": "faa8a0294495fc8ee28634d3c5d5a6b5cf326c55",
+      "sha256": "a51d6d64cce4bf5617105633282be41425d9cc4b580cbec8e1e8a35a561e8493"
     },
     {
       "path": "scripts/shared-study-release.json",
