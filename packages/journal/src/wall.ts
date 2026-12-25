@@ -6,6 +6,8 @@ import type { Missing, Reply, Slip } from './types';
  */
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const LONGEST = { quote: 120, better: 160, hint: 200, why: 300, word: 60 };
+/** Stands in for a hint that gives the answer away. The correction itself is not lost. */
+export const PLAIN_HINT = 'ここをもう一度読んでみてください。どこを変えますか。';
 const MOST_SLIPS = 10;
 const MOST_WORDS = 12;
 
@@ -57,6 +59,15 @@ export function changed(quote: string, better: string): string {
   return better.slice(a, better.length - b);
 }
 
+/**
+ * Does the hint give the answer away? Short endings stand in many a harmless question (使いますか
+ * holds います), so three letters count only when the hint quotes them.
+ */
+function tells(hint: string, answer: string): boolean {
+  if (answer.length >= 4) return hint.includes(answer);
+  return answer.length === 3 && new RegExp(`[「『]〜?${answer}[」』]`, 'u').test(hint);
+}
+
 function slip(page: string, v: unknown): Slip | null {
   if (!isObject(v)) return null;
   const quote = text(v, 'quote', LONGEST.quote);
@@ -65,11 +76,8 @@ function slip(page: string, v: unknown): Slip | null {
   const why = text(v, 'why', LONGEST.why);
   if (!quote || !better || !hint || !why) return null;
   if (!page.includes(quote) || quote === better || !JAPANESE.test(better)) return null;
-  // a hint that holds the answer is no hint
-  if (hint.includes(better)) return null;
-  const answer = changed(quote, better);
-  if (answer.length >= 3 && hint.includes(answer)) return null;
-  return { quote, better, hint, why };
+  const told = tells(hint, better) || tells(hint, changed(quote, better));
+  return { quote, better, hint: told ? PLAIN_HINT : hint, why };
 }
 
 function missing(page: string, v: unknown): Missing | null {

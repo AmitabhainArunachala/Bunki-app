@@ -14,6 +14,7 @@ import {
   ownQuestion,
   OWN_QUESTIONS,
   pass,
+  PLAIN_HINT,
   put,
   receive,
   same,
@@ -71,13 +72,26 @@ describe('the wall', () => {
   it.each([
     ['words the learner never wrote', { quote: '楽しいでした' }],
     ['a correction that changes nothing', { better: '面白いでした' }],
-    ['a hint that holds the answer', { hint: '面白かったです、ですね。' }],
-    ['a hint that holds the part that changes', { hint: '「かったです」を使います。' }],
     ['a correction that is not Japanese', { better: 'was interesting' }],
     ['a missing reason', { why: '' }],
     ['a novel instead of a hint', { hint: 'あ'.repeat(500) }],
   ])('strikes out %s', (_, to) => {
     expect(pass(TEXT, slip(to))).toMatchObject({ reply: { slips: [] }, struck: 1 });
+  });
+
+  it.each([
+    ['holds the answer', { hint: '面白かったです、ですね。' }],
+    ['holds the part that changes', { hint: '「かったです」を使います。' }],
+    ['quotes a short answer', { quote: '面白い', better: 'います', hint: '「います」です。' }],
+  ])('keeps the correction and swaps a hint that %s', (_, to) => {
+    expect(pass(TEXT, slip(to))?.reply.slips).toMatchObject([{ hint: PLAIN_HINT }]);
+  });
+
+  it('leaves a good hint alone when the answer stands in it by chance', () => {
+    const page = '公園で犬があります。';
+    const hint = '犬は生き物ですか。そのとき、どの動詞を使いますか。';
+    const v = { slips: [{ quote: 'あります', better: 'います', hint, why: 'x' }] };
+    expect(pass(page, JSON.stringify(v))?.reply.slips).toMatchObject([{ hint }]);
   });
 
   it('strikes out a second slip on the same letters', () => {
