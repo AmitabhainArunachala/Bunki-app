@@ -1,0 +1,249 @@
+/* Areas: where one part of a page ends and the next begins (John, 2026-12-22: the dictionary's pages "kind of blend
+   together … that needs to be really sharp and clear breakages between areas and between themes"; "a different material in
+   every room", inside one overall look).
+
+   One idea: a part of a page stands on the material of the room it belongs to.
+     plate   the word web's ruled drafting sheet   what a word or a kanji is built from
+     page    the look's brightest paper            what it means
+     amber   the page's paper, warmed by the gold  how it is used, how it bends
+     book    the reader's fibre paper with a spine sentences to read
+     stone   the paper, darkened by the ink        its neighbours: near, easily confused
+     lacquer Learn's table, the page's dark point  practice
+     cloth   Me's binding, a breath of the red     the learner's own record
+
+   Three kinds of edge, and no others: a gap of open ground between two parts, a full-ink rule at the head of each part
+   with its name set large under it, and air (or the row's own hairline) between the items inside one. No corner is
+   rounded and no edge fades.
+
+   Every colour is mixed from the look the learner chose, so each look keeps its own light and no look needs its own list.
+   The file loads last. It hides nothing, and moves nothing but the few parts named under "order" below. Taking its link
+   out of index.html brings the old single slab back. tools/clear-breaks.test.mjs holds the grounds apart and the type readable in every look. */
+
+:is(body, #sheet) {
+  --area-gap: 14px;
+  --area-rule: 3px;
+  /* by day a blue laid on cream goes grey, so the two blue grounds are tinted from white */
+  --area-light: #ffffff;
+  --area-ground: color-mix(in srgb, var(--color-accent) 62%, var(--area-light));
+  --area-ink: var(--color-ink);
+  --area-page: var(--color-surface);
+  --area-plate: color-mix(in srgb, var(--color-accent) 14%, var(--area-light));
+  --area-amber: color-mix(in srgb, var(--color-gold) 21%, var(--tone-raised));
+  --area-book: color-mix(in srgb, var(--color-gold) 7%, var(--tone-raised));
+  --area-stone: color-mix(in srgb, var(--color-accent) 32%, var(--area-light));
+  --area-cloth: color-mix(in srgb, var(--color-signal) 20%, var(--tone-raised));
+  --area-lacquer: var(--color-lacquer);
+  --area-lacquer-ink: var(--color-lacquer-ink);
+  --area-lacquer-quiet: color-mix(in srgb, var(--color-lacquer-ink) 82%, var(--color-lacquer));
+  --area-lacquer-line: color-mix(in srgb, var(--color-lacquer-ink) 30%, var(--color-lacquer));
+  /* quiet type on a ground with colour in it needs more ink than on the bare paper */
+  --area-quiet: color-mix(in srgb, var(--color-ink) 90%, var(--tone-raised));
+  --area-grid: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  --area-grid-major: color-mix(in srgb, var(--color-accent) 17%, transparent);
+}
+:root:is([data-theme='rokusho'], [data-theme='yoru'], [data-theme='nami'], [data-theme='hakuu'], [data-theme='kaku']) :is(body, #sheet) {
+  --area-light: var(--tone-raised);
+  /* and at night gold laid on blue goes grey, so the warm ground is lit out of the dark */
+  --area-amber: color-mix(in srgb, var(--color-gold) 34%, var(--tone-shade));
+  --area-ground: color-mix(in srgb, var(--tone-shade) 60%, var(--tone-ground));
+}
+
+/* ==========================================================================
+   A word's page (and a grammar pattern's, which is laid out by the same rules). The page is a grid of siblings, each with
+   a ground and an inset drawn as a border of the same colour (rooms/words.css), so a part is made by giving its heading
+   and its rows one ground.
+   ========================================================================== */
+/* :where(), not :is(): a list with an id in it weighs as much as the id, and would outweigh every ground named below */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :where(p.eyebrow[data-sec], [data-sec='nearby'], .entry-rows, .senses, .gloss, .dictionary-homographs, .dictionary-opening, .dictionary-warning, .dictionary-full-door, .conj-table, .word-use, .word-mixups, .word-built, .formation, .grammar-note, .example, .more-examples, .teacher-door, .ai-tutor, .ws-near, .official-iji-dokun-fold, .ws-encounters, .learning-source, .study-fold, #word-capture-note, .context-picker, #kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, #paper-quest-word) {
+  --area: var(--area-page);
+  --color-muted: var(--area-quiet);
+  border-inline: var(--space-4) solid var(--area);
+  border-radius: 0;
+  background-color: var(--area);
+  background-image: none;
+  box-shadow: none;
+}
+/* the layered sheets behind the meanings and the forms belonged to the one slab */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.senses, .conj-table)::before { content: none; }
+
+/* each part's own ground */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow:is([data-sec='kanji'], [data-sec='built'], [data-sec='g-form']), .entry-rows, .word-built, .formation) { --area: var(--area-plate); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow:is([data-sec='use'], [data-sec='forms'], [data-sec='g-use']), .word-use, .conj-table, .grammar-note) { --area: var(--area-amber); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow[data-sec='examples'], .example, .more-examples, .teacher-door) { --area: var(--area-book); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow:is([data-sec='mixups'], [data-sec='g-rel']), .word-mixups, [data-sec='nearby'], .ws-near, .official-iji-dokun-fold) { --area: var(--area-stone); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-rel'] ~ .entry-rows { --area: var(--area-stone); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.ws-encounters, .learning-source, .study-fold, #word-capture-note, .context-picker) { --area: var(--area-cloth); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow[data-sec='practice'], #kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, #paper-quest-word) {
+  --area: var(--area-lacquer);
+  --area-ink: var(--area-lacquer-ink);
+  --color-ink: var(--area-lacquer-ink);
+  --color-muted: var(--area-lacquer-quiet);
+  --color-line: var(--area-lacquer-line);
+  color: var(--area-lacquer-ink);
+}
+/* the trial mark on a door takes the lighter reds it wears on every dark block */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(#kanji-course-unit-door, #kanji-room-door, #kanji-quest-door, #paper-quest-word)::after { border-color: #de5b43; color: #f1b3a5; }
+/* the tutor answers in paragraphs, so it stands on paper, after the doors */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ai-tutor { order: 43; }
+/* The order a word's page was written to have (editorial.css): its kanji, its meaning, how it is used, sentences, what it
+   is confused with, what is built on it. rooms/words.css gives every child a place at a higher weight, which had put the
+   last two before the sentences, and "Where I met this" between the word "Meaning" and the meanings */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='use'] { order: 11; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .word-use { order: 12; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='mixups'] { order: 24; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .word-mixups { order: 25; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='built'] { order: 26; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .word-built { order: 27; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .learning-source { order: 47; }
+
+/* the head of a part: open ground, the rule, its name. The rule is painted, not a border: a border would meet the inset's
+   at a slant */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow[data-sec], .ws-near, .ws-encounters, .learning-source, .official-iji-dokun-fold, .study-fold),
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] {
+  margin-top: var(--area-gap);
+  background-image: /* drawn: the rule at the head of a part */ linear-gradient(var(--area-ink) var(--area-rule), transparent var(--area-rule));
+  background-position: 0 0;
+  background-size: auto;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec],
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow,
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-sec > .ws-label,
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .learning-source > .eyebrow {
+  display: block;
+  padding: calc(var(--area-rule) + 13px) 0 8px;
+  border-top: 0;
+  font: 800 max(24px, var(--type-section))/1.25 var(--font-headword);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--area-ink);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow, html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-sec > .ws-label, html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .learning-source > .eyebrow { margin: 0; background: none; }
+/* the headings are written as small capitals; at this size they are set as names */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec]::first-letter, html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'] > p.eyebrow::first-letter, html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .ws-sec > .ws-label::first-letter { text-transform: uppercase; }
+
+/* the plate's ruling: 10 and 50 px, half a pixel, as on the word web */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(.entry-rows, .word-built),
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-built {
+  background-image:
+    /* drawn: the plate's grid */ linear-gradient(var(--area-grid-major) 0.5px, transparent 0.5px), linear-gradient(90deg, var(--area-grid-major) 0.5px, transparent 0.5px),
+    linear-gradient(var(--area-grid) 0.5px, transparent 0.5px), linear-gradient(90deg, var(--area-grid) 0.5px, transparent 0.5px);
+  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+  background-position: 0 0;
+  background-repeat: repeat;
+  background-origin: border-box;
+  background-clip: border-box;
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > p.eyebrow[data-sec='g-rel'] ~ .entry-rows { background-image: none; }
+
+/* sentences lie on the reader's fibre paper, a spine of the look's own colour down their left edge */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow[data-sec='examples'], .example, .more-examples, .teacher-door) { box-shadow: -5px 0 0 var(--color-accent); }
+
+/* the ground that shows between two parts, and the head's own corners */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:is(:has(> h2.headword), :has(.kj-hero > .hero-glyph))::before { background: var(--area-ground); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(h2.headword, .voice-say[data-voice-say='entry-headword'], p.depth-basis) { border-radius: 0; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > nav.word-jumps { border: 0; background: var(--area-page); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > .entry-sources { margin-top: var(--area-gap); padding-inline: var(--space-4); border-radius: 0; background: var(--area-page); }
+
+/* ==========================================================================
+   A kanji's page: the same parts. Its book is one element with a section for each, so each section takes the ground whole.
+   ========================================================================== */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-hero { margin: 0; border-radius: 0; }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-sec {
+  --area: var(--area-page);
+  --color-muted: var(--area-quiet);
+  margin: var(--area-gap) 0 0;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background-color: var(--area);
+  box-shadow: inset 0 var(--area-rule) 0 var(--area-ink);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-built { --area: var(--area-plate); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-idioms { --area: var(--area-amber); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-books-fold { --area: var(--area-book); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > :is(.kj-near, .official-iji-dokun-fold) { --area: var(--area-stone); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-practice { --area: var(--area-cloth); }
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-sec > h2.kj-label {
+  margin: 0 0 var(--space-2);
+  font: 800 max(24px, var(--type-section))/1.25 var(--font-headword);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--area-ink);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-sec > h2.kj-label::first-letter { text-transform: uppercase; }
+/* practice opens with Learn's own dark band, as on a word's page */
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-practice > h2.kj-label {
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
+  padding: 14px var(--space-4) 12px;
+  background: var(--area-lacquer);
+  color: var(--area-lacquer-ink);
+}
+html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book ~ .entry-sources { margin-top: var(--area-gap); border-radius: 0; background: var(--area-page); }
+
+/* ==========================================================================
+   The dictionary's own page: what you ask stands on the dark block a word's page opens with, and everything that answers
+   stands under it on paper.
+   ========================================================================== */
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']):not(.zen) #app > main { background: var(--area-ground); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > p.eyebrow {
+  margin: 0;
+  padding: var(--space-5) var(--space-4) var(--space-3);
+  background: var(--area-lacquer);
+  font: 800 max(28px, var(--type-title))/1.2 var(--font-headword);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--area-lacquer-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > p.eyebrow::first-letter { text-transform: uppercase; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .search-page {
+  padding: 0 var(--space-4) var(--space-3);
+  background: var(--area-lacquer);
+}
+/* the row of ways to look, and the plain lines beside it, take the block's light ink; the field and the answers keep the
+   paper's */
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .search-page > :is(.search-lenses, .search-page-hint, .skip-search-opener) {
+  --color-ink: var(--area-lacquer-ink);
+  --color-ink-2: var(--area-lacquer-ink);
+  --color-muted: var(--area-lacquer-quiet);
+  --color-line: var(--area-lacquer-line);
+  color: var(--area-lacquer-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .search-page > .nav-search-input { background: var(--area-page); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .search-page > .search-page-results:not(:empty) {
+  margin: var(--space-3) calc(-1 * var(--space-4)) calc(-1 * var(--space-3));
+  padding: var(--space-3) var(--space-4);
+  background: var(--area-page);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > :is(.words-sec, .saved-shelf, .ww, .today-dayword) {
+  --area: var(--area-page);
+  --color-muted: var(--area-quiet);
+  margin: var(--area-gap) 0 0;
+  padding: var(--space-4);
+  border: 0;
+  background-color: var(--area);
+  box-shadow: inset 0 var(--area-rule) 0 var(--area-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .saved-shelf { --area: var(--area-cloth); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .ww { --area: var(--area-plate); padding-inline: 0; }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .words-recent { --area: var(--area-stone); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > .words-index { --area: var(--area-amber); }
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > :is(.words-sec, .saved-shelf, .ww, .today-dayword) :is(h2.eyebrow, summary.eyebrow, .ww-eyebrow) {
+  font: 800 max(24px, var(--type-section))/1.25 var(--font-headword);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--area-ink);
+}
+html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > :is(.words-sec, .saved-shelf, .ww, .today-dayword) :is(h2.eyebrow, .ww-eyebrow)::first-letter { text-transform: uppercase; }
+
+/* in a forced palette the grounds are gone, so the rule at the head of each part is a real border */
+@media (forced-colors: active) {
+  html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > :is(p.eyebrow[data-sec], .ws-near, .ws-encounters, .learning-source, .official-iji-dokun-fold, .study-fold),
+  html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet:has(> h2.headword) > [data-sec='nearby'],
+  html:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) #sheet .kj-book > .kj-sec,
+  html[data-room='search']:not(#\#):not(#\#):not(#\#):not(#\#):not(#\#) body:not([data-view='drift']) .words-book > :is(.words-sec, .saved-shelf, .ww, .today-dayword) { border-top: var(--area-rule) solid CanvasText; }
+}

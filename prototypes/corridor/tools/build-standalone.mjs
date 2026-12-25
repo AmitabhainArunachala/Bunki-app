@@ -951,7 +951,7 @@ async function runCli(argv) {
     'linear-gradient(transparent, transparent)',
   );
   const roomStyles = {};
-  for (const room of ['today', 'read', 'learn', 'words', 'me', 'cards', 'motion']) {
+  for (const room of ['today', 'read', 'learn', 'words', 'me', 'cards', 'motion', 'areas']) {
     roomStyles[room] = withoutServedPlates(read(`rooms/${room}.css`), String.raw`\.\.\/`);
     assert.deepEqual(cssSiblingRefs(roomStyles[room]), [], `Standalone room stylesheet ${room} gained a sibling reference`);
   }
@@ -1333,6 +1333,7 @@ ${roomStyles.cards}
 ${roomStyles.motion}
 ${read('tighten.css')}
 ${depthStyles}
+${roomStyles.areas}
 </style>
 ${BODY}
 `;
@@ -1365,6 +1366,7 @@ ${roomStyles.cards}
 ${roomStyles.motion}
 ${read('tighten.css')}
 ${depthStyles}
+${roomStyles.areas}
 </style>
 </head>
 <body>

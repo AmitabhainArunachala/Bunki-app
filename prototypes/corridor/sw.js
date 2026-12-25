@@ -67,6 +67,8 @@ const SHELL = [
   'rooms/page-light.css',
   'tighten.css',
   'depth.css',
+  // the parts of a dictionary page, each on its own ground
+  'rooms/areas.css',
   'print/ink-hoku-nami.png',
   'corridor.js',
   // G3 — the eleven seams corridor.js imports at boot
