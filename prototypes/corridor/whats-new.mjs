@@ -115,6 +115,16 @@ export const ROWS = Object.freeze([
     needs: 'voice',
   },
   {
+    id: 'even-voices',
+    ja: '同じ大きさの声、正しい高低',
+    en: 'Even voices, the right pitch',
+    lineJa: '四人の声の大きさがそろい、ことばは書かれたとおりに読まれるので高低も正しくなりました。飴と雨、橋と箸を聞きくらべてください。',
+    lineEn: 'The four voices are equally loud, and a word is spoken from its writing, so it keeps its pitch. Compare 飴 with 雨, or 橋 with 箸.',
+    go: '?read=bunki-essay-n1-city&word=%E8%81%B7%E6%A5%AD',
+    land: { see: '#sheet' },
+    needs: 'voice',
+  },
+  {
     id: 'read-aloud',
     ja: '読みものを全部聞く',
     en: 'Whole texts read aloud',

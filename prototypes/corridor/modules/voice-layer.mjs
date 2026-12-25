@@ -26,6 +26,8 @@ import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.
 import { appVoiceEndpoint, createVoiceClient } from './voice-client.mjs';
 import { createArticleBreakState, createPocketPlayer, createReaderMediaSession, evaluateArticleBreakOffer, gapSleep, liveSource, openLive, pageTimer, recordReaderReveal, skipArticleBreakOffer } from './reader-pocket.mjs';
 import { VOICE_LINE_STANDS_MS, VOICE_SETTINGS, VOICE_SOURCES, VOICE_WORDS, voiceLineOf, voiceSettingsLine, voiceShortOf } from './voice-lines.mjs';
+import { createVoiceLevel } from './voice-level.mjs';
+import { spokenForm, spokenPhrase } from './voice-readings.mjs';
 import { FLOOR, applyTone, contrast, groundUp, over, rgbaOf, toneFor } from './voice-tone.mjs';
 import { SPEEDS, createVoiceSeam, resolveManualPassage, spokenSentences, spokenText, unspokenRanges, voiceKeyOf } from './voice-seam.mjs';
 
@@ -203,13 +205,18 @@ export function cardVoiceKey(node) {
   return voiceKeyOf('word', `card.${a.toString(36)}.${b.toString(36)}`);
 }
 
-/** What one word's control asks of the seam: the text in its canonical form and the word's voice key. His tap on 音 and
- * the answer saying itself ask the same, so they share one kept clip (B3). */
-export function wordVoiceRequest(text, word = '', voiceKey = null) {
+/** What one word's control asks of the seam: the word as it is written with its reading beside it, or the reading alone
+ * where the written word would be read as another (voice-readings.mjs), and the word's voice key. His tap on 音 and the
+ * answer saying itself ask the same, so they share one kept clip (B3). `usual` is the reading the app's own list gives the
+ * word. The private preview's recordings are named by the reading: with a `voiceKey` of its own the text stays as given. */
+export function wordVoiceRequest(text, word = '', voiceKey = null, usual = '') {
   let normal = '';
   try { normal = normaliseSpeechText(String(text || '')); } catch { /* nothing to say */ }
-  return { text: normal, voiceKey: voiceKey ?? voiceKeyOf('word', word || normal) };
+  if (voiceKey !== null) return { text: normal, voiceKey };
+  return { ...spokenForm(word, normal, usual), voiceKey: voiceKeyOf('word', word || normal) };
 }
+/** A turn that begins with a word: its first sentence carries the word's reading. */
+export const withReading = (reads, { reading } = {}) => (reading && reads.length ? [{ ...reads[0], reading }, ...reads.slice(1)] : reads);
 
 /** Today's spend, for the status line. The server's day runs from 00:00 UTC. When the server sends the day's own
  * figures they are shown as they are; until then it is what the total has grown by since this device first looked today
@@ -710,13 +717,15 @@ export function installVoiceLayer(host) {
   // cancellation path, with a data: URL only for clips already bound by the seam.
   // A recording that is still arriving plays on the same element too, from a media source fed piece by piece.
   let finishSaved = null;
+  // the four voices at one loudness (voice-level.mjs): the seam prepares each clip, this player plays what was prepared
+  const level = createVoiceLevel({ env: doc.defaultView || globalThis });
   const LiveSource = liveSource(doc.defaultView);
   const playback = {
     ...speechPlayer,
     live: LiveSource !== null,
     play(clip, rate) {
       finishSaved?.('stopped');
-      if (!clip.saved && !clip.stream) return speechPlayer.play(clip, rate);
+      if (!clip.saved && !clip.stream) return speechPlayer.play(level.of(clip), rate);
       // the element changes hands: a clip the other player still holds would take this one's end for its own
       speechPlayer.stop();
       return new Promise((resolve, reject) => {
@@ -742,7 +751,7 @@ export function installVoiceLayer(host) {
             audio.preservesPitch = true;
             audio.src = live.url;
           } else {
-            const { bytes, contentType } = clip;
+            const { bytes, contentType } = level.of(clip);
             let binary = '';
             for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
             audio.src = `data:${contentType.split(';')[0]};base64,${btoa(binary)}`;
@@ -780,7 +789,7 @@ export function installVoiceLayer(host) {
         doc.querySelector?.('.listen-row[data-voice-state="idle"][data-voice-silent]')) host.refreshListenRow?.();
   });
   const seam = createVoiceSeam({
-    client, player, store: clips,
+    client, player, store: clips, level,
     // between two sentences nothing waits on a timer while the page is hidden (L1): a hidden page's timers stop; the
     // retry after a 503 waits on the same gap, and the device store's wait is the page's clock (fix round 1)
     gapSleep: gapSleep(doc),
@@ -878,6 +887,10 @@ export function installVoiceLayer(host) {
   /** Whether `button` is saying a turn its own tap started (not a read that started by itself). */
   const tapSpeaking = (button) => !!button && spoken?.button === button && !spoken.automatic && !!spoken.session && !spoken.session.ended;
 
+  /** Whether that turn has been asked for and nothing of it has sounded yet. A press now is the same wish again: it must not
+   * take the sound away that is on its way. */
+  const tapLoading = (button) => tapSpeaking(button) && !spoken.voiced && spoken.session.state === 'loading';
+
   /** Whether something the learner pressed is still being said (a tutor's reply, an example, a card's back, a selection), the
    * article's own read aside (readerBusy). A word that would say itself waits for none of these and cuts none of them: only
    * pause stops what a press started. A control whose screen has gone says nothing more (rescan ends it). */
@@ -911,6 +924,7 @@ export function installVoiceLayer(host) {
     // A read the app starts that is not a tap (`toggle` false: the Speak room's line) never stops itself this way.
     // a press takes away the line an earlier press left (the line stands until the next press)
     if (!automatic && toggle) dropLine();
+    if (!automatic && toggle && tapLoading(button)) return spoken.session;
     if (!automatic && toggle && tapSpeaking(button)) { seam.stop(); return null; }
     // a press's line stands for its four seconds; a read the app starts (the Speak room's line) hands it on as it was
     const tell = (line, why) => (toggle ? standLine(onNote, line, why) : onNote?.(line, why));
@@ -1471,6 +1485,14 @@ export function installVoiceLayer(host) {
     if (type === 'grammar') return voiceKeyOf('word', shownText(node.closest('#sheet').querySelector('h2.headword')) || id);
     return passageKey(node) || voiceKeyOf('word', cardWord() || 'sentence');
   };
+  const askWord = (text, word) => wordVoiceRequest(text, word, manualPassage ? voiceKeyOf('word', word || text) : null, host.usualReading?.(word) || '');
+  /** The first sentence of a turn that begins with a word: { text, reading? }, without the word's key. */
+  const wordSaid = (text, word) => { const { text: said, reading } = askWord(text, word); return reading ? { text: said, reading } : { text: said }; };
+  const headwordReads = (node, type) => {
+    const text = entryVoiceText(node, type);
+    const said = text && type === 'word' ? wordSaid(text, shownText(node, '.headword-alt')) : null;
+    return said?.reading ? [said] : text ? japaneseSentences(text) : null;
+  };
   const kanaOnly = (text) => text.replace(/[^\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, '');
   function authoredQuotePlan(node) {
     const page = doc.defaultView;
@@ -1640,9 +1662,8 @@ export function installVoiceLayer(host) {
       read: (node) => {
         const { type } = sheetNode(node);
         if (type !== 'word' && type !== 'grammar' && type !== 'idiom' && type !== 'particle') return null;
-        const text = entryVoiceText(node, type);
-        if (!text) return null;
-        return { sentences: japaneseSentences(text), voiceKey: sheetKey(node), single: true };
+        const sentences = headwordReads(node, type);
+        return sentences && { sentences, voiceKey: sheetKey(node), single: true };
       } },
     { id: 'kanji-reading', find: '#sheet dl.kv[data-kanji-readings] > dd', at: 'append',
       read: (node) => ({ sentences: [...node.querySelectorAll('.reading-item')].map((item) => ({ text: kanaOnly(shownText(item)) })).filter((s) => s.text),
@@ -1650,7 +1671,10 @@ export function installVoiceLayer(host) {
     { id: 'example', find: '#sheet .example > p.example-ja, #sheet p.teacher-source-quote, #sheet p.sent-reader', at: 'before',
       read: (node) => ({ sentences: japaneseSentences(shownText(node)), voiceKey: sheetKey(node) }) },
     { id: 'phrase', find: '#sheet .use-phrase > p.use-ja', at: 'before',
-      read: (node) => ({ sentences: japaneseSentences(node.dataset.kana || shownText(node)), voiceKey: sheetKey(node), single: true }) },
+      read: (node) => {
+        const said = manualPassage ? { text: node.dataset.kana || shownText(node) } : spokenPhrase(shownText(node), node.dataset.kana);
+        return { sentences: withReading(japaneseSentences(said.text), said), voiceKey: sheetKey(node), single: true };
+      } },
     { id: 'deck-passage', find: '.kp .kp-card .kp-eyebrow', at: 'append',
       read: (node) => ({ sentences: passageSentences(node.closest('.kp-card')?.querySelector('.kp-sentence')), voiceKey: cardVoiceKey(node) }) },
     { id: 'review-passage', find: '.review-face p.review-cloze, .review-face p.sentence-recall-cue', at: 'append',
@@ -1664,6 +1688,7 @@ export function installVoiceLayer(host) {
     { id: 'lesson-word', find: '.review-face > .review-front[data-lesson-say]', at: 'after', appOnly: true, onCard: true,
       read: (node) => {
         const reads = (node.dataset.lessonSay || '').split('・').map((text) => ({ text: kanaOnly(text) })).filter((one) => one.text);
+        if (reads.length === 1) reads[0] = wordSaid(reads[0].text, shownText(node));
         return { sentences: reads, voiceKey: voiceKeyOf('word', shownText(node)), single: reads.length === 1 };
       } },
     // Every article can be heard: a saved publisher article, a pasted, PDF or picture text, a tutor-written reading.
@@ -1907,6 +1932,7 @@ export function installVoiceLayer(host) {
       const reading = shownText(card.querySelector('.kp-reading')) || term;
       const key = manualPassage ? cardVoiceKey(card) : voiceKeyOf('word', term || card.dataset.card || 'card');
       const word = answer.querySelector('.kp-word');
+      const said = wordSaid(reading, term);
       const recorded = () => hasRecording(key, answerReads(reading).filter(one => isJapaneseEnough(one.text)));
       if (stored && prior) {
         const was = answerSays.get(prior);
@@ -1935,9 +1961,9 @@ export function installVoiceLayer(host) {
           dropMark(say);
           return;
         }
-        const reads = manualPassage ? answerReads(reading) : answerReads(reading, passageSentences(card.querySelector('.kp-sentence')),
+        const reads = manualPassage ? answerReads(reading) : answerReads(said.text, passageSentences(card.querySelector('.kp-sentence')),
           japaneseSentences(shownText(answer.querySelector('.kp-def'))), japaneseSentences(shownText(answer.querySelector('.kp-note-passage'))));
-        speakFrom(say, { sentences: reads.filter((one) => isJapaneseEnough(one.text)), voiceKey: key, single: manualPassage,
+        speakFrom(say, { sentences: withReading(reads, said).filter((one) => isJapaneseEnough(one.text)), voiceKey: key, single: manualPassage,
           onNote: (line) => { say.title = line || ''; note(line); } });
       });
       // at the line's end, after the word type, where the old 音 stood (tighten.css keeps its share of the line to that 音's)
@@ -1946,7 +1972,7 @@ export function installVoiceLayer(host) {
       const shown = card.dataset.card || term;
       if (saidCard !== shown) {
         saidCard = shown;
-        if (!stored && host.bySelf?.() && isJapaneseEnough(reading)) speakFrom(say, { sentences: [{ text: reading }], voiceKey: key, single: true, automatic: true });
+        if (!stored && host.bySelf?.() && isJapaneseEnough(reading)) speakFrom(say, { sentences: [said], voiceKey: key, single: true, automatic: true });
       }
     }
   }
@@ -2308,7 +2334,7 @@ export function installVoiceLayer(host) {
     playSkyRecording({ button, text, word, feedback }) {
       if (readerBusy()) { feedback('reader'); return null; }
       if (typeof seam.readKept !== 'function' || host.view() !== 'drift' || doc.hidden || !button?.isConnected || button.closest('[inert]')) return null;
-      const ask = wordVoiceRequest(text, word);
+      const ask = askWord(text, word);
       if (!ask.text) return null;
       return speakFrom(button, {
         sentences: [{ text: ask.text }], voiceKey: ask.voiceKey, single: true, keptOnly: true,
@@ -2320,15 +2346,17 @@ export function installVoiceLayer(host) {
     sayWord({ text, word, button, onNote, automatic = false, withSentence = false }) {
       // Even a detached review control must not fall back to the answer as its preview key.
       const card = manualPassage && (withSentence || button?.id === 'card-say' || button?.id === 'card-say-front');
-      const ask = wordVoiceRequest(text, card ? 'card' : word, manualPassage ? cardVoiceKey(button) : null);
+      const own = manualPassage ? cardVoiceKey(button) : null;
+      const ask = own ? wordVoiceRequest(text, '', own) : askWord(text, card ? 'card' : word);
       // The usual answer tap adds the card sentence. The manual preview has a separate passage control.
       const sentence = withSentence && !manualPassage && !automatic ? cardSentence() : [];
-      return speakFrom(button, { sentences: ask.text ? answerReads(ask.text, sentence) : [], voiceKey: ask.voiceKey,
+      return speakFrom(button, { sentences: ask.text ? withReading(answerReads(ask.text, sentence), ask) : [], voiceKey: ask.voiceKey,
         single: !sentence.length, onNote, automatic });
     },
     /** Whether a control is saying the turn its own tap started: a further tap stops it (corridor.js asks this before it
      * ends the card's other sounds, so that a tap during the answer's word said by itself starts the control's turn). */
     tapSpeaking,
+    tapLoading,
     /** What the review card's question side may say, from plain inputs (modules/card-audio.mjs): { text, word } or null. */
     frontVoice: reviewFrontVoice,
     /** The switch "Highlight what is being read" was changed: a band that is drawn goes at once; with it on again the
@@ -2352,7 +2380,7 @@ export function installVoiceLayer(host) {
     canSay: (text = null, word = '') => {
       if (manualPassage || readerBusy() || pressedReadOn()) return false;
       if (text == null) return !seam.cannot();
-      const ask = wordVoiceRequest(text, word);
+      const ask = askWord(text, word);
       return !seam.cannot(ask.voiceKey, ask.text);
     },
     /** The Speak room (speak.js, through corridor.js's host): her line's Japanese by the rule her listen mark reads, her

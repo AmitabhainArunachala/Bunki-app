@@ -63,11 +63,13 @@ test('a tapped legacy answer includes every passage sentence and preserves word,
   const fixture=deck(),reads=[];
   const mount=runInNewContext(area(voice,'function mountStudyCard(','function mountDeckFront(')+'\nmountStudyCard',{
     ...env,VOICE_WORDS:{listen:['聞く','Listen']},cardMark:id=>Object.assign(n('card-voice'),{id}),
+    wordSaid:(text,word)=>layer.wordVoiceRequest(text,word),
     speakFrom:(btn,plan)=>reads.push(plan),saidCard:null});
   mount(fixture.root);assert.equal(reads.length,0);
   const control=fixture.word.childNodes.find(el=>el.id==='kp-listen-word');assert(control);
   control.click();assert.equal(reads.length,1);
-  assert.equal(joined(reads[0]),'もり'+full+'木が多い。緑です。');
+  assert.equal(joined(reads[0]),'森'+full+'木が多い。緑です。');
+  assert.equal(reads[0].sentences[0].reading,'もり','the word is said as written, its reading beside it');
 });
 test('on the deck, passage means all surrounding sentences in both zoom settings, not the answer',()=>{
   const rule=rules().find(r=>r.id==='deck-passage');assert(rule,'primary deck-passage mark');

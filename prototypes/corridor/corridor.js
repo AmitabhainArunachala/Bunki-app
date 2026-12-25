@@ -16156,6 +16156,8 @@ function speakCardReading(text, btn, word = '', { automatic = false, withSentenc
   // a second tap on a card's control that is speaking its own turn stops it (retireCardSpeech would otherwise end it and start
   // it again). A tap while the answer's word says itself is not a second tap: that word ends and the control's own turn starts.
   // The word box's 音 stays as it was (R7, 2026-11-11): a second tap says its word again from the top.
+  // While the word is still on its way a further tap leaves it so: the first tap is not lost.
+  if (!automatic && voiceLayer?.tapLoading?.(btn)) return;
   if (!automatic && btn?.id !== 'mini-voice' && voiceLayer?.tapSpeaking?.(btn)) { retireCardSpeech(); return; }
   retireCardSpeech();
   stopReadAloud(); stopRecAudio(); stopSentenceListening();
@@ -40172,6 +40174,8 @@ if (typeof window !== 'undefined' && !window.__CORRIDOR_BUNDLE__) {
       deckWordReading: (cardId) => deckCardReading(cardId),
       // and its dictionary form: the control keys its voice by it, as the answer side does (one word, one clip)
       deckWordTerm: (cardId) => deckCardReading(cardId, 'term'),
+      // the reading the app's own list gives a written word (人気 is にんき): another reading is asked for in kana
+      usualReading: (word) => D.words?.[word]?.r || D.dict?.[word]?.r || '',
       passage: () => (S.view === 'reader' ? passage() : null),
       cardRevealed: () => S.view === 'review' && !!S.review?.revealed,
       askedAnswer: reviewAskedAnswer,
