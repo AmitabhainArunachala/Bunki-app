@@ -3,11 +3,23 @@ import {dayBounds,newCardLimit,payloadHash} from './vendor/shared-study-engine/c
 /** The record of a device that is paired with nothing. */
 export const PREVIEW_SCOPE='test-bunki-shared-preview';
 
+/** The unpaired trial's own record, and no other learner's. */
+function requireTrial(scope) {
+  if (scope?.learner!==PREVIEW_SCOPE||scope.environment!==PREVIEW_SCOPE||!String(scope.installation).startsWith('test-bunki-')) throw Error('preview-scope-required');
+}
+
+/** The record as it stands, when the engine can go on with it. */
+async function readRecord(store) {
+  const state=await store.readState();
+  if (state.head!==state.appliedSeq||state.projection.error||state.projection.updateRequired) throw Error('preview-replay-blocked');
+  return state;
+}
+
 /** The record's own answers and changes, settled in the order they were made. A paired record's server does this; nobody
  * does it for this one, and the engine counts a day's cards from settled changes only, so a raised limit that stayed
  * pending had its cards refused. Each is received at the time it was made: at the present time, a change "from tomorrow"
- * would move on by a day at every opening. Only a new time zone is received with the last answer. On a page left open past
- * midnight the answers after it were still judged by the old zone's day, and by the new one's some would be refused. */
+ * would move on by a day at every opening. Where several waited together (settleAsSaved could not run), a new time zone
+ * is received with the last answer: the answers after it were still judged by the old zone's day. */
 async function settleOwn(store,state) {
   const own=Object.values(state.local).sort((a,b)=>a.event.dseq-b.event.dseq);
   if (!own.length) return state;
@@ -21,17 +33,26 @@ async function settleOwn(store,state) {
   return store.readState();
 }
 
+/** Settles each of the record's own changes as it is saved. While one waits, the engine judges it again at the time of
+ * every later save: an answer given before midnight was judged after it by a new zone's day and refused as not due, and
+ * its card was offered again. What cannot be settled now (a full device) waits for the next save or the next opening.
+ * `locked(run)` is the page's one lock: settling and granting both number the record's next rows. */
+export function settleAsSaved(store,locked) {
+  requireTrial(store?.scope);
+  return store.subscribe(committed=>{
+    if (committed&&!Object.keys(committed.state.local).length) return;
+    void Promise.resolve(locked(async()=>settleOwn(store,await readRecord(store)))).catch(()=>{});
+  });
+}
+
 /** The unpaired trial's new cards for the study day `now` falls in. It was one grant at the first install, so from the
  * second day on the room offered nothing at all. This tops the day up to the engine's own limit and is safe to ask for
  * again: a day already filled gets nothing more. The day is the engine's (dayBounds), because the engine refuses a grant
  * for any other. Only this device's own trial record may be given cards here; a paired record's come from its server. */
 export async function grantPreviewDay(store,{now=Date.now}={}) {
   const scope=store?.scope;
-  if (scope?.learner!==PREVIEW_SCOPE||scope.environment!==PREVIEW_SCOPE||!String(scope.installation).startsWith('test-bunki-')) throw Error('preview-scope-required');
-  let state=await store.readState();
-  if (state.head!==state.appliedSeq||state.projection.error||state.projection.updateRequired) throw Error('preview-replay-blocked');
-  state=await settleOwn(store,state);
-  const p=state.projection;
+  requireTrial(scope);
+  const state=await settleOwn(store,await readRecord(store)),p=state.projection;
   // the record's own clock never runs backwards, so a device whose clock was set back still gets a grant the engine takes
   const rows=Object.values(state.canonical),ts=Math.max(now(),0,...rows.map(row=>row.rt)),settings={...p.settings};
   for (const row of p.pendingSettings) if (row.effectiveAt<=ts) settings[row.key]=row.value;
@@ -39,9 +60,12 @@ export async function grantPreviewDay(store,{now=Date.now}={}) {
   const granted=p.permitGrants.filter(g=>g.startsAt<bounds.endsAt&&g.endsAt>bounds.startsAt).reduce((sum,g)=>sum+g.count,0);
   const count=Math.max(0,newCardLimit(settings,ts)-granted);
   if (!count) return {kind:'already-granted',count:0};
+  // a day's cards are numbered from the names that are free: two zones can have the same date without an hour in common
+  const permitIds=[];
+  for (let n=1;permitIds.length<count;n+=1) { const id=`preview-intro-${bounds.day}-${n}`; if (!p.permits[id]) permitIds.push(id); }
   const dseq=Math.max(0,...rows.filter(row=>row.event.install==='@server').map(row=>row.event.dseq))+1;
   const event={v:4,id:`@server:${dseq}`,learner:scope.learner,install:'@server',dseq,base:state.appliedSeq,ts,epoch:state.epoch,policy:'nsrs-policy-v1',type:'permit-grant',
-    data:{install:scope.installation,permitIds:Array.from({length:count},(_,i)=>`preview-intro-${bounds.day}-${granted+i+1}`),...bounds}};
+    data:{install:scope.installation,permitIds,...bounds}};
   const seq=state.head+1;
   await store.reconcile({events:[{seq,rt:ts,authority:'server',event,bodyHash:payloadHash(event)}],head:seq});
   if ((await store.readProjection()).outcomes[event.id]?.status!=='applied') throw Error('preview-grant-refused');

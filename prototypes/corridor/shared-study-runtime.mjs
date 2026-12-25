@@ -3,7 +3,7 @@ import {attachSharedStudyAudioPreparation} from './shared-study-audio-preparatio
 import {loadSharedContent} from './shared-study-content.mjs';
 import {createContentHistory} from './shared-study-content-history.mjs';
 import {createSharedStudyStorage} from './shared-study-storage.mjs';
-import {PREVIEW_SCOPE,grantOnOpening,grantPreviewDay} from './shared-study-preview-day.mjs';
+import {PREVIEW_SCOPE,grantOnOpening,grantPreviewDay,settleAsSaved} from './shared-study-preview-day.mjs';
 
 const runtimeByHost=new WeakMap();
 let previewRuntime=null;
@@ -95,10 +95,11 @@ export function sharedStudyRuntime({local=false}={}) {
       const identity={learner:PREVIEW_SCOPE,environment:PREVIEW_SCOPE,installation,mode:existing?'open':'fresh'};
       const storage=createSharedStudyStorage({databaseName:'bunki-shared-study-preview-v1'});
       const presentation=globalThis.matchMedia?.('(max-width: 600px)')?.matches?'phone':'desktop';
+      const locked=run=>navigator.locks.request(PREVIEW_LOCK,run);
       // the day's cards on every opening, and again when the room asks (a page left open past midnight, a raised limit)
       const adapter=await openAdapter({content,storage,identity,presentation,canRequestNewCards:true,
-        transport:{reserveNewPermits:({store})=>navigator.locks.request(PREVIEW_LOCK,()=>grantPreviewDay(store))},
-        initialize:({store})=>grantOnOpening(store,{existing:Boolean(existing)})});
+        transport:{reserveNewPermits:({store})=>locked(()=>grantPreviewDay(store))},
+        initialize:async({store})=>{ await grantOnOpening(store,{existing:Boolean(existing)}); settleAsSaved(store,locked); }});
       if (!existing) localStorage.setItem(key,installation);
       if (globalThis.bunkiSharedStudyHost) throw Error('shared-host-superseded');
       return prepare(adapter);

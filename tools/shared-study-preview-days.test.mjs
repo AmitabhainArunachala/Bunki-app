@@ -9,6 +9,7 @@ import { createBunkiStudyAdapter } from '../prototypes/corridor/study-engine-ada
 import {
   grantOnOpening,
   grantPreviewDay,
+  settleAsSaved,
 } from '../prototypes/corridor/shared-study-preview-day.mjs';
 import {
   createMemoryAdapter,
@@ -45,11 +46,19 @@ const content = {
   },
 };
 
-async function open({ storage, at, fresh = false }) {
+// `waiting`: what is saved stays unsettled until the next opening, as the app before 25 December left it
+async function open({ storage, at, fresh = false, waiting = false, timezone = 'Asia/Tokyo' }) {
   const clock = { at };
   const now = () => clock.at;
   let n = 0;
-  const grant = ({ store }) => grantPreviewDay(store, { now });
+  // the page's one lock (navigator.locks in the browser): settling and granting take turns
+  let turn = Promise.resolve();
+  const locked = (run) => {
+    const mine = turn.then(run);
+    turn = mine.catch(() => {});
+    return mine;
+  };
+  const grant = ({ store }) => locked(() => grantPreviewDay(store, { now }));
   const adapter = await createBunkiStudyAdapter({
     content: structuredClone(content),
     storage,
@@ -58,15 +67,24 @@ async function open({ storage, at, fresh = false }) {
       environment: SCOPE,
       installation: 'test-bunki-day-check',
       mode: fresh ? 'fresh' : 'open',
+      timezone,
     },
     now,
     uuid: () => `${at}-${++n}`,
     canRequestNewCards: true,
     isOnline: () => true,
     transport: { reserveNewPermits: grant },
-    initialize: grant,
+    initialize: async ({ store }) => {
+      await grant({ store });
+      if (!waiting) settleAsSaved(store, locked);
+    },
     intentStorage: null,
   });
+  /** until every saved change is settled, as the page does by itself a moment after each one */
+  const settled = () =>
+    vi.waitFor(async () =>
+      expect(Object.keys((await adapter.store.readState()).local)).toHaveLength(0),
+    );
   const view = () =>
     studyDayView(adapter.backend.readProjection(), adapter.catalog, {
       at: now(),
@@ -74,7 +92,7 @@ async function open({ storage, at, fresh = false }) {
       queue: adapter.backend.queue(),
       canRequestPermits: true,
     });
-  return { adapter, clock, now, view };
+  return { adapter, clock, now, view, settled };
 }
 async function answer(room, count, rating = 3) {
   for (let i = 0; i < count; i++) {
@@ -212,7 +230,7 @@ describe('a change the learner makes on a device that is not connected', () => {
     }
   });
 
-  it('keeps every answer when the time zone changes and the page stays open past midnight', async () => {
+  it('keeps every answer that waited with a new time zone on a page left open past midnight', async () => {
     const storage = createMemoryAdapter();
     const first = await open({ storage, at: FIRST, fresh: true });
     await answer(first, 1, 4);
@@ -220,7 +238,7 @@ describe('a change the learner makes on a device that is not connected', () => {
     first.adapter.backend.dispose();
     // the evening before that card is due again; in New York its day is over ten hours sooner than here
     const midnight = dayBounds(Date.parse(card.due), 'Asia/Tokyo').startsAt;
-    const room = await open({ storage, at: midnight - HOUR / 3 });
+    const room = await open({ storage, at: midnight - HOUR / 3, waiting: true });
     await change(room, 'learnerTimezone', 'America/New_York');
     await answer(room, 1);
     room.clock.at = midnight + HOUR / 2;
@@ -237,6 +255,80 @@ describe('a change the learner makes on a device that is not connected', () => {
     expect(next.adapter.backend.todayAllowance().timezone).toBe('America/New_York');
     expect(learned(next)).toEqual(before);
     next.adapter.backend.dispose();
+  });
+});
+
+// Until a change is settled the engine judges it again at the time of every later save. It is settled as it is saved.
+describe('what is saved on a page that stays open past midnight', () => {
+  it('keeps an answer given after the time zone was changed that morning', async () => {
+    const storage = createMemoryAdapter();
+    const first = await open({ storage, at: FIRST, fresh: true });
+    await answer(first, 1, 4);
+    const [[known, card]] = learned(first).cards;
+    first.adapter.backend.dispose();
+    const day = dayBounds(Date.parse(card.due), 'Asia/Tokyo');
+    const morning = await open({ storage, at: day.startsAt + 9 * HOUR });
+    await change(morning, 'learnerTimezone', 'America/New_York');
+    morning.adapter.backend.dispose();
+
+    const room = await open({ storage, at: day.startsAt + 10 * HOUR });
+    await answer(room, 1);
+    const before = learned(room);
+    expect(before.answers.map(([, taskKey]) => taskKey)).toEqual([known, known]);
+    await room.settled();
+    room.clock.at = day.endsAt + HOUR / 3;
+    // any save does it: here the learner changes the daily limit
+    await change(room, 'newPerDayTotal', 25);
+    await room.settled();
+    await room.adapter.backend.refresh();
+    expect(learned(room)).toEqual(before);
+    expect(room.adapter.backend.queue().map((entry) => entry.taskKey)).not.toContain(known);
+    room.adapter.backend.dispose();
+    const later = await open({ storage, at: day.endsAt + 8 * HOUR });
+    expect(learned(later)).toEqual(before);
+    later.adapter.backend.dispose();
+  });
+
+  it('gives five more cards beside a limit that was changed that morning', async () => {
+    const room = await open({ storage: createMemoryAdapter(), at: FIRST, fresh: true });
+    await change(room, 'newPerDayTotal', 40);
+    await room.settled();
+    room.clock.at = dayBounds(FIRST, 'Asia/Tokyo').endsAt + HOUR;
+    await room.adapter.platform.requestNewCards();
+    await room.adapter.backend.refresh();
+    const { limit, ...today } = room.adapter.backend.todayAllowance();
+    expect(limit).toBe(40);
+    const { preparation } = await room.adapter.backend.setNewTodayTotal(limit + 5, today);
+    expect(preparation).toMatchObject({ status: 'ready', current: { limit: 45 } });
+    room.adapter.backend.dispose();
+  });
+
+  it.each([
+    ['Pacific/Kiritimati', 'Pacific/Honolulu'],
+    ['Pacific/Apia', 'Pacific/Pago_Pago'],
+  ])('gives the first day in a new zone its cards, a whole day from %s to %s', async (from, to) => {
+    const storage = createMemoryAdapter();
+    const at = Date.parse('2026-12-10T02:00:00Z');
+    const room = await open({ storage, at, fresh: true, timezone: from });
+    await answer(room, 1);
+    await change(room, 'learnerTimezone', to);
+    await room.settled();
+    const before = learned(room);
+    room.adapter.backend.dispose();
+    // the same date again, without one hour in common
+    const later = await open({
+      storage,
+      at: dayBounds(at, from).endsAt + HOUR,
+      timezone: from,
+    });
+    expect(later.adapter.backend.todayAllowance()).toMatchObject({
+      day: '2026-12-10',
+      timezone: to,
+    });
+    expect(later.view().availability.readyNew).toBe(20);
+    expect(learned(later)).toEqual(before);
+    await answer(later, 1);
+    later.adapter.backend.dispose();
   });
 });
 
@@ -317,7 +409,11 @@ describe('a record that is not this trial', () => {
       { learner: SCOPE, environment: SCOPE, installation: 'phone-1' },
     ])
       // the opening forgives a full device, never another learner's record
-      for (const grant of [grantPreviewDay, (store) => grantOnOpening(store, { existing: true })])
+      for (const grant of [
+        grantPreviewDay,
+        (store) => grantOnOpening(store, { existing: true }),
+        async (store) => settleAsSaved(store, (run) => run()),
+      ])
         await expect(grant({ scope, reconcile, readState: vi.fn() })).rejects.toThrow(
           'preview-scope-required',
         );
@@ -329,12 +425,14 @@ describe('a record that is not this trial', () => {
       'shared-study-pairing.mjs',
       'shared-study-sync.mjs',
     ])
-      expect(readFileSync(app + file, 'utf8')).not.toMatch(/grantPreviewDay|grantOnOpening/u);
+      expect(readFileSync(app + file, 'utf8')).not.toMatch(
+        /grantPreviewDay|grantOnOpening|settleAsSaved/u,
+      );
     const runtime = readFileSync(`${app}shared-study-runtime.mjs`, 'utf8');
     const host = runtime.slice(
       runtime.indexOf('    if (host) {'),
       runtime.indexOf("Error('shared-preview-profile-lock-required')"),
     );
-    expect(host).not.toMatch(/grantPreviewDay|grantOnOpening/u);
+    expect(host).not.toMatch(/grantPreviewDay|grantOnOpening|settleAsSaved/u);
   });
 });
