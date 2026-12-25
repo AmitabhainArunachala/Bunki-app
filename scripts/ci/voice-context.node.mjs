@@ -16,7 +16,7 @@ const code = (p) => read(prefix + p),
 const voice = code('modules/voice-layer.mjs'),
   mount = code('decks/context-dense/mount.js');
 const deckBytes = code('decks/context-dense/deck.json');
-assert.equal(digest(deckBytes), 'e7abcddb734eb845fe22bbee334a65c8e08fb041968f0ca60bc263ef380a13f2');
+assert.equal(digest(deckBytes), 'dee6dc16df1e53e6ad500c04f2ae4d155d468a7fb4bbb2a53c3d3d4115f0333d');
 const deck = JSON.parse(deckBytes);
 const { paragraphOf, validateDeck, codePoints } = await load('decks/context-dense/engine.js');
 const { cardVoiceKey, japaneseSentences } = await load('modules/voice-layer.mjs');

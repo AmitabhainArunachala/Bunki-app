@@ -593,6 +593,7 @@ function paintCard(room, opts, state, look) {
   room.append(page.wrap);
 
   if (!revealed) {
+    void loadSharedNotes();
     const actions = h('div', 'cd-dock');
     const got = button(t('思い出せた', 'I recalled it'), 'cd-choice cd-primary', () => showAnswer(opts.host, opts, state, false));
     const miss = button(t('まだ', 'Not yet'), 'cd-choice', () => showAnswer(opts.host, opts, state, true));
@@ -609,7 +610,7 @@ function paintCard(room, opts, state, look) {
   page.column.append(readingLine);
   page.column.append(h('p', 'cd-gloss', card.glossJa));
   if (look.english) page.column.append(...englishLines(card));
-  if (card.note) page.column.append(h('p', 'cd-note', card.note));
+  page.column.append(explanationLine(card, look, opts));
   if (card.seeAlso?.length) {
     const names = card.seeAlso.map((id) => cardById(id)?.target).filter(Boolean);
     if (names.length) {
@@ -656,6 +657,44 @@ function paintCard(room, opts, state, look) {
     );
   }
   room.append(grades);
+}
+
+/* Must M11: every back has an explanation. A card's own note comes first; the other words share the decks' one file of
+ * explanations (../word-notes.json, rows of word, reading, definition, explanation). It is asked for with the first
+ * question, so that it stands ready behind the answer; a copy without the file still opens. */
+let sharedNotes = null;
+let sharedNotesAsked = null;
+function loadSharedNotes() {
+  return (sharedNotesAsked ||= fetch(new URL('../word-notes.json', import.meta.url))
+    .then((response) => {
+      if (!response.ok) throw new Error('explanations could not be read');
+      return response.json();
+    })
+    .then((file) => {
+      const wanted = new Set(deck.cards.map((card) => `${card.target}|${card.reading}`));
+      const rows = file.rows.map(([word, reading, , note]) => [`${word}|${reading}`, note]);
+      sharedNotes = new Map(rows.filter(([key, note]) => note && wanted.has(key)));
+    })
+    .catch(() => { sharedNotesAsked = null; })); // asked again with the next card
+}
+
+/** the word's explanation. One written in English belongs to the English lines and goes when they are hidden. */
+function explanationLine(card, look, opts) {
+  const line = h('p', 'cd-note');
+  const write = () => {
+    const note = card.note || sharedNotes?.get(`${card.target}|${card.reading}`) || '';
+    const inEnglish = /[A-Za-z]/u.test(note);
+    line.hidden = !note || (inEnglish && !look.english);
+    if (line.hidden) return;
+    line.lang = inEnglish ? 'en' : 'ja';
+    line.textContent = note;
+  };
+  write();
+  if (!card.note && !sharedNotes) void loadSharedNotes().then(() => {
+    write();
+    if (!line.hidden && line.isConnected) opts.onAnswer?.(line.parentElement);
+  });
+  return line;
 }
 
 /** the word's English and the whole paragraph's: shown and hidden together by the deck's own English button */
@@ -750,6 +789,7 @@ function paintPreview(room, opts, look) {
   page.column.append(h('p', 'cd-readings', readingsOf(card).join('・')));
   page.column.append(h('p', 'cd-gloss', card.glossJa));
   if (look.english) page.column.append(...englishLines(card));
+  page.column.append(explanationLine(card, look, opts));
   room.append(button(t('目次へ', 'To contents'), 'cd-btn', () => {
     ui.screen = 'index';
     paint(opts.host, opts, loadState(opts.storage));

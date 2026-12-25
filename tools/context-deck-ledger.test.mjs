@@ -1,8 +1,9 @@
-/* global URL, Response */
+/* global URL, Response, setTimeout */
 /** The context deck's own ledger (decks/context-dense) is never lost: a wrong file offered for import changes nothing
  * and the page says so, a stored ledger this build cannot read is set aside before anything is saved, and a right file
  * replaces a record only by a second press, with a copy of the old one kept and offered back, however many imports
- * follow. The page is the real mount.js, run on a small stand-in for the DOM: no browser, and no claim about layout. */
+ * follow. An answer also shows the word's explanation. The page is the real mount.js, run on a small stand-in for the
+ * DOM: no browser, and no claim about layout. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
 const json = (path) => JSON.parse(readFileSync(new URL(path, CORRIDOR), 'utf8'));
 const deck = json('decks/context-dense/deck.json');
 const KEY = `bunki-srs-deck:${deck.id}`;
+const deckNote = (word) => json('decks/word-notes.json').rows.find((row) => row[0] === word)[3];
 const ledger = JSON.parse(
   readFileSync(new URL('./fixtures/ledgers-v1.2.3.json', import.meta.url), 'utf8'),
 ).contextDeck.ledger;
@@ -368,5 +370,42 @@ describe('the import, on the page', () => {
     const storage = new MemoryStorage({ [KEY]: JSON.stringify({ ...ledger, version: 2 }) });
     render(host, { storage, bilingual: true });
     assert.match(host.find('cd-notice').textContent, /a copy was kept separately/u);
+  });
+
+  test('an answer shows the word’s explanation: one in English goes with the English lines, one in Japanese stays', async () => {
+    const all = (node, test) => [
+      ...(test(node) ? [node] : []),
+      ...node.children.flatMap((child) => (child.children ? all(child, test) : [])),
+    ];
+    const press = (says) =>
+      all(host, (node) => node.events.click && node.textContent.includes(says))[0].fire('click');
+    const shown = () =>
+      all(host, (node) => node.className === 'cd-note' && !node.hidden).map((node) => [
+        node.lang,
+        node.textContent,
+      ]);
+    for (const [bilingual, contents, back, home, rhyme] of [
+      [true, 'Contents', 'To contents', 'Back', [['en', deckNote('語呂合わせ')]]],
+      [false, '目次', '目次へ', '戻る', []],
+    ]) {
+      const enhanced = [];
+      render(host, {
+        storage: new MemoryStorage(),
+        bilingual,
+        onAnswer: (root) => enhanced.push(root),
+      });
+      for (const [word, want] of [
+        ['語呂合わせ', rhyme],
+        ['栞', [['ja', deck.cards.find((card) => card.target === '栞').note]]],
+      ]) {
+        press(contents);
+        press(word);
+        await new Promise((settled) => setTimeout(settled, 60));
+        assert.deepEqual(shown(), want, `${word} ${bilingual ? 'English' : '日本語'}`);
+        assert.ok(enhanced.length > 0, 'the words of the answer open');
+        press(back);
+        press(home);
+      }
+    }
   });
 });

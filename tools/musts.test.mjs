@@ -228,6 +228,12 @@ describe('M11 · every card back carries the whole front in English, furigana, a
     for (const card of cards)
       expect(english[card.id].length, card.id).toBeGreaterThan(card.sentences.join('').length / 2);
   });
+  it('every context card has an explanation: its own, or the one all decks share', () => {
+    const bare = json('decks/context-dense/deck.json').cards.filter(
+      (card) => !card.note && !notes.get(`${card.target}|${card.reading}`)?.[3],
+    );
+    expect(bare.map((card) => card.target)).toEqual([]);
+  });
   it('a saved word’s back asks for its sentence’s English, its Japanese definition and its explanation', () => {
     const review = body(app, 'renderReview');
     expect(review).toMatch(/if \(rv\.revealed\) appendReviewEnglish\(face, cloze\);/u);
