@@ -658,13 +658,16 @@ class Walk {
     add(this.aged, aged);
     await this.shot(place);
   }
+  /** The sky stands, with all its stars. (The slow computer needs minutes for the last of them: there the walk goes on
+   * with those that are there.) */
   async stands(ms = 40000) {
-    const s = await this.until(async () => {
+    const seen = async (whole) => {
       const now = await this.state();
-      return now.stands && now.whole && now.names.length && now;
-    }, ms);
+      return now.stands && (!whole || now.whole) && now.names.length && now;
+    };
+    const s = await this.until(() => seen(this.slow === 1), ms);
     if (!s) throw new Fault(`the sky does not stand after ${(ms * this.slow) / 1000} s`);
-    return s;
+    return (this.slow > 1 && (await this.until(() => seen(true), 5000))) || s;
   }
   /** The app opened anew (with a page before it, so that a Back too many is seen to leave the app). */
   async load() {
