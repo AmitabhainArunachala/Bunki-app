@@ -239,6 +239,13 @@ describe('Back goes one step', () => {
     expect([ui.back(), ui.back()]).toEqual(['dojo', 'drift']);
   });
 
+  it('a card folded by a press on the first screen does not swallow the next Back', () => {
+    const ui = app();
+    ui.press('ladderVisit = { anchor: { isConnected: true } }; syncWalkSentinel()');
+    ui.press('ladderVisit = null');
+    expect(ui.back()).toBe('out of the app');
+  });
+
   it('the JLPT room goes back to the button it was opened by', () => {
     for (const room of ['dojo', 'shelf', 'tray']) {
       const ui = app();

@@ -6701,11 +6701,14 @@ addEventListener('popstate', () => {
     walkArmed = false;
     walkAhead = true;
     walkStepping = true;
+    const open = canWalkBack();
     // the device's own Back (the edge swipe) has already moved the screen: the page changes at once, without a cut
-    try { if (canWalkBack() && !stepOutOfDialog()) back({ instant: true }); } finally { walkStepping = false; }
+    try { if (open && !stepOutOfDialog()) back({ instant: true }); } finally { walkStepping = false; }
     // The entry stands again at once while there is more to walk, whether the step is drawn yet (a room still fading)
     // or changed nothing (a draft that is not saved): the next Back meets the app, not the page before it.
     if (canWalkBack()) resumeWalkEntry();
+    // a card folded by a press on the resting first screen had left its entry standing: this Back is the one that leaves
+    else if (!open) history.back();
     return;
   }
   // a stale sentinel (Forward, or one left below a reload) — adopt it so the
