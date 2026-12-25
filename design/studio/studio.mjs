@@ -100,7 +100,7 @@ const commands = {
       const none = f.kanji.map((k) => k.c).filter((c) => !handsFor(c).some(spells));
       out.push('', '## Masters who wrote it', whole.length ? `The whole word in one hand, in shapes a learner knows: ${whole.join(', ')}.` : `No copybook has the whole word.${none.length ? ` Missing: ${none.join('')}.` : ' Every letter is there, in different hands.'}`, `See them side by side: studio.mjs hands ${word}`);
     }
-    out.push('', '## What the owner likes and turns down', 'Look at both before you plan: design/taste/liked.webp and design/taste/turned-down.webp. His words, by subject: design/taste/README.md');
+    out.push('', '## What the owner likes and turns down', 'Look at both before you plan: liked.webp and turned-down.webp in ~/.dharma/bunki/taste. His words, by subject: README.md there. They are private: no quote of his goes into this repository.');
     out.push('', '## Next', `Write four directions of your own first. Then: studio.mjs refs ${word}   (what to look at, chosen for this word)`, `Look first: studio.mjs see <what it should do>   (${wall().length} works with pictures, chosen by eye: see with no words lists the tags)`, `Then search: studio.mjs find "<what the picture would show>"   (${shelf().length.toLocaleString('en')} open Japanese works, by title only)`);
     out.push('Checked works, texts and one record in full: studio.mjs links <id, name, kanji or word>');
     note(word.normalize('NFC'), 'context');

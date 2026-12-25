@@ -3,18 +3,13 @@
 Set by the owner on 22 December 2026. **For how anything in Bunki looks, this file comes first.** Every older
 direction in this repository is history where the two differ; [the list](#what-this-replaces) names them.
 
-The owner's words, on a word page for 水面:
+What the owner decided, on a word page for 水面. His own words are kept privately, not in this public repository.
 
-> "Very very very close! This is definitely the direction and I want to give it like 100 points, mor weight, elevate
-> it and promote through the entire ecosystem and repo so it locks in as the directionally accurate target. Still open
-> for new designs and remixes, iterations, refinements, experiments ect. But this should be the new floor."
-
-> "Is the thousand character poem a Chinese or Japanese poem? If Chinese we have to cut it and go for Japanese
-> historical accuracy when using such sources. Also, mask is good idea but please find a better mask"
-
-And on 24 December 2026, asked whether single brush characters from Japanese masters' copies of that poem may stay:
-
-> "As long as the sources are all Japanese in one way, shape, or another, that's fine."
+- This page is the direction and the new floor. It is to be carried through the whole app.
+- It stays open to new designs, remixes, refinements and experiments.
+- Sources have to be Japanese and historically accurate. Single brush characters from Japanese masters' copies of the
+  Thousand Character poem may stay (24 December 2026).
+- A mask is a good idea, and this one needs a better one.
 
 It is a floor, not a finish. It approves a direction, not a merge or a release.
 

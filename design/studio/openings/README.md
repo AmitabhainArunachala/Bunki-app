@@ -1,6 +1,6 @@
 # Openings waiting for the owner
 
-Ten words, each with three or four finished first screens. The owner picks one, or none, before a page is built. He has now picked one for each word: [`picks.jsonl`](picks.jsonl) holds his picks and his notes, word for word, and [one picture](../../taste/pictures/1224-ten-openings.webp) shows all ten. The fourth openings came after that, so he hasn’t judged them. His yes to 23 whole pages came quickly, about a second or two apart, so it says the look is right, not that a page is approved. These aren't cards yet, so `studio lint` and `studio queue` don't count them.
+Ten words, each with three or four finished first screens. The owner picks one, or none, before a page is built. He has now picked one for each word: [`picks.jsonl`](picks.jsonl) holds his picks. His notes, and one picture of all ten, are kept privately in `~/.dharma/bunki/taste/`. The fourth openings came after that, so he hasn’t judged them. His yes to 23 whole pages came quickly, about a second or two apart, so it says the look is right, not that a page is approved. These aren't cards yet, so `studio lint` and `studio queue` don't count them.
 
 Each word's folder holds:
 

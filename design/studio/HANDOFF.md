@@ -4,7 +4,7 @@ Written on 24 December 2026, brought up to date on 25 December, for whoever pick
 
 ## The goal
 
-**The art card replaces the dictionary card.** The owner, on 25 December 2026: “what we need is for this artisic word cards to basically replace our dicitonary cards and still somehow carry allt he infomration, plus more, in all of them”. So a finished card holds everything the app's dictionary entry for that word holds, and more, and no plain page stands behind it. Until then a card is only half done, however good it looks.
+**The art card replaces the dictionary card.** The owner decided this on 25 December 2026, for every card. So a finished card holds everything the app's dictionary entry for that word holds, and more, and no plain page stands behind it. Until then a card is only half done, however good it looks.
 
 What the entry for a word holds today: the level, the kind of word, every meaning and spelling, every form, how it is used, all its example sentences, the words it is confused with, each of its kanji, the sound, the sources, and the buttons for studying it. **No card carries all of this yet.** The four that the owner liked on 25 December don't either: 傾く lacks its level, its ten forms, one of its four meanings and most of its sentences. How the cards should hold it is the next thing to work out, on one card, shown to the owner before any other is changed.
 
@@ -13,7 +13,7 @@ The way there is a repeatable way to make thousands of Japanese word cards, each
 ## Where it stands
 
 - Work is on the branch `claude/design-factory-20261224`, draft pull request #231 into `next`. Push there. Never push to `claude/word-card-studio-20261223`: another session owns it.
-- The owner has picked an opening for each of the ten words. Picks and notes, word for word: [`openings/picks.jsonl`](openings/picks.jsonl). All ten in one picture: [`1224-ten-openings.webp`](../taste/pictures/1224-ten-openings.webp).
+- The owner has picked an opening for each of the ten words. Picks: [`openings/picks.jsonl`](openings/picks.jsonl). His notes (`picks-openings.jsonl`), and all ten in one picture (`pictures/1224-ten-openings.webp`), are kept privately on his Mac in `~/.dharma/bunki/taste/`, not in this public repository. Read them there before you build a page.
 - 飛ぶ, 沈む, 笑う and 光 got a fourth opening after those picks. The owner has not judged them yet.
 - The picture trial is done: eighteen new openings on AI pictures, three each for 光 飛ぶ 笑う 沈む 静か 登る, in `openings/`. The owner has been shown them and has not answered yet. Ask before spending more on pictures. The big question is open: may a card use an AI picture at all? Until there is a yes, none goes into a card.
 - 同じ, 大きい, 離れる and 傾く are built as whole pages in `cards/`. Each has passed its facts and design checks. The owner has a page to open and answer them on. 大きい now opens on Hiroshige's river, because 離れる keeps the gold screen. The owner has not judged any of the four.
@@ -39,7 +39,7 @@ The example sentences aren't tied to one meaning in the data, so putting each un
 
 - Art that acts the word out, clearly, at first glance.
 - Room beyond old paintings: experiments, modern anime, the cyberpunk of the 80s and 90s.
-- AI-generated art on some cards: “Yes, but it has to be very high quality and see how it feels”.
+- AI-generated art on some cards may be tried if the quality is very high.
 
 ## Next, in this order
 

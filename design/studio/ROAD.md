@@ -2,7 +2,7 @@
 
 A plan for the owner to say yes or no to. Nothing beyond six trial cards has been made, and no batch starts without the owner's word.
 
-> **Changed by the owner on 25 December 2026.** The art cards are to replace the dictionary cards and carry everything they hold, plus more, “in all of them”. This plan was written before that. It keeps the full entry on a separate plain page in the app, and it gives a made page only to words with an idea. Both need working out again. See [`HANDOFF.md`](HANDOFF.md).
+> **Changed by the owner on 25 December 2026.** The art cards are to replace the dictionary cards and carry everything they hold, plus more, on every card. This plan was written before that. It keeps the full entry on a separate plain page in the app, and it gives a made page only to words with an idea. Both need working out again. See [`HANDOFF.md`](HANDOFF.md).
 
 ## How many words
 
