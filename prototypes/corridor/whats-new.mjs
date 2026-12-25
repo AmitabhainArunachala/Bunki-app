@@ -170,4 +170,13 @@ export const ROWS = Object.freeze([
     go: '?deck=n2',
     land: { see: '#kp-start' },
   },
+  {
+    id: 'article-readings',
+    ja: '記事の読みがなを直しました',
+    en: 'Readings in the articles put right',
+    lineJa: '97本の記事で、まちがっていた読みがなを587か所直しました。「ごん狐」を開いてみてください。兵十は「ひょうじゅう」、小狐は「こぎつね」です。',
+    lineEn: 'Wrong readings over the kanji are right now: 587 of them, in 97 articles. Open ごん狐: 兵十 reads ひょうじゅう and 小狐 reads こぎつね.',
+    go: '?read=aozora%3A000628',
+    land: { see: '.reader' },
+  },
 ]);
