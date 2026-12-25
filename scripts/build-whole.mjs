@@ -13,6 +13,8 @@
 // The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
 // sky/night-door.mjs is written on. The page's one empty place gets the sky's first moment (its first-light files, by
 // value), so that a visit that opens in the sky is night from the first paint and not paper until the sky stands.
+// The clips under audio/w/ and audio/s/ in a voice that the site's own lock (audio/voice-lock.json) does not agree to stay
+// out: the app refuses to play them, and they are two fifths of all its files. Tools and tests here still read them.
 // Nothing here goes back into this repository, and no page is patched when served: a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
 // Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
@@ -85,6 +87,8 @@ const DOOR = {
   pictures: ['yama', 'karasawa', 'azusa', 'vein', 'getsu', 'oku', 'veil', 'kasumi'].map(
     (n) => `air/${n}.webp`,
   ),
+  // the new street's opening picture, for a wide and for a tall screen: it stands while the street loads
+  street: { wide: 'bridge/seat.webp', tall: 'bridge/seat-tall.webp' },
 };
 const FIRST = 'bridge/wave.json';
 
@@ -125,6 +129,16 @@ function filesUnder(root, keep = () => true) {
   return out.sort();
 }
 
+/** Whether a file of the site is a clip in a voice that nobody hears any more. */
+function retiredClips(site) {
+  const lock = join(site, 'audio/voice-lock.json');
+  const agreed = existsSync(lock) && JSON.parse(readFileSync(lock, 'utf8')).narration?.voices;
+  return (rel) => {
+    const voice = agreed && /^audio\/[ws]\/([^/]+)\//u.exec(rel)?.[1];
+    return !!voice && !Object.hasOwn(agreed, voice);
+  };
+}
+
 function commitOf(folder) {
   try {
     const git = (...a) =>
@@ -145,6 +159,8 @@ function commitOf(folder) {
  * import, nearest first. A name of the sky's own that is not there stops the build, so that the list cannot go stale
  * unseen; one of the app's that is gone is left out and said. `fileOf(address)` is the file laid there, or undefined. */
 export function firstWave(names, styles, fileOf) {
+  const lacks = ['app', 'sky', 'boot', 'data', 'pictures'].filter((k) => !Array.isArray(names[k]));
+  if (lacks.length) refuse(`the new sky’s ${FIRST} has no list for: ${lacks.join(', ')}`);
   const night = (name) => `/_night/${name}`;
   const gone = [...names.sky, ...names.pictures].filter((name) => !fileOf(night(name)));
   if (gone.length) refuse(`the new sky’s ${FIRST} names what is not there: ${gone.join(', ')}`);
@@ -187,10 +203,13 @@ function insideRepository(folder) {
   }
 }
 
+/** `link`: true for every file, or the names of the parts whose files may be linked. `streetSource`: the folder the
+ * street was built from, when `street` itself is in no repository. */
 export async function buildWhole({
   site,
   sky,
   street = null,
+  streetSource = street,
   out,
   link = false,
   limitGiB = 6,
@@ -249,6 +268,7 @@ export async function buildWhole({
     styles: DOOR.styles.filter(present),
     modules: DOOR.modules.filter(present),
     pictures: DOOR.pictures.filter(present),
+    ...(Object.values(DOOR.street).every(present) && { street: DOOR.street }),
   };
 
   // what goes where: [address in the build, file it comes from, part]
@@ -258,8 +278,11 @@ export async function buildWhole({
       ? refuse(`two files for one address: ${to}`)
       : plan.set(to, { from, part });
   // what the whole build brings itself takes the place of the site's own: its street, and its answer "no voice here"
+  const retired = retiredClips(site);
+  let leftOut = 0;
   for (const rel of filesUnder(site))
-    if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
+    if (retired(rel)) leftOut += 1;
+    else if (rel !== VOICE_ROUTE && !(street && rel.startsWith(STREET)))
       put(rel, join(site, rel), 'site');
   for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
     put(`_night/${rel}`, join(owners, rel), 'sky');
@@ -316,7 +339,7 @@ export async function buildWhole({
           const target = join(stage, to);
           // another disk, or one without links: copy
           const linked =
-            link &&
+            (link === true || (link && link.includes(part))) &&
             (await linkFile(from, target).then(
               () => true,
               () => false,
@@ -401,6 +424,7 @@ export async function buildWhole({
       parts[f.part].files += 1;
       parts[f.part].bytes += f.bytes;
     }
+    const hashOf = (path) => files.find((f) => f.path === path).sha256;
     const root = createHash('sha256');
     for (const f of files) root.update(f.path).update('\0').update(f.sha256).update('\0');
     const identity = {
@@ -410,9 +434,13 @@ export async function buildWhole({
         gitSha: siteIdentity.gitSha ?? null,
         buildId: siteIdentity.buildId ?? null,
         sourceDirty: siteIdentity.sourceDirty ?? null,
+        clipsLeftOut: leftOut,
       },
       sky: commitOf(sky),
-      street: street ? commitOf(street) : null,
+      street: street ? commitOf(streetSource) : null,
+      // neither is in the sky's repository, so the build says which ones it carries
+      recordings: { clips: clips.length - 1, mapSha256: hashOf('api/recordings/map.json') },
+      voiceRouteSha256: hashOf(VOICE_ROUTE),
       door,
       first: first && {
         files: Object.values(first.wave).flat().length,
