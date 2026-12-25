@@ -15,15 +15,15 @@
  *   node scripts/prototype/preview-gate.mjs --site <built site>     serves that folder itself
  *   ... --engine webkit|chromium   (webkit is what an iPhone runs; it is the default)
  *   ... --shots <dir>              screenshots, results.json and summary.md, outside the checkout
- *   ... --only <check,check>       only these checks (go: for every Go)
+ *   ... --only <check,check>       only these checks (go: for every Go); a part never makes a build ready to show
  *
  * Every run uses a new browser profile that is thrown away. Nothing reaches a learner's record: the Study Room is the
- * address's own trial record in that profile. Exit 0 only when every check passes in both visits.
+ * address's own trial record in that profile. Exit 0 only when every check was run and passes in both visits.
  */
 /* global window, document, HTMLMediaElement, getComputedStyle, NodeFilter, innerWidth, URL */
 import { createReadStream, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import playwright from 'playwright-core';
@@ -38,10 +38,7 @@ const arg = (name, fallback = '') => {
 const ENGINE = arg('--engine', 'webkit');
 const ONLY = arg('--only').split(',').filter(Boolean);
 const SHOTS = resolve(
-  arg(
-    '--shots',
-    join(process.env.RUNNER_TEMP || join(homedir(), '.dharma/bunki'), 'preview-gate', ENGINE),
-  ),
+  arg('--shots', join(process.env.RUNNER_TEMP || tmpdir(), 'preview-gate', ENGINE)),
 );
 const away = relative(realpathSync(ROOT), SHOTS);
 if (!away || (away !== '..' && !away.startsWith(`..${sep}`) && !isAbsolute(away))) {
@@ -272,12 +269,13 @@ async function visit(name, context) {
       const r = await window.fetch(to, { cache: 'no-store' });
       return r.ok ? r.json() : null;
     }, new URL(path, BASE).href);
-  let voice = false;
+  // asked outside the checks, so that `--only speaker` knows it too
+  const route = await context.request.get(new URL('api/voice-route.json', BASE).href);
+  const voice = route.ok() && (await route.json().catch(() => null))?.voice === true;
 
   await check('build', name, context, '', async ({ page }) => {
     const identity = await asked(page, 'build-identity.json');
     must(identity?.gitSha, 'the address does not say which build it is');
-    voice = (await asked(page, 'api/voice-route.json'))?.voice === true;
     await openList(page);
     const says = await page.locator('.pl-build').innerText();
     must(
@@ -475,9 +473,10 @@ try {
 }
 
 const failed = results.filter((row) => !row.pass);
-const ready = results.length > 0 && !failed.length;
+const part = ONLY.length ? ` (only ${ONLY.join(', ')} was run)` : '';
+const ready = !part && results.length > 0 && !failed.length;
 const summary = [
-  `## ${ready ? 'Ready to show' : 'NOT ready to show'}: ${host ? 'the built site' : BASE} (${ENGINE}, 390 × 844)`,
+  `## ${ready ? 'Ready to show' : 'NOT ready to show'}${part}: ${host ? 'the built site' : BASE} (${ENGINE}, 390 × 844)`,
   '',
   `${results.length - failed.length} of ${results.length} checks passed, on a first visit and on a visit three days later.`,
   ...(failed.length

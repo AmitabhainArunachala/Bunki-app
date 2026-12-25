@@ -23,7 +23,7 @@
 /* global window, document, localStorage, innerWidth, innerHeight, getComputedStyle, NodeFilter, HTMLMediaElement, URL, fetch */
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -41,7 +41,7 @@ const SHOTS = resolve(
   arg(
     '--shots',
     join(
-      process.env.RUNNER_TEMP || join(homedir(), '.dharma/bunki'),
+      process.env.RUNNER_TEMP || tmpdir(),
       'learner-walk',
       new Date().toISOString().replace(/[:.]/g, '-'),
     ),
