@@ -1,8 +1,8 @@
 /* global URL, Response */
 /** The context deck's own ledger (decks/context-dense) is never lost: a wrong file offered for import changes nothing
  * and the page says so, a stored ledger this build cannot read is set aside before anything is saved, and a right file
- * replaces a record only by a second press, with a copy of the old one kept. The page is the real mount.js, run on a
- * small stand-in for the DOM: no browser, and no claim about layout. */
+ * replaces a record only by a second press, with a copy of the old one kept and offered back, however many imports
+ * follow. The page is the real mount.js, run on a small stand-in for the DOM: no browser, and no claim about layout. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,11 @@ const ledger = JSON.parse(
   readFileSync(new URL('./fixtures/ledgers-v1.2.3.json', import.meta.url), 'utf8'),
 ).contextDeck.ledger;
 const text = JSON.stringify(ledger);
+/** a file that is a record of these cards, but not the learner's own: one card of the five */
+const oneCard = (n) => {
+  const [id, record] = Object.entries(ledger.cards)[n];
+  return JSON.stringify({ ...ledger, cards: { [id]: record } });
+};
 const wrongFiles = {
   'not JSON': '{broken',
   'another JSON file': '{"hello":"world"}',
@@ -65,6 +70,89 @@ describe('the ledger, in the engine', () => {
       assert.equal(engine.importLedger(storage, KEY, deck, file).reason, 'no-room');
       assert.equal(storage.getItem(KEY), text);
     }
+  });
+
+  test('every record an import replaces is kept, however many imports follow', () => {
+    for (const files of [
+      [oneCard(0), oneCard(1)],
+      [oneCard(0), oneCard(0)],
+      [oneCard(0), oneCard(1), oneCard(0)],
+    ]) {
+      const storage = new MemoryStorage({ [KEY]: text });
+      for (const file of files)
+        assert.equal(engine.importLedger(storage, KEY, deck, file).ok, true);
+      assert.equal(storage.getItem(KEY), files.at(-1));
+      const held = [...storage.map.values()];
+      for (const record of [text, ...files]) assert.ok(held.includes(record));
+    }
+  });
+
+  test('with no room to keep the record it would replace, a second import changes nothing', () => {
+    const storage = new MemoryStorage({ [KEY]: text });
+    engine.importLedger(storage, KEY, deck, oneCard(0));
+    const before = [...storage.map];
+    storage.refuse = (key) => !storage.map.has(key);
+    assert.equal(engine.importLedger(storage, KEY, deck, oneCard(1)).reason, 'no-room');
+    assert.deepEqual([...storage.map], before);
+  });
+
+  test('a replaced record is offered back while it holds an answer the one in place does not', () => {
+    const offered = (storage) => {
+      const { state } = engine.readLedger(storage, KEY, deck);
+      return engine.replacedLedgers(storage, KEY, deck, state);
+    };
+    const storage = new MemoryStorage({ [KEY]: text });
+    assert.deepEqual(offered(storage), []);
+    engine.importLedger(storage, KEY, deck, oneCard(1));
+    const last = Date.parse('2026-11-18T00:33:00.000Z');
+    assert.deepEqual(offered(storage), [{ text, cards: 5, last }]);
+    engine.importLedger(storage, KEY, deck, oneCard(2));
+    // the latest answer first
+    assert.deepEqual(
+      offered(storage).map((was) => was.text),
+      [text, oneCard(1)],
+    );
+
+    // the record in place goes on from the one it replaced: going back would only take answers away
+    const [id, record] = Object.entries(ledger.cards)[0];
+    const further = { ...record, reps: record.reps + 1, last_review: '2026-12-20T09:00:00.000Z' };
+    const goesOn = new MemoryStorage({ [KEY]: text });
+    const file = JSON.stringify({ ...ledger, cards: { ...ledger.cards, [id]: further } });
+    assert.equal(engine.importLedger(goesOn, KEY, deck, file).ok, true);
+    assert.deepEqual(offered(goesOn), []);
+    // another learner's answers to the same cards are not that, however late they are
+    const others = Object.fromEntries(
+      Object.entries(ledger.cards).map(([card, was]) => [
+        card,
+        { ...was, introducedAt: '2026-12-01T09:00:00.000Z', last_review: further.last_review },
+      ]),
+    );
+    const strange = new MemoryStorage({ [KEY]: text });
+    engine.importLedger(strange, KEY, deck, JSON.stringify({ ...ledger, cards: others }));
+    assert.equal(offered(strange)[0].text, text);
+  });
+
+  test('a replaced record goes back byte for byte, and the one it replaces is kept in its turn', () => {
+    // a record this deck reads although an import of it would be refused: the learner lived with it before
+    const [id, record] = Object.entries(ledger.cards)[0];
+    const own = JSON.stringify({
+      ...ledger,
+      cards: { ...ledger.cards, [id]: { ...record, stability: null, last_review: null } },
+    });
+    const storage = new MemoryStorage({ [KEY]: own });
+    engine.importLedger(storage, KEY, deck, oneCard(1));
+    const [was] = engine.replacedLedgers(storage, KEY, deck, JSON.parse(oneCard(1)));
+    assert.equal(engine.putBackLedger(storage, KEY, was.text), true);
+    assert.equal(storage.getItem(KEY), own);
+    assert.ok([...storage.map.values()].includes(oneCard(1)));
+    assert.deepEqual(engine.replacedLedgers(storage, KEY, deck, JSON.parse(own)), []);
+
+    // no room to keep the present one: nothing is put back over it
+    const full = new MemoryStorage({ [KEY]: text });
+    engine.importLedger(full, KEY, deck, oneCard(1));
+    full.refuse = (key) => !full.map.has(key);
+    assert.equal(engine.putBackLedger(full, KEY, text), false);
+    assert.equal(full.getItem(KEY), oneCard(1));
   });
 
   test('a ledger of another format or version is set aside before the first save over it', () => {
@@ -212,6 +300,68 @@ describe('the import, on the page', () => {
     assert.equal(storage.getItem(KEY), file);
     assert.equal(storage.getItem(engine.beforeImportKey(KEY)), text);
     assert.equal(said(), 'Imported (1 card).');
+  });
+
+  for (const [bilingual, words] of [
+    [
+      true,
+      {
+        row: /^Put back an earlier record5 cards, last reviewed 1[78] Nov 2026$/u,
+        ask: 'The earlier record: 5 cards / Your record now: 1 card.',
+        done: 'The earlier record is back (5 cards).',
+      },
+    ],
+    [
+      false,
+      {
+        row: /^前の記録に戻す5枚・最後の復習 2026\/11\/1[78]$/u,
+        ask: '前の記録：5枚／いまの記録：1枚',
+        done: '前の記録に戻しました（5枚）。',
+      },
+    ],
+  ])
+    test(`after two wrong files the learner’s own record is still offered, and goes back by a second press (${bilingual ? 'English' : '日本語'})`, async () => {
+      const storage = new MemoryStorage({ [KEY]: text });
+      render(host, { storage, bilingual });
+      assert.equal(host.find('cd-put-back-1'), null);
+      for (const n of [1, 2]) {
+        await offer(oneCard(n));
+        host.find('cd-import-replace').fire('click');
+      }
+      assert.equal(storage.getItem(KEY), oneCard(2));
+      const row = host.find('cd-put-back-1');
+      assert.match(row.textContent, words.row);
+      row.fire('click');
+      assert.equal(said(), words.ask);
+      assert.equal(storage.getItem(KEY), oneCard(2));
+      host.find('cd-import-replace').fire('click');
+      assert.equal(storage.getItem(KEY), text);
+      assert.equal(said(), words.done);
+      assert.equal(host.find('cd-put-back-1'), null);
+    });
+
+  test('a record without a date is offered by its cards alone', async () => {
+    const [id, record] = Object.entries(ledger.cards)[0];
+    const undated = { ...ledger, cards: { [id]: { ...record, last_review: null } } };
+    const storage = new MemoryStorage({ [KEY]: JSON.stringify(undated) });
+    render(host, { storage, bilingual: true });
+    await offer(oneCard(1));
+    host.find('cd-import-replace').fire('click');
+    const row = host.find('cd-put-back-1').textContent;
+    assert.equal(row, 'Put back an earlier record1 card');
+  });
+
+  test('with no room to keep the present record, going back changes nothing and the page says so', async () => {
+    const storage = new MemoryStorage({ [KEY]: text });
+    render(host, { storage, bilingual: true });
+    await offer(oneCard(1));
+    host.find('cd-import-replace').fire('click');
+    storage.refuse = (key) => !storage.map.has(key);
+    host.find('cd-put-back-1').fire('click');
+    host.find('cd-import-replace').fire('click');
+    assert.equal(said(), 'Storage is full, so nothing was put back. Your record was not changed.');
+    assert.equal(storage.getItem(KEY), oneCard(1));
+    assert.ok(host.find('cd-put-back-1'));
   });
 
   test('a record that could not be read is announced on the deck’s page', () => {
