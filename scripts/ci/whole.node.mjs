@@ -42,7 +42,7 @@ function world() {
   const git = (folder, ...args) =>
     execFileSync(
       'git',
-      ['-C', join(root, folder), '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args],
+      ['-C', join(root, folder), '-c', 'user.name=t', '-c', 'user.email=test@example.com', ...args],
       {
         encoding: 'utf8',
         env: { PATH: process.env.PATH, HOME: root },
@@ -165,7 +165,7 @@ test('refused, with nothing built: changes not committed, packages missing, a bu
           '-c',
           'user.name=t',
           '-c',
-          'user.email=t@example.test',
+          'user.email=test@example.com',
           'commit',
           '--allow-empty',
           '-qm',
