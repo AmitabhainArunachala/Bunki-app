@@ -29696,9 +29696,13 @@ function kanaReadingKey(reading) {
  * arrives read だますかす beside an entry whose forms are all katakana (glance pass 2026-10-01). An
  * exact form is never passed over for an alike one, so ウブ written 産 still refuses rather than
  * borrowing うぶ's restriction; two alike forms and no exact one is ambiguous and refuses; and a
- * genuinely different reading (生 read せい against なま) matches nothing. -1 when none. */
-function entryKanaIndex(row, reading) {
+ * genuinely different reading (生 read せい against なま) matches nothing. -1 when none.
+ * `written` is the word as its door writes it: a word in kana that the entry lists is its own reading, so サル, which
+ * the article reads さる, is the entry's form サル and not its form さる, which belongs to 猿 and may not be written サル. */
+function entryKanaIndex(row, reading, written = '') {
   if (!Array.isArray(row?.[5]) || !nonEmptyString(reading)) return -1;
+  const own = row[5].indexOf(written);
+  if (own >= 0 && kanaReadingKey(written) === kanaReadingKey(reading)) return own;
   const exact = row[5].indexOf(reading);
   if (exact >= 0) return exact;
   const key = kanaReadingKey(reading);
@@ -29732,7 +29736,7 @@ function explicitWordSnapshot(node, record = S) {
   const head = nonEmptyString(node.matchedHead) ? node.matchedHead : node.id;
   const row = dictionaryRowBySeq(seq);
   const indexed = Array.isArray(row) && String(row[0]) === seq ? row : null;
-  const kana = indexed ? entryKanaIndex(indexed, node.reading) : -1;
+  const kana = indexed ? entryKanaIndex(indexed, node.reading, node.id) : -1;
   if (indexed && !(kana >= 0 && readerReadingFits(indexed, kana, node.id) && readerReadingFits(indexed, kana, head))) {
     return null;
   }

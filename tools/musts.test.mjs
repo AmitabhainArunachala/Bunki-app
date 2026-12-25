@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { wordNotesText } from '../scripts/build-word-notes.mjs';
 import { spokenText } from '../prototypes/corridor/modules/voice-seam.mjs';
 import { JLPT_LEVELS } from '../prototypes/corridor/poster/poster-data.mjs';
+import { corridorDeclarations } from './corridor-declarations.mjs';
 import { reviewCard } from './support/review-card.mjs';
 
 const CORRIDOR = new URL('../prototypes/corridor/', import.meta.url);
@@ -122,6 +123,55 @@ describe('M6 · speed: a grade moves straight to the next card with no second cl
   guardedBy('deck-choice-advance.test.mjs', 'aged-grade.test.mjs', 'card-and-level.test.mjs');
   it('a grade waits on no timer before the next card', () => {
     expect(body(app, 'advanceReviewSession')).not.toMatch(/setTimeout/u);
+  });
+  it('a word an article writes in katakana can be saved, though the article gives its reading in hiragana', () => {
+    const rows = new Map(
+      json('data/share_alike/dict-v2/index.json').entries.map((row) => [String(row[0]), row]),
+    );
+    const { snapshot, cue } = vm.runInNewContext(
+      [
+        corridorDeclarations('corridor.js', [
+          'KATA_TO_HIRA_OFFSET',
+          'kataToHira',
+          'KANA_VOWEL_ROWS',
+          'kanaReadingKey',
+          'entryKanaIndex',
+          'nonEmptyString',
+          'nonBlankMeanings',
+          'plainRecord',
+          'WRITTEN_GLOSS_INDEX',
+          'writtenGlosses',
+          'readerReadingFits',
+          'readerSummaryFor',
+          'dictionaryReadingSummaries',
+          'wordSelection',
+          'explicitWordSnapshot',
+        ]),
+        corridorDeclarations('modules/host.mjs', ['owns']),
+        corridorDeclarations('modules/word-entry.mjs', ['entryCueReading']),
+        ';({ snapshot: explicitWordSnapshot, cue: entryCueReading })',
+      ].join('\n'),
+      {
+        D: {},
+        wordStudied: () => false,
+        dictionaryRowBySeq: (seq) => rows.get(String(seq)),
+      },
+    );
+    const door = (id, seq, reading) => ({ t: 'word', id, seq, reading });
+    for (const [word, seq, read] of [
+      ['サル', '1177390', 'さる'],
+      ['アリ', '1225940', 'あり'],
+      ['ヒグマ', '2059770', 'ひぐま'],
+      ['トドマツ', '2197060', 'とどまつ'],
+    ]) {
+      expect(snapshot(door(word, seq, read), {}), word).toMatchObject({ seq, r: word });
+      // the full entry reads the word as it is written: both doors stand for one card
+      expect(cue(door(word, seq, read)), word).toBe(cue(door(word, seq, word)));
+    }
+    // a reading the entry does not give, or gives only to another spelling, still saves nothing
+    expect(snapshot(door('サル', '1177390', 'あり'), {})).toBeNull();
+    expect(snapshot(door('産', '2036160', 'ウブ'), {})).toBeNull();
+    expect(snapshot(door('産', '2036160', 'うぶ'), {})).toMatchObject({ r: 'うぶ' });
   });
   it.todo(
     'the next card’s sound is ready before it is asked for: it can make a paid recording nobody plays, so the owner decides',
