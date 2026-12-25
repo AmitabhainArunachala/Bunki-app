@@ -609,10 +609,9 @@ describe('an article at an address without a voice', () => {
 describe('the front of a card whose passage nobody has recorded', () => {
   it('a kanji card reads its passage whole, sentence by sentence, and nothing without it', () => {
     const front = { kind: 'ji', pieces: ['彼は', '産を持つ。家も広い。'] };
-    expect(deckFrontReads({ ...front, whole: '彼は財産を持つ。家も広い。' }, spokenSentences)).toEqual([
-      { text: '彼は財産を持つ。' },
-      { text: '家も広い。' },
-    ]);
+    expect(
+      deckFrontReads({ ...front, whole: '彼は財産を持つ。家も広い。' }, spokenSentences),
+    ).toEqual([{ text: '彼は財産を持つ。' }, { text: '家も広い。' }]);
     expect(deckFrontReads(front, spokenSentences)).toBe(null);
   });
   /** The layer's own press, lifted from its source; `answers` says how each read it starts ends. */
