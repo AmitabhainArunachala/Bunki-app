@@ -192,7 +192,9 @@ describe('cheating is refused', { timeout: 60_000 }, () => {
 
   it('a check that didn’t look at the colours', () => {
     drawn('雨');
-    note('雨', 'check', { ok: true, state: hashOf(card('雨')) });
+    // the whole test run may stand on one earlier day, so this check carries its own
+    const at = '2026-12-25T00:00:00.000Z';
+    note('雨', 'check', { ok: true, at, state: hashOf(card('雨')) });
     expect(studio('judge', '雨', '--pack').says).toContain('museums’ colours were kept');
   });
 
