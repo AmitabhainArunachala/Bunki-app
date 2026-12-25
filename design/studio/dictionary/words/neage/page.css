@@ -1,7 +1,7 @@
 #meaning { height: 172u; background: #14161b; color: #f8f1e2; } 
 #bus { height: 442u; background: #d1d8c6; color: #1a2a33; } #bus { --red: #a01205; } #bus > img { top: 148u; -webkit-mask-image: linear-gradient(transparent, #000 40u); mask-image: linear-gradient(transparent, #000 40u); }
 #bales { height: 700u; background: #c4a977; color: #1d1712; --red: #8f1205; }
-#bales > img { top: -46u; } #bales::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46u; background: #c4a977; } #bales .en { z-index: 1; }
+#bales > img { top: -46u; } #bales::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46u; background: #c4a977; } #bales .gm { z-index: 1; }
 #pipe { height: 700u; background: #b3a48f; color: #221c1b; } #pipe { --red: #8f1205; } #pipe > img { -webkit-mask-image: linear-gradient(#000 calc(100% - 40u), transparent); mask-image: linear-gradient(#000 calc(100% - 40u), transparent); }
 #cloth { height: 560u; background: #cdc3b1; color: #221c1b; } #cloth { --red: #970f04; --rt: 16u; } #cloth .lt i { color: #221c1b; }
 #kites { height: 560u; background: #14564f; color: #13222c; } #kites { --red: #a01205; --rt: 18u; }

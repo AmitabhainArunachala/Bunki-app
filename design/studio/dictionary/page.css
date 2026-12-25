@@ -1,7 +1,12 @@
 /* The page. `u` is one unit of a 390-wide drawing; the build turns it into calc(). Colours of the bands are in tokens.json. */
 @font-face { font-family: Boku; src: url(../fonts/boku.woff2); font-display: block; }
 :root { --u: calc(min(100vw, 430px) / 390); --rule: #1d191424; --measure: 70ch; --paper: var(--band-head); }
+:host { display: block; container: hall / size; }
+.hall { position: relative; height: 100%; overflow: clip; }
+.wall { position: relative; height: 100%; overflow: hidden auto; overscroll-behavior: contain; }
 html, body { background: #14161b; } body { color: #f8f1e2; }
+/* inside the app its own buttons keep the record, so the entry's stay out */
+.hall.guest :is(.study, #foot) { display: none; } .hall.guest :is(#entry, #full) { bottom: var(--app-foot, 0px); } .hall:not(.guest) .chip.own { display: none; }
 
 /* ── the pictures ── */
 #w { width: 390u; display: flex; flex-direction: column; margin: 0 auto; }
@@ -25,6 +30,10 @@ html, body { background: #14161b; } body { color: #f8f1e2; }
 #credits li { margin: 0 0 9u; break-inside: avoid; overflow-wrap: anywhere; } #credits b { color: #f6eedb; font-weight: 600; } #credits cite { font-style: italic; } #credits a { color: inherit; }
 #full { position: fixed; right: 16u; bottom: 0; z-index: 25; padding: 11u 15u calc(9u + env(safe-area-inset-bottom)); min-height: max(44px, 46u); background: var(--paper); color: var(--ink); font: italic 540 19u/24u GM, GME, serif; white-space: nowrap; }
 .entry-open #full { background: #14161b; color: #fff8ea; }
+/* inside the app the first screen is shorter: the reading and the meaning stand at its foot until the word's own block is in view */
+#gist { position: fixed; left: 0; right: 0; bottom: 0; z-index: 24; display: flex; align-items: baseline; gap: 12u; padding: 11u 140u 9u 16u; min-height: max(44px, 46u); background: var(--paper); color: var(--ink); font: 460 18u/24u GM, GME, serif; }
+#gist [lang="ja"] { font: 600 17u/24u JP, serif; white-space: nowrap; } #gist span + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gist.seen, .entry-open #gist { display: none; }
 
 /* ── the whole work, close up ── */
 .closer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; border: 0; background: #0f1013; color: #f6efdf; --u: 1px; font: 460 17px/24px GM, GME, serif; overflow: hidden; }
@@ -38,7 +47,7 @@ html, body { background: #14161b; } body { color: #f8f1e2; }
 
 /* ── the entry: one sheet of paper, set like a good small dictionary ── */
 #entry { position: fixed; inset: 0; z-index: 20; container: sheet / inline-size; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); color: var(--ink); font: 460 19u/26u GM, GME, serif; visibility: hidden; transform: translateY(103%); transition: transform .34s cubic-bezier(.2, .8, .2, 1), visibility 0s .34s; }
-.entry-open #entry { visibility: visible; transform: none; transition: transform .34s cubic-bezier(.2, .8, .2, 1); } .entry-open { overflow: hidden; }
+.entry-open #entry { visibility: visible; transform: none; transition: transform .34s cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { #entry, .entry-open #entry { transition: none; } }
 #entry button { color: inherit; font: inherit; } #entry .jp, #entry .jw { font-family: JP, serif; font-weight: 600; font-size: .9em; font-style: normal; } #entry .jw { cursor: pointer; white-space: nowrap; } #entry em { font-style: italic; } #entry rt { font: 600 12u/1 JP, serif; letter-spacing: 0; } #entry ruby { ruby-align: center; }
 #entry a { color: inherit; text-underline-offset: 3u; } #entry .small { font-size: max(14px, 16.5u); line-height: 23u; } #entry .hint { margin: 0 0 14u; }
@@ -128,7 +137,8 @@ html, body { background: #14161b; } body { color: #f8f1e2; }
   #pane { display: flex; flex: none; border: 1px solid #1d191466; margin-bottom: 3px; } #entry #pane button { display: grid; place-items: center; width: 34px; height: 34px; cursor: pointer; } #entry #pane button + button { border-left: 1px solid #1d191430; } #entry #pane button[aria-pressed="true"] { background: var(--ink); color: #fbf9f3; }
   .entry-open #grip { display: block; position: fixed; z-index: 24; top: 0; bottom: 0; right: calc(var(--sheet) - 5px); width: 10px; cursor: col-resize; touch-action: none; }
   #grip::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: #1d191466; } #grip::after { content: ""; position: absolute; left: 2px; top: 50%; width: 5px; height: 44px; margin-top: -22px; border-radius: 3px; background: #efe6d2; box-shadow: 0 0 0 1px #1d191488; opacity: 0; transition: opacity .16s; } #grip:hover::after, #grip:focus-visible::after, .drag #grip::after { opacity: 1; } #grip:focus-visible { outline: none; } #grip:focus-visible::before { width: 3px; left: 3px; background: var(--mark); }
-  html.entry-open { overflow: visible; scroll-snap-type: none; } .entry-open #w { width: calc(100vw - var(--sheet)); } .entry-open .row { min-height: 0; --u: min(calc(var(--room) / 780), calc((100vh - 48px) / 700)); } .entry-open .row:first-child { padding-top: 24px; } .entry-open .row:last-of-type { padding-bottom: 24px; }
+  html.entry-open { scroll-snap-type: none; } .entry-open #w { width: calc(100vw - var(--sheet)); } .entry-open .row { min-height: 0; --u: min(calc(var(--room) / 780), calc((100vh - 48px) / 700)); } .entry-open .row:first-child { padding-top: 24px; } .entry-open .row:last-of-type { padding-bottom: 24px; }
+  #gist { display: none; }
   /* one print at a time: it keeps the size it had in a pair, between 340 and 440 px, however far the sheet is dragged */
   .entry-open.one .row { flex-direction: column; gap: 0; --u: calc(min(var(--room), 440px) / 390); }
   .entry-open #credits { columns: 1; padding: 40px 32px 80px; }

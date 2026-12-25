@@ -258,7 +258,7 @@ ${entry.alsoLine ? text(entry.alsoLine, 'p', 'also') : entry.also?.length ? `<p 
     }
     const list = group(u.phrases ?? []);
     const idioms = group(u.idioms ?? []);
-    const asked = entry.ask?.length ? `<details class="ask"><summary>Ask this entry</summary><div class="chips">${entry.ask.map((q, i) => `<button type="button" class="chip" aria-expanded="false" aria-controls="ask${i}">${mixed(q.q)}</button>`).join('')}</div>${entry.ask.map((q, i) => {
+    const asked = entry.ask?.length ? `<details class="ask"><summary>Ask this entry</summary><div class="chips">${entry.ask.map((q, i) => `<button type="button" class="chip" aria-expanded="false" aria-controls="ask${i}">${mixed(q.q)}</button>`).join('')}${entry.check?.length ? '<button type="button" class="chip own" data-app="practice">Test me</button>' : ''}</div>${entry.ask.map((q, i) => {
       const g = group(q.list);
       return `<div class="ans" id="ask${i}" hidden>${q.t ? text(q.t) : ''}${g.body}${q.t ? '' : g.head}${q.try ? '<div class="try"></div>' : ''}</div>`;
     }).join('')}</details>` : '';
@@ -297,8 +297,10 @@ ${entry.alsoLine ? text(entry.alsoLine, 'p', 'also') : entry.also?.length ? `<p 
     const built = entry.built?.length ? `<h3>${mixed(entry.builtHead ?? 'Longer words')}</h3><div class="built">${entry.built.map((q) => `<div role="button" tabindex="0" ${single(q.w, q.r)} data-w="${attr(q.w)}"${from(q.t)}><b lang="ja">${ruby(q.w, q.r)}</b><span>${mixed(tx(q.t))}</span></div>`).join('')}</div>` : '';
     const s = entry.spelling;
     const spell = s ? `<h3>Same sound, other kanji</h3>${s.cards.map((c) => `<div class="cmp"${from(c.t)}><b lang="ja">${mixed(c.w).replace(/<\/?span[^>]*>/gu, '')}</b>${c.en ? text(c.en) : ''}<p lang="ja" class="jt">${mixed(tx(c.t))}</p>${c.ex.map((e) => {
-      const ja = plain(e.ja);
-      const kana = e.ja.replace(/\[([^|\]]+)\|([^\]]+)\]/gu, '$2');
+      // the source's footnote star and its second spelling in brackets are printed, never spoken
+      const spoken = e.ja.replace(/（[^）]*）|[*＊]/gu, '');
+      const ja = plain(spoken);
+      const kana = spoken.replace(/\[([^|\]]+)\|([^\]]+)\]/gu, '$2');
       return `<p class="ph"><span class="ja" role="button" tabindex="0" lang="ja" data-say="${say(kana, ja)}" data-s="${attr(ja)}" data-en="${attr(tx(e.en))}">${mixed(e.ja).replace(/<\/?span[^>]*>/gu, '')}</span> ${item('span', [e.en], `${mixed(tx(e.en))}${mark(e.en)}`)}</p>`;
     }).join('')}${c.plain ? `<p lang="ja" class="jt ex">${esc(c.plain)}</p>` : ''}</div>`).join('')}<p lang="ja" class="jt ex"${from(s.foot)}>${mixed(tx(s.foot))}</p>${s.footEn ? text(s.footEn) : ''}` : '';
     return `${words ? part(`<div class="cmps">${words}</div>`) : ''}${built}${spell}`;

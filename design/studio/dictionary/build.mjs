@@ -12,6 +12,7 @@ import { setType } from '../lib/type.mjs';
 import { compile, latest } from './compile.mjs';
 import { render } from './render.mjs';
 import { faults } from './schema.mjs';
+import { fontsOf, toShadow } from './shadow.mjs';
 
 export const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const DATA = process.env.BUNKI_DATA ?? join(homedir(), '.dharma/bunki/word-pages');
@@ -23,6 +24,8 @@ const json = (p, none) => (existsSync(p) ? JSON.parse(read(p)) : none);
 const units = (s) => s.replace(/(-?\d*\.?\d+)u\b/gu, 'calc($1*var(--u))');
 const inline = (v) => JSON.stringify(v).replace(/</gu, '\\u003c');
 const orderOf = (k) => json(join(HERE, 'words', k, 'word.json')).order ?? 1e9;
+/** What made the recordings, as the app's voice lock names it. */
+const RECORDED = 'fal elevenlabs/tts/eleven-v4';
 export const slugs = () => readdirSync(join(HERE, 'words')).filter((k) => existsSync(join(HERE, 'words', k, 'notes.json'))).sort((a, b) => orderOf(a) - orderOf(b) || (a < b ? -1 : 1));
 
 /** The museums' own records: who made a work, when, where it is and what may be done with it. */
@@ -78,17 +81,41 @@ export function entryFor(slug, reviews = reviewsOf(slug)) {
   return entry;
 }
 
-export async function study() {
-  const r = await bundle({ entryPoints: [join(HERE, 'study.mjs')], bundle: true, minify: true, format: 'iife', globalName: 'BunkiStudy', write: false, plugins: [{ name: 'app', setup: (b) => b.onResolve({ filter: /^@app\// }, (a) => ({ path: join(APP, a.path.slice(5)) })) }] });
+const engine = async (entry, more) => {
+  const r = await bundle({ entryPoints: [join(HERE, entry)], bundle: true, minify: true, write: false, ...more, plugins: [{ name: 'app', setup: (b) => b.onResolve({ filter: /^@app\// }, (a) => ({ path: join(APP, a.path.slice(5)) })) }] });
   return r.outputFiles[0].text;
-}
+};
+
+/** Every dictionary entry with this spelling and this reading. One means the two name the entry without its number. */
+let rows = null;
+const alone = (w, reading) => {
+  const at = join(APP, 'data/share_alike/dict-v2');
+  rows ??= readdirSync(at).filter((f) => /^[0-9a-f]{2}\.json$/u.test(f)).map((f) => read(join(at, f)));
+  const seen = new Set();
+  const walk = (o) => {
+    if (Array.isArray(o) && /^\d{7}$/u.test(String(o[0])) && Array.isArray(o[1]) && Array.isArray(o[2])) {
+      const has = (list, t) => list.some((x) => (Array.isArray(x) ? x[0] : x) === t);
+      if (has(o[1], w.word) && has(o[2], reading)) seen.add(String(o[0]));
+    } else if (o && typeof o === 'object') Object.values(o).forEach(walk);
+  };
+  rows.filter((t) => t.includes(`"${w.word}"`)).forEach((t) => walk(JSON.parse(t)));
+  if (!seen.has(w.seq)) throw new Error(`${w.word} ${reading}: the app's dictionary has no entry ${w.seq}`);
+  return seen.size === 1;
+};
 
 export async function build(which = slugs()) {
   const tokens = json(join(HERE, 'tokens.json'));
   const root = `:root { --ink: ${tokens.ink}; --mark: ${tokens.mark}; ${Object.entries(tokens.bands).map(([k, v]) => `--band-${k}: ${v};`).join(' ')} }`;
-  const css = units(read(join(HERE, '../lib/base.css')).replaceAll('FONTS', '../fonts')) + root + units(read(join(HERE, 'page.css')));
-  const js = read(join(HERE, 'page.js'));
-  const engine = await study();
+  const base = units(read(join(HERE, '../lib/base.css')).replaceAll('FONTS', 'fonts'));
+  const own = units(read(join(HERE, 'page.css')).replaceAll('../fonts', 'fonts'));
+  const css = toShadow(base + root + own);
+  const shared = join(OUT, 'site', 'shared');
+  mkdirSync(shared, { recursive: true });
+  cpSync(join(OUT, 'site', 'fonts'), join(shared, 'fonts'), { recursive: true });
+  writeFileSync(join(shared, 'entry.css'), css);
+  writeFileSync(join(shared, 'fonts.css'), fontsOf(base + own));
+  writeFileSync(join(shared, 'mount.mjs'), await engine('mount.mjs', { format: 'esm' }));
+  writeFileSync(join(shared, 'alone.js'), await engine('alone.mjs', { format: 'iife', globalName: 'BunkiEntry' }));
   const levels = json(join(REPO, 'prototypes/corridor/data/share_alike/dict.json')).words;
   const all = slugs().map((k) => [json(join(HERE, 'words', k, 'word.json')).word, k]);
   mkdirSync(join(OUT, 'entries'), { recursive: true });
@@ -115,14 +142,21 @@ export async function build(which = slugs()) {
     Object.assign(data, { slug, schema: entry.schema, voice: entry.voiceBy });
     const dir = join(OUT, 'site', slug);
     mkdirSync(join(dir, 'art'), { recursive: true });
-    const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${entry.word}</title><style>${css}${units(wideOnly(read(join(at, 'page.css'))))}</style></head><body>${units(body).replace('<credits></credits>', units(credits)).replace('<entry></entry>', units(html))}<script src="voice.js" defer></script><script>${engine}</script><script>const ENTRY=${inline(data)};const WORKS=${inline(works)};const PAGES=${inline(Object.fromEntries(all))};const LEVELS=${inline(LEVELS)};${js}</script></body></html>`;
-    writeFileSync(join(dir, 'index.html'), page);
-    for (const n of new Set([...page.matchAll(/art\/([\w-]+)\.webp/gu)].map((m) => m[1]))) cpSync(join(OUT, 'art', slug, `${n}.webp`), join(dir, 'art', `${n}.webp`));
+    const whole = `<div class="wall">${units(body).replace('<credits></credits>', units(credits)).replace('<entry></entry>', `</div>${units(html)}`)}`;
+    const word = { html: whole, css: toShadow(units(wideOnly(read(join(at, 'page.css'))))), data, works, pages: Object.fromEntries(all), levels: LEVELS, voice: json(join(OUT, 'voice', slug, 'map.json'), {}) };
+    writeFileSync(join(dir, 'entry.json'), JSON.stringify(word));
+    if (existsSync(join(OUT, 'voice', slug))) cpSync(join(OUT, 'voice', slug), join(dir, 'voice'), { recursive: true, filter: (f) => !f.endsWith('.json') });
+    writeFileSync(join(dir, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${entry.word}</title><link rel="stylesheet" href="../shared/fonts.css"><style>html,body{margin:0;height:100%;background:#14161b}#here{position:fixed;inset:0;--safe-area-inset-top:env(safe-area-inset-top);--safe-area-inset-bottom:env(safe-area-inset-bottom)}</style></head><body><div id="here"></div><script src="../shared/alone.js"></script><script>const WORD=${inline(word)};window.ENTRY_VIEW=BunkiEntry.start(document.getElementById('here'),WORD,${inline(css)});</script></body></html>`);
+    for (const n of new Set([...whole.matchAll(/art\/([\w-]+)\.webp/gu)].map((m) => m[1]))) cpSync(join(OUT, 'art', slug, `${n}.webp`), join(dir, 'art', `${n}.webp`));
     writeFileSync(join(OUT, 'entries', `${slug}.json`), `${JSON.stringify(entry, null, 1)}\n`);
     writeFileSync(join(OUT, 'lines', `${slug}.lines.json`), JSON.stringify({ word: entry.word, lines: says, written }, null, 1));
     const claims = Object.values(entry.claims);
-    done.push(`${entry.word}: ${claims.length} texts, ${claims.filter((c) => c.source_type === 'ai_draft').length} AI drafts, ${Object.keys(says).length} lines to say, ${Math.round(page.length / 1024)} KB`);
+    done.push(`${entry.word}: ${claims.length} texts, ${claims.filter((c) => c.source_type === 'ai_draft').length} AI drafts, ${Object.keys(says).length} lines to say, ${Math.round(JSON.stringify(word).length / 1024)} KB`);
   }
+  // what the app reads to know which words have an entry; a word without a dictionary number stays out of it
+  const listed = slugs().map((slug) => [slug, json(join(HERE, 'words', slug, 'word.json')), json(join(OUT, 'entries', `${slug}.json`))]).filter(([, w, e]) => w.seq && e);
+  const entries = listed.map(([slug, w, e]) => ({ seq: w.seq, word: w.word, reading: e.reading, sole: alone(w, e.reading), slug, sound: { model: RECORDED, voice: e.voiceBy.toLowerCase() } }));
+  writeFileSync(join(OUT, 'site', 'index.json'), `${JSON.stringify({ v: 1, entries }, null, 1)}\n`);
   return done;
 }
 
