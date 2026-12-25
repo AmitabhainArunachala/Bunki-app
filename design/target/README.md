@@ -3,14 +3,13 @@
 Set by the owner on 22 December 2026. **For how anything in Bunki looks, this file comes first.** Every older
 direction in this repository is history where the two differ; [the list](#what-this-replaces) names them.
 
-The owner's words, on a word page for 水面:
+The owner's ruling, on a word page for 水面, in our words:
 
-> "Very very very close! This is definitely the direction and I want to give it like 100 points, mor weight, elevate
-> it and promote through the entire ecosystem and repo so it locks in as the directionally accurate target. Still open
-> for new designs and remixes, iterations, refinements, experiments ect. But this should be the new floor."
+> This direction is approved. It is the new floor for the whole app and for everything in this repository. It stays open
+> for new designs, remixes, refinements and experiments.
 
-> "Is the thousand character poem a Chinese or Japanese poem? If Chinese we have to cut it and go for Japanese
-> historical accuracy when using such sources. Also, mask is good idea but please find a better mask"
+> Borrowed sources are Japanese and historically accurate; a Chinese poem is cut. The mask is a good idea, but it needs
+> a better mask.
 
 It is a floor, not a finish. It approves a direction, not a merge or a release.
 
@@ -62,7 +61,7 @@ screen.
 
 ## The sourcing rule
 
-The owner asked for "Japanese historical accuracy". For every borrowed picture, text, quotation or story, check four
+The owner asked for Japanese sources that are historically accurate. For every borrowed picture, text, quotation or story, check four
 things and write them in [SOURCES.md](SOURCES.md):
 
 1. **Who made it:** a Japanese maker, with the date and the holder.
