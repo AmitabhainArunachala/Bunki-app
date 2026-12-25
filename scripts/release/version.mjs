@@ -176,6 +176,13 @@ export function verifyRelease(root = ROOT, { stable = false } = {}) {
     releaseBlock(release),
     'Installed version drifted; run npm run release:sync',
   );
+  // The first opening with the journey on writes a receipt that 1.2.3 refuses together with the whole record, so there is
+  // no way back to it (docs/migrations/journey-lifecycle-2-0-0.md). Epoch 1 is the kind of record 1.2.3 reads.
+  if (stable && /^const JOURNEY_WRITES = true;$/mu.test(source))
+    assert(
+      release.learnerDataEpoch >= 2,
+      'The journey is on (JOURNEY_WRITES in corridor.js) and 1.2.3 cannot open a record it has touched. Follow docs/migrations/journey-lifecycle-2-0-0.md, or release with the journey off',
+    );
   const notes = readFileSync(join(root, release.notes), 'utf8');
   assert(
     notes.startsWith(`# Bunki / KAIRO ${release.version}\n`),
