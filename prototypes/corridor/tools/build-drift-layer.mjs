@@ -1064,6 +1064,14 @@ patch(
   '  drawTrail(t);\n  if(DRIFT_ON){requestAnimationFrame(frame);}else{rafOn=false;}\n}',
   'frame loop gate',
 );
+// Under a page that opens on the night (the whole build's first moment) nobody sees this field: four frames a
+// second keep it alive, and the thread is free for what the reader is waiting for.
+patch(
+  'function frame(t){\n',
+  'function frame(t){\n'
+    + '  if(t-lastT<240&&document.documentElement.hasAttribute("data-night-dawn")){requestAnimationFrame(frame);return;}\n',
+  'four frames a second under the night opening',
+);
 patch(
   'setInterval(refreshActive,650);',
   'setInterval(function(){if(DRIFT_ON)refreshActive();},650);',

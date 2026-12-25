@@ -80,7 +80,7 @@ const PINNED_LEGACY_G5_FIXTURES = Object.freeze({
 const PINNED_SHARED_STUDY_REGISTRY_SHA256 =
   '7f85b0b587f88a0279311e52779ccaf70b84654555d0dda0316217147a8b5ad1';
 const PINNED_LIBRARY_CANDIDATES_INDEX_SHA256 =
-  'f85df648220176015518dbb2d6171c8e5d9353af5034913f1ada2d376969ba8f';
+  'f6bcf53f8f898b058f0a0d5bcee4b6aec74f7bbe1d455167e67f3f9dc462cde6';
 const BINARY_PACKAGED_EXT_RE = /\.(?:m4a|png|webp|woff2|jpg|jpeg|gz|ico|icns)$/iu;
 // Exact canonical SHA-256 of the ordered 7,693-word / 8,276-edge joined neighbor map, by V14's rules on the checked
 // readings of 2026-12-25 (cross-verified against frozen sky-lab-vnext/src/lexical-relations.js: 0 mismatches in the

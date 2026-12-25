@@ -853,6 +853,10 @@
     { "id": "aozora:000628", "written": "三日", "reading": "さんにち" },
     { "id": "bunki-graded-n3-musubi-visual", "written": "日", "reading": "ひ" },
     { "id": "bunki-essay-n2-feel-jingu-musubi", "written": "日", "reading": "ひ" },
-    { "id": "sports:sports-b_menu-houdou-jsa_00246", "written": "日", "reading": "たち" }
+    { "id": "sports:sports-b_menu-houdou-jsa_00246", "written": "日", "reading": "たち" },
+    { "id": "aozora:043015-p2", "written": "三日", "reading": "みか" },
+    { "id": "aozora:043015-p3", "written": "三日", "reading": "みか" },
+    { "id": "aozora:043017", "written": "戦", "reading": "そよ" },
+    { "id": "aozora:050999", "written": "三日", "reading": "さんにち" }
   ]
 }

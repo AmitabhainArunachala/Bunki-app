@@ -49,16 +49,31 @@
     try {
       var de = document.documentElement;
       if (de.hasAttribute('data-theme')) return;                 // the app, or the page's head, has set it already
+      // as the head of index.html does it: the rooms' kept look; with nothing chosen 藍, or 金 on a dark device; and
+      // where the build carries the new sky (data-new-sky on <html>) the look under the sky's kept look, else 金
       var ids = ['hokusai', 'sumi', 'shu', 'akafuji', 'iwa', 'rokusho', 'yoru', 'nami', 'keyblock', 'hakuu', 'kaku'];
       var night = ['rokusho', 'yoru', 'nami', 'hakuu', 'kaku'];
+      var sky = ['yoru', 'nami', 'rokusho', 'kaku', 'sumi', 'akebono', 'akane', 'yuki', 'hisui'];
+      var under = ['yoru', 'nami', 'rokusho', 'kaku', 'rokusho', 'yoru', 'rokusho', 'nami', 'nami'];
+      var tints = ['sumi', 'akebono', 'akane', 'yuki', 'hisui'];
+      var whole = de.hasAttribute('data-new-sky');
       var id = '';
+      var look = '';
       try { id = localStorage.getItem('kairo-theme') || ''; } catch (e) { id = ''; }
+      if (whole) {
+        try { look = localStorage.getItem('bunki-sky-look') || ''; } catch (e) { look = ''; }
+      }
+      if (sky.indexOf(look) < 0) look = 'yoru';
       if (ids.indexOf(id) < 0) {
-        id = 'hokusai';
-        try { if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) id = 'yoru'; } catch (e) { /* no matchMedia */ }
+        if (whole) id = under[sky.indexOf(look)];
+        else {
+          id = 'hokusai';
+          try { if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) id = 'yoru'; } catch (e) { /* no matchMedia */ }
+        }
       }
       var dark = night.indexOf(id) >= 0;
       de.setAttribute('data-theme', id === 'hokusai' ? '' : id);
+      if (whole && tints.indexOf(look) >= 0 && under[sky.indexOf(look)] === id) de.setAttribute('data-tint', look);
       de.style.colorScheme = dark ? 'dark' : 'light';
       var meta = document.querySelector('meta[name="color-scheme"]');
       if (meta) meta.setAttribute('content', dark ? 'dark' : 'light');
@@ -78,6 +93,8 @@
   // the eleven seals, as the app lists them (corridor.js THEME_UI). Only used until the app has shown its own:
   // whatever the app prints on a seal or a stone is learned and used instead.
   var SEALS = { hokusai: '藍', sumi: '墨', shu: '朱', iwa: '柿', akafuji: '赤', keyblock: '板', rokusho: '漆', yoru: '金', kaku: '殻', nami: '浪', hakuu: '雷' };
+  // the five looks of the sky that the rooms wear as a light over a night look of their own (corridor.js SKY_LOOKS)
+  var TINT_SEALS = { sumi: '墨', akebono: '曙', akane: '茜', yuki: '雪', hisui: '翡' };
   var learned = {};
   var openers = [];           // the app's own elements that open the board, newest first
   var seal = null;
@@ -90,8 +107,9 @@
   var pageWas = false;        // (block 4) was a page open at the last look
 
   var root = document.documentElement;
-  var lookKey = function () { return root.getAttribute('data-theme') || 'hokusai'; };
-  var glyph = function () { var k = lookKey(); return learned[k] || SEALS[k] || '色'; };
+  var tintKey = function () { return root.getAttribute('data-tint') || ''; };
+  var lookKey = function () { var t = tintKey(); return t ? 'tint:' + t : root.getAttribute('data-theme') || 'hokusai'; };
+  var glyph = function () { var k = lookKey(); return learned[k] || TINT_SEALS[tintKey()] || SEALS[k] || '色'; };
   var shown = function (e) { return !!e && e.isConnected && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   var one = function (sel) { var list = document.querySelectorAll(sel); for (var i = 0; i < list.length; i += 1) if (shown(list[i])) return list[i]; return null; };
   var board = function () { return document.querySelector('body > .world-picker'); };
@@ -500,7 +518,7 @@
     // (step "keys and strays") block 4: the browser's bar (block 3 taken out in the step "repair")
     var metaBar = document.querySelector('meta[name="theme-color"]');
     if (metaBar) new MutationObserver(function () { if (sheetOpen()) barColour(); }).observe(metaBar, { attributes: true, attributeFilter: ['content'] });
-    new MutationObserver(onLook).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    new MutationObserver(onLook).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-tint'] });
     new MutationObserver(queue).observe(root, { attributes: true, attributeFilter: ['data-room'] });
     // the app's seal, a page, the gate's menu and the bars are all direct children of #app; the board and this
     // seal are children of <body>. Nothing deeper is watched (the sky redraws its own words many times a second).

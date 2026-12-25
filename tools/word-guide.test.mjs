@@ -116,6 +116,7 @@ describe('short phrases retain one reading for each printed part', () => {
         'senseDoor',
         'senseIsQuick',
         'tokenReading',
+        'CUT_WORDS',
         'senseExpression',
         'senseMustRun',
         'senseSpelledReading',
