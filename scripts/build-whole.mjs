@@ -14,6 +14,7 @@
 // sky/night-door.mjs is written on. The page's one empty place gets the sky's first moment (its first-light files, by
 // value), so that a visit that opens in the sky is night from the first paint and not paper until the sky stands.
 // Nothing here goes back into this repository, and no page is patched when served: a plain web server with the folder at the top of the origin serves the whole app, over http here and over https.
+// If the private sky carries a design for the rooms (owners/rooms/rooms.json), the two pages wear it: dress() below.
 // Over https the site's service worker (sw.js) takes over from the second visit on and serves only what
 // build-identity.json names with the same hash. So both are made again for the whole folder, as the site builder
 // makes them: the opened door, /_night/ and the new street are named. /api/ (the clips) never passes through the worker.
@@ -99,6 +100,9 @@ const LIGHT = {
   ],
 };
 const STREET = 'sky/kyoto/';
+// the rooms' design, if the sky carries one: its own list says what the page wears, and every file stays in the sky
+const ROOMS = 'rooms/';
+const WORN = /^[a-z0-9][a-z0-9/-]*\.(?:css|mjs)$/u;
 // a module's own imports by address, as they stand in its text
 const IMPORTS =
   /(?:^|[;}\s*/])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?(['"])((?:\.{1,2}\/|\/)[^'"\s]+)\1/gu;
@@ -171,6 +175,51 @@ export function firstWave(names, styles, fileOf) {
       pictures: names.pictures.map(night),
     },
   };
+}
+
+/** The page wearing the design of the rooms. A private sky may carry a list, owners/rooms/rooms.json: the words written
+ * on <html data-weave>, a title, and the style sheets and modules of that folder (served as /_night/rooms/). The page
+ * gets addresses and nothing else, so no part of the design enters this repository. The same page and the same folder
+ * give the same page. No sky, a sky without the list, or a page that already wears it: the page comes back as it was.
+ * A list that names what is not there, or a page without one place for each part, is refused. */
+export function dress(html, { sky = null } = {}) {
+  const folder = sky ? join(sky, 'owners', ROOMS) : null;
+  if (!folder || !existsSync(join(folder, 'rooms.json'))) return html;
+  if (/<html\b[^>]*\sdata-weave=/u.test(html)) return html;
+  const list = JSON.parse(readFileSync(join(folder, 'rooms.json'), 'utf8'));
+  const words = list.weave ?? [];
+  const files = [...(list.styles ?? []), ...(list.modules ?? [])];
+  if (!Array.isArray(words) || !words.length || words.some((w) => !/^[a-z]+$/u.test(w)))
+    refuse('the rooms’ list names no plain words for the page');
+  for (const name of files)
+    if (!WORN.test(name) || !lstatSync(join(folder, name), { throwIfNoEntry: false })?.isFile())
+      refuse(`the rooms’ list names what is not there: ${name}`);
+  if (
+    (list.styles ?? []).some((n) => !n.endsWith('.css')) ||
+    (list.modules ?? []).some((n) => !n.endsWith('.mjs'))
+  )
+    refuse('the rooms’ list mixes style sheets and modules');
+  const at = (name) => `/_night/${ROOMS}${name}`;
+  const styles = (list.styles ?? []).map((n) => `    <link rel="stylesheet" href="${at(n)}" />\n`);
+  const modules = (list.modules ?? []).map(
+    (n) => `    <script type="module" src="${at(n)}"></script>\n`,
+  );
+  const once = (text, mark, to, what) =>
+    text.split(mark).length === 2
+      ? text.replace(mark, () => to)
+      : refuse(`the page has no single place for the rooms’ ${what}`);
+  let page = once(
+    html,
+    /<html(?=[\s>])/u.exec(html)?.[0] ?? '<html',
+    `<html data-weave="${words.join(' ')}"`,
+    'words',
+  );
+  if (typeof list.title === 'string' && list.title && !/[<>&]/u.test(list.title)) {
+    const title = /<title>[^<]*<\/title>/u.exec(page)?.[0];
+    if (title) page = once(page, title, `<title>${list.title}</title>`, 'title');
+  }
+  page = once(page, '  </head>', `${styles.join('')}  </head>`, 'style sheets');
+  return once(page, '  </body>', `${modules.join('')}  </body>`, 'modules');
 }
 
 const AT_ONCE = 40; // files laid at the same time: there are tens of thousands of small ones
@@ -289,6 +338,17 @@ export async function buildWhole({
   const opening = first
     ? `    <script>\n      window.__bunkiFirstWave = ${JSON.stringify(first.wave)};\n    </script>\n${light}`
     : light;
+  // the two pages as they will stand, made before anything is laid: a refusal here leaves nothing behind
+  const made = pages.map(([name, text]) => [
+    name,
+    dress(
+      text.replace(LIGHT.place, () => opening),
+      { sky },
+    ),
+  ]);
+  const wears = made.some(
+    ([, text], i) => text.length !== pages[i][1].replace(LIGHT.place, () => opening).length,
+  );
 
   const stage = `${out}.making-${process.pid}`;
   try {
@@ -333,8 +393,8 @@ export async function buildWhole({
     const failed = hands.find((one) => one.status === 'rejected');
     if (failed) throw failed.reason;
     // the sky's first moment, in the page's one empty place
-    for (const [name, text] of pages) {
-      const page = Buffer.from(text.replace(LIGHT.place, () => opening));
+    for (const [name, text] of made) {
+      const page = Buffer.from(text);
       writeFileSync(join(stage, name), page);
       record(name, 'door', page);
     }
@@ -418,6 +478,7 @@ export async function buildWhole({
         files: Object.values(first.wave).flat().length,
         missing: first.missing,
       },
+      rooms: wears ? '/_night/rooms/rooms.json' : null,
       serve:
         'a static web server with this folder at the top of the origin, over http on this computer or over https',
       contentTypes: CONTENT_TYPES,
