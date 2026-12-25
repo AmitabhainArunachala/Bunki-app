@@ -25,5 +25,35 @@
    0.7,
    0.935
   ]
+ },
+ "boat": {
+  "file": "../../../cards/傾く/art/boat.webp"
+ },
+ "cat": {
+  "file": "../../../cards/傾く/art/cat.webp"
+ },
+ "ear": {
+  "file": "../../../cards/傾く/art/ear.webp"
+ },
+ "grass": {
+  "file": "../../../cards/傾く/art/grass.webp"
+ },
+ "kabuki": {
+  "file": "../../../cards/傾く/art/kabuki.webp"
+ },
+ "seta": {
+  "file": "../../../cards/傾く/art/seta.webp"
+ },
+ "willow": {
+  "file": "../../../cards/傾く/art/willow.webp"
+ },
+ "kiei": {
+  "file": "../../../cards/傾く/art/hisanaga-kiei-傾.webp"
+ },
+ "ku": {
+  "file": "../../../cards/傾く/art/kokutei-1918-2-く.webp"
+ },
+ "sase": {
+  "file": "../../../cards/傾く/art/sase-tokusho-傾.webp"
  }
 }

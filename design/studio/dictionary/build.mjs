@@ -103,19 +103,48 @@ const alone = (w, reading) => {
   return seen.size === 1;
 };
 
-export async function build(which = slugs()) {
+/** What every entry shares: the style for a shadow root, the fonts the document declares, and the two scripts. */
+export async function parts() {
   const tokens = json(join(HERE, 'tokens.json'));
   const root = `:root { --ink: ${tokens.ink}; --mark: ${tokens.mark}; ${Object.entries(tokens.bands).map(([k, v]) => `--band-${k}: ${v};`).join(' ')} }`;
   const base = units(read(join(HERE, '../lib/base.css')).replaceAll('FONTS', 'fonts'));
   const own = units(read(join(HERE, 'page.css')).replaceAll('../fonts', 'fonts'));
-  const css = toShadow(base + root + own);
+  const [mount, alone] = await Promise.all([engine('mount.mjs', { format: 'esm' }), engine('alone.mjs', { format: 'iife', globalName: 'BunkiEntry' })]);
+  return { css: toShadow(base + root + own), fonts: fontsOf(base + own), mount, alone };
+}
+
+/**
+ * One word, ready to send: what entry.json holds, and the lines somebody has to say.
+ *   page, style, steps   the word's own page.html, page.css and word-by-word notes
+ *   works                the pictures' records;  sizes  the width and height of each cut picture;  extra  more credits
+ */
+export function pack(entry, { slug, page, style = '', steps = {}, works = {}, sizes = {}, extra = '', pages = {}, levels = {}, voice = {} }) {
+  const { html, data, says, written } = render(entry);
+  let body = setType(flow(page));
+  body = body.replace(/<img ([^>]*)src="art\/([\w-]+)\.webp"/gu, (m, a, n) => (sizes[n] ? `<img ${a}src="art/${n}.webp" width="${sizes[n][0]}" height="${sizes[n][1]}"` : m));
+  for (const m of body.matchAll(/data-say="([^"]+)"(?: data-s="([^"]+)")?/gu)) {
+    if (!(m[1] in says)) says[m[1]] = m[2] ?? null;
+    if (m[2] && !data.steps[m[2]] && steps[m[2]]) data.steps[m[2]] = steps[m[2]];
+  }
+  const credits = `<footer id="credits"><h2>Pictures</h2><ul>${Object.values(works).map((w) => `<li><b>${w.maker}</b>, <cite>${w.title}</cite>${w.date ? `, ${w.date}` : ''}. <a href="${w.url}" target="_blank" rel="noopener">${w.museum}</a>, ${w.number}. ${w.license}.</li>`).join('')}${extra}</ul></footer>`;
+  const near = new Set(Object.values(data.steps).flat().map((w) => (w.of || '').split('|')[0] || w.w));
+  Object.assign(data, { slug, schema: entry.schema, voice: entry.voiceBy });
+  const whole = `<div class="wall">${units(body).replace('<credits></credits>', units(credits)).replace('<entry></entry>', `</div>${units(html)}`)}`;
+  return {
+    word: { html: whole, css: toShadow(units(wideOnly(style))), data, works, pages, levels: Object.fromEntries([...near].filter((w) => levels[w]?.jlpt).map((w) => [w, levels[w].jlpt])), voice },
+    says,
+    written,
+  };
+}
+/** The page that shows one entry by itself. `shared` is where the shared files lie. */
+export const standAlone = (word, css, shared = '../shared/') => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${word.data.word}</title><link rel="stylesheet" href="${shared}fonts.css"><style>html,body{margin:0;height:100%;background:#14161b}#here{position:fixed;inset:0;--safe-area-inset-top:env(safe-area-inset-top);--safe-area-inset-bottom:env(safe-area-inset-bottom)}</style></head><body><div id="here"></div><script src="${shared}alone.js"></script><script>const WORD=${inline(word)};window.ENTRY_VIEW=BunkiEntry.start(document.getElementById('here'),WORD,${inline(css)});</script></body></html>`;
+
+export async function build(which = slugs()) {
+  const { css, fonts, mount, alone: single } = await parts();
   const shared = join(OUT, 'site', 'shared');
   mkdirSync(shared, { recursive: true });
   cpSync(join(OUT, 'site', 'fonts'), join(shared, 'fonts'), { recursive: true });
-  writeFileSync(join(shared, 'entry.css'), css);
-  writeFileSync(join(shared, 'fonts.css'), fontsOf(base + own));
-  writeFileSync(join(shared, 'mount.mjs'), await engine('mount.mjs', { format: 'esm' }));
-  writeFileSync(join(shared, 'alone.js'), await engine('alone.mjs', { format: 'iife', globalName: 'BunkiEntry' }));
+  for (const [name, body] of [['entry.css', css], ['fonts.css', fonts], ['mount.mjs', mount], ['alone.js', single]]) writeFileSync(join(shared, name), body);
   const levels = json(join(REPO, 'prototypes/corridor/data/share_alike/dict.json')).words;
   const all = slugs().map((k) => [json(join(HERE, 'words', k, 'word.json')).word, k]);
   mkdirSync(join(OUT, 'entries'), { recursive: true });
@@ -124,30 +153,26 @@ export async function build(which = slugs()) {
   for (const slug of which) {
     const at = join(HERE, 'words', slug);
     const entry = entryFor(slug);
-    const { html, data, says, written } = render(entry);
     const works = worksOf([...new Set(Object.values(entry.pictures).map((p) => p.work))]);
-    const sizes = json(join(OUT, 'art', slug, 'sizes.json'), {});
-    let body = setType(flow(read(join(at, 'page.html'))));
-    body = body.replace(/<img ([^>]*)src="art\/([\w-]+)\.webp"/gu, (m, a, n) => (sizes[n] ? `<img ${a}src="art/${n}.webp" width="${sizes[n][0]}" height="${sizes[n][1]}"` : m));
-    for (const m of body.matchAll(/data-say="([^"]+)"(?: data-s="([^"]+)")?/gu)) {
-      if (!(m[1] in says)) says[m[1]] = m[2] ?? null;
-      if (m[2] && !data.steps[m[2]]) {
-        const notes = json(join(at, 'steps.json'))[m[2]];
-        if (notes) data.steps[m[2]] = notes;
-      }
-    }
-    const credits = `<footer id="credits"><h2>Pictures</h2><ul>${Object.values(works).map((w) => `<li><b>${w.maker}</b>, <cite>${w.title}</cite>${w.date ? `, ${w.date}` : ''}. <a href="${w.url}" target="_blank" rel="noopener">${w.museum}</a>, ${w.number}. ${w.license}.</li>`).join('')}${existsSync(join(at, 'credits.html')) ? read(join(at, 'credits.html')) : ''}</ul></footer>`;
-    const near = new Set(Object.values(data.steps).flat().map((w) => (w.of || '').split('|')[0] || w.w));
-    const LEVELS = Object.fromEntries([...near].filter((w) => levels[w]?.jlpt).map((w) => [w, levels[w].jlpt]));
-    Object.assign(data, { slug, schema: entry.schema, voice: entry.voiceBy });
+    const more = join(at, 'credits.html');
+    const { word, says, written } = pack(entry, {
+      slug,
+      page: read(join(at, 'page.html')),
+      style: read(join(at, 'page.css')),
+      steps: json(join(at, 'steps.json')),
+      works,
+      sizes: json(join(OUT, 'art', slug, 'sizes.json'), {}),
+      extra: existsSync(more) ? read(more) : '',
+      pages: Object.fromEntries(all),
+      levels,
+      voice: json(join(OUT, 'voice', slug, 'map.json'), {}),
+    });
     const dir = join(OUT, 'site', slug);
     mkdirSync(join(dir, 'art'), { recursive: true });
-    const whole = `<div class="wall">${units(body).replace('<credits></credits>', units(credits)).replace('<entry></entry>', `</div>${units(html)}`)}`;
-    const word = { html: whole, css: toShadow(units(wideOnly(read(join(at, 'page.css'))))), data, works, pages: Object.fromEntries(all), levels: LEVELS, voice: json(join(OUT, 'voice', slug, 'map.json'), {}) };
     writeFileSync(join(dir, 'entry.json'), JSON.stringify(word));
     if (existsSync(join(OUT, 'voice', slug))) cpSync(join(OUT, 'voice', slug), join(dir, 'voice'), { recursive: true, filter: (f) => !f.endsWith('.json') });
-    writeFileSync(join(dir, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${entry.word}</title><link rel="stylesheet" href="../shared/fonts.css"><style>html,body{margin:0;height:100%;background:#14161b}#here{position:fixed;inset:0;--safe-area-inset-top:env(safe-area-inset-top);--safe-area-inset-bottom:env(safe-area-inset-bottom)}</style></head><body><div id="here"></div><script src="../shared/alone.js"></script><script>const WORD=${inline(word)};window.ENTRY_VIEW=BunkiEntry.start(document.getElementById('here'),WORD,${inline(css)});</script></body></html>`);
-    for (const n of new Set([...whole.matchAll(/art\/([\w-]+)\.webp/gu)].map((m) => m[1]))) cpSync(join(OUT, 'art', slug, `${n}.webp`), join(dir, 'art', `${n}.webp`));
+    writeFileSync(join(dir, 'index.html'), standAlone(word, css));
+    for (const n of new Set([...word.html.matchAll(/art\/([\w-]+)\.webp/gu)].map((m) => m[1]))) cpSync(join(OUT, 'art', slug, `${n}.webp`), join(dir, 'art', `${n}.webp`));
     writeFileSync(join(OUT, 'entries', `${slug}.json`), `${JSON.stringify(entry, null, 1)}\n`);
     writeFileSync(join(OUT, 'lines', `${slug}.lines.json`), JSON.stringify({ word: entry.word, lines: says, written }, null, 1));
     const claims = Object.values(entry.claims);

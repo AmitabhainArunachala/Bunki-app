@@ -144,7 +144,7 @@ export function compile({ facts: f, notes: x, steps, found, reviews = [], source
       idioms: (x.idioms ?? []).map(([ja, en, pic]) => phrase(ja, en, { pic, field: 'set phrase' })),
     },
     forms: f.forms.map((q) => ({ w: q.form, en: q.en, ja: q.ja })),
-    formsNote: say('forms', 'forms', `${f.forms.length} forms`, { ...WIKTIONARY, source: x.formsFrom ?? 'wiktionary', confidence: x.formsFrom ? 'medium' : 'high', reviewer_note: x.formsNote ?? null }),
+    formsNote: !f.forms.length ? null : say('forms', 'forms', `${f.forms.length} forms`, { ...WIKTIONARY, source: x.formsFrom ?? 'wiktionary', confidence: x.formsFrom ? 'medium' : 'high', reviewer_note: x.formsNote ?? null }),
     kanji: f.kanji.map((c) => ({
       c: c.c,
       t: say(`kanji.${c.c}`, 'kanji', [c.m.toLowerCase(), c.sense && c.sense !== c.m.toLowerCase() ? c.sense : ''].filter(Boolean).join(', '), KANJIDIC),
