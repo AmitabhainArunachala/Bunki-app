@@ -301,8 +301,8 @@
       "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
       "description": "Share-alike linguistic datasets derived from JMdict, KANJIDIC2, SKIP (Jack Halpern CC BY-SA 4.0), RADKFILE/KRADFILE, and KanjiVG (CC BY-SA 3.0).",
       "fileCount": 91,
-      "totalBytes": 70912585,
-      "poolSha256": "188c2479f67a2c99776cf70b646a6ea0cc1dbb1ca0db507b386050711f27eeab"
+      "totalBytes": 70924292,
+      "poolSha256": "4ec1f7e88a626d1a63900416e33841a6b19630b1404bb6225cbadebd7bd97c1f"
     },
     "arphic_copyleft": {
       "licence": "Arphic Public License",
@@ -709,72 +709,72 @@
     },
     "share_alike": {
       "dict-v2/00.json": {
-        "bytes": 982716,
-        "sha256": "d135ed87e87afb7ee795517d1f7f16af86885b03bca1f9acf67dccb8bfdec89b"
+        "bytes": 982899,
+        "sha256": "64b42ad40d7f41218eeab17e79bc17aa9448e2543238f18b753df252eb737bac"
       },
       "dict-v2/01.json": {
-        "bytes": 966181,
-        "sha256": "ab601ca82d3a408c11f57e3f93b8a3841be91e1d9806c0385df27173328b468e"
+        "bytes": 966530,
+        "sha256": "3a86a63014bf5bd75d22b34fdca938f70999aa369b2d99d49b2f5cb052335273"
       },
       "dict-v2/02.json": {
-        "bytes": 1004808,
-        "sha256": "a84d63f385f46d8e1cec700644872b99ad4f07cce9a5507dc2ccef099a2d7c91"
+        "bytes": 1004944,
+        "sha256": "7bba59711ba764cbb3c2f7faf79b99f8ed280313fd29fcfbed5d6269556310db"
       },
       "dict-v2/03.json": {
-        "bytes": 989938,
-        "sha256": "f6cfe33f00f7db7ff59c7aa12ab8fb33fde1dea05575e9f518446e3aedadd5aa"
+        "bytes": 990402,
+        "sha256": "5ce5314ecb7eeaa732f76df147e8ec43dd5ce49911966c11dc750584dbbfd730"
       },
       "dict-v2/04.json": {
-        "bytes": 980004,
-        "sha256": "1d0782c407059745eeae1af7f2c7f8d98dc1d917ef49f693f48422408f72a086"
+        "bytes": 980400,
+        "sha256": "7f6fec1b2b6cc5590702e4c4faf656cdb77305deb5db8ea997f3062d70377f6b"
       },
       "dict-v2/05.json": {
         "bytes": 981038,
-        "sha256": "3f9cf5d16d3cc167e0cc1f6532658778beaea4d600aee634488cf9541c8d0341"
+        "sha256": "d242add1e6a42be588b4647171c791cceb9937942f4d60adcca3df440fa1e331"
       },
       "dict-v2/06.json": {
-        "bytes": 983124,
-        "sha256": "583bed42bfb1c79f937f2ab38affa59f21f6092c211de0411741e720a2fd7b44"
+        "bytes": 984354,
+        "sha256": "4c1440d5f93e3027689d54b96b9af9e4607ab28c27b575988d1eacc7019c105f"
       },
       "dict-v2/07.json": {
-        "bytes": 965564,
-        "sha256": "e64c4ef9905b76e0e7c979fc372357df95105bf9f2e50be48b87cb85318d4b3c"
+        "bytes": 966060,
+        "sha256": "b5ecdc3fbc4cb229f0048df0bb55ca58d9f1df6e8993425aebd30777304e66d0"
       },
       "dict-v2/08.json": {
         "bytes": 991754,
-        "sha256": "ecfa2eeca204b829d7862cd643d4987ee132a2ea3ba3d829d70e5a0598629f55"
+        "sha256": "704fa6b2536c0768b5d005968a32241e746dc39ef871b7ce109c058819ff5217"
       },
       "dict-v2/09.json": {
         "bytes": 991451,
-        "sha256": "a2a9757185d5b7cf04f0b507be12b08901a3f21f15bf31e806c5a3d6315791ea"
+        "sha256": "172c6852255d63236addc71b87f5472bc2b7b97b29bfd036345dce9db7308b87"
       },
       "dict-v2/0a.json": {
-        "bytes": 980952,
-        "sha256": "c1fc22eb5ef5d68a15d15bdfe24548acec16cf56e681ca873b3099cd0cededc2"
+        "bytes": 981129,
+        "sha256": "7bc5666b57191ac7b923bc60a9d1ec7610d361f387cff94aff99697c2a3e9038"
       },
       "dict-v2/0b.json": {
-        "bytes": 1013833,
-        "sha256": "e009ce2d26317d632eaabae8a7024a08e14beb9f92c3e65d77473de9ffe40c18"
+        "bytes": 1013980,
+        "sha256": "a30c7292f857bbdd36a3addad9d3cf35f9ae318e2e0551d85e8213341b0b4de8"
       },
       "dict-v2/0c.json": {
-        "bytes": 980584,
-        "sha256": "47472784e54dde2af6767be63d3658e65cbadd6b8db81aee9040200503dc01c1"
+        "bytes": 980932,
+        "sha256": "e1dd79202cbaec05c12f42c4a734f04de07985a86f7eb7ff76b40223263f6fbe"
       },
       "dict-v2/0d.json": {
-        "bytes": 978913,
-        "sha256": "2c842b8520ab7a99fa942362929ff71aaa8d8261486059ca5cbb27581591ec52"
+        "bytes": 979634,
+        "sha256": "91ad9de164f5249d9781fdee8cf6836e423057053edf60e4833e59c3f0cccf41"
       },
       "dict-v2/0e.json": {
-        "bytes": 1015422,
-        "sha256": "73d842132b51fcdd84b6ffe69619a13373335c326deffe14ebaf06752c5f188f"
+        "bytes": 1015858,
+        "sha256": "e2f00824700963a0e85381bb934e9169adf620eefea637c4fcace6e34670be89"
       },
       "dict-v2/0f.json": {
-        "bytes": 995092,
-        "sha256": "166139b2e2c6a269732bdeb03b6f7154f92e9fb81bba3970db50ecb10251c9d0"
+        "bytes": 995389,
+        "sha256": "897f8d6673b72b1e07206900513349ad2a949971d0ca934b8dddaa61a7a75d19"
       },
       "dict-v2/index.json": {
-        "bytes": 17831060,
-        "sha256": "82e46be307d920d115333004088a93554468e813c9e9714c8b21c1e2450c4181"
+        "bytes": 17837387,
+        "sha256": "12458ba0fea477690807aca346b92290fcc4b7b960b493913e14f6926fe04e7f"
       },
       "dict.json": {
         "bytes": 3183121,
@@ -918,7 +918,7 @@
       },
       "reference-extra.json": {
         "bytes": 3893044,
-        "sha256": "987ef7e588f994dcd574a313035a35b953545bbf3a1acdd929c99ddea561b9ec"
+        "sha256": "e180334f611d322b74bc70fbc7f3146104ab495b188086fef412f20c589ab8dc"
       },
       "shape-tails.mjs": {
         "bytes": 10401,

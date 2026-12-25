@@ -69,6 +69,7 @@ function boundary(p,{offsets=READER_SENSE_OFFSETS,lexicon=dict}={}){
   const source=[
     ...'KATA_TO_HIRA_OFFSET READER_KANA TOKEN_CONTEXT annotationKana ANNOTATION_DIGITS SENSE_MUST_END SENSE_MUST_NOT SENSE_NUMBER SENSE_NUMBER_WORD'.split(' ').map(n=>declaration(host,n)),
     declaration(dictionary,'READER_COMPOUND_POS'),
+    declaration(dictionary,'CUT_WORDS'),
     'let ladderVisit=null;',
     ...allNames(host,'kataToHira markSenseContext ownSentenceExample calendarPlanForSentence renderSentenceTokens setReaderTake chromeKeepTarget'),
     ...allNames(dictionary,'readerCompoundEnd readerJoinedToken readerRenderedTokens readerTokenAt glossaryCrossRefPlan senseNeighbours senseMustRun senseExpression exampleOwnRows exampleKanji exampleIdentity exampleTokenIsWord displayPairs annotationPieceReadings annotationReadsAs phoneticAnnotationCandidates phoneticAnnotationRanges phoneticAnnotationIndices'),

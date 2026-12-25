@@ -349,6 +349,21 @@
       ]
     },
     {
+      "seq": "1163640",
+      "spelling": "一神教",
+      "reading": "いっしんきょう",
+      "receipts": [
+        {
+          "article": "bunki-essay-n1-first-versus-supreme",
+          "token": 396,
+          "through": 397,
+          "s": "一神教",
+          "b": "一神教",
+          "r": "いっしんきょう"
+        }
+      ]
+    },
+    {
       "seq": "1165360",
       "spelling": "一道",
       "reading": "いちどう",
@@ -2554,6 +2569,21 @@
       ]
     },
     {
+      "seq": "1323810",
+      "spelling": "借り着",
+      "reading": "かりぎ",
+      "receipts": [
+        {
+          "article": "aozora:000772-1",
+          "token": 853,
+          "s": "借着",
+          "b": "借着",
+          "r": "かりぎ",
+          "variant": true
+        }
+      ]
+    },
+    {
       "seq": "1323820",
       "spelling": "借賃",
       "reading": "かりちん",
@@ -2564,6 +2594,21 @@
           "s": "借賃",
           "b": "借賃",
           "r": "かりちん"
+        }
+      ]
+    },
+    {
+      "seq": "1329680",
+      "spelling": "受け売り",
+      "reading": "うけうり",
+      "receipts": [
+        {
+          "article": "aozora:000772-1",
+          "token": 983,
+          "s": "受売",
+          "b": "受売",
+          "r": "うけうり",
+          "variant": true
         }
       ]
     },
@@ -3110,6 +3155,21 @@
           "s": "振起",
           "b": "振起",
           "r": "しんき"
+        }
+      ]
+    },
+    {
+      "seq": "1362540",
+      "spelling": "榛の木",
+      "reading": "はんのき",
+      "receipts": [
+        {
+          "article": "aozora:000628",
+          "token": 918,
+          "s": "はんの木",
+          "b": "はんの木",
+          "r": "はんのき",
+          "variant": true
         }
       ]
     },
@@ -3996,6 +4056,21 @@
       ]
     },
     {
+      "seq": "1422820",
+      "spelling": "茶飯事",
+      "reading": "さはんじ",
+      "receipts": [
+        {
+          "article": "aozora:002359-1",
+          "token": 345,
+          "through": 346,
+          "s": "茶飯事",
+          "b": "茶飯事",
+          "r": "さはんじ"
+        }
+      ]
+    },
+    {
       "seq": "1423670",
       "spelling": "中巻",
       "reading": "ちゅうかん",
@@ -4048,6 +4123,21 @@
           "s": "忠孝",
           "b": "忠孝",
           "r": "ちゅうこう"
+        }
+      ]
+    },
+    {
+      "seq": "1426330",
+      "spelling": "昼頃",
+      "reading": "ひるごろ",
+      "receipts": [
+        {
+          "article": "aozora:051034",
+          "token": 509,
+          "s": "昼ごろ",
+          "b": "昼ごろ",
+          "r": "ひるごろ",
+          "variant": true
         }
       ]
     },
@@ -4762,6 +4852,21 @@
           "s": "年利",
           "b": "年利",
           "r": "ねんり"
+        }
+      ]
+    },
+    {
+      "seq": "1471030",
+      "spelling": "波打際",
+      "reading": "なみうちぎわ",
+      "receipts": [
+        {
+          "article": "aozora:004668-1",
+          "token": 781,
+          "through": 782,
+          "s": "波打際",
+          "b": "波打際",
+          "r": "なみうちぎわ"
         }
       ]
     },
@@ -7048,6 +7153,21 @@
       ]
     },
     {
+      "seq": "1630980",
+      "spelling": "言い残す",
+      "reading": "いいのこす",
+      "receipts": [
+        {
+          "article": "aozora:051034",
+          "token": 1092,
+          "s": "いい残し",
+          "b": "いい残す",
+          "r": "いいのこし",
+          "variant": true
+        }
+      ]
+    },
+    {
       "seq": "1631440",
       "spelling": "講じる",
       "reading": "こうじる",
@@ -7370,6 +7490,21 @@
       ]
     },
     {
+      "seq": "1661310",
+      "spelling": "探照灯",
+      "reading": "たんしょうとう",
+      "receipts": [
+        {
+          "article": "aozora:000772-1",
+          "token": 77,
+          "through": 78,
+          "s": "探照灯",
+          "b": "探照灯",
+          "r": "たんしょうとう"
+        }
+      ]
+    },
+    {
       "seq": "1661620",
       "spelling": "当否",
       "reading": "とうひ",
@@ -7394,6 +7529,21 @@
           "s": "徳義",
           "b": "徳義",
           "r": "とくぎ"
+        }
+      ]
+    },
+    {
+      "seq": "1665430",
+      "spelling": "券売機",
+      "reading": "けんばいき",
+      "receipts": [
+        {
+          "article": "bunki-essay-n1-city",
+          "token": 154,
+          "through": 155,
+          "s": "券売機",
+          "b": "券売機",
+          "r": "けんばいき"
         }
       ]
     },
@@ -7436,6 +7586,21 @@
           "s": "無暗",
           "b": "無暗",
           "r": "むやみ"
+        }
+      ]
+    },
+    {
+      "seq": "1682420",
+      "spelling": "金殿玉楼",
+      "reading": "きんでんぎょくろう",
+      "receipts": [
+        {
+          "article": "aozora:049966-1",
+          "token": 1482,
+          "through": 1483,
+          "s": "金殿玉楼",
+          "b": "金殿玉楼",
+          "r": "きんでんぎょくろう"
         }
       ]
     },
@@ -7678,6 +7843,21 @@
       ]
     },
     {
+      "seq": "1707830",
+      "spelling": "取り落とす",
+      "reading": "とりおとす",
+      "receipts": [
+        {
+          "article": "aozora:000628",
+          "token": 3105,
+          "s": "とり落し",
+          "b": "とり落す",
+          "r": "とりおとし",
+          "variant": true
+        }
+      ]
+    },
+    {
       "seq": "1710890",
       "spelling": "病害",
       "reading": "びょうがい",
@@ -7730,6 +7910,21 @@
           "s": "漢訳",
           "b": "漢訳",
           "r": "かんやく"
+        }
+      ]
+    },
+    {
+      "seq": "1716560",
+      "spelling": "割増賃金",
+      "reading": "わりましちんぎん",
+      "receipts": [
+        {
+          "article": "mhlw:stf-newpage_76095",
+          "token": 181,
+          "through": 183,
+          "s": "割増賃金",
+          "b": "割増賃金",
+          "r": "わりましちんぎん"
         }
       ]
     },
@@ -7996,6 +8191,21 @@
           "s": "霊場",
           "b": "霊場",
           "r": "れいじょう"
+        }
+      ]
+    },
+    {
+      "seq": "1758990",
+      "spelling": "底光り",
+      "reading": "そこびかり",
+      "receipts": [
+        {
+          "article": "aozora:046605",
+          "token": 426,
+          "s": "底びかり",
+          "b": "底びかり",
+          "r": "そこびかり",
+          "variant": true
         }
       ]
     },
@@ -8750,6 +8960,21 @@
       ]
     },
     {
+      "seq": "1858420",
+      "spelling": "至り",
+      "reading": "いたり",
+      "receipts": [
+        {
+          "article": "aozora:000772-1",
+          "token": 1293,
+          "s": "至",
+          "b": "至",
+          "r": "いたり",
+          "variant": true
+        }
+      ]
+    },
+    {
       "seq": "1868780",
       "spelling": "基教",
       "reading": "ききょう",
@@ -9408,6 +9633,21 @@
       ]
     },
     {
+      "seq": "2024690",
+      "spelling": "青光り",
+      "reading": "あおびかり",
+      "receipts": [
+        {
+          "article": "aozora:046605",
+          "token": 584,
+          "s": "青びかり",
+          "b": "青びかり",
+          "r": "あおびかり",
+          "variant": true
+        }
+      ]
+    },
+    {
       "seq": "2027060",
       "spelling": "相違ない",
       "reading": "そういない",
@@ -9477,6 +9717,21 @@
           "s": "よどみ",
           "b": "よどみ",
           "r": "よどみ"
+        }
+      ]
+    },
+    {
+      "seq": "2033540",
+      "spelling": "大津波",
+      "reading": "おおつなみ",
+      "receipts": [
+        {
+          "article": "aozora:004668-1",
+          "token": 67,
+          "s": "大津浪",
+          "b": "大津浪",
+          "r": "おおつなみ",
+          "variant": true
         }
       ]
     },
@@ -9845,6 +10100,21 @@
       ]
     },
     {
+      "seq": "2088930",
+      "spelling": "臨済宗",
+      "reading": "りんざいしゅう",
+      "receipts": [
+        {
+          "article": "bunki-read-n1-zazen-brainwaves",
+          "token": 124,
+          "through": 125,
+          "s": "臨済宗",
+          "b": "臨済宗",
+          "r": "りんざいしゅう"
+        }
+      ]
+    },
+    {
       "seq": "2089930",
       "spelling": "和銅",
       "reading": "わどう",
@@ -10067,6 +10337,21 @@
           "s": "署",
           "b": "署",
           "r": "しょ"
+        }
+      ]
+    },
+    {
+      "seq": "2163240",
+      "spelling": "ジャイナ教",
+      "reading": "ジャイナきょう",
+      "receipts": [
+        {
+          "article": "bunki-read-n2-kobe-jain",
+          "token": 109,
+          "through": 110,
+          "s": "ジャイナ教",
+          "b": "ジャイナ教",
+          "r": "じゃいなきょう"
         }
       ]
     },
@@ -10967,6 +11252,21 @@
       ]
     },
     {
+      "seq": "2449450",
+      "spelling": "産官学",
+      "reading": "さんかんがく",
+      "receipts": [
+        {
+          "article": "kantei:jp-105-actions-202609-15hyousyou",
+          "token": 359,
+          "through": 360,
+          "s": "産官学",
+          "b": "産官学",
+          "r": "さんかんがく"
+        }
+      ]
+    },
+    {
       "seq": "2456730",
       "spelling": "性暴力",
       "reading": "せいぼうりょく",
@@ -11241,6 +11541,21 @@
       ]
     },
     {
+      "seq": "2601300",
+      "spelling": "飲食料品",
+      "reading": "いんしょくりょうひん",
+      "receipts": [
+        {
+          "article": "kantei:jp-105-actions-202609-18fukudaijin",
+          "token": 217,
+          "through": 218,
+          "s": "飲食料品",
+          "b": "飲食料品",
+          "r": "いんしょくりょうひん"
+        }
+      ]
+    },
+    {
       "seq": "2602190",
       "spelling": "致死傷",
       "reading": "ちししょう",
@@ -11297,6 +11612,21 @@
       ]
     },
     {
+      "seq": "2631010",
+      "spelling": "盧舎那仏",
+      "reading": "るしゃなぶつ",
+      "receipts": [
+        {
+          "article": "bunki-read-n2-bodhisena",
+          "token": 19,
+          "through": 20,
+          "s": "盧舎那仏",
+          "b": "盧舎那仏",
+          "r": "るしゃなぶつ"
+        }
+      ]
+    },
+    {
       "seq": "2643200",
       "spelling": "摯実",
       "reading": "しじつ",
@@ -11349,6 +11679,21 @@
           "s": "言葉遊び",
           "b": "言葉遊び",
           "r": "ことばあそび"
+        }
+      ]
+    },
+    {
+      "seq": "2666380",
+      "spelling": "欠かせない",
+      "reading": "かかせない",
+      "receipts": [
+        {
+          "article": "bunki-read-n1-nobel-economics",
+          "token": 410,
+          "through": 411,
+          "s": "欠かせない",
+          "b": "欠かせない",
+          "r": "かかせない"
         }
       ]
     },
@@ -12502,6 +12847,20 @@
       ]
     },
     {
+      "seq": "2845913",
+      "spelling": "払い残し",
+      "reading": "はらいのこし",
+      "receipts": [
+        {
+          "article": "bunki-read-n2-japan-us-chip-fab",
+          "token": 373,
+          "s": "払い残し",
+          "b": "払い残す",
+          "r": "はらいのこし"
+        }
+      ]
+    },
+    {
       "seq": "2847176",
       "spelling": "低",
       "reading": "てい",
@@ -12624,6 +12983,21 @@
           "s": "天照",
           "b": "天照",
           "r": "あまてらす"
+        }
+      ]
+    },
+    {
+      "seq": "2852977",
+      "spelling": "天上天下唯我独尊",
+      "reading": "てんじょうてんげゆいがどくそん",
+      "receipts": [
+        {
+          "article": "aozora:049966-1",
+          "token": 1469,
+          "through": 1472,
+          "s": "天上天下唯我独尊",
+          "b": "天上天下唯我独尊",
+          "r": "てんじょうてんげゆいがどくそん"
         }
       ]
     },
