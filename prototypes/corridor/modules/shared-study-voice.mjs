@@ -10,6 +10,11 @@
  * A page with no http(s) origin, or a host that serves files only, has no voice: it resolves
  * `null` and the study screen stays silent, never falling back to device `speechSynthesis`.
  *
+ * The recordings the host carries as files come first here too (`recordings`, voice-client.mjs, createRecordings): a card's
+ * sentence by its very words, a looked-up word by its spelling and the reading its box prints (shared-frame.mjs). While
+ * the host makes nothing new, only what is kept is looked for, and a text without a recording is told as
+ * `recording-missing`, the study screen's own calm line; the same press asks nobody a second time.
+ *
  * `createStudyVoiceBridge` still takes the older bearer credential (`credentialRequired`, a
  * pairing's speak-only token) for a server that wants one. */
 import { createClipStore, createIndexedDbClipStorage } from './voice-clip-store.mjs';
@@ -20,6 +25,8 @@ import { createVoiceLevel } from './voice-level.mjs';
 
 export const SPEAK_DEADLINE_MS = 20000;
 const STORE_WAIT_MS = 250;
+const LIST_WAIT_MS = 1500;
+const FILE_WAIT_MS = 4000;
 const VOICE_TOKEN = /^nsrs_(dev|prod)_([A-Za-z0-9_-]{4,512})\.([a-f0-9]{64})$/;
 const VOICE_INSTALLATION = /^bunki-[a-f0-9]{32}$/;
 const CARD_GUID = /^nsrs-[a-z]-[0-9a-f]{12}$/;
@@ -211,8 +218,13 @@ export function createStudyVoiceBridge({
   clearTimer = (id) => clearTimeout(id),
   onWake = pageWakes(globalThis),
   level = null,
+  recordings = null,
+  makesNew = () => true,
+  noneNew = null,
+  recheck = null,
 } = {}) {
   let disposed = false;
+  const missing = new Set();   // clip keys the host has not, as it said while it makes nothing new
   // Its screen is out of sight (setQuiet): nothing answered may sound until it is shown again.
   let quiet = false;
   // The one device read that outlived its bound. While it is still outstanding no new database read starts; a
@@ -289,15 +301,54 @@ export function createStudyVoiceBridge({
     }
   }
 
+  /** The host's own recording of exactly these words, ready to be handed over, or null: none, or not to be had now. */
+  async function recorded(target, speechInput, reading, signal) {
+    const segments = speechInput?.segments;
+    if (!recordings || segments?.length !== 1 || typeof segments[0]?.text !== 'string') return null;
+    if (recordings.edition === null) await settled(() => recordings.ready(), LIST_WAIT_MS);
+    const text = segments[0].text, voiceKey = isVoiceKey(target) ? target : `card:${target}`;
+    const alone = voiceKey.startsWith('word:');
+    let file = null;
+    try {
+      file = recordings.find({ text, reading, voiceKey, single: alone, lone: !makesNew(), ...(reading && !alone ? { word: text } : {}) });
+    } catch {
+      file = null;
+    }
+    if (!file || disposed || signal?.aborted) return null;
+    const near = clips?.peek?.(file.key);
+    if (isBytes(near?.bytes) && near.bytes.length) return localReply(near);
+    const read = clips && clips.has?.(file.key) !== false ? beginRead(() => clips.get(file.key)) : null;
+    const kept = read ? await settled(() => read, storeWaitMs) : null;
+    if (kept === NO_ANSWER) noteStalled(read);
+    else if (isBytes(kept?.bytes) && kept.bytes.length) return localReply(kept);
+    const clip = await settled(() => recordings.load(file, { signal }), FILE_WAIT_MS);
+    if (clip === NO_ANSWER || !isBytes(clip?.bytes) || !clip.bytes.length) return null;
+    keep(file.key, clip.bytes, clip.contentType, clip.voiceId);
+    return localReply(clip);
+  }
+
   async function ask(target, speechInput, key, credential, { signal, over, needBase64 = true }) {
     if (disposed || signal?.aborted) return failure('aborted');
     // a bearer credential goes only to a voice server's own address; the app's own origin needs none
     const allowed = credentialRequired ? isVoiceServer(origin) : HTTP_ORIGIN.test(origin || '');
     if (!allowed || typeof request !== 'function') return failure('server-missing');
     const lost = () => failure(disposed ? 'aborted' : over() ? 'voice-timeout' : 'network-failed');
+    try {
+      await recheck?.();
+    } catch {
+      /* what was known stands */
+    }
+    if (disposed || signal?.aborted) return failure('aborted');
+    // nothing new is made now: only look whether the host keeps this clip
+    const look = !credentialRequired && !makesNew();
+    const none = () => {
+      if (key) missing.add(key);
+      return failure('recording-missing');
+    };
+    if (look && key && missing.has(key)) return none();
     let response;
     try {
-      response = await request(`${origin}/v1/audio/speak`, {
+      response = await request(`${origin}/v1/audio/speak${look ? '?kept=only' : ''}`, {
         method: 'POST',
         credentials: 'omit',
         cache: 'no-store',
@@ -345,6 +396,7 @@ export function createStudyVoiceBridge({
         bytes,
       );
     }
+    if (look && (response.status === 204 || response.status === 400)) return none();
     if (response.status === 426) return failure('update-required');
     if (!credentialRequired && NO_ROUTE.has(response.status)) return failure('not-in-release');
     // no pairing exists to end: a refusal of the app's own server is its refusal, never "pair again"
@@ -365,6 +417,10 @@ export function createStudyVoiceBridge({
     }
     if (disposed) return failure('aborted');
     if (over()) return failure('voice-timeout');
+    if (response.status === 402 && body?.error === 'no-balance') {
+      noneNew?.();
+      return none();
+    }
     return failure(refusalCode(response.status, body));
   }
 
@@ -426,7 +482,7 @@ export function createStudyVoiceBridge({
     return withOfflineReady(reply, ready);
   }
 
-  function runSpeak(target, speechInput, { background = false, signal: externalSignal = null } = {}) {
+  function runSpeak(target, speechInput, { background = false, signal: externalSignal = null, reading = '' } = {}) {
     const answer = (reply) => (background ? withOfflineReady(reply, reply?.offlineReady === true) : reply);
     // Only what would sound is held back while quiet. A background prefetch never sounds and goes on as usual.
     const hushed = () => quiet && !background;
@@ -484,6 +540,11 @@ export function createStudyVoiceBridge({
     });
     const over = () => disposed || late || now() >= due;
     const work = (async () => {
+      if (recordings) {
+        const file = await recorded(target, speechInput, reading, controller.signal);
+        if (disposed || externalSignal?.aborted || controller.signal.aborted) return failure('aborted');
+        if (file) return formatReply(file, needBase64);
+      }
       let key = null;
       try {
         key = clipKeyForSpeak(target, speechInput);
@@ -668,8 +729,9 @@ export function createStudyVoiceBridge({
   return Object.freeze({
     web: true,
     queuedSpeechSignal: true,
-    speak(target, speechInput, { signal = null } = {}) {
-      const answer = runSpeak(target, speechInput, { background: false, signal });
+    /** `reading`: how the word is read, where the screen prints it (only a recording is looked for by it). */
+    speak(target, speechInput, { signal = null, reading = '' } = {}) {
+      const answer = runSpeak(target, speechInput, { background: false, signal, reading });
       return level ? loud(answer, signal) : answer;
     },
     /** Silent background prefetch: never stops parent audio and skips base64 string encoding. */
@@ -790,5 +852,9 @@ export async function openBunkiStudyVoice({ env = globalThis } = {}) {
     onWake: pageWakes(env),
     onBeforeSpeak: () => activeVoiceLayer()?.stopAll?.(),
     level: createVoiceLevel({ env }),
+    recordings: endpoint.recordings,
+    makesNew: endpoint.makesNew,
+    noneNew: endpoint.noneNew,
+    recheck: endpoint.recheck,
   });
 }

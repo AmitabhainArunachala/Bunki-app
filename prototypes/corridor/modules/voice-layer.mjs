@@ -1950,7 +1950,9 @@ export function installVoiceLayer(host) {
     mountPracticeOnceAudio(root);
     // the app's own speakers (a review card's, the word box's) keep the same rule
     if (deaf) for (const control of root.querySelectorAll('[data-voice-text]:is(.card-voice, .mini-voice)')) {
-      const { sentences, voiceKey } = turn(control);
+      const plan = turn(control);
+      if (!plan) { control.remove(); continue; }
+      const { sentences, voiceKey } = plan;
       if (!audible(sentences, voiceKey).length) control.remove();
     }
   }

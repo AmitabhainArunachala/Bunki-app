@@ -28,7 +28,9 @@ import {
   createVoiceClient,
 } from '../prototypes/corridor/modules/voice-client.mjs';
 import { createVoiceSeam } from '../prototypes/corridor/modules/voice-seam.mjs';
+import { createStudyVoiceBridge } from '../prototypes/corridor/modules/shared-study-voice.mjs';
 import { voiceLineOf } from '../prototypes/corridor/modules/voice-lines.mjs';
+import { voiceSeed } from '../prototypes/corridor/modules/nihongo-speech/audio/speech-text.mjs';
 
 /* global fetch, Request, Response, URL */
 
@@ -38,7 +40,7 @@ const nameOf = (spoken, voice) =>
   createHash('sha256')
     .update(JSON.stringify([spoken, VOICE_ROSTER[voice], VOICE_MODEL]))
     .digest('hex');
-const own = async (key) => VOICE_ROSTER.indexOf(await voiceForSeed(key));
+const own = async (key) => VOICE_ROSTER.indexOf(await voiceForSeed(voiceSeed(key)));
 const KEYS = ['word:辛い', 'word:口', 'word:駅', 'word:決', 'word:科', 'word:雨'];
 const voices = Object.fromEntries(
   await Promise.all(KEYS.map(async (key) => [key, await own(key)])),
@@ -189,7 +191,7 @@ function host({
         },
       });
     });
-  return { asked, endpoint, client, seam, played, read };
+  return { asked, endpoint, client, seam, played, read, fetch: answer };
 }
 const clip = () => new Response(silentMp3(), { headers: { 'content-type': 'audio/mpeg' } });
 const refusal = () => Response.json({ error: 'no-balance' }, { status: 402 });
@@ -290,6 +292,90 @@ describe('no credit for new recordings', () => {
     expect(await app.read('word:雨', ['雨は嫌いだ。'])).toBe('done');
     expect(app.asked.route).toBe(before + 1);
     expect(app.asked.speak).toEqual(['雨は嫌いだ。', '雨は嫌いだ。']);
+  });
+});
+
+describe('the Study Room', () => {
+  const GUID = 'nsrs-v-00000000abcd';
+  const input = (text) => ({
+    format: 'nsrs-speech-input',
+    version: 1,
+    inputKey: `key:${text}`,
+    segments: [{ language: 'ja', text, pronunciationDirectives: [] }],
+    profile: {},
+  });
+  const room = (options) => {
+    const app = host(options);
+    const kept = new Map();
+    const bridge = createStudyVoiceBridge({
+      origin: APP,
+      credentialRequired: false,
+      hasVoice: () => app.endpoint.available(),
+      clips: {
+        peek: (key) => kept.get(key) ?? null,
+        has: (key) => kept.has(key),
+        isReady: () => true,
+        get: async (key) => kept.get(key) ?? null,
+        put: async (key, one) => void kept.set(key, one),
+      },
+      fetch: app.fetch,
+      online: () => true,
+      recordings: app.endpoint.recordings,
+      makesNew: app.endpoint.makesNew,
+      noneNew: app.endpoint.noneNew,
+      recheck: app.endpoint.recheck,
+    });
+    return { ...app, bridge };
+  };
+  const none = (text, look) => (look ? new Response(null, { status: 204 }) : refusal());
+  it('a looked-up word is heard from its recording by the reading its box prints, and never by a guess', async () => {
+    const study = room({ speak: clip });
+    const spicy = await study.bridge.speak('word:辛い', input('辛い'), { reading: 'からい' });
+    expect(spicy).toMatchObject({
+      ok: true,
+      cache: 'local',
+      voice: VOICE_ROSTER[voices['word:辛い']],
+    });
+    expect(study.asked.files).toEqual([`${nameOf('からい、', voices['word:辛い'])}.mp3`]);
+    expect(study.asked.speak).toEqual([]);
+    // another reading, or none printed: the voice is asked, as before
+    expect((await study.bridge.speak('word:辛い', input('辛い'), { reading: 'つらい' })).ok).toBe(
+      true,
+    );
+    expect(study.asked.files).toHaveLength(1);
+    expect(study.asked.speak).toEqual(['辛い']);
+  });
+  it('the studied word itself keeps its card’s voice while a new clip can be made, and takes the recording when none can', async () => {
+    const cardVoice = await own(`card:${GUID}`);
+    const word = KEYS.find(
+      (key) => voices[key] !== cardVoice && ['word:辛い', 'word:口'].includes(key),
+    );
+    const [term, reading, spoken] =
+      word === 'word:辛い' ? ['辛い', 'からい', 'からい、'] : ['口', 'くち', '口'];
+    const rich = room({ speak: clip });
+    await rich.bridge.speak(GUID, input(term), { reading });
+    expect(rich.asked.files).toEqual([]);
+    const poor = room({ route: { newClips: false }, speak: none });
+    await poor.endpoint.available();
+    expect((await poor.bridge.speak(GUID, input(term), { reading })).ok).toBe(true);
+    expect(poor.asked.files).toEqual([`${nameOf(spoken, voices[word])}.mp3`]);
+  });
+  it('a sentence without a recording ends with the study screen’s own calm line, and is asked for once', async () => {
+    const study = room({ speak: none });
+    const first = await study.bridge.speak(GUID, input('風が吹く。'));
+    expect(first).toEqual({ ok: false, error: 'recording-missing' });
+    expect(await study.bridge.speak(GUID, input('風が吹く。'))).toEqual(first);
+    expect(study.asked.speak).toEqual(['風が吹く。']);
+    await study.bridge.speak(GUID, input('雪が降る。'));
+    expect(study.asked.speak.at(-1)).toBe('look 雪が降る。');
+  });
+  it('a clip the server keeps is heard while nothing new is made', async () => {
+    const study = room({
+      route: { newClips: false },
+      speak: (text) => (text === '風が吹く。' ? clip() : new Response(null, { status: 204 })),
+    });
+    expect((await study.bridge.speak(GUID, input('風が吹く。'))).ok).toBe(true);
+    expect(study.asked.speak).toEqual(['look 風が吹く。']);
   });
 });
 

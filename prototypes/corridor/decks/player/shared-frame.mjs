@@ -411,6 +411,11 @@ try {
       }
       return reply;
     };
+    // The word box prints how its word is read: with that the voice finds the host's own recording of exactly this word.
+    const printedReading=(input)=>{
+      const term=document.querySelector('aside.word-popover .term-block'),text=input?.segments?.length===1?input.segments[0].text:null;
+      return text&&term?.querySelector('h1')?.textContent===text?term.querySelector('.reading')?.textContent??'':'';
+    };
     Object.defineProperty(window,'nihongoSpeak',{
       value:Object.freeze({
         web:true,
@@ -420,8 +425,9 @@ try {
         speak:(target,speechInput,options)=>{
           const input=structuredClone(speechInput);
           // Clone only the immutable speech data. A cross-frame abort signal must stay live.
-          const reply=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true&&options?.signal
-            ?voicePort.speak(target,input,{signal:options.signal}):voicePort.speak(target,input);
+          const reading=printedReading(input),queued=Object.getOwnPropertyDescriptor(voicePort,'queuedSpeechSignal')?.value===true;
+          const asked={...(queued&&options?.signal?{signal:options.signal}:{}),...(reading?{reading}:{})};
+          const reply=Object.keys(asked).length?voicePort.speak(target,input,asked):voicePort.speak(target,input);
           return Promise.resolve(reply).then(attachRaw);
         },
         ...(typeof voicePort.local==='function'?{
