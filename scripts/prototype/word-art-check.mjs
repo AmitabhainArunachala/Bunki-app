@@ -2,6 +2,8 @@
  *
  *   the entry    its words and its buttons are the same with the picture and without it
  *   a phone      the picture spans the screen, its reading is on the first screen, and scrolling reaches the entry
+ *   no jump      the picture's space is there from the first moment (each picture is held back a little to see it)
+ *   dark look    the phone once more with the system set to dark
  *   a desk       the picture stands at the left and nothing of the entry, its path or its buttons lies over it
  *   the letters  a word laid over a picture stays inside the picture
  *
@@ -72,13 +74,14 @@ const settled = (page, wantsArt) =>
     };
   }, wantsArt);
 
-async function openApp(browser, base, viewport, engine, withArt) {
+async function openApp(browser, base, viewport, engine, withArt, dark) {
   const phone = viewport.width < 600;
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: phone ? 2 : 1,
     hasTouch: phone,
     ...(engine === 'firefox' ? {} : { isMobile: phone }),
+    colorScheme: dark ? 'dark' : 'light',
     locale: 'en-US',
     timezoneId: 'Asia/Tokyo',
     serviceWorkers: 'block',
@@ -96,12 +99,19 @@ async function openApp(browser, base, viewport, engine, withArt) {
     await page.route(/\/word-art\/index\.json/u, (route) =>
       route.fulfill({ status: 404, body: '' }),
     );
+  await page.route(/\/word-art\/\d+\.webp/u, async (route) => {
+    await new Promise((done) => setTimeout(done, 250));
+    await route.continue();
+  });
+  const record = page.waitForResponse(/\/word-art\/index\.json/u, { timeout: 60000 });
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForFunction(
     () => typeof window.__openForCheck === 'function' && document.body?.dataset.ready === '1',
     null,
     { timeout: 60000 },
   );
+  await (await record).finished().catch(() => {});
+  await page.waitForTimeout(300);
   return { page, context };
 }
 const openWord = (page, row) =>
@@ -109,6 +119,9 @@ const openWord = (page, row) =>
     ({ word, reading }) => {
       document.querySelector('#sheet-close')?.click();
       window.__openForCheck({ t: 'word', id: word, reading }, { instant: true });
+      const sheet = document.querySelector('#sheet');
+      const art = sheet?.querySelector(':scope > .word-art');
+      return art?.getBoundingClientRect().bottom ?? null;
     },
     { word: row.word, reading: row.reading },
   );
@@ -166,13 +179,13 @@ export async function checkWordArt({ browser, engine, base, shots }) {
   mkdirSync(out, { recursive: true });
   const wrong = [];
   const entries = new Map();
-  const walk = async (view, viewport, withArt) => {
-    const { page, context } = await openApp(browser, base, viewport, engine, withArt);
+  const walk = async (view, viewport, withArt, dark = false) => {
+    const { page, context } = await openApp(browser, base, viewport, engine, withArt, dark);
     for (const row of words) {
-      await openWord(page, row);
+      const first = await openWord(page, row);
       const seen = await settled(page, withArt);
       const was = entries.get(row.seq) ?? {};
-      if (view === 'phone')
+      if (view === 'phone' && !dark)
         entries.set(row.seq, { ...was, [withArt ? 'with' : 'without']: seen.entry });
       if (!withArt) {
         if (seen.arts) wrong.push(`${row.word}: a picture without its record`);
@@ -183,8 +196,13 @@ export async function checkWordArt({ browser, engine, base, shots }) {
           (line) => `${row.word} (${view} ${viewport.width}): ${line}`,
         ),
       );
+      if (first === null)
+        wrong.push(`${row.word} (${view}): it opened without its picture's space`);
+      else if (seen.art && Math.abs(first - seen.art.bottom) > 1)
+        wrong.push(`${row.word} (${view}): the page moved, from ${first} to ${seen.art.bottom}`);
+      const look = `${view}${dark ? '-dark' : ''}`;
       const file = (part) =>
-        join(out, `${view}-${viewport.width}-${row.seq}-${row.word}${part}.jpg`);
+        join(out, `${look}-${viewport.width}-${row.seq}-${row.word}${part}.jpg`);
       await page.screenshot({ path: file(''), type: 'jpeg', quality: 72 });
       if (view === 'phone') {
         const reached = await page.evaluate(() => {
@@ -203,6 +221,7 @@ export async function checkWordArt({ browser, engine, base, shots }) {
   await Promise.all([
     walk('phone', PHONE, true),
     walk('phone', PHONE, false),
+    walk('phone', PHONE, true, true),
     (async () => {
       for (const desk of DESKS) await walk('desk', desk, true);
     })(),
@@ -213,5 +232,5 @@ export async function checkWordArt({ browser, engine, base, shots }) {
       wrong.push(`${row.word}: the entry is not the same with its picture and without it`);
   }
   if (wrong.length) throw new Error(`${wrong.length} fault(s): ${wrong.slice(0, 40).join(' | ')}`);
-  return `${words.length} words, each on a phone and two desks, with the same entry as without a picture`;
+  return `${words.length} words, each on a phone, light and dark, and two desks; nothing moved; with the same entry as without a picture`;
 }

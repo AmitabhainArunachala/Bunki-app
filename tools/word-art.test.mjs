@@ -1,8 +1,9 @@
 /** Word art: every picture belongs to one dictionary entry, can be read, says whose it is, and is on the site. */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { corridorAssetFiles } from '../scripts/corridor-assets.mjs';
 import {
   loadWordArt,
   wordArtCredit,
@@ -141,6 +142,19 @@ describe('finding a picture', () => {
 });
 
 describe('the app', () => {
+  it('takes the pictures, their record and their styles along to the built site', () => {
+    const packed = new Set(
+      corridorAssetFiles(CORRIDOR).map((file) => relative(CORRIDOR, file).split(sep).join('/')),
+    );
+    for (const path of [
+      'word-art.css',
+      'word-art/index.json',
+      'modules/word-art.mjs',
+      ...words.map((row) => `word-art/${row.file}`),
+    ])
+      expect(packed.has(path), path).toBe(true);
+  });
+
   it('keeps the record for a first visit offline, and no picture', () => {
     const shell = /const SHELL = \[([\s\S]*?)\];/u.exec(read('sw.js'))[1];
     for (const path of ['modules/word-art.mjs', 'word-art.css', 'word-art/index.json'])

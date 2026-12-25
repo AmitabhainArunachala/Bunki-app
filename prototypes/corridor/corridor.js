@@ -4995,6 +4995,7 @@ async function boot() {
   if (kanjiDoor && Object.hasOwn(D.kanji, kanjiDoor)) go({ t: 'kanji', id: kanjiDoor }, { instant: true });
   if (!sharedBootDeferredRefs) bootKanjiPoster();
   if (S.view === 'deckplay' && sharedStudyActive()) sharedPrefetchSuspended = true; else prefetchArticles();
+  whenIdle(() => loadWordArt(), { after: 600, timeout: 2000 }); // so that a word opens with its picture's space already kept
 }
 
 /* ----------------------------------------------- lazy article loading

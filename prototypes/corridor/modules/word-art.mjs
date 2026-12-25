@@ -96,10 +96,14 @@ export function mountWordArt(sheet, row, { lang = 'ja' } = {}) {
     const word = make('span', 'word-art-word', row.word, 'ja');
     word.dataset.face = row.face;
     word.style.setProperty('--wa-letters', String([...row.word].length));
-    say.append(...[reading, word, meaning].filter(Boolean));
+    const line = make('span', 'word-art-line');
+    line.append(...[reading, meaning].filter(Boolean));
+    say.append(line, word);
     const [x0, y0, x1] = row.say;
     say.style.insetInline = `${x0 * 100}% ${(1 - x1) * 100}%`;
     say.style.top = `${y0 * 100}%`;
+    say.style.setProperty('--wa-room', String(x1 - x0));
+    if (row.down) say.dataset.down = '';
   } else {
     say.append(...[reading, meaning].filter(Boolean));
   }
