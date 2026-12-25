@@ -70,6 +70,7 @@ The whole app is one call, `startApp` in `src/index.ts`. `test/shell/whole.test.
 - **The learner, the story, fourteen words and four cards** (`src/parts/invented.ts`): invented, until the desk's shelves and the app's dictionary are joined.
 - **The study engine's seat** (`src/study/stand-in.ts`): the day and the allowance come from the shared engine, the steps of a card do not. They are fixed. The real seat comes in step 2.
 - **Look-ups and answers** (`src/parts/memory.ts`): in memory. They are the study engine's own events and go into its own list in step 2. Notes are kept in the browser's database, which no test has run.
+- **The learner's own words** (`src/record/own-texts.ts`): in memory too. What is written in the talk is gone after a reload, while its note stays. **The device's letter** is always `a`. Both need a place of their own on the device before two devices meet.
 - **The speakers** (`src/player/stand-in.ts`): silent.
 - **The mind** (`src/parts/parts.ts`): the plain rule and one invented line. No model, no outside call. Its doors (`src/mind/doors`) are tested alone.
 - **The talk** (`src/rooms/talk`): the turn runs from end to end with the one mind; ear, check, voice and judge stand in.

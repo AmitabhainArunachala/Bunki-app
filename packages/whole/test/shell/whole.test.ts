@@ -405,6 +405,10 @@ describe('broken on purpose, and caught', () => {
 
   it.todo('step 0.3: the sky’s own door is joined, and its words are no longer only a list');
   it.todo('step 1: open() lays the full entry over the room in 0.1 s, measured on a phone');
+  it.todo(
+    'step 1: the learner’s own words lie on the device, not in memory: a note and the words it points at come back together',
+  );
+  it.todo('step 1: each device has a letter of its own; today every page says a');
   it.todo('step 2: look-ups and answers lie in the study engine’s own list, not in memory');
   it.todo(
     'step 3: help before an answer is asked for beside the question, and stands in what came back',
