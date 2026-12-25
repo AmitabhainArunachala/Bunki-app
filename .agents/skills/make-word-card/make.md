@@ -28,13 +28,13 @@ You draw what `card.json` says. If the plan can't work, change the plan first an
 
 ## Pictures
 
-`studio fetch <word> <id>` brings the museum's file into `raw/`. Works whose id starts with `nmaa` or `chsdm` come at full size from anywhere. Cleveland and the Met may turn a cloud computer away. Open it and look, at full size, before you crop. Is it what the record says, in colour, and sharp at full size? Some museum files are old black-and-white or enlarged photographs. Then `studio cut raw… art/name.webp --box x,y,w,h --width 1170`. Museums photograph in wide colour profiles. `fetch` turns the file into sRGB, and `check` refuses a card whose museum file is still in another profile, because a crop made without it comes out dull. Take flat grounds from the picture after that, never before. If a site won't give the picture, choose another work.
+`studio fetch <word> <id>` brings the museum's file into `raw/`. Works whose id starts with `nmaa` or `chsdm` come at full size from anywhere. The Met (`met`) and Cleveland (`cma`) come too where the network allows their sites, as the owner's cloud environment now does. The file is put into sRGB on the way in: museums use wider colour profiles, and a crop that loses the profile comes out dull. Open it and look, at full size, before you crop. Is it what the record says, in colour, and sharp at full size? Some museum files are old black-and-white or enlarged photographs. Then `studio cut raw… art/name.webp --box x,y,w,h --width 1170`. If a site won't give the picture, choose another work.
 
 ## Setting it
 
 - From 60u up, `w="800"` is the weight for giant characters. Space them by plain squares.
 - `x` is where a line's ink starts, so give Japanese and English the same `x` when they belong together. `check` lists what nearly lines up. Join each pair or move it well apart.
-- Take each ground from a work on the page: its bare silk or paper, its darkest ink. Pick the colour from the file. Never draw a gradient, and never paint, clone or stretch a picture that is too short: go on in one flat tone of its own bare ground.
+- Take each ground from a work on the page, after its museum file is in sRGB: its bare silk or paper, its darkest ink. `check` refuses a card whose museum file is still in another profile. Pick the colour from the file. Never draw a gradient, and never paint, clone or stretch a picture that is too short: go on in one flat tone of its own bare ground.
 - A reading sits on its own character and nowhere near another word's English. A sentence is read in one place, in one go.
 - Reading text is 18u or more. Readings are 12u or more. The leading thing is three to eight times the reading text.
 - Vertical columns start from the right.
