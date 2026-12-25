@@ -1,14 +1,25 @@
 {
-  "about": "Seconds each unit test file took in next / core: the median of six passing runs on 25 December 2026 (51752335101, 51767019195, 51778197830, 51794618253, 51799010669, 51799029025). scripts/prototype/core-sequencer.mjs reads it to split the files between the parts and to run the longest first. A stale or missing entry only changes the balance, never which files run. quiet: files that measure real seconds; they run one at a time on the last part, away from the heavy ones.",
+  "about": "Seconds each unit test file took in next / core: the median of six passing runs on 25 December 2026 (51752335101, 51767019195, 51778197830, 51794618253, 51799010669, 51799029025). scripts/prototype/core-sequencer.mjs reads it to split the files between the parts and to run the longest first. A stale or missing entry only changes the balance, never which files run. quiet: files that measure real seconds, and files with a test on the default limit of 5 seconds that usually needs more than 2 or has needed more than 3; they run one at a time on the last part, away from the heavy ones.",
   "firstPartHeadStart": 480,
   "quiet": [
     "tools/card-and-level.test.mjs",
+    "tools/cloze-annotation-guard.test.mjs",
     "tools/kodansha-map.test.mjs",
+    "tools/kotoba-player-host.test.mjs",
     "tools/pending-review-restore.test.mjs",
+    "tools/poster-atlas.test.mjs",
+    "tools/poster-detail.test.mjs",
+    "tools/reader-preview-ready.test.mjs",
+    "tools/shared-study-presentation.test.mjs",
     "tools/sky-search-enter.test.mjs",
+    "tools/verify-canonical-sheets-independent.test.mjs",
+    "tools/verify-licence-pools.test.mjs",
+    "tools/verify-mastery-intent.test.mjs",
     "tools/voice-clip-store.test.mjs",
     "tools/voice-level.test.mjs",
-    "tools/voice-server.test.mjs"
+    "tools/voice-server.test.mjs",
+    "tools/voice-speak-room.test.mjs",
+    "tools/word-guide.test.mjs"
   ],
   "seconds": {
     "apps/app/test/a1-domain-state.test.ts": 0.0,
