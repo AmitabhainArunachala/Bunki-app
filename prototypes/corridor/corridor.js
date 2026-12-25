@@ -15,7 +15,7 @@ import { registerFurtherEditions } from './modules/further-english.mjs';
 import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
-import { endOfStudyDay, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
+import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
@@ -46076,7 +46076,8 @@ export function attachMeSource(section, context) {
 }
 
 function meSealsPart(days, first) {
-  const now = new Date();
+  // the seals are filed by the study day, which turns at 04:00: at half past midnight today is still the day before
+  const now = studyClock(new Date());
   const maxBack = first ? (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth() : 0;
   meMonthBack = Math.min(Math.max(0, meMonthBack), Math.max(0, maxBack));
   const month = new Date(now.getFullYear(), now.getMonth() - meMonthBack, 1);
