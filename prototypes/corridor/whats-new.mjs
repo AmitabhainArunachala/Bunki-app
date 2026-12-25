@@ -189,6 +189,15 @@ export const ROWS = Object.freeze([
     land: { see: '#sheet' },
   },
   {
+    id: 'one-look',
+    ja: '選んだ色が、どこにも届く',
+    en: 'The look you choose reaches everywhere',
+    lineJa: '右上の印で選んだ色が、これまで従わなかった場所にも届きます。漢字一覧表は、その色に近い紙で開きます。夜の色のときは、SRS学習室が白い画面から始まらず、文脈札の最初のボタンも読めます。夜空から始まるアプリでは、空と部屋の色がひとつの選択になりました。印を押して、色を選んでみてください。',
+    lineEn: 'The look you choose with the seal at the top right now reaches the places that used to ignore it. The Kanji Wall opens on the paper nearest your look. Under a night look the SRS Study Room no longer starts on a pale screen, and the first button of the context cards can be read. Where the app opens on the night sky, the sky and the rooms are now one choice. Press the seal and choose.',
+    go: '?read=bunki-essay-n1-city',
+    land: { see: '.reader' },
+  },
+  {
     id: 'recordings-everywhere',
     ja: '宙の録音を、どの画面でも',
     en: 'The sky’s recordings, on every screen',
