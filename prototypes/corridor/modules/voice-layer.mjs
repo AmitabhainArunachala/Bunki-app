@@ -1538,7 +1538,7 @@ export function installVoiceLayer(host) {
   const sheetKey = (node) => {
     const { type, id } = sheetNode(node);
     if (type === 'word' || type === 'kanji' || type === 'idiom') return voiceKeyOf('word', id);
-    if (type === 'grammar') return voiceKeyOf('word', shownText(node.closest('#sheet').querySelector('h2.headword')) || id);
+    if (type === 'grammar' || type === 'particle') return voiceKeyOf('word', shownText(node.closest('#sheet').querySelector('h2.headword'), '.headword-alt') || id);
     return passageKey(node) || voiceKeyOf('word', cardWord() || 'sentence');
   };
   const askWord = (text, word) => wordVoiceRequest(text, word, manualPassage ? voiceKeyOf('word', word || text) : null, host.usualReading?.(word) || '');
@@ -1721,8 +1721,7 @@ export function installVoiceLayer(host) {
         const { type } = sheetNode(node);
         if (type !== 'word' && type !== 'grammar' && type !== 'idiom' && type !== 'particle') return null;
         const sentences = headwordReads(node, type);
-        const voiceKey = type === 'particle' ? voiceKeyOf('word', shownText(node, '.headword-alt')) : sheetKey(node);
-        return sentences && { sentences, voiceKey, single: true };
+        return sentences && { sentences, voiceKey: sheetKey(node), single: true };
       } },
     { id: 'kanji-reading', find: '#sheet dl.kv[data-kanji-readings] > dd', at: 'append',
       read: (node) => {
@@ -1798,7 +1797,8 @@ export function installVoiceLayer(host) {
   /* What a press would say is brought near before it, in silence: the turns of the speakers now on the screen, first
    * things first, and in an article the sentence its play starts with. Recordings and kept clips only, a few of them
    * (voice-seam.mjs, ahead): nothing is ever made for a press that may not come. */
-  const turnOf = new WeakMap(); // a control → () => { sentences, voiceKey, next? }; `next`: what the card's other side says first
+  // a control → () => { sentences, voiceKey, next?, instead? }; `next`: what the card's other side says first, `instead`: speakFrom's
+  const turnOf = new WeakMap();
   const turn = (control) => {
     try {
       if (turnOf.has(control)) return turnOf.get(control)();
@@ -1844,7 +1844,8 @@ export function installVoiceLayer(host) {
     for (const control of doc.querySelectorAll(VOICE_CONTROL)) {
       if (!turnOf.has(control) && !control.dataset.voiceText) continue;
       const plan = none ? turn(control) : null;
-      const waits = !!plan?.sentences?.length && inOneBreath(plan.sentences, plan.voiceKey).every((one) => seam.known(one.text, plan.voiceKey, one.reading) === false);
+      const waits = !!plan?.sentences?.length && [...inOneBreath(plan.sentences, plan.voiceKey), ...(plan.instead || [])]
+        .every((one) => seam.known(one.text, plan.voiceKey, one.reading) === false);
       if (waits !== control.hasAttribute('data-voice-waits')) control.toggleAttribute('data-voice-waits', waits);
     }
   }
@@ -2198,11 +2199,12 @@ export function installVoiceLayer(host) {
       const control = cardMark('kp-listen-front');
       control.setAttribute('aria-label', tx(...VOICE_WORDS.listen));
       frontSays.set(control, says);
-      turnOf.set(control, () => ({ sentences: saying(says), voiceKey: key, next: said }));
+      const instead = says.word ? [says.word] : null;
+      turnOf.set(control, () => ({ sentences: saying(says), voiceKey: key, next: said, instead }));
       control.addEventListener('click', (event) => {
         event.stopPropagation();
         if (!control.isConnected || card.querySelector('.kp-answer')) return;
-        speakFrom(control, { sentences: saying(says), voiceKey: key, instead: says.word ? [says.word] : null,
+        speakFrom(control, { sentences: saying(says), voiceKey: key, instead,
           onNote: (line) => { control.title = line || ''; noteBeside(control, line); } });
       });
       row.append(control);
