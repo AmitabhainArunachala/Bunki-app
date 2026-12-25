@@ -10,6 +10,8 @@ On the bookshelf, open **文脈札**. The first button, 今日の札, starts a s
 
 This deck keeps its own ledger (`localStorage` key `bunki-srs-deck:bunki-context-dense-2026`). It does not write the corridor’s word queue, revlog, or FSRS state. New cards are capped at 20 a day. The scheduler is the same FSRS-6 pin as the corridor, with fuzz off.
 
+Importing a file first sets the record it replaces aside (`…:before-import`, then `:2`, `:3`), and データ offers each one back while it holds an answer the present record does not.
+
 ## Standalone
 
 Serve this folder and open `standalone.html`. The same ledger is used when the page shares an origin with the corridor.

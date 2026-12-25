@@ -435,6 +435,9 @@ test('complete runtime only attaches configured parent capability and preserves 
       grantPreviewDay() {
         throw Error('a bound host is given no trial cards');
       },
+      grantOnOpening() {
+        throw Error('a bound host is given no trial cards');
+      },
     },
     './shared-study-audio-packs.mjs': {
       attachSharedStudyAudioPacks: (options) => {
