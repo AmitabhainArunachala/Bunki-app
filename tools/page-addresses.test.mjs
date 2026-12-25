@@ -97,9 +97,7 @@ async function readerSaysWhen(response) {
     tx: (ja, en) => en,
     wait: {},
     fetch: async () => response,
-    navigator: {
-      serviceWorker: { getRegistration: async () => ({ update: async () => (looked += 1) }) },
-    },
+    offerNewVersion: () => (looked += 1),
   });
   const load = piece('async function ensureArticle(p) {', '\n}\n');
   const failed = piece(
@@ -110,6 +108,7 @@ async function readerSaysWhen(response) {
   await vm.runInContext(`${load}\nensureArticle(p)${failed}`, context);
   await new Promise((done) => setTimeout(done, 0));
   vm.runInContext(piece('wait.textContent = S.loadError', ';\n'), context);
+  vm.runInContext(piece("if (S.loadError === 'not-here')", ';\n'), context);
   return { line: context.wait.textContent, looked };
 }
 

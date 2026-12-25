@@ -16,6 +16,7 @@ import { quickAnswers } from './decks/player/quick-answer.js';
 import { VOICE_NOTES, VOICE_WORDS, voiceLineOf, voiceShortOf } from './modules/voice-lines.mjs';
 import { formatCorridorPauseWords } from './modules/srs-ui-copy.mjs';
 import { endOfStudyDay, studyClock, studyDayKey, studyDayKeyBefore } from './modules/study-day.mjs';
+import { followUpdates } from './modules/app-update.mjs';
 import { owns, isSharedStudyUrlActive, createCorridorHost, parseGlyphCluster, graphemeLength, splitGraphemes, extractHanClusters, isHanCodePoint } from './modules/host.mjs';
 import { createKanjiPartsIndex, disambiguateRadical, computeResidualStrokes, buildGlyphIdentity, describeRadical } from './modules/kanji-parts.mjs';
 import { createLexicalRelationsResolver, joinNearAndSkySem, lookupOfficialIjiDokun, normalizeReadingKey } from './modules/lexical-relations.mjs';
@@ -6820,8 +6821,6 @@ function openPassage(id, anchor = null) {
       })
       .catch((err) => {
         console.error(err);
-        // a newer version may be out: fetched now, it takes over once every window is closed
-        if (err?.notHere) void navigator.serviceWorker?.getRegistration?.().then((worker) => worker?.update()).catch(() => {});
         if (S.view === 'reader' && S.passageId === id) {
           S.loadError = err?.notHere ? 'not-here' : true;
           render();
@@ -16958,6 +16957,7 @@ function renderReader(main) {
       ? tx('本文を読み込めなかった。もう一度ひらいてください。', 'The text failed to load — please open it again.')
       : tx('本文を読み込んでいる…', 'Fetching the text…');
     main.append(reader, wait);
+    if (S.loadError === 'not-here') void offerNewVersion(wait, p.id);
     return;
   }
 
@@ -47464,7 +47464,37 @@ if (typeof window !== 'undefined' && Object.isExtensible(window)) {
   });
 }
 
+/* ---- a newer version of the app (modules/app-update.mjs) ---- */
+let appUpdates = null;
+/** Nothing is open, typed or playing that loading the page again would lose: the sky at its first view, or a room's
+ * own first screen, at its top. */
+const nothingBegun = () => (S.view === 'drift' ? !(S.driftDepth > 0) : ['tray', 'shelf', 'dojo', 'me'].includes(S.view)) &&
+  !S.stack.length && !S.strokes && !S.navOpen && !S.focus && scrollY < 80 && !voiceLayer?.speaking?.() &&
+  !document.querySelector('dialog[open], #mini, #vocabulary-list-popover, html[data-poster-open], html[data-lens-open], input:focus, textarea:focus');
+function coverForNewVersion() {
+  const cover = el('p', 'app-update', (storedUiLang() || S.lang) === 'bi' ? 'Changing to the new version…' : '新しい版にしています…');
+  cover.setAttribute('role', 'status');
+  document.body.append(cover);
+  return () => cover.remove();
+}
+/** An article whose text only the newest version has: that version is fetched, and offered where the reader stands. */
+async function offerNewVersion(note, id) {
+  const closeAll = note.textContent;
+  if (!(await appUpdates?.arrived()) || !note.isConnected) return;
+  const said = el('p', null, tx('この本文は、アプリの新しい版にあります。', 'This text is in the new version of the app.'));
+  const door = el('button', 'dictionary-retry', tx('新しい版でひらく', 'Open it in the new version'));
+  door.type = 'button';
+  door.addEventListener('click', async () => {
+    const here = new URL(location.href);
+    here.searchParams.set('read', id);
+    if ((await appUpdates.change(here.href)) !== 'changed') said.textContent = closeAll;
+  });
+  note.replaceChildren(said, door);
+}
+
 function bootCorridor() {
+  appUpdates = followUpdates({ workers: navigator.serviceWorker, page: document, store: () => sessionStorage, idle: nothingBegun,
+    cover: coverForNewVersion, go: (address) => (address ? location.replace(address) : location.reload()) });
   mountMaintenanceReports();
   boot().catch((err) => {
     document.body.dataset.error = String(err);

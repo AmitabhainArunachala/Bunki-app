@@ -9,7 +9,8 @@
  * complete only once the fill or the pages have fetched it.
  *
  * The boot shell and data stay on one installed version, online or offline.
- * A new worker waits for the old app's windows to close before activation;
+ * A new worker waits until the old app's windows are closed, or until the only
+ * one that is open asks it to take over (modules/app-update.mjs);
  * a failed or incomplete install cannot replace the working boot cache.
  * Lazy content is verified against that installed generation before use.
  * This is not a complete offline
@@ -122,6 +123,7 @@ const SHELL = [
   'modules/voice-lines.mjs',
   'modules/srs-ui-copy.mjs',
   'modules/study-day.mjs',
+  'modules/app-update.mjs',
   // the one door to the scheduler: srs-core and ts-fsrs under Anki's study day and steps
   'modules/srs-days.mjs',
   // PR-6 & PR-6.5 & PR-7 canonical sheet & stroke leaves
