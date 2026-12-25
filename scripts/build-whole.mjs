@@ -1,0 +1,313 @@
+#!/usr/bin/env node
+// One whole build: this repository's site, the private new sky and the new Kyoto street, as ONE static folder.
+//
+//   node scripts/build-whole.mjs --site <site build> --sky <private sky folder> [--street <folder>] --out <new folder>
+//                                [--link] [--limit-gib 6]
+//
+// --site    a build made by scripts/build-corridor-site.mjs (it carries sky/night-door.mjs, the one switch)
+// --sky     the private sky's folder: owners/, recordings/ (map.json and the clips) and voice-route.json
+// --street  the new street's folder, laid at /_street/ (left out: the app's own street stands)
+// --link    hard links in place of copies where the disk allows (for a proof; a packed app wants copies)
+//
+// The private files are laid beside the site (/_night/, /api/recordings/, /api/voice-route.json) and the switch in
+// sky/night-door.mjs is written on. Nothing here goes back into this repository, and no page is patched when served:
+// any plain web server that serves the folder at the top of an origin serves the whole app.
+// Refused, with nothing left behind: a part that is missing, a file of a kind no web server would name, a folder
+// that already stands, a result above the size limit.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.cjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.wasm': 'application/wasm',
+  '.gz': 'application/gzip',
+  '.bin': 'application/octet-stream',
+};
+// what the private server served out of owners/, by kind
+const NIGHT_KIND = /\.(?:mjs|css|json|webp|woff2|bin|avif|jpg|png)$/u;
+const DOOR = {
+  bridge: 'bridge/bridge.mjs',
+  styles: [
+    'bridge/bridge.css',
+    'field/field.css',
+    'field/palette.css',
+    'field/atlas.css',
+    'folio/folio.css',
+    'words/more.css',
+    'folio/space.css',
+    'places/places.css',
+    'bridge/atelier.css',
+  ],
+  modules: ['voice/say.mjs', 'bridge/atelier.mjs'],
+  pictures: ['tsuki', 'vein', 'veil', 'kasumi', 'hiei', 'kitayama', 'hotaka', 'karasawa'].map(
+    (n) => `air/${n}.webp`,
+  ),
+};
+
+class Refusal extends Error {}
+const refuse = (why) => {
+  throw new Refusal(why);
+};
+const kindOf = (path) => /\.[a-z0-9]+$/u.exec(path.toLowerCase())?.[0] ?? '';
+
+function filesUnder(root, keep = () => true) {
+  const out = [];
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const rel = join(entry.parentPath, entry.name)
+      .slice(root.length + 1)
+      .split('\\')
+      .join('/');
+    if (keep(rel)) out.push(rel);
+  }
+  return out.sort();
+}
+
+function commitOf(folder) {
+  try {
+    const git = (...a) =>
+      execFileSync('git', ['-C', folder, ...a], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    return {
+      commit: git('rev-parse', 'HEAD'),
+      dirty: git('status', '--porcelain', '--', '.') !== '',
+    };
+  } catch {
+    return { commit: null, dirty: null };
+  }
+}
+
+export function buildWhole({
+  site,
+  sky,
+  street = null,
+  out,
+  link = false,
+  limitGiB = 6,
+  now = new Date(),
+}) {
+  for (const [name, path] of Object.entries({ site, sky, out, ...(street ? { street } : {}) }))
+    if (typeof path !== 'string' || !isAbsolute(path)) refuse(`--${name} wants an absolute folder`);
+  if (existsSync(out)) refuse('the output folder already stands; choose a new one');
+  const need = (path, what) =>
+    lstatSync(path, { throwIfNoEntry: false })?.isFile()
+      ? path
+      : refuse(`missing: ${what} (${path})`);
+
+  // the site: a finished build of this repository, with the door in it
+  const siteIdentity = JSON.parse(
+    readFileSync(need(join(site, 'build-identity.json'), 'the site build’s identity'), 'utf8'),
+  );
+  need(join(site, 'index.html'), 'the site’s page');
+  need(join(site, 'sky/mount.mjs'), 'the site’s sky mount');
+  const doorFile = need(
+    join(site, 'sky/night-door.mjs'),
+    'the door for the new sky; the site build is older than the door',
+  );
+  if (!/^export const NIGHT = null;$/mu.test(readFileSync(doorFile, 'utf8')))
+    refuse('the site’s door is not the shut door of this repository');
+
+  // the private sky
+  const owners = join(sky, 'owners');
+  const recordings = join(sky, 'recordings');
+  for (const name of [DOOR.bridge, ...DOOR.styles.slice(0, 1), ...DOOR.modules.slice(0, 1)])
+    need(join(owners, name), `the new sky’s ${name}`);
+  need(join(recordings, 'map.json'), 'the recordings’ map');
+  need(join(sky, 'voice-route.json'), 'the voice route');
+  const present = (name) => existsSync(join(owners, name));
+  const door = {
+    base: '/_night/',
+    bridge: DOOR.bridge,
+    styles: DOOR.styles.filter(present),
+    modules: DOOR.modules.filter(present),
+    pictures: DOOR.pictures.filter(present),
+  };
+
+  // what goes where: [address in the build, file it comes from, part]
+  const plan = new Map();
+  const put = (to, from, part) =>
+    plan.has(to) && part !== 'door'
+      ? refuse(`two files for one address: ${to}`)
+      : plan.set(to, { from, part });
+  for (const rel of filesUnder(site)) put(rel, join(site, rel), 'site');
+  for (const rel of filesUnder(owners, (r) => NIGHT_KIND.test(r)))
+    put(`_night/${rel}`, join(owners, rel), 'sky');
+  const clips = filesUnder(recordings, (r) => r === 'map.json' || /^[0-9a-f]{64}\.mp3$/u.test(r));
+  if (clips.length < 2) refuse('missing: the recordings (only the map is there)');
+  for (const rel of clips) put(`api/recordings/${rel}`, join(recordings, rel), 'recordings');
+  put('api/voice-route.json', join(sky, 'voice-route.json'), 'sky');
+  if (street) {
+    if (!lstatSync(street, { throwIfNoEntry: false })?.isDirectory())
+      refuse(`missing: the street’s folder (${street})`);
+    const laid = filesUnder(street, (r) => !r.startsWith('.') && !r.includes('/.'));
+    if (!laid.length) refuse('missing: the street’s files (the folder is empty)');
+    for (const rel of laid) put(`_street/${rel}`, join(street, rel), 'street');
+  }
+  for (const to of plan.keys()) if (!CONTENT_TYPES[kindOf(to)]) refuse(`no content type for ${to}`);
+  for (const reserved of ['whole-identity.json', 'whole-offline.json'])
+    if (plan.has(reserved)) refuse(`the address ${reserved} is taken`);
+
+  const stage = `${out}.making-${process.pid}`;
+  try {
+    mkdirSync(stage, { recursive: true });
+    const made = new Set();
+    const files = [];
+    let bytes = 0;
+    const record = (to, part, body) => {
+      bytes += body.length;
+      if (bytes > limitGiB * 1024 ** 3) refuse(`the build passes the limit of ${limitGiB} GiB`);
+      files.push({
+        path: to,
+        part,
+        bytes: body.length,
+        sha256: createHash('sha256').update(body).digest('hex'),
+      });
+    };
+    for (const [to, { from, part }] of plan) {
+      const target = join(stage, to);
+      const folder = dirname(target);
+      if (!made.has(folder)) (mkdirSync(folder, { recursive: true }), made.add(folder));
+      if (to === 'sky/night-door.mjs') continue;
+      let linked = false;
+      if (link)
+        try {
+          linkSync(from, target);
+          linked = true;
+        } catch {
+          /* another disk, or one without links: copy */
+        }
+      if (!linked) copyFileSync(from, target);
+      record(to, part, readFileSync(target));
+    }
+    // the one switch, written on
+    const doorText = [
+      '// Written by scripts/build-whole.mjs: this build carries the new sky. The shut door stands in the repository.',
+      `export const NIGHT = ${JSON.stringify(door, null, 2)};`,
+      readFileSync(doorFile, 'utf8').replace(/^[\s\S]*?^export const NIGHT = null;\n/mu, ''),
+    ].join('\n');
+    writeFileSync(join(stage, 'sky/night-door.mjs'), doorText);
+    record('sky/night-door.mjs', 'door', Buffer.from(doorText));
+    files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+
+    // the offline list: everything the app needs with no network, and the clips counted apart (they are large)
+    const offline = {
+      schema: 'bunki-whole-offline-v1',
+      shell: files.filter((f) => f.part !== 'recordings').map((f) => [f.path, f.sha256]),
+      recordings: {
+        folder: 'api/recordings/',
+        files: files.filter((f) => f.part === 'recordings').length,
+        map: 'api/recordings/map.json',
+      },
+    };
+    const offlineText = JSON.stringify(offline);
+    writeFileSync(join(stage, 'whole-offline.json'), offlineText);
+    const parts = {};
+    for (const f of files) {
+      parts[f.part] ??= { files: 0, bytes: 0 };
+      parts[f.part].files += 1;
+      parts[f.part].bytes += f.bytes;
+    }
+    const root = createHash('sha256');
+    for (const f of files) root.update(f.path).update('\0').update(f.sha256).update('\0');
+    const identity = {
+      schema: 'bunki-whole-build-v1',
+      builtAt: now.toISOString(),
+      site: {
+        gitSha: siteIdentity.gitSha ?? null,
+        buildId: siteIdentity.buildId ?? null,
+        sourceDirty: siteIdentity.sourceDirty ?? null,
+      },
+      sky: commitOf(sky),
+      street: street ? commitOf(street) : null,
+      door,
+      serve: 'any static web server, with this folder at the top of the origin',
+      contentTypes: CONTENT_TYPES,
+      parts,
+      bytes,
+      rootSha256: root.digest('hex'),
+      offline: {
+        path: 'whole-offline.json',
+        sha256: createHash('sha256').update(offlineText).digest('hex'),
+      },
+      files,
+    };
+    writeFileSync(join(stage, 'whole-identity.json'), JSON.stringify(identity));
+    renameSync(stage, out);
+    return identity;
+  } catch (error) {
+    rmSync(stage, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = process.argv.slice(2);
+  const opt = {};
+  for (let i = 0; i < args.length; i++) {
+    const name = args[i];
+    if (name === '--link') opt.link = true;
+    else if (['--site', '--sky', '--street', '--out', '--limit-gib'].includes(name) && args[i + 1])
+      opt[name.slice(2)] = args[++i];
+    else opt.bad = name;
+  }
+  if (opt.bad || !opt.site || !opt.sky || !opt.out) {
+    console.error(
+      'Usage: node scripts/build-whole.mjs --site <site build> --sky <private sky folder> [--street <folder>] --out <new folder> [--link] [--limit-gib 6]',
+    );
+    process.exit(2);
+  }
+  try {
+    const id = buildWhole({
+      site: opt.site,
+      sky: opt.sky,
+      street: opt.street ?? null,
+      out: opt.out,
+      link: !!opt.link,
+      limitGiB: Number(opt['limit-gib'] ?? 6),
+    });
+    console.log(
+      `whole build: ${id.files.length} files, ${(id.bytes / 1024 ** 2).toFixed(0)} MiB, site ${id.site.gitSha}, sky ${id.sky.commit}, root ${id.rootSha256}`,
+    );
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    console.error(`Refused: ${error.message}`);
+    process.exit(1);
+  }
+}
